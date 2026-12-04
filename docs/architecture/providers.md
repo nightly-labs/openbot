@@ -474,7 +474,12 @@ then run a `#!/usr/bin/env node` CLI. A CLI that exists but does not start repor
 managed copy or the user's copy failed.
 
 A native system Codex with no `codex-code-mode-host` beside it, or in `codex-resources`, is
-`incomplete`: GPT-6 and other code-mode models cannot run tools with it. It runs only when no
+`incomplete`: GPT-6 and other code-mode models cannot run tools with it. A launcher is followed to
+the program it starts, at most 4 steps, and the program found after them is checked too, by reading files only: the npm `@openai/codex/bin/codex.js`
+(also through its Windows `.cmd` and `.ps1` shims and Bun's global `.bunx` shim) to the platform
+package's `vendor/<target>/bin/codex`, a Scoop `.shim` to its `path`, and a shell script with one
+`exec` of an absolute Codex path to that path. The check applies to the program found. A launcher
+that cannot be followed this way, such as volta, mise or aqua, counts as complete. It runs only when no
 complete Codex starts, and Settings > Providers offers the managed copy. A desktop window waits for
 the user to click Download. A server (hosted, server mode, or a local server child) runs agents in
 the background, often for routines that nobody watches, so `createSystemCliTracker` in `src/main/system-cli-tracker.ts`
@@ -1831,6 +1836,18 @@ A turn that wrote text or ran a tool fails with its error, as with no backup. Ta
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
 most once for each model that failed it, so a move that cannot happen shows the error on the next
 failure; the check for a ready backup runs again when the turn ends.
+
+On Windows and Linux a Workspace only agent skips each backup on a `confined-process` provider,
+because the host cannot confine it (see `canConfineProcesses`). The Backup models page on desktop,
+the web client and mobile marks such a backup "Does not work with Workspace only · skipped" and
+does not offer it in "Add backup model". It reads the agent's access and the `workspaceOnlyUnavailable`
+flag that `withWorkspaceOnlyLimit` puts on each model, so a host without
+`workspace-only-process-limit-v1` shows no mark. A usage limit of Claude or Codex holds the queue, so
+the chat shows the usage limit card: when each saved backup is skipped for Workspace only or is at its
+limit, the card shows `chat.usageLimit.workspaceOnly`, also with no other model to offer. A limit that
+comes as a turn error uses `AgentService.#blockedBackups`: the error is
+`error.agent.backupModelsWorkspaceOnly` when a Workspace only skip is part of it, or
+`error.agent.backupModelsAtLimit` otherwise.
 
 ### Usage read pacing
 

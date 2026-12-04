@@ -133,6 +133,7 @@ import {
 import { handleRoutineFlowTool, type RoutineFlowTools } from "../routine-flows/routine-flow-tools";
 import type { StoredStateFailure } from "../stored-state-effects";
 import { type VaultItems, vaultClosedText } from "../vault-items";
+import type { WorkflowMemberAccess } from "../workflows/workflow-access";
 import { WORKFLOW_ANSWER_TOOL } from "../workflows/workflow-answers";
 import {
   handleWorkflowAnswerTool,
@@ -181,6 +182,7 @@ import {
   LIST_MEDIA_MODELS_TOOL,
 } from "./credit-media-tools";
 import { CRM_TOOL_NAMES, handleCrmTool } from "./crm-tool";
+import { type AgentDashboard, dashboardToolSchema, runDashboardTool } from "./dashboard-tools";
 import { handleDataTool } from "./data-tools";
 import { handleDeleteAgentTool } from "./delete-agent-tool";
 import {
@@ -521,6 +523,7 @@ export interface OpenBotToolRouterOptions {
   tables: AgentTables | null;
   sidebarLayout: AgentSidebar | null;
   libraryFolders: AgentLibraryFolders | null;
+  dashboard?: AgentDashboard | null | undefined;
   localSkillTools?: (() => LocalSkillTools) | undefined;
   routineFlowTools?: (() => RoutineFlowTools) | undefined;
   workflowTools?: (() => WorkflowTools) | undefined;
@@ -581,6 +584,7 @@ export class OpenBotToolRouter {
   readonly #tables: AgentTables | null;
   readonly #sidebarLayout: AgentSidebar | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
+  readonly #dashboard: AgentDashboard | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
   readonly #routineFlowTools: (() => RoutineFlowTools) | undefined;
   readonly #workflowTools: (() => WorkflowTools) | undefined;
@@ -655,6 +659,7 @@ export class OpenBotToolRouter {
     this.#tables = options.tables;
     this.#sidebarLayout = options.sidebarLayout;
     this.#libraryFolders = options.libraryFolders;
+    this.#dashboard = options.dashboard ?? null;
     this.#localSkillTools = options.localSkillTools;
     this.#routineFlowTools = options.routineFlowTools;
     this.#workflowTools = options.workflowTools;
@@ -1092,6 +1097,7 @@ export class OpenBotToolRouter {
               tool === "read_image" ||
               tool === "list_library_folders" ||
               tool === "organize_library" ||
+              tool === "dashboard" ||
               tool === "send_message" ||
               tool === "messaging_post" ||
               tool === "web_search" ||
@@ -2216,6 +2222,13 @@ export class OpenBotToolRouter {
       );
     }
 
+    if (params.tool === "dashboard") {
+      const args = dashboardToolSchema.parse(params.arguments ?? {}, { reportInput: true });
+      const dashboard = this.#dashboard;
+      if (!dashboard) return openBotToolFailure("The Dashboard is not available on this OpenBot.");
+      return yield* runDashboardTool(dashboard, senderAgentId, args, randomUUID);
+    }
+
     if (params.tool === "list_agents") {
       const unresolved = new Set(this.#mailbox.unresolvedDeliveries().map(({ delivery }) => delivery.recipientAgentId));
       const openWaits = this.#waits.countByAgent();
@@ -2470,15 +2483,11 @@ export class OpenBotToolRouter {
 
     if (
       WORKFLOW_CHANGE_TOOL_NAMES.has(params.tool) &&
-      !this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId)
+      !this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId)
     )
       return openBotToolFailure(
-        this.#fromRemoteMember(senderAgentId, params.turnId)
-          ? "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. A team member's message cannot. Do not retry: ask the member to use Workflows."
-          : "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
+        "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
       );
-    if (WORKFLOW_TOOL_NAMES.has(params.tool) && this.#fromRemoteMember(senderAgentId, params.turnId))
-      return openBotToolFailure("A team member's message cannot read workflows. Ask the member to use Workflows.");
     if (WORKFLOW_TOOL_NAMES.has(params.tool)) {
       const workflowResult = yield* handleWorkflowTool(
         params.tool,
@@ -2511,6 +2520,7 @@ export class OpenBotToolRouter {
               Effect.map((decision) => decision === "accept"),
               toToolOperationFailed,
             ),
+        this.#workflowMemberAccess(senderAgentId, params.turnId),
       );
       if (workflowResult) return workflowResult;
     }
@@ -3520,6 +3530,18 @@ export class OpenBotToolRouter {
       );
   }
 
+  #workflowMemberAccess(agentId: string, turnId: string): WorkflowMemberAccess | null {
+    const memberIds = this.#memberRequesters(agentId, turnId);
+    if (memberIds.length === 0) return null;
+    return {
+      admin: memberIds.every((personId) => this.#personCanAdminister(personId)),
+      agentLevel: (targetAgentId) =>
+        memberIds
+          .map((personId) => this.#channels.hooks.personAgentLevel?.(personId, targetAgentId) ?? "none")
+          .reduce((lowest, level) => (agentAccessRank(level) < agentAccessRank(lowest) ? level : lowest)),
+    };
+  }
+
   #fromRemoteMember(agentId: string, turnId: string): boolean {
     return this.#mailbox
       .findDeliveriesByTurn(agentId, turnId)
@@ -3648,8 +3670,9 @@ export class OpenBotToolRouter {
       const hue = args.avatarHue ?? null;
       const caller = this.#requireAgent(senderAgentId);
       const listed = this.#hooks.listModels();
-      const named = requestedToolModel(args, listed);
-      if (named) requireRunnableProvider(named, this.#hooks.providerStatuses());
+      const statuses = this.#hooks.providerStatuses();
+      const named = requestedToolModel(args, listed, statuses);
+      if (named) requireRunnableProvider(named, statuses);
       const inherited =
         named === null
           ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
@@ -3836,12 +3859,14 @@ export class OpenBotToolRouter {
       });
       const poolModel =
         !providerAccountId && model !== undefined ? this.#hooks.poolModel?.(requestedProvider, model) : undefined;
+      const statuses = this.#hooks.providerStatuses();
       const runtime = requestedRuntime(
         target,
         runtimeRequest,
         poolModel ? [...accountModels, poolModel] : accountModels,
+        statuses,
       );
-      requireRunnableChange(target, runtime, this.#hooks.providerStatuses());
+      requireRunnableChange(target, runtime, statuses);
       const ownProvider = runtime.provider ?? target.provider;
       const queued =
         runtime.provider === undefined &&
@@ -3867,6 +3892,7 @@ export class OpenBotToolRouter {
               (choice) => this.#hooks.agentModels(choice),
               this.#hooks.providerAccounts,
               own,
+              statuses,
             );
       const image =
         avatarPath === undefined
@@ -3941,7 +3967,10 @@ export class OpenBotToolRouter {
       const delivery = this.#mailbox
         .findDeliveriesByTurn(senderAgentId, params.turnId)
         .findLast((candidate) => candidate.delivery.sender.kind === "user");
-      if (!delivery) throw new Error("Only the current user message can receive an agent reaction.");
+      if (!delivery)
+        return openBotToolFailure(
+          "This turn has no user message, so there is nothing to react to. Do not react in this turn; answer in text if needed.",
+        );
       const emoji = args.emoji;
       yield* this.#mailbox
         .setReaction(senderAgentId, delivery.delivery.id, { kind: "agent", agentId: senderAgentId }, emoji)

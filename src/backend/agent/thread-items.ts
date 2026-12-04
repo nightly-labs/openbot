@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { RequestError } from "@agentclientprotocol/sdk";
 import { isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -604,6 +605,26 @@ export function toolFailureText(item: ThreadItem, redact: (text: string) => stri
   return boundedResultText(item, isShellCommand(item) ? parts : parts.map(reportedError), redact);
 }
 
+const TOOL_CALL_KEYS = ["command", "cwd", "arguments", "changes", "query"] as const;
+
+export function toolEvidence(item: ThreadItem): string | null {
+  const call = TOOL_CALL_KEYS.flatMap((key) =>
+    item[key] === undefined || item[key] === null ? [] : [[key, item[key]]],
+  );
+  if (call.length === 0) return null;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        item.type,
+        toolCallName(item),
+        call,
+        RESULT_TEXT_KEYS.map((key) => item[key] ?? null),
+        toolFailed(item),
+      ]),
+    )
+    .digest("base64url");
+}
+
 export function toolResultText(item: ThreadItem, redact: (text: string) => string): string | null {
   return toolFailed(item) ? null : boundedResultText(item, resultParts(item), redact);
 }
@@ -666,6 +687,7 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "remember" || openBot === "forget_memory" || openBot === "set_memory_inclusion") {
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.memoriesUpdating");
   }
+  if (openBot === "dashboard") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.dashboardUpdating");
   if (openBot === "set_backdrop") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.backdropSetting");
   if (openBot === "read_local_skill") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.skillReading");
   if (openBot === "send_feedback") return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.feedbackSending");

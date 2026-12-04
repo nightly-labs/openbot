@@ -35,7 +35,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock } from "./agent/developer-instructions";
+import { isTurnContextBlock, USER_LANGUAGE_LINE } from "./agent/developer-instructions";
 import {
   PLAN_APPROVE,
   PLAN_MODE_OFF,
@@ -367,6 +367,7 @@ interface ThreadConfig {
   developerInstructions: string;
   additionalDirectories: string[];
   persistSession: boolean;
+  shortPromptCache: boolean;
   profileGeneration: boolean;
   outputSchema: DynamicRecord | null;
   computerUse: boolean;
@@ -599,7 +600,7 @@ function lostBackgroundWorkNote(tasks: readonly ClaudeBackgroundTask[]): string 
     "OpenBot note, not a message from the user. Your Claude Code process exited unexpectedly while this chat was idle. This background work stopped, or it ended but its result did not reach you, and it does not report back on its own:",
     ...tasks.map(lostBackgroundTaskLine),
     "Tell the user in one short line what stopped. Then resume or restart only the work that the user's request still needs, and wait for its result. A step possibly finished before the stop: check its result before you do it again. This note does not approve a risky action.",
-    "Write each line for the user in the language of the user's chat messages, not in the language of OpenBot notes or other agents.",
+    USER_LANGUAGE_LINE,
     `</${LOST_BACKGROUND_WORK_TAG}>`,
   ].join("\n");
 }
@@ -1991,6 +1992,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ...(resume && cliEnvironment.MCP_CONNECTION_NONBLOCKING === undefined
               ? { MCP_CONNECTION_NONBLOCKING: "0" }
               : {}),
+            ...(config.shortPromptCache ? shortPromptCacheEnvironment(cliEnvironment) : {}),
             CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
             CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
             ...(handoff ? { CLAUDE_CODE_TERMINAL_MCP_TOOLS: claudeTerminalTools(config.channelTools).join(",") } : {}),
@@ -2657,7 +2659,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     if (message.type === "system" && message.subtype === "compact_boundary") {
       runtime.compacting = false;
-      this.#turnContext.resend(runtime.id);
+      this.#turnContext.noteCompaction(runtime.id);
       this.emit("notification", {
         method: "openbot/context-compaction",
         params: {
@@ -2991,8 +2993,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       else if (!turn.seenText && fallback && fallback !== CLAUDE_NO_RESPONSE_TEXT && !apiError)
         this.#bufferText(runtime, fallback);
     }
-    const status = interrupted ? "interrupted" : message.subtype === "success" && !apiError ? "completed" : "failed";
-    yield* this.#completeTurn(runtime, status, errors.length > 0 ? errors.join("\n") : apiError ? fallback : null);
+    const endedOnAdvisor = !interrupted && endedOnAdvisorResult(message);
+    if (endedOnAdvisor) queryLogger.info("Claude ended a turn on an advisor result.", { threadId: runtime.id });
+    const status = interrupted
+      ? "interrupted"
+      : (message.subtype === "success" && !apiError) || endedOnAdvisor
+        ? "completed"
+        : "failed";
+    yield* this.#completeTurn(
+      runtime,
+      status,
+      endedOnAdvisor ? null : errors.length > 0 ? errors.join("\n") : apiError ? fallback : null,
+    );
     const contextRequest = ++runtime.contextRequest;
     if (runtime.query.getContextUsage)
       yield* Effect.forkIn(
@@ -4099,6 +4111,18 @@ class AsyncMessageQueue implements AsyncIterable<SDKUserMessage> {
   }
 }
 
+const PROMPT_CACHE_CHOICE_VARIABLES = [
+  "ENABLE_PROMPT_CACHING_1H",
+  "FORCE_PROMPT_CACHING_5M",
+  "CLAUDE_CODE_PROMPT_CACHE_TTL",
+  "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL",
+] as const;
+
+function shortPromptCacheEnvironment(environment: NodeJS.ProcessEnv): Record<string, string> {
+  if (PROMPT_CACHE_CHOICE_VARIABLES.some((name) => environment[name] !== undefined)) return {};
+  return { CLAUDE_CODE_PROMPT_CACHE_TTL: "5m", CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: "5m" };
+}
+
 function readThreadConfig(params: unknown): ThreadConfig {
   const roots =
     isRecord(params) && Array.isArray(params.runtimeWorkspaceRoots)
@@ -4114,6 +4138,7 @@ function readThreadConfig(params: unknown): ThreadConfig {
     developerInstructions: getString(params, "developerInstructions") ?? "",
     additionalDirectories: [...new Set([cwd, ...roots])],
     persistSession: !isRecord(params) || params.persistSession !== false,
+    shortPromptCache: isRecord(params) && params.shortPromptCache === true,
     profileGeneration: isRecord(params) && params.profileGeneration === true,
     outputSchema:
       isRecord(params) && params.profileGeneration === true && isDynamicRecord(params.outputSchema)
@@ -4309,6 +4334,18 @@ function claudeReplyMessageId(message: ClaudeStreamMessage): string | null {
   if (message.type === "stream_event" && isRecord(message.event) && message.event.type === "message_start")
     return getString(message.event.message, "id");
   return null;
+}
+
+const CLAUDE_ADVISOR_END_DIAGNOSTIC =
+  "[ede_diagnostic] result_type=assistant last_content_type=advisor_tool_result stop_reason=end_turn";
+
+function endedOnAdvisorResult(message: ClaudeStreamMessage): boolean {
+  const errors = message.errors ?? [];
+  return (
+    message.subtype !== "success" &&
+    errors.length > 0 &&
+    errors.every((error) => error.trim() === CLAUDE_ADVISOR_END_DIAGNOSTIC)
+  );
 }
 
 function takenMessageIds(message: ClaudeStreamMessage): string[] {

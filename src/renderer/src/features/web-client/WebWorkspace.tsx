@@ -8,6 +8,7 @@ import {
   type AgentModelChoice,
   type AgentProviderId,
   type AgentStatus,
+  type AgentVoiceChanges,
   type AgentWaitsSnapshot,
   type AppInfo,
   type AvatarColor,
@@ -17,6 +18,7 @@ import {
   type ChannelSummary,
   type ClientAgentModelOption,
   canAdministerServer,
+  type DashboardCard,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
@@ -32,10 +34,12 @@ import {
   LEGACY_RESPONSE_STYLE,
   type McpSignInState,
   mediaApprovalDefaultModelUpdate,
+  NO_AGENT_VOICE,
   type RoutineFields,
   type ServerConnectionState,
   type ServerSummary,
   STORAGE_CAPABILITY,
+  withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
 import type { PricingOrder } from "@openbot/contracts/license";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
@@ -75,12 +79,15 @@ import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "@openbot/contracts/team-pro
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -90,6 +97,7 @@ import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/ho
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -148,6 +156,7 @@ import {
   getHostRemoteChatContent,
   getHostSkillLearning,
   getHostTimezone,
+  getHostUpdateEarlyAccess,
   getHostUpdateStatus,
   getStorageUsage,
   listHostBackgroundProcesses,
@@ -167,6 +176,7 @@ import {
   setHostRemoteChatContent,
   setHostSkillLearning,
   setHostTimezone,
+  setHostUpdateEarlyAccess,
   setHostUpdateSettings,
   startHostUpdate,
   stopHostBackgroundProcess,
@@ -251,6 +261,7 @@ import { LayoutProvider, useLayout } from "../../layout";
 import {
   AgentUsagePanel,
   CrmScreen,
+  DashboardScreen,
   EmailScreen,
   ScheduleView,
   ServerLibrary,
@@ -324,6 +335,9 @@ import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
+import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
+import type { DashboardPort } from "../dashboard/dashboard-port";
+import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
 import type { FilesPort } from "../files/files-port";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
@@ -465,7 +479,7 @@ const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -483,7 +497,7 @@ async function reportedFailure(send: () => Promise<unknown>, options: PromptAnsw
   }
 }
 
-type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
+type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email" | "dashboard";
 
 type WebWorkspaceProps = {
   accountId: string;
@@ -936,6 +950,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     notifyChannelReplies,
     refreshLevels,
     applyLevels: applyAgentLevels,
+    applyRules: applyNotificationRules,
     mutedAgentIds,
   } = createWebNotificationRouting({
     workspace,
@@ -951,6 +966,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           )
         : null,
     readAgentLevels: workspace.runtime.listAgentNotificationLevels,
+    readRules: workspace.runtime.notificationRules,
     hiddenAgentIds: (hostId) =>
       hostId === workspace.state.host?.hostId && hiddenAgentsWork() ? hiddenAgentIds() : noAgentIds,
   });
@@ -972,6 +988,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setLocalLevel: setNotificationLevel,
     setMuted,
     onLevelsWritten: applyAgentLevels,
+    onRulesWritten: applyNotificationRules,
     openHostId: () => server()?.id ?? null,
   });
   const [notificationFocusRequest, setNotificationFocusRequest] = createSignal<{
@@ -1547,6 +1564,36 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (id) void openHostPage(id, "email", button);
     };
   }
+  const dashboardAllowed = () => workspace.state.capabilities.includes(DASHBOARD_CAPABILITY);
+  createEffect(
+    () => page() === "dashboard" && workspace.state.status === "online" && !dashboardAllowed(),
+    (unsupported) => {
+      if (unsupported) setHostPage(null);
+    },
+  );
+  function dashboardRailAction(): ((button: HTMLElement) => void) | undefined {
+    if (!dashboardAllowed()) return undefined;
+    return (button) => {
+      const id = server()?.id;
+      if (id) void openHostPage(id, "dashboard", button);
+    };
+  }
+  const dashboardCalls = (): DashboardPort => ({
+    storage: machineCalls.storage,
+    onDashboardChanged: (_serverId, listener) =>
+      workspace.onHostEvent((event) => {
+        if (event.type === "dashboard-changed") listener(event.cards);
+      }),
+  });
+  const dashboardCards = createDashboardCardCount(() => {
+    const id = server()?.id;
+    return id !== undefined && dashboardAllowed() ? id : null;
+  }, dashboardCalls);
+  const dashboardAgentName = (agentId: string) => workspace.profiles().find((profile) => profile.id === agentId)?.name;
+  function askDashboardUpdate(serverId: string, card: DashboardCard): void {
+    const prompt = dashboardUpdatePrompt(card);
+    void select(card.agentId).then(() => controller.appendPluginPrompt({ serverId, agentId: card.agentId }, prompt));
+  }
   function workflowsRailAction(): (() => void) | undefined {
     if (!workflowsSupported()) return undefined;
     return () => {
@@ -1742,7 +1789,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const saveFile = createWebFileSaver();
   const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const storageCalls: FilesPort = {
-    agent: { listAgents: () => workspace.runtime.listAgents() },
+    agent: { listAgents: () => workspace.listShownAgents() },
     hostAdmin: machineCalls.hostAdmin,
     onLibraryFoldersChanged: (_serverId, listener) =>
       workspace.onHostEvent((event) => {
@@ -1812,13 +1859,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const agentImportCalls = createWebAgentImportCalls({
     request: hostRequest,
     sendsParts: () => workspace.state.capabilities.includes(AGENT_IMPORT_V2_CAPABILITY),
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
   });
   const instanceTransferCalls = createWebInstanceTransferCalls({
     request: hostRequest,
     download: (serverId) => hostAdmin(serverId).download,
-    listAgents: () => workspace.runtime.listAgents(),
+    listAgents: () => workspace.listShownAgents(),
     saveFile,
     fullCopy: () => instanceTransferFullCopy(),
     sendsParts: () => workspace.state.capabilities.includes(INSTANCE_TRANSFER_CHUNKS_CAPABILITY),
@@ -1865,7 +1912,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostUpdateSettings(hostRequest(serverId), settings).pipe(Effect.mapError((error) => error.cause)),
       ),
+    getUpdateEarlyAccess: async (serverId) =>
+      runTeamEffect(getHostUpdateEarlyAccess(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setUpdateEarlyAccess: async (earlyAccess, serverId) =>
+      runTeamEffect(
+        setHostUpdateEarlyAccess(hostRequest(serverId), earlyAccess).pipe(Effect.mapError((error) => error.cause)),
+      ),
   };
+  const hostUpdateEarlyAccess = () =>
+    workspace.state.capabilities.includes(HOST_UPDATE_EARLY_ACCESS_CAPABILITY) && serverRoleCanAdminister(server());
   const hostTimezoneCalls: HostTimezoneCalls = {
     getTimezone: async (serverId) =>
       runTeamEffect(getHostTimezone(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
@@ -2091,6 +2146,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     getAuditLog: async (serverId) =>
       runTeamEffect(getHostAuditLog(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
   };
+  async function listWebVoicedAgents() {
+    const [agents, voices] = await Promise.all([
+      workspace.listShownAgents(),
+      workspace.runtime.listAgentVoices?.() ?? { agents: [] },
+    ]);
+    const byAgent = new Map(voices.agents.map((entry) => [entry.agentId, entry]));
+    return agents.map((agent) => withAgentVoiceChange(agent, byAgent.get(agent.id) ?? NO_AGENT_VOICE));
+  }
+  async function setWebAgentVoices(input: AgentVoiceChanges) {
+    const write = workspace.runtime.setAgentVoices;
+    if (!write) throw new Error(t("error.team.agentVoicesUnsupported"));
+    return write(input);
+  }
   const hostAgentDefaultsCalls: HostAgentDefaultsCalls = {
     getAgentDefaultsOverview: (serverId) =>
       hostRequest(serverId)("POST", AGENT_DEFAULTS_ROUTES.settings, decodeAgentDefaultsOverview, {}),
@@ -2276,6 +2344,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     (channelId) => {
       workspace.runtime.channels?.focusSync?.(channelId);
     },
+  );
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type !== "notification-rules-changed") return;
+      const hostId = server()?.id;
+      if (!hostId) return;
+      applyNotificationRules(hostId, event.rules);
+      notificationSettings.rules.applyRules(hostId, event.rules);
+    }),
   );
   onCleanup(
     workspace.onHostEvent((event) => {
@@ -3129,6 +3206,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (current === "server-settings") return serverSettingsShownSection() === "providers" ? "providers" : null;
     return current === "pricing" ? null : current;
   };
+  const railPinned = createMemo(() =>
+    layout.railPinnedWithContent(dashboardCards() > 0 || railPage() === "dashboard" ? ["dashboard"] : []),
+  );
   const settingsKind = (): SettingsKind | null =>
     page() === "settings" ? "personal" : page() === "server-settings" ? "server" : null;
   function openRoutine(routine: ScheduleRoutine): void {
@@ -3238,7 +3318,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               hidden={false}
               logo={{ variant: "production", href: "/" }}
               current={railPage()}
-              pinned={layout.railPinned()}
+              pinned={railPinned()}
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}
@@ -3263,6 +3343,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
               onEmail={emailRailAction()}
+              onDashboard={dashboardRailAction()}
               onUsage={(button) => {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
@@ -3372,7 +3453,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     page() === "workflows" ||
                     page() === "library" ||
                     page() === "crm" ||
-                    page() === "email"
+                    page() === "email" ||
+                    page() === "dashboard"
                       ? server()
                       : undefined
                   }
@@ -3564,6 +3646,20 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           )}
                         </Show>
                       </Match>
+                      <Match when={page() === "dashboard"}>
+                        <Show when={target().id} keyed>
+                          {(serverId) => (
+                            <Loading>
+                              <DashboardScreen
+                                serverId={serverId}
+                                port={dashboardCalls}
+                                agentName={dashboardAgentName}
+                                onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
+                              />
+                            </Loading>
+                          )}
+                        </Show>
+                      </Match>
                       <Match when={page() === "email"}>
                         <Show when={target().id} keyed>
                           <Loading>
@@ -3574,6 +3670,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
+                                signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
+                                domainRules: workspace.state.capabilities.includes(EMAIL_DOMAIN_RULES_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}
@@ -3976,7 +4074,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             : undefined
                         }
                         providers={providerSettings()}
-                        hostUpdate={{ calls: hostUpdateCalls }}
+                        hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
                         hostVoiceModel={{ calls: hostVoiceModelCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}
@@ -4001,14 +4099,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}
-                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.runtime.listAgents() }}
-                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.runtime.listAgents() }}
+                        agentAccess={{ calls: hostAgentAccessCalls, listAgents: () => workspace.listShownAgents() }}
+                        serverAudit={{ calls: hostServerAuditCalls, listAgents: () => workspace.listShownAgents() }}
                         agentDefaults={{
                           calls: hostAgentDefaultsCalls,
-                          listAgents: () => workspace.runtime.listAgents(),
+                          listAgents: listWebVoicedAgents,
+                          setAgentVoices: setWebAgentVoices,
                           onAgentsChanged: (listener) =>
                             workspace.onHostEvent((event) => {
-                              if (event.type === "agents-changed") listener(workspace.state.host?.hostId ?? "");
+                              if (event.type === "agents-changed" || event.type === "agent-voices-changed")
+                                listener(workspace.state.host?.hostId ?? "");
                             }),
                         }}
                         browserProfiles={browserProfileSettings()}

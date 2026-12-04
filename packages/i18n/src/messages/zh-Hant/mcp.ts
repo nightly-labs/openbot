@@ -29,6 +29,7 @@ export const messages = {
   "mcp.signIn.copyLink": "複製連結",
   "mcp.signIn.pasteHint": "如果你在其他裝置上登入，請在完成後複製該裝置瀏覽器顯示的地址並貼上到這裡。",
   "mcp.test.connected": { one: "已連線 · {count} 個工具", other: "已連線 · {count} 個工具" },
+  "mcp.test.noTools": "已連線，但伺服器沒有提供任何工具。請在該服務自己的設定中檢查啟用了哪些工具，然後重新測試。",
   "mcp.status.testing": "測試中…",
   "mcp.status.failed": "失敗",
   "mcp.status.enabled": "已啟用",

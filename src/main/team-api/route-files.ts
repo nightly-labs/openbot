@@ -51,7 +51,7 @@ export async function routeFiles(
       attachmentUploads.withPermits(1)(
         Effect.gen(function* () {
           const bytes = yield* remoteCall(() => readBinary(request, ATTACHMENT_LIMITS.fileBytes));
-          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }]);
+          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }], { preserveOnRestart: true });
         }),
       ),
     );
@@ -97,7 +97,7 @@ export async function routeFiles(
     if (!sharedPath || sharedPath.length > INPUT_LIMITS.path) {
       throw new HttpError(400, "A valid shared file path is required.");
     }
-    const sharedFile = await runCauseEffect(agents.resolveSharedFile(sharedPath));
+    const sharedFile = await runCauseEffect(agents.resolveSharedFile(sharedPath)).catch(rethrowWorkspacePathError);
     if (sharedFile.size > ATTACHMENT_LIMITS.fileBytes) {
       throw new HttpError(413, sourceText("error.team.sharedFileTooLarge"));
     }

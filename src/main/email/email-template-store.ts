@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { signatureCardText } from "@openbot/brand/email-designs";
 import {
   EMAIL_LIMITS,
   EMAIL_PICTURE_TYPES,
@@ -8,6 +9,9 @@ import {
   type EmailPictureType,
   type EmailPictureUpload,
   type EmailSignature,
+  type EmailSignatureCard,
+  type EmailSignatureCardEntry,
+  type EmailSignatureCardInput,
   type EmailSignatureDefault,
   type EmailSignatureInput,
   type EmailTemplate,
@@ -16,6 +20,7 @@ import {
   type EmailTemplatePicture,
   isEmailPictureId,
   isEmailSignature,
+  isEmailSignatureCardEntry,
   isEmailSignatureDefault,
   isEmailTemplate,
 } from "@openbot/contracts/ipc";
@@ -36,6 +41,7 @@ const PICTURE_EXTENSIONS: Record<EmailPictureType, string> = {
 const UNUSED_PICTURE_AGE_MS = 24 * 60 * 60 * 1000;
 
 interface StoredLibrary extends EmailTemplateLibrary {
+  cards: EmailSignatureCardEntry[];
   keptPictures: string[];
 }
 
@@ -64,16 +70,19 @@ function decodeLibrary(parsed: unknown): StoredLibrary | null {
         .filter((entry) => entry.signatureId !== null && known.has(entry.signatureId))
         .slice(0, EMAIL_LIMITS.accounts)
     : [];
+  const cards = Array.isArray(parsed.cards)
+    ? parsed.cards.filter(isEmailSignatureCardEntry).filter((entry) => known.has(entry.signatureId))
+    : [];
   const keptPictures = Array.isArray(parsed.keptPictures) ? parsed.keptPictures.filter(isEmailPictureId) : [];
-  return { templates, signatures, defaults, keptPictures };
+  return { templates, signatures, defaults, cards, keptPictures };
 }
 
-function libraryBytes(library: EmailTemplateLibrary): number {
-  const { templates, signatures, defaults } = library;
-  return Buffer.byteLength(JSON.stringify({ templates, signatures, defaults }));
+function libraryBytes(library: StoredLibrary): number {
+  const { templates, signatures, defaults, cards } = library;
+  return Buffer.byteLength(JSON.stringify({ templates, signatures, defaults, cards }));
 }
 
-function growsPastBudget(before: EmailTemplateLibrary, after: EmailTemplateLibrary): boolean {
+function growsPastBudget(before: StoredLibrary, after: StoredLibrary): boolean {
   const size = libraryBytes(after);
   return size > EMAIL_TEMPLATE_LIMITS.libraryBytes && size > libraryBytes(before);
 }
@@ -127,8 +136,16 @@ function templatePictureIds(templates: readonly EmailTemplate[]): string[] {
   return templates.flatMap((template) => [template.logo?.id, template.picture?.id].filter((id) => id !== undefined));
 }
 
+function cardPictureIds(cards: readonly EmailSignatureCardEntry[]): string[] {
+  return cards.flatMap((entry) => (entry.card.logo ? [entry.card.logo.id] : []));
+}
+
 function keptPictureIds(library: StoredLibrary): Set<string> {
-  return new Set([...library.keptPictures, ...templatePictureIds(library.templates)]);
+  return new Set([...library.keptPictures, ...templatePictureIds(library.templates), ...cardPictureIds(library.cards)]);
+}
+
+function withoutCard(cards: readonly EmailSignatureCardEntry[], signatureId: string): EmailSignatureCardEntry[] {
+  return cards.filter((entry) => entry.signatureId !== signatureId);
 }
 
 export class EmailTemplateStore {
@@ -138,7 +155,7 @@ export class EmailTemplateStore {
   constructor(options: { directory: string }) {
     this.#store = new PreferenceStore({
       path: join(options.directory, "email-templates.json"),
-      defaultValue: { templates: [], signatures: [], defaults: [], keptPictures: [] },
+      defaultValue: { templates: [], signatures: [], defaults: [], cards: [], keptPictures: [] },
       decode: decodeLibrary,
     });
     this.#pictures = join(options.directory, "email-template-pictures");
@@ -151,6 +168,14 @@ export class EmailTemplateStore {
   library(): EmailTemplateLibrary {
     const { templates, signatures, defaults } = this.#store.get();
     return { templates: [...templates], signatures: [...signatures], defaults: [...defaults] };
+  }
+
+  cards(): EmailSignatureCardEntry[] {
+    return [...this.#store.get().cards];
+  }
+
+  card(signatureId: string): EmailSignatureCard | null {
+    return this.#store.get().cards.find((entry) => entry.signatureId === signatureId)?.card ?? null;
   }
 
   save(input: EmailTemplateInput, now: number): Effect.Effect<EmailTemplate | null, EmailError> {
@@ -198,22 +223,56 @@ export class EmailTemplateStore {
       const saved: EmailSignature = { ...fields, id: id ?? randomUUID(), updatedAt: now };
       yield* this.#update((library) => ({
         ...library,
+        keptPictures: [...keptPictureIds(library)],
         signatures:
           id === null
             ? [...library.signatures, saved]
             : library.signatures.map((signature) => (signature.id === id ? saved : signature)),
+        cards: withoutCard(library.cards, saved.id),
       }));
+      yield* this.#dropUnusedPictures(now);
       return saved;
     });
   }
 
-  removeSignature(id: string): Effect.Effect<boolean, EmailError> {
-    if (!this.#store.get().signatures.some((signature) => signature.id === id)) return Effect.succeed(false);
-    return this.#update((library) => ({
-      ...library,
-      signatures: library.signatures.filter((signature) => signature.id !== id),
-      defaults: library.defaults.filter((entry) => entry.signatureId !== id),
-    })).pipe(Effect.as(true));
+  saveSignatureCard(input: EmailSignatureCardInput, now: number): Effect.Effect<EmailSignature | null, EmailError> {
+    return Effect.gen({ self: this }, function* () {
+      const { id, name, card } = input;
+      const current = this.#store.get().signatures;
+      if (id !== null && !current.some((signature) => signature.id === id)) return null;
+      if (id === null && current.length >= EMAIL_TEMPLATE_LIMITS.signatures) return yield* saveFailedError();
+      if (card.logo && !(yield* this.readPicture(card.logo.id))) return null;
+      const text = signatureCardText(card);
+      if (text.length > EMAIL_TEMPLATE_LIMITS.signature) return yield* saveFailedError();
+      const saved: EmailSignature = { id: id ?? randomUUID(), name, text, updatedAt: now };
+      const entry: EmailSignatureCardEntry = { signatureId: saved.id, card };
+      yield* this.#update((library) => ({
+        ...library,
+        keptPictures: [...keptPictureIds({ ...library, cards: [...library.cards, entry] })],
+        signatures:
+          id === null
+            ? [...library.signatures, saved]
+            : library.signatures.map((signature) => (signature.id === id ? saved : signature)),
+        cards: [...withoutCard(library.cards, saved.id), entry],
+      }));
+      yield* this.#dropUnusedPictures(now);
+      return saved;
+    });
+  }
+
+  removeSignature(id: string, now: number): Effect.Effect<boolean, EmailError> {
+    return Effect.gen({ self: this }, function* () {
+      if (!this.#store.get().signatures.some((signature) => signature.id === id)) return false;
+      yield* this.#update((library) => ({
+        ...library,
+        keptPictures: [...keptPictureIds(library)],
+        signatures: library.signatures.filter((signature) => signature.id !== id),
+        defaults: library.defaults.filter((entry) => entry.signatureId !== id),
+        cards: withoutCard(library.cards, id),
+      }));
+      yield* this.#dropUnusedPictures(now);
+      return true;
+    });
   }
 
   setDefaultSignature(input: EmailSignatureDefault): Effect.Effect<boolean, EmailError> {

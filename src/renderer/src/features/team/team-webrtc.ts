@@ -13,6 +13,10 @@ import { BROWSER_EGRESS_CHANNEL } from "@openbot/contracts/team-protocol/browser
 import { TEAM_PROTOCOL_V2_CHANNELS } from "@openbot/contracts/team-protocol/v2";
 import { sourceText } from "@openbot/i18n/source";
 import { iceCandidateRoute } from "@openbot/team-client/ice-diagnostics";
+import {
+  REMOTE_REQUEST_MAX_WAIT_MILLISECONDS,
+  TRANSPORT_PROGRESS_MIN_BYTES,
+} from "@openbot/team-client/remote-path-watch";
 import { encodeTeamWebRtcPayload, TeamWebRtcPayloadDecoder } from "./team-webrtc-framing";
 import { isPrivateNetworkCandidate, privateNetworkSdp } from "./team-webrtc-private-network";
 
@@ -112,6 +116,10 @@ interface PeerState {
   unconfirmedSessions: Map<string, number>;
   reconfirmClockStartedAt: number | null;
   reconfirmTimer: number | null;
+  rpcAwaiting: number;
+  rpcSentAt: number;
+  transportProgressTimer: number | null;
+  receivedOnPath: { connection: RTCPeerConnection; bytes: number } | null;
   closed: boolean;
 }
 
@@ -140,6 +148,10 @@ const dataChannelNames = ["rpc", "events", "files", "desktop"] as const;
 const DATA_CHANNEL_QUEUE_BYTES = 256 * 1024;
 const DATA_CHANNEL_LOW_BYTES = 64 * 1024;
 const EGRESS_QUEUE_BYTES = 4 * 1024 * 1024;
+const TRANSPORT_PROGRESS_INTERVAL_MS = 1_000;
+const CHANNEL_STALL_MS = 60_000;
+const CHANNEL_DRAIN_CHECK_MS = 1_000;
+const queuedBytes = new WeakMap<RTCDataChannel, number>();
 const maximumIceRestarts = 10;
 let mainPort: MessagePort;
 
@@ -209,6 +221,10 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
         unconfirmedSessions: new Map(),
         reconfirmClockStartedAt: null,
         reconfirmTimer: null,
+        rpcAwaiting: 0,
+        rpcSentAt: 0,
+        transportProgressTimer: null,
+        receivedOnPath: null,
         closed: false,
       };
       peers.set(state.id, state);
@@ -227,7 +243,14 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       const channel = command.channel ? state.channels[command.channel] : null;
       if (channel?.readyState !== "open" || command.data === undefined)
         throw new Error(sourceText("error.remote.channelNotOpen"));
-      await sendChannelPayload(state, channel, command.data);
+      if (command.channel !== "rpc") await sendChannelPayload(state, channel, command.data);
+      else {
+        awaitRpcAnswer(state);
+        await sendChannelPayload(state, channel, command.data).catch((error: unknown) => {
+          stopAwaitingRpcAnswer(state);
+          throw error;
+        });
+      }
     } else if (command.type === "open-egress") {
       const state = requirePeer(command.peerId);
       if (state.role !== "client" || !state.peerConnection || state.channels.rpc?.readyState !== "open")
@@ -246,8 +269,7 @@ async function handleCommand(command: BridgeCommand): Promise<void> {
       const sent = state.egressChain.then(async () => {
         await waitForWritableChannel(channel, EGRESS_QUEUE_BYTES);
         if (channel.readyState !== "open") throw new Error(sourceText("error.remote.channelNotOpen"));
-        if (isString(data)) channel.send(data);
-        else channel.send(data);
+        sendQueued(channel, data);
       });
       state.egressChain = sent.catch(() => undefined);
       await sent;
@@ -695,6 +717,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
   });
   state.peerConnection = connection;
   state.iceRestarts = 0;
+  state.rpcAwaiting = 0;
   connection.onicecandidate = (event) => {
     if (!event.candidate?.candidate || !state.connectionId) return;
     if (state.privateNetwork && !isPrivateNetworkCandidate(event.candidate.candidate)) return;
@@ -795,7 +818,9 @@ function bindDataChannel(
     if (state.channels[kind] !== channel) return;
     try {
       const data = decoder.push(event.data);
-      if (data !== undefined) post({ type: "data", peerId: state.id, channel: kind, data });
+      if (data === undefined) return;
+      if (kind === "rpc") stopAwaitingRpcAnswer(state);
+      post({ type: "data", peerId: state.id, channel: kind, data });
     } catch {
       failPeer(state);
       disconnectPeerConnection(state);
@@ -861,9 +886,19 @@ async function sendChannelPayload(
   const maximumMessageSize = state.peerConnection?.sctp?.maxMessageSize ?? Number.POSITIVE_INFINITY;
   for (const frame of encodeTeamWebRtcPayload(data, maximumMessageSize)) {
     await waitForWritableChannel(channel, DATA_CHANNEL_QUEUE_BYTES);
-    if (isString(frame)) channel.send(frame);
-    else channel.send(frame);
+    sendQueued(channel, frame);
   }
+}
+
+function sendQueued(channel: RTCDataChannel, data: string | ArrayBuffer): void {
+  const buffered = channel.bufferedAmount;
+  if (isString(data)) channel.send(data);
+  else channel.send(data);
+  queuedBytes.set(channel, (queuedBytes.get(channel) ?? 0) + channel.bufferedAmount - buffered);
+}
+
+function drainedBytes(channel: RTCDataChannel): number {
+  return (queuedBytes.get(channel) ?? 0) - channel.bufferedAmount;
 }
 
 async function waitForWritableChannel(channel: RTCDataChannel, queueBytes: number): Promise<void> {
@@ -872,18 +907,24 @@ async function waitForWritableChannel(channel: RTCDataChannel, queueBytes: numbe
 
 function waitForLowBuffer(channel: RTCDataChannel): Promise<void> {
   return new Promise((resolve, reject) => {
-    let settled = false;
-    const timer = window.setTimeout(() => {
-      if (settled) return;
-      settled = true;
+    let drained = drainedBytes(channel);
+    let drainedAt = performance.now();
+    const stop = () => {
+      clearInterval(timer);
       channel.removeEventListener("bufferedamountlow", onLow);
-      reject(new Error(sourceText("error.remote.channelBackpressure")));
-    }, 60_000);
+    };
+    const timer = window.setInterval(() => {
+      const nowDrained = drainedBytes(channel);
+      if (nowDrained > drained) {
+        drained = nowDrained;
+        drainedAt = performance.now();
+      } else if (performance.now() - drainedAt >= CHANNEL_STALL_MS) {
+        stop();
+        reject(new Error(sourceText("error.remote.channelBackpressure")));
+      }
+    }, CHANNEL_DRAIN_CHECK_MS);
     const onLow = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      channel.removeEventListener("bufferedamountlow", onLow);
+      stop();
       resolve();
     };
     channel.addEventListener("bufferedamountlow", onLow);
@@ -993,16 +1034,63 @@ async function reportSelectedPath(state: PeerState, connection: RTCPeerConnectio
   post({ type: "ice-path", peerId: state.id, side: state.role, ...(await selectedPath(connection)) });
 }
 
-async function selectedPath(connection: RTCPeerConnection): Promise<{ path: "relay" | "p2p"; route: string }> {
-  const stats = await connection.getStats();
+function awaitRpcAnswer(state: PeerState): void {
+  if (state.role !== "client") return;
+  state.rpcAwaiting += 1;
+  state.rpcSentAt = performance.now();
+  if (state.transportProgressTimer === null) scheduleTransportProgress(state);
+}
+
+function stopAwaitingRpcAnswer(state: PeerState): void {
+  if (state.role === "client") state.rpcAwaiting = Math.max(0, state.rpcAwaiting - 1);
+}
+
+function scheduleTransportProgress(state: PeerState): void {
+  state.transportProgressTimer = window.setTimeout(() => {
+    void sampleTransportProgress(state);
+  }, TRANSPORT_PROGRESS_INTERVAL_MS);
+}
+
+async function sampleTransportProgress(state: PeerState): Promise<void> {
+  const connection = state.peerConnection;
+  if (
+    state.closed ||
+    !connection ||
+    state.rpcAwaiting === 0 ||
+    performance.now() - state.rpcSentAt > REMOTE_REQUEST_MAX_WAIT_MILLISECONDS
+  ) {
+    state.rpcAwaiting = 0;
+    state.transportProgressTimer = null;
+    state.receivedOnPath = null;
+    return;
+  }
+  const bytes = await connection.getStats().then(
+    (stats) => Number(selectedCandidatePair(stats)?.bytesReceived) || null,
+    () => null,
+  );
+  if (state.closed) return;
+  const before = state.receivedOnPath;
+  if (bytes !== null && before?.connection === connection && bytes - before.bytes >= TRANSPORT_PROGRESS_MIN_BYTES)
+    post({ type: "transport-progress", peerId: state.id });
+  state.receivedOnPath = bytes === null ? null : { connection, bytes };
+  scheduleTransportProgress(state);
+}
+
+function selectedCandidatePair(stats: RTCStatsReport) {
   const transport = [...stats.values()].find((report) => report.type === "transport" && report.selectedCandidatePairId);
   const selectedPair = transport ? stats.get(transport.selectedCandidatePairId) : null;
-  const pair =
+  return (
     selectedPair ??
     [...stats.values()].find(
       (report) => report.type === "candidate-pair" && report.state === "succeeded" && report.nominated,
     ) ??
-    [...stats.values()].find((report) => report.type === "candidate-pair" && report.state === "succeeded");
+    [...stats.values()].find((report) => report.type === "candidate-pair" && report.state === "succeeded")
+  );
+}
+
+async function selectedPath(connection: RTCPeerConnection): Promise<{ path: "relay" | "p2p"; route: string }> {
+  const stats = await connection.getStats();
+  const pair = selectedCandidatePair(stats);
   const local = pair ? stats.get(pair.localCandidateId) : null;
   const remote = pair ? stats.get(pair.remoteCandidateId) : null;
   return {
@@ -1201,6 +1289,7 @@ function disconnect(peerId: string): void {
   }
   if (state.reconfirmTimer !== null) clearTimeout(state.reconfirmTimer);
   if (state.reconnectTimer !== null) clearTimeout(state.reconnectTimer);
+  if (state.transportProgressTimer !== null) clearTimeout(state.transportProgressTimer);
   if (state.turnRefreshTimer !== null) clearTimeout(state.turnRefreshTimer);
   clearHostWait(state);
   clearSignalLiveness(state);

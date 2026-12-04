@@ -49,7 +49,11 @@ import {
   ComposerUsageLimitNotice,
 } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
-import { ComposerSendControl, type ComposerSendVoice } from "@openbot/ui/features/conversation/ComposerSendControl";
+import {
+  ComposerSendControl,
+  type ComposerSendVoice,
+  ComposerVoiceCallButton,
+} from "@openbot/ui/features/conversation/ComposerSendControl";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import {
   ComposerCompactionNotice,
@@ -161,7 +165,6 @@ export function ConversationComposer() {
     voiceConversationAvailable,
     voiceConversationOpen,
     toggleVoiceConversation,
-    sendStarting,
     channel,
     providerSilentMinutes,
     providerOffline,
@@ -196,14 +199,12 @@ export function ConversationComposer() {
   };
   const openVoiceConversation = () =>
     voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
-  const sendVoice = (): ComposerSendVoice | undefined => {
-    if (!(props.agent || channel) || !voiceConversationAvailable()) return undefined;
-    if (composerHasContent() || editingDeliveryId() || sharedVoicePhase() !== "idle") return undefined;
-    if (attachmentBusy() || uploadFailed() || submitting() || !agentReady() || providerUpdateRequired())
-      return undefined;
-    if (voiceConversationOpen()) return "end";
-    return sendStarting() ? undefined : "start";
+  const callVoice = (): ComposerSendVoice | undefined => {
+    if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
+    return voiceConversationOpen() ? "end" : "start";
   };
+  const callBlocked = () =>
+    callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");
   const savePending = () => Boolean(editingDeliveryId() && editingPendingSave());
   const uploadFiles = createMemo(() =>
     currentUploads().flatMap((upload) =>
@@ -283,13 +284,15 @@ export function ConversationComposer() {
     );
     return keyError ? props.onManageProviders : undefined;
   };
+  const errorBannerHasAction = () =>
+    Boolean(updateOpenCodeKey() || currentChatErrorLink() || currentChatErrorDetails());
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
       if (message?.author === "you") return false;
       const marker = message?.actionMarker;
       if (
-        (marker?.kind === "sign-in-failure" || marker?.kind === "no-answer") &&
+        (marker?.kind === "sign-in-failure" || (marker?.kind === "no-answer" && !errorBannerHasAction())) &&
         readableAgentError(marker.text) === error
       )
         return true;
@@ -514,8 +517,6 @@ export function ConversationComposer() {
           voicePhase() !== "recording",
       )}
       onStop={props.onStop}
-      voice={sendVoice()}
-      onVoice={toggleVoiceConversation}
       label={sendLabel()}
       keyShortcuts={sendKeyShortcuts()}
       title={sendTitle()}
@@ -985,6 +986,16 @@ export function ConversationComposer() {
                   <Button variant="ghost" type="button" onClick={() => void cancelImportFiles()}>
                     {t("composer.upload.cancel")}
                   </Button>
+                )}
+              </Show>
+              <Show when={callVoice()}>
+                {(voice) => (
+                  <ComposerVoiceCallButton
+                    voice={voice()}
+                    class={voice() === "end" ? "voice-button voice-button-active" : "dictation-button"}
+                    disabled={callBlocked()}
+                    onVoice={toggleVoiceConversation}
+                  />
                 )}
               </Show>
               <Show when={voiceAvailable()} fallback={<SendControl />}>

@@ -87,7 +87,7 @@
   }
 
   .image-generation-stage {
-    width: 100%;
+    width: var(--image-generation-width, 100%);
   }
 }
 

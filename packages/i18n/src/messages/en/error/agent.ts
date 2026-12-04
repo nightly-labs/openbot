@@ -54,6 +54,10 @@ export const messages = defineMessages("error.agent", {
   "error.agent.modelUnavailable": "The selected agent model is unavailable.",
   "error.agent.modelProviderNotConnected":
     'The selected agent model "{model}" is unavailable: {provider} is not connected.',
+  "error.agent.modelProviderFailed":
+    'The selected agent model "{model}" is unavailable. {provider} has an error: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'The selected agent model "{model}" is unavailable. Check {provider} in Server settings > Providers, then try again. Last error: {detail}',
   "error.agent.modelProviderSignInRequired":
     'The selected agent model "{model}" is unavailable: {provider} needs sign-in. Sign in to {provider}, then try again.',
   "error.agent.modelProviderNotInstalled":
@@ -71,6 +75,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
   "error.agent.providerNotListed":
     "No {provider} model is available now. Call list_models to see the available models.",
+  "error.agent.providerNotReady": "{provider} cannot run now: {reason} The user fixes it in {settings}.",
+  "error.agent.providerOff": "{provider} is turned off. The user turns it on in {settings}.",
   "error.agent.creatorModelNotListed":
     'Your model "{model}" is not in the model list now, so the new agent cannot start on it. Try again in a few seconds, or set provider and model to a model that list_models shows.',
   "error.agent.reasoningEffortUnsupported":
@@ -163,6 +169,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.backupModelsLocalOnly": "Backup models can only be set on the computer that runs the agent.",
   "error.agent.backupModelsAtLimit":
     "No backup model can take over now: each one reached its usage limit or failed a short time ago. Models of one account can share one limit. To continue now, add a backup model from another provider or another account, or wait for the reset.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "No backup model can take over now: on Windows and Linux, the backup models of this agent do not work with Workspace only. To continue now, change Permissions to Full access in the agent settings, add a backup model from Claude or ChatGPT, or wait for the reset.",
   "error.agent.taskLimitLocalOnly": "The task limit can only be set on the computer that runs the agent.",
   "error.agent.localScriptsOff": "This agent does not allow local scripts.",
   "error.agent.localScriptsRateLimited":

@@ -98,7 +98,42 @@ if (window.__openbotRemote) return;
 const KEYS = ${JSON.stringify(usKeyboard())};
 const KEY_ONLY = [" ", "\\n", "\\t"];
 const STATS_PATH = ${JSON.stringify(VIEWER_STATS_FILE)};
+const NETWORK_PATH = ${JSON.stringify(VIEWER_NETWORK_FILE)};
+const STUCK_CHECKING_MS = ${VIEWER_STUCK_CHECKING_MS};
 let statsTimer = null;
+const networkPage = Date.now();
+let networkSeq = 0;
+let peerCount = 0;
+const reportNetwork = (peer, state) => {
+  networkSeq += 1;
+  try {
+    fetch(NETWORK_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: networkPage, peer, seq: networkSeq, state }) }).catch(() => undefined);
+  } catch {}
+};
+if (window.RTCPeerConnection) {
+  const NativePeer = window.RTCPeerConnection;
+  window.RTCPeerConnection = class extends NativePeer {
+    constructor(...args) {
+      super(...args);
+      const peer = ++peerCount;
+      let stuck = null;
+      const settle = () => { clearTimeout(stuck); stuck = null; };
+      this.addEventListener("iceconnectionstatechange", () => {
+        const state = this.iceConnectionState;
+        if (state === "checking") {
+          reportNetwork(peer, "checking");
+          if (!stuck) stuck = setTimeout(() => { stuck = null; reportNetwork(peer, "failed"); }, STUCK_CHECKING_MS);
+        } else if (state === "connected" || state === "completed") {
+          settle();
+          reportNetwork(peer, "connected");
+        } else if (state === "failed") {
+          settle();
+          reportNetwork(peer, "failed");
+        }
+      });
+    }
+  };
+}
 const FLAGS = { ShiftLeft: "shiftKey", ControlLeft: "ctrlKey", AltLeft: "altKey", MetaLeft: "metaKey" };
 const held = new Set();
 const flags = (extra) => { const value = {}; for (const code of held) value[FLAGS[code]] = true; if (extra) value.shiftKey = true; return value; };
@@ -266,6 +301,8 @@ true;`;
 }
 
 export const VIEWER_STATS_FILE = "openbot-phone-stats";
+export const VIEWER_NETWORK_FILE = "openbot-phone-network";
+const VIEWER_STUCK_CHECKING_MS = 12_000;
 
 export function viewerCall(
   method: "key" | "modifier" | "type" | "touchMode" | "fit" | "stats",

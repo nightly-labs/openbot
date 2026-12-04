@@ -49,6 +49,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "ตั้งค่าเอเจนต์ไม่สำเร็จ และนำเอเจนต์ที่ไม่สมบูรณ์ออกไม่ได้",
   "error.agent.modelUnavailable": "โมเดลของเอเจนต์ที่เลือกใช้ไม่ได้",
   "error.agent.modelProviderNotConnected": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้เชื่อมต่อ",
+  "error.agent.modelProviderFailed": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ {provider} มีข้อผิดพลาด: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ ตรวจสอบ {provider} ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ แล้วลองอีกครั้ง ข้อผิดพลาดล่าสุด: {detail}",
   "error.agent.modelProviderSignInRequired":
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ {provider} แล้วลองอีกครั้ง",
   "error.agent.modelProviderNotInstalled": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ยังไม่ได้ติดตั้ง",
@@ -62,6 +65,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
+  "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
+  "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",
   "error.agent.creatorModelNotListed":
     "โมเดล “{model}” ของคุณไม่อยู่ในรายการโมเดลตอนนี้ เอเจนต์ใหม่จึงเริ่มด้วยโมเดลนี้ไม่ได้ ลองอีกครั้งในอีกไม่กี่วินาที หรือตั้ง provider และ model เป็นโมเดลที่ list_models แสดง",
   "error.agent.reasoningEffortUnsupported": "โมเดล “{model}” ไม่รองรับระดับการใช้เหตุผล “{effort}” ระดับที่รองรับ: {efforts}",
@@ -142,6 +147,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "ตั้งค่าโมเดลสำรองได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.backupModelsAtLimit":
     "ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะแต่ละโมเดลถึงขีดจำกัดการใช้งานหรือเพิ่งล้มเหลวไปไม่นาน โมเดลในบัญชีเดียวกันอาจใช้ขีดจำกัดร่วมกัน หากต้องการทำงานต่อตอนนี้ ให้เพิ่มโมเดลสำรองจากผู้ให้บริการอื่นหรือบัญชีอื่น หรือรอให้ขีดจำกัดรีเซ็ต",
+  "error.agent.backupModelsWorkspaceOnly":
+    'ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะบน Windows และ Linux โมเดลสำรองของเอเจนต์นี้ใช้กับ "เฉพาะเวิร์กสเปซ" ไม่ได้ หากต้องการทำงานต่อตอนนี้ ให้เปลี่ยนสิทธิ์เป็น "เข้าถึงเต็มรูปแบบ" ในการตั้งค่าเอเจนต์ เพิ่มโมเดลสำรองจาก Claude หรือ ChatGPT หรือรอให้ขีดจำกัดรีเซ็ต',
   "error.agent.taskLimitLocalOnly": "ตั้งค่าขีดจำกัดงานได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.localScriptsOff": "เอเจนต์นี้ไม่อนุญาตสคริปต์ในเครื่อง",
   "error.agent.localScriptsRateLimited":

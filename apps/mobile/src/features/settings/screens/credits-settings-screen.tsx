@@ -1,8 +1,6 @@
 import { CREDIT_PACK_INDEXES, type CreditsState, creditStopAt, creditStopPrice } from "@openbot/contracts/credits";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Typography } from "heroui-native";
-import { useThemeColor } from "heroui-native/hooks";
-import type { LucideIcon } from "lucide-react-native";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import History from "lucide-react-native/icons/history";
 import Hourglass from "lucide-react-native/icons/hourglass";
@@ -13,7 +11,9 @@ import { useCSSVariable } from "uniwind";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { CreditCountUp } from "@/features/settings/components/credit-count-up";
 import { CreditExpiringText } from "@/features/settings/components/credit-expiring-text";
+import { CreditRowIcon } from "@/features/settings/components/credit-row-icon";
 import { CreditStar } from "@/features/settings/components/credit-star";
+import { CreditUseSwitches } from "@/features/settings/components/credit-use-switches";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { type CreditMoveHighlight, useCreditMoveHighlight } from "@/features/settings/model/credit-move-highlight";
 import { formatMinorMoney } from "@/features/settings/model/credit-pack-look";
@@ -85,6 +85,7 @@ export function CreditsSettingsScreen() {
   return (
     <SettingsContent>
       <BalanceHero state={state} highlight={highlight} onHighlightDone={clearHighlight} />
+      <CreditUseSwitches />
       <CreditActions state={state} />
     </SettingsContent>
   );
@@ -134,15 +135,6 @@ function BalanceHero({ state, highlight, onHighlightDone }: { state: CreditsStat
   );
 }
 
-function ActionIcon({ icon: Icon }: { icon: LucideIcon }) {
-  const [foreground] = useThemeColor(["foreground"]);
-  return (
-    <View className="mr-1">
-      <Icon color={foreground} size={22} />
-    </View>
-  );
-}
-
 function CreditActions({ state }: { state: CreditsState }) {
   const { t, format } = useText();
   const currency = localCurrency(state.currencies, state.currency);
@@ -155,7 +147,7 @@ function CreditActions({ state }: { state: CreditsState }) {
     <SettingsSection footer={t("mobile.settings.credits.footer")}>
       {billing ? (
         <SettingsRow
-          leading={<ActionIcon icon={Sparkles} />}
+          leading={<CreditRowIcon icon={Sparkles} />}
           supportingText={t("mobile.settings.credits.packsHint", {
             price: formatMinorMoney(format, creditStopPrice(first, currency), currency),
             percent: format.number(best / 100, { style: "percent" }),
@@ -167,7 +159,7 @@ function CreditActions({ state }: { state: CreditsState }) {
       ) : null}
       {owned.length > 0 ? (
         <SettingsRow
-          leading={<ActionIcon icon={ArrowLeftRight} />}
+          leading={<CreditRowIcon icon={ArrowLeftRight} />}
           supportingText={t("mobile.settings.credits.moveHint")}
           onPress={() =>
             router.push(
@@ -181,7 +173,7 @@ function CreditActions({ state }: { state: CreditsState }) {
         </SettingsRow>
       ) : null}
       <SettingsRow
-        leading={<ActionIcon icon={History} />}
+        leading={<CreditRowIcon icon={History} />}
         supportingText={t("mobile.settings.credits.historyHint")}
         onPress={() => router.push("/settings/credits-activity")}
       >

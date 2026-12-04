@@ -183,7 +183,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.draftAttachmentLimit": "Keep at most {limit} draft attachments.",
   "error.backend.recipientRequired": "At least one recipient is required.",
   "error.backend.recipientLimit": "A message can have at most {limit} recipients.",
-  "error.backend.attachmentDraftGone": "Attachment draft no longer exists: {id}",
+  "error.backend.attachmentDraftGone": "An attached file is no longer available. Remove it and attach it again.",
   "error.backend.attachmentInQueueEdit": "An attachment belongs to a queue edit.",
   "error.backend.messageEmpty": "Message cannot be empty.",
   "error.backend.attachLimit": "Attach at most {limit} files.",
@@ -331,6 +331,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerFailedToStart": "The server did not start: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot could not start the MCP server {name}, because its program is not installed on the computer that runs OpenBot. Install the app that gives {name} on that computer, or turn {name} off in Marketplace, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} cannot use the MCP server {name}, because its tool {tool} has an input format that {provider} does not support. {provider} agents work without {name}. Agents with other providers can still use it.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopped waiting before the server started, so its agents do not get the tools of this server.",
   "error.backend.mcpServerStoppedDuringCall": "The MCP server stopped before it answered this call.",
@@ -405,6 +407,12 @@ export const messages = defineMessages("error.backend", {
   "error.backend.libraryFolderGone": "The folder does not exist or is already deleted.",
   "error.backend.libraryFolderOtherAgent": "A file can go only into a folder of its agent.",
   "error.backend.libraryFolderMoveInvalid": "This folder cannot go there.",
+  "error.backend.dashboardCardLimit": "The Dashboard can hold only {limit} cards.",
+  "error.backend.dashboardCardGone": "The card does not exist or is already removed.",
+  "error.backend.dashboardCardSize": "The card cannot have this size.",
+  "error.backend.dashboardChart": "The chart on the card is not valid.",
+  "error.backend.dashboardContent": "The card title or content is empty or too long.",
+  "error.backend.dashboardRefresh": "The automatic update needs a command and an interval from 10 seconds to 1 day.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",
@@ -414,6 +422,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.readBoundaryUnavailable": "The read boundary is no longer available.",
   "error.backend.sharedFileOutside": "Shared file must be inside the shared directory.",
   "error.backend.sharedPathIsFolder": "Shared path is a folder, not a file.",
+  "error.backend.pathIsFolder":
+    "This link points to a folder, not a file. Ask the agent for a link to a file in the folder.",
   "error.backend.sharedPathNotFile": "Shared path is not a file.",
   "error.backend.workspaceFileOutside": "Workspace file must be inside the agent workspace.",
   "error.backend.workspacePathNotFile": "Workspace path is not a file.",
@@ -512,6 +522,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerHttpCredentials": "The server answered {status}. Check the API key or other credentials.",
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
+  "error.backend.mcpServerTemporaryFailure": "{host} has a problem now. Try again in a few minutes.",
   "error.backend.mcpServerBearerKey":
     "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
   "error.backend.mcpSignInAppUrl": "The sign-in app needs a valid server URL.",

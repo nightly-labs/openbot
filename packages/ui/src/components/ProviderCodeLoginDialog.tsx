@@ -152,7 +152,9 @@ export function ProviderCodeLoginDialog(props: ProviderCodeLoginDialogProps) {
                           class="provider-code-login-url"
                           type="button"
                           variant="link"
-                          onClick={() => props.onOpenVerificationUrl(code().verificationUrl)}
+                          onClick={() =>
+                            props.onOpenVerificationUrl(code().verificationUrlComplete ?? code().verificationUrl)
+                          }
                         >
                           {code().verificationUrl}
                           <ExternalLink aria-hidden="true" />

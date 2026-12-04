@@ -201,7 +201,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantén un máximo de {limit} archivos adjuntos en borrador.",
   "error.backend.recipientRequired": "Se requiere al menos un destinatario.",
   "error.backend.recipientLimit": "Un mensaje puede tener un máximo de {limit} destinatarios.",
-  "error.backend.attachmentDraftGone": "El borrador del archivo adjunto ya no existe: {id}",
+  "error.backend.attachmentDraftGone": "Un archivo adjunto ya no está disponible. Quítalo y vuelve a adjuntarlo.",
   "error.backend.attachmentInQueueEdit": "Un archivo adjunto pertenece a una edición de la cola.",
   "error.backend.messageEmpty": "El mensaje no puede estar vacío.",
   "error.backend.attachLimit": "Adjunta un máximo de {limit} archivos.",
@@ -355,6 +355,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "El servidor no se inició: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot no pudo iniciar el servidor MCP {name}, porque su programa no está instalado en el equipo que ejecuta OpenBot. Instala la aplicación que ofrece {name} en ese equipo, o desactiva {name} en Marketplace, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} no puede usar el servidor MCP {name}, porque su herramienta {tool} tiene un formato de entrada que {provider} no admite. Los agentes de {provider} funcionan sin {name}. Los agentes con otros proveedores aún pueden usarlo.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} dejó de esperar antes de que el servidor se iniciara, así que sus agentes no reciben las herramientas de este servidor.",
   "error.backend.mcpServerStoppedDuringCall": "El servidor MCP se detuvo antes de responder a esta llamada.",
@@ -416,6 +418,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "La carpeta no existe o ya se eliminó.",
   "error.backend.libraryFolderOtherAgent": "Un archivo solo puede ir a una carpeta de su agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta carpeta no se puede mover ahí.",
+  "error.backend.dashboardCardLimit": "El Panel solo puede tener {limit} tarjetas.",
+  "error.backend.dashboardCardGone": "La tarjeta no existe o ya se quitó.",
+  "error.backend.dashboardCardSize": "La tarjeta no puede tener este tamaño.",
+  "error.backend.dashboardChart": "El gráfico de la tarjeta no es válido.",
+  "error.backend.dashboardContent": "El título o el contenido de la tarjeta está vacío o es demasiado largo.",
+  "error.backend.dashboardRefresh":
+    "La actualización automática necesita un comando y un intervalo de 10 segundos a 1 día.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",
@@ -425,6 +434,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "El punto de lectura ya no está disponible.",
   "error.backend.sharedFileOutside": "El archivo compartido debe estar dentro del directorio compartido.",
   "error.backend.sharedPathIsFolder": "La ruta compartida es una carpeta, no un archivo.",
+  "error.backend.pathIsFolder":
+    "Este enlace apunta a una carpeta, no a un archivo. Pide al agente un enlace a un archivo de la carpeta.",
   "error.backend.sharedPathNotFile": "La ruta compartida no es un archivo.",
   "error.backend.workspaceFileOutside":
     "El archivo del espacio de trabajo debe estar dentro del espacio de trabajo del agente.",
@@ -517,6 +528,7 @@ export const messages = {
     "El servidor respondió {status}. Comprueba la clave de API u otras credenciales.",
   "error.backend.mcpServerHttpUrl":
     "El servidor respondió {status}. Comprueba la URL. El enlace puede ser incorrecto, haber caducado o haberse eliminado.",
+  "error.backend.mcpServerTemporaryFailure": "{host} tiene un problema ahora. Vuelve a intentarlo en unos minutos.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa una clave de API, no un inicio de sesión. En los encabezados, pon Authorization como clave y, como valor, Bearer, un espacio y tu clave de API.",
   "error.backend.mcpSignInAppUrl": "La app de inicio de sesión necesita una URL de servidor válida.",

@@ -56,6 +56,10 @@ export const messages = {
   "error.agent.modelUnavailable": "El modelo de agente seleccionado no está disponible.",
   "error.agent.modelProviderNotConnected":
     "El modelo de agente seleccionado «{model}» no está disponible: {provider} no está conectado.",
+  "error.agent.modelProviderFailed":
+    "El modelo de agente seleccionado «{model}» no está disponible. {provider} tiene un error: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "El modelo de agente seleccionado «{model}» no está disponible. Revisa {provider} en Ajustes del servidor > Proveedores y vuelve a intentarlo. Último error: {detail}",
   "error.agent.modelProviderSignInRequired":
     "El modelo de agente seleccionado «{model}» no está disponible: {provider} necesita que inicies sesión. Inicia sesión en {provider} y vuelve a intentarlo.",
   "error.agent.modelProviderNotInstalled":
@@ -74,6 +78,9 @@ export const messages = {
   "error.agent.modelNotListed": "El modelo «{model}» no está disponible. Modelos disponibles: {models}.",
   "error.agent.providerNotListed":
     "No hay ningún modelo de {provider} disponible ahora. Llama a list_models para ver los modelos disponibles.",
+  "error.agent.providerNotReady":
+    "{provider} no puede funcionar ahora: {reason} El usuario lo soluciona en {settings}.",
+  "error.agent.providerOff": "{provider} está desactivado. El usuario lo activa en {settings}.",
   "error.agent.creatorModelNotListed":
     "Tu modelo «{model}» no está ahora en la lista de modelos, así que el nuevo agente no puede empezar con él. Inténtalo de nuevo en unos segundos, o indica en provider y model un modelo que muestre list_models.",
   "error.agent.reasoningEffortUnsupported":
@@ -176,6 +183,8 @@ export const messages = {
     "Los modelos de respaldo solo se pueden configurar en el equipo que ejecuta el agente.",
   "error.agent.backupModelsAtLimit":
     "Ningún modelo de respaldo puede tomar el relevo ahora: cada uno llegó a su límite de uso o falló hace poco. Los modelos de una cuenta pueden compartir un límite. Para continuar ahora, añade un modelo de respaldo de otro proveedor o de otra cuenta, o espera al reinicio.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Ningún modelo de respaldo puede tomar el relevo: en Windows y Linux, los respaldos de este agente no funcionan con Solo espacio de trabajo. Cambia Acceso a Acceso completo en los ajustes del agente, añade un respaldo de Claude o ChatGPT, o espera al reinicio.",
   "error.agent.taskLimitLocalOnly": "El límite de tareas solo se puede configurar en el equipo que ejecuta el agente.",
   "error.agent.localScriptsOff": "Este agente no permite scripts locales.",
   "error.agent.localScriptsRateLimited":
