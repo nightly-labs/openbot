@@ -1255,6 +1255,7 @@ export class TeamWebRtcHostPeer {
       );
     });
     socket.once("error", (error) => {
+      if (this.#desktopSockets.get(streamId) !== socket) return;
       logger.warn("A remote client stream on this host failed.", toLogValue(error));
       this.#sendRecoverable(
         peerId,
