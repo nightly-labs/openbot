@@ -15,7 +15,7 @@ interface SampleSpec {
   width: number;
   height: number;
   frames: number;
-  truncate: boolean;
+  damage: "none" | "truncated" | "trailing" | "frame";
 }
 
 interface SampleResult {
@@ -33,10 +33,12 @@ const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build", "avatar-animated-webp");
 const ORIGIN = "https://avatar-animated-webp.test";
 const SAMPLES: SampleSpec[] = [
-  { name: "optimized-square", width: 360, height: 360, frames: 40, truncate: false },
-  { name: "optimized-wide", width: 480, height: 270, frames: 40, truncate: false },
-  { name: "optimized-large-square", width: 640, height: 640, frames: 6, truncate: false },
-  { name: "truncated-square", width: 360, height: 360, frames: 40, truncate: true },
+  { name: "optimized-square", width: 360, height: 360, frames: 40, damage: "none" },
+  { name: "optimized-wide", width: 480, height: 270, frames: 40, damage: "none" },
+  { name: "optimized-large-square", width: 640, height: 640, frames: 6, damage: "none" },
+  { name: "truncated-square", width: 360, height: 360, frames: 40, damage: "truncated" },
+  { name: "trailing-bytes-square", width: 360, height: 360, frames: 40, damage: "trailing" },
+  { name: "damaged-frame-square", width: 360, height: 360, frames: 40, damage: "frame" },
 ];
 
 async function bundle(): Promise<string> {
@@ -142,7 +144,21 @@ async function runSample(browser: Browser, script: string, spec: SampleSpec): Pr
       const complete = new Uint8Array(
         await new Blob(["RIFF", Uint8Array.from(littleEndian(body.size + 4, 4)), "WEBP", body]).arrayBuffer(),
       );
-      const source = sample.truncate ? complete.slice(0, complete.byteLength - 1024) : complete;
+      const damageFrame = (bytes: Uint8Array) => {
+        const damaged = bytes.slice();
+        const header = new TextDecoder("latin1").decode(damaged);
+        const frameStart = header.lastIndexOf("VP8 ") + 8;
+        damaged.fill(0, frameStart, frameStart + 10);
+        return damaged;
+      };
+      const source =
+        sample.damage === "truncated"
+          ? complete.slice(0, complete.byteLength - 1024)
+          : sample.damage === "trailing"
+            ? Uint8Array.from([...complete, ...new Uint8Array(1024)])
+            : sample.damage === "frame"
+              ? damageFrame(complete)
+              : complete;
       const file = new File([source], `${sample.name}.webp`, { type: "image/webp" });
       try {
         const stored = await window.avatarImage.normalizeAvatarFile(file);
@@ -194,7 +210,13 @@ async function main(): Promise<void> {
   assert.equal(square?.outcome, "kept", "A square animated WebP within the limits must be stored as it is.");
   assert.equal(square?.storedMimeType, "image/webp");
   assert.ok((square?.sourceBytes ?? 0) <= 512 * 1024, "The square sample must be within 512 KB.");
-  for (const name of ["optimized-wide", "optimized-large-square", "truncated-square"]) {
+  for (const name of [
+    "optimized-wide",
+    "optimized-large-square",
+    "truncated-square",
+    "trailing-bytes-square",
+    "damaged-frame-square",
+  ]) {
     assert.notEqual(byName.get(name)?.outcome, "kept", `${name} must not skip the normal processing.`);
   }
   process.stdout.write(`${JSON.stringify(results, null, 2)}\nReport: ${reportPath}\n`);
