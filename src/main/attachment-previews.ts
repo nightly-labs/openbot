@@ -2,7 +2,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { imageSizeFromBytes } from "@openbot/contracts/image-size";
-import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import {
+  ATTACHMENT_PREVIEW_EDGE,
+  ATTACHMENT_PREVIEW_SOURCE_BYTES,
+  ATTACHMENT_PREVIEW_SOURCE_PIXELS,
+} from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import { type NativeImage, nativeImage } from "electron";
@@ -13,8 +17,6 @@ const PREVIEW_FORMAT = `v1-${ATTACHMENT_PREVIEW_EDGE}`;
 const PREVIEW_CACHE_BYTES = 512 * 1024 * 1024;
 const PREVIEW_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_EVERY = 64;
-const PREVIEW_SOURCE_BYTES = 40 * 1024 * 1024;
-const PREVIEW_SOURCE_PIXELS = 40_000_000;
 const SMALL_FILE_BYTES = 256 * 1024;
 const JPEG_QUALITY = 82;
 const KNOWN_ENTRIES = 4096;
@@ -40,7 +42,7 @@ interface DecodedPicture {
   source: NativeImage;
 }
 
-function decodedPicture(bytes: Uint8Array, maxPixels = PREVIEW_SOURCE_PIXELS): DecodedPicture | null {
+function decodedPicture(bytes: Uint8Array, maxPixels = ATTACHMENT_PREVIEW_SOURCE_PIXELS): DecodedPicture | null {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jpeg = file[0] === 0xff && file[1] === 0xd8;
   const png = file.length >= 24 && file.subarray(0, 8).equals(PNG_SIGNATURE);
@@ -204,7 +206,7 @@ export class AttachmentPreviews {
     if (found[copies.length]) return "source" as const;
     const bytes = yield* Effect.tryPromise(async () => {
       const metadata = await stat(source.path);
-      return metadata.size > PREVIEW_SOURCE_BYTES ? null : readFile(source.path);
+      return metadata.size > ATTACHMENT_PREVIEW_SOURCE_BYTES ? null : readFile(source.path);
     });
     const encoded = bytes ? yield* Effect.try(() => previewImage(bytes, ATTACHMENT_PREVIEW_EDGE)) : null;
     yield* Effect.tryPromise(() => mkdir(this.#root, { recursive: true }));
