@@ -65,6 +65,7 @@ import { AGENT_THREAD_BRANCHES_CAPABILITY } from "@openbot/contracts/team-protoc
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_QUEUE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
+import { AGENT_THREAD_READS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-events-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
@@ -252,11 +253,14 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_SYNC_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
@@ -515,6 +519,7 @@ import { routeAgentUsageLimit } from "./team-api/route-agent-usage-limit";
 import { agentVoicesOf, routeAgentVoices, visibleAgentVoices } from "./team-api/route-agent-voices";
 import { routeAgentWaits } from "./team-api/route-agent-waits";
 import { routeAgents } from "./team-api/route-agents";
+import { routeAttentionQueue } from "./team-api/route-attention-queue";
 import { routeBackgroundProcesses } from "./team-api/route-background-processes";
 import { routeBitwardenConnector } from "./team-api/route-bitwarden-connector";
 import { hiddenTabTest, routeBrowser, visibleControlState } from "./team-api/route-browser";
@@ -537,6 +542,7 @@ import { routeConversationFiles } from "./team-api/route-conversation-files";
 import { routeConversationUnreadFrom } from "./team-api/route-conversation-unread-from";
 import { routeCrm } from "./team-api/route-crm";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
+import { dashboardAgentShown, routeDashboard } from "./team-api/route-dashboard";
 import { routeDirect } from "./team-api/route-direct";
 import { routeDiscordAccess } from "./team-api/route-discord-access";
 import { routeEmail } from "./team-api/route-email";
@@ -1616,6 +1622,15 @@ export class TeamApiServer {
       )
         return;
       if (
+        (await routeDashboard(
+          context,
+          this.#options.dashboard,
+          hidden,
+          () => new Set(this.#options.agents.listAgents().map((agent) => agent.id)),
+        )) === "handled"
+      )
+        return;
+      if (
         (await routeAgentNotificationLevels(
           context,
           this.#options.agentNotificationLevels,
@@ -1710,6 +1725,7 @@ export class TeamApiServer {
       )
         return;
       if ((await routePendingPrompts(context, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeAttentionQueue(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routePhoneFeedback(context, this.#options.agents)) === "handled") return;
       if ((await routeMessagePins(context, this.#options.agents, this.#options.agentTasks, hidden)) === "handled")
         return;
@@ -1881,6 +1897,7 @@ export class TeamApiServer {
       skills: this.#options.skills,
       sidebarLayout: this.#options.sidebarLayout,
       libraryFolders: this.#options.libraryFolders,
+      dashboard: this.#options.dashboard,
       duplicateAgent: (agentId, operationId) => this.#duplicateAgent(agentId, operationId),
       ...(this.#options.admin?.modelVisibility ? { visibleModels: this.#options.admin.modelVisibility } : {}),
     });
@@ -2329,7 +2346,12 @@ export class TeamApiServer {
                         this.#hiddenAgentIdsOf(agents(), protocol, connection.capabilities, member),
                       ),
                     }
-                  : optional,
+                  : optional.type === "dashboard-changed"
+                    ? {
+                        type: optional.type,
+                        cards: this.#memberDashboardCards(agents(), protocol, connection.capabilities, member),
+                      }
+                    : optional,
         );
         if (connection.capabilities.has(TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY))
           outgoing = withAttachmentDimensions(outgoing, optional, this.#attachmentSizes);
@@ -3190,6 +3212,20 @@ export class TeamApiServer {
     return agentAccessLevel(access.levels(serverId), this.#accessMember(member), agentId);
   }
 
+  #memberDashboardCards(
+    agents: readonly AgentSummary[],
+    protocol: number,
+    capabilities: ReadonlySet<string>,
+    member: AccessMember,
+  ): number {
+    const dashboard = this.#options.dashboard;
+    if (!dashboard) return 0;
+    const hidden = this.#hiddenAgentIdsOf(agents, protocol, capabilities, member);
+    return dashboard.cardCount(
+      dashboardAgentShown(member.role, hidden, () => new Set(agents.map((agent) => agent.id))),
+    );
+  }
+
   #blockedAgentIds(
     member: AccessMember | string,
     agents: readonly AgentSummary[] = this.#options.agents.listAgents(),
@@ -3486,6 +3522,7 @@ export class TeamApiServer {
           return this.#options.storage !== undefined && this.#options.workflows !== undefined;
         if (capability === LIBRARY_FOLDERS_CAPABILITY || capability === LIBRARY_FOLDERS_EVENTS_CAPABILITY)
           return this.#options.libraryFolders !== undefined;
+        if (capability === DASHBOARD_CAPABILITY) return this.#options.dashboard !== undefined;
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
         if (capability === MACHINE_RESOURCES_CAPABILITY) return this.#options.machine !== undefined;
@@ -3646,7 +3683,9 @@ export class TeamApiServer {
           capability === EMAIL_ORDER_CAPABILITY ||
           capability === EMAIL_SUGGEST_CAPABILITY ||
           capability === EMAIL_FILES_CAPABILITY ||
-          capability === EMAIL_TEMPLATES_CAPABILITY
+          capability === EMAIL_TEMPLATES_CAPABILITY ||
+          capability === EMAIL_SIGNATURE_CARDS_CAPABILITY ||
+          capability === EMAIL_DOMAIN_RULES_CAPABILITY
         )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
@@ -4010,6 +4049,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   )
     return AGENT_TASKS_CAPABILITY;
   if (event.type === "skills-changed") return SKILLS_EVENTS_CAPABILITY;
+  if (event.type === "agent-thread-reads-changed") return AGENT_THREAD_READS_EVENTS_CAPABILITY;
   if (event.type === "routine-flows-changed") return ROUTINE_FLOWS_CAPABILITY;
   if (event.type === "thread-turn-completed") return ROUTINE_THREAD_TURN_CAPABILITY;
   if (event.type === "workflows-changed") return WORKFLOWS_CAPABILITY;
@@ -4023,6 +4063,7 @@ function eventCapability(event: AgentEvent): TeamCurrentCapability | null {
   if (event.type === "browser-profiles-changed") return BROWSER_PROFILES_EVENTS_CAPABILITY;
   if (event.type === "host-turn-limits-changed") return HOST_TURN_LIMITS_EVENTS_CAPABILITY;
   if (event.type === "library-folders-changed") return LIBRARY_FOLDERS_EVENTS_CAPABILITY;
+  if (event.type === "dashboard-changed") return DASHBOARD_CAPABILITY;
   if (event.type === "usage-credits-changed") return USAGE_CREDITS_CAPABILITY;
   if (event.type === "openbot-credits-changed") return OPENBOT_CREDITS_EVENTS_CAPABILITY;
   if (event.type === "turn-progress") return TEAM_AGENT_ACTIVITY_CAPABILITY;

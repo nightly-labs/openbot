@@ -18,6 +18,7 @@ import {
   type ChannelSummary,
   type ClientAgentModelOption,
   canAdministerServer,
+  type DashboardCard,
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
@@ -78,12 +79,15 @@ import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "@openbot/contracts/team-pro
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
+  EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
@@ -257,6 +261,7 @@ import { LayoutProvider, useLayout } from "../../layout";
 import {
   AgentUsagePanel,
   CrmScreen,
+  DashboardScreen,
   EmailScreen,
   ScheduleView,
   ServerLibrary,
@@ -330,6 +335,9 @@ import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
+import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
+import type { DashboardPort } from "../dashboard/dashboard-port";
+import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
 import type { FilesPort } from "../files/files-port";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
@@ -471,7 +479,7 @@ const PHONE_QUERY = "(max-width: 720px)";
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -489,7 +497,7 @@ async function reportedFailure(send: () => Promise<unknown>, options: PromptAnsw
   }
 }
 
-type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
+type HostPageView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email" | "dashboard";
 
 type WebWorkspaceProps = {
   accountId: string;
@@ -1555,6 +1563,36 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       const id = server()?.id;
       if (id) void openHostPage(id, "email", button);
     };
+  }
+  const dashboardAllowed = () => workspace.state.capabilities.includes(DASHBOARD_CAPABILITY);
+  createEffect(
+    () => page() === "dashboard" && workspace.state.status === "online" && !dashboardAllowed(),
+    (unsupported) => {
+      if (unsupported) setHostPage(null);
+    },
+  );
+  function dashboardRailAction(): ((button: HTMLElement) => void) | undefined {
+    if (!dashboardAllowed()) return undefined;
+    return (button) => {
+      const id = server()?.id;
+      if (id) void openHostPage(id, "dashboard", button);
+    };
+  }
+  const dashboardCalls = (): DashboardPort => ({
+    storage: machineCalls.storage,
+    onDashboardChanged: (_serverId, listener) =>
+      workspace.onHostEvent((event) => {
+        if (event.type === "dashboard-changed") listener(event.cards);
+      }),
+  });
+  const dashboardCards = createDashboardCardCount(() => {
+    const id = server()?.id;
+    return id !== undefined && dashboardAllowed() ? id : null;
+  }, dashboardCalls);
+  const dashboardAgentName = (agentId: string) => workspace.profiles().find((profile) => profile.id === agentId)?.name;
+  function askDashboardUpdate(serverId: string, card: DashboardCard): void {
+    const prompt = dashboardUpdatePrompt(card);
+    void select(card.agentId).then(() => controller.appendPluginPrompt({ serverId, agentId: card.agentId }, prompt));
   }
   function workflowsRailAction(): (() => void) | undefined {
     if (!workflowsSupported()) return undefined;
@@ -3168,6 +3206,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (current === "server-settings") return serverSettingsShownSection() === "providers" ? "providers" : null;
     return current === "pricing" ? null : current;
   };
+  const railPinned = createMemo(() =>
+    layout.railPinnedWithContent(dashboardCards() > 0 || railPage() === "dashboard" ? ["dashboard"] : []),
+  );
   const settingsKind = (): SettingsKind | null =>
     page() === "settings" ? "personal" : page() === "server-settings" ? "server" : null;
   function openRoutine(routine: ScheduleRoutine): void {
@@ -3277,7 +3318,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               hidden={false}
               logo={{ variant: "production", href: "/" }}
               current={railPage()}
-              pinned={layout.railPinned()}
+              pinned={railPinned()}
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}
@@ -3302,6 +3343,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
               onEmail={emailRailAction()}
+              onDashboard={dashboardRailAction()}
               onUsage={(button) => {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
@@ -3411,7 +3453,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     page() === "workflows" ||
                     page() === "library" ||
                     page() === "crm" ||
-                    page() === "email"
+                    page() === "email" ||
+                    page() === "dashboard"
                       ? server()
                       : undefined
                   }
@@ -3603,6 +3646,20 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           )}
                         </Show>
                       </Match>
+                      <Match when={page() === "dashboard"}>
+                        <Show when={target().id} keyed>
+                          {(serverId) => (
+                            <Loading>
+                              <DashboardScreen
+                                serverId={serverId}
+                                port={dashboardCalls}
+                                agentName={dashboardAgentName}
+                                onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
+                              />
+                            </Loading>
+                          )}
+                        </Show>
+                      </Match>
                       <Match when={page() === "email"}>
                         <Show when={target().id} keyed>
                           <Loading>
@@ -3613,6 +3670,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                               features={() => ({
                                 suggest: workspace.state.capabilities.includes(EMAIL_SUGGEST_CAPABILITY),
                                 files: workspace.state.capabilities.includes(EMAIL_FILES_CAPABILITY),
+                                signatureCards: workspace.state.capabilities.includes(EMAIL_SIGNATURE_CARDS_CAPABILITY),
+                                domainRules: workspace.state.capabilities.includes(EMAIL_DOMAIN_RULES_CAPABILITY),
                               })}
                               drafts={() => workspace.state.capabilities.includes(EMAIL_DRAFTS_CAPABILITY)}
                               templates={() => workspace.state.capabilities.includes(EMAIL_TEMPLATES_CAPABILITY)}

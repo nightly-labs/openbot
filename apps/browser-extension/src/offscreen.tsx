@@ -49,6 +49,7 @@ const started = loadLocale(locale)
 
 interface Target {
   token: string;
+  saved: string | null;
   hostId: string;
   connection: HostConnection;
   capabilities: string[];
@@ -98,7 +99,8 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
     return null;
   }
   const saved = await readServerId();
-  if (target && target.token === session.token && (!saved || saved === target.hostId)) return target;
+  if (target && target.token === session.token && (!saved || saved === target.hostId || saved === target.saved))
+    return target;
   if (sameAttempt(failed, session.token, saved) && stillFailing(failed, maxWaitMs)) throw failed.error;
   drop();
   let link: ClientBrowserLink | null = null;
@@ -115,7 +117,7 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
     if (!host) throw new Error(currentText().t("extension.connection.noServers"));
     const capabilities = await connection.connect(host);
     link = createClientBrowserLink({ request: connection.request, capabilities });
-    target = { token: session.token, hostId: host.hostId, connection, capabilities, link };
+    target = { token: session.token, saved, hostId: host.hostId, connection, capabilities, link };
     failed = null;
     return target;
   } catch (error) {

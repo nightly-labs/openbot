@@ -321,6 +321,7 @@ export function AgentEventBridge() {
       case "agent-tasks-changed":
       case "agent-task-conversation":
       case "agent-task-conversation-delta":
+      case "agent-thread-reads-changed":
         agentTasks.applyEvent(event);
         return;
       case "routines-changed":

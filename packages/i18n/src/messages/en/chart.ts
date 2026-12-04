@@ -12,6 +12,7 @@ export const messages = defineMessages("chart", {
   "chart.radial.share": "Share",
   "chart.ring.limit": "Limit",
   "chart.gauge.value": "Value",
+  "chart.gauge.remaining": "Remaining",
   "chart.gauge.minimum": "Minimum",
   "chart.gauge.maximum": "Maximum",
   "chart.gauge.threshold": "Threshold",
