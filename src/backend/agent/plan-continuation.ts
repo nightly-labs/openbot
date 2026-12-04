@@ -499,7 +499,7 @@ export class PlanContinuation {
     if (chain.kind === "compaction") return compactionContinuationPrompt();
     if (chain.kind === "providerExit") return providerExitContinuationPrompt();
     if (chain.kind === "finishCheck" && chain.gap !== null)
-      return finishCheckContinuationPrompt(chain.gap, chain.shown);
+      return finishCheckContinuationPrompt(chain.gap, chain.shown, chain.answer.length > 0);
     return chain.kind === "plan" && chain.plan
       ? planContinuationPrompt(openSteps(chain.plan, chain.earlierSteps), chain.shown)
       : nextStepContinuationPrompt(chain.shown);
