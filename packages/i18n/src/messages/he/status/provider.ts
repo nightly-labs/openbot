@@ -14,6 +14,7 @@ export const messages = {
   "status.provider.modelRetryOutOfMemory":
     "לשרת המודל נגמר הזיכרון עבור השיחה הזו. {provider} מנסה שוב: ניסיון {attempt}. שיחה חדשה צריכה פחות זיכרון.",
   "status.provider.modelRetryRecovered": "ספק המודל עונה שוב.",
+  "status.provider.modelAttemptRetried": "המודל נעצר לפני שסיים. {provider} ניסה שוב.",
   "status.provider.retryRecovered": "{provider} מקבל שוב תשובות מהשרת שלו.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude ענה במהירות הרגילה. עם מינוי Claude, המצב המהיר משתמש בקרדיטים לשימוש. יש להפעיל אותם בחשבון Claude.",

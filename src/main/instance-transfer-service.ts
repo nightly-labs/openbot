@@ -40,12 +40,14 @@ import {
   isChannelBrowser,
   isChannelDraft,
   isChannelIcon,
+  isCodexLiveVoice,
   isCustomProviderContextWindow,
   isCustomProviderHarness,
   isCustomProviderInputs,
   isCustomProviderMaxOutput,
   isCustomProviderModelEfforts,
   isServerNotificationLevel,
+  isSpeechVoice,
   type ListChannelRoutineRunsInput,
   type ListRoutineRunsInput,
   type McpServerConfig,
@@ -186,6 +188,7 @@ const AVATAR_EXTENSIONS: Record<AvatarImageInput["mimeType"], string> = {
 
 interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHistoryAgents {
   listAgents(): AgentSummary[];
+  agentLimit(): number;
   listRoutines(agentId: string): Routine[];
   listMemories(agentId: string): AgentMemory[];
   getMemorySelection(agentId: string): Pick<AgentMemorySelectionState, "selections">;
@@ -475,6 +478,8 @@ export class InstanceTransferService {
         avatarHue: agent.avatarHue,
         ...(agent.avatarColor ? { avatarColor: agent.avatarColor } : {}),
         ...(agent.chatColor ? { chatColor: agent.chatColor } : {}),
+        ...(agent.liveVoice ? { liveVoice: agent.liveVoice } : {}),
+        ...(agent.spokenVoice ? { spokenVoice: agent.spokenVoice } : {}),
         avatar,
         provider: agent.provider,
         model: agent.model,
@@ -1155,10 +1160,9 @@ export class InstanceTransferService {
     const selected = staged.manifest.agents.filter((agent) => input.keys.includes(agent.key));
     if (selected.length !== input.keys.length)
       return yield* archiveFailure(new Error(sourceText("error.import.agentNotInExport")));
-    if (this.options.agents.listAgents().length + selected.length > INPUT_LIMITS.agents)
-      return yield* archiveFailure(
-        new Error(sourceText("error.import.serverAgentLimit", { limit: INPUT_LIMITS.agents })),
-      );
+    const agentLimit = this.options.agents.agentLimit();
+    if (this.options.agents.listAgents().length + selected.length > agentLimit)
+      return yield* archiveFailure(new Error(sourceText("error.import.serverAgentLimit", { limit: agentLimit })));
     const archive = yield* readArchiveEffect(staged.path, staged.limits);
     if (archive.fingerprint !== staged.fingerprint)
       return yield* archiveFailure(new Error(sourceText("error.import.exportChanged")));
@@ -1812,6 +1816,8 @@ export class InstanceTransferService {
               ...(source.busyMessageMode ? { busyMessageMode: source.busyMessageMode } : {}),
               ...(source.taskLimit === undefined ? {} : { taskLimit: source.taskLimit }),
               ...(isAvatarColor(source.chatColor) ? { chatColor: source.chatColor } : {}),
+              ...(isCodexLiveVoice(source.liveVoice) ? { liveVoice: source.liveVoice } : {}),
+              ...(isSpeechVoice(source.spokenVoice) ? { spokenVoice: source.spokenVoice } : {}),
             })
             .pipe(Effect.mapError(failure));
           yield* applyPreferences(

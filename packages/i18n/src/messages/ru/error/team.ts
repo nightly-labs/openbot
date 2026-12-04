@@ -76,6 +76,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Это подключение не поддерживает добавление агентов.",
   "error.team.agentHideUnsupported": "Это подключение не поддерживает скрытие агентов.",
   "error.team.agentColorsUnsupported": "Это подключение не поддерживает цвета агентов.",
+  "error.team.agentVoicesUnsupported": "Это подключение не поддерживает голоса агентов.",
   "error.team.chatColorsUnsupported": "Это подключение не поддерживает цвета чата.",
   "error.team.routineRunPlaceUnsupported": "Это подключение не может изменить, где выполняется регулярная задача.",
   "error.team.routinePauseReasonsUnsupported":
@@ -86,6 +87,8 @@ export const messages = {
   "error.team.threadQueueUnsupported": "Это подключение не может показать очередь побочной ветки.",
   "error.team.threadRequestsUnsupported": "Это подключение не может показать запросы побочной ветки к другим агентам.",
   "error.team.hostTurnLimitsUnsupported": "Это подключение не может показать или изменить ограничения веток сервера.",
+  "error.team.hostAgentLimitUnsupported":
+    "Это подключение не может показать или изменить ограничение числа агентов сервера.",
   "error.team.usageLimitUnsupported": "Это подключение не может показать или изменить лимиты использования агентов.",
   "error.team.hermesImportUnsupported": "Это подключение не может импортировать профили Hermes с сервера.",
   "error.team.providerDetectionUnsupported": "Это подключение не может найти серверы моделей и агентов на сервере.",
@@ -93,9 +96,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Это подключение не может остановить запуск регулярной задачи.",
   "error.team.sidebarFoldersUnsupported": "Это подключение не поддерживает папки в папках.",
   "error.team.libraryFoldersUnsupported": "Это подключение не поддерживает папки Библиотеки.",
+  "error.team.dashboardUnsupported": "Это подключение не поддерживает Панель.",
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
     "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.notificationRulesUnsupported":
+    "Этот сервер не может хранить ваши правила уведомлений. Обновите OpenBot на компьютере, где он работает.",
   "error.team.sidebarPinsUnsupported":
     "Этот сервер не может хранить закреплённые чаты для всех ваших устройств. Обновите OpenBot на компьютере, на котором он работает.",
   "error.team.agentInstructionsUnsupported": "Это подключение не поддерживает редактирование инструкций агентов.",
@@ -201,6 +207,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Это подключение не поддерживает открытые ожидания.",
   "error.team.pendingApprovalUnsupported": "Это подключение не позволяет прочитать запрос на подтверждение целиком.",
   "error.team.pendingPromptsUnsupported": "Это подключение не поддерживает чтение открытых вопросов.",
+  "error.team.attentionQueueUnsupported": "Это подключение не поддерживает чтение списка дел, которым нужны вы.",
   "error.team.phoneFeedbackUnsupported": "Это подключение не позволяет отправить отчёт из приложения на телефоне.",
   "error.team.messagePinsUnsupported": "Это подключение не поддерживает закреплённые сообщения.",
   "error.team.queuedMessageThreadUnsupported":

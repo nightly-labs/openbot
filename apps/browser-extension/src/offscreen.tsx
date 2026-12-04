@@ -1,6 +1,7 @@
 import type { XReplyPayload } from "@openbot/contracts/browser-extension-x";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { formatLocale, loadLocale, resolveLocale } from "@openbot/i18n";
+import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
 import { currentText, TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { type ClientBrowserLink, createClientBrowserLink } from "./client-browser-link";
@@ -11,8 +12,15 @@ import {
   OFFSCREEN_TARGET_RETRY_MAX_MS,
   OFFSCREEN_TARGET_RETRY_MS,
 } from "./client-browser-messages";
-import { readServerId, readSession, readSharingEnabled, useStorageArea } from "./extension-storage";
-import { createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
+import {
+  type ExtensionSession,
+  readServerId,
+  readSession,
+  readSharingEnabled,
+  useStorageArea,
+} from "./extension-storage";
+import { canRetryConnection, createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
+import { createReconnectLoop } from "./reconnect-loop";
 import { xSend, xStatus } from "./x-agent";
 import {
   decodeXRequest,
@@ -48,11 +56,17 @@ const started = loadLocale(locale)
   });
 
 interface Target {
-  token: string;
+  saved: string | null;
+  host: RemoteTeamHost;
   hostId: string;
   connection: HostConnection;
   capabilities: string[];
   link: ClientBrowserLink;
+}
+
+interface OwnedConnection {
+  token: string;
+  value: HostConnection;
 }
 
 interface FailedTarget {
@@ -66,14 +80,55 @@ interface FailedTarget {
 }
 
 let target: Target | null = null;
+let owned: OwnedConnection | null = null;
 let failed: FailedTarget | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
-function drop() {
+const reconnects = createReconnectLoop({
+  async connectAgain(hostId, connected) {
+    const current = target;
+    if (!current || current.hostId !== hostId) return;
+    await current.connection.connect(current.host);
+    if (target === current) connected();
+  },
+  retryable: canRetryConnection,
+  fail: () => dropTarget(),
+});
+
+function dropTarget() {
+  reconnects.stop();
   target?.link.dispose();
-  void target?.connection.dispose();
   target = null;
+}
+
+function drop() {
+  dropTarget();
+  void owned?.value.dispose();
+  owned = null;
+}
+
+async function hostConnection(session: ExtensionSession): Promise<HostConnection> {
+  if (owned?.token === session.token) return owned.value;
+  drop();
+  const value: HostConnection = await createHostConnection(session, {
+    event: (event) => {
+      if (target?.connection === value) target.link.handleEvent(event);
+    },
+    state: (update) => {
+      const current = target;
+      if (current?.connection !== value || update.hostId !== current.hostId) return;
+      if (update.state === "online") {
+        reconnects.reset();
+        current.link.refresh();
+      } else if (update.state === "offline" && !update.code) void reconnects.reconnect(update.hostId);
+    },
+    sessionEnded: () => {
+      if (owned?.value === value) drop();
+    },
+  });
+  owned = { token: session.token, value };
+  return value;
 }
 
 function sameAttempt(attempt: FailedTarget | null, token: string, saved: string | null): attempt is FailedTarget {
@@ -98,28 +153,21 @@ async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise
     return null;
   }
   const saved = await readServerId();
-  if (target && target.token === session.token && (!saved || saved === target.hostId)) return target;
+  if (target && owned?.token === session.token && (!saved || saved === target.hostId || saved === target.saved))
+    return target;
   if (sameAttempt(failed, session.token, saved) && stillFailing(failed, maxWaitMs)) throw failed.error;
-  drop();
-  let link: ClientBrowserLink | null = null;
-  const connection = await createHostConnection(session, {
-    event: (event) => link?.handleEvent(event),
-    state: (update) => {
-      if (update.state === "online") link?.refresh();
-    },
-    sessionEnded: drop,
-  });
+  dropTarget();
+  const connection = await hostConnection(session);
   try {
     const hosts = await connection.listHosts();
     const host = hosts.find((entry) => entry.hostId === saved) ?? hosts[0];
     if (!host) throw new Error(currentText().t("extension.connection.noServers"));
     const capabilities = await connection.connect(host);
-    link = createClientBrowserLink({ request: connection.request, capabilities });
-    target = { token: session.token, hostId: host.hostId, connection, capabilities, link };
+    const link = createClientBrowserLink({ request: connection.request, capabilities });
+    target = { saved, host, hostId: host.hostId, connection, capabilities, link };
     failed = null;
     return target;
   } catch (error) {
-    await connection.dispose();
     failed = failTarget(session.token, saved, error);
     throw error;
   }

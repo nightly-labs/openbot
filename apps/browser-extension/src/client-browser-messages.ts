@@ -99,7 +99,7 @@ export interface PresenceAck {
 }
 
 export function decodeSharingEnabled(value: unknown): boolean {
-  return value === true;
+  return value !== false;
 }
 
 export function decodeSharingGroupId(value: unknown): number | null {

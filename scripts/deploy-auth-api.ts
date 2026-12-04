@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
+import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
 
 const logger = createOpenBotLogger("deploy-auth-api");
 
@@ -61,10 +62,14 @@ async function main(): Promise<void> {
   await run(wranglerExecutable, ["d1", "migrations", "apply", "DB", "--remote", ...environmentArgs], {
     label: "Remote D1 migrations",
   });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "BILLING_DB", "--remote", ...environmentArgs], {
+    label: "Remote billing D1 migrations",
+  });
   await run(bunExecutable, ["run", "build"], {
     label: "Auth API build",
     env: cloudflareEnvironment ? { CLOUDFLARE_ENV: cloudflareEnvironment } : undefined,
   });
+  assertServerModuleSize();
   if (!cloudflareEnvironment) {
     await run(bunExecutable, [join(apiRoot, "scripts", "keep-previous-assets.ts")], {
       label: "Earlier code files",
@@ -75,9 +80,38 @@ async function main(): Promise<void> {
       label: "Email relay deployment",
     });
   }
-  await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
-    label: "Auth API deployment",
-  });
+  await deployObjectsWorker(
+    apiRoot,
+    objectSecrets((name) => (process.env[name]?.trim() ? requiredSecret(name) : undefined)),
+    (args, label) => run(wranglerExecutable, args, { label }),
+    [],
+  );
+  await deployMainWorker();
+}
+
+async function deployMainWorker(): Promise<void> {
+  const original = bindBuiltMainToObjects(apiRoot);
+  try {
+    await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
+      label: "Auth API deployment",
+    });
+  } finally {
+    writeFileSync(builtConfigPath(apiRoot), original);
+  }
+}
+
+const SERVER_MODULE_BYTES_LIMIT = 57_000_000;
+
+function assertServerModuleSize(): void {
+  const serverRoot = join(apiRoot, "dist", "server");
+  const bytes = readdirSync(serverRoot, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".js") || path.endsWith(".mjs"))
+    .reduce((total, path) => total + statSync(join(serverRoot, path)).size, 0);
+  logger.info("Auth API server module size", { bytes, limit: SERVER_MODULE_BYTES_LIMIT });
+  if (bytes <= SERVER_MODULE_BYTES_LIMIT) return;
+  throw new Error(
+    `The Worker modules are ${bytes} bytes. The limit is ${SERVER_MODULE_BYTES_LIMIT}. Above about 60 MB, Durable Objects stop with exceededMemory (2026-12-01). Keep browser-only packages out of the server build.`,
+  );
 }
 
 function assertLandingBeam(): void {

@@ -103,6 +103,7 @@ function commandRead(input: ChannelCommand, creating: boolean, listed: boolean, 
 
 const KEPT_PAGES = 6;
 const CHANGE_READ_GAP_MS = 250;
+const SENT_MESSAGE_WAIT_MS = 5000;
 
 export function createChannelsController(env: ChannelsEnvironment) {
   const [state, setState] = createStore<ChannelsState>({
@@ -447,6 +448,49 @@ export function createChannelsController(env: ChannelsEnvironment) {
       ? page
       : port.agent.readChannel({ channelId: input.channelId });
   }
+  function laterSentMessage(channelId: string, find: (page: ChannelPage) => string | null): Promise<string | null> {
+    const account = env.scopeKey();
+    const port = env.port();
+    return new Promise((resolve) => {
+      let done = false;
+      let checking = false;
+      let checkAgain = false;
+      const finish = (messageId: string | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        changeListeners.delete(onChanged);
+        resolve(messageId);
+      };
+      const check = () => {
+        if (done) return;
+        if (disposed || account !== env.scopeKey()) {
+          finish(null);
+          return;
+        }
+        if (checking) {
+          checkAgain = true;
+          return;
+        }
+        checking = true;
+        checkAgain = false;
+        void port.agent
+          .readChannel({ channelId })
+          .then(find, () => null)
+          .then((messageId) => {
+            checking = false;
+            if (messageId) finish(messageId);
+            else if (checkAgain) check();
+          });
+      };
+      const onChanged = (changed: string | null) => {
+        if (changed === null || changed === channelId) check();
+      };
+      const timer = setTimeout(() => finish(null), SENT_MESSAGE_WAIT_MS);
+      changeListeners.add(onChanged);
+      check();
+    });
+  }
   async function loadClosedTasks(channelId: string, sequences: readonly number[], account: string) {
     let covered = Number.POSITIVE_INFINITY;
     for (const sequence of sequences) {
@@ -753,6 +797,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     },
     command,
     send,
+    laterSentMessage,
     perform,
     loadOlder,
     close: () => {

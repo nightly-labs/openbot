@@ -47,6 +47,7 @@ import type {
 } from "../routine-store";
 import type { RoutineDueSource, RoutineTimer } from "../routine-timer";
 import { WorkflowRunStore } from "../workflows/workflow-run-store";
+import { feedsWorkingStep } from "../workflows/workflow-walk";
 import {
   type ConversationRuntime,
   type ConversationTransaction,
@@ -110,7 +111,9 @@ export interface RoutineHooks {
 const logger = createOpenBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
-const SKIPPED_WHILE_CLOSED = "Skipped: OpenBot was closed at the scheduled time.";
+const LONG_PROMPT_CACHE_MS = 60 * 60_000;
+const SKIPPED_WITHOUT_KNOWN_CAUSE =
+  "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 const QUEUED_RUN_REASONS: Record<string, string> = {
   "active-turn": "Waiting: another turn still runs in the same chat. This run starts when that turn ends.",
   "provider-start": "Waiting: the provider did not start a new chat in time. OpenBot tries again later.",
@@ -191,6 +194,12 @@ export class RoutineScheduler implements RoutineDueSource {
     return !this.#deletionAgents.has(agentId) && !this.#hooks.excludedAgents().has(agentId);
   }
 
+  runsTooFarApartForLongCache(agentId: string, now = Date.now()): boolean {
+    return !this.#routines
+      .list(agentId)
+      .some((routine) => routine.active && Date.parse(routine.trigger.nextRunAt) - now <= LONG_PROMPT_CACHE_MS);
+  }
+
   list(agentId: string): Routine[] {
     this.#conversation.requireKnownAgent(agentId);
     return this.#routines.list(agentId);
@@ -227,13 +236,28 @@ export class RoutineScheduler implements RoutineDueSource {
     return {
       count: rows.reduce((total, row) => total + row.count, 0),
       complete,
-      reasons: [...new Set(rows.map((row) => (row.error ? redactText(row.error) : SKIPPED_WHILE_CLOSED)))],
+      reasons: [...new Set(rows.map((row) => (row.error ? redactText(row.error) : SKIPPED_WITHOUT_KNOWN_CAUSE)))],
     };
   }
 
   workflowRunSource(deliveryId: string): WorkflowRunSource | null {
     const sender = this.#mailbox.getDelivery(deliveryId)?.delivery.sender;
     return sender?.kind === "routine" ? this.#workflowRuns.handoffSource(sender.runId) : null;
+  }
+
+  workflowStepFeedsWork(deliveryId: string): boolean {
+    const delivery = this.#mailbox.getDelivery(deliveryId)?.delivery;
+    if (delivery?.sender.kind !== "routine") return false;
+    const run = this.#workflowRuns.run(delivery.sender.runId);
+    if (!run) return false;
+    const step = this.#workflowRuns
+      .agentStepsOf(run.id, delivery.recipientAgentId)
+      .find(
+        (candidate) =>
+          candidate.deliveryId === deliveryId ||
+          this.#mailbox.deliveryForKey(`workflow-step:${candidate.id}`)?.delivery.id === deliveryId,
+      );
+    return step !== undefined && feedsWorkingStep(run.graph, step.nodeId);
   }
 
   timezoneForDelivery(deliveryId: string): string {
@@ -272,7 +296,8 @@ export class RoutineScheduler implements RoutineDueSource {
 
   quietRunForDelivery(deliveryId: string): boolean {
     const run = this.#routines.runForDelivery(deliveryId) ?? this.linkedRunForDelivery(deliveryId);
-    return run === null ? this.workflowRunSource(deliveryId) !== null : quietRoutineRun(run);
+    if (run !== null) return quietRoutineRun(run);
+    return this.workflowRunSource(deliveryId) !== null && !this.workflowStepFeedsWork(deliveryId);
   }
 
   retriesAfterRestart(deliveryId: string): boolean {
@@ -367,13 +392,16 @@ export class RoutineScheduler implements RoutineDueSource {
 
   resumeAfterRunPause(
     pause: { agentId: string; routineId: string; updatedAt: string },
-    params: DynamicToolCallParams,
+    params: DynamicToolCallParams | null,
   ): "resumed" | "kept" | "failed" {
     const { agentId, routineId } = pause;
     const current = this.#routines.get(agentId, routineId);
     if (current === null || current.active || current.updatedAt !== pause.updatedAt) return "kept";
     try {
-      this.update({ agentId, routineId, active: true }, this.#toolMutationOptions(agentId, agentId, params));
+      this.update(
+        { agentId, routineId, active: true },
+        params === null ? { recordConversationEvent: false } : this.#toolMutationOptions(agentId, agentId, params),
+      );
       return "resumed";
     } catch (error) {
       logger.warn("A routine that a run paused could not be turned on again.", {
@@ -956,6 +984,7 @@ export class RoutineScheduler implements RoutineDueSource {
     active: () => boolean = () => true,
   ) {
     const changedAgents = new Set<string>();
+    const agentsWithOpenRuns = new Set<string>();
     yield* Effect.gen({ self: this }, function* () {
       const dueRoutines = yield* routineStep(() => this.#routines.due(now, this.#hooks.excludedAgents()));
       for (const due of dueRoutines) {
@@ -982,7 +1011,8 @@ export class RoutineScheduler implements RoutineDueSource {
             new Date(current.trigger.nextRunAt),
             now,
           );
-          const skipReason = this.#hasLiveRun(current.agentId, current.id)
+          const runOpen = this.#hasLiveRun(current.agentId, current.id);
+          const skipReason = runOpen
             ? sourceText("status.agent.routineSkippedRunOpen")
             : current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId)
               ? sourceText("status.agent.routineSkippedUsageLimit")
@@ -991,6 +1021,7 @@ export class RoutineScheduler implements RoutineDueSource {
           if (skipReason) {
             const due = new Date(current.trigger.nextRunAt);
             this.#routines.skipOccurrences(current, due, scheduledFor, nextRunAt, skipReason);
+            if (runOpen) agentsWithOpenRuns.add(current.agentId);
             return null;
           }
           const queued = this.#routines.createRun(current, current.trigger.id, "scheduled", scheduledFor.toISOString());
@@ -1009,6 +1040,7 @@ export class RoutineScheduler implements RoutineDueSource {
       Effect.ensuring(
         Effect.sync(() => {
           for (const agentId of changedAgents) this.stateChanged(agentId);
+          for (const agentId of agentsWithOpenRuns) this.#hooks.scheduleDrain(agentId);
         }),
       ),
     );
@@ -1351,7 +1383,7 @@ export class RoutineScheduler implements RoutineDueSource {
     const reason = run.error
       ? redactText(run.error)
       : run.missed
-        ? SKIPPED_WHILE_CLOSED
+        ? SKIPPED_WITHOUT_KNOWN_CAUSE
         : this.#queuedRunHold(agentId, run);
     return {
       status: run.status,

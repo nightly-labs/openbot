@@ -1,15 +1,24 @@
-import { type AgentProviderId, agentSteersTurns, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
+import {
+  type AgentProviderId,
+  agentSteersTurns,
+  isFreeOpencodeModel,
+  isKnownAgentProvider,
+  OPENCODE_RECOMMENDED_FREE_MODELS,
+} from "@openbot/contracts/agent-providers";
 import { supportedAttachmentExtensions } from "@openbot/contracts/attachment-files";
 import {
   type AccountUsageLimit,
   type AgentWait,
+  type ClientAgentModelOption,
   CUSTOM_PROVIDER_DEFAULT_INPUTS,
   CUSTOM_PROVIDER_INPUT_KINDS,
   type CustomProviderModel,
   type CustomProviderSummary,
   canPreviewAttachment,
   customProviderOfModel,
+  DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  isTeammateRequest,
   type QueueSnapshot,
   queueHoldWorker,
   routineRunsTurn,
@@ -27,6 +36,8 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { spentUsageWindow } from "@openbot/team-client/plan-limits";
 import { Button, CopyButton, Input, toast } from "@openbot/ui";
+import { findModelOption } from "@openbot/ui/components/provider-accounts";
+import { splitServiceName } from "@openbot/ui/components/provider-model-options";
 import { AwaitingReplies } from "@openbot/ui/features/conversation/AwaitingReplies";
 import { ComposerAddMenu } from "@openbot/ui/features/conversation/ComposerAddMenu";
 import { ComposerAttachmentRow } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
@@ -39,7 +50,11 @@ import {
   ComposerUsageLimitNotice,
 } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
-import { ComposerSendControl, type ComposerSendVoice } from "@openbot/ui/features/conversation/ComposerSendControl";
+import {
+  ComposerSendControl,
+  type ComposerSendVoice,
+  ComposerVoiceCallButton,
+} from "@openbot/ui/features/conversation/ComposerSendControl";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import {
   ComposerCompactionNotice,
@@ -65,6 +80,7 @@ import { useConversationController } from "./conversation-controller-context";
 import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
+import { voiceStopNoticeText } from "./voice-status";
 
 const [dismissedCompactions, setDismissedCompactions] = createSignal<Record<string, string>>({});
 const [dismissedUsageLimits, setDismissedUsageLimits] = createStore<Record<string, Record<string, string>>>({});
@@ -136,8 +152,8 @@ export function ConversationComposer() {
     updateTeamTyping,
     voiceElapsedSeconds,
     voiceLevels,
-    voiceLimitNotice,
-    dismissVoiceLimitNotice,
+    shownVoiceStopNotice,
+    dismissVoiceStopNotice,
     voiceLanguageNotice,
     dismissVoiceLanguageNotice,
     chooseOtherVoiceLanguage,
@@ -150,7 +166,6 @@ export function ConversationComposer() {
     voiceConversationAvailable,
     voiceConversationOpen,
     toggleVoiceConversation,
-    sendStarting,
     channel,
     providerSilentMinutes,
     providerOffline,
@@ -158,6 +173,9 @@ export function ConversationComposer() {
     sideThreadOpen,
     canTeachBrowserTask,
     openBrowserTeach,
+    settingsProvider,
+    settingsModel,
+    selectAndConfirmModel,
   } = useConversationViewScope();
   const { t, format, errorMessage, sourceText: localizeSourceText } = useText();
   const voicePhase = () => (voiceThreadKey() === undefined ? sharedVoicePhase() : "idle");
@@ -182,14 +200,12 @@ export function ConversationComposer() {
   };
   const openVoiceConversation = () =>
     voiceConversationAvailable() && !voiceConversationOpen() ? toggleVoiceConversation : undefined;
-  const sendVoice = (): ComposerSendVoice | undefined => {
-    if (!(props.agent || channel) || !voiceConversationAvailable()) return undefined;
-    if (composerHasContent() || editingDeliveryId() || sharedVoicePhase() !== "idle") return undefined;
-    if (attachmentBusy() || uploadFailed() || submitting() || !agentReady() || providerUpdateRequired())
-      return undefined;
-    if (voiceConversationOpen()) return "end";
-    return sendStarting() ? undefined : "start";
+  const callVoice = (): ComposerSendVoice | undefined => {
+    if (!(props.agent || channel) || !voiceConversationAvailable() || voicePhase() === "recording") return undefined;
+    return voiceConversationOpen() ? "end" : "start";
   };
+  const callBlocked = () =>
+    callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");
   const savePending = () => Boolean(editingDeliveryId() && editingPendingSave());
   const uploadFiles = createMemo(() =>
     currentUploads().flatMap((upload) =>
@@ -228,7 +244,7 @@ export function ConversationComposer() {
   const waitItems = createMemo(() => openWaitItems(props.waits ?? [], props.queue));
   const waitsVisible = () => waitItems().length > 0 && Boolean(props.onCancelWait);
   const queueRows = () => (queueOpen() ? presentedQueueDeliveries() : renderedQueueDeliveries());
-  const voiceAvailable = () => !props.runtime;
+  const voiceAvailable = () => !props.runtime || props.runtime.dictation === true;
   const speaking = () => {
     const reading = speechReading();
     return reading &&
@@ -269,13 +285,15 @@ export function ConversationComposer() {
     );
     return keyError ? props.onManageProviders : undefined;
   };
+  const errorBannerHasAction = () =>
+    Boolean(updateOpenCodeKey() || currentChatErrorLink() || currentChatErrorDetails());
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
       if (message?.author === "you") return false;
       const marker = message?.actionMarker;
       if (
-        (marker?.kind === "sign-in-failure" || marker?.kind === "no-answer") &&
+        (marker?.kind === "sign-in-failure" || (marker?.kind === "no-answer" && !errorBannerHasAction())) &&
         readableAgentError(marker.text) === error
       )
         return true;
@@ -335,14 +353,13 @@ export function ConversationComposer() {
       : undefined;
   const textOnlyCustomModel = createMemo(() => {
     const agent = props.agent;
-    if (channel || agent?.provider !== "pi" || !props.onUpdateCustomProvider) return undefined;
+    if (channel || !agent || !props.onUpdateCustomProvider) return undefined;
     if (!currentDraft().attachments.some((attachment) => attachment.kind === "image")) return undefined;
     const endpoint = customProviderOfModel(agent.model, props.customProviders ?? []);
-    if (endpoint?.harness !== "pi") return undefined;
-    const model = endpoint.models.find(
-      (item) => savedCustomModelId(endpoint.id, endpoint.harness, item.id) === agent.model,
-    );
-    if (!model || (model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS.pi).includes("image")) return undefined;
+    const harness = endpoint?.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
+    if (!endpoint || harness !== agent.provider) return undefined;
+    const model = endpoint.models.find((item) => savedCustomModelId(endpoint.id, harness, item.id) === agent.model);
+    if (!model || (model.inputs ?? CUSTOM_PROVIDER_DEFAULT_INPUTS[harness]).includes("image")) return undefined;
     return { endpoint, model };
   });
   const [allowingImages, setAllowingImages] = createSignal(false);
@@ -369,6 +386,24 @@ export function ConversationComposer() {
       toast.error(errorMessage(error, t("customProvider.saveFailed")));
     } finally {
       setAllowingImages(false);
+    }
+  };
+  const textOnlyOpencodeModel = createMemo(() => {
+    if (channel || !props.agent || settingsProvider() !== "opencode") return undefined;
+    if (!currentDraft().attachments.some((attachment) => attachment.kind === "image")) return undefined;
+    if (customProviderOfModel(settingsModel(), props.customProviders ?? [])) return undefined;
+    const model = findModelOption(props.modelOptions, props.agentStatus.providers, "opencode", settingsModel());
+    if (!model?.inputs || model.inputs.includes("image")) return undefined;
+    return { model, target: freeOpencodeImageModel(props.modelOptions) };
+  });
+  const [switchingImageModel, setSwitchingImageModel] = createSignal(false);
+  const switchToImageModel = async (target: ClientAgentModelOption) => {
+    if (switchingImageModel()) return;
+    setSwitchingImageModel(true);
+    try {
+      await selectAndConfirmModel(target.id, "opencode");
+    } finally {
+      setSwitchingImageModel(false);
     }
   };
   const providerWaitNotice = createMemo(() => {
@@ -483,8 +518,6 @@ export function ConversationComposer() {
           voicePhase() !== "recording",
       )}
       onStop={props.onStop}
-      voice={sendVoice()}
-      onVoice={toggleVoiceConversation}
       label={sendLabel()}
       keyShortcuts={sendKeyShortcuts()}
       title={sendTitle()}
@@ -605,6 +638,11 @@ export function ConversationComposer() {
                           delivery.sender.kind === "routine" &&
                           (delivery.status === "starting" || delivery.status === "running"),
                       )}
+                      agentRequestRuns={props.queue?.deliveries.some(
+                        (delivery) =>
+                          isTeammateRequest(delivery) &&
+                          (delivery.status === "starting" || delivery.status === "running"),
+                      )}
                       onRunAsTask={props.threads?.onRunQueuedMessage}
                       onCancel={props.onCancelQueuedMessage}
                       onEdit={editQueuedMessage}
@@ -637,6 +675,39 @@ export function ConversationComposer() {
                   </Button>
                 }
               />
+            )}
+          </ComposerStackCard>
+          <ComposerStackCard when={textOnlyOpencodeModel()}>
+            {(shown) => (
+              <Show
+                when={shown().target}
+                fallback={
+                  <ComposerNotice
+                    body={t("composer.imageModel.bodyNoTarget", { model: opencodeModelName(shown().model) })}
+                  />
+                }
+              >
+                {(target) => (
+                  <ComposerNotice
+                    body={t("composer.imageModel.body", {
+                      model: opencodeModelName(shown().model),
+                      target: opencodeModelName(target()),
+                    })}
+                    action={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        loading={switchingImageModel()}
+                        loadingLabel={t("composer.imageModel.pending")}
+                        onClick={() => void switchToImageModel(target())}
+                      >
+                        {t("composer.imageModel.action", { target: opencodeModelName(target()) })}
+                      </Button>
+                    }
+                  />
+                )}
+              </Show>
             )}
           </ComposerStackCard>
           <ComposerStackCard when={editingDeliveryId()}>
@@ -674,12 +745,12 @@ export function ConversationComposer() {
               />
             )}
           </ComposerStackCard>
-          <ComposerStackCard when={voiceLimitNotice()}>
-            {() => (
+          <ComposerStackCard when={shownVoiceStopNotice()}>
+            {(notice) => (
               <ComposerNotice
-                body={t("composer.voice.limitReached")}
+                body={voiceStopNoticeText(notice())}
                 onDismiss={() => {
-                  dismissVoiceLimitNotice();
+                  dismissVoiceStopNotice();
                   setComposerFocusRequest((current) => current + 1);
                 }}
               />
@@ -834,7 +905,7 @@ export function ConversationComposer() {
                 !agentReady()
                   ? props.agentsConnecting
                     ? t("common.connecting")
-                    : props.runtime
+                    : props.runtime || props.server?.kind === "remote"
                       ? props.server?.state === "online"
                         ? t("composer.placeholder.hostSetup")
                         : props.server?.hostedSleep === "sleeping"
@@ -923,6 +994,16 @@ export function ConversationComposer() {
                   </Button>
                 )}
               </Show>
+              <Show when={callVoice()}>
+                {(voice) => (
+                  <ComposerVoiceCallButton
+                    voice={voice()}
+                    class={voice() === "end" ? "voice-button voice-button-active" : "dictation-button"}
+                    disabled={callBlocked()}
+                    onVoice={toggleVoiceConversation}
+                  />
+                )}
+              </Show>
               <Show when={voiceAvailable()} fallback={<SendControl />}>
                 <ComposerVoiceControls
                   phase={voicePhase()}
@@ -970,5 +1051,27 @@ function whisperModelBytes(): number {
   return (
     VOICE_MODELS.flatMap((model) => (model.kind === "local" && model.id === "whisper-turbo" ? [model.bytes] : []))[0] ??
     0
+  );
+}
+
+function opencodeModelName(option: ClientAgentModelOption): string {
+  return splitServiceName("opencode", option.name).name;
+}
+
+function freeOpencodeImageModel(options: readonly ClientAgentModelOption[]): ClientAgentModelOption | undefined {
+  const candidates = options.filter(
+    (option) =>
+      option.provider === "opencode" &&
+      option.listing !== "kept" &&
+      option.inputs?.includes("image") &&
+      isFreeOpencodeModel(option.id, option.name),
+  );
+  const rank = (option: ClientAgentModelOption) => {
+    const place = OPENCODE_RECOMMENDED_FREE_MODELS.indexOf(option.id.toLowerCase());
+    return place === -1 ? OPENCODE_RECOMMENDED_FREE_MODELS.length : place;
+  };
+  return candidates.reduce<ClientAgentModelOption | undefined>(
+    (best, option) => (best === undefined || rank(option) < rank(best) ? option : best),
+    undefined,
   );
 }

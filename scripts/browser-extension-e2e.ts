@@ -11,6 +11,7 @@ import {
   xPageRulesHash,
 } from "@openbot/contracts/browser-extension-x";
 import type { AgentTasksSnapshot, ConversationSnapshot } from "@openbot/contracts/ipc";
+import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { translateFor } from "@openbot/i18n";
 import { chromium, type Page } from "playwright-core";
 import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
@@ -208,7 +209,9 @@ interface Report {
     cleanedUp: boolean;
   };
   sharedTabs?: {
-    offByDefault: boolean;
+    sharedOnByDefault: boolean;
+    switchOnByDefault: boolean;
+    turnedOff: boolean;
     ungroupedBeforeUse: boolean;
     inOpenBotGroup: boolean;
     presenceAccepted: boolean;
@@ -648,24 +651,41 @@ try {
     worker.evaluate<string>(
       `chrome.tabs.query({}).then(async (tabs) => { const tab = tabs.find((entry) => entry.url === ${JSON.stringify(shareUrl)}); if (!tab || tab.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) return "null"; const group = await chrome.tabGroups.get(tab.groupId); return JSON.stringify({ id: group.id, title: group.title }); })`,
     );
-  const offByDefault = !(await readStored(presenceKey)).includes('"sharing":true');
+  const sharingKey = "openbot.client-browser.sharing-enabled.v1";
+  const presenceSharedSince = (since: number) => (value: string) => {
+    const ack = JSON.parse(value);
+    return isDynamicRecord(ack) && ack.sharing === true && isNumber(ack.at) && ack.at >= since;
+  };
+  const sharedOnByDefault = presenceSharedSince(0)(
+    await waitFor(
+      host.page,
+      "the server accepted the default presence",
+      () => readStored(presenceKey),
+      presenceSharedSince(0),
+    ),
+  );
   await toHome(page);
   await serverTitle.click();
   await page.getByRole("menuitem", { name: english("extension.home.settings") }).click();
   const shareSwitch = page.getByRole("switch", { name: english("extension.browser.shareTabs") });
   await shareSwitch.waitFor({ timeout: UI_WAIT_MS });
-  assert.ok(!(await shareSwitch.isChecked()), "Sharing is on before opt-in.");
-  await page.getByText(english("extension.browser.shareTabs"), { exact: true }).click();
+  const switchOnByDefault = await shareSwitch.isChecked();
+  const shareLabel = page.getByText(english("extension.browser.shareTabs"), { exact: true });
+  await shareLabel.click();
+  assert.ok(!(await shareSwitch.isChecked()), "Sharing switch did not turn off.");
+  const turnedOff = (await readStored(sharingKey)) === "false";
+  const turnedOnAt = Date.now();
+  await shareLabel.click();
   assert.ok(await shareSwitch.isChecked(), "Sharing switch did not turn on.");
   await toHome(page);
-  const presenceAccepted = (
+  const presenceAccepted = presenceSharedSince(turnedOnAt)(
     await waitFor(
       host.page,
       "the server accepted the presence",
       () => readStored(presenceKey),
-      (value) => value.includes('"sharing":true'),
-    )
-  ).includes('"sharing":true');
+      presenceSharedSince(turnedOnAt),
+    ),
+  );
   const ungroupedBeforeUse = (await fixtureGroup()) === "null";
   await shot(page, "6b-home-shared");
   await toHome(page);
@@ -703,7 +723,9 @@ try {
   const siteRevoked = JSON.parse(await readStored(sitesKey))?.[site] === undefined;
   await toHome(page);
   report.sharedTabs = {
-    offByDefault,
+    sharedOnByDefault,
+    switchOnByDefault,
+    turnedOff,
     ungroupedBeforeUse,
     inOpenBotGroup,
     presenceAccepted,
@@ -712,7 +734,9 @@ try {
     siteStored,
     siteRevoked,
   };
-  assert.ok(offByDefault, "Sharing is on by default.");
+  assert.ok(sharedOnByDefault, "The server did not get shared tabs before any choice was saved.");
+  assert.ok(switchOnByDefault, "The sharing switch is off before any choice was saved.");
+  assert.ok(turnedOff, "The sharing switch did not save off.");
   assert.ok(presenceAccepted, "The server did not accept the presence.");
   assert.ok(ungroupedBeforeUse, "The page joined the OpenBot group before an agent used it.");
   assert.ok(inOpenBotGroup, "The page that the agent used is not in the OpenBot group.");

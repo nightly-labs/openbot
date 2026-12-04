@@ -14,7 +14,7 @@ import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
 import { type AgentClient, ProviderSessionBusyError } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import type { AppServerNotification } from "../src/backend/protocol";
+import { type AppServerNotification, getString, isRecord } from "../src/backend/protocol";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, type TurnResult } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-turn-stall-e2e");
@@ -59,11 +59,17 @@ interface Report {
   };
   antigravityLogged?: { status: string | null; error: string | null; elapsedMs: number };
   lostPrompt?: { status: string | null; reply: string; prompts: number; cancels: number; resumes: number };
-  lostTwice?: { status: string | null; error: string | null; elapsedMs: number; next: string | null };
+  lostTwice?: {
+    status: string | null;
+    error: string | null;
+    elapsedMs: number;
+    next: string | null;
+    freshSession: unknown[];
+  };
   quiet?: { status: string | null; reply: string; prompts: number };
   noLoad?: { stopStatus: string | null; next: string | null; sessionsOpened: number; loads: number };
   silentNew?: { error: string; elapsedMs: number };
-  heldSession?: ActiveSessionReport;
+  heldSession?: Record<string, ActiveSessionReport>;
   closedHeldSession?: ActiveSessionReport;
   failure?: string;
 }
@@ -358,8 +364,8 @@ try {
   assert.equal(openTool.value.status, "failed", "A tool call that never ends fails the turn.");
   assert.equal(
     openTool.value.error,
-    sourceText("error.agent.turnStalled", { provider: "OpenCode" }),
-    "A tool call that never ends names the stall.",
+    sourceText("error.agent.stepStalled", { detail: sourceText("status.agent.informationGathering") }),
+    "A tool call that never ends names the open step, not the model.",
   );
   assert.ok(openTool.elapsedMs >= TOOL_MS * 2, "The open tool call was ended at the open tool limit, not before.");
   assert.ok(openTool.elapsedMs < TOOL_MS * 6, "The open tool call did not hold the turn much past its limit.");
@@ -435,8 +441,8 @@ try {
   assert.equal(hungStep.value.status, "failed", "An Antigravity step that never ends fails the turn.");
   assert.equal(
     hungStep.value.error,
-    sourceText("error.agent.turnStalled", { provider: "Gemini" }),
-    "An Antigravity step that never ends names the stall.",
+    sourceText("error.agent.stepStalled", { detail: sourceText("status.agent.informationGathering") }),
+    "An Antigravity step that never ends names the open step, not the model.",
   );
   assert.ok(
     hungStep.elapsedMs >= TOOL_MS * 2,
@@ -506,14 +512,23 @@ try {
   assert.equal(report.lostPrompt.resumes, 1, "The session is resumed before the prompt is sent again.");
 
   const twiceThread = await startThread(first, { cwd: workspace });
+  const freshSessionErrors: unknown[] = [];
+  const noteFreshSession = (notification: AppServerNotification) => {
+    if (notification.method === "error" && getString(notification.params, "threadId") === twiceThread)
+      freshSessionErrors.push(isRecord(notification.params) ? notification.params.freshSession : undefined);
+  };
+  first.on("notification", noteFreshSession);
   const twice = await timed(() => runTurn(first, twiceThread, { text: "hang", timeoutMs: FIRST_UPDATE_MS * 20 }));
+  first.off("notification", noteFreshSession);
   const afterTwice = await runTurn(first, twiceThread);
   report.lostTwice = {
     status: twice.value.status,
     error: twice.value.error,
     elapsedMs: twice.elapsedMs,
     next: afterTwice.status,
+    freshSession: freshSessionErrors,
   };
+  assert.deepEqual(freshSessionErrors, [true], "The failure asks for a fresh session.");
   assert.equal(twice.value.status, "failed", "A prompt that is silent twice fails the turn.");
   assert.equal(
     twice.value.error,
@@ -573,23 +588,30 @@ try {
   );
   assert.ok(silentStart.elapsedMs >= STALL_MS, "The session start waits for the stall limit first.");
 
-  const heldLog = join(root, "held-session.jsonl");
-  const held = await openStrict("held-session", { FAKE_HANG_MS: String(STALL_MS * 4) });
-  const heldThread = await startThread(held, { cwd: workspace });
-  const heldStall = await runTurn(held, heldThread, { text: "hang", timeoutMs: STALL_MS * 10 });
-  const heldBusy = await runTurn(held, heldThread, { timeoutMs: 10_000 }).then(
-    () => false,
-    (error: unknown) => error instanceof ProviderSessionBusyError,
-  );
-  await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
-  const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
-  report.heldSession = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);
-  assert.equal(heldStall.status, "failed", "A silent turn of a strict agent fails at the stall limit.");
-  assert.equal(heldBusy, true, "While the stopped prompt still runs, the message waits as for a busy session.");
-  assert.equal(heldNext.status, "completed", "The next message uses the session that the agent still holds.");
-  assert.equal(heldNext.reply, "ok", "The agent answers in the held session.");
-  assert.equal(report.heldSession.sameSession, true, "No new session replaces the chat.");
-  assert.ok(report.heldSession.refusedRestores >= 2, "The agent refused to open the held session again.");
+  report.heldSession = {};
+  for (const refusal of ["active", "reason", "busy"]) {
+    const heldLog = join(root, `${refusal}-held-session.jsonl`);
+    const held = await openStrict(`${refusal}-held-session`, {
+      FAKE_HANG_MS: String(STALL_MS * 4),
+      ...(refusal === "active" ? {} : { FAKE_REFUSAL: refusal }),
+    });
+    const heldThread = await startThread(held, { cwd: workspace });
+    const heldStall = await runTurn(held, heldThread, { text: "hang", timeoutMs: STALL_MS * 10 });
+    const heldBusy = await runTurn(held, heldThread, { timeoutMs: 10_000 }).then(
+      () => false,
+      (error: unknown) => error instanceof ProviderSessionBusyError,
+    );
+    await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
+    const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
+    const heldReport = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);
+    report.heldSession[refusal] = heldReport;
+    assert.equal(heldStall.status, "failed", "A silent turn of a strict agent fails at the stall limit.");
+    assert.equal(heldBusy, true, `While the stopped prompt still runs (${refusal}), the message waits as busy.`);
+    assert.equal(heldNext.status, "completed", "The next message uses the session that the agent still holds.");
+    assert.equal(heldNext.reply, "ok", "The agent answers in the held session.");
+    assert.equal(heldReport.sameSession, true, "No new session replaces the chat.");
+    assert.ok(heldReport.refusedRestores >= 2, "The agent refused to open the held session again.");
+  }
 
   const closedLog = join(root, "closed-held-session.jsonl");
   const closed = await openStrict("closed-held-session", { FAKE_CLOSE: "1", FAKE_RESUME: "1" });

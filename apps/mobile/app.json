@@ -3,7 +3,7 @@
     "name": "OpenBot",
     "slug": "openbot",
     "platforms": ["ios", "android"],
-    "version": "1.4.15",
+    "version": "1.4.16",
     "orientation": "portrait",
     "icon": "./assets/icons/app-icon.png",
     "scheme": "openbot",
@@ -19,7 +19,7 @@
           "NSAllowsLocalNetworking": true
         },
         "ITSAppUsesNonExemptEncryption": false,
-        "UIBackgroundModes": ["fetch"],
+        "UIBackgroundModes": ["fetch", "audio"],
         "BGTaskSchedulerPermittedIdentifiers": ["run.openbot.mobile.refresh"]
       },
       "icon": "./assets/icons/app-icon.icon"
@@ -50,6 +50,8 @@
       "./plugins/with-android-main-handler-first",
       "./plugins/with-android-view-preallocation-off",
       "./plugins/with-android-optional-features",
+      "./plugins/with-android-large-screen-rotation",
+      "./plugins/with-wear-app",
       "expo-router",
       "expo-video",
       [
@@ -242,7 +244,98 @@
           "bundleIdentifier": "run.openbot.mobile.ExpoWidgetsTarget",
           "groupIdentifier": "group.run.openbot.mobile",
           "enablePushNotifications": true,
-          "frequentUpdates": true
+          "frequentUpdates": true,
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "OpenBotNeedsYou",
+              "displayName": "Needs you",
+              "description": "See the agents that wait for your approval or answer.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": {
+                "minWidth": 130,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "previewImage": "./assets/widgets/needs-you.png"
+              }
+            },
+            {
+              "name": "OpenBotFavoriteAgents",
+              "displayName": "Agents",
+              "description": "Open the chat of a pinned agent and see its state.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryCircular"],
+                "configuration": {
+                  "title": "Agent",
+                  "description": "Choose the agent that the small widget shows.",
+                  "parameters": {
+                    "agent": {
+                      "title": "Agent",
+                      "type": "enum",
+                      "dynamic": true,
+                      "values": [{ "name": "First pinned agent", "value": "first" }],
+                      "default": "first"
+                    }
+                  }
+                }
+              },
+              "android": {
+                "minWidth": 276,
+                "minHeight": 50,
+                "targetCellWidth": 4,
+                "targetCellHeight": 1,
+                "resizeMode": "both",
+                "previewImage": "./assets/widgets/agents.png"
+              }
+            },
+            {
+              "name": "OpenBotRecentChats",
+              "displayName": "Recent chats",
+              "description": "Read the newest replies of your agents.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": ["systemMedium", "systemLarge"]
+              },
+              "android": {
+                "minWidth": 203,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 3,
+                "resizeMode": "both",
+                "previewImage": "./assets/widgets/recent-chats.png"
+              }
+            },
+            {
+              "name": "OpenBotRoutines",
+              "displayName": "Routines",
+              "description": "See the next routine runs and the last run that failed.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": ["systemSmall", "systemMedium", "systemLarge", "accessoryRectangular"]
+              },
+              "android": {
+                "minWidth": 130,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "previewImage": "./assets/widgets/routines.png"
+              }
+            }
+          ]
         }
       ],
       [
@@ -255,6 +348,7 @@
       ],
       "./plugins/with-shortcuts",
       "./plugins/with-watch-targets",
+      "./plugins/with-car-play",
       "./plugins/with-xcode-warning-fixes"
     ],
     "experiments": {

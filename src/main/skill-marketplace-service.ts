@@ -9,6 +9,7 @@ import type {
   GithubSkillSource,
   InstalledSkill,
   InstallSkillInput,
+  LibrarySkill,
   MarketplaceAgentSkill,
   MarketplaceSkillDetail,
   MarketplaceSkillPage,
@@ -40,7 +41,7 @@ import { causeHelpers } from "../backend/effect-boundary";
 import { toArrayBuffer } from "./agent-marketplace-service";
 import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
-import { type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
+import { isLocalSkillId, type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
 import {
@@ -55,7 +56,7 @@ import {
 } from "./skill-package";
 
 const DRAFT_LIFETIME_MS = 30 * 60 * 1000;
-const CATALOG_VERSION_LIFETIME = "60 seconds";
+const CATALOG_VERSION_LIFETIME = "10 minutes";
 const SKILL_FOLDER_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 interface Draft {
@@ -596,6 +597,49 @@ export class SkillMarketplaceService {
       delete lock.skills[input.skillId];
       yield* writeLock(agent.workspacePath, lock);
       yield* this.refreshAgentRuntime(input.agentId).pipe(toSkillMarketplaceFailure);
+    });
+  }
+
+  listLibrary(): Effect.Effect<LibrarySkill[], SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<LibrarySkill[], SkillMarketplaceFailure> {
+      const library = yield* skillSync(() => this.requireLocalLibrary());
+      const skills = yield* library.list().pipe(toSkillMarketplaceFailure);
+      const holders = yield* this.#libraryHolders();
+      return skills.map((skill) => ({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        agentIds: holders.get(skill.id) ?? [],
+      }));
+    });
+  }
+
+  deleteLibrarySkills(skillIds: readonly string[]): Effect.Effect<void, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, SkillMarketplaceFailure> {
+      const library = yield* skillSync(() => this.requireLocalLibrary());
+      if (!skillIds.every(isLocalSkillId))
+        return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.localNotFound")) });
+      const holders = yield* this.#libraryHolders();
+      for (const skillId of skillIds) {
+        for (const agentId of holders.get(skillId) ?? [])
+          yield* this.uninstall({ agentId, skillId, removeModified: true });
+        yield* library.delete(skillId).pipe(toSkillMarketplaceFailure);
+      }
+    });
+  }
+
+  #libraryHolders(): Effect.Effect<Map<string, string[]>, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<Map<string, string[]>, SkillMarketplaceFailure> {
+      const holders = new Map<string, string[]>();
+      for (const agent of this.listAgents()) {
+        const lock = yield* Effect.result(readLock(agent.workspacePath));
+        if (Result.isFailure(lock)) continue;
+        for (const skillId of Object.keys(lock.success.skills)) {
+          if (!isLocalSkillId(skillId)) continue;
+          holders.set(skillId, [...(holders.get(skillId) ?? []), agent.id]);
+        }
+      }
+      return holders;
     });
   }
 

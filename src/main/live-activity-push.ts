@@ -1,6 +1,11 @@
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { AgentRuntimeSnapshot, DynamicIslandPresentation } from "@openbot/contracts/ipc";
-import { LIVE_ACTIVITY_SEALED_LIMIT, type LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import {
+  type AndroidLiveUpdateRelayPush,
+  LIVE_ACTIVITY_SEALED_LIMIT,
+  type LiveActivityRelayPush,
+} from "@openbot/contracts/live-activity-relay";
+import type { AndroidLiveActivityPushRegistration } from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import type { LiveActivityPushRegistration } from "@openbot/contracts/team-protocol/live-activity-push-v1";
 import { mobileTranslateFor, resolveLocale } from "@openbot/i18n/mobile";
 import { redactText, toLogValue } from "@openbot/logging";
@@ -26,7 +31,7 @@ import type { TeamApiAgents } from "./team-api/dependencies";
 import type { markerExclusionsForCapabilities } from "./team-api/request-helpers";
 
 const EVENT_DELAY_MS = 1_000;
-const SAME_MODE_INTERVAL_MS = 5_000;
+const CHANGE_INTERVAL_MS = 30_000;
 const STALE_AFTER_MS = 15 * 60 * 1000;
 const KEEPALIVE_MS = 10 * 60 * 1000;
 const RETRY_MS = 15_000;
@@ -39,13 +44,23 @@ type LiveActivityPushAgents = Pick<
   "on" | "off" | "getRuntimeSnapshot" | "listConversationReads" | "listAgents"
 >;
 
+type LiveActivityPushTarget =
+  | { platform: "ios"; value: LiveActivityPushRegistration }
+  | { platform: "android"; value: AndroidLiveActivityPushRegistration };
+
+type LiveActivityRelayRequest =
+  | { platform: "ios"; push: LiveActivityRelayPush }
+  | { platform: "android"; push: AndroidLiveUpdateRelayPush };
+
 export interface LiveActivityPushOptions {
   agents: LiveActivityPushAgents;
   send(push: LiveActivityRelayPush): Effect.Effect<"sent" | "gone", LiveActivitySendFailure>;
+  sendAndroid?(push: AndroidLiveUpdateRelayPush): Effect.Effect<"sent" | "gone", LiveActivitySendFailure>;
   now?: () => number;
   randomBytes(size: number): Uint8Array;
   memberActive(memberId: string): boolean;
   sideThreadOfTurn?(agentId: string, turnId: string): string | null;
+  quietAgentIds?(memberId: string): ReadonlySet<string>;
   logger?: { warn(message: string, ...values: unknown[]): void };
 }
 
@@ -58,7 +73,8 @@ export interface LiveActivityPushViewer {
 interface Registration {
   sessionId: string;
   viewer: LiveActivityPushViewer;
-  value: LiveActivityPushRegistration;
+  target: LiveActivityPushTarget;
+  value: AndroidLiveActivityPushRegistration;
   keys: LiveActivityKeys;
   photos: Map<string, string>;
   coordinator: DynamicIslandCoordinator;
@@ -67,7 +83,7 @@ interface Registration {
   alert: LiveActivityRelayPush["alert"];
   connected: boolean;
   timer: { handle: ReturnType<typeof setTimeout>; at: number } | null;
-  sent: { key: string; mode: string | null; item: string | null; workers: string[] | null; at: number } | null;
+  sent: { key: string; item: string | null; workers: string[] | null; at: number } | null;
   timestamp: number;
   sending: boolean;
   failures: number;
@@ -89,7 +105,21 @@ export class LiveActivityPushService {
     this.#now = options.now ?? Date.now;
   }
 
+  get supportsAndroid(): boolean {
+    return this.#options.sendAndroid !== undefined;
+  }
+
   register(sessionId: string, viewer: LiveActivityPushViewer, value: LiveActivityPushRegistration): void {
+    this.#register(sessionId, viewer, { platform: "ios", value });
+  }
+
+  registerAndroid(sessionId: string, viewer: LiveActivityPushViewer, value: AndroidLiveActivityPushRegistration): void {
+    if (!this.supportsAndroid) throw new Error("Android Live Updates are not available.");
+    this.#register(sessionId, viewer, { platform: "android", value });
+  }
+
+  #register(sessionId: string, viewer: LiveActivityPushViewer, target: LiveActivityPushTarget): void {
+    const { value } = target;
     const secret = decodeLiveActivityBytes(value.secret);
     if (!secret) throw new Error("The Live Activity secret is not valid.");
     const previous = this.#registrations.get(sessionId);
@@ -103,6 +133,7 @@ export class LiveActivityPushService {
     const registration: Registration = {
       sessionId,
       viewer,
+      target,
       value,
       keys: same && previous ? previous.keys : liveActivityKeys(secret),
       photos: new Map(value.photos.map((photo) => [photo.agentId, photo.file])),
@@ -213,7 +244,6 @@ export class LiveActivityPushService {
     }
     const view = this.#view(registration);
     const props = view.props;
-    const mode = props?.mode ?? null;
     const item = props ? view.item : null;
     const workers = props ? view.workers : null;
     const key = JSON.stringify(props);
@@ -228,25 +258,47 @@ export class LiveActivityPushService {
     const repeats = !sent && registration.value.away && registration.connected;
     const urgent =
       alert !== null || (item !== null && !repeats && item !== sent?.item) || finished || (!props && !sent);
-    if (!urgent && sent && sent.mode === mode && now - sent.at < SAME_MODE_INTERVAL_MS) {
-      this.#schedule(registration, sent.at + SAME_MODE_INTERVAL_MS - now);
+    const sameItem = sent !== null && props !== null && item === sent.item;
+    if (!urgent && sameItem && now - sent.at < CHANGE_INTERVAL_MS) {
+      this.#schedule(registration, sent.at + CHANGE_INTERVAL_MS - now);
       return;
     }
     const timestamp = Math.max(registration.timestamp + 1, Math.ceil(now / 1000));
     registration.timestamp = timestamp;
-    const push: LiveActivityRelayPush = {
-      token: registration.value.token,
-      environment: registration.value.environment,
-      event: props ? "update" : "end",
-      sealed: props ? this.#sealToFit(props, registration.keys) : null,
-      timestamp,
-      staleAt: props ? Math.floor((now + STALE_AFTER_MS) / 1000) : null,
-      priority: urgent ? 10 : 5,
-      alert,
-    };
+    const sealed = props ? this.#sealToFit(props, registration.keys) : null;
+    const staleAt = props ? Math.floor((now + STALE_AFTER_MS) / 1000) : null;
+    const event = props ? "update" : "end";
+    const { target } = registration;
+    const request: LiveActivityRelayRequest =
+      target.platform === "ios"
+        ? {
+            platform: "ios",
+            push: {
+              token: target.value.token,
+              environment: target.value.environment,
+              event,
+              sealed,
+              timestamp,
+              staleAt,
+              priority: urgent ? 10 : 5,
+              alert,
+            },
+          }
+        : {
+            platform: "android",
+            push: {
+              token: target.value.token,
+              sessionId: registration.sessionId,
+              event,
+              sealed,
+              timestamp,
+              staleAt,
+              urgent,
+            },
+          };
     registration.sending = true;
-    registration.sent = { key, mode, item, workers, at: now };
-    yield* this.#options.send(push).pipe(
+    registration.sent = { key, item, workers, at: now };
+    yield* this.#sendRequest(request).pipe(
       Effect.tap((result) =>
         Effect.sync(() => {
           registration.failures = 0;
@@ -273,6 +325,15 @@ export class LiveActivityPushService {
     );
   });
 
+  #sendRequest(request: LiveActivityRelayRequest): Effect.Effect<"sent" | "gone", LiveActivitySendFailure> {
+    if (request.platform === "ios") return this.#options.send(request.push);
+    const sendAndroid = this.#options.sendAndroid;
+    if (!sendAndroid) {
+      return Effect.fail(new LiveActivitySendFailure({ cause: new Error("Android Live Updates are not available.") }));
+    }
+    return sendAndroid(request.push);
+  }
+
   #sealToFit(props: AgentLiveActivityProps, keys: LiveActivityKeys): string {
     let sealed = "";
     for (const candidate of liveActivityShorterProps(props)) {
@@ -284,7 +345,8 @@ export class LiveActivityPushService {
 
   #read(registration: Registration) {
     const { value, viewer, coordinator } = registration;
-    const hidden = viewer.hiddenAgentIds();
+    const quiet = this.#options.quietAgentIds?.(viewer.memberId);
+    const hidden = quiet?.size ? new Set([...viewer.hiddenAgentIds(), ...quiet]) : viewer.hiddenAgentIds();
     const snapshot = visibleSnapshot(this.#options.agents.getRuntimeSnapshot(), hidden);
     coordinator.applyEvent({ serverId: value.serverId, event: { type: "runtime-snapshot", snapshot } }, value.serverId);
     const reads = this.#options.agents.listConversationReads(viewer.memberId, viewer.readOptions);
@@ -314,6 +376,7 @@ export class LiveActivityPushService {
       actionKey: registration.keys.action,
       threadId: this.#threadId(registration, presentation),
       redact: redactText,
+      planStep: (agentId, turnId) => registration.coordinator.planStep(value.serverId, agentId, turnId),
     });
     return {
       props,
@@ -405,6 +468,7 @@ function visibleSnapshot(snapshot: AgentRuntimeSnapshot, hidden: ReadonlySet<str
     pendingApprovals: visible(snapshot.pendingApprovals),
     pendingBrowserTakeovers: visible(snapshot.pendingBrowserTakeovers),
     failedTurns: visible(snapshot.failedTurns),
+    ...(snapshot.planSteps ? { planSteps: visible(snapshot.planSteps) } : {}),
   };
 }
 

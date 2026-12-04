@@ -7,9 +7,31 @@ Current remote connections use Team API protocol v9 over three ordered WebRTC Da
 uses a `MessagePort` and transfers binary data as `ArrayBuffer`. Signal carries SDP and ICE only,
 except the Slack requests of an agent's Slack app (see [Messaging connections](channels-and-messaging.md#messaging-connections)).
 OpenBot Mobile uses the same ticket, authentication transcript, framing, RPC codec, and event stream.
-In Expo Go, an Expo DOM component owns the browser `RTCPeerConnection` inside a hidden WebView and
-passes only serializable, validated commands and events to the native React UI; no native WebRTC
-module or development build is required.
+On a phone build with the `react-native-webrtc` module, each server connection runs in the React
+Native JavaScript runtime (`native-team-transport.ts`): the shared Team client
+(`createRemoteTeamPeer`) uses the native `RTCPeerConnection` and data channels, and carries requests,
+events, sync, file transfers, browser views and Remote Desktop streams. A server makes no peer
+connection while it is not active, so the active server connects first. The wire protocol is the
+same as on the web view path, so hosts need no change.
+The web view path stays as the fallback: an Expo DOM component owns the browser `RTCPeerConnection`
+inside a hidden WebView and passes only serializable, validated commands and events to the native
+React UI. The app uses it in Expo Go (no native WebRTC module), when the account service turns on the
+`webViewTeamTransport` flag of `/v1/mobile/features`, and for one server for the rest of the app
+run when the native peer of that server stalls two times in ICE gathering or fails to start. The app
+saves the last flag value and uses it at the next cold start; a flag that turns on during a run moves
+the servers to the web view at once. To go back to the web view for all phones, set the `upTo` of
+`webViewTeamTransport` in `apps/auth-api/src/server/mobile-features-config.ts` to the newest store
+version and deploy the account service.
+On the web view path, iOS pauses that WebView while the app is in the background, also when a voice
+conversation keeps the app running. So while a voice conversation in the phone voice mode (speech
+recognition and a reply voice on the phone) is open on iPhone and the app is in the background, the
+server of the call moves to the native transport. The native peer uses the same remote session: the
+account service gives one session per sign-in and host, and the host replaces the WebView's
+connection with the new one. The WebView peer is inactive meanwhile, so it does not take the session
+back. This handover peer never ends the session (a native peer of the foreground path ends it as the web view peer does), and when the app returns, the WebView peer connects
+again on it. During each move the server shows as resuming for up to 10 s. A GPT live voice
+conversation does not move: the host closes the local session of the old connection when a new one
+takes it over, and a closed session stops the GPT live voice session of the call.
 The `events` channel also carries keyed collection sync, the optional `sync-v1` capability. See
 [Sync engine](sync.md).
 The host's network route preference (`openbot-remote-network-route-v1.json`) applies to every
@@ -63,7 +85,15 @@ at its 11th ICE restart, so the peer counts its restart offers and, after 10, ma
 on the same session instead of an 11th. While the app is open and the connection is online, the peer
 reads the selected candidate pair every 5 s (`packages/team-client/src/remote-path-watch.ts`). After
 12 s with no received bytes and no ICE consent answers, it checks the path with the compatibility
-read, which replaces a dead connection. A connection on a TURN relay restarts ICE 60 s, 3 minutes
+read, which replaces a dead connection. A reading with at least 1,000 more received bytes
+(`TRANSPORT_PROGRESS_MIN_BYTES`) counts as an answer for the 15 s read limit
+(`remoteWorkspaceReadTimeout`), so reads on a slow path wait while data arrives; the desktop
+client's WebRTC page reads the pair every 1 s while an RPC answer is due and sends
+`transport-progress` to the main process. Received bytes can also come from other channels, so a
+read also fails after 60 s with no RPC answer from the host (`REMOTE_ANSWER_IDLE_MAX_MILLISECONDS`),
+and after 5 minutes in all cases (`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A send on the desktop WebRTC page fails only when its data
+channel sends no bytes for 60 s (`CHANNEL_STALL_MS`), as on the web and mobile peer
+(`CHANNEL_DRAIN_IDLE_MS`), so a host keeps a slow client. A connection on a TURN relay restarts ICE 60 s, 3 minutes
 and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer
 of the 10 restarts are left. A failed attempt is retried after 0.5, 1.2, 2.7 and 4.8 s, each with
 up to 20 % more, then the recovery waits 15 s before the next 5 attempts (`REMOTE_RETRY_DELAYS_MS`,
@@ -74,7 +104,10 @@ retries stop, and each attempt waits 15 s, then two times longer, up to 5 minute
 app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
 network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
-holds the candidates gathered so far. A server that was
+holds the candidates gathered so far. The phone also keeps the Signal home URL of each server from
+its last `ready` (`apps/mobile/src/features/workspace/model/signal-homes.ts`, no token), so the first
+connection after an app start opens its socket early too. When the ticket names a different home,
+the early socket closes. Sign-out, session expiry and server removal delete the URLs. A server that was
 Online when the app left keeps its Online look during the first attempt after the return, for up to
 5 s (`QUIET_RESUME_MS` in `server-connection.tsx`): the server is `resuming`, `showsOnline` is
 true, and no reconnect status, faded avatars or faded chat show. A workspace request to a resuming
@@ -559,6 +592,14 @@ complete snapshot comes. Without the read, a question that came while the client
 reload or a reconnect, and the agent waited (#13486). `src/main/team-api/route-pending-prompts.ts`
 leaves out the questions of a hidden or missing agent and of an agent that the member cannot see.
 The phone draws a question card from the chat messages, so it does not read this list.
+
+A runtime snapshot and this list cut the text of each question to 240 characters and each option
+description to 120 (`compactRuntimeQuestion`). The `prompt` event and the saved chat message keep the
+whole text. The desktop and the web client keep the whole text of a shown question when a snapshot
+comes (`keepWholePrompts` and `withWholePromptText` in `packages/team-client/src/runtime-attention.ts`),
+and the card takes its text from the saved chat message of the same turn and request. A text replaces
+the cut one only when it starts with it. Before, a long question card stopped in the middle of a word
+(#17555). `scripts/question-steer-order-e2e.ts` checks it with a stand-in Claude CLI in CI.
 
 The optional `phone-feedback-v1` capability (protocol 9 only) adds
 `POST /v1/agent-approvals/send-phone-feedback` (`requestId`, `phone`). `phone` is what only the phone

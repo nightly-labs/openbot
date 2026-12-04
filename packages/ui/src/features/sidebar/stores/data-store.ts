@@ -11,7 +11,7 @@ import { createMemo, createSignal } from "solid-js";
 import type { AgentProfile } from "../../../data";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
-import { sidebarSectionResolver, sortByLayoutOrder } from "../sidebar-agent-order";
+import { sidebarSectionResolver, sidebarUnreadGroupIds, sortByLayoutOrder } from "../sidebar-agent-order";
 import {
   SIDEBAR_NO_LIST_FILTER,
   type SidebarChatFacts,
@@ -173,7 +173,6 @@ export function createSidebarDataStore(deps: {
     const state = props.agentStates[chatId];
     return (state?.kind === "unread" && state.count > 0) || (channelById().get(chatId)?.unreadCount ?? 0) > 0;
   };
-  const chatMovesWhenUnread = (chatId: string) => !(props.mutedAgentIds?.has(chatId) ?? false);
   let heldUnreadKey = "";
   const unreadKey = createMemo(() => {
     if (chatOrder() === "manual" || chatOrder() === "recent") {
@@ -183,19 +182,16 @@ export function createSidebarDataStore(deps: {
     const previous = new Set(heldUnreadKey ? heldUnreadKey.split("\n") : []);
     const active = activeChatId();
     const next = [...props.agents.map((agent) => agent.id), ...channels().map((channel) => channel.id)]
-      .filter(
-        (chatId) =>
-          chatMovesWhenUnread(chatId) &&
-          (chatIsUnread(chatId) || (chatId === active && previous.has(chatId) && deps.pointerInList())),
-      )
+      .filter((chatId) => chatIsUnread(chatId) || (chatId === active && previous.has(chatId) && deps.pointerInList()))
       .sort()
       .join("\n");
     if (!deps.dragActive()) heldUnreadKey = next;
     return heldUnreadKey;
   });
   const unreadIds = createMemo(() => new Set(unreadKey() ? unreadKey().split("\n") : []));
+  const unreadGroupIds = createMemo(() => sidebarUnreadGroupIds(props.layout, unreadIds()));
   const chatInUnreadGroup = (chatId: string) =>
-    chatOrder() === "unread-group" && unreadIds().has(chatId) && !chatWaits(chatId);
+    chatOrder() === "unread-group" && unreadGroupIds().has(chatId) && !chatWaits(chatId);
   const filteredAgents = createMemo(() =>
     listedAgents().filter((agent) => !chatWaits(agent.id) && !chatInUnreadGroup(agent.id) && chatShown(agent.id)),
   );

@@ -41,7 +41,7 @@ const summary = fields({
       fileCount: count,
       fileBytes: count,
     }),
-    100,
+    500,
   ),
 });
 
@@ -62,15 +62,15 @@ export const INSTANCE_TRANSFER_PREVIEW = fields({
       fileBytes: count,
       nameExists: boolean,
     }),
-    100,
+    500,
   ),
   hasSettings: boolean,
   warnings: messages,
 });
 
 export const INSTANCE_TRANSFER_RESULT = fields({
-  agents: list(fields({ agentId: identifier, name }), 100),
-  skipped: list(fields({ key, name, reason: string(500) }), 100),
+  agents: list(fields({ agentId: identifier, name }), 500),
+  skipped: list(fields({ key, name, reason: string(500) }), 500),
   signIn: list(string(32), 32),
   warnings: messages,
 });
@@ -79,13 +79,13 @@ export const INSTANCE_TRANSFER_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
   [INSTANCE_TRANSFER_ROUTES.summary, adminRoute(empty, summary)],
   [
     INSTANCE_TRANSFER_ROUTES.export,
-    adminRoute(fields({ agentIds: list(identifier, 100), includeFiles: boolean, includeSettings: boolean }), empty),
+    adminRoute(fields({ agentIds: list(identifier, 500), includeFiles: boolean, includeSettings: boolean }), empty),
   ],
   [INSTANCE_TRANSFER_ROUTES.stage, adminRoute(empty, INSTANCE_TRANSFER_PREVIEW)],
   [
     INSTANCE_TRANSFER_ROUTES.apply,
     adminRoute(
-      fields({ token: identifier, keys: list(key, 100), includeSettings: boolean, timezone: string(255) }),
+      fields({ token: identifier, keys: list(key, 500), includeSettings: boolean, timezone: string(255) }),
       INSTANCE_TRANSFER_RESULT,
     ),
   ],

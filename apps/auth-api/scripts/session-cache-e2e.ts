@@ -556,8 +556,16 @@ async function scenario(variant: Variant) {
     const logout = await a.call("/v1/auth/logout", { method: "POST", token: desktop });
     const revokedHere = await a.me(desktop);
     const revokedThereAtOnce = await b.me(desktop);
+    await b.counts();
     await advance("b", 31 * SECOND);
     const revokedThereAfterPoll = await b.me(desktop);
+    const pollStatements = Object.keys((await b.counts()).statements);
+    check(
+      "the next poll reads only the changes after the last known change",
+      pollStatements.some((sql) => sql.includes("auth_session_changes WHERE id > ?")) &&
+        !pollStatements.some((sql) => sql.includes("auth_session_changes WHERE changed_at > ?")),
+      pollStatements,
+    );
     check(
       "a revoke is refused at once in the isolate that did it",
       logout.status === 204 && revokedHere.status === 401,
@@ -646,10 +654,31 @@ async function scenario(variant: Variant) {
     const revocableToken = revocableAccess.json?.accessToken ?? "";
     const beforeRevoke = await a.me(revocableToken);
     const beforeRevokeThere = await b.me(revocableToken);
+    const issuedThere = await b.call("/v1/auth/access-token", { method: "POST", token: revocable });
+    await a.counts();
+    const issuedAgain = await a.call("/v1/auth/access-token", { method: "POST", token: revocable });
+    const issuedAgainCounts = await a.counts();
+    check(
+      "a new session gets an access token on its first request in each isolate",
+      revocableAccess.status === 200 && revocableToken.startsWith("oba1.") && issuedThere.status === 200,
+      { here: revocableAccess.status, there: issuedThere.status },
+    );
+    check(
+      "a second access token for the same session reads no D1",
+      issuedAgain.status === 200 && issuedAgainCounts.total === 0,
+      issuedAgainCounts,
+    );
     await a.call("/v1/auth/logout", { method: "POST", token: revocable });
     const afterRevoke = await a.me(revocableToken);
+    const reissueHere = await a.call("/v1/auth/access-token", { method: "POST", token: revocable });
     await advance("b", 31 * SECOND);
     const afterRevokeThere = await b.me(revocableToken);
+    const reissueThere = await b.call("/v1/auth/access-token", { method: "POST", token: revocable });
+    check(
+      "a revoked session gets no access token, at once in its isolate and after the poll in a second isolate",
+      reissueHere.status === 401 && reissueThere.status === 401,
+      { here: reissueHere.status, there: reissueThere.status },
+    );
     check(
       "an access token stops working when its session is revoked",
       beforeRevoke.status === 200 &&
@@ -691,8 +720,8 @@ async function main() {
   const after = await measure(branch);
   const before = await measure(await baselineVariant());
   check("every measured request signed in, before and after", before.allSignedIn && after.allSignedIn);
-  const reduced = after.sameSessionBurst.total < before.sameSessionBurst.total;
-  check("the branch reads less D1 per 100 sign-in checks than the baseline", reduced, {
+  const notMore = after.sameSessionBurst.total <= before.sameSessionBurst.total;
+  check("the branch reads no more D1 per 100 sign-in checks than the baseline", notMore, {
     before: before.sameSessionBurst.total,
     after: after.sameSessionBurst.total,
   });

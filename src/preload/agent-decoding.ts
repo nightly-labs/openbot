@@ -30,6 +30,7 @@ import {
   isClientAgentModelOption,
   isClientAgentSummary,
   isHiddenAgentsSnapshot,
+  isNotificationRules,
   isProviderAccountId,
   isProviderAccountPool,
   isProviderAccountStatus,
@@ -42,6 +43,7 @@ import {
   isSidebarLayoutSnapshot,
   isSidebarPinsSnapshot,
   MAX_PROVIDER_ACCOUNTS,
+  type NotificationRules,
   type ProviderApiKeyState,
   type ProviderCodeLoginStart,
   type ProviderUsageResetOutcome,
@@ -161,7 +163,8 @@ export function decodeHostProviderAccountsFromMain(value: unknown): HostProvider
   if (!Array.isArray(value.pools)) throw invalid();
   const pools = value.pools.map((row: unknown) => {
     if (!isDynamicRecord(row) || !isAgentProvider(row.provider) || !isProviderAccountPool(row.pool)) throw invalid();
-    return { provider: row.provider, pool: { leftOut: row.pool.leftOut, inUse: row.pool.inUse } };
+    const { leftOut, inUse, strategy } = row.pool;
+    return { provider: row.provider, pool: { leftOut, inUse, ...(strategy ? { strategy } : {}) } };
   });
   return { providers, pools, agents };
 }
@@ -242,6 +245,11 @@ export function decodeHiddenAgentsFromMain(value: unknown): HiddenAgentsSnapshot
 
 export function decodeSidebarPinsFromMain(value: unknown): SidebarPinsSnapshot {
   if (!isSidebarPinsSnapshot(value)) throw new Error("Invalid pinned chats response.");
+  return value;
+}
+
+export function decodeNotificationRulesFromMain(value: unknown): NotificationRules {
+  if (!isNotificationRules(value)) throw new Error("Invalid notification rules response.");
   return value;
 }
 

@@ -75,6 +75,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "إضافة الوكلاء غير مدعومة في هذا الاتصال.",
   "error.team.agentHideUnsupported": "إخفاء الوكلاء غير مدعوم في هذا الاتصال.",
   "error.team.agentColorsUnsupported": "هذا الاتصال لا يدعم ألوان الوكلاء.",
+  "error.team.agentVoicesUnsupported": "هذا الاتصال لا يدعم أصوات الوكلاء.",
   "error.team.chatColorsUnsupported": "ألوان الدردشة غير مدعومة في هذا الاتصال.",
   "error.team.routineRunPlaceUnsupported": "لا يمكن لهذا الاتصال تغيير مكان تشغيل المهمة الدورية.",
   "error.team.routinePauseReasonsUnsupported": "لا يمكن لهذا الاتصال عرض سبب إيقاف المهمة الدورية مؤقتًا.",
@@ -84,6 +85,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "لا يمكن لهذا الاتصال عرض قائمة انتظار محادثة جانبية.",
   "error.team.threadRequestsUnsupported": "لا يمكن لهذا الاتصال عرض طلبات محادثة جانبية إلى الوكلاء الآخرين.",
   "error.team.hostTurnLimitsUnsupported": "لا يمكن لهذا الاتصال عرض حدود السلاسل للخادم أو تغييرها.",
+  "error.team.hostAgentLimitUnsupported": "لا يمكن لهذا الاتصال عرض حد الوكلاء للخادم أو تغييره.",
   "error.team.usageLimitUnsupported": "لا يمكن لهذا الاتصال عرض حدود استخدام الوكلاء أو تغييرها.",
   "error.team.hermesImportUnsupported": "لا يمكن لهذا الاتصال استيراد ملفات تعريف Hermes من الخادم.",
   "error.team.providerDetectionUnsupported": "لا يمكن لهذا الاتصال العثور على خوادم النماذج والوكلاء على الخادم.",
@@ -91,9 +93,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "لا يمكن لهذا الاتصال إيقاف تشغيل مهمة دورية.",
   "error.team.sidebarFoldersUnsupported": "المجلدات داخل المجلدات غير مدعومة في هذا الاتصال.",
   "error.team.libraryFoldersUnsupported": "مجلدات المكتبة غير مدعومة في هذا الاتصال.",
+  "error.team.dashboardUnsupported": "لوحة المعلومات غير مدعومة في هذا الاتصال.",
   "error.team.workflowFoldersUnsupported": "لا يدعم هذا الاتصال مجلدات مسارات العمل.",
   "error.team.agentNotificationLevelsUnsupported":
     "لا يمكن لهذا الخادم حفظ مستوى الإشعارات الخاص بك لكل وكيل. حدّث OpenBot على الحاسوب الذي يشغّله.",
+  "error.team.notificationRulesUnsupported":
+    "لا يمكن لهذا الخادم حفظ قواعد الإشعارات الخاصة بك. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.sidebarPinsUnsupported":
     "لا يمكن لهذا الخادم حفظ دردشاتك المثبّتة لكل أجهزتك. حدّث OpenBot على الحاسوب الذي يشغّله.",
   "error.team.agentInstructionsUnsupported": "تعديل تعليمات الوكيل غير مدعوم في هذا الاتصال.",
@@ -203,6 +208,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "هذا الاتصال لا يدعم الانتظارات المفتوحة.",
   "error.team.pendingApprovalUnsupported": "هذا الاتصال لا يدعم قراءة طلب الموافقة كاملًا.",
   "error.team.pendingPromptsUnsupported": "هذا الاتصال لا يدعم قراءة الأسئلة المفتوحة.",
+  "error.team.attentionQueueUnsupported": "هذا الاتصال لا يدعم قراءة قائمة الأمور التي تحتاج إليك.",
   "error.team.phoneFeedbackUnsupported": "هذا الاتصال لا يدعم إرسال بلاغ من تطبيق الهاتف.",
   "error.team.messagePinsUnsupported": "هذا الاتصال لا يدعم الرسائل المثبتة.",
   "error.team.queuedMessageThreadUnsupported": "هذا الاتصال لا يدعم تشغيل رسالة في قائمة الانتظار كسلسلة جديدة.",

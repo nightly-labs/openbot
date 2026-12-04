@@ -25,7 +25,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
 import { channelRecipient } from "@/features/channels/model/channel-draft";
 import type { ApprovalDecision } from "@/features/chat/components/chat-approval-card";
-import { ChatComposer, type MentionReference, type MentionSkill } from "@/features/chat/components/chat-composer";
+import type { MentionReference, MentionSkill } from "@/features/chat/components/chat-composer";
 import { ChatEndPullRing, useChatEndPull } from "@/features/chat/components/chat-end-pull";
 import { ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import { ChatHeader } from "@/features/chat/components/chat-header";
@@ -33,6 +33,7 @@ import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { ChatSyncStatus } from "@/features/chat/components/chat-sync-status";
 import type { ChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
 import type { ComposerContextMeter } from "@/features/chat/components/composer-context-ring";
+import { DraftedChatComposer } from "@/features/chat/components/drafted-chat-composer";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
@@ -51,6 +52,14 @@ import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settin
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
 import { speechNative } from "@/features/voice/model/speech-native";
+import {
+  beginVoiceCall,
+  clearGptLiveMissing,
+  showVoiceCallChat,
+  useGptLiveMissing,
+  useVoiceCallFor,
+  useVoiceCallModeFor,
+} from "@/features/voice/model/voice-call";
 import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { ConnectionStatus } from "@/features/workspace/components/connection-status";
 import { useTurnStepLinesOf } from "@/features/workspace/components/use-agent-activity";
@@ -76,14 +85,22 @@ import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { useReducedTransparency } from "@/shared/lib/use-reduced-transparency";
 import { mentionDraft } from "../model/chat-mentions";
 import type { ChatTarget } from "../model/chat-target";
-import { getComposerDraft, useComposerDraft } from "../model/composer-drafts";
+import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
 import {
   deleteComposerFiles,
   takeComposerFocus,
   takeComposerRequest,
   useComposerRequest,
 } from "../model/composer-requests";
-import { type OutboxMessage, outboxChatKey, outboxChatMessage, outboxRowId, outboxTargetKey } from "../model/outbox";
+import {
+  type OutboxMessage,
+  outboxChatKey,
+  outboxChatMessage,
+  outboxHostCopyOverdue,
+  outboxHostCopyWaitLeft,
+  outboxRowId,
+  outboxTargetKey,
+} from "../model/outbox";
 import type { OutboxDraft, OutboxStore } from "../model/outbox-store";
 import { queueReceiptMessages, queueRowsWithHeldEdit } from "../model/queue-edit-draft";
 import { retainConfirmedAttachments } from "../model/upload-chat-attachments";
@@ -106,8 +123,8 @@ import { addPastedFiles, ChatDropTarget } from "./composer-paste-target";
 import { type ComposerVoice, liveVoice } from "./composer-voice";
 import type { ChatQueueController } from "./use-chat-queue";
 import { useComposerDictation, useComposerDictationWithSettings } from "./use-composer-dictation";
-import { useGptLiveConversation } from "./use-gpt-live-conversation";
-import { type LiveChannel, useLiveConversation } from "./use-live-conversation";
+import type { LiveChannel, LiveConversation } from "./use-live-conversation";
+import { useVoiceDictationAvailable } from "./use-voice-dictation";
 
 export interface ChatViewProps {
   target: ChatTarget;
@@ -178,8 +195,22 @@ const BACKDROP_UNDO_TOP = 64;
 const SWIPE_FORWARD_DISTANCE = 72;
 const SWIPE_FORWARD_FLICK_DISTANCE = 32;
 const SWIPE_FORWARD_FLICK_VELOCITY = 650;
-const NO_DELIVERIES: ChatQueueController["deliveries"] = [];
 const AWAIT_TURN_MS = 10_000;
+const noCallAction = () => undefined;
+const IDLE_CALL = {
+  open: false,
+  phase: "starting",
+  muted: false,
+  caption: "",
+  error: null,
+  exit: null,
+  speakerId: null,
+  spoke: false,
+  micOpen: false,
+  toggleMute: noCallAction,
+  interrupt: noCallAction,
+  end: noCallAction,
+} as const satisfies Partial<LiveConversation>;
 
 const outboxRows = new WeakMap<OutboxMessage, ChatBubbleMessage>();
 
@@ -343,11 +374,10 @@ export function ChatView({
     () => ({ kind: target.kind, serverId: target.serverId, id: target.id }),
     [target.kind, target.serverId, target.id],
   );
-  const [sharedDraft, setSharedDraft] = useComposerDraft(draftChat);
+  const setSharedDraft = useComposerDraftSetter(draftChat);
   const editedMessages = useRef(new Set<string>());
   const [editDraft, setEditDraft] = useState<string | null>(null);
   const draftBeforeEdit = useRef("");
-  const draft = editDraft ?? sharedDraft;
   const setDraft = useCallback(
     (value: SetStateAction<string>) => {
       if (!editedMessages.current.size) return setSharedDraft(value);
@@ -532,6 +562,14 @@ export function ChatView({
       ),
     [projectedMessages, pendingMessages, messageAliases, queuedMessageIds],
   );
+  const hostCaughtUp =
+    ready &&
+    showsOnline(server) &&
+    server?.resuming !== true &&
+    !catchingUp &&
+    !detached &&
+    activeTurnId === null &&
+    !activity;
   useEffect(() => {
     const projectedIds = sendBaselines.current.size ? new Set(projectedMessages.map((message) => message.id)) : null;
     for (const id of sendBaselines.current.keys()) {
@@ -546,17 +584,20 @@ export function ChatView({
       queueSends.current.delete(id);
     }
     const received = outboxMessages.filter((message) => message.messageId !== null);
-    if (received.some((message) => message.messageId !== null && !messageAliases.has(message.messageId)))
-      setMessageAliases((current) => {
-        const next = new Map(current);
-        for (const message of received) if (message.messageId) next.set(message.messageId, outboxRowId(message));
-        return next;
-      });
+    const receivedAliases = new Map(
+      received.flatMap((message) => (message.messageId ? [[message.messageId, outboxRowId(message)] as const] : [])),
+    );
+    if ([...receivedAliases].some(([id, rowId]) => messageAliases.get(id) !== rowId))
+      setMessageAliases((current) => new Map([...current, ...receivedAliases]));
     if (!received.length) return;
-    const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
+    const settledReceipts = (queue?.deliveries ?? []).filter(
+      (delivery) => delivery.status !== "starting" && delivery.status !== "running",
+    );
+    const drawn = [...projectedMessages, ...queueReceiptMessages(settledReceipts)];
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
+        messageAliases.get(message.messageId) === outboxRowId(message) &&
         retainConfirmedAttachments(
           drawn,
           message.messageId,
@@ -577,6 +618,24 @@ export function ChatView({
     queryClient,
     target.serverId,
   ]);
+  useEffect(() => {
+    if (!hostCaughtUp) return;
+    const now = Date.now();
+    const waits = outboxMessages.flatMap((message) => {
+      const left = outboxHostCopyWaitLeft(message, now);
+      return left === null ? [] : [Math.max(0, left)];
+    });
+    if (!waits.length) return;
+    const timer = setTimeout(
+      () => {
+        const at = Date.now();
+        const overdue = outboxMessages.filter((message) => outboxHostCopyOverdue(message, at));
+        if (overdue.length) outbox.settle(overdue.map((message) => message.clientMessageId));
+      },
+      Math.min(...waits),
+    );
+    return () => clearTimeout(timer);
+  }, [hostCaughtUp, outboxMessages, outbox]);
   const answersQuestion = Boolean(
     questionForm?.question && !questionForm.question.isSecret && questionForm.replyInChat,
   );
@@ -659,41 +718,43 @@ export function ChatView({
   const dictation = useComposerDictation({
     enabled: isFocused && serverOnline && canSend && !readOnly && !notice,
     focused: isFocused,
-    draft,
+    readDraft: () => editDraft ?? getComposerDraft(draftChat),
     onDraft: setDraft,
   });
   const writable = canSend && !readOnly && !notice;
   const voiceMissing = !speechNative;
   const composerDictation = useComposerDictationWithSettings(dictation);
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
-  const gptLiveVoice = useVoiceSettings((state) => state.gptLiveVoice);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
-  const gptLive = useGptLiveConversation({
-    active: target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null,
-    enabled: isFocused && writable,
-    online: serverOnline,
-    focused: isFocused,
-    foreground: foregroundVisit,
-    agentId: target.id,
-    voice: gptLiveVoice,
-    serverId: target.serverId,
-    startSession: (input) => workspace().startLiveVoice(input, target.serverId),
-    stopSession: (sessionId) => workspace().stopLiveVoice(sessionId, target.serverId),
-  });
-  const phoneLive = useLiveConversation({
-    enabled: isFocused && writable && !gptLive.open,
-    online: serverOnline,
-    focused: isFocused,
-    foreground: foregroundVisit,
-    conversation,
-    provider: failureAgent?.provider,
-    channel: liveChannel,
-    deliveries: queue?.deliveries ?? NO_DELIVERIES,
-    outboxMessages,
-    send: (text) => (writable ? deliver(text, null, []) : null),
-  });
-  const usesGptLive = gptLive.open || (gptLive.available && !phoneLive.open);
-  const live = usesGptLive ? gptLive : phoneLive;
+  const gptLiveMissing = useGptLiveMissing(target.serverId);
+  useEffect(() => {
+    if (!isFocused) clearGptLiveMissing(target.serverId);
+  }, [isFocused, target.serverId]);
+  const gptLiveAvailable =
+    target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null && !gptLiveMissing;
+  const phoneLiveAvailable =
+    useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
+  const call = useVoiceCallFor(outboxKey);
+  const callMode = useVoiceCallModeFor(outboxKey);
+  useEffect(() => (isFocused ? showVoiceCallChat(outboxKey) : undefined), [isFocused, outboxKey]);
+  const idleLevel = useSharedValue(0);
+  const idlePresence = useSharedValue(0);
+  const usesGptLive = callMode ? callMode === "gpt" : gptLiveAvailable;
+  const startCall = useCallback(() => {
+    if (!isFocused || !writable) return;
+    beginVoiceCall({ kind: target.kind, serverId: target.serverId, id: target.id }, usesGptLive ? "gpt" : "phone");
+  }, [isFocused, writable, target.kind, target.serverId, target.id, usesGptLive]);
+  const live = useMemo(
+    (): LiveConversation =>
+      call ?? {
+        ...IDLE_CALL,
+        available: gptLiveAvailable || phoneLiveAvailable,
+        level: idleLevel,
+        presence: idlePresence,
+        start: startCall,
+      },
+    [call, gptLiveAvailable, phoneLiveAvailable, idleLevel, idlePresence, startCall],
+  );
   const voiceAgent =
     target.kind === "agent"
       ? target
@@ -712,8 +773,10 @@ export function ChatView({
     toggleMute: liveToggleMute,
     interrupt: liveInterrupt,
     end: liveEnd,
+    sendNow: liveSendNow,
     error: liveError,
     caption: liveCaption,
+    spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
   const liveVoiceMissing = voiceMissing && (conversation !== null || liveChannel !== null);
@@ -732,8 +795,10 @@ export function ChatView({
       toggleMute: liveToggleMute,
       interrupt: liveInterrupt,
       end: liveEnd,
+      sendNow: liveSendNow,
       error: liveError,
       caption: liveCaption,
+      spoke: liveSpoke,
     };
     const openSettings = () => router.push("/settings/voice");
     if (!liveAvailable && !liveOpen)
@@ -755,8 +820,10 @@ export function ChatView({
     liveToggleMute,
     liveInterrupt,
     liveEnd,
+    liveSendNow,
     liveError,
     liveCaption,
+    liveSpoke,
     voiceName,
     usesGptLive,
     liveVoiceMissing,
@@ -782,11 +849,9 @@ export function ChatView({
   const voiceOpen = live.open;
   const dictating = dictation.active;
   const secretRequest =
-    showBrowserRequests && !voiceOpen && !dictating && !attachments.menuOpen
-      ? chatBrowserRequests.find(asksForSecret)
-      : undefined;
+    showBrowserRequests && !dictating && !attachments.menuOpen ? chatBrowserRequests.find(asksForSecret) : undefined;
   const secretQuestion =
-    !secretRequest && !voiceOpen && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
+    !secretRequest && !dictating && !attachments.menuOpen && questionForm?.question?.isSecret
       ? questionForm
       : undefined;
   const dark = useColorScheme() === "dark";
@@ -1091,6 +1156,11 @@ export function ChatView({
   const latestSend = useRef(sendMessage);
   latestSend.current = sendMessage;
   const send = useCallback((value: string) => latestSend.current(value), []);
+  const latestKeepWorking = useRef(() => {});
+  latestKeepWorking.current = () => {
+    if (writable) deliver(t("mobile.chat.keepWorkingMessage"), null, []);
+  };
+  const keepWorking = useCallback(() => latestKeepWorking.current(), []);
   const cancelReply = useCallback(() => setReplyTarget(null), []);
   const respondToApproval = useCallback(
     (approval: PendingApproval, decision: ApprovalDecision) =>
@@ -1226,6 +1296,7 @@ export function ChatView({
                 onOpenTurn={thinkingAgentId ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
+                onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
                 questionForm={questionForm?.messageId ? questionForm : undefined}
                 onSelectQuestion={readOnly ? undefined : onSelectQuestion}
                 activityAccessory={activityAccessory}
@@ -1280,7 +1351,7 @@ export function ChatView({
                 {onPullPastEnd !== null ? (
                   <ChatEndPullRing pull={endPull} target={target} leadAgentId={channelLeadAgentId} />
                 ) : null}
-                {!voiceOpen && (detached || !atLatest) && motion.historyVisible && messages.length > 0 ? (
+                {!voiceOpen && (detached || !motion.atBottom) && motion.historyVisible && messages.length > 0 ? (
                   <View className="absolute -top-14 self-center">
                     <ChatGlassIconButton
                       accessibilityLabel={t("mobile.chat.scrollToLatest")}
@@ -1441,7 +1512,9 @@ export function ChatView({
                     actionForeground={actionForeground}
                   />
                 ) : (
-                  <ChatComposer
+                  <DraftedChatComposer
+                    draftChat={draftChat}
+                    editDraft={editDraft}
                     sendRetryVersion={sendRetryVersion}
                     replyTarget={replyTarget}
                     replyFocusVersion={replyFocusVersion}
@@ -1467,7 +1540,6 @@ export function ChatView({
                     bottomInset={insets.bottom}
                     disabled={!canSend}
                     attachments={attachments}
-                    draft={draft}
                     fallbackBackground={fieldBackground}
                     foreground={foreground}
                     liquidGlassAvailable={liquidGlassAvailable}

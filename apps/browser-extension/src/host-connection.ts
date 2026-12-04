@@ -33,7 +33,9 @@ import { type ExtensionSession, hostKeys, readHostProtocols, saveHostProtocol } 
 const FILE_DOWNLOAD: RemoteLargeDownload = { maxBytes: TEAM_PROTOCOL_V2_MAX_FILE_BYTES };
 const TRANSCRIPTION_TIMEOUT_MS = 125_000;
 
-type HostProblem = "identity_changed" | "update_required" | "unavailable";
+type HostProblem = "identity_changed" | "update_required" | "unavailable" | "server_off";
+
+const SERVER_OFF_REFERENCE = "signal/host_unavailable";
 
 class HostConnectionError extends Error {
   constructor(
@@ -59,6 +61,7 @@ export interface HostConnection {
   download: (attachmentId: string) => Promise<HostFile>;
   transcribe: (wav: Uint8Array) => Promise<string>;
   dispose: () => Promise<void>;
+  abandon: () => Promise<void>;
 }
 
 export async function createHostConnection(
@@ -75,17 +78,36 @@ export async function createHostConnection(
     hostKeys: keys,
     verifyHostKeySignature: verifyEd25519Base64Url,
   });
+  let keepSession = false;
+  let startedSession: { hostId: string; sessionId: string } | null = null;
+  async function bootstrap(hostId: string, clientPublicKey: string, sessionId: string | null) {
+    const known = sessionId ?? (startedSession?.hostId === hostId ? startedSession.sessionId : null);
+    const id = known ?? (await runTeamEffect(directory.startSession(hostId)));
+    startedSession = { hostId, sessionId: id };
+    try {
+      const value = await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, id));
+      startedSession = { hostId, sessionId: value.sessionId };
+      return value;
+    } catch (error) {
+      if (sessionId !== null || known === null || !isRefusedSession(error)) throw error;
+      startedSession = null;
+      return bootstrap(hostId, clientPublicKey, null);
+    }
+  }
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
       getBootstrap: async (hostId, clientPublicKey, sessionId) => {
         try {
-          return await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, sessionId));
+          return await bootstrap(hostId, clientPublicKey, sessionId);
         } catch (error) {
           if (isRefusedSession(error)) events.sessionEnded();
           throw error;
         }
       },
-      endSession: (sessionId) => runTeamEffect(directory.endSession(sessionId)),
+      endSession: (sessionId) => {
+        if (startedSession?.sessionId === sessionId) startedSession = null;
+        return keepSession ? Promise.resolve() : runTeamEffect(directory.endSession(sessionId));
+      },
       onConnectionUpdate: async (update) => {
         if (update.code === "session_revoked") events.sessionEnded();
         events.state(update);
@@ -97,7 +119,6 @@ export async function createHostConnection(
     },
   };
   const peer = createRemoteTeamPeer(actions, {
-    waitForHost: true,
     hostProtocols: {
       get: (hostId) => protocols.get(hostId),
       set: (hostId, protocol) => {
@@ -106,6 +127,7 @@ export async function createHostConnection(
       },
     },
     clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
+    clientKind: "extension",
   });
   let connectedHostId: string | null = null;
   let generation = 0;
@@ -124,6 +146,11 @@ export async function createHostConnection(
     return result.body ?? null;
   }
 
+  async function dispose() {
+    generation += 1;
+    await peer.dispose().catch(() => undefined);
+  }
+
   return {
     listHosts: () => runTeamEffect(directory.listHosts()),
     async connect(host) {
@@ -138,12 +165,18 @@ export async function createHostConnection(
           currentText().t("extension.connection.identityChanged", { server: host.name }),
         );
       if (!pinned) await keys.set(host.hostId, host.devicePublicKey);
+      peer.setWaitForHost(host.hosted === true);
       const result = await peer.execute({
         id: crypto.randomUUID(),
         type: "connect",
         hostId: host.hostId,
         hostPublicKey: host.devicePublicKey,
       });
+      if (!result.ok && result.reference === SERVER_OFF_REFERENCE)
+        throw new HostConnectionError(
+          "server_off",
+          currentText().t("extension.connection.offline", { server: host.name }),
+        );
       if (!result.ok)
         throw new HostConnectionError(
           "unavailable",
@@ -187,15 +220,20 @@ export async function createHostConnection(
       );
       return decodeVoiceTranscription(answer).text;
     },
-    async dispose() {
-      generation += 1;
-      await peer.dispose().catch(() => undefined);
+    dispose,
+    async abandon() {
+      keepSession = true;
+      await dispose();
     },
   };
 }
 
 export function canRetryConnection(error: unknown): boolean {
-  return !(error instanceof HostConnectionError) || error.problem === "unavailable";
+  return !(error instanceof HostConnectionError) || error.problem === "unavailable" || error.problem === "server_off";
+}
+
+export function isServerOff(error: unknown): boolean {
+  return error instanceof HostConnectionError && error.problem === "server_off";
 }
 
 export function isRefusedSession(error: unknown): boolean {

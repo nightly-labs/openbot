@@ -64,6 +64,8 @@ export const messages = {
   "conversation.sidePanel.tabActions": "Tab-Aktionen",
   "conversation.sidePanel.more": "Weitere Aktionen",
   "conversation.sidePanel.splitDown": "Nach unten teilen",
+  "conversation.sidePanel.splitUp": "Nach oben teilen",
+  "conversation.sidePanel.moveHere": "Hierher verschieben",
   "conversation.sidePanel.moveUp": "In obere Gruppe verschieben",
   "conversation.sidePanel.moveDown": "In untere Gruppe verschieben",
   "conversation.sidePanel.group": "Bereichsgruppe {number}",
@@ -172,6 +174,7 @@ export const messages = {
   "conversation.voice.end": "Sprachgespräch beenden",
   "conversation.voice.error": "Das Sprachgespräch konnte nicht starten.",
   "conversation.voice.notSent": "Die Nachricht wurde nicht gesendet. Sprich noch einmal.",
+  "conversation.voice.replyFailed": "Der Agent konnte nicht antworten. Der Chat zeigt den Grund.",
   "conversation.voice.offline":
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",
   "conversation.speech.label": "{name} liest die Antwort vor",
@@ -240,4 +243,7 @@ export const messages = {
   "conversation.tasks.state.waitingApproval": "Wartet auf deine Genehmigung",
   "conversation.tasks.state.waitingAnswer": "Wartet auf dich",
   "conversation.tasks.title": "Threads",
+  "conversation.sidePanel.pane.terminal": "Terminal",
+  "conversation.terminal.exited": "Die Shell wurde mit Code {code} beendet.",
+  "conversation.terminal.restart": "Neu starten",
 } as const satisfies PartialTranslation<typeof source>;

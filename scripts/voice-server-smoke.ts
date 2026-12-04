@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { OpenBotDesktopApi, VoiceServerSettings } from "@openbot/contracts/ipc";
+import {
+  AUTOMATIC_VOICE_LANGUAGE,
+  type OpenBotDesktopApi,
+  type VoiceLanguage,
+  type VoiceServerSettings,
+} from "@openbot/contracts/ipc";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { translateFor } from "@openbot/i18n";
 import { createOpenBotLogger } from "@openbot/logging";
 import type { Page } from "playwright-core";
@@ -84,6 +90,7 @@ function tone(count: number, sampleRate: number): Int16Array {
 }
 
 const requests: ServerRequest[] = [];
+let echoPrompt = false;
 const fake = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
@@ -108,13 +115,15 @@ const fake = Bun.serve({
       entry.body = {
         model: form.get("model"),
         language: form.get("language"),
+        prompt: form.get("prompt"),
         responseFormat: form.get("response_format"),
         fileName: file instanceof File ? file.name : null,
         fileType: file instanceof File ? file.type : null,
         fileBytes: file instanceof File ? file.size : 0,
         riff: file instanceof File ? new TextDecoder().decode((await file.arrayBuffer()).slice(0, 4)) : null,
       };
-      return Response.json({ text: ` ${TRANSCRIPT} ` });
+      const prompt = form.get("prompt");
+      return Response.json({ text: echoPrompt && isString(prompt) ? prompt : ` ${TRANSCRIPT} ` });
     }
     if (request.method === "POST" && url.pathname === "/v1/audio/speech") {
       entry.body = await request.json();
@@ -287,6 +296,39 @@ try {
       JSON.stringify(transcription.body).includes('"riff":"RIFF"'),
     transcription,
   );
+  const savedVoice = await page.evaluate(() => window.openbot.voice.getSettings());
+  const transcribeAs = async (language: VoiceLanguage) => {
+    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), { ...savedVoice, language });
+    const result = await page.evaluate(
+      (audio) => window.openbot.voice.transcribe({ audio: new Uint8Array(audio) }),
+      recording,
+    );
+    const form = lastRequest("/v1/audio/transcriptions")?.body;
+    return { text: result.text, form: isDynamicRecord(form) ? form : null };
+  };
+  try {
+    const automatic = await transcribeAs(AUTOMATIC_VOICE_LANGUAGE);
+    check(
+      "automatic language sends no language and no prompt",
+      automatic.form?.language === null && automatic.form.prompt === null,
+      automatic,
+    );
+    const polish = await transcribeAs("pl");
+    check(
+      "a dictation language sends a punctuated prompt in that language",
+      polish.form?.language === "pl" &&
+        isString(polish.form.prompt) &&
+        /[,.]/u.test(polish.form.prompt) &&
+        polish.text === TRANSCRIPT,
+      polish,
+    );
+    echoPrompt = true;
+    const echoed = await transcribeAs("pl");
+    check("a transcript that only repeats the prompt is dropped", echoed.text === "", echoed);
+  } finally {
+    echoPrompt = false;
+    await page.evaluate((settings) => window.openbot.voice.setSettings(settings), savedVoice);
+  }
   const speech = await page.evaluate(async () => {
     const audio = await window.openbot.voice.speak({ text: "Hello from the voice server.", language: "en" });
     return { sampleRate: audio.sampleRate, bytes: audio.pcm.byteLength };

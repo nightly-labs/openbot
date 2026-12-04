@@ -17,12 +17,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { z } from "zod";
 import type { NearPaymentPlan, NearPaymentRequest, NearPaymentResult } from "../src/backend/near-wallet";
-import { NearWalletService } from "../src/main/near-wallet-service";
+import { NearMemberSigning, NearWalletService } from "../src/main/near-wallet-service";
 import { NearOwnerSigning } from "../src/main/near-wallet-signing";
 import { NearWalletStore } from "../src/main/near-wallet-store";
 import {
   FakeAgentApi,
   fakeTransactionHash,
+  fragmentSchema,
   type Json,
   KeyedNearGateway,
   PAGE_ORIGIN,
@@ -206,7 +207,7 @@ const UNLIMITED = 1_000_000;
 
 const relayErrorSchema = z.object({ errors: z.array(z.object({ code: z.string() })) });
 const relayTablesSchema = z.object({
-  agents: z.array(z.object({ owner: z.string() })),
+  agents: z.array(z.object({ agent_id: z.string(), owner: z.string() })),
   intents: z.array(z.object({ correlation_id: z.string(), owner: z.string() })),
   reservations: z.array(z.object({ owner: z.string() })),
 });
@@ -259,13 +260,13 @@ class RelayClient {
   }
 
   async call(owner: string, method: "GET" | "POST", path: string, body?: Json): Promise<RelayAnswer> {
+    return this.send(owner, method, path, body === undefined ? null : JSON.stringify(body));
+  }
+
+  async send(owner: string, method: "GET" | "POST", path: string, body: string | null): Promise<RelayAnswer> {
     const headers = new Headers({ "x-e2e-owner": owner });
-    if (body !== undefined) headers.set("content-type", "application/json");
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? null : JSON.stringify(body),
-    });
+    if (body !== null) headers.set("content-type", "application/json");
+    const response = await fetch(`${this.baseUrl}${path}`, { method, headers, body });
     const text = await response.text();
     const parsed = relayErrorSchema.safeParse(text ? JSON.parse(text) : null);
     return { status: response.status, code: parsed.success ? (parsed.data.errors[0]?.code ?? null) : null };
@@ -393,6 +394,50 @@ async function relayScenarios(): Promise<RecordedRequest[]> {
       assert.equal(forwarded, 0, "no refused request reaches the Agent API");
       assert.equal(own.status, 200, "the owner reads its own intent");
       assert.equal(api.requests.length, mark + 1);
+    });
+
+    await scenario("the relay refuses a request that names two wallets or two intents", async (details) => {
+      const agents = (await client.tables()).agents;
+      const ownAgent = agents.find((row) => row.owner === "user:user-b")?.agent_id ?? "";
+      const otherAgent = agents.find((row) => row.owner === "user:user-a")?.agent_id ?? "";
+      const mark = api.requests.length;
+      const twoAgents = await client.call("user-b", "POST", "/v1/generate-intent", {
+        type: "agent_policy",
+        agent_id: ownAgent,
+        details: { agent_id: otherAgent },
+      });
+      const twoQueryIntents = await client.call(
+        "user-b",
+        "GET",
+        `${statusPath(randomUUID())}&correlation_id=${encodeURIComponent(createId)}`,
+      );
+      const queryAndBody = await client.call(
+        "user-b",
+        "POST",
+        `/v1/submit-intent?correlation_id=${encodeURIComponent(createId)}`,
+        submitBody(randomUUID()),
+      );
+      const duplicateAgentKey = await client.send(
+        "user-b",
+        "POST",
+        "/v1/generate-intent",
+        `{"type":"agent_policy","agent_id":${JSON.stringify(otherAgent)},"agent_id":${JSON.stringify(ownAgent)}}`,
+      );
+      const duplicateIntentKey = await client.send(
+        "user-b",
+        "POST",
+        "/v1/submit-intent",
+        `{"type":"agent_create","correlation_id":${JSON.stringify(createId)},"correlation_id":${JSON.stringify(randomUUID())}}`,
+      );
+      details.set("agents", { own: Boolean(ownAgent), other: Boolean(otherAgent) });
+      details.set("answers", { twoAgents, twoQueryIntents, queryAndBody, duplicateAgentKey, duplicateIntentKey });
+      assert.ok(ownAgent && otherAgent && ownAgent !== otherAgent, "both users have a wallet");
+      assert.deepEqual(twoAgents, { status: 400, code: "invalid_request" });
+      assert.deepEqual(twoQueryIntents, { status: 400, code: "invalid_request" });
+      assert.deepEqual(queryAndBody, { status: 400, code: "invalid_request" });
+      assert.deepEqual(duplicateAgentKey, { status: 400, code: "invalid_request" });
+      assert.deepEqual(duplicateIntentKey, { status: 400, code: "invalid_request" });
+      assert.equal(api.requests.length, mark, "no ambiguous request reaches the Agent API");
     });
 
     await scenario(
@@ -909,6 +954,76 @@ async function main(): Promise<void> {
         page.visits.slice(visits).map((visit) => visit.fragment.action),
         ["freeze", "unfreeze"],
       );
+    });
+
+    await scenario("a freeze that NEAR did not apply does not keep the wallet paused", async (details) => {
+      const visits = page.visits.length;
+      const agentId = wallet.store.read().wallet?.agentId ?? "";
+      const fakeAgent = api.agents.get(agentId);
+      assert.ok(fakeAgent);
+      api.failNextSubmit = true;
+      const failed = await Effect.runPromise(wallet.service.freeze());
+      details.set("failedFreeze", { state: failed.state, error: failed.error });
+      assert.equal(failed.error, sourceText("error.connector.nearProviderBusy"));
+      assert.equal(failed.state, "frozen");
+      assert.equal(policyOf(fakeAgent).frozen, false);
+      const unfrozen = await Effect.runPromise(wallet.service.unfreeze());
+      details.set("unfrozen", { state: unfrozen.state, error: unfrozen.error });
+      assert.equal(unfrozen.error, null);
+      assert.equal(unfrozen.state, "ready");
+      assert.equal(wallet.service.ready(), true);
+      assert.deepEqual(
+        page.visits.slice(visits).map((visit) => visit.fragment.action),
+        ["freeze"],
+      );
+      fakeAgent.policy = { ...fakeAgent.policy, frozen: true };
+      const frozen = await Effect.runPromise(wallet.service.freeze());
+      details.set("alreadyFrozen", { state: frozen.state, error: frozen.error });
+      assert.equal(frozen.error, null);
+      assert.equal(frozen.state, "frozen");
+      assert.equal(page.visits.length, visits + 1);
+      const resumed = await Effect.runPromise(wallet.service.unfreeze());
+      assert.equal(resumed.error, null);
+      assert.equal(resumed.state, "ready");
+      assert.equal(policyOf(fakeAgent).frozen, false);
+    });
+
+    await scenario("a member's freeze signs in the member's browser, not on the host", async (details) => {
+      const visits = page.visits.length;
+      const agentId = wallet.store.read().wallet?.agentId ?? "";
+      const fakeAgent = api.agents.get(agentId);
+      assert.ok(fakeAgent);
+      let opened = () => {};
+      const pageOpened = new Promise<void>((resolve) => {
+        opened = resolve;
+      });
+      const frozen = Effect.runPromise(
+        wallet.service.freeze().pipe(Effect.provideService(NearMemberSigning, { opened })),
+      );
+      await withDeadline("member signing opens", pageOpened);
+      const web = wallet.service.signingPage("web");
+      const app = wallet.service.signingPage("app");
+      assert.ok(web && app);
+      assert.equal(web.nonce, app.nonce);
+      const fragmentOf = (url: string) =>
+        fragmentSchema.parse(JSON.parse(Buffer.from(new URL(url).hash.slice(1), "base64url").toString("utf8")));
+      const webFragment = fragmentOf(web.url);
+      details.set("webFragment", { return: webFragment.return, port: webFragment.port ?? null });
+      assert.equal(webFragment.return, "web");
+      assert.equal(webFragment.port, undefined);
+      assert.equal(fragmentOf(app.url).return, undefined);
+      assert.equal(page.visits.length, visits, "the host does not open its own browser");
+      assert.equal(wallet.service.receiveSignature("wrong-nonce-wrong-nonce", "x"), false);
+      assert.equal(wallet.service.receiveSignature(web.nonce, page.result(webFragment, page.owner.privateKey)), true);
+      const done = await frozen;
+      details.set("frozen", { state: done.state, error: done.error });
+      assert.equal(done.error, null);
+      assert.equal(done.state, "frozen");
+      assert.equal(policyOf(fakeAgent).frozen, true);
+      assert.equal(wallet.service.signingPage("web"), null);
+      const local = await Effect.runPromise(wallet.service.unfreeze());
+      assert.equal(local.state, "ready");
+      assert.equal(page.visits.length, visits + 1, "a local unfreeze still opens the host browser");
     });
 
     await scenario("forged signature returns are refused", async (details) => {

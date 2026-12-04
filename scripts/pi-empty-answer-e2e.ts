@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGENT_PROVIDERS, agentProviderDescriptor } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, agentProviderDescriptor, TURN_FAILURE_NOTICE_ITEM_TYPE } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -24,7 +25,7 @@ const PROVIDER = "openrouter";
 const MODEL = "fake/empty";
 const DISPLAY_NAME = agentProviderDescriptor(PROVIDER).displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: DISPLAY_NAME });
-const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.noAnswerAfterSteps", { provider: DISPLAY_NAME });
+const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: DISPLAY_NAME });
 
 process.env.HOME = home;
 process.env.OPENBOT_PI_PATH = executable;
@@ -35,6 +36,7 @@ await installFakeAgent(executable, "pi-empty-answer", { FAKE_LOG: logPath, FAKE_
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { HistoryTools } = await import("../src/backend/agent/history-tools");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -143,21 +145,25 @@ interface CaseResult {
 
 const report: {
   cases: Record<string, CaseResult>;
+  failureNotices: { stored: string[]; history: string[]; afterRestart: string[] };
   passed: boolean;
   failures: string[];
   error?: string;
-} = { cases: {}, passed: false, failures: [] };
+} = { cases: {}, failureNotices: { stored: [], history: [], afterRestart: [] }, passed: false, failures: [] };
 
-const prompts = (): string[] =>
+const promptEntries = (): { text: string; sessionFile: string }[] =>
   existsSync(logPath)
     ? readFileSync(logPath, "utf8")
         .split("\n")
         .filter(Boolean)
         .flatMap((line) => {
           const entry = JSON.parse(line);
-          return entry.event === "prompt" && typeof entry.text === "string" ? [entry.text] : [];
+          return entry.event === "prompt" && typeof entry.text === "string"
+            ? [{ text: entry.text, sessionFile: String(entry.sessionFile) }]
+            : [];
         })
     : [];
+const prompts = (): string[] => promptEntries().map((entry) => entry.text);
 
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
@@ -244,6 +250,54 @@ try {
   expect("reasoning and no answer", await runCase("REASONING-ONLY"), "failed", [NO_ANSWER]);
   expect("a step and no answer", await runCase("STEP-THEN-EMPTY"), "completed", [NO_ANSWER_AFTER_STEPS]);
   expect("a command that Pi handles", await runCase("/reload"), "completed", []);
+  const unreadBody = await runCase("UNREAD-BODY");
+  const unreadBodySessions = promptEntries()
+    .filter((entry) => entry.text.includes("UNREAD-BODY"))
+    .map((entry) => entry.sessionFile);
+  if (unreadBody.status !== "completed")
+    report.failures.push(`an unread request body: the message ended as ${unreadBody.status}, not completed.`);
+  if (unreadBody.runs !== 2)
+    report.failures.push(`an unread request body: the message ran ${unreadBody.runs} times, not twice.`);
+  if (new Set(unreadBodySessions).size !== 2)
+    report.failures.push(`an unread request body: the retry used sessions ${JSON.stringify(unreadBodySessions)}.`);
+  if (unreadBody.errors.length > 0)
+    report.failures.push(`an unread request body: errors ${JSON.stringify(unreadBody.errors)}.`);
+  if (unreadBody.lastAnswer !== "Done.")
+    report.failures.push(`an unread request body: the last answer is ${JSON.stringify(unreadBody.lastAnswer)}.`);
+
+  const failureNotices = (messages: readonly { itemType?: string | undefined; text: string }[]) =>
+    messages.filter((message) => message.itemType === TURN_FAILURE_NOTICE_ITEM_TYPE).map((message) => message.text);
+  const expectedNotices = [NO_ANSWER, NO_ANSWER];
+  report.failureNotices.stored = failureNotices(
+    database.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages,
+  );
+  const history = new HistoryTools({
+    store,
+    redact: (text) => text,
+    capturedSteps: () => Effect.succeed(null),
+    pageText: () => Effect.succeed(null),
+    recentThreads: () => [],
+  });
+  const read = await runCauseEffect(history.call(agent.id, threadId, "history_read", { taskId: "main", limit: 20 }));
+  const readText = read.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");
+  const page = JSON.parse(readText);
+  const entries: unknown[] = isDynamicRecord(page) && Array.isArray(page.messages) ? page.messages : [];
+  report.failureNotices.history = entries.flatMap((entry) =>
+    isDynamicRecord(entry) && entry.author === "system" && entry.text === NO_ANSWER ? [NO_ANSWER] : [],
+  );
+  await runCauseEffect(agents.stop());
+  database.close();
+  const reopened = new OpenBotDatabase(userData);
+  await runCauseEffect(reopened.initialize());
+  report.failureNotices.afterRestart = failureNotices(
+    reopened.readConversationPage(agent.id, threadId, { type: "latest" }, 200).messages,
+  );
+  reopened.close();
+  for (const [label, notices] of Object.entries(report.failureNotices))
+    if (JSON.stringify(notices) !== JSON.stringify(expectedNotices))
+      report.failures.push(
+        `failure notices (${label}): ${JSON.stringify(notices)}, not ${JSON.stringify(expectedNotices)}.`,
+      );
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

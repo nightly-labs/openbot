@@ -162,6 +162,7 @@ export interface ComposerActionsDeps {
   attachmentPicker: () => HTMLInputElement | undefined;
   persistQueueEdit: boolean;
   promptComposerAnswer: () => QuestionPromptComposerAnswer | undefined;
+  holdForUnsavedKey: (resend: () => void) => boolean;
 }
 
 export async function importPastedFiles(
@@ -784,6 +785,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     submittedSnapshot?: ComposerDraft,
     voice?: VoiceSend,
     steer = false,
+    keyChoiceMade = false,
   ): Promise<boolean> {
     if (deps.attachmentBusy(targetOverride)) return false;
     if (!draftOverride && deps.currentEditingDeliveryId()) {
@@ -815,6 +817,13 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (
       target.serverId === (deps.props.server?.id ?? LOCAL_SERVER_ID) &&
       deps.props.agentStatus.providers?.some((status) => status.id === provider && status.state === "outdated")
+    )
+      return false;
+    if (
+      !keyChoiceMade &&
+      !voice &&
+      targetShown(target) &&
+      deps.holdForUnsavedKey(() => void submitMessage(undefined, undefined, undefined, undefined, steer, true))
     )
       return false;
     stopTeamTyping();
@@ -955,6 +964,23 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
+  function submitComposerWithContext(context: string, onSent: () => void, keyChoiceMade = false): boolean {
+    if (deps.currentEditingDeliveryId() || composerAnswersPrompt()) return false;
+    if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return true;
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSent, true)))
+      return true;
+    const draft = copyComposerDraft(deps.currentDraft());
+    const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
+    if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
+      deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
+      return true;
+    }
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
+      if (sent) onSent();
+    });
+    return true;
+  }
+
   function agentSteers(): boolean {
     return !deps.props.agent || agentSteersTurns(deps.props.agent, deps.props.modelOptions);
   }
@@ -1015,6 +1041,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     reorderPresentedQueue,
     submitMessage,
     submitComposer,
+    submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
     sendSelectionInstruction,

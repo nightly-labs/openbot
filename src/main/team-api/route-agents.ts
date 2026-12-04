@@ -16,6 +16,10 @@ import {
   WORKFLOWS_USAGE_ID,
 } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  AGENT_MODEL_INPUTS_CAPABILITY,
+  AGENT_MODEL_INPUTS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-model-inputs-v1";
 import { AGENT_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/agent-welcome-v1";
 import {
   BROWSER_SECRET_VAULT_CAPABILITY,
@@ -40,7 +44,13 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../../backen
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
-import type { TeamApiAgents, TeamApiLibraryFolders, TeamApiOptions, TeamApiSidebarLayout } from "./dependencies";
+import type {
+  TeamApiAgents,
+  TeamApiDashboard,
+  TeamApiLibraryFolders,
+  TeamApiOptions,
+  TeamApiSidebarLayout,
+} from "./dependencies";
 import { HttpError } from "./http-error";
 import { isPeerHiddenProvider } from "./provider-visibility";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
@@ -71,6 +81,7 @@ export interface AgentRouteDependencies {
   skills?: TeamApiOptions["skills"];
   sidebarLayout: Pick<TeamApiSidebarLayout, "getSnapshot" | "mutate" | "removeAgent" | "withProfileAssignment">;
   libraryFolders?: Pick<TeamApiLibraryFolders, "removeAgent"> | undefined;
+  dashboard?: Pick<TeamApiDashboard, "removeAgent"> | undefined;
   duplicateAgent: (agentId: string, operationId: string) => Effect.Effect<DuplicateAgentResult, AgentDuplicationFailed>;
   visibleModels?: Pick<ModelVisibility, "picker">;
   hiddenAgentIds: ReadonlySet<string>;
@@ -93,6 +104,7 @@ export async function routeAgents(
     skills,
     sidebarLayout,
     libraryFolders,
+    dashboard,
     duplicateAgent,
     visibleModels,
     hiddenAgentIds,
@@ -221,8 +233,17 @@ export async function routeAgents(
     const listed = await runCauseEffect(visibleModels.picker(models));
     return json(
       200,
-      listed.map(({ listing: _listing, ...model }) => model),
+      listed.map(({ listing: _listing, inputs: _inputs, ...model }) => model),
     );
+  }
+  if (method === "POST" && url.pathname === AGENT_MODEL_INPUTS_ROUTES.list) {
+    if (!visibleModels || !capabilities.has(AGENT_MODEL_INPUTS_CAPABILITY))
+      throw new HttpError(400, sourceText("error.team.modelVisibilityUnsupported"));
+    await readJson(request);
+    const listed = await runCauseEffect(visibleModels.picker(await agents.listModels()));
+    return json(200, {
+      models: listed.flatMap(({ provider, id, inputs }) => (inputs ? [{ provider, id, inputs }] : [])),
+    });
   }
   if (method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) {
     return json(200, agents.listAgents());
@@ -288,6 +309,7 @@ export async function routeAgents(
       }
       await runCauseEffect(sidebarLayout.removeAgent(agentId));
       if (libraryFolders) await runCauseEffect(libraryFolders.removeAgent(agentId));
+      if (dashboard) await runCauseEffect(dashboard.removeAgent(agentId));
       return empty(204);
     }
     if (action === "avatar") {

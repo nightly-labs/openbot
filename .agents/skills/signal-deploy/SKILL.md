@@ -128,6 +128,11 @@ Signal closed hosts with 1013 for about 5 minutes.
 - Restart the entry home last: the home whose `/metrics` shows `openbot_remote_signal_entry` with
   the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`,
   `signal-us`, `signal2`, `signal1`.
+- Before each restart, check the memory of the home: `MemAvailable` in `/proc/meminfo`, and the old
+  Nginx workers (`ps -eo pid,lstart,rss,args | grep 'shutting down$'`). On the 6 GB homes, old
+  workers filled the memory and the kernel stopped Signal (2026-12-04). Stop an old worker with
+  `kill -TERM <pid>`, one worker at a time, and only a process that shows
+  `nginx: worker process is shutting down`. See "Production requirements" in `remote/README.md`.
 - Before each restart, read `openbot_remote_peer_connections` and
   `openbot_remote_auth_unavailable_total` from the local `/metrics` route of that home (health port
   9642, or 9643 when `remote-api-green` runs, `Authorization: Bearer $REMOTE_METRICS_TOKEN` read on
@@ -135,8 +140,10 @@ Signal closed hosts with 1013 for about 5 minutes.
 - After each restart, go to the next home only when `/health/ready` succeeds, the gauge is again at
   90% or more of the value before (or 5 minutes went by), and `openbot_remote_auth_unavailable_total`
   stays 0. That counter grows when Signal closes a host with 1013 because the account service did
-  not answer. A new process starts the counter at 0, so read it on the new slot. If it grows, or the
-  account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+  not answer, or because the other slot did not answer a ticket claim. A new process starts the
+  counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
+  with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
+  or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
 
 ### Drain a home with go-away
 
@@ -161,19 +168,26 @@ until the restart: a host that connects to this home again gets go-away at once.
 ### Ingress backup in Nginx
 
 `remote/nginx/signal.openbot.run.conf` sends the Slack, GitHub, Telegram, Discord and webhook
-locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8091`, sends the
-request over TLS to the other home when the local Signal refuses the connection or does not connect
+locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8082`, sends the
+request over TLS to another home when the local Signal refuses the connection or does not connect
 in 2 s. A request that the local Signal received is not sent again. Applying this needs developer
-approval. On each machine that serves `signal.openbot.run`:
+approval. All five homes have it since 2026-12-04: `signal2` sends to `signal1`, and `signal1`,
+`signal-us`, `signal-au` and `signal-sg` send to `signal2`. On each home:
 
 1. `cp /etc/nginx/conf.d/openbot-remote.conf /etc/nginx/conf.d/openbot-remote.conf.bak-<date>-ingress-backup`.
-2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8091` server from the repository
-   file. On `signal2`, set `proxy_pass`, `proxy_ssl_name` and `Host` to `signal1.openbot.run`.
-3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` with the three lines from the
-   repository file. Keep `location /` on `127.0.0.1:8081`: WebSockets do not use the backup.
+2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8082` server from the repository
+   file. On `signal2`, Signal listens on `127.0.0.1:8091`. There, the upstream uses `127.0.0.1:8091`
+   first and `127.0.0.1:8092` as the backup, the backup server listens on `127.0.0.1:8092`, and
+   `proxy_pass`, `proxy_ssl_name` and `Host` are `signal1.openbot.run`.
+3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` (`8091` on `signal2`) with the
+   three lines from the repository file. Keep `location /` on the local Signal port: WebSockets do not
+   use the backup.
 4. `nginx -t`, then `systemctl reload nginx`.
-5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/health/ready` gives 200,
-   and that an unauthenticated `POST https://signal.openbot.run/v1/webhooks/x` still gives 401.
+5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/health/ready` (`8092` on
+   `signal2`) gives 200, and that an unauthenticated `POST https://<home>.openbot.run/v1/webhooks/x`
+   still gives 401. A 502 with `unable to get local issuer certificate` in the Nginx error log means
+   that `proxy_ssl_verify_depth 4` is missing: the certificate chain of the other home has 3
+   certificates above the leaf (YE1, Root YE, ISRG Root X2), and the default depth is 1.
 6. Rollback: copy the backup file back, `nginx -t`, `systemctl reload nginx`.
 
 The other home does not hold the entry ingress peer, so the backup only keeps the routes that it can
@@ -188,8 +202,18 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
 - Tag the running image as `openbot-remote-api:before-<tag>` before the build.
 - Build from the release directory. The document's build command passes its name, the tag commit,
   as `--build-arg OPENBOT_SOURCE_COMMIT`, and stops when the name is not a full commit SHA.
-- Run the Compose commands with `-p openbot-remote`, and build only `remote-api`. The slots use the
-  same image name (`openbot-remote-remote-api`), so this build also serves them.
+- Run the Compose commands with `-p openbot-remote`, and build `remote-api` and `capacity-report`.
+  The slots use the same image name (`openbot-remote-remote-api`), so this build also serves them.
+  `capacity-report` has its own image: when it stays old, it can fail to read the metrics of the
+  slots, and the TURN and Signal reports in OpenPanel go to 0 (2026-11-29 to 2026-11-30 on 4 homes).
+- After the start or the handoff below, recreate the reporter. It has no sockets, so this needs no
+  handoff:
+
+  ```sh
+  remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+    docker compose -p openbot-remote -f remote/compose.yaml up -d --no-build --no-deps --force-recreate capacity-report
+  ```
+
 - On a **single** home, start only `remote-api` as the document says.
 - On a **slots** home, do not run `up` for a slot that runs: that recreates it and closes its sockets
   without a handoff. Run the handoff script instead:
@@ -200,12 +224,19 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   ```
 
   It finds the running slot, starts the other slot, waits until it is `ready` and linked, stops the
-  old slot (SIGTERM runs the drain, up to 120 s), and prints the socket counts before, during and
-  after. When the new slot does not join, the script stops it, and the old slot keeps all sockets.
-  The script prints no token: the status probe runs in the container and reads the token there.
+  old slot (SIGTERM runs the drain), and prints the socket counts before, during and after. The
+  drain moves the host and client sockets over 90 s and, at the same time, 10 ingress sockets each
+  second (`REMOTE_DRAIN_INGRESS_PER_SECOND`). On the entry home, which holds the ingress sockets, the
+  drain takes about one tenth of the ingress count in seconds plus 15 s (about 10 min for 5.8k), and
+  at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
+  When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
+  script prints no token: the status probe runs in the container and reads the token there.
 
 ## 5. Verify
 
+- `docker exec openbot-remote-capacity-report-1 sha256sum src/capacity-report.ts` matches
+  `remote/api/src/capacity-report.ts` of the tag, and `docker logs openbot-remote-capacity-report-1`
+  shows no `Capacity report failed.` 1 minute after the start.
 - `docker inspect openbot-remote-remote-api-1 --format '{{.Image}} {{.State.Health.Status}}'` shows
   the new image and `healthy`. On a slots home, inspect the running slot
   (`openbot-remote-remote-api-blue-1` or `openbot-remote-remote-api-green-1`), and check that the

@@ -1,0 +1,824 @@
+import { type Duration, Effect, Result, Schema } from "effect";
+import type { AccountLive } from "./account-live-object";
+import { primaryD1 } from "./observed-d1";
+import { laterUtcDay } from "./session-policy";
+import {
+  SESSION_TRUTH_SETTLE_MS,
+  type SessionTruthAuthRow,
+  type SessionTruthCheck,
+  type SessionTruthCheckResult,
+  type SessionTruthRead,
+  type SessionTruthSnapshot,
+  type SessionTruthUser,
+  type SessionTruthWatchRow,
+} from "./session-truth-store";
+
+type SessionTruthMode = "off" | "shadow" | "compare" | "read";
+
+export type SessionTruthValid = Extract<SessionTruthRead, { readonly state: "valid" }>;
+
+export interface SessionTruthBindings {
+  readonly DB: D1Database;
+  readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
+  readonly SESSION_TRUTH_MODE?: string;
+  readonly SESSION_TRUTH_COMPARE_SAMPLE?: string;
+  readonly SESSION_TRUTH_SWEEP_USERS?: string;
+  readonly SESSION_TRUTH_READ_WAIT_MS?: string;
+}
+
+export type SessionTruthSchedule = (work: Effect.Effect<void>) => void;
+
+type SessionTruthLocator = { readonly tokenHash: string } | { readonly sessionId: string };
+
+interface SessionTruthReadInput {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly now: number;
+  readonly changedSince: (at: number) => boolean;
+}
+
+export interface SessionTruth {
+  readonly read: ((input: SessionTruthReadInput) => Effect.Effect<SessionTruthValid | null>) | null;
+  readonly readWaitMs: number;
+  readonly count: (kind: string, now: number) => void;
+  readonly verifyRead: (input: { sessionId: string; now: number; session: SessionTruthValid }) => void;
+  readonly changed: (userIds: readonly (string | null | undefined)[]) => void;
+  readonly touched: (input: { userId: string; sessionId: string; lastUsedAt: number; now: number }) => void;
+  readonly compareAuth: (input: {
+    locator: SessionTruthLocator;
+    now: number;
+    found: { userId: string; sessionId: string; mobile: boolean } | null;
+  }) => void;
+  readonly compareWatch: (input: {
+    tokenHash: string;
+    now: number;
+    found: { userId: string; watchSessionId: string } | null;
+  }) => void;
+  readonly compareList: (input: {
+    userId: string;
+    scope: "all" | "mobile";
+    now: number;
+    sessions: readonly { id: string; mobile: boolean }[];
+  }) => void;
+}
+
+const SessionTruthFailure = Schema.Literals(["d1", "object", "timeout"]);
+type SessionTruthFailure = typeof SessionTruthFailure.Type;
+
+class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("SessionTruthError", {
+  reason: SessionTruthFailure,
+}) {}
+
+const SESSION_TRUTH_CALL_LIMIT = "2 seconds";
+const SESSION_TRUTH_CRON_CALL_LIMIT = "5 seconds";
+const SESSION_TRUTH_SLOW_CALL_MS = 2_000;
+const SESSION_TRUTH_CONCURRENCY = 6;
+const SESSION_TRUTH_DIRECT_SYNC_LIMIT = 300;
+const SESSION_TRUTH_AUTH_LIMIT = 500;
+const SESSION_TRUTH_WATCH_LIMIT = 50;
+const SESSION_TRUTH_OUTBOX_BATCH = 100;
+const SESSION_TRUTH_OUTBOX_TRIES = 8;
+const SESSION_TRUTH_RETRY_BASE_MS = 60_000;
+const SESSION_TRUTH_RETRY_MAX_MS = 60 * 60_000;
+const SESSION_TRUTH_COUNT_FLUSH_MS = 300_000;
+const SESSION_TRUTH_SWEEP_RESTART_MS = 7 * 24 * 60 * 60_000;
+const SESSION_TRUTH_USER_CHANGES_BATCH = 100;
+const SESSION_TRUTH_USER_CHANGES_ROUNDS = 5;
+const SESSION_TRUTH_STALE_CALL_LIMIT = "1 second";
+const SESSION_TRUTH_REPAIR_GAP_MS = 60_000;
+const SESSION_TRUTH_REPAIRS_KEPT = 10_000;
+const DEFAULT_READ_WAIT_MS = 150;
+const DEFAULT_COMPARE_SAMPLE = 100;
+const DEFAULT_SWEEP_USERS = 100;
+
+const SNAPSHOT_USER_SQL = "SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE id = ?";
+const SNAPSHOT_AUTH_SQL = `SELECT a.id, a.token_hash, a.created_at, a.expires_at, a.last_used_at, a.revoked_at,
+  m.device_id, m.device_name, m.platform, m.connect_link_host_id
+FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
+WHERE a.user_id = ? ORDER BY a.created_at DESC LIMIT ?`;
+const SNAPSHOT_WATCH_SQL = `SELECT watch_session_id, token_hash, auth_session_hash, public_key, created_at, expires_at,
+  revoked_at
+FROM watch_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT ?`;
+const OUTBOX_ENQUEUE_SQL = `INSERT INTO session_truth_outbox(user_id, attempts, next_attempt_at, created_at)
+VALUES (?, 0, ?, ?)
+ON CONFLICT(user_id) DO UPDATE SET
+  attempts = 0,
+  next_attempt_at = MIN(session_truth_outbox.next_attempt_at, excluded.next_attempt_at),
+  created_at = excluded.created_at`;
+const OUTBOX_DUE_SQL = `SELECT user_id, attempts FROM session_truth_outbox
+WHERE next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?`;
+const OUTBOX_DONE_SQL = "DELETE FROM session_truth_outbox WHERE user_id = ? AND created_at <= ?";
+const OUTBOX_RETRY_SQL = `UPDATE session_truth_outbox SET attempts = ?, next_attempt_at = ?
+WHERE user_id = ? AND created_at <= ?`;
+const COUNTER_SQL = `INSERT INTO session_truth_counters(day, kind, count)
+SELECT ?, key, value FROM json_each(?) WHERE true
+ON CONFLICT(day, kind) DO UPDATE SET count = session_truth_counters.count + excluded.count`;
+const AUTH_BY_TOKEN_SQL = "SELECT id, user_id FROM auth_sessions WHERE token_hash = ?";
+const AUTH_BY_ID_SQL = "SELECT id, user_id FROM auth_sessions WHERE id = ?";
+const WATCH_BY_TOKEN_SQL = "SELECT watch_session_id AS id, user_id FROM watch_sessions WHERE token_hash = ?";
+const SETTLING_AUTH_SQL = `SELECT id FROM auth_sessions
+WHERE user_id = ? AND (created_at > ? OR revoked_at > ?)`;
+const SETTLING_WATCH_SQL = `SELECT watch_session_id AS id FROM watch_sessions
+WHERE user_id = ? AND revoked_at IS NULL AND created_at > ?
+UNION ALL
+SELECT watch_session_id AS id FROM watch_sessions WHERE revoked_at > ? AND user_id = ?`;
+const PROGRESS_SQL = "SELECT cursor, started_at, completed_at FROM session_truth_progress WHERE name = ?";
+const SAVE_PROGRESS_SQL = `INSERT INTO session_truth_progress(name, cursor, started_at, completed_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(name) DO UPDATE SET cursor = excluded.cursor, started_at = excluded.started_at,
+  completed_at = excluded.completed_at, updated_at = excluded.updated_at`;
+const SWEEP_USERS_SQL = "SELECT DISTINCT user_id FROM auth_sessions WHERE user_id > ? ORDER BY user_id LIMIT ?";
+const LAST_USER_CHANGE_SQL = "SELECT COALESCE(MAX(id), 0) AS id FROM auth_session_changes";
+const USER_CHANGES_SQL = "SELECT id, kind, subject_id FROM auth_session_changes WHERE id > ? ORDER BY id LIMIT ?";
+const READ_CHECK_SQL = `SELECT a.revoked_at, a.expires_at, u.email, u.name, u.avatar_url, u.analytics_enabled, u.chat_color,
+  u.updated_at, EXISTS (SELECT 1 FROM mobile_auth_sessions m WHERE m.session_id = a.id) AS mobile
+FROM auth_sessions a JOIN users u ON u.id = a.user_id WHERE a.id = ? AND a.user_id = ?`;
+
+interface AuthSnapshotRow {
+  id: string;
+  token_hash: string;
+  created_at: number;
+  expires_at: number;
+  last_used_at: number;
+  revoked_at: number | null;
+  device_id: string | null;
+  device_name: string | null;
+  platform: string | null;
+  connect_link_host_id: string | null;
+}
+
+interface WatchSnapshotRow {
+  watch_session_id: string;
+  token_hash: string;
+  auth_session_hash: string;
+  public_key: string;
+  created_at: number;
+  expires_at: number;
+  revoked_at: number | null;
+}
+
+type SnapshotRow = AuthSnapshotRow | WatchSnapshotRow | SessionTruthUser;
+
+interface ReadCheckRow {
+  revoked_at: number | null;
+  expires_at: number;
+  email: string;
+  name: string | null;
+  avatar_url: string | null;
+  analytics_enabled: number | null;
+  chat_color: string | null;
+  updated_at: number;
+  mobile: number;
+}
+
+function isAuthSnapshotRow(row: SnapshotRow): row is AuthSnapshotRow {
+  return "last_used_at" in row;
+}
+
+function isWatchSnapshotRow(row: SnapshotRow): row is WatchSnapshotRow {
+  return "auth_session_hash" in row;
+}
+
+function isUserSnapshotRow(row: SnapshotRow): row is SessionTruthUser {
+  return "email" in row;
+}
+
+interface ProgressRow {
+  cursor: string;
+  started_at: number;
+  completed_at: number | null;
+}
+
+const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number | null } = {
+  counts: new Map<string, number>(),
+  flushedAt: null,
+};
+
+const repairs = new Map<string, number>();
+
+function sessionTruthMode(bindings: Pick<SessionTruthBindings, "SESSION_TRUTH_MODE">): SessionTruthMode {
+  const mode = bindings.SESSION_TRUTH_MODE?.trim();
+  return mode === "shadow" || mode === "compare" || mode === "read" ? mode : "off";
+}
+
+function positiveSetting(value: string | undefined, fallback: number): number {
+  const parsed = Number(value?.trim());
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function truthNamespace(bindings: SessionTruthBindings): DurableObjectNamespace<AccountLive> | null {
+  return sessionTruthMode(bindings) !== "off" && bindings.ACCOUNT_LIVE ? bindings.ACCOUNT_LIVE : null;
+}
+
+function truthCall<A>(
+  operation: () => Promise<A>,
+  reason: SessionTruthFailure = "d1",
+): Effect.Effect<A, SessionTruthError> {
+  return Effect.tryPromise({ try: operation, catch: () => new SessionTruthError({ reason }) });
+}
+
+function objectCall<A>(
+  operation: () => Promise<A>,
+  limit: Duration.Input = SESSION_TRUTH_CALL_LIMIT,
+): Effect.Effect<A, SessionTruthError> {
+  return truthCall(operation, "object").pipe(
+    Effect.timeoutOrElse({
+      duration: limit,
+      orElse: () => Effect.fail(new SessionTruthError({ reason: "timeout" })),
+    }),
+  );
+}
+
+function failureCounts(kind: string, reasons: readonly SessionTruthFailure[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const reason of reasons) {
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    counts.set(`${kind}.${reason}`, (counts.get(`${kind}.${reason}`) ?? 0) + 1);
+  }
+  return counts;
+}
+
+const LATENCY_BUCKETS = [100, 250, 500, 1_000, 2_000] as const;
+
+function latencyBucket(ms: number): string {
+  const limit = LATENCY_BUCKETS.find((bucket) => ms < bucket);
+  return limit === undefined ? "ge2000" : `lt${limit}`;
+}
+
+function truthObject(namespace: DurableObjectNamespace<AccountLive>, userId: string) {
+  return namespace.get(namespace.idFromName(userId));
+}
+
+function counterDay(now: number): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function retryDelay(attempts: number): number {
+  const base = Math.min(SESSION_TRUTH_RETRY_MAX_MS, SESSION_TRUTH_RETRY_BASE_MS * 2 ** attempts);
+  return Math.round(base / 2 + Math.random() * (base / 2));
+}
+
+function uniqueUsers(userIds: readonly (string | null | undefined)[]): string[] {
+  return [...new Set(userIds.filter((userId): userId is string => typeof userId === "string" && userId !== ""))];
+}
+
+function authSnapshotRow(row: AuthSnapshotRow): SessionTruthAuthRow {
+  return {
+    id: row.id,
+    tokenHash: row.token_hash,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    usedAt: row.last_used_at,
+    revokedAt: row.revoked_at,
+    deviceId: row.device_id,
+    deviceName: row.device_name,
+    platform: row.platform,
+    linkHostId: row.connect_link_host_id,
+  };
+}
+
+function watchSnapshotRow(row: WatchSnapshotRow): SessionTruthWatchRow {
+  return {
+    id: row.watch_session_id,
+    tokenHash: row.token_hash,
+    parentHash: row.auth_session_hash,
+    publicKey: row.public_key,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    revokedAt: row.revoked_at,
+  };
+}
+
+const readSnapshot = Effect.fn("SessionTruth.readSnapshot")(function* (database: D1Database, userId: string) {
+  const readAt = Date.now();
+  const primary = primaryD1(database);
+  const [user, auth, watch] = yield* truthCall(() =>
+    primary.batch<SnapshotRow>([
+      primary.prepare(SNAPSHOT_USER_SQL).bind(userId),
+      primary.prepare(SNAPSHOT_AUTH_SQL).bind(userId, SESSION_TRUTH_AUTH_LIMIT + 1),
+      primary.prepare(SNAPSHOT_WATCH_SQL).bind(userId, SESSION_TRUTH_WATCH_LIMIT + 1),
+    ]),
+  );
+  const authRows = (auth?.results ?? []).filter(isAuthSnapshotRow);
+  const watchRows = (watch?.results ?? []).filter(isWatchSnapshotRow);
+  const profile = (user?.results ?? []).find(isUserSnapshotRow) ?? null;
+  const snapshot: SessionTruthSnapshot = {
+    readAt,
+    userExists: profile !== null,
+    user: profile,
+    authComplete: authRows.length <= SESSION_TRUTH_AUTH_LIMIT,
+    watchComplete: watchRows.length <= SESSION_TRUTH_WATCH_LIMIT,
+    auth: authRows.slice(0, SESSION_TRUTH_AUTH_LIMIT).map(authSnapshotRow),
+    watch: watchRows.slice(0, SESSION_TRUTH_WATCH_LIMIT).map(watchSnapshotRow),
+  };
+  return snapshot;
+});
+
+const syncUser = Effect.fn("SessionTruth.syncUser")(function* (
+  database: D1Database,
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  limit: Duration.Input,
+) {
+  const snapshot = yield* readSnapshot(database, userId);
+  yield* objectCall(() => truthObject(namespace, userId).sessionTruthSync(snapshot), limit);
+  return snapshot.readAt;
+});
+
+function addCounts(database: D1Database, now: number, counts: ReadonlyMap<string, number>): Effect.Effect<void> {
+  if (counts.size === 0) return Effect.void;
+  const day = counterDay(now);
+  return truthCall(() =>
+    database
+      .prepare(COUNTER_SQL)
+      .bind(day, JSON.stringify(Object.fromEntries(counts)))
+      .run(),
+  ).pipe(Effect.asVoid, Effect.ignore);
+}
+
+function countNow(database: D1Database, now: number, kind: string, count = 1): Effect.Effect<void> {
+  return addCounts(database, now, new Map([[kind, count]]));
+}
+
+function countLater(database: D1Database, now: number, kind: string): Effect.Effect<void> {
+  pendingCounts.flushedAt ??= now;
+  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
+  return now - pendingCounts.flushedAt >= SESSION_TRUTH_COUNT_FLUSH_MS
+    ? flushSessionTruthCounts(database, now)
+    : Effect.void;
+}
+
+function flushSessionTruthCounts(database: D1Database, now: number): Effect.Effect<void> {
+  if (pendingCounts.counts.size === 0) return Effect.void;
+  const counts = new Map(pendingCounts.counts);
+  pendingCounts.counts.clear();
+  pendingCounts.flushedAt = now;
+  return addCounts(database, now, counts);
+}
+
+function enqueueUsers(database: D1Database, userIds: readonly string[], now: number): Effect.Effect<void> {
+  if (userIds.length === 0) return Effect.void;
+  return truthCall(() =>
+    database.batch(userIds.map((userId) => database.prepare(OUTBOX_ENQUEUE_SQL).bind(userId, now, now))),
+  ).pipe(
+    Effect.andThen(countNow(database, now, "sync.queued", userIds.length)),
+    Effect.catch(() => countNow(database, now, "sync.lost", userIds.length)),
+  );
+}
+
+export const syncSessionTruthUsers = Effect.fn("SessionTruth.syncUsers")(function* (
+  bindings: SessionTruthBindings,
+  userIds: readonly (string | null | undefined)[],
+  limit: Duration.Input = SESSION_TRUTH_CALL_LIMIT,
+) {
+  const namespace = truthNamespace(bindings);
+  const users = uniqueUsers(userIds);
+  if (!namespace || users.length === 0) return;
+  const direct = users.slice(0, SESSION_TRUTH_DIRECT_SYNC_LIMIT);
+  const results = yield* Effect.forEach(
+    direct,
+    (userId) =>
+      syncUser(bindings.DB, namespace, userId, limit).pipe(
+        Effect.as(null),
+        Effect.catch((error) => Effect.succeed({ userId, reason: error.reason })),
+      ),
+    { concurrency: SESSION_TRUTH_CONCURRENCY },
+  );
+  const failed = results.filter((result) => result !== null);
+  const now = Date.now();
+  yield* markStale(
+    bindings.DB,
+    namespace,
+    failed.map((result) => result.userId),
+    now,
+  );
+  yield* addCounts(
+    bindings.DB,
+    now,
+    failureCounts(
+      "sync.failed",
+      failed.map((result) => result.reason),
+    ),
+  );
+  yield* enqueueUsers(
+    bindings.DB,
+    [...failed.map((result) => result.userId), ...users.slice(SESSION_TRUTH_DIRECT_SYNC_LIMIT)],
+    now,
+  );
+});
+
+function markStale(
+  database: D1Database,
+  namespace: DurableObjectNamespace<AccountLive>,
+  userIds: readonly string[],
+  now: number,
+): Effect.Effect<void> {
+  if (userIds.length === 0) return Effect.void;
+  return Effect.forEach(
+    userIds,
+    (userId) =>
+      objectCall(() => truthObject(namespace, userId).sessionTruthStale(now), SESSION_TRUTH_STALE_CALL_LIMIT).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      ),
+    { concurrency: SESSION_TRUTH_CONCURRENCY },
+  ).pipe(
+    Effect.flatMap((marked) => {
+      const counts = new Map<string, number>();
+      const done = marked.filter(Boolean).length;
+      if (done > 0) counts.set("stale.marked", done);
+      if (marked.length - done > 0) counts.set("stale.failed", marked.length - done);
+      return addCounts(database, now, counts);
+    }),
+  );
+}
+
+function claimRepair(userId: string, now: number): boolean {
+  const last = repairs.get(userId);
+  if (last !== undefined && now - last < SESSION_TRUTH_REPAIR_GAP_MS) return false;
+  if (repairs.size >= SESSION_TRUTH_REPAIRS_KEPT) repairs.clear();
+  repairs.set(userId, now);
+  return true;
+}
+
+function sameUser(row: ReadCheckRow, user: SessionTruthUser): boolean {
+  return (
+    row.email === user.email &&
+    row.name === user.name &&
+    row.avatar_url === user.avatar_url &&
+    row.analytics_enabled === user.analytics_enabled &&
+    row.chat_color === user.chat_color
+  );
+}
+
+function readDifference(row: ReadCheckRow | null, session: SessionTruthValid, now: number): string | null {
+  const settled = now - SESSION_TRUTH_SETTLE_MS;
+  if (!row) return "read.missing";
+  if (row.revoked_at !== null) return row.revoked_at <= settled ? "read.revoked" : null;
+  if (row.expires_at <= now) return "read.expired";
+  if (!sameUser(row, session.user)) return row.updated_at <= settled ? "read.user" : null;
+  if ((row.mobile === 1) !== session.mobile) return "read.mobile";
+  return null;
+}
+
+const settlingIds = Effect.fn("SessionTruth.settlingIds")(function* (
+  database: D1Database,
+  userId: string,
+  now: number,
+) {
+  const since = now - SESSION_TRUTH_SETTLE_MS;
+  const primary = primaryD1(database);
+  const [auth, watch] = yield* truthCall(() =>
+    primary.batch<{ id: string }>([
+      primary.prepare(SETTLING_AUTH_SQL).bind(userId, since, since),
+      primary.prepare(SETTLING_WATCH_SQL).bind(userId, since, since, userId),
+    ]),
+  );
+  return [...(auth?.results ?? []), ...(watch?.results ?? [])].map((row) => row.id);
+});
+
+function recordCheck(
+  bindings: SessionTruthBindings,
+  userId: string,
+  kind: SessionTruthCheck["kind"],
+  result: SessionTruthCheckResult,
+  now: number,
+): Effect.Effect<void> {
+  const database = bindings.DB;
+  if (result.state === "unsynced") {
+    return countLater(database, now, "compare.unsynced").pipe(
+      Effect.andThen(syncSessionTruthUsers(bindings, [userId])),
+    );
+  }
+  const differences = new Map<string, number>();
+  for (const difference of result.differences) differences.set(`diff.${difference}`, 1);
+  return countLater(database, now, `compare.${kind}`).pipe(Effect.andThen(addCounts(database, now, differences)));
+}
+
+const compareWith = Effect.fn("SessionTruth.compare")(function* (
+  bindings: SessionTruthBindings,
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  check: SessionTruthCheck,
+  now: number,
+) {
+  const database = bindings.DB;
+  const queued = Date.now();
+  const settling = yield* settlingIds(database, userId, now);
+  const started = Date.now();
+  const stub = truthObject(namespace, userId);
+  const result = yield* objectCall(
+    async () => await stub.sessionTruthCheck({ check, now, settling }),
+    SESSION_TRUTH_CRON_CALL_LIMIT,
+  );
+  const took = Date.now() - started;
+  const pinged = Date.now();
+  const ping =
+    took > SESSION_TRUTH_SLOW_CALL_MS
+      ? yield* Effect.result(objectCall(async () => await stub.sessionTruthPing()))
+      : null;
+  const pingTook = Date.now() - pinged;
+  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.wait.slow");
+  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.settle.slow");
+  yield* countLater(database, now, `compare.ms.${latencyBucket(took)}`);
+  if (ping) {
+    yield* countLater(database, now, "compare.slow");
+    yield* countLater(database, now, result.ageMs <= took ? "compare.slow.cold" : "compare.slow.warm");
+    const pingBucket = Result.isSuccess(ping) ? latencyBucket(pingTook) : "failed";
+    yield* countLater(database, now, `compare.slow.ping.${pingBucket}`);
+  }
+  yield* recordCheck(bindings, userId, check.kind, result, now);
+});
+
+function quietly(bindings: SessionTruthBindings, work: Effect.Effect<void, SessionTruthError>): Effect.Effect<void> {
+  return work.pipe(
+    Effect.catch((error) => addCounts(bindings.DB, Date.now(), failureCounts("compare.failed", [error.reason]))),
+  );
+}
+
+export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTruthSchedule): SessionTruth | null {
+  const namespace = truthNamespace(bindings);
+  if (!namespace) return null;
+  const mode = sessionTruthMode(bindings);
+  const compare = mode === "compare" || mode === "read";
+  const sample = positiveSetting(bindings.SESSION_TRUTH_COMPARE_SAMPLE, DEFAULT_COMPARE_SAMPLE);
+  const sampled = () => compare && Math.random() * sample < 1;
+  const database = bindings.DB;
+  const read = ({ userId, sessionId, now, changedSince }: SessionTruthReadInput) =>
+    objectCall<SessionTruthRead>(
+      async () => await truthObject(namespace, userId).sessionTruthRead(sessionId, now),
+    ).pipe(
+      Effect.map((result): SessionTruthValid | null => {
+        if (result.state === "valid" && !changedSince(result.syncedAt)) {
+          schedule(countLater(database, now, "read.valid"));
+          return result;
+        }
+        const reason = result.state === "valid" ? "changed" : result.state;
+        if ((reason === "unsynced" || reason === "stale" || reason === "changed") && claimRepair(userId, now)) {
+          schedule(syncSessionTruthUsers(bindings, [userId]));
+        }
+        schedule(countLater(database, now, `read.fallback.${reason}`));
+        return null;
+      }),
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          schedule(countLater(database, now, `read.failed.${error.reason}`));
+          return null;
+        }),
+      ),
+    );
+  return {
+    read: mode === "read" ? read : null,
+    readWaitMs: positiveSetting(bindings.SESSION_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS),
+    count: (kind, now) => schedule(countLater(database, now, kind)),
+    verifyRead: ({ sessionId, now, session }) => {
+      if (!sampled()) return;
+      schedule(
+        truthCall(() =>
+          primaryD1(database).prepare(READ_CHECK_SQL).bind(sessionId, session.user.id).first<ReadCheckRow>(),
+        ).pipe(
+          Effect.flatMap((row) => {
+            const difference = readDifference(row, session, now);
+            return difference === null
+              ? countLater(database, now, "read.verified")
+              : countLater(database, now, "read.verified").pipe(
+                  Effect.andThen(countNow(database, now, `diff.${difference}`)),
+                );
+          }),
+          Effect.catch((error) => addCounts(database, Date.now(), failureCounts("compare.failed", [error.reason]))),
+        ),
+      );
+    },
+    changed: (userIds) => {
+      if (uniqueUsers(userIds).length > 0) schedule(syncSessionTruthUsers(bindings, userIds));
+    },
+    touched: ({ userId, sessionId, lastUsedAt, now }) => {
+      if (!laterUtcDay(lastUsedAt, now)) return;
+      schedule(
+        objectCall(() => truthObject(namespace, userId).sessionTruthTouch(sessionId, now)).pipe(
+          Effect.flatMap((touch) =>
+            touch === "missing" || touch === "unsynced" ? syncSessionTruthUsers(bindings, [userId]) : Effect.void,
+          ),
+          Effect.catch(() => syncSessionTruthUsers(bindings, [userId])),
+        ),
+      );
+    },
+    compareAuth: ({ locator, now, found }) => {
+      if (!sampled()) return;
+      schedule(
+        quietly(
+          bindings,
+          Effect.gen(function* () {
+            const target = found
+              ? { id: found.sessionId, user_id: found.userId }
+              : yield* truthCall(() =>
+                  primaryD1(database)
+                    .prepare("tokenHash" in locator ? AUTH_BY_TOKEN_SQL : AUTH_BY_ID_SQL)
+                    .bind("tokenHash" in locator ? locator.tokenHash : locator.sessionId)
+                    .first<{ id: string; user_id: string }>(),
+                );
+            if (!target) return;
+            yield* compareWith(
+              bindings,
+              namespace,
+              target.user_id,
+              { kind: "auth", id: target.id, valid: found !== null, mobile: found?.mobile ?? false },
+              now,
+            );
+          }),
+        ),
+      );
+    },
+    compareWatch: ({ tokenHash, now, found }) => {
+      if (!sampled()) return;
+      schedule(
+        quietly(
+          bindings,
+          Effect.gen(function* () {
+            const target = found
+              ? { id: found.watchSessionId, user_id: found.userId }
+              : yield* truthCall(() =>
+                  primaryD1(database)
+                    .prepare(WATCH_BY_TOKEN_SQL)
+                    .bind(tokenHash)
+                    .first<{ id: string; user_id: string }>(),
+                );
+            if (!target) return;
+            yield* compareWith(
+              bindings,
+              namespace,
+              target.user_id,
+              { kind: "watch", id: target.id, valid: found !== null },
+              now,
+            );
+          }),
+        ),
+      );
+    },
+    compareList: ({ userId, scope, now, sessions }) => {
+      if (!sampled()) return;
+      schedule(quietly(bindings, compareWith(bindings, namespace, userId, { kind: "list", scope, sessions }, now)));
+    },
+  };
+}
+
+const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(function* (
+  bindings: SessionTruthBindings,
+  now: number,
+) {
+  const namespace = truthNamespace(bindings);
+  if (!namespace) return;
+  const database = bindings.DB;
+  yield* flushSessionTruthCounts(database, now);
+  const due = yield* truthCall(() =>
+    database.prepare(OUTBOX_DUE_SQL).bind(now, SESSION_TRUTH_OUTBOX_BATCH).all<{ user_id: string; attempts: number }>(),
+  ).pipe(Effect.map((result) => result.results));
+  if (due.length === 0) return;
+  const outcomes = yield* Effect.forEach(
+    due,
+    (row) =>
+      syncUser(database, namespace, row.user_id, SESSION_TRUTH_CRON_CALL_LIMIT).pipe(
+        Effect.map((readAt) => ({ row, readAt, failure: null })),
+        Effect.catch((error) => Effect.succeed({ row, readAt: now, failure: error.reason })),
+      ),
+    { concurrency: SESSION_TRUTH_CONCURRENCY },
+  );
+  const statements: D1PreparedStatement[] = [];
+  const failures: SessionTruthFailure[] = [];
+  let stuck = 0;
+  for (const { row, readAt, failure } of outcomes) {
+    if (failure === null) {
+      statements.push(database.prepare(OUTBOX_DONE_SQL).bind(row.user_id, readAt));
+      continue;
+    }
+    failures.push(failure);
+    const attempts = row.attempts + 1;
+    if (attempts >= SESSION_TRUTH_OUTBOX_TRIES) stuck += 1;
+    statements.push(
+      database.prepare(OUTBOX_RETRY_SQL).bind(attempts, now + retryDelay(row.attempts), row.user_id, readAt),
+    );
+  }
+  yield* truthCall(() => database.batch(statements));
+  yield* markStale(
+    database,
+    namespace,
+    outcomes.flatMap(({ row, failure }) => (failure === null ? [] : [row.user_id])),
+    now,
+  );
+  const counts = failureCounts("outbox.retry", failures);
+  const delivered = outcomes.length - failures.length;
+  if (delivered > 0) counts.set("outbox.delivered", delivered);
+  if (failures.length - stuck > 0) counts.set("outbox.retried", failures.length - stuck);
+  if (stuck > 0) counts.set("outbox.stuck", stuck);
+  yield* addCounts(database, now, counts);
+});
+
+const readProgress = Effect.fn("SessionTruth.readProgress")(function* (database: D1Database, name: string) {
+  return yield* truthCall(() => database.prepare(PROGRESS_SQL).bind(name).first<ProgressRow>());
+});
+
+function saveProgress(
+  database: D1Database,
+  name: string,
+  progress: ProgressRow,
+  now: number,
+): Effect.Effect<void, SessionTruthError> {
+  return truthCall(() =>
+    database
+      .prepare(SAVE_PROGRESS_SQL)
+      .bind(name, progress.cursor, progress.started_at, progress.completed_at, now)
+      .run(),
+  ).pipe(Effect.asVoid);
+}
+
+const syncChangedUsersOnce = Effect.fn("SessionTruth.syncChangedUsersOnce")(function* (
+  bindings: SessionTruthBindings,
+  progress: ProgressRow,
+  now: number,
+) {
+  const database = bindings.DB;
+  const changes = yield* truthCall(() =>
+    database
+      .prepare(USER_CHANGES_SQL)
+      .bind(Number(progress.cursor), SESSION_TRUTH_USER_CHANGES_BATCH)
+      .all<{ id: number; kind: string; subject_id: string }>(),
+  ).pipe(Effect.map((result) => result.results));
+  const last = changes.at(-1);
+  if (!last) return null;
+  const sessions = [...new Set(changes.flatMap((change) => (change.kind === "session" ? [change.subject_id] : [])))];
+  const owners =
+    sessions.length === 0
+      ? []
+      : yield* truthCall(() =>
+          primaryD1(database)
+            .prepare(`SELECT user_id FROM auth_sessions WHERE id IN (${sessions.map(() => "?").join(", ")})`)
+            .bind(...sessions)
+            .all<{ user_id: string }>(),
+        ).pipe(Effect.map((result) => result.results.map((row) => row.user_id)));
+  yield* syncSessionTruthUsers(
+    bindings,
+    [...changes.flatMap((change) => (change.kind === "user" ? [change.subject_id] : [])), ...owners],
+    SESSION_TRUTH_CRON_CALL_LIMIT,
+  );
+  const next = { ...progress, cursor: String(last.id) };
+  yield* saveProgress(database, "users", next, now);
+  return changes.length < SESSION_TRUTH_USER_CHANGES_BATCH ? null : next;
+});
+
+const syncChangedSessionTruthUsers = Effect.fn("SessionTruth.syncChangedUsers")(function* (
+  bindings: SessionTruthBindings,
+  now: number,
+) {
+  if (!truthNamespace(bindings)) return;
+  const database = bindings.DB;
+  let progress = yield* readProgress(database, "users");
+  if (!progress) {
+    const last = yield* truthCall(() => database.prepare(LAST_USER_CHANGE_SQL).first<{ id: number }>());
+    yield* saveProgress(database, "users", { cursor: String(last?.id ?? 0), started_at: now, completed_at: null }, now);
+    return;
+  }
+  for (let round = 0; progress && round < SESSION_TRUTH_USER_CHANGES_ROUNDS; round += 1) {
+    progress = yield* syncChangedUsersOnce(bindings, progress, now);
+  }
+});
+
+const sweepSessionTruth = Effect.fn("SessionTruth.sweep")(function* (bindings: SessionTruthBindings, now: number) {
+  if (!truthNamespace(bindings)) return;
+  const database = bindings.DB;
+  const stored = yield* readProgress(database, "sweep");
+  if (stored?.completed_at != null && now - stored.started_at < SESSION_TRUTH_SWEEP_RESTART_MS) return;
+  const progress: ProgressRow =
+    stored && stored.completed_at === null ? stored : { cursor: "", started_at: now, completed_at: null };
+  const limit = positiveSetting(bindings.SESSION_TRUTH_SWEEP_USERS, DEFAULT_SWEEP_USERS);
+  const users = yield* truthCall(() =>
+    primaryD1(database).prepare(SWEEP_USERS_SQL).bind(progress.cursor, limit).all<{ user_id: string }>(),
+  ).pipe(Effect.map((result) => result.results.map((row) => row.user_id)));
+  const last = users.at(-1);
+  yield* saveProgress(
+    database,
+    "sweep",
+    users.length < limit
+      ? { cursor: "", started_at: progress.started_at, completed_at: now }
+      : { cursor: last ?? progress.cursor, started_at: progress.started_at, completed_at: null },
+    now,
+  );
+  yield* syncSessionTruthUsers(bindings, users, SESSION_TRUTH_CRON_CALL_LIMIT);
+});
+
+export function tickSessionTruthMinute(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {
+  return Effect.all(
+    [
+      deliverSessionTruthOutbox(bindings, now).pipe(Effect.catch(() => countNow(bindings.DB, now, "outbox.failed"))),
+      syncChangedSessionTruthUsers(bindings, now).pipe(Effect.catch(() => countNow(bindings.DB, now, "users.failed"))),
+    ],
+    { discard: true },
+  );
+}
+
+export function tickSessionTruthSweep(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {
+  return sweepSessionTruth(bindings, now).pipe(Effect.catch(() => countNow(bindings.DB, now, "sweep.failed")));
+}
+
+export function sessionTruthPruneUsers(bindings: Pick<SessionTruthBindings, "SESSION_TRUTH_MODE">): boolean {
+  return sessionTruthMode(bindings) !== "off";
+}

@@ -6,7 +6,30 @@ import { Effect, Schema } from "effect";
 export function trustSystemCertificates(): void {
   const system = getCACertificates("system");
   if (system.length === 0) return;
-  setDefaultCACertificates(currentUniqueCertificates([...getCACertificates("default"), ...system]));
+  setDefaultCACertificates(anchoredCertificates([...getCACertificates("default"), ...system]));
+}
+
+function anchoredCertificates(pems: readonly string[]): string[] {
+  const entries = currentUniqueCertificates(pems).map((pem) => ({ pem, certificate: readCertificate(pem) }));
+  const anchored = new Set(entries.filter(({ certificate }) => certificate === null || isSelfIssued(certificate)));
+  const issuers = [...anchored].flatMap(({ certificate }) => (certificate === null ? [] : [certificate]));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const entry of entries) {
+      const { certificate } = entry;
+      if (anchored.has(entry) || certificate === null || !issuers.some((issuer) => certificate.checkIssued(issuer)))
+        continue;
+      anchored.add(entry);
+      issuers.push(certificate);
+      grew = true;
+    }
+  }
+  return entries.filter((entry) => anchored.has(entry)).map(({ pem }) => pem);
+}
+
+function isSelfIssued(certificate: X509Certificate): boolean {
+  return certificate.subject === certificate.issuer || certificate.checkIssued(certificate);
 }
 
 function currentUniqueCertificates(pems: readonly string[]): string[] {

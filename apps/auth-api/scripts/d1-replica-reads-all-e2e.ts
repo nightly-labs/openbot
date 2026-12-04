@@ -28,6 +28,14 @@ const HOST_TOKEN = "host-machine-token-0001";
 const SESSION_ID = "remote-session-1";
 const WEBHOOK_SECRET = "remote-webhook-secret";
 const LIVE_ACTIVITY_TOKEN = "a".repeat(64);
+const REVOKED_TOKEN = "revoked-session-token-0001";
+const SIGNAL_HOMES = "a=wss://a.signal.openbot.test, b=wss://b.signal.openbot.test";
+const SESSION_CHANGES_SQL = /\bauth_session_changes\b/u;
+const START_SESSION_SQL = /FROM remote_memberships m\s+LEFT JOIN remote_sessions s/u;
+const HOMED_ELSEWHERE_SQL = /SELECT host_id, signal_home FROM remote_hosts/u;
+const clock = { offset: 0 };
+const systemNow = Date.now.bind(Date);
+Date.now = () => systemNow() + clock.offset;
 const PRODUCTION_REQUESTS_2026_11_27: Record<string, number> = {
   "Signal session ticket": 16_180,
   "host list": 7_877,
@@ -365,6 +373,8 @@ async function measure() {
     MEDIA_GATEWAY,
     AUTH_EXPOSE_DEVELOPMENT_CODE: "true",
     REMOTE_SIGNAL_URL: "wss://signal.openbot.test",
+    REMOTE_SIGNAL_HOMES: SIGNAL_HOMES,
+    SIGNAL_INGRESS_HOME_MODE: "on",
     REMOTE_AUTH_WEBHOOK_SECRET: WEBHOOK_SECRET,
     REMOTE_TICKET_KEY_ID: "ticket-1",
     REMOTE_TICKET_PRIVATE_JWK: JSON.stringify({
@@ -383,6 +393,10 @@ async function measure() {
     APNS_KEY_ID: "KEY1234567",
     APNS_TEAM_ID: "TEAM123456",
     APNS_TOPIC: "run.openbot.app",
+    APNS_PROVIDER_TOKEN: {
+      idFromName: (name: string) => name,
+      get: () => ({ token: async () => ({ value: "provider-token", issuedAt: Math.floor(Date.now() / 1_000) }) }),
+    },
   };
 
   const outbound: string[] = [];
@@ -426,10 +440,20 @@ async function measure() {
     ["GET", /^\/v1\/me\/credits\/?$/u, "v1/me/credits/index.ts", []],
     ["GET", /^\/v2\/remote\/hosts\/?$/u, "v2/remote/hosts/index.ts", []],
     ["GET", /^\/v2\/remote\/owner-transfers\/?$/u, "v2/remote/owner-transfers/index.ts", []],
+    [
+      "POST",
+      /^\/v2\/remote\/owner-transfers\/([^/]+)\/decline$/u,
+      "v2/remote/owner-transfers/$transferId/decline.ts",
+      ["transferId"],
+    ],
     ["GET", /^\/v2\/hosting\/servers\/?$/u, "v2/hosting/servers/index.ts", []],
     ["GET", /^\/v2\/hosting\/servers\/([^/]+)\/status$/u, "v2/hosting/servers/$serverId/status.ts", ["serverId"]],
     ["GET", /^\/v2\/remote\/hosts\/([^/]+)\/members\/?$/u, "v2/remote/hosts/$hostId/members/index.ts", ["hostId"]],
     ["POST", /^\/v2\/remote\/sessions\/([^/]+)\/ticket$/u, "v2/remote/sessions/$sessionId/ticket.ts", ["sessionId"]],
+    ["POST", /^\/v2\/remote\/sessions\/([^/]+)\/end$/u, "v2/remote/sessions/$sessionId/end.ts", ["sessionId"]],
+    ["POST", /^\/v2\/remote\/sessions\/?$/u, "v2/remote/sessions/index.ts", []],
+    ["POST", /^\/v2\/remote\/signal-hosts\/homed-elsewhere$/u, "v2/remote/signal-hosts/homed-elsewhere.ts", []],
+    ["POST", /^\/v2\/remote\/route-wake$/u, "v2/remote/route-wake.ts", []],
     ["POST", /^\/v2\/remote\/hosts\/register$/u, "v2/remote/hosts/register.ts", []],
     ["POST", /^\/v2\/remote\/hosts\/([^/]+)\/ticket$/u, "v2/remote/hosts/$hostId/ticket.ts", ["hostId"]],
     ["POST", /^\/v2\/remote\/hosts\/([^/]+)\/live-activity$/u, "v2/remote/hosts/$hostId/live-activity.ts", ["hostId"]],
@@ -653,6 +677,7 @@ async function measure() {
      VALUES ('image-one', '', 'item', 1.5, NULL, 1)`,
   );
 
+  let memberBookmark: string | null = null;
   const mix: [type: string, request: (index: number) => Promise<Answer>][] = [
     ["me", () => send("/v1/me", { token: OWNER_TOKEN })],
     ["host list", () => send("/v2/remote/hosts", { token: MEMBER_TOKEN })],
@@ -736,6 +761,18 @@ async function measure() {
         }),
     ],
     ["credit charge", () => mediaJob(OWNER_TOKEN, "image-one")],
+    [
+      "remote session start",
+      async () => {
+        const answer = await send("/v2/remote/sessions", {
+          ...json("POST", { hostId: HOST_ID }),
+          token: MEMBER_TOKEN,
+          bookmark: memberBookmark,
+        });
+        memberBookmark = answer.bookmark ?? memberBookmark;
+        return answer;
+      },
+    ],
   ];
 
   const answered: Record<string, Record<string, number>> = {};
@@ -817,6 +854,7 @@ async function measure() {
     "sign-in": 200,
     "host registration": 201,
     "credit charge": 202,
+    "remote session start": 201,
     "invitation acceptance": 200,
   };
   for (const [type, status] of Object.entries(expected))
@@ -929,7 +967,7 @@ async function measure() {
   });
   check(
     "a GET whose replica read finds no row runs again on the primary before it answers 404",
-    missingStatus.statements.some((statement) => statement.constraint === "first-primary"),
+    missingStatus.statements.some((statement) => statement.constraint === "first-primary" && !sessionChange(statement)),
     { statements: missingStatus.statements.map(describe) },
   );
   const callsBefore = upstream.calls;
@@ -938,7 +976,7 @@ async function measure() {
     "a 403 from an upstream service, after replica reads that found their rows, calls the upstream only once",
     refused.status === 403 &&
       upstream.calls - callsBefore === 1 &&
-      refused.statements.every((statement) => statement.constraint !== "first-primary"),
+      refused.statements.every((statement) => statement.constraint !== "first-primary" || sessionChange(statement)),
     { status: refused.status, calls: upstream.calls - callsBefore, statements: refused.statements.map(describe) },
   );
 
@@ -1053,6 +1091,351 @@ async function measure() {
     );
   }
   sourceIpLimits.refuse = false;
+
+  await catchUp();
+  world.lag = false;
+  world.type = "session changes";
+  await seed(
+    "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "auth-revoked",
+    "member",
+    tokenHash(REVOKED_TOKEN),
+    NOW + 30 * DAY_MS,
+    NOW,
+    NOW,
+  );
+  clock.offset += 61_000;
+  const feedPrimary = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
+  const feedPrimaryReads = feedPrimary.statements.filter(sessionChange);
+  check(
+    "a session change poll with no recent primary read reads the primary",
+    feedPrimary.status === 200 &&
+      feedPrimaryReads.length > 0 &&
+      feedPrimaryReads.every((entry) => entry.constraint === "first-primary" && entry.instance === "primary"),
+    { status: feedPrimary.status, reads: feedPrimaryReads.map(describe) },
+  );
+  clock.offset += 31_000;
+  world.lag = true;
+  await primaryOnly("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'auth-revoked'", Date.now());
+  const feedReplica = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
+  const feedReplicaReads = feedReplica.statements.filter(sessionChange);
+  check(
+    "the next session change poll within 60 s of the primary read reads a replica at the bookmark of that read",
+    feedReplicaReads.length > 0 &&
+      feedReplicaReads.every((entry) => entry.constraint === "bookmark" && entry.instance === "replica"),
+    { status: feedReplica.status, reads: feedReplicaReads.map(describe) },
+  );
+  clock.offset += 30_000;
+  const feedRecheck = await send("/v2/remote/hosts", { token: REVOKED_TOKEN });
+  const feedRecheckReads = feedRecheck.statements.filter(sessionChange);
+  check(
+    "60 s after the last primary read the poll reads the primary again and a revoked session is refused",
+    feedRecheck.status === 401 &&
+      feedRecheckReads.length > 0 &&
+      feedRecheckReads.every((entry) => entry.constraint === "first-primary" && entry.instance === "primary"),
+    { status: feedRecheck.status, reads: feedRecheckReads.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+  clock.offset += 31_000;
+  const callsBeforePoll = upstream.calls;
+  const refusedAfterPoll = await send("/e2e/upstream-refusal", { token: OWNER_TOKEN });
+  const pollReads = refusedAfterPoll.statements.filter(sessionChange);
+  check(
+    "an empty session change poll on a replica does not run a refused GET again",
+    refusedAfterPoll.status === 403 &&
+      upstream.calls - callsBeforePoll === 1 &&
+      pollReads.length > 0 &&
+      pollReads.every((entry) => entry.instance === "replica"),
+    { status: refusedAfterPoll.status, calls: upstream.calls - callsBeforePoll, reads: pollReads.map(describe) },
+  );
+
+  world.type = "session start";
+  const bookmarked = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
+  const startCopied = await send("/v2/remote/sessions", {
+    ...json("POST", { hostId: HOST_ID }),
+    token: MEMBER_TOKEN,
+    bookmark: bookmarked.bookmark,
+  });
+  const startCopiedReads = startCopied.statements.filter((entry) => START_SESSION_SQL.test(entry.sql));
+  check(
+    "a session start with a client bookmark returns the active session from a replica and writes no session",
+    startCopied.status === 201 &&
+      startCopied.body.sessionId === SESSION_ID &&
+      startCopiedReads.length === 1 &&
+      startCopiedReads.every((entry) => entry.constraint === "bookmark" && entry.instance === "replica") &&
+      startCopied.statements.every((entry) => !(entry.write && /remote_sessions/u.test(entry.sql))),
+    { status: startCopied.status, body: startCopied.body, statements: startCopied.statements.map(describe) },
+  );
+  const startUnmarked = await send("/v2/remote/sessions", {
+    ...json("POST", { hostId: HOST_ID }),
+    token: MEMBER_TOKEN,
+  });
+  const startUnmarkedReads = startUnmarked.statements.filter((entry) => START_SESSION_SQL.test(entry.sql));
+  check(
+    "a session start without a client bookmark returns the active session from a replica and writes no session",
+    startUnmarked.status === 201 &&
+      startUnmarked.body.sessionId === SESSION_ID &&
+      startUnmarkedReads.length === 1 &&
+      startUnmarkedReads.every((entry) => entry.constraint === "first-unconstrained" && entry.instance === "replica") &&
+      startUnmarked.statements.every((entry) => !(entry.write && /remote_sessions/u.test(entry.sql))),
+    { status: startUnmarked.status, statements: startUnmarked.statements.map(describe) },
+  );
+  world.lag = true;
+  const ended = await send(`/v2/remote/sessions/${SESSION_ID}/end`, { method: "POST", token: MEMBER_TOKEN });
+  const restarted = await send("/v2/remote/sessions", {
+    ...json("POST", { hostId: HOST_ID }),
+    token: MEMBER_TOKEN,
+    bookmark: ended.bookmark,
+  });
+  const restartedReads = restarted.statements.filter((entry) => START_SESSION_SQL.test(entry.sql));
+  check(
+    "a session start after the client ended its session makes a new session while the replica is late",
+    ended.status < 300 &&
+      ended.bookmark !== null &&
+      restarted.status === 201 &&
+      typeof restarted.body.sessionId === "string" &&
+      restarted.body.sessionId !== SESSION_ID &&
+      restartedReads.some((entry) => entry.instance === "primary"),
+    {
+      ended: ended.status,
+      bookmark: ended.bookmark,
+      restarted: restarted.status,
+      body: restarted.body,
+      statements: restarted.statements.map(describe),
+    },
+  );
+  await catchUp();
+  world.lag = false;
+
+  world.type = "host list with transfers";
+  for (const hostId of ["host-transfer-a", "host-transfer-b", "host-transfer-c"])
+    await seed(
+      `INSERT INTO remote_hosts(host_id, owner_user_id, name, auth_epoch, created_at, updated_at)
+       VALUES (?, 'owner', ?, 1, 1, 1)`,
+      hostId,
+      `Transfer ${hostId.slice(-1).toUpperCase()}`,
+    );
+  for (const [transferId, hostId, toEmail, status, createdAt] of [
+    ["transfer-old", "host-transfer-a", "member@example.test", "pending", NOW - 2_000],
+    ["transfer-new", "host-transfer-b", "member@example.test", "pending", NOW - 1_000],
+    ["transfer-declined", "host-transfer-c", "member@example.test", "declined", NOW - 500],
+    ["transfer-serverless", "host-transfer-c", "serverless@example.test", "pending", NOW - 500],
+  ] as const)
+    await seed(
+      `INSERT INTO remote_owner_transfers(transfer_id, host_id, from_user_id, to_email, status, created_at, expires_at, updated_at)
+       VALUES (?, ?, 'owner', ?, ?, ?, ?, ?)`,
+      transferId,
+      hostId,
+      toEmail,
+      status,
+      createdAt,
+      NOW + 7 * DAY_MS,
+      createdAt,
+    );
+  const transferIds = (answer: Answer, field: string) => {
+    const list = answer.body[field];
+    return Array.isArray(list) ? list.map((entry) => (isDynamicRecord(entry) ? entry.transferId : null)) : null;
+  };
+  const transferReads = (answer: Answer) => answer.statements.filter((entry) => /\bfrom_email\b/u.test(entry.sql));
+  const listedWithTransfers = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
+  const listedTransferReads = transferReads(listedWithTransfers);
+  const listedFirstTransfer = Array.isArray(listedWithTransfers.body.pendingIncomingTransfers)
+    ? listedWithTransfers.body.pendingIncomingTransfers[0]
+    : null;
+  check(
+    "a host list reads the servers and the pending owner transfers in one replica statement",
+    listedWithTransfers.status === 200 &&
+      Array.isArray(listedWithTransfers.body.hosts) &&
+      listedWithTransfers.body.hosts.some((host) => isDynamicRecord(host) && host.hostId === HOST_ID) &&
+      JSON.stringify(transferIds(listedWithTransfers, "pendingIncomingTransfers")) ===
+        JSON.stringify(["transfer-new", "transfer-old"]) &&
+      isDynamicRecord(listedFirstTransfer) &&
+      listedFirstTransfer.hostName === "Transfer B" &&
+      listedFirstTransfer.fromEmail === "owner@example.test" &&
+      listedFirstTransfer.fromName === "Owner" &&
+      listedTransferReads.length === 1 &&
+      listedTransferReads.every(
+        (entry) => entry.instance === "replica" && /\bremote_memberships\b/u.test(entry.sql) && !entry.write,
+      ),
+    {
+      status: listedWithTransfers.status,
+      body: listedWithTransfers.body,
+      statements: listedWithTransfers.statements.map(describe),
+    },
+  );
+  const transfersRoute = await send("/v2/remote/owner-transfers", { token: MEMBER_TOKEN });
+  check(
+    "the owner transfer route still answers the same pending transfers",
+    transfersRoute.status === 200 &&
+      JSON.stringify(transferIds(transfersRoute, "transfers")) === JSON.stringify(["transfer-new", "transfer-old"]),
+    { status: transfersRoute.status, body: transfersRoute.body },
+  );
+  await catchUp();
+  const serverless = await signIn("serverless@example.test");
+  await catchUp();
+  const serverlessList = serverless.token ? await send("/v2/remote/hosts", { token: serverless.token }) : null;
+  check(
+    "a host list of an account with no server answers its pending transfer from the same statement",
+    serverlessList?.status === 200 &&
+      Array.isArray(serverlessList.body.hosts) &&
+      serverlessList.body.hosts.length === 0 &&
+      JSON.stringify(transferIds(serverlessList, "pendingIncomingTransfers")) ===
+        JSON.stringify(["transfer-serverless"]) &&
+      transferReads(serverlessList).length === 1 &&
+      transferReads(serverlessList).every((entry) => entry.instance === "replica" && !entry.write),
+    {
+      status: serverlessList?.status,
+      body: serverlessList?.body,
+      statements: serverlessList?.statements.map(describe),
+    },
+  );
+  const declined = await send("/v2/remote/owner-transfers/transfer-old/decline", {
+    method: "POST",
+    token: MEMBER_TOKEN,
+  });
+  await catchUp();
+  const afterDecline = await send("/v2/remote/hosts", { token: MEMBER_TOKEN });
+  check(
+    "a declined transfer leaves the host list at the next read",
+    declined.status < 300 &&
+      afterDecline.status === 200 &&
+      JSON.stringify(transferIds(afterDecline, "pendingIncomingTransfers")) === JSON.stringify(["transfer-new"]),
+    { declined: declined.status, status: afterDecline.status, body: afterDecline.body },
+  );
+
+  world.type = "session start";
+  world.lag = true;
+  await primaryOnly(
+    `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+     VALUES ('host-transfer-a:member', 'host-transfer-a', 'member', 'member', 'active', 1, 1)`,
+  );
+  const joinedStart = await send("/v2/remote/sessions", {
+    ...json("POST", { hostId: "host-transfer-a" }),
+    token: MEMBER_TOKEN,
+  });
+  const joinedStartReads = joinedStart.statements.filter((entry) => START_SESSION_SQL.test(entry.sql));
+  check(
+    "a session start without a client bookmark reads the primary when the replica does not have the membership",
+    joinedStart.status === 201 &&
+      typeof joinedStart.body.sessionId === "string" &&
+      joinedStartReads.length === 2 &&
+      joinedStartReads[0]?.instance === "replica" &&
+      joinedStartReads[1]?.instance === "primary",
+    { status: joinedStart.status, body: joinedStart.body, statements: joinedStart.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  world.type = "Signal home check";
+  await seed("UPDATE remote_hosts SET signal_home = 'b' WHERE host_id = ?", HOST_ID);
+  const homed = await serviceSigned("/v2/remote/signal-hosts/homed-elsewhere", {
+    signal: "a",
+    hostIds: [HOST_ID, "host-bookmark"],
+  });
+  const homedReads = homed.statements.filter((entry) => HOMED_ELSEWHERE_SQL.test(entry.sql));
+  check(
+    "a Signal home check reads a replica and checks only the named hosts on the primary",
+    homed.status === 200 &&
+      JSON.stringify(homed.body.hostIds) === JSON.stringify([HOST_ID]) &&
+      homedReads.length === 2 &&
+      homedReads[0]?.instance === "replica" &&
+      homedReads[1]?.instance === "primary",
+    { status: homed.status, body: homed.body, statements: homed.statements.map(describe) },
+  );
+  const homedHere = await serviceSigned("/v2/remote/signal-hosts/homed-elsewhere", {
+    signal: "a",
+    hostIds: ["host-bookmark"],
+  });
+  check(
+    "a Signal home check that finds no host with another home reads only a replica",
+    homedHere.status === 200 &&
+      Array.isArray(homedHere.body.hostIds) &&
+      homedHere.body.hostIds.length === 0 &&
+      homedHere.statements.every((entry) => entry.instance === "replica"),
+    { status: homedHere.status, body: homedHere.body, statements: homedHere.statements.map(describe) },
+  );
+  world.lag = true;
+  await primaryOnly("UPDATE remote_hosts SET signal_home = 'a' WHERE host_id = ?", HOST_ID);
+  const movedHere = await serviceSigned("/v2/remote/signal-hosts/homed-elsewhere", {
+    signal: "a",
+    hostIds: [HOST_ID],
+  });
+  check(
+    "a host that moved to this Signal a moment ago is not named while the replica still has its old home",
+    movedHere.status === 200 && Array.isArray(movedHere.body.hostIds) && movedHere.body.hostIds.length === 0,
+    { status: movedHere.status, body: movedHere.body, statements: movedHere.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  world.type = "route wake";
+  await seed("UPDATE remote_hosts SET ingress_signal_home = 'b' WHERE host_id = ?", HOST_ID);
+  await seed(
+    `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at)
+     VALUES ('T-known', ?, 'owner', 'A-app', 'U-bot', 1)`,
+    HOST_ID,
+  );
+  await seed(
+    `INSERT INTO hosted_servers(server_id, owner_user_id, name, size, plan, billing_interval, currency, desired_state,
+       observed_state, idempotency_key, created_at, updated_at)
+     VALUES (?, 'owner', 'Sleeping hosted', 'default', 'standard', 'month', 'eur', 'idle', 'stopped',
+       'hosted-route-wake-key', 1, 1)`,
+    HOST_ID,
+  );
+  const routeWake = (teamId: string) =>
+    serviceSigned("/v2/remote/route-wake", {
+      route: { platform: "slack", appId: "A-app", teamId },
+      wake: false,
+    });
+  const known = await routeWake("T-known");
+  const knownHome = isDynamicRecord(known.body.home) ? known.body.home : {};
+  check(
+    "a route wake for a linked route reads only a replica",
+    known.status === 200 &&
+      known.body.hostId === HOST_ID &&
+      known.body.state === "sleeping" &&
+      knownHome.id === "b" &&
+      known.statements.length === 3 &&
+      known.statements.every((entry) => entry.instance === "replica"),
+    { status: known.status, body: known.body, statements: known.statements.map(describe) },
+  );
+  world.lag = true;
+  await primaryOnly(
+    `INSERT INTO slack_workspace_routes(team_id, host_id, account_id, app_id, bot_user_id, connected_at)
+     VALUES ('T-new', ?, 'owner', 'A-app', 'U-bot', 2)`,
+    HOST_ID,
+  );
+  const linkedNow = await routeWake("T-new");
+  check(
+    "a route wake for a route linked a moment ago finds the host on the primary while the replica lags",
+    linkedNow.status === 200 && linkedNow.body.hostId === HOST_ID && linkedNow.body.state === "sleeping",
+    { status: linkedNow.status, body: linkedNow.body, statements: linkedNow.statements.map(describe) },
+  );
+  await primaryOnly("UPDATE hosted_servers SET desired_state = 'stopped' WHERE server_id = ?", HOST_ID);
+  await catchUp();
+  await primaryOnly("UPDATE hosted_servers SET desired_state = 'idle' WHERE server_id = ?", HOST_ID);
+  const resumed = await routeWake("T-known");
+  check(
+    "a route wake for a server that ended on the replica and sleeps on the primary answers sleeping",
+    resumed.status === 200 && resumed.body.state === "sleeping",
+    { status: resumed.status, body: resumed.body, statements: resumed.statements.map(describe) },
+  );
+  const unknown = await routeWake("T-unknown");
+  check(
+    "a route wake for an unknown route answers not_hosted after one primary check",
+    unknown.status === 200 &&
+      unknown.body.hostId === null &&
+      unknown.body.state === "not_hosted" &&
+      unknown.statements.filter((entry) => entry.instance === "primary").length === 1,
+    { status: unknown.status, body: unknown.body, statements: unknown.statements.map(describe) },
+  );
+  await catchUp();
+  world.lag = false;
+
+  function sessionChange(statement: Statement): boolean {
+    return SESSION_CHANGES_SQL.test(statement.sql);
+  }
 
   function describe(statement: Statement): string {
     return `${statement.constraint}->${statement.instance}${statement.write ? ":write" : ""} ${statement.sql.slice(0, 90)}`;

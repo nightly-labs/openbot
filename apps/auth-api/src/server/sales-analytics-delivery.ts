@@ -7,8 +7,18 @@ import {
   FIRST_TOUCH_PROPERTIES,
   isAnalyticsLicenseUsers,
   PLAN_CHANGE_DIRECTIONS,
+  PLAN_END_REASONS,
   readAccountEmail,
 } from "./account-analytics";
+import {
+  BILLING_HISTORY_ACTIONS,
+  BILLING_HISTORY_EVENT,
+  BILLING_HISTORY_SOURCES,
+  PERIOD_END_PATTERN,
+  STRIPE_INVOICE_ID_PATTERN,
+  STRIPE_SUBSCRIPTION_ID_PATTERN,
+  STRIPE_TRANSACTION_ID_PATTERN,
+} from "./billing-history";
 
 const OPENPANEL_API_URL = "https://analytics.openbot.run/api";
 const SEND_TIMEOUT_MS = 5_000;
@@ -69,7 +79,9 @@ const BILLING_SUBSCRIPTION_STATUSES = [
   "paused",
 ] as const;
 
-const SALES_ANALYTICS_EVENT_NAMES = ["billing_action", "revenue", "billing_snapshot"] as const;
+const BOOLEAN_TEXT = ["true", "false"] as const;
+
+const SALES_ANALYTICS_EVENT_NAMES = ["billing_action", "revenue", "billing_snapshot", BILLING_HISTORY_EVENT] as const;
 type SalesAnalyticsEventName = (typeof SALES_ANALYTICS_EVENT_NAMES)[number];
 
 const SALES_ANALYTICS_EVENT_PROPERTIES = {
@@ -132,6 +144,31 @@ const SALES_ANALYTICS_EVENT_PROPERTIES = {
     "total_mrr",
     "total_arr",
   ],
+  billing_history: [
+    "event_key",
+    "action",
+    "product",
+    "subscription_id",
+    "invoice_id",
+    "transaction_id",
+    "plan",
+    "users",
+    "interval",
+    "currency",
+    "amount",
+    "amount_usd",
+    "fx_rate",
+    "fx_date",
+    "status",
+    "period_end",
+    "cancel_at_period_end",
+    "payment_kind",
+    "end_reason",
+    "direction",
+    "reactivated",
+    "failure_reason",
+    "source",
+  ],
 } as const satisfies Record<SalesAnalyticsEventName, readonly string[]>;
 
 export type SalesAnalyticsProperties = Record<string, string | number>;
@@ -142,6 +179,12 @@ export interface SalesAnalyticsDrainSummary {
   rejected: number;
   uncertain: number;
   pending: number;
+}
+
+export interface SalesAnalyticsTrackPayload {
+  name: string;
+  profileId?: string;
+  properties: SalesAnalyticsProperties;
 }
 
 export class SalesAnalyticsDeliveryError extends Schema.TaggedError<SalesAnalyticsDeliveryError>()(
@@ -290,15 +333,7 @@ export class SalesAnalyticsDelivery {
       return { status: "rejected", httpStatus: null, retryAt: null, error: "invalid_properties" };
     }
 
-    const payload: {
-      name: string;
-      profileId?: string;
-      properties: SalesAnalyticsProperties;
-    } = {
-      name: row.event_name,
-      properties: { ...properties, __timestamp: new Date(row.event_timestamp).toISOString() },
-    };
-    if (row.profile_id) payload.profileId = row.profile_id;
+    const payload = salesAnalyticsTrackPayload(row.event_name, row.profile_id, properties, row.event_timestamp);
 
     let response: Response;
     try {
@@ -396,7 +431,20 @@ interface ValidatedEvent {
   properties: SalesAnalyticsProperties;
 }
 
-function validateEvent(
+export function salesAnalyticsTrackPayload(
+  name: string,
+  profileId: string | null,
+  properties: SalesAnalyticsProperties,
+  timestamp: number,
+): SalesAnalyticsTrackPayload {
+  return {
+    name,
+    ...(profileId ? { profileId } : {}),
+    properties: { ...properties, __timestamp: new Date(timestamp).toISOString() },
+  };
+}
+
+export function validateEvent(
   sourceKey: string,
   profileId: string | null,
   name: string,
@@ -428,15 +476,25 @@ function validateEvent(
   if (name === "billing_action" && typeof output.action !== "string") {
     throw new SalesAnalyticsDeliveryError({ code: "invalid_event" });
   }
+  if (
+    name === BILLING_HISTORY_EVENT &&
+    (typeof output.event_key !== "string" ||
+      typeof output.action !== "string" ||
+      typeof output.product !== "string" ||
+      typeof output.source !== "string")
+  ) {
+    throw new SalesAnalyticsDeliveryError({ code: "invalid_event" });
+  }
   const revenue = output.__revenue;
   if (name === "revenue" && (typeof revenue !== "number" || !Number.isSafeInteger(revenue) || revenue < 0)) {
     throw new SalesAnalyticsDeliveryError({ code: "invalid_event" });
   }
-  if (!eventPropertyValuesAreValid(output)) throw new SalesAnalyticsDeliveryError({ code: "invalid_event" });
+  if (!eventPropertyValuesAreValid(name, output)) throw new SalesAnalyticsDeliveryError({ code: "invalid_event" });
   return { name, properties: output };
 }
 
-function eventPropertyValuesAreValid(properties: SalesAnalyticsProperties): boolean {
+function eventPropertyValuesAreValid(name: SalesAnalyticsEventName, properties: SalesAnalyticsProperties): boolean {
+  const actions = name === BILLING_HISTORY_EVENT ? BILLING_HISTORY_ACTIONS : BILLING_ACTIONS;
   for (const [key, value] of Object.entries(properties)) {
     if (typeof value === "number") {
       if (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER) return false;
@@ -475,7 +533,7 @@ function eventPropertyValuesAreValid(properties: SalesAnalyticsProperties): bool
     if (key === "product" && !isOneOf(BILLING_PRODUCTS, value)) return false;
     if (key === "direction" && !isOneOf(PLAN_CHANGE_DIRECTIONS, value)) return false;
     if (key === "entry_point" && !isOneOf(HOSTED_SERVER_ENTRY_POINTS, value)) return false;
-    if (key === "action" && !isOneOf(BILLING_ACTIONS, value)) return false;
+    if (key === "action" && !isOneOf(actions, value)) return false;
     if (key === "plan" && !isOneOf(BILLING_PLANS, value)) return false;
     if (key === "interval" && !isOneOf(BILLING_INTERVALS, value)) return false;
     if (["currency", "original_currency"].includes(key) && !isOneOf(BILLING_CURRENCIES, value)) return false;
@@ -484,6 +542,14 @@ function eventPropertyValuesAreValid(properties: SalesAnalyticsProperties): bool
     if (key === "flow" && !isOneOf(BILLING_FLOWS, value)) return false;
     if (key === "subscription_status" && !isOneOf(BILLING_SUBSCRIPTION_STATUSES, value)) return false;
     if (["fx_date", "snapshot_date"].includes(key) && !DATE_PATTERN.test(value)) return false;
+    if (key === "status" && !isOneOf(BILLING_SUBSCRIPTION_STATUSES, value)) return false;
+    if (key === "source" && !isOneOf(BILLING_HISTORY_SOURCES, value)) return false;
+    if (["cancel_at_period_end", "reactivated"].includes(key) && !isOneOf(BOOLEAN_TEXT, value)) return false;
+    if (key === "end_reason" && !isOneOf(PLAN_END_REASONS, value)) return false;
+    if (key === "period_end" && !PERIOD_END_PATTERN.test(value)) return false;
+    if (key === "subscription_id" && !STRIPE_SUBSCRIPTION_ID_PATTERN.test(value)) return false;
+    if (key === "invoice_id" && !STRIPE_INVOICE_ID_PATTERN.test(value)) return false;
+    if (key === "transaction_id" && !STRIPE_TRANSACTION_ID_PATTERN.test(value)) return false;
   }
   return true;
 }

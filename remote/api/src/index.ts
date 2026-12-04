@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { type IngressRoute, ROUTE_HOST_STATES } from "@openbot/contracts/signal-protocol/ingress-queue";
 import type { Server } from "bun";
-import { Context, Effect, Layer, ManagedRuntime, Schema, Semaphore } from "effect";
+import { Context, Effect, Layer, ManagedRuntime, Option, Schema, Semaphore } from "effect";
 import { goAwayRoute } from "./admin-go-away";
 import { applyAuthEvent, createRemoteApiApp, decodeAuthEvent, prometheusMetrics } from "./app";
 import { readRemoteApiConfig } from "./config";
@@ -10,15 +10,16 @@ import type { DiscordApi } from "./discord-api";
 import { DiscordGateway, type DiscordGatewayHandoff } from "./discord-gateway";
 import { SignalEntry } from "./entry";
 import { SignalHandoff } from "./handoff";
+import { IngressForward } from "./ingress-forward";
 import type { RouteWake } from "./ingress-queue";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
-import { SignalService } from "./signal-service";
+import { type SignalHostSocket, SignalService } from "./signal-service";
 import {
   openSnapshot,
   readSnapshotFile,
   type SignalStatePayload,
-  sealSnapshot,
+  sealSnapshotInTurns,
   writeSnapshotFile,
 } from "./state-snapshot";
 import { TelegramBotApi } from "./telegram";
@@ -27,12 +28,14 @@ import {
   RemoteTokenService,
   RemoteTokenUnavailableError,
   signServiceRequest,
-  type TelegramChatLink,
+  TELEGRAM_LINK_REFUSALS,
   TelegramFileTokens,
+  type TelegramLinkAnswer,
 } from "./tokens";
 import { TurnRelays } from "./turn-relays";
 
 const config = readRemoteApiConfig();
+const ingressForward = new IngressForward(config.sessionSecret, config.ingressForwardTestLoopback);
 const turnRelays = new TurnRelays(config);
 const entry = new SignalEntry(config);
 const turnRuntime = ManagedRuntime.make(turnRelays.watch());
@@ -59,6 +62,9 @@ const TelegramValidation = Schema.Struct({
   chats: Schema.Array(Schema.Struct({ id: Schema.String, botId: Schema.String, linkedAt: Schema.Int })),
 });
 const TelegramLink = Schema.Struct({ hostId: Schema.String, linkedAt: Schema.Int });
+const TelegramLinkRefused = Schema.Struct({
+  error: Schema.Struct({ code: Schema.Literals(TELEGRAM_LINK_REFUSALS) }),
+});
 const DiscordValidation = Schema.Struct({ guilds: Schema.Array(Schema.String) });
 const HostsHomedElsewhere = Schema.Struct({ hostIds: Schema.Array(Schema.String) });
 const WebhookValidation = Schema.Struct({ routes: Schema.Array(Schema.String) });
@@ -74,7 +80,16 @@ const SIGTERM_DRAIN_SLACK_MILLISECONDS = 15_000;
 const RouteWakeAnswer = Schema.Struct({
   hostId: Schema.NullOr(Schema.String),
   state: Schema.Literals(ROUTE_HOST_STATES),
+  home: Schema.optionalKey(Schema.Unknown),
 });
+const decodeIngressHome = Schema.decodeUnknownOption(
+  Schema.Struct({ id: Schema.NullOr(Schema.String), url: Schema.String }),
+);
+
+function routeWakeOf({ home, ...wake }: typeof RouteWakeAnswer.Type): RouteWake {
+  const decoded = home === undefined ? Option.none() : decodeIngressHome(home);
+  return Option.isSome(decoded) ? { ...wake, home: decoded.value } : wake;
+}
 
 class ControlPlane extends Context.Service<
   ControlPlane,
@@ -91,11 +106,7 @@ class ControlPlane extends Context.Service<
       import("@openbot/contracts/signal-protocol/telegram-route").TelegramRouteChat[],
       ControlPlaneError
     >;
-    linkTelegramChat(
-      botId: string,
-      chatId: string,
-      code: string,
-    ): Effect.Effect<TelegramChatLink | null, ControlPlaneError>;
+    linkTelegramChat(botId: string, chatId: string, code: string): Effect.Effect<TelegramLinkAnswer, ControlPlaneError>;
     validateDiscordRoute(
       hostId: string,
       guilds: import("@openbot/contracts/signal-protocol/discord-route").DiscordRouteGuild[],
@@ -309,6 +320,7 @@ class ControlPlane extends Context.Service<
                   });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -325,6 +337,7 @@ class ControlPlane extends Context.Service<
                   return yield* new ControlPlaneError({ message: "The account service did not answer the host wake." });
                 return yield* readJson(response).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(RouteWakeAnswer)),
+                  Effect.map(routeWakeOf),
                   Effect.mapError(() => new ControlPlaneError({ message: "The account service response is invalid." })),
                 );
               }),
@@ -393,7 +406,15 @@ class ControlPlane extends Context.Service<
             ask("/v2/remote/telegram-route/link", { botId, chatId, code }),
             (response) =>
               Effect.gen(function* () {
-                if (response.status === 404 || response.status === 409) return null;
+                if (response.status === 404) return "telegram_link_invalid";
+                if (response.status === 409)
+                  return yield* readJson(response).pipe(
+                    Effect.flatMap(Schema.decodeUnknownEffect(TelegramLinkRefused)),
+                    Effect.map((refused) => refused.error.code),
+                    Effect.mapError(
+                      () => new ControlPlaneError({ message: "The account service response is invalid." }),
+                    ),
+                  );
                 if (!response.ok)
                   return yield* new ControlPlaneError({
                     message: "The account service did not link the Telegram chat.",
@@ -471,6 +492,7 @@ const signal = new SignalService(
     hostWaker: (hostId) => controlPlaneService.hostWake(hostId).pipe(Effect.catch(() => Effect.succeed(null))),
     fork: (work) => void signalRuntime.runFork(work),
     isEntry: () => entry.isEntry,
+    homeWatch: config.signalId !== null,
   },
 );
 const tlsPaths =
@@ -487,11 +509,14 @@ let discordApi: DiscordApi | null = null;
 let discordGateway: DiscordGateway["Service"] | null = null;
 let takeOverDiscord: (handoff: DiscordGatewayHandoff | null) => void = () => undefined;
 let discordTakeover: Promise<DiscordGatewayHandoff | null> = Promise.resolve(null);
+let discordReleased = false;
+let discordStopped = false;
 const discordWhileEntry: Effect.Effect<void> = discordConfig
   ? Effect.scoped(
       Effect.gen(function* () {
         const takeover = yield* Effect.promise(() => discordTakeover);
         discordTakeover = Promise.resolve(null);
+        if (discordReleased) return yield* Effect.never;
         const services = yield* Layer.build(
           DiscordGateway.layer(
             discordConfig,
@@ -506,6 +531,7 @@ const discordWhileEntry: Effect.Effect<void> = discordConfig
         const gateway = Context.get(services, DiscordGateway);
         discordGateway = gateway;
         discordApi = gateway.api;
+        if (discordReleased) yield* gateway.handOver;
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             discordApi = null;
@@ -533,13 +559,27 @@ const statePayload = (): SignalStatePayload => {
     refusals: signal.exportRefusals(),
   };
 };
-const writeSnapshot = async () => {
-  if (!stateDirectory) return;
-  await controlPlane.runPromise(
-    writeSnapshotFile(stateDirectory, sealSnapshot(statePayload(), config.sessionSecret)).pipe(
+const writeSnapshotNow = (directory: string) =>
+  controlPlane.runPromise(
+    Effect.tryPromise(() => sealSnapshotInTurns(statePayload(), config.sessionSecret)).pipe(
+      Effect.flatMap((sealed) => writeSnapshotFile(directory, sealed)),
       Effect.catch(() => Effect.sync(() => console.error("OpenBot Signal could not write its state snapshot."))),
     ),
   );
+let pendingSnapshotWrite: Promise<void> | null = null;
+const writeSnapshot = (): Promise<void> => {
+  if (!stateDirectory) return Promise.resolve();
+  const run = () => writeSnapshotNow(stateDirectory);
+  const write = (pendingSnapshotWrite ?? Promise.resolve()).then(run, run);
+  pendingSnapshotWrite = write;
+  const settle = () => {
+    if (pendingSnapshotWrite === write) pendingSnapshotWrite = null;
+  };
+  void write.then(settle, settle);
+  return write;
+};
+const writeSnapshotWhenIdle = () => {
+  if (pendingSnapshotWrite === null) void writeSnapshot();
 };
 const handoff = new SignalHandoff({
   healthPort: config.healthPort,
@@ -547,18 +587,25 @@ const handoff = new SignalHandoff({
   peerPort: config.handoffPeerPort,
   token: config.handoffToken,
   drainSeconds: config.drainSeconds,
+  drainIngressPerSecond: config.drainIngressPerSecond,
   signal,
   tokens,
   runtime: signalRuntime,
   discordApi: () => discordApi,
-  sealedState: () => sealSnapshot(statePayload(), config.sessionSecret),
+  sealedState: () => sealSnapshotInTurns(statePayload(), config.sessionSecret),
   writeSnapshot,
   handle: (request) => app.handle(request),
   stopListening: () => {
     for (const server of servers) void server.stop(false);
   },
-  discordHandOver: async () => (discordGateway ? Effect.runPromise(discordGateway.handOver) : null),
+  discordHandOver: async () => {
+    discordReleased = true;
+    const handedOver = discordGateway ? await Effect.runPromise(discordGateway.handOver) : null;
+    discordStopped = true;
+    return handedOver;
+  },
   discordTakeOver: (takeover) => takeOverDiscord(takeover),
+  holdsDiscord: () => discordConfig !== null && !discordStopped,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
@@ -583,7 +630,7 @@ const healthServer = Bun.serve({
       const authorization = request.headers.get("Authorization") ?? "";
       if (!config.metricsToken || !sameSecret(authorization, `Bearer ${config.metricsToken}`))
         return new Response("Not found", { status: 404 });
-      return new Response(prometheusMetrics(signal, turnRelays, entry), {
+      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });
     },
@@ -616,6 +663,9 @@ const catchUpAuthEvents = async (since: number): Promise<boolean> => {
   }
 };
 
+const laterTime = (first: number | null, second: number | null): number | null =>
+  first === null ? second : second === null ? first : Math.max(first, second);
+
 const restoreState = async (): Promise<void> => {
   const joined = await handoff.join();
   if (joined.kind === "refused") {
@@ -636,7 +686,7 @@ const restoreState = async (): Promise<void> => {
     signal.importRefusals(opened.payload.refusals);
     signal.setCutoffs({ ticket: opened.payload.ticketCutoff, route: opened.payload.routeCutoff });
     tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
-    lastAuthEventAt = opened.payload.lastAuthEventAt;
+    lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
     if (!(await catchUpAuthEvents(opened.payload.writtenAt)))
       console.error("OpenBot Signal could not read the recent auth events. The running process gave its state.");
     console.log("OpenBot Signal joined the running process and took its state.");
@@ -659,7 +709,7 @@ const restoreState = async (): Promise<void> => {
     ticket: signal.cutoffs.ticket,
     route: Math.min(signal.cutoffs.route, opened.payload.routeCutoff),
   });
-  lastAuthEventAt = opened.payload.lastAuthEventAt;
+  lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
   console.log("OpenBot Signal restored its state snapshot.");
 };
 await restoreState();
@@ -680,6 +730,7 @@ const entryRuntime = ManagedRuntime.make(
 await entryRuntime.runPromise(Effect.void);
 const app = createRemoteApiApp(config, signal, signalRuntime, turnRelays, entry, () => discordApi, {
   handoff: handoff.app,
+  ingressForward,
   authEventApplied: () => {
     lastAuthEventAt = Date.now();
   },
@@ -703,7 +754,7 @@ const listen = () => {
 listen();
 handoff.ready();
 if (entry.isEntry && handoff.role === null) setTelegramWebhooks();
-const snapshotTimer = stateDirectory ? setInterval(() => void writeSnapshot(), config.snapshotSeconds * 1_000) : null;
+const snapshotTimer = stateDirectory ? setInterval(writeSnapshotWhenIdle, config.snapshotSeconds * 1_000) : null;
 if (stateDirectory) void writeSnapshot();
 console.log(`OpenBot Signal health is at http://${config.healthHost}:${healthServer.port} (${startedAt}).`);
 
@@ -720,26 +771,39 @@ let certificateHash = await controlPlane.runPromise(tlsCertificateHash());
 let pendingReload: Promise<void> | null = null;
 let shuttingDown = false;
 const certificateTimer = setInterval(() => void reloadTlsWhenChanged(), 5 * 60_000);
+type HostHomeCheck = { host: SignalHostSocket } | { waitedHostId: string };
+
+const hostHomeCheckId = (check: HostHomeCheck) => ("host" in check ? check.host.hostId : check.waitedHostId);
+
 const moveHostsHomedElsewhere = Effect.fn("Signal.moveHostsHomedElsewhere")(function* (signalId: string) {
-  const settled = signal.settledHosts(
-    signalId,
-    Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000),
-  );
+  const settledBefore = Date.now() - Math.min(HOST_HOME_SETTLE_MILLISECONDS, config.hostHomeCheckSeconds * 1_000);
+  const checks: HostHomeCheck[] = [
+    ...signal.settledHosts(signalId, settledBefore).map((host) => ({ host })),
+    ...signal.waitingClientHosts(signalId, settledBefore).map((waitedHostId) => ({ waitedHostId })),
+  ];
   let moved = 0;
-  for (let start = 0; start < settled.length; start += HOST_HOME_BATCH_LIMIT) {
-    const batch = settled.slice(start, start + HOST_HOME_BATCH_LIMIT);
-    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(
-      signalId,
-      batch.map((host) => host.hostId),
-    );
+  let sentHome = 0;
+  for (let start = 0; start < checks.length; start += HOST_HOME_BATCH_LIMIT) {
+    const batch = checks.slice(start, start + HOST_HOME_BATCH_LIMIT);
+    const elsewhere = yield* controlPlaneService.hostsHomedElsewhere(signalId, [
+      ...new Set(batch.map(hostHomeCheckId)),
+    ]);
     if (elsewhere === "unsupported") return;
     const homedElsewhere = new Set(elsewhere);
+    const found = batch.filter((check) => homedElsewhere.has(hostHomeCheckId(check)));
     moved += signal.moveHostsElsewhere(
-      batch.filter((host) => homedElsewhere.has(host.hostId)),
+      found.flatMap((check) => ("host" in check ? [check.host] : [])),
       Date.now() + HOST_HOME_REFUSE_MILLISECONDS,
+    );
+    sentHome += signal.sendWaitingClientsHome(
+      signalId,
+      found.flatMap((check) => ("waitedHostId" in check ? [check.waitedHostId] : [])),
+      settledBefore,
     );
   }
   if (moved > 0) console.log(`OpenBot Signal closed ${moved} host sockets that have another Signal home.`);
+  if (sentHome > 0)
+    console.log(`OpenBot Signal sent ${sentHome} waiting clients to the other Signal home of their host.`);
 });
 let pendingHostHomeCheck: Promise<void> | null = null;
 const checkHostHomes = () => {
@@ -803,6 +867,8 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    await pendingSnapshotWrite?.catch(() => undefined);
+    await handoff.releaseDiscord();
     handoff.close();
     healthServer.stop(true);
     await pendingReload;
@@ -829,7 +895,7 @@ const drainThenStop = () => {
     void shutdown();
     return;
   }
-  const bound = setTimeout(() => void shutdown(), config.drainSeconds * 1_000 + SIGTERM_DRAIN_SLACK_MILLISECONDS);
+  const bound = setTimeout(() => void shutdown(), handoff.drainMilliseconds() + SIGTERM_DRAIN_SLACK_MILLISECONDS);
   bound.unref();
   void handoff.drain().catch(() => shutdown());
 };

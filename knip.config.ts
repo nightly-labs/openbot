@@ -16,6 +16,7 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "java",
     "xterm",
     "ssh-keygen",
     "openssl",
@@ -50,6 +51,8 @@ const config: KnipConfig = {
     "ffmpeg",
     "gdbus",
     "import",
+    "systemd-run",
+    "unshare",
   ],
   workspaces: {
     ".": {
@@ -58,7 +61,6 @@ const config: KnipConfig = {
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",
-        "marked",
         "solid-recharts",
         "solid-sonner",
         "expo",
@@ -77,7 +79,7 @@ const config: KnipConfig = {
       ignoreUnresolved: ["scripts/.+\\.ts"],
     },
     "apps/auth-api": {
-      entry: ["*.ts", "src/email-relay-entry.ts", "scripts/*.ts"],
+      entry: ["*.ts", "src/email-relay-entry.ts", "src/objects-entry.ts", "scripts/*.ts"],
       project: ["src/**/*.{ts,tsx,css}", "test/**/*.ts", "scripts/**/*.ts", "*.ts"],
       ignoreDependencies: ["cloudflare"],
     },
@@ -113,7 +115,7 @@ const config: KnipConfig = {
       project: ["src/**/*.ts"],
     },
     "packages/i18n": {
-      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts"],
+      entry: ["src/lazy-catalogs.ts", "src/mobile-catalogs.native.ts", "src/source-catalogs.native.ts"],
       project: ["src/**/*.{ts,tsx,css}"],
     },
     "packages/whatsapp": {

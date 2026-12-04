@@ -20,7 +20,11 @@ import {
   decodePendingOwnerTransfer,
   type OwnerTransfer,
 } from "@openbot/contracts/owner-transfer";
-import { decodeRemoteSession, decodeRemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
+import {
+  decodeRemoteSession,
+  decodeRemoteSessionTicket,
+  type RemoteSessionTicket,
+} from "@openbot/contracts/remote-control-plane";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import {
   optionalServerAppearanceField,
@@ -122,6 +126,10 @@ function directoryFailure(message: string, reference: string | null = null): Rem
   return new RemoteDirectoryOperationError({ message, reference });
 }
 
+function isGoneSession(error: DirectoryFailure): boolean {
+  return error instanceof RemoteDirectoryError && (error.status === 403 || error.status === 404);
+}
+
 const DIRECTORY_ERROR_TEXT = new Map<string, string>([
   ["invite_already_used", sourceText("error.remote.inviteAlreadyUsed")],
   ["invite_not_found", sourceText("error.remote.inviteNotFound")],
@@ -147,6 +155,8 @@ function directoryDecode<A>(decode: () => A): Effect.Effect<A, RemoteDirectoryOp
   });
 }
 
+export type LiveSessionTicket = (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
+
 export class RemoteTeamDirectoryClient {
   readonly #apiUrl: string;
   readonly #authentication: { kind: "bearer"; token: string } | { kind: "browser" };
@@ -155,6 +165,7 @@ export class RemoteTeamDirectoryClient {
   readonly #pairedHost: MobileConnectHostBinding | undefined;
   readonly #inviteLinks: InviteLinkOptions;
   readonly #verifyHostKeySignature: HostKeySignatureCheck;
+  readonly #liveTicket: LiveSessionTicket | undefined;
   readonly #pinLock = Semaphore.makeUnsafe(1);
   readonly #listedTransfers = new ListedOwnerTransfers();
 
@@ -166,6 +177,7 @@ export class RemoteTeamDirectoryClient {
       pairedHost?: MobileConnectHostBinding;
       inviteLinks?: InviteLinkOptions;
       verifyHostKeySignature: HostKeySignatureCheck;
+      liveTicket?: LiveSessionTicket;
     } & ({ token: string; authentication?: never } | { token?: never; authentication: { kind: "browser" } }),
   ) {
     this.#apiUrl = input.apiUrl;
@@ -174,6 +186,7 @@ export class RemoteTeamDirectoryClient {
     this.#fetch = input.fetch;
     this.#pairedHost = input.pairedHost;
     this.#verifyHostKeySignature = input.verifyHostKeySignature;
+    this.#liveTicket = input.liveTicket;
     this.#inviteLinks = { selfHostedApiOrigin: selfHostedApiOrigin(input.apiUrl), ...input.inviteLinks };
     const keys = new Map<string, string>();
     this.#hostKeys = input.hostKeys ?? {
@@ -407,7 +420,8 @@ export class RemoteTeamDirectoryClient {
 
   incomingOwnerTransfers(): Effect.Effect<OwnerTransfer[], DirectoryFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<OwnerTransfer[], DirectoryFailure> {
-      const listed = this.#listedTransfers.fresh();
+      if (!this.#listedTransfers.hostsListed()) return [];
+      const listed = this.#listedTransfers.live();
       if (listed) return listed;
       const value = yield* this.#request("/v2/remote/owner-transfers/");
       return yield* directoryDecode(() => decodeIncomingOwnerTransfers(value));
@@ -468,21 +482,19 @@ export class RemoteTeamDirectoryClient {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteTeamBootstrap, DirectoryFailure> {
       if (existingSessionId) {
         const existing = yield* this.#ticket(existingSessionId, clientPublicKey).pipe(
-          Effect.catch((error) =>
-            error instanceof RemoteDirectoryError && (error.status === 403 || error.status === 404)
-              ? Effect.succeed(null)
-              : Effect.fail(error),
-          ),
+          Effect.catch((error) => (isGoneSession(error) ? Effect.succeed(null) : Effect.fail(error))),
         );
         if (existing) return existing;
       }
       const sessionId = yield* this.startSession(hostId);
       return yield* this.#ticket(sessionId, clientPublicKey).pipe(
         Effect.catch((error) =>
-          this.endSession(sessionId).pipe(
-            Effect.catch(() => Effect.void),
-            Effect.andThen(Effect.fail(error)),
-          ),
+          isGoneSession(error)
+            ? this.endSession(sessionId).pipe(
+                Effect.catch(() => Effect.void),
+                Effect.andThen(Effect.fail(error)),
+              )
+            : Effect.fail(error),
         ),
       );
     });
@@ -615,6 +627,9 @@ export class RemoteTeamDirectoryClient {
 
   #ticket(sessionId: string, clientPublicKey: string): Effect.Effect<RemoteTeamBootstrap, DirectoryFailure> {
     return Effect.gen({ self: this }, function* () {
+      const liveTicket = this.#liveTicket;
+      const live = liveTicket ? yield* Effect.promise(() => liveTicket(sessionId, clientPublicKey)) : null;
+      if (live) return { sessionId, signalUrl: live.signalUrl, ticket: live.ticket };
       const value = yield* this.#request(`/v2/remote/sessions/${encodeURIComponent(sessionId)}/ticket`, {
         method: "POST",
         body: { clientPublicKey },

@@ -5,6 +5,7 @@ import {
   type AgentTurnCompletedEvent,
   type ConversationMessage,
   latestTurnAnswer,
+  type NotificationRules,
   type ServerNotificationLevel,
   type WorkflowGraph,
 } from "@openbot/contracts/ipc";
@@ -16,7 +17,9 @@ import {
   type NotificationSound,
 } from "@openbot/contracts/notification-relay";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
+import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
@@ -36,6 +39,7 @@ import {
   LIVE_ACTIVITY_NONCE_BYTES,
   LIVE_ACTIVITY_SECRET_BYTES,
 } from "@openbot/team-client/live-activity-seal";
+import { notificationKindForAgentEvent, notificationRulesAllow } from "@openbot/team-client/notification-rules";
 import {
   type PushNotificationContent,
   type PushNotificationKeys,
@@ -48,6 +52,7 @@ import type { ProviderSignInWait, ProviderSignInWaits } from "../backend/agent/p
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
+import { LONGEST_AWAY_MS, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
 import type { TeamApiAgents } from "./team-api/dependencies";
 import { markerExclusionsForCapabilities } from "./team-api/request-helpers";
@@ -104,7 +109,8 @@ interface PushNotificationOptions {
     server: ServerNotificationLevel | null;
     agents: ReadonlyMap<string, ServerNotificationLevel>;
   };
-  atHostComputer(memberId: string, event: AgentEvent | null): boolean;
+  memberRules?(memberId: string): NotificationRules | null;
+  atHostComputer(memberId: string, event: AgentEvent | null, awayAfterMs: number): boolean;
   liveActivityShows(
     sessionId: string,
     subject: PushNotificationSubject,
@@ -148,6 +154,10 @@ export class PushNotificationService {
   readonly #now: () => number;
   readonly #registrations = new Map<string, Registration>();
   readonly #computerInput = new Map<string, { memberId: string; at: number }>();
+  readonly #voiceCalls = new Map<
+    string,
+    { agentIds: ReadonlySet<string>; threadIds: ReadonlySet<string>; until: number }
+  >();
   readonly #awayAfterMs: number;
   readonly #listener = (event: AgentEvent) => {
     this.#releaseAnswered(event);
@@ -174,11 +184,12 @@ export class PushNotificationService {
 
   computerInput(sessionId: string, memberId: string, idleSeconds: number): boolean {
     const now = this.#now();
+    const kept = Math.max(this.#awayAfterMs, LONGEST_AWAY_MS);
     for (const [other, input] of this.#computerInput) {
-      if (now - input.at >= this.#awayAfterMs) this.#computerInput.delete(other);
+      if (now - input.at >= kept) this.#computerInput.delete(other);
     }
     const at = now - idleSeconds * 1_000;
-    if (now - at < this.#awayAfterMs) this.#computerInput.set(sessionId, { memberId, at });
+    if (now - at < kept) this.#computerInput.set(sessionId, { memberId, at });
     else this.#computerInput.delete(sessionId);
     return [...this.#registrations.values()].some((registration) => registration.stored.memberId === memberId);
   }
@@ -228,6 +239,26 @@ export class PushNotificationService {
     this.#save();
   }
 
+  setVoiceCall(sessionId: string, agentIds: readonly string[], threadIds: readonly string[]): void {
+    if (agentIds.length === 0 || threadIds.length === 0) this.#voiceCalls.delete(sessionId);
+    else
+      this.#voiceCalls.set(sessionId, {
+        agentIds: new Set(agentIds),
+        threadIds: new Set(threadIds),
+        until: this.#now() + PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
+      });
+  }
+
+  #inVoiceCall(sessionId: string, agentId: string, threadId: string, now: number): boolean {
+    const call = this.#voiceCalls.get(sessionId);
+    if (!call) return false;
+    if (call.until <= now) {
+      this.#voiceCalls.delete(sessionId);
+      return false;
+    }
+    return call.agentIds.has(agentId) && call.threadIds.has(threadId);
+  }
+
   disconnected(sessionId: string): void {
     const registration = this.#registrations.get(sessionId);
     if (!registration) return;
@@ -244,6 +275,7 @@ export class PushNotificationService {
 
   remove(sessionId: string): void {
     this.#computerInput.delete(sessionId);
+    this.#voiceCalls.delete(sessionId);
     const registration = this.#registrations.get(sessionId);
     if (!this.#running || !registration) return;
     this.#dropHeld(registration);
@@ -301,7 +333,11 @@ export class PushNotificationService {
         thread &&
         !thread.routine &&
         (!registration.capabilities.has(PUSH_NOTIFICATION_THREADS_CAPABILITY) ||
-          registration.stored.threadReplies === false)
+          (registration.stored.threadReplies === false &&
+            !(
+              registration.capabilities.has(NOTIFICATION_RULES_CAPABILITY) &&
+              this.#options.memberRules?.(registration.stored.memberId)
+            )))
       )
         return false;
       return this.#reaches(registration, received, subject.agentId, {
@@ -309,6 +345,7 @@ export class PushNotificationService {
         hostEvent: desktopNotifies ? event : received,
         now,
         only,
+        sideThread: thread !== null && !thread.routine,
       });
     });
     if (!targets.length) return;
@@ -316,18 +353,19 @@ export class PushNotificationService {
     const userHidden = agents.some((agent) => agent.id === subject.agentId && agent.hiddenAt !== undefined);
     const requestThread = agentEventRequestThread(event);
     const channel = requestThread ? (this.#options.channelForThread?.(requestThread) ?? null) : null;
-    let answer: string | null | undefined;
+    let answer: { id: string; text: string; createdAt: string } | null | undefined;
     for (const registration of targets) {
       const { stored } = registration;
       const { value, memberId, sessionId } = stored;
       const translate = translateFor(resolveLocale("system", value.locale));
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const kind = notificationKindForAgentEvent(event, { sideThread: thread !== null && !thread.routine });
+      const target = { agentId: subject.agentId, channelId: channel?.id ?? null };
+      if (rules && (!kind || !notificationRulesAllow(rules, { kind, ...target }, "phone", now, userHidden))) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        subject.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, subject.agentId, userHidden);
       const eventChannel = registration.capabilities.has(TEAM_CHANNEL_ATTENTION_CAPABILITY) ? channel : null;
       const fixed = notificationForAgentEvent(event, agents, translate, level, null, eventChannel);
       if (!fixed) continue;
@@ -351,10 +389,14 @@ export class PushNotificationService {
             agents,
             translate,
             level,
-            { reply: answer ?? null, redact: redactText },
+            { reply: answer?.text ?? null, redact: redactText },
             eventChannel,
           ) ?? fixed)
         : fixed;
+      const preview =
+        stored.platform !== "android" && value.preview && subject.kind === "reply" && !subject.sideThread && answer
+          ? trimPushPreviewText(redactText(answer.text))
+          : undefined;
       const content: PushNotificationContent = {
         serverId: value.serverId,
         agentId: notice.agentId,
@@ -362,6 +404,14 @@ export class PushNotificationService {
         kind: subject.kind,
         title: notice.title,
         body: notice.body,
+        ...(preview && answer
+          ? {
+              messageId: answer.id,
+              createdAt: answer.createdAt,
+              previewText: preview.text,
+              ...(preview.truncated ? { previewTruncated: true } : {}),
+            }
+          : {}),
       };
       yield* this.#send(registration, content, fixed.body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
@@ -383,13 +433,13 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId } = stored;
       if (stored.platform !== "android" && stored.value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
+      const target = { kind: "sign-in" as const, agentId: notice.agentId, channelId: null };
+      if (rules && !notificationRulesAllow(rules, target, "phone", now, userHidden)) continue;
       const chosen = this.#options.memberLevels?.(memberId);
-      const level = agentNotificationLevel(
-        chosen?.server ?? value.level,
-        chosen?.agents ?? null,
-        notice.agentId,
-        userHidden,
-      );
+      const level = rules
+        ? "all"
+        : agentNotificationLevel(chosen?.server ?? value.level, chosen?.agents ?? null, notice.agentId, userHidden);
       const translate = translateFor(resolveLocale("system", value.locale));
       const content = notificationForSignInWait(notice, agents, translate, level);
       if (!content) continue;
@@ -440,8 +490,16 @@ export class PushNotificationService {
       const { stored } = registration;
       const { value, memberId } = stored;
       if (stored.platform !== "android" && value.token === null) continue;
+      const rules = this.#options.memberRules?.(memberId) ?? null;
       const level = this.#options.memberLevels?.(memberId).server ?? value.level;
-      if (approval ? level === "nothing" : level !== "all") continue;
+      if (rules) {
+        const target = {
+          kind: approval ? ("approval" as const) : ("workflow" as const),
+          agentId: null,
+          channelId: null,
+        };
+        if (!notificationRulesAllow(rules, target, "phone", now)) continue;
+      } else if (approval ? level === "nothing" : level !== "all") continue;
       const translate = translateFor(resolveLocale("system", value.locale));
       const fallback = approval ? translate("notification.workflowApproval") : translate("notification.workflowOutput");
       const content: PushNotificationContent = {
@@ -466,10 +524,13 @@ export class PushNotificationService {
       now: number;
       only: Registration | undefined;
       sendWhileOpen?: boolean;
+      sideThread?: boolean;
     },
   ): boolean {
     const { value, memberId, protocol, sessionId } = registration.stored;
     const { now } = delivery;
+    const callThread = voiceCallThread(received);
+    if (agentId !== null && callThread !== null && this.#inVoiceCall(sessionId, agentId, callThread, now)) return false;
     if (!value.away && registration.connected && !delivery.sendWhileOpen) {
       if (!delivery.only) this.#hold(registration, received, now);
       return false;
@@ -481,12 +542,16 @@ export class PushNotificationService {
     }
     if (agentId !== null && this.#options.hiddenAgentIds(protocol, registration.capabilities, memberId).has(agentId))
       return false;
-    const used = delivery.desktopNotifies
+    const rules = this.#options.memberRules?.(memberId) ?? null;
+    const awayAfterMs = rules ? notificationRulesAwayAfterMs(rules) : this.#awayAfterMs;
+    if (awayAfterMs === null) return true;
+    const desktopNotifies = delivery.desktopNotifies || (rules !== null && delivery.sideThread === true);
+    const used = desktopNotifies
       ? this.#lastUseElsewhere(memberId, sessionId)
       : this.#options.lastUseElsewhere(memberId, sessionId);
     return !(
-      (used !== null && now - used < this.#awayAfterMs) ||
-      this.#options.atHostComputer(memberId, delivery.hostEvent)
+      (used !== null && now - used < awayAfterMs) ||
+      this.#options.atHostComputer(memberId, delivery.hostEvent, awayAfterMs)
     );
   }
 
@@ -508,8 +573,10 @@ export class PushNotificationService {
         .pipe(Effect.catch(() => Effect.succeed(null)));
       messages = page?.messages ?? null;
     }
-    const text = messages ? latestTurnAnswer(messages, event.turnId)?.text : undefined;
-    return text && !isNoUpdateAnswer(text) ? text : null;
+    const message = messages ? latestTurnAnswer(messages, event.turnId) : undefined;
+    return message?.text && !isNoUpdateAnswer(message.text)
+      ? { id: message.id, text: message.text, createdAt: message.createdAt }
+      : null;
   });
 
   #send = Effect.fn("PushNotifications.send")(function* (
@@ -519,10 +586,21 @@ export class PushNotificationService {
     shortBody: string,
   ) {
     const { stored, keys } = registration;
-    let sealed = sealPushNotification(content, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const seal = (payload: PushNotificationContent) =>
+      sealPushNotification(payload, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+    const {
+      messageId: _messageId,
+      createdAt: _createdAt,
+      previewText: _previewText,
+      previewTruncated: _previewTruncated,
+      ...withoutPreview
+    } = content;
+    let sealed = seal(content);
+    if (sealed.length > NOTIFICATION_SEALED_LIMIT && content.previewText !== undefined) {
+      sealed = fitPushPreviewText(content, seal) ?? seal(withoutPreview);
+    }
     if (sealed.length > NOTIFICATION_SEALED_LIMIT) {
-      const short = { ...content, title: content.title.slice(0, 64), body: shortBody };
-      sealed = sealPushNotification(short, keys, this.#options.randomBytes(LIVE_ACTIVITY_NONCE_BYTES));
+      sealed = seal({ ...withoutPreview, title: withoutPreview.title.slice(0, 64), body: shortBody });
     }
     const request = relayRequest(stored, sealed, Math.floor(this.#now() / 1_000));
     if (!request) return;
@@ -638,6 +716,12 @@ export class PushNotificationService {
   }
 }
 
+function voiceCallThread(received: PushNotice): string | null {
+  if (received.type === "turn-completed") return received.threadId;
+  if (received.type === "thread-turn-completed") return received.turn.threadId;
+  return null;
+}
+
 function soundOf(value: StoredPushRegistration["value"]): NotificationSound | null {
   return value.sound === "none" ? null : value.sound;
 }
@@ -705,6 +789,45 @@ function eventSubject(event: AgentEvent, sideThread: boolean): PushNotificationS
     default:
       return null;
   }
+}
+
+const PUSH_PREVIEW_TEXT_LIMIT = 1_500;
+
+function trimPushPreviewText(text: string): { text: string; truncated: boolean } | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  const characters = Array.from(trimmed);
+  if (characters.length <= PUSH_PREVIEW_TEXT_LIMIT) return { text: trimmed, truncated: false };
+  return {
+    text: `${characters
+      .slice(0, PUSH_PREVIEW_TEXT_LIMIT - 1)
+      .join("")
+      .trimEnd()}…`,
+    truncated: true,
+  };
+}
+
+function fitPushPreviewText(
+  content: PushNotificationContent,
+  seal: (payload: PushNotificationContent) => string,
+): string | null {
+  if (!content.previewText) return null;
+  const characters = Array.from(content.previewText);
+  let low = 1;
+  let high = characters.length - 1;
+  let best: string | null = null;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const candidate = `${characters.slice(0, mid).join("").trimEnd()}…`;
+    const sealed = seal({ ...content, previewText: candidate, previewTruncated: true });
+    if (sealed.length <= NOTIFICATION_SEALED_LIMIT) {
+      best = sealed;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
 }
 
 export class PushNotificationSendFailure extends Schema.TaggedError<PushNotificationSendFailure>()(

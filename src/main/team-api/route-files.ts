@@ -6,7 +6,7 @@ import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits
 import { canAdministerServer } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import { sourceText } from "@openbot/i18n/source";
-import { Deferred, Effect } from "effect";
+import { Effect, Semaphore } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { remoteCall } from "../remote-service-effects";
 import type { TeamApiAgents, TeamApiAttachmentPreviews, TeamApiMailbox } from "./dependencies";
@@ -17,42 +17,7 @@ import { rethrowWorkspacePathError } from "./route-workspace-directory";
 
 const ATTACHMENT_UPLOAD_SLOTS = 2;
 
-class UploadSlots {
-  readonly #waiting: Deferred.Deferred<void>[] = [];
-  #free: number;
-
-  constructor(count: number) {
-    this.#free = count;
-  }
-
-  use<A, E>(run: Effect.Effect<A, E>): Effect.Effect<A, E> {
-    return Effect.acquireUseRelease(
-      this.#take(),
-      () => run,
-      () => Effect.sync(() => this.#release()),
-    );
-  }
-
-  #take(): Effect.Effect<void> {
-    return Effect.suspend(() => {
-      if (this.#free > 0) {
-        this.#free -= 1;
-        return Effect.void;
-      }
-      const slot = Deferred.makeUnsafe<void>();
-      this.#waiting.push(slot);
-      return Deferred.await(slot);
-    });
-  }
-
-  #release(): void {
-    const next = this.#waiting.shift();
-    if (next) Deferred.doneUnsafe(next, Effect.void);
-    else this.#free += 1;
-  }
-}
-
-const attachmentUploads = new UploadSlots(ATTACHMENT_UPLOAD_SLOTS);
+const attachmentUploads = Semaphore.makeUnsafe(ATTACHMENT_UPLOAD_SLOTS);
 
 export interface FileRouteDependencies {
   agents: Pick<
@@ -83,10 +48,10 @@ export async function routeFiles(
       throw new HttpError(400, "The attachment MIME type is too long.");
     }
     const [attachment] = await runCauseEffect(
-      attachmentUploads.use(
+      attachmentUploads.withPermits(1)(
         Effect.gen(function* () {
           const bytes = yield* remoteCall(() => readBinary(request, ATTACHMENT_LIMITS.fileBytes));
-          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }]);
+          return yield* agents.prepareImportedAttachments([], [{ name, mimeType, bytes }], { preserveOnRestart: true });
         }),
       ),
     );
@@ -132,7 +97,7 @@ export async function routeFiles(
     if (!sharedPath || sharedPath.length > INPUT_LIMITS.path) {
       throw new HttpError(400, "A valid shared file path is required.");
     }
-    const sharedFile = await runCauseEffect(agents.resolveSharedFile(sharedPath));
+    const sharedFile = await runCauseEffect(agents.resolveSharedFile(sharedPath)).catch(rethrowWorkspacePathError);
     if (sharedFile.size > ATTACHMENT_LIMITS.fileBytes) {
       throw new HttpError(413, sourceText("error.team.sharedFileTooLarge"));
     }

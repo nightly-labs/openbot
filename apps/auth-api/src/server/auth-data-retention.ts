@@ -20,6 +20,7 @@ export interface AuthRetentionResult {
   mobileConnectLinks: number;
   serverClaims: number;
   companySignIn: number;
+  extensionSignIn: number;
   sessionChanges: number;
   remoteAuthEvents: number;
 }
@@ -29,6 +30,7 @@ interface AuthRetentionOperation {
   table: string;
   where: string;
   parameters: number[];
+  billing?: true;
 }
 
 function expiredBefore(name: keyof AuthRetentionResult, table: string, column: string, cutoff: number) {
@@ -43,18 +45,27 @@ function marked(name: keyof AuthRetentionResult, table: string, column: string) 
   return { name, table, where: `${column} IS NOT NULL`, parameters: [] };
 }
 
+function remoteSessionRetentionOperations(now: number): AuthRetentionOperation[] {
+  const remoteCutoff = now - 10 * 60_000;
+  return [
+    expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
+    markedBefore("remoteSessions", "remote_sessions", "ended_at", remoteCutoff),
+  ];
+}
+
 export function authRetentionOperations(now: number): AuthRetentionOperation[] {
   const linkCutoff = now - 24 * 60 * 60_000;
-  const remoteCutoff = now - 10 * 60_000;
   return [
     expiredBefore("challenges", "email_login_challenges", "expires_at", now),
     expiredBefore("sessions", "auth_sessions", "expires_at", now),
     marked("sessions", "auth_sessions", "revoked_at"),
-    expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
+    {
+      ...expiredBefore("creditCodeLimits", "credit_code_limits", "window_start", now - CREDIT_CODE_LIMIT_WINDOW_MS),
+      billing: true,
+    },
     expiredBefore("teamTickets", "team_auth_tickets", "expires_at", now),
     marked("teamTickets", "team_auth_tickets", "consumed_at"),
-    expiredBefore("remoteSessions", "remote_sessions", "expires_at", remoteCutoff),
-    markedBefore("remoteSessions", "remote_sessions", "ended_at", remoteCutoff),
+    ...remoteSessionRetentionOperations(now),
     expiredBefore("watchSessions", "watch_sessions", "expires_at", now),
     marked("watchSessions", "watch_sessions", "revoked_at"),
     expiredBefore("remoteInvites", "remote_invites", "expires_at", linkCutoff),
@@ -66,6 +77,8 @@ export function authRetentionOperations(now: number): AuthRetentionOperation[] {
     expiredBefore("companySignIn", "company_sign_in_flows", "expires_at", now),
     expiredBefore("companySignIn", "company_sign_in_codes", "expires_at", now),
     marked("companySignIn", "company_sign_in_codes", "redeemed_at"),
+    expiredBefore("extensionSignIn", "extension_sign_in_requests", "expires_at", linkCutoff),
+    expiredBefore("extensionSignIn", "extension_sign_in_snoozes", "snoozed_until", now),
     expiredBefore("sessionChanges", "auth_session_changes", "changed_at", now - SESSION_CHANGES_RETENTION_MS),
     {
       name: "remoteAuthEvents",
@@ -84,23 +97,39 @@ function authRetentionDelete(operation: AuthRetentionOperation): string {
   return `DELETE FROM ${operation.table} WHERE rowid IN (${authRetentionSelect(operation)})`;
 }
 
+const SESSION_USER_TABLES: ReadonlySet<string> = new Set(["auth_sessions", "watch_sessions"]);
+
+export type SessionUsersPruned = (userIds: readonly string[]) => Effect.Effect<void>;
+
 class AuthRetentionDatabase extends Context.Service<AuthRetentionDatabase, D1Database>()(
   "@openbot/auth-api/AuthRetentionDatabase",
+) {}
+
+class AuthRetentionBillingDatabase extends Context.Service<AuthRetentionBillingDatabase, D1Database>()(
+  "@openbot/auth-api/AuthRetentionBillingDatabase",
 ) {}
 
 class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthRetentionError", {
   message: Schema.String,
 }) {}
 
-const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (operation: AuthRetentionOperation) {
-  const database = yield* AuthRetentionDatabase;
-  const statement = database.prepare(authRetentionDelete(operation));
+const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
+  operation: AuthRetentionOperation,
+  sessionUsers: Set<string> | null,
+) {
+  const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
+  const returnsUsers = sessionUsers !== null && SESSION_USER_TABLES.has(operation.table);
+  const statement = database.prepare(
+    returnsUsers ? `${authRetentionDelete(operation)} RETURNING user_id` : authRetentionDelete(operation),
+  );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
+    const bound = statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK);
     const result = yield* Effect.tryPromise({
-      try: () => statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK).run(),
+      try: () => (returnsUsers ? bound.all<{ user_id: string }>() : bound.run<{ user_id: string }>()),
       catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
     });
+    if (returnsUsers) for (const row of result.results) sessionUsers.add(row.user_id);
     const changes = result.meta.changes ?? 0;
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
@@ -108,7 +137,7 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (oper
   return deleted;
 });
 
-const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
+const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUsersPruned: SessionUsersPruned | null) {
   const deleted: AuthRetentionResult = {
     challenges: 0,
     sessions: 0,
@@ -120,17 +149,32 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number) {
     mobileConnectLinks: 0,
     serverClaims: 0,
     companySignIn: 0,
+    extensionSignIn: 0,
     sessionChanges: 0,
     remoteAuthEvents: 0,
   };
+  const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
   for (const operation of authRetentionOperations(now)) {
-    deleted[operation.name] += yield* pruneOperation(operation);
+    deleted[operation.name] += yield* pruneOperation(operation, sessionUsers);
   }
+  if (sessionUsersPruned && sessionUsers && sessionUsers.size > 0) yield* sessionUsersPruned([...sessionUsers]);
   return deleted;
 });
 
-export function pruneExpiredAuthData(database: D1Database, now: number) {
-  return prune(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));
+export function pruneExpiredAuthData(
+  database: D1Database,
+  now: number,
+  sessionUsersPruned: SessionUsersPruned | null = null,
+  billing: D1Database = database,
+) {
+  return prune(now, sessionUsersPruned).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(AuthRetentionDatabase)(database),
+        Layer.succeed(AuthRetentionBillingDatabase)(billing),
+      ),
+    ),
+  );
 }
 
 const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (now: number) {
@@ -155,6 +199,23 @@ const pruneRateLimits = Effect.fn("AuthRetention.pruneRateLimits")(function* (no
   }
   return deleted;
 });
+
+const pruneRemoteSessions = Effect.fn("AuthRetention.pruneRemoteSessions")(function* (now: number) {
+  let deleted = 0;
+  for (const operation of remoteSessionRetentionOperations(now)) deleted += yield* pruneOperation(operation, null);
+  return deleted;
+});
+
+export function pruneExpiredRemoteSessions(database: D1Database, now: number) {
+  return pruneRemoteSessions(now).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(AuthRetentionDatabase)(database),
+        Layer.succeed(AuthRetentionBillingDatabase)(database),
+      ),
+    ),
+  );
+}
 
 export function pruneExpiredRateLimits(database: D1Database, now: number) {
   return pruneRateLimits(now).pipe(Effect.provide(Layer.succeed(AuthRetentionDatabase)(database)));

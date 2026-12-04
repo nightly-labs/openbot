@@ -9,6 +9,7 @@ import {
   isImageCountDiagnostic,
   isImageTooLargeDiagnostic,
   isImageTooSmallDiagnostic,
+  isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
@@ -22,6 +23,19 @@ function isOpenCodeTimeoutRetry(update: SessionUpdate): boolean {
   const retry = update._meta["opencode/retry"];
   if (retry === null) return true;
   return isRecord(retry) && isRecord(retry.error) && /\btimed out\b/iu.test(String(retry.error.message ?? ""));
+}
+
+function openCodeFinishedCompaction(update: SessionUpdate): string | null {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
+  const compaction = update._meta["opencode/compaction"];
+  if (!isRecord(compaction) || compaction.status !== "completed") return null;
+  return typeof compaction.messageId === "string" && compaction.messageId ? compaction.messageId : null;
+}
+
+function isOpenCodeAttemptRetry(update: SessionUpdate): boolean {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return false;
+  const retry = update._meta["opencode/retry"];
+  return isRecord(retry) && typeof retry.attempt === "number";
 }
 
 const OPENCODE_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
@@ -74,6 +88,15 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
   return error instanceof RequestError && error.code === -32603 && error.message === OPENCODE_INTERNAL_FAILURE;
 }
 
+function isOpenCodeEventTooLarge(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32603 &&
+    isRecord(error.data) &&
+    error.data.errorName === "SseError"
+  );
+}
+
 function isOpenCodeServerLost(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -81,6 +104,13 @@ function isOpenCodeServerLost(error: unknown): boolean {
     isRecord(error.data) &&
     error.data.errorName === "ServerUnavailable"
   );
+}
+
+function isKeylessEndpointRefusal(error: unknown, endpoint: AcpCustomEndpoint | null): boolean {
+  if (!endpoint || endpoint.hasCredentials) return false;
+  if (!(error instanceof RequestError) || error.code !== -32603 || !isRecord(error.data)) return false;
+  const { errorName, status } = error.data;
+  return errorName === "provider.auth" || (errorName === "provider.quota" && status === 402);
 }
 
 function openCodeAuthRequired(
@@ -92,7 +122,8 @@ function openCodeAuthRequired(
   refusalStatus: () => number | null,
   savedKeyShadowed: () => boolean,
 ): string | null {
-  if (!(error instanceof RequestError) || error.code !== -32000) return null;
+  if (!(error instanceof RequestError)) return null;
+  if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
   if (endpoint)
     return sourceText(
       endpoint.hasCredentials
@@ -110,9 +141,10 @@ function openCodeAuthRequired(
   }
   const provider = model?.includes("/") ? model.slice(0, model.indexOf("/")) : "";
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
-  return provider.toLowerCase() !== "opencode-go" && providerKeyStored(provider)
-    ? sourceText("error.provider.opencodeProviderRefused", { provider })
-    : sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
+    return sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
+  return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
 
 const NVIDIA_MODEL_NOT_SERVED = /\bFunction '[^']*': Not found for account\b/u;
@@ -194,6 +226,7 @@ function openCodeRequestFailure(
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
   }
+  if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
     log(`The model provider does not serve this model to the account: ${reason}`);
     return sourceText("error.provider.opencodeModelNotServed");
@@ -231,10 +264,12 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   "provider.no-route": "model_not_found",
   "permission.rejected": "permission",
   ServiceUnavailableError: "provider_unavailable",
+  SseError: "provider_internal_error",
 };
 
-function openCodeFailureCause(error: unknown): CauseCode | null {
+function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
+  if (isKeylessEndpointRefusal(error, endpoint)) return "authentication";
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
@@ -246,6 +281,7 @@ function openCodeFailureCause(error: unknown): CauseCode | null {
 }
 
 export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
+  planTool: "todowrite",
   sessionNotFound: (error, sessionId) =>
     error.code === -32602
       ? isRecord(error.data) &&
@@ -281,6 +317,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       return sourceText("error.provider.opencodeCredentialsRejected", {
         detail: shownFailureDetail(detail.replace(/^RequestError:\s*Internal error:\s*/u, "")),
       });
+    if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
     if (endpoint && isReasoningEffortRefusal(error)) {
@@ -289,7 +326,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     }
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
-  failureCause: openCodeFailureCause,
+  failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
@@ -301,14 +338,20 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return isOpenCodeServiceFailure(error) ? "list-sessions" : null;
   },
   keepModelsOnRefreshFailure: true,
+  partialModelsAtStart: true,
   modelNotOffered: (error) => error.code === -32602 && isRecord(error.data) && typeof error.data.modelId === "string",
   streamAnswerBeforePromptReturns: true,
   thoughtsInsideAnswer: true,
+  leadingTaggedThoughts: true,
   unsentBackgroundTurns: true,
+  backgroundJobTurns: true,
   contextCompaction: "handoff",
   reopenKeepsPrompts: true,
+  keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
   retryUpdate: openCodeRetryUpdate,
+  attemptRetry: isOpenCodeAttemptRetry,
+  finishedCompaction: openCodeFinishedCompaction,
   messagePerId: true,
   mcpServersPerDirectory: true,
   mcpConnectLimitMs: 30_000,

@@ -87,7 +87,7 @@ export const CODEX_VS_CLAUDE_CODE: MatchupComparison = {
     "OpenBot runs both on your computer, each signed in with your own plan: Codex with ChatGPT, Claude Code with Claude. Give each one a job. They pass work to each other in a shared channel, and you can follow along from your phone. Move an agent from one to the other and it keeps its role, workspace and conversation. When one plan hits its limit, the agent can move to a backup model on the other.",
   benchmark: {
     takeaway:
-      "Claude Code scores higher: 58 with Fable 5.2 at xhigh or high, and with Opus 5.5 at max. Fable 5.2 at high is the cheapest of those runs, $7.51 and 31 minutes a task. Codex reaches 53 with GPT-6.2 Astra, for $3.20 and 17 minutes at xhigh. Its default, GPT-6.2 Sol at xhigh, scores 50 for $0.90 a task. Since November 2026, the index is on version 2.1, with new tests and a new cost method, so all scores are lower than in October.",
+      "Claude Code scores higher: 58 with Fable 5.2 at xhigh or high, and with Opus 5.5 at max. Fable 5.2 at high is the cheapest of those runs, $7.51 and 31 minutes a task. Codex reaches 53 with GPT-6.2 Astra, for $3.20 and 17 minutes at xhigh. Its default, GPT-6.2 Sol at xhigh, scores 50 for $0.90 a task. These results are from the November 2026 version 2.1 snapshot. It uses different tests and a different cost method from the October index.",
     rows: [
       {
         agent: "claude-code",
@@ -109,7 +109,7 @@ export const CODEX_VS_CLAUDE_CODE: MatchupComparison = {
     {
       title: "Models and the plans you pay for",
       a: "Codex is built for OpenAI's models: GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol and GPT-6 Luna. GPT-6.2 Sol is the everyday pick, and OpenAI recommends GPT-6.2 Astra for the hardest end-to-end work. Plus is $20 a month, Pro is $100, $200 or $500, and Business is $20 a seat billed yearly. Free and Go get GPT-6 Luna in the desktop app as it rolls out, but no cloud tasks. Limits reset every five hours, Pro has no five-hour limit for now, and weekly caps can apply. An API key works too, at API prices, but you lose cloud features like GitHub review.",
-      b: "Claude Code is built for Claude's models, with Opus 5.5 as the default on paid plans. Pro is $20 a month ($17 billed yearly), Max is $100, Ultra is $200, and Team seats are $25 ($20 yearly). The free Claude plan doesn't include Claude Code. Limits reset every five hours, and paid plans have a weekly cap that Claude and Claude Code share. It also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
+      b: "Claude Code is built for Claude's models, with Opus 5.5 as the default on paid plans. Pro is $20 a month ($17 billed yearly), Max is $100, Ultra is $200, and Team seats are $25 ($20 yearly). The free Claude plan doesn't include Claude Code. Claude and Claude Code share plan limits. Verified Ultra accounts have no five-hour limit and still have a weekly limit. It also works with an Anthropic API key, Amazon Bedrock, Google Cloud and Microsoft Foundry.",
     },
     {
       title: "Where the work happens",
@@ -205,5 +205,5 @@ export const CODEX_VS_CLAUDE_CODE: MatchupComparison = {
     { label: "Claude Code license", url: "https://github.com/anthropics/claude-code/blob/main/LICENSE.md" },
     ...BENCHMARK_SOURCES,
   ],
-  checkedAt: "2026-11-27",
+  checkedAt: "2026-11-29",
 };

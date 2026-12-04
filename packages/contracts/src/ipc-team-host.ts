@@ -1,3 +1,4 @@
+import type { BillingPlanId } from "./billing";
 import type { CustomServerPlan } from "./custom-server-plans";
 import { type AvatarColor, isAvatarColor } from "./ipc-agent-identity";
 import type { AvatarImageInput } from "./ipc-agents";
@@ -110,11 +111,21 @@ export interface ServerSummary {
 
 export type HostedServerIssue = "plan_ended" | "wake_failed" | "start_timeout";
 
-export type HostedServerStartStep = "machine" | "restore" | "openbot" | "provider_limit";
+export const HOSTED_SERVER_START_STEPS = [
+  "machine",
+  "restore",
+  "move_save",
+  "move_copy",
+  "openbot",
+  "provider_limit",
+] as const;
+
+export type HostedServerStartStep = (typeof HOSTED_SERVER_START_STEPS)[number];
 
 export interface HostedServerStart {
   step: HostedServerStartStep;
   startedAt: number;
+  movingTo?: BillingPlanId;
 }
 
 export type HostedServerSleep = "sleeping" | "waking";

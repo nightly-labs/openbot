@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+crt=/var/lib/docker/volumes/openbot-remote_acme-data/_data/certificates/signal.openbot.run.crt
+state=/var/lib/openbot-remote-nginx-reload.sha256
+sum=$(sha256sum "$crt" | cut -d' ' -f1)
+if [ "${1:-}" = --record ]; then
+  printf '%s\n' "$sum" > "$state.tmp"
+  mv -f "$state.tmp" "$state"
+  exit 0
+fi
+if [ -f "$state" ] && [ "$(cat "$state")" = "$sum" ]; then
+  exit 1
+fi
+exit 0

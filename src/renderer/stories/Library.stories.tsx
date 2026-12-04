@@ -168,6 +168,22 @@ function FolderStage(props: { initialLocation?: LibraryLocation; files?: readonl
 
 export const Folders: Story = { render: () => <FolderStage /> };
 
+export const FoldersLoading: Story = {
+  name: "Folders: loading",
+  render: () => (
+    <LibraryStage
+      args={{
+        ...libraryArgs(),
+        files: TEAM_FILES,
+        agents: TEAM_AGENTS,
+        folders: null,
+        foldersLoading: true,
+        onFolderAction: fn(),
+      }}
+    />
+  ),
+};
+
 export const FoldersAgent: Story = {
   name: "Folders: an agent",
   render: () => <FolderStage initialLocation={{ kind: "agent", agentId: "chief" }} />,
@@ -191,6 +207,15 @@ export const FoldersWorkflow: Story = {
       initialLocation={{ kind: "workflow", workflowId: "workflow-weekly-posts" }}
     />
   ),
+};
+
+const OTHER_FILE_ROWS: readonly StoredFileRow[] = FILES_WORKFLOW_ROWS.slice(0, 2).map(
+  ({ workflow: _workflow, ...file }) => ({ ...file, id: `other-${file.id}` }),
+);
+
+export const FoldersOther: Story = {
+  name: "Folders: other files",
+  render: () => <FolderStage files={[...TEAM_FILES, ...OTHER_FILE_ROWS]} initialLocation={{ kind: "other" }} />,
 };
 
 export const LoadError: Story = {

@@ -74,6 +74,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "הוספת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentHideUnsupported": "הסתרת סוכנים אינה נתמכת בחיבור הזה.",
   "error.team.agentColorsUnsupported": "צבעי סוכנים אינם נתמכים בחיבור הזה.",
+  "error.team.agentVoicesUnsupported": "קולות סוכנים אינם נתמכים בחיבור הזה.",
   "error.team.chatColorsUnsupported": "צבעי צ'אטים אינם נתמכים בחיבור הזה.",
   "error.team.routineRunPlaceUnsupported": "החיבור הזה אינו יכול לשנות היכן שגרה רצה.",
   "error.team.routinePauseReasonsUnsupported": "החיבור הזה אינו יכול להציג מדוע שגרה מושהית.",
@@ -83,6 +84,7 @@ export const messages = {
   "error.team.threadQueueUnsupported": "החיבור הזה אינו יכול להציג את התור של שרשור צדדי.",
   "error.team.threadRequestsUnsupported": "החיבור הזה אינו יכול להציג את הבקשות של שרשור צדדי לסוכנים אחרים.",
   "error.team.hostTurnLimitsUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלות השרשורים של השרת.",
+  "error.team.hostAgentLimitUnsupported": "החיבור הזה לא יכול להציג או לשנות את מגבלת הסוכנים של השרת.",
   "error.team.usageLimitUnsupported": "החיבור הזה אינו יכול להציג או לשנות את מגבלות השימוש של סוכנים.",
   "error.team.hermesImportUnsupported": "החיבור הזה אינו יכול לייבא פרופילי Hermes מהשרת.",
   "error.team.providerDetectionUnsupported": "החיבור הזה אינו יכול למצוא את שרתי המודלים והסוכנים של השרת.",
@@ -90,9 +92,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "החיבור הזה לא יכול לעצור הרצה של שגרה.",
   "error.team.sidebarFoldersUnsupported": "תיקיות בתוך תיקיות אינן נתמכות בחיבור הזה.",
   "error.team.libraryFoldersUnsupported": "תיקיות הספרייה אינן נתמכות בחיבור הזה.",
+  "error.team.dashboardUnsupported": "לוח המחוונים אינו נתמך בחיבור הזה.",
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.notificationRulesUnsupported":
+    "השרת הזה אינו יכול לשמור את כללי ההתראות שלך. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.sidebarPinsUnsupported":
     "השרת הזה אינו יכול לשמור את הצ'אטים המוצמדים שלך בכל המכשירים. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.agentInstructionsUnsupported": "עריכת הוראות סוכן אינה נתמכת בחיבור הזה.",
@@ -201,6 +206,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "החיבור הזה לא תומך בהמתנות פתוחות.",
   "error.team.pendingApprovalUnsupported": "החיבור הזה לא תומך בקריאת בקשת אישור מלאה.",
   "error.team.pendingPromptsUnsupported": "חיבור זה אינו תומך בקריאת השאלות הפתוחות.",
+  "error.team.attentionQueueUnsupported": "חיבור זה אינו תומך בקריאת רשימת הדברים שזקוקים לך.",
   "error.team.phoneFeedbackUnsupported": "החיבור הזה לא תומך בשליחת דיווח מאפליקציית הטלפון.",
   "error.team.messagePinsUnsupported": "החיבור הזה אינו תומך בהודעות מוצמדות.",
   "error.team.queuedMessageThreadUnsupported": "החיבור הזה לא תומך בהרצת הודעה מהתור כשרשור חדש.",

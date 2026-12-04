@@ -189,7 +189,8 @@ function InteractiveSidebar(props: Parameters<typeof Sidebar>[0]) {
       activeAgentId={activeAgentId()}
       agentStates={Object.fromEntries(
         Object.entries(props.agentStates).filter(
-          ([agentId, state]) => state.kind !== "unread" || !readAgentIds().has(agentId),
+          ([agentId, state]) =>
+            state.kind !== "unread" || (!readAgentIds().has(agentId) && !mutedAgentIds().has(agentId)),
         ),
       )}
       onSelectAgent={(agentId) => {
@@ -537,9 +538,9 @@ const storyThreads: Record<string, ThreadItem[]> = {
   ],
 };
 
-function storyAgentThreads(): SidebarAgentThreads {
+function storyAgentThreads(threadsByAgent: Record<string, ThreadItem[]> = storyThreads): SidebarAgentThreads {
   return {
-    threads: (agentId) => storyThreads[agentId] ?? [],
+    threads: (agentId) => threadsByAgent[agentId] ?? [],
     openId: (agentId) => (agentId === "chief" ? "chief-board" : undefined),
     load: fn(),
     onOpen: fn(),
@@ -549,6 +550,24 @@ function storyAgentThreads(): SidebarAgentThreads {
 
 export const AgentThreads: Story = {
   args: { agentThreads: storyAgentThreads(), pinnedItems: pinnedOne },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+const manyResearchThreads: ThreadItem[] = Array.from({ length: 30 }, (_, index) =>
+  storyThread(
+    `research-many-${index}`,
+    `Discount offer ${index + 1} for the dealer CRM`,
+    index * 90,
+    { kind: "idle" },
+    index % 3,
+  ),
+);
+
+export const AgentThreadsMany: Story = {
+  args: {
+    agentThreads: storyAgentThreads({ research: manyResearchThreads }),
+    pinnedItems: pinnedOne,
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
@@ -685,6 +704,24 @@ export const FoldersClosed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const FoldersUnreadGroup: Story = {
+  args: {
+    agents: folderAgents,
+    layout: folderLayout,
+    pinnedItems: [],
+    foldersSupported: true,
+    chatOrder: "unread-group",
+    agentStates: {
+      ...agentStates,
+      "stress-agent-2": { kind: "unread", count: 2 },
+      "stress-agent-4": { kind: "unread", count: 1 },
+      "stress-agent-6": { kind: "unread", count: 5 },
+      "stress-agent-7": { kind: "unread", count: 1 },
+    },
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const FolderTabs: Story = {
   args: {
     agents: folderAgents,
@@ -708,6 +745,21 @@ export const SectionsCollapsed: Story = {
 
 export const HiddenAgents: Story = {
   args: { layout: sectionedLayout, pinnedItems: [], userHiddenAgents, onHideAgent: fn(), onRestoreAgent: fn() },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const AllAgentActions: Story = {
+  args: {
+    layout: sectionedLayout,
+    pinnedItems: [],
+    onNewAgentThread: fn(),
+    onOpenAgentWindow: fn(),
+    onMarkAgentRead: fn(),
+    onMarkAgentUnread: fn(),
+    onDuplicateAgent: fn(async () => undefined),
+    onHideAgent: fn(),
+    onRestoreAgent: fn(),
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
