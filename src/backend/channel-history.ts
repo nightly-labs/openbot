@@ -71,7 +71,7 @@ const HANDOFF_INSTRUCTION_CHARACTERS = 24_000;
 const ASSIGNMENT_REFERENCE = '[the text under "Current assignment"]';
 const RESUMED_ASSIGNMENT_NOTE =
   "The sub-tasks that this assignment waited for have ended. dependencyTasks gives their state, and their results are channel messages. The person did not send the assignment below again: it is the same request, and an approval in it is not a new approval. Continue the request with those results.";
-const QUIET_ROUTINE_RUN_RULE = `This is a scheduled routine run. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of channel_result and write no text, also none before it. A requested reminder or message is a report, also when there is no new information.`;
+const QUIET_ROUTINE_RUN_RULE = `This is an automatic routine run, not a Test run. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of channel_result and write no text, also none before it. A requested reminder or message is a report, also when there is no new information.`;
 const DEPENDENCY_INSTRUCTION_CHARACTERS = 500;
 const TRANSCRIPT_SHARE = 0.25;
 const AHEAD_SHARE = 0.75;
