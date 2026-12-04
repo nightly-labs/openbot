@@ -188,22 +188,20 @@ export class ConversationReadStore {
 
   #messageExists(threadId: string, messageId: string): boolean {
     return Boolean(
-      this.database.connection
-        .prepare(
-          `SELECT 1 FROM projection_thread_messages
-           WHERE thread_id = ? AND message_id = ? LIMIT 1`,
-        )
-        .get(threadId, messageId),
+      cachedStatement(
+        this.database.connection,
+        `SELECT 1 FROM projection_thread_messages
+         WHERE thread_id = ? AND message_id = ? LIMIT 1`,
+      ).get(threadId, messageId),
     );
   }
 
   #messageOrderKey(threadId: string, messageId: string): MessageOrderKey | undefined {
-    const row = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
-         SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
-      )
-      .get(threadId, messageId);
+    const row = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
+       SELECT ${ORDER_KEY_COLUMNS} FROM ordered WHERE message_id = ?`,
+    ).get(threadId, messageId);
     if (row === undefined) return undefined;
     if (
       !isDynamicRecord(row) ||
@@ -267,14 +265,13 @@ export class ConversationReadStore {
     const boundaryKey = throughMessageId ? this.#messageOrderKey(threadId, throughMessageId) : undefined;
     const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
     const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];
-    const firstRow = this.database.connection
-      .prepare(
-        `${ORDERED_THREAD_MESSAGES}
-         SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered
-         WHERE 1 = 1 ${afterBoundary} AND ${UNREAD_FILTER}
-         ORDER BY ${ORDER_KEY_COLUMNS} LIMIT 1`,
-      )
-      .get(...parameters);
+    const firstRow = cachedStatement(
+      this.database.connection,
+      `${ORDERED_THREAD_MESSAGES}
+       SELECT message_id, COUNT(*) OVER () AS unread_count FROM ordered
+       WHERE 1 = 1 ${afterBoundary} AND ${UNREAD_FILTER}
+       ORDER BY ${ORDER_KEY_COLUMNS} LIMIT 1`,
+    ).get(...parameters);
     if (firstRow === undefined) return { unreadCount: 0, firstUnreadMessageId: null, throughMessageId };
     if (!isDynamicRecord(firstRow) || !isString(firstRow.message_id) || !isNumber(firstRow.unread_count)) {
       throw new Error("The conversation unread count is malformed.");
