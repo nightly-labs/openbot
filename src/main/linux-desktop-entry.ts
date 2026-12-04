@@ -14,19 +14,22 @@ const ICON_FILE_NAME = "openbot.png";
 const WM_CLASS = "openbot";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
+const DESKTOP_TOOL_TIMEOUT_MS = 5_000;
+const SCHEME_MIME_TYPE = "x-scheme-handler/openbot";
+const EXEC_CHARACTERS_THAT_NEED_QUOTES = /[\s"'\\><~|&;$*?#()`]/u;
 const execFileAsync = promisify(execFile);
 
-function linuxDesktopEntry(appImagePath: string, iconPath: string, ownsWindow: boolean): string {
+function linuxDesktopEntry(executablePath: string, iconPath: string, ownsWindow: boolean): string {
   return `${[
     "[Desktop Entry]",
     "Type=Application",
     "Name=OpenBot",
     "Comment=A local-first multi-agent desktop workspace.",
-    `Exec=${quoteExecutable(appImagePath)} %U`,
+    `Exec=${execTarget(executablePath)} %U`,
     `Icon=${iconPath}`,
     "Terminal=false",
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
-    "MimeType=x-scheme-handler/openbot;",
+    `MimeType=${SCHEME_MIME_TYPE};`,
   ].join("\n")}\n`;
 }
 
@@ -112,22 +115,44 @@ interface DesktopEntryOptions {
   platform: NodeJS.Platform;
   environment: NodeJS.ProcessEnv;
   iconPath: string;
+  isPackaged: boolean;
+  executablePath: string;
   homeDirectory?: string;
 }
+
+function launchedExecutablePath(options: DesktopEntryOptions): string | null {
+  const appImagePath = options.environment.APPIMAGE?.trim();
+  if (appImagePath) return appImagePath;
+  return options.isPackaged ? options.executablePath : null;
+}
+
+function runDesktopTool(program: string, args: readonly string[]) {
+  return desktopEntryIO(() => execFileAsync(program, args, { timeout: DESKTOP_TOOL_TIMEOUT_MS }));
+}
+
+const registerSchemeHandler = Effect.fn("LinuxDesktopEntry.registerSchemeHandler")(function* (directory: string) {
+  yield* runDesktopTool("update-desktop-database", [directory]).pipe(Effect.catch(() => Effect.void));
+  const result = yield* Effect.result(runDesktopTool("xdg-mime", ["default", DESKTOP_FILE_NAME, SCHEME_MIME_TYPE]));
+  if (result._tag === "Success") return;
+  logger.warn(
+    "Unable to register the openbot:// scheme. Invitation links will not open OpenBot.",
+    toLogValue(result.failure.cause),
+  );
+});
 
 export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(function* (
   options: DesktopEntryOptions,
 ) {
   if (options.platform !== "linux") return null;
-  const appImagePath = options.environment.APPIMAGE?.trim();
-  if (!appImagePath) return null;
+  const executablePath = launchedExecutablePath(options);
+  if (!executablePath) return null;
   const dataHome = options.environment.XDG_DATA_HOME?.trim();
   const dataDirectory = dataHome || join(options.homeDirectory ?? homedir(), ".local", "share");
   const directory = join(dataDirectory, "applications");
   const path = join(directory, DESKTOP_FILE_NAME);
   const iconPath = yield* installIcon(dataDirectory, options.iconPath);
-  const ownsWindow = !(yield* anotherLauncherShouldOwnWindow(directory, appImagePath, options.environment));
-  const entry = linuxDesktopEntry(appImagePath, iconPath, ownsWindow);
+  const ownsWindow = !(yield* anotherLauncherShouldOwnWindow(directory, executablePath, options.environment));
+  const entry = linuxDesktopEntry(executablePath, iconPath, ownsWindow);
   const result = yield* Effect.result(
     Effect.gen(function* () {
       if ((yield* readEntry(path)) === entry) return path;
@@ -141,7 +166,10 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
       return path;
     }),
   );
-  if (result._tag === "Success") return result.success;
+  if (result._tag === "Success") {
+    yield* registerSchemeHandler(directory);
+    return result.success;
+  }
   logger.warn(
     "Unable to install the desktop entry, so openbot:// links stay unregistered.",
     toLogValue(result.failure.cause),
@@ -186,4 +214,8 @@ const { io: desktopEntryIO } = causeHelpers(DesktopEntryFailure);
 
 function quoteExecutable(path: string): string {
   return `"${path.replace(/(["`$\\])/gu, "\\$1")}"`;
+}
+
+function execTarget(path: string): string {
+  return (EXEC_CHARACTERS_THAT_NEED_QUOTES.test(path) ? quoteExecutable(path) : path).replaceAll("%", "%%");
 }
