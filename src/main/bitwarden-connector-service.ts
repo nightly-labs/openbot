@@ -223,7 +223,11 @@ function uriSkipReason(
   const website = websiteUrl(entry.uri);
   if (!website || !isWebProtocol(website) || !sameSite(website, origin)) return null;
   if (entry.match === 2 || entry.match === 3 || entry.match === 4) return "matchRule";
-  return defaultMatch(entry.match) && website.protocol === "http:" ? "httpWebsite" : null;
+  if (!defaultMatch(entry.match) || website.protocol !== "http:") return null;
+  website.protocol = "https:";
+  return websiteMatchesOrigin({ url: website.href, autofill: entry.match === 1 ? "exact" : "anywhere" }, origin)
+    ? "httpWebsite"
+    : null;
 }
 
 function itemFit(item: Item, folderId: string, origin: string): "fits" | SkippedVaultLogin["reason"] | null {
@@ -240,7 +244,7 @@ function itemFit(item: Item, folderId: string, origin: string): "fits" | Skipped
       return item.reprompt !== undefined && item.reprompt !== 0 ? "reprompt" : "fits";
     skipReason ??= uriSkipReason({ uri: entry.uri, match }, origin);
   }
-  return skipReason;
+  return skipReason && item.reprompt !== undefined && item.reprompt !== 0 ? "reprompt" : skipReason;
 }
 
 function matches(item: Item, folderId: string, origin: string): boolean {
@@ -403,9 +407,6 @@ export class BitwardenConnectorService implements PasswordVault {
     yield* Effect.tryPromise({ try: () => Promise.allSettled([...this.#running]), catch: failure });
   }).bind(this);
 
-  readonly loginsFor = (origin: string): Effect.Effect<VaultLogin[] | null, PasswordVaultError> =>
-    this.loginReport(origin).pipe(Effect.map((report) => report?.logins ?? null));
-
   readonly loginReport = Effect.fn("BitwardenConnector.loginReport")(function* (
     this: BitwardenConnectorService,
     origin: string,
@@ -437,6 +438,13 @@ export class BitwardenConnectorService implements PasswordVault {
       else if (result) skipped.push({ title: item.name, reason: result });
     }
     return { logins, skipped };
+  }).bind(this);
+
+  readonly loginsFor = Effect.fn("BitwardenConnector.loginsFor")(function* (
+    this: BitwardenConnectorService,
+    origin: string,
+  ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
+    return (yield* this.loginReport(origin))?.logins ?? null;
   }).bind(this);
 
   readonly secretFor = Effect.fn("BitwardenConnector.secretFor")(function* (

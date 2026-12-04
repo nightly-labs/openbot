@@ -49,7 +49,9 @@ export function passwordVaultRouter(sources: ReadonlyArray<PasswordVaultSource>)
   });
   return {
     connected: () => sources.some(({ vault }) => vault.connected()),
-    loginsFor: (origin, agentId) => loginReport(origin, agentId).pipe(Effect.map((report) => report?.logins ?? null)),
+    loginsFor: Effect.fn("PasswordVaultRouter.loginsFor")(function* (origin: string, agentId?: string) {
+      return (yield* loginReport(origin, agentId))?.logins ?? null;
+    }),
     loginReport,
     secretFor: Effect.fn("PasswordVaultRouter.secretFor")(function* (id, origin, kind, agentId) {
       const source = byPrefix.find(({ prefix }) => id.startsWith(prefix));

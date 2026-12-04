@@ -1345,13 +1345,17 @@ try {
         endTakeover: () => {},
       },
       hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
-      routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+      routines: {
+        markNeedsAttention: () => {},
+        markRunningForTurn: () => {},
+        runsTurn: (turnId) => turnId === "turn-bitwarden-routine",
+      },
       emit: () => {},
       emitError: () => {},
       emitRuntimeSnapshot: () => {},
       passwordVault: vault,
     });
-    const list = async () => {
+    const list = async (turnId = "turn-bitwarden") => {
       const tabId = `bitwarden-tab-${vaultTabs.length + 1}`;
       vaultTabs.push({
         id: tabId,
@@ -1364,7 +1368,7 @@ try {
       const result = await runCauseEffect(
         vaultRegistry.listVaultLogins({
           threadId: THREAD,
-          turnId: "turn-bitwarden",
+          turnId,
           callId: `call-${tabId}`,
           ownerAgentId: AGENT,
           namespace: "openbot_browser",
@@ -1404,12 +1408,22 @@ try {
         item("Never", `${site}/login`, 5),
         item("Other site", "https://other.test/login", 2),
         item("Regex text", "^https://accounts\\.example\\.test/.*$", 4),
+        item("Re-prompt exact", `${site}/login`, 3, { reprompt: 1 }),
+        item("Host http elsewhere", "http://admin.example.test/login", 1),
         item("Deleted", `${site}/login`, 2, { deletedDate: "2026-12-01T00:00:00.000Z" }),
         item("Other folder", `${site}/login`, 2, { folderId: "elsewhere" }),
       ];
       const skipped = await list();
       assert.deepEqual(skipped.logins, []);
-      assert.deepEqual(skipped.skipped, ["Re-prompt", "Starts with", "Exact", "Expression", "Plain http"]);
+      assert.deepEqual(skipped.skipped, [
+        "Re-prompt",
+        "Starts with",
+        "Exact",
+        "Expression",
+        "Plain http",
+        "Re-prompt exact",
+      ]);
+      assert.match(skipped.reasons[5] ?? "", /re-prompt/u, "re-prompt was not the first reason");
       assert.match(skipped.reasons[0] ?? "", /re-prompt/u);
       assert.match(skipped.reasons[1] ?? "", /Match detection/u);
       assert.match(skipped.reasons[4] ?? "", /http:\/\//u);
@@ -1417,6 +1431,10 @@ try {
       assert.doesNotMatch(skipped.next ?? "", /No saved login is for the site/u);
       for (const value of [VAULT_SECRET, username, "00000000-0000", "accounts.example.test/login"])
         assert(!skipped.text.includes(value), `the list_logins answer includes ${value}`);
+      const routine = await list("turn-bitwarden-routine");
+      assert.match(routine.next ?? "", /routine run/u);
+      assert.match(routine.next ?? "", /Do not call submit_secret without loginId/u);
+      assert.deepEqual(routine.skipped, skipped.skipped);
       for (const entry of items)
         assert.equal(
           await runCauseEffect(vault.secretFor(`bitwarden:${entry.id}`, site, "password")),
@@ -1444,7 +1462,7 @@ try {
       const elsewhere = await list();
       assert.equal(elsewhere.skipped, undefined);
       assert.match(elsewhere.next ?? "", /No saved login is for the site/u);
-      return { usable, skipped, mixed, either, elsewhere };
+      return { usable, skipped, routine, mixed, either, elsewhere };
     } finally {
       await runCauseEffect(connector.disconnect());
     }
