@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  isWorkflowConstantInputKind,
   isWorkflowStepKind,
   WORKFLOW_ANSWER_FIELD,
   WORKFLOW_VIDEO_VOICES,
@@ -162,11 +163,8 @@ export function nextActions(
   return actions;
 }
 
-const CONSTANT_INPUT_KINDS: ReadonlySet<WorkflowNode["kind"]> = new Set<WorkflowNode["kind"]>(["prompt", "asset"]);
-
 function isConstantInput(kinds: ReadonlyMap<string, WorkflowNode["kind"]>, edge: WorkflowEdge): boolean {
-  const kind = kinds.get(edge.from);
-  return kind !== undefined && CONSTANT_INPUT_KINDS.has(kind);
+  return isWorkflowConstantInputKind(kinds.get(edge.from));
 }
 
 function constantInputsStart(
