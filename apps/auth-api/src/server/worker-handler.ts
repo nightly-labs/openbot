@@ -7,7 +7,12 @@ import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
-import { type AuthRetentionResult, pruneExpiredAuthData, pruneExpiredRateLimits } from "./auth-data-retention";
+import {
+  type AuthRetentionResult,
+  pruneExpiredAuthData,
+  pruneExpiredRateLimits,
+  pruneExpiredRemoteSessions,
+} from "./auth-data-retention";
 import { billingD1 } from "./billing-d1";
 import { BILLING_D1_COPY_CRONS, tickBillingD1 } from "./billing-d1-copy";
 import { BillingSales } from "./billing-sales";
@@ -247,14 +252,18 @@ export function createWorkerHandler(
         yield* pruneExpiredRateLimits(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Rate limit retention failed."))),
         );
-        return isAuthRetentionRun(now)
-          ? yield* prune(
-              bindings.DB,
-              now,
-              sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
-              billingD1(bindings),
-            )
-          : null;
+        if (isAuthRetentionRun(now)) {
+          return yield* prune(
+            bindings.DB,
+            now,
+            sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
+            billingD1(bindings),
+          );
+        }
+        yield* pruneExpiredRemoteSessions(bindings.DB, now).pipe(
+          Effect.catch(() => Effect.sync(() => console.warn("Remote session retention failed."))),
+        );
+        return null;
       });
       const [retention, sites] = await runApiEffect(
         Effect.all(
