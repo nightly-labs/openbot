@@ -226,6 +226,8 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Questa connessione non supporta le attese aperte.",
   "error.team.pendingApprovalUnsupported": "Questa connessione non permette di leggere un'approvazione completa.",
   "error.team.pendingPromptsUnsupported": "Questa connessione non permette di leggere le domande aperte.",
+  "error.team.attentionQueueUnsupported":
+    "Questa connessione non permette di leggere l'elenco delle cose che richiedono te.",
   "error.team.phoneFeedbackUnsupported":
     "Questa connessione non permette di inviare una segnalazione dall'app del telefono.",
   "error.team.messagePinsUnsupported": "Questa connessione non supporta i messaggi fissati.",

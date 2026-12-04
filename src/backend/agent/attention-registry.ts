@@ -945,6 +945,18 @@ export class AttentionRegistry {
     }));
   }
 
+  pendingAttention(): {
+    prompts: RuntimeAttention["pendingPrompts"];
+    approvals: AgentApproval[];
+    takeovers: BrowserTakeoverRequest[];
+  } {
+    return {
+      prompts: this.pendingPrompts(),
+      approvals: [...this.#approvals.values()].map((pending) => structuredClone(pending.approval)),
+      takeovers: [...this.#takeovers.values()].map((pending) => structuredClone(pending.request)),
+    };
+  }
+
   runtimeAttention(): RuntimeAttention {
     const attentionComplete =
       this.#prompts.size + this.#approvals.size + this.#takeovers.size <= AGENT_RUNTIME_ATTENTION_LIMIT;
