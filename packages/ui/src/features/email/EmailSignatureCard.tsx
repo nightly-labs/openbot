@@ -29,7 +29,7 @@ export const BLANK_SIGNATURE_CARD: EmailSignatureCard = {
   links: [],
 };
 
-export function signatureLinkUrl(raw: string): string {
+function signatureLinkUrl(raw: string): string {
   const value = raw.trim();
   if (value === "" || URL_SCHEME.test(value)) return value;
   if (EMAIL_ADDRESS.test(value)) return `mailto:${value}`;
