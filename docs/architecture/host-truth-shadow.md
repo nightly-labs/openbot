@@ -159,7 +159,7 @@ The truth tables use `WITHOUT ROWID`, so a row with a text primary key writes 1 
 | Session start with an open session | 0 |
 | Session ticket, host ticket, reconnect, route (reads) | 0 |
 | Session end | 1 |
-| Membership removed with an open session | 3 |
+| Membership removed with an open session | 2 |
 | Session ended by the sign-out trigger, copied by the event delivery | 1 |
 | Host deleted (host, 2 memberships, 1 session) | 4 |
 | Compare on an empty copy (3 tables, host, 2 memberships) | 9 |
