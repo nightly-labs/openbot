@@ -199,6 +199,7 @@ import type {
   ExportResult,
   ExternalDestination,
   HostDefaultProvider,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   IdleRestartTarget,
@@ -558,6 +559,12 @@ import type {
   NearWalletCreateInput,
   NearWalletStatus,
 } from "./ipc-near-wallet";
+import type {
+  NotificationRules,
+  RemoveNotificationExceptionInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
+} from "./ipc-notification-rules";
 import type {
   NotificationOpenedEvent,
   NotificationPreference,
@@ -1337,6 +1344,10 @@ export const IPC_ENDPOINTS = {
     setUpdateSettings: scopedRequest<HostUpdateSettingsChange, HostUpdateStatus, "required">()(
       "host-admin:set-update-settings",
     ),
+    getUpdateEarlyAccess: scopedQuery<HostUpdateEarlyAccess, "required">()("host-admin:get-update-early-access"),
+    setUpdateEarlyAccess: scopedRequest<boolean, HostUpdateEarlyAccess, "required">()(
+      "host-admin:set-update-early-access",
+    ),
     getTimezone: scopedQuery<HostTimezoneSettings, "required">()("host-admin:get-timezone"),
     setTimezone: scopedRequest<string | null, HostTimezoneSettings, "required">()("host-admin:set-timezone"),
     getSignalHome: scopedQuery<HostSignalHomeSettings, "required">()("host-admin:get-signal-home"),
@@ -1695,6 +1706,16 @@ export const IPC_ENDPOINTS = {
     listAgentNotificationLevels: scopedQuery<AgentNotificationLevelsSnapshot>()("agent:notification-levels:list"),
     setAgentNotificationLevel: scopedRequest<SetAgentNotificationLevelInput, AgentNotificationLevelsSnapshot>()(
       "agent:notification-levels:set",
+    ),
+    getNotificationRules: scopedQuery<NotificationRules>()("agent:notification-rules:get"),
+    setNotificationDefaults: scopedRequest<SetNotificationDefaultsInput, NotificationRules>()(
+      "agent:notification-rules:set-defaults",
+    ),
+    setNotificationException: scopedRequest<SetNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:set-exception",
+    ),
+    removeNotificationException: scopedRequest<RemoveNotificationExceptionInput, NotificationRules>()(
+      "agent:notification-rules:remove-exception",
     ),
     generateProfile: scopedRequest<GenerateAgentProfileInput, AgentProfileDraft>()("agent:generate-profile"),
     saveProfile: scopedRequest<SaveAgentProfileInput, SaveAgentProfileResult>()("agent:save-profile"),

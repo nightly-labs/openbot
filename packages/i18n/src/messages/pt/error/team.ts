@@ -101,6 +101,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor não pode guardar seu próprio nível de notificações para cada agente. Atualize o OpenBot no computador que o executa.",
+  "error.team.notificationRulesUnsupported":
+    "Este servidor não pode guardar suas regras de notificações. Atualize o OpenBot no computador que o executa.",
   "error.team.sidebarPinsUnsupported":
     "Este servidor não consegue guardar as suas conversas fixadas para todos os seus dispositivos. Atualize o OpenBot no computador que o executa.",
   "error.team.agentInstructionsUnsupported": "Esta conexão não oferece suporte à edição das instruções dos agentes.",

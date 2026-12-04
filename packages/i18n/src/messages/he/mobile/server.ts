@@ -1874,6 +1874,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "mobile.server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "mobile.server.update.earlyAccessTitle": "גישה מוקדמת",
+  "mobile.server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
   "mobile.server.update.waitingFor": "ממתין ל{reasons}.",
   "mobile.server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "mobile.server.update.disabledDescription":

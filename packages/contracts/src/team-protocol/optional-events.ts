@@ -34,6 +34,7 @@ import { type MachineAlertEvent, machineAlertEvent } from "./machine-resources-v
 import { type MessagePinsEvent, messagePinsEvent } from "./message-pins-v1";
 import { type ModelSwitchErrorEvent, modelSwitchErrorEvent } from "./model-switch-error-v1";
 import { type NearWalletEvent, nearWalletEvent } from "./near-wallet-v1";
+import { type NotificationRulesEvent, notificationRulesEvent } from "./notification-rules-v1";
 import { type OpenBotCreditsEvent, openBotCreditsEvent } from "./openbot-credits-events-v1";
 import { withAgentTaskEventPromptMultiSelect } from "./prompt-multi-select-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
@@ -59,6 +60,7 @@ export type OptionalTeamEvent =
   | AgentColorsEvent
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
+  | NotificationRulesEvent
   | AgentSessionSettingsEvent
   | AgentVoicesEvent
   | AgentThreadReadsEvent
@@ -111,6 +113,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentColorsEvent(value) ??
     agentHiddenEvent(value) ??
     agentNotificationLevelsEvent(value) ??
+    notificationRulesEvent(value) ??
     agentSessionSettingsEvent(value) ??
     agentVoicesEvent(value) ??
     chatColorsEvent(value) ??

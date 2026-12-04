@@ -169,6 +169,16 @@ export const messages = {
     "Bu beceri ajan çalışma alanında yerel değişikliklere sahip. Kaldırma işlemi o dosyaları siler. Sohbet geçmişi kalır.",
   "mobile.agent.skill.uninstalling": "Kaldırılıyor…",
   "mobile.agent.skill.uninstallFailed": "{name} kaldırılamadı.",
+  "mobile.agent.skill.updateTo": "v{version} sürümüne güncelle",
+  "mobile.agent.skill.updateNamed": "{name} becerisini v{version} sürümüne güncelle",
+  "mobile.agent.skill.repair": "Onar",
+  "mobile.agent.skill.repairNamed": "{name} becerisini onar",
+  "mobile.agent.skill.updating": "Güncelleniyor…",
+  "mobile.agent.skill.updateFailed": "{name} güncellenemedi.",
+  "mobile.agent.skill.replaceTitle": "{name} içindeki yerel değişiklikler değiştirilsin mi?",
+  "mobile.agent.skill.replaceBody":
+    "Bu beceri ajan çalışma alanında yerel değişikliklere sahip. OpenBot bunları v{version} ile değiştirecek. Düzenlemelerin kaybolacak. Sohbet geçmişi kalır.",
+  "mobile.agent.skill.replace": "Değiştir",
   "mobile.agent.skill.enableFailed": "{name} açılamadı.",
   "mobile.agent.skill.disableFailed": "{name} kapatılamadı.",
   "mobile.agent.skill.manageUnsupported":

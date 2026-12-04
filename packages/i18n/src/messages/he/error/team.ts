@@ -95,6 +95,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "החיבור הזה אינו תומך בתיקיות של תהליכי עבודה.",
   "error.team.agentNotificationLevelsUnsupported":
     "השרת הזה אינו יכול לשמור רמת התראות אישית לכל סוכן. יש לעדכן את OpenBot במחשב שמריץ אותו.",
+  "error.team.notificationRulesUnsupported":
+    "השרת הזה אינו יכול לשמור את כללי ההתראות שלך. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.sidebarPinsUnsupported":
     "השרת הזה אינו יכול לשמור את הצ'אטים המוצמדים שלך בכל המכשירים. יש לעדכן את OpenBot במחשב שמריץ אותו.",
   "error.team.agentInstructionsUnsupported": "עריכת הוראות סוכן אינה נתמכת בחיבור הזה.",
