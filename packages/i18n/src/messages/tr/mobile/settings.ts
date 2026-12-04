@@ -38,6 +38,7 @@ export const messages = {
   "mobile.settings.billing.status.pastDue": "Ödeme başarısız",
   "mobile.settings.billing.status.unpaid": "Ödenmedi",
   "mobile.settings.billing.status.paused": "Duraklatıldı",
+  "mobile.settings.credits.useLoadFailed": "Bu sunucunun kredi ayarları yüklenemedi.",
   "mobile.settings.support.help": "Yardım alın",
   "mobile.settings.support.discord": "Discord'da destek talebi aç",
   "mobile.settings.support.discordHint": "Yardım almanın en hızlı yolu",
