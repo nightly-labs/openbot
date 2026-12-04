@@ -273,6 +273,12 @@ interface SessionEndedEvent {
   sessionId: string;
 }
 
+interface MembershipRevokedEvent {
+  type: "remote-membership-revoked";
+  hostId: string;
+  membershipId: string;
+}
+
 interface GoAwaySummary {
   hosts: number;
   waves: number;
@@ -606,7 +612,7 @@ function peerReadyOn(host: HostActor, client: ClientActor, home: HomeId, from = 
   return host.peerReady.slice(from).filter((entry) => entry.sessionId === client.sessionId && entry.home === home);
 }
 
-async function postAuthEvent(home: Home, event: SessionEndedEvent) {
+async function postAuthEvent(home: Home, event: SessionEndedEvent | MembershipRevokedEvent) {
   const body = JSON.stringify(event);
   const timestamp = String(Math.floor(Date.now() / 1_000));
   return fetch(`http://127.0.0.1:${home.signalPort}/internal/auth-events`, {
@@ -928,6 +934,50 @@ try {
     );
     expect(ticket === "refused", "The control plane gave a ticket to a revoked session.");
     return `auth events ${statuses.join(",")}; client closed ${drainClient.closedWith}; ${refusals.join("; ")}; new ticket ${ticket}`;
+  });
+
+  await check("A revoked membership closes only that member, and the host and another member stay", async () => {
+    const memberHost = newHost("host-member-revoke", false);
+    const removed = newClient(memberHost.hostId, false);
+    const kept = newClient(memberHost.hostId, false);
+    hostHomes.set(memberHost.hostId, "a");
+    hosts.push(memberHost);
+    clients.push(removed, kept);
+    await connectHost(memberHost, undefined, "start");
+    await Promise.all([startClient(removed), startClient(kept)]);
+    await until(() => memberHost.ready && removed.ready && kept.ready, "host and both members ready");
+    const [hostSocket, keptSocket] = [memberHost.socket, kept.socket];
+    const removedSession = sessions.get(removed.sessionId);
+    expect(removedSession !== undefined, "No session.");
+    const preparedTicket = await ticketFor(removed.sessionId, "a");
+    removedSession.revoked = true;
+    const event: MembershipRevokedEvent = {
+      type: "remote-membership-revoked",
+      hostId: memberHost.hostId,
+      membershipId: removedSession.membershipId,
+    };
+    const statuses = [(await postAuthEvent(homeA, event)).status, (await postAuthEvent(homeB, event)).status];
+    expect(
+      statuses.every((status) => status === 204),
+      `auth events ${statuses.join(",")}`,
+    );
+    await until(() => removed.ended && removed.socket === null, "removed member ends");
+    const frames: Frame[] = [];
+    const opened = openSignal(
+      homeUrls.a,
+      { peer: "client", token: preparedTicket },
+      (frame) => frames.push(frame),
+      () => undefined,
+    );
+    const answer = await opened.answered;
+    opened.socket.close();
+    expect(answer === null, `ticket of the removed member: ${answer?.type}`);
+    expect(removed.closedWith === 1008, `removed member closed with ${removed.closedWith}`);
+    expect(memberHost.socket === hostSocket && memberHost.ready, "The host reconnected.");
+    expect(kept.socket === keptSocket && kept.ready && !kept.ended, "The other member reconnected.");
+    return `auth events ${statuses.join(",")}; removed closed ${removed.closedWith}; ticket refused with ${
+      frames.map((frame) => (frame.type === "error" ? frame.code : frame.type)).join(",") || "close"
+    }; host and other member kept their sockets`;
   });
 
   await check("A resume token of one home is refused as a token on the other home", async () => {

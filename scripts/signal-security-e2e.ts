@@ -467,7 +467,7 @@ async function watchKeys(): Promise<WatchKeys> {
 function watchTicket(
   hostId: string,
   keys: WatchKeys,
-  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "watchSessionId">> = {},
+  overrides: Partial<Pick<WatchTicketClaims, "authEpoch" | "watchSessionId" | "membershipId">> = {},
   audience: string = WATCH_TICKET_AUDIENCE,
 ) {
   return sign(
@@ -1704,6 +1704,45 @@ try {
     const body = await response.json();
     expect(response.status === 401 && body.error === "unauthorized", `${response.status} ${JSON.stringify(body)}`);
     return `${response.status} ${JSON.stringify(body)}`;
+  });
+
+  await check("A revoked membership gets 401 and another member of the host still reaches it", async () => {
+    const removedMembershipId = `${WATCH_HOST_ID}:removed`;
+    const event = JSON.stringify({
+      type: "remote-membership-revoked",
+      hostId: WATCH_HOST_ID,
+      membershipId: removedMembershipId,
+    });
+    const timestamp = nowSeconds();
+    const revoked = await postAuthEvent(
+      event,
+      timestamp,
+      hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${event}`, "base64url"),
+    );
+    expect(revoked.status === 204, `auth event: ${revoked.status}`);
+    const removedKeys = await watchKeys();
+    const removedTicket = await watchTicket(WATCH_HOST_ID, removedKeys, { membershipId: removedMembershipId });
+    const removedRequest = await watchBody(
+      hostWatchKey.publicKey,
+      WATCH_HOST_ID,
+      removedTicket,
+      removedKeys,
+      sendCommand,
+    );
+    const before = watchDeliveries.length;
+    const removed = await postWatch(removedTicket, removedRequest.body);
+    const removedBody = await removed.json();
+    expect(
+      removed.status === 401 && removedBody.error === "unauthorized",
+      `removed member: ${removed.status} ${JSON.stringify(removedBody)}`,
+    );
+    expect(watchDeliveries.length === before, "The host got the request of the removed member.");
+    const keys = await watchKeys();
+    const ticket = await watchTicket(WATCH_HOST_ID, keys);
+    const request = await watchBody(hostWatchKey.publicKey, WATCH_HOST_ID, ticket, keys, sendCommand);
+    const kept = await postWatch(ticket, request.body);
+    expect(kept.status === 200, `other member: ${kept.status} ${(await kept.text()).slice(0, 200)}`);
+    return `removed member ${removed.status}; other member ${kept.status}`;
   });
 
   await check("A watch request larger than the limit gets 413", async () => {

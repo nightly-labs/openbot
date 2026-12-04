@@ -2586,15 +2586,6 @@ export class RemoteControlPlane {
                   .bind(now, input.hostId, membership.user_id, ...applied.binds),
               ]
             : []),
-          ...(revokingAccess
-            ? [
-                dependencies.database
-                  .prepare(
-                    `UPDATE remote_hosts SET auth_epoch = auth_epoch + 1, updated_at = ? WHERE host_id = ? AND ${applied.sql}`,
-                  )
-                  .bind(now, input.hostId, ...applied.binds),
-              ]
-            : []),
           dependencies.database
             .prepare(
               `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
@@ -2611,7 +2602,15 @@ export class RemoteControlPlane {
             WHERE host_id = ? AND user_id = ? AND ended_at IS NULL AND ${applied.sql}`,
             )
             .bind(now, input.hostId, membership.user_id, ...applied.binds),
-          ...(revokingAccess ? [this.#authEpochEventStatement(input.hostId, now, undefined, applied)] : []),
+          ...(revokingAccess
+            ? [
+                this.#authEventStatement(
+                  { type: "remote-membership-revoked", hostId: input.hostId, membershipId: input.membershipId },
+                  now,
+                  applied,
+                ),
+              ]
+            : []),
           this.#authEventStatement({ type: "account-servers-changed", userId: membership.user_id }, now, applied),
         ]),
       );

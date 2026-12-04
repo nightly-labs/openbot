@@ -84,8 +84,8 @@ logo, failed Signal home) come from one replica read of `HOST_COPY_CREDENTIALS_S
 4. Each other case goes to the existing D1 path: `unsynced`, `stale`, `deleted`, a wrong token, a
    timeout (`slow`) and an object error (`failed`). A wrong token reads no replica row.
 
-Revocations: token rotation, `revokeHostCredential`, an `auth_epoch` increase (membership change,
-owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
+Revocations: token rotation, `revokeHostCredential`, a membership change, an `auth_epoch` increase
+(owner transfer, host key handover) and a host delete call `#hostChanged`. In `read` this syncs the
 copy inline (limit 1 s) before the HostState invalidation and before the response. If the sync fails,
 the stale mark makes the next read go to D1. Session checks, session ends and the sign-out trigger
 stay on D1: the session ticket route has no host ID, and the sign-in row is not in the copy.
