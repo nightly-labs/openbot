@@ -750,6 +750,7 @@ export class BrowserHost {
     this.#emitChanged();
 
     for (const tab of tabs) tab.pendingRestore = () => loadSavedPage(tab);
+    this.#syncBackgroundWindow();
     const activeTab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
     if (activeTab && this.#visible) yield* this.#wake(activeTab);
   }).bind(this);
@@ -759,6 +760,7 @@ export class BrowserHost {
     if (!pending) return;
     tab.pendingRestore = undefined;
     tab.sleeping = undefined;
+    this.#syncBackgroundWindow();
     yield* Effect.forkIn(
       enqueueTabOperation(tab, pending, true).pipe(
         Effect.ignore,
@@ -4242,7 +4244,10 @@ export class BrowserHost {
         level: "error",
         message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
       });
-      if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
+      if (reload) {
+        tab.pendingRestore = () => reloadCrashedPage(tab);
+        this.#syncBackgroundWindow();
+      }
       this.#emitChanged();
     });
     let focusedBeforeCommit: WebContents | null = null;
@@ -4591,6 +4596,7 @@ export class BrowserHost {
     view.setVisible(true);
     view.setBounds(this.#hiddenViewBounds(window));
     this.#hideView(view);
+    this.#syncBackgroundWindow();
   }
 
   #hiddenViewBounds(window: BrowserWindow): Rectangle {
@@ -4634,7 +4640,8 @@ export class BrowserHost {
       (process.platform === "darwin" && app.isHidden())
     )
       return false;
-    const background = !window.isVisible() || window.isMinimized();
+    const background =
+      (!window.isVisible() || window.isMinimized()) && (!SHOWS_VIEWS_IN_BACKGROUND || this.#mainWindowHasAwakeView());
     if (background === this.#mainViewsInBackground) return false;
     const from = this.#nativeParent(window);
     if (background) {
@@ -4646,6 +4653,15 @@ export class BrowserHost {
     this.#moveMainViews(from, this.#nativeParent(window), background);
     if (!background) this.#backgroundWindow?.hide();
     return true;
+  }
+
+  #mainWindowHasAwakeView(): boolean {
+    const sleepingViews = new Set<WebContentsView>();
+    for (const tab of this.#tabs.values()) if (tab.pendingRestore) sleepingViews.add(tab.view);
+    for (const [view, owner] of this.#mountedViews) {
+      if (owner === this.#window && !sleepingViews.has(view)) return true;
+    }
+    return false;
   }
 
   #openBackgroundWindow(): BaseWindow {
@@ -4708,6 +4724,7 @@ export class BrowserHost {
       this.#attachedView = null;
       this.#attachedViewShown = false;
     }
+    this.#syncBackgroundWindow();
   }
 
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
