@@ -156,7 +156,11 @@ function answersWithText(entry: DynamicRecord): boolean {
     isDynamicRecord(entry.modalities) ? entry.modalities.output : undefined,
     isDynamicRecord(entry.architecture) ? entry.architecture.output_modalities : undefined,
   ].find(Array.isArray);
-  return !Array.isArray(listed) || listed.length === 0 || listed.includes("text");
+  return (
+    !Array.isArray(listed) ||
+    listed.length === 0 ||
+    listed.some((kind) => isString(kind) && kind.toLowerCase() === "text")
+  );
 }
 
 const LISTED_INPUT_KINDS: ReadonlyMap<string, CustomProviderInputKind> = new Map([

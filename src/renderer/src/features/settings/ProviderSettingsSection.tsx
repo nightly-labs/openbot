@@ -153,9 +153,9 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
     return harnessOf(customProviderOfModel(model, customProviders()));
   };
   const firstEndpointModel = () => {
-    const endpoint = customProviders().find((item) => item.models.length > 0);
-    const firstModel = endpoint && firstChatModel(endpoint.models, (model) => model.id);
-    return endpoint && firstModel ? savedCustomModelId(endpoint.id, endpoint.harness, firstModel.id) : null;
+    const listed = customProviders().flatMap((endpoint) => endpoint.models.map((model) => ({ endpoint, model })));
+    const first = firstChatModel(listed, (item) => item.model.id);
+    return first ? savedCustomModelId(first.endpoint.id, first.endpoint.harness, first.model.id) : null;
   };
 
   async function selectProvider(

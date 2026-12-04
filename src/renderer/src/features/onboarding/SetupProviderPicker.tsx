@@ -280,11 +280,11 @@ export function createSetupProviders(
   });
 
   function firstSavedCustomModel(): AgentModelId | null {
-    for (const provider of props.customProviders ?? []) {
-      const model = firstChatModel(provider.models, (listed) => listed.id);
-      if (model) return savedCustomModelId(provider.id, provider.harness, model.id);
-    }
-    return null;
+    const listed = (props.customProviders ?? []).flatMap((provider) =>
+      provider.models.map((model) => ({ provider, model })),
+    );
+    const first = firstChatModel(listed, (item) => item.model.id);
+    return first ? savedCustomModelId(first.provider.id, first.provider.harness, first.model.id) : null;
   }
 
   function selectSavedEndpoint(value: SaveCustomProviderInput): void {
