@@ -67,6 +67,13 @@ function openCodeRetryUpdate(update: SessionUpdate): { attempt: number; cause: A
   return { attempt: Math.max(1, retry.attempt - 1), cause };
 }
 
+function openCodeRefusedRetry(update: SessionUpdate): string | null {
+  if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return null;
+  const retry = update._meta["opencode/retry"];
+  if (!isRecord(retry) || !isRecord(retry.error) || typeof retry.error.message !== "string") return null;
+  return isUnreadableContentDiagnostic(retry.error.message) ? retry.error.message : null;
+}
+
 export function isOpenCodeStarting(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -341,6 +348,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   keepsFailedPrompts: true,
   modelRetryUpdate: isOpenCodeTimeoutRetry,
   retryUpdate: openCodeRetryUpdate,
+  refusedRetry: openCodeRefusedRetry,
   attemptRetry: isOpenCodeAttemptRetry,
   finishedCompaction: openCodeFinishedCompaction,
   messagePerId: true,
