@@ -485,7 +485,7 @@ export function developerInstructions(
               ? " In your tool list, openbot.tool_search and openbot.tool_call are the tools named mcp__openbot_…__tool_search and mcp__openbot_…__tool_call. A tool named exactly tool_search, when you have one, loads only the tools of the servers in <mcp_servers>, never OpenBot or browser tools."
               : agent.provider === "cline"
                 ? ' In your tool list, OpenBot and browser tools have two underscores for the dot, such as openbot__tool_call for openbot.tool_call and openbot_browser__open for openbot_browser.open. Never call a dotted name such as openbot.list_routines as a tool: call openbot__<tool> only when it is in your tool list, and run each other tool with openbot__tool_call and the dotted name in its input, such as {"name":"openbot.list_routines","arguments":{}}.'
-                : agent.provider === "antigravity" && options.toolCatalog
+                : options.toolCatalog
                   ? ` The catalog of OpenBot and browser tools is ${options.toolCatalog}. When a tool of this catalog is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call and its qualified name, such as {"name":"openbot_browser.list_tabs","arguments":{}}; never say that it is missing before you try. openbot.tool_describe gives a tool's schema and guidance, and openbot.tool_search finds tools by keywords.`
                   : ""
     } Use installed skills when they apply. When the user asks how to do something in OpenBot or wants a feature, first find it with openbot.show_setting; it can exist. For an OpenBot bug or wanted change, call openbot.send_feedback unasked; its card asks.`,
