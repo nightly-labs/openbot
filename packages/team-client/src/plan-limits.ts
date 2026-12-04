@@ -187,7 +187,7 @@ export function withUsageEvent(current: AccountUsage | null | undefined, event: 
       usageLimitKey(limit),
       keepUsageCredits(
         kept,
-        limit.primary || limit.secondary || !kept
+        limit.primary || limit.secondary || limit.readFailedReason || !kept
           ? limit
           : { ...withoutReadFailed(limit), primary: kept.primary, secondary: kept.secondary },
       ),

@@ -44,6 +44,7 @@ export interface AccountUsageProviderRow {
   reportsUsage: boolean;
   sharedQuotaWith: AgentProviderId | null;
   readFailed: boolean;
+  verifyAccount: boolean;
 }
 
 export function accountUsageProviderRows(
@@ -175,6 +176,7 @@ function usageRow(
     reportsUsage: agentProviderDescriptor(provider).reportsUsage,
     sharedQuotaWith: limit?.sharedQuotaWith ?? null,
     readFailed: limit?.readFailed === true && windows.length === 0,
+    verifyAccount: limit?.readFailedReason === "accountVerification" && windows.length === 0,
   };
 }
 

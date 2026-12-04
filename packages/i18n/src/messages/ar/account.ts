@@ -21,6 +21,7 @@ export const messages = {
   "account.usage.value.notReported": "غير مُبلَّغ",
   "account.usage.providerNotReported": "لا توجد قراءة للاستخدام",
   "account.usage.readFailed": "تعذّرت قراءة الاستخدام",
+  "account.usage.verifyAccount": "يجب أن تتحقق Google من هذا الحساب. تحقق منه في متصفح.",
   "account.usage.row.unavailable": "{name}، غير متاح",
   "account.usage.row.notReported": "{name}، لم يُبلَّغ عن الاستخدام",
   "account.usage.row.loading": "{name}، جارٍ التحميل",

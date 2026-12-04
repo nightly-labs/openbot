@@ -3068,6 +3068,12 @@ textarea {
   white-space: nowrap;
 }
 
+.account-usage-provider-meta.account-usage-provider-meta-wrap {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .account-usage-provider-remaining {
   grid-column: 4 / -1;
   justify-self: end;

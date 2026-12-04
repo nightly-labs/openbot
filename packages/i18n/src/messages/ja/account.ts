@@ -21,6 +21,7 @@ export const messages = {
   "account.usage.value.notReported": "報告なし",
   "account.usage.providerNotReported": "使用量データなし",
   "account.usage.readFailed": "使用量を読み取れません",
+  "account.usage.verifyAccount": "Google によるこのアカウントの確認が必要です。ブラウザで確認してください。",
   "account.usage.row.unavailable": "{name}、表示できません",
   "account.usage.row.notReported": "{name}、使用量の報告なし",
   "account.usage.row.loading": "{name}、読み込み中",

@@ -305,6 +305,7 @@ import {
   TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
+  TEAM_USAGE_READ_FAILED_REASON_CAPABILITY,
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
@@ -9828,6 +9829,73 @@ try {
         Array.isArray(plain.body.limits) &&
         plain.body.limits.length === 2,
       [summary(plain), summary(older)],
+    );
+    readFailedUsageLimit = null;
+  }
+
+  {
+    const path = TEAM_API_ROUTES.agents.usage;
+    const failed: AccountUsageLimit = {
+      id: "grok",
+      primary: null,
+      secondary: null,
+      readFailed: true,
+      readFailedReason: "accountVerification",
+    };
+    readFailedUsageLimit = failed;
+    const read = (capabilities: readonly string[]) =>
+      call("GET", path, {
+        token: bobToken,
+        protocol: TEAM_PROTOCOL_V10,
+        headers: teamCapabilityHeaders(TEAM_PROTOCOL_V10, capabilities),
+      });
+    const grokLimit = (body: unknown) =>
+      isDynamicRecord(body) && Array.isArray(body.limits)
+        ? (body.limits.find((limit) => isDynamicRecord(limit) && limit.id === "grok") ?? null)
+        : "no limits";
+    const withReason = await read(TEAM_CURRENT_CAPABILITIES);
+    const withoutReason = await read(
+      TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== TEAM_USAGE_READ_FAILED_REASON_CAPABILITY),
+    );
+    const decoded =
+      withReason.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, withReason.body) : null;
+    const usage = { limits: [failed] };
+    const eventWith = encodeTeamProtocolV8BaseCurrentEvent(
+      { type: "usage-changed", usage },
+      { usageReadFailed: true, usageReadFailedReason: true },
+    );
+    const eventWithout = encodeTeamProtocolV8BaseCurrentEvent(
+      { type: "usage-changed", usage },
+      { usageReadFailed: true },
+    );
+    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    check(
+      "a client with usage-read-failed-reason-v1 reads why the usage read failed, in the route and in the event",
+      withReason.status === 200 &&
+        isAccountUsage(decoded) &&
+        isDeepStrictEqual(grokLimit(decoded), failed) &&
+        decodedEvent?.kind === "known" &&
+        decodedEvent.event.type === "usage-changed" &&
+        isDeepStrictEqual(decodedEvent.event.usage.limits[0], failed),
+      [summary(withReason), decoded, decodedEvent],
+    );
+    check(
+      "a client with only usage-read-failed-v1 reads the failed read without the reason, as before",
+      withoutReason.status === 200 &&
+        isDeepStrictEqual(grokLimit(withoutReason.body), {
+          id: "grok",
+          primary: null,
+          secondary: null,
+          readFailed: true,
+        }) &&
+        eventWithout !== null &&
+        isDeepStrictEqual(JSON.parse(eventWithout).usage.limits[0], {
+          id: "grok",
+          primary: null,
+          secondary: null,
+          readFailed: true,
+        }),
+      [summary(withoutReason), eventWithout],
     );
     readFailedUsageLimit = null;
   }
