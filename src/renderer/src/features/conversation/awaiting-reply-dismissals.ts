@@ -35,7 +35,11 @@ export function dismissedAwaitingReplyIds(serverId: string): ReadonlySet<string>
 export function dismissAwaitingReplyRows(serverId: string, rowIds: readonly string[]): void {
   const added = rowIds.map((rowId) => dismissalEntry(serverId, rowId));
   if (added.length === 0) return;
-  const next = [...dismissals().filter((entry) => !added.includes(entry)), ...added].slice(-MAX_DISMISSALS);
+  const known = new Set([...readDismissals(), ...dismissals()]);
+  const next = [...known]
+    .filter((entry) => !added.includes(entry))
+    .concat(added)
+    .slice(-MAX_DISMISSALS);
   setDismissals(next);
   try {
     window.localStorage.setItem(AWAITING_REPLY_DISMISSALS_KEY, JSON.stringify(next));
