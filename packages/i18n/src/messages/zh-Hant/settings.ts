@@ -106,6 +106,11 @@ export const messages = {
   "settings.quitGuard.working": "助手工作時",
   "settings.quitGuard.always": "始終",
   "settings.quitGuard.never": "從不",
+  "settings.useGpu.title": "使用顯示卡",
+  "settings.useGpu.description": "如果靈動島或智慧體停靠欄出現黑點，請關閉此項。關閉後動畫會不那麼流暢。",
+  "settings.useGpu.restartTitle": "需要重新啟動",
+  "settings.useGpu.restartDescription": "OpenBot 重新啟動後才會使用此選擇。它會在智慧體空閒時重新啟動。",
+  "settings.useGpu.restart": "重新啟動 OpenBot",
   "settings.externalLinks.title": "開啟外部連結的方式",
   "settings.externalLinks.description":
     "聊天、登入頁面和帳單頁面中的連結在這裡開啟。選擇 OpenBot 時，只有主視窗中與這台電腦上的助手聊天時的連結在 OpenBot 中開啟。其他連結在預設瀏覽器中開啟。",

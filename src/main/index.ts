@@ -440,7 +440,11 @@ configureLinuxGpu({
   ownsInstance: hasSingleInstanceLock,
   server: hostedServer !== null || serverMode !== null,
 });
-const windowsGpu = configureWindowsGpu({ ownsInstance: hasSingleInstanceLock });
+const windowsGpu = configureWindowsGpu({
+  ownsInstance: hasSingleInstanceLock,
+  userDataPath: app.getPath("userData"),
+  server: hostedServer !== null || serverMode !== null || localServerChild !== null,
+});
 const appVariant = readAppVariant(process.env.OPENBOT_APP_VARIANT, app.isPackaged);
 const appIconPath = resolveAppIconPath({
   variant: appVariant,
