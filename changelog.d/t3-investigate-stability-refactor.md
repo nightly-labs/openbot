@@ -12,3 +12,6 @@
 - A server with many provider accounts in a pool now checks which accounts are ready with less
   work. Before, OpenBot copied the model list of every account for each pool account that it
   checked, so the app and joined devices could stop responding for some seconds.
+- An agent can now change its profile when one of its saved backup models uses a provider account
+  that is not on the server. Before, OpenBot refused the full change. A new backup model with an
+  unknown account is still refused.
