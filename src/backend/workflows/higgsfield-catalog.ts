@@ -49,7 +49,7 @@ const NEEDS_INPUT = /exactly one(?![^.|]*\bfor (?:edit|extend)\b)/iu;
 const FRAME_ROLES = ["start_image", "end_image"] as const;
 const conflictWith = (other: string) =>
   new RegExp(
-    `(?:can ?not|can't) be (?:combined|used)(?: together)? with[^.|]*(?:${other})|mutually exclusive with[^.|]*(?:${other})`,
+    `(?:can ?not|can't) be (?:combined|used)(?: together)? with\\b[^.|]*(?:${other})|mutually exclusive with\\b[^.|]*(?:${other})`,
     "iu",
   );
 const CONFLICTS_WITH_REFERENCES = conflictWith("reference");
