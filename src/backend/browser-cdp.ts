@@ -952,6 +952,7 @@ export class BrowserCdpEngine {
   #cancelDialogBox = false;
   #dialogsReleased = false;
   #acceptsPageAlert: ((message: string) => boolean) | undefined;
+  #alertAccepted = false;
   #personInputAt = Number.NEGATIVE_INFINITY;
   #highlightSessionId: string | undefined;
   readonly #uploadDocumentIds = new Set<string>();
@@ -2289,14 +2290,22 @@ export class BrowserCdpEngine {
   }
 
   #acceptedPageAlert(info: unknown, reply: unknown): boolean {
-    if (!this.#acceptsPageAlert || this.#dialogsReleased || this.#dialogWatches.size > 0 || this.#dialog?.agent)
-      return false;
-    if (Date.now() - this.#personInputAt < PERSON_ACTIVATION_MS) return false;
+    const decided = this.#alertAccepted;
+    this.#alertAccepted = false;
     if (!isRecord(info) || info.dialogType !== "alert" || typeof reply !== "function") return false;
-    const message = redactText(this.#cardScrub.text(stringValue(info.messageText))).slice(0, DIALOG_MESSAGE_LIMIT);
-    if (!this.#acceptsPageAlert(message)) return false;
+    if (!decided && (this.#dialog?.agent || !this.#acceptsAlert(this.#dialogText(info.messageText)))) return false;
     reply(true, "");
     return true;
+  }
+
+  #acceptsAlert(message: string): boolean {
+    if (!this.#acceptsPageAlert || this.#dialogsReleased) return false;
+    if (Date.now() - this.#personInputAt < PERSON_ACTIVATION_MS) return false;
+    return this.#acceptsPageAlert(message);
+  }
+
+  #dialogText(value: unknown): string {
+    return redactText(this.#cardScrub.text(stringValue(value))).slice(0, DIALOG_MESSAGE_LIMIT);
   }
 
   releaseDialogs(): void {
@@ -2314,14 +2323,14 @@ export class BrowserCdpEngine {
       this.#detachOwnedDebugger();
       return;
     }
+    const message = this.#dialogText(params.message);
+    if (type === "alert" && this.#acceptsAlert(message)) {
+      this.#alertAccepted = true;
+      return;
+    }
     const watch = [...this.#dialogWatches].at(-1);
     const agent = watch !== undefined && this.#ownsDebugger && this.#contents.listenerCount(CANCEL_DIALOGS_EVENT) > 0;
-    const dialog: BrowserDialog = {
-      id: randomUUID(),
-      type,
-      message: redactText(this.#cardScrub.text(stringValue(params.message))).slice(0, DIALOG_MESSAGE_LIMIT),
-      agent,
-    };
+    const dialog: BrowserDialog = { id: randomUUID(), type, message, agent };
     this.#dialog = { ...dialog, owner: agent ? watch.owner : undefined };
     this.#dialogBoxPending = true;
     for (const current of this.#dialogWatches) Deferred.doneUnsafe(current.opened, Effect.succeed(dialog));
