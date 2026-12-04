@@ -364,6 +364,11 @@ URLs on 3478 and 5349 fail, and a connection that needs a relay fails with `webr
 `TURN_TLS_PORT=443` makes Signal give `turns:<relay>:443` in place of `turns:<relay>:5349`. The number
 of URLs, and so of allocations, does not change. The default stays 5349.
 
+The remote desktop streamer on the host uses the same three URLs. It builds with the OpenBot patch of
+webrtc-rs (`vendor/remote-desktop/patches/webrtc-rs-0.17.1-openbot.patch`), which adds TURN over TCP
+and TLS. It makes one allocation for each URL. Before this patch it used only the UDP URL, so a host
+on a network that blocks UDP to the relay had no relay for its screen.
+
 Signal gives one port for all its relays, so set 443 only when the machine of each relay in
 `TURN_HOST` and `TURN_EXTRA_HOSTS` has this setup:
 
