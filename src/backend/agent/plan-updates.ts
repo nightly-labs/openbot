@@ -48,6 +48,22 @@ export function acpPlanSteps(entries: unknown): PlanUpdateStep[] {
   );
 }
 
+const CLOSED_STEP_STATUSES: ReadonlySet<unknown> = new Set(["done", "skipped", "failed"]);
+
+export function stepListPlan(rawInput: unknown): PlanUpdateStep[] | null {
+  if (!isRecord(rawInput) || !Array.isArray(rawInput.steps)) return null;
+  return rawInput.steps.flatMap((entry) =>
+    isRecord(entry) && isString(entry.title)
+      ? [
+          {
+            step: entry.title,
+            status: CLOSED_STEP_STATUSES.has(entry.status) ? "completed" : planStepStatus(entry.status),
+          },
+        ]
+      : [],
+  );
+}
+
 export function acpToolPlanSteps(rawOutput: unknown): PlanUpdateStep[] | null {
   if (!isRecord(rawOutput) || !isRecord(rawOutput.metadata) || !Array.isArray(rawOutput.metadata.todos)) return null;
   return acpPlanSteps(rawOutput.metadata.todos.filter((todo) => !isRecord(todo) || todo.status !== "cancelled"));

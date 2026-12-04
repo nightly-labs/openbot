@@ -12,6 +12,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
+import type { PlanUpdateStep } from "./agent/plan-updates";
 import { enableCursorMcpServers } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
@@ -159,7 +160,10 @@ export interface AcpFlavor {
   messagePerId?: true;
   resendsAnswer?: true;
   childSessionUpdates?: true;
-  planTool?: string;
+  toolPlan?: (
+    name: string,
+    update: Extract<SessionUpdate, { sessionUpdate: "tool_call" | "tool_call_update" }>,
+  ) => PlanUpdateStep[] | null;
   retryNotice?: (method: string, params: DynamicRecord) => AcpRetryNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
