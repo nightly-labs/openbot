@@ -88,7 +88,7 @@ export const messages = {
   "mcp.panel.key": "键",
   "mcp.panel.value": "值",
   "mcp.panel.testTitle": "测试",
-  "mcp.panel.testDescription": "用这些设置连接一次，并报告它提供的工具。不会保存或保留任何内容。",
+  "mcp.panel.testDescription": "用这些设置连接一次，并报告它提供的工具。不会保存服务器设置。",
   "mcp.panel.testConnection": "测试连接",
   "mcp.panel.notTested": "尚未测试。",
   "mcp.panel.signIn": "登录",
