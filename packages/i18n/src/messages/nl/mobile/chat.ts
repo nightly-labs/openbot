@@ -296,6 +296,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Browsertabblad {name} tonen",
   "mobile.chat.markdown.openFile": "Bestand {name} openen",
   "mobile.chat.markdown.openFileFailed": "Kan bestand niet openen",
+  "mobile.chat.markdown.folderLink":
+    "Deze link verwijst naar een map. De telefoon kan alleen bestanden openen. Vraag de agent om een link naar een bestand in de map.",
   "mobile.chat.message.reply": "Antwoorden",
   "mobile.chat.message.branch": "Hier aftakken",
   "mobile.chat.message.branchFailed": "Kan de chat niet aftakken.",
@@ -464,6 +466,7 @@ export const messages = {
   "mobile.chat.failure.title": "Niet beantwoord",
   "mobile.chat.failure.fallback":
     "De agent is gestopt voordat die kon antwoorden. Verstuur het bericht opnieuw om het nog eens te proberen.",
+  "mobile.chat.failure.verifyAccount": "Account verifiëren",
   "mobile.chat.reply.to": "Antwoord op: {text}",
   "mobile.chat.reply.attachment": "Bijlage",
   "mobile.chat.reply.unavailable": "Bericht niet beschikbaar",

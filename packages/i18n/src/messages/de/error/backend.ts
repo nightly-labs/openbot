@@ -432,6 +432,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "Der Ordner existiert nicht oder wurde bereits gelöscht.",
   "error.backend.libraryFolderOtherAgent": "Eine Datei kann nur in einen Ordner ihres Agenten verschoben werden.",
   "error.backend.libraryFolderMoveInvalid": "Dieser Ordner kann nicht dorthin verschoben werden.",
+  "error.backend.dashboardCardLimit": "Das Dashboard kann nur {limit} Karten enthalten.",
+  "error.backend.dashboardCardGone": "Die Karte existiert nicht oder wurde bereits entfernt.",
+  "error.backend.dashboardCardSize": "Die Karte kann diese Größe nicht haben.",
+  "error.backend.dashboardChart": "Das Diagramm auf der Karte ist ungültig.",
+  "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
+  "error.backend.dashboardRefresh":
+    "Die automatische Aktualisierung braucht einen Befehl und ein Intervall von 10 Sekunden bis 1 Tag.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",
@@ -441,6 +448,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "Die Leseposition ist nicht mehr verfügbar.",
   "error.backend.sharedFileOutside": "Die geteilte Datei muss im geteilten Verzeichnis liegen.",
   "error.backend.sharedPathIsFolder": "Der geteilte Pfad ist ein Ordner, keine Datei.",
+  "error.backend.pathIsFolder":
+    "Dieser Link führt zu einem Ordner, nicht zu einer Datei. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
   "error.backend.sharedPathNotFile": "Der geteilte Pfad ist keine Datei.",
   "error.backend.workspaceFileOutside": "Die Arbeitsbereichsdatei muss im Arbeitsbereich des Agenten liegen.",
   "error.backend.workspacePathNotFile": "Der Arbeitsbereichspfad ist keine Datei.",

@@ -95,6 +95,7 @@ import type {
   HostTimezoneSettings,
   HostTurnLimits,
   HostTurnLimitsInput,
+  HostUpdateEarlyAccess,
   HostUpdateSettingsChange,
   HostUpdateStatus,
   HostVoiceModel,
@@ -225,6 +226,7 @@ import type {
   WebhookSecret,
 } from "@openbot/contracts/ipc-events";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
@@ -483,6 +485,9 @@ export interface MobileWorkspaceContextValue {
     update: MediaApprovalCreditsUpdate,
     serverId: string,
   ) => Promise<MediaApprovalCreditsSetting>;
+  canChooseCreditAsks: (serverId: string) => boolean;
+  loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
+  setCreditAsksMuted: (muted: boolean, serverId: string) => Promise<CreditAsksMuted>;
   canManageMemoryReview: (serverId: string) => boolean;
   loadMemoryReview: (serverId: string) => Promise<HostMemoryReview>;
   setMemoryReview: (interval: number, serverId: string) => Promise<HostMemoryReview>;
@@ -597,6 +602,7 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
   canReadServerRelease: (serverId: string) => boolean;
+  canSetServerEarlyAccess: (serverId: string) => boolean;
   loadServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   checkServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
   startServerUpdate: (
@@ -606,6 +612,8 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<HostUpdateStatus>;
   cancelServerUpdate: (serverId: string) => Promise<HostUpdateStatus>;
   setServerUpdateSettings: (settings: HostUpdateSettingsChange, serverId: string) => Promise<HostUpdateStatus>;
+  loadServerEarlyAccess: (serverId: string) => Promise<HostUpdateEarlyAccess>;
+  setServerEarlyAccess: (earlyAccess: boolean, serverId: string) => Promise<HostUpdateEarlyAccess>;
   loadServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   checkServerRelease: (serverId: string) => Promise<HostReleaseStatus>;
   canViewHostedSites: (serverId: string) => boolean;
@@ -780,6 +788,7 @@ export interface MobileWorkspaceContextValue {
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
   canUseTasks: (serverId: string) => boolean;
+  canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
@@ -822,6 +831,7 @@ export interface MobileWorkspaceContextValue {
   runWorkflowGitHubLastEvent: (input: WorkflowTriggerInput, serverId: string) => Promise<WorkflowRunDetail>;
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
+  loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
@@ -898,6 +908,10 @@ interface McpSignInRelay {
   cancel: (flowId: string) => Promise<void>;
 }
 
+interface CreditAsksMuted {
+  muted: boolean;
+}
+
 export type MobileWorkspaceCapabilityCheck =
   | "browserViewSupport"
   | "canEditQueue"
@@ -915,6 +929,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canInstallAgentTemplate"
   | "canSearchFiles"
   | "canUseTasks"
+  | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
@@ -952,6 +967,7 @@ type ServerCheckKey =
   | "canReadMachineMetrics"
   | "canManageAgentMemoryLimit"
   | "canManageMediaApprovalCredits"
+  | "canChooseCreditAsks"
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
@@ -979,6 +995,7 @@ type ServerCheckKey =
   | "canManageBrowserProxies"
   | "serverUpdateAccess"
   | "canReadServerRelease"
+  | "canSetServerEarlyAccess"
   | "canViewHostedSites"
   | "canDeleteHostedSites"
   | "canManageProviders"

@@ -415,6 +415,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "إظهار علامة تبويب المتصفح {name}",
   "mobile.chat.markdown.openFile": "فتح الملف {name}",
   "mobile.chat.markdown.openFileFailed": "تعذر فتح الملف",
+  "mobile.chat.markdown.folderLink":
+    "يشير هذا الرابط إلى مجلد. يمكن للهاتف فتح الملفات فقط. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
   "mobile.chat.message.reply": "رد",
   "mobile.chat.message.branch": "التفرّع من هنا",
   "mobile.chat.message.branchFailed": "تعذّر تفريع المحادثة.",
@@ -609,6 +611,7 @@ export const messages = {
   "mobile.chat.outbox.saveFailed": "تعذّر حفظ الرسائل المنتظرة على هذا الهاتف. أبقِ التطبيق مفتوحًا حتى يتم إرسالها.",
   "mobile.chat.failure.title": "لم تتم الإجابة",
   "mobile.chat.failure.fallback": "توقف الوكيل قبل أن يتمكن من الإجابة. أرسل الرسالة مرة أخرى لإعادة المحاولة.",
+  "mobile.chat.failure.verifyAccount": "التحقق من الحساب",
   "mobile.chat.reply.to": "رد على: {text}",
   "mobile.chat.reply.attachment": "مرفق",
   "mobile.chat.reply.unavailable": "الرسالة غير متاحة",

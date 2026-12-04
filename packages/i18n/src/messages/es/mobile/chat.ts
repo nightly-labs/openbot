@@ -337,6 +337,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Mostrar la pestaña del navegador {name}",
   "mobile.chat.markdown.openFile": "Abrir el archivo {name}",
   "mobile.chat.markdown.openFileFailed": "No se pudo abrir el archivo",
+  "mobile.chat.markdown.folderLink":
+    "Este enlace apunta a una carpeta. El teléfono solo puede abrir archivos. Pide al agente un enlace a un archivo de la carpeta.",
   "mobile.chat.message.reply": "Responder",
   "mobile.chat.message.branch": "Ramificar desde aquí",
   "mobile.chat.message.branchFailed": "No se pudo ramificar el chat.",
@@ -505,6 +507,7 @@ export const messages = {
   "mobile.chat.failure.title": "Sin respuesta",
   "mobile.chat.failure.fallback":
     "El agente se detuvo antes de poder responder. Vuelve a enviar el mensaje para intentarlo de nuevo.",
+  "mobile.chat.failure.verifyAccount": "Verificar cuenta",
   "mobile.chat.reply.to": "Respuesta a: {text}",
   "mobile.chat.reply.attachment": "Archivo adjunto",
   "mobile.chat.reply.unavailable": "Mensaje no disponible",

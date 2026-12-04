@@ -5,12 +5,14 @@ import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 export function HostSettingSection({
+  title,
   footer,
   failure,
   query,
   loadFailed,
   children,
 }: PropsWithChildren<{
+  title?: string;
   footer?: string;
   failure: SaveFailure | null;
   query: { isError: boolean; error: unknown; isFetching: boolean; refetch: () => Promise<unknown> };
@@ -18,7 +20,7 @@ export function HostSettingSection({
 }>) {
   const { errorMessage } = useText();
   return (
-    <SettingsSection footer={footer} failure={failure}>
+    <SettingsSection title={title} footer={footer} failure={failure}>
       {children}
       {query.isError ? (
         <SettingsRow disclosure={false}>

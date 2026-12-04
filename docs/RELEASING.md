@@ -180,7 +180,10 @@ certificate builds download reputation.
 
 `native-runtime.lock.json` pins the upstream source for Sunshine `v2026.516.143833` and Moonlight Web
 `v2.10.0` by full commit and source archive SHA-256. Each entry also records the reviewable OpenBot
-patch applied to that source. Build on the target platform:
+patch applied to that source. Moonlight Web also lists `vendoredSources`: the build downloads the
+pinned webrtc-rs source next to the Moonlight Web source, checks its SHA-256, applies its OpenBot
+patch, and Cargo uses it in place of the git dependency. The runtime sources include it as a separate
+archive. Build on the target platform:
 
 ```bash
 bun run build:remote-desktop-runtime

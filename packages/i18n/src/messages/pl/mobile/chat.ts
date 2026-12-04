@@ -403,6 +403,8 @@ export const messages = {
   "mobile.chat.markdown.openBrowserTab": "Pokaż kartę przeglądarki {name}",
   "mobile.chat.markdown.openFile": "Otwórz plik {name}",
   "mobile.chat.markdown.openFileFailed": "Nie udało się otworzyć pliku",
+  "mobile.chat.markdown.folderLink":
+    "Ten link prowadzi do folderu. Telefon może otwierać tylko pliki. Poproś agenta o link do pliku w tym folderze.",
   "mobile.chat.message.reply": "Odpowiedz",
   "mobile.chat.message.branch": "Odgałęź stąd",
   "mobile.chat.message.branchFailed": "Nie udało się utworzyć odgałęzienia czatu.",
@@ -588,6 +590,7 @@ export const messages = {
   "mobile.chat.failure.title": "Brak odpowiedzi",
   "mobile.chat.failure.fallback":
     "Agent zatrzymał się, zanim odpowiedział. Wyślij wiadomość ponownie, aby spróbować jeszcze raz.",
+  "mobile.chat.failure.verifyAccount": "Zweryfikuj konto",
   "mobile.chat.reply.to": "Odpowiedź na: {text}",
   "mobile.chat.reply.attachment": "Załącznik",
   "mobile.chat.reply.unavailable": "Wiadomość niedostępna",

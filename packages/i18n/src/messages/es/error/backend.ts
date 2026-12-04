@@ -416,6 +416,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "La carpeta no existe o ya se eliminó.",
   "error.backend.libraryFolderOtherAgent": "Un archivo solo puede ir a una carpeta de su agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta carpeta no se puede mover ahí.",
+  "error.backend.dashboardCardLimit": "El Panel solo puede tener {limit} tarjetas.",
+  "error.backend.dashboardCardGone": "La tarjeta no existe o ya se quitó.",
+  "error.backend.dashboardCardSize": "La tarjeta no puede tener este tamaño.",
+  "error.backend.dashboardChart": "El gráfico de la tarjeta no es válido.",
+  "error.backend.dashboardContent": "El título o el contenido de la tarjeta está vacío o es demasiado largo.",
+  "error.backend.dashboardRefresh":
+    "La actualización automática necesita un comando y un intervalo de 10 segundos a 1 día.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",
@@ -425,6 +432,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "El punto de lectura ya no está disponible.",
   "error.backend.sharedFileOutside": "El archivo compartido debe estar dentro del directorio compartido.",
   "error.backend.sharedPathIsFolder": "La ruta compartida es una carpeta, no un archivo.",
+  "error.backend.pathIsFolder":
+    "Este enlace apunta a una carpeta, no a un archivo. Pide al agente un enlace a un archivo de la carpeta.",
   "error.backend.sharedPathNotFile": "La ruta compartida no es un archivo.",
   "error.backend.workspaceFileOutside":
     "El archivo del espacio de trabajo debe estar dentro del espacio de trabajo del agente.",

@@ -96,6 +96,7 @@ export type AgentEvent =
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
   | { type: "library-folders-changed" }
+  | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
   | { type: "usage-credits-changed" }
   | { type: "openbot-credits-changed" }
@@ -133,6 +134,7 @@ export type AgentEvent =
   | { type: "queue-changed"; snapshot: QueueSnapshot }
   | { type: "waits-changed"; snapshot: AgentWaitsSnapshot }
   | { type: "agent-tasks-changed"; snapshot: AgentTasksSnapshot }
+  | { type: "agent-thread-reads-changed"; agentId: string }
   | { type: "agent-task-conversation"; taskId: string; snapshot: ConversationSnapshot }
   | {
       type: "agent-task-conversation-delta";
@@ -251,6 +253,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isWorkflowSpotEvent(value);
     case "email-sync-changed":
       return isEmailSyncStatusList(value.accounts);
+    case "dashboard-changed":
+      return isNumber(value.cards) && Number.isSafeInteger(value.cards) && value.cards >= 0;
     case "crm-changed":
     case "email-changed":
     case "email-templates-changed":
@@ -328,6 +332,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentWaitsSnapshot(value.snapshot);
     case "agent-tasks-changed":
       return isAgentTasksSnapshot(value.snapshot);
+    case "agent-thread-reads-changed":
+      return isIdentifier(value.agentId);
     case "agent-task-conversation":
       return isIdentifier(value.taskId) && isConversationSnapshot(value.snapshot);
     case "agent-task-conversation-delta":

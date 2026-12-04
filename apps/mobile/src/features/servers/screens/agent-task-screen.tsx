@@ -464,7 +464,7 @@ function AgentTaskChat({
   const dictation = useComposerDictation({
     enabled: isFocused && canSend,
     focused: isFocused,
-    draft,
+    readDraft: () => draft,
     onDraft: setDraft,
   });
   const dictating = dictation.active;

@@ -232,10 +232,10 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     words: "computer use ready not ready permissions screen recording accessibility grant macos privacy driver",
   },
   "updates.track": {
-    title: "Update track",
+    title: "Early access",
     place: `${APP} > Updates`,
-    about: "Stable or beta releases of OpenBot.",
-    words: "beta nightly channel version",
+    about: "Get each OpenBot release while it rolls out, before most computers get it. It may be unstable.",
+    words: "early access staged rollout beta preview channel version unstable",
   },
   "updates.auto-install": {
     title: "Install updates automatically",

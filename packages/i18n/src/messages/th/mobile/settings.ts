@@ -70,6 +70,7 @@ export const messages = {
   "mobile.settings.credits.title": "เครดิต",
   "mobile.settings.credits.loading": "กำลังโหลดเครดิต…",
   "mobile.settings.credits.loadFailed": "โหลดเครดิตไม่สำเร็จ",
+  "mobile.settings.credits.useLoadFailed": "โหลดการตั้งค่าเครดิตของเซิร์ฟเวอร์นี้ไม่สำเร็จ",
   "mobile.settings.credits.unavailable": "เครดิตไม่มีให้ใช้บนเซิร์ฟเวอร์บัญชีนี้",
   "mobile.settings.credits.you": "คุณ",
   "mobile.settings.credits.yours": "เครดิตของคุณ",

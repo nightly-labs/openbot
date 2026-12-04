@@ -19,14 +19,14 @@ Every event has these low-cardinality properties:
 - `surface`: `desktop`, `desktop_host`, `landing`, `web`, `mobile`, `extension`, `account_api`, or `signal`;
 - `environment`: currently `production` only;
 - `event_schema_version`: the integer schema generation of that surface: currently `15` on `desktop`,
-  `23` on `desktop_host`, `10` on `landing`, `26` on `account_api`, `6` on `mobile`, `3` on `web`, `1` on `extension`, and `2` on
+  `23` on `desktop_host`, `10` on `landing`, `26` on `account_api`, `7` on `mobile`, `3` on `web`, `1` on `extension`, and `2` on
   `signal`;
 - `app_version` and `platform` on desktop surfaces, and on `extension` (`platform: chrome`);
 - `acquisition_source` on landing surfaces: `direct`, `search`, `social`, `github`, or `other`;
 - `source_platform` on landing surfaces: an allowlisted platform name, or `unknown`.
 
 Each surface counts its own generations, so a report filters by `surface` and that surface's current
-generation. Desktop generation 15 and web generation 3 add `server_opened`. Mobile generation 6 adds `server_opened`, and `ticket_ms`, `bridge_ms`, `compatibility_ms` and `launch_ms` on `mobile_connection_action`. Host generation 23 adds `main_db_commit_ms_p95`, `main_db_commit_ms_max`, `main_db_commit_count` and `main_db_slow_commit_count` on `system_resources`. Host generation 22 adds `system_credit_media`. Desktop generation 14 adds `credits_card_action`. Signal generation 3 adds `network_in_bytes` and `network_out_bytes` on `signal_capacity`. Host generation 21 adds `signal_home` on `system_remote_connect`. Host generation 20 adds `window_gone_count` on `system_resources`. Host generation 19 adds `system_main_loop_profile`. Host generation 18 adds the app window heap figures (`window_js_heap_mb_p95`,
+generation. Mobile generation 7 adds `mobile_app_started`. Desktop generation 15 and web generation 3 add `server_opened`. Mobile generation 6 adds `server_opened`, and `ticket_ms`, `bridge_ms`, `compatibility_ms` and `launch_ms` on `mobile_connection_action`. Host generation 23 adds `main_db_commit_ms_p95`, `main_db_commit_ms_max`, `main_db_commit_count` and `main_db_slow_commit_count` on `system_resources`. Host generation 22 adds `system_credit_media`. Desktop generation 14 adds `credits_card_action`. Signal generation 3 adds `network_in_bytes` and `network_out_bytes` on `signal_capacity`. Host generation 21 adds `signal_home` on `system_remote_connect`. Host generation 20 adds `window_gone_count` on `system_resources`. Host generation 19 adds `system_main_loop_profile`. Host generation 18 adds the app window heap figures (`window_js_heap_mb_p95`,
 `window_js_heap_total_mb_p95`, `window_dom_heap_mb_p95`, `window_array_buffer_mb_p95`,
 `window_dom_node_count_p95`) and `<group>_private_mb_p95` on `system_resources`. Host generation 17 adds the `service_<step>_ms` step times on `system_startup`. Host generation 16 adds `system_webhook_delivery`, `run_source` and the `webhook`
 `trigger_type` on `system_routine_run`, and `enabled_webhook_routine_count` and `webhook_route_count`

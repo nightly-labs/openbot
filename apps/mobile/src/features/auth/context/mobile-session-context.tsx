@@ -34,6 +34,7 @@ import {
 } from "@/features/auth/api/mobile-auth";
 import { startMobileAccountLive } from "@/features/auth/model/mobile-account-live";
 import { dismissSessionNotice, showSessionNotice } from "@/features/auth/model/session-notice";
+import { deleteChatMedia } from "@/features/chat/model/chat-media-folder";
 import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
@@ -80,6 +81,7 @@ function deletePhoneCopy() {
   clearPushNotificationInbox();
   deleteAgentBackdrops();
   deleteAgentAvatars();
+  deleteChatMedia();
   deleteLocationAlwaysAllowed();
   deleteSignalHomes();
   clearStateLayer();

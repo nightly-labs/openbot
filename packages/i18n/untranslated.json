@@ -4561,6 +4561,21 @@
     "tr",
     "zh"
   ],
+  "mobile.server.remoteDesktop.networkBlocked": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
   "mobile.server.remoteDesktop.streamNotReady": [
     "ar",
     "de",
