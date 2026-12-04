@@ -680,7 +680,6 @@ const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
   toolCallRunsHiddenMcpTools: true,
   modelsLoadWithSession: true,
   listedModelRefused: antigravityModelRefused,
-  noModelsAfterRetry: () => sourceText("error.provider.acpNoModels"),
 };
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
