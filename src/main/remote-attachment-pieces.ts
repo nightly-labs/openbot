@@ -1,3 +1,4 @@
+import { playableMediaKind } from "@openbot/contracts/attachment-files";
 import type { AttachmentByteRange } from "@openbot/contracts/team-protocol/attachment-ranges-v1";
 import { Deferred, Effect } from "effect";
 import type { RemoteAttachment } from "./remote-attachment-cache";
@@ -118,10 +119,6 @@ function joinBytes(first: Uint8Array, second: Uint8Array): Uint8Array {
   return joined;
 }
 
-function isTimedMedia(mimeType: string): boolean {
-  return mimeType.startsWith("video/") || mimeType.startsWith("audio/");
-}
-
 export class RemoteAttachmentPieces {
   readonly #entries = new Map<string, StoredPiece>();
   readonly #pending = new Map<string, PendingPiece>();
@@ -192,7 +189,7 @@ export class RemoteAttachmentPieces {
       if (this.#durations.has(key)) return;
       const generation = this.#generation(serverId);
       const first = yield* piece(0);
-      const moovAt = isTimedMedia(first.mimeType) ? mp4MoovOffset(first.bytes, size) : null;
+      const moovAt = playableMediaKind(first.mimeType) !== null ? mp4MoovOffset(first.bytes, size) : null;
       let seconds: number | null = null;
       if (moovAt !== null) {
         const index = Math.floor(moovAt / REMOTE_ATTACHMENT_PIECE_BYTES);
