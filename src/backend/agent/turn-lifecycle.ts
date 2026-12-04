@@ -2238,7 +2238,7 @@ export class TurnLifecycle {
             this.#openBotStops.set(errorTurnId, causeCode === "turn_limit" ? "toolLoop" : "stalled");
           if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
           if (
-            isCodexContextOverflow(source.provider, message, error?.codexErrorInfo) &&
+            isCodexContextOverflow(source.provider, message, getString(error, "codexErrorInfo")) &&
             !(threadId && this.#compaction.isCompactionTurn(threadId, errorTurnId))
           ) {
             this.#contextFullTurns.add(errorTurnId);
