@@ -418,6 +418,7 @@ type ReleasedAcpThread = Pick<
   | "instructionsSent"
   | "contextUsed"
   | "promptsSinceInstructions"
+  | "throwaway"
 >;
 
 export interface AcpHistoryPersistence {
@@ -629,6 +630,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       instructionsSent,
       contextUsed,
       promptsSinceInstructions,
+      throwaway,
     }) => ({
       cwd,
       developerInstructions,
@@ -639,6 +641,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       instructionsSent,
       contextUsed,
       promptsSinceInstructions,
+      throwaway,
     }),
     dispose: (thread) => this.#closeSession(thread),
     reopen: (threadId, released) =>
@@ -938,6 +941,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           this.#initialized = null;
           for (const replay of this.#historyReplays.values()) this.#abortHistoryReplay(replay);
           this.#historyReplays.clear();
+          for (const [id, released] of this.#threads.releasedThreads()) this.#keepPrompts(id, released);
           const threads = this.#threads.clear();
           for (const thread of threads) this.#noteIdleStop(thread);
           for (const thread of threads) this.#keepStoppedPrompts(thread);
@@ -1158,14 +1162,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #keepStoppedPrompts(thread: AcpThread): void {
-    if (!this.#flavor.reopenKeepsPrompts || thread.throwaway || thread.activeTurn || thread.promptUnconfirmed) return;
-    if (thread.instructionsSent === null) return;
-    const key = this.#stoppedPromptsKey(thread.id);
+    if (thread.activeTurn || thread.promptUnconfirmed) return;
+    this.#keepPrompts(thread.id, thread);
+  }
+
+  #keepPrompts(sessionId: string, state: StoppedSessionPrompts & Pick<AcpThread, "throwaway">): void {
+    if (!this.#flavor.reopenKeepsPrompts || state.throwaway || state.instructionsSent === null) return;
+    const key = this.#stoppedPromptsKey(sessionId);
     stoppedSessionPrompts.delete(key);
     stoppedSessionPrompts.set(key, {
-      instructionsSent: thread.instructionsSent,
+      instructionsSent: state.instructionsSent,
       contextUsed: null,
-      promptsSinceInstructions: thread.promptsSinceInstructions,
+      promptsSinceInstructions: state.promptsSinceInstructions,
     });
     for (const oldest of stoppedSessionPrompts.keys()) {
       if (stoppedSessionPrompts.size <= STOPPED_SESSION_PROMPTS_LIMIT) break;

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
 
@@ -33,6 +33,7 @@ interface Report {
   passed: boolean;
   agents: Partial<Record<Mode, { steps: Step[]; prompts: Prompt[] }>>;
   reopen?: { steps: Step[]; prompts: Prompt[] };
+  release?: { steps: Step[]; prompts: Prompt[] };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-instructions-e2e-"));
@@ -273,6 +274,54 @@ try {
       "reopen: a Hermes session that a new process loads keeps its instructions, unless the last prompt failed.",
     );
     assert.equal(new Set(prompts.map((prompt) => prompt.sessionId)).size, 1, "reopen: the chat keeps its session.");
+  }
+
+  {
+    const model = "grok-build";
+    const steps: Step[] = [];
+    const grokExecutable = join(root, "grok-bin", "grok");
+    const grokLog = join(root, "grok.jsonl");
+    await installFakeAgent(grokExecutable, "instructions", {
+      FAKE_MODE: "context",
+      FAKE_CLOSE: "1",
+      FAKE_MODEL: model,
+      FAKE_LOG: grokLog,
+    });
+    const openGrok = () => {
+      const client = requireProviderDriver("grok").createClient(
+        { executable: grokExecutable, version: "1.0.77", source: "managed" },
+        20_000,
+        NO_PROVIDER_CREDENTIALS,
+      );
+      clients.push(client);
+      client.start();
+      return client;
+    };
+    let client = openGrok();
+    const thread = await startThread(client, threadParams(model, INSTRUCTIONS));
+    const turn = async (text: string, instructions: boolean) => {
+      const result = await runTurn(client, thread, { model, text });
+      steps.push({ text, instructions, status: result.status });
+    };
+    await turn("one", true);
+    await turn("two", false);
+    assert.ok(client.releaseIdleThreads, "release: the Grok client releases idle sessions.");
+    await runCauseEffect(client.releaseIdleThreads());
+    await runCauseEffect(client.stop());
+    client = openGrok();
+    await runCauseEffect(
+      client.request("thread/resume", { threadId: thread, ...threadParams(model, INSTRUCTIONS) }, (v) => v),
+    );
+    await turn("three", false);
+    await runCauseEffect(client.stop());
+
+    const prompts = await readJsonl<Prompt>(grokLog);
+    report.release = { steps, prompts };
+    assert.deepEqual(
+      prompts.map((prompt) => `${prompt.text}: ${prompt.instructions}`),
+      steps.map((step) => `${step.text}: ${step.instructions}`),
+      "release: a Grok session that was released before its process stopped keeps its instructions.",
+    );
   }
 
   report.passed = true;
