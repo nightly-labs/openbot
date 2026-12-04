@@ -62,12 +62,18 @@ Macs.
 - **Overflow to GitHub.** The repository is public, so `ubuntu-latest` costs nothing, and the
   organization can run 20 such jobs at the same time. `detect` counts the self-hosted jobs that
   wait and the GitHub-hosted jobs (every job without an `openbot-ci`, `openbot-ci-big` or `self-hosted` label, such as release builds on macOS or Windows) that run or wait in the other runs of all workflows (step "Choose the runner of the
-  overflow lanes", output `overflow_runner`). When 8 or more self-hosted jobs wait and the 8 jobs of
+  overflow lanes", output `overflow_runner`). When 4 or more self-hosted jobs wait and the 8 jobs of
   the overflow lanes still fit under 18 GitHub-hosted jobs, the overflow lanes of this run use
   `ubuntu-latest`: Signal E2E and Team API and reverse actions E2E (3 shards each, the largest small
   lanes), and Tests (desktop) and Storybook build (big slots, which wait the longest). They keep
   their shards. The step summary gives the counts. When the step fails, the lanes stay on
   `ci_runner`. Change `BACKLOG_MIN`, `GITHUB_MAX` or `OVERFLOW_JOBS` in the step to tune it.
+  These lanes take the same time on GitHub as on the self-hosted slots, or less (6 hours on
+  2026-12-04, p50: Signal E2E 4.2 and 4.2 minutes, Team API and reverse actions E2E 3.9 and 4.4,
+  Tests (desktop) 2.4 and 2.4, Storybook build 1.2 and 1.4). `BACKLOG_MIN` went from 8 to 4 that
+  day: at 42 runs an hour all hosts were 79 to 87 % busy, small jobs waited 3.0 minutes and big jobs
+  4.8 minutes (p90), and GitHub ran about 5 jobs at a time. `GITHUB_MAX` stays at 18, so `detect`
+  and the other GitHub-hosted jobs of each run still start at once.
 - **Pre-boot (`PREBOOT=1`).** A host with this config value runs `preboot-slot.sh` for each slot (`slot.sh`
   starts it). It keeps two VMs, in two lanes (ports `ocitap<n>` and `ocitap<n + 128>`, addresses
   `.<10 + n>` and `.<138 + n>`). While one VM runs a job, the other boots, starts its network, writes

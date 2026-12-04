@@ -115,7 +115,7 @@ const PLACEHOLDER_OUT = FadeOut.duration(PLACEHOLDER_DURATION)
   .easing(SHAPE_EASING_FN)
   .reduceMotion(ReduceMotion.System);
 
-interface ChatComposerProps {
+export interface ChatComposerProps {
   sendLabel?: string;
   action: ViewStyle["backgroundColor"];
   actionForeground: ViewStyle["backgroundColor"];
