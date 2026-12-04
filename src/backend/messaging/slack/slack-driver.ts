@@ -451,6 +451,33 @@ class SlackAdapter implements MessagingAdapter {
     return { places: places.slice(0, PLACES_LIMIT) };
   });
 
+  readonly place = Effect.fnUntraced(function* (
+    this: SlackAdapter,
+    placeId: string,
+  ): Effect.fn.Return<MessagingPlace | null, MessagingAdapterError> {
+    const response = yield* this.#api
+      .call("conversations.info", { channel: placeId })
+      .pipe(
+        Effect.catch((failure) =>
+          failure.cause instanceof SlackApiError && failure.cause.code === "channel_not_found"
+            ? Effect.succeed(null)
+            : Effect.fail(failure),
+        ),
+      );
+    const channel = response?.channel;
+    if (
+      !isDynamicRecord(channel) ||
+      !isString(channel.id) ||
+      !isString(channel.name) ||
+      channel.is_member !== true ||
+      channel.is_archived === true ||
+      channel.is_im === true ||
+      channel.is_mpim === true
+    )
+      return null;
+    return { id: channel.id, name: `#${channel.name}`, kind: channel.is_private ? "private" : "channel" };
+  });
+
   readonly joinPublicPlaces = Effect.fnUntraced(function* (
     this: SlackAdapter,
   ): Effect.fn.Return<void, MessagingAdapterError> {
