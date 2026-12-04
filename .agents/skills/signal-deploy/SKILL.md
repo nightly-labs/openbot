@@ -128,6 +128,11 @@ Signal closed hosts with 1013 for about 5 minutes.
 - Restart the entry home last: the home whose `/metrics` shows `openbot_remote_signal_entry` with
   the value 1. The entry can move between homes. Restart the other homes in this order: `signal-sg`, `signal-au`,
   `signal-us`, `signal2`, `signal1`.
+- Before each restart, check the memory of the home: `MemAvailable` in `/proc/meminfo`, and the old
+  Nginx workers (`ps -eo pid,lstart,rss,args | grep 'shutting down$'`). On the 6 GB homes, old
+  workers filled the memory and the kernel stopped Signal (2026-12-04). Stop an old worker with
+  `kill -TERM <pid>`, one worker at a time, and only a process that shows
+  `nginx: worker process is shutting down`. See "Production requirements" in `remote/README.md`.
 - Before each restart, read `openbot_remote_peer_connections` and
   `openbot_remote_auth_unavailable_total` from the local `/metrics` route of that home (health port
   9642, or 9643 when `remote-api-green` runs, `Authorization: Bearer $REMOTE_METRICS_TOKEN` read on
