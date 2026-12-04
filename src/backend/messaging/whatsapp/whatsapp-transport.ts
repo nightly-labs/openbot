@@ -192,6 +192,7 @@ export class WhatsAppTransport implements MessagingTransport {
         text: `${pending.message.text}\n${message.text}`,
         mentionedUserIds: [...new Set([...pending.message.mentionedUserIds, ...message.mentionedUserIds])],
         requiresLink: pending.message.requiresLink && message.requiresLink,
+        ...(message.mentioned ? { mentioned: true } : {}),
         platformMessageId: message.platformMessageId,
         target: message.target,
       };
