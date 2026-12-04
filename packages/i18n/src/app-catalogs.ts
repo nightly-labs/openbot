@@ -9,6 +9,7 @@ import { he } from "./messages/he/index";
 import { it } from "./messages/it/index";
 import { ja } from "./messages/ja/index";
 import { ko } from "./messages/ko/index";
+import { ms } from "./messages/ms/index";
 import { nl } from "./messages/nl/index";
 import { pl } from "./messages/pl/index";
 import { pt } from "./messages/pt/index";
@@ -18,7 +19,7 @@ import { tr } from "./messages/tr/index";
 import { zh } from "./messages/zh/index";
 import { zhHant } from "./messages/zh-Hant/index";
 
-const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, th, tr, zh, "zh-Hant": zhHant } as const;
+const catalogs = { en, ar, de, es, fr, he, it, ja, ko, ms, nl, pl, pt, ru, th, tr, zh, "zh-Hant": zhHant } as const;
 
 export function appTranslation(locale: TranslatedLocale): PartialTranslation<AppMessages> | undefined {
   return catalogs[locale];

@@ -9,6 +9,7 @@ import { messages as he } from "./messages/he/format";
 import { messages as it } from "./messages/it/format";
 import { messages as ja } from "./messages/ja/format";
 import { messages as ko } from "./messages/ko/format";
+import { messages as ms } from "./messages/ms/format";
 import { messages as nl } from "./messages/nl/format";
 import { messages as pl } from "./messages/pl/format";
 import { messages as pt } from "./messages/pt/format";
@@ -18,7 +19,7 @@ import { messages as tr } from "./messages/tr/format";
 import { messages as zh } from "./messages/zh/format";
 import { messages as zhHant } from "./messages/zh-Hant/format";
 
-const catalogs = { en, ar, de, es, fr, he, it, ja, ko, nl, pl, pt, ru, th, tr, zh, "zh-Hant": zhHant } as const;
+const catalogs = { en, ar, de, es, fr, he, it, ja, ko, ms, nl, pl, pt, ru, th, tr, zh, "zh-Hant": zhHant } as const;
 
 export function formatTranslation(locale: TranslatedLocale): PartialTranslation<typeof en> | undefined {
   return catalogs[locale];

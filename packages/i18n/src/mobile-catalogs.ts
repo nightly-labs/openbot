@@ -9,6 +9,7 @@ import { heMobile } from "./messages/he/mobile";
 import { itMobile } from "./messages/it/mobile";
 import { jaMobile } from "./messages/ja/mobile";
 import { koMobile } from "./messages/ko/mobile";
+import { msMobile } from "./messages/ms/mobile";
 import { nlMobile } from "./messages/nl/mobile";
 import { plMobile } from "./messages/pl/mobile";
 import { ptMobile } from "./messages/pt/mobile";
@@ -28,6 +29,7 @@ const catalogs = {
   it: itMobile,
   ja: jaMobile,
   ko: koMobile,
+  ms: msMobile,
   nl: nlMobile,
   pl: plMobile,
   pt: ptMobile,

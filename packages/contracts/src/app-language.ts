@@ -9,6 +9,7 @@ export const APP_LANGUAGES = [
   "it",
   "ja",
   "ko",
+  "ms",
   "nl",
   "pl",
   "pt",
