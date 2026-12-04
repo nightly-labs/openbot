@@ -11,7 +11,15 @@ import MessagesSquare from "lucide-react-native/icons/messages-square";
 import PanelLeft from "lucide-react-native/icons/panel-left";
 import WifiOff from "lucide-react-native/icons/wifi-off";
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type FlatList, Pressable, StyleSheet, View, type ViewInstance, type ViewStyle } from "react-native";
+import {
+  type FlatList,
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  View,
+  type ViewInstance,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -58,6 +66,7 @@ import {
 } from "@/features/agents/components/home-backdrop-card";
 import { PinnedAgentsGrid } from "@/features/agents/components/pinned-agents-grid";
 import { SidebarSectionHeader } from "@/features/agents/components/sidebar-section-header";
+import { type ListDrag, useListOrderHold } from "@/features/agents/components/use-list-order-hold";
 import {
   type ChatListRow as ChatListRowOf,
   channelAgentLookup,
@@ -531,15 +540,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [chatOrder, listedUnreadAgentIds, openChannels],
   );
   const [dragging, setDragging] = useState(false);
-  const heldItems = useRef<MobileSidebarItem[] | null>(null);
-  const items = useMemo(() => {
-    if (dragging && chatOrder !== "manual" && heldItems.current) return heldItems.current;
+  const sortedItems = useMemo(() => {
     const layout = sidebar?.layout ?? null;
     const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
     const grouped = chatOrder === "unread-group";
-    const next = [
+    return [
       ...mobileWaitingItems(
         layout,
         unpinnedAgents.filter((agent) => waitingAgentIds.has(agent.id)),
@@ -557,8 +564,6 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         aside: grouped ? unread : null,
       }),
     ];
-    heldItems.current = next;
-    return next;
   }, [
     sidebar?.layout,
     unpinnedAgents,
@@ -568,9 +573,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     pinnedChannelIds,
     chatOrder,
     unreadChatIds,
-    dragging,
     t,
   ]);
+  const listDrag: ListDrag = dragging ? (chatOrder === "manual" ? "live" : "frozen") : null;
+  const { hold: orderHold, items } = useListOrderHold(sortedItems, listDrag);
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
   const focused = useIsFocused();
@@ -662,11 +668,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   }, [items, collapsedSectionIds, listedUnreadAgentIds, unreadCounts]);
   const [rowActivation] = useState(createChatRowActivation);
   useEffect(() => {
-    if (listServerId) rowActivation.reset();
-  }, [rowActivation, listServerId]);
+    if (!listServerId) return;
+    rowActivation.reset();
+    orderHold.cancel();
+  }, [rowActivation, orderHold, listServerId]);
   useEffect(() => {
     rowActivation.setKeys(rows.map(listRowKey));
   }, [rowActivation, rows]);
+  const startListTouch = useCallback(() => {
+    rowActivation.onTouchStart();
+    orderHold.onTouchStart();
+  }, [rowActivation, orderHold]);
+  const endListTouch = useCallback(
+    (event: GestureResponderEvent) => {
+      rowActivation.onTouchEnd(event);
+      orderHold.onTouchEnd(event);
+    },
+    [rowActivation, orderHold],
+  );
   const keptSectionIds = useRef<readonly string[]>(NO_SECTION_IDS);
   const visibleSectionIds = useMemo(() => {
     keptSectionIds.current = chatListSectionIds(rows, keptSectionIds.current);
@@ -978,9 +997,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                   keyExtractor={listRowKey}
                   renderItem={renderItem}
                   onViewableItemsChanged={rowActivation.showVisible}
-                  onTouchStart={rowActivation.onTouchStart}
-                  onTouchEnd={rowActivation.onTouchEnd}
-                  onTouchCancel={rowActivation.onTouchEnd}
+                  onTouchStart={startListTouch}
+                  onTouchEnd={endListTouch}
+                  onTouchCancel={endListTouch}
+                  onScrollBeginDrag={orderHold.onScrollBeginDrag}
+                  onScrollEndDrag={orderHold.onScrollEndDrag}
+                  onMomentumScrollBegin={orderHold.onMomentumScrollBegin}
+                  onMomentumScrollEnd={orderHold.onMomentumScrollEnd}
                   initialNumToRender={LIST_BATCH}
                   maxToRenderPerBatch={LIST_BATCH}
                   windowSize={dragging ? LIST_DRAG_WINDOW_SIZE : LIST_WINDOW_SIZE}
