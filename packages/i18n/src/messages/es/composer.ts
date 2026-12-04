@@ -94,6 +94,8 @@ export const messages = {
   "composer.reply.cancel": "Cancelar respuesta",
   "composer.attachment.remove": "Quitar {name}",
   "composer.attachment.adding": "Añadiendo {name}",
+  "composer.attachment.missing": "Ya no está disponible. Adjúntalo de nuevo.",
+  "composer.attachment.attachAgain": "Adjuntar {name} de nuevo",
   "composer.placeholder.hostSetup": "Completa la configuración del proveedor en tu host para empezar",
   "composer.placeholder.connectHost": "Conéctate a tu host para empezar",
   "composer.placeholder.hostSleeping": "Este servidor está en reposo. Pulsa una tecla o haz clic para activarlo",

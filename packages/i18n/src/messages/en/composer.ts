@@ -91,6 +91,8 @@ export const messages = defineMessages("composer", {
   "composer.reply.cancel": "Cancel reply",
   "composer.attachment.remove": "Remove {name}",
   "composer.attachment.adding": "Adding {name}",
+  "composer.attachment.missing": "No longer available. Attach it again.",
+  "composer.attachment.attachAgain": "Attach {name} again",
   "composer.placeholder.hostSetup": "Complete provider setup on your host to start",
   "composer.placeholder.connectHost": "Connect to your host to start",
   "composer.placeholder.hostSleeping": "This server is asleep. Press a key or click to wake it",
