@@ -24,6 +24,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "יציאה מ-OpenBot עוצרת את הסוכנים. אפשר להשאיר אותו פועל כדי שיסיימו. כדי להציג שוב את החלון, יש לפתוח את OpenBot.",
   "menu.closeKeepRunning": "להמשיך לפעול",
+  "menu.closeChoiceTitle": "להשאיר את OpenBot פועל אחרי סגירת החלון?",
+  "menu.closeChoiceBody":
+    "כך הסוכנים, השגרות והגישה מרחוק ממשיכים, והסמל של OpenBot במגש המערכת פותח את החלון שוב. אם תצא, הם ייעצרו עד שתפתח את OpenBot שוב. אפשר לשנות זאת אחר כך בהגדרות > התנהגות האפליקציה.",
   "menu.trayOpen": "פתיחת OpenBot",
   "menu.trayQuit": "יציאה מ-OpenBot",
   "menu.trayTooltip": "OpenBot",

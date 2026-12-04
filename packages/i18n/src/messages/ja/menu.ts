@@ -20,6 +20,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "OpenBot を終了すると、エージェントは止まります。終わるまで OpenBot を実行したままにしてください。ウィンドウをもう一度表示するには、OpenBot を開きます。",
   "menu.closeKeepRunning": "実行を続ける",
+  "menu.closeChoiceTitle": "ウィンドウを閉じた後も OpenBot を実行しますか？",
+  "menu.closeChoiceBody":
+    "エージェント、ルーティン、リモートアクセスはそのまま続き、システムトレイの OpenBot アイコンからウィンドウをもう一度開けます。終了すると、OpenBot をもう一度開くまで止まります。この設定は後で 設定 > アプリの動作 で変更できます。",
   "menu.trayOpen": "OpenBot を開く",
   "menu.trayQuit": "OpenBot を終了",
   "menu.trayTooltip": "OpenBot",

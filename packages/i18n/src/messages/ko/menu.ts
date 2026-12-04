@@ -20,6 +20,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "OpenBot을 종료하면 에이전트가 멈춰요. 작업이 끝나도록 계속 실행해 두세요. 창을 다시 보려면 OpenBot을 여세요.",
   "menu.closeKeepRunning": "계속 실행",
+  "menu.closeChoiceTitle": "창을 닫은 뒤에도 OpenBot을 계속 실행할까요?",
+  "menu.closeChoiceBody":
+    "그러면 에이전트, 루틴, 원격 접속이 계속되고, 시스템 트레이의 OpenBot 아이콘으로 창을 다시 열 수 있습니다. 종료하면 OpenBot을 다시 열 때까지 멈춥니다. 나중에 설정 > 앱 동작에서 바꿀 수 있습니다.",
   "menu.trayOpen": "OpenBot 열기",
   "menu.trayQuit": "OpenBot 종료",
   "menu.trayTooltip": "OpenBot",

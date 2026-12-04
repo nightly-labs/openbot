@@ -21,6 +21,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "退出 OpenBot 後，智慧體會停止。請讓它繼續執行，以便它們完成工作。要再次顯示視窗，請開啟 OpenBot。",
   "menu.closeKeepRunning": "繼續執行",
+  "menu.closeChoiceTitle": "關閉視窗後讓 OpenBot 繼續執行嗎？",
+  "menu.closeChoiceBody":
+    "這樣智慧體、自動化任務和遠端訪問會繼續執行，系統托盤中的 OpenBot 圖示可以再次開啟視窗。如果退出，它們會停止，直到你再次開啟 OpenBot。之後可以在 設定 > 應用行為 中更改。",
   "menu.trayOpen": "開啟 OpenBot",
   "menu.trayQuit": "退出 OpenBot",
   "menu.trayTooltip": "OpenBot",

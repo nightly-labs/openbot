@@ -23,6 +23,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "Se você sair do OpenBot, os agentes param. Mantenha-o aberto para que terminem. Para mostrar a janela de novo, abra o OpenBot.",
   "menu.closeKeepRunning": "Continuar",
+  "menu.closeChoiceTitle": "Manter o OpenBot em execução depois de fechar a janela?",
+  "menu.closeChoiceBody":
+    "Assim os agentes, as rotinas e o acesso remoto continuam, e o ícone do OpenBot na bandeja do sistema abre a janela de novo. Se você sair, eles param até você abrir o OpenBot de novo. Você pode mudar isso depois em Configurações > Comportamento do app.",
   "menu.trayOpen": "Abrir o OpenBot",
   "menu.trayQuit": "Sair do OpenBot",
   "menu.trayTooltip": "OpenBot",

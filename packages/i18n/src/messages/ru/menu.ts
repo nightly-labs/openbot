@@ -25,6 +25,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "Если выйти из OpenBot, агенты остановятся. Оставьте OpenBot работать, чтобы они закончили. Чтобы снова показать окно, откройте OpenBot.",
   "menu.closeKeepRunning": "Не выходить",
+  "menu.closeChoiceTitle": "Оставить OpenBot работать после закрытия окна?",
+  "menu.closeChoiceBody":
+    "Тогда агенты, автозадачи и удалённый доступ продолжат работу, а значок OpenBot в системном трее снова откроет окно. Если выйти, они остановятся, пока вы снова не откроете OpenBot. Это можно изменить позже в разделе Настройки > Поведение приложения.",
   "menu.trayOpen": "Открыть OpenBot",
   "menu.trayQuit": "Выйти из OpenBot",
   "menu.trayTooltip": "OpenBot",
