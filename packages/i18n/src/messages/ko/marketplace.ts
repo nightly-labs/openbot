@@ -418,6 +418,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "출시 공지 초안을 베타 목록에 보내 줘.",
   "marketplace.plugin.resend.prompt.status": "청구서 이메일이 고객에게 도착했어?",
   "marketplace.plugin.resend.prompt.template": "새 플로우에 맞는 비밀번호 재설정 이메일 초안을 작성해 줘.",
+  "marketplace.plugin.smsportal.tagline": "내 Android 휴대폰으로 보내는 SMS",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app을 사용하면 에이전트가 사용자의 Android 휴대폰과 번호로 SMS를 보내고, 전송 상태를 확인하고, 휴대폰이 받은 답장을 읽을 수 있습니다. 각 사용자는 자신의 SMS Portal|app 계정으로 로그인하거나 해당 계정의 API 키를 입력합니다. 에이전트는 SMS 기록을 읽을 수 있으며, 보낸 SMS는 취소할 수 없고 이동통신사 요금이 부과될 수 있습니다.",
+  "marketplace.plugin.smsportal.app":
+    "로그인 또는 API 키를 사용하는 SMS Portal|app MCP 서버를 통한 전송, 기록, 전송 상태 및 휴대폰.",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "내일 보낼 SMS 알림 초안을 작성하고 보내기 전에 보여 줘.",
+  "marketplace.plugin.smsportal.prompt.replies": "오늘 들어온 SMS 답장을 요약해 줘.",
+  "marketplace.plugin.smsportal.prompt.delivery": "이번 주 내 메시지 중 전달되지 않은 것은 무엇이야?",
+  "marketplace.plugin.smsportal.hint.apiKey": "SMS Portal|app 대시보드에서 API 키를 만들어 여기에 붙여 넣으세요.",
   "marketplace.plugin.omnisend.tagline": "이메일 및 SMS 마케팅",
   "marketplace.plugin.omnisend.description":
     "Omnisend를 사용하면 에이전트가 캠페인과 양식 보고서를 읽고, 연락처와 세그먼트를 찾고, 캠페인, 자동화, 이메일 템플릿, 양식, 상품을 만들고 수정할 수 있습니다. 각 사용자는 자신의 Omnisend 계정에서 받은 API 키로 연결합니다. 에이전트는 키가 허용하는 작업을 할 수 있으며, 여기에는 캠페인 발송과 데이터 삭제가 포함될 수 있습니다.",

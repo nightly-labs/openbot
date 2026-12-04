@@ -337,6 +337,18 @@ const PLUGIN_TEXT = {
       "prompt-template": "marketplace.plugin.resend.prompt.template",
     },
   },
+  smsportal: {
+    tagline: "marketplace.plugin.smsportal.tagline",
+    description: "marketplace.plugin.smsportal.description",
+    apps: {
+      "app-smsportal-mcp": "marketplace.plugin.smsportal.app",
+    },
+    prompts: {
+      "prompt-draft-reminder": "marketplace.plugin.smsportal.prompt.draftReminder",
+      "prompt-replies": "marketplace.plugin.smsportal.prompt.replies",
+      "prompt-delivery": "marketplace.plugin.smsportal.prompt.delivery",
+    },
+  },
   omnisend: {
     tagline: "marketplace.plugin.omnisend.tagline",
     description: "marketplace.plugin.omnisend.description",
@@ -555,6 +567,7 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "In Obsidian, open Settings > Local REST API and copy the API key.": "marketplace.plugin.obsidian.hint.apiKey",
   "Create a key at app.honcho.dev.": "marketplace.plugin.honcho.hint.apiKey",
   "Create a key on the Connect page of Hindsight Cloud.": "marketplace.plugin.hindsight.hint.apiKey",
+  "In the SMS Portal|app dashboard, create an API key and paste it here.": "marketplace.plugin.smsportal.hint.apiKey",
   "In Omnisend, open Store settings > API keys and create a key.": "marketplace.plugin.omnisend.hint.apiKey",
 };
 

@@ -450,6 +450,16 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.resend.prompt.send": "Send the launch announcement draft to the beta list.",
   "marketplace.plugin.resend.prompt.status": "Did the invoice email reach the customer?",
   "marketplace.plugin.resend.prompt.template": "Draft a password-reset email for the new flow.",
+  "marketplace.plugin.smsportal.tagline": "SMS from your own Android phone",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app lets agents send SMS from the user's own Android phone and number, check delivery, and read replies that the phone received. Each user signs in with their own SMS Portal|app account, or enters an API key from it. Agents can read SMS history, and a sent SMS cannot be taken back; the mobile operator may charge for it.",
+  "marketplace.plugin.smsportal.app":
+    "Send, history, delivery status and phone tools, over SMS Portal|app's MCP server with a sign-in or an API key.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Draft an SMS reminder for tomorrow and show it to me before you send it.",
+  "marketplace.plugin.smsportal.prompt.replies": "Summarize the SMS replies that came in today.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Which of my messages from this week were not delivered?",
+  "marketplace.plugin.smsportal.hint.apiKey": "In the SMS Portal|app dashboard, create an API key and paste it here.",
   "marketplace.plugin.omnisend.tagline": "Email and SMS marketing",
   "marketplace.plugin.omnisend.description":
     "Omnisend lets agents read campaign and form reports, find contacts and segments, and create and edit campaigns, automations, email templates, forms and products. Each user connects with an API key from their own Omnisend account. Agents can do what the key allows, which can include sending campaigns and deleting data.",

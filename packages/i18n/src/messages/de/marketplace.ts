@@ -472,6 +472,17 @@ export const messages = {
   "marketplace.plugin.resend.prompt.status": "Hat die Rechnungs-E-Mail den Kunden erreicht?",
   "marketplace.plugin.resend.prompt.template":
     "Entwirf eine E-Mail zum Zurücksetzen des Passworts für den neuen Ablauf.",
+  "marketplace.plugin.smsportal.tagline": "SMS vom eigenen Android-Telefon",
+  "marketplace.plugin.smsportal.description":
+    "Mit SMS Portal|app können Agenten SMS vom eigenen Android-Telefon und der eigenen Nummer des Benutzers senden, die Zustellung prüfen und Antworten lesen, die das Telefon empfangen hat. Jeder Benutzer meldet sich mit dem eigenen SMS Portal|app-Konto an oder gibt einen API-Schlüssel daraus ein. Agenten können den SMS-Verlauf lesen, und eine gesendete SMS kann nicht zurückgenommen werden; der Mobilfunkanbieter kann sie berechnen.",
+  "marketplace.plugin.smsportal.app":
+    "Senden, Verlauf, Zustellstatus und Telefone über den MCP-Server von SMS Portal|app mit Anmeldung oder API-Schlüssel.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Entwirf eine SMS-Erinnerung für morgen und zeige sie mir, bevor du sie sendest.",
+  "marketplace.plugin.smsportal.prompt.replies": "Fasse die SMS-Antworten zusammen, die heute eingegangen sind.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Welche meiner Nachrichten von dieser Woche wurden nicht zugestellt?",
+  "marketplace.plugin.smsportal.hint.apiKey":
+    "Erstelle im SMS Portal|app-Dashboard einen API-Schlüssel und füge ihn hier ein.",
   "marketplace.plugin.omnisend.tagline": "E-Mail- und SMS-Marketing",
   "marketplace.plugin.omnisend.description":
     "Mit Omnisend lesen Agenten Kampagnen- und Formularberichte, finden Kontakte und Segmente und erstellen und bearbeiten Kampagnen, Automatisierungen, E-Mail-Vorlagen, Formulare und Produkte. Jede Person verbindet sich mit einem API-Schlüssel aus ihrem eigenen Omnisend-Konto. Agenten können alles tun, was der Schlüssel erlaubt, auch Kampagnen senden und Daten löschen.",

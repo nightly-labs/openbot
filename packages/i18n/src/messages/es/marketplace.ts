@@ -460,6 +460,16 @@ export const messages = {
   "marketplace.plugin.resend.prompt.status": "¿Llegó al cliente el correo de la factura?",
   "marketplace.plugin.resend.prompt.template":
     "Redacta un correo de restablecimiento de contraseña para el nuevo flujo.",
+  "marketplace.plugin.smsportal.tagline": "SMS desde tu propio teléfono Android",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app permite a los agentes enviar SMS desde el teléfono Android y el número del usuario, comprobar la entrega y leer las respuestas que recibió el teléfono. Cada usuario inicia sesión con su propia cuenta de SMS Portal|app o introduce una clave de API de ella. Los agentes pueden leer el historial de SMS, y un SMS enviado no se puede deshacer; el operador móvil puede cobrarlo.",
+  "marketplace.plugin.smsportal.app":
+    "Envío, historial, estado de entrega y teléfonos, mediante el servidor MCP de SMS Portal|app con inicio de sesión o clave de API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Redacta un recordatorio por SMS para mañana y enséñamelo antes de enviarlo.",
+  "marketplace.plugin.smsportal.prompt.replies": "Resume las respuestas por SMS que llegaron hoy.",
+  "marketplace.plugin.smsportal.prompt.delivery": "¿Cuáles de mis mensajes de esta semana no se entregaron?",
+  "marketplace.plugin.smsportal.hint.apiKey": "En el panel de SMS Portal|app, crea una clave de API y pégala aquí.",
   "marketplace.plugin.omnisend.tagline": "Marketing por email y SMS",
   "marketplace.plugin.omnisend.description":
     "Omnisend permite a los agentes leer informes de campañas y formularios, buscar contactos y segmentos, y crear y editar campañas, automatizaciones, plantillas de email, formularios y productos. Cada usuario se conecta con una clave de API de su propia cuenta de Omnisend. Los agentes pueden hacer lo que la clave permite, lo que puede incluir enviar campañas y eliminar datos.",

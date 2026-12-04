@@ -472,6 +472,16 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "Отправьте черновик анонса запуска списку бета-тестеров.",
   "marketplace.plugin.resend.prompt.status": "Дошло ли письмо со счётом до клиента?",
   "marketplace.plugin.resend.prompt.template": "Составьте письмо для сброса пароля для нового сценария.",
+  "marketplace.plugin.smsportal.tagline": "SMS с вашего телефона Android",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app позволяет агентам отправлять SMS с телефона Android и номера пользователя, проверять доставку и читать ответы, которые получил телефон. Каждый пользователь входит в свою учётную запись SMS Portal|app или вводит ключ API из неё. Агенты могут читать историю SMS, а отправленное SMS нельзя отменить; мобильный оператор может взять за него плату.",
+  "marketplace.plugin.smsportal.app":
+    "Отправка, история, статус доставки и телефоны через MCP-сервер SMS Portal|app через вход или ключ API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Составь SMS-напоминание на завтра и покажи мне его перед отправкой.",
+  "marketplace.plugin.smsportal.prompt.replies": "Кратко изложи ответы по SMS, которые пришли сегодня.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Какие из моих сообщений за эту неделю не были доставлены?",
+  "marketplace.plugin.smsportal.hint.apiKey": "В панели SMS Portal|app создайте ключ API и вставьте его сюда.",
   "marketplace.plugin.omnisend.tagline": "Email- и SMS-маркетинг",
   "marketplace.plugin.omnisend.description":
     "Omnisend позволяет агентам читать отчёты по кампаниям и формам, находить контакты и сегменты, а также создавать и изменять кампании, автоматизации, шаблоны писем, формы и товары. Каждый пользователь подключается с API-ключом из своего аккаунта Omnisend. Агенты могут делать то, что разрешает ключ, в том числе отправлять кампании и удалять данные.",

@@ -416,6 +416,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "ส่งร่างประกาศเปิดตัวไปยังรายชื่อผู้ทดสอบเบต้า",
   "marketplace.plugin.resend.prompt.status": "อีเมลใบแจ้งหนี้ถึงลูกค้าแล้วหรือยัง",
   "marketplace.plugin.resend.prompt.template": "ร่างอีเมลรีเซ็ตรหัสผ่านสำหรับขั้นตอนใหม่",
+  "marketplace.plugin.smsportal.tagline": "ส่ง SMS จากโทรศัพท์ Android ของคุณเอง",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app ช่วยให้เอเจนต์ส่ง SMS จากโทรศัพท์ Android และหมายเลขของผู้ใช้ ตรวจสอบการส่งถึง และอ่านข้อความตอบกลับที่โทรศัพท์ได้รับ ผู้ใช้แต่ละคนลงชื่อเข้าใช้ด้วยบัญชี SMS Portal|app ของตนเองหรือป้อนคีย์ API จากบัญชีนั้น เอเจนต์อ่านประวัติ SMS ได้ และ SMS ที่ส่งแล้วยกเลิกไม่ได้ ผู้ให้บริการมือถืออาจคิดค่าบริการ",
+  "marketplace.plugin.smsportal.app":
+    "การส่ง ประวัติ สถานะการส่งถึง และโทรศัพท์ ผ่านเซิร์ฟเวอร์ MCP ของ SMS Portal|app ด้วยการลงชื่อเข้าใช้หรือคีย์ API",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "ร่าง SMS เตือนความจำสำหรับวันพรุ่งนี้ และแสดงให้ฉันดูก่อนส่ง",
+  "marketplace.plugin.smsportal.prompt.replies": "สรุปข้อความ SMS ตอบกลับที่เข้ามาวันนี้",
+  "marketplace.plugin.smsportal.prompt.delivery": "ข้อความใดของฉันในสัปดาห์นี้ที่ส่งไม่ถึง",
+  "marketplace.plugin.smsportal.hint.apiKey": "ในแดชบอร์ดของ SMS Portal|app ให้สร้างคีย์ API แล้ววางที่นี่",
   "marketplace.plugin.omnisend.tagline": "การตลาดทางอีเมลและ SMS",
   "marketplace.plugin.omnisend.description":
     "Omnisend ช่วยให้เอเจนต์อ่านรายงานแคมเปญและฟอร์ม ค้นหารายชื่อติดต่อและกลุ่มเป้าหมาย และสร้างและแก้ไขแคมเปญ ระบบอัตโนมัติ เทมเพลตอีเมล ฟอร์ม และผลิตภัณฑ์ ผู้ใช้แต่ละคนเชื่อมต่อด้วยคีย์ API จากบัญชี Omnisend ของตัวเอง เอเจนต์ทำได้ทุกอย่างที่คีย์อนุญาต ซึ่งอาจรวมถึงการส่งแคมเปญและการลบข้อมูล",

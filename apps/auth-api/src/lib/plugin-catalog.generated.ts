@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "5fdd5ae69d0ba82607116b6ca559f83e3dc607a832591de558fc716a588227e9",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1327,6 +1327,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8c8aa2a2f96c02ab6e718a0a6fd2c0ae5214c14a214d831727f52f29c4178efc",
+    },
+    {
+      slug: "smsportal",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2aad83e47d42eb97c88812a2366c0d1af3d63e2377abbf17325c782ffb354d62",
     },
     {
       slug: "snaptrade",
@@ -9513,6 +9519,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.smartlead.ai",
     privacyPolicyUrl: "https://www.smartlead.ai/privacy-policy",
     termsUrl: "https://www.smartlead.ai/new-terms-and-conditions",
+    skills: [],
+  },
+  smsportal: {
+    slug: "smsportal",
+    name: "SMS Portal|app",
+    tagline: "SMS from your own Android phone",
+    description:
+      "SMS Portal|app lets agents send SMS from the user's own Android phone and number, check delivery, and read replies that the phone received. Each user signs in with their own SMS Portal|app account, or enters an API key from it. Agents can read SMS history, and a sent SMS cannot be taken back; the mobile operator may charge for it.",
+    category: "automation",
+    creatorName: "SMS Portal|app",
+    iconUrl: "https://smsportal.app/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-draft-reminder", text: "Draft an SMS reminder for tomorrow and show it to me before you send it." },
+      { id: "prompt-replies", text: "Summarize the SMS replies that came in today." },
+      { id: "prompt-delivery", text: "Which of my messages from this week were not delivered?" },
+    ],
+    apps: [
+      {
+        id: "app-smsportal-mcp",
+        name: "SMS Portal|app",
+        description:
+          "Send, history, delivery status and phone tools, over SMS Portal|app's MCP server with a sign-in or an API key.",
+        iconUrl: "https://smsportal.app/apple-touch-icon.png",
+        server: {
+          name: "smsportal",
+          transport: "http",
+          url: "https://smsportal.app/mcp",
+          auth: [
+            { id: "smsportal-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "smsportal-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "In the SMS Portal|app dashboard, create an API key and paste it here.",
+                },
+              ],
+              docsUrl: "https://smsportal.app/en/integrations/mcp",
+              docsLabel: "Create a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://smsportal.app",
+    privacyPolicyUrl: "https://smsportal.app/en/privacy",
+    termsUrl: "https://smsportal.app/en/terms",
     skills: [],
   },
   snaptrade: {

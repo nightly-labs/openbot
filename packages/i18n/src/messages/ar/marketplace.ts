@@ -450,6 +450,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "أرسل مسودة إعلان الإطلاق إلى قائمة الإصدار التجريبي.",
   "marketplace.plugin.resend.prompt.status": "هل وصل بريد الفاتورة إلى العميل؟",
   "marketplace.plugin.resend.prompt.template": "صُغ رسالة بريد لإعادة تعيين كلمة المرور للمسار الجديد.",
+  "marketplace.plugin.smsportal.tagline": "رسائل SMS من هاتف Android الخاص بك",
+  "marketplace.plugin.smsportal.description":
+    "يتيح SMS Portal|app للوكلاء إرسال رسائل SMS من هاتف Android الخاص بالمستخدم ورقمه، والتحقق من التسليم، وقراءة الردود التي استلمها الهاتف. يسجّل كل مستخدم الدخول بحسابه في SMS Portal|app أو يدخل مفتاح API منه. يمكن للوكلاء قراءة سجل رسائل SMS، ولا يمكن التراجع عن رسالة مُرسلة؛ وقد يفرض مشغّل الهاتف رسومًا عليها.",
+  "marketplace.plugin.smsportal.app":
+    "الإرسال والسجل وحالة التسليم والهواتف، عبر خادم MCP الخاص بـ SMS Portal|app بتسجيل الدخول أو مفتاح API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "اكتب مسودة تذكير SMS للغد واعرضها عليّ قبل إرسالها.",
+  "marketplace.plugin.smsportal.prompt.replies": "لخّص ردود SMS التي وصلت اليوم.",
+  "marketplace.plugin.smsportal.prompt.delivery": "أي من رسائلي هذا الأسبوع لم يتم تسليمها؟",
+  "marketplace.plugin.smsportal.hint.apiKey": "في لوحة تحكم SMS Portal|app، أنشئ مفتاح API والصقه هنا.",
   "marketplace.plugin.omnisend.tagline": "التسويق عبر البريد الإلكتروني والرسائل النصية",
   "marketplace.plugin.omnisend.description":
     "يتيح Omnisend للوكلاء قراءة تقارير الحملات والنماذج، والعثور على جهات الاتصال والشرائح، وإنشاء الحملات والأتمتة وقوالب البريد والنماذج والمنتجات وتعديلها. يتصل كل مستخدم بمفتاح API من حسابه الخاص في Omnisend. يمكن للوكلاء فعل ما يسمح به المفتاح، وقد يشمل ذلك إرسال الحملات وحذف البيانات.",

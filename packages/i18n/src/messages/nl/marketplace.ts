@@ -446,6 +446,17 @@ export const messages = {
   "marketplace.plugin.resend.prompt.status": "Is de factuurmail bij de klant aangekomen?",
   "marketplace.plugin.resend.prompt.template":
     "Stel een e-mail op voor het opnieuw instellen van een wachtwoord in de nieuwe flow.",
+  "marketplace.plugin.smsportal.tagline": "Sms vanaf je eigen Android-telefoon",
+  "marketplace.plugin.smsportal.description":
+    "Met SMS Portal|app kunnen agents sms-berichten sturen vanaf de eigen Android-telefoon en het eigen nummer van de gebruiker, de bezorging controleren en antwoorden lezen die de telefoon heeft ontvangen. Elke gebruiker logt in met het eigen SMS Portal|app-account of voert een API-sleutel daarvan in. Agents kunnen de sms-geschiedenis lezen, en een verzonden sms kan niet worden teruggehaald; de mobiele provider kan er kosten voor rekenen.",
+  "marketplace.plugin.smsportal.app":
+    "Verzenden, geschiedenis, bezorgstatus en telefoons, via de MCP-server van SMS Portal|app met een login of API-sleutel.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Stel een sms-herinnering voor morgen op en laat die zien voordat je hem verstuurt.",
+  "marketplace.plugin.smsportal.prompt.replies": "Vat de sms-antwoorden samen die vandaag zijn binnengekomen.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Welke van mijn berichten van deze week zijn niet bezorgd?",
+  "marketplace.plugin.smsportal.hint.apiKey":
+    "Maak in het dashboard van SMS Portal|app een API-sleutel en plak die hier.",
   "marketplace.plugin.omnisend.tagline": "E-mail- en sms-marketing",
   "marketplace.plugin.omnisend.description":
     "Met Omnisend lezen agents rapporten van campagnes en formulieren, vinden ze contacten en segmenten, en maken en bewerken ze campagnes, automatiseringen, e-mailsjablonen, formulieren en producten. Elke gebruiker maakt verbinding met een API-sleutel uit het eigen Omnisend-account. Agents kunnen doen wat de sleutel toestaat, ook campagnes versturen en gegevens verwijderen.",

@@ -7466,6 +7466,57 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "smsportal",
+    name: "SMS Portal|app",
+    tagline: "SMS from your own Android phone",
+    description:
+      "SMS Portal|app lets agents send SMS from the user's own Android phone and number, check delivery, and read replies that the phone received. Each user signs in with their own SMS Portal|app account, or enters an API key from it. Agents can read SMS history, and a sent SMS cannot be taken back; the mobile operator may charge for it.",
+    category: "automation",
+    creatorName: "SMS Portal|app",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-draft-reminder", text: "Draft an SMS reminder for tomorrow and show it to me before you send it." },
+      { id: "prompt-replies", text: "Summarize the SMS replies that came in today." },
+      { id: "prompt-delivery", text: "Which of my messages from this week were not delivered?" },
+    ],
+    websiteUrl: "https://smsportal.app",
+    privacyPolicyUrl: "https://smsportal.app/en/privacy",
+    termsUrl: "https://smsportal.app/en/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-smsportal-mcp",
+        name: "SMS Portal|app",
+        description:
+          "Send, history, delivery status and phone tools, over SMS Portal|app's MCP server with a sign-in or an API key.",
+        server: {
+          name: "smsportal",
+          transport: "http",
+          url: "https://smsportal.app/mcp",
+          auth: [
+            { id: "smsportal-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "smsportal-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "In the SMS Portal|app dashboard, create an API key and paste it here.",
+                },
+              ],
+              docsUrl: "https://smsportal.app/en/integrations/mcp",
+              docsLabel: "Create a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "snaptrade",
     name: "SnapTrade",
     tagline: "Brokerage portfolio data",
