@@ -325,6 +325,8 @@ export const messages = defineMessages("error.backend", {
     "OpenBot could not read the sign-in information of this server. Check the server address and try again.",
   "error.backend.mcpSignInAnswerUnreadable":
     "The sign-in server sent an answer that OpenBot cannot read. If the service gives you an API key or a token, add it to the settings of this server, then test the connection again.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "This server sent sign-in information that OpenBot cannot use. Possibly the server does not know its own address: in the app that runs the server, set its URL, then sign in again. Or, if the service gives you an API key or a token, add it under Headers, then test the connection again.",
   "error.backend.mcpServerExited":
     "The server stopped before it answered. Run the command in a terminal to see its error.",
   "error.backend.mcpServerExitedWithOutput": "The server stopped before it answered. It wrote: {detail}",

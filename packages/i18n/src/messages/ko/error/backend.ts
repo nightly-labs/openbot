@@ -324,6 +324,8 @@ export const messages = {
     "OpenBot이 이 서버의 로그인 정보를 읽을 수 없었어요. 서버 주소를 확인한 후 다시 시도해 주세요.",
   "error.backend.mcpSignInAnswerUnreadable":
     "로그인 서버가 OpenBot이 읽을 수 없는 응답을 보냈어요. 서비스에서 API 키나 토큰을 제공한다면 이 서버의 설정에 추가한 후 다시 연결을 테스트해 주세요.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "이 서버가 OpenBot이 사용할 수 없는 로그인 정보를 보냈어요. 서버가 자신의 주소를 모를 수 있어요. 서버를 실행하는 앱에서 서버의 URL을 설정한 후 다시 로그인해 주세요. 또는 서비스에서 API 키나 토큰을 제공한다면 헤더에 추가한 후 다시 연결을 테스트해 주세요.",
   "error.backend.mcpServerExited": "서버가 응답하기 전에 중지되었어요. 터미널에서 명령을 실행해 오류를 확인하세요.",
   "error.backend.mcpServerExitedWithOutput": "서버가 응답하기 전에 중지되었어요. 출력: {detail}",
   "error.backend.mcpServerDownloadFailed":
