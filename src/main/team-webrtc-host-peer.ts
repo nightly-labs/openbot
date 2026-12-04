@@ -356,7 +356,6 @@ export class TeamWebRtcHostPeer {
     if (!this.#peerId || connection.hostId !== this.#hostId) return;
     if (connection.sessionId === this.#localSessionId && this.#localSessionToken) {
       this.#pendingConnection = connection;
-      this.#releaseHeldAuthentication(this.#peerId);
       return;
     }
     yield* this.#closeLocalSession();
