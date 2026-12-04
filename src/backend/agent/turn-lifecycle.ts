@@ -145,6 +145,7 @@ import {
   type ToolUsageSignal,
   toolActivity,
   toolCallName,
+  toolEvidence,
   toolFailed,
   toolFailureText,
   toolProgressText,
@@ -3193,6 +3194,9 @@ export class TurnLifecycle {
               nextStep: !awaitsEarlierRequest,
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
+              evidence: toolSteps.map((step) =>
+                step.endedAt === null ? null : (toolOutcomes.get(step.id)?.evidence ?? null),
+              ),
             });
       const gap =
         proposed?.kind === "check" && checkedAnswer !== undefined
@@ -4341,6 +4345,7 @@ export class TurnLifecycle {
           : {
               tool: toolCallName(item),
               result: completed ? toolResultText(item, (text) => redactText(this.#hooks.redactMcp(text))) : null,
+              evidence: completed ? toolEvidence(item) : null,
             }),
       });
     } else if (item.type === "agentMessage")
