@@ -251,6 +251,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "O servidor não está conectado. A conversa continua quando ele se conectar de novo.",
   "mobile.chat.liveVoice.speakFailed": "Não foi possível ler a resposta em voz alta.",
   "mobile.chat.liveVoice.voiceNotReady": "Escolha uma voz em Ajustes > Voz.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "A voz de resposta não está pronta",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Para iniciar uma conversa por voz, baixe o modelo de voz em Ajustes > Voz.",
   "mobile.chat.liveVoice.languageUnsupported": "O Supertonic 3 não lê este idioma. Escolha outra voz em Ajustes > Voz.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "A ElevenLabs não aceitou a chave de API.",
   "mobile.chat.liveVoice.elevenLabsPermission":

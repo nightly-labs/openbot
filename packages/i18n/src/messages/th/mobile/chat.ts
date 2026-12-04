@@ -244,6 +244,8 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "เซิร์ฟเวอร์ไม่ได้เชื่อมต่อ การสนทนาจะดำเนินต่อเมื่อเชื่อมต่ออีกครั้ง",
   "mobile.chat.liveVoice.speakFailed": "อ่านคำตอบออกเสียงไม่ได้",
   "mobile.chat.liveVoice.voiceNotReady": "เลือกเสียงตอบกลับใน การตั้งค่า > เสียง",
+  "mobile.chat.liveVoice.voiceMissingTitle": "เสียงตอบกลับยังไม่พร้อม",
+  "mobile.chat.liveVoice.voiceModelMissing": "หากต้องการเริ่มการสนทนาด้วยเสียง ให้ดาวน์โหลดโมเดลเสียงใน การตั้งค่า > เสียง",
   "mobile.chat.liveVoice.languageUnsupported": "Supertonic 3 อ่านภาษานี้ไม่ได้ เลือกเสียงตอบกลับอื่นใน การตั้งค่า > เสียง",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs ไม่ยอมรับคีย์ API",
   "mobile.chat.liveVoice.elevenLabsPermission": "คีย์ ElevenLabs ขาดสิทธิ์บางอย่าง ตรวจสอบใน การตั้งค่า > เสียง",
