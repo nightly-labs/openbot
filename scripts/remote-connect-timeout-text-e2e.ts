@@ -135,7 +135,7 @@ const { TeamWebRtcBridge } = await import("../src/main/team-webrtc-bridge");
 const { TeamWebRtcClientTransport } = await import("../src/main/team-webrtc-client-transport");
 
 class SilentHostBridge extends TeamWebRtcBridge {
-  readonly connects: string[] = [];
+  answeredConnects = 0;
 
   constructor(readonly remoteCandidateReports: readonly number[]) {
     super();
@@ -147,10 +147,10 @@ class SilentHostBridge extends TeamWebRtcBridge {
 
   override readonly connect = (input: { peerId: string }) =>
     Effect.sync(() => {
-      this.connects.push(input.peerId);
       queueMicrotask(() => {
         this.emit("signalReady", input.peerId);
         for (const candidates of this.remoteCandidateReports) this.emit("remoteCandidates", input.peerId, candidates);
+        this.answeredConnects += 1;
       });
     });
 
@@ -268,7 +268,7 @@ const clients: Client[] = [];
 async function timeoutText(name: string, remoteCandidateReports: readonly number[]) {
   const client = await makeClient(name, remoteCandidateReports);
   clients.push(client);
-  await until(() => (client.bridge.connects.length > 0 ? true : null), "the first connect");
+  await until(() => (client.bridge.answeredConnects > 0 ? true : null), "the host answer of the first connect");
   await advance(CONNECT_LIMIT_MS + 1_000);
   return until(() => client.status().issue, "the connect timeout issue");
 }
