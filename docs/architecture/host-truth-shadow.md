@@ -3,8 +3,9 @@
 Step 5.3, item 1: the `HostState` object keeps a copy of the host truth (host credential,
 memberships, open remote sessions). D1 stays the truth in every mode. In the modes `shadow` and
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
-checks; see [Read mode](#read-mode). Production stays on `compare` until 2 days in a row have 0
-`compare.host.*` and `compare.session.*` rows (not before 2026-12-05). The rule "HostState is a
+checks; see [Read mode](#read-mode). Production is on `read` since 2026-12-04, after 2 days with 0
+`compare.host.*` rows (2026-12-03 and 2026-12-04). `compare.session.*` rows did not stop the switch:
+`read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.
 
@@ -14,8 +15,8 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"compare"` in production and `"off"`
-in preview and test. Only the E2E sets `"read"`.
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"read"` in production and `"off"`
+in preview and test.
 
 | Mode | Behavior |
 | --- | --- |
@@ -24,7 +25,7 @@ in preview and test. Only the E2E sets `"read"`.
 | `compare` | `shadow`, plus 1 in `HOST_TRUTH_SAMPLE` calls of `startSession`, `issueSessionTicket`, `issueHostTicket` and `routeHost` compare the D1 answer with the object copy. |
 | `read` | `compare`, plus the object copy answers host credential checks. A revoking write syncs the copy before the response. |
 
-`HOST_TRUTH_SAMPLE` (production `"1"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
+`HOST_TRUTH_SAMPLE` (production `"100"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
 are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000,
 production `"50"`) is read only in `read`.
 
@@ -92,8 +93,8 @@ stay on D1: the session ticket route has no host ID, and the sign-in row is not 
 
 Sampling: 1 in `HOST_TRUTH_SAMPLE` `valid` answers reads the same 5 fields from the D1 primary in the
 background (`read.verified`) and compares them with the copy (place `host-read`). With
-`HOST_TRUTH_SAMPLE` `"1"` each read also reads the primary, so set it higher (for example `"100"`)
-when `read` goes to production.
+`HOST_TRUTH_SAMPLE` `"1"` each read also reads the primary. Production uses `"100"`, which also
+makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
 
