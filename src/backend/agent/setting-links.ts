@@ -156,6 +156,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "How fast replies are read aloud.",
     words: "tts rate faster slower",
   },
+  "voice.talk-key": {
+    title: "Push to talk key",
+    place: `${APP} > Voice`,
+    about:
+      "The keys that the user holds to talk in a voice conversation with Push to talk. The user clicks the key button and presses the new keys.",
+    words: "hold keyboard shortcut hotkey hotkeys keybinding ptt",
+  },
   "voice.codex-live": {
     title: "Codex live voice",
     place: `${APP} > Voice`,
