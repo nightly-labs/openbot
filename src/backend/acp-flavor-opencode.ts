@@ -106,17 +106,11 @@ function isOpenCodeServerLost(error: unknown): boolean {
   );
 }
 
-const KEYLESS_ENDPOINT_REFUSAL_NAMES: ReadonlySet<string> = new Set(["provider.auth", "provider.quota"]);
-const KEYLESS_ENDPOINT_REFUSAL_STATUSES: ReadonlySet<number> = new Set([401, 402, 403]);
-
 function isKeylessEndpointRefusal(error: unknown, endpoint: AcpCustomEndpoint | null): boolean {
   if (!endpoint || endpoint.hasCredentials) return false;
   if (!(error instanceof RequestError) || error.code !== -32603 || !isRecord(error.data)) return false;
   const { errorName, status } = error.data;
-  return (
-    (typeof errorName === "string" && KEYLESS_ENDPOINT_REFUSAL_NAMES.has(errorName)) ||
-    (typeof status === "number" && KEYLESS_ENDPOINT_REFUSAL_STATUSES.has(status))
-  );
+  return errorName === "provider.auth" || (errorName === "provider.quota" && status === 402);
 }
 
 function openCodeAuthRequired(
