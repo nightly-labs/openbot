@@ -173,6 +173,7 @@ function openCodeAuthRequired(
 const NVIDIA_MODEL_NOT_SERVED = /\bFunction '[^']*': Not found for account\b/u;
 const NVIDIA_MODEL_DEGRADED = /\bDEGRADED function cannot be invoked\b/iu;
 const NVIDIA_SAFETY_SCREENING = /\binput rejected by content safety screening\b/iu;
+const WORKERS_AI_MESSAGE_SCHEMA_REFUSAL = /\bBad input: Error: oneOf at '\/' not met\b/u;
 
 function isOpenCodeSafetyRefusal(error: unknown): boolean {
   return (
@@ -219,6 +220,10 @@ function openCodeRequestFailure(
   if (isOpenCodeSafetyRefusal(error)) {
     logger.warn("A model provider's safety rules refused an OpenCode turn.", { detail });
     return sourceText("error.provider.opencodeSafetyBlocked");
+  }
+  if (WORKERS_AI_MESSAGE_SCHEMA_REFUSAL.test(detail)) {
+    logger.warn("A model service refused the message format of an OpenCode turn.", { detail: redact(detail) });
+    return sourceText("error.provider.opencodeMessageFormatRefused");
   }
   if (!(error instanceof RequestError) || error.code !== -32603) return detail;
   const reason = error.message.replace(/^Internal error:\s*/u, "");
@@ -307,6 +312,7 @@ function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
+  if (WORKERS_AI_MESSAGE_SCHEMA_REFUSAL.test(error.message)) return "invalid_request";
   if (!isRecord(error.data)) return null;
   const name = error.data.errorName;
   return typeof name === "string" && Object.hasOwn(OPENCODE_ERROR_CAUSES, name)
