@@ -217,7 +217,7 @@ function isMissingOpenCodeSession(provider: AgentProvider, message: string): boo
 }
 
 function reachedSessionTurnLimit(message: string): boolean {
-  return /\bsession_turn_limit_exceeded\b/.test(message);
+  return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
