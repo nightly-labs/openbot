@@ -238,6 +238,12 @@ Every copy OpenBot starts gets `CUA_DRIVER_RS_TELEMETRY_ENABLED=0` and
 a user chose, and OpenBot pins the version, so a release check could only offer an update OpenBot
 would refuse.
 
+The tap also hides `install_extension` and `parse_visual_regions` from the tool list (#22739). The
+driver offers them in every build, but the perception extension installs only from a catalog that
+Cua signs, and Cua publishes none. OpenBot ships no catalog, so both tools always fail, and an agent
+that saw them used a step on them. When OpenBot ships a signed catalog with the pinned driver, the
+two tools can show again.
+
 ## Remote desktop permission checks and live tests
 
 `RemoteScreenGateway` owns setup checks and live-test session ownership. The optional
