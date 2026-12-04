@@ -7,6 +7,7 @@ import {
   type AppSetupState,
   type ClientAgentModelOption,
   defaultProviderModel,
+  firstChatModel,
   PICKER_PROVIDERS,
 } from "@openbot/contracts/ipc";
 
@@ -50,12 +51,13 @@ export function resolveCreationModel(
     if (provider !== preferred && !runnable(provider)) continue;
     const options = modelOptions.filter((option) => option.provider === provider);
     if (options.length === 0) continue;
-    if (provider === preferred && setup?.preferredModel) {
-      const kept = options.find((option) => option.id === setup.preferredModel);
-      if (kept) return { provider, model: kept.id };
-    }
-    const fallback = options.find((option) => option.id === defaultProviderModel(provider)) ?? options[0];
-    if (fallback) return { provider, model: fallback.id };
+    const kept =
+      provider === preferred && setup?.preferredModel
+        ? options.find((option) => option.id === setup.preferredModel)
+        : undefined;
+    const usual = options.find((option) => option.id === defaultProviderModel(provider));
+    const chosen = firstChatModel([kept, usual, ...options], (option) => option.id);
+    if (chosen) return { provider, model: chosen.id };
   }
   return null;
 }

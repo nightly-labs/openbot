@@ -9,6 +9,7 @@ import {
   type CustomProviderSummary,
   customProviderOfModel,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
+  firstChatModel,
   isCustomProviderHarness,
   isLocalOnlyProvider,
   type ProviderRuntimeStatus,
@@ -280,7 +281,7 @@ export function createSetupProviders(
 
   function firstSavedCustomModel(): AgentModelId | null {
     for (const provider of props.customProviders ?? []) {
-      const [model] = provider.models;
+      const model = firstChatModel(provider.models, (listed) => listed.id);
       if (model) return savedCustomModelId(provider.id, provider.harness, model.id);
     }
     return null;
@@ -288,7 +289,7 @@ export function createSetupProviders(
 
   function selectSavedEndpoint(value: SaveCustomProviderInput): void {
     selectCustomProvider(value.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS);
-    const [firstModel] = value.models;
+    const firstModel = firstChatModel(value.models, (model) => model.id);
     if (firstModel) setCustomModel(savedCustomModelId(value.id, value.harness, firstModel.id));
   }
 

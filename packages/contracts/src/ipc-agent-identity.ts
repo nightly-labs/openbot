@@ -71,6 +71,21 @@ export function isAgentModel(value: unknown): value is AgentModelId {
   );
 }
 
+const NON_CHAT_MODEL_PART =
+  /(?:^|[/_.:-])(?:asr|stt|tts|whisper|speech|transcribe|transcription|embed|embedding|embeddings|rerank|reranker|image|video)(?=$|[/_.:-])/iu;
+
+export function isKnownNonChatModel(modelId: string): boolean {
+  return NON_CHAT_MODEL_PART.test(modelId.slice(modelId.indexOf("/") + 1));
+}
+
+export function firstChatModel<T>(
+  candidates: readonly (T | null | undefined)[],
+  idOf: (model: T) => string,
+): T | undefined {
+  const listed = candidates.filter((model): model is T => model !== null && model !== undefined);
+  return listed.find((model) => !isKnownNonChatModel(idOf(model))) ?? listed[0];
+}
+
 export function defaultProviderModel(provider: AgentProviderId): AgentModelId {
   return agentProviderDescriptor(provider).defaultModel;
 }
