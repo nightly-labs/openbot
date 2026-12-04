@@ -174,7 +174,10 @@ export function configureAttachmentProtocol({
       });
       const size = remoteAttachmentPreviewSize(url);
       const range =
-        size && !asksForPreview(url) && remoteServers.supportsAttachmentRanges(serverId)
+        size &&
+        !asksForPreview(url) &&
+        remoteServers.supportsAttachmentRanges(serverId) &&
+        !remoteServers.hasCachedAttachment(serverId, attachmentId)
           ? byteRange(request.headers.get("Range"), size)
           : null;
       if (range === "unsatisfiable")

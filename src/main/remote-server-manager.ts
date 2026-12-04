@@ -2818,6 +2818,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return this.supportsCapability(serverId, ATTACHMENT_RANGES_CAPABILITY);
   }
 
+  hasCachedAttachment(serverId: string, attachmentId: string): boolean {
+    return this.#attachments.has(serverId, attachmentId);
+  }
+
   attachmentPieceReadAhead(serverId: string): number {
     return this.#attachmentPieces.readAhead(serverId);
   }

@@ -64,7 +64,7 @@ export function pieceResponse(
   let wake = (): void => undefined;
   const pump = () => {
     const limit = Math.min(lastIndex, Math.floor(position / pieceBytes) + bufferPieces);
-    for (; !cancelled && inFlight < readAhead() && next <= limit; next += 1) {
+    for (; !cancelled && !failed && inFlight < readAhead() && next <= limit; next += 1) {
       const index = next;
       inFlight += 1;
       piece(index)
@@ -72,6 +72,7 @@ export function pieceResponse(
           () => loaded.add(index),
           () => {
             failed = true;
+            next = Math.min(next, index);
           },
         )
         .finally(() => {
@@ -103,6 +104,7 @@ export function pieceResponse(
           });
       started = true;
       const bytes = await piece(index);
+      failed = false;
       if (cancelled) return;
       const pieceStart = index * pieceBytes;
       const until = Math.min(bytes.byteLength, requested.end + 1 - pieceStart);
