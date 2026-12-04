@@ -1,5 +1,129 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Update each joined server to this version too. The Dashboard, the new notification settings, Early access, email domain rules and card signatures, and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "A new Dashboard page shows charts, numbers and notes that your agents put on it when you ask. Move and resize the cards, or ask the agent to update one. A card can also update by itself at an interval, with no model turn and no cost.",
+          "Settings › Notifications has a new design. Choose the kinds of notifications that you get on all your servers, and add exceptions for a server, an agent or a channel, with their own devices and a mute for a time.",
+          "\"Between devices\" sets how long the computer must be idle before your phone gets the notifications, from 30 seconds to 10 minutes, or never.",
+          "Turn on Early access in Settings › Updates to get each release while it rolls out, before most computers get it. A joined server has the same switch in Server Settings › Updates.",
+          "In the message box, Tab indents a bulleted or numbered list item, and Shift+Tab moves it back out.",
+          "Email has a Rules dialog, and a rule can move all mail from a domain, such as @example.com, to a folder. Email signatures can now be cards with a logo, your name, your job title, details and links."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agents draw charts more reliably: they draw a chart in place of text art and do not repeat the chart values in a table.",
+          "The unread badge of an agent in the sidebar now counts the new replies in its threads too.",
+          "A long email thread opens at the newest message. The older messages fold into one line that you can open."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "A chat with many code blocks, tables or formulas opens much faster. Before, the window could freeze for 20 to 50 seconds.",
+          "The app no longer freezes when you send a message in a long group chat, or when an agent starts or finishes work there.",
+          "Typing in the email composer is fast again in a mailbox with many folders.",
+          "Hermes, Grok, Gemini (Antigravity), OpenCode and OMP agents no longer get the full OpenBot instructions again after a pause of 10 minutes or more, so they use fewer tokens.",
+          "The message box keeps the cursor while an agent opens or loads pages in the browser.",
+          "An agent's chat continues after the disk was full when a turn ended. Free disk space and send a new message, and your queued messages start.",
+          "An agent can now send files to a person in a Slack direct message.",
+          "When you read a thread on one device, it now shows as read on your other devices too."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Update each joined server to this version too. Email drafts, templates and attachments, the voice of each agent, the new speech models of a server, the reasoning effort of backup models and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Email saves your drafts while you type. You can attach files, add Cc, use \"Reply all\", and write with templates and signatures that you make in \"Manage templates…\" and \"Manage signatures…\". HTML mail shows with its layout, and remote pictures load only when you select \"Show pictures\".",
+          "The wand button in an Email reply shows 3 reply suggestions from the thread. When the reply already has text, the wand makes it shorter, friendlier or more formal.",
+          "Give each agent its own voice. Choose a female or male voice in the agent settings, or use \"Give each agent its own voice\" in Server Settings › Agents.",
+          "Use four new speech recognition models for dictation: Parakeet Ultra, Qwen3-ASR, SenseVoice Small and Zipformer Thai. Choose your languages in Settings › Voice, and the models that know them well show first.",
+          "Comment on elements in the full browser view. Click an element on the page, write a note about it, and send your notes to the agent from the message box.",
+          "The Chrome extension can sign in with the OpenBot app. Type your email in the extension, then tap the same number in the desktop app, the web app or the phone app."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Settings › Voice has a new design. Two cards show the speech recognition model and the reply voice in use. \"Change\" opens a list of all models with search and a filter.",
+          "The \"Start voice conversation\" button now stays next to the microphone. You can start a call while the message box has text or while the agent works.",
+          "Each backup model of an agent now has its own reasoning effort. A backup model with no effort set follows the effort of the main model.",
+          "On a server, a team member can now ask an agent to create, change, run or delete a workflow. The agent uses the same rights that the member has on the Workflows page."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "On Windows, an update now closes the last OpenBot process before it replaces the files. When an update still cannot replace the earlier version, OpenBot opens again on the earlier version and shows \"Install failed\" with Restart. Before, OpenBot closed and did not come back.",
+          "On Windows, OpenBot now opens at normal speed after you restart or shut down the computer while it runs. Before, the next start checked the full database before the window showed.",
+          "Agents now keep the reply language that their instructions name, also after a teammate's request and after a long chat is summarized. Before, their progress lines, questions and some answers often changed to English.",
+          "An update of a Marketplace agent now keeps its routines as you set them. Before, a routine that you turned on could become paused and lose its schedule.",
+          "On a slow connection to a joined server, opening many chats at once no longer makes the connection drop and reconnect about once a minute.",
+          "An agent with its own provider process, such as an agent on a second Gemini account, now starts only one process when many messages or routines start at the same time. Before, extra processes stayed in memory.",
+          "Typing in an open message menu no longer opens \"Delete this message?\". Before, a word that started with \"d\" selected Delete, and the typed text was lost."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Update each joined server to this version too. The agent limit setting, the NEAR crypto wallet, the agents that continue by themselves and many fixes below work on a server only when the server has this version.",
+      "Sign in again once to the websites that you use in the built-in browser. From now on, these sign-ins stay after OpenBot restarts or installs an update."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Use a Terminal pane in the side panel of a local agent. It is a full terminal that starts in the agent's folder. The shell keeps running when you close the pane. It ends when you delete the agent or quit OpenBot.",
+          "Drag a side panel tab to change its order, to move it to another group, or to split a group. A dashed zone shows where the tab goes. The side panel has at most 3 groups.",
+          "Set how many agents a server can have. Owners and admins choose 1 to 500 in Server Settings › Agent defaults › Agents on this server. The default stays 100. While a server has more than 100 agents, OpenBot apps of an older version cannot connect to it until they update.",
+          "Dictate in the message box of the web app. The server writes the text with its own speech recognition model, which finds the language that you speak. The server must be on version 0.78.0 or later.",
+          "Set up the NEAR crypto wallet of a joined server. Owners and admins do this in Server settings › Vault › Crypto, in the desktop app or in the web client. The passkey signature opens in the browser of your own computer. Chat payment cards for that server also work.",
+          "Change the plan of a hosted server in Billing. Choose \"Change plan\" in the menu of the server. An upgrade starts now, and you pay only for the days left in the period. A smaller plan starts at the renewal. After an upgrade, the server moves to a machine of the new plan when no one uses it, or when you choose \"Move now\"."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Load remote content in chats\" is on by default again. Agent pages run at once, and pictures, site icons and diagrams in chats load with no click, as before 0.81.0. If you turned the setting off, it stays off. Owners and admins can turn it off in Server Settings › General › Privacy.",
+          "A muted agent shows no unread count. Its unread replies do not add to the folder counts, the Unread tab, the Unread filter or the agent dock. A question or an approval still shows. Unmute the agent to see its count again.",
+          "A joined server that you opened before shows its agents and chats at once when you switch to it. OpenBot loads the new data in the background and shows no loading screen.",
+          "An account pool no longer moves agents between Gemini accounts. Google can suspend accounts that a tool switches automatically. Each Gemini agent stays on the account that you pick for it."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "An agent that ends its turn with no answer now continues by itself when the work is not done. Before, the request stopped with a notice and you had to ask again.",
+          "An agent with open steps in its plan continues while it still works on them. Before, it stopped after a turn that did not mark a step as done, and you had to send a message or click \"Keep working\".",
+          "An agent whose thread waits for your answer or approval now shows in \"Needs you\" in the sidebar. Click the agent to open that thread. Before, only questions in the main chat showed there, and you had to find the question on the Threads page.",
+          "A chat no longer jumps back up to an old message when a new message comes in. Before, this occurred after you opened an old message from a pin, a search result, a reply link or a notification, when the chat could not show it. Now the chat goes to that place one time and then stays where you are.",
+          "On Windows, OpenBot no longer closes after a few GPU driver resets. Agents and routines continue. When the GPU keeps failing, OpenBot restarts once when the agents are idle and draws on the CPU until the next start.",
+          "On macOS, OpenBot no longer pulls you back to its Space when you swipe or switch to another Space. Before, the Dynamic Island or the agent dock made macOS go back to the OpenBot window a moment later, also from full screen.",
+          "OpenBot no longer freezes for seconds at a time after a start when you have long chats. The background clean-up of old chat events now works in short steps and starts 1 minute after the app opens. A server must be on this version to get the fix."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

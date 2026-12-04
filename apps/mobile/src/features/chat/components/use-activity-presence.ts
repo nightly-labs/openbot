@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { LayoutChangeEvent } from "react-native";
 
 const ACTIVITY_HOLD_MS = 260;
 const NO_ROWS: readonly never[] = [];
@@ -29,4 +30,23 @@ export function useActivityPresence<T>(
     drawn.current = shown.length > 0;
   });
   return shown;
+}
+
+export function useHeldActivitySpace(active: boolean, holdUntilChanged: string | null) {
+  const [measured, setMeasured] = useState(0);
+  const [wasActive, setWasActive] = useState(active);
+  const [held, setHeld] = useState<{ until: string | null; height: number } | null>(null);
+  if (wasActive !== active) {
+    setWasActive(active);
+    setHeld(active ? null : { until: holdUntilChanged, height: measured });
+    if (active) setMeasured(0);
+  }
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      if (active) setMeasured(event.nativeEvent.layout.height);
+    },
+    [active],
+  );
+  const minHeight = !active && held?.until === holdUntilChanged ? held.height : 0;
+  return { minHeight, onLayout };
 }

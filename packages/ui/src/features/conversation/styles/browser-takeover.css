@@ -29,7 +29,6 @@
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-takeover-preview-bar span,
@@ -93,7 +92,6 @@
 .browser-takeover-preview-open-label > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .browser-takeover-preview-open:hover .browser-takeover-preview-open-label,
@@ -128,7 +126,6 @@
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
   margin-bottom: var(--openbot-space-1);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .browser-takeover-preview-fallback strong {
@@ -242,6 +239,43 @@
 
 .approval-permissions:empty {
   display: none;
+}
+
+.approval-input-fields {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-surface-raised);
+}
+
+.approval-input-field {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) minmax(0, 1fr);
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+}
+
+.approval-input-field + .approval-input-field {
+  border-top: 1px solid var(--openbot-border);
+}
+
+.approval-input-field dt {
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-md);
+  overflow-wrap: anywhere;
+}
+
+.approval-input-field dd {
+  margin: 0;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .approval-permissions span {

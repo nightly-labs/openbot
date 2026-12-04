@@ -121,6 +121,15 @@ seconds after that, OpenBot restarts on the CPU at once. If it also stops 10 tim
 CPU, OpenBot quits. A GPU process that stops while OpenBot quits or Windows shuts down
 does not count.
 
+## Black spots on the Dynamic Island or the agent dock on Windows
+
+On some Windows computers, the GPU draws the transparent windows of the Dynamic Island and the agent dock
+"Above other apps" with black or old pixels while they grow or shrink (electron/electron#40515). To
+render on the CPU, turn off "Use the graphics card" in Settings > App behavior and click "Restart
+OpenBot". OpenBot restarts when the agents are idle. Animations are less smooth on the CPU, and the
+browser of the agents runs WebGL on the CPU. The choice is saved in
+`openbot-app-behavior-preference-v1.json` in the user data folder. A server ignores it.
+
 ## OpenBot does not start on Linux when the monitor is off
 
 On Wayland, Chromium waits until a monitor is on before it opens a window. When OpenBot starts and

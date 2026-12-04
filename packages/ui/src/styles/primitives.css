@@ -149,7 +149,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 :where(.ui-button-size-xs > svg[width="24"], .ui-button-size-sm > svg[width="24"]) {
@@ -289,7 +288,10 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
+}
+
+:where(.ui-icon-button) svg:where(:not(.lucide, .ui-glyph-20, .ui-glyph-16)) {
+  stroke-width: 2;
 }
 
 :where(.ui-button-size-icon-xs) svg {
@@ -467,16 +469,12 @@
   color: var(--openbot-accent-text);
 }
 
-:where(svg.lucide) {
+:where(svg.lucide, svg.ui-glyph-20, svg.ui-glyph-16) {
   stroke-width: var(--openbot-icon-stroke);
 }
 
-:where(.ui-glyph-20) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 20 / 24);
-}
-
-:where(.ui-glyph-16) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 16 / 24);
+:where(svg.lucide > *, svg.ui-glyph-20 > *, svg.ui-glyph-16 > *) {
+  vector-effect: non-scaling-stroke;
 }
 
 :where(.ui-checkbox) {
@@ -523,8 +521,6 @@
 .ui-checkbox-visual svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-
-  stroke-width: 2.5;
 }
 
 :where(.ui-input, .ui-textarea, .ui-native-select) {
@@ -1274,7 +1270,7 @@ html.ui-textarea-resizing {
 :where(.ui-item-media) > svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .ui-item-content {
@@ -1859,7 +1855,6 @@ html.ui-textarea-resizing {
 .ui-toast-icon {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-toast-loading-icon {
@@ -2538,7 +2533,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-icon svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .ui-confirm-dialog[data-tone="destructive"] .ui-confirm-dialog-icon {
@@ -2624,7 +2618,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-actions .ui-button svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-confirm-dialog-confirm.ui-button-variant-destructive {

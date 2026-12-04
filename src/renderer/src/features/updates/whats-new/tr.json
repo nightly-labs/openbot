@@ -1,5 +1,129 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Pano, yeni bildirim ayarları, Erken erişim, e-posta alan adı kuralları ve kart şeklinde imzalar ile aşağıdaki birçok düzeltme, yalnızca sunucu bu sürümdeyse bir sunucuda çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Yeni Pano sayfası, ajanlarınızın siz istediğinizde oraya koyduğu grafikleri, sayıları ve notları gösterir. Kartları taşıyın ve boyutlarını değiştirin ya da ajandan birini güncellemesini isteyin. Bir kart, aralıklarla kendi kendine de güncellenebilir; bunun için model turu gerekmez ve maliyet oluşmaz.",
+          "Ayarlar › Bildirimler yeni bir tasarıma sahip. Tüm sunucularınızda hangi bildirim türlerini alacağınızı seçin ve bir sunucu, ajan veya kanal için, kendi cihazları ve süreli sessize alma ayarıyla istisnalar ekleyin.",
+          "\"Cihazlar arasında\" ayarı, telefonunuzun bildirimleri alması için bilgisayarın ne kadar süre boşta kalması gerektiğini belirler: 30 saniye ile 10 dakika arasında bir süre ya da hiçbir zaman.",
+          "Her sürüm dağıtılırken, çoğu bilgisayara ulaşmadan önce almak için Ayarlar › Güncellemeler bölümünde Erken erişimi açın. Katıldığınız bir sunucunun Sunucu ayarları › Güncellemeler bölümünde aynı anahtarı vardır.",
+          "Mesaj kutusunda Tab, madde işaretli veya numaralı bir liste öğesini girintiler; Shift+Tab ise onu geri çıkarır.",
+          "E-postada bir Kurallar penceresi var; bir kural, @example.com gibi bir alan adındaki tüm postaları bir klasöre taşıyabilir. E-posta imzaları artık logolu, adınızın, iş unvanınızın, ayrıntıların ve bağlantıların yer aldığı kartlar olabilir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar grafikleri daha güvenilir çizer: metinsel sanat yerine grafik çizerler ve grafik değerlerini bir tabloda tekrarlamazlar.",
+          "Kenar çubuğundaki bir ajanın okunmamış rozeti artık o ajanın mesaj dizilerindeki yeni yanıtları da sayar.",
+          "Uzun bir e-posta dizisi en yeni iletide açılır. Daha eski iletiler, açabileceğiniz tek bir satırda katlanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Çok sayıda kod bloğu, tablo veya formül içeren bir sohbet çok daha hızlı açılır. Önceden pencere 20 ila 50 saniye donabiliyordu.",
+          "Uzun bir grup sohbetinde mesaj gönderdiğinizde veya orada bir ajan çalışmaya başladığında ya da bitirdiğinde uygulama artık donmaz.",
+          "Çok klasörü olan bir posta kutusunda e-posta yazmak yeniden hızlıdır.",
+          "Hermes, Grok, Gemini (Antigravity), OpenCode ve OMP ajanları, 10 dakika veya daha uzun bir duraklamadan sonra OpenBot'un tüm talimatlarını yeniden almaz; bu yüzden daha az token kullanırlar.",
+          "Bir ajan tarayıcıda sayfa açıp yüklerken mesaj kutusu imleci korur.",
+          "Bir tur biterken disk dolu olsa bile ajanın sohbeti devam eder. Disk alanı açın ve yeni bir mesaj gönderin; sıradaki mesajlarınız başlar.",
+          "Bir ajan artık Slack doğrudan mesajında bir kişiye dosya gönderebilir.",
+          "Bir mesaj dizisi bir cihazda okunduğunda, artık diğer cihazlarınızda da okunmuş görünür."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.83.0",
+    "date": "2026-12-03",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. E-posta taslakları, şablonları ve ekleri, her ajanın sesi, bir sunucunun yeni konuşma tanıma modelleri, yedek modellerin eforu ve aşağıdaki birçok düzeltme, bir sunucuda yalnızca sunucu bu sürümdeyse çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "E-posta, yazarken taslaklarınızı kaydeder. Dosya ekleyebilir, Bilgi ekleyebilir, \"Tümünü yanıtla\" seçeneğini kullanabilir ve \"Şablonları yönet…\" ile \"İmzaları yönet…\" seçeneklerinde oluşturduğunuz şablon ve imzalarla yazabilirsiniz. HTML e-postalar kendi düzeniyle görünür; uzak resimler yalnızca \"Resimleri göster\" seçtiğinizde yüklenir.",
+          "E-posta yanıtındaki sihirli değnek düğmesi, e-posta dizisinden 3 yanıt önerisi gösterir. Yanıtta zaten metin varsa, sihirli değnek metni daha kısa, daha samimi veya daha resmi yapar.",
+          "Her ajana farklı bir ses ver. Ajan ayarlarında kadın veya erkek bir ses seçin ya da Sunucu ayarları › Ajanlar bölümünde \"Her ajana farklı bir ses ver\" seçeneğini kullanın.",
+          "Dikte için dört yeni konuşma tanıma modelini kullanın: Parakeet Ultra, Qwen3-ASR, SenseVoice Small ve Zipformer Thai. Dillerinizi Ayarlar › Ses bölümünden seçin; bu dilleri iyi bilen modeller önce gösterilir.",
+          "Tam tarayıcı görünümünde öğelere yorum ekleyin. Sayfadaki bir öğeye tıklayın, o öğe hakkında bir not yazın ve notlarınızı mesaj kutusundan ajana gönderin.",
+          "Chrome uzantısı, OpenBot uygulamasıyla oturum açabilir. E-postanızı uzantıya yazın, ardından masaüstü uygulamasında, web uygulamasında veya telefon uygulamasında aynı sayıyı seçin."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ayarlar › Ses bölümünün yeni bir tasarımı var. İki kart, kullanılan konuşma tanıma modelini ve yanıt sesini gösterir. \"Değiştir\" ile arama ve filtre içeren tüm modellerin listesi açılır.",
+          "\"Sesli konuşma başlat\" düğmesi artık mikrofonun yanında kalır. Mesaj kutusunda metin varken veya ajan çalışırken de arama başlatabilirsiniz.",
+          "Bir ajanın her yedek modelinin artık kendi eforu var. Efor ayarı yapılmamış bir yedek model, ana modelin eforunu izler.",
+          "Bir sunucuda, ekip üyesi artık bir ajandan iş akışı oluşturmasını, değiştirmesini, çalıştırmasını veya silmesini isteyebilir. Ajan, üyenin İş akışları sayfasındaki haklarının aynısını kullanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Windows'ta bir güncelleme artık dosyaları değiştirmeden önce son OpenBot sürecini kapatır. Güncelleme önceki sürümün yerine geçemezse, OpenBot önceki sürümde yeniden açılır ve \"Yükleme başarısız\" mesajını \"Yeniden başlat\" seçeneğiyle gösterir. Önceden OpenBot kapanır ve geri gelmezdi.",
+          "Windows'ta OpenBot, çalışırken bilgisayarı yeniden başlattıktan veya kapattıktan sonra artık normal hızda açılır. Önceden bir sonraki başlatmada pencere görünmeden önce tüm veritabanı kontrol edilirdi.",
+          "Ajanlar artık talimatlarında belirtilen yanıt dilini korur; bir ekip üyesinin isteğinden ve uzun bir sohbetin özetlenmesinden sonra da. Önceden ilerleme satırları, sorular ve bazı yanıtlar sık sık İngilizceye dönüyordu.",
+          "Bir Pazar yeri ajanının güncellemesi artık rutinlerini ayarladığınız gibi korur. Önceden açık olan bir rutin duraklayıp zamanlamasını kaybedebiliyordu.",
+          "Katıldığınız bir sunucuda yavaş bağlantıyla birden çok sohbet açmak artık bağlantının yaklaşık dakikada bir kopup yeniden bağlanmasına yol açmaz.",
+          "İkinci bir Gemini hesabındaki ajan gibi kendi sağlayıcı süreci olan bir ajan, birçok mesaj veya rutin aynı anda başladığında artık yalnızca bir süreç başlatır. Önceden fazla süreçler bellekte kalıyordu.",
+          "Açık bir mesaj menüsünde yazmak artık \"Bu mesaj silinsin mi?\" penceresini açmaz. Önceden \"s\" harfiyle başlayan bir kelime Sil seçeneğini seçiyordu ve yazılan metin kayboluyordu."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.82.0",
+    "date": "2026-12-02",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Ajan sayısı ayarı, NEAR kripto cüzdanı, kendi kendine devam eden ajanlar ve aşağıdaki birçok düzeltme, bir sunucuda yalnızca sunucu bu sürümdeyse çalışır.",
+      "Dahili tarayıcıda kullandığınız web sitelerine bir kez daha oturum açın. Bundan sonra bu oturumlar OpenBot yeniden başlatıldığında veya bir güncelleme kurulduğunda da açık kalır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Yerel bir ajanın yan panelinde Terminal bölmesini kullanın. Ajanın klasöründe başlayan tam bir terminaldir. Bölmeyi kapattığınızda kabuk çalışmaya devam eder. Ajanı sildiğinizde veya OpenBot'tan çıktığınızda sona erer.",
+          "Yan panel sekmesini sürükleyerek sırasını değiştirin, başka bir gruba taşıyın veya bir grubu bölün. Kesikli bir alan, sekmenin nereye gideceğini gösterir. Yan panelde en fazla 3 grup olabilir.",
+          "Bir sunucunun kaç ajana sahip olabileceğini ayarlayın. Sahipler ve yöneticiler, Sunucu ayarları › Ajan varsayılanları › Bu sunucudaki ajanlar bölümünde 1 ile 500 arasında seçim yapar. Varsayılan değer 100 olarak kalır. Bir sunucuda 100'den fazla ajan varken, eski sürüm OpenBot uygulamaları güncellenene kadar o sunucuya bağlanamaz.",
+          "Web uygulamasının mesaj kutusunda dikte edin. Sunucu metni kendi konuşma tanıma modeliyle yazar ve konuştuğunuz dili kendisi bulur. Sunucunun 0.78.0 veya daha yeni bir sürümde olması gerekir.",
+          "Katıldığınız bir sunucunun NEAR kripto cüzdanını kurun. Sahipler ve yöneticiler bunu masaüstü uygulamasında veya web istemcisinde, Sunucu ayarları › Vault › Kripto bölümünden yapar. Geçiş anahtarı imzası bilgisayarınızın tarayıcısında açılır. Bu sunucunun sohbet ödeme kartları da çalışır.",
+          "Barındırılan bir sunucunun planını Faturalandırma bölümünden değiştirin. Sunucunun menüsünde \"Planı değiştir\" seçeneğini seçin. Yükseltme hemen başlar ve yalnızca dönemin kalan günleri için ödersiniz. Daha küçük bir plan yenilemede başlar. Yükseltmeden sonra sunucu, kimse kullanmadığında veya \"Şimdi taşı\" seçtiğinizde yeni planın makinesine taşınır."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "\"Sohbetlerde uzak içeriği yükle\" yeniden varsayılan olarak açık. Ajan sayfaları hemen çalışır; sohbetlerdeki resimler, site simgeleri ve diyagramlar 0.81.0 öncesinde olduğu gibi tıklamadan yüklenir. Ayarı kapattıysanız kapalı kalır. Sahipler ve yöneticiler bunu Sunucu ayarları › Genel › Gizlilik bölümünden kapatabilir.",
+          "Sessize alınmış bir ajan okunmamış sayısını göstermez. Okunmamış yanıtları klasör sayılarına, Okunmamış sekmesine, Okunmamış filtresine veya ajan yuvasına eklenmez. Soru ve onaylar yine görünür. Sayıyı yeniden görmek için ajanın sesini açın.",
+          "Katıldığınız ve daha önce açtığınız bir sunucu, ona geçtiğinizde ajanlarını ve sohbetlerini hemen gösterir. OpenBot yeni verileri arka planda yükler ve yükleme ekranı göstermez.",
+          "Hesap havuzu artık ajanları Gemini hesapları arasında taşımaz. Google, bir araç tarafından otomatik olarak değiştirilen hesapları askıya alabilir. Her Gemini ajanı, sizin seçtiğiniz hesapta kalır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Yanıt vermeden turunu bitiren bir ajan, iş tamamlanmadığında artık kendi kendine devam eder. Önceden istek bir bildirimle durur ve yeniden sormanız gerekirdi.",
+          "Planında açık adımları olan bir ajan, bunların üzerinde çalışmaya devam ettiği sürece devam eder. Önceden bir adımı tamamlandı olarak işaretlemeyen bir turdan sonra duruyordu ve bir mesaj göndermeniz veya \"Çalışmaya devam et\" düğmesine tıklamanız gerekiyordu.",
+          "Bir mesaj dizisi yanıtınızı veya onayınızı bekleyen bir ajan artık kenar çubuğunda \"Size ihtiyacı var\" bölümünde görünür. Bu mesaj dizisini açmak için ajana tıklayın. Önceden orada yalnızca ana sohbetteki sorular görünüyordu ve soruyu Mesaj dizileri sayfasında aramanız gerekiyordu.",
+          "Yeni bir mesaj geldiğinde sohbet artık eski bir mesaja geri sıçramaz. Önceden bu, sabitlenmiş bir mesajı, arama sonucunu, yanıt bağlantısını veya bir bildirimi açtığınızda ve sohbet onu gösteremediğinde oluyordu. Artık sohbet bir kez o yere gider ve sonra bulunduğunuz yerde kalır.",
+          "Windows'ta birkaç GPU sürücüsü sıfırlamasından sonra OpenBot artık kapanmaz. Ajanlar ve rutinler çalışmaya devam eder. GPU sorun çıkarmaya devam ederse OpenBot, ajanlar boştayken bir kez yeniden başlar ve bir sonraki başlatmaya kadar CPU ile çizer.",
+          "macOS'ta başka bir Space'e kaydırdığınızda veya geçtiğinizde OpenBot sizi kendi Space'ine geri çekmez. Önceden Dynamic Island veya ajan yuvası, tam ekranda bile kısa süre sonra macOS'u OpenBot penceresine geri götürüyordu.",
+          "Uzun sohbetleriniz varsa OpenBot artık başlangıçtan sonra saniyelerce donmaz. Eski sohbet olaylarının arka plan temizliği artık kısa adımlarla çalışır ve uygulama açıldıktan 1 dakika sonra başlar. Düzeltmeyi almak için sunucunun bu sürümde olması gerekir."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.81.3",
     "date": "2026-11-30",
     "notices": [

@@ -222,7 +222,7 @@ const turn = (message) => {
     result({ is_error: true, result: "You've hit your limit. Try again later." });
     return;
   }
-  if (input.includes("refused-key") && model === ${JSON.stringify(PRIMARY)}) {
+  if (input.includes("refused-key") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
     const refused = "Invalid API key · Please run /login";
     write({ type: "assistant", error: "authentication_failed", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
       content: [{ type: "text", text: refused }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
@@ -663,6 +663,10 @@ function errorsFor(agentId: string, since: number) {
   return events.slice(since).filter((event) => event.type === "error" && event.agentId === agentId);
 }
 
+function usageLimitNotices(agentId: string, since: number) {
+  return events.slice(since).filter((event) => event.type === "usage-limit-reached" && event.agentId === agentId);
+}
+
 async function send(agentId: string, text: string, sourcePaths?: string[]) {
   const attachments = await runCauseEffect(mailbox.prepareAttachments(sourcePaths ?? []));
   const receipt = await runCauseEffect(
@@ -684,6 +688,13 @@ function modelName(model: string): string {
 async function markers(agentId: string, itemType: string) {
   const snapshot = await runCauseEffect(service.readConversation(agentId));
   return snapshot.messages.filter((message) => message.itemType === itemType).map((message) => message.text);
+}
+
+function taskMarkers(agentId: string, taskId: string, itemType: string) {
+  return service
+    .readTask(agentId, taskId)
+    .messages.filter((message) => message.itemType === itemType)
+    .map((message) => message.text);
 }
 
 let toolCalls = 0;
@@ -821,6 +832,7 @@ try {
       backupModels: { automatic: true, order: [{ provider: "claude", model: BACKUP }] },
     }),
   );
+  await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: true }));
   failing([PRIMARY]);
 
   let providerErrorText = "";
@@ -896,6 +908,14 @@ try {
       assert.equal(agent.usageLimitReturn?.reasoningEffort, effort, "The own model goes back with the chosen effort.");
       return { effort };
     });
+    await check("a speed chosen on the backup model is the speed to go back with", async () => {
+      assert.equal(agentOf(mover.id).usageLimitReturn?.fastMode, true, "The own model was on Fast before the move.");
+      await runCauseEffect(service.updateAgent({ agentId: mover.id, fastMode: false }));
+      const agent = agentOf(mover.id);
+      assert.equal(agent.fastMode, false, "The backup model takes the Standard speed.");
+      assert.equal(agent.usageLimitReturn?.fastMode, undefined, "The own model goes back at the Standard speed.");
+      return { usageLimitReturn: agent.usageLimitReturn };
+    });
     return effort;
   })();
 
@@ -917,6 +937,7 @@ try {
     const agent = agentOf(mover.id);
     assert.equal(agent.model, PRIMARY, "The agent is back on its own model.");
     assert.equal(agent.reasoningEffort, effortOnBackup, "The agent keeps the effort chosen on the backup.");
+    assert.equal(agent.fastMode, false, "The agent keeps the Standard speed chosen on the backup.");
     assert.equal(agent.usageLimitReturn, undefined, "Nothing is left to go back to.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error-ended"]);
     assert.deepEqual(notes, [sourceText("status.agent.modelReturnedAfterError", { model: modelName(PRIMARY) })]);
@@ -1154,9 +1175,13 @@ try {
       .map((turn) => turn.model);
     assert.deepEqual(ran, [PRIMARY, BACKUP], "The thread ran on the own model, then on the backup.");
     assert.equal(agentOf(threader.id).model, BACKUP, "The agent is on the backup model.");
+    const switched = sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+    const taskNotes = taskMarkers(threader.id, task.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(taskNotes, [switched], "The stopped thread shows the switch.");
+    assert.deepEqual(await markers(threader.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]), [switched]);
     failing([]);
     await restart();
-    return { taskId: task.id, ran };
+    return { taskId: task.id, ran, taskNotes };
   });
 
   await check("a WhatsApp conversation turn moves to the backup model", async () => {
@@ -1286,6 +1311,7 @@ try {
         "The completed tool result reaches the final provider, even without an answer bubble.",
       );
       assert.ok(last.includes(`${mode}.txt`), "The attachment reaches the final provider.");
+      assert.deepEqual(usageLimitNotices(agent.id, since), [], "No notice says that the agent waits.");
       assert.deepEqual(
         readLog<{ caseId: string; step: string }>(workLog).slice(beforeWork),
         [
@@ -1365,14 +1391,16 @@ try {
     const moved = agentOf(agent.id);
     assert.equal(moved.provider, "claude", "The agent is on its backup model.");
     assert.equal(moved.usageLimitReturn ?? null, null, "The agent does not go back to a spent balance by itself.");
-    const spent =
+    const spentModel =
       service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
       CODEX_MODEL;
+    const spent = `ChatGPT · ${spentModel}`;
+    const backup = `Claude · ${modelName(moved.model)}`;
     const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
     assert.deepEqual(
       notes,
-      [sourceText("status.agent.modelSwitchedForSpentBalance", { previous: spent, model: modelName(moved.model) })],
-      "The note names the spent model, the backup, and what to do.",
+      [sourceText("status.agent.modelSwitchedForSpentBalance", { previous: spent, model: backup })],
+      "The note names the provider and the model on each side of a switch to another provider, and what to do.",
     );
     return { notes };
   });
@@ -1390,7 +1418,7 @@ try {
       const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
       assert.deepEqual(
         notes,
-        [sourceText("status.agent.modelSwitchedForLimit", { model: modelName(moved.model) })],
+        [sourceText("status.agent.modelSwitchedForLimit", { model: `Claude · ${modelName(moved.model)}` })],
         "The note names a usage limit, not an empty balance.",
       );
       await waitFor("the agent to go back after the reset", () => agentOf(agent.id).provider === "codex", 90_000);
@@ -1398,7 +1426,7 @@ try {
         service.listModels().find((option) => option.provider === "codex" && option.id === CODEX_MODEL)?.name ??
         CODEX_MODEL;
       const ended = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit-ended"]);
-      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: own })]);
+      assert.deepEqual(ended, [sourceText("status.agent.modelReturnedAfterLimit", { model: `ChatGPT · ${own}` })]);
       assert.equal(agentOf(agent.id).usageLimitReturn, undefined, "Nothing is left to go back to.");
       return { notes, ended };
     } finally {
@@ -1440,6 +1468,7 @@ try {
     await waitFor("the limit to hold the agent", () =>
       service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === agent.id),
     );
+    await waitFor("the notice that the agent waits", () => usageLimitNotices(agent.id, since).length > 0);
     assert.equal(readLog<CodexTurn>(codexLog).length, beforeCodex + 1, "The held work does not run again.");
     await runCauseEffect(service.resetProviderUsage("codex", DEFAULT_PROVIDER_ACCOUNT_ID));
     const status = await waitFor("the work to continue", () => {
@@ -1561,6 +1590,7 @@ try {
     assert.equal(agentOf(agent.id).provider, "claude");
     assert.equal(agentOf(agent.id).usageLimitReturn?.provider, "codex", "The agent goes back at the reset.");
     assert.deepEqual(errorsFor(agent.id, since), []);
+    assert.deepEqual(usageLimitNotices(agent.id, since), [], "No notice says that the agent waits.");
     return { outcome, backups: backups.map((turn) => turn.model) };
   });
 
@@ -1720,7 +1750,11 @@ try {
     assert.ok(turns()[before]?.input.includes("checkpoint-result=task"));
     assert.ok(turns()[before]?.input.includes("Continue the unfinished task"));
     assert.equal(service.listTasks(agent.id).tasks.length, 1);
-    return { taskId: task.id, threadId: snapshot.threadId };
+    const mainNotes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    const taskNotes = taskMarkers(agent.id, task.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    assert.equal(taskNotes.length, 1, "The stopped task shows the switch once.");
+    assert.equal(taskNotes[0], mainNotes.at(-1), "The task shows the same note as the main chat.");
+    return { taskId: task.id, threadId: snapshot.threadId, taskNotes };
   });
 
   for (const mode of ["unreadable", "slow-history"]) {
@@ -1819,8 +1853,13 @@ try {
     const before = turns().length;
     const outcome = await send(agent.id, "usage-report-read: research in the background, then report.");
     assert.equal(outcome.status, "completed", "The request that starts the subagent completes.");
-    await waitFor("the limit to hold the agent", () =>
-      events.slice(since).some((event) => event.type === "usage-limit-reached"),
+    await waitFor("the limit to reach the model", () =>
+      service.getRuntimeSnapshot().usageLimitedModels?.some((limit) => limit.model === PRIMARY),
+    );
+    assert.equal(
+      usageLimitNotices(agent.id, since).length,
+      0,
+      "No notice says that the agent waits: a ready backup takes its next message.",
     );
     assert.equal(
       mailbox.getDelivery(outcome.deliveryId)?.delivery.status,
@@ -2098,19 +2137,70 @@ try {
     );
   }
 
-  await check("a refused sign-in moves to the backup and tells the user", async () => {
+  await check("a refused sign-in skips a backup on the same account and shows the error", async () => {
     await restart();
-    const agent = await withBackup("Refuser");
+    const agent = await withBackup("SameAccountRefuser");
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "refused-key work");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    const models = turns()
+      .slice(before)
+      .map((turn) => turn.model);
+    assert.deepEqual(models, [PRIMARY], "No backup on the refused account runs.");
+    assert.equal(agentOf(agent.id).model, PRIMARY, "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.equal(shown.length, 1, "The user sees the sign-in error.");
+    return { models, shown };
+  });
+
+  await check("a refused sign-in moves to a backup on another account and tells the user", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("claude"));
+    assert.ok(second, "The second Claude account exists.");
+    await restart(accounts);
+    await waitFor("the second Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const agent = await create("Refuser");
+    await waitFor("the first turn of Refuser to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: agent.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "claude", model: BACKUP },
+            { provider: "claude", model: BACKUP, providerAccountId: second.id },
+          ],
+        },
+      }),
+    );
     failing([]);
     const since = events.length;
     const before = turns().length;
     const outcome = await send(agent.id, "refused-key work");
     assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
-    const models = turns()
-      .slice(before)
-      .map((turn) => turn.model);
-    assert.deepEqual(models, [PRIMARY, BACKUP], "The refused model fails once, then the backup answers.");
-    assert.equal(agentOf(agent.id).model, BACKUP, "The refused sign-in moved the agent to its backup.");
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The refused model fails once, then the backup on the other account answers.",
+    );
+    assert.notEqual(ran[1]?.config, defaultClaudeConfig, "The backup runs on the other account.");
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The refused sign-in moved the agent to its backup.");
+    assert.equal(moved.providerAccountId, second.id, "The agent is on the other account.");
     const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
     assert.equal(shown.length, 1, "The user sees why the agent left its model.");
     assert.ok(shown[0], "The shown reason has text.");
@@ -2122,7 +2212,8 @@ try {
       .slice(next)
       .map((turn) => turn.model);
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
-    return { models, shown, nextModels };
+    await restart();
+    return { models: ran.map((turn) => turn.model), shown, nextModels };
   });
 
   report.passed = true;

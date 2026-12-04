@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} לא עלה בזמן",
   "server.connection.sleeping": "{name} במצב שינה",
   "server.connection.waking": "מפעיל את {name}",
+  "server.connection.moving": "מעביר את {name} ל-{plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "ספק הענן מגביל כרגע הפעלות חדשות. OpenBot ינסה שוב בקרוב.",
   "server.connection.updating": "מעדכן את {name}",
@@ -186,6 +187,8 @@ export const messages = {
   "server.hosted.detail.create.key": "מוסיף מפתח התחברות חד-פעמי",
   "server.hosted.detail.start.boot": "מדליק את המכונה",
   "server.hosted.detail.start.restore": "משחזר נתונים",
+  "server.hosted.detail.start.moveSave": "שומר את הנתונים שלך",
+  "server.hosted.detail.start.moveCopy": "מעתיק נתונים למכונה החדשה",
   "server.hosted.detail.start.app": "מפעיל את OpenBot",
   "server.hosted.detail.start.wait": "ממתין ש-OpenBot יענה",
   "server.hosted.detail.connect.signIn": "מתחבר בשמך",
@@ -366,6 +369,9 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "הצג את דף ה-CRM לבעלים ולמנהלים, אפשר לסוכנים לקרוא את ה-CRM וסנכרן את Stripe. כשמכבים אותו, הנתונים נשארים.",
+  "server.settings.experimentalEmail": "דואר",
+  "server.settings.experimentalEmailDescription":
+    "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",
   "server.settings.agentDefaultsTitle": "ברירות מחדל של סוכנים",
   "server.settings.threadsCard": "שרשורים ואזור זמן",
   "server.settings.creditsCard": "קרדיטים",
@@ -772,6 +778,9 @@ export const messages = {
   "server.update.autoInstallTitle": "התקנת עדכונים אוטומטית",
   "server.update.autoInstallDescription":
     "{name} מופעל מחדש לתוך עדכון שהורד כשהסוכנים שלו לא פעילים. חברים מתנתקים לזמן קצר ומתחברים שוב אוטומטית.",
+  "server.update.earlyAccessTitle": "גישה מוקדמת",
+  "server.update.earlyAccessDescription": "{name} מקבל כל גרסה בזמן ההפצה שלה, לפני רוב השרתים.",
+  "server.update.earlyAccessUnstable": "עלול להיות לא יציב",
   "server.update.waitingFor": "ממתין: {reasons}.",
   "server.update.disabledTitle": "עדכונים מרחוק כבויים",
   "server.update.disabledDescription":
@@ -834,6 +843,7 @@ export const messages = {
   "server.update.reason.browserControl": "שליטה בדפדפן על ידי סוכן",
   "server.update.reason.updateOperation": "שלב עדכון אחר",
   "server.update.reason.initialization": "הפעלת OpenBot",
+  "server.update.reason.openQuestion": "תשובה לשאלה של סוכן",
   "server.update.reason.other": "עבודה אחרת",
   "server.restartNotice.waitingTitle": "{name} יופעל מחדש כדי להתקין עדכון",
   "server.restartNotice.waitingVersionTitle": "{name} יופעל מחדש כדי להתקין את OpenBot {version}",

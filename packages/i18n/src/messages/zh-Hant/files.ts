@@ -59,6 +59,7 @@ export const messages = {
   "files.library.saveFailed": { other: "{count} 個檔案無法下載。" },
   "files.library.allFiles": "所有檔案",
   "files.library.removedAgents": "已刪除的助手",
+  "files.library.otherFiles": "其他檔案",
   "files.library.searchIn": "在 {name} 中搜尋",
   "files.library.empty": "這裡沒有檔案",
   "files.library.recent": "最近",

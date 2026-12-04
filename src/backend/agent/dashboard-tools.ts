@@ -1,0 +1,286 @@
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import {
+  DASHBOARD_LIMITS,
+  type DashboardCard,
+  type DashboardCardBody,
+  type DashboardChange,
+  type DashboardRefreshChange,
+  type DashboardSnapshot,
+  dashboardChartSource,
+  dashboardChartType,
+  dashboardNearestSize,
+} from "@openbot/contracts/ipc";
+import { Effect } from "effect";
+import { z } from "zod";
+import type { DashboardRefreshOutcome } from "../dashboard-refresher";
+import { DashboardChangeRefused, type DashboardStore } from "../dashboard-store";
+import { StoredStateFailure } from "../stored-state-effects";
+import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
+
+export type AgentDashboard = Pick<DashboardStore, "getSnapshot" | "mutate" | "removeAgent"> & {
+  runRefresh: (cardId: string) => Effect.Effect<DashboardRefreshOutcome>;
+};
+
+const DASHBOARD_TOOL_ACTIONS = ["list", "add", "update", "move", "resize", "remove"] as const;
+
+const cardIdArgument = z.string().min(1).max(INPUT_LIMITS.identifier);
+const gridArgument = (limit: number) => z.number().int().min(1).max(limit);
+
+export const dashboardToolSchema = z.strictObject({
+  action: z.enum(DASHBOARD_TOOL_ACTIONS),
+  cardId: cardIdArgument.optional(),
+  title: z.string().max(DASHBOARD_LIMITS.title).optional(),
+  chart: z.string().max(DASHBOARD_LIMITS.chartSource).optional(),
+  number: z.string().max(DASHBOARD_LIMITS.statValue).optional(),
+  caption: z.string().max(DASHBOARD_LIMITS.statCaption).optional(),
+  text: z.string().max(DASHBOARD_LIMITS.text).optional(),
+  cols: gridArgument(DASHBOARD_LIMITS.columns).optional(),
+  rows: gridArgument(DASHBOARD_LIMITS.rows).optional(),
+  before: cardIdArgument.nullable().optional(),
+  request: z.string().max(DASHBOARD_LIMITS.request).optional(),
+  refresh: z
+    .strictObject({
+      command: z.string().min(1).max(DASHBOARD_LIMITS.refreshCommand),
+      everySeconds: z.number().int().min(DASHBOARD_LIMITS.refreshMinSeconds).max(DASHBOARD_LIMITS.refreshMaxSeconds),
+    })
+    .nullable()
+    .optional(),
+});
+
+type DashboardToolArguments = z.infer<typeof dashboardToolSchema>;
+
+const SAVE_FAILED = "OpenBot could not save the Dashboard.";
+
+function listedCard(card: DashboardCard, agentId: string, withSource: boolean) {
+  const content =
+    card.body.kind === "chart"
+      ? { chartType: dashboardChartType(card.body), ...(withSource ? { chart: card.body.source } : {}) }
+      : card.body.kind === "stat"
+        ? { number: card.body.value, ...(card.body.caption === undefined ? {} : { caption: card.body.caption }) }
+        : { text: card.body.text };
+  return {
+    cardId: card.id,
+    title: card.title,
+    kind: card.body.kind,
+    ...content,
+    cols: card.cols,
+    rows: card.rows,
+    madeByYou: card.agentId === agentId,
+    ...(card.request === undefined ? {} : { request: card.request }),
+    ...(card.refresh === undefined ? {} : { refresh: listedRefresh(card, agentId) }),
+    updatedAt: card.updatedAt,
+  };
+}
+
+function listedRefresh(card: DashboardCard, agentId: string) {
+  const refresh = card.refresh;
+  if (!refresh) return undefined;
+  return {
+    everySeconds: refresh.everySeconds,
+    ...(card.agentId === agentId && refresh.command !== undefined ? { command: refresh.command } : {}),
+    ...(refresh.failure === undefined ? {} : { lastRunFailed: refreshFailureText(refresh.failure) }),
+  };
+}
+
+function refreshFailureText(outcome: Exclude<DashboardRefreshOutcome, "ok">) {
+  switch (outcome) {
+    case "gone":
+      return "The card or its update changed before the run ended.";
+    case "exit":
+      return "The command exited with an error. Run it in a shell to see why.";
+    case "timeout":
+      return "The command did not end in 20 seconds.";
+    case "output":
+      return "The command output did not fit the card: a chart needs chart block lines, a number its value on the first line and an optional caption on the second line.";
+    case "start":
+      return "The command could not start.";
+  }
+}
+
+function listDashboard(snapshot: DashboardSnapshot, agentId: string, cardId: string | undefined): OpenBotToolResponse {
+  if (cardId !== undefined) {
+    const card = snapshot.cards.find((candidate) => candidate.id === cardId);
+    return card
+      ? openBotToolResult({ card: listedCard(card, agentId, true) })
+      : openBotToolFailure("No Dashboard card has this cardId. List the cards first.");
+  }
+  return openBotToolResult({
+    cards: snapshot.cards.map((card) => listedCard(card, agentId, false)),
+    cardLimit: DASHBOARD_LIMITS.cards,
+  });
+}
+
+type BodyResult = { body: DashboardCardBody } | { error: string } | null;
+
+function bodyFrom(args: DashboardToolArguments): BodyResult {
+  const given = [args.chart, args.number, args.text].filter((value) => value !== undefined).length;
+  if (args.caption !== undefined && args.number === undefined) return { error: "Give caption only with number." };
+  if (given === 0) return null;
+  if (given > 1) return { error: "Give exactly one of chart, number or text." };
+  if (args.chart !== undefined) return { body: { kind: "chart", source: dashboardChartSource(args.chart) } };
+  if (args.number !== undefined)
+    return {
+      body:
+        args.caption === undefined
+          ? { kind: "stat", value: args.number }
+          : { kind: "stat", value: args.number, caption: args.caption },
+    };
+  return { body: { kind: "text", text: args.text ?? "" } };
+}
+
+function cardSize(snapshot: DashboardSnapshot, cardId: string) {
+  const card = snapshot.cards.find((candidate) => candidate.id === cardId);
+  return card ? { cardId, cols: card.cols, rows: card.rows } : { cardId };
+}
+
+function refusalResponse(
+  refusal: DashboardChangeRefused,
+  body: DashboardCardBody | undefined,
+  args: DashboardToolArguments,
+): OpenBotToolResponse {
+  if (refusal.reason === "size" && body) {
+    const nearest = dashboardNearestSize(body, args.cols ?? 1, args.rows ?? 1);
+    return nearest
+      ? openBotToolFailure(
+          `${refusal.message} The nearest size that fits is cols ${nearest.cols}, rows ${nearest.rows}.`,
+          {
+            cols: nearest.cols,
+            rows: nearest.rows,
+          },
+        )
+      : openBotToolFailure(refusal.message);
+  }
+  if (refusal.reason === "refresh")
+    return openBotToolFailure(
+      `${refusal.message} Give refresh.command and refresh.everySeconds from ${DASHBOARD_LIMITS.refreshMinSeconds} to ${DASHBOARD_LIMITS.refreshMaxSeconds}.`,
+    );
+  if (refusal.reason === "chart")
+    return openBotToolFailure(`${refusal.message} Give the lines of a chart block, with its type line and data rows.`);
+  return openBotToolFailure(refusal.message);
+}
+
+function changeFor(
+  args: DashboardToolArguments,
+  agentId: string,
+  newCardId: () => string,
+): { change: Exclude<DashboardChange, DashboardRefreshChange>; body?: DashboardCardBody } | { error: string } {
+  const body = args.action === "add" || args.action === "update" ? bodyFrom(args) : null;
+  if (body && "error" in body) return body;
+  const needsCardId = { error: `${args.action} needs cardId.` };
+  switch (args.action) {
+    case "add": {
+      if (!body) return { error: "add needs one of chart, number or text." };
+      if (args.title === undefined) return { error: "add needs title." };
+      if (args.refresh === null) return { error: "add takes refresh only as an object." };
+      return {
+        body: body.body,
+        change: {
+          type: "add",
+          card: {
+            id: newCardId(),
+            agentId,
+            title: args.title,
+            body: body.body,
+            ...(args.cols === undefined ? {} : { cols: args.cols }),
+            ...(args.rows === undefined ? {} : { rows: args.rows }),
+            ...(args.request === undefined ? {} : { request: args.request }),
+            ...(args.refresh ? { refresh: args.refresh } : {}),
+            ...(args.before === undefined ? {} : { beforeCardId: args.before }),
+          },
+        },
+      };
+    }
+    case "update": {
+      if (args.cardId === undefined) return needsCardId;
+      if (!body && args.title === undefined && args.request === undefined && args.refresh === undefined)
+        return { error: "update needs title, request, refresh, or one of chart, number or text." };
+      return {
+        ...(body ? { body: body.body } : {}),
+        change: {
+          type: "update",
+          cardId: args.cardId,
+          patch: {
+            ...(args.title === undefined ? {} : { title: args.title }),
+            ...(body ? { body: body.body } : {}),
+            ...(args.request === undefined ? {} : { request: args.request }),
+            ...(args.refresh === undefined ? {} : { refresh: args.refresh }),
+          },
+        },
+      };
+    }
+    case "move":
+      if (args.cardId === undefined) return needsCardId;
+      return { change: { type: "move", cardId: args.cardId, beforeCardId: args.before ?? null } };
+    case "resize":
+      if (args.cardId === undefined) return needsCardId;
+      if (args.cols === undefined || args.rows === undefined) return { error: "resize needs cols and rows." };
+      return { change: { type: "resize", cardId: args.cardId, cols: args.cols, rows: args.rows } };
+    case "remove":
+      if (args.cardId === undefined) return needsCardId;
+      return { change: { type: "remove", cardId: args.cardId } };
+    case "list":
+      return { error: "list changes nothing." };
+  }
+}
+
+export function runDashboardTool(
+  dashboard: AgentDashboard,
+  agentId: string,
+  args: DashboardToolArguments,
+  newCardId: () => string,
+): Effect.Effect<OpenBotToolResponse, StoredStateFailure> {
+  if (args.action === "list") return Effect.succeed(listDashboard(dashboard.getSnapshot(), agentId, args.cardId));
+  const planned = changeFor(args, agentId, newCardId);
+  if ("error" in planned) return Effect.succeed(openBotToolFailure(planned.error));
+  const { change } = planned;
+  if (change.type === "update" && change.patch.refresh !== undefined) {
+    const maker = dashboard.getSnapshot().cards.find((card) => card.id === change.cardId)?.agentId;
+    if (maker !== undefined && maker !== agentId)
+      return Effect.succeed(openBotToolFailure("Only the agent that made this card can change its refresh."));
+  }
+  const sizedCard = (snapshot: DashboardSnapshot) => {
+    switch (change.type) {
+      case "add":
+        return cardSize(snapshot, change.card.id);
+      case "update":
+      case "resize":
+        return cardSize(snapshot, change.cardId);
+      case "move":
+        return {
+          cardId: change.cardId,
+          position: snapshot.cards.findIndex((card) => card.id === change.cardId) + 1,
+        };
+      case "remove":
+        return { cardId: change.cardId, removed: true };
+    }
+  };
+  const resizedBody =
+    planned.body ??
+    (change.type === "resize"
+      ? dashboard.getSnapshot().cards.find((card) => card.id === change.cardId)?.body
+      : undefined);
+  const refreshedCardId = args.refresh ? (change.type === "add" ? change.card.id : args.cardId) : undefined;
+  const withFirstRun = (result: ReturnType<typeof sizedCard>) =>
+    refreshedCardId === undefined
+      ? Effect.succeed(openBotToolResult(result))
+      : dashboard
+          .runRefresh(refreshedCardId)
+          .pipe(
+            Effect.map((outcome) =>
+              openBotToolResult(
+                outcome === "ok"
+                  ? { ...result, firstUpdate: "done" }
+                  : { ...result, firstUpdateFailed: refreshFailureText(outcome) },
+              ),
+            ),
+          );
+  return dashboard.mutate(change).pipe(
+    Effect.map(sizedCard),
+    Effect.flatMap(withFirstRun),
+    Effect.catch((failure) =>
+      failure.cause instanceof DashboardChangeRefused
+        ? Effect.succeed(refusalResponse(failure.cause, resizedBody, args))
+        : Effect.fail(new StoredStateFailure({ cause: new Error(SAVE_FAILED) })),
+    ),
+  );
+}

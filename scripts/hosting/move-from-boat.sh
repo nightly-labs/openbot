@@ -11,6 +11,9 @@ MANIFEST=$KEYRING_HOME/move-manifest
 IMPORT_STATE=/var/lib/openbot-move-import
 OFFER=/etc/openbot-pool
 OFFER_INSTALL=/usr/local/lib/openbot-pool
+UPDATER=/opt/OpenBot/hosted/openbot-hosted-update
+UPDATER_LOCK=/run/openbot-update.lock
+MACHINE_FAULT_STATUS=3
 DATABASE=$USER_HOME/.config/OpenBot/openbot.db
 CHECKED=(
   "$DATABASE"
@@ -84,6 +87,11 @@ MOVED_CRONTAB=$KEYRING_HOME/move-crontab
 fail() {
   echo "$*" >&2
   exit 1
+}
+
+fail_on_machine() {
+  echo "$*" >&2
+  exit "$MACHINE_FAULT_STATUS"
 }
 
 checksums() {
@@ -379,7 +387,7 @@ withdraw() {
 offer() {
   [ "$#" -eq 1 ] || fail "usage: $0 offer <machine ID> (the token on standard input)"
   local host=$1 source token
-  [[ $host =~ ^leaseweb:[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
+  [[ $host =~ ^(leaseweb|contabo):[0-9]{1,20}$ ]] || fail "The machine ID is not valid."
   source=$(cd "$(dirname "$0")" && pwd)
   [ -f "$source/openbot-pool-wait" ] && [ -f "$source/openbot-pool-wait.service" ] ||
     fail "Run this file from a copy of scripts/hosting."
@@ -944,6 +952,35 @@ discard() {
   echo "Removed the restored data on $(hostname). The apt packages of the import stay. The machine is prepared again: run the import."
 }
 
+install_staged_release() {
+  local before
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater."
+  before=$(installed_version)
+  if ! "$UPDATER" apply; then
+    systemctl disable --quiet openbot.service || true
+    fail "The staged OpenBot release was not installed."
+  fi
+  systemctl disable --quiet openbot.service
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine after its update."
+  if [ "$(installed_version)" != "$before" ]; then echo "Installed OpenBot $(installed_version) over $before."; fi
+}
+
+install_newest_release() {
+  [ -x "$UPDATER" ] || fail "This machine has no OpenBot updater. Nothing was restored."
+  "$UPDATER" stage || echo "The newest OpenBot release was not staged. The restore uses OpenBot $(installed_version)." >&2
+  install_staged_release
+}
+
+update() {
+  [ "$#" -eq 0 ] || fail "usage: $0 update"
+  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a free pool machine."
+  [ ! -e "$USER_HOME/.config/OpenBot" ] && [ ! -e "$KEYRING_HOME/keyrings" ] && [ ! -e "$KEYRING_BACKUP" ] &&
+    [ ! -e "$IMPORT_STATE" ] || fail "This machine has the data of a server. Do not update it here."
+  flock -n "$UPDATER_LOCK" true || fail "The OpenBot updater runs. Try again later."
+  install_staged_release
+}
+
 restore() {
   [ "$#" -eq 1 ] || fail "usage: $0 restore <sha256 of the encrypted archive> (the age key and the archive URL on standard input)"
   local expected=$1 identity url dir key summer
@@ -952,9 +989,10 @@ restore() {
   IFS= read -r url || true
   [[ $identity =~ ^AGE-SECRET-KEY-1[0-9A-Z]{58}$ ]] || fail "Standard input has no age key."
   [[ $url =~ ^https://[A-Za-z0-9.-]+/[^[:space:]]+$ ]] || fail "Standard input has no archive URL."
-  command -v age >/dev/null || fail "This machine has no age. Run leaseweb-bootstrap.sh again."
-  is_hosted_install || fail "This machine is not prepared. Run \"$0 prepare\" first."
-  openbot_is_off || fail "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  command -v age >/dev/null || fail_on_machine "This machine has no age. Run leaseweb-bootstrap.sh again."
+  is_hosted_install || fail_on_machine "This machine is not prepared. Run \"$0 prepare\" first."
+  openbot_is_off || fail_on_machine "OpenBot is enabled or runs on this machine. It is not a prepared pool server."
+  (install_newest_release) || exit "$MACHINE_FAULT_STATUS"
   dir=$(mktemp -d /var/tmp/openbot-restore.XXXXXX)
   key=$(mktemp /run/openbot-restore-key.XXXXXX)
   trap "rm -rf '$dir' '$key'" EXIT
@@ -977,6 +1015,7 @@ shift || true
 case $command in
   prepare) prepare "$@" ;;
   upgrade) upgrade "$@" ;;
+  update) update "$@" ;;
   offer) offer "$@" ;;
   withdraw) withdraw "$@" ;;
   packages) packages "$@" ;;
@@ -986,5 +1025,5 @@ case $command in
   restore) restore "$@" ;;
   start) start "$@" ;;
   discard) discard "$@" ;;
-  *) fail "usage: $0 prepare|upgrade|offer|withdraw|packages|install-packages|export|import|restore|start|discard (the top of this file has the arguments)" ;;
+  *) fail "usage: $0 prepare|upgrade|update|offer|withdraw|packages|install-packages|export|import|restore|start|discard (the top of this file has the arguments)" ;;
 esac

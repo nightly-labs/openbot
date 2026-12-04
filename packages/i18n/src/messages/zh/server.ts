@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} 未能在预期时间内启动",
   "server.connection.sleeping": "{name} 已休眠",
   "server.connection.waking": "正在启动 {name}",
+  "server.connection.moving": "正在将 {name} 迁移到 {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit": "云服务商当前限制了新的启动，OpenBot 稍后会重试。",
   "server.connection.updating": "正在更新 {name}",
@@ -173,6 +174,8 @@ export const messages = {
   "server.hosted.detail.create.key": "正在添加一次性登录密钥",
   "server.hosted.detail.start.boot": "正在开机",
   "server.hosted.detail.start.restore": "正在恢复数据",
+  "server.hosted.detail.start.moveSave": "正在保存你的数据",
+  "server.hosted.detail.start.moveCopy": "正在将数据复制到新机器",
   "server.hosted.detail.start.app": "正在启动 OpenBot",
   "server.hosted.detail.start.wait": "正在等待 OpenBot 响应",
   "server.hosted.detail.connect.signIn": "正在以你的身份登录",
@@ -350,6 +353,8 @@ export const messages = {
   "server.settings.experimentalCrm": "CRM",
   "server.settings.experimentalCrmDescription":
     "向所有者和管理员显示 CRM 页面，允许智能体读取 CRM，并同步 Stripe。关闭后数据仍会保留。",
+  "server.settings.experimentalEmail": "邮件",
+  "server.settings.experimentalEmailDescription": "向所有成员显示邮件页面，并检查邮箱中的新邮件。关闭后账户仍会保留。",
   "server.settings.agentDefaultsTitle": "助手默认值",
   "server.settings.threadsCard": "话题与时区",
   "server.settings.creditsCard": "积分",
@@ -694,6 +699,9 @@ export const messages = {
   "server.update.autoInstallTitle": "自动安装更新",
   "server.update.autoInstallDescription":
     "{name} 会在助手空闲时重启并应用已下载的更新。成员会短暂断开，随后自动重新连接。",
+  "server.update.earlyAccessTitle": "抢先体验",
+  "server.update.earlyAccessDescription": "{name} 会在每个版本分批推送期间，先于大多数服务器收到它。",
+  "server.update.earlyAccessUnstable": "可能不稳定",
   "server.update.waitingFor": "正在等待{reasons}。",
   "server.update.disabledTitle": "远程更新已关闭",
   "server.update.disabledDescription":
@@ -755,6 +763,7 @@ export const messages = {
   "server.update.reason.browserControl": "助手进行的浏览器控制",
   "server.update.reason.updateOperation": "另一个更新步骤",
   "server.update.reason.initialization": "OpenBot 启动过程",
+  "server.update.reason.openQuestion": "助手所提问题的回答",
   "server.update.reason.other": "其他工作",
   "server.restartNotice.waitingTitle": "{name} 将重启以安装更新",
   "server.restartNotice.waitingVersionTitle": "{name} 将重启以安装 OpenBot {version}",
