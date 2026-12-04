@@ -1656,7 +1656,8 @@ export class ThreadLifecycle {
     this: ThreadLifecycle,
     threadIds: readonly string[],
   ) {
-    for (const threadId of threadIds) if (yield* this.#runsBackgroundWork(threadId)) return true;
+    for (const threadId of threadIds)
+      if (yield* this.#runsBackgroundWork(threadId, RUNTIME_RELOADED_ON_RESUME)) return true;
     return false;
   });
 
