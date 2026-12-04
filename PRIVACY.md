@@ -1601,7 +1601,7 @@ Network traffic can also occur when:
   else the default Codex sign-in. The microphone audio then goes from this computer to OpenAI, and the
   spoken reply comes back, until the pane closes. OpenAI also gets the short relay instructions of
   OpenBot, with the agent's name and the start of the agent's instruction file (up to 4,000 characters,
-  with known key formats and saved secrets masked), but not the agent's chat. Each request that the voice gives to the agent goes to the
+  with secrets masked), but not the agent's chat. Each request that the voice gives to the agent goes to the
   agent's own provider as a text message, as for a typed message, and shows in the chat. The agent's
   text answer then goes to OpenAI to be spoken. OpenBot never reads the Codex credentials. The voice
   transcript is not added to the chat; no recording is kept. OpenAI handles the audio and the text
