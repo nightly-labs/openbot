@@ -3512,12 +3512,17 @@ export class MailboxStore {
       )
         return false;
       const previousTurnId = delivery.turnId;
+      const previousStatus = delivery.status;
+      const reopensPersonSteer =
+        previousStatus === "completed" && this.#messageById(delivery.messageId)?.sender.kind === "user";
       delivery.turnId = turnId;
+      if (reopensPersonSteer) delivery.status = "running";
       this.#changes.deliveryIds.add(delivery.id);
       try {
         this.#persist("delivery.updated");
       } catch (error) {
         delivery.turnId = previousTurnId;
+        delivery.status = previousStatus;
         this.#changes.deliveryIds.delete(delivery.id);
         throw error;
       }
