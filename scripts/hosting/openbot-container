@@ -18,10 +18,11 @@ display_size() {
   echo 1280x800
 }
 
-if [[ ${OPENBOT_UMASK:-} =~ ^0?[0-7]{3}$ ]]; then
-  umask "$OPENBOT_UMASK"
+app_umask=077
+if [[ ${OPENBOT_UMASK:-} =~ ^0?0[0-7][2367]$ ]]; then
+  app_umask=$OPENBOT_UMASK
 elif [ -n "${OPENBOT_UMASK:-}" ]; then
-  echo "OPENBOT_UMASK is not an octal file mask such as 027. New files are readable only by the user of OpenBot." >&2
+  echo "OPENBOT_UMASK is not a file mask such as 027 that gives the owner all access and other users no write access. New files are readable only by the user of OpenBot." >&2
 fi
 
 [ "$(id -u)" -ne 0 ] || fail "Run the OpenBot image as its own user, not as root."
@@ -74,4 +75,5 @@ export OPENBOT_SERVER=1
 (bash /opt/OpenBot/app/resources/hosting/openbot-hosted-server --watchdog "$XDG_RUNTIME_DIR/openbot.pid" \
   "${XDG_CONFIG_HOME:-$HOME/.config}/OpenBot" 30 20 </dev/null &)
 echo "$$" >"$XDG_RUNTIME_DIR/openbot.pid"
+umask "$app_umask"
 exec /opt/OpenBot/app/openbot --password-store=gnome-libsecret "${chromium[@]}"
