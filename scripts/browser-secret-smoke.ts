@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { webContents } from "electron";
+import { type WebContents, webContents } from "electron";
 import { z } from "zod";
 import type { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -96,12 +96,14 @@ async function runFrameScenario(browser: BrowserHost): Promise<void> {
   if (!passed) throw new Error(`Secure fill in a frame is wrong: ${JSON.stringify(report)}`);
 }
 
-async function failedFillEndsView(browser: BrowserHost): Promise<string | null> {
+async function failedFillEndsView(browser: BrowserHost, liveViewContents: WebContents): Promise<string | null> {
   const tab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/long-form", "secret-thread", "secret-agent"),
   );
   try {
-    const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+    const contents = webContents
+      .getAllWebContents()
+      .find((item) => item !== liveViewContents && item.getURL() === tab.url);
     if (!contents) throw new Error("Missing failed fill live view fixture.");
     let ended: (reason: string) => void = () => {};
     const viewEnded = new Promise<string | null>((resolve) => {
@@ -341,7 +343,7 @@ async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
     );
     const passwordKept =
       (await contents.executeJavaScript("document.querySelector('#password')?.value", true)) === secret;
-    const failedFillViewEnded = await failedFillEndsView(browser);
+    const failedFillViewEnded = await failedFillEndsView(browser, contents);
     const report = {
       status:
         submission === "submitted" &&
