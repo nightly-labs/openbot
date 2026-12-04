@@ -271,6 +271,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "שמות כותרות לא יכולים להכיל רווחים או סמלים כמו : ( ) /. השתמשו בשם כמו Authorization, והזינו את המפתח או האסימון בשדה ערך.",
   "error.backend.mcpServerNoAnswer": "השרת לא ענה תוך {seconds} שניות.",
+  "error.backend.mcpServerNoAnswerWithOutput": "השרת לא ענה תוך {seconds} שניות. הוא כתב: {detail}",
   "error.backend.mcpSignInNotAccepted": "השרת לא קיבל את ההתחברות הזו.",
   "error.backend.mcpSignInGrantRefused":
     "השרת לא קיבל את ההתחברות. התחבר שוב. אם הבעיה נמשכת, ודא שהחשבון שלך נמצא באותו אתר או אזור כמו האפליקציה הזו.",

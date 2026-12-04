@@ -256,6 +256,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "ชื่อส่วนหัวต้องไม่มีช่องว่างหรือสัญลักษณ์ เช่น : ( ) / ใช้ชื่ออย่าง Authorization แล้วใส่คีย์หรือโทเค็นใน “ค่า”",
   "error.backend.mcpServerNoAnswer": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที",
+  "error.backend.mcpServerNoAnswerWithOutput": "เซิร์ฟเวอร์ไม่ตอบภายใน {seconds} วินาที เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpSignInNotAccepted": "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้นั้น",
   "error.backend.mcpSignInGrantRefused":
     "เซิร์ฟเวอร์ไม่ยอมรับการลงชื่อเข้าใช้ ลงชื่อเข้าใช้อีกครั้ง หากยังมีปัญหา ตรวจสอบว่าบัญชีของคุณอยู่ในไซต์หรือภูมิภาคเดียวกับแอปนี้",
