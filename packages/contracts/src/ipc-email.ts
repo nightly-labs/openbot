@@ -564,15 +564,6 @@ export function isEmailDomain(value: unknown): value is string {
   return isBoundedString(value, EMAIL_LIMITS.address) && DOMAIN_PATTERN.test(value);
 }
 
-export type EmailSenderMatch = { address: string } | { domain: string };
-
-export function emailSenderMatch(input: string): EmailSenderMatch | null {
-  const value = input.trim().toLowerCase();
-  const domain = value.startsWith("@") ? value.slice(1) : value;
-  if (isEmailAddress(value)) return { address: value };
-  return isEmailDomain(domain) ? { domain } : null;
-}
-
 export function emailDomainCovers(domain: string, address: string): boolean {
   const own = emailDomainOf(address);
   const wanted = domain.toLowerCase();

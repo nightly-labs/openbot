@@ -15,7 +15,6 @@ import {
   type EmailPerson,
   type EmailPictureType,
   type EmailRule,
-  type EmailSenderMatch,
   type EmailSendInput,
   type EmailSignature,
   type EmailSignatureInput,
@@ -30,6 +29,7 @@ import {
   type EmailThreadSummary,
   emailDraftsFolder,
   isEmailAddress,
+  isEmailDomain,
   ownsEmailAddress,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -46,6 +46,15 @@ export const EMAIL_FILTERS = ["all", "unread", "attachments"] as const;
 export type EmailFilter = (typeof EMAIL_FILTERS)[number];
 
 export type EmailListItem = EmailThreadSummary & { key: string };
+
+export type EmailSenderMatch = { address: string } | { domain: string };
+
+export function emailSenderMatch(input: string): EmailSenderMatch | null {
+  const value = input.trim().toLowerCase();
+  const domain = value.startsWith("@") ? value.slice(1) : value;
+  if (isEmailAddress(value)) return { address: value };
+  return isEmailDomain(domain) ? { domain } : null;
+}
 
 export interface EmailOpenThread {
   key: string;

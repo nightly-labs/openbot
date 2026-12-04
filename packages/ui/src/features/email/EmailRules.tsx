@@ -1,10 +1,4 @@
-import {
-  EMAIL_LIMITS,
-  type EmailOverview,
-  type EmailSenderMatch,
-  emailDomainOf,
-  emailSenderMatch,
-} from "@openbot/contracts/ipc";
+import { EMAIL_LIMITS, type EmailOverview, emailDomainOf } from "@openbot/contracts/ipc";
 import {
   AtSign,
   Button,
@@ -24,6 +18,7 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { FolderMark } from "./EmailParts";
+import { type EmailSenderMatch, emailSenderMatch } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
 interface RuleRow {
