@@ -12,7 +12,7 @@ function roleAllows(role: MobileServer["role"], needed: ServerAccessRole): boole
   return true;
 }
 
-export function serverUnavailableCause(
+function serverUnavailableCause(
   workspace: Pick<MobileWorkspaceState, "knownServerChecks" | "servers"> & ServerChecks,
   serverId: string,
   permits: (checks: ServerChecks) => unknown,

@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 export type StatePermission = "camera" | "microphone" | "photos" | "notifications" | "location";
 export type StateSheetKind = "failure" | "warning" | "confirm" | "permission";
-export type StateSheetTone = "primary" | "destructive" | "plain";
+type StateSheetTone = "primary" | "destructive" | "plain";
 
 export interface StateSheetAction {
   id: number;
