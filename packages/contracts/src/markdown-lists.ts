@@ -94,7 +94,8 @@ interface ListLine {
 
 function listLineAt(text: string, lineStart: number): ListLine | null {
   const nextBreak = text.indexOf("\n", lineStart);
-  const item = LIST_ITEM.exec(text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak));
+  const content = text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak);
+  const item = THEMATIC_BREAK.test(content) ? null : LIST_ITEM.exec(content);
   if (!item) return null;
   const indent = item[1]?.length ?? 0;
   return { start: lineStart, indent, markerWidth: item[0].length - (item[6]?.length ?? 0) - indent };
@@ -123,6 +124,20 @@ function targetIndent(text: string, line: ListLine, direction: MarkdownListInden
   return previousListLine(text, line.start, (item) => item.indent < line.indent)?.indent ?? 0;
 }
 
+function moveSubtree(text: string, line: ListLine, delta: number, replacements: MarkdownListReplacement[]): number {
+  for (let lineStart = line.start; ; ) {
+    const nextBreak = text.indexOf("\n", lineStart);
+    const content = text.slice(lineStart, nextBreak === -1 ? text.length : nextBreak);
+    const indent = content.length - content.trimStart().length;
+    if (lineStart !== line.start && content.trim() && indent <= line.indent) return lineStart;
+    if (delta !== 0 && content.trim()) {
+      replacements.push({ start: lineStart, end: lineStart + indent, text: " ".repeat(Math.max(0, indent + delta)) });
+    }
+    if (nextBreak === -1) return text.length + 1;
+    lineStart = nextBreak + 1;
+  }
+}
+
 export function markdownListIndent(
   text: string,
   start: number,
@@ -131,25 +146,22 @@ export function markdownListIndent(
 ): MarkdownListIndentEdit | null {
   const lastOffset = end > start && text[end - 1] === "\n" ? end - 1 : end;
   const replacements: MarkdownListReplacement[] = [];
-  let listLines = 0;
+  let movedUntil = -1;
   for (let lineStart = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1; lineStart <= lastOffset; ) {
     const nextBreak = text.indexOf("\n", lineStart);
     const lineEnd = nextBreak === -1 ? text.length : nextBreak;
-    const content = text.slice(lineStart, lineEnd);
-    const line = listLineAt(text, lineStart);
-    if (line && !THEMATIC_BREAK.test(content) && !insideCodeFence(text.slice(0, lineEnd))) {
-      listLines += 1;
-      const indent = targetIndent(text, line, direction);
-      if (indent !== line.indent) {
-        replacements.push({ start: lineStart, end: lineStart + line.indent, text: " ".repeat(indent) });
+    if (lineStart >= movedUntil) {
+      const line = listLineAt(text, lineStart);
+      if (line && !insideCodeFence(text.slice(0, lineEnd))) {
+        movedUntil = moveSubtree(text, line, targetIndent(text, line, direction) - line.indent, replacements);
+      } else if (text.slice(lineStart, lineEnd).trim()) {
+        return null;
       }
-    } else if (content.trim()) {
-      return null;
     }
     if (nextBreak === -1) break;
     lineStart = nextBreak + 1;
   }
-  if (listLines === 0) return null;
+  if (replacements.length === 0) return null;
   const shift = (offset: number) =>
     replacements.reduce((moved, replacement) => {
       if (replacement.start > offset) return moved;
