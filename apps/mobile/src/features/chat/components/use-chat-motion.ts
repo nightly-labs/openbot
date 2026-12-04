@@ -118,7 +118,13 @@ export function useChatMotion(
   const firstOpacity = useSharedValue(1);
   const responseOpacity = useSharedValue(1);
   const revealed = useSharedValue(false);
+  const endSpace = useSharedValue(0);
   const [atLatest, setAtLatest] = useState(false);
+  const [atScrollEnd, setAtScrollEnd] = useState(false);
+  const [sendLanding, setSendLanding] = useState(false);
+  const landingSend = useRef(0);
+  const landedSend = useRef(0);
+  const atScrollEndNow = useRef(false);
   const atLatestNow = useRef(false);
   const [userScrolled, setUserScrolled] = useState(false);
   const [historyVisible, setHistoryVisible] = useState(false);
@@ -155,6 +161,12 @@ export function useChatMotion(
     setHistoryVisible(true);
   }, [revealed]);
   const onListReady = useCallback((withRows: boolean) => setPlacedWithRows(withRows), []);
+  const onEndSpaceChange = useCallback((size: number) => endSpace.set(size), [endSpace]);
+  const updateAtScrollEnd = useCallback((atEnd: boolean) => {
+    atScrollEndNow.current = atEnd;
+    setAtScrollEnd(atEnd);
+    if (atEnd && landedSend.current === landingSend.current) setSendLanding(false);
+  }, []);
 
   useLayoutEffect(() => {
     if (holdOpening) heldOpening.current = true;
@@ -262,17 +274,22 @@ export function useChatMotion(
       setSendSettling(false);
       reveal();
       const animated = !send.first && send.fromLatest && !reducedMotion;
+      const landing = landingSend.current;
+      const landed = () => {
+        landedSend.current = landing;
+        if (atScrollEndNow.current && landingSend.current === landing) setSendLanding(false);
+      };
       if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
       if (animated) {
         sendScrollFrame.current = requestAnimationFrame(() => {
           sendScrollFrame.current = requestAnimationFrame(() => {
             sendScrollFrame.current = null;
-            void listRef.current?.scrollToEnd({ animated: true });
+            void listRef.current?.scrollToEnd({ animated: true }).then(landed);
           });
         });
       } else {
         sendScrollFrame.current = null;
-        void list.scrollToEnd({ animated: false });
+        void list.scrollToEnd({ animated: false }).then(landed);
       }
       if (!send.first || info.anchorIndex === undefined) return;
       const m = measurements.current;
@@ -316,6 +333,19 @@ export function useChatMotion(
     },
   );
   useAnimatedReaction(
+    () =>
+      revealed.get() &&
+      chatContentIsVisible(
+        content.get(),
+        viewport.get(),
+        scrollOffset.get(),
+        Math.max(endSpace.get(), composerHeight.get() + Math.max(0, keyboardHeight.get() - keyboardOffset)),
+      ),
+    (atEnd, previous) => {
+      if (atEnd !== previous) scheduleOnRN(updateAtScrollEnd, atEnd);
+    },
+  );
+  useAnimatedReaction(
     () => scrollOffset.get(),
     (y) => {
       if (!revealed.get() || scrolledUp.get()) return;
@@ -343,6 +373,8 @@ export function useChatMotion(
     const first = baseline === null;
     pending.current = { baseline, first, fromLatest: atLatestNow.current };
     setSendSettling(true);
+    landingSend.current += 1;
+    setSendLanding(true);
     if (first) {
       firstOpacity.set(0);
       responseOpacity.set(0);
@@ -352,6 +384,7 @@ export function useChatMotion(
   const cancelSend = useCallback(() => {
     pending.current = null;
     setSendSettling(false);
+    setSendLanding(false);
     if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
     sendScrollFrame.current = null;
     cancelAnimation(firstOffset);
@@ -483,6 +516,7 @@ export function useChatMotion(
       listPlaced,
       startsAtEnd: !holdOpening,
       atLatest,
+      atBottom: atScrollEnd || (sendLanding && atLatest),
       userScrolled,
       historyVisible,
       responseVisible,
@@ -503,6 +537,7 @@ export function useChatMotion(
       firstMessageStyle,
       responseStyle,
       onListReady,
+      onEndSpaceChange,
       onAnchorReady,
       onViewportLayout,
       onContentSizeChange,
@@ -522,6 +557,8 @@ export function useChatMotion(
       listPlaced,
       holdOpening,
       atLatest,
+      atScrollEnd,
+      sendLanding,
       userScrolled,
       historyVisible,
       responseVisible,
@@ -541,6 +578,7 @@ export function useChatMotion(
       firstMessageStyle,
       responseStyle,
       onListReady,
+      onEndSpaceChange,
       onAnchorReady,
       onViewportLayout,
       onContentSizeChange,
