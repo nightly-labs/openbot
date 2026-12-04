@@ -7398,10 +7398,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: SendMessageInput,
     sender: ConversationMessageSender | undefined,
     timezone: string | undefined,
-    queueWhenBusy = false,
+    fromScript = false,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
     const sendUserMessage = (idempotencyKey?: string) =>
-      this.#sendUserMessage(input, sender, timezone, idempotencyKey, false, false, undefined, false, queueWhenBusy);
+      this.#sendUserMessage(input, sender, timezone, idempotencyKey, false, false, undefined, false, fromScript);
     if (!input.clientMessageId) return yield* sendUserMessage();
     const idempotencyKey = userSendKey(sender, input.agentId, input.clientMessageId);
     this.#mailbox.forgetIdempotencyKeys("user-send:", new Date(Date.now() - USER_SEND_RETRY_WINDOW_MS));
@@ -7427,7 +7427,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     agentSetup = false,
     relayed?: LiveVoiceRelayed,
     lateAnswer = false,
-    queueWhenBusy = false,
+    fromScript = false,
   ) {
     const validateRecipient = yield* lifecycleStep("prepare message delivery", () =>
       this.#mailbox.prepareDelivery([input.agentId]),
@@ -7524,7 +7524,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         );
     const waitingTurnId = snapshot.activeTurnId;
     const releaseQuestions = Effect.sync(() => {
-      if (!targetThreadId) return;
+      if (!targetThreadId || fromScript) return;
       if (!welcome && !agentSetup && !lateAnswer) this.#attention.closeDetachedForUserMessage(agent.id, targetThreadId);
       if (waitingTurnId && !this.#stopHolds(agent.id, task?.taskId ?? null, waitingTurnId))
         this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId);
@@ -7532,7 +7532,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const steerFirst = providerForAgent(agent) === "claude";
     if (!steerFirst) yield* releaseQuestions;
     yield* this.#steerWhenBusy(
-      queueWhenBusy ? { ...agent, busyMessageMode: "queue" } : agent,
+      fromScript ? { ...agent, busyMessageMode: "queue" } : agent,
       task,
       snapshot,
       delivery.delivery.id,
