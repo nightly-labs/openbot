@@ -51,6 +51,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactSecrets, registerSecretValue, toLogValue } from "@openbot/logging";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
+import { agentEventRequestThread } from "@openbot/team-client/agent-notifications";
 import { installRemoteSyncProfileSink } from "@openbot/team-client/sync-profile";
 import { ANALYTICS_GENERATIONS, openPanelTransport, ReportQueue } from "@openbot/telemetry";
 import { fileReportStorage } from "@openbot/telemetry/node";
@@ -68,7 +69,6 @@ import {
   nativeImage,
   net,
   powerMonitor,
-  powerSaveBlocker,
   screen,
   session,
   shell,
@@ -219,7 +219,7 @@ import {
 } from "./claude-user-setup-preference-store";
 import { ClientBrowserHub } from "./client-browser-hub";
 import { createComputerIdle } from "./computer-idle";
-import { ComputerUseDisplayAwake } from "./computer-use-display-awake";
+import { ComputerUseDisplayAwake, caffeinateDisplayHold } from "./computer-use-display-awake";
 import { ComputerUseHighlightController } from "./computer-use-highlight-window";
 import { applicationBundlePath, applicationIconName } from "./computer-use-permission-app";
 import { ComputerUsePermissionHelpWindowController } from "./computer-use-permission-help-window";
@@ -247,7 +247,7 @@ import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
-import { desktopShowsAgentEvent } from "./desktop-notifications";
+import { desktopRulesAgentEventLevel, desktopShowsAgentEvent } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
 import { shouldAutoStartHost } from "./development-profile";
 import {
@@ -257,6 +257,7 @@ import {
   readDevelopmentHostEmail,
   startDevelopmentRemoteRole,
 } from "./development-remote-bootstrap";
+import { DOWNLOAD_URL } from "./download-url";
 import { performDynamicIslandCriticalAction } from "./dynamic-island-actions";
 import { DynamicIslandFailed, DynamicIslandWindowController, toDynamicIslandFailed } from "./dynamic-island-window";
 import type { EmailService } from "./email/email-operations";
@@ -325,6 +326,7 @@ import {
   aboveAppsWindowKind,
   ozonePlatformArguments,
   setAboveAppsXWayland,
+  waylandLayerShellAvailable,
   x11OverlaysShow,
 } from "./linux-wayland-output";
 import { localRoutineFeedDocument } from "./local-routine-calendar";
@@ -405,6 +407,7 @@ import { NearWalletService } from "./near-wallet-service";
 import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } from "./near-wallet-signing";
 import { NearWalletStore } from "./near-wallet-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
+import { NotificationRulesStore } from "./notification-rules-store";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
@@ -511,6 +514,7 @@ import {
   electronUpdaterCacheDirectory,
   isNixStoreInstall,
   loadElectronUpdater,
+  recordsInstallAttempts,
   supportsInstalledUpdates,
   type UpdateAdapter,
   type UpdateInstallPreparation,
@@ -527,11 +531,15 @@ import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
+  PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
+  QWEN3_ASR_MODEL_DIRECTORY,
   removeLegacyWhisperCache,
+  SENSE_VOICE_MODEL_DIRECTORY,
   SUPERTONIC_MODEL_DIRECTORY,
   VoiceOperationError,
   WHISPER_TURBO_MODEL_DIRECTORY,
+  ZIPFORMER_THAI_MODEL_DIRECTORY,
 } from "./voice-model-service";
 import { VoicePreferenceStore } from "./voice-preference-store";
 import { createVoiceServerPreferenceStore, VoiceServerService } from "./voice-server-service";
@@ -575,6 +583,7 @@ const BROWSING_MEMORY_PREFERENCE_FILE = "openbot-browsing-memory-v1.json";
 const REMOTE_CHAT_CONTENT_PREFERENCE_FILE = "openbot-remote-chat-content-v1.json";
 const USER_BROWSING_FILE = "openbot-browsing-steps-v1.json";
 const AGENT_NOTIFICATION_LEVELS_FILE = "openbot-agent-notification-levels-v1.json";
+const NOTIFICATION_RULES_FILE = "openbot-notification-rules-v1.json";
 const SIDEBAR_PINS_FILE = "openbot-sidebar-pins-v1.json";
 const HOST_TURN_LIMITS_PREFERENCE_FILE = "openbot-host-turn-limits-v1.json";
 const HOST_AGENT_LIMIT_PREFERENCE_FILE = "openbot-host-agent-limit-v1.json";
@@ -794,6 +803,7 @@ export interface ApplicationServices {
   browsingMemory: BrowsingMemoryPreferenceStore;
   remoteChatContent: RemoteChatContentPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
+  notificationRules: NotificationRulesStore;
   sidebarPins: SidebarPinStore;
   agentAccess: AgentAccessStore;
   mcpAccess: McpAccessControl;
@@ -1462,7 +1472,7 @@ export async function createApplicationServices({
   const cpuLimitModule = app.isPackaged
     ? join(process.resourcesPath, "agent-runtime", "cpu-limit.cjs")
     : resolve(__dirname, "../../resources/agent-runtime/cpu-limit.cjs");
-  const certificateEnvironment = await Effect.runPromise(
+  const certificateEnvironment: { SSL_CERT_FILE?: string } = await Effect.runPromise(
     agentCertificateEnvironment(join(app.getPath("userData"), AGENT_CERTIFICATES_FILE)).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
@@ -1609,6 +1619,10 @@ export async function createApplicationServices({
   const agentNotificationLevels = new AgentNotificationLevelStore(
     join(app.getPath("userData"), AGENT_NOTIFICATION_LEVELS_FILE),
   );
+  const notificationRules = new NotificationRulesStore(
+    join(app.getPath("userData"), NOTIFICATION_RULES_FILE),
+    agentNotificationLevels,
+  );
   const sidebarPins = new SidebarPinStore(join(app.getPath("userData"), SIDEBAR_PINS_FILE));
   const skillLearning = new SkillLearningPreferenceStore(join(app.getPath("userData"), SKILL_LEARNING_PREFERENCE_FILE));
   const serverAudit = new ServerAuditStore(join(app.getPath("userData"), SERVER_AUDIT_FILE));
@@ -1692,6 +1706,7 @@ export async function createApplicationServices({
       busyMessageMode.load(),
       agentMemoryLimit.load(),
       agentNotificationLevels.load(),
+      notificationRules.load(),
       sidebarPins.load(),
       memoryReview.load(),
       skillLearning.load(),
@@ -1978,6 +1993,7 @@ export async function createApplicationServices({
   const bitwardenCliTarget = runtimeTarget(process.platform, process.arch);
   const bitwardenDataDirectory = join(app.getPath("userData"), "provider-state", "bitwarden-host");
   const bitwardenConnector = new BitwardenConnectorService({
+    ...(certificateEnvironment.SSL_CERT_FILE ? { systemCertificatesFile: certificateEnvironment.SSL_CERT_FILE } : {}),
     host: {
       store: new BitwardenConnectorStore(join(app.getPath("userData"), BITWARDEN_CONNECTOR_FILE), secretCipher),
       dataDirectory: bitwardenDataDirectory,
@@ -2080,6 +2096,15 @@ export async function createApplicationServices({
     process.platform === "linux" &&
     !cuaDriverDrivesWayland(process.platform) &&
     !hasSeparateAgentDisplay(process.platform);
+  const agentsShareDisplay = !hasSeparateAgentDisplay(process.platform);
+  const drawsComputerUseHighlight = agentsShareDisplay && (process.platform !== "linux" || x11OverlaysShow());
+  const cuaDriverDrawsCursor =
+    agentsShareDisplay &&
+    !drawsComputerUseHighlight &&
+    cuaDriverDrivesWayland(process.platform) &&
+    isSupportedCuaDriverTarget(process.platform, process.arch) &&
+    (await Effect.runPromise(waylandLayerShellAvailable(process.env)));
+  const computerUseCursorShows = drawsComputerUseHighlight || cuaDriverDrawsCursor;
   const cuaDriver = new CuaDriverRuntime({
     actionTap: new CuaDriverActionTap(Date.now, undefined, compactScreenshot, computerUseForegroundInput),
     executable: await Effect.runPromise(resolveCuaDriverExecutable()),
@@ -2101,6 +2126,7 @@ export async function createApplicationServices({
     supported: isSupportedCuaDriverTarget(process.platform, process.arch),
     hostBundleId: app.isPackaged ? PACKAGED_BUNDLE_IDENTIFIER : DEVELOPMENT_BUNDLE_IDENTIFIER,
     platform: process.platform,
+    drawsCursor: cuaDriverDrawsCursor,
     onDiagnostic: (message) => {
       Effect.runFork(appendRemoteDiagnosticLog(join(app.getPath("userData"), "logs", "remote"), "cua-driver", message));
     },
@@ -2109,8 +2135,9 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use driver", () => runCauseEffect(cuaDriver.stop()));
   const computerUseDisplayAwake = new ComputerUseDisplayAwake({
     turnRunning: () => service.earliestRunningTurnStartedAt() !== null,
-    start: () => powerSaveBlocker.start("prevent-display-sleep"),
-    stop: (id) => powerSaveBlocker.stop(id),
+    hold: caffeinateDisplayHold((error) =>
+      logger.warn("The Computer Use display hold did not start.", toLogValue(error)),
+    ),
   });
   if (process.platform === "darwin") cuaDriver.onToolCall(() => computerUseDisplayAwake.noteToolCall());
   teardown.push(TEARDOWN_ORDER.cuaDriver, "the Computer Use display hold", () => computerUseDisplayAwake.release());
@@ -2155,8 +2182,6 @@ export async function createApplicationServices({
     computerUseHighlight.destroy();
     await Effect.runPromise(computerUseReads.close());
   });
-  const agentsShareDisplay = !hasSeparateAgentDisplay(process.platform);
-  const drawsComputerUseHighlight = agentsShareDisplay && (process.platform !== "linux" || x11OverlaysShow());
   const computerUsePermissionHelp = new ComputerUsePermissionHelpWindowController({
     createWindow: () =>
       createComputerUsePermissionHelpWindow(language.translate, () => localeDirection(language.locale)),
@@ -2347,7 +2372,7 @@ export async function createApplicationServices({
     hostMemory,
     hostTurnLimits,
     hostedStorageGb: () => hostedStorageGb,
-    agentCursorDrawn: drawsComputerUseHighlight,
+    agentCursorDrawn: computerUseCursorShows,
     computerUseOnWayland: agentsShareDisplay && cuaDriverDrivesWayland(process.platform),
     computerUseInputRefused: () => agentsShareDisplay && cuaDriver.waylandInputRefused(),
     computerUseForegroundInput,
@@ -2527,7 +2552,7 @@ export async function createApplicationServices({
     providerStatuses: () => service.getStatus().providers ?? [],
     listRoutines: (agentId) => service.listRoutines(agentId),
     runRoutine: (input) => service.runRoutineFromAutomation(input),
-    sendMessage: (input) => service.sendMessage(input),
+    sendMessage: (input) => service.sendQueuedMessage(input),
     getLocalAttention: (agentId) => service.getLocalAttention(agentId),
     respondToLocalAttention: (agentId, input) => service.respondToLocalAttention(agentId, input),
     delivery: (deliveryId) => mailbox.getDelivery(deliveryId)?.delivery ?? null,
@@ -2768,6 +2793,7 @@ export async function createApplicationServices({
     directory: app.getPath("userData"),
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
+    onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
       service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
@@ -3417,7 +3443,7 @@ export async function createApplicationServices({
   const computerIdle = createComputerIdle(
     (contents) =>
       windows.getMainWindow()?.webContents === contents ||
-      windows.getChatWindows().some((chat) => chat.webContents === contents),
+      windows.getSecondaryWindows().some((secondary) => secondary.webContents === contents),
   );
   const localServerMembers = new LocalServerMembers(() => process.stdout.write(formatLocalServerMembersRequest()));
   const mcpAccess: McpAccessControl = {
@@ -3609,6 +3635,7 @@ export async function createApplicationServices({
     hiddenAgents: service,
     routineRunPlaces: service.routineRecords,
     agentNotificationLevels,
+    notificationRules,
     sidebarPins,
     agentAccess,
     serverAudit,
@@ -3774,14 +3801,28 @@ export async function createApplicationServices({
     sendPushNotification: (hostId, push) => centralAuth.sendPushNotification(hostId, push).pipe(toRemoteWorkflowError),
     pushNotificationStore,
     awayAfterMs,
-    hostComputerInUse: (event) => {
+    hostComputerInUse: (event, away) => {
       const window = windows.getMainWindow();
       if (!window || window.isDestroyed()) return false;
-      if (powerMonitor.getSystemIdleState(awayAfterMs / 1_000) !== "active") return false;
-      if (computerIdle.seconds() * 1_000 >= awayAfterMs) return false;
+      if (powerMonitor.getSystemIdleState(Math.ceil(away / 1_000)) !== "active") return false;
+      if (computerIdle.seconds() * 1_000 >= away) return false;
       if (window.isFocused()) return true;
       if (!event || !Notification.isSupported()) return false;
       const local = remoteServers.list().find((server) => server.id === LOCAL_SERVER_ID);
+      const rules = notificationRules.savedRules(OWNER_NOTIFICATION_KEY);
+      if (rules) {
+        const thread = event.type === "thread-turn-completed" ? event : null;
+        const shown = thread ? thread.turn : event;
+        const threadId = agentEventRequestThread(shown);
+        return (
+          desktopRulesAgentEventLevel(shown, local, notificationPreference.get().desktopNotifications, rules, {
+            now: Date.now(),
+            sideThread: thread !== null && !thread.routine,
+            channelId: threadId === null ? null : (host.channelForThread(threadId)?.id ?? null),
+            hiddenAgentIds: new Set(service.listHiddenAgents().agents.map((agent) => agent.agentId)),
+          }) !== null
+        );
+      }
       return desktopShowsAgentEvent(
         event,
         local,
@@ -4124,6 +4165,16 @@ export async function createApplicationServices({
             if (key === OWNER_NOTIFICATION_KEY) listener();
           }),
       },
+      localNotificationRules: {
+        rules: () => notificationRules.rules(OWNER_NOTIFICATION_KEY),
+        setDefaults: (input) => notificationRules.setDefaults(OWNER_NOTIFICATION_KEY, input.defaults),
+        setException: (input) => notificationRules.setException(OWNER_NOTIFICATION_KEY, input.exception),
+        removeException: (input) => notificationRules.removeException(OWNER_NOTIFICATION_KEY, input),
+        subscribe: (listener) =>
+          notificationRules.subscribe((key) => {
+            if (key === OWNER_NOTIFICATION_KEY) listener();
+          }),
+      },
       accountReady: centralAuthInitialization,
       headlessHost: Boolean(hostedServer || serverModeEnvironment),
       ...(hostedServer || serverModeEnvironment || localServerChild
@@ -4135,7 +4186,8 @@ export async function createApplicationServices({
               showsEvents: (server) => {
                 const window = windows.getMainWindow();
                 if (!window || window.isDestroyed()) return false;
-                if (window.isFocused() || windows.getChatWindows().some((chat) => chat.isFocused())) return true;
+                if (window.isFocused() || windows.getSecondaryWindows().some((secondary) => secondary.isFocused()))
+                  return true;
                 return (
                   Notification.isSupported() &&
                   notificationPreference.get().desktopNotifications &&
@@ -4344,7 +4396,13 @@ export async function createApplicationServices({
       write: (line) => process.stdout.write(line),
     });
   }
-  configureAttachmentProtocol({ mailbox, agents: service, remoteServers, attachmentPreviews });
+  configureAttachmentProtocol({
+    mailbox,
+    agents: service,
+    remoteServers,
+    attachmentPreviews,
+    translate: language.translate,
+  });
   configureServerLogoProtocols({ teamStore, remoteServers });
   const browserView = new BrowserViewClient({
     servers: remoteServers,
@@ -4414,6 +4472,18 @@ export async function createApplicationServices({
       "cohere-transcribe-03-2026": app.isPackaged
         ? join(app.getPath("userData"), "runtimes", COHERE_TRANSCRIBE_MODEL_DIRECTORY)
         : resolve(".openbot-build/voice", COHERE_TRANSCRIBE_MODEL_DIRECTORY),
+      "parakeet-ultra": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", PARAKEET_ULTRA_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", PARAKEET_ULTRA_MODEL_DIRECTORY),
+      "qwen3-asr-0.6b": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", QWEN3_ASR_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", QWEN3_ASR_MODEL_DIRECTORY),
+      "sense-voice-small": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", SENSE_VOICE_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", SENSE_VOICE_MODEL_DIRECTORY),
+      "zipformer-thai": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", ZIPFORMER_THAI_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", ZIPFORMER_THAI_MODEL_DIRECTORY),
     },
     preferences: voicePreferences,
     apiKeys: { elevenlabs: voiceApiKeys, groq: groqVoiceKeys },
@@ -4503,6 +4573,12 @@ export async function createApplicationServices({
       updaterEnabled = false;
     }
   }
+  const installRecordPath = recordsInstallAttempts(process.platform)
+    ? join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE)
+    : null;
+  const notInstalledUpdate = installRecordPath
+    ? Effect.runSync(readNotInstalledUpdate(installRecordPath, app.getVersion()))
+    : null;
   const updater = new UpdateService(updateAdapter, {
     currentVersion,
     enabled: updaterEnabled,
@@ -4538,12 +4614,16 @@ export async function createApplicationServices({
           stageInstall: () =>
             stageSquirrelUpdate(autoUpdater).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
           handoverPath: join(app.getPath("userData"), UPDATE_HANDOVER_FILE),
-          installRecordPath: join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE),
-          notInstalledVersion: Effect.runSync(
-            readNotInstalledUpdate(join(app.getPath("userData"), UPDATE_INSTALL_RECORD_FILE), app.getVersion()),
-          ),
           appBundlePath: join(app.getPath("exe"), "..", "..", ".."),
           restartFromInstalledCopy: (bundlePath: string) => restartFromInstalledCopy(app, bundlePath, currentVersion),
+        }
+      : {}),
+    ...(installRecordPath
+      ? {
+          installRecordPath,
+          notInstalledUpdate,
+          openDownloadPage: () =>
+            externalLinks.open(DOWNLOAD_URL).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
         }
       : {}),
     appImagePath,
@@ -4615,6 +4695,7 @@ export async function createApplicationServices({
     savePreference: (change) => writeUpdatePreference(updatePreferenceFile, change),
     log: (message) => logger.info(message),
     announce: (state, version) => host.announceRestart(state, version),
+    notInstalledVersion: notInstalledUpdate?.version ?? null,
     clientInUse: hostedServer ? clientInUseSinceStart : undefined,
     maximumIdleWait: hostedServer
       ? { afterMs: HOSTED_UPDATE_MAXIMUM_IDLE_WAIT_MS, providerOperationPending: () => service.hasProviderOperation() }
@@ -4845,6 +4926,7 @@ export async function createApplicationServices({
     browsingMemory,
     remoteChatContent,
     agentNotificationLevels,
+    notificationRules,
     sidebarPins,
     agentAccess,
     mcpAccess,

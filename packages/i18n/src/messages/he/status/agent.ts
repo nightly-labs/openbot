@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",
   "status.agent.instructionsChanged": "עדכן את ההוראות שלו",
@@ -179,6 +180,7 @@ export const messages = {
   "status.agent.nextStepContinues": "הסוכן נעצר לפני השלב הבא שלו. הוא ממשיך ({current} מתוך {limit}).",
   "status.agent.planContinues": "בתוכנית יש שלבים פתוחים. הסוכן ממשיך ({current} מתוך {limit}).",
   "status.agent.planStopped": "הסוכן עצר כשבתוכנית שלו יש שלבים פתוחים. שלחו הודעה כדי להמשיך.",
+  "status.agent.turnStopped": "הסוכן עצר.",
   "status.agent.continuationLimitReached":
     "הסוכן עצר לפני שהבקשה הסתיימה. הוא לא יכול להמשיך שוב בעצמו. שלחו הודעה כדי להמשיך.",
   "status.agent.compactionContinues": "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו. הסוכן ממשיך.",

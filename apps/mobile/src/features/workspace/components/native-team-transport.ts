@@ -13,6 +13,7 @@ import {
 } from "@openbot/team-client/remote-peer";
 import { remoteWorkspaceReadTimeout } from "@openbot/team-client/remote-recovery";
 import * as Crypto from "expo-crypto";
+import type { ConnectPhase } from "@/features/analytics/connection";
 import { supportLog } from "@/features/support/model/support-log";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { referencedError } from "@/features/workspace/model/referenced-error";
@@ -24,6 +25,7 @@ export interface NativeTeamTransportHandlers {
   onSyncEvent(hostId: string, value: unknown): void;
   onConnectionUpdate(update: RemoteTeamConnectionUpdate): void;
   onDiagnostic(step: RemoteTeamDiagnostic["step"], detail: string | undefined): void;
+  onPhase(phase: ConnectPhase): void;
   onMembershipChanged(): Promise<void>;
 }
 
@@ -59,8 +61,11 @@ export function createNativeTeamTransport(
   installRuntime(webrtc);
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
-      getBootstrap: (host, clientPublicKey, existingSessionId) =>
-        runTeamEffect(directory.createBootstrap(host, clientPublicKey, existingSessionId)),
+      getBootstrap: async (host, clientPublicKey, existingSessionId) => {
+        const ticket = await runTeamEffect(directory.createBootstrap(host, clientPublicKey, existingSessionId));
+        handlers.current.onPhase("ticket");
+        return ticket;
+      },
       endSession: async () => undefined,
       onConnectionUpdate: async (update) => handlers.current.onConnectionUpdate(update),
       onDiagnostic: async ({ step, detail }) => {

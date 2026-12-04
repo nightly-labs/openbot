@@ -77,6 +77,7 @@ import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../serve
 import { trackRoutineAction } from "./routine-analytics";
 import { isEventRoutine, routineListSummary, routinePausedByRunLabel, routineScheduleOf } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
+import { createWebhookStatusRetry } from "./webhook-status-retry";
 
 export interface RoutineSelectionRequest {
   routineId: string | null;
@@ -850,6 +851,16 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     const id = draft()?.id;
     return events && id && savedWebhook() ? { api: events.api, routine: { id, owner: events.owner } } : undefined;
   };
+  createWebhookStatusRetry(
+    () =>
+      draft()?.triggerKind === "webhook" && savedWebhook()?.url && webhook.connected === false
+        ? props.port.events?.api
+        : undefined,
+    (connected) =>
+      setWebhook((state) => {
+        state.connected = connected;
+      }),
+  );
 
   async function copyRunCommand(): Promise<void> {
     const routineId = draft()?.id;

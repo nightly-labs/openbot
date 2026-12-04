@@ -5,6 +5,7 @@ import { type AgentNotificationLevelEntry, isAgentNotificationLevelsSnapshot } f
 import { type AgentRuntimeSnapshot, isAgentRuntimeSnapshot } from "./ipc-agent-runtime";
 import type { AccountUsage, AgentStatus } from "./ipc-agent-status";
 import { type AgentTasksSnapshot, isAgentTasksSnapshot } from "./ipc-agent-tasks";
+import { type AgentVoiceEntry, isAgentVoices } from "./ipc-agent-voices";
 import { type AgentWaitsSnapshot, isAgentWaitsSnapshot } from "./ipc-agent-waits";
 import { type ClientAgentSummary, isClientAgentSummary } from "./ipc-agents";
 import {
@@ -32,6 +33,7 @@ import {
 } from "./ipc-conversations";
 import { type EmailSyncStatus, isEmailSyncStatusList } from "./ipc-email";
 import { type HiddenAgent, isHiddenAgentsSnapshot } from "./ipc-hidden-agents";
+import { isNotificationRules, type NotificationRules } from "./ipc-notification-rules";
 import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
@@ -87,6 +89,7 @@ export type AgentEvent =
   | WorkflowSpotEvent
   | { type: "crm-changed" }
   | { type: "email-changed" }
+  | { type: "email-templates-changed" }
   | { type: "email-sync-changed"; accounts: EmailSyncStatus[] }
   | { type: "vault-changed" }
   | { type: "near-wallet-changed" }
@@ -104,11 +107,13 @@ export type AgentEvent =
   | { type: "hidden-agents-changed"; agents: HiddenAgent[] }
   | { type: "agent-colors-changed"; agents: AgentColorEntry[] }
   | { type: "chat-colors-changed"; agents: AgentChatColorEntry[]; members: MemberChatColorEntry[] }
+  | { type: "agent-voices-changed"; agents: AgentVoiceEntry[] }
   | {
       type: "agent-notification-levels-changed";
       server: ServerNotificationLevel | null;
       agents: AgentNotificationLevelEntry[];
     }
+  | { type: "notification-rules-changed"; rules: NotificationRules }
   | { type: "sidebar-pins-changed"; items: SidebarPin[]; updatedAt: string | null }
   | { type: "agent-access-changed"; revision: number }
   | { type: "conversation"; snapshot: ConversationSnapshot }
@@ -248,6 +253,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isEmailSyncStatusList(value.accounts);
     case "crm-changed":
     case "email-changed":
+    case "email-templates-changed":
     case "vault-changed":
     case "near-wallet-changed":
     case "browser-profiles-changed":
@@ -268,8 +274,12 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
       return isAgentColors({ agents: value.agents });
     case "chat-colors-changed":
       return isChatColors({ agents: value.agents, members: value.members });
+    case "agent-voices-changed":
+      return isAgentVoices({ agents: value.agents });
     case "agent-notification-levels-changed":
       return isAgentNotificationLevelsSnapshot({ server: value.server, agents: value.agents });
+    case "notification-rules-changed":
+      return isNotificationRules(value.rules);
     case "sidebar-pins-changed":
       return isSidebarPinsSnapshot({ items: value.items, updatedAt: value.updatedAt });
     case "agent-access-changed":

@@ -74,6 +74,7 @@ export const messages = defineMessages("error.team", {
   "error.team.agentInstallUnsupported": "Adding agents is not supported by this connection.",
   "error.team.agentHideUnsupported": "Hiding agents is not supported by this connection.",
   "error.team.agentColorsUnsupported": "Agent colors are not supported by this connection.",
+  "error.team.agentVoicesUnsupported": "Agent voices are not supported by this connection.",
   "error.team.chatColorsUnsupported": "Chat colors are not supported by this connection.",
   "error.team.routineRunPlaceUnsupported": "This connection cannot change where a routine runs.",
   "error.team.routinePauseReasonsUnsupported": "This connection cannot show why a routine is paused.",
@@ -94,6 +95,8 @@ export const messages = defineMessages("error.team", {
   "error.team.workflowFoldersUnsupported": "Workflow folders are not supported by this connection.",
   "error.team.agentNotificationLevelsUnsupported":
     "This server cannot keep your own notification level for each agent. Update OpenBot on the computer that runs it.",
+  "error.team.notificationRulesUnsupported":
+    "This server cannot save your notification rules. Update OpenBot on the computer that runs it.",
   "error.team.sidebarPinsUnsupported":
     "This server cannot keep your pinned chats for all of your devices. Update OpenBot on the computer that runs it.",
   "error.team.agentInstructionsUnsupported": "Editing agent instructions is not supported by this connection.",

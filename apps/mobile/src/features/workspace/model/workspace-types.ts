@@ -117,6 +117,7 @@ import type {
   MediaApprovalCreditsUpdate,
   MessagingOverview,
   MessagingWorkspaceInput,
+  NotificationRules,
   OnePasswordConnectorStatus,
   PasswordManagerConnectInput,
   PasswordManagerId,
@@ -126,6 +127,7 @@ import type {
   QueueSnapshot,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
+  RemoveNotificationExceptionInput,
   RemoveWhatsAppSenderInput,
   RenameWorkflowInput,
   ResetAgentSessionSettingInput,
@@ -154,6 +156,8 @@ import type {
   SetMcpAccessInput,
   SetMessagePinnedInput,
   SetMessagingEnabledInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -430,6 +434,14 @@ export interface MobileWorkspaceContextValue {
     level: ServerNotificationLevel | null,
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  canSetNotificationRules: (serverId: string) => boolean;
+  loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
+  setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
+  setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
+  removeNotificationException: (
+    input: RemoveNotificationExceptionInput,
+    serverId: string,
+  ) => Promise<NotificationRules>;
   updateServerIdentity: (
     serverId: string,
     input: { serverName?: string; logo?: AvatarImageInput | null },
@@ -482,6 +494,7 @@ export interface MobileWorkspaceContextValue {
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
+  predatesRemoteChatContent: (serverId: string) => boolean;
   loadRemoteChatContent: (serverId: string) => Promise<HostRemoteChatContent>;
   setRemoteChatContent: (enabled: boolean, serverId: string) => Promise<HostRemoteChatContent>;
   canManageServerPersonality: (serverId: string) => boolean;
@@ -919,7 +932,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canControlComputer"
-  | "canSetAgentNotificationLevel";
+  | "canSetAgentNotificationLevel"
+  | "canSetNotificationRules";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">
@@ -943,6 +957,7 @@ type ServerCheckKey =
   | "canManageBrowsingMemory"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
+  | "predatesRemoteChatContent"
   | "canManageServerPersonality"
   | "servesServerPersonality"
   | "canManageServerRoles"

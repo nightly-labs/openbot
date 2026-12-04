@@ -24,6 +24,7 @@ import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } fro
 import {
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
+  type SessionTruthRead,
   type SessionTruthSnapshot,
   SessionTruthStore,
   type SessionTruthTouch,
@@ -249,6 +250,14 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
     return this.#sessionTruth().touch(sessionId, usedAt);
+  }
+
+  sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
+    return this.#sessionTruth().read(sessionId, now);
+  }
+
+  sessionTruthStale(at: number): void {
+    this.#sessionTruth().markStale(at);
   }
 
   sessionTruthCheck(input: SessionTruthCheckInput): SessionTruthCheckResult & { readonly ageMs: number } {

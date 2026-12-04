@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { appPort } from "../../app-port";
 import { usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { useAgents } from "../agents/agents-context";
@@ -10,6 +11,7 @@ import {
   serverEmailFeatures,
   serverHasEmail,
   serverHasEmailDrafts,
+  serverHasEmailTemplates,
   serverManagesEmail,
   serverOrdersEmail,
 } from "./email-access";
@@ -34,6 +36,7 @@ export function EmailPage(props: { serverId: string }) {
   const server = () => servers().find((entry) => entry.id === props.serverId);
   const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
+  const opensWindow = () => platform.appInfo() !== null && !platform.secondaryWindow;
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
       {(serverId) => (
@@ -43,11 +46,13 @@ export function EmailPage(props: { serverId: string }) {
           canReorder={() => serverOrdersEmail(server())}
           features={() => serverEmailFeatures(server())}
           drafts={() => serverHasEmailDrafts(server())}
+          templates={() => serverHasEmailTemplates(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
           people={members}
+          onOpenWindow={opensWindow() ? () => void appPort().openEmailWindow({ serverId }) : undefined}
         />
       )}
     </Show>
