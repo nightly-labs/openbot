@@ -1,0 +1,335 @@
+diff --git a/ice/Cargo.toml b/ice/Cargo.toml
+index b31268a7..6c84fede 100644
+--- a/ice/Cargo.toml
++++ b/ice/Cargo.toml
+@@ -39,6 +39,8 @@ url = "2"
+ uuid = { version = "1", features = ["v4"] }
+ waitgroup = "0.1"
+ portable-atomic = "1.6"
++rustls-native-certs = "0.8"
++tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+ 
+ [dev-dependencies]
+ regex = "1.9.5"
+diff --git a/ice/src/agent/agent_gather.rs b/ice/src/agent/agent_gather.rs
+index cc68d73b..9b9e0ece 100644
+--- a/ice/src/agent/agent_gather.rs
++++ b/ice/src/agent/agent_gather.rs
+@@ -17,6 +17,7 @@ use crate::network_type::*;
+ use crate::udp_network::UDPNetwork;
+ use crate::url::{ProtoType, SchemeType, Url};
+ use crate::util::*;
++use super::turn_stream::{StreamRelayConn, TurnStreamConn};
+ 
+ const STUN_GATHER_TIMEOUT: Duration = Duration::from_secs(5);
+ 
+@@ -773,7 +774,7 @@ impl Agent {
+ 
+                 let turn_server_addr = format!("{}:{}", url.host, url.port);
+ 
+-                let (loc_conn, rel_addr, rel_port) =
++                let (loc_conn, rel_addr, rel_port, turn_server_addr, stream_conn) =
+                     if url.proto == ProtoType::Udp && url.scheme == SchemeType::Turn {
+                         let loc_conn = match net2.bind(SocketAddr::from_str("0.0.0.0:0")?).await {
+                             Ok(c) => c,
+@@ -790,11 +791,32 @@ impl Agent {
+                         let local_addr = loc_conn.local_addr()?;
+                         let rel_addr = local_addr.ip().to_string();
+                         let rel_port = local_addr.port();
+-                        (loc_conn, rel_addr, rel_port)
+-                    /*TODO: case url.proto == ProtoType::UDP && url.scheme == SchemeType::TURNS{
+-                    case a.proxyDialer != nil && url.Proto == ProtoTypeTCP && (url.Scheme == SchemeTypeTURN || url.Scheme == SchemeTypeTURNS):
+-                    case url.Proto == ProtoTypeTCP && url.Scheme == SchemeTypeTURN:
+-                    case url.Proto == ProtoTypeTCP && url.Scheme == SchemeTypeTURNS:*/
++                        (loc_conn, rel_addr, rel_port, turn_server_addr, None)
++                    } else if url.proto == ProtoType::Tcp && !net2.is_virtual() {
++                        let secure = url.scheme == SchemeType::Turns;
++                        let stream = match TurnStreamConn::dial(&url.host, url.port, secure).await {
++                            Ok(stream) => stream,
++                            Err(err) => {
++                                log::warn!(
++                                    "[{}]: Failed to connect to TURN server {}: {}",
++                                    agent_internal2.get_name(),
++                                    url,
++                                    err
++                                );
++                                return Ok(());
++                            }
++                        };
++                        let local_addr = stream.local();
++                        let server_addr = stream.remote().to_string();
++                        let stream = Arc::new(stream);
++                        let loc_conn: Arc<dyn Conn + Send + Sync> = stream.clone();
++                        (
++                            loc_conn,
++                            local_addr.ip().to_string(),
++                            local_addr.port(),
++                            server_addr,
++                            Some(stream),
++                        )
+                     } else {
+                         log::warn!(
+                             "[{}]: Unable to handle URL in gather_candidates_relay {}",
+@@ -839,7 +861,10 @@ impl Agent {
+                 }
+ 
+                 let relay_conn: Arc<dyn Conn + Send + Sync> = match client.allocate().await {
+-                    Ok(conn) => Arc::new(conn),
++                    Ok(conn) => match stream_conn {
++                        Some(stream) => Arc::new(StreamRelayConn::new(Arc::new(conn), stream)),
++                        None => Arc::new(conn),
++                    },
+                     Err(err) => {
+                         let _ = client.close().await;
+                         log::warn!(
+diff --git a/ice/src/agent/mod.rs b/ice/src/agent/mod.rs
+index 670c3ea9..ce5b5e29 100644
+--- a/ice/src/agent/mod.rs
++++ b/ice/src/agent/mod.rs
+@@ -13,6 +13,7 @@ pub(crate) mod agent_internal;
+ pub mod agent_selector;
+ pub mod agent_stats;
+ pub mod agent_transport;
++mod turn_stream;
+ 
+ use std::collections::HashMap;
+ use std::future::Future;
+diff --git a/ice/src/agent/turn_stream.rs b/ice/src/agent/turn_stream.rs
+new file mode 100644
+index 00000000..93d89244
+--- /dev/null
++++ b/ice/src/agent/turn_stream.rs
+@@ -0,0 +1,233 @@
++use std::any::Any;
++use std::net::SocketAddr;
++use std::sync::{Arc, OnceLock};
++use std::time::Duration;
++
++use async_trait::async_trait;
++use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
++use tokio::net::TcpStream;
++use tokio::sync::Mutex;
++use tokio_rustls::rustls::pki_types::ServerName;
++use tokio_rustls::rustls::{ClientConfig, RootCertStore};
++use tokio_rustls::TlsConnector;
++use util::Conn;
++
++const DIAL_TIMEOUT: Duration = Duration::from_secs(10);
++const STUN_HEADER_SIZE: usize = 20;
++const CHANNEL_DATA_HEADER_SIZE: usize = 4;
++const FRAME_PREFIX_SIZE: usize = 4;
++
++trait TurnStream: AsyncRead + AsyncWrite + Send + Sync + Unpin {}
++
++impl<T: AsyncRead + AsyncWrite + Send + Sync + Unpin> TurnStream for T {}
++
++type BoxedStream = Box<dyn TurnStream>;
++
++pub(crate) struct TurnStreamConn {
++    reader: Mutex<ReadHalf<BoxedStream>>,
++    writer: Mutex<WriteHalf<BoxedStream>>,
++    local: SocketAddr,
++    remote: SocketAddr,
++}
++
++impl TurnStreamConn {
++    pub(crate) async fn dial(host: &str, port: u16, secure: bool) -> crate::error::Result<Self> {
++        let tcp = tokio::time::timeout(DIAL_TIMEOUT, connect_ipv4(host, port))
++            .await
++            .map_err(|_| crate::Error::Other(format!("TURN connection to {host}:{port} timed out")))??;
++        tcp.set_nodelay(true)?;
++        let local = tcp.local_addr()?;
++        let remote = tcp.peer_addr()?;
++        let stream: BoxedStream = if secure {
++            let name = ServerName::try_from(host.to_owned())
++                .map_err(|err| crate::Error::Other(format!("invalid TURN server name {host}: {err}")))?;
++            let connector = TlsConnector::from(tls_config()?);
++            let tls = tokio::time::timeout(DIAL_TIMEOUT, connector.connect(name, tcp))
++                .await
++                .map_err(|_| crate::Error::Other(format!("TLS handshake with {host}:{port} timed out")))??;
++            Box::new(tls)
++        } else {
++            Box::new(tcp)
++        };
++        let (reader, writer) = tokio::io::split(stream);
++        Ok(Self {
++            reader: Mutex::new(reader),
++            writer: Mutex::new(writer),
++            local,
++            remote,
++        })
++    }
++
++    pub(crate) fn local(&self) -> SocketAddr {
++        self.local
++    }
++
++    pub(crate) fn remote(&self) -> SocketAddr {
++        self.remote
++    }
++}
++
++async fn connect_ipv4(host: &str, port: u16) -> crate::error::Result<TcpStream> {
++    let mut last_error = None;
++    for address in tokio::net::lookup_host((host, port)).await? {
++        if !address.is_ipv4() {
++            continue;
++        }
++        match TcpStream::connect(address).await {
++            Ok(stream) => return Ok(stream),
++            Err(err) => last_error = Some(err),
++        }
++    }
++    Err(match last_error {
++        Some(err) => err.into(),
++        None => crate::Error::Other(format!("no IPv4 address for TURN server {host}")),
++    })
++}
++
++fn tls_config() -> crate::error::Result<Arc<ClientConfig>> {
++    static CONFIG: OnceLock<Arc<ClientConfig>> = OnceLock::new();
++    if let Some(config) = CONFIG.get() {
++        return Ok(Arc::clone(config));
++    }
++    let mut roots = RootCertStore::empty();
++    let loaded = rustls_native_certs::load_native_certs();
++    for error in &loaded.errors {
++        log::warn!("Could not load a system root certificate: {error}");
++    }
++    let (added, ignored) = roots.add_parsable_certificates(loaded.certs);
++    log::debug!("TURN TLS uses {added} system root certificates, ignored {ignored}");
++    if roots.is_empty() {
++        return Err(crate::Error::Other("no system root certificates for TURN over TLS".to_owned()));
++    }
++    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
++    let config = ClientConfig::builder_with_provider(provider)
++        .with_safe_default_protocol_versions()
++        .map_err(|err| crate::Error::Other(format!("TURN TLS setup failed: {err}")))?
++        .with_root_certificates(roots)
++        .with_no_client_auth();
++    Ok(Arc::clone(CONFIG.get_or_init(|| Arc::new(config))))
++}
++
++fn frame_size(prefix: &[u8; FRAME_PREFIX_SIZE]) -> util::Result<(usize, usize)> {
++    let length = u16::from_be_bytes([prefix[2], prefix[3]]) as usize;
++    match prefix[0] >> 6 {
++        0b00 => Ok((STUN_HEADER_SIZE + length, STUN_HEADER_SIZE + length)),
++        0b01 => {
++            let size = CHANNEL_DATA_HEADER_SIZE + length;
++            Ok((size, size.next_multiple_of(4)))
++        }
++        _ => Err(util::Error::Other("TURN server sent an invalid frame".to_owned())),
++    }
++}
++
++#[async_trait]
++impl Conn for TurnStreamConn {
++    async fn connect(&self, _addr: SocketAddr) -> util::Result<()> {
++        Ok(())
++    }
++
++    async fn recv(&self, buf: &mut [u8]) -> util::Result<usize> {
++        Ok(self.recv_from(buf).await?.0)
++    }
++
++    async fn recv_from(&self, buf: &mut [u8]) -> util::Result<(usize, SocketAddr)> {
++        let mut reader = self.reader.lock().await;
++        let mut prefix = [0u8; FRAME_PREFIX_SIZE];
++        reader.read_exact(&mut prefix).await?;
++        let (size, padded) = frame_size(&prefix)?;
++        if size > buf.len() {
++            let mut rest = vec![0u8; padded - FRAME_PREFIX_SIZE];
++            reader.read_exact(&mut rest).await?;
++            return Err(util::Error::ErrBufferShort);
++        }
++        buf[..FRAME_PREFIX_SIZE].copy_from_slice(&prefix);
++        reader.read_exact(&mut buf[FRAME_PREFIX_SIZE..size]).await?;
++        let mut padding = [0u8; 3];
++        reader.read_exact(&mut padding[..padded - size]).await?;
++        Ok((size, self.remote))
++    }
++
++    async fn send(&self, buf: &[u8]) -> util::Result<usize> {
++        let mut writer = self.writer.lock().await;
++        writer.write_all(buf).await?;
++        let channel_data = buf.first().is_some_and(|first| first >> 6 == 0b01);
++        let padding = if channel_data { buf.len().next_multiple_of(4) - buf.len() } else { 0 };
++        writer.write_all(&[0u8; 3][..padding]).await?;
++        writer.flush().await?;
++        Ok(buf.len())
++    }
++
++    async fn send_to(&self, buf: &[u8], _target: SocketAddr) -> util::Result<usize> {
++        self.send(buf).await
++    }
++
++    fn local_addr(&self) -> util::Result<SocketAddr> {
++        Ok(self.local)
++    }
++
++    fn remote_addr(&self) -> Option<SocketAddr> {
++        Some(self.remote)
++    }
++
++    async fn close(&self) -> util::Result<()> {
++        let mut writer = self.writer.lock().await;
++        writer.shutdown().await?;
++        Ok(())
++    }
++
++    fn as_any(&self) -> &(dyn Any + Send + Sync) {
++        self
++    }
++}
++
++pub(crate) struct StreamRelayConn {
++    relay: Arc<dyn Conn + Send + Sync>,
++    stream: Arc<TurnStreamConn>,
++}
++
++impl StreamRelayConn {
++    pub(crate) fn new(relay: Arc<dyn Conn + Send + Sync>, stream: Arc<TurnStreamConn>) -> Self {
++        Self { relay, stream }
++    }
++}
++
++#[async_trait]
++impl Conn for StreamRelayConn {
++    async fn connect(&self, addr: SocketAddr) -> util::Result<()> {
++        self.relay.connect(addr).await
++    }
++
++    async fn recv(&self, buf: &mut [u8]) -> util::Result<usize> {
++        self.relay.recv(buf).await
++    }
++
++    async fn recv_from(&self, buf: &mut [u8]) -> util::Result<(usize, SocketAddr)> {
++        self.relay.recv_from(buf).await
++    }
++
++    async fn send(&self, buf: &[u8]) -> util::Result<usize> {
++        self.relay.send(buf).await
++    }
++
++    async fn send_to(&self, buf: &[u8], target: SocketAddr) -> util::Result<usize> {
++        self.relay.send_to(buf, target).await
++    }
++
++    fn local_addr(&self) -> util::Result<SocketAddr> {
++        self.relay.local_addr()
++    }
++
++    fn remote_addr(&self) -> Option<SocketAddr> {
++        self.relay.remote_addr()
++    }
++
++    async fn close(&self) -> util::Result<()> {
++        let relay = self.relay.close().await;
++        let stream = self.stream.close().await;
++        relay.and(stream)
++    }
++
++    fn as_any(&self) -> &(dyn Any + Send + Sync) {
++        self
++    }
++}
