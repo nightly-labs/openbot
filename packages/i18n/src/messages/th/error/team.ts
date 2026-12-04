@@ -94,6 +94,8 @@ export const messages = {
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บระดับการแจ้งเตือนของคุณสำหรับแต่ละเอเจนต์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.notificationRulesUnsupported":
+    "เซิร์ฟเวอร์นี้ไม่สามารถเก็บกฎการแจ้งเตือนของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.sidebarPinsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บแชทที่ปักหมุดไว้สำหรับอุปกรณ์ทั้งหมดของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.agentInstructionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแก้ไขคำสั่งของเอเจนต์",
