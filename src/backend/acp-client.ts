@@ -182,6 +182,7 @@ const ACP_TURN_STALL_MS = 5 * 60_000;
 
 const ACP_MODEL_RETRY_GRACE = 1.2;
 const ACP_ENDPOINT_CHECK_MS = 60_000;
+const ACP_ENDPOINT_RECHECK_MS = 5_000;
 
 const ACP_FIRST_UPDATE_MS = 3 * 60_000;
 
@@ -4326,12 +4327,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           continue;
         }
         checkedAt = Date.now();
-        const answers = yield* endpoint.answers;
-        if (answers || turn.lastActivityAt >= checkedAt || !waitsOnModel(turn)) continue;
+        const recheckMs = Math.min(this.options.endpointCheckMs ?? ACP_ENDPOINT_CHECK_MS, ACP_ENDPOINT_RECHECK_MS);
+        const unreachable =
+          !(yield* endpoint.answers) && !(yield* Effect.sleep(recheckMs).pipe(Effect.andThen(endpoint.answers)));
+        if (!unreachable || turn.lastActivityAt >= checkedAt || !waitsOnModel(turn)) continue;
         if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
         this.emit("diagnostic", `${this.#label} could not connect to its model endpoint; ending turn ${turn.id}.`);
         const failure = sourceText("error.agent.endpointUnreachable", { provider: this.#providerName(thread) });
-        return yield* this.#endSilentTurnAfterCancel(thread, turn, "network", failure, limit);
+        return yield* this.#endSilentTurnAfterCancel(thread, turn, "stalled", failure, limit);
       }
       this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
       yield* this.#endSilentTurnAfterCancel(thread, turn, "stalled", this.#stallFailure(thread, turn), limit);
