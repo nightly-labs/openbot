@@ -17,6 +17,7 @@ const MODEL = "apps-model";
 const TRIGGER = "CALL_DRIVE_PROFILE";
 const FIRST_LINK = "link-first-account";
 const SECOND_LINK = "link-second-account";
+const REFRESH_LIMIT_MS = 61_000;
 
 const MODEL_CATALOG = {
   models: [
@@ -342,6 +343,7 @@ interface Report {
   secondAccountWithoutRefresh?: { selector: boolean };
   secondAccountAfterRefresh?: { selector: boolean; listedTools: boolean };
   refreshWithinLimit?: { toolLists: number };
+  newThreadRefresh?: { toolLists: number };
   secondAccountAfterResume?: { selector: boolean };
   firstAccountOnlyAfterResumeRefresh?: { selector: boolean };
   passed?: boolean;
@@ -374,6 +376,10 @@ try {
   );
   const threadId = getString(getRecord(started, "thread"), "id");
   assert(threadId, "thread/start returned no thread id");
+  const threadStartedAt = Date.now();
+  const listsBeforeNewThreadRefresh = state.toolLists;
+  await runCauseEffect(client.refreshAppTools(threadId));
+  report.newThreadRefresh = { toolLists: state.toolLists - listsBeforeNewThreadRefresh };
 
   const callDrive = async (label: string) => {
     const done = new Promise<void>((resolveTurn) => {
@@ -391,6 +397,7 @@ try {
   report.oneAccount = { selector: await callDrive("one account") };
   state.accounts = 2;
   report.secondAccountWithoutRefresh = { selector: await callDrive("stale") };
+  await new Promise((resolveWait) => setTimeout(resolveWait, threadStartedAt + REFRESH_LIMIT_MS - Date.now()));
   const listsBefore = state.toolLists;
   await runCauseEffect(client.refreshAppTools(threadId));
   const listsAfterRefresh = state.toolLists;
@@ -415,6 +422,7 @@ try {
   await runCauseEffect(client.refreshAppTools(threadId));
   report.firstAccountOnlyAfterResumeRefresh = { selector: await callDrive("resumed and refreshed") };
 
+  assert.deepEqual(report.newThreadRefresh, { toolLists: 0 }, "a refresh right after thread/start listed the tools");
   assert.deepEqual(report.oneAccount, { selector: false }, "one account must give no account choice");
   assert.deepEqual(
     report.secondAccountWithoutRefresh,
