@@ -178,6 +178,7 @@ declare namespace chrome {
     function cancel(downloadId: number): Promise<void>;
     const onDeterminingFilename: {
       addListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
+      removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
     };
   }
   export namespace identity {
