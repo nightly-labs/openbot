@@ -1,7 +1,8 @@
-import { renderSignatureCardEmail } from "@openbot/brand/email-designs";
+import { renderSignatureCardEmail, signatureCardText } from "@openbot/brand/email-designs";
 import {
   EMAIL_SIGNATURE_CARD_LIMITS,
   EMAIL_TEMPLATE_DEFAULT_COLOR,
+  EMAIL_TEMPLATE_LIMITS,
   type EmailSignatureCard,
   type EmailSignatureLink,
   isEmailSignatureLinkUrl,
@@ -15,9 +16,9 @@ import type { EmailModel } from "./email-model";
 import { prepareEmailPicture } from "./email-picture-upload";
 
 const LOGO_SIDE = 600;
-const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
+const URL_SCHEME = /^(?:(?:mailto|tel):|[a-z][a-z0-9+.-]*:\/\/)/iu;
 const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/u;
-const PHONE_NUMBER = /^\+?[0-9][0-9 ().-]*$/u;
+const PHONE_NUMBER = /^\+?\(?[0-9][0-9 ().-]*$/u;
 
 export const BLANK_SIGNATURE_CARD: EmailSignatureCard = {
   color: EMAIL_TEMPLATE_DEFAULT_COLOR,
@@ -62,7 +63,11 @@ export function cleanSignatureCard(card: EmailSignatureCard): EmailSignatureCard
 }
 
 export function signatureCardReady(card: EmailSignatureCard): boolean {
-  return card.fullName.trim() !== "" && card.links.every((link) => !linkUrlRefused(link) && !linkLabelMissing(link));
+  return (
+    card.fullName.trim() !== "" &&
+    card.links.every((link) => !linkUrlRefused(link) && !linkLabelMissing(link)) &&
+    signatureCardText(cleanSignatureCard(card)).length <= EMAIL_TEMPLATE_LIMITS.signature
+  );
 }
 
 export function SignatureCardFields(props: {

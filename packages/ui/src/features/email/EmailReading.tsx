@@ -705,6 +705,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             replyTo: reply.replyTo,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => {
             restore();
@@ -811,6 +812,7 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
             replyTo: null,
             attachments: draft.attachments.map((file) => file.id),
             ...(draft.template ? { template: draft.template.style } : {}),
+            ...(draft.signature ? { signature: draft.signature } : {}),
           },
           () => view.openDraft({ accountId, from: sender, ...draft, draft: key }),
           key,

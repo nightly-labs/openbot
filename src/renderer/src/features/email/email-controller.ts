@@ -40,7 +40,6 @@ import {
   placeSources,
   ruleOf,
   senderName,
-  signatureCardId,
 } from "@openbot/ui/features/email/email-model";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onCleanup, reconcile, snapshot } from "solid-js";
@@ -710,28 +709,23 @@ export function createEmailController(
   }
 
   async function fetchLibrary(): Promise<void> {
-    try {
-      const [library, cards] = await Promise.all([
-        host.templates(),
-        features().signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
-      ]);
-      if (disposed) return;
+    const [library, cards] = await Promise.allSettled([
+      host.templates(),
+      features().signatureCards ? host.signatureCards() : Promise.resolve({ cards: [] }),
+    ]);
+    if (disposed) return;
+    setTemplateState((draft) => {
+      if (library.status === "fulfilled") draft.library = library.value;
+      if (cards.status === "fulfilled") draft.cards = cards.value.cards;
+    });
+    const failure = [library, cards].find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (!failure) {
       libraryFailed = false;
-      setTemplateState((draft) => {
-        draft.library = library;
-        draft.cards = cards.cards;
-      });
-    } catch (error) {
-      if (disposed || libraryFailed) return;
-      libraryFailed = true;
-      failed(error);
+      return;
     }
-  }
-
-  function withSignatureCard(input: EmailSendInput): EmailSendInput {
-    if (input.signature || !features().signatureCards) return input;
-    const signature = signatureCardId(templateState.library, templateState.cards, input.text);
-    return signature ? { ...input, signature } : input;
+    if (libraryFailed) return;
+    libraryFailed = true;
+    failed(failure.reason);
   }
 
   function loadLibrary(): void {
@@ -1743,7 +1737,7 @@ export function createEmailController(
       }
     },
     send(input, restore, draft) {
-      queueSend(withSignatureCard(input), restore, draft);
+      queueSend(input, restore, draft);
     },
     async suggestReplies(input, fresh) {
       const key = suggestionKey(input);

@@ -528,19 +528,6 @@ export function signatureText(library: EmailTemplateLibrary, id: string | null):
   return library.signatures.find((signature) => signature.id === id)?.text ?? "";
 }
 
-export function signatureCardId(
-  library: EmailTemplateLibrary,
-  cards: readonly EmailSignatureCardEntry[],
-  text: string,
-): string | null {
-  for (const entry of cards) {
-    const signature = library.signatures.find((item) => item.id === entry.signatureId);
-    if (signature && signature.text.trim() !== "" && text.endsWith(withSignature("", signature.text)))
-      return signature.id;
-  }
-  return null;
-}
-
 export function withSignature(text: string, signature: string): string {
   const trimmed = signature.trim();
   return trimmed === "" ? text : `${text}\n\n-- \n${trimmed}`;

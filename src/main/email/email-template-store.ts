@@ -242,7 +242,8 @@ export class EmailTemplateStore {
       if (id !== null && !current.some((signature) => signature.id === id)) return null;
       if (id === null && current.length >= EMAIL_TEMPLATE_LIMITS.signatures) return yield* saveFailedError();
       if (card.logo && !(yield* this.readPicture(card.logo.id))) return null;
-      const text = signatureCardText(card).slice(0, EMAIL_TEMPLATE_LIMITS.signature);
+      const text = signatureCardText(card);
+      if (text.length > EMAIL_TEMPLATE_LIMITS.signature) return yield* saveFailedError();
       const saved: EmailSignature = { id: id ?? randomUUID(), name, text, updatedAt: now };
       const entry: EmailSignatureCardEntry = { signatureId: saved.id, card };
       yield* this.#update((library) => ({

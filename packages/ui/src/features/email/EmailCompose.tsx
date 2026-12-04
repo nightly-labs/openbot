@@ -77,6 +77,10 @@ export interface EmailDraft {
   template: EmailChosenTemplate | null;
 }
 
+export interface EmailSentDraft extends EmailDraft {
+  signature: string | null;
+}
+
 interface SuggestionState {
   open: boolean;
   preview: string | null;
@@ -99,7 +103,7 @@ export function Composer(props: {
   compose?: boolean;
   fromField?: JSX.Element;
   class?: string;
-  onSend: (draft: EmailDraft, restore: () => void) => void;
+  onSend: (draft: EmailSentDraft, restore: () => void) => void;
   onDiscard?: () => void;
   onTextChange?: (text: string) => void;
   onCcChange?: ((cc: string[]) => void) | undefined;
@@ -255,6 +259,7 @@ export function Composer(props: {
     if (!model?.canUseSignatureCards || id === null || signedTail() === "") return null;
     return model.signatureCards.find((entry) => entry.signatureId === id)?.card ?? null;
   };
+  const signedCardId = () => (signedCard() === null ? null : signatureId());
   const plainCard = () => (sentTemplate() === null ? signedCard() : null);
   const previewChoice = () =>
     sentTemplate() === null && plainCard() === null
@@ -399,7 +404,7 @@ export function Composer(props: {
         onSubmit={(event) => {
           event.preventDefault();
           if (!ready()) return;
-          const draft = { ...current(), attachments: files.take() };
+          const draft = { ...current(), attachments: files.take(), signature: untrack(signedCardId) };
           props.onSend(draft, () => {
             setTo(draft.to.join(", "));
             setCc(draft.cc.join(", "));
@@ -993,6 +998,7 @@ function NewEmailForm(props: { view: EmailViewState; draft: EmailComposeDraft })
                 replyTo: null,
                 attachments: draft.attachments.map((file) => file.id),
                 ...(draft.template ? { template: draft.template.style } : {}),
+                ...(draft.signature ? { signature: draft.signature } : {}),
               },
               () => view.openDraft({ accountId, from: sender, ...draft, draft: slot }),
               slot,
