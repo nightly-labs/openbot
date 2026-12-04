@@ -93,6 +93,7 @@ import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/ho
 import { HOST_RELEASE_CAPABILITY } from "@openbot/contracts/team-protocol/host-release-v1";
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
@@ -151,6 +152,7 @@ import {
   getHostRemoteChatContent,
   getHostSkillLearning,
   getHostTimezone,
+  getHostUpdateEarlyAccess,
   getHostUpdateStatus,
   getStorageUsage,
   listHostBackgroundProcesses,
@@ -170,6 +172,7 @@ import {
   setHostRemoteChatContent,
   setHostSkillLearning,
   setHostTimezone,
+  setHostUpdateEarlyAccess,
   setHostUpdateSettings,
   startHostUpdate,
   stopHostBackgroundProcess,
@@ -1871,7 +1874,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       runTeamEffect(
         setHostUpdateSettings(hostRequest(serverId), settings).pipe(Effect.mapError((error) => error.cause)),
       ),
+    getUpdateEarlyAccess: async (serverId) =>
+      runTeamEffect(getHostUpdateEarlyAccess(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setUpdateEarlyAccess: async (earlyAccess, serverId) =>
+      runTeamEffect(
+        setHostUpdateEarlyAccess(hostRequest(serverId), earlyAccess).pipe(Effect.mapError((error) => error.cause)),
+      ),
   };
+  const hostUpdateEarlyAccess = () =>
+    workspace.state.capabilities.includes(HOST_UPDATE_EARLY_ACCESS_CAPABILITY) && serverRoleCanAdminister(server());
   const hostTimezoneCalls: HostTimezoneCalls = {
     getTimezone: async (serverId) =>
       runTeamEffect(getHostTimezone(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
@@ -4004,7 +4015,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             : undefined
                         }
                         providers={providerSettings()}
-                        hostUpdate={{ calls: hostUpdateCalls }}
+                        hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
                         hostVoiceModel={{ calls: hostVoiceModelCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}

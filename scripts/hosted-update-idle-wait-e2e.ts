@@ -60,6 +60,9 @@ class StagedReleaseUpdater extends EventEmitter {
   };
   getAutoDownload = () => true;
   setAutoDownload = () => Effect.void;
+  getEarlyAccess = () => false;
+  setEarlyAccess = () => Effect.void;
+  followsStagedRollout = () => false;
 }
 
 interface HostState {
@@ -92,7 +95,12 @@ function hostedServer(state: HostState, maximumWaitMs: number | null, spread = {
   const log: string[] = [];
   const announced: HostRestartState[] = [];
   let readinessChecks = 0;
-  const preference: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };
+  const preference: UpdatePreference = {
+    autoDownload: true,
+    allowRemoteUpdates: true,
+    autoInstall: false,
+    earlyAccess: false,
+  };
   const requested = new RequestedUpdate({
     updater,
     describeReadiness: () => {

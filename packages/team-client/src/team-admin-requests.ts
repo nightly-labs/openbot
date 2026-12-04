@@ -106,6 +106,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVaultCodes,
   decodeHostVaultImport,
@@ -165,6 +166,7 @@ import {
   type HostTimezoneSettings,
   type HostTurnLimits,
   type HostTurnLimitsInput,
+  type HostUpdateEarlyAccess,
   type HostUpdateSettingsChange,
   type HostUpdateStatus,
   type HostVoiceModel,
@@ -371,6 +373,7 @@ import { HOST_RESTART_ROUTES } from "@openbot/contracts/team-protocol/host-resta
 import { HOST_SIGNAL_HOME_ROUTES } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_TIMEZONE_ROUTES } from "@openbot/contracts/team-protocol/host-timezone-v1";
 import { HOST_TURN_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/host-turn-limits-v1";
+import { HOST_UPDATE_EARLY_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import { HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_ROUTES } from "@openbot/contracts/team-protocol/hosted-sites-v1";
@@ -861,6 +864,21 @@ export function setHostUpdateSettings(
   settings: HostUpdateSettingsChange,
 ): Effect.Effect<HostUpdateStatus, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_UPDATE_ROUTES.settings, decodeHostUpdateStatus, settings));
+}
+
+export function getHostUpdateEarlyAccess(
+  request: TeamApiRequest,
+): Effect.Effect<HostUpdateEarlyAccess, TeamAdminRequestError> {
+  return adminCall(() => request("POST", HOST_UPDATE_EARLY_ACCESS_ROUTES.read, decodeHostUpdateEarlyAccess, {}));
+}
+
+export function setHostUpdateEarlyAccess(
+  request: TeamApiRequest,
+  earlyAccess: boolean,
+): Effect.Effect<HostUpdateEarlyAccess, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", HOST_UPDATE_EARLY_ACCESS_ROUTES.set, decodeHostUpdateEarlyAccess, { earlyAccess }),
+  );
 }
 
 export function getHostTimezone(request: TeamApiRequest): Effect.Effect<HostTimezoneSettings, TeamAdminRequestError> {

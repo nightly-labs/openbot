@@ -187,7 +187,8 @@ export function serverSupportsCapability(
       capability === "owner-transfer-v1" ||
       capability === "provider-detection-v1" ||
       capability === "workspace-directory-v1" ||
-      capability === "agent-voices-v1") &&
+      capability === "agent-voices-v1" ||
+      capability === "host-update-early-access-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

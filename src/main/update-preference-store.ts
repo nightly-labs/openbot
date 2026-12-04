@@ -6,7 +6,12 @@ import { readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const UPDATE_PREFERENCE_FILE = "openbot-update-preference-v1.json";
 
-const DEFAULT_PREFERENCE: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };
+const DEFAULT_PREFERENCE: UpdatePreference = {
+  autoDownload: true,
+  allowRemoteUpdates: true,
+  autoInstall: false,
+  earlyAccess: false,
+};
 
 export const readUpdatePreference = Effect.fn("readUpdatePreference")((path: string) =>
   readPreferenceFile(path, (parsed): UpdatePreference => {
@@ -19,6 +24,7 @@ export const readUpdatePreference = Effect.fn("readUpdatePreference")((path: str
         ? parsed.allowRemoteUpdates
         : DEFAULT_PREFERENCE.allowRemoteUpdates,
       autoInstall: isBoolean(parsed.autoInstall) ? parsed.autoInstall : DEFAULT_PREFERENCE.autoInstall,
+      earlyAccess: isBoolean(parsed.earlyAccess) ? parsed.earlyAccess : DEFAULT_PREFERENCE.earlyAccess,
     };
   }).pipe(
     Effect.catch((failure) => {
