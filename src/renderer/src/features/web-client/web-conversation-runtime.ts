@@ -577,6 +577,10 @@ export function createWebConversationRuntime(
           adminRequest()("POST", AGENT_DEFAULTS_ROUTES.settings, decodeAgentDefaultsOverview, {}),
         updateAgentDefaultsOverview: (input: UpdateAgentDefaultsInput) =>
           adminRequest()("POST", AGENT_DEFAULTS_ROUTES.update, decodeAgentDefaultsOverview, { ...input }),
+        subscribe: (listener: () => void) =>
+          onHostEvent?.((event) => {
+            if (event.type === "agents-changed") listener();
+          }) ?? (() => undefined),
       };
     },
     get browserProfiles() {
