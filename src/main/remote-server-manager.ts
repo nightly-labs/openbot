@@ -2701,6 +2701,23 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  readonly attachmentPresence = Effect.fn("RemoteManager.attachmentPresence")(
+    function* (
+      this: RemoteServerManager,
+      attachmentId: string,
+      serverId: string,
+    ): Effect.fn.Return<number, RemoteWorkflowError, RemoteRequest> {
+      const server = yield* remoteDecode(() => this.#store.require(serverId));
+      const route = this.supportsCapability(serverId, ATTACHMENT_PREVIEW_CAPABILITY)
+        ? TEAM_API_ROUTES.attachmentPreview(attachmentId)
+        : TEAM_API_ROUTES.attachment(attachmentId);
+      const response = yield* this.#client.fetch(server, new URL(route, server.apiUrl));
+      void response.body?.cancel();
+      return response.status;
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
   stopAttachmentDownload(attachmentId: string, serverId: string): void {
     const stop = this.#attachmentStops.get(JSON.stringify([serverId, attachmentId]));
     if (stop)

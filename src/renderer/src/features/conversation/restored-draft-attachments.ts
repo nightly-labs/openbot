@@ -56,7 +56,7 @@ async function hostHasAttachment(attachment: DraftAttachment, target: Conversati
   const url =
     target.serverId === LOCAL_SERVER_ID
       ? `openbot-attachment://file/${id}`
-      : `openbot-remote-attachment://${encodeURIComponent(target.serverId)}/${id}`;
+      : `openbot-remote-attachment://${encodeURIComponent(target.serverId)}/${id}?check=1`;
   const response = await fetch(url).catch(() => null);
   void response?.body?.cancel();
   return response?.status !== 404;

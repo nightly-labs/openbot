@@ -104,6 +104,15 @@ function asksForPreview(url: URL): boolean {
   return url.searchParams.get("preview") === "1";
 }
 
+function asksForCheck(url: URL): boolean {
+  return url.searchParams.get("check") === "1";
+}
+
+function presenceStatus(hostStatus: number): 204 | 404 | 502 {
+  if (hostStatus === 404) return 404;
+  return hostStatus < 300 || hostStatus === 415 ? 204 : 502;
+}
+
 function asksToOpen(url: URL): boolean {
   return url.searchParams.get("open") === "1";
 }
@@ -162,6 +171,15 @@ export function configureAttachmentProtocol({
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
+      if (asksForCheck(url)) {
+        const hostStatus = await runCauseEffect(remoteServers.attachmentPresence(attachmentId, serverId)).catch(
+          (error: unknown) => hostRequestStatus(error) ?? 502,
+        );
+        return new Response(null, {
+          status: presenceStatus(hostStatus),
+          headers: attachmentCorsHeaders(request.headers.get("Origin")),
+        });
+      }
       const attachment = await runCauseEffect(
         asksForPreview(url)
           ? remoteServers.downloadAttachmentPreview(attachmentId, serverId)
