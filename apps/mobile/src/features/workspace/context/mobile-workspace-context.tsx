@@ -565,16 +565,31 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const live = foreground || backgroundRefreshing || watchAwake || carPlayConnected || voiceCallServerId !== null;
   const firstConnectionTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [sidebarByServer, setSidebarByServer] = useState<
-    Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null }>
+    Record<string, { layout: SidebarLayoutSnapshot | null; error: string | null; stale?: boolean }>
   >({});
   const sidebarByServerRef = useRef(sidebarByServer);
   sidebarByServerRef.current = sidebarByServer;
-  const applySidebarLayout = useCallback((serverId: string, layout: SidebarLayoutSnapshot, hostState = false) => {
+  const applySidebarLayout = useCallback(
+    (serverId: string, layout: SidebarLayoutSnapshot, source: "host" | "change" | "saved" = "change") => {
+      if (removedServers.current.has(serverId)) return;
+      setSidebarByServer((current) => {
+        const held = current[serverId];
+        const previous = held?.layout;
+        const rewind = source === "host" && held?.stale === true;
+        if (previous && previous.revision > layout.revision && !rewind) return current;
+        const stale = source === "saved" && held?.stale === true;
+        return { ...current, [serverId]: { layout, error: null, ...(stale ? { stale } : {}) } };
+      });
+    },
+    [],
+  );
+  const markSidebarLayoutStale = useCallback((serverId: string) => {
     if (removedServers.current.has(serverId)) return;
     setSidebarByServer((current) => {
-      const previous = current[serverId]?.layout;
-      if (!hostState && previous && previous.revision > layout.revision) return current;
-      return { ...current, [serverId]: { layout, error: null } };
+      const held = current[serverId];
+      return held?.stale
+        ? current
+        : { ...current, [serverId]: { layout: held?.layout ?? null, error: held?.error ?? null, stale: true } };
     });
   }, []);
   const [agents, setAgents] = useState<MobileAgent[]>([]);
@@ -1302,7 +1317,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               cached.hidden.map((agentId) => ({ agentId })),
             );
           if (cached.colors) applyHostColors(id, cached.colors);
-          if (cached.sidebar) applySidebarLayout(id, cached.sidebar);
+          if (cached.sidebar) applySidebarLayout(id, cached.sidebar, "saved");
           pageRestores.current.set(id, { persistLater: false });
           restored.push({ id, readPages: cached.readPages });
           replaceServerAgents(id, cached.agents);
@@ -1591,6 +1606,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return;
       }
       conversationStore.markStale();
+      markSidebarLayoutStale(serverId);
       const known = serverCapabilities.current.get(serverId) ?? keptCapabilities.current.get(serverId);
       const loadReads = () =>
         runTeamEffect(
@@ -1702,7 +1718,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       const sections = reads.sections
         ? reads.sections.then(
             (layout) => {
-              if (context.isCurrent()) applySidebarLayout(serverId, layout, true);
+              if (context.isCurrent()) applySidebarLayout(serverId, layout, "host");
             },
             (error: unknown) => {
               if (!context.isCurrent()) return;
@@ -1711,6 +1727,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               setSidebarByServer((current) => ({
                 ...current,
                 [serverId]: {
+                  ...current[serverId],
                   layout: current[serverId]?.layout ?? null,
                   error: message,
                 },
@@ -1752,6 +1769,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       conversationStore,
       channelStore,
       applySidebarLayout,
+      markSidebarLayoutStale,
       applyConversationReads,
       liveState,
       syncSidebarPins,
@@ -2222,7 +2240,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           applyHostSidebarPins(serverId, snapshot.items);
       },
       sidebarLayout: (serverId, snapshot) => {
-        if (kept(serverId)) applySidebarLayout(serverId, snapshot, true);
+        if (kept(serverId)) applySidebarLayout(serverId, snapshot, "host");
       },
       notificationLevels: (serverId, snapshot) => {
         if (kept(serverId)) setSyncedNotificationLevels(serverId, snapshot);
