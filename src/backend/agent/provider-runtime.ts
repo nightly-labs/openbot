@@ -2070,6 +2070,10 @@ export class ProviderRuntime implements ProviderPort {
     return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
   }
 
+  providerAccountGone(provider: AgentProvider, accountId: string): boolean {
+    return this.#providerAccounts?.gone(provider, accountId) === true;
+  }
+
   hasProviderAccount(provider: AgentProvider, accountId: string): boolean {
     return this.#providerAccounts?.account(provider, accountId) != null;
   }

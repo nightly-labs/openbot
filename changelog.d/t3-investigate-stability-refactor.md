@@ -15,3 +15,7 @@
 - An agent can now change its profile when one of its saved backup models uses a provider account
   that is not on the server. Before, OpenBot refused the full change. A new backup model with an
   unknown account is still refused.
+- When you remove a provider account, OpenBot now also removes it from the backup models of each
+  agent, and an agent that waits to go back to that account goes back to the provider's own sign-in.
+  At start, OpenBot also clears backup models that use an account that was removed before. Before,
+  these agents kept a backup model that could not run.

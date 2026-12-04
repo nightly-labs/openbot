@@ -5797,6 +5797,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "initialize mailbox", cause: failure.cause }),
         ),
       );
+    yield* this.#dropAccountReferences((provider, accountId) =>
+      this.#providers.providerAccountGone(provider, accountId),
+    ).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("Backup models of removed provider accounts were not cleared.", { error: failure.cause }),
+        ),
+      ),
+    );
     yield* lifecycleStep("restore channel links", () => {
       const ownChatLinks = new Set(
         this.#store.list().flatMap((agent) => {
@@ -6168,6 +6177,40 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (queued.length > 0) this.#emit({ type: "agents-changed", agents: this.listAgents() });
   });
 
+  readonly #dropAccountReferences = Effect.fn("AgentService.dropAccountReferences")(function* (
+    this: AgentService,
+    gone: (provider: AgentProvider, accountId: string) => boolean,
+  ) {
+    const onGoneAccount = (choice: AgentModelChoice) =>
+      choice.providerAccountId !== undefined && gone(choice.provider, choice.providerAccountId);
+    let changed = false;
+    for (const agent of this.#store.list()) {
+      const backups = agent.backupModels;
+      const order = backups?.order.filter((choice) => !onGoneAccount(choice));
+      const returnTo = agent.usageLimitReturn;
+      const dropBackups = backups !== undefined && order !== undefined && order.length < backups.order.length;
+      const moveReturn = returnTo !== undefined && onGoneAccount(returnTo);
+      if (!dropBackups && !moveReturn) continue;
+      yield* this.#store.updateAgent({
+        agentId: agent.id,
+        ...(dropBackups
+          ? { backupModels: backups.automatic || order.length > 0 ? { automatic: backups.automatic, order } : null }
+          : {}),
+        ...(moveReturn
+          ? {
+              usageLimitReturn: {
+                ...returnTo,
+                providerAccountId: undefined,
+                ...this.#modelForAccount(returnTo, undefined),
+              },
+            }
+          : {}),
+      });
+      changed = true;
+    }
+    if (changed) this.#emit({ type: "agents-changed", agents: this.listAgents() });
+  });
+
   readonly #removeIdleProviderAccount = Effect.fn("AgentService.removeIdleProviderAccount")(function* (
     this: AgentService,
     provider: AgentProvider,
@@ -6184,6 +6227,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ...this.#modelForAccount({ ...agent, provider }, undefined),
       });
     yield* this.#moveQueuedRuntimesOffAccount(provider, accountId);
+    yield* this.#dropAccountReferences(
+      (choiceProvider, choiceAccount) => choiceProvider === provider && choiceAccount === accountId,
+    );
     return yield* this.#providers.removeProviderAccount(provider, accountId);
   });
 
