@@ -227,6 +227,7 @@ export class LiveVoice {
     owner: LiveVoiceOwner | null = null,
   ) {
     const agent = yield* liveStep(() => this.#hooks.agent(input.agentId));
+    const liveVoice = agent.liveVoice ?? voice;
     const name = this.#hooks
       .redact(agent.name.replace(/["\s]+/g, " ").trim())
       .slice(0, VOICE_NAME_LIMIT)
@@ -332,7 +333,7 @@ export class LiveVoice {
             includeStartupContext: false,
             initialItems: [{ role: "developer", text: voiceRules(name) }],
             delegationAckFiller: false,
-            ...(voice ? { voice } : {}),
+            ...(liveVoice ? { voice: liveVoice } : {}),
           },
           decodeRecordResponse,
         )
@@ -717,6 +718,10 @@ function takePartial(session: LiveSession, pending: OpenUserLine | null): LiveVo
 
 function toolResult(reply: LiveVoiceReply): DynamicToolResult {
   const long = reply.success && Buffer.byteLength(reply.text) > RELAY_VERBATIM_BYTES;
-  const text = long ? `${LONG_ANSWER_MARK}\n${reply.text}` : reply.text;
+  const text = long ? `${LONG_ANSWER_MARK}\n${reply.text}` : spokenReply(reply);
   return { contentItems: [{ type: "inputText", text }], success: reply.success };
+}
+
+function spokenReply(reply: LiveVoiceReply): string {
+  return (reply.success && speechTextFromMarkdown(reply.text)) || reply.text;
 }

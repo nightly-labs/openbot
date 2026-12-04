@@ -19,5 +19,7 @@ export const messages = {
   "attachment.error.openFile": "לא ניתן לפתוח את הקובץ. יש לנסות שוב.",
   "attachment.error.fileFallback": "קובץ",
   "attachment.error.fileNotFound": "״{name}״ לא נמצא בנתיב הזה. ייתכן שהוא הועבר או נמחק.",
+  "attachment.error.linkBesideOriginal":
+    "הקישור הזה יחסי לקובץ המקורי, וקובץ מצורף לא שומר את התיקייה שלו. בקשו מהסוכן לשלוח גם את הקובץ המקושר, או פתחו את הקובץ המקורי מהתיקייה של הסוכן.",
   "attachment.error.previewFile": "לא ניתן להציג תצוגה מקדימה של ״{name}״. יש לנסות שוב.",
 } as const satisfies PartialTranslation<typeof source>;

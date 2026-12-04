@@ -26,6 +26,7 @@ export type HostTruthSession = {
 
 export interface HostTruthSnapshot {
   bookmark: string;
+  read_at?: number;
   host: HostTruthHost | null;
   memberships: readonly HostTruthMembership[];
   sessions: readonly HostTruthSession[];
@@ -59,11 +60,22 @@ export interface HostTruthCopy {
   memberships: HostTruthMembership[];
   sessions: HostTruthSession[];
   differences: Record<string, number>;
+  stale_at: number | null;
 }
 
-export const HOST_TRUTH_TABLES = ["truth_host", "truth_membership", "truth_session", "truth_difference"] as const;
+export type HostTruthAnswer = { state: "unsynced" | "stale" | "deleted" } | { state: "valid"; host: HostTruthHost };
+
+export const HOST_TRUTH_TABLES = [
+  "truth_host",
+  "truth_membership",
+  "truth_session",
+  "truth_difference",
+  "truth_mark",
+] as const;
 
 const HOST_TRUTH_ENDING_MS = 5 * 60_000;
+
+const HOST_TRUTH_MARK_SLACK_MS = 2_000;
 
 const HOST_FIELDS = [
   "owner_user_id",
@@ -94,6 +106,16 @@ const TRUTH_SCHEMA = [
 
 const DIFFERENCE_SCHEMA =
   "CREATE TABLE IF NOT EXISTS truth_difference (kind TEXT PRIMARY KEY, count INTEGER NOT NULL, last_at INTEGER NOT NULL) WITHOUT ROWID";
+
+const MARK_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS truth_mark (slot INTEGER PRIMARY KEY CHECK (slot = 1), stale_at INTEGER NOT NULL)";
+
+const MARK_STALE = `INSERT INTO truth_mark(slot, stale_at) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET stale_at = max(truth_mark.stale_at, excluded.stale_at)`;
+
+const STALE_AT = "SELECT stale_at FROM truth_mark WHERE slot = 1";
+
+const CLEAR_MARK = "DELETE FROM truth_mark WHERE slot = 1 AND stale_at < ?";
 
 const TRUTH_BOOKMARK = `SELECT max(bookmark) AS bookmark FROM (
   SELECT bookmark FROM truth_host
@@ -148,6 +170,7 @@ export class HostTruthTables {
   readonly #storage: DurableObjectStorage;
   #schema: boolean;
   #differenceSchema: boolean;
+  #markSchema: boolean;
   #bookmark: string | null | undefined;
 
   constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
@@ -155,6 +178,43 @@ export class HostTruthTables {
     this.#sql = storage.sql;
     this.#schema = tables.has("truth_host");
     this.#differenceSchema = tables.has("truth_difference");
+    this.#markSchema = tables.has("truth_mark");
+  }
+
+  #staleAt(): number | null {
+    if (!this.#markSchema) return null;
+    const [row] = this.#sql.exec<{ stale_at: number }>(STALE_AT).toArray();
+    return row?.stale_at ?? null;
+  }
+
+  #clearMark(readAt: number | undefined): void {
+    if (readAt === undefined || !this.#markSchema) return;
+    this.#sql.exec(CLEAR_MARK, readAt - HOST_TRUTH_MARK_SLACK_MS);
+  }
+
+  markStale(at: number): void {
+    if (!this.#markSchema) {
+      this.#sql.exec(MARK_SCHEMA);
+      this.#markSchema = true;
+    }
+    this.#sql.exec(MARK_STALE, at);
+  }
+
+  read(): HostTruthAnswer {
+    const host = this.#host();
+    if (!host) return { state: "unsynced" };
+    if (this.#staleAt() !== null) return { state: "stale" };
+    if (host.deleted !== 0) return { state: "deleted" };
+    return {
+      state: "valid",
+      host: {
+        owner_user_id: host.owner_user_id,
+        auth_epoch: host.auth_epoch,
+        machine_token_hash: host.machine_token_hash,
+        device_public_key: host.device_public_key,
+        signal_home: host.signal_home,
+      },
+    };
   }
 
   #appliedBookmark(): string | null {
@@ -187,8 +247,14 @@ export class HostTruthTables {
     }
     const current = this.#host();
     const filled = current !== null && current.deleted === 0;
-    if (!this.#schema && snapshot.host === null) return { applied: true, filled, changes: [] };
-    const changes = this.#storage.transactionSync(() => this.#write(snapshot, current));
+    if (!this.#schema && snapshot.host === null) {
+      this.#clearMark(snapshot.read_at);
+      return { applied: true, filled, changes: [] };
+    }
+    const changes = this.#storage.transactionSync(() => {
+      this.#clearMark(snapshot.read_at);
+      return this.#write(snapshot, current);
+    });
     this.#bookmark = newerAccountBookmark(applied, snapshot.bookmark);
     return { applied: true, filled, changes: [...new Set(changes)].sort() };
   }
@@ -371,12 +437,14 @@ export class HostTruthTables {
             .map((row) => [row.kind, row.count]),
         )
       : {};
-    if (!this.#schema) return { host: null, memberships: [], sessions: [], differences };
+    const stale_at = this.#staleAt();
+    if (!this.#schema) return { host: null, memberships: [], sessions: [], differences, stale_at };
     return {
       host: this.#host(),
       memberships: this.#sql.exec<HostTruthMembership>(MEMBERSHIPS).toArray(),
       sessions: this.#sql.exec<HostTruthSession>(SESSIONS).toArray(),
       differences,
+      stale_at,
     };
   }
 }

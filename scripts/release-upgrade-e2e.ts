@@ -633,7 +633,8 @@ async function seed(page: Page): Promise<Seed> {
           { name, model: `${CUSTOM_AGENT_ID}/default` },
         );
       } catch (error) {
-        if (error instanceof Error && /is not connected|listed no models/u.test(error.message)) return null;
+        if (error instanceof Error && /is not connected|is not installed|listed no models/u.test(error.message))
+          return null;
         throw error;
       }
     });
