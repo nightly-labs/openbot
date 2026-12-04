@@ -4495,7 +4495,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       requestedProvider &&
       runtimeFields &&
       handoverNeeded &&
-      idleRefusal(previous)
+      (idleRefusal(previous) || this.#runsBackgroundWork(previous.id))
     ) {
       yield* this.#providers.ensureProvider(requestedProvider);
       if (input.provider || input.model)
@@ -4618,7 +4618,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const activeSession = this.#store.activeProviderSession(agent.id);
     const providerChanged = handoverNeeded;
     if (previous && providerChanged) {
-      for (const threadId of handedOverThreads(previous)) this.#store.database.deactivateProviderSessions(threadId);
+      for (const threadId of handedOverThreads(previous)) yield* this.#threads.endHandedOverContext(threadId);
       for (const [session, steps] of captures) yield* this.#threads.saveWorkSteps(session, steps);
     } else if (activeSession && (input.model || input.reasoningEffort)) {
       this.#store.database.updateProviderSessionConfig(
@@ -5046,9 +5046,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
+  #runsBackgroundWork(agentId: string): boolean {
+    return this.#turn.backgroundWork(new Set([agentId])).length > 0;
+  }
+
   #pendingRuntimeDue(agentId: string): boolean {
     const agent = this.#store.get(agentId);
-    return Boolean(agent?.pendingRuntime) && !this.#runtimeHandoverBusy(agentId);
+    return Boolean(agent?.pendingRuntime) && !this.#runtimeHandoverBusy(agentId) && !this.#runsBackgroundWork(agentId);
   }
 
   #startPendingRuntime(agentId: string): boolean {
@@ -5073,7 +5077,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.gen({ self: this }, function* () {
           const agent = this.#store.get(agentId);
           const pending = agent?.pendingRuntime;
-          if (!pending || this.#runtimeHandoverBusy(agentId) || this.#removal.deleting().has(agentId)) return false;
+          if (
+            !pending ||
+            this.#runtimeHandoverBusy(agentId) ||
+            this.#runsBackgroundWork(agentId) ||
+            this.#removal.deleting().has(agentId)
+          )
+            return false;
           yield* this.#applyAgentUpdate(
             {
               agentId,

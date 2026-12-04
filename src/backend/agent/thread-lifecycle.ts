@@ -1692,6 +1692,15 @@ export class ThreadLifecycle {
     yield* this.#refreshThreadRuntime(threadId);
   }, Effect.uninterruptible).bind(this);
 
+  readonly endHandedOverContext = Effect.fn("ThreadLifecycle.endHandedOverContext")(function* (
+    this: ThreadLifecycle,
+    threadId: string,
+  ) {
+    const failedTurnImages = this.#failedTurnImages.get(threadId);
+    yield* this.#refreshThreadRuntime(threadId);
+    if (failedTurnImages) this.#failedTurnImages.set(threadId, failedTurnImages);
+  }, Effect.uninterruptible).bind(this);
+
   #activeTurnOf(agentId: string, threadId: string): string | null {
     const snapshot = [...this.#conversation.activeSnapshots()].find(
       ([id, candidate]) => id === agentId && candidate.threadId === threadId,
