@@ -432,6 +432,10 @@ export const messages = {
     "Hermes odrzucił tę wiadomość, zanim się zaczęła. Wyślij ją ponownie. Jeśli Hermes odrzuca każdą wiadomość, uruchom ponownie OpenBot na komputerze, na którym działa ten agent.",
   "error.provider.hermesConnectionLost":
     "Hermes utracił połączenie podczas tej wiadomości, więc nie wie, czy praca się zakończyła. Sprawdź, co zrobił agent, zanim wyślesz wiadomość ponownie.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes nie może się uruchomić, ponieważ jego zadanie w tle jest wyłączone w systemie Windows. Otwórz Harmonogram zadań, kliknij prawym przyciskiem zadanie Hermes i wybierz Włącz. Następnie uruchom ponownie OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes nie może uruchomić swojej usługi w tle, więc agenci Hermes nie mogą teraz działać. Twoi pozostali agenci nadal działają. Sprawdź instalację Hermes na komputerze, na którym działa, a potem uruchom ponownie OpenBot.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot nie mógł użyć tego modelu: model nie przyjął jego ustawienia myślenia. Wybierz inny model dla tego agenta, a potem wyślij wiadomość ponownie.",
   "error.provider.copilotAnswerIncomplete":

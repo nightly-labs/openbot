@@ -1600,6 +1600,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         return yield* providerFailure(new ProviderSignInError({ message: unusable }));
       }
+      const explained = error instanceof RequestError ? this.#flavor.startFailure?.(error) : null;
+      if (explained) {
+        logger.warn("An ACP agent could not start.", {
+          provider: this.provider,
+          message: this.#redact(failureText(error)),
+        });
+        return yield* providerFailure(new Error(explained));
+      }
       return yield* providerFailure(this.#withFailureDetail(error));
     }
   });

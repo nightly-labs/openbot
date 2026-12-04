@@ -368,6 +368,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #hooks: ProviderHooks;
   readonly #emit: (event: AgentEvent) => void;
   readonly #emitError: (code: string, error: unknown, agentId?: string, context?: FailureContext) => void;
+  readonly #reportFailure: (code: string, error: unknown) => void;
   readonly #requestTimeoutMs: number;
   readonly #longStartTimeoutMs: number;
   readonly #clientFactory: AgentClientFactory | null;
@@ -471,6 +472,7 @@ export class ProviderRuntime implements ProviderPort {
     hooks: ProviderHooks;
     emit: (event: AgentEvent) => void;
     emitError: (code: string, error: unknown, agentId?: string, context?: FailureContext) => void;
+    reportFailure?: (code: string, error: unknown) => void;
     requestTimeoutMs: number;
     longStartTimeoutMs?: number;
     preferredProvider: AgentProvider;
@@ -492,6 +494,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#hooks = options.hooks;
     this.#emit = options.emit;
     this.#emitError = options.emitError;
+    this.#reportFailure = options.reportFailure ?? options.emitError;
     this.#requestTimeoutMs = options.requestTimeoutMs;
     this.#longStartTimeoutMs = options.longStartTimeoutMs ?? LONG_START_TIMEOUT_MS;
     this.#preferredProvider = options.preferredProvider;
@@ -1506,13 +1509,16 @@ export class ProviderRuntime implements ProviderPort {
           yield* this.#connect(
             "starting",
             [first],
-            othersFollow ? { othersFollow, refreshRuntimeInBackground: true, skipReadyHook: true } : {},
+            othersFollow
+              ? { othersFollow, refreshRuntimeInBackground: true, skipReadyHook: true, quietUnusedFailure: true }
+              : { quietUnusedFailure: true },
           );
         starting = others.filter((provider) => !this.#clients.has(provider) && !this.#providerStarts.has(provider));
         for (const provider of starting) this.#providerStarts.set(provider, completion);
         yield* this.#connect("starting", starting, {
           concurrency: LAUNCH_START_CONCURRENCY,
           afterStarts: releaseStarts,
+          quietUnusedFailure: true,
         });
         if (startsReleased || !othersFollow) return;
         this.#launchStartsPending = false;
@@ -3177,7 +3183,11 @@ export class ProviderRuntime implements ProviderPort {
     const completion = Deferred.makeUnsafe<void, ProviderOperationFailed>();
     for (const provider of starting) this.#providerStarts.set(provider, completion);
     const exit = yield* Effect.exit(
-      this.#connect("starting", providers, { preserveCheckErrors: true, refreshRuntimeInBackground: true }),
+      this.#connect("starting", providers, {
+        preserveCheckErrors: true,
+        refreshRuntimeInBackground: true,
+        quietUnusedFailure: automatic,
+      }),
     );
     yield* Deferred.done(completion, exit);
     for (const provider of starting)
@@ -3741,6 +3751,7 @@ export class ProviderRuntime implements ProviderPort {
       othersFollow?: boolean;
       afterStarts?: Effect.Effect<void>;
       skipReadyHook?: boolean;
+      quietUnusedFailure?: boolean;
     } = {},
   ) {
     requestedProviders = requestedProviders.filter((provider) => !this.#off.has(provider));
@@ -3926,7 +3937,9 @@ export class ProviderRuntime implements ProviderPort {
                 }),
               });
               if (!(failed instanceof CodexCliError || failed instanceof ProviderSignInError)) {
-                this.#emitProviderError(provider, "start_failed", failed);
+                if (options.quietUnusedFailure && !this.#hooks.isProviderAssigned(provider))
+                  this.#reportQuietStartFailure(provider, failed);
+                else this.#emitProviderError(provider, "start_failed", failed);
                 if (
                   !(failed instanceof ProviderTempDiskSpaceError) &&
                   !unreachable &&
@@ -4603,6 +4616,12 @@ export class ProviderRuntime implements ProviderPort {
       context = { causeCode: cause === "unknown" ? "provider_exited" : cause };
     }
     this.#emitError(`${provider}_${kind}`, error, agentId, context);
+    this.#setStatus({});
+  }
+
+  #reportQuietStartFailure(provider: AgentProvider, error: unknown): void {
+    this.#recordProviderError(provider, error);
+    this.#reportFailure(`${provider}_start_failed`, error);
     this.#setStatus({});
   }
 
