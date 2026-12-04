@@ -30,6 +30,8 @@ import type {
   EmailSendResult,
   EmailServer,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
   EmailSignatureDefault,
   EmailSignatureInput,
   EmailSignatureResult,
@@ -1235,7 +1237,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
             Effect.catch(() => Effect.succeed(null)),
           )
         : null;
-    const message = yield* composeMessage(access.account, input, reply, files, (id) => templateStore.readPicture(id));
+    const card = input.signature ? templateStore.card(input.signature) : null;
+    const message = yield* composeMessage(access.account, { ...input, card }, reply, files, (id) =>
+      templateStore.readPicture(id),
+    );
     yield* track(accountId, smtp.send(access, message));
     if (access.account.savesSent && !replyTo && !draft) return;
     const followUp = withSession(accountId, (session) =>
@@ -1307,10 +1312,23 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const removeSignature = Effect.fn("EmailService.removeSignature")(function* (ref: EmailTemplateRef) {
     yield* load;
-    const removed = yield* templateStore.removeSignature(ref.id);
+    const removed = yield* templateStore.removeSignature(ref.id, Date.now());
     if (!removed) return { ok: false, error: "missing" } satisfies EmailSaveResult;
     yield* templatesChanged;
     return { ok: true } satisfies EmailSaveResult;
+  });
+
+  const signatureCards = Effect.fn("EmailService.signatureCards")(function* () {
+    yield* load;
+    return { cards: templateStore.cards() } satisfies EmailSignatureCardList;
+  });
+
+  const saveSignatureCard = Effect.fn("EmailService.saveSignatureCard")(function* (input: EmailSignatureCardInput) {
+    yield* load;
+    const saved = yield* templateStore.saveSignatureCard(input, Date.now());
+    if (!saved) return { ok: false, error: "missing" } satisfies EmailSignatureResult;
+    yield* templatesChanged;
+    return { ok: true, signature: saved } satisfies EmailSignatureResult;
   });
 
   const setDefaultSignature = Effect.fn("EmailService.setDefaultSignature")(function* (input: EmailSignatureDefault) {
@@ -1423,6 +1441,8 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     saveSignature: gated(saveSignature),
     removeSignature: gated(removeSignature),
     setDefaultSignature: gated(setDefaultSignature),
+    signatureCards: gated(signatureCards),
+    saveSignatureCard: gated(saveSignatureCard),
     addPicture: gated(addPicture),
     picture: gated(picture),
     suggest: gated(suggest),

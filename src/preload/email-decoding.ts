@@ -12,6 +12,7 @@ import {
   isEmailSaveResult,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureCardList,
   isEmailSignatureResult,
   isEmailSuggestResult,
   isEmailTemplateLibrary,
@@ -33,6 +34,7 @@ export const decodeEmailEnhanceResult = guardedDecoder(isEmailEnhanceResult, "em
 export const decodeEmailTemplateLibrary = guardedDecoder(isEmailTemplateLibrary, "email templates response");
 export const decodeEmailTemplateResult = guardedDecoder(isEmailTemplateResult, "email template response");
 export const decodeEmailSignatureResult = guardedDecoder(isEmailSignatureResult, "email signature response");
+export const decodeEmailSignatureCardList = guardedDecoder(isEmailSignatureCardList, "email signature cards response");
 export const decodeEmailSaveResult = guardedDecoder(isEmailSaveResult, "email save response");
 export const decodeEmailPictureResult = guardedDecoder(isEmailPictureResult, "email picture response");
 export const decodeEmailPictureData = guardedDecoder(isEmailPictureData, "email picture data response");
