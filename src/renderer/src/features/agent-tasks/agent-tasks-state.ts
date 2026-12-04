@@ -186,16 +186,21 @@ export function createAgentTasks(options: AgentTasksOptions) {
       return byId;
     });
     let staleQueue = false;
+    const queuesListed = [...stored.values()].some((task) => task.queue !== undefined);
+    const unlistedQueue = (task: AgentTask): NonNullable<AgentTask["queue"]> => {
+      if (task.queuedMessages.length > 0) staleQueue = true;
+      return [];
+    };
     const tasks = snapshot.tasks.map((task) => {
       const held = stored.get(task.id);
-      if (!held) return task;
+      if (!held) return task.queue === undefined && queuesListed ? { ...task, queue: unlistedQueue(task) } : task;
       const next = { ...task };
       if (task.branch === undefined && held.branch) next.branch = { ...held.branch };
       if (task.queue === undefined && held.queue) {
         const waiting = new Set(task.queuedMessages.map((message) => message.deliveryId));
         next.queue = held.queue.filter((delivery) => waiting.has(delivery.id)).map((delivery) => ({ ...delivery }));
         if (queuedKey(task) !== queuedKey(held)) staleQueue = true;
-      }
+      } else if (task.queue === undefined && queuesListed) next.queue = unlistedQueue(task);
       if (task.awaitedReplies === undefined && held.awaitedReplies) {
         next.awaitedReplies = held.awaitedReplies.map((reply) => ({ ...reply }));
         const changed = task.state !== held.state && (task.state === "idle" || held.awaitedReplies.length > 0);
