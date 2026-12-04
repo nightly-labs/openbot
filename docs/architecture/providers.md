@@ -1142,8 +1142,10 @@ terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headle
 1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
 and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
 (`src/backend/antigravity-usage.ts`) runs
-`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
-`GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
+`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. CLI 1.5.22 and later
+have the read-only `agy usage --json` subcommand, and the driver runs it instead
+(`antigravityHasUsageCommand`). Both commands ignore
+`GEMINI_HOME`, and `-p` refuses `--gemini-dir`: they read `$HOME/.gemini/antigravity-cli` (on Windows
 `USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
 is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
 file. OpenBot does not read or copy the token; the CLI reads its own file. The run gets
@@ -1151,7 +1153,15 @@ file. OpenBot does not read or copy the token; the CLI reads its own file. The r
 signed-out CLI prints a sign-in link and opens no browser, and none of the `AGY_*`, `GEMINI_*`,
 `GOOGLE_*` and `SSH_*` variables of the app. A sign-in prompt on stdout or stderr stops the run at
 once. A sign-in prompt, a timeout or an answer with no usage is a failed read, so the usage gate keeps
-the last reading and waits before the next read. The
+the last reading and waits before the next read. The log line names only the failure (`sign-in`,
+`verify-account` or `other`) and the exit code, never the output: a verification answer holds a link
+with a one-time token. When Google must verify the account ("Eligibility check failed", "Verify your
+account"), the account's usage is `readFailed` with `readFailedReason: "accountVerification"`, in
+place of the last reading, and the ring and the usage details say that Google must verify the account.
+Another failed read that is not a sign-in prompt or a timeout shows `readFailed` only when the account
+has no reading. A good reading, a sign-out and the removal of the account clear the failure. The
+reason reaches joined clients with `usage-read-failed-reason-v1`; a peer without it gets only
+`readFailed`. The
 private home is deleted after the run. With no token file in the account's folder (a saved key, or a
 sign-in that the CLI kept in the OS keyring) there is no reading.
 

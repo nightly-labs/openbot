@@ -25,6 +25,7 @@ import { withQueueEventHold } from "./queue-hold-v1";
 import { withConversationSubagents } from "./subagents-v1";
 import { withConversationUiBlocks } from "./ui-blocks-v1";
 import { withUsageEventGroups } from "./usage-groups-v1";
+import { withUsageEventReadFailedReason } from "./usage-read-failed-reason-v1";
 import { withUsageEventReadFailed } from "./usage-read-failed-v1";
 import { withUsageEventTertiary } from "./usage-tertiary-v1";
 import {
@@ -61,12 +62,15 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
               toCurrentAgentKeys(
                 withQueueEventHold(
                   withEventAgentPendingRuntimes(
-                    withUsageEventReadFailed(
-                      withUsageEventGroups(
-                        withUsageEventTertiary(
-                          withRuntimeSnapshotPlanSteps(
-                            withRuntimeSnapshotBackgroundWork(
-                              withRuntimeSnapshotContextUsage(withAgentErrorLink(decodedValue, value), value),
+                    withUsageEventReadFailedReason(
+                      withUsageEventReadFailed(
+                        withUsageEventGroups(
+                          withUsageEventTertiary(
+                            withRuntimeSnapshotPlanSteps(
+                              withRuntimeSnapshotBackgroundWork(
+                                withRuntimeSnapshotContextUsage(withAgentErrorLink(decodedValue, value), value),
+                                value,
+                              ),
                               value,
                             ),
                             value,
@@ -121,6 +125,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     usageTertiary?: boolean;
     usageGroups?: boolean;
     usageReadFailed?: boolean;
+    usageReadFailedReason?: boolean;
     agentPendingRuntime?: boolean;
     memoryChanges?: boolean;
     queueHold?: boolean;
@@ -184,7 +189,13 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const withUsage = usageTertiary ? withUsageEventTertiary(withSteps, wireValue, true) : withSteps;
   const withGroups = usageGroups ? withUsageEventGroups(withUsage, wireValue, true) : withUsage;
   const withReadFailed = usageReadFailed ? withUsageEventReadFailed(withGroups, wireValue, true) : withGroups;
-  const withPending = pendingRuntime ? withEventAgentPendingRuntimes(withReadFailed, wireValue, true) : withReadFailed;
+  const withReadFailedReason =
+    usageReadFailed && options.usageReadFailedReason
+      ? withUsageEventReadFailedReason(withReadFailed, wireValue)
+      : withReadFailed;
+  const withPending = pendingRuntime
+    ? withEventAgentPendingRuntimes(withReadFailedReason, wireValue, true)
+    : withReadFailedReason;
   const output = queueHold
     ? withQueueEventHold(withPending, wireValue, true, options.queueHoldSignIn === true)
     : withPending;

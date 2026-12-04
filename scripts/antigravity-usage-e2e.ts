@@ -3,7 +3,8 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "
 import { devNull, homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
-import { normalizeAccountUsage } from "../src/backend/agent/account-usage";
+import { teeLogLines } from "@openbot/logging";
+import { normalizeAccountUsage, UsageReadFailed } from "../src/backend/agent/account-usage";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveAntigravityCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -20,6 +21,8 @@ const FIRST = "first@example.com";
 const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
 const PROMPTED = "prompted@example.com";
+const UNVERIFIED = "unverified@example.com";
+const VERIFY_LINK_TOKEN = "fake-one-time-token";
 const SAVED_KEY = "fake-gemini-key";
 const WEEK_RESET = "2026-12-03T09:37:26Z";
 const FIVE_HOUR_RESET = "2026-12-01T20:37:26Z";
@@ -93,7 +96,8 @@ const env = {
   geminiHome: process.env.GEMINI_HOME ?? null,
   wsl: process.env.WSL_DISTRO_NAME ?? null,
 };
-if (process.argv[2] === "-p") {
+if (process.argv[2] === "-p" || process.argv[2] === "usage") {
+  const command = process.argv[2] === "usage";
   const home = process.env.HOME;
   const link = path.join(home, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
   let symlinked = false;
@@ -107,9 +111,20 @@ if (process.argv[2] === "-p") {
   log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env });
   const answers = JSON.parse(fs.readFileSync(process.env.FAKE_AGY_ANSWERS, "utf8"));
   const answer = answers[email ?? ""];
-  if (answer === undefined || answer === "signin") {
+  if (answer === "verify") {
+    process.stderr.write("Error: Eligibility check failed: Your current account is not eligible for Antigravity. Verify your account to continue." + NL);
+    process.stderr.write("https://accounts.google.com/v3/signin/continue?plt=${VERIFY_LINK_TOKEN}" + NL);
+    if (command) process.exit(1);
+    setInterval(() => {}, 1000);
+  } else if (command && (answer === undefined || answer === "signin")) {
+    process.stderr.write("Error: Please sign in to view account usage." + NL);
+    process.exit(1);
+  } else if (answer === undefined || answer === "signin") {
     process.stderr.write("Authentication required. Please visit the URL to sign in: https://accounts.google.com/o/oauth2/auth" + NL);
     setInterval(() => {}, 1000);
+  } else if (command) {
+    process.stdout.write(JSON.stringify(answer) + NL);
+    process.exit(0);
   } else if (answer === "prompt") {
     process.stdout.write(JSON.stringify({ conversation_id: "c-1", status: "SUCCESS", num_turns: 1, result: "Hi" }) + NL);
     process.exit(0);
@@ -170,7 +185,7 @@ interface LogEntry {
 
 interface UsageCase {
   name: string;
-  readings: (AccountRateLimitsReadResult & { model: string | null; failed?: boolean })[];
+  readings: (AccountRateLimitsReadResult & { model: string | null; failed?: boolean; failedReason?: string | null })[];
   usageRuns: LogEntry[];
   acpStarts: LogEntry[];
   elapsedMs: number;
@@ -186,6 +201,10 @@ interface Report {
   signedOut?: UsageCase & { processStopped: boolean };
   oldCli?: UsageCase;
   prompted?: UsageCase & { later: UsageCase };
+  usageCommand?: UsageCase;
+  unverified?: UsageCase & { logged: boolean };
+  unverifiedOldCli?: UsageCase;
+  signedOutCommand?: UsageCase;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-usage-e2e-"));
@@ -200,7 +219,13 @@ process.env.GEMINI_API_KEY = "a-key-in-the-app-environment";
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 await writeFile(
   answers,
-  JSON.stringify({ [FIRST]: FIRST_USAGE, [SECOND]: SECOND_USAGE, [SIGNED_OUT]: "signin", [PROMPTED]: "prompt" }),
+  JSON.stringify({
+    [FIRST]: FIRST_USAGE,
+    [SECOND]: SECOND_USAGE,
+    [SIGNED_OUT]: "signin",
+    [PROMPTED]: "prompt",
+    [UNVERIFIED]: "verify",
+  }),
 );
 
 async function entries(): Promise<LogEntry[]> {
@@ -256,7 +281,12 @@ async function readUsage(
       client.request("account/rateLimits/read", model === null ? {} : { model }, decodeAccountRateLimitsReadResult),
     ).then(
       (result) => ({ model, ...result }),
-      () => ({ model, rateLimits: null, failed: true }),
+      (cause: unknown) => ({
+        model,
+        rateLimits: null,
+        failed: true,
+        failedReason: cause instanceof UsageReadFailed ? (cause.reason ?? "other") : null,
+      }),
     );
     readings.push(reading);
   }
@@ -410,6 +440,35 @@ try {
   const later = await readUsage(promptCli, "after a prompt", [null]);
   report.prompted = { ...prompted, later };
   assertNoReading(later, 0);
+
+  const commandCli = await install("1.5.22");
+  process.env.GEMINI_HOME = (await signedInHome("command-gemini", FIRST)).home;
+  report.usageCommand = await readUsage(commandCli, "CLI 1.5.22 usage command", [null]);
+  assert.deepEqual(report.usageCommand.usageRuns[0]?.argv, ["usage", "--json"], "CLI 1.5.22 runs agy usage --json");
+  assert.equal(report.usageCommand.usageRuns[0]?.email, FIRST, "the usage command reads the account's own token");
+  assert.deepEqual(report.usageCommand.readings[0]?.rateLimits, gemini, "the usage command gives the Gemini pool");
+
+  const output: string[] = [];
+  const stopTee = teeLogLines(["antigravity-usage"], (line) => output.push(line));
+  process.env.GEMINI_HOME = (await signedInHome("unverified-gemini", UNVERIFIED)).home;
+  const unverified = await readUsage(commandCli, "account that Google must verify", [null]).finally(stopTee);
+  const logged = output.join("");
+  report.unverified = { ...unverified, logged: logged.includes("verify-account") };
+  assert.ok(report.unverified.logged, "the log names the failure category");
+  assertNoReading(unverified, 1);
+  assert.equal(unverified.readings[0]?.failedReason, "accountVerification", "the read fails as a verification");
+  assert.ok(!logged.includes(VERIFY_LINK_TOKEN), "the log never holds the verification link");
+
+  process.env.GEMINI_HOME = (await signedInHome("unverified-old-gemini", UNVERIFIED)).home;
+  report.unverifiedOldCli = await readUsage(cli, "account that Google must verify, CLI 1.5.20", [null]);
+  assertNoReading(report.unverifiedOldCli, 1);
+  assert.equal(report.unverifiedOldCli.readings[0]?.failedReason, "accountVerification");
+  assert.ok(report.unverifiedOldCli.elapsedMs < 10_000, "a verification prompt stops /usage at once");
+
+  process.env.GEMINI_HOME = (await signedInHome("signed-out-command-gemini", SIGNED_OUT)).home;
+  report.signedOutCommand = await readUsage(commandCli, "signed out, CLI 1.5.22", [null]);
+  assertNoReading(report.signedOutCommand, 1);
+  assert.equal(report.signedOutCommand.readings[0]?.failedReason, null, "a signed-out account is not a failed reading");
 
   report.passed = true;
 } finally {

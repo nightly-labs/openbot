@@ -3,6 +3,7 @@ import { type AgentProviderId, poolsProviderAccounts } from "@openbot/contracts/
 import {
   type AccountUsage,
   type AccountUsageLimit,
+  type AccountUsageReadFailedReason,
   type AgentModelOption,
   agentProviderDescriptor,
   DEFAULT_PROVIDER_ACCOUNT_ID,
@@ -35,7 +36,7 @@ import {
 import type { ProviderTempOptions } from "./../provider-temp";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
-import { usageWindowResetSince } from "./account-usage";
+import { readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
 import type { ProviderAccountStore, StoredProviderAccount, StoredProviderAccountPool } from "./provider-account-store";
@@ -123,6 +124,7 @@ export class ProviderAccounts {
   readonly #checkPermits = Semaphore.makeUnsafe(ACCOUNT_CLI_CONCURRENCY);
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
   readonly #usageGates = new Map<string, UsageReadGate>();
+  readonly #usageFailures = new Map<string, AccountUsageReadFailedReason | null>();
   readonly #models = new Map<string, AgentModelOption[]>();
 
   constructor(store: ProviderAccountStore, host: ProviderAccountsHost) {
@@ -261,7 +263,7 @@ export class ProviderAccounts {
     yield* this.#interrupt(account.id);
     if (added) this.#added.add(account.id);
     else {
-      this.#usage.delete(account.id);
+      this.#forgetUsage(account.id);
       this.#usageGate(account.id).reset();
     }
     if (code) {
@@ -478,7 +480,7 @@ export class ProviderAccounts {
     yield* this.#host
       .saveAccountKey(provider, account.id, key)
       .pipe(Effect.tapError(() => (added ? discard : Effect.void)));
-    this.#usage.delete(account.id);
+    this.#forgetUsage(account.id);
     this.#setState(account.id, { state: "connecting", message: null });
     yield* this.#check(account, true).pipe(
       Effect.onExit((exit) => {
@@ -660,7 +662,7 @@ export class ProviderAccounts {
       const account = yield* this.#ensureKeyAccount(provider);
       if (!account) return;
       yield* this.#interrupt(account.id);
-      this.#usage.delete(account.id);
+      this.#forgetUsage(account.id);
       this.#usageGate(account.id).reset();
       yield* this.#startCheck(account);
     });
@@ -739,7 +741,7 @@ export class ProviderAccounts {
     return this.#usageGate(account.id)
       .run({
         read: this.#readUsage(account, model),
-        kept,
+        kept: () => this.#keptOrFailedUsage(account),
         stale: (readAt) => {
           const reading = kept();
           return reading !== null && usageWindowResetSince(reading, readAt);
@@ -752,10 +754,27 @@ export class ProviderAccounts {
               provider: account.provider,
               message: this.#message(account.provider, error),
             });
-            return kept();
+            this.#noteUsageFailure(account.id, error);
+            return this.#keptOrFailedUsage(account);
           }),
         ),
       );
+  }
+
+  #noteUsageFailure(accountId: string, error: { readonly cause: unknown }): void {
+    if (error.cause instanceof UsageReadFailed) this.#usageFailures.set(accountId, error.cause.reason);
+  }
+
+  #keptOrFailedUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    const reading = this.#usage.get(account.id)?.limit ?? null;
+    const failure = this.#usageFailures.get(account.id);
+    if (failure === undefined || (failure === null && reading)) return reading;
+    return { ...readFailedUsageLimit(account.provider, failure), accountId: account.id };
+  }
+
+  #forgetUsage(accountId: string): void {
+    this.#usage.delete(accountId);
+    this.#usageFailures.delete(accountId);
   }
 
   readonly usageFor = Effect.fn("ProviderAccounts.usageFor")(function* (
@@ -864,7 +883,7 @@ export class ProviderAccounts {
             email &&
             this.#loginTaken(provider, account.id, { email, organization }, yield* this.#ownLogin(provider))
           ) {
-            this.#usage.delete(account.id);
+            this.#forgetUsage(account.id);
             return yield* accountFailure(
               sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
@@ -884,6 +903,7 @@ export class ProviderAccounts {
                           afterSignIn,
                           message: this.#message(provider, error),
                         });
+                        this.#noteUsageFailure(account.id, error);
                         return null;
                       }),
                   ),
@@ -910,6 +930,7 @@ export class ProviderAccounts {
     const running = this.#host.agentClient(account.provider, account.id);
     if (running) return yield* this.#storeUsage(account, running, yield* this.#host.readUsage(running, model));
     if (homeSupport(account.provider)?.usageLeavesSession) {
+      if (this.#usageFailures.get(account.id)) return this.#keptOrFailedUsage(account);
       const reading = this.#usage.get(account.id)?.limit ?? null;
       return reading && !usageWindowResetSince(reading, 0) ? reading : null;
     }
@@ -935,6 +956,7 @@ export class ProviderAccounts {
       if (!first || (!first.primary && !first.secondary)) return null;
       const limit = { ...first, id: account.provider, accountId: account.id };
       this.#usage.set(account.id, { limit, resetCredits: this.#host.resetCredits(client) });
+      this.#usageFailures.delete(account.id);
       this.#usageGate(account.id).succeeded();
       return limit;
     });
@@ -1051,7 +1073,7 @@ export class ProviderAccounts {
   #forget(accountId: string): void {
     this.#states.delete(accountId);
     this.#codeResults.delete(accountId);
-    this.#usage.delete(accountId);
+    this.#forgetUsage(accountId);
     this.#usageGates.delete(accountId);
     this.#models.delete(accountId);
   }
