@@ -307,12 +307,18 @@ function buildMoonlight(source: string): void {
 }
 
 function moonlightCargoEnvironment(): NodeJS.ProcessEnv {
+  if (platform === "win32") {
+    return withTargetRustFlags("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS", "-C target-feature=+crt-static");
+  }
   if (platform !== "darwin" || architecture !== "x64") return process.env;
   const resourceDirectory = execFileSync("xcrun", ["clang", "-print-resource-dir"], { encoding: "utf8" }).trim();
   const runtimeLibrary = join(resourceDirectory, "lib", "darwin", "libclang_rt.osx.a");
   accessSync(runtimeLibrary);
-  const variable = "CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS";
-  const flags = [process.env[variable], `-C link-arg=${runtimeLibrary}`].filter(Boolean).join(" ");
+  return withTargetRustFlags("CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS", `-C link-arg=${runtimeLibrary}`);
+}
+
+function withTargetRustFlags(variable: string, flag: string): NodeJS.ProcessEnv {
+  const flags = [process.env[variable], flag].filter(Boolean).join(" ");
   return { ...process.env, [variable]: flags };
 }
 
