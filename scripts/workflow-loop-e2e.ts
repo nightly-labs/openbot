@@ -74,7 +74,7 @@ const doneInputLoop = (side: WorkflowGraph["nodes"][number]): WorkflowGraph => (
   nodes: [
     { id: "start", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "manual" } },
     { id: "work", kind: "approval", at: { x: 300, y: 0 }, fields: { question: "Work?" } },
-    { id: "gate", kind: "condition", at: { x: 600, y: 0 }, fields: { check: "again" } },
+    { id: "gate", kind: "condition", at: { x: 600, y: 0 }, fields: { rule: "Again?" } },
     { id: "done", kind: "output", at: { x: 900, y: 0 }, fields: { target: "notify" } },
     side,
     { id: "fix", kind: "approval", at: { x: 600, y: 300 }, fields: { question: "Fix?" } },
@@ -97,6 +97,8 @@ const SECOND_TRIGGER = doneInputLoop({
 });
 const PROMPT_INPUT = doneInputLoop({ id: "side", kind: "prompt", at: { x: 0, y: 300 }, fields: { text: "Notes" } });
 
+const gateReplies: string[] = [];
+
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-loop-"));
 const database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
@@ -113,7 +115,10 @@ async function open() {
       turnAnswer: () => null,
       sendHandoff: () => Effect.fail({ cause: new Error("No agent step runs in this test.") }),
       stopDelivery: () => Effect.void,
-      generateText: () => Effect.fail({ message: "No model step runs in this test." }),
+      generateText: (request) =>
+        request.prompt.startsWith("You judge one condition")
+          ? Effect.succeed(gateReplies.shift() ?? "no")
+          : Effect.fail({ message: "No model step runs in this test." }),
       notify: (notice) => {
         if (notice.kind === "output") report.outputs.push(notice.text);
       },
@@ -147,16 +152,27 @@ const inputOf = (step: WorkflowStep) => new WorkflowRunStore({ database }).step(
 const runStatus = async (workflows: WorkflowsHandle, runId: string) =>
   (await runCauseEffect(workflows.run(runId))).run.status;
 
+async function decisionOrEnd(workflows: WorkflowsHandle, runId: string): Promise<WorkflowStep | null> {
+  const deadline = Date.now() + WAIT_MS;
+  for (;;) {
+    const detail = await runCauseEffect(workflows.run(runId));
+    const step = detail.steps.find((each) => each.status === "approval");
+    if (step) return step;
+    if (detail.run.status !== "approval" && detail.run.status !== "running") return null;
+    if (Date.now() > deadline) throw new Error("The run neither waits for a decision nor ends.");
+    await new Promise((done) => setImmediate(done));
+  }
+}
+
 async function approveUntilEnd(workflows: WorkflowsHandle, runId: string, limit: number): Promise<string[]> {
   const approved: string[] = [];
   for (;;) {
-    const status = await runStatus(workflows, runId);
-    if (status !== "approval" && status !== "running") return approved;
+    const step = await decisionOrEnd(workflows, runId);
+    if (!step) return approved;
     if (approved.length >= limit) {
       await runCauseEffect(workflows.stopRun(runId));
       return approved;
     }
-    const step = await waiting(workflows, runId);
     approved.push(step.nodeId);
     await runCauseEffect(workflows.decide({ stepId: step.id, approved: true }));
   }
@@ -328,6 +344,7 @@ try {
   );
 
   const withPrompt = await saveGraph(workflows, "prompt input", PROMPT_INPUT);
+  gateReplies.push("yes");
   const promptRun = (
     await runCauseEffect(workflows.startRun({ workflowId: withPrompt, requestId: "prompt-1", fromNodeId: "start" }))
   ).run;
