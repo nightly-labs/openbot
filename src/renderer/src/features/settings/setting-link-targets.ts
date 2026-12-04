@@ -47,7 +47,7 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "dock.show": { tab: "agent-dock", row: "settings.agentDock.show.title" },
   "dock.agents": { tab: "agent-dock", row: "settings.agentDock.agents.title" },
   "computer-use.permissions": { tab: "computer-use", row: "computerUse.permissions.title" },
-  "updates.track": { tab: "updates", row: "settings.updates.track.title" },
+  "updates.track": { tab: "updates", row: "settings.updates.earlyAccess.title" },
   "updates.auto-install": { tab: "updates", row: "settings.updates.autoInstall.title" },
 };
 
