@@ -2508,15 +2508,15 @@ export class MailboxStore {
     return serves(agentId, turnId, true);
   }
 
-  requestTurnIds(agentId: string, turnId: string): string[] {
+  answerTurnId(agentId: string, turnId: string): string {
     for (const delivery of this.#state.deliveries) {
       if (delivery.recipientAgentId !== agentId) continue;
       const turnIds = delivery.planContinuation?.turnIds ?? [];
       const confirmed = delivery.planContinuation?.confirmedTurnIds ?? [];
       const index = turnIds.indexOf(turnId);
-      if (index >= 0) return turnIds.slice(0, index + 1).filter((id) => !confirmed.includes(id));
+      if (index >= 0) return turnIds.slice(0, index + 1).findLast((id) => !confirmed.includes(id)) ?? turnId;
     }
-    return [turnId];
+    return turnId;
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {

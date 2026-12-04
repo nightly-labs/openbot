@@ -1,4 +1,4 @@
-import { type ConversationMessage, type ConversationSnapshot, isAgentAnswer } from "@openbot/contracts/ipc";
+import { type ConversationSnapshot, isAgentAnswer } from "@openbot/contracts/ipc";
 import type { DeliveryContext } from "../mailbox-store";
 import { isNoUpdateAnswer } from "./routine-quiet-runs";
 
@@ -16,14 +16,4 @@ export function dropConfirmations(snapshot: ConversationSnapshot, turnId: string
   const dropped = kept.length < snapshot.messages.length;
   if (dropped) snapshot.messages.splice(0, snapshot.messages.length, ...kept);
   return dropped;
-}
-
-export function requestAnswer(
-  turnIds: readonly string[],
-  messagesOf: (turnId: string) => readonly ConversationMessage[],
-  answerOf: (messages: readonly ConversationMessage[]) => ConversationMessage | undefined,
-): string | null {
-  const turnId = turnIds.at(-1);
-  if (turnId === undefined) return null;
-  return answerOf(messagesOf(turnId).filter((message) => message.turnId === turnId))?.text ?? null;
 }
