@@ -23,6 +23,7 @@ const NOT_REFUSALS = [
   "Image too large: the maximum is 5 MB.",
   "Internal server error",
   "The model does not support tool calls.",
+  "Local Llama is a text-only model and does not support tool calls.",
 ];
 
 interface Report {
