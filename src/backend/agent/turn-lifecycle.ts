@@ -137,6 +137,7 @@ import {
 } from "./subagent-updates";
 import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
+  isCodexContextOverflow,
   isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
   isToolItem,
@@ -2234,7 +2235,7 @@ export class TurnLifecycle {
           if (causeCode === "stalled" || (isRecord(params) && params.stoppedBy === "openbot"))
             this.#openBotStops.set(errorTurnId, causeCode === "turn_limit" ? "toolLoop" : "stalled");
           if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
-          if (refusedSessionFailure(source.provider, message) !== null) return;
+          if (refusedSessionFailure(source.provider, message, undefined, false, causeCode) !== null) return;
           const errorInfo = error?.codexErrorInfo;
           if (
             (source.provider === "codex" && typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) ||
@@ -2832,6 +2833,7 @@ export class TurnLifecycle {
                 localServer: running.client.servesLocalModel?.(threadId) ?? false,
               },
               imageLimitRepeated,
+              failureCause ?? null,
             )
           : null;
       const refused = running !== undefined && refusedFailure !== null;
@@ -2902,6 +2904,20 @@ export class TurnLifecycle {
         (taskTurn || !this.#conversation.isExecutionThread(snapshot.threadId)) &&
         deliveries.every(({ delivery }) => !this.#refusedRetries.has(delivery.id));
       if (runsAgainAfterRefusal && !running.produced) {
+        if (isCodexContextOverflow(running.client.provider, reportedError ?? "", failureCause ?? null))
+          this.#hooks.emitError(
+            "agent_warning",
+            sourceText("error.provider.codexContextRestarted", {
+              provider: agentProviderName(running.client.provider),
+            }),
+            agentId,
+            {
+              provider: running.client.provider,
+              model: this.#hooks.turnModel(agentId, turnId),
+              turnId,
+              severity: "warning",
+            },
+          );
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
