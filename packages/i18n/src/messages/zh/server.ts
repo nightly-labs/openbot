@@ -484,6 +484,7 @@ export const messages = {
   "server.settings.hostKeyOwnerOnly": "只有所有者可以更改服务器密钥。",
   "server.settings.removeTitle": "移除服务器",
   "server.settings.removeDescription": "为所有成员从账号服务中移除该服务器。当它的电脑已不可用时使用该项。",
+  "server.settings.deleteDescription": "永久删除该服务器及其助手、对话和文件。你将在下一步确认。",
   "server.settings.removeConfirmTitle": "移除 {name}？",
   "server.settings.removeConfirmDescription":
     "这会从账号服务中移除该服务器（对所有成员生效），并终止远程访问。其电脑上的文件和对话不受影响。如需再次使用，请在那台电脑上重新注册。",

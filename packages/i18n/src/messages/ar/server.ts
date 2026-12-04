@@ -582,6 +582,8 @@ export const messages = {
   "server.settings.removeTitle": "إزالة الخادم",
   "server.settings.removeDescription":
     "أزل هذا الخادم من خدمة الحساب لكل الأعضاء. استخدم هذا عندما لا يعود حاسوبه متاحًا.",
+  "server.settings.deleteDescription":
+    "احذف هذا الخادم نهائيًا مع وكلائه ومحادثاته وملفاته. تؤكد ذلك في الخطوة التالية.",
   "server.settings.removeConfirmTitle": "هل تريد إزالة {name}؟",
   "server.settings.removeConfirmDescription":
     "يزيل هذا الخادم من خدمة الحساب لكل الأعضاء وينهي الوصول البعيد. تبقى الملفات والدردشات على حاسوبه سليمة. لاستخدامه مرة أخرى، سجّله من ذلك الحاسوب.",
