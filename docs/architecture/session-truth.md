@@ -23,7 +23,8 @@ stop the poll.
 
 `SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
 `SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
-also starts the D1 read. The mode needs
+also starts the D1 read. Production sets 50: with 150, 41 % of the reads on 2026-12-04 waited
+the full 150 ms (`read.slow`), and a D1 replica read is faster for these users. The mode needs
 the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off there in all modes.
 
 ## Parts
@@ -131,6 +132,8 @@ The object answer has the profile fields, so a valid read makes no D1 statement.
 in the object is from an earlier UTC day, the read also updates `last_used_at` in D1 and touches the
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
+
+The result of the 10x load test of read mode is in [Session truth load test](session-truth-load-test.md).
 
 ## Compare
 

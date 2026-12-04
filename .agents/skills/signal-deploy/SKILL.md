@@ -163,19 +163,26 @@ until the restart: a host that connects to this home again gets go-away at once.
 ### Ingress backup in Nginx
 
 `remote/nginx/signal.openbot.run.conf` sends the Slack, GitHub, Telegram, Discord and webhook
-locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8091`, sends the
-request over TLS to the other home when the local Signal refuses the connection or does not connect
+locations to the `openbot_signal_ingress` upstream. Its backup server, `127.0.0.1:8082`, sends the
+request over TLS to another home when the local Signal refuses the connection or does not connect
 in 2 s. A request that the local Signal received is not sent again. Applying this needs developer
-approval. On each machine that serves `signal.openbot.run`:
+approval. All five homes have it since 2026-12-04: `signal2` sends to `signal1`, and `signal1`,
+`signal-us`, `signal-au` and `signal-sg` send to `signal2`. On each home:
 
 1. `cp /etc/nginx/conf.d/openbot-remote.conf /etc/nginx/conf.d/openbot-remote.conf.bak-<date>-ingress-backup`.
-2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8091` server from the repository
-   file. On `signal2`, set `proxy_pass`, `proxy_ssl_name` and `Host` to `signal1.openbot.run`.
-3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` with the three lines from the
-   repository file. Keep `location /` on `127.0.0.1:8081`: WebSockets do not use the backup.
+2. Add the `upstream openbot_signal_ingress` block and the `127.0.0.1:8082` server from the repository
+   file. On `signal2`, Signal listens on `127.0.0.1:8091`. There, the upstream uses `127.0.0.1:8091`
+   first and `127.0.0.1:8092` as the backup, the backup server listens on `127.0.0.1:8092`, and
+   `proxy_pass`, `proxy_ssl_name` and `Host` are `signal1.openbot.run`.
+3. In the five locations, replace `proxy_pass http://127.0.0.1:8081;` (`8091` on `signal2`) with the
+   three lines from the repository file. Keep `location /` on the local Signal port: WebSockets do not
+   use the backup.
 4. `nginx -t`, then `systemctl reload nginx`.
-5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/health/ready` gives 200,
-   and that an unauthenticated `POST https://signal.openbot.run/v1/webhooks/x` still gives 401.
+5. Check that `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/health/ready` (`8092` on
+   `signal2`) gives 200, and that an unauthenticated `POST https://<home>.openbot.run/v1/webhooks/x`
+   still gives 401. A 502 with `unable to get local issuer certificate` in the Nginx error log means
+   that `proxy_ssl_verify_depth 4` is missing: the certificate chain of the other home has 3
+   certificates above the leaf (YE1, Root YE, ISRG Root X2), and the default depth is 1.
 6. Rollback: copy the backup file back, `nginx -t`, `systemctl reload nginx`.
 
 The other home does not hold the entry ingress peer, so the backup only keeps the routes that it can

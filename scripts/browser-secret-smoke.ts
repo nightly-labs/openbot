@@ -494,6 +494,8 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
       <form><p>We emailed you a code.</p><label>Enter code<input id="fallback-code" type="text"></label><a href="#">Use an authenticator app instead</a></form>
       <form><label>Authentication code<input id="squarespace-code" name="code" type="text"></label></form>
       <form><input id="userid" type="number" placeholder="••••••"><label for="userid">External TOTP</label></form>
+      <div><h3>Two-factor authentication</h3><p>Please enter your two-factor authentication code.</p><form><label for="twofa_code">Code</label><input id="twofa_code" name="twofa_code" type="text" autocomplete="off"></form></div>
+      <form><label>Code<input id="twofa-sms-code" name="twofa_sms_code" type="text"></label></form>
       <form><p>Open your Google Authenticator app.</p><label>Enter code<input id="answer" name="answer" type="text"></label><label>Promo code<input id="promo-code" type="text"></label></form>
       <form><script>const totpEnabled = true;</script><p hidden>Authenticator</p><label>Enter code<input id="plain-form-code" type="text"></label></form>
       <div><h2>Enter security code</h2><p>Go to your authentication app. Enter the 6-digit code from the app.</p><input id="page-code" aria-label="Code" type="text"><button type="button">Continue</button></div>
@@ -819,6 +821,8 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     try {
       for (const [selector, fillable] of [
         ["#page-code", true],
+        ["#twofa_code", true],
+        ["#twofa-sms-code", false],
         ["#heading-code", true],
         ["#dialog-code", true],
         ["#plain-dialog-code", false],

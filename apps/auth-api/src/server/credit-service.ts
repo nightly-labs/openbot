@@ -77,6 +77,7 @@ type CreditReturnTarget = "desktop" | "web";
 export interface CreditServiceOptions {
   database: D1Database;
   billing: D1Database;
+  billingReads?: D1Database | null;
   stripe: StripeClient;
   secretKey: string;
   checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, Failure>;
@@ -217,6 +218,7 @@ function serverBalancesStatement(billing: D1Database, serverIds: readonly string
 export class CreditService {
   readonly #database: D1Database;
   readonly #billing: D1Database;
+  readonly #billingReads: D1Database | null;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
   readonly #checkoutTax: CreditServiceOptions["checkoutTax"];
@@ -229,6 +231,7 @@ export class CreditService {
   constructor(options: CreditServiceOptions) {
     this.#database = options.database;
     this.#billing = options.billing;
+    this.#billingReads = options.billingReads ?? null;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
     this.#checkoutTax = options.checkoutTax;
@@ -246,6 +249,7 @@ export class CreditService {
   ): Effect.fn.Return<CreditsState, Failure> {
     const now = this.#now();
     const replicaServers = serverReads === "replica";
+    const displayReads = replicaServers ? this.#billingReads : null;
     const [[lockedRows, batchedRows], replicaRows, personalRow] = yield* Effect.all(
       [
         billingCall(() =>
@@ -257,7 +261,7 @@ export class CreditService {
         replicaServers
           ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<CreditStateRow>())
           : Effect.succeed(null),
-        billingCall(() => personalWalletStatement(this.#billing, userId, now).first<WalletRow>()),
+        billingCall(() => personalWalletStatement(displayReads ?? this.#billing, userId, now).first<WalletRow>()),
       ],
       { concurrency: "unbounded" },
     );
@@ -267,7 +271,7 @@ export class CreditService {
         ? []
         : (yield* billingCall(() =>
             serverBalancesStatement(
-              replicaServers ? replicaD1(this.#billing) : this.#billing,
+              displayReads ?? (replicaServers ? replicaD1(this.#billing) : this.#billing),
               hosts.map((host) => host.server_id),
               now,
             ).all<ServerBalanceRow>(),
@@ -316,7 +320,7 @@ export class CreditService {
   }).bind(this);
 
   activity(userId: string): Effect.Effect<CreditActivity, Failure> {
-    return creditActivity(this.#database, this.#billing, userId);
+    return creditActivity(this.#database, this.#billingReads ?? this.#billing, userId);
   }
 
   createCheckout(input: CreditCheckoutInput): Effect.Effect<{ url: string }, Failure> {
