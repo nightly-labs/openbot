@@ -156,15 +156,13 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const [chromeExtensionDismissed, setChromeExtensionDismissed] = createSignal(
     window.localStorage.getItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY) === "true",
   );
-  const [chromeExtensionSeen, setChromeExtensionSeen] = createSignal(false);
+  const [chromeExtensionSeen, setChromeExtensionSeen] = createSignal<boolean>();
   onSettled(() => {
     const unsubscribe = appPort().onChromeExtensionSeen(setChromeExtensionSeen);
     void appPort()
       .getChromeExtensionSeen()
-      .then((seen) => {
-        if (seen) setChromeExtensionSeen(true);
-      })
-      .catch(() => undefined);
+      .catch(() => false)
+      .then((seen) => setChromeExtensionSeen((current) => current || seen));
     return unsubscribe;
   });
   const { centralAuth } = useAuth();
@@ -201,7 +199,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     ),
   };
   const chromeExtensionCardShown = createMemo(
-    () => centralAuth().status === "signed_in" && !chromeExtensionDismissed() && !chromeExtensionSeen(),
+    () => centralAuth().status === "signed_in" && !chromeExtensionDismissed() && chromeExtensionSeen() === false,
   );
   const promoCards = createMemo(() => [
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),
