@@ -258,7 +258,13 @@ export function boundedHistory(messages: readonly ContextEntry[]): HistoryMessag
         ? `${message.text.slice(0, HISTORY_MESSAGE_CHARACTERS)}…`
         : message.text;
     const files = (message.files ?? []).map((file) => ({ name: file.name, ...(file.path ? { path: file.path } : {}) }));
-    characters += message.id.length + text.length + message.authorName.length + JSON.stringify(files).length;
+    const mention = message.mentionsOpenBot === undefined ? {} : { mentionsOpenBot: message.mentionsOpenBot };
+    characters +=
+      message.id.length +
+      text.length +
+      message.authorName.length +
+      JSON.stringify(files).length +
+      (message.mentionsOpenBot === undefined ? 0 : JSON.stringify(mention).length);
     if (characters > HISTORY_CHARACTERS) break;
     kept.unshift({
       id: message.id,
@@ -267,7 +273,7 @@ export function boundedHistory(messages: readonly ContextEntry[]): HistoryMessag
       text,
       ...(files.length ? { files } : {}),
       ...(message.direction ? { direction: message.direction } : {}),
-      ...(message.mentionsOpenBot === undefined ? {} : { mentionsOpenBot: message.mentionsOpenBot }),
+      ...mention,
     });
   }
   return kept;

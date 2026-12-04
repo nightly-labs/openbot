@@ -428,7 +428,8 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
                 authorId: message.author.id,
                 authorName: discordAuthorName(message),
                 authorIsBot: message.author.bot === true,
-                mentionsOpenBot: message.author.bot !== true && mentionsOpenBot(message, botUserId, botRoleId),
+                mentionsOpenBot:
+                  message.author.bot !== true && mentionsOpenBot(message, botUserId ?? state.applicationId, botRoleId),
                 replyToId: body.forwarded ? null : (message.message_reference?.message_id ?? null),
                 sentAt: message.timestamp,
                 ...body,
