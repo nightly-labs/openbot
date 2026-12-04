@@ -21,6 +21,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/marketplace-suggesti
 const WAIT_MS = 240_000;
 const TASK_APP = "notion";
 const SIDE_THREAD_APP = "zapier";
+const MAC_ONLY_APP = "apple-apps";
 const argument = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
 const agentArgument = argument("agent");
 assert.ok(agentArgument, "Pass --agent=<agent id> of an agent whose provider is signed in.");
@@ -30,6 +31,7 @@ interface Report {
   agentId: string;
   agentTask?: { taskId: string; taskCards: string[]; mainChatCards: string[] };
   sideThread?: { taskId: string; cards: string[] };
+  macOnlyOnOtherHost?: { taskId: string; cards: string[] };
   passed: boolean;
 }
 
@@ -82,6 +84,21 @@ async function waitFor<T>(label: string, read: () => Promise<T | undefined>): Pr
 
 const idle = (task: AgentTask) => task.state === "idle" && task.activeTurnId === null;
 
+async function sideThreadCards(app: string) {
+  const thread = await page.evaluate(
+    ({ id, text }) => window.openbot.agent.startTask({ agentId: id, text, clientMessageId: crypto.randomUUID() }),
+    { id: agentId, text: `Call openbot.suggest_marketplace_app with app ${app}. Do nothing else.` },
+  );
+  started.push(thread.id);
+  const messages = await waitFor(`the side thread for ${app} answers`, async () => {
+    const task = (await listTasks()).tasks.find((candidate) => candidate.id === thread.id);
+    if (!task || !idle(task)) return undefined;
+    const { messages } = await readTaskThread(thread.id);
+    return messages.some((message) => message.itemType === "agentMessage") ? messages : undefined;
+  });
+  return { taskId: thread.id, cards: cardsIn(messages, new Set()) };
+}
+
 try {
   const before = await readMainChat();
   const shownBefore = new Set(before.messages.map((message) => message.id));
@@ -114,27 +131,16 @@ try {
     "The main chat shows the card of the app that the task needed.",
   );
 
-  const sideThread = await page.evaluate(
-    ({ id, text }) => window.openbot.agent.startTask({ agentId: id, text, clientMessageId: crypto.randomUUID() }),
-    {
-      id: agentId,
-      text: `Call openbot.suggest_marketplace_app with app ${SIDE_THREAD_APP}. Do nothing else.`,
-    },
-  );
-  started.push(sideThread.id);
-  const sideMessages = await waitFor("the side thread answers", async () => {
-    const task = (await listTasks()).tasks.find((candidate) => candidate.id === sideThread.id);
-    if (!task || !idle(task)) return undefined;
-    const { messages } = await readTaskThread(sideThread.id);
-    return messages.some((message) => message.itemType === "agentMessage") ? messages : undefined;
-  });
-  const sideCards = cardsIn(sideMessages, new Set());
-  report.sideThread = { taskId: sideThread.id, cards: sideCards };
+  report.sideThread = await sideThreadCards(SIDE_THREAD_APP);
   assert.deepEqual(
-    sideCards,
+    report.sideThread.cards,
     [`${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}${SIDE_THREAD_APP}`],
     "A side thread that the user opened keeps its card.",
   );
+  if (process.platform !== "darwin") {
+    report.macOnlyOnOtherHost = await sideThreadCards(MAC_ONLY_APP);
+    assert.deepEqual(report.macOnlyOnOtherHost.cards, [], "A host that is not a Mac shows no card for a Mac-only app.");
+  }
   report.passed = true;
 } finally {
   for (const taskId of started) {

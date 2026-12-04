@@ -56,6 +56,7 @@ function blockedState(access: { online: boolean; administers: boolean }): Sugges
 }
 
 function PluginSuggestion({ serverId, messageId, slug }: { serverId: string; messageId: string; slug: string }) {
+  const { t } = useText();
   const { session } = useMobileSession();
   const canRelay = useMobileWorkspaceSelector((workspace) => workspace.canRelayMcpSignIn(serverId));
   const macUnavailable = useMobileWorkspaceSelector((workspace) => workspace.macAppsUnavailable(serverId));
@@ -71,19 +72,18 @@ function PluginSuggestion({ serverId, messageId, slug }: { serverId: string; mes
   const { plugin } = listing;
   const app = plugin.apps[0] ?? null;
   const method = app ? pluginConnectMethod(app, canRelay) : null;
-  const state: SuggestionState =
-    macUnavailable && plugin.apps.some((entry) => entry.needsMac)
-      ? "unavailable"
-      : !canManage
-        ? blockedState(access)
-        : mcpServers.data
-          ? pluginInstalled(plugin, mcpServers.data)
-            ? "connected"
-            : "available"
-          : // A failed read cannot tell; Connect opens the listing, which shows the real state.
-            mcpServers.isError
-            ? "available"
-            : "pending";
+  const needsMac = macUnavailable && plugin.apps.some((entry) => entry.needsMac);
+  const state: SuggestionState = needsMac
+    ? "unavailable"
+    : !canManage
+      ? blockedState(access)
+      : mcpServers.data
+        ? pluginInstalled(plugin, mcpServers.data)
+          ? "connected"
+          : "available"
+        : mcpServers.isError
+          ? "available"
+          : "pending";
   return (
     <SuggestionCard
       messageId={messageId}
@@ -91,6 +91,7 @@ function PluginSuggestion({ serverId, messageId, slug }: { serverId: string; mes
       tagline={listing.description}
       icon={<ListingIcon listing={listing} size={ICON_SIZE} />}
       state={state}
+      unavailableText={needsMac ? t("mobile.marketplace.app.needsMac") : undefined}
       onConnect={() => {
         if (method?.kind === "key" || method?.kind === "link")
           router.push({ pathname: "/marketplace-listing/connect", params: { serverId, slug } });
@@ -194,6 +195,7 @@ function SuggestionCard({
   actionLabel,
   actionAccessibilityLabel,
   doneLabel,
+  unavailableText,
   onConnect,
 }: {
   messageId: string;
@@ -204,6 +206,7 @@ function SuggestionCard({
   actionLabel?: string;
   actionAccessibilityLabel?: string;
   doneLabel?: string;
+  unavailableText?: string | undefined;
   onConnect: () => void;
 }) {
   const { t } = useText();
@@ -236,7 +239,7 @@ function SuggestionCard({
     state === "notAllowed"
       ? t("mobile.chat.appSuggestion.notAllowed", { name })
       : state === "unavailable"
-        ? t("mobile.chat.appSuggestion.unavailable", { name })
+        ? (unavailableText ?? t("mobile.chat.appSuggestion.unavailable", { name }))
         : tagline;
   return (
     <View className={`${frame} flex-row items-center gap-3 rounded-[20px] ${card.fillClass} p-3`} style={card.style}>

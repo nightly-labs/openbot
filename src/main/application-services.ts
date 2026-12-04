@@ -2345,6 +2345,9 @@ export async function createApplicationServices({
       const config = service.listMcpServers().find((saved) => catalogPluginSlug(saved, listed, homedir()) === appId);
       return config ? { config, setupSteps: server.setupSteps } : null;
     },
+    marketplaceAppNeedsMac: (appId) =>
+      process.platform !== "darwin" &&
+      pluginCatalog.servers().some((server) => server.slug === appId && server.needsMac),
     passwordManagerConnected: (manager) => {
       if (manager === "onepassword") return onePasswordConnector.connected();
       if (manager === "bitwarden") return bitwardenConnector.connected();
