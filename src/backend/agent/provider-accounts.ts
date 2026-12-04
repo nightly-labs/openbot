@@ -693,8 +693,9 @@ export class ProviderAccounts {
     return message;
   }
 
-  foundConnected(account: StoredProviderAccount): void {
+  foundConnected(account: StoredProviderAccount, proof: "process-start" | "completed-turn"): void {
     if (
+      (proof === "process-start" && isKeyAccount(account)) ||
       this.#signIns.has(account.id) ||
       this.#removing.has(removalKey(account.provider, account.id)) ||
       this.#states.get(account.id)?.state !== "error"

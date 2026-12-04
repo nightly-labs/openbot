@@ -2813,7 +2813,7 @@ export class ProviderRuntime implements ProviderPort {
       });
     }
     this.#confined.set(agentId, { client, key, accountId: own.account?.id ?? null, lastUsed: Date.now() });
-    if (own.account) this.#providerAccounts?.foundConnected(own.account);
+    if (own.account) this.#providerAccounts?.foundConnected(own.account, "process-start");
     this.#compactionModes.set(provider, client.contextCompaction ?? "unsupported");
     logger.info("Started an agent's own provider process.", {
       provider,
@@ -4171,7 +4171,7 @@ export class ProviderRuntime implements ProviderPort {
   #reportTurnCompleted(client: AgentClient, params: unknown): void {
     if (getString(getRecord(params, "turn"), "status") !== "completed") return;
     const account = this.#clientAccount(client);
-    if (account) this.#providerAccounts?.foundConnected(account);
+    if (account) this.#providerAccounts?.foundConnected(account, "completed-turn");
   }
 
   #clientAccount(client: AgentClient): StoredProviderAccount | null {
