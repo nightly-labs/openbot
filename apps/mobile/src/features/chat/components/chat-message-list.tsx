@@ -337,6 +337,7 @@ interface MessageRowShared {
   canSelectQuestion: boolean;
   listWidth: number;
   fileAgentId: string | undefined;
+  turnAttachments: (turnId: string, speakerId: string | undefined) => AttachmentSummary[];
   openSubagents: ((messageId: string) => void) | undefined;
   openMemoryChanges: ((messageId: string) => void) | undefined;
   keepWorking: (() => void) | undefined;
@@ -654,12 +655,25 @@ const MessageRow = memo(function MessageRow({
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
   const tableOutside = useMemo(() => chatMarkdownHasTable(fileBody, finishedBody), [fileBody, finishedBody]);
   const openFile = shared.openFile;
-  const fileAttachments = message.kind === "message" && message.author === "agent" ? message.attachments : undefined;
+  const turnAttachments = shared.turnAttachments;
+  const agentMessage = message.kind === "message" && message.author === "agent" ? message : undefined;
+  const fileAttachments = agentMessage?.attachments;
+  const fileTurnId = agentMessage?.turnId;
+  const fileSpeakerId = agentMessage?.speaker?.id;
   const openMessageFile = useMemo<OpenMessageFile>(() => {
     const directory = messageFileDirectory(fileBody);
+    const turnAttachmentNamed = (name: string) => {
+      if (!fileTurnId) return undefined;
+      const matches = new Map(
+        turnAttachments(fileTurnId, fileSpeakerId)
+          .filter((attachment) => attachment.name === name)
+          .map((attachment) => [attachment.id, attachment] as const),
+      );
+      return matches.size === 1 ? matches.values().next().value : undefined;
+    };
     const attachmentOf = (file: MessageFileTarget) => {
       const name = messageTargetFileName(file);
-      return fileAttachments?.find((attachment) => attachment.name === name);
+      return fileAttachments?.find((attachment) => attachment.name === name) ?? turnAttachmentNamed(name);
     };
     return {
       code: (text) => {
@@ -677,7 +691,7 @@ const MessageRow = memo(function MessageRow({
           );
       },
     };
-  }, [fileBody, fileAgentId, fileAttachments, openFile]);
+  }, [fileBody, fileAgentId, fileAttachments, fileTurnId, fileSpeakerId, turnAttachments, openFile]);
   const memberColor =
     message.kind === "message" && message.sender ? avatarHeadColor(message.sender.id, null) : undefined;
   const tone =
@@ -1814,6 +1828,16 @@ export const ChatMessageList = memo(function ChatMessageList({
   const shownBranchPoints = onBranch ? branchPoints : NO_IDS;
   const listWidth = columnWidth - insets.left - insets.right - LIST_PADDING * 2;
   const messageFiles = useMessageFileOpener(target.serverId);
+  const latestMessages = useLatest(messages);
+  const turnAttachments = useCallback(
+    (turnId: string, speakerId: string | undefined) =>
+      latestMessages.current.flatMap((row) =>
+        row.kind === "message" && row.author === "agent" && row.turnId === turnId && row.speaker?.id === speakerId
+          ? (row.attachments ?? [])
+          : [],
+      ),
+    [latestMessages],
+  );
   const remoteContent = useRemoteChatContent(target.serverId);
   const playbackActive = animationActive && textReveal && !screenReaderEnabled;
   const playbackResumes = playbackShown && textReveal && !screenReaderEnabled;
@@ -1849,6 +1873,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canSelectQuestion,
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
+      turnAttachments,
       openSubagents: onOpenSubagents,
       openMemoryChanges: onOpenMemoryChanges,
       keepWorking: onKeepWorking,
@@ -1886,6 +1911,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       canSelectQuestion,
       listWidth,
       target.id,
+      turnAttachments,
       onOpenSubagents,
       onOpenMemoryChanges,
       onKeepWorking,

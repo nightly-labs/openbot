@@ -105,6 +105,7 @@ export type ChatMessage =
       id: string;
       kind: "message";
       author: "agent" | "user";
+      turnId?: string;
       speaker?: ChannelMessage["author"];
       sender?: ConversationMessageSender;
       mine?: boolean;
@@ -700,6 +701,7 @@ function projectBubble(message: ConversationMessage, reader: Reader, replaced: b
       id: message.id,
       kind: "message",
       author: message.author === "user" ? "user" : "agent",
+      ...(message.turnId ? { turnId: message.turnId } : {}),
       ...(otherMember ? { sender } : {}),
       ...(ownSender ? { mine: true } : {}),
       body: message.exchange ? "" : message.text,
@@ -1188,6 +1190,7 @@ function projectChannelMessage(
     id: entry.id,
     kind: "message",
     author: self ? "user" : "agent",
+    ...(entry.message.turnId ? { turnId: entry.message.turnId } : {}),
     ...(self ? { mine: true } : {}),
     speaker: entry.author,
     superseded: entry.superseded,
