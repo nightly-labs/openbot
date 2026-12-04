@@ -91,6 +91,7 @@ interface ActiveSessionReport {
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-turn-stall-e2e-"));
 const report: Report = { passed: false };
 const clients: AgentClient[] = [];
+const openServers = new Set<Server>();
 
 async function open(
   provider: "opencode" | "antigravity" | "cline",
@@ -128,6 +129,7 @@ async function open(
 
 async function listeningServer(): Promise<{ server: Server; url: string }> {
   const server = createServer(() => {});
+  openServers.add(server);
   await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
   const address = server.address();
   assert.ok(address !== null && typeof address === "object", "The test endpoint listens on a port.");
@@ -137,6 +139,7 @@ async function listeningServer(): Promise<{ server: Server; url: string }> {
 async function closedEndpointUrl(): Promise<string> {
   const { server, url } = await listeningServer();
   await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  openServers.delete(server);
   return url;
 }
 
@@ -375,7 +378,6 @@ try {
   assert.equal(slowTurn.value.status, "completed", "A slow endpoint turn is not ended at the agent's limit.");
   assert.equal(slowTurn.value.reply, "working, done", "The slow endpoint's answer is complete.");
   assert.ok(slowTurn.elapsedMs >= STALL_MS * 2, "The endpoint was silent for longer than the agent's limit.");
-  reachable.server.close();
 
   const slowFlavor = await open(
     "cline",
@@ -696,6 +698,7 @@ try {
   report.failure = error instanceof Error ? error.message : String(error);
   throw error;
 } finally {
+  for (const server of openServers) server.close();
   await stopClients(clients);
   await rm(root, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });

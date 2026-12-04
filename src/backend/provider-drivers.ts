@@ -971,9 +971,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),
-                ...(usesProxy({ ...process.env, ...context.agentEnvironment?.() })
-                  ? {}
-                  : { answers: acceptsConnections(endpoint.baseUrl, ENDPOINT_CONNECT_MS) }),
+                answers: Effect.suspend(() =>
+                  usesProxy({ ...process.env, ...context.agentEnvironment?.() })
+                    ? Effect.succeed(true)
+                    : acceptsConnections(endpoint.baseUrl, ENDPOINT_CONNECT_MS),
+                ),
               }
             : null;
         },
