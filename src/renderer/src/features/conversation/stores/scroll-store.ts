@@ -497,6 +497,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     deps.setComposerError(null, target);
     try {
       await deps.props.onMarkRead();
+      dismissUnreadJump();
     } catch (error) {
       deps.setComposerError(currentText().errorMessage(error, currentText().t("chat.unread.markReadFailed")), target);
     } finally {
