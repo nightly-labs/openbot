@@ -13,7 +13,7 @@ import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
 import { Dynamic } from "@solidjs/web";
 import { Marked, type Token, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
 import { textDirection } from "../../content-direction";
 import { useText } from "../../text";
@@ -39,11 +39,12 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  onHoldsTextChange?: ((holdsText: boolean) => void) | undefined;
 };
 
 type MarkdownContentProps = Omit<
   MarkdownMessageTextProps,
-  "body" | "showCitationFooter" | "streaming" | "streamingTailAfter" | "document"
+  "body" | "showCitationFooter" | "streaming" | "streamingTailAfter" | "document" | "onHoldsTextChange"
 > & {
   fileDirectory: FileDirectoryContext | null;
 };
@@ -247,6 +248,13 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
     streamed = { body, tokens };
     return tokens;
   });
+  const holdsText = createMemo(() => tokensHoldText(tokens()));
+  createEffect(
+    () => ({ holds: holdsText(), report: props.onHoldsTextChange }),
+    ({ holds, report }) => {
+      report?.(holds);
+    },
+  );
   const shownTokens = createMemo((): TokensList => {
     const all = tokens();
     if (props.excerpt !== true) return all;
@@ -1175,11 +1183,6 @@ function tokensHoldText(tokens: readonly Token[]): boolean {
     }
     return HOLDS_LETTER.test(token.raw);
   });
-}
-
-export function markdownHoldsText(body: string, streaming: boolean): boolean {
-  if (!body.includes("![")) return HOLDS_LETTER.test(body);
-  return tokensHoldText(lexBlockTokens(body, !streaming));
 }
 
 export function markdownPlainText(body: string): string {
