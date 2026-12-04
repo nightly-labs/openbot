@@ -10,8 +10,10 @@ export const chatMediaSegment = (value: string) => value.replace(/[^\w.-]/gu, "_
 let opened = false;
 let writtenSinceTrim = 0;
 let trimScheduled = false;
+const usedFolders = new Set<string>();
 
 const root = () => new Directory(Paths.cache, ROOT);
+const folderKey = (folder: Directory) => folder.uri.replace(/\/+$/u, "");
 
 export function chatMediaFolder(): Directory {
   if (!opened) {
@@ -20,6 +22,12 @@ export function chatMediaFolder(): Directory {
     scheduleTrim();
   }
   return root();
+}
+
+export function chatMediaAttachmentFolder(serverId: string, key: string): Directory {
+  const folder = new Directory(chatMediaFolder(), chatMediaSegment(serverId), chatMediaSegment(key));
+  usedFolders.add(folderKey(folder));
+  return folder;
 }
 
 export function noteChatMediaWritten(bytes: number): void {
@@ -47,11 +55,13 @@ export function deleteChatMedia(): void {
 function scheduleTrim(): void {
   if (trimScheduled) return;
   trimScheduled = true;
-  setTimeout(() => {
+  const trim = () => {
     trimScheduled = false;
     writtenSinceTrim = 0;
     trimChatMedia();
-  }, 0);
+  };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(trim);
+  else setTimeout(trim, 0);
 }
 
 interface SavedAttachment {
@@ -90,6 +100,7 @@ function trimChatMedia(): void {
     let total = saved.reduce((sum, attachment) => sum + attachment.bytes, 0);
     for (const attachment of saved) {
       if (total <= MAX_BYTES) return;
+      if (usedFolders.has(folderKey(attachment.folder))) continue;
       deleteQuietly(attachment.folder);
       total -= attachment.bytes;
     }

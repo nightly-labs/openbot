@@ -23,6 +23,7 @@ import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { untilActive } from "@/shared/lib/until-foreground";
+import { noteChatMediaWritten } from "../model/chat-media-folder";
 import { createImageDimensionCache } from "../model/image-dimension-cache";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
 import {
@@ -129,23 +130,27 @@ function mediaTarget(serverId: string, attachment: AttachmentSummary): string | 
   }
 }
 
-function keptFile(serverId: string, attachment: AttachmentSummary): (RemoteFileUpload & { fileUri: string }) | null {
+async function keptFile(
+  serverId: string,
+  attachment: AttachmentSummary,
+): Promise<(RemoteFileUpload & { fileUri: string }) | null> {
+  let file: File;
   try {
-    const file = mediaFile(serverId, attachment);
+    file = mediaFile(serverId, attachment);
     if (!file.exists || file.size !== attachment.size) return null;
-    rememberKeptImageDimensions(attachment, file);
-    return { name: attachment.name, mimeType: attachment.mimeType, base64: "", fileUri: file.uri };
   } catch {
     return null;
   }
+  await rememberKeptImageDimensions(attachment, file);
+  return { name: attachment.name, mimeType: attachment.mimeType, base64: "", fileUri: file.uri };
 }
 
-function rememberKeptImageDimensions(attachment: AttachmentSummary, file: File) {
+async function rememberKeptImageDimensions(attachment: AttachmentSummary, file: File) {
   if (!attachment.mimeType.startsWith("image/") || knownDimensions(attachment)) return;
   try {
-    const handle = file.open();
+    const handle = file.open(FileMode.ReadOnly);
     try {
-      const size = imageSizeFromBytes(handle.readBytesSync(IMAGE_SIZE_HEADER_BYTES));
+      const size = imageSizeFromBytes(await handle.readBytes(IMAGE_SIZE_HEADER_BYTES));
       if (size) rememberImageDimensions(attachment.id, size);
     } finally {
       handle.close();
@@ -299,7 +304,7 @@ async function loadAttachmentFile(
   wanted: () => boolean,
 ): Promise<AttachmentFileData> {
   if (attachment.size > MOBILE_LARGE_FILE_BYTES) throw new Error(tooLarge);
-  const kept = keptFile(serverId, attachment);
+  const kept = await keptFile(serverId, attachment);
   if (kept) return kept;
   const large = attachment.size > MOBILE_ATTACHMENT_BYTES;
   const data = await downloadAttachment(
@@ -310,7 +315,10 @@ async function loadAttachmentFile(
     tapped,
     wanted,
   );
-  if (data.file) return { ...data, base64: "", fileUri: data.file.ref };
+  if (data.file) {
+    noteChatMediaWritten(attachment.size);
+    return { ...data, base64: "", fileUri: data.file.ref };
+  }
   if (data.mimeType.startsWith("image/") && !knownDimensions(attachment)) {
     const size = imageDimensions(data.base64);
     if (size) rememberImageDimensions(attachment.id, size);
@@ -384,7 +392,7 @@ function attachmentCopyQuery(
   return queryOptions({
     queryKey: queryKeys.chatAttachmentCopy(serverId, attachment.id),
     queryFn: async ({ client, queryKey }): Promise<AttachmentFileData> => {
-      const loaded = client.getQueryData(full.queryKey) ?? keptFile(serverId, attachment);
+      const loaded = client.getQueryData(full.queryKey) ?? (await keptFile(serverId, attachment));
       if (loaded) return loaded;
       const wanted = fileWantedOrDropped(client, queryKey);
       const copy = await loadAttachmentCopy(serverId, attachment, downloadAttachmentCopy, wanted);

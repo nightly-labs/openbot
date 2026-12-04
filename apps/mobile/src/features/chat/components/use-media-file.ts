@@ -9,7 +9,7 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import { isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileText } from "@/shared/lib/text";
-import { chatMediaFolder, noteChatMediaWritten, chatMediaSegment as segment } from "../model/chat-media-folder";
+import { chatMediaAttachmentFolder, noteChatMediaWritten } from "../model/chat-media-folder";
 import { largeDownloadOf } from "../model/large-files";
 
 const MIME_EXTENSIONS: Record<string, string> = {
@@ -26,18 +26,18 @@ export function mediaFile(serverId: string, attachment: AttachmentSummary) {
   let name = fileName(attachment.name);
   if (!attachmentFileExtension(name))
     name = `${name}.${MIME_EXTENSIONS[attachment.mimeType] ?? attachment.mimeType.split("/")[1] ?? "bin"}`;
-  return new File(chatMediaFolder(), segment(serverId), segment(attachment.id), name);
+  return new File(chatMediaAttachmentFolder(serverId, attachment.id), name);
 }
 
 export function mediaCopyFile(serverId: string, attachment: AttachmentSummary) {
-  return new File(chatMediaFolder(), segment(serverId), segment(attachment.id), "copy", fileName(attachment.name));
+  return new File(chatMediaAttachmentFolder(serverId, attachment.id), "copy", fileName(attachment.name));
 }
 
 export function messageFileCopy(serverId: string, key: string, name: string) {
   let hash = 0x811c9dc5;
   for (let index = 0; index < key.length; index += 1) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193);
   const folder = `message-file-${(hash >>> 0).toString(36)}`;
-  return new File(chatMediaFolder(), segment(serverId), folder, fileName(name));
+  return new File(chatMediaAttachmentFolder(serverId, folder), fileName(name));
 }
 
 export function mediaFileErrorText(error: Error, text: MobileText): string {

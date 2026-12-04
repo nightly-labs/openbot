@@ -20,6 +20,7 @@ const KNOWN_ENTRIES = 4096;
 const THUMBHASH_FORMAT = "th-v1";
 const THUMBHASH_EDGE = 100;
 const THUMBHASH_EXTENSION = "th";
+const THUMBHASH_SOURCE_PIXELS = ATTACHMENT_PREVIEW_EDGE * ATTACHMENT_PREVIEW_EDGE;
 
 export interface PreviewFile {
   path: string;
@@ -38,13 +39,13 @@ interface DecodedPicture {
   source: NativeImage;
 }
 
-function decodedPicture(bytes: Uint8Array): DecodedPicture | null {
+function decodedPicture(bytes: Uint8Array, maxPixels = PREVIEW_SOURCE_PIXELS): DecodedPicture | null {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jpeg = file[0] === 0xff && file[1] === 0xd8;
   const png = file.length >= 24 && file.subarray(0, 8).equals(PNG_SIGNATURE);
   if (!jpeg && !png) return null;
   const facts = jpeg ? jpegFacts(file) : { orientation: 1, pixels: file.readUInt32BE(16) * file.readUInt32BE(20) };
-  if (facts.pixels === 0 || facts.pixels > PREVIEW_SOURCE_PIXELS) return null;
+  if (facts.pixels === 0 || facts.pixels > maxPixels) return null;
   const source = nativeImage.createFromBuffer(file);
   return source.isEmpty() ? null : { file, png, orientation: facts.orientation, source };
 }
@@ -78,7 +79,7 @@ function previewImage(bytes: Uint8Array, edge: number): Encoded | null {
 }
 
 function pictureThumbhash(bytes: Uint8Array): string | null {
-  const picture = decodedPicture(bytes);
+  const picture = decodedPicture(bytes, THUMBHASH_SOURCE_PIXELS);
   if (!picture) return null;
   const fitted = fittedPicture(picture.source, THUMBHASH_EDGE, picture.orientation);
   const { width, height } = fitted.getSize();
@@ -161,14 +162,27 @@ export class AttachmentPreviews {
       const saved = (yield* Effect.tryPromise(() => readFile(path, "utf8"))).trim();
       return saved || null;
     }
-    const bytes = yield* Effect.tryPromise(async () => {
-      const metadata = await stat(source.path);
-      return metadata.size > PREVIEW_SOURCE_BYTES ? null : readFile(source.path);
-    });
-    const thumbhash = bytes ? yield* Effect.try(() => pictureThumbhash(bytes)) : null;
+    const picture = yield* this.#thumbhashSource(attachmentId, source);
+    if (picture === "wait") return yield* Effect.fail(new Error("The picture copy is not made yet."));
+    const thumbhash = picture ? yield* Effect.try(() => pictureThumbhash(picture)) : null;
     yield* Effect.tryPromise(() => mkdir(this.#root, { recursive: true }));
     yield* this.#write(path, Buffer.from(thumbhash ?? "", "utf8"));
     return thumbhash;
+  });
+
+  #thumbhashSource = Effect.fn("AttachmentPreviews.thumbhashSource")(function* (
+    this: AttachmentPreviews,
+    attachmentId: string,
+    source: PreviewFile,
+  ) {
+    const metadata = yield* Effect.tryPromise(() => stat(source.path));
+    if (metadata.size <= SMALL_FILE_BYTES) return yield* Effect.tryPromise(() => readFile(source.path));
+    const key = hash(`${PREVIEW_FORMAT}:${attachmentId}`);
+    for (const extension of Object.values(EXTENSIONS)) {
+      const copy = join(this.#root, `${key}.${extension}`);
+      if (yield* exists(copy)) return yield* Effect.tryPromise(() => readFile(copy));
+    }
+    return (yield* exists(join(this.#root, `${key}.${SOURCE_MARK}`))) ? null : ("wait" as const);
   });
 
   #find = Effect.fn("AttachmentPreviews.find")(function* (this: AttachmentPreviews, key: string, source: PreviewFile) {

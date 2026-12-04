@@ -47,6 +47,7 @@ import { useMediaFile } from "./use-media-file";
 const reportedVisualHeights = new Map<string, number>();
 
 const UNKNOWN_RATIO = 3 / 4;
+const WARM_HOLD_MS = 120;
 
 const chatVideo: typeof import("./chat-video.native") | null = requireOptionalNativeModule("ExpoVideo")
   ? require("./chat-video.native")
@@ -238,6 +239,8 @@ function ChatFileAttachment({
   );
   const opened = useRef(false);
   const releaseFullFile = useRef<(() => void) | null>(null);
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(warmTimer.current), []);
   const viewable = image && !attachment.id.startsWith("mobile-draft-attachment-");
   const source = useChatImageSource(viewable ? attachment.id : null, FRAME_RADIUS);
   const maxWidth = Math.min(MAX_FRAME_WIDTH, width - 80);
@@ -269,16 +272,24 @@ function ChatFileAttachment({
               disabled={pending || !uri || failed}
               onPressIn={() => {
                 opened.current = false;
-                releaseFullFile.current?.();
-                releaseFullFile.current = warmFullFile();
+                clearTimeout(warmTimer.current);
+                warmTimer.current = setTimeout(() => {
+                  releaseFullFile.current?.();
+                  releaseFullFile.current = warmFullFile();
+                }, WARM_HOLD_MS);
               }}
               onPressOut={() =>
                 requestAnimationFrame(() => {
-                  if (!opened.current) releaseFullFile.current?.();
+                  if (opened.current) return;
+                  clearTimeout(warmTimer.current);
+                  releaseFullFile.current?.();
                 })
               }
               onPress={() => {
                 opened.current = true;
+                clearTimeout(warmTimer.current);
+                releaseFullFile.current?.();
+                releaseFullFile.current = warmFullFile();
                 source.open?.(attachment);
               }}
               style={FILL}
