@@ -192,9 +192,11 @@ import {
   nextActions,
   runScope,
   soloInputs,
+  stepInputText,
   stepRecord,
   unsupportedNode,
   usedMediaSettings,
+  type WalkInput,
   walksAlike,
 } from "./workflow-walk";
 
@@ -1328,19 +1330,20 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const stepInput = (
           node: WorkflowNode,
           workflowId: string,
-          inputs: readonly string[],
+          inputs: readonly WalkInput[],
           graph: WorkflowGraph,
           latest: ReadonlyMap<string, StoredWorkflowStep>,
         ) => {
           if (node.kind === "output") {
+            const texts = inputs.map((input) => input.text);
             const message = fieldText(node, "message");
             const filled = message.trim()
               ? fillWorkflowTemplate(message, templateValues(graph, node.id, latest, "person"))
               : null;
-            if (fieldText(node, "target") === "github") return githubOutputInput(inputs, filled);
-            return filled ?? inputText(readableAnswerInputs(graph, node.id, latest, inputs));
+            if (fieldText(node, "target") === "github") return githubOutputInput(texts, filled);
+            return filled ?? inputText(readableAnswerInputs(graph, node.id, latest, texts));
           }
-          const text = inputText(inputs);
+          const text = stepInputText(graph, node, inputs);
           if (node.kind !== "agent") return text;
           const task = fillWorkflowTemplate(fieldText(node, "task"), templateValues(graph, node.id, latest));
           const fields = workflowAnswerFieldsOf(node);

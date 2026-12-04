@@ -19,17 +19,22 @@ const BOARD_ERROR = "The job board did not answer. Authorization: Bearer abcdefg
 const SAFE_ERROR = "The job board did not answer. Authorization: [redacted]";
 const ANSWERS = "Input 1:\n\nBoard A: 3 jobs\n\nInput 2:\n\nBoard C: 1 job";
 const ALL_ANSWERS = "Input 1:\n\nBoard A: 3 jobs\n\nInput 2:\n\nBoard B: 2 jobs\n\nInput 3:\n\nBoard C: 1 job";
+const COUNT_ALL =
+  "Input 1 (Prompt · Board A: 3 jobs):\n\nBoard A: 3 jobs\n\nInput 2 (LLM · Search board B):\n\nBoard B: 2 jobs\n\nInput 3 (Prompt · Board C: 1 job):\n\nBoard C: 1 job\n\nInput 4 (LLM · Parse board B):\n\nParsed B";
+const NAMED_FIRST = "Input 1 (Brief):\n\n(no text)\n\nInput 2 (Style):\n\nShort and friendly";
+const NAMED_RECONNECTED = "Input 1 (Style):\n\nShort and friendly\n\nInput 2 (Brief):\n\n(no text)";
 
 interface Report {
   checks: string[];
   inputs: Record<string, string | undefined>;
   outputs: string[];
   joinPrompts: string[];
+  namedPrompts: string[];
   passed: boolean;
   failure?: string;
 }
 
-const report: Report = { checks: [], inputs: {}, outputs: [], joinPrompts: [], passed: false };
+const report: Report = { checks: [], inputs: {}, outputs: [], joinPrompts: [], namedPrompts: [], passed: false };
 const check = (name: string, ok: boolean, detail?: unknown) => {
   assert.ok(ok, `${name}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
   report.checks.push(name);
@@ -57,6 +62,26 @@ const GRAPH: WorkflowGraph = {
   strokes: [],
 };
 
+const NAMED_EDGES = {
+  brief: { id: "brief>writer", from: "brief", to: "writer", type: "text" as const },
+  style: { id: "style>writer", from: "style", to: "writer", type: "text" as const },
+};
+
+const namedGraph = (edges: WorkflowGraph["edges"]): WorkflowGraph => ({
+  nodes: [
+    { id: "brief", kind: "prompt", at: { x: 0, y: 0 }, fields: { stepName: "Brief", text: "" } },
+    {
+      id: "style",
+      kind: "prompt",
+      at: { x: 0, y: 200 },
+      fields: { stepName: "  Style\n", text: "Short and friendly" },
+    },
+    { id: "writer", kind: "llm", at: { x: 300, y: 100 }, fields: { prompt: "Write the post" } },
+  ],
+  edges,
+  strokes: [],
+});
+
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-join-"));
 let database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
@@ -81,6 +106,10 @@ async function open() {
           return Effect.succeed("Counted");
         }
         if (request.prompt.includes("Parse board B")) return Effect.succeed("Parsed B");
+        if (request.prompt.includes("Write the post")) {
+          report.namedPrompts.push(request.prompt);
+          return Effect.succeed("Posted");
+        }
         return ++generations === 1 ? Effect.fail({ message: BOARD_ERROR }) : Effect.succeed("Board B: 2 jobs");
       },
       notify: (notice) => {
@@ -162,7 +191,7 @@ try {
     "a model join keeps the place of the failed branch and of the step after it, with the error redacted",
     count.status === "done" &&
       inputOf(count) ===
-        `Input 1:\n\nBoard A: 3 jobs\n\nInput 2:\n\nNo answer: this step failed. Error: ${SAFE_ERROR}\n\nInput 3:\n\nBoard C: 1 job\n\nInput 4:\n\nNo answer: a step before this one failed. Error: ${SAFE_ERROR}` &&
+        `Input 1 (Prompt · Board A: 3 jobs):\n\nBoard A: 3 jobs\n\nInput 2 (LLM · Search board B):\n\nNo answer: this step failed. Error: ${SAFE_ERROR}\n\nInput 3 (Prompt · Board C: 1 job):\n\nBoard C: 1 job\n\nInput 4 (LLM · Parse board B):\n\nNo answer: a step before this one failed. Error: ${SAFE_ERROR}` &&
       report.joinPrompts.length === 1 &&
       report.joinPrompts[0]?.includes(`No answer: this step failed. Error: ${SAFE_ERROR}`) === true &&
       !report.joinPrompts[0]?.includes("abcdefghijklmnop"),
@@ -194,7 +223,7 @@ try {
       step.attempt === 2 &&
       inputOf(step) === ALL_ANSWERS &&
       report.joinPrompts.length === 2 &&
-      report.joinPrompts[1]?.includes(`${ALL_ANSWERS}\n\nInput 4:\n\nParsed B`) === true &&
+      report.joinPrompts[1]?.includes(COUNT_ALL) === true &&
       !report.joinPrompts[1]?.includes("No answer"),
     { input: inputOf(step), prompts: report.joinPrompts },
   );
@@ -227,6 +256,42 @@ try {
     "no branch runs again after the restart",
     generations === 2 && report.joinPrompts.length === 2 && report.outputs.at(-1) === ALL_ANSWERS,
     { generations, prompts: report.joinPrompts.length, outputs: report.outputs },
+  );
+
+  const named = await runCauseEffect(workflows.create({ title: "Named inputs" }));
+  const namedSaved = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: named.summary.id,
+      baseRevision: named.revision,
+      graph: namedGraph([NAMED_EDGES.brief, NAMED_EDGES.style]),
+    }),
+  );
+  if (!namedSaved.ok) throw new Error("The named join did not save.");
+  const firstNamed = (await runCauseEffect(workflows.startRun({ workflowId: named.summary.id, requestId: "named-1" })))
+    .run;
+  check("a named join run ends as done", (await ended(workflows, firstNamed.id)) === "done");
+  report.inputs.firstNamed = report.namedPrompts[0];
+  check(
+    "a model join names each input by its step and keeps the place of an empty input",
+    report.namedPrompts.length === 1 && report.namedPrompts[0]?.includes(NAMED_FIRST) === true,
+    report.namedPrompts,
+  );
+  const reconnected = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: named.summary.id,
+      baseRevision: namedSaved.revision,
+      graph: namedGraph([NAMED_EDGES.style, NAMED_EDGES.brief]),
+    }),
+  );
+  check("a reconnected line saves", reconnected.ok, reconnected);
+  const secondNamed = (await runCauseEffect(workflows.startRun({ workflowId: named.summary.id, requestId: "named-2" })))
+    .run;
+  check("the run after a reconnect ends as done", (await ended(workflows, secondNamed.id)) === "done");
+  report.inputs.reconnectedNamed = report.namedPrompts[1];
+  check(
+    "after a reconnect, each input still carries the name of its own step",
+    report.namedPrompts.length === 2 && report.namedPrompts[1]?.includes(NAMED_RECONNECTED) === true,
+    report.namedPrompts,
   );
 
   report.passed = true;
