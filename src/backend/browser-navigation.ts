@@ -42,11 +42,22 @@ export function waitForLoading(
   });
 }
 
-function waitWhileLoading(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+export function waitForCommit(contents: WebContents, timeoutMs: number): Effect.Effect<void, BrowserOperationError> {
+  return Effect.suspend(() =>
+    contents.isWaitingForResponse() ? waitWhileLoading(contents, timeoutMs, true) : Effect.void,
+  );
+}
+
+function waitWhileLoading(
+  contents: WebContents,
+  timeoutMs: number,
+  untilCommit = false,
+): Effect.Effect<void, BrowserOperationError> {
   return Effect.callback<void, BrowserOperationError>((resume) => {
     const cleanup = () => {
       clearTimeout(timer);
       contents.off("did-stop-loading", done);
+      contents.off("did-navigate", done);
       contents.off("destroyed", destroyed);
     };
     const done = () => {
@@ -60,6 +71,7 @@ function waitWhileLoading(contents: WebContents, timeoutMs: number): Effect.Effe
     const timer = setTimeout(done, timeoutMs);
     timer.unref();
     contents.once("did-stop-loading", done);
+    if (untilCommit) contents.once("did-navigate", done);
     contents.once("destroyed", destroyed);
     return Effect.sync(cleanup);
   });
