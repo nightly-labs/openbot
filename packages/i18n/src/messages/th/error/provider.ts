@@ -225,6 +225,8 @@ export const messages = {
     "เอนด์พอยต์ “{provider}” ต้องใช้ API key เพิ่มคีย์ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ แล้วลองอีกครั้ง",
   "error.provider.customEndpointEffortRefused":
     "เอนด์พอยต์ “{provider}” ปฏิเสธระดับการใช้เหตุผลของโมเดลนี้ ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ให้แก้ไข “{provider}” ในส่วน “ระดับ” ให้เก็บเฉพาะระดับที่โมเดลนี้รองรับ หรือเลือก “ไม่ใช้เหตุผล” จากนั้นลองอีกครั้ง",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot เชื่อมต่อ “{provider}” ที่ {host} ไม่ได้ ตรวจสอบว่าบริการนี้ทำงานอยู่ และ URL หลักของบริการใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ถูกต้อง จากนั้นส่งข้อความอีกครั้ง หากคุณเปลี่ยนการตั้งค่าเซิร์ฟเวอร์ไม่ได้ ให้ขอเจ้าของเซิร์ฟเวอร์\n{detail}",
   "error.provider.opencodeKeyExpired":
     "API key ของ OpenCode หมดอายุ สร้างคีย์ใหม่ใน OpenCode Console วางในการตั้งค่า OpenCode แล้วลองอีกครั้ง",
   "error.provider.opencodeKeyRefused":
@@ -566,6 +568,8 @@ export const messages = {
   "error.provider.piExtensionFailed": "Pi หยุดเพราะโหลดส่วนขยายไม่ได้ นำออกหรืออัปเดตส่วนขยายนี้ แล้วลองอีกครั้ง {detail}",
   "error.provider.piThreadStopped": "Pi หยุดโดยไม่คาดคิดก่อนทำรอบนี้เสร็จ ส่งข้อความเพื่อดำเนินการต่อ",
   "error.provider.piModelInvalid": "เลือกโมเดล Pi ที่ระบุผู้ให้บริการ",
+  "error.provider.piNetwork":
+    "OpenBot ไม่สามารถเชื่อมต่อผู้ให้บริการโมเดลได้ ตรวจสอบการเชื่อมต่อเครือข่ายของคอมพิวเตอร์ที่รัน OpenBot แล้วลองอีกครั้ง\n{detail}",
   "error.provider.piToolInvalid": "เครื่องมือส่งผลลัพธ์ที่ไม่ถูกต้องกลับมา",
   "error.provider.piSignIn": "ใช้ /login ใน Pi บนคอมพิวเตอร์โฮสต์ ปิด Pi เมื่อลงชื่อเข้าใช้เสร็จ",
   "error.provider.museBusy": "เซสชัน Muse ไม่ว่าง",

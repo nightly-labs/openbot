@@ -252,6 +252,8 @@ export const messages = {
     '엔드포인트 "{provider}"에는 API 키가 필요해요. 서버 설정 → 제공자에서 키를 추가한 다음 다시 시도해 주세요.',
   "error.provider.customEndpointEffortRefused":
     '엔드포인트 "{provider}"가 이 모델의 추론 강도를 거부했어요. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 모델이 받는 강도만 남기거나, 추론 안 함을 선택해 주세요. 그런 다음 다시 시도해 주세요.',
+  "error.provider.customEndpointUnreachable":
+    'OpenBot이 {host}의 "{provider}"에 연결할 수 없었어요. 이 서비스가 실행 중인지, 서버 설정 → 제공자의 기본 URL이 올바른지 확인해 주세요. 그런 다음 메시지를 다시 보내 주세요. 서버 설정을 바꿀 수 없다면 서버 소유자에게 요청해 주세요.\n{detail}',
   "error.provider.opencodeKeyExpired":
     "OpenCode API 키가 만료되었어요. OpenCode Console에서 새 키를 만들어 OpenCode 설정에 붙여넣은 후 다시 시도해 주세요.",
   "error.provider.opencodeKeyRefused":
@@ -633,6 +635,8 @@ export const messages = {
   "error.provider.piThreadStopped":
     "Pi가 이 턴을 마치기 전에 예기치 않게 중지되었습니다. 계속하려면 메시지를 보내세요.",
   "error.provider.piModelInvalid": "제공자가 포함된 Pi 모델을 선택하세요.",
+  "error.provider.piNetwork":
+    "OpenBot이 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.piToolInvalid": "도구가 올바르지 않은 결과를 반환했어요.",
   "error.provider.piSignIn": "호스트 컴퓨터의 Pi에서 /login을 사용하세요. 로그인이 끝나면 Pi를 닫으세요.",
   "error.provider.museBusy": "Muse 세션이 바빠요.",

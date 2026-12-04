@@ -219,6 +219,8 @@ export const messages = {
     "端點「{provider}」需要 API 金鑰。請在「伺服器設定 → 供應商」中新增金鑰，然後重試。",
   "error.provider.customEndpointEffortRefused":
     "端點「{provider}」拒絕了此模型的推理強度。請在「伺服器設定 → 供應商」中編輯「{provider}」。在「推理強度」中只保留此模型接受的強度，或選擇「不推理」。然後重試。",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot 無法連線到 {host} 上的「{provider}」。請確認此服務正在執行，並且它在「伺服器設定 → 供應商」中的基礎 URL 正確。然後重新發送訊息。如果你無法更改伺服器設定，請聯絡伺服器所有者。\n{detail}",
   "error.provider.opencodeKeyExpired":
     "你的 OpenCode API 金鑰已過期。請在 OpenCode Console 中建立新金鑰，貼上到 OpenCode 設定中，然後重試。",
   "error.provider.opencodeKeyRefused":
@@ -557,6 +559,7 @@ export const messages = {
   "error.provider.piExtensionFailed": "Pi 無法載入某個擴充功能，因此已停止。請移除或更新該擴充功能，然後重試。{detail}",
   "error.provider.piThreadStopped": "Pi 在完成本輪之前意外停止。傳送一條訊息以繼續。",
   "error.provider.piModelInvalid": "請選擇包含其供應商的 Pi 模型。",
+  "error.provider.piNetwork": "OpenBot 無法連線模型供應商。請檢查執行 OpenBot 的電腦的網路連線後重試。\n{detail}",
   "error.provider.piToolInvalid": "工具返回了無效結果。",
   "error.provider.piSignIn": "請在主機電腦的 Pi 中使用 /login。登入完成後關閉 Pi。",
   "error.provider.museBusy": "Muse 會話正忙。",
