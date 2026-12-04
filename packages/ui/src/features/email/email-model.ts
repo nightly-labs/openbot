@@ -1,5 +1,7 @@
 import {
   canSendFromEmailAddress,
+  type DraftAttachment,
+  EMAIL_LIMITS,
   type EmailAccount,
   type EmailAccountInput,
   type EmailDetectResult,
@@ -11,9 +13,19 @@ import {
   type EmailOverview,
   type EmailOwner,
   type EmailPerson,
+  type EmailPictureType,
   type EmailRule,
   type EmailSendInput,
+  type EmailSignature,
+  type EmailSignatureInput,
+  type EmailSuggestedReply,
+  type EmailSuggestInput,
   type EmailTag,
+  type EmailTemplate,
+  type EmailTemplateInput,
+  type EmailTemplateLibrary,
+  type EmailTemplatePicture,
+  type EmailTemplateStyle,
   type EmailThreadSummary,
   emailDraftsFolder,
   isEmailAddress,
@@ -73,6 +85,17 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly templates: boolean;
+  readonly templateLibrary: EmailTemplateLibrary;
+  saveTemplate(input: EmailTemplateInput): Promise<EmailTemplate | null>;
+  removeTemplate(id: string): void;
+  saveSignature(input: EmailSignatureInput): Promise<EmailSignature | null>;
+  removeSignature(id: string): void;
+  setDefaultSignature(accountId: string, signatureId: string | null): Promise<boolean>;
+  addPicture(type: EmailPictureType, data: string): Promise<EmailTemplatePicture | null>;
+  pictureUrl(id: string): string | null;
+  readonly canSuggest: boolean;
+  readonly canUseFiles: boolean;
   readonly canReorder: boolean;
   reorderTags(tagIds: string[]): void;
   reorderFolders(accountId: string, paths: string[]): void;
@@ -80,6 +103,7 @@ export interface EmailModel {
   setQuery(query: string): void;
   loadMore(): void;
   select(key: string | null): void;
+  preview(key: string | null): void;
   prefetch(key: string): void;
   setFlags(key: string, change: EmailFlagsChange): void;
   setTag(key: string, tagId: string, on: boolean): void;
@@ -97,6 +121,7 @@ export interface EmailModel {
   detect(address: string): Promise<EmailDetectResult | null>;
   addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
   removeAccount(accountId: string): void;
+  renameAccount(accountId: string, name: string): Promise<boolean>;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;
   send(input: EmailSendInput, restore: () => void, draft?: string): void;
   readonly drafts: boolean;
@@ -105,6 +130,11 @@ export interface EmailModel {
   adoptDraft(draft: string, accountId: string, ref: EmailMessageRef): void;
   discardDraft(draft: string): void;
   closeDraft(draft: string): void;
+  suggestReplies(input: EmailSuggestInput, fresh: boolean): Promise<EmailSuggestedReply[] | null>;
+  saveAttachment(accountId: string, ref: EmailMessageRef, part: string): Promise<void>;
+  inlinePictureUrl(accountId: string, ref: EmailMessageRef, part: string): string | null;
+  addFiles(files: readonly File[]): Promise<DraftAttachment[] | null>;
+  discardFiles(ids: readonly string[]): void;
   openUrl(url: string): void;
 }
 
@@ -145,6 +175,8 @@ export const EMAIL_ERROR_KEYS = {
   keywords: "error.email.keywords",
   duplicate: "error.email.duplicate",
   missing: "error.email.missing",
+  "too-large": "error.email.tooLarge",
+  "files-gone": "error.email.filesGone",
 } as const satisfies Record<EmailErrorCode, AppTextKey>;
 
 export const FOLDER_ICONS = [
@@ -241,6 +273,10 @@ export function addressList(text: string): string[] {
 export function isAddressList(text: string): boolean {
   const parts = addressList(text);
   return parts.length > 0 && parts.every((part) => isEmailAddress(part));
+}
+
+export function recipientCount(lists: readonly (readonly string[])[]): number {
+  return new Set(lists.flat().map((address) => address.trim().toLowerCase())).size;
 }
 
 export function sameName(left: string, right: string): boolean {
@@ -411,6 +447,17 @@ export function folderTree(overview: EmailOverview | null, accountId: string, wi
   return list;
 }
 
+export function folderDelimiter(overview: EmailOverview | null, accountId: string): string {
+  for (const folder of overview?.folders ?? []) {
+    const parent = folder.parentPath;
+    if (folder.accountId !== accountId || parent === null) continue;
+    if (!folder.path.startsWith(parent) || !folder.path.endsWith(folder.name)) continue;
+    const between = folder.path.slice(parent.length, folder.path.length - folder.name.length);
+    if (between.length === 1) return between;
+  }
+  return "";
+}
+
 export function folderLabel(overview: EmailOverview | null, accountId: string, path: string): string {
   const folders = overview?.folders ?? [];
   const names: string[] = [];
@@ -439,12 +486,85 @@ export const EMAIL_PROVIDER_NAMES: Readonly<Record<string, string>> = {
 
 const REPLY_PREFIX = /^re:\s/iu;
 
+export function defaultSignatureId(library: EmailTemplateLibrary, accountId: string): string | null {
+  const id = library.defaults.find((entry) => entry.accountId === accountId)?.signatureId ?? null;
+  return library.signatures.some((signature) => signature.id === id) ? id : null;
+}
+
+export function signatureText(library: EmailTemplateLibrary, id: string | null): string {
+  return library.signatures.find((signature) => signature.id === id)?.text ?? "";
+}
+
+export function withSignature(text: string, signature: string): string {
+  const trimmed = signature.trim();
+  return trimmed === "" ? text : `${text}\n\n-- \n${trimmed}`;
+}
+
+export function resignedText(text: string, before: string, after: string, blank: boolean): string | null {
+  if (before.trim() === "") return blank ? withSignature(text, after) : null;
+  const tail = withSignature("", before);
+  return text.endsWith(tail) ? withSignature(text.slice(0, -tail.length), after) : null;
+}
+
+export function withoutSignature(text: string, signature: string): string {
+  const tail = withSignature("", signature);
+  return signature.trim() !== "" && text.endsWith(tail) ? text.slice(0, -tail.length) : text;
+}
+
+const SIGNATURE_LINE = /^--[ \t]*$/u;
+
+export function bodyBeforeSignature(text: string): string {
+  const lines = text.split("\n");
+  const delimiter = lines.findLastIndex((line) => SIGNATURE_LINE.test(line));
+  return delimiter === -1 ? text : lines.slice(0, delimiter).join("\n");
+}
+
+export interface EmailChosenTemplate {
+  key: string;
+  style: EmailTemplateStyle;
+}
+
 export function replySubject(subject: string): string {
   return REPLY_PREFIX.test(subject) ? subject : `Re: ${subject}`;
 }
 
-export function attachmentNames(messages: readonly EmailMessage[]): string[] {
-  return [...new Set(messages.flatMap((message) => message.attachments.map((file) => file.name)))];
+export function replyAllAddresses(
+  account: EmailOwner,
+  messages: readonly EmailMessage[],
+  skip: readonly string[],
+): string[] {
+  const source = [...messages].reverse().find((message) => !message.outgoing) ?? messages.at(-1);
+  if (!source) return [];
+  const seen = new Set(skip.map((address) => address.trim().toLowerCase()));
+  const addresses: string[] = [];
+  for (const person of [...source.to, ...source.cc]) {
+    const key = person.address.trim().toLowerCase();
+    if (seen.has(key) || !isEmailAddress(key) || ownsEmailAddress(account, key)) continue;
+    seen.add(key);
+    addresses.push(person.address.trim());
+  }
+  return addresses.slice(0, EMAIL_LIMITS.recipients);
+}
+
+export interface EmailThreadFile {
+  key: string;
+  ref: EmailMessageRef;
+  part: string;
+  name: string;
+  size: number;
+}
+
+export function threadFiles(messages: readonly EmailMessage[]): EmailThreadFile[] {
+  const files = new Map<string, EmailThreadFile>();
+  for (const message of [...messages].reverse())
+    for (const file of message.attachments) {
+      const part = file.part ?? "";
+      const key = `${message.ref.folderPath}\u001f${message.ref.uid}\u001f${part}\u001f${file.name}`;
+      const same = file.name === "" ? key : `${file.name}\u001f${file.size}`;
+      if (files.has(same)) continue;
+      files.set(same, { key, ref: message.ref, part, name: file.name, size: file.size });
+    }
+  return [...files.values()].reverse();
 }
 
 export function addressesOf(account: { address: string; aliases: readonly string[] }): string[] {

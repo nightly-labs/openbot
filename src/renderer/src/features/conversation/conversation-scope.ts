@@ -81,7 +81,12 @@ import { createMcpServersStore } from "./stores/mcp-servers-store";
 import { createMessageActions, draftWithPageContext, draftWithPageText } from "./stores/message-actions";
 import { createMessagePinsStore } from "./stores/message-pins-store";
 import { createPanelsStore, isSidePanelMode } from "./stores/panels-store";
-import { PENDING_SEND_ID_PREFIX, type PendingSend, pendingSendMessage } from "./stores/pending-send-store";
+import {
+  PENDING_SEND_ID_PREFIX,
+  type PendingSend,
+  pendingSendHoldsQueue,
+  pendingSendMessage,
+} from "./stores/pending-send-store";
 import { createQueueStore } from "./stores/queue-store";
 import { createReplyJumpStore } from "./stores/reply-jump-store";
 import { createScrollStore } from "./stores/scroll-store";
@@ -495,9 +500,6 @@ export function createConversationViewScope(props: ConversationProps) {
     }
     return ids;
   });
-  const sendStarting = createMemo(() =>
-    currentPendingSends().some((send) => send.state === "sending" || send.starting),
-  );
   const queue = createQueueStore({ props, hiddenAwaitingReplyIds, startingDeliveryIds });
   const {
     activeDeliveries,
@@ -846,7 +848,7 @@ export function createConversationViewScope(props: ConversationProps) {
       .map(pendingSendMessage);
   });
   const pendingSendsHeldByFailed = createMemo(
-    () => currentPendingSends().find((send) => send.state !== "sent")?.state === "failed",
+    () => currentPendingSends().find(pendingSendHoldsQueue)?.state === "failed",
   );
   const pendingSendFor = (messageId: string | undefined) =>
     messageId?.startsWith(PENDING_SEND_ID_PREFIX)
@@ -1233,7 +1235,8 @@ export function createConversationViewScope(props: ConversationProps) {
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
     try {
-      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE });
+      const { preferredLanguages } = await voice.getSettings();
+      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
       return;
@@ -2962,7 +2965,6 @@ export function createConversationViewScope(props: ConversationProps) {
     editingDeliveryId: currentEditingDeliveryId,
     cancelQueuedMessageEdit,
     editingPendingSave,
-    sendStarting,
     expandedEmojiMessageId,
     scrollFades,
     filesOpen,

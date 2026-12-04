@@ -47,6 +47,7 @@ import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "./agent-update-v1";
 import { AGENT_USAGE_LIMIT_CAPABILITY } from "./agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY } from "./agent-voices-v1";
 import { AGENT_WAITS_CAPABILITY } from "./agent-waits-v1";
 import { AGENT_WELCOME_CAPABILITY } from "./agent-welcome-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "./antigravity-code-sign-in-v1";
@@ -112,7 +113,14 @@ import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-har
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
-import { EMAIL_CAPABILITY, EMAIL_ORDER_CAPABILITY, EMAIL_SYNC_CAPABILITY } from "./email-v1";
+import {
+  EMAIL_CAPABILITY,
+  EMAIL_FILES_CAPABILITY,
+  EMAIL_ORDER_CAPABILITY,
+  EMAIL_SUGGEST_CAPABILITY,
+  EMAIL_SYNC_CAPABILITY,
+  EMAIL_TEMPLATES_CAPABILITY,
+} from "./email-v1";
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
@@ -165,6 +173,7 @@ import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY } from "./near-payment-v1";
 import { NEAR_WALLET_CAPABILITY } from "./near-wallet-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "./notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "./owner-transfer-v1";
@@ -253,6 +262,7 @@ import { USAGE_CREDITS_CAPABILITY } from "./usage-credits-v1";
 import { TEAM_USAGE_GROUPS_CAPABILITY } from "./usage-groups-v1";
 import { TEAM_USAGE_READ_FAILED_CAPABILITY } from "./usage-read-failed-v1";
 import { TEAM_USAGE_TERTIARY_CAPABILITY } from "./usage-tertiary-v1";
+import { USER_ANSWER_TURN_CAPABILITY } from "./user-answer-turn-v1";
 import {
   highestCommonTeamProtocol,
   TEAM_CAPABILITIES_HEADER,
@@ -377,6 +387,7 @@ export {
   AGENT_THREAD_REQUESTS_CAPABILITY,
   AGENT_THREADS_CAPABILITY,
   AGENT_UPDATE_CAPABILITY,
+  AGENT_VOICES_CAPABILITY,
   AGENT_WAITS_CAPABILITY,
   AGENT_WELCOME_CAPABILITY,
   ANDROID_PUSH_NOTIFICATIONS_CAPABILITY,
@@ -942,6 +953,12 @@ const TEAM_CAPABILITY_REGISTRY = [
   [EMAIL_DRAFTS_CAPABILITY, V10],
   [EMAIL_ORDER_CAPABILITY, V10],
   [BROWSER_ELEMENT_NOTES_CAPABILITY, V10],
+  [EMAIL_SUGGEST_CAPABILITY, V10],
+  [EMAIL_FILES_CAPABILITY, V10],
+  [EMAIL_TEMPLATES_CAPABILITY, V10],
+  [USER_ANSWER_TURN_CAPABILITY, V10],
+  [AGENT_VOICES_CAPABILITY, V10],
+  [NOTIFICATION_RULES_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

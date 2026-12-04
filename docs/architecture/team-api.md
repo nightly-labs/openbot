@@ -75,7 +75,15 @@ at its 11th ICE restart, so the peer counts its restart offers and, after 10, ma
 on the same session instead of an 11th. While the app is open and the connection is online, the peer
 reads the selected candidate pair every 5 s (`packages/team-client/src/remote-path-watch.ts`). After
 12 s with no received bytes and no ICE consent answers, it checks the path with the compatibility
-read, which replaces a dead connection. A connection on a TURN relay restarts ICE 60 s, 3 minutes
+read, which replaces a dead connection. A reading with at least 1,000 more received bytes
+(`TRANSPORT_PROGRESS_MIN_BYTES`) counts as an answer for the 15 s read limit
+(`remoteWorkspaceReadTimeout`), so reads on a slow path wait while data arrives; the desktop
+client's WebRTC page reads the pair every 1 s while an RPC answer is due and sends
+`transport-progress` to the main process. Received bytes can also come from other channels, so a
+read also fails after 60 s with no RPC answer from the host (`REMOTE_ANSWER_IDLE_MAX_MILLISECONDS`),
+and after 5 minutes in all cases (`REMOTE_REQUEST_MAX_WAIT_MILLISECONDS`). A send on the desktop WebRTC page fails only when its data
+channel sends no bytes for 60 s (`CHANNEL_STALL_MS`), as on the web and mobile peer
+(`CHANNEL_DRAIN_IDLE_MS`), so a host keeps a slow client. A connection on a TURN relay restarts ICE 60 s, 3 minutes
 and 9 minutes after it found the relay, to find a direct path; these restarts stop while 3 or fewer
 of the 10 restarts are left. A failed attempt is retried after 0.5, 1.2, 2.7 and 4.8 s, each with
 up to 20 % more, then the recovery waits 15 s before the next 5 attempts (`REMOTE_RETRY_DELAYS_MS`,
@@ -86,7 +94,10 @@ retries stop, and each attempt waits 15 s, then two times longer, up to 5 minute
 app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
 network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
-holds the candidates gathered so far. A server that was
+holds the candidates gathered so far. The phone also keeps the Signal home URL of each server from
+its last `ready` (`apps/mobile/src/features/workspace/model/signal-homes.ts`, no token), so the first
+connection after an app start opens its socket early too. When the ticket names a different home,
+the early socket closes. Sign-out, session expiry and server removal delete the URLs. A server that was
 Online when the app left keeps its Online look during the first attempt after the return, for up to
 5 s (`QUIET_RESUME_MS` in `server-connection.tsx`): the server is `resuming`, `showsOnline` is
 true, and no reconnect status, faded avatars or faded chat show. A workspace request to a resuming

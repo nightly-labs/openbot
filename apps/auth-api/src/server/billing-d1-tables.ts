@@ -3,6 +3,7 @@ export interface BillingD1Table {
   readonly columns: readonly string[];
   readonly key: readonly string[];
   readonly keyMatch: string;
+  readonly primaryKey: boolean;
 }
 
 function primaryKeyMatch(key: readonly string[]): string {
@@ -12,7 +13,7 @@ function primaryKeyMatch(key: readonly string[]): string {
 }
 
 function table(name: string, key: readonly string[], columns: readonly string[]): BillingD1Table {
-  return { name, columns, key, keyMatch: primaryKeyMatch(key) };
+  return { name, columns, key, keyMatch: primaryKeyMatch(key), primaryKey: true };
 }
 
 export const BILLING_D1_TABLES: readonly BillingD1Table[] = [
@@ -155,6 +156,7 @@ export const BILLING_D1_TABLES: readonly BillingD1Table[] = [
     key: ["user_id", "server_id"],
     keyMatch:
       "user_id IN (SELECT value ->> 0 FROM json_each(?1) WHERE value ->> 0 IS NOT NULL) OR server_id IN (SELECT value ->> 1 FROM json_each(?1) WHERE value ->> 1 IS NOT NULL)",
+    primaryKey: false,
   },
 ];
 
@@ -171,6 +173,20 @@ export function billingD1RowJson(entry: BillingD1Table): string {
 export function billingD1InsertRows(entry: BillingD1Table): string {
   const values = entry.columns.map((column) => `json_extract(value, '$.${column}')`).join(", ");
   return `INSERT OR REPLACE INTO ${entry.name} (${entry.columns.join(", ")}) SELECT ${values} FROM json_each(?1)`;
+}
+
+export function billingD1RowKey(entry: BillingD1Table): string {
+  return `json_array(${entry.key.join(", ")})`;
+}
+
+export function billingD1UpsertRows(entry: BillingD1Table): string {
+  const values = entry.columns.map((column) => `json_extract(value, '$.${column}')`).join(", ");
+  const updates = entry.columns
+    .filter((column) => !entry.key.includes(column))
+    .map((column) => `${column} = excluded.${column}`)
+    .join(", ");
+  return `INSERT INTO ${entry.name} (${entry.columns.join(", ")}) SELECT ${values} FROM json_each(?1) WHERE true
+ON CONFLICT (${entry.key.join(", ")}) DO UPDATE SET ${updates}`;
 }
 
 const QUERY_SOURCE = /\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)(\s*\()?/gi;

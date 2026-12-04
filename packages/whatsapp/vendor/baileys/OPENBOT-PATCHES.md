@@ -31,6 +31,7 @@ both and plug in OpenBot's clean-room Signal module (`../../src/signal`, see `..
 | `src/Types/index.ts` | `UserFacingSocketConfig` requires `makeSignalRepository`. |
 | `src/index.ts` | Exports `Signal/lid-mapping` (`LIDMappingStore`). |
 | `src/Utils/messages-media.ts` | `Crypto.Decipheriv` in place of `Crypto.Decipher`, which `@types/node` 24 removed. |
+| `src/Utils/messages-media.ts` | `downloadEncryptedContent` joins the download to the decrypt stream with `pipeline`, not `pipe`, so an error of the download (a connection cut in the middle of a file, `TypeError: terminated`) ends the returned stream with that error. Upstream throws it as an uncaught exception, which shows the error box of the desktop app, and the returned stream never ends, so the file download and app-state sync wait forever. Upstream issue #2750 (closed by the stale bot), PR #2716 (not merged). |
 | `src/Types/optional-modules.d.ts` | New: declares the optional `link-preview-js`, which OpenBot does not install. |
 | `src/Socket/socket.ts` | Handles `companion_reg_refresh`, which WhatsApp sends after the phone scans the code since July 2026: before a link, a new adv secret and the same code drawn again. Each code reads the adv secret when it is drawn. Upstream issue #2737, open PR #2765. Without it, the phone shows "Couldn't link device". |
 | `src/Socket/messages-recv.ts` | `sendMessageAck` reads `creds.me?.id`, so a node before the link (such as `companion_reg_refresh`) gets its ack. Upstream issue #2738, PR #2749. |

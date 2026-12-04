@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { appPort } from "../../app-port";
 import { usePlatform } from "../../platform";
 import { deviceSendShortcut } from "../../send-shortcut-preference";
 import { useAgents } from "../agents/agents-context";
@@ -6,7 +7,14 @@ import { useServers } from "../servers/servers-context";
 import { usePresence } from "../team/team-context";
 import { useUsage } from "../usage/usage-context";
 import { EmailScreen } from "./EmailScreen";
-import { serverHasEmail, serverHasEmailDrafts, serverManagesEmail, serverOrdersEmail } from "./email-access";
+import {
+  serverEmailFeatures,
+  serverHasEmail,
+  serverHasEmailDrafts,
+  serverHasEmailTemplates,
+  serverManagesEmail,
+  serverOrdersEmail,
+} from "./email-access";
 import { desktopEmailHost, type EmailHost } from "./email-port";
 
 const pageHosts = new Map<string, EmailHost>();
@@ -28,6 +36,7 @@ export function EmailPage(props: { serverId: string }) {
   const server = () => servers().find((entry) => entry.id === props.serverId);
   const members = () => (activeServerId() === props.serverId ? teamPresence().members : []);
   const allowed = () => usage.emailEnabled() === true && serverHasEmail(server());
+  const opensWindow = () => platform.appInfo() !== null && !platform.secondaryWindow;
   return (
     <Show when={allowed() ? props.serverId : null} keyed>
       {(serverId) => (
@@ -35,12 +44,15 @@ export function EmailPage(props: { serverId: string }) {
           host={pageHost(serverId)}
           canManage={() => serverManagesEmail(server())}
           canReorder={() => serverOrdersEmail(server())}
+          features={() => serverEmailFeatures(server())}
           drafts={() => serverHasEmailDrafts(server())}
+          templates={() => serverHasEmailTemplates(server())}
           serverId={serverId}
           dictation={{}}
           models={modelOptions}
           sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
           people={members}
+          onOpenWindow={opensWindow() ? () => void appPort().openEmailWindow({ serverId }) : undefined}
         />
       )}
     </Show>
