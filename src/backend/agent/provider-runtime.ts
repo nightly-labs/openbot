@@ -52,6 +52,7 @@ import {
   AgentProcessExitError,
   type AgentProvider,
   reportsMissingProcessorFeature,
+  SessionStartStuckError,
   unsupportedKernelReason,
 } from "./../agent-client";
 import { AppServerError, CodexAppServerClient } from "./../app-server-client";
@@ -4239,7 +4240,10 @@ export class ProviderRuntime implements ProviderPort {
     this.#emitProviderError(client.provider, "exited", error);
     const ranFor = Date.now() - (this.#activatedAt.get(client.provider) ?? 0);
     if (ranFor >= STABLE_RUN_MS) this.#startFailures.delete(client.provider);
-    const startStopped = ranFor < STABLE_RUN_MS && this.#countStartFailure(client.provider, error.message);
+    const startStopped =
+      ranFor < STABLE_RUN_MS &&
+      !(exit instanceof SessionStartStuckError) &&
+      this.#countStartFailure(client.provider, error.message);
     const attempts = this.#restartAttempts.get(client.provider) ?? 0;
     const stopped = startStopped || attempts >= 3;
     const providers = updateProviderStatus(this.#status.providers, client.provider, {
