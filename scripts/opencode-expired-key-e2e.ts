@@ -38,7 +38,7 @@ interface Report {
   providerRefused?: { error: string; keyRefused: string };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
-  savedKeyActivated?: { credentials: unknown[][]; error: string };
+  savedKeyActivated?: { credentials: unknown[][]; error: string; rotated: unknown[][]; removed: unknown[][] };
   sameGoKey?: { error: string };
   mediaTools?: {
     goKeyOnly: (boolean | null)[];
@@ -483,7 +483,46 @@ try {
   await runCauseEffect(activated.stop());
   await runCauseEffect(prepareStart(authCli, savedKeyContext));
   assert.equal((await authEntries()).length, 2, "When the saved key is already active, OpenBot runs no auth command.");
-  report.savedKeyActivated = { credentials: goCredentials, error: activatedError };
+  const readGoCredentials = () => {
+    const credentialStore = new DatabaseSync(join(openCodeData, "opencode.db"));
+    const rows = credentialStore
+      .prepare("SELECT value, active FROM credential WHERE integration_id = 'opencode-go' ORDER BY time_created, id")
+      .all()
+      .map((row) => [JSON.parse(String(row.value)).key, row.active]);
+    credentialStore.close();
+    return rows;
+  };
+  storedKey = "rotated";
+  await runCauseEffect(prepareStart(authCli, savedKeyContext));
+  assert.deepEqual(
+    (await authEntries()).slice(2).map((entry) => entry.argv?.[2]),
+    ["import", "switch", "logout"],
+    "A new saved key is added and made active, and the earlier copy is removed.",
+  );
+  const rotatedCredentials = readGoCredentials();
+  assert.deepEqual(
+    rotatedCredentials,
+    [
+      ["old", 0],
+      ["rotated", 1],
+    ],
+    "OpenCode keeps only the newest key that OpenBot saved, beside its own key.",
+  );
+  storedKey = null;
+  await runCauseEffect(prepareStart(authCli, savedKeyContext));
+  const removedCredentials = readGoCredentials();
+  assert.deepEqual(
+    removedCredentials,
+    [["old", 1]],
+    "When the key is removed in OpenBot, its copy leaves OpenCode, and OpenCode's own key is active again.",
+  );
+  storedKey = "expired-v2";
+  report.savedKeyActivated = {
+    credentials: goCredentials,
+    error: activatedError,
+    rotated: rotatedCredentials,
+    removed: removedCredentials,
+  };
 
   const sameKey = new DatabaseSync(join(openCodeData, "opencode.db"));
   sameKey
