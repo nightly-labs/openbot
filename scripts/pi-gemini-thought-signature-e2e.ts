@@ -265,6 +265,9 @@ try {
     report.failures.push(`Pi used the path ${first.path}, not the native Gemini API.`);
   if (first && first.apiKeyHeader !== API_KEY) report.failures.push("Pi did not send the API key in x-goog-api-key.");
   if (first?.authorization) report.failures.push("Pi sent an Authorization header to the native Gemini API.");
+  const thinkingLevel = isDynamicRecord(first?.thinkingConfig) ? first.thinkingConfig.thinkingLevel : null;
+  if (first && thinkingLevel !== "HIGH")
+    report.failures.push(`The xhigh effort became thinking level ${String(thinkingLevel)}, not HIGH.`);
   if (!second) report.failures.push("Pi sent no request after the tool call.");
   if (second && second.functionResponses === 0) report.failures.push("The second request has no tool result.");
   if (second && !second.replayedSignatures.includes(SIGNATURE))
