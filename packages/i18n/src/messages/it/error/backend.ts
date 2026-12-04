@@ -430,6 +430,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Il percorso del workspace non è una cartella.",
   "error.backend.workspacePathMissing": "Non esiste nulla in {path} nel workspace dell'agente {root}.",
   "error.backend.workspacePathMissingForMember": "Non esiste nulla in {path} nel workspace dell'agente.",
+  "error.backend.workspaceFileUnavailable":
+    "Puoi aprire solo file e cartelle che esistono nel workspace di questo agente o nella cartella condivisa. Chiedi all'agente di salvarne una copia lì.",
   "error.backend.useChannelTaskControls": "Usa i controlli delle attività del canale per questa assegnazione.",
   "error.backend.editFinished": "Questa modifica è già terminata.",
   "error.backend.editCancelled": "Questa modifica è stata annullata, quindi il messaggio mantiene il testo originale.",

@@ -651,7 +651,7 @@ import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
 import type { OwnedRoutineRecord } from "../src/backend/routine-store";
 import { TeamChatStore } from "../src/backend/team-chat-store";
-import { resolveSharedFile as resolveSharedFileOnDisk } from "../src/backend/workspace-paths";
+import { resolveSharedFile as resolveSharedFileOnDisk, WorkspacePathRefused } from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
 import type { AgentAccessState } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
@@ -1660,12 +1660,28 @@ const fakeAgents: TeamApiAgents = {
       ),
     ),
   resolveWorkspaceFile: (agentId, path) =>
-    Effect.sync(() => {
-      record("resolveWorkspaceFile", agentId, path);
-      return path === "big.bin"
-        ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
-        : { path: workspacePath, name: "notes.md", size: readFileSync(workspacePath).length, insideWorkspace: true };
-    }),
+    path === "refused.md"
+      ? Effect.fail(
+          new AgentLifecycleFailed({
+            operation: "resolve workspace file",
+            cause: new WorkspacePathRefused(
+              "outside",
+              sourceText("error.backend.workspaceFileOutside"),
+              sourceText("error.backend.workspaceFileUnavailable"),
+            ),
+          }),
+        )
+      : Effect.sync(() => {
+          record("resolveWorkspaceFile", agentId, path);
+          return path === "big.bin"
+            ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
+            : {
+                path: workspacePath,
+                name: "notes.md",
+                size: readFileSync(workspacePath).length,
+                insideWorkspace: true,
+              };
+        }),
   resolveLocalWorkspaceFile: (agentId, path, options) =>
     Effect.sync(() => {
       record("resolveLocalWorkspaceFile", agentId, path, options?.exactPath === true);
@@ -16787,6 +16803,14 @@ try {
         callsOf("resolveLocalWorkspaceFile").length === localReads + 1 &&
         isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", "~/Desktop/notes.md", false]),
       [summary(memberOutside), summary(ownerOutside), callsOf("resolveLocalWorkspaceFile")],
+    );
+    const memberRefused = await call("GET", `${TEAM_API_ROUTES.workspaceFiles}?botId=agent-ada&path=refused.md`, {
+      token: bobToken,
+    });
+    check(
+      "workspace files: a refused path gets 404 with the open-only-workspace-or-shared text",
+      errorIs(memberRefused, 404, sourceText("error.backend.workspaceFileUnavailable")),
+      summary(memberRefused),
     );
     const skillPath = `.claude/skills/pdf/SKILL.md`;
     const ownerExact = await call(

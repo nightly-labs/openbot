@@ -421,6 +421,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Путь рабочего пространства не является папкой.",
   "error.backend.workspacePathMissing": "По пути {path} в рабочем пространстве агента {root} ничего нет.",
   "error.backend.workspacePathMissingForMember": "По пути {path} в рабочем пространстве агента ничего нет.",
+  "error.backend.workspaceFileUnavailable":
+    "Можно открывать только файлы и папки, которые есть в рабочем пространстве этого агента или в общей папке. Попросите агента сохранить туда копию.",
   "error.backend.useChannelTaskControls": "Для этого назначения используйте элементы управления задачами канала.",
   "error.backend.editFinished": "Это изменение уже завершено.",
   "error.backend.editCancelled": "Это изменение отменено, поэтому сообщение сохранило исходный текст.",

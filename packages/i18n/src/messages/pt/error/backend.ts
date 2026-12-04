@@ -438,6 +438,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "O caminho do espaço de trabalho não é uma pasta.",
   "error.backend.workspacePathMissing": "Nada existe em {path} no espaço de trabalho do agente {root}.",
   "error.backend.workspacePathMissingForMember": "Nada existe em {path} no espaço de trabalho do agente.",
+  "error.backend.workspaceFileUnavailable":
+    "Você só pode abrir arquivos e pastas que existem no espaço de trabalho deste agente ou na pasta compartilhada. Peça ao agente para salvar uma cópia lá.",
   "error.backend.useChannelTaskControls": "Use os controles de tarefas do canal para esta tarefa atribuída.",
   "error.backend.editFinished": "Esta edição já terminou.",
   "error.backend.editCancelled": "Esta edição foi cancelada, por isso a mensagem mantém o texto original.",

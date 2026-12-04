@@ -132,6 +132,7 @@ function refuse(reason: WorkspacePathRefused["reason"], message: string, memberM
 interface WorkspacePathAccess {
   allowOutside?: boolean;
   allowedRoots?: readonly string[];
+  sharedRoot?: string;
 }
 
 const WORK_FOLDER_LIMIT = 50;
@@ -148,8 +149,13 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
 ) {
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
-  const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
+  const memberMessage = options.allowOutside
+    ? sourceText("error.backend.workspacePathMissingForMember", { path: inputPath })
+    : sourceText("error.backend.workspaceFileUnavailable");
   const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
+  const readAccessRoots = yield* Effect.cached(
+    realRoots([...(options.allowedRoots ?? []), ...(options.sharedRoot ? [options.sharedRoot] : [])]),
+  );
   const resolvedPath = yield* realpathWithLegacyRoot(agent, candidatePath).pipe(
     Effect.catch((error) => {
       const withoutLocation = candidatePath.replace(LOCATION_SUFFIX, "");
@@ -179,7 +185,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
   );
   const insideWorkspace =
     isWithin(workspaceRoot, resolvedPath) || (options.allowRoot === true && resolvedPath === workspaceRoot);
-  const allowedRoots = insideWorkspace || options.allowOutside ? [] : yield* readAllowedRoots;
+  const allowedRoots = insideWorkspace || options.allowOutside ? [] : yield* readAccessRoots;
   const mayAccess = accessCheck(workspaceRoot, allowedRoots, options);
   if (!insideWorkspace && !mayAccess(resolvedPath)) {
     return yield* refuse("outside", sourceText("error.backend.workspaceFileOutside"), memberMessage);

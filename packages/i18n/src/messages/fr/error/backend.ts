@@ -439,6 +439,8 @@ export const messages = {
     "Il n’y a rien à l’emplacement {path} dans l’espace de travail de l’agent {root}.",
   "error.backend.workspacePathMissingForMember":
     "Il n’y a rien à l’emplacement {path} dans l’espace de travail de l’agent.",
+  "error.backend.workspaceFileUnavailable":
+    "Tu peux ouvrir uniquement les fichiers et dossiers qui existent dans l’espace de travail de cet agent ou dans le dossier partagé. Demande à l’agent d’y enregistrer une copie.",
   "error.backend.useChannelTaskControls": "Utilisez les commandes de tâche du canal pour cette tâche.",
   "error.backend.editFinished": "Cette modification est déjà terminée.",
   "error.backend.editCancelled": "Cette modification a été annulée : le message garde son texte d’origine.",

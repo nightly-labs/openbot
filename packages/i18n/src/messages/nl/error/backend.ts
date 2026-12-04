@@ -431,6 +431,8 @@ export const messages = {
   "error.backend.workspacePathNotDirectory": "Het werkruimtepad is geen map.",
   "error.backend.workspacePathMissing": "Er bestaat niets op {path} in de werkruimte {root} van de agent.",
   "error.backend.workspacePathMissingForMember": "Er bestaat niets op {path} in de werkruimte van de agent.",
+  "error.backend.workspaceFileUnavailable":
+    "Je kunt alleen bestanden en mappen openen die in de werkruimte van deze agent of in de gedeelde map staan. Vraag de agent om daar een kopie op te slaan.",
   "error.backend.useChannelTaskControls": "Gebruik de knoppen voor kanaaltaken voor deze opdracht.",
   "error.backend.editFinished": "Deze wijziging is al klaar.",
   "error.backend.editCancelled": "Deze wijziging is geannuleerd, dus het bericht behoudt de oorspronkelijke tekst.",
