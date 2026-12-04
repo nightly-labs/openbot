@@ -35,6 +35,15 @@ export interface CustomAgentChanges {
   usage(): Effect.Effect<CustomAgentUsage[]>;
 }
 
+export function resolveCustomAgentCommand(
+  installedExecutableFor: (command: string) => Effect.Effect<string | null>,
+): typeof resolveAgentCommand {
+  return (command, options) =>
+    resolveAgentCommand(command, options).pipe(
+      Effect.flatMap((found) => (found === null ? installedExecutableFor(command) : Effect.succeed(found))),
+    );
+}
+
 export function createCustomAgentChanges({
   service,
   customAgents,
