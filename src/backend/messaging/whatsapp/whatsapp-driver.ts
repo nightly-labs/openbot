@@ -119,7 +119,7 @@ function withDirection(
   );
 }
 
-export function maskedNumber(number: string): string {
+function maskedNumber(number: string): string {
   return number.length <= 4 ? number : `+${"•".repeat(Math.max(0, number.length - 4))}${number.slice(-4)}`;
 }
 
