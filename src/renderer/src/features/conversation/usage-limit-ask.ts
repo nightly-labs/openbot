@@ -17,7 +17,9 @@ import { type Accessor, createEffect } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { useTurns } from "../../turns";
 import { useAgents } from "../agents/agents-context";
+import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
+import { createAgentMessageDeleteAccess, desktopAgentMessageDeleteAccess } from "./message-delete-access";
 
 type UsageLimitAgent = Pick<
   AgentProfile,
@@ -107,9 +109,13 @@ export function useUsageLimitAsk() {
   const { agentStatus, modelOptions, updateAgent } = useAgents();
   const { usageLimits, usageLimitedModels, waitedUsageLimits, setWaitedUsageLimits } = useTurns();
   const { activeServer } = useServers();
+  const deletesAnyAgentMessage = createAgentMessageDeleteAccess(desktopAgentMessageDeleteAccess(activeServer));
+  const remote = () => activeServer()?.kind === "remote";
   return usageLimitAskFrom({
-    available: () => activeServer()?.kind === "local",
-    rememberable: () => true,
+    available: (agentId) =>
+      serverSupportsCapability(activeServer(), "agent-usage-limit-v1") &&
+      (!remote() || deletesAnyAgentMessage(agentId)),
+    rememberable: () => !remote(),
     usageLimits,
     waited: waitedUsageLimits,
     wait: (agentId, resetsAt) => setWaitedUsageLimits((current) => ({ ...current, [agentId]: resetsAt })),

@@ -370,6 +370,7 @@ export interface MobileWorkspaceContextValue {
   loadQueue: (agentId: string, serverId: string) => Promise<QueueSnapshot>;
   canEditQueue: (serverId: string) => boolean;
   loadAgentUsageLimits: (serverId: string) => Promise<AgentUsageLimits>;
+  switchAgentAtUsageLimit: (serverId: string, input: AgentUsageLimitSwitch) => Promise<void>;
   canReadAgentUsageLimits: (serverId: string) => boolean;
   canReadModelSteering: (serverId: string) => boolean;
   canRetryMessage: (serverId: string) => boolean;
@@ -903,6 +904,14 @@ interface McpSignInRelay {
   status: (flowId: string) => Promise<SignInRelayStatus>;
   complete: (flowId: string, query: string) => Promise<SignInRelayStatus>;
   cancel: (flowId: string) => Promise<void>;
+}
+
+interface AgentUsageLimitSwitch {
+  agentId: string;
+  provider: AgentProviderId;
+  model: AgentModelId;
+  reasoningEffort: AgentReasoningEffort;
+  providerAccountId?: string;
 }
 
 interface CreditAsksMuted {

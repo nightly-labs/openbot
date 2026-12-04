@@ -714,6 +714,7 @@ type HostRequestActions = Pick<
   | "duplicateAgent"
   | "loadQueue"
   | "loadAgentUsageLimits"
+  | "switchAgentAtUsageLimit"
   | "editQueue"
   | "changeQueue"
   | "setMessageReaction"
@@ -1903,6 +1904,10 @@ export function createHostRequestActions({
         {},
         serverId,
       ),
+    switchAgentAtUsageLimit: async (serverId, input) => {
+      requireCapability(capabilities, serverId, AGENT_USAGE_LIMIT_CAPABILITY, "mobile.agent.host.unsupported");
+      await request("POST", AGENT_USAGE_LIMIT_ROUTES.switch, ignoreResponse, { ...input }, serverId);
+    },
     editQueue: async (agentId, serverId, input) => {
       return request(
         "POST",

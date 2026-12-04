@@ -46,7 +46,7 @@ interface BackupModelOption {
 
 type BackupModelsProps = AgentHostFieldsProps;
 
-function useAgentBackupModels(props: BackupModelsProps) {
+export function useAgentBackupModels(props: BackupModelsProps) {
   const workspace = useMobileWorkspaceActions();
   const canManage = useMobileWorkspaceSelector((current) => current.canManageAgentBackupModels(props.agent.serverId));
   const record = useAgentHostRecord<AgentBackupModelSettings, Pick<AgentBackupModelSettings, "backupModels">>(
@@ -103,7 +103,10 @@ function choiceKey(choice: AgentModelChoice): string {
   return `${choice.provider}\u0000${choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}\u0000${choice.model}`;
 }
 
-function useBackupModelOptions(models: readonly AgentModelOption[] | undefined, accounts: HostProviderAccounts | null) {
+export function useBackupModelOptions(
+  models: readonly AgentModelOption[] | undefined,
+  accounts: HostProviderAccounts | null,
+) {
   const { t } = useText();
   const accountName = useProviderAccountName();
   const option = (choice: AgentModelChoice, namesProvider: boolean): BackupModelOption => {

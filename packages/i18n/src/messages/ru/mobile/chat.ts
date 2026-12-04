@@ -690,6 +690,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "Вход в {provider} не выполнен",
   "mobile.chat.providerSignIn.action": "Войти",
   "mobile.chat.providerSignIn.open": "{label}. Открыть настройки провайдера",
+  "mobile.chat.usageLimit.title": "Лимит использования {model} исчерпан",
+  "mobile.chat.usageLimit.body":
+    "Ваше сообщение ещё не запущено. Отправьте его другой модели сейчас или подождите, пока лимит сбросится.",
+  "mobile.chat.usageLimit.send": "Отправить в {model}",
+  "mobile.chat.usageLimit.wait": "Дождаться сброса",
+  "mobile.chat.usageLimit.remember": "В следующий раз переключать без вопросов",
+  "mobile.chat.usageLimit.failed": "Не удалось изменить модель. Повторите попытку.",
   "mobile.chat.queue.replyState.asked": "Спрошен",
   "mobile.chat.queue.replyState.working": "Работает",
   "mobile.chat.queue.replyState.replied": "Ответил",

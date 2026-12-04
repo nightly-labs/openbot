@@ -596,6 +596,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "אין התחברות ל-{provider}",
   "mobile.chat.providerSignIn.action": "התחברות",
   "mobile.chat.providerSignIn.open": "{label}. פתיחת הגדרות הספק",
+  "mobile.chat.usageLimit.title": "הגעת למגבלת השימוש של {model}",
+  "mobile.chat.usageLimit.body":
+    "ההודעה שלך עדיין לא התחילה. אפשר לשלוח אותה עכשיו למודל אחר, או להמתין עד שהמגבלה תסתיים.",
+  "mobile.chat.usageLimit.send": "שליחה אל {model}",
+  "mobile.chat.usageLimit.wait": "המתנה לאיפוס",
+  "mobile.chat.usageLimit.remember": "בפעם הבאה, לעבור בלי לשאול",
+  "mobile.chat.usageLimit.failed": "לא ניתן היה להחליף את המודל. יש לנסות שוב.",
   "mobile.chat.queue.replyState.asked": "נשאל",
   "mobile.chat.queue.replyState.working": "עובד",
   "mobile.chat.queue.replyState.replied": "השיב",

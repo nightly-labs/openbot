@@ -604,6 +604,13 @@ export const messages = {
   "mobile.chat.providerSignIn.title": "{provider} no tiene la sesión iniciada",
   "mobile.chat.providerSignIn.action": "Iniciar sesión",
   "mobile.chat.providerSignIn.open": "{label}. Abrir ajustes del proveedor",
+  "mobile.chat.usageLimit.title": "Límite de uso de {model} alcanzado",
+  "mobile.chat.usageLimit.body":
+    "Tu mensaje no ha empezado. Envíalo ahora a otro modelo o espera a que termine el límite.",
+  "mobile.chat.usageLimit.send": "Enviar a {model}",
+  "mobile.chat.usageLimit.wait": "Esperar al reinicio",
+  "mobile.chat.usageLimit.remember": "La próxima vez, cambiar sin preguntar",
+  "mobile.chat.usageLimit.failed": "No se pudo cambiar el modelo. Inténtalo de nuevo.",
   "mobile.chat.queue.replyState.asked": "Solicitada",
   "mobile.chat.queue.replyState.working": "Trabajando",
   "mobile.chat.queue.replyState.replied": "Respondida",

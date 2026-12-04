@@ -1873,6 +1873,7 @@ export function ConversationTimeline() {
                   agentName={ask().agentName}
                   resetsAt={ask().resetsAt}
                   options={ask().options}
+                  rememberable={ask().rememberable ?? true}
                   onSend={ask().onSend}
                   onWait={ask().onWait}
                 />

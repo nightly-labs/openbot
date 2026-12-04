@@ -45,6 +45,7 @@ import { useAgentMentionSkills } from "../model/use-agent-mention-skills";
 import { useProgressUpdates } from "../model/use-progress-updates";
 import { ChatProviderSignInRow, useProviderSignInNeeded } from "./chat-provider-sign-in-row";
 import { MAIN_THREAD_ID, useChatThreadMenu } from "./chat-thread-menu";
+import { ChatUsageLimitCard } from "./chat-usage-limit-card";
 import { ChatView } from "./chat-view";
 import { useAgentBackdrops } from "./use-agent-backdrops";
 import { useBranchThread } from "./use-branch-thread";
@@ -468,11 +469,13 @@ export function MobileChatView({
   );
   const workActivity = workChannel ? liveActivity : undefined;
   const signInProvider = useProviderSignInNeeded(agent.serverId, agent.provider) ? agent.provider : undefined;
+  const usageLimitShown = queue.usageLimit !== null && !viewOnly;
   const activityAccessory = useMemo(
     () =>
       workChannel && workActivity ? (
         <>
           {signInProvider ? <ChatProviderSignInRow serverId={agent.serverId} provider={signInProvider} /> : null}
+          {usageLimitShown ? <ChatUsageLimitCard agent={agent} server={server} queue={queue} /> : null}
           <ChatChannelWorkRow
             channel={workChannel}
             activity={workActivity}
@@ -480,10 +483,13 @@ export function MobileChatView({
             serverId={agent.serverId}
           />
         </>
-      ) : signInProvider ? (
-        <ChatProviderSignInRow serverId={agent.serverId} provider={signInProvider} />
+      ) : signInProvider || usageLimitShown ? (
+        <>
+          {signInProvider ? <ChatProviderSignInRow serverId={agent.serverId} provider={signInProvider} /> : null}
+          {usageLimitShown ? <ChatUsageLimitCard agent={agent} server={server} queue={queue} /> : null}
+        </>
       ) : null,
-    [workChannel, workActivity, agent.id, agent.serverId, signInProvider],
+    [workChannel, workActivity, agent, server, queue, signInProvider, usageLimitShown],
   );
   return (
     <ChatView
