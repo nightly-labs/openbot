@@ -673,6 +673,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #attention: AttentionRegistry;
   readonly #images: ImageGenRuntime;
   readonly #threads: ThreadLifecycle;
+  readonly #threadsWithoutGitHub = new Map<string, number>();
   readonly #codexIdleSessions: CodexIdleSessions;
   readonly #memoryHold: MemoryHold;
   readonly #usageLimits: UsageLimitGate;
@@ -2348,6 +2349,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
+      threadMissesGitHub: (threadId) => this.#threadMissesGitHub(threadId),
       ...(options.passwordManagerConnected === undefined
         ? {}
         : { passwordManagerConnected: options.passwordManagerConnected }),
@@ -3102,6 +3104,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly notifyGitHubConnectorChanged = Effect.fn("AgentService.notifyGitHubConnectorChanged")(function* (
     this: AgentService,
   ) {
+    const marks = this.#threads.threadRuntimeMarks();
     yield* this.#mcp
       .changed("now", [GITHUB_CONNECTOR_MCP_SERVER_NAME])
       .pipe(
@@ -3109,8 +3112,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           (failure) => new AgentLifecycleFailed({ operation: "refresh GitHub tools", cause: failure.cause }),
         ),
       );
+    this.#threadsWithoutGitHub.clear();
+    for (const [threadId, mark] of marks)
+      if (this.#threads.threadRuntimeUnchanged(threadId, mark)) this.#threadsWithoutGitHub.set(threadId, mark);
     yield* this.#providers.reloadAgentEnvironment();
   }).bind(this);
+
+  #threadMissesGitHub(threadId: string): boolean {
+    const mark = this.#threadsWithoutGitHub.get(threadId);
+    if (mark === undefined) return false;
+    if (this.#threads.threadRuntimeUnchanged(threadId, mark)) return true;
+    this.#threadsWithoutGitHub.delete(threadId);
+    return false;
+  }
 
   notifyAgentsChanged(): void {
     this.#attention.answerGrantedRequests();
