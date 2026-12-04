@@ -47,7 +47,7 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -244,6 +244,7 @@ interface MachineState {
   data: boolean;
   hostKey: string;
   authApi: string;
+  bootstrapped: boolean;
 }
 const MACHINE_STATE = `v=$(sed -n 's/^X-AppImage-Version=//p' /opt/OpenBot/app/*.desktop 2>/dev/null | head -n 1)
 echo "version=$v"
@@ -252,11 +253,12 @@ echo "ids=$(id -u user 2>/dev/null || true):$(id -g user 2>/dev/null || true)"
 echo "enabled=$(systemctl is-enabled openbot.service 2>/dev/null || true)"
 if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ] || [ -e /srv/openbot-keyring ]; then echo data=yes; else echo data=no; fi
 echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
-echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"`;
+echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi`;
 
 const CUSTOM_STATE = `export LC_ALL=C
 echo "hostname=$(hostname)"
-if [ -s /etc/ssh/openbot-operator-keys/root ]; then echo bootstrap=yes; else echo bootstrap=no; fi
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi
 user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)
 if [ -n "$user" ] && command -v openbot >/dev/null && systemctl is-active --quiet openbot.service; then
   status=$(runuser -u "$user" -- openbot status 2>/dev/null || true)
@@ -1560,6 +1562,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       data: values.get("data") !== "no",
       hostKey: values.get("hostkey") ?? "",
       authApi: values.get("authapi") ?? "",
+      bootstrapped: values.get("bootstrap") === "yes",
     };
   }
 
@@ -1685,6 +1688,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
+  async #bootstrapMachine(machine: Vps, keys: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
+    await this.#restartMachine(machine);
+  }
+
   #upgradeMachine(machine: Vps, release: Release) {
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi) });
@@ -1771,6 +1779,10 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
       const upgrade = Boolean(state?.user && !state.data && isOlder(state.version, release.version));
+      const bootstrap = Boolean(state?.user && !erase && !state.bootstrapped);
+      const bootstrapAgain = bootstrap
+        ? ", run the bootstrap again because the machine has no mark of a finished bootstrap, and restart"
+        : "";
       if (erase && !reinstall) {
         logger.warn(
           otherService
@@ -1784,21 +1796,26 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       if (unknown)
         logger.info(`${id}: its state is not known; erase the disk, install OpenBot ${release.version}, and restart.`);
       else if (erase) logger.info(`${id}: erase the disk, install OpenBot ${release.version}, and restart.`);
-      else if (upgrade) logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}.`);
+      else if (upgrade)
+        logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}${bootstrapAgain}.`);
       else if (state?.user) {
         if (this.#isReady(id)) {
           logger.info(`${id} has OpenBot ${state.version || "of no known version"} and is ready for a new server.`);
           continue;
         }
-        logger.info(`${id} has OpenBot ${state.version || "of no known version"}. Offer it for a new server.`);
+        logger.info(
+          `${id} has OpenBot ${state.version || "of no known version"}${bootstrapAgain}. Offer it for a new server.`,
+        );
       } else logger.info(`${id}: install OpenBot ${release.version}, run the bootstrap, and restart.`);
       if (!this.#apply) continue;
       const started = Date.now();
       const eraseKeys = erase ? await this.#eraseKeys(machine) : [];
+      const bootstrapKeys = bootstrap ? this.#operatorKeys() : undefined;
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
       else if (upgrade) this.#upgradeMachine(machine, release);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }
