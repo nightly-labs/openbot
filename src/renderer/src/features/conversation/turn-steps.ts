@@ -286,14 +286,24 @@ export function createTurnSteps(deps: {
 
   let stepsAtAnswer: { answerId: string; count: number } | undefined;
 
+  function thoughtAfterAnswer(turnId: string): boolean {
+    const { thinking, answerTimes } = sources();
+    const answerAt = Date.parse(answerTimes.get(turnId) ?? "");
+    const thoughts = thinking.get(turnId);
+    if (!Number.isFinite(answerAt) || !thoughts) return false;
+    return (thoughts.itemCreatedAt ?? []).some(
+      (at, index) => Date.parse(at) > answerAt && markdownPreviewText(thoughts.items?.[index] ?? ""),
+    );
+  }
+
   return {
     activeSteps: createMemo(() => {
       const turnId = deps.activeTurnId();
       const steps = stepsOf(turnId);
       const answerId = turnId ? sources().answers.get(turnId) : undefined;
-      if (!answerId) return steps;
+      if (!turnId || !answerId) return steps;
       if (stepsAtAnswer?.answerId !== answerId) stepsAtAnswer = { answerId, count: steps.length };
-      return steps.length > stepsAtAnswer.count ? steps : NO_STEPS;
+      return steps.length > stepsAtAnswer.count || thoughtAfterAnswer(turnId) ? steps : NO_STEPS;
     }),
     workingSteps(turnIds: readonly string[]): AgentStep[] {
       const { answers } = sources();
