@@ -87,6 +87,7 @@ export interface AgentTasksOptions {
   pageable: () => boolean;
   aroundReadable: () => boolean;
   archivedPageable: () => boolean;
+  queuesListed: () => boolean;
   reloadKey: () => unknown;
 }
 
@@ -105,6 +106,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
     pageable,
     aroundReadable,
     archivedPageable,
+    queuesListed,
   } = options;
   const scopeIsCurrent = createScopeGuard();
   const [state, setState] = createStore<AgentTasksState>({
@@ -186,21 +188,19 @@ export function createAgentTasks(options: AgentTasksOptions) {
       return byId;
     });
     let staleQueue = false;
-    const queuesListed = [...stored.values()].some((task) => task.queue !== undefined);
-    const unlistedQueue = (task: AgentTask): NonNullable<AgentTask["queue"]> => {
-      if (task.queuedMessages.length > 0) staleQueue = true;
-      return [];
-    };
+    const listsQueues = untrack(queuesListed);
     const tasks = snapshot.tasks.map((task) => {
       const held = stored.get(task.id);
-      if (!held) return task.queue === undefined && queuesListed ? { ...task, queue: unlistedQueue(task) } : task;
       const next = { ...task };
-      if (task.branch === undefined && held.branch) next.branch = { ...held.branch };
-      if (task.queue === undefined && held.queue) {
+      if (task.queue === undefined && (held?.queue || listsQueues)) {
         const waiting = new Set(task.queuedMessages.map((message) => message.deliveryId));
-        next.queue = held.queue.filter((delivery) => waiting.has(delivery.id)).map((delivery) => ({ ...delivery }));
-        if (queuedKey(task) !== queuedKey(held)) staleQueue = true;
-      } else if (task.queue === undefined && queuesListed) next.queue = unlistedQueue(task);
+        next.queue = (held?.queue ?? [])
+          .filter((delivery) => waiting.has(delivery.id))
+          .map((delivery) => ({ ...delivery }));
+        if (next.queue.length < waiting.size || (held && queuedKey(task) !== queuedKey(held))) staleQueue = true;
+      }
+      if (!held) return next;
+      if (task.branch === undefined && held.branch) next.branch = { ...held.branch };
       if (task.awaitedReplies === undefined && held.awaitedReplies) {
         next.awaitedReplies = held.awaitedReplies.map((reply) => ({ ...reply }));
         const changed = task.state !== held.state && (task.state === "idle" || held.awaitedReplies.length > 0);
