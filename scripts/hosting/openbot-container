@@ -18,6 +18,12 @@ display_size() {
   echo 1280x800
 }
 
+if [[ ${OPENBOT_UMASK:-} =~ ^0?[0-7]{3}$ ]]; then
+  umask "$OPENBOT_UMASK"
+elif [ -n "${OPENBOT_UMASK:-}" ]; then
+  echo "OPENBOT_UMASK is not an octal file mask such as 027. New files are readable only by the user of OpenBot." >&2
+fi
+
 [ "$(id -u)" -ne 0 ] || fail "Run the OpenBot image as its own user, not as root."
 [ -w "$HOME" ] || fail "User $(id -u) cannot write to $HOME. Give the data volume to that user: chown -R $(id -u):$(id -g) <folder>"
 unshare --user --map-root-user true 2>/dev/null ||

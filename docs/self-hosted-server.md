@@ -213,6 +213,15 @@ of agents that fill the server do not stop OpenBot. See [agent processes](hosted
 memory and swap. The install does not add `systemd-oomd` or change its settings, so this acts only
 when the computer already runs it, as Ubuntu desktop does.
 
+## File permissions
+
+`openbot.service` sets `UMask=0077`, so new files of OpenBot and of its agents are readable only by
+the service user. For a shared folder that the members of a group must read, set another mask with
+`sudo systemctl edit openbot.service`, for example `UMask=0027`, and restart the service. The mask
+applies to all new files of the service, also to the data of OpenBot in the home folder of the
+service user, so do not use a mask that lets all users read them, such as `0022`, on a computer that
+other people use. Files that exist keep their mode, and keys and databases stay `0600`.
+
 ## Display size
 
 A self-hosted server gives the agents a virtual display (Xvfb), and computer use reads that display.
