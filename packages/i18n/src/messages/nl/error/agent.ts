@@ -128,6 +128,8 @@ export const messages = {
     "{provider} heeft dit bericht geannuleerd voordat het begon. Stuur het bericht opnieuw.",
   "error.agent.toolLoopStopped":
     "{provider} herhaalde een mislukte stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
+  "error.agent.repeatedStepStopped":
+    "{provider} herhaalde dezelfde stap vele keren, dus OpenBot heeft deze beurt gestopt. Stuur het bericht opnieuw of kies een ander model.",
   "error.agent.answerCutOff":
     "De agent stopte voordat het antwoord klaar was, dus het antwoord is niet volledig. Stuur het bericht opnieuw.",
   "error.agent.compactionConnectionLost":
