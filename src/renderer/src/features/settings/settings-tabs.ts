@@ -40,9 +40,14 @@ type SettingsRow = {
   titleKey: AppTextKey;
   descriptionKey?: AppTextKey;
   macOS?: boolean;
+  windows?: boolean;
 };
 
-export function settingsRowShown(row: { macOS?: boolean }, platform: AppInfo["platform"] | undefined): boolean {
+export function settingsRowShown(
+  row: { macOS?: boolean; windows?: boolean },
+  platform: AppInfo["platform"] | undefined,
+): boolean {
+  if (row.windows !== undefined && row.windows !== (platform === "win32")) return false;
   return row.macOS === undefined || row.macOS === (platform === "darwin");
 }
 
@@ -206,6 +211,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.menuBar.title", descriptionKey: "settings.menuBar.description", macOS: true },
       { titleKey: "settings.keepAwake.title", descriptionKey: "settings.keepAwake.description" },
       { titleKey: "settings.keepAwakeOnBattery.title", descriptionKey: "settings.keepAwakeOnBattery.description" },
+      { titleKey: "settings.useGpu.title", descriptionKey: "settings.useGpu.description", windows: true },
     ],
   },
   {

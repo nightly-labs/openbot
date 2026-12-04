@@ -1,5 +1,9 @@
-import { createOpenBotLogger } from "@openbot/logging";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { app } from "electron";
+import { isMissingFileError } from "../backend/file-errors";
+import { APP_BEHAVIOR_PREFERENCE_FILE, gpuTurnedOff } from "./app-behavior-service";
 
 const SOFTWARE_SESSION_ARGUMENT = "--openbot-software-rendering-session";
 const RESTART_LOOP_LIMIT = 10;
@@ -11,6 +15,8 @@ const logger = createOpenBotLogger("windows-gpu");
 
 export interface ConfigureWindowsGpuOptions {
   ownsInstance: boolean;
+  userDataPath?: string;
+  server?: boolean;
   platform?: NodeJS.Platform;
   argv?: string[];
 }
@@ -27,6 +33,11 @@ export interface WindowsGpuRecovery {
 }
 
 let softwareRestartWanted = false;
+let gpuChoiceAtStart = true;
+
+export function windowsGpuChoiceAtStart(): boolean {
+  return gpuChoiceAtStart;
+}
 
 export function windowsGpuRelaunchArguments(): string[] {
   return softwareRestartWanted ? [SOFTWARE_SESSION_ARGUMENT] : [];
@@ -52,10 +63,18 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
   };
   if ((options.platform ?? process.platform) !== "win32") return recovery;
   app.commandLine.appendSwitch("disable-gpu-process-crash-limit");
-  if (softwareSession) {
+  const turnedOff =
+    !options.server && options.userDataPath !== undefined && gpuTurnedOffInSettings(options.userDataPath);
+  gpuChoiceAtStart = !turnedOff;
+  const onCpu = softwareSession || turnedOff;
+  if (onCpu) {
     app.disableHardwareAcceleration();
     app.commandLine.appendSwitch("enable-unsafe-swiftshader");
-    logger.warn("The GPU process stopped many times in the previous run, so this run renders on the CPU.");
+    logger.warn(
+      softwareSession
+        ? "The GPU process stopped many times in the previous run, so this run renders on the CPU."
+        : "The graphics card is turned off in Settings, so this run renders on the CPU.",
+    );
   }
   if (!options.ownsInstance) return recovery;
   app.once("before-quit", () => {
@@ -69,13 +88,13 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
     const restartLoop = recentExits(now) >= RESTART_LOOP_LIMIT;
     const repeatedFailure = repeatedExits(now) >= REPEATED_FAILURE_LIMIT;
     const stopped = `The GPU process stopped (${details.reason}, exit code ${details.exitCode}).`;
-    if (softwareSession && restartLoop) {
+    if (onCpu && restartLoop) {
       quitting = true;
       logger.error(`${stopped} It stopped ${RESTART_LOOP_LIMIT} times in 60 s on the CPU too, so OpenBot quits.`);
       app.quit();
       return;
     }
-    if (softwareRestartWanted && restartLoop && !softwareSession) {
+    if (softwareRestartWanted && restartLoop && !onCpu) {
       quitting = true;
       logger.error(
         `${stopped} It still stops ${RESTART_LOOP_LIMIT} times in 60 s, so OpenBot restarts on the CPU now.`,
@@ -88,7 +107,7 @@ export function configureWindowsGpu(options: ConfigureWindowsGpuOptions): Window
       app.quit();
       return;
     }
-    if (softwareSession || softwareRestartWanted || !(restartLoop || repeatedFailure)) {
+    if (onCpu || softwareRestartWanted || !(restartLoop || repeatedFailure)) {
       logger.warn(`${stopped} It starts again.`);
       return;
     }
@@ -107,4 +126,13 @@ function exitWindow(windowMs: number): (now: number) => number {
     exits.push(now);
     return exits.length;
   };
+}
+
+function gpuTurnedOffInSettings(userDataPath: string): boolean {
+  try {
+    return gpuTurnedOff(JSON.parse(readFileSync(join(userDataPath, APP_BEHAVIOR_PREFERENCE_FILE), "utf8")));
+  } catch (error) {
+    if (!isMissingFileError(error)) logger.warn("The graphics card setting could not be read.", toLogValue(error));
+    return false;
+  }
 }
