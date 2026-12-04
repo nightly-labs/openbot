@@ -37,7 +37,10 @@ function decodePreferences(parsed: unknown): EmailPreferences | null {
   const tags = Array.isArray(parsed.tags) ? parsed.tags.filter(isEmailTag).slice(0, EMAIL_LIMITS.tags) : [];
   const rules = Array.isArray(parsed.rules) ? parsed.rules.filter(isEmailRule).slice(0, EMAIL_LIMITS.rules) : [];
   const domainRules = Array.isArray(parsed.domainRules)
-    ? parsed.domainRules.filter(isEmailDomainRule).slice(0, EMAIL_LIMITS.rules)
+    ? parsed.domainRules
+        .filter(isEmailDomainRule)
+        .slice(0, EMAIL_LIMITS.rules)
+        .map((rule) => ({ ...rule, domain: rule.domain.toLowerCase() }))
     : [];
   const icons = Array.isArray(parsed.icons)
     ? parsed.icons.filter(isEmailFolderIcon).slice(0, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts)

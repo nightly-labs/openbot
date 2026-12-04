@@ -588,11 +588,21 @@ async function main(): Promise<void> {
         return "set and removed";
       });
 
-      await step("domain-rule", async () => {
-        const folderPath = state.smokeFolder;
-        if (!folderPath) throw new Error("no smoke folder");
-        const domain = emailDomainOf(address).toUpperCase();
-        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath });
+      async function returnOtherMail(folderPath: string): Promise<number> {
+        const page = await Effect.runPromise(service.list({ accountId: accountId(), folderPath }));
+        const refs = page.threads.filter((thread) => !thread.subject.includes(marker)).flatMap((thread) => thread.refs);
+        if (refs.length > 0) await apply({ kind: "move", accountId: accountId(), refs, to: state.inbox });
+        return refs.length;
+      }
+
+      async function clearDomainRule(domain: string, folderPath: string): Promise<number> {
+        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath: null });
+        const left = (await Effect.runPromise(service.overview())).domainRules ?? [];
+        if (left.length > 0) throw new Error("the domain rule stays after it is removed");
+        return returnOtherMail(folderPath);
+      }
+
+      async function checkDomainRule(domain: string, folderPath: string): Promise<number> {
         const saved = (await Effect.runPromise(service.overview())).domainRules ?? [];
         if (!saved.some((rule) => rule.domain === domain.toLowerCase() && rule.folderPath === folderPath))
           throw new Error("the overview does not show the domain rule");
@@ -621,10 +631,20 @@ async function main(): Promise<void> {
         const inbox = await Effect.runPromise(service.list({ accountId: accountId(), folderPath: state.inbox }));
         if (inbox.threads.some((thread) => thread.subject.includes(subject)))
           throw new Error("the moved message stays in the inbox");
-        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath: null });
-        const left = (await Effect.runPromise(service.overview())).domainRules ?? [];
-        if (left.length > 0) throw new Error("the domain rule stays after it is removed");
-        return JSON.stringify({ domain: domain.toLowerCase(), movedMs: Date.now() - started });
+        return Date.now() - started;
+      }
+
+      await step("domain-rule", async () => {
+        const folderPath = state.smokeFolder;
+        if (!folderPath) throw new Error("no smoke folder");
+        const domain = emailDomainOf(address).toUpperCase();
+        await apply({ kind: "domain-rule-set", accountId: accountId(), domain, folderPath });
+        const movedMs = await checkDomainRule(domain, folderPath).catch(async (error: unknown) => {
+          await clearDomainRule(domain, folderPath).catch(() => 0);
+          throw error;
+        });
+        const returnedToInbox = await clearDomainRule(domain, folderPath);
+        return JSON.stringify({ domain: domain.toLowerCase(), movedMs, returnedToInbox });
       });
 
       await step("move-and-archive", async () => {
