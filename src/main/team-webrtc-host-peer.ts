@@ -432,7 +432,7 @@ export class TeamWebRtcHostPeer {
     if (peerId !== this.#peerId) return;
     const authFrame = channel === "rpc" && isString(data) ? authenticationFrame(data) : null;
     if (authFrame?.type === "auth-init") {
-      if (this.#waitsForAuthenticationInput() && !this.#heldAuthentication) {
+      if (this.#mayHoldAuthentication() && !this.#heldAuthentication) {
         this.#holdAuthentication(peerId, authFrame);
         return;
       }
@@ -498,9 +498,16 @@ export class TeamWebRtcHostPeer {
     );
   }
 
-  #waitsForAuthenticationInput(): boolean {
+  #authenticationInputMissing(): boolean {
+    return !this.#pendingConnection || !this.#peerBinding;
+  }
+
+  #mayHoldAuthentication(): boolean {
     return (
-      (!this.#pendingConnection || !this.#peerBinding) && !this.#authenticationCompletion && !this.#sessionPreparation
+      this.#authenticationInputMissing() &&
+      !this.#localSessionToken &&
+      !this.#authenticationCompletion &&
+      !this.#sessionPreparation
     );
   }
 
@@ -516,7 +523,7 @@ export class TeamWebRtcHostPeer {
 
   #releaseHeldAuthentication(peerId: string | null): void {
     const held = this.#heldAuthentication;
-    if (!held || !peerId || peerId !== this.#peerId || this.#waitsForAuthenticationInput()) return;
+    if (!held || !peerId || peerId !== this.#peerId || this.#authenticationInputMissing()) return;
     this.#dropHeldAuthentication();
     this.#authenticate(peerId, held.frame);
   }
