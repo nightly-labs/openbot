@@ -161,16 +161,20 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   createEffect(
     () => props.agentDefaultsCalls?.serverId,
     (serverId) => {
-      const request = ++planStartRequest;
       setPlanStartValue(undefined);
       const target = untrack(() => props.agentDefaultsCalls);
       if (!serverId || !target) return;
-      target.calls.getAgentDefaultsOverview(serverId).then(
-        (overview) => {
-          if (request === planStartRequest) setPlanStartValue(overview.defaults.planStartAfterMs);
-        },
-        () => undefined,
-      );
+      const load = () => {
+        const request = ++planStartRequest;
+        target.calls.getAgentDefaultsOverview(serverId).then(
+          (overview) => {
+            if (request === planStartRequest) setPlanStartValue(overview.defaults.planStartAfterMs);
+          },
+          () => undefined,
+        );
+      };
+      load();
+      return target.calls.subscribe?.(load);
     },
   );
   function savePlanStart(value: number | null): void {

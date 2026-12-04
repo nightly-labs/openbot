@@ -65,7 +65,7 @@ import { ConversationSideThread } from "./ConversationSideThread";
 import { isChatVisualAppShortcut } from "./chat-visual-shortcuts";
 import { htmlAttachmentPageUrl, htmlFilePageHtml } from "./chat-visual-url";
 import { useConversationController } from "./conversation-controller-context";
-import { type AgentNotificationLevelCalls, conversationRuntime } from "./conversation-runtime";
+import { type AgentDefaultsCalls, type AgentNotificationLevelCalls, conversationRuntime } from "./conversation-runtime";
 import { useConversationViewScope } from "./conversation-scope";
 import { agentSkillsMode } from "./installed-skills-source";
 import { desktopChatEventRoutinesApi } from "./routine-webhooks-api";
@@ -338,7 +338,17 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       const calls = props.runtime.agentDefaults;
       return calls ? { serverId: server.id, calls } : undefined;
     }
-    return serverHasAgentDefaults(server) ? { serverId: server.id, calls: window.openbot.agent } : undefined;
+    if (!serverHasAgentDefaults(server)) return undefined;
+    const { agent } = window.openbot;
+    const calls: AgentDefaultsCalls = {
+      getAgentDefaultsOverview: (serverId) => agent.getAgentDefaultsOverview(serverId),
+      updateAgentDefaultsOverview: (input, serverId) => agent.updateAgentDefaultsOverview(input, serverId),
+      subscribe: (listener) =>
+        agent.onScopedEvent((scoped) => {
+          if (scoped.serverId === server.id && scoped.event.type === "agents-changed") listener();
+        }),
+    };
+    return { serverId: server.id, calls };
   };
   const localFolderCalls = agentFolderCalls();
   const [folderPick, setFolderPick] = createSignal<

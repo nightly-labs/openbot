@@ -30,7 +30,7 @@ import type { CodexLivePort } from "./stores/codex-live-conversation-store";
 export type AgentDefaultsCalls = Pick<
   OpenBotDesktopApi["agent"],
   "getAgentDefaultsOverview" | "updateAgentDefaultsOverview"
->;
+> & { subscribe?(listener: () => void): () => void };
 
 export interface ConversationRuntime {
   agent: Pick<

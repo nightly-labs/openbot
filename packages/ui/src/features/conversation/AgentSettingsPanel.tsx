@@ -1658,7 +1658,11 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 <div class="agent-settings-notifications">
                   <div>
                     <strong>{t("agentSettings.quickAcknowledgement.title")}</strong>
-                    <span>{t("agentSettings.quickAcknowledgement.autoStartDescription")}</span>
+                    <span>
+                      {props.planStart?.value === null
+                        ? t("agentSettings.quickAcknowledgement.description")
+                        : t("agentSettings.quickAcknowledgement.autoStartDescription")}
+                    </span>
                   </div>
                   <Switch
                     size="sm"
