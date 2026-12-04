@@ -725,6 +725,10 @@ export class OpenBotDatabase {
   backfillMessageSearchBatch(batchSize?: number): number {
     return this.#conversations.backfillMessageSearchBatch(batchSize);
   }
+
+  isMessageSearchReady(): boolean {
+    return this.#conversations.isMessageSearchReady();
+  }
 }
 
 export function stableThreadId(agentId: string): string {
