@@ -696,8 +696,8 @@ store, run `bun run mobile:release` and select 3, or `bun run mobile:release:pub
 `android`). It writes today's date for that store, for example `## [x.y.z] - 2026-10-14 (Android)`,
 and raises that store's `cloudServers` and `browser` flags and newest version in
 `apps/auth-api/src/server/mobile-features-config.ts`. Merge that change to `main`. After the Worker
-deploy, the site shows the version with that store, the other store as "In review", and Discord gets
-the post of that store. When the other store makes the build available, do the same for that store.
+deploy, the site shows the version with that store and the other store as "In review". Then run
+`gh workflow run mobile-release-announcement.yml --ref main` to post that store on Discord. When the other store makes the build available, do the same for that store.
 The heading becomes `## [x.y.z] - 2026-10-14 (Android), 2026-10-16 (iOS)`, or `## [x.y.z] - 2026-10-14`
 when both dates are the same. Use `both` when the two stores make the build available on the same day.
 For an older version, add `--version x.y.z`. A new `mobile:release:*` stops while no store has the
@@ -893,16 +893,16 @@ See [Fastlane universal APK download](https://docs.fastlane.tools/actions/downlo
 
 Each store gets its own post in the OpenBot Discord when users of that store can see the version.
 The source is `apps/mobile/CHANGELOG.md`; the gate is production. The `Announce mobile release on
-Discord` workflow (`mobile-release-announcement.yml`) runs after each CI run on `main`, at minutes
-17 and 47 of each hour, and on a manual dispatch. It posts a version for a store only when the
-account Worker lists the version in `/v1/mobile/changelog?platform=<store>` and gives it the newest
-version and the flags of `apps/auth-api/src/server/mobile-features-config.ts` in
+Discord` workflow (`mobile-release-announcement.yml`) runs only when you start it. After the
+production deploy of a store release, run `gh workflow run mobile-release-announcement.yml --ref main`,
+or select "Run the announcement workflow now" in `bun run mobile:release`. It posts a version for a
+store only when the account Worker lists the version in `/v1/mobile/changelog?platform=<store>` and
+gives it the newest version and the flags of `apps/auth-api/src/server/mobile-features-config.ts` in
 `/v1/mobile/features`. Thus the post never comes before the deploy of the flags, the browser and
-`/changelog`. A newer push to `main` cancels an older CI run, and that does not lose a post: the next
-deploy or the schedule sends it.
+`/changelog`.
 
 A tag `mobile-announced/v<version>/<store>` records each post. The workflow creates the tag, then
-posts; a failed post removes the tag, so the next run tries again. A version with a tag gets no post
+posts; a failed post removes the tag, so you can run the workflow again. A version with a tag gets no post
 again. Only the newest dated version of each store gets a post, from 1.4.7 on. The desktop release
 has its own post and its own workflow (`docs/RELEASING.md#discord-announcement`).
 
