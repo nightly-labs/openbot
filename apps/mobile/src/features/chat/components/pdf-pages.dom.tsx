@@ -129,7 +129,7 @@ async function layOutPages(
 
   const drawn = new Map<HTMLDivElement, { cancel: () => void; zoom: number }>();
   const draw = (frame: HTMLDivElement) => ({
-    ...drawPage(pdf, frame, fitWidth * zoom, zoom > MIN_ZOOM ? MAX_CANVAS_PIXELS : Number.POSITIVE_INFINITY),
+    ...drawPage(pdf, frame, fitWidth * zoom, fitWidth),
     zoom,
   });
   const observer = new IntersectionObserver(
@@ -225,14 +225,16 @@ function supportsTouchZoom() {
   return typeof AbortSignal.any === "function";
 }
 
-function drawPage(pdf: PDFDocumentProxy, frame: HTMLDivElement, width: number, maxPixels: number) {
+function drawPage(pdf: PDFDocumentProxy, frame: HTMLDivElement, width: number, fitWidth: number) {
   let task: RenderTask | null = null;
   let stopped = false;
   void pdf.getPage(Number(frame.dataset.page)).then((page) => {
     if (stopped) return;
     const size = page.getViewport({ scale: 1 });
-    const cssPixels = width * ((width * size.height) / size.width);
-    const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO, Math.sqrt(maxPixels / cssPixels));
+    const aspect = size.height / size.width;
+    const fullRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
+    const maxPixels = Math.max(MAX_CANVAS_PIXELS, fitWidth * fitWidth * aspect * fullRatio * fullRatio);
+    const pixelRatio = Math.min(fullRatio, Math.sqrt(maxPixels / (width * width * aspect)));
     const viewport = page.getViewport({ scale: (width / size.width) * pixelRatio });
     const canvas = document.createElement("canvas");
     canvas.width = Math.floor(viewport.width);
