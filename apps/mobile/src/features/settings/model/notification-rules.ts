@@ -11,6 +11,7 @@ let nextChangeId = 0;
 const saves = new Map<string, number>();
 const pending = new Map<string, { id: number; change: (rules: NotificationRules) => NotificationRules }[]>();
 const queues = new Map<string, Promise<void>>();
+const confirmed = new Map<string, NotificationRules>();
 
 function withPending(serverId: string, rules: NotificationRules): NotificationRules {
   return (pending.get(serverId) ?? []).reduce((shown, entry) => entry.change(shown), rules);
@@ -21,6 +22,7 @@ export async function loadNotificationRules(serverId: string, load: () => Promis
   try {
     const rules = await load();
     if (started.epoch !== epoch || started.saves !== (saves.get(serverId) ?? 0)) return;
+    confirmed.set(serverId, rules);
     put(serverId, withPending(serverId, rules));
   } catch (cause) {
     if (started.epoch !== epoch) return;
@@ -32,6 +34,13 @@ export async function loadNotificationRules(serverId: string, load: () => Promis
 }
 
 export function setNotificationRules(serverId: string, rules: NotificationRules): void {
+  confirmed.set(serverId, rules);
+  showConfirmed(serverId);
+}
+
+function showConfirmed(serverId: string): void {
+  const rules = confirmed.get(serverId);
+  if (!rules) return;
   saves.set(serverId, (saves.get(serverId) ?? 0) + 1);
   put(serverId, withPending(serverId, rules));
 }
@@ -41,12 +50,11 @@ export async function writeNotificationRules(
   change: (rules: NotificationRules) => NotificationRules,
   request: () => Promise<NotificationRules>,
 ): Promise<void> {
-  const previous = useNotificationRules.getState().servers[serverId];
-  if (!previous) return;
+  if (!confirmed.has(serverId)) return;
   const started = epoch;
   const id = nextChangeId++;
   pending.set(serverId, [...(pending.get(serverId) ?? []), { id, change }]);
-  setNotificationRules(serverId, previous);
+  showConfirmed(serverId);
   const forget = () => {
     const left = (pending.get(serverId) ?? []).filter((entry) => entry.id !== id);
     if (left.length > 0) pending.set(serverId, left);
@@ -60,7 +68,7 @@ export async function writeNotificationRules(
       if (started === epoch) setNotificationRules(serverId, saved);
     } catch (cause) {
       forget();
-      if (started === epoch) setNotificationRules(serverId, previous);
+      if (started === epoch) showConfirmed(serverId);
       throw cause;
     }
   });
@@ -77,6 +85,7 @@ export function clearNotificationRules(): void {
   saves.clear();
   pending.clear();
   queues.clear();
+  confirmed.clear();
   useNotificationRules.setState({ servers: {}, loadFailed: [] });
 }
 
