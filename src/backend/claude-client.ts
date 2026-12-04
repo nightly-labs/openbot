@@ -2490,10 +2490,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: runtime.activeTurn.id });
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
     const stopsRunningTools =
-      !waitsForRunningTools &&
-      runtime.activeTurn.toolCalls.size > 0 &&
-      runtime.activeTurn.personRequests === 0 &&
-      !this.#waitsForPerson(threadId, runtime.activeTurn.id);
+      !waitsForRunningTools && runtime.activeTurn.toolCalls.size > 0 && runtime.activeTurn.personRequests === 0;
     if (stopsRunningTools) runtime.activeTurn.untakenSteerIds.add(messageId);
     runtime.input.push({
       type: "user",

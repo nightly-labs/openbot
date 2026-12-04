@@ -42,7 +42,6 @@ const HELD_HOST_ARGUMENTS = HELD_TAKEOVER
   : HELD_API_KEY
     ? { name: "E2E_STEER_KEY", title: KEY_CARD_TITLE }
     : {};
-let waitsForPerson: (turnId: string) => boolean = () => false;
 const heldHostToolCalls: Array<{ signal: AbortSignal; answer: (result: unknown) => void }> = [];
 
 function recordHeldTool(notification: AppServerNotification): void {
@@ -203,23 +202,7 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
   constructor(cli: ClaudeCliInfo) {
     super();
-    this.#real = new ClaudeAgentClient(
-      cli,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      (_threadId, turnId) => waitsForPerson(turnId),
-    );
+    this.#real = new ClaudeAgentClient(cli);
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => {
       recordHeldTool(notification);
@@ -382,7 +365,6 @@ function startService() {
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
 const service = startService();
-waitsForPerson = (turnId) => service.agents.pendingPrompts().some((prompt) => prompt.turnId === turnId);
 try {
   await runCauseEffect(service.agents.initialize());
   const agent = await runCauseEffect(
