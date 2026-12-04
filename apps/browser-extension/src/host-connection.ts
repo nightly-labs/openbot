@@ -79,17 +79,35 @@ export async function createHostConnection(
     verifyHostKeySignature: verifyEd25519Base64Url,
   });
   let keepSession = false;
+  let startedSession: { hostId: string; sessionId: string } | null = null;
+  async function bootstrap(hostId: string, clientPublicKey: string, sessionId: string | null) {
+    const known = sessionId ?? (startedSession?.hostId === hostId ? startedSession.sessionId : null);
+    const id = known ?? (await runTeamEffect(directory.startSession(hostId)));
+    startedSession = { hostId, sessionId: id };
+    try {
+      const value = await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, id));
+      startedSession = { hostId, sessionId: value.sessionId };
+      return value;
+    } catch (error) {
+      if (sessionId !== null || known === null || !isRefusedSession(error)) throw error;
+      startedSession = null;
+      return bootstrap(hostId, clientPublicKey, null);
+    }
+  }
   const actions: { current: RemoteTeamPeerActions } = {
     current: {
       getBootstrap: async (hostId, clientPublicKey, sessionId) => {
         try {
-          return await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, sessionId));
+          return await bootstrap(hostId, clientPublicKey, sessionId);
         } catch (error) {
           if (isRefusedSession(error)) events.sessionEnded();
           throw error;
         }
       },
-      endSession: (sessionId) => (keepSession ? Promise.resolve() : runTeamEffect(directory.endSession(sessionId))),
+      endSession: (sessionId) => {
+        if (startedSession?.sessionId === sessionId) startedSession = null;
+        return keepSession ? Promise.resolve() : runTeamEffect(directory.endSession(sessionId));
+      },
       onConnectionUpdate: async (update) => {
         if (update.code === "session_revoked") events.sessionEnded();
         events.state(update);
