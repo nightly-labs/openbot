@@ -23,6 +23,8 @@ import type {
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
   EmailSignatureDefault,
   EmailSignatureInput,
   EmailSignatureResult,
@@ -67,6 +69,8 @@ export interface EmailOperations {
   saveSignature(input: EmailSignatureInput): Effect.Effect<EmailSignatureResult, EmailError>;
   removeSignature(ref: EmailTemplateRef): Effect.Effect<EmailSaveResult, EmailError>;
   setDefaultSignature(input: EmailSignatureDefault): Effect.Effect<EmailSaveResult, EmailError>;
+  signatureCards(): Effect.Effect<EmailSignatureCardList, EmailError>;
+  saveSignatureCard(input: EmailSignatureCardInput): Effect.Effect<EmailSignatureResult, EmailError>;
   addPicture(upload: EmailPictureUpload): Effect.Effect<EmailPictureResult, EmailError>;
   picture(ref: EmailTemplateRef): Effect.Effect<EmailPictureData, EmailError>;
   suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;

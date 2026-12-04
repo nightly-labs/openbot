@@ -213,6 +213,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Esta conexión no admite esperas abiertas.",
   "error.team.pendingApprovalUnsupported": "Esta conexión no permite leer una aprobación completa.",
   "error.team.pendingPromptsUnsupported": "Esta conexión no permite leer las preguntas abiertas.",
+  "error.team.attentionQueueUnsupported": "Esta conexión no permite leer la lista de lo que te necesita.",
   "error.team.phoneFeedbackUnsupported": "Esta conexión no permite enviar un informe desde la app del teléfono.",
   "error.team.messagePinsUnsupported": "Esta conexión no admite los mensajes fijados.",
   "error.team.queuedMessageThreadUnsupported":
