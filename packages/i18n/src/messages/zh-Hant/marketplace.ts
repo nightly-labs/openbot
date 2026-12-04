@@ -105,7 +105,7 @@ export const messages = {
   "marketplace.xApp.title": "X",
   "marketplace.xApp.tagline": "在 X 上用 @openbot_ 回覆貼文，助手就會完成工作",
   "marketplace.xApp.description":
-    "X 會向此伺服器新增一個助手，名字也叫 X。在 X 上回復任意貼文並提及 @openbot_，寫下你想要的：總結、翻譯、起草回覆、儲存筆記或設定提醒。Chrome 版 OpenBot 擴充功能會讀取貼文併發送給 X 助手，你的回覆照常發布到 X。回答會在 OpenBot 的 X 聊天中等你。X 助手從不在 X 上發帖、點贊、關注或傳送訊息。",
+    "X 會向此伺服器新增一個助手，名字也叫 X。在 X 上回復任意貼文並提及 @openbot_，寫下你想要的：總結、翻譯、起草回覆、儲存筆記或設定提醒。Chrome 版 OpenBot 擴充功能會讀取貼文並發送給 X 助手，你的回覆照常發布到 X。回答會在 OpenBot 的 X 聊天中等你。X 助手從不在 X 上發帖、點贊、關注或傳送訊息。",
   "marketplace.xApp.developer": "OpenBot",
   "marketplace.xApp.notSetUp": "未設定",
   "marketplace.xApp.setUp": "設定",
@@ -113,7 +113,7 @@ export const messages = {
   "marketplace.xApp.howReplyTitle": "在 X 上回復。",
   "marketplace.xApp.howReply": "回覆任意貼文並提及 @openbot_，寫下你想要的，例如「@openbot_ 總結一下」。",
   "marketplace.xApp.howSendTitle": "擴充功能負責傳送。",
-  "marketplace.xApp.howSend": "Chrome 版 OpenBot 會讀取該貼文及其上方的貼文，併發送給 X 助手。你的回覆照常發布到 X。",
+  "marketplace.xApp.howSend": "Chrome 版 OpenBot 會讀取該貼文及其上方的貼文，並發送給 X 助手。你的回覆照常發布到 X。",
   "marketplace.xApp.howWorkTitle": "X 完成工作。",
   "marketplace.xApp.howWork": "回答會在 OpenBot 的 X 聊天中等你。OpenBot 不會在 X 上顯示任何內容。",
   "marketplace.xApp.agentTitle": "助手",
@@ -127,7 +127,7 @@ export const messages = {
   "marketplace.xApp.stepAgent": "助手",
   "marketplace.xApp.next": "下一步",
   "marketplace.xApp.extensionStepTitle": "將 OpenBot 新增到 Chrome",
-  "marketplace.xApp.extensionStepDescription": "當你用 @openbot_ 回覆時，擴充功能會讀取 X 上的貼文併發送到此伺服器。",
+  "marketplace.xApp.extensionStepDescription": "當你用 @openbot_ 回覆時，擴充功能會讀取 X 上的貼文並發送到此伺服器。",
   "marketplace.xApp.extensionStepStore": "在 Chrome Web Store 中開啟 OpenBot 頁面",
   "marketplace.xApp.extensionStepAdd": "點選「新增至 Chrome」",
   "marketplace.xApp.extensionStepSignIn": "開啟 OpenBot 側邊面板並登入此伺服器",
@@ -373,7 +373,7 @@ export const messages = {
     "Firecrawl 讓助手通過一個 API 抓取頁面、提取結構化資料並搜尋網路。把 Firecrawl 控制台中的 API 金鑰作為一個環境變數傳給本機伺服器即可。",
   "marketplace.plugin.firecrawl.app": "透過本機 MCP 伺服器和 Firecrawl API 金鑰，提供頁面抓取、資料提取與網路搜尋。",
   "marketplace.plugin.firecrawl.prompt.scrape": "把該頁面的價格表提取成結構化資料。",
-  "marketplace.plugin.firecrawl.prompt.research": "調研競品定價，併為每個來源頁面標註引用。",
+  "marketplace.plugin.firecrawl.prompt.research": "調研競品定價，並為每個來源頁面標註引用。",
   "marketplace.plugin.firecrawl.prompt.monitor": "這個月我們的更新日誌頁面有哪些變化？",
   "marketplace.plugin.braveSearch.tagline": "無追蹤的網路搜尋",
   "marketplace.plugin.braveSearch.description":
@@ -425,7 +425,7 @@ export const messages = {
   "marketplace.plugin.composio.description":
     "Composio 透過一個 MCP 伺服器把你的助手連線到 Gmail、Slack、GitHub 等 1000 多款應用。使用 Composio 帳號登入。助手需要某個應用時，會請你連線該應用。",
   "marketplace.plugin.composio.app": "你在 Composio 帳號中連線的應用。助手需要某個應用時，會請你連線它。",
-  "marketplace.plugin.composio.prompt.inbox": "總結我的未讀郵件，併為緊急的幾封起草回覆。",
+  "marketplace.plugin.composio.prompt.inbox": "總結我的未讀郵件，並為緊急的幾封起草回覆。",
   "marketplace.plugin.composio.prompt.handoff": "把這個拉取請求的摘要發到我們的團隊頻道。",
   "marketplace.plugin.composio.prompt.apps": "透過 Composio 你能使用哪些應用和操作？",
 

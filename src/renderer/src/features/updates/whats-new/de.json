@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Das Dashboard, die neuen Benachrichtigungseinstellungen, der Frühe Zugang, die Regeln für E-Mail-Domains und die Kartensignaturen sowie viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Eine neue Dashboard-Seite zeigt Diagramme, Zahlen und Notizen, die deine Agenten auf ihr ablegen, wenn du sie darum bittest. Verschiebe und vergrößere die Karten, oder bitte den Agenten, eine Karte zu aktualisieren. Eine Karte kann sich auch in einem Intervall selbst aktualisieren, ohne Modellantwort und ohne Kosten.",
+          "Einstellungen › Mitteilungen hat ein neues Design. Wähle die Arten von Mitteilungen, die du auf allen deinen Servern erhältst, und lege Ausnahmen für einen Server, einen Agenten oder einen Kanal fest, mit eigenen Geräten und einer zeitlich begrenzten Stummschaltung.",
+          "„Zwischen Geräten“ legt fest, wie lange der Computer untätig sein muss, bevor dein Handy die Mitteilungen erhält: von 30 Sekunden bis 10 Minuten, oder nie.",
+          "Schalte unter Einstellungen › Updates den Frühen Zugang ein, um jede Version schon während der Auslieferung zu erhalten, bevor die meisten Computer sie bekommen. Ein verbundener Server hat denselben Schalter unter Servereinstellungen › Updates.",
+          "Im Nachrichtenfeld rückt Tab einen Aufzählungs- oder Nummerierungspunkt ein, und Shift+Tab rückt ihn wieder aus.",
+          "E-Mail hat einen Dialog „Regeln“, und eine Regel kann alle Mails von einer Domain, etwa @example.com, in einen Ordner verschieben. E-Mail-Signaturen können jetzt Karten mit einem Logo, deinem Namen, deiner Berufsbezeichnung, Angaben und Links sein."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Agenten zeichnen Diagramme zuverlässiger: Sie zeichnen ein Diagramm anstelle von Textgrafik und wiederholen die Diagrammwerte nicht in einer Tabelle.",
+          "Die Anzahl ungelesener Nachrichten eines Agenten in der Seitenleiste zählt jetzt auch die neuen Antworten in seinen Threads.",
+          "Ein langer E-Mail-Verlauf öffnet sich bei der neuesten Nachricht. Die älteren Nachrichten klappen zu einer Zeile zusammen, die du öffnen kannst."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Ein Chat mit vielen Codeblöcken, Tabellen oder Formeln öffnet sich viel schneller. Früher konnte das Fenster 20 bis 50 Sekunden lang einfrieren.",
+          "OpenBot friert nicht mehr ein, wenn du in einem langen Gruppenchat eine Nachricht sendest oder wenn dort ein Agent seine Arbeit beginnt oder beendet.",
+          "Das Tippen im E-Mail-Editor ist wieder schnell, auch in einem Postfach mit vielen Ordnern.",
+          "Die Agenten Hermes, Grok, Gemini (Antigravity), OpenCode und OMP erhalten nach einer Pause von 10 Minuten oder mehr nicht mehr die vollständigen OpenBot-Anweisungen erneut, sodass sie weniger Tokens verbrauchen.",
+          "Das Nachrichtenfeld behält den Cursor, während ein Agent Seiten im Browser öffnet oder lädt.",
+          "Der Chat eines Agenten läuft nach einer vollen Festplatte weiter, wenn eine Runde endet. Gib Speicherplatz frei und sende eine neue Nachricht, dann starten deine Nachrichten in der Warteschlange.",
+          "Ein Agent kann jetzt Dateien an eine Person in einer Slack-Direktnachricht senden.",
+          "Wenn du einen Thread auf einem Gerät liest, wird er jetzt auch auf deinen anderen Geräten als gelesen angezeigt."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [

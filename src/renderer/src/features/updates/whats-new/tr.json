@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.84.0",
+    "date": "2026-12-04",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. Pano, yeni bildirim ayarları, Erken erişim, e-posta alan adı kuralları ve kart şeklinde imzalar ile aşağıdaki birçok düzeltme, yalnızca sunucu bu sürümdeyse bir sunucuda çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Yeni Pano sayfası, ajanlarınızın siz istediğinizde oraya koyduğu grafikleri, sayıları ve notları gösterir. Kartları taşıyın ve boyutlarını değiştirin ya da ajandan birini güncellemesini isteyin. Bir kart, aralıklarla kendi kendine de güncellenebilir; bunun için model turu gerekmez ve maliyet oluşmaz.",
+          "Ayarlar › Bildirimler yeni bir tasarıma sahip. Tüm sunucularınızda hangi bildirim türlerini alacağınızı seçin ve bir sunucu, ajan veya kanal için, kendi cihazları ve süreli sessize alma ayarıyla istisnalar ekleyin.",
+          "\"Cihazlar arasında\" ayarı, telefonunuzun bildirimleri alması için bilgisayarın ne kadar süre boşta kalması gerektiğini belirler: 30 saniye ile 10 dakika arasında bir süre ya da hiçbir zaman.",
+          "Her sürüm dağıtılırken, çoğu bilgisayara ulaşmadan önce almak için Ayarlar › Güncellemeler bölümünde Erken erişimi açın. Katıldığınız bir sunucunun Sunucu ayarları › Güncellemeler bölümünde aynı anahtarı vardır.",
+          "Mesaj kutusunda Tab, madde işaretli veya numaralı bir liste öğesini girintiler; Shift+Tab ise onu geri çıkarır.",
+          "E-postada bir Kurallar penceresi var; bir kural, @example.com gibi bir alan adındaki tüm postaları bir klasöre taşıyabilir. E-posta imzaları artık logolu, adınızın, iş unvanınızın, ayrıntıların ve bağlantıların yer aldığı kartlar olabilir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Ajanlar grafikleri daha güvenilir çizer: metinsel sanat yerine grafik çizerler ve grafik değerlerini bir tabloda tekrarlamazlar.",
+          "Kenar çubuğundaki bir ajanın okunmamış rozeti artık o ajanın mesaj dizilerindeki yeni yanıtları da sayar.",
+          "Uzun bir e-posta dizisi en yeni iletide açılır. Daha eski iletiler, açabileceğiniz tek bir satırda katlanır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Çok sayıda kod bloğu, tablo veya formül içeren bir sohbet çok daha hızlı açılır. Önceden pencere 20 ila 50 saniye donabiliyordu.",
+          "Uzun bir grup sohbetinde mesaj gönderdiğinizde veya orada bir ajan çalışmaya başladığında ya da bitirdiğinde uygulama artık donmaz.",
+          "Çok klasörü olan bir posta kutusunda e-posta yazmak yeniden hızlıdır.",
+          "Hermes, Grok, Gemini (Antigravity), OpenCode ve OMP ajanları, 10 dakika veya daha uzun bir duraklamadan sonra OpenBot'un tüm talimatlarını yeniden almaz; bu yüzden daha az token kullanırlar.",
+          "Bir ajan tarayıcıda sayfa açıp yüklerken mesaj kutusu imleci korur.",
+          "Bir tur biterken disk dolu olsa bile ajanın sohbeti devam eder. Disk alanı açın ve yeni bir mesaj gönderin; sıradaki mesajlarınız başlar.",
+          "Bir ajan artık Slack doğrudan mesajında bir kişiye dosya gönderebilir.",
+          "Bir mesaj dizisi bir cihazda okunduğunda, artık diğer cihazlarınızda da okunmuş görünür."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.83.0",
     "date": "2026-12-03",
     "notices": [
