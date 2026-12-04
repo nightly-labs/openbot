@@ -120,6 +120,8 @@ export const messages = {
     "このエージェントが使用していたエンドポイントは削除されました。別のモデルを選択してください。",
   "error.agent.turnStalled":
     "{provider} が応答しなくなったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信するか、別のモデルを選択してください。",
+  "error.agent.endpointUnreachable":
+    "このエージェントを実行しているコンピューターが {provider} に接続できないため、OpenBot はこのターンを終了しました。{provider} が動作していて、このコンピューターから接続できることを確認するか、別のモデルを選択してください。",
   "error.agent.stepStalled":
     "ステップ「{detail}」が長い間進まなかったため、OpenBot はこのターンを終了しました。メッセージをもう一度送信してください。",
   "error.agent.promptCancelled":

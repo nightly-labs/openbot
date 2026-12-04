@@ -126,6 +126,8 @@ export const messages = {
     "Der von diesem Agenten verwendete Endpunkt wurde entfernt. Wähle ein anderes Modell für ihn.",
   "error.agent.turnStalled":
     "{provider} reagiert nicht mehr, daher hat OpenBot diesen Durchlauf beendet. Sende die Nachricht erneut oder wähle ein anderes Modell.",
+  "error.agent.endpointUnreachable":
+    "Der Computer, auf dem dieser Agent läuft, kann keine Verbindung zu {provider} herstellen, daher hat OpenBot diesen Durchlauf beendet. Prüfe, ob {provider} läuft und dieser Computer es erreichen kann, oder wähle ein anderes Modell.",
   "error.agent.stepStalled":
     "Der Schritt „{detail}“ kam lange nicht weiter, daher hat OpenBot diesen Durchlauf beendet. Sende die Nachricht erneut.",
   "error.agent.promptCancelled":

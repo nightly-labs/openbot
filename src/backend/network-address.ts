@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { connect, isIP } from "node:net";
 import { Effect, Schema } from "effect";
 import { causeHelpers } from "./effect-boundary";
 
@@ -23,6 +23,32 @@ export function isPublicAddress(address: string): boolean {
   if (version === 6) return isPublicIpv6(bare);
   return false;
 }
+
+const DEFAULT_PORTS: Readonly<Record<string, number>> = { "http:": 80, "https:": 443 };
+
+export const acceptsConnections = Effect.fn("NetworkAddress.acceptsConnections")(function* (
+  address: string,
+  timeoutMs: number,
+) {
+  const url = URL.parse(address);
+  const port = url ? Number(url.port) || DEFAULT_PORTS[url.protocol] : undefined;
+  if (!url || port === undefined) return true;
+  const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;
+  return yield* Effect.callback<boolean>((resume) => {
+    const socket = connect({ host, port, timeout: timeoutMs });
+    let settled = false;
+    const finish = (accepted: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resume(Effect.succeed(accepted));
+    };
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+    return Effect.sync(() => socket.destroy());
+  });
+});
 
 export function hostAddresses(url: URL, resolve: AddressLookup): Effect.Effect<readonly string[], AddressLookupError> {
   const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname;

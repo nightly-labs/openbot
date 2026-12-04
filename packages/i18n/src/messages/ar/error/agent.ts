@@ -100,6 +100,8 @@ export const messages = {
   "error.agent.endpointRemoved": "أُزيلت نقطة النهاية التي استخدمها هذا الوكيل. اختر نموذجًا آخر له.",
   "error.agent.turnStalled":
     "توقّف {provider} عن الاستجابة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى، أو اختر نموذجًا آخر.",
+  "error.agent.endpointUnreachable":
+    "لا يستطيع الكمبيوتر الذي يشغّل هذا الوكيل الاتصال بـ {provider}، لذا أنهى OpenBot هذا الدور. تأكّد من أن {provider} يعمل وأن هذا الكمبيوتر يستطيع الوصول إليه، أو اختر نموذجًا آخر.",
   "error.agent.stepStalled":
     "لم تُظهر الخطوة «{detail}» أي تقدّم لمدة طويلة، لذا أنهى OpenBot هذا الدور. أرسل الرسالة مرة أخرى.",
   "error.agent.promptCancelled": "ألغى {provider} هذه الرسالة قبل أن تبدأ. أرسل الرسالة مرة أخرى.",

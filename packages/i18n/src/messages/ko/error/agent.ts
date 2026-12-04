@@ -111,6 +111,8 @@ export const messages = {
   "error.agent.endpointRemoved": "이 에이전트가 사용하던 엔드포인트가 제거되었어요. 다른 모델을 선택해 주세요.",
   "error.agent.turnStalled":
     "{provider}이(가) 응답하지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내거나 다른 모델을 선택해 주세요.",
+  "error.agent.endpointUnreachable":
+    "이 에이전트를 실행하는 컴퓨터가 {provider}에 연결할 수 없어 OpenBot이 이 턴을 종료했어요. {provider}이(가) 실행 중이고 이 컴퓨터에서 연결할 수 있는지 확인하거나 다른 모델을 선택해 주세요.",
   "error.agent.stepStalled":
     '단계 "{detail}"이(가) 오랫동안 진행되지 않아 OpenBot이 이 턴을 종료했어요. 메시지를 다시 보내 주세요.',
   "error.agent.promptCancelled": "{provider}이(가) 시작 전에 이 메시지를 취소했어요. 메시지를 다시 보내 주세요.",
