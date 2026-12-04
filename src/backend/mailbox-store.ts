@@ -69,6 +69,8 @@ export const AUTO_RESULT_KEY_PREFIX = "auto-result:";
 const RESTARTED_RESULT_KEY_PREFIX = "restarted-result:";
 const RESTARTED_TURN_KEY_PREFIX = "restarted-turn:";
 const WELCOME_PENDING_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
+const KEPT_DRAFT_MAX_AGE_MS = 24 * 60 * 60_000;
+export const KEPT_DRAFT_SWEEP_INTERVAL_MS = 60 * 60_000;
 export interface MessagingOrigin {
   linkId: string;
   authorId: string;
@@ -335,6 +337,24 @@ export class MailboxStore {
   readonly #files: AttachmentFiles;
   readonly #database: OpenBotDatabase;
   readonly #queueUpdates = new Set<string>();
+  readonly #draftsInUse = new Map<string, number>();
+  readonly #holdEnqueueDrafts = <A, E>(effect: Effect.Effect<A, E>, input: EnqueueInput) =>
+    this.#holdingDrafts(
+      input.voiceRecordingDraftId === undefined
+        ? (input.draftIds ?? [])
+        : [...(input.draftIds ?? []), input.voiceRecordingDraftId],
+      effect,
+    );
+  readonly #holdChannelDrafts = <A, E>(effect: Effect.Effect<A, E>, input: { draftIds: string[] }) =>
+    this.#holdingDrafts(input.draftIds, effect);
+  readonly #holdQueueEditDrafts = <A, E>(
+    effect: Effect.Effect<A, E>,
+    _agentId: string,
+    _deliveryId: string,
+    _text: string,
+    _keepAttachmentIds: string[],
+    attachmentDraftIds: string[],
+  ) => this.#holdingDrafts(attachmentDraftIds, effect);
   #usesMessagingLane: (agentId: string, linkId: string) => boolean = () => true;
   readonly #editHolds = new Map<string, { editId: string; startedAt: number }>();
   readonly #deliveryGate = new MailboxDeliveryGate();
@@ -408,7 +428,9 @@ export class MailboxStore {
           this.#editHolds.set(delivery.id, { editId: delivery.editId, startedAt });
       const activeEdits = new Set([...this.#editHolds.values()].map((hold) => hold.editId));
       const retainedDrafts = this.#state.drafts.filter(
-        (draft) => draft.preserveOnRestart || (draft.ownerEditId && activeEdits.has(draft.ownerEditId)),
+        (draft) =>
+          (draft.preserveOnRestart && !keptDraftExpired(draft, startedAt)) ||
+          (draft.ownerEditId && activeEdits.has(draft.ownerEditId)),
       );
       if (retainedDrafts.length !== this.#state.drafts.length) {
         for (const draft of this.#state.drafts) this.#changes.draftIds.add(draft.id);
@@ -440,7 +462,7 @@ export class MailboxStore {
     this: MailboxStore,
     paths: string[],
     data: AttachmentDataInput[],
-    options: { voiceRecording?: boolean } = {},
+    options: { voiceRecording?: boolean; preserveOnRestart?: boolean } = {},
   ): Effect.fn.Return<DraftAttachment[], StoredStateFailure> {
     try {
       if (paths.length + data.length === 0) return [];
@@ -453,6 +475,7 @@ export class MailboxStore {
       const prepared = yield* this.#files
         .prepareDrafts(paths, data, options)
         .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      if (options.preserveOnRestart) for (const draft of prepared) draft.preserveOnRestart = true;
       this.#state.drafts.push(...prepared);
       for (const draft of prepared) this.#changes.draftIds.add(draft.id);
       try {
@@ -527,6 +550,36 @@ export class MailboxStore {
       return yield* new StoredStateFailure({ cause });
     }
   }, Effect.uninterruptible).bind(this);
+
+  sweepExpiredDrafts = Effect.fn("MailboxStore.sweepExpiredDrafts")(function* (
+    this: MailboxStore,
+  ): Effect.fn.Return<void, StoredStateFailure> {
+    const now = Date.now();
+    const expired = this.#state.drafts.filter((draft) => draft.preserveOnRestart && keptDraftExpired(draft, now));
+    for (const draft of expired) {
+      if (draft.ownerEditId || this.#draftsInUse.has(draft.id)) continue;
+      yield* this.discardDraft(draft.id);
+    }
+  }).bind(this);
+
+  #holdingDrafts<A, E>(draftIds: readonly string[], effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
+    return Effect.uninterruptible(
+      Effect.suspend(() => {
+        for (const id of draftIds) this.#draftsInUse.set(id, (this.#draftsInUse.get(id) ?? 0) + 1);
+        return effect.pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              for (const id of draftIds) {
+                const holds = (this.#draftsInUse.get(id) ?? 1) - 1;
+                if (holds > 0) this.#draftsInUse.set(id, holds);
+                else this.#draftsInUse.delete(id);
+              }
+            }),
+          ),
+        );
+      }),
+    );
+  }
 
   blockAgentDeliveries(agentId: string): () => void {
     return this.#deliveryGate.block(agentId);
@@ -699,7 +752,7 @@ export class MailboxStore {
 
       const drafts = (input.draftIds ?? []).map((id) => {
         const draft = this.#state.drafts.find((candidate) => candidate.id === id);
-        if (!draft) throw new Error(sourceText("error.backend.attachmentDraftGone", { id }));
+        if (!draft) throw draftGone(id);
         if (draft.ownerEditId) throw new Error(sourceText("error.backend.attachmentInQueueEdit"));
         return draft;
       });
@@ -825,7 +878,7 @@ export class MailboxStore {
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
-  }, Effect.uninterruptible).bind(this);
+  }, this.#holdEnqueueDrafts).bind(this);
 
   commitChannelAttachments = Effect.fn("MailboxStore.commitChannelAttachments")(function* (
     this: MailboxStore,
@@ -844,7 +897,7 @@ export class MailboxStore {
       if (ids.size !== input.draftIds.length) throw new Error("Duplicate attachment drafts.");
       const drafts = input.draftIds.map((id) => {
         const draft = this.#state.drafts.find((candidate) => candidate.id === id);
-        if (!draft) throw new Error(sourceText("error.backend.attachmentDraftGone", { id }));
+        if (!draft) throw draftGone(id);
         if (draft.ownerEditId) throw new Error(sourceText("error.backend.attachmentInQueueEdit"));
         return draft;
       });
@@ -919,7 +972,7 @@ export class MailboxStore {
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
-  }, Effect.uninterruptible).bind(this);
+  }, this.#holdChannelDrafts).bind(this);
 
   listQueue(agentId: string): QueueSnapshot {
     const executionMessageIds = this.#executionMessageIds();
@@ -3150,7 +3203,7 @@ export class MailboxStore {
       throw new Error("Invalid edit attachment count.");
     const drafts = draftIds.map((id) => {
       const draft = this.#state.drafts.find((item) => item.id === id);
-      if (!draft) throw new Error(sourceText("error.backend.attachmentDraftGone", { id }));
+      if (!draft) throw draftGone(id);
       return draft;
     });
     if (drafts.some((draft) => draft.ownerEditId && draft.ownerEditId !== editId))
@@ -3297,7 +3350,7 @@ export class MailboxStore {
       if (draftIds.size !== attachmentDraftIds.length) throw new Error("Duplicate attachment drafts.");
       const drafts = attachmentDraftIds.map((id) => {
         const draft = this.#state.drafts.find((candidate) => candidate.id === id);
-        if (!draft) throw new Error(sourceText("error.backend.attachmentDraftGone", { id }));
+        if (!draft) throw draftGone(id);
         if (draft.ownerEditId && draft.ownerEditId !== editId)
           throw new Error(sourceText("error.backend.attachmentInOtherEdit"));
         return draft;
@@ -3406,7 +3459,7 @@ export class MailboxStore {
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
-  }, Effect.uninterruptible);
+  }, this.#holdQueueEditDrafts);
 
   reorderQueue = Effect.fn("MailboxStore.reorderQueue")(function* (
     this: MailboxStore,
@@ -4908,4 +4961,13 @@ function answersSameRequest(
   second: StoredMessage & { sender: { kind: "agent"; agentId: string } },
 ): boolean {
   return first.sender.agentId === second.sender.agentId && first.replyToMessageId === second.replyToMessageId;
+}
+
+function keptDraftExpired(draft: StoredDraft, now: number): boolean {
+  return now - Date.parse(draft.createdAt) > KEPT_DRAFT_MAX_AGE_MS;
+}
+
+function draftGone(id: string): Error {
+  logger.warn("A message used an attachment draft that no longer exists.", { draftId: id });
+  return new Error(sourceText("error.backend.attachmentDraftGone"));
 }
