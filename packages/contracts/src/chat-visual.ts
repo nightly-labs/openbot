@@ -451,10 +451,10 @@ addEventListener("keydown",late);
 setTimeout(()=>removeEventListener("keydown",late));
 },true);
 const imageHolders="a[href],button,label";
-const controls="a[href],area[href],button,label,input,select,textarea,summary,[role=button],[onclick]";
+const controls="a[href],area[href],button,label,input,select,textarea,summary,[role=button],[onclick],[tabindex]";
 const within=(inner,outer)=>inner.left>=outer.left-1&&inner.top>=outer.top-1&&inner.right<=outer.right+1&&inner.bottom<=outer.bottom+1;
 const coveredImage=(event,target)=>{
-if(event.detail<1||target.isContentEditable||target.closest(controls))return null;
+if(event.detail<1||target.isContentEditable||target.closest(controls)||getComputedStyle(target).cursor==="pointer")return null;
 const image=document.elementsFromPoint(event.clientX,event.clientY).find((element)=>element instanceof HTMLImageElement&&!element.closest(imageHolders));
 const holder=image&&[image.parentElement,image.parentElement?.parentElement].find((element)=>element&&element!==document.body&&element!==root&&element.contains(target));
 if(!holder)return null;
