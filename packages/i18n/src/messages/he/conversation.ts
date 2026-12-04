@@ -139,7 +139,8 @@ export const messages = {
   "conversation.sidePanel.pane.voice": "קול",
   "conversation.sidePanel.pane.subagent": "תת-סוכן",
   "conversation.sideQuestion.emptyTitle": "שאלה על הצ'אט הזה",
-  "conversation.sideQuestion.emptyBody": "{name} קורא את הצ'אט הזה כדי לענות. שום דבר מכאן לא חוזר אליו.",
+  "conversation.sideQuestion.emptyBody":
+    "{name} קורא את הצ'אט הזה כדי לענות. שום דבר מכאן לא חוזר אליו. סגירת הלשונית „שאלת צד” או OpenBot מוחקת את השאלות והתשובות האלה. כדי לשמור תשובה, יש לשאול את השאלה בשרשור.",
   "conversation.sideQuestion.messages": "הודעות שאלת צד",
   "conversation.sideQuestion.placeholder": "שאלת צד",
   "conversation.sideQuestion.send": "שליחת שאלת צד",

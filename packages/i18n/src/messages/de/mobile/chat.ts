@@ -297,7 +297,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Nebenfrage senden",
   "mobile.chat.sideQuestion.emptyTitle": "Frage zu diesem Chat",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat.",
+    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat. Diese Fragen und Antworten bleiben nur, solange die App läuft.",
   "mobile.chat.sideQuestion.error": "Der Agent hat nicht geantwortet. Deine Frage steht wieder im Feld unten.",
   "mobile.chat.sideQuestion.delete": "Nebenfrage löschen",
   "mobile.chat.sideQuestion.deleteTitle": "Diese Nebenfrage löschen?",

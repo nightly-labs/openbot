@@ -139,7 +139,8 @@ export const messages = {
   "conversation.sidePanel.pane.voice": "Voz",
   "conversation.sidePanel.pane.subagent": "Subagente",
   "conversation.sideQuestion.emptyTitle": "Pregunta sobre este chat",
-  "conversation.sideQuestion.emptyBody": "{name} lee este chat para responder. Nada de aquí vuelve al chat.",
+  "conversation.sideQuestion.emptyBody":
+    "{name} lee este chat para responder. Nada de aquí vuelve al chat. Cerrar la pestaña «Pregunta aparte» u OpenBot elimina estas preguntas y respuestas. Para conservar una respuesta, haz la pregunta en un hilo.",
   "conversation.sideQuestion.messages": "Mensajes de la pregunta aparte",
   "conversation.sideQuestion.placeholder": "Haz una pregunta aparte",
   "conversation.sideQuestion.send": "Enviar pregunta aparte",

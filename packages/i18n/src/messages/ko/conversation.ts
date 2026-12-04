@@ -138,7 +138,7 @@ export const messages = {
   "conversation.sidePanel.pane.subagent": "하위 에이전트",
   "conversation.sideQuestion.emptyTitle": "이 채팅에 대해 물어보세요",
   "conversation.sideQuestion.emptyBody":
-    "{name}이(가) 이 채팅을 읽고 답해요. 여기서 나눈 내용은 채팅에 반영되지 않아요.",
+    "{name}이(가) 이 채팅을 읽고 답해요. 여기서 나눈 내용은 채팅에 반영되지 않아요. “곁다리 질문” 탭이나 OpenBot을 닫으면 이 질문과 답변이 삭제돼요. 답변을 남기려면 스레드에서 질문하세요.",
   "conversation.sideQuestion.messages": "곁다리 질문 메시지",
   "conversation.sideQuestion.placeholder": "곁다리 질문하기",
   "conversation.sideQuestion.send": "곁다리 질문 보내기",

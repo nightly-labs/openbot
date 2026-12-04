@@ -293,7 +293,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "サイド質問を送信",
   "mobile.chat.sideQuestion.emptyTitle": "このチャットについて質問",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} はこのチャットを読んで回答します。ここでのやり取りはチャットに追加されません。",
+    "{name} はこのチャットを読んで回答します。ここでのやり取りはチャットに追加されません。これらの質問と回答は、アプリの実行中だけ保持されます。",
   "mobile.chat.sideQuestion.error": "エージェントが応答しませんでした。質問は下の入力欄に戻されました。",
   "mobile.chat.sideQuestion.delete": "サイド質問を削除",
   "mobile.chat.sideQuestion.deleteTitle": "このサイド質問を削除しますか？",

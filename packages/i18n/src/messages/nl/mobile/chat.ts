@@ -253,7 +253,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Zijvraag stellen",
   "mobile.chat.sideQuestion.emptyTitle": "Vraag iets over deze chat",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat.",
+    "{name} leest deze chat om te antwoorden. Niets hiervan gaat terug naar de chat. Deze vragen en antwoorden blijven alleen bewaard zolang de app draait.",
   "mobile.chat.sideQuestion.error": "De agent heeft niet geantwoord. Je vraag staat weer in het vak hieronder.",
   "mobile.chat.sideQuestion.delete": "Zijvraag verwijderen",
   "mobile.chat.sideQuestion.deleteTitle": "Deze zijvraag verwijderen?",
