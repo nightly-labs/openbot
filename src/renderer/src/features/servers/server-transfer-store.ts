@@ -149,8 +149,9 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
       draft.exportPhase = "exporting";
       draft.exportError = null;
     });
-    const pending = calls.export(options, serverId).then(
-      (result): ExportOutcome => {
+    const pending = calls
+      .export(options, serverId)
+      .then((result): ExportOutcome => {
         desktopAnalytics.track("server_transfer_action", {
           action: "export",
           result: result.saved ? "succeeded" : "cancelled",
@@ -161,8 +162,8 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
           exportWarnings: result.warnings,
           exportError: null,
         };
-      },
-      (error: unknown): ExportOutcome => {
+      })
+      .catch((error: unknown): ExportOutcome => {
         desktopAnalytics.track("server_transfer_action", {
           action: "export",
           result: "failed",
@@ -174,8 +175,7 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
           exportWarnings: [],
           exportError: message(error, "settings.transfer.export.failed"),
         };
-      },
-    );
+      });
     const running: RunningExport = { summary: state.summary, pending, outcome: null, settledAt: null };
     runningExports.set(serverId, running);
     followExport(running);
