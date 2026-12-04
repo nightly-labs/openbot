@@ -456,8 +456,8 @@ const within=(inner,outer)=>inner.left>=outer.left-1&&inner.top>=outer.top-1&&in
 const coveredImage=(event,target)=>{
 if(event.detail<1||target.isContentEditable||target.closest(controls))return null;
 const image=document.elementsFromPoint(event.clientX,event.clientY).find((element)=>element instanceof HTMLImageElement&&!element.closest(imageHolders));
-const group=image?.parentElement?.parentElement;
-if(!group||group===document.body||group===root||!group.contains(target))return null;
+const holder=image&&[image.parentElement,image.parentElement?.parentElement].find((element)=>element&&element!==document.body&&element!==root&&element.contains(target));
+if(!holder)return null;
 return within(target.getBoundingClientRect(),image.getBoundingClientRect())?image:null;
 };
 document.addEventListener("click",(event)=>{
