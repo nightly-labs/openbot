@@ -22,3 +22,8 @@
   last request is done. Before, on a busy server with many agents, each agent or provider update
   started a new request while the last one still ran, so the server got more work and the account
   list did not update.
+- A server now has 90 seconds to stop, and the hosted service waits 120 seconds. Before, a busy
+  server with many agents could pass the 30 second limit, and the next start then checked the full
+  database, which can take many minutes.
+- OpenBot now logs a warning when the saved turn limit or agent task limit is not valid. Before, it
+  used the default without a message.
