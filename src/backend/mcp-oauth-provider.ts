@@ -1319,6 +1319,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         this.#activeIssuer = discovery.authorizationServerUrl;
         this.#discoveryState = discovery;
         const metadata = discovery.authorizationServerMetadata;
+        if (metadata) this.#metadataAnswered = false;
         if (metadata && !metadata.registration_endpoint) this.clientMetadataUrl = MCP_CLIENT_METADATA_URL;
         if (
           this.#options.hasUnboundCredentials &&
