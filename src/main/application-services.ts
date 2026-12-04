@@ -35,12 +35,12 @@ import {
   decodeChannel,
   defaultVoiceSettings,
   IPC_ENDPOINTS,
-  isAgentAnswer,
   isGroqVoiceModelId,
   isLocalVoiceModelId,
   isManagedToolRuntime,
   isUpdateBusyPhase,
   LOCAL_SERVER_ID,
+  latestTurnAnswer,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import { isValidSemver } from "@openbot/contracts/release-version";
@@ -80,7 +80,6 @@ import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toHostedSiteOperationFailed } from "../backend/agent/hosted-site-coordinator";
 import { toMcpGatewayFailed } from "../backend/agent/mcp-gateway";
 import { ProviderAccountStore } from "../backend/agent/provider-account-store";
-import { requestAnswer } from "../backend/agent/request-answer";
 import { toToolOperationFailed } from "../backend/agent/tool-operation";
 import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
@@ -2543,12 +2542,10 @@ export async function createApplicationServices({
     modelsChanged: () => service.notifyProviderSettingsChanged(),
   });
   await runCauseEffect(modelVisibility.load());
-  const turnAnswer = (agentId: string, turnId: string): string | null =>
-    requestAnswer(
-      mailbox.requestTurnIds(agentId, turnId),
-      (id) => store.database.readTurnAssistantMessages(agentId, id),
-      (messages) => messages.findLast(isAgentAnswer),
-    );
+  const turnAnswer = (agentId: string, requestTurnId: string): string | null => {
+    const turnId = mailbox.answerTurnId(agentId, requestTurnId);
+    return latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null;
+  };
   const automation = new AutomationServer({
     root: store.automationRoot,
     listAgents: () => service.listAgents(),

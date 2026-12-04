@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
-  isAgentAnswer,
+  latestTurnAnswer,
   NO_ANSWER_NOTICE_ITEM_TYPE,
   PLAN_CONTINUATION_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
@@ -37,7 +37,6 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
-const { requestAnswer } = await import("../src/backend/agent/request-answer");
 
 type StepStatus = "pending" | "inProgress" | "completed";
 
@@ -374,10 +373,9 @@ const turnsSince = (mark: number) => loggedTurns().slice(mark);
 function deliveryAnswer(agentId: string, deliveryId: string) {
   const turnId = current.mailbox.getDelivery(deliveryId)?.delivery.turnId;
   assert.ok(turnId, "The delivery has a turn.");
-  return requestAnswer(
-    current.mailbox.requestTurnIds(agentId, turnId),
-    (id) => current.database.readTurnAssistantMessages(agentId, id),
-    (messages) => messages.findLast(isAgentAnswer),
+  const answerTurnId = current.mailbox.answerTurnId(agentId, turnId);
+  return (
+    latestTurnAnswer(current.database.readTurnAssistantMessages(agentId, answerTurnId), answerTurnId)?.text ?? null
   );
 }
 

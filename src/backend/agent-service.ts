@@ -318,7 +318,6 @@ import {
 import { type AgentClientFactory, ProviderRuntime, toProviderOperationFailed } from "./agent/provider-runtime";
 import { ProviderSignInWaits } from "./agent/provider-sign-in-waits";
 import { QueueControls } from "./agent/queue-controls";
-import { requestAnswer } from "./agent/request-answer";
 import {
   type FollowsUpOwnAnswer,
   quietRoutineRun,
@@ -6800,17 +6799,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }
   }
 
-  #turnAnswer(agentId: string, turnId: string, threadId?: string): string | null {
+  #turnAnswer(agentId: string, requestTurnId: string, threadId?: string): string | null {
+    const turnId = this.#mailbox.answerTurnId(agentId, requestTurnId);
+    const ofTurn = (messages: readonly ConversationMessage[]) =>
+      messages.filter((message) => message.turnId === turnId);
     const snapshot = threadId
       ? this.#conversation.loadedExecutionSnapshot(threadId)
       : this.#conversation.loadedSnapshot(agentId);
-    const messagesOf = (id: string) => {
-      const loaded = (snapshot?.messages ?? []).filter((message) => message.turnId === id);
-      return loaded.length > 0 ? loaded : this.#store.database.readTurnAssistantMessages(agentId, id);
-    };
-    return requestAnswer(this.#mailbox.requestTurnIds(agentId, turnId), messagesOf, (messages) =>
-      messages.findLast(isAnswer),
-    );
+    const loaded = ofTurn(snapshot?.messages ?? []);
+    const messages = loaded.length > 0 ? loaded : this.#store.database.readTurnAssistantMessages(agentId, turnId);
+    return messages.findLast(isAnswer)?.text ?? null;
   }
 
   readonly #liveVoiceSummary = Effect.fn("AgentService.liveVoiceSummary")(function* (
