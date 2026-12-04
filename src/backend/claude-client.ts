@@ -388,8 +388,7 @@ interface ActiveTurn {
   lastNarration: { id: string; text: string } | null;
   narrationCount: number;
   thinkingBoundary: boolean;
-  stopHookBlocked: boolean;
-  replyEnded: boolean;
+  replyFinished: boolean;
   thinking: string;
   thinkingStarted: boolean;
   thinkingBlocks: Map<string, string>;
@@ -2298,8 +2297,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       lastNarration: null,
       narrationCount: 0,
       thinkingBoundary: false,
-      stopHookBlocked: false,
-      replyEnded: false,
+      replyFinished: false,
       thinking: "",
       thinkingStarted: false,
       thinkingBlocks: new Map<string, string>(),
@@ -2716,7 +2714,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         runtime.streamMessage = { id: getString(event.message, "id"), thinkingBlocks: new Map<number, string>() };
       } else if (isRecord(event) && event.type === "message_delta") {
         if (runtime.activeTurn && isRecord(delta) && delta.stop_reason === "end_turn")
-          runtime.activeTurn.replyEnded = true;
+          runtime.activeTurn.replyFinished = true;
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
         if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
       } else if (
@@ -2833,7 +2831,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const turn = runtime.activeTurn;
       if (!turn) return;
       if (!message.parent_tool_use_id && messageText(message.message).startsWith(CLAUDE_STOP_HOOK_FEEDBACK))
-        turn.stopHookBlocked = true;
+        turn.replyFinished = true;
       for (const { id: toolCallId, text, isError } of messageToolResults(message.message)) {
         if (!message.parent_tool_use_id) {
           foldClaudePlanResult(runtime.plan, toolCallId, message.tool_use_result, text);
@@ -3245,9 +3243,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
 
   #closeFinishedReply(runtime: ThreadRuntime): void {
     const turn = runtime.activeTurn;
-    if (!turn || (!turn.stopHookBlocked && !turn.replyEnded)) return;
-    turn.stopHookBlocked = false;
-    turn.replyEnded = false;
+    if (!turn?.replyFinished) return;
+    turn.replyFinished = false;
     this.#reconcileText(runtime, [...turn.assistantMessages.values()].join(""));
     this.#flushNarration(runtime);
   }
