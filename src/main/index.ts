@@ -149,6 +149,11 @@ import {
   setAboveAppsXWayland,
   takeXWaylandRestartMarker,
 } from "./linux-wayland-output";
+import {
+  detectLocalDaemonClient,
+  type LocalDaemonClientEnvironment,
+  localDaemonClientUserDataPath,
+} from "./local-daemon-client";
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
@@ -338,6 +343,19 @@ if (commandLineUserDataDirectory) {
   );
 }
 app.setName("OpenBot");
+const explicitDaemonClient = app.commandLine.hasSwitch("connect-daemon") || process.env.OPENBOT_DAEMON_CLIENT === "1";
+const localDaemonClient: LocalDaemonClientEnvironment | null =
+  serverMode || hostedServer || localServerChild
+    ? null
+    : await detectLocalDaemonClient({
+        environment: process.env,
+        platform: process.platform,
+        targetUserDataPath: app.getPath("userData"),
+        explicitConnect: explicitDaemonClient,
+      });
+if (localDaemonClient) {
+  app.setPath("userData", localDaemonClientUserDataPath(localDaemonClient.targetUserDataPath));
+}
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
@@ -1540,7 +1558,12 @@ app.on("continue-activity", (event, type, _userInfo, details) => {
 });
 
 if (!hasSingleInstanceLock) {
-  logger.warn(singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData"))));
+  const message = singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData")));
+  logger.warn(message);
+  if (serverMode || hostedServer) {
+    process.stderr.write(`${message}\n`);
+    process.exit(78);
+  }
   process.exit(0);
 } else {
   app.on("second-instance", (_event, argv) => {
@@ -1631,6 +1654,7 @@ if (!hasSingleInstanceLock) {
         hostingDeveloperKey,
         localServerChild,
         localServerControl,
+        localDaemonClient,
         systemTimezone,
         previousUncleanExit,
         macHapticFeedback,

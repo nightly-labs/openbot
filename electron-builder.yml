@@ -18,10 +18,9 @@ electronFuses:
   onlyLoadAppFromAsar: true
   loadBrowserProcessSpecificV8Snapshot: false
   grantFileProtocolExtraPrivileges: false
-publish:
-  provider: github
-  owner: nightly-labs
-  repo: openbot
+# KovaForge fork: no update feed. A stock update replaces the fork code.
+# Update with scripts/hosting/openbot-fork-update.
+publish: null
 files:
   - out/**/*
   - package.json

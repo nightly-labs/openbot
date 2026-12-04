@@ -240,6 +240,17 @@ export interface LocalServerAttachInput {
   password: string;
 }
 
+export interface LocalDaemonConnectInput {
+  serverId: string;
+  serverName: string;
+  apiUrl: string;
+  fingerprint: string;
+  publicKey: string;
+  username: string;
+  sessionToken: string;
+  role: TeamRole;
+}
+
 interface RemoteServerEvents {
   directoryInvalidated: [];
   changed: [servers: ServerSummary[]];
@@ -282,6 +293,7 @@ interface RemoteServerManagerOptions {
   localNotificationRules?: LocalNotificationRules;
   computerActivity?: ComputerActivityOptions;
   headlessHost?: boolean;
+  includeLocalServer?: boolean;
 }
 
 interface ComputerActivityOptions {
@@ -369,6 +381,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   #keyChangedAt = new Map<string, number>();
   #accountHidden: ReadonlyMap<string, boolean> = new Map();
   #thisComputerServers: ReadonlySet<string> = new Set();
+  #localDaemonServerId: string | null = null;
   #registeredThisComputerServers: ReadonlySet<string> = new Set();
   #thisComputerMembersChanged: (serverId: string) => void = () => undefined;
   readonly #hostedServers: HostedServerWakeHooks | null;
@@ -385,6 +398,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   );
   readonly #computerActivity: ComputerActivityReport | null;
   readonly #headlessHost: boolean;
+  readonly #includeLocalServer: boolean;
   readonly #remoteViewerProxy: RemoteViewerProxy | null;
   #selections = Semaphore.makeUnsafe(1);
   readonly #directorySync = Semaphore.makeUnsafe(1);
@@ -429,6 +443,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.#localLevels = options.localNotificationLevels ?? null;
     this.#localRules = options.localNotificationRules ?? null;
     this.#headlessHost = options.headlessHost ?? false;
+    this.#includeLocalServer = options.includeLocalServer ?? true;
     const activity = options.computerActivity;
     this.#computerActivity = activity
       ? new ComputerActivityReport({
@@ -814,6 +829,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#localMemberLimit,
       (serverId) => this.#thisComputerServers.has(serverId),
       (serverId) => this.#keyChangedAt.get(serverId),
+      this.#includeLocalServer || this.#store.servers.length === 0,
     ).map((server) => {
       const mute = this.#store.muteState(server.id);
       const hidden = this.#accountHidden.get(server.id);
@@ -1147,7 +1163,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   }
 
   readonly #selectEffect = Effect.fn("RemoteManager.select")(function* (this: RemoteServerManager, serverId: string) {
-    if (serverId !== LOCAL_SERVER_ID && !this.#store.has(serverId))
+    if (
+      (serverId === LOCAL_SERVER_ID && !this.#includeLocalServer && this.#store.servers.length > 0) ||
+      (serverId !== LOCAL_SERVER_ID && !this.#store.has(serverId))
+    )
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.serverNotFound")) });
     const previousSelection = this.#store.selection;
     const selectionRevision = this.#store.setActiveServerId(serverId);
@@ -1294,7 +1313,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         const serverOnThisComputer =
           accepted.hostId === this.#getLocalHostId()
             ? LOCAL_SERVER_ID
-            : this.#thisComputerServers.has(accepted.hostId)
+            : this.#thisComputerServers.has(accepted.hostId) || accepted.hostId === this.#localDaemonServerId
               ? accepted.hostId
               : null;
         if (serverOnThisComputer) {
@@ -1394,6 +1413,46 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         logoVersion: verifiedIdentity.logoVersion,
         role: input.role ?? "member",
       };
+      this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
+      this.#connections.clearIssue(stored.id);
+      this.#connections.setState(stored.id, "online");
+      stored.remoteDesktopAvailable = yield* this.#client.probeRemoteDesktop(stored);
+      yield* this.#store.adopt(stored);
+      this.#events.syncScopes();
+      this.#emitChanged();
+      yield* this.#events.restart(stored.id, true);
+      return yield* remoteDecode(() => requiredServerSummary(this.list(), stored.id));
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly connectLocalDaemon = Effect.fn("RemoteManager.connectLocalDaemon")(
+    function* (
+      this: RemoteServerManager,
+      input: LocalDaemonConnectInput,
+    ): Effect.fn.Return<ServerSummary, RemoteWorkflowError, RemoteRequest> {
+      if (!isLocalDevelopmentApi(input.apiUrl)) {
+        return yield* new RemoteWorkflowError({
+          cause: new Error("The local daemon API address must be on loopback."),
+        });
+      }
+      const verifiedIdentity = yield* this.#client.verifyIdentity(input.apiUrl, input.serverId, input.fingerprint);
+      if (verifiedIdentity.publicKey !== input.publicKey) {
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.identityNotVerified")) });
+      }
+      const stored: StoredRemoteServer = {
+        id: input.serverId,
+        name: verifiedIdentity.serverName,
+        apiUrl: input.apiUrl,
+        fingerprint: input.fingerprint,
+        publicKey: input.publicKey,
+        username: input.username,
+        encryptedToken: yield* remoteDecode(() => this.#store.sealToken(input.sessionToken)),
+        remoteDesktopAvailable: false,
+        logoVersion: verifiedIdentity.logoVersion,
+        role: input.role,
+      };
+      this.#localDaemonServerId = stored.id;
       this.#connections.setCompatibility(stored.id, verifiedIdentity.compatibility);
       this.#connections.clearIssue(stored.id);
       this.#connections.setState(stored.id, "online");
@@ -1689,6 +1748,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       this.#clearServerConnectionState(serverId);
       this.#forgetPictures(serverId);
       yield* this.#store.remove(serverId);
+      if (serverId === this.#localDaemonServerId) this.#localDaemonServerId = null;
+      yield* this.#ensureNonLocalActiveServer();
       this.#emitChanged();
     },
     (operation) => this.#owned(operation),
@@ -3073,7 +3134,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       isHiddenHost: (hostId) => this.#store.isHiddenHost(hostId),
       username: email.trim().toLowerCase(),
       keepOtherTransports: this.#allowLocalDevelopmentInvites,
-      isThisComputer: (serverId) => this.#thisComputerServers.has(serverId),
+      isThisComputer: (serverId) => this.#thisComputerServers.has(serverId) || serverId === this.#localDaemonServerId,
     });
     for (const { hostId, publicKey } of pinnedKeys) transport.pinHostKey(hostId, publicKey);
     const keys = new Map(servers.map((server) => [server.id, server.publicKey]));
@@ -3093,6 +3154,21 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     }
     for (const serverId of staleTransportHostIds) this.#clearServerConnectionState(serverId);
     yield* this.#store.replaceServers(servers);
+    yield* this.#ensureNonLocalActiveServer();
+  });
+
+  readonly #ensureNonLocalActiveServer = Effect.fn("RemoteManager.ensureNonLocalActiveServer")(function* (
+    this: RemoteServerManager,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    if (this.#includeLocalServer || this.#store.activeServerId !== LOCAL_SERVER_ID || this.#store.servers.length === 0)
+      return;
+    const preferred =
+      (this.#localDaemonServerId && this.#store.has(this.#localDaemonServerId) ? this.#localDaemonServerId : null) ??
+      this.#store.servers[0]?.id;
+    if (!preferred) return;
+    this.#store.setActiveServerId(preferred);
+    this.#events.syncScopes();
+    yield* this.#store.persist();
   });
 
   #handleWebRtcEvent(serverId: string, event: AgentEvent | TeamRealtimeEvent): void {

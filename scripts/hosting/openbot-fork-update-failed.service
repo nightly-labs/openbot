@@ -1,0 +1,6 @@
+[Unit]
+Description=Tell the user that the OpenBot fork update failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/omarchy/bin/omarchy notification send -u critical "OpenBot update failed" "Ask Claude to fix it. Log: journalctl --user -u openbot-fork-update"

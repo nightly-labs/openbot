@@ -333,6 +333,7 @@ import {
   waylandLayerShellAvailable,
   x11OverlaysShow,
 } from "./linux-wayland-output";
+import { connectLocalDaemonWithRetry, type LocalDaemonClientEnvironment } from "./local-daemon-client";
 import { localRoutineFeedDocument } from "./local-routine-calendar";
 import {
   formatLocalServerMembersRequest,
@@ -722,6 +723,7 @@ export interface ApplicationServiceContext {
   hostingDeveloperKey: string | null;
   localServerChild: LocalServerChildEnvironment | null;
   localServerControl: Readable | null;
+  localDaemonClient: LocalDaemonClientEnvironment | null;
   systemTimezone: () => string;
   previousUncleanExit: UncleanExitProperties | null;
   macHapticFeedback: MacHapticFeedback;
@@ -1113,6 +1115,7 @@ export async function createApplicationServices({
   hostingDeveloperKey,
   localServerChild,
   localServerControl,
+  localDaemonClient,
   systemTimezone,
   previousUncleanExit,
   macHapticFeedback,
@@ -1708,7 +1711,7 @@ export async function createApplicationServices({
       appVariant,
       server: Boolean(hostedServer || serverModeEnvironment || localServerChild),
     }),
-    offersBackground: !hostedServer && !serverModeEnvironment && !localServerChild,
+    offersBackground: !hostedServer && !serverModeEnvironment && !localServerChild && !localDaemonClient,
     menuBar: process.platform === "darwin",
     offersKeepAwake: process.platform !== "linux" && !hostedServer && !serverModeEnvironment && !localServerChild,
     offersQuitGuard: process.platform === "darwin" && !hostedServer && !serverModeEnvironment && !localServerChild,
@@ -3082,6 +3085,11 @@ export async function createApplicationServices({
     githubRelay.stop();
     await Effect.runPromise(eventsRuntime.stop());
   });
+  if (localDaemonClient && !setupState.completed) {
+    await runCauseEffect(writeSetupState(setupFile, { preferredProvider: "codex", preferredModel: null })).catch(
+      (error) => logger.warn("Could not mark local daemon client setup state:", toLogValue(error)),
+    );
+  }
   if (developmentRemoteRole) {
     await runCauseEffect(
       applyDevelopmentRemoteAccount({
@@ -4206,6 +4214,7 @@ export async function createApplicationServices({
       },
       accountReady: centralAuthInitialization,
       headlessHost: Boolean(hostedServer || serverModeEnvironment),
+      includeLocalServer: !localDaemonClient,
       ...(hostedServer || serverModeEnvironment || localServerChild
         ? {}
         : {
@@ -4305,7 +4314,7 @@ export async function createApplicationServices({
   });
   performance.mark("openbot:services.plugin-catalog");
   const localServers =
-    localServerChild || serverModeEnvironment || hostedServer
+    localServerChild || serverModeEnvironment || hostedServer || localDaemonClient
       ? null
       : new LocalServers({
           registryPath: join(app.getPath("userData"), LOCAL_SERVERS_FILE),
@@ -4372,6 +4381,14 @@ export async function createApplicationServices({
         remoteServers,
       }),
     );
+  }
+  if (localDaemonClient) {
+    await runCauseEffect(
+      connectLocalDaemonWithRetry({
+        socketPath: localDaemonClient.socketPath,
+        connect: (connection) => remoteServers.connectLocalDaemon(connection),
+      }),
+    ).catch((error) => logger.warn("Could not attach desktop client to the local OpenBot daemon:", toLogValue(error)));
   }
   if (localServers) {
     await Effect.runPromise(localServers.initialize());
@@ -4811,7 +4828,7 @@ export async function createApplicationServices({
     teardown.push(TEARDOWN_ORDER.hostedServerActivity, "the hosted server activity report", () =>
       Effect.runPromise(hostedServerActivity.stop()),
     );
-  } else if (!serverModeEnvironment && !localServerChild) {
+  } else if (!serverModeEnvironment && !localServerChild && !localDaemonClient) {
     const launchPublishRetry = new HostedServerStartRetry({
       hostPhase: () => host.getStatus().phase,
       startHost: () =>
@@ -4841,6 +4858,7 @@ export async function createApplicationServices({
           sample: () => hostMemory.sample(),
           turnLimit: () => hostTurnLimits.turnLimit() ?? hostMemory.turnLimit(),
         },
+        userDataPath: app.getPath("userData"),
         onError: (message, error) => logger.warn(message, toLogValue(error)),
       })
     : null;

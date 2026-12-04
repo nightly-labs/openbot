@@ -1,0 +1,57 @@
+#!/bin/bash
+# Update the KovaForge OpenBot fork: merge an upstream release, build, deploy.
+# Usage: openbot-fork-update [vX.Y.Z]   (default: newest upstream release tag)
+set -euo pipefail
+
+REPO=${OPENBOT_FORK_DIR:-/home/mike/Work/KovaForge/openbot}
+BRANCH=feat/linux-unified-daemon
+APPS="$HOME/Applications"
+INSTALLED="$APPS/OpenBot-kovaforge.AppImage"
+STAMP="$HOME/.local/state/openbot-fork-update/deployed"
+cd "$REPO"
+
+[ -z "$(git status --porcelain)" ] || { echo "Commit or stash the changes in $REPO first." >&2; exit 1; }
+git switch -q "$BRANCH"
+tag=${1:-$(git ls-remote --tags --refs upstream 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)}
+echo "Merging $tag"
+git fetch -q upstream tag "$tag"
+if git merge-base --is-ancestor "$tag" HEAD && [ "$(cat "$STAMP" 2>/dev/null)" = "$(git rev-parse HEAD)" ]; then
+  echo "Already on $tag. Nothing to do."
+  exit 0
+fi
+if ! mise x bun@1.4.2 -- git merge --no-edit "$tag" -m "chore: merge upstream $tag"; then
+  git merge --abort
+  echo "$tag conflicts with the fork. Merge it by hand in $REPO." >&2
+  exit 1
+fi
+
+mise x bun@1.4.2 -- bun install --frozen-lockfile
+mise x bun@1.4.2 -- bun run dist:linux
+
+version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+built="dist/OpenBot-$version-x86_64.AppImage"
+[ -x "$built" ] || { echo "No AppImage at $built" >&2; exit 1; }
+
+# Deploy. This stops running agents.
+systemctl --user stop openbot.service
+running='/tmp/\.mount_OpenBo.*/openbot'
+pkill -TERM -f "$running" || true
+for _ in $(seq 1 60); do pgrep -f "$running" >/dev/null || break; sleep 1; done
+if pgrep -f "$running" >/dev/null; then
+  echo "OpenBot did not stop. Close it, then run this again." >&2
+  exit 1
+fi
+mkdir -p "$APPS/stock"
+find "$APPS" -maxdepth 1 -name 'OpenBot-[0-9]*' -exec mv -t "$APPS/stock" {} +
+install -m 0755 "$built" "$INSTALLED"
+./scripts/install-user-daemon.sh --binary "$INSTALLED"
+desktop="$HOME/.local/share/applications/openbot.desktop"
+[ -f "$desktop" ] && sed -i "s|^Exec=.*|Exec=\"$INSTALLED\" %U|" "$desktop"
+systemctl --user daemon-reload
+systemctl --user restart openbot.service
+sleep 10
+systemctl --user is-active --quiet openbot.service || { echo "openbot.service did not start." >&2; exit 1; }
+mise x bun@1.4.2 -- git push origin "$BRANCH"
+mkdir -p "$(dirname "$STAMP")"
+git rev-parse HEAD > "$STAMP"
+echo "Deployed $version to $INSTALLED"
