@@ -3049,12 +3049,9 @@ export class ProviderRuntime implements ProviderPort {
     this.#noteCredits(source, limit);
     const shown = (item: AgentProvider) =>
       !this.#usageUnreported.has(item) && (this.#clients.has(item) || this.#released.has(item));
-    const limits = [
-      ...[...this.#lastUsage].filter(([item]) => shown(item)).map(([, item]) => item),
-      ...[...this.#usageReadFailed]
-        .filter(([item]) => !this.#lastUsage.has(item) && shown(item))
-        .map(([item, reason]) => readFailedUsageLimit(item, reason)),
-    ];
+    const limits = [...new Set([...this.#lastUsage.keys(), ...this.#usageReadFailed.keys()])]
+      .filter(shown)
+      .flatMap((item) => this.#keptOrFailedUsage(item) ?? []);
     this.#emit({ type: "usage-changed", usage: structuredClone({ limits }) });
   }
 

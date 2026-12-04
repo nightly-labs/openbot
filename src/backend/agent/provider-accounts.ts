@@ -125,6 +125,7 @@ export class ProviderAccounts {
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
   readonly #usageGates = new Map<string, UsageReadGate>();
   readonly #usageFailures = new Map<string, AccountUsageReadFailedReason | null>();
+  readonly #usageForgets = new Map<string, number>();
   readonly #models = new Map<string, AgentModelOption[]>();
 
   constructor(store: ProviderAccountStore, host: ProviderAccountsHost) {
@@ -738,6 +739,7 @@ export class ProviderAccounts {
       return Effect.succeed(reading && !usageWindowResetSince(reading, 0) ? reading : null);
     }
     if (state !== "connected") return Effect.succeed(null);
+    const forgets = this.#usageForgets.get(account.id) ?? 0;
     return this.#usageGate(account.id)
       .run({
         read: this.#readUsage(account, model),
@@ -754,14 +756,15 @@ export class ProviderAccounts {
               provider: account.provider,
               message: this.#message(account.provider, error),
             });
-            this.#noteUsageFailure(account.id, error);
+            this.#noteUsageFailure(account.id, error, forgets);
             return this.#keptOrFailedUsage(account);
           }),
         ),
       );
   }
 
-  #noteUsageFailure(accountId: string, error: { readonly cause: unknown }): void {
+  #noteUsageFailure(accountId: string, error: { readonly cause: unknown }, forgets: number): void {
+    if ((this.#usageForgets.get(accountId) ?? 0) !== forgets) return;
     if (error.cause instanceof UsageReadFailed) this.#usageFailures.set(accountId, error.cause.reason);
   }
 
@@ -775,6 +778,7 @@ export class ProviderAccounts {
   #forgetUsage(accountId: string): void {
     this.#usage.delete(accountId);
     this.#usageFailures.delete(accountId);
+    this.#usageForgets.set(accountId, (this.#usageForgets.get(accountId) ?? 0) + 1);
   }
 
   readonly usageFor = Effect.fn("ProviderAccounts.usageFor")(function* (
@@ -888,6 +892,7 @@ export class ProviderAccounts {
               sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
           }
+          const forgets = this.#usageForgets.get(account.id) ?? 0;
           const reading = this.#host
             .readUsage(client, defaultUsageModel(provider))
             .pipe(Effect.flatMap((usage) => this.#storeUsage(account, client, usage)));
@@ -903,7 +908,7 @@ export class ProviderAccounts {
                           afterSignIn,
                           message: this.#message(provider, error),
                         });
-                        this.#noteUsageFailure(account.id, error);
+                        this.#noteUsageFailure(account.id, error, forgets);
                         return null;
                       }),
                   ),

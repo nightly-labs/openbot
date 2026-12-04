@@ -26,7 +26,8 @@ const FIVE_HOUR_WINDOW_MINS = 300;
 const WEEKLY_WINDOW_MINS = 10_080;
 const EARLIEST_RESET_MS = Date.UTC(2000, 0, 1);
 const UNTOUCHED_RESET_TOLERANCE_MS = 60_000;
-const SIGN_IN_PROMPT = /Authentication required|Please sign in/u;
+const SIGN_IN_PROMPT = /Authentication required/u;
+const COMMAND_SIGN_IN_PROMPT = /Please sign in/u;
 const VERIFICATION_PROMPT = /Eligibility check failed|Verify your account/u;
 const CLI_STATE_FOLDER = "antigravity-cli";
 const LINK_ONLY_SSH_CONNECTION = "127.0.0.1 0 127.0.0.1 0";
@@ -134,7 +135,7 @@ function usageArgs(version: string): readonly string[] {
 function usageFailureReason(run: UsageRun): UsageFailureReason {
   const text = `${run.stderr}\n${run.stdout}`;
   if (VERIFICATION_PROMPT.test(text)) return "verify-account";
-  return SIGN_IN_PROMPT.test(text) ? "sign-in" : "other";
+  return SIGN_IN_PROMPT.test(text) || COMMAND_SIGN_IN_PROMPT.test(run.stderr) ? "sign-in" : "other";
 }
 
 function usageFailure(run: UsageRun): Effect.Effect<never, AntigravityUsageFailed> {
@@ -230,11 +231,11 @@ function collectUsageOutput(
         let stderr = "";
         const readStdout = (chunk: Buffer) => {
           if (stdout.length < MAX_OUTPUT_BYTES) stdout += chunk.toString("utf8");
-          if (stopsRun(stdout)) child.kill();
+          if (stopsRun(stdout, false)) child.kill();
         };
         const readStderr = (chunk: Buffer) => {
           if (stderr.length < MAX_OUTPUT_BYTES) stderr += chunk.toString("utf8");
-          if (stopsRun(stderr)) child.kill();
+          if (stopsRun(stderr, true)) child.kill();
         };
         const failed = (cause: Error) => resume(Effect.fail(new AntigravityUsageFailed({ cause })));
         const closed = (exitCode: number | null) => resume(Effect.succeed({ stdout, stderr, exitCode }));
@@ -258,8 +259,8 @@ function collectUsageOutput(
   );
 }
 
-function stopsRun(text: string): boolean {
-  return SIGN_IN_PROMPT.test(text) || VERIFICATION_PROMPT.test(text);
+function stopsRun(text: string, stderr: boolean): boolean {
+  return SIGN_IN_PROMPT.test(text) || VERIFICATION_PROMPT.test(text) || (stderr && COMMAND_SIGN_IN_PROMPT.test(text));
 }
 
 function jsonTexts(output: string): string[] {
