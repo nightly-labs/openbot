@@ -615,9 +615,13 @@ export const VAULT_WEBSITE_INVALID =
 
 const VAULT_REQUEST_WEBSITE_REFUSED = `${VAULT_WEBSITE_INVALID} The Vault keeps only website logins. Tell the user that OpenBot cannot keep this login in the Vault.`;
 
-function isVaultWebsite(value: string): boolean {
+const VAULT_REQUEST_WEBSITE_CREDENTIALS =
+  "website must not hold a user name or password. Give the website without them, and the user name as username.";
+
+function vaultWebsiteProblem(value: string): string | null {
   const url = websiteUrl(value);
-  return url !== null && isWebProtocol(url) && url.hostname !== "" && !url.username && !url.password;
+  if (!url || !isWebProtocol(url) || !url.hostname) return VAULT_REQUEST_WEBSITE_REFUSED;
+  return url.username || url.password ? VAULT_REQUEST_WEBSITE_CREDENTIALS : null;
 }
 
 const VAULT_REQUEST_PREFILL: Record<VaultRequestArguments["kind"], readonly string[]> = {
@@ -664,7 +668,8 @@ export function vaultRequestFormSpec(args: VaultRequestArguments): UiBlockSpec |
     ([key, value]) => value !== undefined && key !== "kind" && key !== "title" && !allowed.includes(key),
   );
   if (misplaced) return `${misplaced[0]} is not a field of a ${args.kind}. You can fill in: ${allowed.join(", ")}.`;
-  if (args.website?.trim() && !isVaultWebsite(args.website)) return VAULT_REQUEST_WEBSITE_REFUSED;
+  const websiteProblem = args.website?.trim() ? vaultWebsiteProblem(args.website) : null;
+  if (websiteProblem) return websiteProblem;
   if ((args.expMonth === undefined) !== (args.expYear === undefined)) return "Give expMonth and expYear together.";
   const fields = UI_VAULT_REQUEST_FIELDS[args.kind].map((id): UiFormField => {
     const value = vaultRequestValue(args, id);
