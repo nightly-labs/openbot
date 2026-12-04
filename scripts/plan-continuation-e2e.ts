@@ -47,6 +47,7 @@ interface FakeTurn {
   delayMs?: number;
   holdUntil?: string;
   background?: string;
+  subagent?: string;
   later?: string;
   commands?: string[];
   calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
@@ -98,6 +99,7 @@ const finish = (turn) => {
     return write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "failed", error: { message: turn.script.cutOff } } } });
   }
   if (turn.script.background) write({ method: "openbot/background-work", params: { threadId: turn.threadId, running: true } });
+  if (turn.script.subagent) write({ method: "turn/subagents/updated", params: { threadId: turn.threadId, turnId: turn.turnId, subagents: [{ id: "subagent-" + turn.turnId, title: turn.script.subagent, agentType: null, prompt: null, status: "running", startedAt: new Date().toISOString(), endedAt: null, steps: [], error: null, background: true }] } });
   if (!turn.script.noAnswer) write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item } });
   write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turn.turnId, status: "completed" } } });
   if (turn.script.background) finishBackground(turn.threadId, turn.script);
@@ -368,6 +370,14 @@ function errorsFor(agentId: string, since: number) {
 }
 
 const turnsSince = (mark: number) => loggedTurns().slice(mark);
+
+const waitsInBackground = (agentId: string) =>
+  current.service.getRuntimeSnapshot().backgroundWork?.some((work) => work.agentId === agentId) === true;
+
+const subagentStatus = (agentId: string, title: string) =>
+  chatMessages(agentId)
+    .flatMap((message) => message.subagents ?? [])
+    .find((subagent) => subagent.title === title)?.status;
 
 try {
   await runCauseEffect(current.service.initialize());
@@ -1463,6 +1473,63 @@ try {
     assert.equal(turnsSince(mark).length, 1, "No continuation turn runs.");
     assert.equal(continuationLines(agent.id).length, 0);
     return { turns: 1 };
+  });
+
+  await check("a routine run that leaves background work and a subagent shows neither as running", async () => {
+    const agent = await createAgent("Nightly");
+    const routine = current.service.createRoutine(
+      {
+        agentId: agent.id,
+        name: "Nightly backup",
+        instruction: `Start the backup. ${plan({
+          steps: [],
+          answer: "The backup runs in the background.",
+          background: join(root, "nightly-background"),
+          subagent: "Check the nightly backup",
+        })}`,
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "0 2 * * *" },
+        runIn: "chat",
+      },
+      { recordConversationEvent: false },
+    );
+    const mark = loggedTurns().length;
+    await runCauseEffect(current.service.testRoutine({ agentId: agent.id, routineId: routine.id }));
+    await waitFor("the routine turn", () => turnsSince(mark).length >= 1);
+    await waitFor("the routine run to end", () =>
+      current.service.listQueue(agent.id).deliveries.every((delivery) => ended(delivery.status)),
+    );
+    await waitFor("the background-work row to clear", () => !waitsInBackground(agent.id));
+    const status = await waitFor("the subagent to stop", () => {
+      const value = subagentStatus(agent.id, "Check the nightly backup");
+      return value !== "running" && value;
+    });
+    assert.equal(status, "stopped", "The subagent shows as stopped.");
+    return { subagent: status };
+  });
+
+  await check("clearing the context while background work runs leaves no row or running subagent", async () => {
+    const agent = await createAgent("Cleared");
+    const started = await send(
+      agent.id,
+      `Start the export. ${plan({
+        steps: [],
+        answer: "The export runs in the background.",
+        background: join(root, "cleared-background"),
+        subagent: "Check the export",
+      })}`,
+    );
+    assert.equal(await settled(started), "completed");
+    await waitFor("the background-work row", () => waitsInBackground(agent.id));
+    const cleared = loggedTurns().length;
+    await runCauseEffect(current.service.clearAgentContext(agent.id));
+    await waitFor("the background-work row to clear", () => !waitsInBackground(agent.id));
+    assert.equal(subagentStatus(agent.id, "Check the export"), "stopped", "The subagent shows as stopped.");
+    await waitFor("the memory review of the cleared chat", () =>
+      turnsSince(cleared).some((turn) => turn.text.includes("You keep the long-term memory of the agent")),
+    );
+    return { subagent: "stopped" };
   });
 
   await check("a continuation in a new session gets the request again before the note", async () => {
