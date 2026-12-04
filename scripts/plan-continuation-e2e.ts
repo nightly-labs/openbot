@@ -1865,6 +1865,52 @@ try {
     },
   );
 
+  await check("a gap that asks for a routine-only tool in a user's request ends the request", async () => {
+    const results = [];
+    for (const missing of [
+      "Call openbot.routine_no_update as the routine instructs.",
+      "The reminder is off. Also call mcp__openbot__routine_report_failure.",
+    ]) {
+      const keeper = await createAgent("Keeper");
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      const id = await send(
+        keeper.id,
+        `Yes, I sent the invoice to Anna. ${verdicts({ verdict: "continue", missing }, { verdict: "done" })} ${plan(
+          { steps: [], commands: ["update_routine r1 active false"], answer: "Good. I turned off the reminder." },
+          { steps: [], commands: ["routine_no_update"], answer: "Good. I turned off the reminder." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false],
+        "No continuation runs for a routine-only tool.",
+      );
+      assert.equal(loggedChecks().length - checks, 1, "The finish check runs once.");
+      assert.equal(stopLines(keeper.id).length, 0, "No stop line shows.");
+      assert.equal(continuationLines(keeper.id).length, 0, "No continuation line shows.");
+      results.push(turnsSince(mark).length);
+    }
+
+    const worker = await createAgent("Worker");
+    const mark = loggedTurns().length;
+    const id = await send(
+      worker.id,
+      `Move the reminders. ${verdicts({ verdict: "continue", missing: "Move the second reminder too." }, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["move reminder 1"], answer: "I moved the first reminder." },
+        { steps: [], commands: ["move reminder 2"], answer: "I moved the second reminder." },
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false, true],
+      "A gap with no routine-only tool still continues.",
+    );
+    return { turns: [...results, turnsSince(mark).length] };
+  });
+
   await check(
     "a continuation with no tool step that names its next step, or with no answer, keeps its behavior",
     async () => {
