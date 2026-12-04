@@ -222,7 +222,7 @@ const turn = (message) => {
     result({ is_error: true, result: "You've hit your limit. Try again later." });
     return;
   }
-  if (input.includes("refused-key") && model === ${JSON.stringify(PRIMARY)}) {
+  if (input.includes("refused-key") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
     const refused = "Invalid API key · Please run /login";
     write({ type: "assistant", error: "authentication_failed", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
       content: [{ type: "text", text: refused }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
@@ -2137,19 +2137,70 @@ try {
     );
   }
 
-  await check("a refused sign-in moves to the backup and tells the user", async () => {
+  await check("a refused sign-in skips a backup on the same account and shows the error", async () => {
     await restart();
-    const agent = await withBackup("Refuser");
+    const agent = await withBackup("SameAccountRefuser");
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "refused-key work");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    const models = turns()
+      .slice(before)
+      .map((turn) => turn.model);
+    assert.deepEqual(models, [PRIMARY], "No backup on the refused account runs.");
+    assert.equal(agentOf(agent.id).model, PRIMARY, "The agent stays on its own model.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.equal(shown.length, 1, "The user sees the sign-in error.");
+    return { models, shown };
+  });
+
+  await check("a refused sign-in moves to a backup on another account and tells the user", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const second = await runCauseEffect(accounts.create("claude"));
+    assert.ok(second, "The second Claude account exists.");
+    await restart(accounts);
+    await waitFor("the second Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === second.id && candidate.state === "connected"),
+    );
+    const agent = await create("Refuser");
+    await waitFor("the first turn of Refuser to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: agent.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "claude", model: BACKUP },
+            { provider: "claude", model: BACKUP, providerAccountId: second.id },
+          ],
+        },
+      }),
+    );
     failing([]);
     const since = events.length;
     const before = turns().length;
     const outcome = await send(agent.id, "refused-key work");
     assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
-    const models = turns()
-      .slice(before)
-      .map((turn) => turn.model);
-    assert.deepEqual(models, [PRIMARY, BACKUP], "The refused model fails once, then the backup answers.");
-    assert.equal(agentOf(agent.id).model, BACKUP, "The refused sign-in moved the agent to its backup.");
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The refused model fails once, then the backup on the other account answers.",
+    );
+    assert.notEqual(ran[1]?.config, defaultClaudeConfig, "The backup runs on the other account.");
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The refused sign-in moved the agent to its backup.");
+    assert.equal(moved.providerAccountId, second.id, "The agent is on the other account.");
     const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
     assert.equal(shown.length, 1, "The user sees why the agent left its model.");
     assert.ok(shown[0], "The shown reason has text.");
@@ -2161,7 +2212,8 @@ try {
       .slice(next)
       .map((turn) => turn.model);
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
-    return { models, shown, nextModels };
+    await restart();
+    return { models: ran.map((turn) => turn.model), shown, nextModels };
   });
 
   report.passed = true;
