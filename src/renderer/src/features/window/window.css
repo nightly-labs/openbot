@@ -45,7 +45,7 @@
     > .app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame)
     > .sidebar:not(.sidebar-compact)
     .sidebar-topbar {
-    padding-inline-start: var(--openbot-space-6);
+    padding-inline-start: max(var(--openbot-space-6), calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
   .app-window > .window-rail:not([hidden]) ~ .app-frame-edge {
@@ -73,7 +73,7 @@
   .app-window
     > .window-rail:not([hidden])
     ~ .app-frame-edge.app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame) {
-    --top-row-controls-start: var(--openbot-space-6);
+    --top-row-controls-start: max(var(--openbot-space-6), calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
   .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-history-button) {
@@ -1194,7 +1194,7 @@
 }
 
 .app-frame-chat-window.app-frame-platform-darwin .conversation-header {
-  padding-inline-start: 76px;
+  padding-inline-start: calc(76px * var(--window-buttons-scale, 1));
 }
 
 .quit-shortcut-backdrop {
