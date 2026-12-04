@@ -104,6 +104,15 @@ function asksForPreview(url: URL): boolean {
   return url.searchParams.get("preview") === "1";
 }
 
+function asksForCheck(url: URL): boolean {
+  return url.searchParams.get("check") === "1";
+}
+
+function presenceStatus(hostStatus: number): 204 | 404 | 502 {
+  if (hostStatus === 404) return 404;
+  return hostStatus < 300 || hostStatus === 415 ? 204 : 502;
+}
+
 function asksToOpen(url: URL): boolean {
   return url.searchParams.get("open") === "1";
 }
@@ -131,6 +140,13 @@ export function configureAttachmentProtocol({
     try {
       const url = new URL(request.url);
       const id = url.pathname.split("/").filter(Boolean).at(-1);
+      if (id && asksForCheck(url)) {
+        const found = await runCauseEffect(mailbox.resolveAttachment(id)).then(
+          (resolved) => (resolved ? 204 : 404),
+          () => 502,
+        );
+        return new Response(null, { status: found, headers: attachmentCorsHeaders(request.headers.get("Origin")) });
+      }
       const attachment = id ? await runCauseEffect(mailbox.resolveAttachment(id)) : null;
       if (!id || !attachment) return new Response("Not found", { status: 404 });
       const copy =
@@ -162,6 +178,15 @@ export function configureAttachmentProtocol({
       const serverId = decodeURIComponent(url.hostname);
       const attachmentId = decodeURIComponent(url.pathname.split("/").filter(Boolean)[0] ?? "");
       if (!serverId || !attachmentId) return new Response("Not found", { status: 404 });
+      if (asksForCheck(url)) {
+        const hostStatus = await runCauseEffect(remoteServers.attachmentPresence(attachmentId, serverId)).catch(
+          (error: unknown) => hostRequestStatus(error) ?? 502,
+        );
+        return new Response(null, {
+          status: presenceStatus(hostStatus),
+          headers: attachmentCorsHeaders(request.headers.get("Origin")),
+        });
+      }
       const attachment = await runCauseEffect(
         asksForPreview(url)
           ? remoteServers.downloadAttachmentPreview(attachmentId, serverId)

@@ -92,6 +92,8 @@ export const messages = {
   "composer.reply.cancel": "ביטול התשובה",
   "composer.attachment.remove": "הסרת {name}",
   "composer.attachment.adding": "מוסיף את {name}",
+  "composer.attachment.missing": "כבר לא זמין. צרפו אותו שוב.",
+  "composer.attachment.attachAgain": "לצרף שוב את {name}",
   "composer.placeholder.hostSetup": "יש להשלים את הגדרת הספק במארח כדי להתחיל",
   "composer.placeholder.connectHost": "יש להתחבר למארח כדי להתחיל",
   "composer.placeholder.hostSleeping": "השרת במצב שינה. אפשר ללחוץ על מקש או ללחוץ כדי להעיר אותו",

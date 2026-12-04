@@ -86,6 +86,8 @@ export const messages = {
   "composer.reply.cancel": "取消回覆",
   "composer.attachment.remove": "移除 {name}",
   "composer.attachment.adding": "正在新增 {name}",
+  "composer.attachment.missing": "已不可用。請重新附加。",
+  "composer.attachment.attachAgain": "重新附加 {name}",
   "composer.placeholder.hostSetup": "請先在主機上完成供應商設定，才能開始",
   "composer.placeholder.connectHost": "請先連線你的主機，才能開始",
   "composer.placeholder.hostSleeping": "伺服器已休眠，按任意鍵或點選喚醒",

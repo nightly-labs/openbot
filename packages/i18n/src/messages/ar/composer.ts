@@ -95,6 +95,8 @@ export const messages = {
   "composer.reply.cancel": "إلغاء الرد",
   "composer.attachment.remove": "إزالة {name}",
   "composer.attachment.adding": "جارٍ إضافة {name}",
+  "composer.attachment.missing": "لم يعد متاحًا. أرفقه مرة أخرى.",
+  "composer.attachment.attachAgain": "إرفاق {name} مرة أخرى",
   "composer.placeholder.hostSetup": "أكمل إعداد المزوّد على المضيف للبدء",
   "composer.placeholder.connectHost": "اتصل بالمضيف للبدء",
   "composer.placeholder.hostSleeping": "هذا الخادم في وضع السكون. اضغط على مفتاح أو انقر لإيقاظه",
