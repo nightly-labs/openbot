@@ -24,6 +24,7 @@ export interface McpServerTools {
   signIn: () => McpServerSignIn | undefined;
   signInRequest: () => string | null;
   endSignInRequest: () => void;
+  requestSignIn: (id: string) => void;
 }
 
 export interface McpServerSignIn {
