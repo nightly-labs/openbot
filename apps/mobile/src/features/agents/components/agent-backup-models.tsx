@@ -5,13 +5,14 @@ import {
   type AgentModelChoice,
   type AgentModelOption,
   agentProviderName,
+  canAdministerServer,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type HostProviderAccounts,
   sameAgentModelChoice,
 } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
 import { router, useNavigation } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import ArrowLeftRight from "lucide-react-native/icons/arrow-left-right";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
@@ -34,6 +35,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
@@ -157,7 +159,8 @@ function useBackupModelEditor(props: BackupModelsProps) {
   const { agent, available } = props;
   const workspace = useMobileWorkspaceActions();
   const queryScope = useQueryScope();
-  const { canManage, current, enabled, failed, retry, error, save } = useAgentBackupModels(props);
+  const { canManage, current, enabled, failed, loadError, retrying, retry, error, errorCause, save } =
+    useAgentBackupModels(props);
   const { accounts } = useProviderAccounts(agent, available);
   const models = useQuery({
     queryKey: queryKeys.agentModels(queryScope, agent.serverId),
@@ -166,7 +169,8 @@ function useBackupModelEditor(props: BackupModelsProps) {
     retry: false,
   });
   const { option, all } = useBackupModelOptions(models.data, accounts);
-  if (!canManage || !current) return { canManage, failed, retry, editor: null };
+  const status = { canManage, failed, loadError, retrying, retry };
+  if (!canManage || !current) return { status, editor: null };
 
   const automatic = current.backupModels?.automatic === true;
   const order = current.backupModels?.order ?? [];
@@ -187,9 +191,7 @@ function useBackupModelEditor(props: BackupModelsProps) {
     : (agent.model ?? "");
 
   return {
-    canManage,
-    failed,
-    retry,
+    status,
     editor: {
       automatic,
       order,
@@ -206,8 +208,14 @@ function useBackupModelEditor(props: BackupModelsProps) {
           ),
       ),
       enabled,
-      models: { pending: models.isPending, failed: models.isError, retry: () => void models.refetch() },
+      models: {
+        pending: models.isPending,
+        failed: models.isError,
+        retrying: models.isFetching,
+        retry: () => void models.refetch(),
+      },
       error,
+      errorCause,
       save: (next: AgentBackupModels) =>
         save(current, { backupModels: next.automatic || next.order.length > 0 ? next : null }),
     },
@@ -215,35 +223,28 @@ function useBackupModelEditor(props: BackupModelsProps) {
 }
 
 function EditorStatus({
-  canManage,
+  status,
+  server,
   available,
-  failed,
-  retry,
 }: {
-  canManage: boolean;
+  status: ReturnType<typeof useBackupModelEditor>["status"];
+  server: BackupModelsProps["server"];
   available: boolean;
-  failed: boolean;
-  retry: () => void;
 }) {
   const { t } = useText();
   if (!available) return null;
-  if (failed && canManage) {
+  if (!status.canManage) return <UnavailableView cause={canAdministerServer(server?.role) ? "update" : "permission"} />;
+  if (status.failed)
     return (
-      <>
-        <Typography.Paragraph accessibilityRole="alert">
-          {t("mobile.agent.backupModels.readFailed")}
-        </Typography.Paragraph>
-        <Button variant="ghost" onPress={retry}>
-          <Button.Label>{t("common.retry")}</Button.Label>
-        </Button>
-      </>
+      <LoadFailedView
+        icon={ArrowLeftRight}
+        title={t("mobile.agent.backupModels.readFailed")}
+        error={status.loadError ?? undefined}
+        retrying={status.retrying}
+        onRetry={status.retry}
+      />
     );
-  }
-  return (
-    <Typography.Paragraph>
-      {t(canManage ? "mobile.agent.edit.loading" : "mobile.agent.host.unsupported")}
-    </Typography.Paragraph>
-  );
+  return <Typography.Paragraph>{t("mobile.agent.edit.loading")}</Typography.Paragraph>;
 }
 
 export function AgentBackupModelsPage(props: BackupModelsProps) {
@@ -251,9 +252,9 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
   const { t } = useText();
   const { theme } = useUniwind();
   const [muted, danger] = useCSSVariable(["--openbot-text-grouped-secondary", "--openbot-danger-text"]);
-  const { canManage, failed, retry, editor } = useBackupModelEditor(props);
-  if (!editor) return <EditorStatus canManage={canManage} available={available} failed={failed} retry={retry} />;
-  const { automatic, order, ownModel, entries, addable, enabled, models, error, save } = editor;
+  const { status, editor } = useBackupModelEditor(props);
+  if (!editor) return <EditorStatus status={status} server={props.server} available={available} />;
+  const { automatic, order, ownModel, entries, addable, enabled, models, error, errorCause, save } = editor;
 
   const iconButton = (label: string, disabled: boolean, onPress: () => void, icon: ReactNode) => (
     <Pressable
@@ -345,8 +346,12 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
           </SettingsRow>
         ))}
         {models.failed ? (
-          <SettingsRow disclosure={false} onPress={models.retry}>
-            <Typography.Paragraph>{t("mobile.agent.runtime.retryModels")}</Typography.Paragraph>
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={t("mobile.agent.runtime.modelsFailed")}
+              retrying={models.retrying}
+              onRetry={models.retry}
+            />
           </SettingsRow>
         ) : models.pending && available ? (
           <SettingsRow>
@@ -371,7 +376,7 @@ export function AgentBackupModelsPage(props: BackupModelsProps) {
           </SettingsRow>
         ) : null}
       </SettingsSection>
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </>
   );
 }
@@ -381,9 +386,9 @@ export function AgentBackupModelPicker(props: BackupModelsProps) {
   const { t } = useText();
   const navigation = useNavigation();
   const [query, setQuery] = useState("");
-  const { canManage, failed, retry, editor } = useBackupModelEditor(props);
-  if (!editor) return <EditorStatus canManage={canManage} available={available} failed={failed} retry={retry} />;
-  const { automatic, order, addable, enabled, error, save } = editor;
+  const { status, editor } = useBackupModelEditor(props);
+  if (!editor) return <EditorStatus status={status} server={props.server} available={available} />;
+  const { automatic, order, addable, enabled, error, errorCause, save } = editor;
   const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const matches = addable.filter((candidate) => {
     const text =
@@ -395,7 +400,7 @@ export function AgentBackupModelPicker(props: BackupModelsProps) {
 
   return (
     <>
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
       <SheetFormField
         label={t("mobile.agent.backupModels.search")}
         hideLabel

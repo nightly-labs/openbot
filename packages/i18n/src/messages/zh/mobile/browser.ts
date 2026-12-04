@@ -54,6 +54,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "页面没有响应，请重试。",
   "mobile.browser.notice.openTabFailed": "无法打开新标签页。",
   "mobile.browser.notice.closeTabFailed": "无法关闭该标签页。",
+  "mobile.browser.notice.copyLinkFailed": "无法复制链接。",
   "mobile.browser.help.title": "使用浏览器",
   "mobile.browser.help.movingAround": "浏览操作",
   "mobile.browser.help.scroll.title": "滚动",

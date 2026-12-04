@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR コードを枠の中央に合わせてください。",
   "mobile.auth.scanner.connectFallback": "OpenBot はこのスマートフォンを接続できませんでした。",
   "mobile.auth.scanner.cameraFailed": "カメラを起動できませんでした。もう一度お試しください。",
-  "mobile.auth.camera.title": "カメラへのアクセスが必要です",
   "mobile.auth.camera.pairingReason":
     "OpenBot はデスクトップアプリに表示されるワンタイム QR コードをスキャンするためにのみカメラを使用します。",
   "mobile.auth.camera.invitationReason": "OpenBot は招待の QR コードをスキャンするためにのみカメラを使用します。",
-  "mobile.auth.camera.blocked":
-    "カメラへのアクセスがブロックされています。端末の設定で OpenBot のカメラを許可してから、ここに戻ってコードをスキャンしてください。",
-  "mobile.auth.camera.allow": "カメラへのアクセスを許可",
-  "mobile.auth.camera.openSettings": "設定を開く",
   "mobile.auth.signIn.title": "エージェントを、どこでも。",
   "mobile.auth.signIn.subtitle": "コンピューターの OpenBot に接続します。",
   "mobile.auth.signIn.helpTitle": "QR コードはどこにありますか？",
@@ -73,6 +68,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "誤ったコードが多すぎます。新しいコードを送信してください。",
   "mobile.auth.email.error.verifyFailed": "OpenBot はコードを確認できませんでした。もう一度お試しください。",
   "mobile.auth.error.sessionEnded": "セッションが終了しました。もう一度サインインしてください。",
+  "mobile.auth.sessionEnded.title": "サインアウトしています",
+  "mobile.auth.sessionEnded.signIn": "サインイン",
   "mobile.auth.error.connectionInProgress": "別の接続が進行中です。完了するまでお待ちください。",
   "mobile.auth.error.invalidCode": "これは有効な OpenBot Mobile Connect コードではありません。",
   "mobile.auth.error.codeOutdated": "最新のデスクトップアプリで新しい Mobile Connect コードを生成してください。",

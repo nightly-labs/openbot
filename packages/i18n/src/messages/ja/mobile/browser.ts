@@ -55,6 +55,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "ページが応答しませんでした。もう一度お試しください。",
   "mobile.browser.notice.openTabFailed": "新規タブを開けませんでした。",
   "mobile.browser.notice.closeTabFailed": "タブを閉じられませんでした。",
+  "mobile.browser.notice.copyLinkFailed": "リンクをコピーできませんでした。",
   "mobile.browser.help.title": "ブラウザーの使い方",
   "mobile.browser.help.movingAround": "移動",
   "mobile.browser.help.scroll.title": "スクロール",

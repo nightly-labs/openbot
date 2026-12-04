@@ -3,7 +3,6 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { router } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
 import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
-import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, StyleSheet, View, type ViewInstance } from "react-native";
@@ -47,6 +46,7 @@ import {
   useHostedServerAvailability,
 } from "@/features/servers/model/hosted-server-availability";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import { SaveError } from "@/shared/components/save-error";
 import { devFeatureOverride } from "@/shared/lib/dev-feature-overrides";
 import { haptics } from "@/shared/lib/haptics";
 import { refreshMobileFeatures, useMobileFeature } from "@/shared/lib/mobile-features";
@@ -185,7 +185,8 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
   const [customColor, setCustomColor] = useState<AgentColorValue>({ hue: null, color: null });
   const [customDescription, setCustomDescription] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; cause: unknown } | null>(null);
+  const [nameMissing, setNameMissing] = useState(false);
   const [created, setCreated] = useState<{ agentId: string; withTask: boolean } | null>(null);
   const [openingChat, setOpeningChat] = useState(false);
   const creating = useRef(false);
@@ -389,11 +390,25 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       go("ready", 1);
     } catch (cause) {
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.onboarding.task.failed")));
+      setError({ message: errorMessage(cause, t("mobile.onboarding.task.failed")), cause });
     } finally {
       creating.current = false;
       setPending(false);
     }
+  };
+
+  const continueFromName = () => {
+    if (!trimmedName) {
+      void haptics.notification("warning");
+      setNameMissing(true);
+      return;
+    }
+    go(custom ? "role" : "task", 1);
+  };
+
+  const changeName = (next: string) => {
+    setName(next);
+    if (next.trim()) setNameMissing(false);
   };
 
   const openChat = () => {
@@ -425,11 +440,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
       case "look":
         return { label: t("mobile.onboarding.name.continue"), onPress: () => go("name", 1) };
       case "name":
-        return {
-          label: t("mobile.onboarding.name.continue"),
-          disabled: !trimmedName,
-          onPress: () => go(custom ? "role" : "task", 1),
-        };
+        return { label: t("mobile.onboarding.name.continue"), onPress: continueFromName };
       case "role":
         return {
           label: t("mobile.onboarding.name.continue"),
@@ -491,8 +502,9 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
         motion={motion}
         color={draftColor}
         name={name}
-        onNameChange={setName}
-        onContinue={() => go(custom ? "role" : "task", 1)}
+        error={nameMissing ? t("mobile.agent.add.nameRequired") : null}
+        onNameChange={changeName}
+        onContinue={continueFromName}
       />
     ) : step === "role" ? (
       <ConversationStep
@@ -526,11 +538,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (welcome?: WelcomeHandO
         disabled={pending}
         action={{ label: t("mobile.onboarding.task.withoutTask"), onPress: () => void create("") }}
       >
-        {error ? (
-          <Typography.Paragraph accessibilityRole="alert" type="body-sm" align="center" className="text-danger-text">
-            {error}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError error={error?.message ?? null} cause={error?.cause} align="center" />
       </ConversationStep>
     ) : step === "ready" && created ? (
       <ReadyStep

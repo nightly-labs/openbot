@@ -1,4 +1,4 @@
-import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
+import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent-providers";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   isNarrationItemId,
@@ -122,7 +122,15 @@ export type ChatMessage =
       name: string;
       url: string | null;
     }
-  | { id: string; kind: "notice"; notice: ChatNoticeKind; text: string; url?: string }
+  | {
+      id: string;
+      kind: "notice";
+      notice: ChatNoticeKind;
+      text: string;
+      url?: string;
+      problem?: true;
+      provider?: AgentProviderId;
+    }
   | {
       id: string;
       kind: "routine";
@@ -559,12 +567,21 @@ function projectSiteEvent(
   }));
 }
 
-function noticeKind(message: ConversationMessage): { notice: ChatNoticeKind; url?: string } | null {
-  if (modelSwitchReason(message)) return { notice: "model-switch" };
+type NoticeKind = { notice: ChatNoticeKind; url?: string; problem?: true; provider?: AgentProviderId };
+
+const RECOVERED_MODEL_SWITCHES: ReadonlySet<string> = new Set(["usage-limit-ended", "provider-error-ended"]);
+
+function noticeKind(message: ConversationMessage): NoticeKind | null {
+  const switchReason = modelSwitchReason(message);
+  if (switchReason)
+    return RECOVERED_MODEL_SWITCHES.has(switchReason)
+      ? { notice: "model-switch" }
+      : { notice: "model-switch", problem: true };
   if (isChannelChangeMarker(message)) return { notice: "channel-change" };
   if (isVaultChangeMarker(message)) return { notice: "vault-change" };
   if (isPlanContinuationMarker(message)) return { notice: "plan-continuation" };
-  if (signInFailureProvider(message)) return { notice: "sign-in-failure" };
+  const signInProvider = signInFailureProvider(message);
+  if (signInProvider) return { notice: "sign-in-failure", problem: true, provider: signInProvider };
   if (message.author === "system" && message.itemType === AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE)
     return { notice: "instructions-change" };
   const issue = feedbackSentIssue(message);
@@ -582,6 +599,8 @@ function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | n
     notice: kind.notice,
     text: message.text,
     ...(kind.url ? { url: kind.url } : {}),
+    ...(kind.problem ? { problem: true as const } : {}),
+    ...(kind.provider ? { provider: kind.provider } : {}),
   }));
 }
 

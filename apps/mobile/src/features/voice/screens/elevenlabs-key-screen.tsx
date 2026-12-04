@@ -4,6 +4,7 @@ import { Typography } from "heroui-native";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
@@ -28,7 +29,10 @@ export function ElevenLabsKeyScreen() {
   const { t } = useText();
   const { use } = useLocalSearchParams<{ use?: string }>();
   const [key, setKey] = useState("");
-  const [state, setState] = useState<{ phase: "idle" | "saving"; error: string | null }>({
+  const [state, setState] = useState<{
+    phase: "idle" | "saving";
+    error: { text: string; cause: unknown } | null;
+  }>({
     phase: "idle",
     error: null,
   });
@@ -58,11 +62,14 @@ export function ElevenLabsKeyScreen() {
       void haptics.notification("error");
       setState({
         phase: "idle",
-        error: !(error instanceof ElevenLabsError)
-          ? t("mobile.settings.saveFailed")
-          : error.reason
-            ? t("mobile.settings.voice.elevenLabs.refused", { reason: error.reason })
-            : t(FAILURES[error.code]),
+        error: {
+          text: !(error instanceof ElevenLabsError)
+            ? t("mobile.settings.saveFailed")
+            : error.reason
+              ? t("mobile.settings.voice.elevenLabs.refused", { reason: error.reason })
+              : t(FAILURES[error.code]),
+          cause: error,
+        },
       });
     }
   };
@@ -94,11 +101,7 @@ export function ElevenLabsKeyScreen() {
           }}
           returnKeyType="done"
         />
-        {state.error ? (
-          <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-            {state.error}
-          </Typography.Paragraph>
-        ) : null}
+        <SaveError error={state.error?.text ?? null} cause={state.error?.cause} className="px-4" />
       </View>
       <SettingsSection
         title={t("mobile.settings.voice.elevenLabs.permissionsTitle")}

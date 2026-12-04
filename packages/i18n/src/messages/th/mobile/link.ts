@@ -17,6 +17,7 @@ export const messages = {
   "mobile.link.plugin.view": "ดูปลั๊กอิน",
   "mobile.link.unavailable.title": "ลิงก์ใช้ไม่ได้",
   "mobile.link.unavailable.description": "ลิงก์นี้ไม่ถูกต้อง ใช้ไม่ได้แล้ว หรือไม่รองรับบนมือถือ",
+  "mobile.link.unavailable.home": "ไปหน้าแรก",
   "mobile.link.template.signInTitle": "ลงชื่อเข้าใช้เพื่อเพิ่มเอเจนต์นี้",
   "mobile.link.template.signInDescription": "สแกนคิวอาร์โค้ดใน OpenBot บนคอมพิวเตอร์ของคุณ จากนั้นจึงตรวจดูเอเจนต์ก่อนเพิ่มได้",
   "mobile.link.template.loading": "กำลังโหลดเอเจนต์…",

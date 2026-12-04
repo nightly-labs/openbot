@@ -1,12 +1,12 @@
 import { isWorkflowStepKind, type WorkflowNode } from "@openbot/contracts/ipc";
-import * as Clipboard from "expo-clipboard";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Play from "lucide-react-native/icons/play";
 import { useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { WorkflowFlowView } from "@/features/workflows/components/workflow-flow-view";
 import { WorkflowGitHubEventRow } from "@/features/workflows/components/workflow-github-event-row";
@@ -14,6 +14,7 @@ import { AndroidBarIcon, viewMenuActions } from "@/features/workflows/components
 import { WorkflowRunRow } from "@/features/workflows/components/workflow-run-row";
 import { WorkflowRunStepRow } from "@/features/workflows/components/workflow-run-step-row";
 import { type WorkflowStepMenu, workflowStepRows } from "@/features/workflows/components/workflow-steps-list";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useMediaCredits } from "@/features/workflows/model/use-media-credits";
 import { useWorkflowCommands } from "@/features/workflows/model/use-workflow-commands";
 import { useWorkflowStepActions } from "@/features/workflows/model/use-workflow-step-actions";
@@ -27,10 +28,13 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { toolbarMenuItems } from "@/shared/components/toolbar-menu-items";
+import { copyWithHaptic } from "@/shared/lib/clipboard";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 
@@ -95,8 +99,7 @@ export function WorkflowScreen() {
     },
   };
   const confirmDelete = () => {
-    void haptics.notification("warning");
-    Alert.alert(t("mobile.workflow.delete.title", { name: title }), t("mobile.workflow.delete.body"), [
+    showConfirmSheet(t("mobile.workflow.delete.title", { name: title }), t("mobile.workflow.delete.body"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.workflow.delete.confirm"),
@@ -106,7 +109,9 @@ export function WorkflowScreen() {
             () => router.back(),
             (error: unknown) => {
               const text = currentText();
-              Alert.alert(
+              showFailureAlert(
+                error,
+                "routine",
                 text.t("mobile.workflow.delete.failed"),
                 text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")),
               );
@@ -207,11 +212,17 @@ export function WorkflowScreen() {
         contentContainerClassName="gap-7 px-4 pt-3"
         barButtonsRight={2}
       >
-        {!workflow ? (
+        {!workflow && detail.isError ? (
+          <LoadFailedView
+            title={t("mobile.workflow.detail.loadFailed")}
+            message={failureReason({ errorMessage }, detail.error, t("mobile.workflow.detail.loadFailed"))}
+            error={detail.error}
+            retrying={detail.isFetching}
+            onRetry={() => void detail.refetch()}
+          />
+        ) : !workflow ? (
           <Typography.Paragraph className="px-1 text-text-secondary" style={typeScale.preview}>
-            {detail.isError
-              ? errorMessage(detail.error, t("mobile.workflow.detail.loadFailed"))
-              : t("mobile.workflow.list.loading")}
+            {t("mobile.workflow.list.loading")}
           </Typography.Paragraph>
         ) : (
           <>
@@ -303,8 +314,7 @@ export function WorkflowScreen() {
                     supportingText={triggerState.webhookUrl}
                     onPress={() => {
                       const url = triggerState.webhookUrl;
-                      if (!url) return;
-                      void Clipboard.setStringAsync(url).then(() => haptics.notification("success"));
+                      if (url) copyWithHaptic(url);
                     }}
                     accessibilityLabel={t("mobile.workflow.detail.copyWebhook")}
                   >
@@ -352,14 +362,18 @@ export function WorkflowScreen() {
                       onPress={() => commands.openRun(workflowId, item.run.id)}
                     />
                   ))
+              ) : runs.isError ? (
+                <SettingsRow disclosure={false}>
+                  <RetryLine
+                    message={errorMessage(runs.error, t("mobile.workflow.detail.runsFailed"))}
+                    retrying={runs.isFetching}
+                    onRetry={() => void runs.refetch()}
+                  />
+                </SettingsRow>
               ) : (
                 <SettingsRow disclosure={false}>
                   <Typography.Paragraph className="text-text-secondary">
-                    {runs.isError
-                      ? errorMessage(runs.error, t("mobile.workflow.detail.runsFailed"))
-                      : runs.data
-                        ? t("mobile.workflow.detail.noRuns")
-                        : t("mobile.workflow.list.loading")}
+                    {runs.data ? t("mobile.workflow.detail.noRuns") : t("mobile.workflow.list.loading")}
                   </Typography.Paragraph>
                 </SettingsRow>
               )}

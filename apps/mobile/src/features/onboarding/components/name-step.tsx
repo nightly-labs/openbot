@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useRef } from "react";
 import { TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
@@ -32,12 +33,14 @@ export function NameStep({
   motion,
   color,
   name,
+  error,
   onNameChange,
   onContinue,
 }: {
   motion: OnboardingMotion;
   color: string;
   name: string;
+  error: string | null;
   onNameChange: (name: string) => void;
   onContinue: () => void;
 }) {
@@ -76,9 +79,7 @@ export function NameStep({
           ref={input}
           value={name}
           onChangeText={onNameChange}
-          onSubmitEditing={() => {
-            if (trimmed) onContinue();
-          }}
+          onSubmitEditing={onContinue}
           accessibilityLabel={t("mobile.onboarding.name.label")}
           placeholder={t("mobile.onboarding.name.placeholder")}
           placeholderTextColor={String(muted)}
@@ -92,6 +93,11 @@ export function NameStep({
           className="w-full font-sans font-semibold text-[30px]"
           style={{ color: String(foreground), paddingVertical: 8 }}
         />
+        {error ? (
+          <Typography.Paragraph type="body-xs" align="center" accessibilityRole="alert" className="text-danger-text">
+            {error}
+          </Typography.Paragraph>
+        ) : null}
       </Animated.View>
       <View className="mt-5 flex-row flex-wrap justify-center gap-2">
         {NAME_IDEAS.map((key, index) => {

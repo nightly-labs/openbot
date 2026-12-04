@@ -1,16 +1,18 @@
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import type { AnchoredEndSpaceConfig } from "@legendapp/list/react-native";
 import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
+import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import type { AttachmentSummary, BrowserTakeoverRequest } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
+import CirclePause from "lucide-react-native/icons/circle-pause";
 import CircleX from "lucide-react-native/icons/circle-x";
 import CornerUpRight from "lucide-react-native/icons/corner-up-right";
 import GitFork from "lucide-react-native/icons/git-fork";
-import TriangleAlert from "lucide-react-native/icons/triangle-alert";
+import MessageCircleX from "lucide-react-native/icons/message-circle-x";
 import {
   type ComponentProps,
   createContext,
@@ -118,6 +120,7 @@ import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspa
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
 import { useColumnWidth } from "@/shared/components/adaptive-split";
+import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
@@ -136,6 +139,7 @@ import {
 import { messageTime } from "../model/message-time";
 import { isStreamingReply } from "../model/reply-reveal";
 import { uploadProgressAt } from "../model/upload-progress";
+import { ChatAgentNotice } from "./chat-agent-notice";
 import { type AttachmentTint, ChatAttachmentView } from "./chat-attachment";
 import { useChatBackdropBase } from "./chat-backdrop-layer";
 import { ChatSolidSurfaceProvider } from "./chat-bubble-fill";
@@ -1028,6 +1032,9 @@ const MessageRow = memo(function MessageRow({
       {message.author === "user" && message.status === "failed" ? (
         <TurnFailure reason={message.failureReason} link={message.failureLink} />
       ) : null}
+      {message.author === "agent" && replyStopped(message.status) ? (
+        <ReplyStoppedNotice onKeepWorking={canAnswer ? shared.keepWorking : undefined} />
+      ) : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
       {messageActions.open && shared.screenReaderEnabled ? (
         <ChatMessageActionsButton align={message.author === "user" ? "end" : "start"} onOpen={messageActions.open} />
@@ -1395,70 +1402,57 @@ function messageCopyText(message: ChatBubbleMessage): string {
   ).trim();
 }
 
+function replyStopped(status: ChatBubbleMessage["status"]): boolean {
+  return status === "failed" || status === "interrupted";
+}
+
+function offersKeepWorking(message: ChatMessage): boolean {
+  if (message.kind === "plan-stopped") return true;
+  return message.kind === "message" && message.author === "agent" && replyStopped(message.status);
+}
+
 function TurnFailure({ reason, link }: { reason: string | undefined; link: string | undefined }) {
   const { t, errorMessage } = useText();
-  const [danger] = useCSSVariable(["--openbot-danger-text"]);
   const text = errorMessage(reason, t("mobile.chat.failure.fallback"));
-  const failure = (
-    <View
-      accessible
-      accessibilityRole="alert"
-      accessibilityLabel={`${t("mobile.chat.failure.title")}. ${text}`}
-      className="flex-row items-start gap-1.5 self-end px-1"
-    >
-      <CircleX size={14} color={String(danger)} style={{ marginTop: 2 }} />
-      <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-danger-text">
-        {text}
-      </Typography.Paragraph>
-    </View>
-  );
-  if (!link) return failure;
   return (
-    <View className="items-end gap-2 self-end">
-      {failure}
-      <Button size="sm" variant="tertiary" className="rounded-full" onPress={() => openMessageLink(link)}>
-        <Button.Label className="font-sans font-semibold">{t("mobile.chat.failure.verifyAccount")}</Button.Label>
-      </Button>
-    </View>
+    <ChatAgentNotice
+      icon={CircleX}
+      tone="danger"
+      text={text}
+      accessibilityLabel={`${t("mobile.chat.failure.title")}. ${text}`}
+      alert
+      action={link ? { label: t("mobile.chat.failure.verifyAccount"), onPress: () => openMessageLink(link) } : null}
+    />
   );
 }
 
 function PlanStoppedNotice({ text, onKeepWorking }: { text: string; onKeepWorking: (() => void) | undefined }) {
   const { t, sourceText } = useText();
   return (
-    <View className="gap-2 self-start px-1">
-      <Typography.Paragraph type="body-xs" numberOfLines={6} className="text-text-secondary">
-        {sourceText(text)}
-      </Typography.Paragraph>
-      {onKeepWorking ? (
-        <Button
-          size="sm"
-          variant="tertiary"
-          className="self-start rounded-full"
-          onPress={() => {
-            void haptics.selection();
-            onKeepWorking();
-          }}
-        >
-          <Button.Label className="font-sans font-semibold">{t("mobile.chat.keepWorking")}</Button.Label>
-        </Button>
-      ) : null}
-    </View>
+    <ChatAgentNotice
+      icon={CirclePause}
+      tone="muted"
+      text={sourceText(text)}
+      action={onKeepWorking ? { label: t("mobile.chat.keepWorking"), onPress: onKeepWorking } : null}
+    />
+  );
+}
+
+function ReplyStoppedNotice({ onKeepWorking }: { onKeepWorking: (() => void) | undefined }) {
+  const { t } = useText();
+  return (
+    <ChatAgentNotice
+      icon={CirclePause}
+      tone="muted"
+      text={t("mobile.chat.replyStopped")}
+      action={onKeepWorking ? { label: t("mobile.chat.keepWorking"), onPress: onKeepWorking } : null}
+    />
   );
 }
 
 function NoAnswerNotice({ text }: { text: string }) {
   const { sourceText } = useText();
-  const [warning] = useCSSVariable(["--openbot-warning-text"]);
-  const notice = sourceText(text);
-  return (
-    <View accessible accessibilityLabel={notice} className="flex-row items-start gap-1.5 self-start px-1">
-      <TriangleAlert size={14} color={String(warning)} style={{ marginTop: 2 }} />
-      <Typography.Paragraph type="body-xs" numberOfLines={6} className="shrink text-warning-text">
-        {notice}
-      </Typography.Paragraph>
-    </View>
-  );
+  return <ChatAgentNotice icon={MessageCircleX} tone="muted" text={sourceText(text)} />;
 }
 
 const SCREEN_MOTION = new Set(["atLatest", "atBottom", "userScrolled"]);
@@ -2000,16 +1994,22 @@ export const ChatMessageList = memo(function ChatMessageList({
   const canManageInstructions = useMobileWorkspaceSelector((current) =>
     current.canManageAgentInstructions(target.serverId),
   );
+  const canManageProviders = useMobileWorkspaceSelector((current) => current.canManageProviders(target.serverId));
   const eventActions = useMemo<ChatEventActions>(() => {
-    if (target.kind !== "agent") return { openSkills: null, openInstructions: null };
+    const openProvider = canManageProviders
+      ? (provider: AgentProviderId) =>
+          router.push({ pathname: "/server-settings/provider", params: { serverId: target.serverId, provider } })
+      : null;
+    if (target.kind !== "agent") return { openSkills: null, openInstructions: null, openProvider };
     const params = { agentId: target.id, serverId: target.serverId };
     return {
       openSkills: () => router.push({ pathname: "/agent-info/[agentId]/skills", params }),
       openInstructions: canManageInstructions
         ? () => router.push({ pathname: "/agent-info/[agentId]/instructions", params })
         : null,
+      openProvider,
     };
-  }, [target.kind, target.id, target.serverId, canManageInstructions]);
+  }, [target.kind, target.id, target.serverId, canManageInstructions, canManageProviders]);
   const routineRowType = useCallback(
     (message: VisibleMessage) => rowType(message, routineGroupsState),
     [routineGroupsState],
@@ -2024,7 +2024,13 @@ export const ChatMessageList = memo(function ChatMessageList({
     (message) => message.kind !== "skill" && message.kind !== "site" && message.kind !== "notice",
   );
   const keepWorkingRowId =
-    onKeepWorking && canSend && !activeTurnId && !sending && !awaitingTurn && lastMessage?.kind === "plan-stopped"
+    onKeepWorking &&
+    canSend &&
+    !activeTurnId &&
+    !sending &&
+    !awaitingTurn &&
+    lastMessage &&
+    offersKeepWorking(lastMessage)
       ? lastMessage.id
       : null;
   const rowContext = useMemo<RowContextValue>(
@@ -2292,9 +2298,13 @@ export const ChatMessageList = memo(function ChatMessageList({
               <Spinner size="sm" color={themeMuted} />
             </View>
           ) : olderError ? (
-            <Button size="sm" variant="tertiary" isDisabled={!canLoadOlder} onPress={onLoadOlder}>
-              <Button.Label>{t("mobile.chat.history.retryOlder")}</Button.Label>
-            </Button>
+            <View className="self-stretch px-4">
+              <RetryLine
+                message={t("mobile.chat.history.olderLoadFailed")}
+                onRetry={onLoadOlder}
+                retrying={!canLoadOlder}
+              />
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -2308,14 +2318,7 @@ export const ChatMessageList = memo(function ChatMessageList({
           accessibilityState={{ busy: true }}
         />
       ) : historyState === "error" ? (
-        <View className="flex-1 items-center justify-center gap-2">
-          <Typography.Paragraph align="center" className="text-text-secondary">
-            {t("mobile.chat.history.loadFailed")}
-          </Typography.Paragraph>
-          <Button variant="tertiary" onPress={onRetryHistory}>
-            <Button.Label>{t("common.tryAgain")}</Button.Label>
-          </Button>
-        </View>
+        <LoadFailedView title={t("mobile.chat.history.loadFailed")} onRetry={onRetryHistory} />
       ) : null}
     </>
   );

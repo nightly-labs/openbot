@@ -6,6 +6,7 @@ import type { PropsWithChildren } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
+import { InlineAction } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 import { type OutboxMessage, outboxRetrySafe } from "../model/outbox";
 
@@ -65,33 +66,36 @@ export function ChatOutboxStatus({ status }: { status: OutboxRowStatus }) {
   const [danger] = useCSSVariable(["--openbot-danger-text"]);
   if (!status.showStatus) return null;
   const { message, online, heldByFailed } = status;
-  const failed = message.state === "failed";
-  const text = !failed
-    ? !online
-      ? t("mobile.chat.outbox.sendsWhenOnline")
-      : heldByFailed
-        ? t("mobile.chat.outbox.waitingForFailed")
-        : t("mobile.chat.outbox.waiting")
-    : outboxRetrySafe(message, Date.now())
-      ? t("mobile.chat.outbox.failedHold")
-      : t("mobile.chat.outbox.unconfirmed");
+  if (message.state === "failed") {
+    const retryable = outboxRetrySafe(message, Date.now());
+    const text = retryable ? t("mobile.chat.outbox.failed") : t("mobile.chat.outbox.unconfirmed");
+    return (
+      <View className="max-w-[88%] flex-row flex-wrap items-center justify-end gap-x-3 self-end px-1">
+        <View
+          accessible
+          accessibilityRole="alert"
+          accessibilityLabel={text}
+          className="shrink flex-row items-start gap-1"
+        >
+          <CircleX size={12} color={String(danger)} style={{ marginTop: 2 }} />
+          <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-danger-text">
+            {text}
+          </Typography.Paragraph>
+        </View>
+        {retryable ? <InlineAction label={t("common.retry")} onPress={status.retry} /> : null}
+        <InlineAction label={t("common.edit")} onPress={status.edit} />
+      </View>
+    );
+  }
+  const text = !online
+    ? t("mobile.chat.outbox.sendsWhenOnline")
+    : heldByFailed
+      ? t("mobile.chat.outbox.waitingForFailed")
+      : t("mobile.chat.outbox.waiting");
   return (
-    <View
-      accessible
-      accessibilityRole={failed ? "alert" : "text"}
-      accessibilityLabel={text}
-      className="flex-row items-start gap-1 self-end px-1"
-    >
-      {failed ? (
-        <CircleX size={12} color={String(danger)} style={{ marginTop: 2 }} />
-      ) : (
-        <Clock size={12} color={String(muted)} style={{ marginTop: 2 }} />
-      )}
-      <Typography.Paragraph
-        type="body-xs"
-        numberOfLines={3}
-        className={failed ? "shrink text-danger-text" : "shrink text-muted"}
-      >
+    <View accessible accessibilityLabel={text} className="flex-row items-start gap-1 self-end px-1">
+      <Clock size={12} color={String(muted)} style={{ marginTop: 2 }} />
+      <Typography.Paragraph type="body-xs" numberOfLines={3} className="shrink text-muted">
         {text}
       </Typography.Paragraph>
     </View>

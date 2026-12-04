@@ -1,6 +1,7 @@
 import { isExtensionSignInSnoozedForever } from "@openbot/contracts/extension-sign-in";
 import { Button, Spinner, Typography } from "heroui-native";
 import { useState } from "react";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { turnOnExtensionSignIn } from "@/features/auth/api/extension-sign-in";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import {
@@ -18,20 +19,19 @@ export function ExtensionSignInSnoozeSection() {
   const { t, format, errorMessage } = useText();
   const snoozedUntil = useExtensionSignInRequests().data?.snoozedUntil ?? null;
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   if (snoozedUntil === null || !session) return null;
 
   async function turnOn(current: NonNullable<typeof session>): Promise<void> {
     setSaving(true);
-    setError(null);
     try {
       await turnOnExtensionSignIn(current);
       saveExtensionSignInSnooze(null);
       void haptics.notification("success");
     } catch (cause) {
       handleSessionError(cause, current);
-      setError(errorMessage(cause, t("mobile.settings.profile.extensionSignIn.failed")));
-      void haptics.notification("error");
+      const title = t("mobile.settings.profile.extensionSignIn.failed");
+      const detail = errorMessage(cause, title);
+      showFailureAlert(cause, "auth", title, detail === title ? undefined : detail);
     } finally {
       setSaving(false);
       void refreshExtensionSignInRequests();
@@ -39,7 +39,7 @@ export function ExtensionSignInSnoozeSection() {
   }
 
   return (
-    <SettingsSection title={t("mobile.settings.profile.extensionSignIn.title")} footer={error ?? undefined}>
+    <SettingsSection title={t("mobile.settings.profile.extensionSignIn.title")}>
       <SettingsRow
         trailing={
           <Button size="sm" variant="secondary" isDisabled={saving} onPress={() => void turnOn(session)}>

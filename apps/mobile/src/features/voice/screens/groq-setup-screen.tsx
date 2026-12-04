@@ -3,12 +3,14 @@ import { usePreventRemove } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
-import { Alert, Linking, View } from "react-native";
+import { Linking, View } from "react-native";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { checkGroqKey, GroqError } from "../model/groq";
 import { removeGroqKey, saveGroqKey, useVoiceSettings } from "../model/voice-settings";
@@ -26,7 +28,10 @@ export function GroqSetupScreen() {
   const { t } = useText();
   const hasKey = useVoiceSettings((state) => state.hasGroqKey);
   const [key, setKey] = useState("");
-  const [state, setState] = useState<{ phase: "idle" | "saving"; error: string | null }>({
+  const [state, setState] = useState<{
+    phase: "idle" | "saving";
+    error: { text: string; cause: unknown } | null;
+  }>({
     phase: "idle",
     error: null,
   });
@@ -46,20 +51,23 @@ export function GroqSetupScreen() {
       void haptics.notification("error");
       setState({
         phase: "idle",
-        error: t(error instanceof GroqError ? FAILURES[error.code] : "mobile.settings.saveFailed"),
+        error: {
+          text: t(error instanceof GroqError ? FAILURES[error.code] : "mobile.settings.saveFailed"),
+          cause: error,
+        },
       });
     }
   };
 
   const remove = () =>
-    Alert.alert(t("mobile.settings.voice.groq.removeTitle"), t("mobile.settings.voice.groq.removeBody"), [
+    showConfirmSheet(t("mobile.settings.voice.groq.removeTitle"), t("mobile.settings.voice.groq.removeBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.settings.voice.groq.removeKey"),
         style: "destructive",
         onPress: () => {
-          void removeGroqKey().catch(() =>
-            setState({ phase: "idle", error: currentText().t("mobile.settings.voice.removeFailed") }),
+          void removeGroqKey().catch((cause: unknown) =>
+            setState({ phase: "idle", error: { text: currentText().t("mobile.settings.voice.removeFailed"), cause } }),
           );
         },
       },
@@ -118,11 +126,7 @@ export function GroqSetupScreen() {
           </SettingsSection>
         </>
       )}
-      {state.error ? (
-        <Typography.Paragraph accessibilityRole="alert" type="body-xs" className="px-4 text-danger-text">
-          {state.error}
-        </Typography.Paragraph>
-      ) : null}
+      <SaveError error={state.error?.text ?? null} cause={state.error?.cause} className="px-4" />
     </SettingsContent>
   );
 }

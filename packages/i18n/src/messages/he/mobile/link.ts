@@ -18,6 +18,7 @@ export const messages = {
   "mobile.link.plugin.view": "הצגת התוסף",
   "mobile.link.unavailable.title": "הקישור אינו זמין",
   "mobile.link.unavailable.description": "הקישור הזה אינו תקין, אינו זמין עוד או אינו נתמך בנייד.",
+  "mobile.link.unavailable.home": "מעבר לדף הבית",
   "mobile.link.template.signInTitle": "התחברות להוספת הסוכן הזה",
   "mobile.link.template.signInDescription":
     "יש לסרוק את קוד ה-QR ב-OpenBot במחשב. לאחר מכן אפשר לעיין בסוכן לפני שמוסיפים אותו.",

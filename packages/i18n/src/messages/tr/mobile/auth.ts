@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "QR kodunu çerçevenin içinde ortalanmış tutun.",
   "mobile.auth.scanner.connectFallback": "OpenBot bu telefonu bağlayamadı.",
   "mobile.auth.scanner.cameraFailed": "Kamera başlatılamadı. Tekrar deneyin.",
-  "mobile.auth.camera.title": "Kamera erişimi gerekli",
   "mobile.auth.camera.pairingReason":
     "OpenBot kamerayı yalnızca masaüstü uygulamasında gösterilen tek kullanımlık QR kodunu taramak için kullanır.",
   "mobile.auth.camera.invitationReason": "OpenBot kamerayı yalnızca davet QR kodunu taramak için kullanır.",
-  "mobile.auth.camera.blocked":
-    "Kamera erişimi engellendi. Cihaz ayarlarından OpenBot için kamerayı etkinleştirin, ardından kodu taramak için buraya dönün.",
-  "mobile.auth.camera.allow": "Kamera erişimine izin ver",
-  "mobile.auth.camera.openSettings": "Ayarları aç",
   "mobile.auth.signIn.title": "Ajanlarınız, her yerde.",
   "mobile.auth.signIn.subtitle": "Bilgisayarınızdaki OpenBot'a bağlanın.",
   "mobile.auth.signIn.helpTitle": "QR kodu nerede?",
@@ -73,6 +68,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Çok fazla yanlış kod. Yeni bir kod gönderin.",
   "mobile.auth.email.error.verifyFailed": "OpenBot kodu doğrulayamadı. Tekrar deneyin.",
   "mobile.auth.error.sessionEnded": "Oturumunuz sona erdi. Tekrar oturum açın.",
+  "mobile.auth.sessionEnded.title": "Oturumunuz kapalı",
+  "mobile.auth.sessionEnded.signIn": "Oturum aç",
   "mobile.auth.error.connectionInProgress": "Başka bir bağlantı işlemi sürüyor. Bitmesini bekleyin.",
   "mobile.auth.error.invalidCode": "Bu geçerli bir OpenBot Mobile Connect kodu değil.",
   "mobile.auth.error.codeOutdated": "Güncellenmiş bir masaüstü uygulamasında yeni bir Mobile Connect kodu oluşturun.",

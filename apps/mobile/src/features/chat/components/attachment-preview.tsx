@@ -20,7 +20,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
-import { haptics } from "@/shared/lib/haptics";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 import { untilActive } from "@/shared/lib/until-foreground";
 import { noteChatMediaWritten } from "../model/chat-media-folder";
@@ -519,8 +519,7 @@ export function useAttachmentFile(
     try {
       const MediaLibrary = await import("expo-media-library").catch(() => null);
       if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-      if (!(await MediaLibrary.requestPermissionsAsync(true, ["photo"])).granted)
-        throw new Error(t("mobile.chat.attachment.photosPermission"));
+      if (!(await MediaLibrary.requestPermissionsAsync(true, ["photo"])).granted) throw new PhotosAccessDenied();
       const data = await loadTapped();
       const extension = imageExtension(attachment, data.mimeType);
       file = new File(Paths.cache, `${Date.now()}-download.${extension}`);
@@ -589,8 +588,7 @@ export function useAttachmentFiles(serverId: string, attachments: readonly Attac
     try {
       const MediaLibrary = await import("expo-media-library").catch(() => null);
       if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-      if (!(await MediaLibrary.requestPermissionsAsync(true, ["photo"])).granted)
-        throw new Error(t("mobile.chat.imageGallery.photosPermission"));
+      if (!(await MediaLibrary.requestPermissionsAsync(true, ["photo"])).granted) throw new PhotosAccessDenied();
       folder.create({ intermediates: true, idempotent: true });
       for (const [index, attachment] of only.filter(savesToPhotos).entries()) {
         const data = await load(attachment);
@@ -716,8 +714,13 @@ export function useAttachmentFiles(serverId: string, attachments: readonly Attac
   };
 }
 
+export class PhotosAccessDenied extends Error {}
+
 export function showFileFailure(error: unknown, title: string, text: Pick<MobileText, "t" | "sourceText">) {
-  void haptics.notification("error");
+  if (error instanceof PhotosAccessDenied) {
+    showPermissionSheet("photos");
+    return;
+  }
   showFailureAlert(
     error,
     "turn",

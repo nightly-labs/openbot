@@ -4,10 +4,9 @@ import { useIsFocused } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
 import { Alert, Button, Card, Spinner, Surface, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import Camera from "lucide-react-native/icons/camera";
 import ScanLine from "lucide-react-native/icons/scan-line";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { AppState, Linking, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import Animated, {
   FadeIn,
@@ -18,11 +17,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCSSVariable } from "uniwind";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { PermissionNeededView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { ScanAgainButton } from "./scan-again-button";
 import { SIGN_IN_EASE_OUT } from "./sign-in-motion";
@@ -165,7 +165,6 @@ export function QrScanner({
   pairing = true,
   embedded: inSheet = false,
   immersive = false,
-  contentInsetTop,
   scanEnabled = true,
   onModeChange,
   onStatusChange,
@@ -175,7 +174,6 @@ export function QrScanner({
   pairing?: boolean;
   embedded?: boolean;
   immersive?: boolean;
-  contentInsetTop?: number;
   scanEnabled?: boolean;
   onModeChange?: (mode: ScannerMode) => void;
   onStatusChange?: (status: ScanStatus) => void;
@@ -204,7 +202,6 @@ export function QrScanner({
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [scanState, setScanState] = useState<ScanState>({ status: "idle" });
   const foregroundColor = useThemeColor("foreground");
-  const actionForeground = String(useCSSVariable("--openbot-action-foreground"));
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const connecting = useSharedValue(0);
@@ -260,6 +257,38 @@ export function QrScanner({
     return () => subscription.remove();
   }, [getPermission, permission?.granted]);
 
+  const permissionHandled = useRef(false);
+  const cameraReason = pairing ? t("mobile.auth.camera.pairingReason") : t("mobile.auth.camera.invitationReason");
+  const askCamera = useCallback(() => {
+    if (!permission || permission.granted) return;
+    const reason = cameraReason;
+    if (!permission.canAskAgain) {
+      showPermissionSheet("camera", reason);
+      return;
+    }
+    const scope = mobileAnalytics.scope();
+    void requestPermission()
+      .then(
+        (response) => response.granted,
+        () => false,
+      )
+      .then((granted) => {
+        if (pairing)
+          scope.track("mobile_pairing_action", {
+            action: "camera_permission",
+            entry_point: "qr",
+            result: granted ? "succeeded" : "failed",
+            ...(granted ? {} : { failure_code: "permission_denied" }),
+          });
+        if (!granted) showPermissionSheet("camera", reason);
+      });
+  }, [cameraReason, pairing, permission, requestPermission]);
+  useEffect(() => {
+    if (!permission || permission.granted || permissionHandled.current) return;
+    permissionHandled.current = true;
+    askCamera();
+  }, [askCamera, permission]);
+
   async function connect(data: string): Promise<void> {
     if (!scanEnabled || scanLocked.current) return;
     scanLocked.current = true;
@@ -299,76 +328,17 @@ export function QrScanner({
   }
 
   if (!permission.granted) {
-    const canRequestPermission = permission.canAskAgain;
-
     return (
       <>
         {!embedded ? <Stack.Screen options={{ headerTintColor: foregroundColor }} /> : null}
-        <ScrollView
-          className="flex-1 bg-background"
-          contentContainerClassName={
-            embedded ? "min-h-full grow px-4 pb-4 pt-20" : "min-h-full grow px-5 pb-safe-offset-8 pt-8"
-          }
-          contentContainerStyle={{
-            ...(contentInsetTop === undefined ? null : { paddingTop: contentInsetTop }),
-            paddingLeft: sideLeft + (embedded ? 16 : 20),
-            paddingRight: sideRight + (embedded ? 16 : 20),
-          }}
-          contentInsetAdjustmentBehavior={embedded ? "never" : "automatic"}
-        >
-          <View className="mx-auto w-full max-w-md flex-1 justify-center">
-            <Card variant="secondary" className="gap-6 rounded-3xl p-5">
-              <Card.Header>
-                <Surface variant="tertiary" className="size-14 items-center justify-center rounded-2xl p-0">
-                  <Camera size={27} color={foregroundColor} />
-                </Surface>
-              </Card.Header>
-
-              <Card.Body className="gap-2">
-                <Card.Title accessibilityRole="header" className="font-sans text-title font-semibold">
-                  {t("mobile.auth.camera.title")}
-                </Card.Title>
-                <Card.Description className="font-sans text-body leading-6 text-text-secondary">
-                  {canRequestPermission
-                    ? pairing
-                      ? t("mobile.auth.camera.pairingReason")
-                      : t("mobile.auth.camera.invitationReason")
-                    : t("mobile.auth.camera.blocked")}
-                </Card.Description>
-              </Card.Body>
-
-              <Card.Footer>
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onPress={
-                    canRequestPermission
-                      ? async () => {
-                          const scope = mobileAnalytics.scope();
-                          const granted = await requestPermission().then(
-                            (response) => response.granted,
-                            () => false,
-                          );
-                          if (pairing)
-                            scope.track("mobile_pairing_action", {
-                              action: "camera_permission",
-                              entry_point: "qr",
-                              result: granted ? "succeeded" : "failed",
-                              ...(granted ? {} : { failure_code: "permission_denied" }),
-                            });
-                        }
-                      : () => void Linking.openSettings()
-                  }
-                >
-                  <Camera size={19} color={actionForeground} />
-                  <Button.Label className="font-sans font-semibold">
-                    {canRequestPermission ? t("mobile.auth.camera.allow") : t("mobile.auth.camera.openSettings")}
-                  </Button.Label>
-                </Button>
-              </Card.Footer>
-            </Card>
-          </View>
-        </ScrollView>
+        <View className="flex-1 bg-background" style={{ paddingLeft: sideLeft, paddingRight: sideRight }}>
+          <PermissionNeededView
+            permission="camera"
+            message={cameraReason}
+            canAskAgain={permission.canAskAgain}
+            onAsk={askCamera}
+          />
+        </View>
         {renderOverlay?.(false)}
       </>
     );

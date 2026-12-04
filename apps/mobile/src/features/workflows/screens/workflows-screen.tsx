@@ -2,15 +2,17 @@ import type { WorkflowSummary } from "@openbot/contracts/ipc";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import Plus from "lucide-react-native/icons/plus";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { SettingsSection } from "@/features/settings/components/settings-content";
 import { WorkflowRow } from "@/features/workflows/components/workflow-row";
+import { failureReason } from "@/features/workflows/model/failure-reason";
 import { useWorkflowCommands } from "@/features/workflows/model/use-workflow-commands";
 import { useWorkflowList } from "@/features/workflows/model/use-workflows";
 import { isActiveRun } from "@/features/workflows/model/workflow-steps";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { LoadFailedView, RetryLine, UnavailableView } from "@/shared/components/states/state-views";
 import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -31,15 +33,22 @@ export function WorkflowsScreen() {
   const rest = workflows.filter((workflow) => !isActiveRun(workflow.lastRun?.status));
   const canCreate = online && supported;
 
-  const note = !supported
-    ? t(online ? "mobile.workflow.unsupported" : "mobile.workflow.offline")
-    : list.isError
-      ? errorMessage(list.error, t("mobile.workflow.list.loadFailed"))
-      : !list.data
-        ? t(online ? "mobile.workflow.list.loading" : "mobile.workflow.offline")
-        : workflows.length === 0
-          ? t("mobile.workflow.list.empty")
-          : null;
+  const unavailable = !supported
+    ? online
+      ? "update"
+      : "offline"
+    : !list.isError && !list.data && !online
+      ? "offline"
+      : null;
+  const note = unavailable
+    ? null
+    : !list.data
+      ? list.isError
+        ? null
+        : t("mobile.workflow.list.loading")
+      : workflows.length === 0
+        ? t("mobile.workflow.list.empty")
+        : null;
 
   const row = (workflow: WorkflowSummary) => (
     <WorkflowRow
@@ -81,19 +90,31 @@ export function WorkflowsScreen() {
         caption={serverName}
         contentContainerClassName="gap-7 px-4 pt-3"
       >
-        {note ? (
-          <View className="gap-2 px-1">
-            <Typography.Paragraph className="text-text-secondary" style={typeScale.preview}>
-              {note}
-            </Typography.Paragraph>
-            {list.isError ? (
-              <Pressable accessibilityRole="button" className="self-start py-1" onPress={() => void list.refetch()}>
-                <Typography.Paragraph className="font-medium text-accent-text" style={typeScale.preview}>
-                  {t("common.retry")}
-                </Typography.Paragraph>
-              </Pressable>
-            ) : null}
+        {unavailable ? (
+          <UnavailableView
+            cause={unavailable}
+            message={t(unavailable === "update" ? "mobile.workflow.unsupported" : "mobile.workflow.offline")}
+          />
+        ) : list.isError && list.data ? (
+          <View className="px-1">
+            <RetryLine
+              message={errorMessage(list.error, t("mobile.workflow.list.loadFailed"))}
+              retrying={list.isFetching}
+              onRetry={() => void list.refetch()}
+            />
           </View>
+        ) : list.isError ? (
+          <LoadFailedView
+            title={t("mobile.workflow.list.loadFailed")}
+            message={failureReason({ errorMessage }, list.error, t("mobile.workflow.list.loadFailed"))}
+            error={list.error}
+            retrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        ) : note ? (
+          <Typography.Paragraph className="px-1 text-text-secondary" style={typeScale.preview}>
+            {note}
+          </Typography.Paragraph>
         ) : null}
         {active.length > 0 ? (
           <SettingsSection title={t("mobile.workflow.list.active")}>{active.map(row)}</SettingsSection>

@@ -501,7 +501,6 @@ export function openMessageLink(url: string): void {
 
 export function openLinkUrl(url: string): void {
   void Linking.openURL(url).catch((error: unknown) => {
-    void haptics.notification("error");
     const { t } = currentText();
     showFailureAlert(
       error,

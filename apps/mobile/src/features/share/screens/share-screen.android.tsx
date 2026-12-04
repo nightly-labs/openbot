@@ -21,6 +21,7 @@ import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { backOrConnected } from "@/shared/lib/back-or-connected";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -171,9 +172,7 @@ export function ShareScreen() {
           {t("mobile.share.reading")}
         </Typography.Paragraph>
       ) : share === null ? (
-        <Typography.Paragraph align="center" className="pt-6">
-          {t("mobile.share.readFailed")}
-        </Typography.Paragraph>
+        <LoadFailedView title={t("mobile.share.readFailedTitle")} message={t("mobile.share.readFailed")} />
       ) : (
         <>
           <ShareContentSection share={share} />

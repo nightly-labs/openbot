@@ -9,6 +9,8 @@ import {
   View,
 } from "react-native";
 import { useCSSVariable } from "uniwind";
+import type { SaveFailure } from "@/features/settings/model/save-failure";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { useFontScale } from "@/shared/lib/font-scale";
 import { haptics } from "@/shared/lib/haptics";
@@ -42,11 +44,13 @@ export function SettingsContent({
 export function SettingsSection({
   title,
   footer,
+  failure,
   rowsDrawSeparators = false,
   children,
 }: PropsWithChildren<{
   title?: string;
   footer?: ReactNode;
+  failure?: SaveFailure | null;
   rowsDrawSeparators?: boolean;
 }>) {
   const [rowsHeight, setRowsHeight] = useState(0);
@@ -80,6 +84,7 @@ export function SettingsSection({
           )
         )}
       </ListGroup>
+      {failure ? <SaveError error={failure.message} cause={failure.cause} className="px-4" /> : null}
       {footer ? (
         <Typography.Paragraph type="body-xs" className="px-4 text-grouped-secondary">
           {footer}

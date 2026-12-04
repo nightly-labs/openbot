@@ -60,6 +60,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "Strona nie odpowiedziała. Spróbuj ponownie.",
   "mobile.browser.notice.openTabFailed": "Nie udało się otworzyć nowej karty.",
   "mobile.browser.notice.closeTabFailed": "Nie udało się zamknąć karty.",
+  "mobile.browser.notice.copyLinkFailed": "Nie udało się skopiować linku.",
   "mobile.browser.help.title": "Korzystanie z przeglądarki",
   "mobile.browser.help.movingAround": "Poruszanie się",
   "mobile.browser.help.scroll.title": "Przewijanie",

@@ -22,6 +22,7 @@ import { saveLargeFilePreference, useLargeFilePreference } from "@/features/sett
 import { useMotionPreferences } from "@/features/settings/model/motion";
 import { saveMotionPreference } from "@/features/settings/model/motion-storage";
 import { savePhotoQualityPreference, usePhotoQualityPreference } from "@/features/settings/model/photo-quality";
+import type { SaveFailure } from "@/features/settings/model/save-failure";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
@@ -29,12 +30,11 @@ import { END_X } from "@/shared/lib/text-direction";
 
 type ConversationSetting = "compactComposer" | "swipe" | "pull" | "largeFiles" | "photoQuality" | "camera";
 
-function withoutSetting(
-  settings: ReadonlySet<ConversationSetting>,
-  setting: ConversationSetting,
-): ReadonlySet<ConversationSetting> {
-  if (!settings.has(setting)) return settings;
-  const next = new Set(settings);
+type ConversationFailures = ReadonlyMap<ConversationSetting, unknown>;
+
+function withoutSetting(failures: ConversationFailures, setting: ConversationSetting): ConversationFailures {
+  if (!failures.has(setting)) return failures;
+  const next = new Map(failures);
   next.delete(setting);
   return next;
 }
@@ -44,16 +44,16 @@ export function ConversationsSettingsScreen() {
   const { t } = text;
   const { theme } = useUniwind();
   const dark = theme === "dark";
-  const [failed, setFailed] = useState<ReadonlySet<ConversationSetting>>(() => new Set());
+  const [failed, setFailed] = useState<ConversationFailures>(() => new Map());
   function save(setting: ConversationSetting, write: Promise<void>) {
     setFailed((current) => withoutSetting(current, setting));
-    void write.catch(() => {
-      setFailed((current) => new Set(current).add(setting));
+    void write.catch((cause: unknown) => {
+      setFailed((current) => new Map(current).set(setting, cause));
       void haptics.notification("error");
     });
   }
-  function footer(setting: ConversationSetting, fallback: string): string {
-    return failed.has(setting) ? t("mobile.settings.saveFailed") : fallback;
+  function failure(setting: ConversationSetting): SaveFailure | null {
+    return failed.has(setting) ? { message: t("mobile.settings.saveFailed"), cause: failed.get(setting) } : null;
   }
 
   const motion = useMotionPreferences();
@@ -75,12 +75,12 @@ export function ConversationsSettingsScreen() {
       </SettingsSection>
       <SettingsSection
         title={t("mobile.settings.conversations.messageField")}
-        footer={footer(
-          "compactComposer",
+        failure={failure("compactComposer")}
+        footer={
           reduced
             ? t("mobile.settings.conversations.compactComposerReduced")
-            : t("mobile.settings.conversations.compactFooter"),
-        )}
+            : t("mobile.settings.conversations.compactFooter")
+        }
       >
         <SettingsPictureChoice<boolean>
           label={t("mobile.settings.conversations.messageField")}
@@ -101,7 +101,11 @@ export function ConversationsSettingsScreen() {
           onChange={(compact) => save("compactComposer", saveMotionPreference("composerResize", compact))}
         />
       </SettingsSection>
-      <SettingsSection title={chatSwipeLabel} footer={footer("swipe", t("mobile.settings.conversations.swipeFooter"))}>
+      <SettingsSection
+        title={chatSwipeLabel}
+        failure={failure("swipe")}
+        footer={t("mobile.settings.conversations.swipeFooter")}
+      >
         <SettingsPictureChoice<ChatSwipeAction>
           label={chatSwipeLabel}
           value={chatSwipe.action}
@@ -131,7 +135,7 @@ export function ConversationsSettingsScreen() {
           onChange={(next) => save("swipe", saveChatSwipePreference(next))}
         />
       </SettingsSection>
-      <SettingsSection footer={footer("pull", t("mobile.settings.conversations.pullInfoFooter"))}>
+      <SettingsSection failure={failure("pull")} footer={t("mobile.settings.conversations.pullInfoFooter")}>
         <SettingsRow>
           <SettingsSwitch
             value={chatPull.enabled}
@@ -144,13 +148,11 @@ export function ConversationsSettingsScreen() {
       </SettingsSection>
       <SettingsSection
         title={t("mobile.settings.conversations.media")}
-        footer={footer(
-          "largeFiles",
-          t("mobile.settings.conversations.largeFilesFooter", {
-            small: fileLimitText(text, MOBILE_ATTACHMENT_BYTES),
-            large: fileLimitText(text, MOBILE_LARGE_FILE_BYTES),
-          }),
-        )}
+        failure={failure("largeFiles")}
+        footer={t("mobile.settings.conversations.largeFilesFooter", {
+          small: fileLimitText(text, MOBILE_ATTACHMENT_BYTES),
+          large: fileLimitText(text, MOBILE_LARGE_FILE_BYTES),
+        })}
       >
         <SettingsRow>
           <SettingsSwitch
@@ -162,7 +164,10 @@ export function ConversationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection footer={footer("photoQuality", t("mobile.settings.conversations.fullQualityPhotosFooter"))}>
+      <SettingsSection
+        failure={failure("photoQuality")}
+        footer={t("mobile.settings.conversations.fullQualityPhotosFooter")}
+      >
         <SettingsRow>
           <SettingsSwitch
             value={photoQuality.fullQuality}
@@ -173,7 +178,7 @@ export function ConversationsSettingsScreen() {
           />
         </SettingsRow>
       </SettingsSection>
-      <SettingsSection footer={footer("camera", t("mobile.settings.conversations.fullScreenCameraFooter"))}>
+      <SettingsSection failure={failure("camera")} footer={t("mobile.settings.conversations.fullScreenCameraFooter")}>
         <SettingsRow>
           <SettingsSwitch
             value={camera.fullScreen}

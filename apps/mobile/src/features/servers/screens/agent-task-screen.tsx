@@ -89,6 +89,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { addStartedTask, loadNewestTaskConversation } from "@/features/workspace/model/task-cache";
 import { hostAwaitsQuestion } from "@/features/workspace/model/thread-waits";
 import type { MenuAction } from "@/shared/components/menu-view";
+import { InlineAction, LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -131,7 +132,29 @@ export function AgentTaskScreen() {
   return <TaskNote note={t("mobile.server.threads.notFound")} />;
 }
 
-function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
+function TaskLoadFailed({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
+  const { t } = useText();
+  const leaveTask = useLeaveChat();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      className="flex-1 items-center justify-center bg-background"
+      style={{ paddingLeft: insets.left, paddingRight: insets.right }}
+    >
+      <LoadFailedView
+        title={t("mobile.server.threads.threadLoadFailed")}
+        error={error}
+        retrying={retrying}
+        onRetry={onRetry}
+      />
+      <View className="pb-safe-offset-5">
+        <InlineAction label={t("common.back")} onPress={leaveTask} />
+      </View>
+    </View>
+  );
+}
+
+function TaskNote({ note }: { note: string }) {
   const { t } = useText();
   const leaveTask = useLeaveChat();
   const foreground = useThemeColor("foreground");
@@ -149,12 +172,11 @@ function TaskNote({ note, retry }: { note: string; retry?: () => void }) {
         className="min-h-12 flex-row items-center gap-2 rounded-full bg-control px-5"
         onPress={() => {
           void haptics.impact("soft");
-          if (retry) retry();
-          else leaveTask();
+          leaveTask();
         }}
       >
-        {retry ? null : <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />}
-        <Typography.Paragraph weight="semibold">{retry ? t("common.retry") : t("common.back")}</Typography.Paragraph>
+        <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
+        <Typography.Paragraph weight="semibold">{t("common.back")}</Typography.Paragraph>
       </Pressable>
     </View>
   );
@@ -641,7 +663,7 @@ function AgentTaskChat({
 
   if (!task && !isDraft) {
     if (list.isError)
-      return <TaskNote note={t("mobile.server.threads.loadFailed")} retry={() => void list.refetch()} />;
+      return <TaskLoadFailed error={list.error} retrying={list.isFetching} onRetry={() => void list.refetch()} />;
     if (!enabled || list.data)
       return <TaskNote note={t(enabled ? "mobile.server.threads.notFound" : "mobile.server.threads.offline")} />;
   }

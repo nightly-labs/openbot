@@ -139,7 +139,6 @@ export function ChatApprovalCard({
       await respond(decision);
       void haptics.notification("success");
     } catch (error) {
-      void haptics.notification("error");
       if (error instanceof InactiveRequestError) {
         showWarningAlert("turn", t("mobile.chat.approval.inactiveTitle"), error.message);
         return;

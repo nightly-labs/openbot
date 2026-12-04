@@ -65,6 +65,7 @@ export const messages = {
   "mobile.server.join.submit": "Dołącz do serwera",
   "mobile.server.hosted.loading": "Wczytywanie planów…",
   "mobile.server.hosted.loadFailed": "Nie udało się wczytać planów. Spróbuj ponownie.",
+  "mobile.server.hosted.plansLoadFailed": "Nie udało się wczytać planów",
   "mobile.server.hosted.wakeFailed": "Nie udało się uruchomić serwera. Spróbuj ponownie.",
   "mobile.server.hosted.restartFailed": "Nie udało się ponownie uruchomić serwera. Spróbuj ponownie.",
   "mobile.server.hosted.unavailable": "Serwery w chmurze nie są dostępne dla tego konta.",
@@ -181,6 +182,7 @@ export const messages = {
   "mobile.server.role.adminLabel": "Administrator",
   "mobile.server.role.memberLabel": "Członek",
   "mobile.server.unavailable": "Ten serwer nie jest już dostępny.",
+  "mobile.server.openUpdates": "Otwórz Aktualizacje",
   "mobile.server.routines.timeZone": "Godziny w strefie {zone}",
   "mobile.server.routines.todayTitle": "Dziś · {day}",
   "mobile.server.routines.view": "Widok",
@@ -273,6 +275,7 @@ export const messages = {
   "mobile.server.threads.offline": "Połącz się z tym serwerem, aby zobaczyć jego wątki.",
   "mobile.server.threads.loading": "Wczytywanie wątków…",
   "mobile.server.threads.loadFailed": "Nie udało się wczytać wątków niektórych agentów.",
+  "mobile.server.threads.threadLoadFailed": "Nie udało się wczytać wątku",
   "mobile.server.threads.noAgents": "Ten serwer nie ma jeszcze agentów.",
   "mobile.server.threads.actions": "Działania wątku",
   "mobile.server.threads.stop": "Zatrzymaj wątek",
@@ -294,6 +297,7 @@ export const messages = {
   "mobile.server.settings.members": "Członkowie",
   "mobile.server.settings.refreshing": "Odświeżanie…",
   "mobile.server.settings.refresh": "Odśwież połączenie",
+  "mobile.server.settings.refreshFailedTitle": "Nie udało się odświeżyć połączenia",
   "mobile.server.settings.restart": "Uruchom ponownie serwer",
   "mobile.server.settings.restarting": "Restartowanie…",
   "mobile.server.settings.restartTitle": "Uruchomić ponownie serwer {name}?",
@@ -301,6 +305,7 @@ export const messages = {
     "Serwer zatrzyma się i uruchomi ponownie. Trwa to około minuty. Trwające tury agentów zostaną przerwane, a członkowie stracą połączenie do powrotu serwera. Pliki i czaty zostaną zachowane.",
   "mobile.server.settings.restartConfirm": "Uruchom ponownie",
   "mobile.server.settings.restarted": "{name} uruchamia się ponownie",
+  "mobile.server.settings.restartFailedTitle": "Nie udało się ponownie uruchomić {name}",
   "mobile.server.settings.restartUnsupported": "Zaktualizuj OpenBot na tym serwerze, aby uruchomić go ponownie stąd.",
   "mobile.server.settings.leaveTitle": "Opuścić serwer {name}?",
   "mobile.server.settings.leaveBody": "Aby dołączyć ponownie, potrzebne będzie nowe zaproszenie.",
@@ -323,6 +328,7 @@ export const messages = {
   "mobile.server.settings.changeLogo": "Zmień logo",
   "mobile.server.settings.removeLogo": "Usuń logo",
   "mobile.server.settings.identitySaveFailed": "Nie udało się zapisać nazwy i logo serwera. Spróbuj ponownie.",
+  "mobile.server.settings.logoSaveFailed": "Nie udało się zapisać logo",
   "mobile.server.settings.identityNotAllowed": "Tylko właściciel lub administrator może zmienić nazwę i logo serwera.",
   "mobile.server.settings.identityUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby zmienić tutaj jego nazwę i logo.",
@@ -367,13 +373,14 @@ export const messages = {
     many: "{count} z {limit} członków",
     other: "{count} z {limit} członków",
   },
-  "mobile.server.members.loadFailed": "Nie udało się wczytać członków. Odśwież, aby spróbować ponownie.",
+  "mobile.server.members.loadFailedTitle": "Nie udało się wczytać członków",
   "mobile.server.members.empty": "Brak członków.",
   "mobile.server.members.loading": "Wczytywanie członków…",
-  "mobile.server.members.invitationsLoadFailed": "Nie udało się wczytać zaproszeń. Odśwież, aby spróbować ponownie.",
+  "mobile.server.members.invitesLoadFailedTitle": "Nie udało się wczytać zaproszeń",
   "mobile.server.members.permanentInviteRow": "{role} · Bez wygasania · Dołączenia: {uses} · Stuknij, aby unieważnić",
   "mobile.server.members.inviteRow": "{role} · Stuknij, aby unieważnić",
   "mobile.server.members.revokeTitle": "Unieważnić zaproszenie?",
+  "mobile.server.members.revokeFailedTitle": "Nie udało się odwołać zaproszenia",
   "mobile.server.members.revokeBody": "To zaproszenie przestanie działać.",
   "mobile.server.members.revoke": "Unieważnij",
   "mobile.server.route.settings": "Ustawienia serwera",
@@ -403,7 +410,6 @@ export const messages = {
   "mobile.server.storage.measuring": "Mierzenie…",
   "mobile.server.storage.measureAgain": "Zmierz ponownie",
   "mobile.server.storage.loadFailed": "Nie udało się zmierzyć miejsca na dysku.",
-  "mobile.server.storage.retry": "Spróbuj ponownie",
   "mobile.server.storage.removedAgent": "Usunięty agent",
   "mobile.server.storage.chatCount": {
     one: "{count} czat",
@@ -474,7 +480,6 @@ export const messages = {
   "mobile.server.members.rowLabel": "{name}, {role}",
   "mobile.server.members.you": "{name} (ty)",
   "mobile.server.members.invited": "Zaproszono",
-  "mobile.server.members.retry": "Spróbuj ponownie",
   "mobile.server.members.inviteNotAllowed": "Tylko właściciel lub administrator może zapraszać osoby.",
   "mobile.server.members.inviting": "Zapraszanie…",
   "mobile.server.members.newLink": "Nowy link",
@@ -487,6 +492,7 @@ export const messages = {
   "mobile.server.members.ownerHint": "Właściciel ma pełny dostęp do tego serwera. Nie można zmienić roli właściciela.",
   "mobile.server.members.joined": "Dołączył(a)",
   "mobile.server.members.removeTitle": "Usunąć: {name}?",
+  "mobile.server.members.removeFailedTitle": "Nie udało się usunąć {name}",
   "mobile.server.members.removeBody":
     "Ta osoba straci dostęp do serwera {server}. Aby dołączyć ponownie, potrzebuje nowego zaproszenia.",
   "mobile.server.members.expires": "Wygasa",
@@ -515,8 +521,6 @@ export const messages = {
   "mobile.server.settings.timezoneLoading": "Wczytywanie strefy czasowej…",
   "mobile.server.settings.timezoneLoadFailed": "Nie udało się wczytać strefy czasowej serwera.",
   "mobile.server.settings.timezoneSaveFailed": "Nie udało się zapisać strefy czasowej. Spróbuj ponownie.",
-  "mobile.server.settings.timezoneUnavailable":
-    "Połącz się z tym serwerem jako właściciel lub administrator, aby zmienić jego strefę czasową.",
   "mobile.server.settings.timezoneUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu jego strefę czasową.",
   "mobile.server.settings.signalHomeAutomatic": "Automatycznie",
@@ -524,8 +528,6 @@ export const messages = {
   "mobile.server.settings.signalHomeInUse": "W użyciu: {name}",
   "mobile.server.settings.signalHomeLoading": "Mierzenie serwerów Signal…",
   "mobile.server.settings.signalHomeSaveFailed": "Nie udało się zmienić serwera Signal. Spróbuj ponownie.",
-  "mobile.server.settings.signalHomeUnavailable":
-    "Połącz się z tym serwerem jako właściciel lub administrator, aby zmienić jego serwer Signal.",
   "mobile.server.settings.signalHomeUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu jego serwer Signal.",
   "mobile.server.settings.signalHomeDescription":
@@ -571,6 +573,7 @@ export const messages = {
   "mobile.server.settings.keyFollowing":
     "Serwer używa nowego klucza. Ta aplikacja przejdzie na niego po ponownym wczytaniu listy serwerów.",
   "mobile.server.settings.keyChangeFailed": "Nie udało się zmienić klucza serwera. Spróbuj ponownie.",
+  "mobile.server.settings.keyChangeFailedTitle": "Nie udało się zmienić klucza serwera",
   "mobile.server.settings.keyOwnerOnly": "Tylko właściciel może zmienić klucz serwera.",
   "mobile.server.settings.keyUnsupported": "Zaktualizuj OpenBot na tym serwerze, aby zmienić tutaj jego klucz.",
   "mobile.server.settings.turnLimit": "Wątki jednocześnie",
@@ -656,8 +659,6 @@ export const messages = {
   "mobile.server.settings.personalitySaveFailed": "Nie udało się zapisać stylu odpowiedzi. Spróbuj ponownie.",
   "mobile.server.settings.personalityUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu jego styl odpowiedzi.",
-  "mobile.server.settings.agentsUnavailable":
-    "Połącz się z tym serwerem jako właściciel lub administrator, aby zmienić ustawienia agentów.",
   "mobile.server.route.browserProfiles": "Profile przeglądarki",
   "mobile.server.browserProfiles.unavailable":
     "Tylko właściciel lub administrator serwera online może zarządzać jego profilami przeglądarki.",
@@ -773,6 +774,7 @@ export const messages = {
     "„Automatycznie” używa ustawień proxy komputera, na którym działa serwer. Zmiana zamyka otwarte karty profilu.",
   "mobile.server.browserProxies.shareHint":
     "Aby użyć swojego komputera, udostępnij go w aplikacji OpenBot na komputer.",
+  "mobile.server.vault.importFailedTitle": "Nie udało się zaimportować haseł",
   "mobile.server.route.connectors": "Konektory",
   "mobile.server.connectors.unavailable":
     "Połącz się z tym serwerem jako właściciel lub administrator, aby zarządzać jego konektorami.",
@@ -787,6 +789,7 @@ export const messages = {
   "mobile.server.connectors.statusExpired": "Wygasło",
   "mobile.server.connectors.statusPaused": "Wstrzymana",
   "mobile.server.connectors.readFailed": "Nie udało się odczytać stanu tego połączenia.",
+  "mobile.server.connectors.loadFailedTitle": "Nie udało się wczytać tego połączenia",
   "mobile.server.connectors.actionFailed": "Nie udało się zmienić połączenia z {name}. Spróbuj ponownie.",
   "mobile.server.connectors.openFailed": "Nie udało się otworzyć strony podanej przez serwer.",
   "mobile.server.connectors.reconnect": "Połącz ponownie",
@@ -1216,6 +1219,7 @@ export const messages = {
   "mobile.server.providers.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zarządzać tu jego dostawcami.",
   "mobile.server.providers.signInUnsupported": "Ten serwer nie może zalogować tego dostawcy z telefonu.",
   "mobile.server.providers.actionFailed": "OpenBot nie mógł wykonać tej czynności. Spróbuj ponownie.",
+  "mobile.server.providers.actionFailedTitle": "Nie udało się dokończyć akcji",
   "mobile.server.providers.openFailed": "Nie udało się otworzyć strony logowania.",
   "mobile.server.providers.copyFailed": "Nie udało się skopiować kodu.",
   "mobile.server.providers.statusLabel": "Stan",
@@ -1267,6 +1271,7 @@ export const messages = {
   "mobile.server.providers.updatesFound": "Dostępne aktualizacje: {names}.",
   "mobile.server.providers.allUpToDate": "Wszyscy dostawcy są aktualni.",
   "mobile.server.providers.checkFailed": "Nie udało się sprawdzić aktualizacji. Spróbuj ponownie.",
+  "mobile.server.providers.checkFailedTitle": "Nie udało się sprawdzić aktualizacji",
   "mobile.server.providers.apiKey": "Klucz API",
   "mobile.server.providers.keyState": "Klucz",
   "mobile.server.providers.keySaved": "Zapisany",
@@ -1297,6 +1302,7 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "Nie zainstalowano",
   "mobile.server.providers.status.checking": "Sprawdzanie",
   "mobile.server.providers.addAccountWithCode": "Dodaj konto kodem",
+  "mobile.server.providers.accountFailedTitle": "Nie udało się zmienić konta",
   "mobile.server.providers.accountSignInWithCode": "Zaloguj się kodem",
   "mobile.server.providers.accountsKeyHint":
     "Każdy agent używa jednego konta. Wybierz je w ustawieniach agenta. Nowe konto wymaga klucza API tego konta.",
@@ -1388,6 +1394,7 @@ export const messages = {
   "mobile.server.providers.resetUsageNoCredit": "{name} nie ma już kredytów resetu.",
   "mobile.server.providers.resetUsageAlreadyRedeemed": "Ten kredyt {name} został już użyty.",
   "mobile.server.providers.resetUsageFailed": "Nie udało się zresetować użycia. Spróbuj ponownie.",
+  "mobile.server.providers.resetUsageFailedTitle": "Nie udało się zresetować użycia",
   "mobile.server.providers.sectionSignIn": "Logowanie",
   "mobile.server.providers.signInBrowser": "Zaloguj się w przeglądarce",
   "mobile.server.providers.disconnectBlocked": "{agents} nie będą działać, dopóki nie zalogujesz się ponownie.",
@@ -1418,12 +1425,17 @@ export const messages = {
   "mobile.server.providers.defaultForNew": "Domyślny dla nowych agentów",
   "mobile.server.providers.startsWith": "Nowi agenci startują z {name}.",
   "mobile.server.providers.connectFirst": "Najpierw połącz {name}.",
+  "mobile.server.customAgents.removeFailedTitle": "Nie udało się usunąć agenta",
+  "mobile.server.acpRegistry.installFailedTitle": "Nie udało się zainstalować agenta",
+  "mobile.server.acpRegistry.updateFailedTitle": "Nie udało się zaktualizować agenta",
+  "mobile.server.acpRegistry.removeFailedTitle": "Nie udało się usunąć środowiska",
+  "mobile.server.acpRegistry.cancelFailedTitle": "Nie udało się anulować instalacji",
+  "mobile.server.customProviders.removeFailedTitle": "Nie udało się usunąć endpointu",
   "mobile.server.mcp.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zarządzać tutaj jego serwerami MCP.",
-  "mobile.server.mcp.unavailable":
-    "Połącz się z tym serwerem jako właściciel lub administrator, aby zarządzać jego serwerami MCP.",
   "mobile.server.mcp.accessUnsupported":
     "Zaktualizuj OpenBot na tym serwerze, aby wybrać, kto dostaje jego serwery MCP.",
   "mobile.server.mcp.loading": "Wczytywanie serwerów MCP…",
+  "mobile.server.mcp.loadFailed": "Nie udało się wczytać serwerów MCP tego serwera.",
   "mobile.server.mcp.gone": "Tego serwera MCP nie ma już na tym serwerze.",
   "mobile.server.mcp.addTitle": "Dodaj serwer MCP",
   "mobile.server.mcp.addConfirm": "Dodaj",
@@ -1493,6 +1505,10 @@ export const messages = {
   "mobile.server.mcp.signedInDescription": "{server} jest zalogowany do tego serwera MCP.",
   "mobile.server.mcp.signOut": "Wyloguj",
   "mobile.server.mcp.saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+  "mobile.server.mcp.actionFailed": "OpenBot nie może wykonać tej akcji. Spróbuj ponownie.",
+  "mobile.server.mcp.toggleFailedTitle": "Nie udało się zmienić {name}",
+  "mobile.server.mcp.signOutFailedTitle": "Nie udało się wylogować z {name}",
+  "mobile.server.mcp.removeFailedTitle": "Nie udało się usunąć {name}",
   "mobile.server.mcp.removeTitle": "Usunąć {name}?",
   "mobile.server.mcp.removeBody":
     "Agenci tego serwera przestają dostawać jego narzędzia. Ustawienia nie są zachowywane.",
@@ -1510,8 +1526,6 @@ export const messages = {
   "mobile.server.mcp.access.hint":
     "Członek dostaje najwyższy poziom z Wszyscy i swoich ról. Właściciele, administratorzy i osoba, która dodała serwer, zawsze mogą nim zarządzać.",
   "mobile.server.mcp.access.loadFailed": "Nie udało się wczytać, kto dostaje ten serwer MCP.",
-  "mobile.server.mcp.access.unavailable":
-    "Tylko właściciel lub administrator serwera online może wybrać, kto dostaje ten serwer MCP.",
   "mobile.server.usage.agents": "Agenci",
   "mobile.server.usage.agentLine": "Tokeny: {tokens} · {cost} · {percent}",
   "mobile.server.usage.noAgents": "Brak zarejestrowanego użycia agentów w tym okresie.",
@@ -1640,6 +1654,7 @@ export const messages = {
   "mobile.server.update.reason.initialization": "uruchomienie OpenBot",
   "mobile.server.update.reason.other": "inną pracę",
   "mobile.server.update.actionFailed": "Działanie serwera nie powiodło się.",
+  "mobile.server.update.actionFailedTitle": "Nie udało się wykonać akcji aktualizacji",
   "mobile.server.update.unavailable": "Połącz się z tym serwerem, aby zobaczyć jego aktualizacje OpenBot.",
   "mobile.server.update.loading": "Wczytywanie aktualizacji…",
   "mobile.server.route.sites": "Witryny",
@@ -1661,7 +1676,6 @@ export const messages = {
   "mobile.server.sites.empty": "Ten serwer nie ma jeszcze hostowanej witryny. Poproś agenta o jej opublikowanie.",
   "mobile.server.sites.loading": "Wczytywanie witryn…",
   "mobile.server.sites.loadFailed": "Nie udało się wczytać hostowanych witryn.",
-  "mobile.server.sites.retry": "Spróbuj ponownie",
   "mobile.server.sites.expires": "Wygasa {date}",
   "mobile.server.sites.blocked": "Zablokowana",
   "mobile.server.sites.unlinked": "Niepowiązana z serwerem",
@@ -1676,10 +1690,10 @@ export const messages = {
   "mobile.server.roles.description":
     "Wybierz agentów, z których mogą korzystać członkowie. Właściciele i administratorzy mogą korzystać ze wszystkich agentów.",
   "mobile.server.roles.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zarządzać rolami.",
-  "mobile.server.roles.unavailable": "Rolami może zarządzać tylko właściciel lub administrator serwera online.",
   "mobile.server.roles.loading": "Wczytywanie ról…",
   "mobile.server.roles.loadFailed": "Nie udało się wczytać ról tego serwera.",
   "mobile.server.roles.saveFailed": "Nie udało się zapisać ról. Spróbuj ponownie.",
+  "mobile.server.roles.saveFailedTitle": "Nie udało się zapisać ról",
   "mobile.server.roles.gone": "Ta rola już nie istnieje.",
   "mobile.server.roles.everyone": "Wszyscy",
   "mobile.server.roles.everyoneHint": "Każdy członek ma ten dostęp do każdego agenta.",
@@ -1726,7 +1740,6 @@ export const messages = {
   "mobile.server.audit.description":
     "Zmiany członków, ról i dostępu do agentów na tym serwerze, od najnowszych. Host przechowuje 500 najnowszych zmian.",
   "mobile.server.audit.unsupported": "Zaktualizuj OpenBot na tym serwerze, aby zobaczyć jego dziennik zmian.",
-  "mobile.server.audit.unavailable": "Dziennik zmian może zobaczyć tylko właściciel lub administrator serwera online.",
   "mobile.server.audit.loading": "Wczytywanie zmian…",
   "mobile.server.audit.loadFailed": "Nie udało się wczytać dziennika zmian tego serwera.",
   "mobile.server.audit.filter": "Rodzaj zmiany",
@@ -1871,7 +1884,6 @@ export const messages = {
     "Klucze API, logowania, konektory, preferencje aplikacji i historia czatów nie są przenoszone. Skonfiguruj je ponownie na nowym serwerze.",
   "mobile.server.transfer.loading": "Wczytywanie agentów…",
   "mobile.server.transfer.loadFailed": "Nie udało się wczytać agentów tego serwera.",
-  "mobile.server.transfer.retry": "Spróbuj ponownie",
   "mobile.server.transfer.contains": "Zawartość pliku",
   "mobile.server.transfer.filesSize": "Pliki: {size}",
   "mobile.server.transfer.noFiles": "Brak plików",
@@ -1997,4 +2009,5 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Spróbuj ponownie później.",
   "mobile.server.providers.updateAll": "Aktualizuj wszystkie",
   "mobile.server.providers.updateAllFailed": "Niektóre aktualizacje się nie rozpoczęły. Spróbuj ponownie.",
+  "mobile.server.providers.updateAllFailedTitle": "Niektóre aktualizacje się nie rozpoczęły",
 } as const satisfies PartialTranslation<typeof source>;

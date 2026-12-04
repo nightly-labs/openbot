@@ -55,6 +55,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "頁面沒有響應，請重試。",
   "mobile.browser.notice.openTabFailed": "無法開啟新分頁。",
   "mobile.browser.notice.closeTabFailed": "無法關閉該分頁。",
+  "mobile.browser.notice.copyLinkFailed": "無法複製連結。",
   "mobile.browser.help.title": "使用瀏覽器",
   "mobile.browser.help.movingAround": "瀏覽操作",
   "mobile.browser.help.scroll.title": "捲動",

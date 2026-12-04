@@ -11,13 +11,16 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { Size, StoredFile } from "@/features/agents/components/agent-files";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { StorageRing } from "@/features/servers/components/storage-ring";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { useServerDisk, useServerStorage } from "@/features/servers/model/use-server-storage";
 import {
   SettingsContent,
@@ -27,8 +30,10 @@ import {
 } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { AndroidHeaderButton } from "@/shared/components/android-header-button";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 const GROUPS = ["workspaces", "files", "chats", "downloads", "runtimes", "app"] as const;
@@ -74,14 +79,8 @@ export function ServerStorageScreen() {
   const [selectedGroup, setSelectedGroup] = useState<StorageGroup | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const [clearing, setClearing] = useState<ClearableStorageCategory | null>(null);
-  if (!server || !available)
-    return (
-      <SettingsContent>
-        <SettingsNote>
-          {t(server ? "mobile.workspace.error.filesUnsupported" : "mobile.server.unavailable")}
-        </SettingsNote>
-      </SettingsContent>
-    );
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canReadServerStorage(serverId), "member");
+  if (!server || !available) return <ServerUnavailablePage serverId={serverId} cause={unavailable} />;
   const usage = query.data;
   const busy = measuring || query.isFetching;
   const agentName = (agentId: string) =>
@@ -97,7 +96,7 @@ export function ServerStorageScreen() {
   }
 
   function confirmClear(category: ClearableStorageCategory) {
-    Alert.alert(t(CLEAR_CONFIRM[category].title), t(CLEAR_CONFIRM[category].body), [
+    showConfirmSheet(t(CLEAR_CONFIRM[category].title), t(CLEAR_CONFIRM[category].body), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("mobile.server.storage.clear"),
@@ -109,7 +108,6 @@ export function ServerStorageScreen() {
               void haptics.notification("success");
             })
             .catch((cause: unknown) => {
-              void haptics.notification("error");
               const text = currentText();
               showFailureAlert(
                 cause,
@@ -132,21 +130,22 @@ export function ServerStorageScreen() {
     return (
       <SettingsContent>
         {measureAction}
-        <SettingsSection
-          footer={query.isError ? errorMessage(query.error, t("mobile.server.storage.loadFailed")) : undefined}
-        >
-          {query.isError ? (
-            <SettingsRow disclosure={false} disabled={busy} onPress={measure}>
-              <Typography.Paragraph className="text-accent">{t("mobile.server.storage.retry")}</Typography.Paragraph>
-            </SettingsRow>
-          ) : (
+        {query.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.storage.loadFailed")}
+            error={query.error}
+            retrying={busy}
+            onRetry={measure}
+          />
+        ) : (
+          <SettingsSection>
             <SettingsRow disclosure={false}>
               <Typography.Paragraph className="text-grouped-secondary">
                 {t("mobile.server.storage.measuring")}
               </Typography.Paragraph>
             </SettingsRow>
-          )}
-        </SettingsSection>
+          </SettingsSection>
+        )}
       </SettingsContent>
     );
 
@@ -179,13 +178,11 @@ export function ServerStorageScreen() {
       <SettingsSection
         title={t("mobile.server.storage.total", { name: server.name })}
         footer={
-          query.isError
-            ? errorMessage(query.error, t("mobile.server.storage.loadFailed"))
-            : freeBytes !== null
-              ? t("mobile.server.storage.free", {
-                  size: planGb !== null ? format.fileSize(freeBytes) : format.diskSize(freeBytes),
-                })
-              : undefined
+          freeBytes !== null
+            ? t("mobile.server.storage.free", {
+                size: planGb !== null ? format.fileSize(freeBytes) : format.diskSize(freeBytes),
+              })
+            : undefined
         }
       >
         {groups.length ? (
@@ -221,6 +218,15 @@ export function ServerStorageScreen() {
           </SettingsRow>
         ) : null}
       </SettingsSection>
+      {query.isError ? (
+        <View className="-mt-4 px-4">
+          <RetryLine
+            message={errorMessage(query.error, t("mobile.server.storage.loadFailed"))}
+            retrying={busy}
+            onRetry={measure}
+          />
+        </View>
+      ) : null}
       {agentRows.length ? (
         <SettingsSection title={t("mobile.server.storage.agents")}>
           {agentRows.map((row) => {
@@ -366,11 +372,7 @@ export function ServerStorageFilesScreen() {
     );
   return (
     <SettingsContent>
-      <SettingsSection
-        footer={
-          query.isError && !query.data ? errorMessage(query.error, t("mobile.server.storage.loadFailed")) : undefined
-        }
-      >
+      <SettingsSection>
         {files.map((file) => (
           <StoredFile
             key={file.id}
@@ -381,12 +383,12 @@ export function ServerStorageFilesScreen() {
           />
         ))}
         {query.isError && !query.data ? (
-          <SettingsRow
-            disclosure={false}
-            disabled={query.isFetching}
-            onPress={() => void rescan().catch(() => undefined)}
-          >
-            <Typography.Paragraph className="text-accent">{t("mobile.server.storage.retry")}</Typography.Paragraph>
+          <SettingsRow disclosure={false}>
+            <RetryLine
+              message={errorMessage(query.error, t("mobile.server.storage.loadFailed"))}
+              retrying={query.isFetching}
+              onRetry={() => void rescan().catch(() => undefined)}
+            />
           </SettingsRow>
         ) : !files.length ? (
           <SettingsRow>

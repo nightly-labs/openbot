@@ -54,6 +54,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "הדף לא הגיב. יש לנסות שוב.",
   "mobile.browser.notice.openTabFailed": "לא ניתן לפתוח לשונית חדשה.",
   "mobile.browser.notice.closeTabFailed": "לא ניתן לסגור את הלשונית.",
+  "mobile.browser.notice.copyLinkFailed": "לא ניתן להעתיק את הקישור.",
   "mobile.browser.help.title": "שימוש בדפדפן",
   "mobile.browser.help.movingAround": "ניווט",
   "mobile.browser.help.scroll.title": "גלילה",

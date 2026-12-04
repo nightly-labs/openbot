@@ -60,6 +60,7 @@ export const messages = {
   "mobile.browser.notice.navigateFailed": "Страница не ответила. Повторите попытку.",
   "mobile.browser.notice.openTabFailed": "Не удалось открыть новую вкладку.",
   "mobile.browser.notice.closeTabFailed": "Не удалось закрыть вкладку.",
+  "mobile.browser.notice.copyLinkFailed": "Не удалось скопировать ссылку.",
   "mobile.browser.help.title": "Работа с браузером",
   "mobile.browser.help.movingAround": "Перемещение",
   "mobile.browser.help.scroll.title": "Прокрутка",

@@ -6,6 +6,7 @@ export const messages = {
   "mobile.share.signInDescription":
     "Zeskanuj kod QR w OpenBot na komputerze. Potem możesz wybrać agenta, który otrzyma udostępnioną treść.",
   "mobile.share.reading": "Odczytywanie udostępnionej treści…",
+  "mobile.share.readFailedTitle": "Nie udało się odczytać udostępnienia",
   "mobile.share.readFailed": "OpenBot nie może odczytać udostępnionej treści. Udostępnij ją ponownie.",
   "mobile.share.content": "Do udostępnienia",
   "mobile.share.footer":

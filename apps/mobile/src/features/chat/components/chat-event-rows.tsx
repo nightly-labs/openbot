@@ -1,3 +1,4 @@
+import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
 import type { LucideIcon } from "lucide-react-native";
@@ -19,6 +20,7 @@ import type { ChatMessage, ChatNoticeKind } from "@/features/chat/model/chat-mes
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { ACTIVITY_ICON_SIZE, ChatActivityLine, useActivityColors } from "./chat-activity-line";
+import { ChatAgentNotice } from "./chat-agent-notice";
 import { openLinkUrl } from "./chat-markdown";
 import { Spinner } from "./chat-subagents";
 
@@ -29,9 +31,14 @@ type NoticeRow = Extract<ChatMessage, { kind: "notice" }>;
 export interface ChatEventActions {
   openSkills: (() => void) | null;
   openInstructions: (() => void) | null;
+  openProvider: ((provider: AgentProviderId) => void) | null;
 }
 
-export const ChatEventActionsContext = createContext<ChatEventActions>({ openSkills: null, openInstructions: null });
+export const ChatEventActionsContext = createContext<ChatEventActions>({
+  openSkills: null,
+  openInstructions: null,
+  openProvider: null,
+});
 
 const SKILL_LABELS = {
   created: "mobile.chat.skill.created",
@@ -121,13 +128,36 @@ function noticeAction(message: NoticeRow, actions: ChatEventActions): (() => voi
   return url ? () => openLinkUrl(url) : null;
 }
 
+function ProblemNoticeRow({ message }: { message: NoticeRow }) {
+  const { t, sourceText } = useText();
+  const { openProvider } = useContext(ChatEventActionsContext);
+  const { provider } = message;
+  const signIn = message.notice === "sign-in-failure";
+  return (
+    <ChatAgentNotice
+      icon={NOTICE_ICONS[message.notice]}
+      tone={signIn ? "danger" : "warning"}
+      text={sourceText(message.text)}
+      action={
+        signIn && provider && openProvider
+          ? { label: t("mobile.chat.providerSignIn.action"), onPress: () => openProvider(provider) }
+          : null
+      }
+    />
+  );
+}
+
 export function NoticeRow({ message }: { message: NoticeRow }) {
+  if (message.problem) return <ProblemNoticeRow message={message} />;
+  return <InfoNoticeRow message={message} />;
+}
+
+function InfoNoticeRow({ message }: { message: NoticeRow }) {
   const { sourceText } = useText();
-  const colors = useActivityColors();
+  const { muted: color } = useActivityColors();
   const action = noticeAction(message, useContext(ChatEventActionsContext));
   const text = sourceText(message.text);
   const Icon = NOTICE_ICONS[message.notice];
-  const color = message.notice === "sign-in-failure" ? colors.danger : colors.muted;
   const content = (
     <>
       <Icon size={ACTIVITY_ICON_SIZE} color={color} style={{ marginTop: 2 }} />

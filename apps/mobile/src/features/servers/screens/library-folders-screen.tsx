@@ -18,9 +18,12 @@ import FolderIcon from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import UserX from "lucide-react-native/icons/user-x";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { AgentProviderAvatar } from "@/features/agents/components/agent-provider-avatar";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import {
   canHoldFolder,
   childFolders,
@@ -31,6 +34,7 @@ import {
   setLibraryPlace,
   useLibraryPlace,
 } from "@/features/servers/model/library-place";
+import { useServerUnavailableCause } from "@/features/servers/model/server-unavailable-cause";
 import { newLibraryFolderId, useLibrary } from "@/features/servers/model/use-library-folders";
 import {
   SettingsContent,
@@ -47,6 +51,7 @@ import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid } from "@/shared/lib/platform";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 
@@ -56,10 +61,9 @@ const ICON_BOX = 28;
 type ChangeFolders = (action: LibraryFolderAction) => Promise<void>;
 
 function alertChangeFailed(cause: unknown): void {
-  void haptics.notification("error");
   const text = currentText();
   const title = text.t("mobile.server.library.folders.changeFailed");
-  Alert.alert(title, text.errorMessage(cause, title));
+  showFailureAlert(cause, "attachment", title, text.errorMessage(cause, title));
 }
 
 function openNamePage(params: {
@@ -75,8 +79,7 @@ function openNamePage(params: {
 
 function confirmDelete(folder: LibraryFolder, change: ChangeFolders): void {
   const text = currentText();
-  void haptics.notification("warning");
-  Alert.alert(
+  showConfirmSheet(
     text.t("mobile.server.library.folders.deleteTitle", { name: folder.name }),
     text.t("mobile.server.library.folders.deleteBody"),
     [
@@ -209,18 +212,36 @@ function RowTrailing({ count, children }: { count: string; children?: ReactNode 
   );
 }
 
-function FoldersNote({ library }: { library: ReturnType<typeof useLibrary> }) {
-  const { t, errorMessage } = useText();
+function FoldersNote({ serverId, library }: { serverId: string; library: ReturnType<typeof useLibrary> }) {
+  const { t } = useText();
   const { folders, storage } = library;
-  const failed = folders.query.isError ? folders.query.error : storage.query.isError ? storage.query.error : null;
+  const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canOrganizeLibrary(serverId), "member");
+  const failedQuery = folders.query.isError ? folders.query : storage.query.isError ? storage.query : null;
+  if (unavailable)
+    return (
+      <SettingsContent>
+        <ServerUnavailableView
+          serverId={serverId}
+          cause={unavailable}
+          message={unavailable === "update" ? t("mobile.server.library.folders.unsupported") : undefined}
+        />
+      </SettingsContent>
+    );
+  if (failedQuery)
+    return (
+      <SettingsContent>
+        <ServerLoadFailedView
+          title={t("mobile.server.library.folders.loadFailed")}
+          error={failedQuery.error}
+          retrying={failedQuery.isFetching}
+          onRetry={() => void failedQuery.refetch()}
+        />
+      </SettingsContent>
+    );
   return (
     <SettingsContent>
       <SettingsNote>
-        {!folders.available
-          ? t("mobile.server.library.folders.unsupported")
-          : failed
-            ? errorMessage(failed, t("mobile.server.library.folders.loadFailed"))
-            : t("mobile.server.storage.measuring")}
+        {folders.available ? t("mobile.server.storage.measuring") : t("mobile.server.library.folders.unsupported")}
       </SettingsNote>
     </SettingsContent>
   );
@@ -276,7 +297,7 @@ function PlaceSheet() {
       return next;
     });
   }, [snapshot]);
-  if (!snapshot || !storage.query.data) return <FoldersNote library={library} />;
+  if (!snapshot || !storage.query.data) return <FoldersNote serverId={serverId} library={library} />;
   const toggle = (key: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -434,7 +455,7 @@ function MoveFileSheet({ fileId }: { fileId: string }) {
   const muted = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const [moving, setMoving] = useState(false);
   const file: StoredFileRow | undefined = storage.query.data?.files.find((item) => item.id === fileId);
-  if (!snapshot || !storage.query.data) return <FoldersNote library={library} />;
+  if (!snapshot || !storage.query.data) return <FoldersNote serverId={serverId} library={library} />;
   if (!file || !canOrganize(file.agentId))
     return (
       <SettingsContent>
@@ -548,6 +569,7 @@ export function LibraryFolderNameScreen() {
   }, [loadedName]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCause, setErrorCause] = useState<unknown>();
   const trimmed = name.trim();
   const gone = Boolean(params.folderId && snapshot && !renaming) || Boolean(params.parentId && snapshot && !parent);
   const available = Boolean(snapshot) && !gone && canOrganize(agentId);
@@ -586,6 +608,7 @@ export function LibraryFolderNameScreen() {
       void haptics.notification("error");
       const text = currentText();
       setError(text.errorMessage(cause, text.t("mobile.server.library.folders.changeFailed")));
+      setErrorCause(cause);
       setSaving(false);
     }
   }
@@ -628,7 +651,7 @@ export function LibraryFolderNameScreen() {
       {snapshot && !available ? (
         <Typography.Paragraph className="text-muted">{t("mobile.server.library.folders.gone")}</Typography.Paragraph>
       ) : null}
-      <SaveError error={error} />
+      <SaveError error={error} cause={errorCause} />
     </SheetScrollView>
   );
 }

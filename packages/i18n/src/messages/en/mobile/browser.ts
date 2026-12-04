@@ -53,6 +53,7 @@ export const messages = defineMessages("mobile.browser", {
   "mobile.browser.notice.navigateFailed": "The page did not respond. Try again.",
   "mobile.browser.notice.openTabFailed": "Could not open a new tab.",
   "mobile.browser.notice.closeTabFailed": "Could not close the tab.",
+  "mobile.browser.notice.copyLinkFailed": "Could not copy the link.",
   "mobile.browser.help.title": "Using the browser",
   "mobile.browser.help.movingAround": "Moving around",
   "mobile.browser.help.scroll.title": "Scroll",

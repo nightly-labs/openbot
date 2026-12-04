@@ -40,7 +40,6 @@ export const messages = {
   "mobile.search.loading": "Поиск…",
   "mobile.search.failedTitle": "Не удалось загрузить все результаты",
   "mobile.search.errorBody": "Проверьте подключение к этому компьютеру и повторите попытку.",
-  "mobile.search.retry": "Повторить",
   "mobile.search.showMore": "Показать ещё",
   "mobile.search.showMoreFiles": "Показать ещё файлы",
   "mobile.search.youWrote": "Вы: {text}",

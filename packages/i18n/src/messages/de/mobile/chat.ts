@@ -22,7 +22,6 @@ export const messages = {
   "mobile.chat.dictation.elevenLabsBusy": "ElevenLabs ist ausgelastet. Versuche es gleich erneut.",
   "mobile.chat.dictation.elevenLabsTerms":
     "Akzeptiere die Bedingungen für Speech to Text auf der Website von ElevenLabs und versuche es dann erneut.",
-  "mobile.chat.dictation.openSettings": "Einstellungen öffnen",
   "mobile.chat.routine.invoked": "Routine aufgerufen",
   "mobile.chat.routine.running": "Routine läuft",
   "mobile.chat.routine.needsAttention": "Routine benötigt Aufmerksamkeit",
@@ -174,8 +173,6 @@ export const messages = {
     "Der Download wurde unterbrochen. Er startet erneut, wenn der Server verbunden ist.",
   "mobile.chat.attachment.openFailed": "Anhang konnte nicht geöffnet werden",
   "mobile.chat.attachment.photosNeedUpdate": "Zum Speichern von Fotos wird die neueste Version der App benötigt.",
-  "mobile.chat.attachment.photosPermission":
-    "Erlaube OpenBot in den Einstellungen, Fotos hinzuzufügen, um dieses Bild zu speichern.",
   "mobile.chat.attachment.imageUnavailable": "Das Bild ist nicht verfügbar. Versuche es erneut.",
   "mobile.chat.attachment.saveImageFailed": "Bild konnte nicht gespeichert werden",
   "mobile.chat.attachment.copyImageFailed": "Bild konnte nicht kopiert werden",
@@ -382,6 +379,7 @@ export const messages = {
   "mobile.chat.message.removeReaction": "Deine Reaktion {emoji} entfernen",
   "mobile.chat.message.agentReaction": "{name} hat mit {emoji} reagiert",
   "mobile.chat.message.reactionFailed": "Reaktion konnte nicht aktualisiert werden",
+  "mobile.chat.message.reactionFailedMessage": "Deine Reaktion wurde nicht geändert. Versuche es erneut.",
   "mobile.chat.message.deleteTitle": "Diese Nachricht löschen?",
   "mobile.chat.message.deleteBody":
     "Die Nachricht wird für alle in diesem Chat entfernt. Agenten können sich weiterhin daran erinnern.",
@@ -409,8 +407,6 @@ export const messages = {
   "mobile.chat.imageGallery.saveAll": "Alle sichern",
   "mobile.chat.imageGallery.saved": "In Fotos gespeichert",
   "mobile.chat.imageGallery.shareAll": "Alle teilen",
-  "mobile.chat.imageGallery.photosPermission":
-    "Erlaube OpenBot in den Einstellungen, Fotos hinzuzufügen, um diese Bilder zu speichern.",
   "mobile.chat.imageGallery.saveFailed": "Bilder konnten nicht gespeichert werden",
   "mobile.chat.imageGallery.shareFailed": "Bilder konnten nicht geteilt werden",
   "mobile.chat.imageGallery.shareNeedsUpdate": "Zum Teilen mehrerer Bilder wird die neueste Version der App benötigt.",
@@ -420,8 +416,6 @@ export const messages = {
   "mobile.chat.video.loading": "{name} wird geladen",
   "mobile.chat.video.share": "{name} teilen",
   "mobile.chat.video.save": "{name} in Fotos sichern",
-  "mobile.chat.video.photosPermission":
-    "Erlaube OpenBot in den Einstellungen, Fotos hinzuzufügen, um dieses Video zu sichern.",
   "mobile.chat.video.saveFailed": "Video konnte nicht gespeichert werden",
   "mobile.chat.video.pause": "{name} pausieren",
   "mobile.chat.video.mute": "Stumm",
@@ -508,7 +502,6 @@ export const messages = {
   "mobile.chat.outbox.waiting": "Wartet auf Versand",
   "mobile.chat.outbox.waitingForFailed": "Wartet auf die nicht gesendete Nachricht",
   "mobile.chat.outbox.failed": "Nicht gesendet",
-  "mobile.chat.outbox.failedHold": "Nicht gesendet. Halte die Nachricht gedrückt, um es erneut zu versuchen.",
   "mobile.chat.outbox.cancelSend": "Nicht senden",
   "mobile.chat.outbox.menuHint": "Zeigt die Optionen für diese Nachricht.",
   "mobile.chat.outbox.unconfirmed":
@@ -575,14 +568,15 @@ export const messages = {
   "mobile.chat.thinking.empty": "Für diesen Durchlauf gibt es keine Gedanken.",
   "mobile.chat.thinking.latest": "Neueste",
   "mobile.chat.history.loadingOlder": "Ältere Nachrichten werden geladen…",
-  "mobile.chat.history.retryOlder": "Ältere Nachrichten erneut laden",
   "mobile.chat.history.connecting": "Verbindung zum Server wird hergestellt",
   "mobile.chat.history.loading": "Chatverlauf wird geladen",
   "mobile.chat.history.waiting": "Warten auf Verbindung",
   "mobile.chat.history.syncing": "Suche nach neuen Nachrichten",
   "mobile.chat.history.loadFailed": "Chatverlauf konnte nicht geladen werden",
+  "mobile.chat.history.olderLoadFailed": "Ältere Nachrichten konnten nicht geladen werden",
   "mobile.chat.scrollToLatest": "Zur neuesten Nachricht scrollen",
   "mobile.chat.keepWorking": "Weiterarbeiten",
+  "mobile.chat.replyStopped": "Antwort gestoppt.",
   "mobile.chat.keepWorkingMessage": "Arbeite an meiner Anfrage dort weiter, wo du aufgehört hast.",
   "mobile.chat.agentUnavailable.title": "Agent nicht verfügbar",
   "mobile.chat.agentUnavailable.body": "Dieser Agent ist auf dem ausgewählten Server nicht mehr verfügbar.",
@@ -612,7 +606,6 @@ export const messages = {
   "mobile.chat.queue.usageLimitResets": "Nutzungslimit erreicht · Wird am {time} zurückgesetzt",
   "mobile.chat.providerSignIn.title": "{provider} ist nicht angemeldet",
   "mobile.chat.providerSignIn.action": "Anmelden",
-  "mobile.chat.providerSignIn.open": "{label}. Anbietereinstellungen öffnen",
   "mobile.chat.queue.replyState.asked": "Angefragt",
   "mobile.chat.queue.replyState.working": "In Arbeit",
   "mobile.chat.queue.replyState.replied": "Beantwortet",
@@ -724,10 +717,8 @@ export const messages = {
   "mobile.chat.locationRequest.declined": "Nicht geteilt",
   "mobile.chat.locationRequest.unavailable":
     "Dein Telefon konnte deinen Standort nicht finden. Versuche es noch einmal.",
-  "mobile.chat.locationRequest.deniedTitle": "Standortzugriff ist aus",
   "mobile.chat.locationRequest.denied":
     "Erlaube OpenBot in den Einstellungen den Standortzugriff, um deinen Standort zu teilen.",
-  "mobile.chat.locationRequest.openSettings": "Einstellungen öffnen",
   "mobile.chat.appSuggestion.skip": "Überspringen",
   "mobile.chat.appSuggestion.skipNamed": "{name} überspringen",
   "mobile.chat.appSuggestion.connectNamed": "{name} verbinden",

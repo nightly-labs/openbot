@@ -15,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { SIGN_IN_CONTROL_HEIGHT, useSignInColors } from "@/features/auth/components/sign-in-colors";
 import { finishRatingAsk, openStoreReview, openXPost } from "@/features/rating-ask/model/rating-ask";
 import { BLOUB_MOVE_MS, BLOUB_RADIUS, useBloubColors } from "@/shared/components/bloub-stage/bloub-look";
@@ -123,7 +124,6 @@ export function RatingAskScreen() {
   const [thanks, setThanks] = useState<"rated" | "feedback" | null>(null);
   const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const open = useSharedValue(0);
 
   const measured = viewport.height > 0;
@@ -191,13 +191,11 @@ export function RatingAskScreen() {
 
   function rate(value: Rating) {
     void haptics.selection();
-    setError(null);
     setRating(value);
   }
 
   async function submit(destination: "store" | "x") {
     if (opening) return;
-    setError(null);
     setOpening(true);
     try {
       if (destination === "store") await openStoreReview();
@@ -205,8 +203,8 @@ export function RatingAskScreen() {
       void haptics.notification("success");
       finishRatingAsk();
       setThanks(destination === "store" ? "rated" : "feedback");
-    } catch {
-      setError(t("mobile.app.rate.openFailed"));
+    } catch (error) {
+      showFailureAlert(error, "other", t("mobile.app.rate.openFailed"));
     } finally {
       setOpening(false);
     }
@@ -320,16 +318,6 @@ export function RatingAskScreen() {
                       {t("mobile.app.rate.notNow")}
                     </Button.Label>
                   </Button>
-                  {error ? (
-                    <Typography.Paragraph
-                      type="body-sm"
-                      align="center"
-                      className="text-danger-text"
-                      accessibilityRole="alert"
-                    >
-                      {error}
-                    </Typography.Paragraph>
-                  ) : null}
                 </Animated.View>
               </>
             )}

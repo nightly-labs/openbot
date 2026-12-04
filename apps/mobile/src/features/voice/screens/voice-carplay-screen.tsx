@@ -4,17 +4,14 @@ import Mic from "lucide-react-native/icons/mic";
 import Square from "lucide-react-native/icons/square";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { CAR_NAME_KEY, useCarPlayConnected } from "@/features/car-play/car-play-native";
-import {
-  SettingsContent,
-  SettingsNote,
-  SettingsRow,
-  SettingsSection,
-} from "@/features/settings/components/settings-content";
+import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { SaveError } from "@/shared/components/save-error";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 import {
   deleteCarVoiceProfile,
@@ -24,7 +21,7 @@ import {
   useSpeakerModel,
 } from "../model/voice-profile";
 import { saveVoiceSettings, useVoiceSettings } from "../model/voice-settings";
-import { ModelSection, useVoiceRecording } from "./voice-profile-screen";
+import { ModelSection, useVoiceRecording, type VoiceProfileError } from "./voice-profile-screen";
 
 async function storeCarProfile(embedding: number[]): Promise<void> {
   await saveCarVoiceProfile(embedding);
@@ -34,7 +31,7 @@ async function storeCarProfile(embedding: number[]): Promise<void> {
 export function VoiceCarPlayScreen() {
   const { t } = useText();
   const { theme } = useUniwind();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<VoiceProfileError | null>(null);
   const settingsReady = useVoiceSettings((state) => state.ready);
   const carOnlyMyVoice = useVoiceSettings((state) => state.carOnlyMyVoice);
   const profileReady = useCarVoiceProfile((state) => state.ready);
@@ -49,7 +46,7 @@ export function VoiceCarPlayScreen() {
   }, []);
 
   const remove = () =>
-    Alert.alert(
+    showConfirmSheet(
       t("mobile.settings.voice.profile.deleteTitle"),
       t("mobile.settings.voice.carPlay.deleteBody", { car }),
       [
@@ -58,8 +55,8 @@ export function VoiceCarPlayScreen() {
           text: t("common.delete"),
           style: "destructive",
           onPress: () => {
-            void Promise.all([deleteCarVoiceProfile(), saveVoiceSettings({ carOnlyMyVoice: false })]).catch(() =>
-              setError(currentText().t("mobile.settings.saveFailed")),
+            void Promise.all([deleteCarVoiceProfile(), saveVoiceSettings({ carOnlyMyVoice: false })]).catch(
+              (cause: unknown) => setError({ text: currentText().t("mobile.settings.voice.removeFailed"), cause }),
             );
           },
         },
@@ -88,7 +85,9 @@ export function VoiceCarPlayScreen() {
             label={t("mobile.settings.voice.carPlay.toggle")}
             dark={theme === "dark"}
             onValueChange={(next) =>
-              void saveVoiceSettings({ carOnlyMyVoice: next }).catch(() => setError(t("mobile.settings.saveFailed")))
+              void saveVoiceSettings({ carOnlyMyVoice: next }).catch((cause: unknown) =>
+                setError({ text: t("mobile.settings.saveFailed"), cause }),
+              )
             }
           />
         </SettingsRow>
@@ -128,7 +127,7 @@ export function VoiceCarPlayScreen() {
           </SettingsRow>
         </SettingsSection>
       ) : null}
-      {error ? <SettingsNote>{error}</SettingsNote> : null}
+      <SaveError error={error?.text ?? null} cause={error?.cause} className="px-4" />
     </SettingsContent>
   );
 }

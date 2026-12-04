@@ -20,6 +20,7 @@ export const messages = {
   "mobile.link.plugin.view": "プラグインを表示",
   "mobile.link.unavailable.title": "リンクを使用できません",
   "mobile.link.unavailable.description": "このリンクは無効か、利用できなくなったか、モバイルでサポートされていません。",
+  "mobile.link.unavailable.home": "ホームへ",
   "mobile.link.template.signInTitle": "サインインしてこのエージェントを追加",
   "mobile.link.template.signInDescription":
     "コンピューターの OpenBot に表示される QR コードをスキャンしてください。その後、追加する前にエージェントを確認できます。",

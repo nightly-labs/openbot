@@ -6,7 +6,6 @@ import FoldVertical from "lucide-react-native/icons/fold-vertical";
 import SquarePen from "lucide-react-native/icons/square-pen";
 import Trash2 from "lucide-react-native/icons/trash";
 import { type ReactNode, useState } from "react";
-import { Alert } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { NOTIFICATION_LEVEL_KEYS } from "@/features/push-notifications/components/server-notification-settings";
 import { SettingsGroupRow, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
@@ -15,6 +14,7 @@ import { effectiveServerLevel, useSyncedNotificationLevels } from "@/features/se
 import { serverNotificationSetting, usePushNotificationPreference } from "@/features/settings/model/push-notifications";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, useText } from "@/shared/lib/text";
 
 export function AgentNotificationLevelRow({ agent }: { agent: MobileAgent }) {
@@ -83,7 +83,6 @@ export function AgentNewChatSection({
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           cause,
@@ -104,7 +103,7 @@ export function AgentNewChatSection({
           disclosure={false}
           leading={<RowIcon icon={SquarePen} tone="accent" />}
           onPress={() =>
-            Alert.alert(
+            showConfirmSheet(
               t("mobile.agent.newChat.confirmTitle", { name: agent.name }),
               t("mobile.agent.newChat.confirmBody"),
               [
@@ -148,7 +147,6 @@ export function AgentCompactSection({
         void haptics.notification("success");
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           cause,
@@ -195,7 +193,6 @@ export function AgentDeleteHistoryRow({ agent, available }: { agent: MobileAgent
         if (conversationStore.get(agent.id)) void loadLatestMessages(agent.id, agent.serverId).catch(() => undefined);
       })
       .catch((cause: unknown) => {
-        void haptics.notification("error");
         const text = currentText();
         showFailureAlert(
           cause,
@@ -215,7 +212,7 @@ export function AgentDeleteHistoryRow({ agent, available }: { agent: MobileAgent
         disclosure={false}
         leading={<RowIcon icon={Trash2} tone="danger" />}
         onPress={() =>
-          Alert.alert(
+          showConfirmSheet(
             t("mobile.agent.deleteHistory.confirmTitle", { name: agent.name }),
             t("mobile.agent.deleteHistory.confirmBody"),
             [

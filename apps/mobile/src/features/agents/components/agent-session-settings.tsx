@@ -9,6 +9,7 @@ import { SettingsRow, SettingsSection } from "@/features/settings/components/set
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { type MobileAgent, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { currentText, useText } from "@/shared/lib/text";
 
 export function AgentSessionSettingsSection({ agent, available }: { agent: MobileAgent; available: boolean }) {
@@ -61,7 +62,11 @@ export function AgentSessionSettingsSection({ agent, available }: { agent: Mobil
     >
       {query.isError ? (
         <SettingsRow>
-          <Typography.Paragraph>{t("mobile.agent.session.readFailed")}</Typography.Paragraph>
+          <RetryLine
+            message={t("mobile.agent.session.readFailed")}
+            retrying={query.isFetching}
+            onRetry={() => void query.refetch()}
+          />
         </SettingsRow>
       ) : null}
       {settings?.options.map((option) => {

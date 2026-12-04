@@ -51,6 +51,7 @@ export const messages = {
   "mobile.marketplace.loadMore": "더 보기",
   "mobile.marketplace.installFailed": "설치를 완료하지 못했어요.",
   "mobile.marketplace.listing.notFound": "이 항목은 지금 마켓플레이스에 없어요.",
+  "mobile.marketplace.listing.loadFailed": "이 항목을 불러올 수 없어요.",
   "mobile.marketplace.listing.creator": "{name} 제작",
   "mobile.marketplace.facts.installs": "설치 수",
   "mobile.marketplace.facts.category": "카테고리",
@@ -64,8 +65,6 @@ export const messages = {
   "mobile.marketplace.facts.accessNone": "로그인 없음",
   "mobile.marketplace.facts.accessMac": "Mac 전용",
   "mobile.marketplace.permission.admin": "마켓플레이스에서는 소유자와 관리자만 설치할 수 있어요.",
-  "mobile.marketplace.permission.unavailable":
-    "이 서버가 오프라인이거나 서버의 OpenBot 버전이 너무 오래되었어요. 서버를 실행하는 컴퓨터에서 OpenBot을 업데이트해 주세요.",
   "mobile.marketplace.error.agentUnsupported":
     "마켓플레이스에서 에이전트를 추가하려면 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.marketplace.error.agentUpdateUnsupported":
@@ -85,6 +84,7 @@ export const messages = {
   "mobile.marketplace.skill.add": "스킬 추가",
   "mobile.marketplace.skill.adding": "스킬 추가 중",
   "mobile.marketplace.skill.chooseAgents": "에이전트 선택",
+  "mobile.marketplace.skill.loadFailed": "스킬을 불러올 수 없어요.",
   "mobile.marketplace.skill.addNamed": "{name} 추가 대상",
   "mobile.marketplace.skill.addToHint": "이 스킬을 받을 에이전트를 선택하세요.",
   "mobile.marketplace.skill.hasIt": "추가됨",

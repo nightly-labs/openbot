@@ -7,7 +7,7 @@ import {
   type ProfileDay,
   type ProfileStats,
 } from "@openbot/team-client/profile-stats";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useMemo, useRef, useState } from "react";
 import { type GestureResponderEvent, Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import Animated, { cubicBezier, Easing, FadeIn, FadeOut, LayoutAnimationConfig } from "react-native-reanimated";
@@ -17,6 +17,7 @@ import { UsageBar, UsageLoading, UsageValue } from "@/features/agents/components
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import type { ProfileActivity as ProfileActivityState } from "@/features/settings/model/use-profile-activity";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
 
@@ -306,13 +307,12 @@ export function ProfileActivity({ activity }: { activity: ProfileActivityState }
   if (report.isError && !stats)
     return (
       <SettingsSection title={title}>
-        <View className="items-start gap-2 p-4">
-          <Typography.Paragraph accessibilityRole="alert" className="text-danger-text">
-            {t("mobile.settings.profile.activity.loadFailed")}
-          </Typography.Paragraph>
-          <Button variant="secondary" size="sm" onPress={() => void report.refetch()}>
-            <Button.Label>{t("common.retry")}</Button.Label>
-          </Button>
+        <View className="px-4 py-3">
+          <RetryLine
+            message={t("mobile.settings.profile.activity.loadFailed")}
+            retrying={report.isFetching}
+            onRetry={() => void report.refetch()}
+          />
         </View>
       </SettingsSection>
     );

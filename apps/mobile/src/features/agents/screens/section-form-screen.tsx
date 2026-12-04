@@ -3,6 +3,7 @@ import { Typography } from "heroui-native";
 import { useEffect, useRef, useState } from "react";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { SaveError } from "@/shared/components/save-error";
 import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
@@ -27,7 +28,7 @@ export function SectionFormScreen() {
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
   const pending = useRef(false);
   const dirty = name.trim() !== initialName;
   const available =
@@ -44,7 +45,7 @@ export function SectionFormScreen() {
     if (!available || !valid || !dirty || pending.current || finished) return;
     pending.current = true;
     setSaving(true);
-    setError(null);
+    setFailure(null);
     try {
       await mutateSidebarLayout(
         serverId,
@@ -61,7 +62,7 @@ export function SectionFormScreen() {
       setFinished(true);
     } catch (cause) {
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.sectionForm.saveFailed")));
+      setFailure({ message: errorMessage(cause, t("mobile.agent.sectionForm.saveFailed")), cause });
       pending.current = false;
       setSaving(false);
     }
@@ -103,7 +104,7 @@ export function SectionFormScreen() {
       {!available ? (
         <Typography.Paragraph className="text-muted">{t("mobile.agent.sectionForm.unavailable")}</Typography.Paragraph>
       ) : null}
-      {error ? <Typography.Paragraph className="text-danger-text">{error}</Typography.Paragraph> : null}
+      <SaveError error={failure?.message ?? null} cause={failure?.cause} />
     </SheetScrollView>
   );
 }

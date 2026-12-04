@@ -18,6 +18,7 @@ export const messages = {
   "mobile.link.plugin.view": "檢視外掛",
   "mobile.link.unavailable.title": "連結不可用",
   "mobile.link.unavailable.description": "該連結無效、已失效，或在手機版不受支援。",
+  "mobile.link.unavailable.home": "返回首頁",
   "mobile.link.template.signInTitle": "登入後新增該助手",
   "mobile.link.template.signInDescription": "掃描電腦上 OpenBot 顯示的QR 碼，然後就能在新增前檢視該助手。",
   "mobile.link.template.loading": "正在載入助手…",

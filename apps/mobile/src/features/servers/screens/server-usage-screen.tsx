@@ -1,7 +1,7 @@
 import type { AnalyticsAgent } from "@openbot/contracts/ipc";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { AgentProviderAvatar } from "@/features/agents/components/agent-provider-avatar";
@@ -12,6 +12,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { MachineUsageSummary } from "@/features/servers/components/machine-usage-summary";
 import { PlanLimitsSummary } from "@/features/servers/components/plan-limits-summary";
+import { ServerUnavailableView } from "@/features/servers/components/server-unavailable-view";
 import { SettingsNote } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
@@ -19,6 +20,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
 const AGENT_AVATAR_SIZE = 36;
@@ -76,22 +78,25 @@ export function ServerUsageScreen() {
         <PlanLimitsSummary serverId={server.id} />
         <UsageRangePicker range={range} onChange={setRange} />
         {!online ? (
-          <Typography.Paragraph>{t("mobile.agent.info.usage.reconnect")}</Typography.Paragraph>
+          <ServerUnavailableView
+            serverId={server.id}
+            cause="offline"
+            message={t("mobile.agent.info.usage.reconnect")}
+          />
         ) : usage.isPending ? (
           <Typography.Paragraph>{t("mobile.agent.info.usage.loading")}</Typography.Paragraph>
         ) : usage.isError ? (
-          <View className="gap-2">
-            <Typography.Paragraph accessibilityRole="alert">{t("mobile.agent.info.usage.failed")}</Typography.Paragraph>
-            <Button variant="ghost" onPress={() => void usage.refetch()}>
-              <Button.Label>{t("mobile.agent.info.usage.retry")}</Button.Label>
-            </Button>
-          </View>
+          <RetryLine
+            message={t("mobile.agent.info.usage.failed")}
+            retrying={usage.isFetching}
+            onRetry={() => void usage.refetch()}
+          />
         ) : usage.data ? (
           <UsageLoading loading={usage.isPlaceholderData}>
             <AgentUsageReport result={usage.data} agents={usage.data.agents.map(agentRow)} />
           </UsageLoading>
         ) : (
-          <Typography.Paragraph>{t("mobile.server.usage.unsupported")}</Typography.Paragraph>
+          <ServerUnavailableView serverId={server.id} cause="update" message={t("mobile.server.usage.unsupported")} />
         )}
       </View>
     </LargeTitleScrollView>

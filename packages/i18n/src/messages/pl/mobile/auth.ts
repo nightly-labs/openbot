@@ -18,14 +18,9 @@ export const messages = {
   "mobile.auth.scanner.keepCentered": "Trzymaj kod QR na środku ramki.",
   "mobile.auth.scanner.connectFallback": "Nie udało się połączyć tego telefonu.",
   "mobile.auth.scanner.cameraFailed": "Nie udało się uruchomić aparatu. Spróbuj ponownie.",
-  "mobile.auth.camera.title": "Wymagany dostęp do aparatu",
   "mobile.auth.camera.pairingReason":
     "OpenBot używa aparatu tylko do zeskanowania jednorazowego kodu QR z aplikacji na komputer.",
   "mobile.auth.camera.invitationReason": "OpenBot używa aparatu tylko do zeskanowania kodu QR zaproszenia.",
-  "mobile.auth.camera.blocked":
-    "Dostęp do aparatu jest zablokowany. Włącz go dla OpenBot w ustawieniach urządzenia, a potem wróć tutaj, aby zeskanować kod.",
-  "mobile.auth.camera.allow": "Zezwól na dostęp do aparatu",
-  "mobile.auth.camera.openSettings": "Otwórz ustawienia",
   "mobile.auth.signIn.title": "Twoi agenci, wszędzie.",
   "mobile.auth.signIn.subtitle": "Połącz się z OpenBot na swoim komputerze.",
   "mobile.auth.signIn.helpTitle": "Gdzie jest kod QR?",
@@ -72,6 +67,8 @@ export const messages = {
   "mobile.auth.email.error.tooManyAttempts": "Zbyt wiele nieprawidłowych kodów. Wyślij nowy kod.",
   "mobile.auth.email.error.verifyFailed": "OpenBot nie mógł zweryfikować kodu. Spróbuj ponownie.",
   "mobile.auth.error.sessionEnded": "Sesja się zakończyła. Zaloguj się ponownie.",
+  "mobile.auth.sessionEnded.title": "Wylogowano cię",
+  "mobile.auth.sessionEnded.signIn": "Zaloguj się",
   "mobile.auth.error.connectionInProgress": "Trwa inne połączenie. Poczekaj, aż się zakończy.",
   "mobile.auth.error.invalidCode": "To nie jest prawidłowy kod OpenBot Mobile Connect.",
   "mobile.auth.error.codeOutdated": "Wygeneruj nowy kod Mobile Connect w zaktualizowanej aplikacji na komputer.",

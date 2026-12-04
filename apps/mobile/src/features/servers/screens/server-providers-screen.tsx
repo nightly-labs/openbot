@@ -5,12 +5,15 @@ import { Typography } from "heroui-native";
 import CircleArrowUp from "lucide-react-native/icons/circle-arrow-up";
 import Plus from "lucide-react-native/icons/plus";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
-import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Server from "lucide-react-native/icons/server";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ProviderMark } from "@/features/servers/components/provider-mark";
+import { ProviderSettingSection } from "@/features/servers/components/provider-setting-section";
+import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import {
   type ProviderAdmin,
@@ -32,6 +35,7 @@ import {
 } from "@/features/settings/components/settings-content";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
 
@@ -48,16 +52,21 @@ export function ServerProvidersScreen() {
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<string | null>(null);
   const [updatingAll, setUpdatingAll] = useState(false);
-  if (!available || !status.data)
+  if (!available)
+    return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageProviders(serverId)} />;
+  if (!status.data)
     return (
       <SettingsContent>
-        <SettingsNote>
-          {!available
-            ? t("mobile.server.providers.unavailable")
-            : status.isError
-              ? errorMessage(status.error, t("mobile.server.providers.loadFailed"))
-              : t("mobile.server.providers.loading")}
-        </SettingsNote>
+        {status.isError ? (
+          <ServerLoadFailedView
+            title={t("mobile.server.providers.loadFailed")}
+            error={status.error}
+            retrying={status.isFetching}
+            onRetry={() => void status.refetch()}
+          />
+        ) : (
+          <SettingsNote>{t("mobile.server.providers.loading")}</SettingsNote>
+        )}
       </SettingsContent>
     );
   const connected = rows.filter((row) => row.status?.state === "available");
@@ -89,8 +98,13 @@ export function ServerProvidersScreen() {
       void haptics.notification("success");
       return;
     }
-    setCheckResult(currentText().errorMessage(failure, currentText().t("mobile.server.providers.updateAllFailed")));
-    void haptics.notification("error");
+    const failed = currentText();
+    showFailureAlert(
+      failure,
+      "provider",
+      failed.t("mobile.server.providers.updateAllFailedTitle"),
+      failed.errorMessage(failure, failed.t("mobile.server.providers.updateAllFailed")),
+    );
   };
   const sections = [
     { title: t("mobile.server.providers.connectedTitle"), rows: connected },
@@ -105,13 +119,7 @@ export function ServerProvidersScreen() {
         <SettingsSection
           key={section.title}
           title={section.title}
-          footer={
-            index < sections.length - 1
-              ? undefined
-              : runtimes.isError
-                ? errorMessage(runtimes.error, t("mobile.server.providers.runtimesFailed"))
-                : t("mobile.server.providers.description")
-          }
+          footer={index < sections.length - 1 ? undefined : t("mobile.server.providers.description")}
         >
           {section.rows.map((row) => (
             <SettingsRow
@@ -130,6 +138,15 @@ export function ServerProvidersScreen() {
               <Typography.Paragraph numberOfLines={1}>{row.name}</Typography.Paragraph>
             </SettingsRow>
           ))}
+          {index === sections.length - 1 && runtimes.isError ? (
+            <SettingsRow disclosure={false}>
+              <RetryLine
+                message={errorMessage(runtimes.error, t("mobile.server.providers.runtimesFailed"))}
+                retrying={runtimes.isFetching}
+                onRetry={() => void runtimes.refetch()}
+              />
+            </SettingsRow>
+          ) : null}
         </SettingsSection>
       ))}
       {admin ? <CustomProvidersSection serverId={serverId} admin={admin} /> : null}
@@ -170,8 +187,13 @@ export function ServerProvidersScreen() {
                   void haptics.notification("success");
                 })
                 .catch((cause: unknown) => {
-                  setCheckResult(errorMessage(cause, t("mobile.server.providers.checkFailed")));
-                  void haptics.notification("error");
+                  const failed = currentText();
+                  showFailureAlert(
+                    cause,
+                    "provider",
+                    failed.t("mobile.server.providers.checkFailedTitle"),
+                    failed.errorMessage(cause, failed.t("mobile.server.providers.checkFailed")),
+                  );
                 })
                 .finally(() => setChecking(false));
             }}
@@ -198,11 +220,7 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
   return (
     <SettingsSection
       title={t("mobile.server.customProviders.title")}
-      footer={
-        list.isError
-          ? errorMessage(list.error, t("mobile.server.customProviders.loadFailed"))
-          : t("mobile.server.customProviders.description")
-      }
+      footer={t("mobile.server.customProviders.description")}
     >
       {list.isPending && !list.isError ? (
         <SettingsRow disclosure={false}>
@@ -229,13 +247,12 @@ function CustomProvidersSection({ serverId, admin }: { serverId: string; admin: 
         </SettingsRow>
       ))}
       {list.isError ? (
-        <SettingsRow
-          disclosure={false}
-          disabled={list.isFetching}
-          leading={<RowIcon icon={RotateCcw} tone="accent" />}
-          onPress={() => void list.refetch()}
-        >
-          <Typography.Paragraph className="text-accent">{t("mobile.server.providers.retry")}</Typography.Paragraph>
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={errorMessage(list.error, t("mobile.server.customProviders.loadFailed"))}
+            retrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
         </SettingsRow>
       ) : (
         <SettingsRow
@@ -261,15 +278,11 @@ function AgentsSection({ serverId, admin }: { serverId: string; admin: ProviderA
   return (
     <SettingsSection
       title={t("mobile.server.customProviders.agents")}
-      footer={
-        list.isError
-          ? errorMessage(list.error, t("mobile.server.customAgents.loadFailed"))
-          : t(
-              admin.customAgents
-                ? "mobile.server.customProviders.agentsCustomHint"
-                : "mobile.server.customProviders.agentsRegistryHint",
-            )
-      }
+      footer={t(
+        admin.customAgents
+          ? "mobile.server.customProviders.agentsCustomHint"
+          : "mobile.server.customProviders.agentsRegistryHint",
+      )}
     >
       {admin.customAgents && list.isPending && !list.isError ? (
         <SettingsRow disclosure={false}>
@@ -279,13 +292,12 @@ function AgentsSection({ serverId, admin }: { serverId: string; admin: ProviderA
         </SettingsRow>
       ) : null}
       {list.isError ? (
-        <SettingsRow
-          disclosure={false}
-          disabled={list.isFetching}
-          leading={<RowIcon icon={RotateCcw} tone="accent" />}
-          onPress={() => void list.refetch()}
-        >
-          <Typography.Paragraph className="text-accent">{t("mobile.server.providers.retry")}</Typography.Paragraph>
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={errorMessage(list.error, t("mobile.server.customAgents.loadFailed"))}
+            retrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
         </SettingsRow>
       ) : null}
       {list.data?.map((agent) => (
@@ -337,7 +349,7 @@ function DefaultProviderSection({
 }) {
   const { t, errorMessage } = useText();
   const { theme } = useUniwind();
-  const { current, saving, error, choose } = useHostProviderDefault(serverId, setting);
+  const { current, saving, error, failure, choose } = useHostProviderDefault(serverId, setting);
   const value = current.data?.provider ?? null;
   const options: { value: string; label: string }[] = rows
     .filter((row) => (row.status?.state === "available" && !row.status.off) || row.id === value)
@@ -349,13 +361,13 @@ function DefaultProviderSection({
     });
   const label = t("mobile.server.providers.defaultProvider");
   return (
-    <SettingsSection
-      footer={
-        error ??
-        (current.isError
-          ? errorMessage(current.error, t("mobile.server.providers.loadFailed"))
-          : t("mobile.server.providers.defaultProviderHint"))
-      }
+    <ProviderSettingSection
+      footer={t("mobile.server.providers.defaultProviderHint")}
+      loadFailed={current.isError ? errorMessage(current.error, t("mobile.server.providers.loadFailed")) : null}
+      retrying={current.isFetching}
+      onRetry={() => void current.refetch()}
+      saveError={error}
+      saveFailure={failure}
     >
       <SettingsRow
         trailing={
@@ -373,6 +385,6 @@ function DefaultProviderSection({
       >
         <Typography.Paragraph>{label}</Typography.Paragraph>
       </SettingsRow>
-    </SettingsSection>
+    </ProviderSettingSection>
   );
 }

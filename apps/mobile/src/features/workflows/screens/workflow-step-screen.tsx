@@ -44,6 +44,7 @@ import {
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { RetryLine } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -144,10 +145,7 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
   const efforts = current && current.reasoningEffortConfigurable !== false ? current.supportedReasoningEfforts : [];
   const effort = fieldText(node, "effort") || current?.defaultReasoningEffort || "";
   return (
-    <SettingsSection
-      title={t("mobile.workflow.step.model")}
-      footer={models.isError ? t("mobile.workflow.step.modelsFailed") : undefined}
-    >
+    <SettingsSection title={t("mobile.workflow.step.model")}>
       <SettingsRow
         trailing={
           <SettingsPicker<string>
@@ -188,6 +186,15 @@ function ModelChoice({ node, serverId }: { node: WorkflowNode; serverId: string 
           }
         >
           <Typography.Paragraph>{t("mobile.workflow.step.effort")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {models.isError ? (
+        <SettingsRow disclosure={false}>
+          <RetryLine
+            message={t("mobile.workflow.step.modelsFailed")}
+            retrying={models.isFetching}
+            onRetry={() => void models.refetch()}
+          />
         </SettingsRow>
       ) : null}
     </SettingsSection>

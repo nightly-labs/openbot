@@ -10,6 +10,7 @@ import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import type { SaveFailure } from "@/features/settings/model/save-failure";
 import {
   type MobileAgent,
   useMobileWorkspaceActions,
@@ -134,7 +135,7 @@ export function useAgentDefaults(serverId: string) {
     queryFn: () => loadAgentDefaults(serverId),
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveFailure | null>(null);
   const pending = useRef(false);
   const overview = query.data ?? null;
 
@@ -164,7 +165,7 @@ export function useAgentDefaults(serverId: string) {
     } catch (cause) {
       queryClient.setQueryData<AgentDefaultsOverview | null>(queryKey, current);
       void haptics.notification("error");
-      setError(errorMessage(cause, t("mobile.agent.host.failed")));
+      setError({ message: errorMessage(cause, t("mobile.agent.host.failed")), cause });
     } finally {
       pending.current = false;
       setSaving(false);

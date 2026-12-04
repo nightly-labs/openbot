@@ -28,6 +28,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 import { useUniwind } from "uniwind";
+import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { checkDeviceUnlock } from "@/features/app-lock/model/app-lock";
 import { ChatGlassButton, ChatGlassIconButton } from "@/features/chat/components/chat-glass-icon-button";
 import {
@@ -374,9 +375,8 @@ export function RemoteDesktopScreen() {
     let text = "";
     try {
       text = await Clipboard.getStringAsync();
-    } catch {
-      void haptics.notification("error");
-      setNotice(t("mobile.server.remoteDesktop.pasteFailed"));
+    } catch (error) {
+      showFailureAlert(error, "browser", t("mobile.server.remoteDesktop.pasteFailed"));
       return;
     }
     if (!text) {

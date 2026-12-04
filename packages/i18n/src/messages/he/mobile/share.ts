@@ -6,6 +6,7 @@ export const messages = {
   "mobile.share.signInDescription":
     "יש לסרוק את קוד ה-QR ב-OpenBot במחשב. לאחר מכן אפשר לבחור את הסוכן שיקבל את מה ששיתפת.",
   "mobile.share.reading": "קורא את מה ששיתפת…",
+  "mobile.share.readFailedTitle": "לא ניתן לקרוא את התוכן ששותף",
   "mobile.share.readFailed": "OpenBot לא הצליח לקרוא את מה ששיתפת. יש לשתף שוב.",
   "mobile.share.content": "לשיתוף",
   "mobile.share.footer": "הצ'אט נפתח כשהתוכן הזה בשדה ההודעה. דבר לא נשלח עד שתשלח.",
