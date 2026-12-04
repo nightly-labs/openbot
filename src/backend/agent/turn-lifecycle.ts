@@ -88,10 +88,12 @@ import { type InstructionsChanges, instructionsChangeMessage, writesInstructionF
 import type { MailboxSync } from "./mailbox-sync";
 import { memoryChangesMessage } from "./memory-changes-message";
 import {
+  continuationPlan,
   earlierPlanOf,
   type FinishCheckMode,
   leavesWorkUndone,
   type PlanContinuation,
+  type TurnPlanMark,
   waitsForUser,
 } from "./plan-continuation";
 import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
@@ -485,6 +487,7 @@ export class TurnLifecycle {
   readonly #sessionFailures = new Map<string, number>();
   readonly #imageLimitedChats = new Map<string, string | null>();
   readonly #noUpdateTurns = new Set<string>();
+  readonly #turnPlanMarks = new Map<string, TurnPlanMark>();
   readonly #heldQuietAnswers = new Map<string, Map<string, HeldQuietAnswer>>();
   readonly #taskStartTurns = new Set<string>();
   readonly #noUpdateSteps = new Map<string, Set<string>>();
@@ -705,6 +708,7 @@ export class TurnLifecycle {
     this.#failoverRetries.clear();
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
+    this.#turnPlanMarks.clear();
     this.#heldQuietAnswers.clear();
     this.#taskStartTurns.clear();
     this.#quietChannelTurns.clear();
@@ -1881,7 +1885,10 @@ export class TurnLifecycle {
         const plan = planFromNotification(params);
         if (!turnId || !this.#runningTurns.has(turnId)) return;
         if (plan) this.#applyPlan(agentId, threadId, turnId, plan);
-        else if (isRecord(params) && Array.isArray(params.plan)) this.#clearPlan(agentId, threadId, turnId);
+        else if (isRecord(params) && Array.isArray(params.plan)) {
+          this.#markTurnPlan(turnId, "cleared");
+          this.#clearPlan(agentId, threadId, turnId);
+        } else if (isRecord(params) && params.untracked === true) this.#markTurnPlan(turnId, "untracked");
         return;
       }
       case SUBAGENTS_UPDATED_METHOD: {
@@ -2689,6 +2696,8 @@ export class TurnLifecycle {
       this.#noUpdateSteps.delete(turnId);
       const noUpdateCalled = this.#noUpdateTurns.delete(turnId);
       const taskStarted = this.#taskStartTurns.delete(turnId);
+      const planMark = this.#turnPlanMarks.get(turnId);
+      this.#turnPlanMarks.delete(turnId);
       const quietChannelRun = this.#quietChannelTurns.has(turnId);
       this.#quietEmptyAnswers.delete(turnId);
       this.#clearQuietEnd(turnId);
@@ -2825,7 +2834,10 @@ export class TurnLifecycle {
               agentId,
               taskId: laneTaskId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
-              plan: snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
+              plan: continuationPlan(
+                snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
+                planMark,
+              ),
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
             })
           : null;
@@ -3127,7 +3139,7 @@ export class TurnLifecycle {
               agentId,
               taskId: laneTaskId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
-              plan: turnPlan,
+              plan: continuationPlan(turnPlan, planMark),
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
               answer: latestAssistant?.text,
               finishCheck,
@@ -3429,6 +3441,7 @@ export class TurnLifecycle {
     if (running) this.#keepTurnTiming(turnId, running);
     this.#showKeptSafetyBlock(agentId, turnId);
     this.#runningTurns.delete(turnId);
+    this.#turnPlanMarks.delete(turnId);
     this.#turnRetries.delete(turnId);
     this.#capacityNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
@@ -4231,6 +4244,10 @@ export class TurnLifecycle {
     const subagents = current && foldCodexChildItem(current, childThreadId, item);
     const clamped = subagents && clampConversationSubagents(subagents);
     if (clamped) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, clamped);
+  }
+
+  #markTurnPlan(turnId: string, mark: TurnPlanMark): void {
+    if (this.#turnPlanMarks.get(turnId) !== "untracked") this.#turnPlanMarks.set(turnId, mark);
   }
 
   #clearPlan(agentId: string, threadId: string, turnId: string): void {
