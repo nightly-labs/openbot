@@ -102,6 +102,7 @@ export interface RoutineHooks {
   excludedAgents(): ReadonlySet<string>;
   isRunning(): boolean;
   usageLimited(agentId: string): boolean;
+  waitsForBackup?(agentId: string): boolean;
   routineThread(agentId: string, routineId: string, routineName: string): { taskId: string; threadId: string } | null;
   waitThread(agentId: string, taskId: string): { taskId: string; threadId: string } | null;
   queueHold(agentId: string, taskId: string | null): string | null;
@@ -117,6 +118,8 @@ const QUEUED_RUN_REASONS: Record<string, string> = {
   "active-turn": "Waiting: another turn still runs in the same chat. This run starts when that turn ends.",
   "provider-start": "Waiting: the provider did not start a new chat in time. OpenBot tries again later.",
   "usage-limit": "Waiting: the provider usage limit is reached. This run starts when the limit resets.",
+  "backup-wait":
+    "Waiting: the provider refused a request because of a rate limit, and the backup model is not ready. This run starts in a few minutes.",
   "sign-in": "Waiting: the provider needs sign-in on the computer that runs OpenBot. This run starts after sign-in.",
 };
 
@@ -1390,6 +1393,7 @@ export class RoutineScheduler implements RoutineDueSource {
     if (run.status !== "queued" || !run.deliveryId) return null;
     if (this.#mailbox.getDelivery(run.deliveryId)?.delivery.status !== "queued") return null;
     const hold = this.#hooks.queueHold(agentId, this.#mailbox.taskIdForDelivery(run.deliveryId));
+    if (hold === "usage-limit" && this.#hooks.waitsForBackup?.(agentId)) return queuedRunReason("backup-wait");
     return hold ? queuedRunReason(hold) : null;
   }
 
