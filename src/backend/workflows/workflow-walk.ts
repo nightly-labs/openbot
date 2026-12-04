@@ -497,8 +497,12 @@ const STEP_NAME_LIMIT = 60;
 const STEP_WORDS_LIMIT = 32;
 
 function oneLine(text: string, limit: number): string {
-  const line = text.replace(/\s+/g, " ").trim();
-  return line.length > limit ? `${line.slice(0, limit - 1).trimEnd()}…` : line;
+  const characters = Array.from(text.replace(/\s+/g, " ").trim());
+  if (characters.length <= limit) return characters.join("");
+  return `${characters
+    .slice(0, limit - 1)
+    .join("")
+    .trimEnd()}…`;
 }
 
 function inputStepName(node: WorkflowNode | undefined): string {
