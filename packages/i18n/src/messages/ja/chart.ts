@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "割合",
   "chart.ring.limit": "上限",
   "chart.gauge.value": "値",
+  "chart.gauge.remaining": "残り",
   "chart.gauge.minimum": "最小値",
   "chart.gauge.maximum": "最大値",
   "chart.gauge.threshold": "しきい値",

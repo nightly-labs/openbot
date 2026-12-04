@@ -77,9 +77,9 @@ const Navigation = createSimpleContext({
         void appPort().openChatWindow({ serverId: chatWindow.serverId, agentId });
         return false;
       }
-      const emailWindow = platform.emailWindow;
-      if (emailWindow) {
-        void appPort().openChatWindow({ serverId: emailWindow.serverId, agentId });
+      const pageWindow = platform.emailWindow ?? platform.dashboardWindow;
+      if (pageWindow) {
+        void appPort().openChatWindow({ serverId: pageWindow.serverId, agentId });
         return false;
       }
       windowPage.showAgents();
