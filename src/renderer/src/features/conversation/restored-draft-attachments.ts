@@ -1,6 +1,7 @@
 import { rewriteAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { type DraftAttachment, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
+import { untrack } from "solid-js";
 import { composerDraftKey } from "./conversation-keys";
 import type { ComposerDraft, ConversationTarget } from "./conversation-types";
 import type { AttachmentUploadStore } from "./stores/attachment-upload-store";
@@ -28,7 +29,7 @@ export async function checkRestoredAttachments(input: {
 }): Promise<void> {
   const key = composerDraftKey(input.target);
   if (!input.pendingKeys.delete(key)) return;
-  const attachments = input.drafts()[key]?.attachments ?? [];
+  const attachments = untrack(() => input.drafts()[key]?.attachments ?? []);
   const found = await Promise.all(attachments.map((attachment) => hostHasAttachment(attachment, input.target)));
   const missing = attachments.filter((_, index) => !found[index]);
   if (missing.length === 0) return;
