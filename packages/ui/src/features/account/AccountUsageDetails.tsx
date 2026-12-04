@@ -91,7 +91,15 @@ export function AccountUsageDetails(props: {
                     <>
                       <span class="account-usage-provider-copy">
                         <strong class="account-usage-provider-name">{row().name}</strong>
-                        <span class="account-usage-provider-meta">
+                        <span
+                          class={[
+                            "account-usage-provider-meta",
+                            {
+                              "account-usage-provider-meta-wrap":
+                                row().reportsUsage && !props.loading && row().verifyAccount,
+                            },
+                          ]}
+                        >
                           {!row().reportsUsage
                             ? t("account.usage.providerNotReported")
                             : props.loading
