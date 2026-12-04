@@ -298,15 +298,16 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
         {circle(name, label, control)}
       </Link>
     );
-    const talk = (
-      <Button key="voice" target={agent.voiceUrl}>
-        {circle("waveform", props.voice, control)}
+    const tap = (key: string, url: string, name: "mic" | "waveform", label: string) => (
+      <Button key={key} target={url}>
+        {circle(name, label, control)}
       </Button>
     );
+    const talk = tap("voice", agent.voiceUrl, "waveform", props.voice);
     if (!wide) {
       return soloCard(agent.askUrl, agent.color, peek(agent, 112, 26), [
         <HStack key="buttons" spacing={14} modifiers={[frame({ maxWidth: 10_000, maxHeight: control })]}>
-          {link("dictate", agent.dictateUrl, "mic", props.dictate)}
+          {tap("dictate", agent.dictateUrl, "mic", props.dictate)}
           {talk}
         </HStack>,
         <Spacer key="push" />,

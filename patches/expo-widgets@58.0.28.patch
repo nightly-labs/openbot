@@ -1,6 +1,3 @@
-diff --git a/node_modules/expo-widgets/.bun-tag-31f4cae79928682a b/.bun-tag-31f4cae79928682a
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
 index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..9869f006c1a8d0bd3aaccd4264349c2a5de23768 100644
 --- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt

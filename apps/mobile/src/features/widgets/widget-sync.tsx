@@ -112,6 +112,7 @@ function WidgetKitSync({
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const shortcutTarget = useShortcutAgent((state) => state.target);
+  const lastShortcutRef = useRef<MobileAgent | null>(null);
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const serversRef = useRef(servers);
   serversRef.current = servers;
@@ -166,7 +167,15 @@ function WidgetKitSync({
       accent,
     });
     const serverIds = new Set(servers.map((server) => server.id));
-    const shortcut = shortcutTarget ? byKey.get(`${shortcutTarget.serverId}/${shortcutTarget.agentId}`) : undefined;
+    const shortcutKey = shortcutTarget ? `${shortcutTarget.serverId}/${shortcutTarget.agentId}` : null;
+    const shortcutServerLoaded = agents.some((agent) => agent.serverId === shortcutTarget?.serverId);
+    const lastShortcut = shortcutServerLoaded ? null : lastShortcutRef.current;
+    const shortcut = shortcutKey
+      ? (byKey.get(shortcutKey) ??
+        (lastShortcut && `${lastShortcut.serverId}/${lastShortcut.id}` === shortcutKey ? lastShortcut : undefined))
+      : undefined;
+    lastShortcutRef.current = shortcut ?? null;
+    if (shortcutKey && shortcut) byKey.set(shortcutKey, shortcut);
     return buildWidgetProps({
       status: "ready",
       snapshot,

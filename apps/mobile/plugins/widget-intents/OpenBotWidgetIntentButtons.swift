@@ -29,17 +29,20 @@ struct TalkWithListedAgentIntent: AudioRecordingIntent, LiveActivityIntent {
 @objc(ExpoWidgetsIntentButtons)
 final class OpenBotWidgetIntentButtons: NSObject, ExpoWidgetsIntentButtonProvider {
   static func button(target: String, label: AnyView) -> AnyView? {
-    guard let url = URL(string: target),
-      let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-      value("action", in: query) == "voice",
+    guard let url = URL(string: target), url.scheme == "openbot", url.host == "widget",
+      let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+    else { return nil }
+    if #available(iOS 26.0, *), value("action", in: query) == "voice",
       let agentId = value("agent", in: query),
       let serverId = value("server", in: query)
-    else { return nil }
-    if #available(iOS 26.0, *) {
+    {
       return AnyView(
         Button(intent: TalkWithListedAgentIntent(agentId: agentId, serverId: serverId)) { label }
           .buttonStyle(.plain)
       )
+    }
+    if #available(iOS 18.0, *) {
+      return AnyView(Button(intent: OpenURLIntent(url)) { label }.buttonStyle(.plain))
     }
     return AnyView(Link(destination: url) { label })
   }
