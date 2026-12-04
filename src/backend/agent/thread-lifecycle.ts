@@ -150,6 +150,10 @@ const CODEX_UNFIT_PLUGINS_OFF = {
   "plugins.chrome@openai-bundled.enabled": false,
   "plugins.chrome-dev@openai-bundled.enabled": false,
   "plugins.chrome-internal@openai-bundled.enabled": false,
+  "plugins.presentations@openai-primary-runtime.enabled": false,
+  "plugins.documents@openai-primary-runtime.enabled": false,
+  "plugins.spreadsheets@openai-primary-runtime.enabled": false,
+  "plugins.pdf@openai-primary-runtime.enabled": false,
 } as const;
 
 const CODEX_HOSTED_WEB_SEARCH_OFF = { web_search: "disabled" } as const;
