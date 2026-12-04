@@ -2169,7 +2169,7 @@ try {
     });
 
     await step(
-      "unconfirmed post: messaging_post fails, the chat history keeps it, a reply finds it (#17557)",
+      "unconfirmed post: messaging_post fails, its files still go, the chat history keeps it, a reply finds it (#17557)",
       async () => {
         const sales = agents.listAgents().find((agent) => agent.name === "Sales");
         assert.ok(sales, "No Sales agent.");
@@ -2179,6 +2179,14 @@ try {
         );
         try {
           await postAs(agents, sales.id, jid, "CONFIRMED-17557");
+          const folder = await mkdtemp(join(tmpdir(), "openbot-wa-unconfirmed-"));
+          const attached = ["first.txt", "second.txt"].map((name) => {
+            const path = join(folder, name);
+            writeFileSync(path, `${name} of the unconfirmed post`);
+            return { name, path, mimeType: "text/plain" };
+          });
+          const documents = () => phone.sent.filter((sent) => sent.jid === jid && "document" in sent.content).length;
+          const documentsBefore = documents();
           const socket = phone.current();
           phone.holdAcks = true;
           const unconfirmed = await runCauseEffect(
@@ -2186,16 +2194,27 @@ try {
               sales.id,
               { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
               "messaging_post",
-              { connection: connectionId(agents), place: jid, text: "UNCONFIRMED-17557" },
-              () => Effect.succeed([]),
+              {
+                connection: connectionId(agents),
+                place: jid,
+                text: "UNCONFIRMED-17557",
+                files: attached.map((file) => file.name),
+              },
+              () => Effect.succeed(attached),
             ),
           );
           phone.holdAcks = false;
+          await rm(folder, { recursive: true, force: true });
           const text = unconfirmed.contentItems[0]?.text ?? "";
           assert.equal(unconfirmed.success, false, `An unconfirmed post counted as sent: ${text}`);
           assert.ok(text.includes("WhatsApp did not confirm the message"), `The agent was not told: ${text}`);
           assert.ok(text.includes("check the chat"), `The agent was not told to have the chat checked: ${text}`);
           assert.ok(phone.textsTo(jid).includes("UNCONFIRMED-17557"), "The unconfirmed post never reached the server.");
+          assert.equal(documents() - documentsBefore, 2, "The files of an unconfirmed post were not sent.");
+          assert.ok(
+            text.includes("The files of this post were sent."),
+            `The agent was not told about the files: ${text}`,
+          );
           await until(
             () => socket.ended && connection(messaging)?.state === "connected",
             "connected again after the unconfirmed post",
