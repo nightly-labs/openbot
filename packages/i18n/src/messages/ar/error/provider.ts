@@ -320,6 +320,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "أنهى {provider} الدور بدون إجابة. في القناة، انقر على «متابعة» لتشغيل المهمة مرة أخرى، أو على «إعادة الإسناد» لإعطائها لعضو آخر.",
   "error.provider.acpProcessStopped": "توقف {provider} قبل أن يجيب. أرسل الرسالة مرة أخرى.",
+  "error.provider.lowMemoryStopped":
+    "توقف {provider} بينما كانت ذاكرة هذا الخادم منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى.",
+  "error.provider.lowMemoryStoppedHosted":
+    "توقف {provider} بينما كانت ذاكرة هذا الخادم منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى. تمنح الخطة الأكبر الخادمَ ذاكرة أكثر.",
   "error.provider.chatgptPageFailed": "تعذّر على OpenBot فتح صفحة ربط ChatGPT.",
   "error.provider.noneReady": "لا يوجد مزوّد وكلاء جاهز.",
   "error.provider.claudeTurnActive": "انتظر انتهاء دور Claude النشط قبل تحديث سياقه.",

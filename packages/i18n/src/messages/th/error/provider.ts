@@ -306,6 +306,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} จบรอบโดยไม่มีคำตอบ ในช่อง ให้คลิก “ทำต่อ” เพื่อรันงานอีกครั้ง หรือ “มอบหมายใหม่” เพื่อส่งให้สมาชิกคนอื่น",
   "error.provider.acpProcessStopped": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStopped":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง แพ็กเกจที่ใหญ่กว่าจะให้หน่วยความจำแก่เซิร์ฟเวอร์มากขึ้น",
   "error.provider.chatgptPageFailed": "OpenBot ไม่สามารถเปิดหน้าการเชื่อมต่อ ChatGPT ได้",
   "error.provider.noneReady": "ยังไม่มีผู้ให้บริการเอเจนต์ที่พร้อมใช้งาน",
   "error.provider.claudeTurnActive": "รอให้รอบของ Claude ที่ทำงานอยู่เสร็จก่อนรีเฟรชบริบท",

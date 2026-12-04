@@ -394,7 +394,7 @@ import type { CrmHandle } from "./crm/crm";
 import type { ProviderSession } from "./database/provider-sessions";
 import { readUsageReportInWorker } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
-import type { HostMemory } from "./host-memory";
+import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
 import {
@@ -1121,8 +1121,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             ),
             toProviderOperationFailed,
           ),
-        onProviderLost: (client) => {
-          this.#boot.orphanDeliveriesOf(client.provider, (agentId) => this.#providers.runsOnOwnProcess(agentId));
+        onProviderLost: (client, lowMemoryStop) => {
+          this.#boot.orphanDeliveriesOf(
+            client.provider,
+            (agentId) => this.#providers.runsOnOwnProcess(agentId),
+            lowMemoryStop,
+          );
           this.#compaction.clientEnded(client);
           this.#codexIdleSessions.clientStopped(client);
           this.#attention.clearPrompts(client);
@@ -1144,12 +1148,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             yield* this.#warmGenerations.ownerStopped(client);
             yield* this.#turn.interruptTurnsOf(client);
           }),
-        onAgentClientLost: (agentId, client) =>
+        lowMemoryStopText: (provider) => lowMemoryStopText(hostMemory, agentProviderDescriptor(provider).displayName),
+        onAgentClientLost: (agentId, client, lowMemoryStop) =>
           Effect.gen({ self: this }, function* () {
             this.#attention.clearPrompts(client);
             this.#attention.clearBrowserTakeovers(client);
             this.#attention.clearApprovals(client);
-            this.#boot.orphanDeliveriesOfAgent(agentId);
+            this.#boot.orphanDeliveriesOfAgent(agentId, lowMemoryStop);
             this.#compaction.clientEnded(client);
             yield* this.#turn.interruptTurnsOf(client, { keepRecoverable: true });
             const requesters = this.#mailbox
