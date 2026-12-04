@@ -123,7 +123,7 @@ what is left after the peak memory use of the last 7 days (sysstat), with headro
 | `openbot-ci` | Ryzen 9 5950X, 128 GB | IOTA node (peak 27 GB) | 25 | 6 | `90G` | `openbot-ci-1` |
 | `openbot-ci-2` | Ryzen 7 3700X, 64 GB | IOTA node (peak 20 GB) | 9 | 3 | `33G` | `openbot-ci-2` |
 | `openbot-ci-3` | Ryzen 7 1700X, 64 GB, SATA | Canton validator (peak 18 GB, caps 20 + 8 GB) | 10 | 0 | `32G` | `openbot-ci-3` |
-| `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 4 | `80G` | `openbot-ci-4` |
+| `openbot-ci-4` | Contabo Cloud VDS XXL (`V16`): EPYC 7282, 12 cores and 24 threads, 94 GB, NVMe | nothing | 12 | 6 | `80G` | `openbot-ci-4` |
 
 There are two VM sizes. Slots 1 to `BIG_SLOTS` have `BIG_MEMORY_MB` (7 GB) and only the label
 `openbot-ci-big`, so other jobs cannot take them; the other slots have `MEMORY_MB` (4 GB). Three
@@ -164,6 +164,10 @@ longer than the small ones: in 2 hours, API shard 5 waited 9.1 minutes (p90), AP
 Check 5.3, while small jobs waited 3.1 minutes and `openbot-ci` ran at 95 % CPU (p95). On
 `openbot-ci-4` the CPU was at 54 % (p95) and the slice peak was 47.5 GB. Each slot there has two
 VMs (pre-boot), so the 2 new big slots add at most 4 × 3 GB to the peak: 59.5 GB, below `80G`.
+Later that day the big queue stayed long (p90 4.7 minutes over 30 minutes) while the GitHub
+overflow had cut the small queue to 1.9 minutes. All 13 big slots were full in 18 % of the samples:
+each run asks for 5 big jobs at the same time. The slice peak on `openbot-ci-4` was 55.2 GB, so it
+went to 6 big slots, at most 12 GB more: 67.2 GB, below `80G`.
 
 All small slots take the same jobs. An earlier label `openbot-ci-fast` kept the long jobs off the
 1700X (`Check API` took 784 s there, and 542 s on the 3700X), but with the shards each part takes
