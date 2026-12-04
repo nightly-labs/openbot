@@ -4,7 +4,7 @@ import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
-import { buildWatchSnapshot } from "@/features/watch/model/watch-snapshot";
+import { buildWatchSnapshot, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
 import { phoneSidebarPins } from "@/features/workspace/model/agent-pins";
 import { showsOnline } from "@/features/workspace/model/server-status";
@@ -243,7 +243,7 @@ function WidgetKitSync({
         send();
       }, SEND_DELAY_MS);
     };
-    const unsubscribe = liveState.subscribe(schedule);
+    const unsubscribe = liveState.subscribeKeys(WATCH_SNAPSHOT_LIVE_KEYS, schedule);
     const channelUnsubscribes = servers.map((server) => actions.channelStore.subscribe(server.id, schedule));
     return () => {
       unsubscribe();

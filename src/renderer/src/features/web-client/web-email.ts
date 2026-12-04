@@ -10,6 +10,7 @@ import {
 import { EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_ROUTES,
+  EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_TEMPLATE_ROUTES,
   emailEvent,
   emailSyncEvent,
@@ -29,6 +30,7 @@ import {
   decodeRemoteEmailSaveResult,
   decodeRemoteEmailSendResult,
   decodeRemoteEmailSettings,
+  decodeRemoteEmailSignatureCardList,
   decodeRemoteEmailSignatureResult,
   decodeRemoteEmailSuggestResult,
   decodeRemoteEmailTemplateLibrary,
@@ -83,6 +85,8 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
     saveSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.saveSignature, decodeRemoteEmailSignatureResult, input),
     removeSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.removeSignature, decodeRemoteEmailSaveResult, input),
     setDefaultSignature: (input) => post(EMAIL_TEMPLATE_ROUTES.setDefaultSignature, decodeRemoteEmailSaveResult, input),
+    signatureCards: () => post(EMAIL_SIGNATURE_CARD_ROUTES.cards, decodeRemoteEmailSignatureCardList, {}),
+    saveSignatureCard: (input) => post(EMAIL_SIGNATURE_CARD_ROUTES.saveCard, decodeRemoteEmailSignatureResult, input),
     addPicture: (input) => post(EMAIL_TEMPLATE_ROUTES.addPicture, decodeRemoteEmailPictureResult, input),
     picture: (input) => post(EMAIL_TEMPLATE_ROUTES.picture, decodeRemoteEmailPictureData, input),
     suggest: (input) => post(EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input),

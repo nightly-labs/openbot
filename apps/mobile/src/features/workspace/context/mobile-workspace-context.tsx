@@ -209,6 +209,7 @@ import { decodeMobileBrowserTabs, mobileHttpSignIns } from "@/features/browser/m
 import { useCarPlayConnected } from "@/features/car-play/car-play-native";
 import { CarPlaySync } from "@/features/car-play/car-play-sync";
 import { MobileChannelStore } from "@/features/channels/model/channel-store";
+import { deleteServerChatMedia, retainChatMediaServers } from "@/features/chat/model/chat-media-folder";
 import { deleteServerDrafts } from "@/features/chat/model/composer-drafts";
 import {
   forgetLocationAlwaysAllowed,
@@ -315,7 +316,7 @@ import {
   reducePendingApprovals,
 } from "@/features/workspace/model/pending-approvals";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
-import { createDownloadQueue } from "@/features/workspace/model/request-lanes";
+import { createDownloadQueue, SMALL_DOWNLOADS_IN_FLIGHT } from "@/features/workspace/model/request-lanes";
 import {
   hasCapability,
   requireCapability,
@@ -413,7 +414,14 @@ const STARTUP_SERVER_WAIT_MS = 4_000;
 const FIRST_CONNECTION_WAIT_MS = 5_000;
 const STREAM_FLUSH_MS = 100;
 const LATEST_PAGE_SIZE = 50;
+const CACHE_WRITE_IDLE_MS = 1_500;
+const CACHE_WRITE_MAX_WAIT_MS = 10_000;
 const READ_LATEST_PAGE_SIZE = 24;
+interface DelayedCacheWrite {
+  firstAt: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
 const EMPTY_SERVER: MobileServer = {
   id: "unavailable",
   name: "OpenBot",
@@ -556,6 +564,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const serversRef = useRef(servers);
   serversRef.current = servers;
   const cacheWrites = useRef(new Set<Promise<void>>());
+  const delayedCacheWrites = useRef(new Map<string, DelayedCacheWrite>());
+  const flushDelayedCacheWrites = useRef(() => {});
+  const appForegroundRef = useRef(foreground);
+  appForegroundRef.current = foreground;
   const serverLoads = useRef(new Set<Promise<void>>());
   const { refreshing: backgroundRefreshing, connectionStatus: backgroundRefreshStatus } = useBackgroundRefresh({
     foreground,
@@ -563,6 +575,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     loaded: () => allSettled(serverLoads.current),
     saved: () => {
       flushWidgets();
+      flushDelayedCacheWrites.current();
       return allSettled(cacheWrites.current);
     },
   });
@@ -756,6 +769,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         clearTimeout(firstConnectionTimers.current.get(serverId));
         firstConnectionTimers.current.delete(serverId);
         deleteServerAvatars(serverId);
+        deleteServerChatMedia(serverId);
         connectionWaits.drop(
           serverId,
           new ConnectionUnavailableError(currentText().t("mobile.workspace.error.transportNotReady")),
@@ -821,6 +835,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         void workspaceCache?.retain([...available]).catch(() => undefined);
         retainPushNotificationInboxServers([...available]);
         retainAgentBackdrops([...available]);
+        retainChatMediaServers([...available]);
         retainLocationAlwaysAllowed([...available]);
         retainSignalHomes([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
@@ -828,9 +843,16 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       }
       setServers((current) => {
         const previousServers = new Map(current.map((server) => [server.id, server]));
-        return hosts.map((host) =>
-          serverFromHost(host, serverKind(host.hostId, session.host?.hostId), previousServers.get(host.hostId)),
-        );
+        const next = hosts.map((host) => {
+          const previous = previousServers.get(host.hostId);
+          return replaceEqualDeep(
+            previous,
+            serverFromHost(host, serverKind(host.hostId, session.host?.hostId), previous),
+          );
+        });
+        return next.length === current.length && next.every((server, index) => server === current[index])
+          ? current
+          : next;
       });
       const shown = hosts.filter((host) => !host.hidden);
       setActiveServerId((current) =>
@@ -848,7 +870,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         () =>
           Effect.gen(function* () {
             const generation = ++directoryGeneration.current;
-            setServerDirectoryState("loading");
+            setServerDirectoryState((current) => (current === "ready" ? current : "loading"));
             setServerDirectoryError(null);
             const hosts = yield* directory.listHosts().pipe(
               Effect.tapError((error) =>
@@ -931,8 +953,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     };
   }, [directoryRefresh]);
 
-  const [attachmentDownloads] = useState(createDownloadQueue);
-  const [largeAttachmentDownloads] = useState(createDownloadQueue);
+  const [attachmentDownloads] = useState(() => createDownloadQueue(SMALL_DOWNLOADS_IN_FLIGHT));
+  const [largeAttachmentDownloads] = useState(() => createDownloadQueue());
   const syncWrites = useRef<MobileServerSync | null>(null);
   const request = useCallback(
     async <T,>(
@@ -1248,7 +1270,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     [preferenceStore, pushSidebarPins, applyHostSidebarPins, syncCollections],
   );
 
-  const persistServer = useCallback(
+  const writeServerCache = useCallback(
     (serverId: string) => {
       const agents = cachedSummaries.current.get(serverId);
       if (!workspaceCache || !agents || removedServers.current.has(serverId)) return;
@@ -1297,6 +1319,42 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       trackUntilSettled(cacheWrites.current, write);
     },
     [workspaceCache, conversationStore, channelStore],
+  );
+  const flushServerCache = useCallback(
+    (serverId: string) => {
+      const delayed = delayedCacheWrites.current.get(serverId);
+      if (delayed) clearTimeout(delayed.timer);
+      delayedCacheWrites.current.delete(serverId);
+      writeServerCache(serverId);
+    },
+    [writeServerCache],
+  );
+  const persistServer = useCallback(
+    (serverId: string) => {
+      if (!appForegroundRef.current) {
+        flushServerCache(serverId);
+        return;
+      }
+      const delayed = delayedCacheWrites.current.get(serverId);
+      const firstAt = delayed?.firstAt ?? Date.now();
+      if (delayed) clearTimeout(delayed.timer);
+      const wait = Math.max(0, Math.min(CACHE_WRITE_IDLE_MS, firstAt + CACHE_WRITE_MAX_WAIT_MS - Date.now()));
+      delayedCacheWrites.current.set(serverId, { firstAt, timer: setTimeout(() => flushServerCache(serverId), wait) });
+    },
+    [flushServerCache],
+  );
+  flushDelayedCacheWrites.current = () => {
+    for (const serverId of [...delayedCacheWrites.current.keys()]) flushServerCache(serverId);
+  };
+  useEffect(() => {
+    if (!foreground) flushDelayedCacheWrites.current();
+  }, [foreground]);
+  useEffect(
+    () => () => {
+      for (const { timer } of delayedCacheWrites.current.values()) clearTimeout(timer);
+      delayedCacheWrites.current.clear();
+    },
+    [],
   );
   useEffect(() => {
     if (!workspaceCache) return;
@@ -1979,11 +2037,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       loadGeneration.current += 1;
       conversationStore.cancelRequests();
       conversationStore.flush();
-      for (const { id } of serversRef.current) persistServer(id);
+      for (const { id } of serversRef.current) flushServerCache(id);
       connectionWaits.dropAll(new ConnectionUnavailableError(sourceText("error.remote.appInBackground")));
     }
     directoryRefresh.setActive(live);
-  }, [live, directoryRefresh, conversationStore, connectionWaits, persistServer]);
+  }, [live, directoryRefresh, conversationStore, connectionWaits, flushServerCache]);
 
   useEffect(() => {
     if (!live) {

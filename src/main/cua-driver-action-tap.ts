@@ -54,7 +54,11 @@ const DRIVER_CURSOR_TOOLS = new Set([
   "get_agent_cursor_state",
 ]);
 
-const FOREGROUND_HIDDEN_TOOLS = new Set([...DRIVER_CURSOR_TOOLS, "parallel_mouse_drag"]);
+const UNSHIPPED_EXTENSION_TOOLS = ["install_extension", "parse_visual_regions"];
+
+const HIDDEN_TOOLS = new Set([...DRIVER_CURSOR_TOOLS, ...UNSHIPPED_EXTENSION_TOOLS]);
+
+const FOREGROUND_HIDDEN_TOOLS = new Set([...HIDDEN_TOOLS, "parallel_mouse_drag"]);
 
 const FOREGROUND = "foreground";
 
@@ -392,7 +396,6 @@ function withListedTools(
   hidden: ReadonlySet<string>,
   read: ((tools: readonly unknown[]) => void) | null,
 ): Buffer {
-  if (!read && !line.includes("_cursor")) return line;
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   const result = parsed?.ok === true ? parsed.result : null;
   if (!parsed || !isDynamicRecord(result) || !Array.isArray(result.tools)) return line;
@@ -590,7 +593,7 @@ export class CuaDriverActionTap {
   }
 
   #listed(line: Buffer): Buffer {
-    if (!this.#foregroundInput) return withListedTools(line, DRIVER_CURSOR_TOOLS, null);
+    if (!this.#foregroundInput) return withListedTools(line, HIDDEN_TOOLS, null);
     return withListedTools(line, FOREGROUND_HIDDEN_TOOLS, (tools) => {
       this.#deliveryModeTools = deliveryModeTools(tools);
     });

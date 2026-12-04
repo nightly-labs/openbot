@@ -172,6 +172,8 @@ export const messages = defineMessages("chat", {
   "chat.usageLimit.wait": "Wait for the reset",
   "chat.usageLimit.send": "Send to {model}",
   "chat.usageLimit.failed": "The model could not be changed. Try again.",
+  "chat.usageLimit.workspaceOnly":
+    "The backup models of this agent do not work with Workspace only on Windows and Linux. To use them, change Permissions to Full access in the agent settings, or add a backup model from Claude or ChatGPT.",
   "chat.marker.marketplaceSuggestion": "Suggested a Marketplace app",
   "chat.marker.settingLink": "Showed a setting",
   "chat.settingLink.desktopOnly": "Open it in the OpenBot app on your computer.",

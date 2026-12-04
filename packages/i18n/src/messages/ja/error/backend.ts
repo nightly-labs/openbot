@@ -357,6 +357,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "サーバーが起動しませんでした: {reason}",
   "error.backend.mcpServerProgramMissing":
     "MCP サーバー {name} のプログラムが OpenBot を実行しているコンピューターにインストールされていないため、OpenBot は起動できませんでした。そのコンピューターに {name} を提供するアプリをインストールするか、マーケットプレイス、アプリで {name} をオフにしてください。",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} は MCP サーバー {name} を使えません。ツール {tool} の入力形式に {provider} が対応していないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
   "error.backend.mcpServerStartAbandoned":
     "サーバーが起動する前に {provider} が待つのをやめたため、{provider} のエージェントはこのサーバーのツールを使えません。",
   "error.backend.mcpServerStoppedDuringCall": "MCP サーバーがこの呼び出しに応答する前に停止しました。",
@@ -419,6 +421,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "フォルダーが存在しないか、すでに削除されています。",
   "error.backend.libraryFolderOtherAgent": "ファイルは、そのエージェントのフォルダーにのみ入れられます。",
   "error.backend.libraryFolderMoveInvalid": "このフォルダーはそこへ移動できません。",
+  "error.backend.dashboardCardLimit": "ダッシュボードに置けるカードは {limit} 枚までです。",
+  "error.backend.dashboardCardGone": "カードが存在しないか、すでに削除されています。",
+  "error.backend.dashboardCardSize": "カードをこのサイズにすることはできません。",
+  "error.backend.dashboardChart": "カードのグラフが無効です。",
+  "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
+  "error.backend.dashboardRefresh": "自動更新には、コマンドと 10 秒から 1 日までの間隔が必要です。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -519,6 +527,7 @@ export const messages = {
     "サーバーは {status} を返しました。API キーまたはその他の認証情報を確認してください。",
   "error.backend.mcpServerHttpUrl":
     "サーバーは {status} を返しました。URL を確認してください。リンクが間違っているか、期限切れか、削除されている可能性があります。",
+  "error.backend.mcpServerTemporaryFailure": "{host} で現在問題が発生しています。数分後にもう一度お試しください。",
   "error.backend.mcpServerBearerKey":
     "このサーバーはサインインではなく API キーを使います。ヘッダーで、キーに Authorization、値に Bearer とスペースのあとに API キーを入力してください。",
   "error.backend.mcpSignInAppUrl": "サインインアプリには有効なサーバー URL が必要です。",

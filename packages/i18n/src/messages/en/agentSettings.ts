@@ -94,6 +94,7 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.backupModels.remove": "Remove {model}",
   "agentSettings.backupModels.limited": "Usage limit reached · skipped",
   "agentSettings.backupModels.unavailable": "Not available now · skipped",
+  "agentSettings.backupModels.workspaceOnly": "Does not work with Workspace only · skipped",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

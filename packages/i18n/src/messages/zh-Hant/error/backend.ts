@@ -73,7 +73,7 @@ export const messages = {
   "error.backend.contextCompactionStopped":
     "此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。每次嘗試都會把整個對話傳送給模型，並消耗你的方案額度。選擇「立即壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionRetrying":
-    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它併發送你的訊息。",
+    "提供方未能壓縮此對話，正在重試。此對話中的新訊息會等待壓縮結束。如果壓縮不能很快結束，OpenBot 會停止它並發送你的訊息。",
   "error.backend.contextCompactionFailed": "壓縮此對話失敗。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.contextCompactionTimedOut":
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
@@ -296,6 +296,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 無法啟動 MCP 伺服器 {name}，因為執行 OpenBot 的電腦上沒有安裝它的程式。請在那台電腦上安裝提供 {name} 的應用，或在 市場、應用 中關閉 {name}。",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} 無法使用 MCP 伺服器 {name}，因為它的工具 {tool} 的輸入格式不受 {provider} 支援。{provider} 智慧體會在沒有 {name} 的情況下工作。使用其他提供方的智慧體仍可使用它。",
   "error.backend.mcpServerStartAbandoned": "伺服器啟動前 {provider} 已停止等待，因此其智慧體無法獲得此伺服器的工具。",
   "error.backend.mcpServerStoppedDuringCall": "MCP 伺服器在響應此次呼叫前停止了。",
   "error.backend.mcpToolSchemaRefused":
@@ -351,6 +353,12 @@ export const messages = {
   "error.backend.libraryFolderGone": "該資料夾不存在或已被刪除。",
   "error.backend.libraryFolderOtherAgent": "檔案只能放入其所屬助手的資料夾。",
   "error.backend.libraryFolderMoveInvalid": "無法將此資料夾移到那裡。",
+  "error.backend.dashboardCardLimit": "儀表板最多隻能有 {limit} 張卡片。",
+  "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.dashboardCardSize": "卡片不能使用這個尺寸。",
+  "error.backend.dashboardChart": "卡片上的圖表無效。",
+  "error.backend.dashboardContent": "卡片標題或內容為空或過長。",
+  "error.backend.dashboardRefresh": "自動更新需要一個命令，以及 10 秒到 1 天之間的間隔。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱必須唯一。",
@@ -440,6 +448,7 @@ export const messages = {
   "error.backend.browserInputProtected": "驗證期間瀏覽器輸入受保護。",
   "error.backend.mcpServerHttpCredentials": "伺服器返回 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "伺服器返回 {status}。請檢查地址，連結可能錯誤、過期或已刪除。",
+  "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
   "error.backend.mcpServerBearerKey":
     "此伺服器使用 API 金鑰，而不是登入。在「請求標頭」中，將鍵設為 Authorization，將值設為 Bearer、一個空格和你的 API 金鑰。",
   "error.backend.mcpSignInAppUrl": "登入應用需要有效的伺服器地址。",

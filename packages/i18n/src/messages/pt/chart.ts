@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "Participação",
   "chart.ring.limit": "Limite",
   "chart.gauge.value": "Valor",
+  "chart.gauge.remaining": "Restante",
   "chart.gauge.minimum": "Mínimo",
   "chart.gauge.maximum": "Máximo",
   "chart.gauge.threshold": "Limiar",

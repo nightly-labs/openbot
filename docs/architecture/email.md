@@ -499,6 +499,28 @@ after the last `-- ` line. A plain email sends it as text. A template design sho
 the last `-- ` line as its sign-off. The unreleased file format of the first signature build (one
 signature per mailbox) is not read; the store drops it.
 
+A signature can also be a card (`EmailSignatureCard`): a logo, a full name, a job title, up to 6
+detail lines, up to 4 links (label and URL) and an accent color. The signature dialog has a Text/Card
+switch. The card form shows a preview, made with `renderSignatureCardEmail`
+(`@openbot/brand/email-designs`), the same call that the host uses. A link URL must be `https`,
+`http`, `mailto` or `tel`; the form adds `https://`, `mailto:` or `tel:` when the user types none.
+The host keeps the cards next to the signatures (`cards` in the library file, in the same byte
+budget), and a card logo stays as a kept picture. The signature `text` is the plain-text version of
+the card (`signatureCardText`: the name, the title, the lines and `label: url` for each link), so the
+composer, the plain text part and `email-templates-v1` peers use it as before. A text save of the
+same signature (`save-signature`) removes its card, and a delete removes it too.
+
+The composer shows the card preview under the text while the text ends with the card text. The send
+input then has the optional `signature` ID. The host finds the card of that signature and adds an
+HTML part: a template design puts the card in place of its sign-off, and a plain email gets a simple
+HTML body with the text and the card. The logo goes as an inline part (`cid:<id>@openbot`). When the
+text has no `-- ` sign-off, the host sends no card.
+
+A host advertises `email-signature-cards-v1` with email. The routes `signature-cards` and
+`save-signature-card` (`EMAIL_SIGNATURE_CARD_ROUTES`) need it, and an older host refuses the unknown
+`signature` field, so the desktop with a joined server and the web client show the Text/Card switch
+and send the ID only with the capability. Mobile has no email feature.
+
 In the template HTML, `http`/`https` URLs and email addresses in the text become links. The HTML has
 `<meta name="openbot-email-design" content="<design>">`. When the host reads a message with this
 marker (`readEmailDesignMarker`) in an outgoing message, `EmailMessage.template` has the design, and

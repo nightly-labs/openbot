@@ -60,6 +60,7 @@ export function serverSupportsCapability(
       capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
       capability === "email-drafts-v1" ||
+      capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
@@ -189,7 +190,8 @@ export function serverSupportsCapability(
       capability === "provider-detection-v1" ||
       capability === "workspace-directory-v1" ||
       capability === "agent-voices-v1" ||
-      capability === "host-update-early-access-v1") &&
+      capability === "host-update-early-access-v1" ||
+      capability === "dashboard-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

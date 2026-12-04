@@ -10,6 +10,7 @@ import { type AgentListRevealState, AgentListRowReveal } from "@/features/agents
 import { pinnedTileEntering, pinnedTileExiting } from "@/features/agents/components/agent-pin-motion";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { AvatarCutout } from "@/features/agents/components/avatar-cutout";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import {
@@ -28,7 +29,7 @@ import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
@@ -136,9 +137,11 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   }));
   const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
+  const mood = agentActivityMood(activity);
   const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
   const openHref = agentOpenHref(agent, waitingThreadTaskId);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !waitingThreadTaskId);
@@ -149,7 +152,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
   const trigger = (
     <ChatLinkPressable
       chatId={waitingThreadTaskId ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
+      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
       onPressIn={waitingThreadTaskId ? undefined : agentChatPreview.onPressIn}
@@ -165,8 +168,10 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
           badge={
             waitReason ? (
               <AgentWaitBadge reason={waitReason} size={22} />
-            ) : unreadCount > 0 || unreadThreads ? (
-              <AgentUnreadBadge count={unreadCount} avatarSize={PINNED_AVATAR_SIZE} />
+            ) : mood === "working" ? (
+              <AgentWorkingBadge avatarSize={PINNED_AVATAR_SIZE} />
+            ) : unreadTotal > 0 ? (
+              <AgentUnreadBadge count={unreadTotal} avatarSize={PINNED_AVATAR_SIZE} />
             ) : null
           }
         >
@@ -180,7 +185,8 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent }: { agent: Mobile
             size={PINNED_AVATAR_SIZE}
             animateIdle={false}
             rings
-            activityMood={agentActivityMood(activity)}
+            thinkingDots={false}
+            activityMood={mood}
           />
         </AvatarCutout>
       </View>

@@ -356,6 +356,7 @@ export function createConversationViewScope(props: ConversationProps) {
     hideBrowserPanel,
     openFileFromThread,
     previewAttachment,
+    openAttachedCopy,
     attachmentAction,
     attachmentDownloads,
     imageCopies,
@@ -995,6 +996,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const [activeThreadSearchIndex, setActiveThreadSearchIndex] = createSignal(-1);
   const [threadSearchMessageIds, setThreadSearchMessageIds] = createSignal<string[]>([]);
   const [threadScrollElement, setThreadScrollElement] = createSignal<HTMLElement>();
+  const [threadSearchReveal, setThreadSearchReveal] = createSignal(0);
   const threadSearch = createSearchStore({
     props: {
       get messages() {
@@ -1005,7 +1007,7 @@ export function createConversationViewScope(props: ConversationProps) {
     chatSearchQuery: threadSearchQuery,
     activeChatSearchIndex: activeThreadSearchIndex,
     scrollElement: threadScrollElement,
-    revealMatch: () => undefined,
+    revealMatch: () => setThreadSearchReveal((count) => count + 1),
     setChatSearchOpen: setThreadSearchOpen,
     setChatSearchQuery: setThreadSearchQuery,
     chatSearchMatches: threadSearchMatches,
@@ -2839,6 +2841,7 @@ export function createConversationViewScope(props: ConversationProps) {
     activeThreadSearchIndex,
     setThreadSearchQuery,
     setThreadScrollElement,
+    threadSearchReveal,
     threadComposer,
     threadQueue,
     threadFocusRequest,
@@ -3043,6 +3046,7 @@ export function createConversationViewScope(props: ConversationProps) {
     presentedQueueDeliveries,
     openFileFromThread,
     previewAttachment,
+    openAttachedCopy,
     props,
     queuePanelVisible,
     queueOpen,

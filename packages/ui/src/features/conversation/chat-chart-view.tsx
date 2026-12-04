@@ -3,7 +3,9 @@ import { type ChatPreviewKind, chatPreviewKind } from "@openbot/contracts/chat-p
 import type { JSX } from "@solidjs/web";
 import { createContext, type ParentProps, useContext } from "solid-js";
 
-export type ChatChartViewProps = Readonly<{ spec: ChatChartSpec; title: string }>;
+export type ChatChartFit = Readonly<{ height: number; legend: boolean; narrow: boolean }>;
+
+export type ChatChartViewProps = Readonly<{ spec: ChatChartSpec; title: string; fit?: ChatChartFit | undefined }>;
 
 export type ChatChartView = (props: ChatChartViewProps) => JSX.Element;
 

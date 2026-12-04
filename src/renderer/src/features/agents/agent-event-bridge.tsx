@@ -321,6 +321,7 @@ export function AgentEventBridge() {
       case "agent-tasks-changed":
       case "agent-task-conversation":
       case "agent-task-conversation-delta":
+      case "agent-thread-reads-changed":
         agentTasks.applyEvent(event);
         return;
       case "routines-changed":
@@ -406,7 +407,7 @@ export function AgentEventBridge() {
           ),
         );
         if (event.status === "completed") {
-          markReplyCompleted(event.agentId);
+          if (!event.quiet) markReplyCompleted(event.agentId);
           if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow)
             playCompletionSoundForAgentEvent(event, agentList());
           if (!platform.secondaryWindow && !event.quiet && !event.continues) noteSocialFollowReplyCompleted();

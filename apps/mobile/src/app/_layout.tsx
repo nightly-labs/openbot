@@ -17,6 +17,7 @@ import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useCSSVariable, useUniwind, withUniwind } from "uniwind";
 
 import { MobileAnalyticsLifecycle } from "@/features/analytics/lifecycle";
+import { markStartup } from "@/features/analytics/startup-timing";
 import { AppLockOverlay } from "@/features/app-lock/components/app-lock-overlay";
 import { installAppLock } from "@/features/app-lock/model/app-lock";
 import { UpdateRequiredOverlay } from "@/features/app-update/components/update-required-overlay";
@@ -121,6 +122,15 @@ function RootNavigator() {
     preferencesReady,
   );
   const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    if (preferencesReady) markStartup("preferences");
+  }, [preferencesReady]);
+  useEffect(() => {
+    if (!loading) markStartup("session");
+  }, [loading]);
+  useEffect(() => {
+    if (!covered) markStartup("content");
+  }, [covered]);
 
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -241,6 +251,7 @@ export default function RootLayout() {
       started = true;
       const firstScreen = [
         loadAppearance(),
+        loadMotionPreferences(),
         loadTextSize(),
         loadMessageColor(),
         loadChatBackground(),
@@ -249,7 +260,6 @@ export default function RootLayout() {
         loadRoutineCollapsePreference(),
         loadChatDetailPreferences(),
         loadChatOrderPreference(),
-        loadMotionPreferences(),
       ];
       const appLanguage = loadAppLanguage().catch(() => undefined);
       void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));

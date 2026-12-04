@@ -10,19 +10,26 @@ import { desktopEmailHost } from "../email/email-port";
 import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 
-type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email";
+type HostPaneView = "usage" | "schedule" | "tasks" | "workflows" | "library" | "crm" | "email" | "dashboard";
 
 const context = createSimpleContext({
   name: "UsageProvider",
   init: () => {
-    const emailWindow = usePlatform().emailWindow;
+    const platform = usePlatform();
+    const emailWindow = platform.emailWindow;
+    const dashboardWindow = platform.dashboardWindow;
+    const pageWindow = emailWindow ?? dashboardWindow;
+    const windowView = (): HostPaneView => {
+      if (emailWindow) return "email";
+      return dashboardWindow ? "dashboard" : "usage";
+    };
     const [state, setState] = createStore<{
       serverId: string | null;
       agentId?: string | undefined;
       view: HostPaneView;
     }>({
-      serverId: emailWindow?.serverId ?? null,
-      view: emailWindow ? "email" : "usage",
+      serverId: pageWindow?.serverId ?? null,
+      view: windowView(),
     });
     const [workflowRequest, setWorkflowRequest] = createSignal<{ serverId: string; workflowId: string }>();
     const [crmConnectorsRequest, setCrmConnectorsRequest] = createSignal<string>();
@@ -50,7 +57,7 @@ const context = createSimpleContext({
     let trigger: HTMLElement | null = null;
 
     function open(view: HostPaneView, serverId: string, source: HTMLElement | null, agentId?: string) {
-      if (emailWindow) return;
+      if (pageWindow) return;
       trigger = source;
       setState((draft) => {
         draft.serverId = serverId;
@@ -90,6 +97,10 @@ const context = createSimpleContext({
       open("email", serverId, source);
     }
 
+    function openDashboard(serverId: string, source: HTMLElement | null) {
+      open("dashboard", serverId, source);
+    }
+
     let previousServer = untrack(activeServerId);
     createEffect(activeServerId, (serverId) => {
       if (serverId !== previousServer && untrack(() => state.serverId))
@@ -102,7 +113,7 @@ const context = createSimpleContext({
     });
 
     function clear() {
-      if (emailWindow) return;
+      if (pageWindow) return;
       setWorkflowRequest(undefined);
       setCrmConnectorsRequest(undefined);
       setState((draft) => {
@@ -122,6 +133,7 @@ const context = createSimpleContext({
       openLibrary,
       openCrm,
       openEmail,
+      openDashboard,
       crmEnabled: crm.enabled,
       emailEnabled: email.enabled,
       crmConnectorsRequest,
