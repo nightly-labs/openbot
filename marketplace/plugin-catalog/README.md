@@ -243,6 +243,34 @@ Troubleshooting:
   instance (`NEXT_PUBLIC_BACKEND_URL`) followed by `/mcp`, and the same
   `Authorization` header, in the MCP servers settings.
 
+## GreenTick
+
+The listing connects to GreenTick's own MCP server at `https://api.greentick.ai/mcp`
+(https://docs.greentick.ai/mcp-server). It answers 401 with a `Bearer` challenge. The
+authorization server (`https://api.greentick.ai`) has dynamic client registration with S256
+and lists `mcp` and `offline_access`, so the user signs in through the browser and types no
+key. Registration returns the public client `greentick-native` and no secret. It accepts a
+loopback redirect on `/callback` only, on any port. OpenBot's sign-in on this computer
+registers `http://127.0.0.1:28417/callback` first, and another port when 28417 is in use.
+
+A sign-in that another computer opens registers `/mcp-auth` only. GreenTick rejects that
+path, so a joined server and a live view cannot finish sign-in. Sign in on the computer
+that runs OpenBot.
+
+The owner needs a Starter, Standard, or Premium plan. Access tokens last 1 hour and start
+with `gt_oauth_`. Refresh tokens last 30 days and rotate on each refresh. A `gt_live_` API
+key cannot connect. There is no read-only scope. A send, schedule, enroll, or publish runs
+only after the owner asks for that action. A draft is not a send.
+
+Troubleshooting:
+
+- Registration answers `invalid_redirect_uri`: the callback path is `/mcp-auth`. Sign in on
+  the computer that runs OpenBot, which registers `/callback`.
+- The consent page says the plan cannot connect: the account is not Starter, Standard, or
+  Premium. Use an owner on one of those plans, then sign in again.
+- Connect shows "The server answered 401" after sign-in: the access token was rejected.
+  Sign out and sign in again. Do not paste a `gt_live_` key.
+
 ## TryPost
 
 The listing connects to TryPost's own MCP server at `https://app.trypost.it/mcp/trypost`
