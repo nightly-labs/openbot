@@ -1,3 +1,4 @@
+import { nestedMarkdownFenceClose } from "@openbot/contracts/chat-code-fence";
 import { Button, Check, Copy } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onCleanup } from "solid-js";
@@ -242,7 +243,7 @@ function parseCodeAt(
 
   const fenceLength = opening[1]?.length ?? 3;
   const closingPattern = new RegExp(`^(?: {0,3})\`{${fenceLength},}\\s*$`, "u");
-  let closingIndex = startIndex + 1;
+  let closingIndex = nestedMarkdownFenceClose(lines, startIndex) ?? startIndex + 1;
   while (closingIndex < lines.length && !closingPattern.test(lines[closingIndex] ?? "")) closingIndex += 1;
 
   const hasClosingFence = closingIndex < lines.length;
