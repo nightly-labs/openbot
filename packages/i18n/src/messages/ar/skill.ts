@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "تفاصيل {name}",
   "skill.assignedDescription": "المهارات المعيّنة لـ {name}",
   "skill.addFromMarketplace": "إضافة من المتجر",
+  "skill.showLocal": "عرض المهارات المحلية",
   "skill.limitReached": "وصل هذا الوكيل إلى الحد الأقصى البالغ {limit} مهارة. أزل مهارة قبل إضافة أخرى.",
   "skill.managedOnHost": "تُدار مهارات هذا الوكيل على المضيف.",
   "skill.loading": "جارٍ تحميل المهارات…",
