@@ -8,6 +8,7 @@ const RATE_LIMIT_PRUNE_CHUNK = 1_000;
 const RATE_LIMIT_PRUNE_CHUNKS_PER_RUN = 10;
 const AUTH_RETENTION_CHUNK = 500;
 const AUTH_RETENTION_CHUNKS_PER_OPERATION = 20;
+const DIRECTORY_DELETE_PARAMETERS = 100;
 
 export interface AuthRetentionResult {
   challenges: number;
@@ -113,23 +114,56 @@ class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthR
   message: Schema.String,
 }) {}
 
+function directoryDeletes(database: D1Database, tokenHashes: readonly string[]): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = [];
+  for (let start = 0; start < tokenHashes.length; start += DIRECTORY_DELETE_PARAMETERS) {
+    const part = tokenHashes.slice(start, start + DIRECTORY_DELETE_PARAMETERS);
+    statements.push(
+      database
+        .prepare(`DELETE FROM session_token_directory WHERE token_hash IN (${part.map(() => "?").join(", ")})`)
+        .bind(...part),
+    );
+  }
+  return statements;
+}
+
+const forgetDirectoryEntries = Effect.fn("AuthRetention.forgetDirectoryEntries")(function* (
+  database: D1Database,
+  tokenHashes: readonly string[],
+) {
+  if (tokenHashes.length === 0) return;
+  yield* Effect.tryPromise({
+    try: () => database.batch(directoryDeletes(database, tokenHashes)),
+    catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+  });
+});
+
 const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
   const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
-  const returnsUsers = sessionUsers !== null && SESSION_USER_TABLES.has(operation.table);
+  const sessionRows = SESSION_USER_TABLES.has(operation.table);
   const statement = database.prepare(
-    returnsUsers ? `${authRetentionDelete(operation)} RETURNING user_id` : authRetentionDelete(operation),
+    sessionRows ? `${authRetentionDelete(operation)} RETURNING user_id, token_hash` : authRetentionDelete(operation),
   );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
     const bound = statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK);
     const result = yield* Effect.tryPromise({
-      try: () => (returnsUsers ? bound.all<{ user_id: string }>() : bound.run<{ user_id: string }>()),
+      try: () =>
+        sessionRows
+          ? bound.all<{ user_id: string; token_hash: string }>()
+          : bound.run<{ user_id: string; token_hash: string }>(),
       catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
     });
-    if (returnsUsers) for (const row of result.results) sessionUsers.add(row.user_id);
+    if (sessionRows) {
+      if (sessionUsers) for (const row of result.results) sessionUsers.add(row.user_id);
+      yield* forgetDirectoryEntries(
+        database,
+        result.results.map((row) => row.token_hash),
+      );
+    }
     const changes = result.meta.changes ?? 0;
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;

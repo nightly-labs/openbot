@@ -91,6 +91,7 @@
     "BILLING_D1_BACKFILL_ROWS": "2000",
     "BILLING_D1_REPLICA_READS": "off",
     "SESSION_TRUTH_MODE": "read",
+    "SESSION_TRUTH_SOURCE": "d1",
     "SESSION_TRUTH_COMPARE_SAMPLE": "10",
     "SESSION_TRUTH_SWEEP_USERS": "300",
     "SESSION_TRUTH_READ_WAIT_MS": "50",
@@ -266,6 +267,7 @@
         "BILLING_D1_MODE": "off",
         "BILLING_D1_REPLICA_READS": "off",
         "SESSION_TRUTH_MODE": "off",
+        "SESSION_TRUTH_SOURCE": "d1",
         "TRUTH_COUNTER_SINK": "d1",
         "TICKET_TRUTH_MODE": "off"
       },
@@ -419,6 +421,7 @@
         "BILLING_D1_MODE": "off",
         "BILLING_D1_REPLICA_READS": "off",
         "SESSION_TRUTH_MODE": "off",
+        "SESSION_TRUTH_SOURCE": "d1",
         "TRUTH_COUNTER_SINK": "object",
         "TICKET_TRUTH_MODE": "off"
       },

@@ -1,9 +1,10 @@
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
-import { Context, Duration, Effect, Fiber, Layer, Option, Schema } from "effect";
+import { Context, Duration, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
+import { sessionDirectoryEntry, sessionTokenOwner } from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import type { SessionTruth, SessionTruthValid } from "./session-truth";
 import type {
@@ -114,7 +115,17 @@ export const DELETE_ACCOUNT_ACTIVE_DAYS_SQL = "DELETE FROM account_active_days W
 class AuthDatabase extends Context.Service<AuthDatabase, D1Database>()("auth-api/D1AuthRepository/Database") {}
 export class AuthStoreError extends Schema.TaggedError<AuthStoreError>()("AuthStoreError", {
   message: Schema.String,
+  retryAfterSeconds: Schema.optional(Schema.Number),
 }) {}
+
+const SESSION_ANSWER_RETRY_AFTER_SECONDS = 5;
+function sessionAnswerUnavailable(): AuthStoreError {
+  return new AuthStoreError({
+    message: "The account session could not be checked.",
+    retryAfterSeconds: SESSION_ANSWER_RETRY_AFTER_SECONDS,
+  });
+}
+
 function storeCall<A>(operation: () => Promise<A>): Effect.Effect<A, AuthStoreError> {
   return Effect.tryPromise({
     try: operation,
@@ -228,6 +239,17 @@ export class D1AuthRepository implements AuthRepository {
     const lookup = cache ? yield* cache.lookup(sessionCacheKey(locator), now) : null;
     if (lookup?.cached) return lookup.cached;
     const mark = lookup?.mark ?? null;
+    const truth = this.#sessionTruth;
+    if (truth?.source === "object") {
+      if ("tokenHash" in locator) {
+        const owner = yield* this.#tokenOwner(database, locator.tokenHash, cache, now);
+        return owner ? yield* this.#objectSession(truth, locator, owner, cache, mark, now) : null;
+      }
+      if (userId) {
+        const owner = { userId, sessionId: locator.sessionId, createdAt: null };
+        return yield* this.#objectSession(truth, locator, owner, cache, mark, now);
+      }
+    }
     const select = Effect.gen(function* () {
       const first = yield* selectSessionRow<SessionUserRow>(
         database,
@@ -247,7 +269,6 @@ export class D1AuthRepository implements AuthRepository {
       }
       return first;
     });
-    const truth = this.#sessionTruth;
     let row: SessionUserRow | null;
     if (truth?.read && userId && "sessionId" in locator && cache && mark !== null) {
       const sessionId = locator.sessionId;
@@ -296,12 +317,73 @@ export class D1AuthRepository implements AuthRepository {
     return session;
   });
 
+  readonly #tokenOwner = Effect.fn("D1AuthRepository.tokenOwner")(function* (
+    this: D1AuthRepository,
+    database: D1Database,
+    tokenHash: string,
+    cache: SessionCache | null,
+    now: number,
+  ): Effect.fn.Return<{ userId: string; sessionId: string; createdAt: number | null } | null, AuthStoreError> {
+    const owner = yield* Effect.result(sessionTokenOwner(database, "auth", tokenHash));
+    if (Result.isSuccess(owner)) return owner.success;
+    const recent = cache ? yield* cache.recent(`token:${tokenHash}`, now) : null;
+    if (recent) return { userId: recent.user.id, sessionId: recent.sessionId, createdAt: null };
+    return yield* sessionAnswerUnavailable();
+  });
+
+  readonly #objectSession = Effect.fn("D1AuthRepository.objectSession")(function* (
+    this: D1AuthRepository,
+    truth: SessionTruth,
+    locator: SessionLocator,
+    owner: { userId: string; sessionId: string; createdAt: number | null },
+    cache: SessionCache | null,
+    mark: number | null,
+    now: number,
+  ): Effect.fn.Return<CachedSession | null, AuthStoreError> {
+    const { userId, sessionId } = owner;
+    const answered = yield* Effect.result(
+      truth.answer({
+        userId,
+        sessionId,
+        now,
+        createdAt: owner.createdAt,
+        changedSince: cache && mark !== null ? (at) => cache.changedAfter(sessionId, userId, at) : () => false,
+      }),
+    );
+    if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
+    const valid = answered.success;
+    if (!valid) return null;
+    truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+    const session: CachedSession = {
+      sessionId,
+      user: mapUser(valid.user),
+      expiresAt: valid.expiresAt,
+      mobile: valid.mobile,
+    };
+    if (cache) yield* cache.store(sessionCacheKey(locator), session, mark ?? 0, now);
+    return session;
+  });
+
+  readonly #recentAnswer = Effect.fn("D1AuthRepository.recentAnswer")(function* (
+    this: D1AuthRepository,
+    locator: SessionLocator,
+    cache: SessionCache | null,
+    now: number,
+  ): Effect.fn.Return<CachedSession, AuthStoreError> {
+    const recent = cache ? yield* cache.recent(sessionCacheKey(locator), now) : null;
+    if (recent) return recent;
+    return yield* sessionAnswerUnavailable();
+  });
+
+  readonly #truthChanged = (userIds: readonly (string | null | undefined)[]): Effect.Effect<void> =>
+    this.#sessionTruth ? this.#sessionTruth.changedNow(userIds) : Effect.void;
+
   readonly #sessionsChanged = Effect.fn("D1AuthRepository.sessionsChanged")(function* (
     this: D1AuthRepository,
     changed: { keys?: readonly SessionCacheKey[]; subjects: readonly SessionCacheSubject[] },
     now: number,
   ): Effect.fn.Return<void> {
-    this.#sessionTruth?.changed(
+    yield* this.#truthChanged(
       changed.subjects.flatMap((subject) => (subject.startsWith("user:") ? [subject.slice("user:".length)] : [])),
     );
     if (this.#sessionCache) yield* this.#sessionCache.forget(changed, now);
@@ -502,15 +584,16 @@ export class D1AuthRepository implements AuthRepository {
           database.batch([
             insertSession,
             ...mobileSessionStatements(database, { now: input.now, session: input.session, device }, null),
+            sessionDirectoryEntry(database, "auth", tokenHash),
           ]),
         );
         if (created?.meta.changes !== 1 || registered?.meta.changes !== 1) {
           return yield* new AuthStoreError({ message: "Account store operation failed." });
         }
       } else {
-        yield* storeCall(() => insertSession.run());
+        yield* storeCall(() => database.batch([insertSession, sessionDirectoryEntry(database, "auth", tokenHash)]));
       }
-      this.#sessionTruth?.changed([user.id]);
+      yield* this.#truthChanged([user.id]);
       return {
         status: "verified",
         session: { sessionToken: input.session.token, user },
@@ -639,7 +722,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(now, tokenHash)
           .all<{ id: string; user_id: string }>(),
       );
-      this.#sessionTruth?.changed(revoked.results.map((row) => row.user_id));
+      yield* this.#truthChanged(revoked.results.map((row) => row.user_id));
       yield* this.#sessionsChanged(
         {
           keys: [`token:${tokenHash}`, ...revoked.results.map((row): SessionCacheKey => `session:${row.id}`)],
@@ -672,7 +755,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(now, tokenHash)
           .first<{ id: string; user_id: string }>(),
       );
-      this.#sessionTruth?.changed([result?.user_id]);
+      yield* this.#truthChanged([result?.user_id]);
       if (result)
         yield* this.#sessionsChanged({ keys: [`token:${tokenHash}`], subjects: [`session:${result.id}`] }, now);
       return result !== null;
@@ -965,9 +1048,10 @@ export class D1AuthRepository implements AuthRepository {
            WHERE ticket_hash = ? AND server_id = ? AND consumed_at IS NULL AND expires_at > ?`,
             )
             .bind(input.now, input.ticketHash, input.serverId, input.now),
+          sessionDirectoryEntry(database, "auth", tokenHash),
         ]),
       );
-      this.#sessionTruth?.changed([binding.user_id]);
+      yield* this.#truthChanged([binding.user_id]);
       if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || consumed?.meta.changes !== 1) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
@@ -1065,7 +1149,7 @@ export class D1AuthRepository implements AuthRepository {
             .bind(input.now, input.userId, input.hostId),
         ]),
       );
-      if ((revoked?.results.length ?? 0) > 0) this.#sessionTruth?.changed([input.userId]);
+      if ((revoked?.results.length ?? 0) > 0) yield* this.#truthChanged([input.userId]);
       yield* this.#sessionsChanged(
         { subjects: (revoked?.results ?? []).map((row): SessionCacheSubject => `session:${row.id}`) },
         input.now,
@@ -1131,9 +1215,10 @@ export class D1AuthRepository implements AuthRepository {
            WHERE link_hash = ? AND EXISTS (SELECT 1 FROM mobile_auth_sessions WHERE session_id = ?)`,
             )
             .bind(input.now, input.linkHash, input.session.id),
+          sessionDirectoryEntry(database, "auth", tokenHash),
         ]),
       );
-      this.#sessionTruth?.changed([binding.user_id]);
+      yield* this.#truthChanged([binding.user_id]);
       if (created?.meta.changes !== 1 || registered?.meta.changes !== 1 || used?.meta.changes !== 1) return null;
       return yield* this.#mobileSessionResult(input, binding);
     },
@@ -1287,7 +1372,7 @@ export class D1AuthRepository implements AuthRepository {
           .first<{ id: string }>(),
       );
       if (result) {
-        this.#sessionTruth?.changed([userId]);
+        yield* this.#truthChanged([userId]);
         yield* this.#sessionsChanged({ subjects: [`session:${result.id}`] }, now);
       }
       return result !== null;
@@ -1315,7 +1400,7 @@ export class D1AuthRepository implements AuthRepository {
           .first<{ id: string }>(),
       );
       if (result) {
-        this.#sessionTruth?.changed([userId]);
+        yield* this.#truthChanged([userId]);
         yield* this.#sessionsChanged({ subjects: [`session:${result.id}`] }, now);
       }
       return result !== null;
@@ -1395,6 +1480,7 @@ export class D1AuthRepository implements AuthRepository {
               input.claimHash,
               input.session.id,
             ),
+          sessionDirectoryEntry(database, "auth", tokenHash),
         ]),
       );
       if (spent?.meta.changes !== 1) return null;
@@ -1408,7 +1494,7 @@ export class D1AuthRepository implements AuthRepository {
           .bind(input.session.id)
           .first<UserRow>(),
       );
-      this.#sessionTruth?.changed([row?.id]);
+      yield* this.#truthChanged([row?.id]);
       return row ? { sessionToken: input.session.token, user: mapUser(row) } : null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

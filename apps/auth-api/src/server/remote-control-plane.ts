@@ -122,6 +122,7 @@ import {
 } from "./host-truth";
 import type { HostTruthExpected, HostTruthHost } from "./host-truth-object";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
+import { sessionDirectoryEntry } from "./session-directory";
 import { laterUtcDay, PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { type SessionTruth, sessionTruth } from "./session-truth";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
@@ -1467,6 +1468,7 @@ export class RemoteControlPlane {
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
       | "SESSION_TRUTH_MODE"
+      | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
       | "SESSION_TRUTH_SWEEP_USERS"
       | "TICKET_TRUTH_MODE"
@@ -3042,6 +3044,7 @@ export class RemoteControlPlane {
               transfer.from_user_id,
               host.owner_user_id,
             ),
+          sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
         ]),
       );
       if ((claimed?.meta.changes ?? 0) !== 1) {

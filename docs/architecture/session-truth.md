@@ -1,9 +1,11 @@
 # Session truth copy
 
-Status: compare phase. `SESSION_TRUTH_MODE` is `compare` in production and `off` in `env.preview`
-and `env.test`.
-D1 stays the source of truth in every mode. In `read` mode, the object can give the answer of the
-access-token check, and D1 gives every other answer. Step 5.4 of the D1 load plan.
+Status: read phase. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
+`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere.
+With `SESSION_TRUTH_SOURCE` `d1`, D1 stays the source of truth in every mode. In `read` mode, the
+object can give the answer of the access-token check, and D1 gives every other answer. Step 5.4 of
+the D1 load plan. With `SESSION_TRUTH_SOURCE` `object`, the object is the source of truth for each
+session check (see [Object source](#object-source)). Step B2 of the 100x plan.
 
 The account service keeps a second copy of the sessions of each user in the `AccountLive` Durable
 Object of that user. The copy has the web and desktop sessions (`auth_sessions`), the phone sessions
@@ -21,6 +23,9 @@ stop the poll.
 | `compare` | `shadow`, and also compares 1 in `SESSION_TRUTH_COMPARE_SAMPLE` (default 100) D1 session reads with the object. |
 | `read` | `compare`, and the access-token check reads the session from the object first (see [Read](#read)). |
 
+`SESSION_TRUTH_SOURCE` (`d1` default, or `object`) selects the source of the session checks. With
+`object`, the copy is on also when `SESSION_TRUTH_MODE` is `off`.
+
 `SESSION_TRUTH_SWEEP_USERS` (default 100) sets the number of users in one sweep run.
 `SESSION_TRUTH_READ_WAIT_MS` (default 150) sets the time that a read waits for the object before it
 also starts the D1 read. Production sets 50: with 150, 41 % of the reads on 2026-12-04 waited
@@ -33,7 +38,10 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 | --- | --- |
 | Worker side: snapshot, sync, outbox, sweep, user delete, compare | `apps/auth-api/src/server/session-truth.ts` |
 | Object side: `truth_sessions`, `truth_profile`, `truth_differences` | `apps/auth-api/src/server/session-truth-store.ts` |
-| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck`, `sessionTruthRead`, `sessionTruthStale` | `apps/auth-api/src/server/account-live-object.ts` |
+| RPC methods `sessionTruthSync`, `sessionTruthTouch`, `sessionTruthCheck`, `sessionTruthRead`, `sessionTruthWatchRead`, `sessionTruthStale`, and the prune alarm | `apps/auth-api/src/server/account-live-object.ts` |
+| Token directory: owner lookup, create entries, directory walk | `apps/auth-api/src/server/session-directory.ts` |
+| D1 table `session_token_directory` | `apps/auth-api/migrations/0102_session_token_directory.sql` |
+| Cached answer for an object outage (`recent`, 60 s) | `apps/auth-api/src/server/session-cache.ts` |
 | Read with a D1 fallback | `apps/auth-api/src/server/d1-auth-repository.ts` (`#readSession`) |
 | Change guard (`changedAfter`) | `apps/auth-api/src/server/session-cache.ts` |
 | D1 tables `session_truth_outbox`, `session_truth_counters`, `session_truth_progress` | `apps/auth-api/migrations/0092_session_truth_shadow.sql` |
@@ -41,10 +49,28 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 
 ## Token directory
 
-There is no new directory table. The existing unique indexes give `token_hash -> user_id`:
+`session_token_directory` (migration 0102) is an insert-only D1 table:
 
-- `auth_sessions.token_hash` (UNIQUE) gives the user of a web, desktop or phone token.
-- `watch_sessions.token_hash` (UNIQUE) gives the user of a watch token.
+| Column | Value |
+| --- | --- |
+| `token_hash` | Primary key. The SHA-256 of the session or watch token. |
+| `user_id` | The owner. `ON DELETE CASCADE` from `users`. Indexed. |
+| `kind` | `auth` (web, desktop or phone) or `watch`. |
+| `session_id` | `auth_sessions.id` or `watch_sessions.watch_session_id`. |
+| `created_at` | The create time of the session. |
+
+Each statement batch that creates a session also runs `INSERT OR IGNORE ... SELECT` from the new
+session row, in the same batch: email sign-in, team ticket, phone link, server claim, owner
+transfer, hosted server, company sign-in and watch pairing. A row never changes. The retention
+prune deletes the directory rows of the session rows that it deletes.
+
+The owner lookup reads the directory and, when no row is there, the unique `token_hash` index of
+`auth_sessions` or `watch_sessions`. It reads the replica first and the primary when the replica
+has no row. One isolate keeps at most 10,000 owners in memory. An owner never changes, so the copy
+cannot be wrong.
+
+A phone session is an `auth_sessions` row with a `mobile_auth_sessions` row, so the object keeps it
+as an `auth` row with its device fields.
 
 A phone session is an `auth_sessions` row with a `mobile_auth_sessions` row, so the object keeps it
 as an `auth` row with its device fields.
@@ -99,11 +125,14 @@ When a direct sync or an outbox try fails, the Worker also calls `sessionTruthSt
 
 ## Prune and user delete
 
-The object does not use an alarm to delete old rows. This is a change from the default rule in
-`apps/auth-api/AGENTS.md`. Reason: D1 already deletes expired and revoked sessions in the hourly
-retention prune, and an alarm would make a second copy of that rule. When the mode is on, the prune
-uses `RETURNING user_id` and syncs the users that it changed. The snapshot sync then deletes the
-rows that are not in D1.
+The first sync of an object sets an alarm when the object has none. The alarm runs each 24 h. It
+deletes the rows that ended more than 2 days before: revoked, expired, or (for `auth` rows) not used
+for the idle limit plus the 2-day slack. When rows remain, it sets the next alarm. This is the object
+side of the triggers of migrations 0018, 0077 and 0083.
+
+D1 also deletes expired and revoked sessions in the hourly retention prune. When the copy is on, the
+prune uses `RETURNING user_id, token_hash`, deletes the directory rows of those tokens, and syncs
+the users that it changed. The snapshot sync then deletes the rows that are not in D1.
 
 The triggers of migrations 0018, 0077 and 0083 add a row to `auth_session_changes` for each
 session or user change, also for a change that a code path makes without a sync. The `*/1` cron
@@ -135,6 +164,78 @@ object. So in read mode, D1 and the object each write the last use at most once 
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
 The result of the 10x load test of read mode is in [Session truth load test](session-truth-load-test.md).
+
+## Object source
+
+With `SESSION_TRUTH_SOURCE` `object`, the `AccountLive` object of each user is the source of truth
+for the session checks of `auth_sessions`, `mobile_auth_sessions` and `watch_sessions`.
+
+### Data the object owns
+
+`truth_sessions` keeps, for each session of the user: kind, ID, create time, expiry, last use (at
+most 1 write each UTC day), revoke time, and the phone device fields. `truth_profile` keeps the
+profile fields that a session check returns, the time of the last sync (`read_at`) and the stale
+mark. D1 keeps the token directory, and stays the journal of each write in this step (B2a): each
+write commits in D1, and the Worker then syncs the object before it answers (`changedNow`). The
+change list (`auth_session_changes`) and the triggers stay until B2b.
+
+### Session check
+
+1. The session cache answers first, as before: an entry that is at most 10 minutes old and that the
+   change list does not invalidate.
+2. The Worker finds the owner of a token in the token directory. An access token has its user.
+3. It calls `sessionTruthRead` (or `sessionTruthWatchRead` for a watch ticket). `valid` gives the
+   session; `invalid` and `missing` give 401.
+4. For `unsynced`, `stale`, `uncertain`, a change after the sync time, or `missing` for a session
+   that is newer than the last repair, the Worker syncs the user from D1 and reads again.
+5. When the object does not answer, or the repair does not make it valid, the Worker uses the
+   cached answer of this location when it is at most 60 s old (`recent` in `session-cache.ts`).
+   Otherwise it answers 503 `session_check_unavailable` with `Retry-After: 5`. It never answers 401
+   because the object did not answer, and it never reads the session row in D1 as the answer.
+   The clients sign out only on 401.
+
+A valid answer writes no D1 row. When the object writes a new day of last use, the Worker also
+copies it to `auth_sessions.last_used_at` when the D1 value is more than 30 days old, so that the
+D1 idle prune and a rollback see a used session as used.
+
+A revoke on this Worker reaches the object before the response. A revoke in another code path (the
+remote control plane, a hosted server, a company sign-in) syncs in `waitUntil`, and the outbox, the
+stale mark and the change-list cron repair a failed sync. So a revoke takes effect in at most 60 s,
+and the existing auth-event path tells the clients.
+
+### Backfill and check before the switch
+
+Run with `SESSION_TRUTH_SOURCE` `d1` and `SESSION_TRUTH_MODE` `read` until:
+
+1. The `*/1` cron walks `auth_sessions` and `watch_sessions` in pages of 500 IDs and fills the
+   missing directory rows (`session_truth_progress` names `directory-auth` and `directory-watch`).
+   A complete walk counts `directory.<kind>.walked`. A walk with `directory.<kind>.filled` 0 shows
+   that the directory is complete. The walk starts again 7 days after its last start.
+2. The user sweep has synced each user (`session_truth_progress` name `sweep`), and the `compare`
+   and `read` counters show no `diff.*` for 14 days.
+
+The owner lookup also reads the session tables when the directory has no row, so an incomplete
+directory does not refuse a session.
+
+### Rollback
+
+Set `SESSION_TRUTH_SOURCE` to `d1` and deploy. D1 has each session write, so no copy back is
+necessary. The last use in D1 is at most 30 days older than the last use in the object, and the D1
+idle limit is 180 days. The E2E checks that the open sessions answer 200 and the ended sessions stay
+ended after a rollback.
+
+### Admin and support reads
+
+The admin pages, the session list (`/v1/me/sessions`, `/v1/mobile-auth/devices`), the retention
+prune and the support queries read D1 as before. D1 has each write in this step.
+
+### Known gaps of the object source
+
+- A user with more than 500 open web sessions: the snapshot has the newest 500, so an older session
+  is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
+- The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
+- A watch row that D1 deletes with its parent session leaves its directory row. The row points to a
+  session that is gone, so the check answers 401.
 
 ## Compare
 
@@ -239,5 +340,5 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
   directory (session ID to host ID, user ID and sign-in hash) gives the host. The object method
   `sessionTruthTicket` answers for the caller and for the sign-in that owns the remote session. It
   writes no row. See [Ticket truth](host-truth-shadow.md#ticket-truth).
-- The triggers of migrations 0018, 0077 and 0083 and the `auth_session_changes` poll stay. They go
-  with the switch after 14 days.
+- The triggers of migrations 0018, 0077 and 0083 and the `auth_session_changes` poll stay. B2b
+  moves the revokes to the object first and removes them.
