@@ -58,6 +58,22 @@ export type SessionTruthRead =
       readonly mobile: boolean;
     };
 
+export interface SessionTruthTicketInput {
+  readonly caller: { readonly id: string } | { readonly tokenHash: string };
+  readonly ownerHash: string | null;
+}
+
+export type SessionTruthTicketRead =
+  | { readonly state: "unsynced" | "stale" | "invalid" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly callerId: string;
+      readonly callerHash: string;
+      readonly callerUsedAt: number;
+      readonly ownerId: string | null;
+    };
+
 export type SessionTruthCheck =
   | { readonly kind: "auth"; readonly id: string; readonly valid: boolean; readonly mobile: boolean }
   | { readonly kind: "watch"; readonly id: string; readonly valid: boolean }
@@ -157,6 +173,8 @@ ON CONFLICT(slot) DO UPDATE SET
 const DELETE_PROFILE = "DELETE FROM truth_profile";
 const MARK_STALE = "UPDATE truth_profile SET stale_at = MAX(COALESCE(stale_at, 0), ?)";
 const DELETE_ALL = "DELETE FROM truth_sessions";
+const AUTH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND token_hash = ? LIMIT 1`;
 const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
 const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
@@ -256,6 +274,10 @@ function authState(row: TruthRow | undefined, now: number): TruthState {
   if (usedAt > now - SESSION_IDLE_TIMEOUT_MS) return "valid";
   if (usedAt <= now - SESSION_IDLE_TIMEOUT_MS - SESSION_TRUTH_IDLE_SLACK_MS) return "invalid";
   return "uncertain";
+}
+
+function openAuth(row: TruthRow | undefined, now: number): row is TruthRow {
+  return row !== undefined && row.revoked_at === null && row.expires_at > now;
 }
 
 function watchState(row: TruthRow | undefined, parent: TruthRow | undefined, now: number): "valid" | "invalid" {
@@ -381,6 +403,33 @@ export class SessionTruthStore {
       expiresAt: row.expires_at,
       usedAt: row.used_at ?? row.created_at,
       mobile: row.device_id !== null,
+    };
+  }
+
+  ticketRead(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const caller =
+      "id" in input.caller
+        ? this.#storage.sql.exec<TruthRow>(AUTH_ROW, input.caller.id).toArray()[0]
+        : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, input.caller.tokenHash).toArray()[0];
+    if (!openAuth(caller, now)) return { state: "invalid" };
+    const owner =
+      input.ownerHash === null
+        ? null
+        : input.ownerHash === caller.token_hash
+          ? caller
+          : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, input.ownerHash).toArray()[0];
+    if (owner !== null && !openAuth(owner, now)) return { state: "invalid" };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      callerId: caller.id,
+      callerHash: caller.token_hash,
+      callerUsedAt: caller.used_at ?? caller.created_at,
+      ownerId: owner?.id ?? null,
     };
   }
 
