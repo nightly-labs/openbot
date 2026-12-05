@@ -592,6 +592,7 @@
     "test:credit-media": "bun apps/auth-api/scripts/credit-media-e2e.ts",
     "test:uploaded-content": "node apps/auth-api/scripts/uploaded-content-e2e.ts",
     "test:remote-auth-events": "bun apps/auth-api/scripts/remote-auth-events-e2e.ts",
+    "test:auth-event-push": "bun apps/auth-api/scripts/auth-event-push-e2e.ts",
     "test:remote-signal-homes": "bun apps/auth-api/scripts/remote-signal-homes-e2e.ts",
     "test:d1-write-cuts": "bun apps/auth-api/scripts/d1-write-cuts-e2e.ts",
     "test:outbox-cuts": "bun apps/auth-api/scripts/outbox-cuts-e2e.ts",
