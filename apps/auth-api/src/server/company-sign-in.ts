@@ -7,6 +7,7 @@ import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken, sha256 } from "./crypto";
 import { mobileSessionStatements } from "./d1-auth-repository";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import type { SessionTruth } from "./session-truth";
 import { allowEverySourceIp, type SourceIpAllowance } from "./source-ip-rate-limit";
@@ -542,6 +543,7 @@ export class CompanySignInService {
           )
           .bind(session.id, tokenHash, PERSISTENT_SESSION_EXPIRES_AT, now, now, codeHash, session.id),
         ...(input.device ? mobileSessionStatements(this.#database, { now, session, device: input.device }, null) : []),
+        sessionDirectoryEntry(this.#database, "auth", tokenHash),
       ]),
     );
     if (spent?.meta.changes !== 1) return yield* failed;
@@ -558,7 +560,7 @@ export class CompanySignInService {
         .bind(session.id)
         .first<UserRow>(),
     );
-    this.#sessionTruth?.changed([row?.id], now);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([row?.id], now);
     if (!row) return yield* failed;
     return { sessionToken: session.token, user: mapUser(row) };
   });
@@ -669,7 +671,7 @@ export class CompanySignInService {
           .bind(now, userId),
       ]),
     );
-    this.#sessionTruth?.changed([userId], now);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId], now);
     const membership = yield* storeCall(() =>
       this.#database
         .prepare(

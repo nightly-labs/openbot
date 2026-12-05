@@ -22,7 +22,7 @@ import {
 import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
-import type { AuthStoreError } from "./d1-auth-repository";
+import { AuthStoreError } from "./d1-auth-repository";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -1097,7 +1097,16 @@ function invalidServerClaim(): AuthServiceError {
 }
 
 function authFailure(error: unknown): AuthServiceError | AuthOperationError {
-  return error instanceof AuthServiceError ? error : new AuthOperationError({ message: "Account operation failed." });
+  if (error instanceof AuthServiceError) return error;
+  if (error instanceof AuthStoreError && error.retryAfterSeconds !== undefined) {
+    return new AuthServiceError(
+      503,
+      "session_check_unavailable",
+      "The account service is busy. Try again.",
+      error.retryAfterSeconds,
+    );
+  }
+  return new AuthOperationError({ message: "Account operation failed." });
 }
 
 function authValidate<A>(operation: () => A): Effect.Effect<A, AuthServiceError | AuthOperationError> {
