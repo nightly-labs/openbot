@@ -1161,6 +1161,7 @@ private final class AudioHold {
   private let node = AVAudioPlayerNode()
   private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)
   private var silence: AVAudioPCMBuffer?
+  private var connected = false
   private(set) var active = false
   private var suspended = false
   let queue = DispatchQueue(label: "run.openbot.speech.hold")
@@ -1180,7 +1181,6 @@ private final class AudioHold {
   init() {
     engine.attach(node)
     if let format {
-      engine.connect(node, to: engine.mainMixerNode, format: format)
       let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44_100)
       if let buffer, let channel = buffer.floatChannelData?[0] {
         buffer.frameLength = buffer.frameCapacity
@@ -1199,6 +1199,10 @@ private final class AudioHold {
     guard active, !suspended, let silence else { return }
     try? activateCallSession("hold", [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP]) { session in
       session.category != .playAndRecord || sessionMixingIsWrong(session)
+    }
+    if !connected {
+      engine.connect(node, to: engine.mainMixerNode, format: silence.format)
+      connected = true
     }
     if !engine.isRunning {
       voiceAudioLog.notice("Audio hold engine starts")
