@@ -15,6 +15,7 @@ import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
 const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? "tool";
+if (!["tool", "takeover", "thinking", "reply"].includes(HELD)) throw new Error(`Unknown --held=${HELD}.`);
 const HELD_TAKEOVER = HELD === "takeover";
 const HELD_STREAM = HELD === "thinking" || HELD === "reply";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-steer-now-e2e");

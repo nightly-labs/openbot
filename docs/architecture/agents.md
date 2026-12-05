@@ -1236,7 +1236,9 @@ the client keeps the turn open in the same way. Before, the steer waited until t
 that it started were done (#23815). While Claude writes a visible reply, the client holds the steer
 (`heldSteers`), so the reply is not cut. It sends the steer with `priority: "now"` when Claude starts a
 thinking block or a tool call after the text, and with no priority when the step ends. A reply that
-continues after the output limit stays protected until its text continues. While a question, an elicitation, a write approval, or a browser sign-in or secret card
+continues after the output limit stays protected until its text continues or it starts a tool call.
+When the person stops the turn, the client drops a held steer, as it does with an unread steer, so
+Claude does not start a new turn after the stop. While a question, an elicitation, a write approval, or a browser sign-in or secret card
 (`request_takeover`, `submit_secret`) waits for the person (`personRequests`), the steer has no
 priority: the open card stays the one that Claude waits for, and the steer arrives after the answer.
 Before, a message during a sign-in card stopped the call and cancelled the card (#15776). A message

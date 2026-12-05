@@ -2522,13 +2522,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #releaseHeldSteers(runtime: ThreadRuntime, now: boolean): void {
     const turn = runtime.activeTurn;
     if (!turn) return;
-    const interrupts = now && turn.personRequests === 0 && !turn.stopRequested && !runtime.compacting;
-    for (const steer of turn.heldSteers.splice(0)) this.#pushSteer(runtime, steer, interrupts);
+    const held = turn.heldSteers.splice(0);
+    if (turn.stopRequested) return;
+    const interrupts = now && turn.personRequests === 0 && !runtime.compacting;
+    for (const steer of held) this.#pushSteer(runtime, steer, interrupts);
   }
 
-  #startModelStep(runtime: ThreadRuntime, step: "working" | "reply"): void {
+  #startModelStep(runtime: ThreadRuntime, step: "working" | "reply", keepsCutReply = true): void {
     const turn = runtime.activeTurn;
-    if (!turn || turn.continuesCutReply) return;
+    if (!turn || (keepsCutReply && turn.continuesCutReply)) return;
     turn.modelStep = step;
     if (step === "working") this.#releaseHeldSteers(runtime, true);
   }
@@ -2864,14 +2866,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         (block.type === "tool_use" || block.type === "server_tool_use" || block.type === "mcp_tool_use")
       ) {
         this.#flushNarration(runtime);
-        this.#startModelStep(runtime, "working");
+        this.#startModelStep(runtime, "working", false);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime).continuesCutReply = false;
+          const turn = this.#outputTurn(runtime);
+          turn.continuesCutReply = false;
+          if (turn.modelStep === "idle") turn.modelStep = "reply";
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
-          this.#outputTurn(runtime);
+          const turn = this.#outputTurn(runtime);
+          if (turn.modelStep === "idle") turn.modelStep = "working";
           this.#appendThinking(runtime, this.#streamThinkingBlock(runtime, event.index, false), delta.thinking);
         }
       }
@@ -3420,6 +3425,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ) {
     const turn = runtime.activeTurn;
     if (!turn) return;
+    this.#releaseHeldSteers(runtime, false);
     if (runtime.compacting && status !== "completed") {
       runtime.compacting = false;
       this.emit("notification", {
