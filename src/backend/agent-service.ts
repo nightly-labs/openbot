@@ -768,6 +768,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) => this.#threads.refreshAllAgentRuntimes(timing),
+        refreshAfterSignIn: (mcpServerIds) => this.#refreshAfterMcpSignIn(mcpServerIds),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -3031,20 +3032,25 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     open?: McpSignInOpener,
     deepLinkRedirectUrl?: string,
   ): Effect.Effect<McpTestResult, AgentLifecycleFailed> {
-    const marks = this.#threads.threadRuntimeMarks();
-    const routed = new Set(this.#mcp.proxiedServerIds(this.#mcp.list()));
-    return this.#mcp.signIn(input, open, deepLinkRedirectUrl).pipe(
-      Effect.tap((result) =>
-        Effect.sync(() => {
-          if (result.error === null) this.#recordThreadsBeforeMcpSignIn(marks, routed);
-        }),
-      ),
-      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause: failure.cause })),
-    );
+    return this.#mcp
+      .signIn(input, open, deepLinkRedirectUrl)
+      .pipe(
+        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause: failure.cause })),
+      );
   }
 
-  #recordThreadsBeforeMcpSignIn(marks: ReadonlyMap<string, number>, routed: ReadonlySet<string>): void {
-    const signedIn = this.#mcp.proxiedServerIds(this.#mcp.list()).filter((id) => !routed.has(id));
+  #refreshAfterMcpSignIn(signedIn: readonly string[]) {
+    return Effect.suspend(() => {
+      const marks = this.#threads.threadRuntimeMarks();
+      return this.#threads
+        .refreshAllAgentRuntimes("after-background-work")
+        .pipe(Effect.tap(() => Effect.sync(() => this.#recordThreadsBeforeMcpSignIn(marks, signedIn))));
+    });
+  }
+
+  #recordThreadsBeforeMcpSignIn(marks: ReadonlyMap<string, number>, signedIn: readonly string[]): void {
+    for (const [threadId, known] of this.#threadsBeforeMcpSignIn)
+      if (!this.#threads.threadRuntimeUnchanged(threadId, known.mark)) this.#threadsBeforeMcpSignIn.delete(threadId);
     if (signedIn.length === 0) return;
     for (const [threadId, mark] of marks) {
       if (!this.#threads.threadRuntimeUnchanged(threadId, mark)) continue;
