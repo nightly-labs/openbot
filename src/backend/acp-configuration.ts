@@ -53,6 +53,7 @@ export interface AcpConfigurationState {
   currentModelId: string | null;
   unlistedOverrides?: Map<string, string>;
   transport?: AcpConnection | null;
+  restored?: boolean;
 }
 export interface AcpConfigurationOptions {
   connection(): ClientSideConnection;
@@ -393,7 +394,7 @@ export class AcpConfiguration {
           (candidate) =>
             value.startsWith(`${candidate.value}-`) && isReasoningEffort(value.slice(candidate.value.length + 1)),
         );
-      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotInSession(value, models);
+      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotInSession(thread, value, models);
       const selected = offered ?? (notListed ? value : undefined);
       if (!selected) continue;
       if (
@@ -436,13 +437,13 @@ export class AcpConfiguration {
           value: selected,
         }),
       ).pipe(
-        Effect.catch((failure) => {
-          if (!(failure.cause instanceof RequestError)) return Effect.fail(failure);
-          if (notListed && this.options.modelNotOffered?.(failure.cause)) return this.#modelNotInSession(value, models);
-          if (category === "model" && this.options.listedModelRefused?.(failure.cause))
-            return this.#modelNotOffered(value, models);
-          return Effect.fail(failure);
-        }),
+        Effect.catch((failure) =>
+          failure.cause instanceof RequestError &&
+          ((notListed && this.options.modelNotOffered?.(failure.cause)) ||
+            (category === "model" && this.options.listedModelRefused?.(failure.cause)))
+            ? this.#modelNotOffered(value, models)
+            : Effect.fail(failure),
+        ),
       );
       const response = processWide
         ? yield* request.pipe(
@@ -473,7 +474,7 @@ export class AcpConfiguration {
         : yield* this.#confirmingSet(thread, option.id, request);
       thread.configOptions = response.configOptions;
       if (notListed && !listsValue(response.configOptions, option.id, selected))
-        return yield* this.#modelNotInSession(value, models);
+        return yield* this.#modelNotInSession(thread, value, models);
       if (category === "model") thread.currentModelId = selected;
     }
   });
@@ -518,8 +519,13 @@ export class AcpConfiguration {
     });
   }
 
-  #modelNotInSession(model: string, models: readonly AcpModel[]): Effect.Effect<never, ProviderClientOperationError> {
-    const listedForNewChats = models.some((candidate) => candidate.id === model && !candidate.unlisted);
+  #modelNotInSession(
+    thread: AcpConfigurationState,
+    model: string,
+    models: readonly AcpModel[],
+  ): Effect.Effect<never, ProviderClientOperationError> {
+    const listedForNewChats =
+      thread.restored === true && models.some((candidate) => candidate.id === model && !candidate.unlisted);
     return this.#modelNotOffered(model, models, listedForNewChats);
   }
 
