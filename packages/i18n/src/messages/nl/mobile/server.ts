@@ -1159,12 +1159,15 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "Niet geïnstalleerd",
   "mobile.server.providers.status.checking": "Controleren",
   "mobile.server.providers.addAccountWithCode": "Account toevoegen met code",
+  "mobile.server.providers.addAccountWithKey": "Account toevoegen met API-sleutel",
   "mobile.server.providers.accountSignInWithCode": "Inloggen met code",
   "mobile.server.providers.accountsKeyHint":
     "Elke agent gebruikt één account. Kies het in de instellingen van de agent. Een nieuw account heeft een API-sleutel van dat account nodig.",
   "mobile.server.providers.accountChangeKey": "Sleutel wijzigen",
   "mobile.server.providers.accountKeyHint":
     "Plak een API-sleutel van het {provider}-account. De sleutel gaat naar de server. Deze telefoon bewaart hem niet.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Plak een OpenAI-API-sleutel. De server bewaart die alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Deze telefoon bewaart de sleutel niet.",
   "mobile.server.providers.accountKeyChecking": "Sleutel controleren…",
   "mobile.server.providers.accountKeyAddFailed": "Kan het account niet toevoegen. Probeer het opnieuw.",
   "mobile.server.providers.pool": "Accounts bundelen",

@@ -39,6 +39,7 @@ export interface ProviderAccountActions {
   setLiveVoiceAccount?: ((accountId: string | null) => Promise<void>) | undefined;
   maxAccounts?: number | undefined;
   local?: boolean | undefined;
+  apiKeyAccounts?: boolean | undefined;
 }
 
 export function providerAccountName(
@@ -97,6 +98,14 @@ export function accountCodeSignInOffered(provider: string, actions: ProviderAcco
     (codeSignIn === "paste" && actions.pasteCodeSignIn === true) ||
     (descriptor.windowsCodeSignIn === "paste" && actions.windowsCodeSignIn === true) ||
     (descriptor.localCodeSignIn === "paste" && actions.local === true && actions.pasteCodeSignIn === true)
+  );
+}
+
+export function accountApiKeySignInOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
+  return (
+    Boolean(actions?.connectKey && actions.apiKeyAccounts) &&
+    isAgentProvider(provider) &&
+    agentProviderDescriptor(provider).accountApiKeySignIn === true
   );
 }
 

@@ -192,6 +192,10 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "Codex שומר את המפתח במארח. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT שלך. כדי לחזור להשתמש בתוכנית, יש לנתק את החשבון ולחבר את ChatGPT.",
   "provider.codexKey.label": "מפתח OpenAI API",
+  "provider.codexAccountKey.description":
+    "Codex שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex שומר את המפתח במארח עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
   "provider.cursorKey.title": "מפתח Cursor API",
   "provider.cursorKey.description":
     "כל חשבון Cursor אחרי הראשון משתמש במפתח API. יש ליצור מפתח בלוח הבקרה של Cursor, תחת Integrations, ולהדביק אותו כאן. המפתח נשמר במחשב הזה.",
@@ -231,6 +235,7 @@ export const messages = {
   "provider.account.add": "הוספת חשבון",
   "provider.account.addLabel": "הוספת חשבון {name} נוסף",
   "provider.account.addWithCode": "הוספת חשבון עם קוד",
+  "provider.account.addWithKey": "הוספת חשבון עם מפתח API",
   "provider.account.count": { one: "חשבון אחד", two: "שני חשבונות", other: "{count} חשבונות" },
   "provider.account.numbered": "חשבון {number}",
   "provider.account.apiKey": "מפתח API",
