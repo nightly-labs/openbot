@@ -170,6 +170,18 @@ export type WebhookReceiveResult<Run = OwnedRoutineRun> =
 export interface RoutineHoldWindow {
   since: Date;
   until: Date;
+  restart?: boolean | undefined;
+}
+
+export const ROUTINE_HOLD_RESTART_LIMIT_MS = 30 * 60_000;
+
+export function routineHoldUntilStart(
+  held: RoutineHoldWindow | undefined,
+  startedAt: Date,
+): RoutineHoldWindow | undefined {
+  if (!held?.restart || startedAt.getTime() <= held.until.getTime()) return held;
+  if (startedAt.getTime() - held.until.getTime() > ROUTINE_HOLD_RESTART_LIMIT_MS) return held;
+  return { since: held.since, until: startedAt, restart: true };
 }
 
 export class RoutineStore {
