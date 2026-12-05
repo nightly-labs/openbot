@@ -198,6 +198,7 @@ export interface AcpFlavor {
   noiseChunk?: RegExp;
   signInLostChunk?: RegExp;
   signInUnusable?(error: RequestError): string | null;
+  setupRequired?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
   emptyReplyChunk?: RegExp;
@@ -493,6 +494,15 @@ function hermesModelUnresolved(error: RequestError): boolean {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "model_resolution_failed";
 }
 
+const HERMES_CONTEXT_TOO_SMALL = /\bwhich is below the minimum 64,000 required by Hermes Agent\b/u;
+
+function hermesContextTooSmall(error: RequestError): string | null {
+  const details = isRecord(error.data) ? error.data.details : null;
+  return error.code === -32603 && typeof details === "string" && HERMES_CONTEXT_TOO_SMALL.test(details)
+    ? sourceText("error.provider.hermesContextTooSmall")
+    : null;
+}
+
 function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
@@ -513,6 +523,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   sessionBusy: hermesSessionBusy,
   configConflict: hermesRevisionConflict,
   listedModelRefused: hermesModelUnresolved,
+  setupRequired: hermesContextTooSmall,
   mcpServerLimit: HERMES_MCP_SERVER_LIMIT,
   sessionProcessesBefore: HERMES_SESSION_MCP_SINCE,
   setsConfigOnlyOnChange: true,

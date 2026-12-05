@@ -209,8 +209,13 @@ function userMustFixStart(reason: string | null | undefined): reason is string {
     reason === sourceText("error.provider.ipv6Missing") ||
     reason === sourceText("error.provider.geminiSettingsUnreadable") ||
     reason === sourceText("error.provider.geminiAccountSettingsUnreadable") ||
-    reason === sourceText("error.provider.grokDefaultModelNotAllowed")
+    reason === sourceText("error.provider.grokDefaultModelNotAllowed") ||
+    startNeedsSetup(reason)
   );
+}
+
+function startNeedsSetup(reason: string | null | undefined): reason is string {
+  return reason === sourceText("error.provider.hermesContextTooSmall");
 }
 const CODEX_SERVICE_UNREACHABLE = new Set([
   "workspace routing discovery failed",
@@ -3950,6 +3955,11 @@ export class ProviderRuntime implements ProviderPort {
                   message: failure.message === null ? null : this.#redactMcp(failure.message),
                 }),
               });
+              if (startNeedsSetup(message)) {
+                this.#recordProviderError(provider, failed);
+                this.#waitForUserFix(provider);
+                return message;
+              }
               if (!(failed instanceof CodexCliError || failed instanceof ProviderSignInError)) {
                 this.#emitProviderError(provider, "start_failed", failed);
                 if (
@@ -4330,14 +4340,25 @@ export class ProviderRuntime implements ProviderPort {
     const failures = (this.#startFailures.get(provider) ?? 0) + 1;
     this.#startFailures.set(provider, failures);
     if (failures < START_FAILURE_LIMIT) return false;
-    clearTimeout(this.#restartTimers.get(provider));
-    this.#restartTimers.delete(provider);
+    this.#cancelRestart(provider);
     const waitsForUser = userMustFixStart(reason);
     if (waitsForUser) this.#startWaitsForUser.add(provider);
     else this.#startWaitsForUser.delete(provider);
     if (failures === START_FAILURE_LIMIT || waitsForUser)
       logger.warn("OpenBot stopped starting a provider by itself.", { provider, failures, waitsForUser });
     return true;
+  }
+
+  #waitForUserFix(provider: AgentProvider): void {
+    this.#startFailures.set(provider, START_FAILURE_LIMIT);
+    this.#startWaitsForUser.add(provider);
+    this.#cancelRestart(provider);
+    logger.warn("OpenBot stopped starting a provider by itself.", { provider, waitsForUser: true });
+  }
+
+  #cancelRestart(provider: AgentProvider): void {
+    clearTimeout(this.#restartTimers.get(provider));
+    this.#restartTimers.delete(provider);
   }
 
   #startStoppedMessage(provider: AgentProvider, reason?: string | null): string {

@@ -293,6 +293,8 @@ export const messages = {
     "OpenCode เปิดฐานข้อมูลไม่ได้เพราะ OpenCode เวอร์ชันที่ใหม่กว่าเปลี่ยนฐานข้อมูลไปแล้ว อัปเดต OpenCode เป็นเวอร์ชัน 2 ขึ้นไป แล้วลองอีกครั้ง",
   "error.provider.grokDefaultModelNotAllowed":
     "Grok ไม่เริ่มทำงานเพราะการตั้งค่า allowed_models ในการกำหนดค่าไม่มีโมเดลเริ่มต้น เพิ่มโมเดลเริ่มต้นใน allowed_models หรือนำ allowed_models ออก แล้วลองอีกครั้ง",
+  "error.provider.hermesContextTooSmall":
+    "Hermes ไม่เริ่มทำงาน เพราะหน้าต่างบริบทของโมเดลเริ่มต้นเล็กกว่า 64,000 โทเค็นที่ Hermes ต้องใช้ ใน Hermes ให้เลือกโมเดลเริ่มต้นที่มีหน้าต่างบริบทใหญ่กว่า แล้วลองอีกครั้ง",
   "error.provider.opencodeNoAnswer": "โมเดล OpenCode จบรอบโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.provider.opencodeReasoningWithoutAnswer":
     "โมเดล OpenCode จบรอบหลังจากใช้เหตุผลโดยไม่มีคำตอบ ลองอีกครั้ง หรือเลือกโมเดลอื่น",
