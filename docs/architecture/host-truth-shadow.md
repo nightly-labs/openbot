@@ -29,7 +29,8 @@ in preview and test.
 
 `HOST_TRUTH_SAMPLE` (production `"100"`) and `HOST_TRUTH_SWEEP` (production `"200"`, at most 200)
 are read only when the mode is not `off`. `HOST_TRUTH_READ_WAIT_MS` (default 150, at most 5000,
-production `"50"`) is read only in `read`.
+production `"50"`) is read only in `read`. `HOST_TRUTH_SYNC_LIMIT_MS` (default 20000, at most
+25000, not set in production) is the time limit of one background sync lane.
 
 ## Sync after a write
 
@@ -70,6 +71,49 @@ rows.
 
 The copy is not critical state: D1 is the truth, and the sweep and each sampled compare can repair
 the copy. For this reason the Worker uses the D1 outbox and not a Queue or an object alarm.
+
+### Background sync lane
+
+A sync that does not run inline goes to the lane of its isolate (`syncTogether`). The lane adds the
+hosts to a waiting set. One runner takes the set in rounds: at most 3 rounds, and a new round starts
+only in the first 10 s. When the round or time limit is reached, the runner sends the hosts that
+still wait to the outbox (`sync.deferred`).
+
+The runner runs in `waitUntil`, which the platform cancels 30 s after the response. A cancelled round
+loses its hosts: they are no longer in the waiting set, and no outbox row has them. For this reason:
+
+- Each round has a time limit, so the runner stops at `HOST_TRUTH_SYNC_LIMIT_MS` (20 s). A round
+  that is not done at the limit sends all of its hosts to the outbox (`sync.timeout`). A host that
+  the round already synced gets one more sync from the retry, which writes no row when the copy is
+  current.
+- After the last round, the runner stops before it sends the hosts that still wait to the outbox.
+  A host that is added during that write starts a new runner, so it does not stay in the set
+  without a runner. After the round limit, the runner writes one outbox batch, not one for each
+  new host.
+- A caller that finds a runner older than 30 s starts a new runner and counts `sync.stale-lane`.
+  This shows a runner that the platform cancelled.
+
+Hosts that wait when the isolate is evicted are still lost. The sweep repairs them.
+
+#### Cause of the `repair.*` and `compare.session.missing` counts (2026-12-05)
+
+Before the time limit, a round had no limit: each chunk of 50 hosts did one D1 read and calls to at
+most 6 objects at the same time, each with a 5 s limit. When the objects were slow, a round took
+more than 30 s, and the platform cancelled it with no count. Read-only production counters:
+
+| Day (UTC) | `repair.host.signal_home` | `compare.session.missing` | `sync.failed` | `check.failed` |
+| --- | --- | --- | --- | --- |
+| 2026-12-02 | 1921 | 8 | not counted | not counted |
+| 2026-12-03 | 2829 | 46 | 644 | 177 |
+| 2026-12-04 | 3807 | 3 | 946 | 134 |
+| 2026-12-05 to 15:17 | 35 | 0 | 12 | not counted |
+
+The repairs follow the object failures. `signal_home` is the host field that changes most often:
+D1 ran about 109,000 Signal home updates in the 24 h before 2026-12-05 15:30 UTC
+(`wrangler d1 insights`), and each one syncs through the lane. A lost
+start-session sync gives `compare.session.missing` when the session is more than 60 s old at the
+next sampled start. The E2E case "lane cut" shows the loss: with the old lane, a cut round left all
+8 hosts with no copy and no outbox row.
 
 ## Read mode
 
@@ -200,6 +244,8 @@ SELECT cursor, passes, updated_at FROM host_truth_sweep;
 | `refused.<field>` | A sync after a write was refused because the copy has a newer bookmark, and the copy has a different value. The Worker reads the host again and syncs once more. |
 | `misordered.<field>` | The second sync was also refused with a different value. The copy keeps a value that D1 no longer has, so the bookmark order is wrong. |
 | `sync.failed`, `check.failed`, `check.unconfirmed` | An object call failed during a sync or a compare. |
+| `sync.deferred`, `sync.timeout` | Hosts that the lane sent to the outbox after its round limit, or after a round ran past its time limit. |
+| `sync.stale-lane` | A caller found a lane runner older than 30 s, so the platform cancelled that runner. |
 | `outbox.failed`, `outbox.repaired`, `outbox.dropped` | Result of the outbox retry. |
 
 The object also keeps its own counts in `truth_difference`. `truthCopy()` returns them.
@@ -248,7 +294,8 @@ The truth tables use `WITHOUT ROWID`, so a row with a text primary key writes 1 
 | Read mode: first stale mark (mark table 2, mark 1) | 3 |
 
 D1 writes: 0 on each normal action. 1 counter upsert for each compare that finds a difference. 1
-outbox insert (and 1 counter upsert in the same batch) only when an object call fails.
+outbox insert (and 1 counter upsert in the same batch) only when an object call fails, or when a
+lane round is deferred or runs past its time limit. 1 counter upsert for each stale lane.
 
 ## Ticket truth
 
