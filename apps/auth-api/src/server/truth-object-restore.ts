@@ -26,7 +26,7 @@ interface RestorableObject {
   restart(): void;
 }
 
-export type TruthObjectRestoreResult =
+type TruthObjectRestoreResult =
   | { readonly action: "inspect"; readonly bookmark: string; readonly state: ObjectRestoreState }
   | {
       readonly action: "restore";
