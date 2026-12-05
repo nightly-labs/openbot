@@ -11,7 +11,6 @@ import {
 
 export const MAIN_WAL_AUTOCHECKPOINT_FRAMES = 2_000;
 export const BACKSTOP_WAL_AUTOCHECKPOINT_FRAMES = 10_000;
-const CHECKPOINT_INTERVAL_MS = 2_000;
 const STOP_DEADLINE_MS = 2_000;
 
 const logger = createOpenBotLogger("wal-checkpoint");
@@ -20,7 +19,6 @@ export interface WalCheckpointWorkerOptions {
   readonly workerPath: string;
   readonly databasePath: string;
   readonly setAutocheckpoint: (frames: number) => void;
-  readonly intervalMs?: number;
 }
 
 export class WalCheckpointWorker {
@@ -50,7 +48,6 @@ export class WalCheckpointWorker {
     const workerData: WalCheckpointWorkerData = {
       databasePath: options.databasePath,
       control: shared,
-      intervalMs: options.intervalMs ?? CHECKPOINT_INTERVAL_MS,
     };
     try {
       return new WalCheckpointWorker(

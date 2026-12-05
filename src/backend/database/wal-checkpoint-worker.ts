@@ -9,17 +9,17 @@ import {
 } from "./wal-checkpoint-protocol";
 
 const BUSY_TIMEOUT_MS = 5_000;
+const CHECKPOINT_INTERVAL_MS = 2_000;
 const MAX_FAILURES_IN_A_ROW = 3;
 
 function readWorkerData(value: unknown): WalCheckpointWorkerData {
   if (
     !isDynamicRecord(value) ||
     typeof value.databasePath !== "string" ||
-    !(value.control instanceof SharedArrayBuffer) ||
-    typeof value.intervalMs !== "number"
+    !(value.control instanceof SharedArrayBuffer)
   )
     throw new Error("The WAL checkpoint worker received invalid worker data.");
-  return { databasePath: value.databasePath, control: value.control, intervalMs: value.intervalMs };
+  return { databasePath: value.databasePath, control: value.control };
 }
 
 const port = parentPort;
@@ -46,7 +46,7 @@ function runCheckpoints(connection: DatabaseSync): void {
   const checkpoint = connection.prepare("PRAGMA wal_checkpoint(PASSIVE)");
   reply({ kind: "ready" });
   let failuresInARow = 0;
-  while (Atomics.wait(control, WAL_CHECKPOINT_STOP_SLOT, 0, data.intervalMs) === "timed-out") {
+  while (Atomics.wait(control, WAL_CHECKPOINT_STOP_SLOT, 0, CHECKPOINT_INTERVAL_MS) === "timed-out") {
     try {
       checkpoint.get();
       failuresInARow = 0;

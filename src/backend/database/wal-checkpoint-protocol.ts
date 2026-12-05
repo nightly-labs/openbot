@@ -5,7 +5,6 @@ export const WAL_CHECKPOINT_CONTROL_SLOTS = 2;
 export interface WalCheckpointWorkerData {
   readonly databasePath: string;
   readonly control: SharedArrayBuffer;
-  readonly intervalMs: number;
 }
 
 export type WalCheckpointWorkerReply =
