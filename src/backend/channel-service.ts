@@ -2727,6 +2727,7 @@ export class ChannelService {
       return history.get(id) ?? undefined;
     };
     const messages: ChannelMessage[] = [];
+    const deleted: ChannelMessage[] = [];
     let provisional: boolean | undefined;
     const provisionalAnswers = () => {
       provisional ??= this.hooks.provisionalAnswers?.(snapshot.agentId) === true;
@@ -2820,8 +2821,10 @@ export class ChannelService {
         message.author === "assistant" &&
         (message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE ||
           (isTextAnswer(message) && message.turnId !== undefined && this.hooks.quietTurn?.(message.turnId) === true))
-      )
-        message = { ...message, itemType: "commentary" };
+      ) {
+        if (original && !deleted.some((item) => item.id === original.id)) deleted.push(original);
+        continue;
+      }
       if (
         task &&
         isReplyTask(task) &&
@@ -2854,13 +2857,16 @@ export class ChannelService {
       )
         messages.push(value);
     }
-    if (messages.length) {
-      const channel = this.store.get(channelId);
-      const [only] = messages;
-      const written =
-        messages.length === 1 && only
-          ? this.store.captureMessage(channel, only)
-          : this.store.update(channel, { messages });
+    if (messages.length || deleted.length) {
+      let written = this.store.get(channelId);
+      if (messages.length) {
+        const [only] = messages;
+        written =
+          messages.length === 1 && only
+            ? this.store.captureMessage(written, only)
+            : this.store.update(written, { messages });
+      }
+      for (const entry of deleted) written = this.store.deleteMessage(written, entry);
       this.hooks.changed(channelId, written.revision, true);
       if (!this.#activeAssignments.has(channelId)) this.#syncQueueHolds(channelId);
     }
