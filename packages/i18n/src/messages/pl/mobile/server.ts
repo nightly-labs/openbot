@@ -1298,12 +1298,15 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "Nie zainstalowano",
   "mobile.server.providers.status.checking": "Sprawdzanie",
   "mobile.server.providers.addAccountWithCode": "Dodaj konto kodem",
+  "mobile.server.providers.addAccountWithKey": "Dodaj konto kluczem API",
   "mobile.server.providers.accountSignInWithCode": "Zaloguj się kodem",
   "mobile.server.providers.accountsKeyHint":
     "Każdy agent używa jednego konta. Wybierz je w ustawieniach agenta. Nowe konto wymaga klucza API tego konta.",
   "mobile.server.providers.accountChangeKey": "Zmień klucz",
   "mobile.server.providers.accountKeyHint":
     "Wklej klucz API konta {provider}. Klucz trafia na serwer. Ten telefon go nie przechowuje.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Wklej klucz API OpenAI. Serwer zapisuje go tylko dla tego konta. OpenAI nalicza opłatę za każde żądanie na klucz, a nie na plan ChatGPT. Ten telefon nie zapisuje klucza.",
   "mobile.server.providers.accountKeyChecking": "Sprawdzanie klucza…",
   "mobile.server.providers.accountKeyAddFailed": "Nie udało się dodać konta. Spróbuj ponownie.",
   "mobile.server.providers.pool": "Łącz konta w pulę",
