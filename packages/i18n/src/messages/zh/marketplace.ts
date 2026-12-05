@@ -84,6 +84,8 @@ export const messages = {
   "marketplace.app.reconnect": "重新连接",
   "marketplace.app.connectNamed": "连接 {name}",
   "marketplace.app.reconnectNamed": "重新连接 {name}",
+  "marketplace.app.addAgent": "添加助手",
+  "marketplace.app.addAgentNamed": "为 {name} 添加助手",
   "marketplace.app.connected": "已连接",
   "marketplace.app.attention": "需要关注",
   "marketplace.app.partialTitle": "{name} 未完成安装",

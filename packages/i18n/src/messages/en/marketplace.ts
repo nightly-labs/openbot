@@ -101,6 +101,8 @@ export const messages = defineMessages("marketplace", {
   "marketplace.app.reconnect": "Reconnect",
   "marketplace.app.connectNamed": "Connect {name}",
   "marketplace.app.reconnectNamed": "Reconnect {name}",
+  "marketplace.app.addAgent": "Add agent",
+  "marketplace.app.addAgentNamed": "Add agent for {name}",
   "marketplace.app.connected": "Connected",
   "marketplace.app.attention": "Needs attention",
   "marketplace.app.partialTitle": "{name} is not complete",

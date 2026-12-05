@@ -109,6 +109,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
   onAnswerRequest: (workspaceId: string, code: string, approve: boolean) => void;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
+  addAgentOnOpen?: boolean | undefined;
 }
 
 const WHATSAPP_TEXT = {
@@ -205,12 +206,15 @@ type DialogStart = "number" | "agent";
 
 export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
   const { t, format } = useText();
-  const [dialogOpen, setDialogOpen] = createSignal(false);
-  const [dialogStart, setDialogStart] = createSignal<DialogStart>("number");
+  const orchestrator = () => whatsappOrchestrator(props.connections, props.agents);
+  const addAgentOnOpen = untrack(
+    () => props.addAgentOnOpen === true && props.connections.length > 0 && orchestrator() === null,
+  );
+  const [dialogOpen, setDialogOpen] = createSignal(addAgentOnOpen);
+  const [dialogStart, setDialogStart] = createSignal<DialogStart>(addAgentOnOpen ? "agent" : "number");
   const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const [addingContact, setAddingContact] = createSignal<string | null>(null);
   const [addingGroup, setAddingGroup] = createSignal<string | null>(null);
-  const orchestrator = () => whatsappOrchestrator(props.connections, props.agents);
   const account = (workspaceId: string) => props.accounts.find((entry) => entry.workspaceId === workspaceId);
   const linked = () =>
     props.connections.flatMap((connection) => {
