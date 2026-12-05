@@ -1,10 +1,10 @@
 {
-  "version": "0.84.0",
+  "version": "0.85.0",
   "highlights": [
-    "Update each joined server to this version too, so that the Dashboard, the new notification settings and Early access work there.",
-    "Ask an agent to put charts, numbers and notes on the new Dashboard page, and let cards update by themselves at no cost.",
-    "Choose which notifications you get on all your servers, with exceptions for a server, an agent or a channel.",
-    "Turn on Early access in Settings to get each release before most computers get it.",
-    "Chats with many code blocks and long group chats open much faster, with no freeze."
+    "Update each joined server to this version too, so that the new request card, the retry card and many fixes work there.",
+    "Agent questions and approvals now show in one card above the message box, and you can answer them with the keyboard.",
+    "Agents click, type and open pages faster in the browser and in your Chrome, and use fewer tokens when they read a page again.",
+    "When a Claude provider is busy, a card lets you retry the same turn or move it to another model.",
+    "Servers with many agents respond faster, and a long message search no longer stops the app."
   ]
 }

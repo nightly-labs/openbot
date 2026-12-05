@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Zaktualizuj także do tej wersji każdy dołączony serwer. Karta żądania, karta ponowienia, gdy dostawca Claude jest zajęty, szybsze filmy w czatach i wiele poprawek poniżej działają na serwerze tylko wtedy, gdy serwer ma tę wersję."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Gdy dostawca Claude jest zajęty, czat pokazuje, kiedy OpenBot próbuje ponownie. Gdy OpenBot przestaje próbować, karta pozwala ponowić tę samą turę albo ponowić ją na innym modelu agenta.",
+          "Menu na pasku menu lub w zasobniku systemowym pokazuje każdego agenta, który używa Sterowania komputerem, z pozycją, która go zatrzymuje. Zatrzymuje się tylko Sterowanie komputerem: agent, jego tura i czat zostają.",
+          "Przeglądarka obrazów ma nowy wygląd. Przesuń palcem w bok na gładziku, aby zmienić zdjęcie, przeciągnij w dół, aby zamknąć przeglądarkę, i kliknij dwukrotnie zdjęcie, aby je powiększyć.",
+          "Raport użycia pokazuje współczynnik trafień pamięci podręcznej promptów, dla całego użycia oraz dla każdego modelu i agenta.",
+          "W systemie Windows Ustawienia › Działanie aplikacji mają przełącznik „Używaj karty graficznej”. Wyłącz go, gdy Dynamic Island lub dok agentów pokazuje czarne plamy, a potem uruchom OpenBot ponownie."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Gdy agent zadaje pytanie, prosi o zatwierdzenie albo potrzebuje cię w swojej przeglądarce, żądanie pojawia się teraz na jednej karcie nad polem wiadomości. Naciśnij 1–9, aby wybrać odpowiedź, i Enter, aby wysłać.",
+          "Agenci szybciej klikają, piszą i otwierają strony w przeglądarce OpenBot oraz w twoim Chrome. Gdy agent czyta tę samą stronę ponownie, dostaje tylko zmienione części, więc zużywa mniej tokenów.",
+          "Na dołączonym serwerze film w czacie zaczyna się odtwarzać, zanim cały plik zostanie pobrany.",
+          "Każdy agent, który używa Sterowania komputerem w tym samym czasie, dostaje własną ramkę okna i własny kursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Gdy tura agenta się nie powiedzie, zanim napisze odpowiedź, czat zachowuje teraz wiersz, który mówi dlaczego.",
+          "Serwer z wieloma agentami nie przestaje już odpowiadać na kilka sekund, gdy otwiera czaty, wysyła aktualizacje czatów lub wybiera następną turę. Długie wyszukiwanie w wiadomościach nie zatrzymuje już aplikacji.",
+          "Wiadomość, którą wysyłasz, gdy agent pracuje nad żądaniem od innego agenta, czeka teraz w kolejce i dostaje własną odpowiedź.",
+          "Agent OpenCode albo inny agent działający przez ACP nie powtarza już tego samego kroku setki razy. OpenBot zatrzymuje turę po 8 identycznych krokach.",
+          "Na dołączonym serwerze pliki dołączone do wiadomości pozostają dołączone, gdy serwer się ponownie uruchomi.",
+          "W systemie Windows mysz nie zacina się już, gdy agent używa aplikacji na twoim komputerze.",
+          "Długa odpowiedź Claude pokazuje się teraz jako jedna całość. Wcześniej mogła się podzielić na dwie części w środku słowa.",
+          "Polecenia agenta ChatGPT (Codex) znów ufają certyfikatom głównym twojego komputera, na przykład za siecią firmową."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [
