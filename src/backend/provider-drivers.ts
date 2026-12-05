@@ -554,6 +554,7 @@ function claudeAgentEnvironment(
   const environment = withAccountEnvironment(context);
   const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
   return (inherited) => {
+    const ownKey = accountKey && accountKey !== context.apiKey("claude") ? accountKey : null;
     const compactWindow = context.claudeCompactWindow?.() ?? null;
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
@@ -561,8 +562,8 @@ function claudeAgentEnvironment(
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
-      ...claudeProviderVariables(context, Boolean(accountKey)),
-      ...(accountKey ? { ANTHROPIC_API_KEY: accountKey } : {}),
+      ...claudeProviderVariables(context, Boolean(ownKey)),
+      ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
     };
   };
 }

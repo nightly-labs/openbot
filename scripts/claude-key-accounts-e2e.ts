@@ -18,6 +18,8 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-key-accounts-
 const GOOD_KEY = "sk-ant-e2e-good-41c7d2";
 const SECOND_GOOD_KEY = "sk-ant-e2e-second-9e10aa";
 const BAD_KEY = "sk-ant-e2e-refused-77f0";
+const SETTINGS_KEY = "sk-ant-e2e-provider-settings-5b21";
+const SAVED_KEY = "sk-ant-e2e-saved-provider-key-3d90";
 const VERSION = "2.1.310";
 
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-key-accounts-"));
@@ -32,7 +34,7 @@ process.env.FAKE_CLAUDE_LOG = log;
 const FAKE_CLAUDE = `#!${process.execPath}
 const fs = require("node:fs");
 const key = process.env.ANTHROPIC_API_KEY;
-const known = ${JSON.stringify({ [GOOD_KEY]: "good", [SECOND_GOOD_KEY]: "second" })};
+const known = ${JSON.stringify({ [GOOD_KEY]: "good", [SECOND_GOOD_KEY]: "second", [SETTINGS_KEY]: "settings", [SAVED_KEY]: "saved" })};
 fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({
   args: process.argv.slice(2, 5),
   configDir: process.env.CLAUDE_CONFIG_DIR ?? null,
@@ -53,7 +55,7 @@ process.exit(2);
 interface Start {
   args: string[];
   configDir: string | null;
-  key: "absent" | "good" | "second" | "other";
+  key: "absent" | "good" | "second" | "settings" | "saved" | "other";
   authToken: "absent" | "present";
 }
 
@@ -76,7 +78,7 @@ const address = anthropic.address();
 assert.ok(address && typeof address === "object", "the fake of Anthropic did not get a port");
 process.env.ANTHROPIC_BASE_URL = "http://127.0.0.1:9/";
 const PROVIDER_VARIABLES = {
-  ANTHROPIC_API_KEY: "sk-ant-e2e-provider-settings-5b21",
+  ANTHROPIC_API_KEY: SETTINGS_KEY,
   ANTHROPIC_AUTH_TOKEN: "e2e-provider-settings-token-5b21",
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${address.port}/`,
 };
@@ -185,6 +187,7 @@ interface Report {
   removed?: { accounts: number; key: string | null; rows: string[] | undefined; logout: number };
   usageReads?: string[];
   checks?: string[];
+  legacyKey?: { key: Start["key"]; authToken: Start["authToken"] };
 }
 
 const report: Report = {};
@@ -313,6 +316,25 @@ try {
     logout: (await starts()).slice(seen).filter((start) => start.args[0] === "auth").length,
   };
   assert.deepEqual(report.removed, { accounts: 0, key: null, rows: ["default"], logout: 0 });
+
+  seen = (await starts()).length;
+  const legacy = claude.createClient({ executable, version: VERSION }, 5_000, {
+    ...NO_PROVIDER_CREDENTIALS,
+    apiKey: (provider) => (provider === "claude" ? SAVED_KEY : null),
+    accountEnvironment: { CLAUDE_CONFIG_DIR: join(root, "legacy-key"), ANTHROPIC_API_KEY: SAVED_KEY },
+    providerEnvironment: () => PROVIDER_VARIABLES,
+  });
+  legacy.start();
+  await runCauseEffect(legacy.request("account/read", {}, decodeAccountReadResult).pipe(Effect.orDie));
+  await Effect.runPromise(legacy.stop().pipe(Effect.ignore));
+  const legacyStart = (await starts()).slice(seen).find((start) => start.args[0] === "auth");
+  assert.ok(legacyStart, "the legacy key account started Claude");
+  report.legacyKey = { key: legacyStart.key, authToken: legacyStart.authToken };
+  assert.deepEqual(
+    report.legacyKey,
+    { key: "settings", authToken: "present" },
+    "the provider settings still win over the saved provider key",
+  );
 
   report.usageReads = usageReads;
   assert.deepEqual(usageReads, [], "a key account does not read the plan usage");
