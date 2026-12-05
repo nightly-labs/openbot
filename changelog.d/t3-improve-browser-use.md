@@ -13,8 +13,6 @@
 - An agent clicks, types, opens and goes to pages faster in the OpenBot browser too. It continues
   when the page is ready and stops loading data, not when all images have loaded. Most actions take
   about 0.3 to 0.5 s, not 1.4 to 1.7 s. After a click that loads data, the agent now sees that data.
-- An agent can read a page, go to a page, click and type in the browser at once. Before, some
-  agents first tried a browser tool that they did not have, and lost one step.
 
 ### Fixed
 

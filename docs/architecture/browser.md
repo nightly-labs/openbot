@@ -350,13 +350,7 @@ medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 
 submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
 5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
 
-Four changes remove agent turns at the start of a browser task:
-
-- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
-  (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
-  direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
-  in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
-  four tools add about 900 tokens to each request; one lost turn sends the full context again.
+Three changes remove agent turns at the start of a browser task:
 
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
