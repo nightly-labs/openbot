@@ -712,6 +712,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #settlingStaleTaskTurns = new Set<string>();
   readonly signInWaits = new ProviderSignInWaits((agentId) => this.#store.get(agentId) !== undefined);
   #signInProviders: ReadonlySet<AgentProvider> = new Set();
+  readonly #signedOutProviders = new Set<AgentProvider>();
   readonly #planContinuation = new PlanContinuation({ limit: 30 });
   readonly #poolReads = new Map<AgentProvider, number>();
   readonly #poolReading = new Set<AgentProvider>();
@@ -1241,7 +1242,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#emitProviderQueues(provider);
         },
         onProviderHeld: (provider) => this.#emitProviderQueues(provider),
-        onAccountSignedIn: (provider, accountId) => this.#usageLimits.credentialChanged(provider, accountId),
+        onAccountSignedIn: (provider, accountId) => {
+          const account = accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? null : accountId;
+          return this.#usageLimits
+            .accountReset(provider, account)
+            .pipe(Effect.andThen(this.#usageLimits.credentialChanged(provider, account)));
+        },
+        onProviderSignedOut: (provider) => this.#signedOutProviders.add(provider),
         onAccountsChanged: () => this.#retryHeldMoves(),
         onProvidersUnready: () => this.#refreshHeldAgents(),
       },
@@ -7022,6 +7029,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     for (const provider of changed)
       if (!signIn.has(provider))
         Effect.runFork(this.#usageLimits.credentialChanged(provider, null).pipe(Effect.forkIn(this.#scope)));
+    for (const provider of this.#signedOutProviders)
+      if (providers.some((entry) => entry.id === provider && entry.state === "available")) {
+        this.#signedOutProviders.delete(provider);
+        Effect.runFork(this.#usageLimits.accountReset(provider, null).pipe(Effect.forkIn(this.#scope)));
+      }
     if (changed.length > 0)
       queueMicrotask(() => {
         for (const provider of changed) this.#emitProviderQueues(provider);

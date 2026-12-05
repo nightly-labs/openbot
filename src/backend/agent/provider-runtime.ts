@@ -337,6 +337,7 @@ export interface ProviderHooks {
   onModelsRelisted?(provider: AgentProvider, configRevision: number): void;
   onAccountModelsListed?(provider: AgentProvider, accountId: string): Effect.Effect<void>;
   onAccountSignedIn?(provider: AgentProvider, accountId: string): Effect.Effect<void>;
+  onProviderSignedOut?(provider: AgentProvider): void;
   onAccountsChanged?(): void;
   onProvidersUnready?(): void;
   captureConfigRevision(): number;
@@ -3218,6 +3219,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#cli.delete(provider);
         this.#accounts.delete(provider);
         this.#forgetUsage(provider);
+        this.#hooks.onProviderSignedOut?.(provider);
         this.#setStatus({
           providers: updateProviderStatus(this.#status.providers, provider, {
             state: "sign-in-required",
@@ -3741,6 +3743,7 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     if (disposals !== this.#disposals || this.#hooks.isStopping()) return;
     yield* this.#stopProviderClient(provider).pipe(Effect.ignore);
+    this.#hooks.onProviderSignedOut?.(provider);
     this.#setProviderConnectionFailure(
       provider,
       new ProviderSignInError({ message: this.#signInRequiredMessage(provider) }),
@@ -3859,6 +3862,7 @@ export class ProviderRuntime implements ProviderPort {
             .pipe(toProviderOperationFailed, Effect.mapError(signInForMissingCodexWorkspace));
           if (!account.account) {
             const message = this.#signInRequiredMessage(provider);
+            this.#hooks.onProviderSignedOut?.(provider);
             this.#startFailures.delete(provider);
             yield* candidate.stop().pipe(Effect.catch(() => Effect.void));
             this.#setStatus({
