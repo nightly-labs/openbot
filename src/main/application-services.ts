@@ -3431,6 +3431,7 @@ export async function createApplicationServices({
       false,
   );
   const providerAccountsHost = new ProviderAccountsHost({ service, browser });
+  providerAccountsHost.watchChanges(service);
   const signInRelayHost = new SignInRelayHost({
     mcp: mcpHostSignIns,
     providers: providerSignIns,

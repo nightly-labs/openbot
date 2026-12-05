@@ -39,6 +39,7 @@ import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
+import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   decodeDetectedAgents,
@@ -475,6 +476,8 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
   const accountsServerId = createMemo(() => remoteAdminServer(options.server(), PROVIDER_ACCOUNTS_CAPABILITY)?.id);
   const hostAccounts = createHostAccounts({
     serverId: accountsServerId,
+    hostSignalsChanges: () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNTS_EVENTS_CAPABILITY),
+    connection: () => (options.server()?.state === "online" ? "online" : undefined),
     accounts: (id) => admin.accounts(id),
     usage: (id) => admin.accountUsage(id),
   });

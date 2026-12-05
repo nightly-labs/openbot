@@ -1,5 +1,8 @@
 import {
+  type AgentEvent,
   type AgentProviderId,
+  type AgentStatus,
+  type AgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type ProviderAccountPoolStrategy,
 } from "@openbot/contracts/ipc";
@@ -35,10 +38,13 @@ export interface ProviderAccountsHostDependencies {
   browser: Pick<BrowserHost, "openPrivate" | "privateTab" | "close">;
 }
 
+const ACCOUNT_CHANGE_CHECK_DELAY_MS = 250;
+
 export class ProviderAccountsHost {
   readonly #dependencies: ProviderAccountsHostDependencies;
   readonly #pages: HostSignInPages<AgentProviderId, { error: string | null }>;
   readonly #starting = Semaphore.makeUnsafe(1);
+  #stopWatching: (() => void) | null = null;
 
   constructor(dependencies: ProviderAccountsHostDependencies) {
     this.#dependencies = dependencies;
@@ -46,55 +52,50 @@ export class ProviderAccountsHost {
   }
 
   list() {
-    const providers = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) =>
-      row.accounts
-        ? [
-            {
-              provider: row.id,
-              accounts: row.accounts.map(({ models: _models, ...account }) => ({
-                ...account,
-                message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
-              })),
-            },
-          ]
-        : [],
-    );
-    const agents = this.#dependencies.service
-      .listAgents()
-      .flatMap((agent) =>
-        agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
-          ? [{ agentId: agent.id, accountId: agent.providerAccountId }]
-          : [],
-      );
-    return { providers, agents };
+    return accountList(this.#dependencies.service.getStatus(), this.#dependencies.service.listAgents());
   }
 
   models() {
-    const providers = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) => {
-      const accounts = (row.accounts ?? []).flatMap((account) =>
-        account.models?.length
-          ? [
-              {
-                accountId: account.id,
-                models: account.models
-                  .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
-                  .map(({ provider: _provider, listing: _listing, ...model }) => model),
-              },
-            ]
-          : [],
-      );
-      return accounts.length ? [{ provider: row.id, accounts }] : [];
-    });
-    return { providers };
+    return accountModels(this.#dependencies.service.getStatus());
   }
 
   pools() {
-    const pools = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) =>
-      row.accounts && row.accountPool
-        ? [{ provider: row.id, leftOut: row.accountPool.leftOut, inUse: row.accountPool.inUse }]
-        : [],
-    );
-    return { pools };
+    return accountPools(this.#dependencies.service.getStatus());
+  }
+
+  watchChanges(service: Pick<AgentService, "providerAccountsChanged" | "on" | "off">): void {
+    if (this.#stopWatching) return;
+    let seen = this.#changeKey();
+    let check: ReturnType<typeof setTimeout> | null = null;
+    const compare = () => {
+      check = null;
+      const next = this.#changeKey();
+      if (next === seen) return;
+      seen = next;
+      service.providerAccountsChanged();
+    };
+    const listener = (event: AgentEvent) => {
+      if (check || (event.type !== "status" && event.type !== "agents-changed")) return;
+      check = setTimeout(compare, ACCOUNT_CHANGE_CHECK_DELAY_MS);
+      check.unref?.();
+    };
+    service.on("event", listener);
+    this.#stopWatching = () => {
+      service.off("event", listener);
+      if (check) clearTimeout(check);
+      check = null;
+    };
+  }
+
+  #changeKey(): string {
+    const status = this.#dependencies.service.getStatus();
+    return JSON.stringify([
+      accountList(status, this.#dependencies.service.listAgents()),
+      accountModels(status),
+      accountPools(status),
+      accountPoolStrategies(status),
+      this.liveVoiceAccount(),
+    ]);
   }
 
   setPool(provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) {
@@ -102,10 +103,7 @@ export class ProviderAccountsHost {
   }
 
   poolStrategies() {
-    const strategies = (this.#dependencies.service.getStatus().providers ?? []).flatMap((row) =>
-      row.accounts && row.accountPool ? [{ provider: row.id, strategy: row.accountPool.strategy ?? "fillFirst" }] : [],
-    );
-    return { strategies };
+    return accountPoolStrategies(this.#dependencies.service.getStatus());
   }
 
   setPoolStrategy(provider: AgentProviderId, strategy: ProviderAccountPoolStrategy) {
@@ -201,8 +199,68 @@ export class ProviderAccountsHost {
   }
 
   close() {
-    return this.#pages.close();
+    return Effect.sync(() => {
+      this.#stopWatching?.();
+      this.#stopWatching = null;
+    }).pipe(Effect.andThen(this.#pages.close()));
   }
+}
+
+function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
+  const providers = (status.providers ?? []).flatMap((row) =>
+    row.accounts
+      ? [
+          {
+            provider: row.id,
+            accounts: row.accounts.map(({ models: _models, ...account }) => ({
+              ...account,
+              message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
+            })),
+          },
+        ]
+      : [],
+  );
+  const agents = agentList.flatMap((agent) =>
+    agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? [{ agentId: agent.id, accountId: agent.providerAccountId }]
+      : [],
+  );
+  return { providers, agents };
+}
+
+function accountModels(status: AgentStatus) {
+  const providers = (status.providers ?? []).flatMap((row) => {
+    const accounts = (row.accounts ?? []).flatMap((account) =>
+      account.models?.length
+        ? [
+            {
+              accountId: account.id,
+              models: account.models
+                .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
+                .map(({ provider: _provider, listing: _listing, ...model }) => model),
+            },
+          ]
+        : [],
+    );
+    return accounts.length ? [{ provider: row.id, accounts }] : [];
+  });
+  return { providers };
+}
+
+function accountPools(status: AgentStatus) {
+  const pools = (status.providers ?? []).flatMap((row) =>
+    row.accounts && row.accountPool
+      ? [{ provider: row.id, leftOut: row.accountPool.leftOut, inUse: row.accountPool.inUse }]
+      : [],
+  );
+  return { pools };
+}
+
+function accountPoolStrategies(status: AgentStatus) {
+  const strategies = (status.providers ?? []).flatMap((row) =>
+    row.accounts && row.accountPool ? [{ provider: row.id, strategy: row.accountPool.strategy ?? "fillFirst" }] : [],
+  );
+  return { strategies };
 }
 
 function endedText(provider: AgentProviderId): string {

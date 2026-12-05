@@ -78,6 +78,8 @@ export interface HostAccountsSource {
   accounts: (serverId: string) => Promise<HostProviderAccounts>;
   usage: (serverId: string) => Promise<AccountUsage>;
   applied?: (host: HostProviderAccounts) => void;
+  hostSignalsChanges: Accessor<boolean>;
+  connection: Accessor<string | undefined>;
 }
 
 export function createHostAccounts(source: HostAccountsSource) {
@@ -116,9 +118,18 @@ export function createHostAccounts(source: HostAccountsSource) {
   }
 
   function schedule(): void {
+    if (untrack(source.hostSignalsChanges)) return;
+    refreshLater();
+  }
+
+  function refreshLater(): void {
     if (!untrack(source.serverId)) return;
     clearTimeout(timer);
     timer = setTimeout(refreshAfterRunning, 1_000);
+  }
+
+  function changed(): void {
+    if (untrack(source.serverId) && untrack(source.hostSignalsChanges)) refreshAfterRunning();
   }
 
   function refreshAfterRunning(): void {
@@ -133,9 +144,18 @@ export function createHostAccounts(source: HostAccountsSource) {
       scheduledRefresh = null;
       if (!changedDuringRefresh || !isCurrent()) return;
       changedDuringRefresh = false;
-      schedule();
+      refreshLater();
     });
   }
+
+  createEffect(
+    () => ({ serverId: source.serverId(), connection: source.connection() }),
+    (next, previous) => {
+      if (!previous || next.serverId !== previous.serverId) return;
+      if (next.connection === undefined || next.connection === previous.connection) return;
+      changed();
+    },
+  );
 
   createEffect(source.serverId, () => {
     scheduledRefresh = null;
@@ -147,5 +167,5 @@ export function createHostAccounts(source: HostAccountsSource) {
   });
   onCleanup(() => clearTimeout(timer));
 
-  return { host, limits, refresh, refreshUsage, schedule };
+  return { host, limits, refresh, refreshUsage, schedule, changed };
 }

@@ -2758,6 +2758,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "host-turn-limits-changed" });
   }
 
+  providerAccountsChanged(): void {
+    this.#emit({ type: "provider-accounts-changed" });
+  }
+
   memoryLimitChanged(): void {
     for (const agent of this.listAgents()) this.#conversation.unloadAgentThreads(agent.id);
   }

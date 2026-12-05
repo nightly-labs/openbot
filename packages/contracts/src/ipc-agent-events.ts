@@ -95,6 +95,7 @@ export type AgentEvent =
   | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
+  | { type: "provider-accounts-changed" }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
@@ -262,6 +263,7 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "near-wallet-changed":
     case "browser-profiles-changed":
     case "host-turn-limits-changed":
+    case "provider-accounts-changed":
     case "library-folders-changed":
     case "workflow-folders-changed":
     case "usage-credits-changed":
