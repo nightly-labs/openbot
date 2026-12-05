@@ -35,6 +35,7 @@ import { teamProtocolCapabilityLimit } from "@openbot/contracts/team-protocol/ca
 import {
   CHANNEL_BROWSER_CAPABILITY,
   CHANNEL_ISOLATION_CAPABILITY,
+  CHANNEL_MAIL_CAPABILITY,
   CHANNEL_PICTURE_CAPABILITY,
   expandTeamCapabilitiesV10,
   isTeamCurrentCapability,
@@ -324,6 +325,7 @@ export async function readJson(request: IncomingMessage): Promise<DynamicRecord>
         channelIsolation: capabilities.has(CHANNEL_ISOLATION_CAPABILITY),
         channelPicture: capabilities.has(CHANNEL_PICTURE_CAPABILITY),
         channelBrowser: capabilities.has(CHANNEL_BROWSER_CAPABILITY),
+        channelMail: capabilities.has(CHANNEL_MAIL_CAPABILITY),
         providerManyAccounts: capabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
         providerManyAccountsV2: capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       });
