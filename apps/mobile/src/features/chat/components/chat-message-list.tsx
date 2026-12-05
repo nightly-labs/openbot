@@ -93,6 +93,7 @@ import {
   useArrivalEntrance,
   useMessageArrivals,
 } from "@/features/chat/components/use-message-arrivals";
+import { useOlderPageGate } from "@/features/chat/components/use-older-page-gate";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { approvalTitle } from "@/features/chat/model/approval-text";
 import { chatListView } from "@/features/chat/model/chat-list-view";
@@ -2299,7 +2300,14 @@ export const ChatMessageList = memo(function ChatMessageList({
   const startReached = useLatest(() => {
     if (historyVisible && canLoadOlder && !olderError) onLoadOlder();
   });
-  const onStartReached = useCallback(() => startReached.current(), [startReached]);
+  const { admitsOlderPage, onFingerScrollBegin, onMomentumScrollBegin, onScrollSettle } = useOlderPageGate(
+    conversationKey,
+    motion.onScrollBeginDrag,
+    motion.onScrollEndDrag,
+  );
+  const onStartReached = useCallback(() => {
+    if (admitsOlderPage()) startReached.current();
+  }, [startReached, admitsOlderPage]);
   const { listRef: startListRef } = motion;
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
@@ -2328,8 +2336,6 @@ export const ChatMessageList = memo(function ChatMessageList({
     keyboardLiftBehavior,
     onContentSizeChange,
     onViewportLayout,
-    onScrollBeginDrag,
-    onScrollEndDrag,
   } = motion;
   const followArrival = motion.followArrival;
   const lastRowId = useRef<string | null>(null);
@@ -2378,9 +2384,10 @@ export const ChatMessageList = memo(function ChatMessageList({
         alwaysBounceVertical
         onContentSizeChange={onContentSizeChange}
         onLayout={onViewportLayout}
-        onScrollBeginDrag={onScrollBeginDrag}
-        onScrollEndDrag={onScrollEndDrag}
-        onMomentumScrollEnd={onScrollEndDrag}
+        onScrollBeginDrag={onFingerScrollBegin}
+        onScrollEndDrag={onScrollSettle}
+        onMomentumScrollBegin={onMomentumScrollBegin}
+        onMomentumScrollEnd={onScrollSettle}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={LIST_HEADER}
         ListFooterComponent={LIST_FOOTER}
@@ -2406,8 +2413,9 @@ export const ChatMessageList = memo(function ChatMessageList({
       contentContainerStyle,
       onContentSizeChange,
       onViewportLayout,
-      onScrollBeginDrag,
-      onScrollEndDrag,
+      onFingerScrollBegin,
+      onScrollSettle,
+      onMomentumScrollBegin,
     ],
   );
   const listHeader = (
