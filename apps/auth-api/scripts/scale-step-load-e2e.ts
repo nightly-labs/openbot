@@ -133,10 +133,6 @@ function readOptions(argv: string[]): Options {
   let users = DEFAULT_USERS;
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index] ?? "";
-    if (argument === "--profile=production" || argument === "--profile" || argument === "production") {
-      if (argument === "--profile") index += 1;
-      continue;
-    }
     if (argument === "--set" || argument.startsWith("--set=")) {
       const pair = argument === "--set" ? (rest[++index] ?? "") : argument.slice("--set=".length);
       const split = pair.indexOf("=");
@@ -877,8 +873,6 @@ function signals(run: ProfileRun) {
   const steps = run.steps;
   const worstP99 = Math.max(...steps.map((step) => step.latencyMs.p99));
   const overloaded = steps.reduce((sum, step) => sum + step.overloaded, 0);
-  const errors = steps.reduce((sum, step) => sum + step.errors, 0);
-  const logged = Object.values(mergeCounts(steps).loggedErrors).reduce((sum, count) => sum + count, 0);
   return [
     {
       name: "local p99 < 1 s (regression signal only)",
@@ -887,8 +881,15 @@ function signals(run: ProfileRun) {
       passed: worstP99 < P99_LIMIT_MS,
     },
     { name: "local overloaded = 0 (regression signal only)", value: overloaded, limit: 0, passed: overloaded === 0 },
-    { name: "error responses = 0 (counts are valid)", value: errors, limit: 0, passed: errors === 0 },
-    { name: "Worker error logs = 0 (counts are valid)", value: logged, limit: 0, passed: logged === 0 },
+  ];
+}
+
+function validity(run: ProfileRun, label: string) {
+  const errors = run.steps.reduce((sum, step) => sum + step.errors, 0);
+  const logged = Object.values(mergeCounts(run.steps).loggedErrors).reduce((sum, count) => sum + count, 0);
+  return [
+    { name: `${label} error responses = 0 (counts are valid)`, value: errors, limit: 0, passed: errors === 0 },
+    { name: `${label} Worker error logs = 0 (counts are valid)`, value: logged, limit: 0, passed: logged === 0 },
   ];
 }
 
@@ -947,7 +948,11 @@ async function main(): Promise<void> {
       : await runProfile("candidate", { ...productionVars, ...options.overrides }, ratelimits, options);
   const projection = project(productionRun, candidateRun);
   const localSignals = signals(candidateRun);
-  const passed = projection.criteria.every((criterion) => criterion.passed);
+  const validityChecks = [
+    ...validity(productionRun, "production"),
+    ...(candidateRun === productionRun ? [] : validity(candidateRun, "candidate")),
+  ];
+  const passed = [...projection.criteria, ...validityChecks].every((criterion) => criterion.passed);
   await writeReport({
     mode: "local",
     startedAt,
@@ -963,6 +968,7 @@ async function main(): Promise<void> {
     halfPlateau: HALF_PLATEAU,
     passed,
     criteria: projection.criteria,
+    validityChecks,
     localSignals,
     projection,
     perThousand: {
@@ -975,7 +981,7 @@ async function main(): Promise<void> {
     })),
     limits: LIMITS,
   });
-  for (const criterion of [...projection.criteria, ...localSignals]) {
+  for (const criterion of [...projection.criteria, ...validityChecks, ...localSignals]) {
     console.log(
       `${criterion.passed ? "pass" : "FAIL"} ${criterion.name}: ${criterion.value} (limit ${criterion.limit})`,
     );

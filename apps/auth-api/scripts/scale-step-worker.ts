@@ -262,25 +262,19 @@ function countedNamespace<T extends Rpc.DurableObjectBranded | undefined>(
   };
 }
 
-function countedOptional<T extends Rpc.DurableObjectBranded | undefined>(
-  binding: string,
-  namespace: DurableObjectNamespace<T> | undefined,
-): DurableObjectNamespace<T> | undefined {
-  return namespace === undefined ? undefined : countedNamespace(binding, namespace);
-}
-
 function countedEnv(source: WorkerBindings, origin: QueryOrigin): WorkerBindings {
   const known = countedEnvs[origin].get(source);
   if (known) return known;
   const counted: WorkerBindings = {
     ...source,
     DB: countedDatabase({ db: "main", origin }, source.DB),
-    BILLING_DB:
-      source.BILLING_DB === undefined ? undefined : countedDatabase({ db: "billing", origin }, source.BILLING_DB),
-    HOST_STATE: countedOptional("HostState", source.HOST_STATE),
-    ACCOUNT_LIVE: countedOptional("AccountLive", source.ACCOUNT_LIVE),
-    APNS_PROVIDER_TOKEN: countedOptional("ApnsProviderToken", source.APNS_PROVIDER_TOKEN),
-    TRUTH_COUNTERS: countedOptional("TruthCounterSink", source.TRUTH_COUNTERS),
+    ...(source.BILLING_DB && { BILLING_DB: countedDatabase({ db: "billing", origin }, source.BILLING_DB) }),
+    ...(source.HOST_STATE && { HOST_STATE: countedNamespace("HostState", source.HOST_STATE) }),
+    ...(source.ACCOUNT_LIVE && { ACCOUNT_LIVE: countedNamespace("AccountLive", source.ACCOUNT_LIVE) }),
+    ...(source.APNS_PROVIDER_TOKEN && {
+      APNS_PROVIDER_TOKEN: countedNamespace("ApnsProviderToken", source.APNS_PROVIDER_TOKEN),
+    }),
+    ...(source.TRUTH_COUNTERS && { TRUTH_COUNTERS: countedNamespace("TruthCounterSink", source.TRUTH_COUNTERS) }),
   };
   countedEnvs[origin].set(source, counted);
   return counted;

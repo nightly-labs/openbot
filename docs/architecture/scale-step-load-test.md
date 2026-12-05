@@ -24,7 +24,8 @@ gets 503.
 | `--users=<n>` | `200` | Synthetic users. Hosts are users / 5; each user has up to 3 memberships. |
 
 The report is `.openbot-build/scale-step-load/report.json`. The exit code is 1 when a projection
-criterion fails.
+criterion fails, or when the `production` run or the candidate run has an error response or a Worker
+error log: then the counts are not valid.
 
 ## Method
 
@@ -101,8 +102,8 @@ profile passes only when it removes enough queries from the covered routes.
 | Billing D1 all roles q/min at 10x | < 22,000 | pass or fail |
 | Local p99 | < 1 s | regression signal only |
 | Local `overloaded` responses | 0 | regression signal only |
-| Error responses | 0 | the counts are valid |
-| Worker error logs | 0 | the counts are valid |
+| Error responses, each run | 0 | pass or fail: the counts are valid |
+| Worker error logs, each run | 0 | pass or fail: the counts are valid |
 
 ## Result
 
