@@ -100,7 +100,7 @@ function cliMissing(): PasswordVaultError {
 
 export class BitwardenKeyIdBackfillError extends Error {}
 
-export class BitwardenCertificateError extends Error {
+class BitwardenCertificateError extends Error {
   constructor(readonly expired: boolean) {
     super(
       sourceText(
