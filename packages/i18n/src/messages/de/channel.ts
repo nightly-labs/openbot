@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Browser",
   "channel.settings.browserEveryone": "Alle Mitglieder",
   "channel.settings.browserNone": "Niemand",
+  "channel.settings.email": "E-Mail",
+  "channel.settings.emailOff": "Aus",
+  "channel.settings.emailDefault": "Standardpostfach des Servers",
+  "channel.settings.emailUnavailable": "Postfach nicht verfügbar",
+  "channel.settings.emailDescription":
+    "Welches Postfach die Agenten dieses Kanals verwenden dürfen. Eine Person muss jede gesendete E-Mail genehmigen.",
   "channel.settings.memoryCount": {
     one: "{count} gespeichert",
     other: "{count} gespeichert",

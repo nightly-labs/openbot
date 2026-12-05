@@ -37,6 +37,12 @@ export const messages = {
   "channel.settings.browser": "ブラウザー",
   "channel.settings.browserEveryone": "すべてのメンバー",
   "channel.settings.browserNone": "なし",
+  "channel.settings.email": "メール",
+  "channel.settings.emailOff": "オフ",
+  "channel.settings.emailDefault": "サーバーの既定のメールボックス",
+  "channel.settings.emailUnavailable": "メールボックスを利用できません",
+  "channel.settings.emailDescription":
+    "このチャンネルのエージェントが使用できるメールボックスです。送信するメールごとに人の承認が必要です。",
   "channel.settings.memoryCount": { other: "{count} 件保存済み" },
   "channel.settings.newConversation.title": "新しい会話",
   "channel.settings.newConversation.description": "メンバーは以前のメッセージを忘れます。チャンネルの設定は残ります。",

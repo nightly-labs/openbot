@@ -16,6 +16,7 @@ import {
 } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
 import { browserViewStreamSessionId } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protocol/capability-limits";
+import { CHANNEL_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/channel-email-v1";
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
@@ -854,6 +855,7 @@ export class TeamWebRtcHostPeer {
                       channelIsolation: peerCapabilities.has(CHANNEL_ISOLATION_CAPABILITY),
                       channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
                       channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
+                      channelEmail: peerCapabilities.has(CHANNEL_EMAIL_CAPABILITY),
                       providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
                       providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
                     }),
@@ -937,6 +939,7 @@ export class TeamWebRtcHostPeer {
             channelIsolation: peerCapabilities.has(CHANNEL_ISOLATION_CAPABILITY),
             channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
             channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
+            channelEmail: peerCapabilities.has(CHANNEL_EMAIL_CAPABILITY),
             channelSeenSubtasks: peerCapabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
             channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),

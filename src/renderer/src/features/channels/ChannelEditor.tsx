@@ -1,5 +1,12 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon } from "@openbot/contracts/ipc";
+import type {
+  Channel,
+  ChannelBrowser,
+  ChannelDraft,
+  ChannelEmail,
+  ChannelIcon,
+  EmailAccount,
+} from "@openbot/contracts/ipc";
 import {
   Button,
   buttonVariants,
@@ -53,6 +60,14 @@ export function ChannelEditor(props: ChannelEditorProps) {
     return () => channels.deleteHistory(channelId);
   }
   const [compactBlocked, setCompactBlocked] = createSignal<string | null>(null);
+  const [mailboxes, setMailboxes] = createSignal<readonly EmailAccount[]>([]);
+  onSettled(() => {
+    if (!channels.emailSupported()) return;
+    void channels
+      .emailAccounts()
+      .then((accounts) => setMailboxes(accounts))
+      .catch(() => setMailboxes([]));
+  });
   let compactSignature = "";
   createEffect(
     () => {
@@ -280,6 +295,34 @@ export function ChannelEditor(props: ChannelEditorProps) {
     });
   }
 
+  const emailValue = () => {
+    const email = channel()?.email;
+    if (email?.kind === "account") return `account:${email.accountId}`;
+    return `kind:${email?.kind ?? "off"}`;
+  };
+  const emailOptions = createMemo(() => {
+    const values = ["kind:off", "kind:default", ...mailboxes().map((account) => `account:${account.id}`)];
+    const current = emailValue();
+    return values.includes(current) ? values : [...values, current];
+  });
+  function emailLabel(value: string): string {
+    if (value === "kind:off") return t("channel.settings.emailOff");
+    if (value === "kind:default") return t("channel.settings.emailDefault");
+    const accountId = value.slice("account:".length);
+    const account = mailboxes().find((entry) => entry.id === accountId);
+    return account ? account.name.trim() || account.address : t("channel.settings.emailUnavailable");
+  }
+  function chooseEmail(value: string | null): void {
+    if (!value || value === emailValue()) return;
+    const email: ChannelEmail =
+      value === "kind:off" || value === "kind:default"
+        ? { kind: value === "kind:off" ? "off" : "default" }
+        : { kind: "account", accountId: value.slice("account:".length) };
+    void commit((draft) => {
+      draft.email = email;
+    });
+  }
+
   const pictureChannel = () => (channels.pictureSupported() ? channel() : undefined);
 
   async function selectIcon(icon: ChannelIcon): Promise<void> {
@@ -393,6 +436,30 @@ export function ChannelEditor(props: ChannelEditorProps) {
             </SelectTrigger>
             <SelectContent />
           </Select>
+        </SettingsField>
+      </Show>
+      <Show when={channels.emailSupported()}>
+        <SettingsField label={t("channel.settings.email")}>
+          <Select<string>
+            options={emailOptions()}
+            value={emailValue()}
+            onChange={chooseEmail}
+            disabled={channel()?.archived === true}
+            itemComponent={(selectProps) => (
+              <SelectItem item={selectProps.item}>{emailLabel(selectProps.item.rawValue)}</SelectItem>
+            )}
+          >
+            <SelectTrigger aria-label={t("channel.settings.email")}>
+              <SelectValue<string>>
+                {(state) => {
+                  const value = state.selectedOption();
+                  return value && emailLabel(value);
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+          <p class="channel-settings-note">{t("channel.settings.emailDescription")}</p>
         </SettingsField>
       </Show>
       <Show when={channels.isolationSupported()}>

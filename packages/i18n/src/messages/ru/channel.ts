@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Браузер",
   "channel.settings.browserEveryone": "Все участники",
   "channel.settings.browserNone": "Никто",
+  "channel.settings.email": "Электронная почта",
+  "channel.settings.emailOff": "Выключена",
+  "channel.settings.emailDefault": "Почтовый ящик сервера по умолчанию",
+  "channel.settings.emailUnavailable": "Почтовый ящик недоступен",
+  "channel.settings.emailDescription":
+    "Какой почтовый ящик могут использовать агенты этого канала. Человек должен одобрить каждое отправленное письмо.",
   "channel.settings.memoryCount": {
     one: "Сохранено: {count}",
     few: "Сохранено: {count}",

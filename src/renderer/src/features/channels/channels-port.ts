@@ -1,4 +1,4 @@
-import type { AttachmentSummary, FilePreview, OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { AttachmentSummary, EmailAccount, FilePreview, OpenBotDesktopApi } from "@openbot/contracts/ipc";
 import type { AttachmentMediaSource } from "@openbot/ui/features/conversation/AttachmentCards";
 import type { ChannelMemoriesApi } from "../conversation/memories-port";
 import type { EventRoutinesApi } from "../conversation/routine-webhooks-api";
@@ -38,6 +38,7 @@ export interface ChannelsPort {
     >;
   eventRoutines?: EventRoutinesApi | undefined;
   browser: Pick<OpenBotDesktopApi["browser"], "capturePreview">;
+  emailAccounts?: () => Promise<readonly EmailAccount[]>;
   openUrl: OpenBotDesktopApi["openUrl"];
   fileActions: "native" | "browser";
   previewAttachment?: (attachment: AttachmentSummary) => Promise<FilePreview>;
@@ -52,6 +53,7 @@ export function channelsPort(): ChannelsPort {
   return {
     agent: api.agent,
     browser: api.browser,
+    emailAccounts: async () => (await api.email.overview()).accounts,
     openUrl: (url) => api.openUrl(url),
     fileActions: "native",
     onAttachmentImport: (listener) => api.agent.onAttachmentImport(listener),

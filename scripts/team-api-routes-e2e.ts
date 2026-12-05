@@ -270,6 +270,7 @@ import {
   CHANNEL_COMPACT_AVAILABILITY_ROUTE,
   decodeChannelCompactAvailability,
 } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
+import { CHANNEL_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/channel-email-v1";
 import {
   CHANNEL_FOLDERS_CAPABILITY,
   CHANNEL_FOLDERS_ROUTES,
@@ -13555,6 +13556,7 @@ try {
       mailbox,
       browser,
       channels: pictures,
+      email: emailService,
       now: () => clock,
       logger: createOpenBotLogger("team-api-e2e-channels", (line) => logged.push(line)),
     });
@@ -13651,6 +13653,58 @@ try {
         isDeepStrictEqual(field(removed.body, "icon"), icon) &&
         errorIs(staleRead, 404, sourceText("error.team.avatarNotFound")),
       [summary(saved), summary(savedOld), summary(removed), summary(staleRead)],
+    );
+
+    const emailUse = {
+      ...use,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [CHANNEL_CHATS_CAPABILITY, CHANNEL_EMAIL_CAPABILITY],
+    };
+    const emailPolicy = { kind: "account", accountId: "a1" };
+    const savedEmail = await call("POST", CHANNEL_ROUTES.command, {
+      ...emailUse,
+      json: {
+        type: "save",
+        operationId: "channel-email",
+        channelId,
+        update: true,
+        draft: { ...draft, email: emailPolicy },
+      },
+    });
+    const savedEmailOld = await call("POST", CHANNEL_ROUTES.command, {
+      ...use,
+      json: { type: "save", operationId: "channel-email-old", channelId, update: true, draft },
+    });
+    const listedEmail = await call("GET", CHANNEL_ROUTES.list, emailUse);
+    const listedEmailOld = await call("GET", CHANNEL_ROUTES.list, use);
+    const emailRow = list(listedEmail.body).find((row) => field(row, "id") === channelId);
+    const oldEmailRow = list(listedEmailOld.body).find((row) => field(row, "id") === channelId);
+    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: at,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const emailCompatibilityOld = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: at,
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    check(
+      "channel-email-v1 carries the mailbox only to a protocol 10 peer, and an old peer save keeps the stored mailbox",
+      list(field(emailCompatibility.body, "capabilities")).includes(CHANNEL_EMAIL_CAPABILITY) &&
+        !list(field(emailCompatibilityOld.body, "capabilities")).includes(CHANNEL_EMAIL_CAPABILITY) &&
+        savedEmail.status === 200 &&
+        isDeepStrictEqual(field(savedEmail.body, "email"), emailPolicy) &&
+        savedEmailOld.status === 200 &&
+        !objectKeys(savedEmailOld.body).includes("email") &&
+        isDeepStrictEqual(field(emailRow, "email"), emailPolicy) &&
+        !objectKeys(oldEmailRow).includes("email") &&
+        isDeepStrictEqual(pictures.store.get(channelId).email, emailPolicy),
+      [
+        summary(savedEmail),
+        summary(savedEmailOld),
+        objectKeys(emailRow),
+        objectKeys(oldEmailRow),
+        summary(emailCompatibility),
+      ],
     );
 
     const invalid = await put(new Uint8Array(Buffer.from("not an image")));

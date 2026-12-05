@@ -36,6 +36,12 @@ export const messages = {
   "channel.settings.browser": "المتصفح",
   "channel.settings.browserEveryone": "كل الأعضاء",
   "channel.settings.browserNone": "لا أحد",
+  "channel.settings.email": "البريد الإلكتروني",
+  "channel.settings.emailOff": "متوقف",
+  "channel.settings.emailDefault": "صندوق البريد الافتراضي للخادم",
+  "channel.settings.emailUnavailable": "صندوق البريد غير متاح",
+  "channel.settings.emailDescription":
+    "صندوق البريد الذي يمكن لوكلاء هذه القناة استخدامه. يجب أن يوافق شخص على كل بريد يُرسل.",
   "channel.settings.memoryCount": {
     zero: "لا شيء محفوظ",
     one: "عنصر واحد محفوظ",

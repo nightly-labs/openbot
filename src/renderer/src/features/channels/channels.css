@@ -33,6 +33,12 @@
   color: var(--openbot-text-primary);
 }
 
+.channel-settings-note {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
 .channel-editor {
   display: block;
 }

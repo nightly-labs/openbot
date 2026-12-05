@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Tarayıcı",
   "channel.settings.browserEveryone": "Tüm üyeler",
   "channel.settings.browserNone": "Hiç kimse",
+  "channel.settings.email": "E-posta",
+  "channel.settings.emailOff": "Kapalı",
+  "channel.settings.emailDefault": "Sunucu varsayılan posta kutusu",
+  "channel.settings.emailUnavailable": "Posta kutusu kullanılamıyor",
+  "channel.settings.emailDescription":
+    "Bu kanalın ajanlarının hangi posta kutusunu kullanabileceği. Her gönderilen e-postayı bir kişi onaylamalıdır.",
   "channel.settings.memoryCount": { one: "{count} kayıtlı", other: "{count} kayıtlı" },
   "channel.settings.newConversation.title": "Yeni konuşma",
   "channel.settings.newConversation.description": "Üyeler önceki mesajları unutur. Kanal ayarları kalır.",

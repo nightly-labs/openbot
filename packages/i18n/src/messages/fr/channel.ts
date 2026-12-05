@@ -39,6 +39,12 @@ export const messages = {
   "channel.settings.browser": "Navigateur",
   "channel.settings.browserEveryone": "Tous les membres",
   "channel.settings.browserNone": "Personne",
+  "channel.settings.email": "E-mail",
+  "channel.settings.emailOff": "Désactivé",
+  "channel.settings.emailDefault": "Boîte aux lettres par défaut du serveur",
+  "channel.settings.emailUnavailable": "Boîte aux lettres indisponible",
+  "channel.settings.emailDescription":
+    "Quelle boîte aux lettres les agents de ce canal peuvent utiliser. Une personne doit approuver chaque e-mail envoyé.",
   "channel.settings.memoryCount": { one: "{count} enregistré", other: "{count} enregistrés" },
   "channel.settings.newConversation.title": "Nouvelle conversation",
   "channel.settings.newConversation.description":

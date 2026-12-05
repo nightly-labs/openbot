@@ -68,6 +68,7 @@ import {
   COMPUTER_USE_MCP_SERVER_ID,
   channelAllowsBrowser,
   channelBrowserAgent,
+  channelEmailSetting,
   isMessageReaction,
   isPasswordManagerId,
   isSettingLinkId,
@@ -2140,8 +2141,15 @@ export class OpenBotToolRouter {
             permissions: null,
           })
           .pipe(toToolOperationFailed);
+      let allowedAccountId: string | undefined;
+      if (channelId !== null) {
+        const policy = channelEmailSetting(this.#channels.store.get(channelId));
+        if (policy.kind === "off")
+          return openBotToolFailure("Email is off in this channel. A member can turn it on in the channel settings.");
+        if (policy.kind === "account") allowedAccountId = policy.accountId;
+      }
       return yield* runAgentEmailTool(this.#email(), params.arguments, {
-        channel: channelId !== null,
+        allowedAccountId,
         requesters: this.#turnRequesters(senderAgentId, params.turnId),
         approve,
       });

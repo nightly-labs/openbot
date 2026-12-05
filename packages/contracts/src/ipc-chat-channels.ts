@@ -57,12 +57,27 @@ export interface ChannelDraft {
   leadAgentId: string | null;
   isolated?: boolean;
   browser?: ChannelBrowser;
+  email?: ChannelEmail;
   icon?: ChannelIcon | null;
 }
 
 export type ChannelBrowser = { kind: "members" } | { kind: "none" } | { kind: "member"; agentId: string };
 
 export const CHANNEL_BROWSER_MEMBERS: ChannelBrowser = { kind: "members" };
+
+export type ChannelEmail = { kind: "off" } | { kind: "default" } | { kind: "account"; accountId: string };
+
+export const CHANNEL_EMAIL_OFF: ChannelEmail = { kind: "off" };
+
+export function isChannelEmail(value: unknown): value is ChannelEmail {
+  if (!isDynamicRecord(value)) return false;
+  if (value.kind === "off" || value.kind === "default") return Object.keys(value).length === 1;
+  return value.kind === "account" && isIdentifier(value.accountId) && Object.keys(value).length === 2;
+}
+
+export function channelEmailSetting(channel: Pick<ChannelDraft, "email">): ChannelEmail {
+  return channel.email ?? CHANNEL_EMAIL_OFF;
+}
 
 export function isChannelBrowser(value: unknown): value is ChannelBrowser {
   if (!isDynamicRecord(value)) return false;
@@ -238,10 +253,15 @@ export function normalizeChannelDraft(value: unknown): DynamicRecord | undefined
 }
 
 function normalizeSavedChannel(value: unknown): DynamicRecord | undefined {
-  const channel = readableLead(readableBrowser(normalizeChannelDraft(value)));
+  const channel = readableEmail(readableLead(readableBrowser(normalizeChannelDraft(value))));
   if (!channel || channel.icon === undefined || channel.icon === null || isChannelIcon(channel.icon)) return channel;
   const { icon: _unreadable, ...rest } = channel;
   return rest;
+}
+
+function readableEmail(channel: DynamicRecord | undefined): DynamicRecord | undefined {
+  if (!channel || channel.email === undefined) return channel;
+  return isChannelEmail(channel.email) ? channel : { ...channel, email: CHANNEL_EMAIL_OFF };
 }
 
 function readableLead(channel: DynamicRecord | undefined): DynamicRecord | undefined {
@@ -270,6 +290,7 @@ export function isChannelDraft(
     isBoundedString(value.instructions, instructionsLimit) &&
     (value.isolated === undefined || typeof value.isolated === "boolean") &&
     (value.browser === undefined || isChannelBrowser(value.browser)) &&
+    (value.email === undefined || isChannelEmail(value.email)) &&
     Array.isArray(value.members) &&
     value.members.length <= INPUT_LIMITS.hostAgents &&
     value.members.every(isChannelMember) &&
@@ -304,7 +325,7 @@ export function isChannelIcon(value: unknown): value is ChannelIcon {
 }
 
 function draftFields(draft: ChannelDraft): ChannelDraft {
-  const { name, title, instructions, members, leadAgentId, isolated, browser, icon } = draft;
+  const { name, title, instructions, members, leadAgentId, isolated, browser, email, icon } = draft;
   return {
     name,
     title,
@@ -313,6 +334,7 @@ function draftFields(draft: ChannelDraft): ChannelDraft {
     leadAgentId,
     ...(isolated === undefined ? {} : { isolated }),
     ...(browser === undefined ? {} : { browser }),
+    ...(email === undefined ? {} : { email }),
     ...(icon === undefined ? {} : { icon }),
   };
 }

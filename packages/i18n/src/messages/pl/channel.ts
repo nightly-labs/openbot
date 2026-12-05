@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Przeglądarka",
   "channel.settings.browserEveryone": "Każdy członek",
   "channel.settings.browserNone": "Nikt",
+  "channel.settings.email": "E-mail",
+  "channel.settings.emailOff": "Wyłączona",
+  "channel.settings.emailDefault": "Domyślna skrzynka serwera",
+  "channel.settings.emailUnavailable": "Skrzynka niedostępna",
+  "channel.settings.emailDescription":
+    "Z której skrzynki mogą korzystać agenci tego kanału. Osoba musi zatwierdzić każdą wysłaną wiadomość.",
   "channel.settings.memoryCount": {
     one: "{count} zapisane",
     few: "{count} zapisane",

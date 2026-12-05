@@ -46,7 +46,7 @@ export interface AgentEmailApproval {
 }
 
 export interface AgentEmailContext {
-  channel: boolean;
+  allowedAccountId?: string | undefined;
   requesters: readonly string[];
   approve: (approval: AgentEmailApproval) => Effect.Effect<"accept" | "decline" | "cancel", ToolOperationFailed>;
 }
@@ -173,10 +173,6 @@ export const runAgentEmailTool = Effect.fn("AgentEmailTools.run")(function* (
   args: unknown,
   context: AgentEmailContext,
 ) {
-  if (context.channel)
-    return openBotToolFailure(
-      "Email tools work only in a direct chat in this version. Ask the person to send the mail from the Email page.",
-    );
   if (email === null)
     return openBotToolFailure(
       "Email is not available on this computer. Tell the user to turn it on in Email settings.",
@@ -193,9 +189,16 @@ export const runAgentEmailTool = Effect.fn("AgentEmailTools.run")(function* (
     return openBotToolFailure("Email is off on this computer. Tell the user to turn it on in Email settings.");
   const overview = yield* Effect.result(email.overview());
   if (Result.isFailure(overview)) return emailFailure(overview.failure);
-  const account = overview.success.accounts[0];
+  const account =
+    context.allowedAccountId === undefined
+      ? overview.success.accounts[0]
+      : overview.success.accounts.find((entry) => entry.id === context.allowedAccountId);
   if (account === undefined)
-    return openBotToolFailure("No mailbox is connected. Tell the user to connect one in Email settings.");
+    return openBotToolFailure(
+      context.allowedAccountId === undefined
+        ? "No mailbox is connected. Tell the user to connect one in Email settings."
+        : "The mailbox for this channel is no longer available. Ask a member to choose another mailbox in the channel settings.",
+    );
   const refused = accountFor(input, account);
   if (refused !== null) return refused;
 

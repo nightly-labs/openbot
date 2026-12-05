@@ -452,7 +452,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "email",
     description:
-      "Read and send mail from the mailbox connected to OpenBot. Actions: accounts, list, read, send, apply. Use it only when the user asks about their mail. It works in a direct chat, not in a channel. Send opens a card that a person must approve. Only the default mailbox is available.",
+      "Read and send mail from the mailbox connected to OpenBot. Actions: accounts, list, read, send, apply. Use it only when the user asks about their mail. It works in a direct chat, or in a channel when a member enables a mailbox. Send opens a card that a person must approve. Only the allowed mailbox is available.",
     shape: emailToolSchema.shape,
   },
   {

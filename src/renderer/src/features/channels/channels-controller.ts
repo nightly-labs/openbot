@@ -5,6 +5,7 @@ import {
   type ChannelPage,
   type ChannelSummary,
   closedChannelTaskSequences,
+  type EmailAccount,
   mergeChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -54,6 +55,8 @@ export interface ChannelsEnvironment {
   taskCancelSupported: () => boolean;
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
+  emailSupported: () => boolean;
+  emailAccounts: () => Promise<readonly EmailAccount[]>;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
   foldersMode: () => ChannelFoldersMode | null;
@@ -701,6 +704,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
     taskCancelSupported: () => supported() && env.taskCancelSupported(),
     isolationSupported: () => supported() && env.isolationSupported(),
     browserSupported: () => supported() && env.browserSupported(),
+    emailSupported: () => supported() && env.emailSupported(),
+    emailAccounts: () => env.emailAccounts(),
     messageDeletionSupported,
     deletesAnyMessage: env.deletesAnyMessage,
     deleteMessage,

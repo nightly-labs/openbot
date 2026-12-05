@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   AGENT_PROVIDERS,
+  type ChannelEmail,
   type EmailAccount,
   type EmailApplyResult,
   type EmailChange,
@@ -332,6 +334,8 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
+  channelPersonAgentLevel: () => "manage",
+  channelRemotePerson: () => false,
   email: () => email,
   approvalAutomation: {
     autoApproves: () => false,
@@ -339,6 +343,7 @@ const agents = new AgentService({
   },
 });
 
+const channels = () => agents.channels;
 const approvals: { requestId: string | number; reason: string | null; command: string | null }[] = [];
 agents.on("event", (event) => {
   if (event.type === "approval")
@@ -391,6 +396,89 @@ async function callWithApproval(name: string, agentId: string, args: EmailCallIn
   await runCauseEffect(agents.respondToApproval({ requestId: approval.requestId, decision }));
   const result = await logged(name, before);
   await idle(agentId);
+  return result;
+}
+
+async function settled(channelId: string) {
+  await waitFor("the channel tasks to end", () =>
+    channels()
+      .store.tasks(channelId)
+      .every((task) => !["queued", "running", "waiting"].includes(task.state)),
+  );
+}
+
+async function saveEmailPolicy(channelId: string, email: ChannelEmail) {
+  const current = channels().store.get(channelId);
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        update: true,
+        draft: {
+          name: current.name,
+          title: current.title,
+          instructions: current.instructions,
+          members: current.members,
+          leadAgentId: current.leadAgentId,
+          email,
+        },
+      },
+      PERSON,
+    ),
+  );
+}
+
+async function callChannel(name: string, channelId: string, agentId: string, args: EmailCallInput) {
+  const before = toolLogs().length;
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: callText(args),
+        recipientAgentId: agentId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      PERSON,
+    ),
+  );
+  const result = await logged(name, before);
+  await settled(channelId);
+  return result;
+}
+
+async function callChannelWithApproval(
+  name: string,
+  channelId: string,
+  agentId: string,
+  args: EmailCallInput,
+  decision: "accept" | "decline",
+) {
+  const before = toolLogs().length;
+  const first = approvals.length;
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text: callText(args),
+        recipientAgentId: agentId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      PERSON,
+    ),
+  );
+  const approval = await waitFor("the channel email approval", () => approvals[first]);
+  pass(`${name} shows a localized approval reason`, approval.reason?.includes("Send this email") === true);
+  await runCauseEffect(agents.respondToApproval({ requestId: approval.requestId, decision }));
+  const result = await logged(name, before);
+  await settled(channelId);
   return result;
 }
 
@@ -461,6 +549,73 @@ try {
     folder: "inbox",
   });
   pass("a different mailbox is refused", !refused.success && refused.text.includes("not available"));
+
+  const channelId = randomUUID();
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "mail",
+          title: "",
+          instructions: "Use the mailbox.",
+          members: [{ agentId: agent.id }],
+          leadAgentId: agent.id,
+        },
+      },
+      PERSON,
+    ),
+  );
+
+  const channelOff = await callChannel("channel-off", channelId, agent.id, { action: "list", folder: "inbox" });
+  pass(
+    "channel email is off by default",
+    !channelOff.success && channelOff.text.includes("Email is off in this channel"),
+  );
+
+  await saveEmailPolicy(channelId, { kind: "account", accountId: ACCOUNT_ID });
+  const channelAccount = await callChannel("channel-account", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass(
+    "the channel uses the selected mailbox",
+    channelAccount.success && JSON.parse(channelAccount.text).accountId === ACCOUNT_ID,
+  );
+
+  const channelSent = await callChannelWithApproval(
+    "channel-send",
+    channelId,
+    agent.id,
+    {
+      action: "send",
+      to: ["maya@example.com"],
+      subject: "Channel report",
+      text: "The report is ready.",
+    },
+    "accept",
+  );
+  pass("a channel send uses the approval card", channelSent.success && JSON.parse(channelSent.text).status === "sent");
+  pass("the channel send uses the selected mailbox", sent.at(-1)?.from === ACCOUNT.address);
+
+  await saveEmailPolicy(channelId, { kind: "account", accountId: "a2" });
+  const channelMissing = await callChannel("channel-missing", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass(
+    "a removed channel mailbox is refused",
+    !channelMissing.success && channelMissing.text.includes("no longer available"),
+  );
+
+  await saveEmailPolicy(channelId, { kind: "default" });
+  const channelDefault = await callChannel("channel-default", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass("the server default works in the channel", channelDefault.success);
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {
