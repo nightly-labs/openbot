@@ -87,6 +87,11 @@ function notSharedText(browser: ClientBrowser | null, requesters: readonly strin
   return browser?.tabs(requester) ? FAILURES["not-found"] : SHARING_STOPPED;
 }
 
+function stoppedText(browser: ClientBrowser, memberId: string, chrome: string): string {
+  const otherChrome = browser.tabs(memberId)?.some((shared) => shared.chrome !== chrome);
+  return otherChrome ? FAILURES["not-found"] : SHARING_STOPPED;
+}
+
 const FAILURES: Record<ClientBrowserFailureCode, string> = {
   denied: "The person denied this action in Chrome. Do not try it again in another way; tell the person.",
   "not-shared": SHARING_STOPPED,
@@ -209,7 +214,7 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
     browser.call(member, chrome, agent, next).pipe(
       Effect.map((result) => toolResult(member, chrome, result)),
       Effect.catchTag("ClientBrowserFailed", (error) =>
-        Effect.fail(error.code === "not-shared" ? notSharedText(browser, [member]) : failureText(error)),
+        Effect.fail(error.code === "not-shared" ? stoppedText(browser, member, chrome) : failureText(error)),
       ),
     );
   const followed =
