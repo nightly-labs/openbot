@@ -501,6 +501,12 @@
       "detailSha256": "73507cba964f0b5312541ff84e6b0ac41aa47b2fcfab9c9065ab1b930aaf6f73"
     },
     {
+      "slug": "calendar0",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "97fde2923e1eb386c78babd68f958d71c84e42115bb4834fe4c29f23f2616587"
+    },
+    {
       "slug": "calendly",
       "version": "1.0.0",
       "featured": false,
