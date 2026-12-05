@@ -130,9 +130,11 @@ function ChatQueueCard({
     ? t("mobile.chat.queue.providerRestart", { provider: providerDisplayName(queue.restartingProvider) })
     : queue.signInProvider
       ? t("mobile.chat.queue.signIn", { provider: providerDisplayName(queue.signInProvider) })
-      : queue.usageLimit
-        ? usageLimitLabel(queue.usageLimit, text)
-        : null;
+      : queue.compacting
+        ? t("mobile.chat.context.labelCompacting")
+        : queue.usageLimit
+          ? usageLimitLabel(queue.usageLimit, text)
+          : null;
   const more = rest > 0 || waiting || holdLabel !== null;
   const moreLabel =
     holdLabel ??
