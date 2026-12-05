@@ -145,6 +145,7 @@ export interface RoutineSchedulerOptions {
   timer: RoutineTimer;
   waits: AgentWaits;
   timezone?: () => string;
+  chosenTimezone?: (() => string | null) | undefined;
   webhookRoutines?: (() => WebhookRoutineWriter) | undefined;
 }
 
@@ -159,6 +160,7 @@ export class RoutineScheduler implements RoutineDueSource {
   readonly #deletionAgents = new Set<string>();
   readonly #timer: RoutineTimer;
   readonly #timezone: () => string;
+  readonly #chosenTimezone: (() => string | null) | undefined;
   readonly #webhookRoutines: (() => WebhookRoutineWriter) | undefined;
   readonly #deliveryTimezones = new Map<string, string>();
 
@@ -172,7 +174,12 @@ export class RoutineScheduler implements RoutineDueSource {
     this.#workflowRuns = new WorkflowRunStore({ database: options.store.database });
     this.#waits = options.waits;
     this.#timezone = options.timezone ?? localTimezone;
+    this.#chosenTimezone = options.chosenTimezone;
     this.#webhookRoutines = options.webhookRoutines;
+  }
+
+  userTimezoneForDelivery(deliveryId: string): string {
+    return this.#chosenTimezone?.() ?? this.#deliveryTimezones.get(deliveryId) ?? this.#timezone();
   }
 
   noteDeliveryTimezone(deliveryId: string, timezone: string): void {

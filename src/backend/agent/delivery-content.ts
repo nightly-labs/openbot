@@ -114,6 +114,7 @@ export interface DeliveryPromptSources {
   workflowRunSource?: WorkflowRunSource | null;
   workflowStepFeedsWork?: boolean;
   routineTimezone?: string | undefined;
+  userTimezone?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
   executionText?: string | undefined;
@@ -357,7 +358,16 @@ function escapeRegExp(value: string): string {
 }
 
 export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
-  const date = new Date(scheduledFor);
+  return localTimeLine("run", scheduledFor, timeZone);
+}
+
+function messageLocalTime(delivery: QueueDelivery, timeZone: string | undefined): string | null {
+  if (delivery.text.trimStart().startsWith("/")) return null;
+  return localTimeLine("message", delivery.createdAt, timeZone)[0] ?? null;
+}
+
+function localTimeLine(subject: "run" | "message", at: string, timeZone: string | undefined): string[] {
+  const date = new Date(at);
   if (!timeZone || Number.isNaN(date.getTime())) return [];
   let parts: Intl.DateTimeFormatPart[];
   try {
@@ -378,7 +388,7 @@ export function routineLocalTime(scheduledFor: string, timeZone: string | undefi
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
   const local = `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
   return [
-    `Local time of this run: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
+    `Local time of this ${subject}: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
   ];
 }
 
@@ -603,6 +613,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.executionText === undefined) {
     const note = taggedAgentsNote(delivery.text, delivery.recipientAgentId, agentNames);
     if (note) text += `\n\n${note}`;
+    const localTime = messageLocalTime(delivery, sources.userTimezone);
+    if (localTime) text += `\n\n${localTime}`;
   }
   const skillSuggestion = pendingSkillSuggestionNote(
     delivery,

@@ -1010,6 +1010,10 @@ export class DrainScheduler {
                 item.delivery.sender.kind === "routine"
                   ? this.#routines.timezoneForDelivery(item.delivery.id)
                   : undefined,
+              userTimezone:
+                item.delivery.sender.kind === "user"
+                  ? this.#routines.userTimezoneForDelivery(item.delivery.id)
+                  : undefined,
               answeredRoutine: this.answeredRoutine(item.delivery),
               followsUpOwnAnswer: this.#mailbox.followsUpOwnAnswer(item.delivery),
               repeatsHandledResult: this.#mailbox.answersHandledRequest(item.delivery.id),
