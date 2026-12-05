@@ -493,6 +493,12 @@ function hermesModelUnresolved(error: RequestError): boolean {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "model_resolution_failed";
 }
 
+const ANTIGRAVITY_UNKNOWN_MODEL_ID = /^Unknown model ID: \S+$/u;
+
+export function antigravityModelRefused(error: RequestError): boolean {
+  return error.code === -32602 && ANTIGRAVITY_UNKNOWN_MODEL_ID.test(error.message.trim());
+}
+
 function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
@@ -690,7 +696,12 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
-const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  toolCallRunsHiddenMcpTools: true,
+  modelsLoadWithSession: true,
+  listedModelRefused: antigravityModelRefused,
+};
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
