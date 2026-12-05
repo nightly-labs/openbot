@@ -102,9 +102,11 @@ import {
 import {
   describeBrowserTarget,
   isCommittedNavigationTimeout,
+  type NavigationEnd,
   navigateAndWait,
   waitForLoading,
 } from "./browser-navigation";
+import { BrowserPageRequests } from "./browser-page-requests";
 import {
   browserLoadOptions,
   browserRequestHeaders,
@@ -204,12 +206,11 @@ import {
 } from "./browser-tools";
 import { runCauseEffect } from "./effect-boundary";
 import {
-  BROWSER_STRING_MORE,
   BROWSER_VALUE_MORE,
   BROWSER_VALUE_TEXT_LIMIT,
+  boundedScriptValue,
   cutModelText,
-  jsonStringFit,
-  type ModelTextCut,
+  cutStringValue,
 } from "./model-text-limit";
 import { isWebProtocol, websiteMatchesOrigin } from "./password-vault";
 import { allowPinchZoom, blockPinchZoom } from "./pinch-zoom";
@@ -257,6 +258,7 @@ const VIEW_CONTEXT_MENU_MS = 1_500;
 const DIALOG_ACTION_WAIT_MS = 10_000;
 const OPEN_REDIRECT_WAIT_MS = 5_000;
 const AGENT_OPEN_LOAD_TIMEOUT_MS = 30_000;
+const AGENT_OPEN_SETTLE_MS = 5_000;
 const SIGN_IN_STORAGE_WRITE_TIMEOUT_MS = 5_000;
 const SERVICE_WORKER_CLEAR_WAIT_MS = 10_000;
 const OPEN_REDIRECT_READS = 2;
@@ -614,6 +616,7 @@ export class BrowserHost {
   readonly #downloadStallMs: number;
   readonly #downloadStallTimers = new Set<NodeJS.Timeout>();
   readonly #recorder: BrowserRecorder;
+  readonly #pageRequests = new BrowserPageRequests();
   readonly #locations = new BrowserLocationRequests((tabId) => {
     const tab = this.#tabs.get(tabId);
     if (tab) tab.permissionRequest = this.#locations.request(tabId);
@@ -1107,6 +1110,7 @@ export class BrowserHost {
     closeOnFailure: boolean,
     firstLoadTimeoutMs: number | null,
     privateSession?: Session,
+    firstLoadEnd: NavigationEnd = "load",
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
       return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
@@ -1151,6 +1155,7 @@ export class BrowserHost {
           () => tab.contents.loadURL(normalizedUrl, browserLoadOptions()),
           firstLoadTimeoutMs,
           "keep",
+          firstLoadEnd,
         ).pipe(
           Effect.catchIf(isCommittedNavigationTimeout, () => Effect.void),
           Effect.ensuring(Effect.sync(() => (tab.opening = false))),
@@ -2313,7 +2318,8 @@ export class BrowserHost {
           action.type === "click" || action.type === "type"
             ? ({ kind: "ref", ref: action.ref, revision } as const)
             : undefined;
-        const deadline = Date.now() + 10_000;
+        const startedAt = Date.now();
+        const deadline = startedAt + 10_000;
         yield* Effect.gen({ self: this }, function* () {
           const dispatch = () =>
             Effect.gen({ self: this }, function* () {
@@ -2353,7 +2359,7 @@ export class BrowserHost {
           const settleTimeout = Math.max(1, deadline - Date.now());
           yield* boundEngineOperation(
             tab,
-            tab.engine.settle(settleTimeout),
+            tab.engine.settle(settleTimeout, startedAt),
             settleTimeout,
             "Browser action timed out.",
             keepQueueBlocked,
@@ -2701,6 +2707,7 @@ export class BrowserHost {
   readonly #toolHandlers: BrowserToolHandlers = {
     open: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
+        const startedAt = Date.now();
         const tab = yield* this.#open(
           args.url,
           params.threadId,
@@ -2708,8 +2715,13 @@ export class BrowserHost {
           false,
           true,
           AGENT_OPEN_LOAD_TIMEOUT_MS,
+          undefined,
+          "ready",
         );
         this.#controls.updateTab(params, tab.id);
+        yield* this.#enqueue(tab.id, (current) =>
+          current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
+        ).pipe(Effect.ignore);
         let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
         for (
           let again = 0;
@@ -3305,7 +3317,7 @@ export class BrowserHost {
         Effect.gen({ self: this }, function* () {
           const operationTimeout = yield* browserSync(() => remainingTime(deadline, "Browser navigate timed out."));
           const loadKeepingCommittedPage = (initiate: () => boolean | Promise<unknown>) =>
-            navigateAndWait(tab.contents, initiate, operationTimeout, "keep").pipe(
+            navigateAndWait(tab.contents, initiate, operationTimeout, "keep", "ready").pipe(
               Effect.catchIf(isCommittedNavigationTimeout, () => Effect.sync(keepPageLoading)),
             );
           if (url) {
@@ -3888,7 +3900,7 @@ export class BrowserHost {
       pendingOperations: 0,
       focusOnVisible: false,
       environment,
-      engine: new BrowserCdpEngine(view.webContents),
+      engine: new BrowserCdpEngine(view.webContents, undefined, this.#pageRequests),
       diagnostics,
       recording: false,
       captureGeneration: 0,
@@ -3921,6 +3933,7 @@ export class BrowserHost {
     target.setUserAgent(sessionBrowserUserAgent(target.getUserAgent()), preferredBrowserLanguageCodes());
     const hintRequests = new BrowserHintRequests();
     target.webRequest.onBeforeSendHeaders((details, callback) => {
+      this.#pageRequests.started(details);
       const contents = details.webContents;
       const pageUrl =
         details.resourceType === "mainFrame"
@@ -3942,6 +3955,7 @@ export class BrowserHost {
       callback(responseHeaders ? { responseHeaders } : {});
     });
     target.webRequest.onCompleted((details) => {
+      this.#pageRequests.ended(details);
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       if (tab && details.resourceType === "mainFrame")
         this.#noteProxyLoad(tab, details.statusCode === 407 ? "signIn" : null);
@@ -3957,6 +3971,7 @@ export class BrowserHost {
       if (details.statusCode >= 400) this.#emitPageChange();
     });
     target.webRequest.onErrorOccurred((details) => {
+      this.#pageRequests.ended(details);
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       const proxyError = PROXY_ERRORS.get(details.error);
       if (tab && details.resourceType === "mainFrame" && proxyError !== undefined) {
@@ -5388,23 +5403,6 @@ function valueTextResult(value: BrowserJsonValue): DynamicToolResult {
     if (cut) shown = `${cut.text}\n${cut.note}`;
   }
   return { success: true, contentItems: [{ type: "inputText", text: shown }] };
-}
-
-function cutStringValue(value: string): ModelTextCut | null {
-  if (JSON.stringify(value).length <= BROWSER_VALUE_TEXT_LIMIT) return null;
-  return cutModelText(value, jsonStringFit(value, BROWSER_VALUE_TEXT_LIMIT), BROWSER_STRING_MORE);
-}
-
-function boundedScriptValue(value: BrowserJsonValue | undefined): { value?: string; valueCut?: string } {
-  if (value === undefined) return {};
-  if (isString(value)) {
-    const cut = cutStringValue(value);
-    return cut ? { value: cut.text, valueCut: cut.note } : {};
-  }
-  const json = JSON.stringify(value);
-  if (json.length <= BROWSER_VALUE_TEXT_LIMIT) return {};
-  const cut = cutModelText(json, jsonStringFit(json, BROWSER_VALUE_TEXT_LIMIT), BROWSER_VALUE_MORE);
-  return cut ? { value: cut.text, valueCut: cut.note } : {};
 }
 
 type ClosedTabResult = { tabId: string; closed: true; openerTabId?: string };
