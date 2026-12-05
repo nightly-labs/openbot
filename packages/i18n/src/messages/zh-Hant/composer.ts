@@ -137,6 +137,12 @@ export const messages = {
   "composer.voice.prepareFailed": "無法準備語音模型，請重試。",
   "composer.voice.noSpeechRecorded": "沒有錄到語音。",
   "composer.voice.noSpeechDetected": "未檢測到語音。",
+  "composer.voice.silentMicrophone": "麥克風「{microphone}」沒有傳來聲音。",
+  "composer.voice.silentMicrophoneUnnamed": "麥克風沒有傳來聲音。",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "開啟「系統設定」→「聲音」，在「輸入」中選擇你的麥克風。另外，請在「系統設定」→「隱私與安全性」→「麥克風」中確認已允許使用麥克風。",
+  "composer.voice.silentMicrophoneHelp.windows": "開啟「設定」→「系統」→「聲音」，在「輸入」中選擇你的麥克風。",
+  "composer.voice.silentMicrophoneHelp.linux": "開啟電腦的聲音設定，選擇你的麥克風作為輸入裝置。",
   "composer.voice.readFailed": "無法朗讀回覆。",
   "composer.voice.languageUnsupported": "無法朗讀回覆。暫不支援這種語言。",
   "composer.error.saveEditTryAgain": "無法在這台電腦上儲存這次編輯，請重試。",
