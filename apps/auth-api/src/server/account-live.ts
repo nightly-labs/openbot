@@ -20,10 +20,15 @@ export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_MODE?: string;
   readonly ACCOUNT_LIVE_TICKETS?: string;
+  readonly ACCOUNT_LIVE_HOSTS?: string;
 }
 
 export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
   return bindings.ACCOUNT_LIVE_TICKETS?.trim() === "on";
+}
+
+export function accountLiveHostsOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_HOSTS?.trim() === "on";
 }
 
 interface AccountLiveChange {

@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
+import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import {
   ACCOUNT_LIVE_CAPS_PARAM,
+  ACCOUNT_LIVE_HOSTS_MAX_BYTES,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
   ACCOUNT_LIVE_PRESENCE_CAP,
@@ -8,17 +10,24 @@ import {
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
   ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
+  type AccountLiveFeature,
+  type AccountLiveHostsReply,
+  type AccountLiveHostsRequest,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
   type AccountLiveTopic,
   accountLiveCaps,
+  decodeAccountLiveHostsRequest,
   decodeAccountLiveTicketRequest,
+  encodeAccountLiveHostsReply,
   encodeAccountLiveMessage,
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
 import { Effect, Option, Schema } from "effect";
-import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
+import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveHostsOn, accountLiveTicketsOn } from "./account-live";
+import { D1AuthRepository } from "./d1-auth-repository";
+import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
@@ -35,6 +44,7 @@ import { requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
+const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
 
 const AccountLiveAccountSchema = Schema.Union([
   Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
@@ -89,6 +99,14 @@ function ticketError(id: string, status: number, code: string): AccountLiveTicke
   return { type: "ticket-error", id, status, code };
 }
 
+function hostsError(id: string, status: number, code: string): string {
+  return encodeAccountLiveHostsReply({ type: "hosts-error", id, status, code });
+}
+
+function accountExpired(account: AccountLiveAccount | undefined): account is undefined {
+  return !account || ("until" in account && account.until <= Date.now());
+}
+
 function sendSafely(socket: WebSocket, message: string): void {
   try {
     socket.send(message);
@@ -105,7 +123,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #version: number;
   #schema: boolean;
   #ticketsInFlight = 0;
+  #hostsInFlight = 0;
+  #bookmark: string | null = null;
   #remote: RemoteControlPlane | null = null;
+  #auth: D1AuthRepository | null = null;
   #truth: SessionTruthStore | null = null;
   readonly #madeAt = Date.now();
 
@@ -130,17 +151,30 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
+    const features = this.#features();
     server.send(
       encodeAccountLiveMessage(
-        accountLiveTicketsOn(this.env)
-          ? { type: "state", version: this.#version, features: ["tickets"] }
+        features.length > 0
+          ? { type: "state", version: this.#version, features }
           : { type: "state", version: this.#version },
       ),
     );
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  #features(): AccountLiveFeature[] {
+    return [
+      ...(accountLiveTicketsOn(this.env) ? (["tickets"] as const) : []),
+      ...(accountLiveHostsOn(this.env) ? (["hosts"] as const) : []),
+    ];
+  }
+
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const hosts = accountLiveHostsOn(this.env) ? decodeAccountLiveHostsRequest(message) : null;
+    if (hosts) {
+      sendSafely(socket, await this.#hostsReply(socketInfo(socket).account, hosts));
+      return;
+    }
     if (!accountLiveTicketsOn(this.env)) return;
     const request = decodeAccountLiveTicketRequest(message);
     if (!request) return;
@@ -151,8 +185,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     account: AccountLiveAccount | undefined,
     request: AccountLiveTicketRequest,
   ): Promise<AccountLiveTicketReply> {
-    if (!account || ("until" in account && account.until <= Date.now()))
-      return ticketError(request.id, 401, "sign_in_required");
+    if (accountExpired(account)) return ticketError(request.id, 401, "sign_in_required");
     if (this.#ticketsInFlight >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) return ticketError(request.id, 429, "rate_limited");
     this.#ticketsInFlight += 1;
     try {
@@ -186,6 +219,52 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     });
   }
 
+  async #hostsReply(account: AccountLiveAccount | undefined, request: AccountLiveHostsRequest): Promise<string> {
+    if (accountExpired(account)) return hostsError(request.id, 401, "unauthorized");
+    if (this.#hostsInFlight >= ACCOUNT_LIVE_HOSTS_IN_FLIGHT) return hostsError(request.id, 429, "rate_limited");
+    this.#hostsInFlight += 1;
+    try {
+      const listed = await withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, request.bookmark), () =>
+        runApiEffect(this.#listHosts(account)),
+      );
+      if (!listed.value) return hostsError(request.id, 401, "unauthorized");
+      const reply = encodeAccountLiveHostsReply({
+        type: "hosts",
+        id: request.id,
+        body: listed.value,
+        bookmark: listed.bookmark,
+      } satisfies AccountLiveHostsReply);
+      if (new TextEncoder().encode(reply).byteLength > ACCOUNT_LIVE_HOSTS_MAX_BYTES)
+        return hostsError(request.id, 413, "too_large");
+      return reply;
+    } catch (error) {
+      if (error instanceof RemoteControlPlaneError) return hostsError(request.id, error.status, error.code);
+      console.error("Account live server list failed.");
+      return hostsError(request.id, 503, "service_unavailable");
+    } finally {
+      this.#hostsInFlight -= 1;
+    }
+  }
+
+  #listHosts(account: AccountLiveAccount) {
+    const auth = this.#authRepository();
+    const remote = this.#remoteControlPlane();
+    return Effect.gen(function* () {
+      const now = Date.now();
+      const user =
+        "authSessionHash" in account
+          ? yield* auth.authenticateTokenHash(account.authSessionHash, now, "replica")
+          : yield* auth.authenticateSessionId(account.authSessionId, account.userId, now, "replica");
+      if (!user) return null;
+      return yield* remote.listHostsWithTransfers(user);
+    });
+  }
+
+  #authRepository(): D1AuthRepository {
+    this.#auth ??= new D1AuthRepository(this.env.DB);
+    return this.#auth;
+  }
+
   #remoteControlPlane(): RemoteControlPlane {
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
@@ -203,6 +282,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
     if (!this.#schema) {
       this.ctx.storage.sql.exec(SCHEMA);
       this.#schema = true;

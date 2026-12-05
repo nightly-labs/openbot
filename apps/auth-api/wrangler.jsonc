@@ -414,6 +414,7 @@
         "HOST_TRUTH_MODE": "off",
         "ACCOUNT_LIVE_MODE": "on",
         "ACCOUNT_LIVE_TICKETS": "on",
+        "ACCOUNT_LIVE_HOSTS": "on",
         "BILLING_D1_MODE": "off",
         "SESSION_TRUTH_MODE": "off",
         "TRUTH_COUNTER_SINK": "object",

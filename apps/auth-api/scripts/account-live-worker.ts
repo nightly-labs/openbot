@@ -4,6 +4,7 @@ import { NO_ACCOUNT_ANALYTICS } from "../src/server/account-analytics";
 import { accountLiveStore, withAccountLiveCredits } from "../src/server/account-live";
 import { AccountLive } from "../src/server/account-live-object";
 import { accountLiveResponse } from "../src/server/account-live-route";
+import { hostListResponse } from "../src/server/host-list-route";
 import {
   authEventStatement,
   deliverPendingRemoteAuthEvents,
@@ -11,6 +12,7 @@ import {
   REMOTE_AUTH_EVENT_DELIVERED,
 } from "../src/server/remote-control-plane";
 import type { WorkerBindings } from "../src/server/types";
+import { createWorkerHandler } from "../src/server/worker-handler";
 
 interface WrittenRows {
   readonly rowsWritten: number;
@@ -57,10 +59,19 @@ export class TicketsOffAccountLive extends AccountLive {
   }
 }
 
+export class HostsOffAccountLive extends AccountLive {
+  constructor(ctx: DurableObjectState, env: WorkerBindings) {
+    super(ctx, { ...env, ACCOUNT_LIVE_HOSTS: "off" });
+  }
+}
+
 interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_WRITES: DurableObjectNamespace<MeasuredAccountLive>;
   readonly ACCOUNT_LIVE_TICKETS_OFF: DurableObjectNamespace<AccountLive>;
+  readonly ACCOUNT_LIVE_HOSTS_OFF: DurableObjectNamespace<AccountLive>;
 }
+
+const hostList = createWorkerHandler(hostListResponse);
 
 export type ProbeRequest =
   | { op: "servers"; userIds: string[] }
@@ -70,6 +81,7 @@ export type ProbeRequest =
   | { op: "sign-in-requests"; userId: string }
   | { op: "access-token"; userId: string; expiresInMs: number }
   | { op: "revoke"; userId: string }
+  | { op: "many-hosts"; userId: string; count: number; nameLength: number }
   | { op: "outbox" };
 
 export interface ProbeOutboxEvent {
@@ -146,6 +158,19 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
       .run();
     return { ok: true };
   }
+  if (request.op === "many-hosts") {
+    const ids = JSON.stringify(Array.from({ length: request.count }, (_, index) => `bulk-${request.userId}-${index}`));
+    const name = "n".repeat(request.nameLength);
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) SELECT value, ?, ? || value, 'bulk-machine-' || value, 'bulk-device-' || value, 1, 1, 1 FROM json_each(?)",
+      ).bind(request.userId, name, ids),
+      env.DB.prepare(
+        "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) SELECT value || ':' || ?, value, ?, 'owner', 'active', 1, 1 FROM json_each(?)",
+      ).bind(request.userId, request.userId, ids),
+    ]);
+    return { ok: true };
+  }
   if (request.op === "sign-in-requests") {
     const store = accountLiveStore(env);
     if (store) await Effect.runPromise(store.signInRequests(request.userId));
@@ -175,10 +200,12 @@ export default {
       const body: ProbeRequest = await request.json();
       return Response.json(await probe(body, env));
     }
+    if (url.pathname === "/v2/remote/hosts/" && request.method === "GET") return hostList.fetch(request, env);
     const mode = request.headers.get("x-probe-live");
     if (mode === "off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE_MODE: "off" });
     if (mode === "tickets-off")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TICKETS_OFF });
+    if (mode === "hosts-off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_HOSTS_OFF });
     return accountLiveResponse(request, env);
   },
 };

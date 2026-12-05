@@ -127,8 +127,8 @@ reconnect is different, the client reloads all topics.
 
 A client can get a Signal session ticket over the live socket, so that a reconnect does not need a
 separate `POST /v2/remote/sessions/<id>/ticket` request. The Worker setting `ACCOUNT_LIVE_TICKETS`
-turns it on (`on`). When it is not `on`, the object sends no `features` and ignores ticket requests,
-and clients keep the HTTP route.
+turns it on (`on`). When it is not `on`, the `state` message does not list `tickets`, the object
+ignores ticket requests, and clients keep the HTTP route.
 
 Wire, in `packages/contracts/src/account-live.ts`:
 
@@ -175,6 +175,67 @@ Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and 
 row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
 HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
 That is a separate decision.
+
+## Server list
+
+A client can get its server list over the live socket, so that it does not send
+`GET /v2/remote/hosts/`. On 2026-12-04 that route was 11.1% of the Worker requests (about 1.7 M a
+day): the browser extension sent 68%, desktop 13%, iOS 12% and Android 5%.
+
+Switch and rollback:
+
+- The Worker setting `ACCOUNT_LIVE_HOSTS` turns it on (`on`). It is on in `env.test` and off in
+  production (not set).
+- To roll back, remove the setting or set it to `off` and deploy. The `state` message then does not
+  list `hosts`, the object ignores server list requests, and each client goes back to the HTTP route
+  at its next list. No data changes.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The `state` message lists the feature `hosts` when the setting is on.
+- The client sends `{"type":"hosts-request","id","bookmark"}`. `bookmark` is the newest D1 bookmark
+  of the client, or `null`.
+- The object answers `{"type":"hosts","id","body","bookmark"}`. `body` is the same JSON as the HTTP
+  route body (`listHostsWithTransfers`, in `src/server/host-list-route.ts`). The other answer is
+  `{"type":"hosts-error","id","status","code"}`, with the codes of the HTTP route: `unauthorized`
+  (401), `rate_limited` (429), `too_large` (413), `service_unavailable` (503), and each
+  `RemoteControlPlaneError`.
+- A request that does not decode gets no reply. Released clients ignore the new messages.
+
+Limits:
+
+- Each request checks the sign-in in D1 again, so a revoked sign-in gets 401 on its next request.
+  A socket opened with an access token gets 401 after the token expires.
+- One object handles at most 4 server list requests at the same time; more get 429.
+- A reply is at most 1 MB (`ACCOUNT_LIVE_HOSTS_MAX_BYTES`). A larger list gets 413, and the client
+  uses HTTP. The E2E test lists 1500 servers in one message and gets 413 for 4000 servers with long
+  names.
+- The read uses the newer of the object bookmark and the request bookmark, so a list after a change
+  that the client made shows that change. The reply bookmark goes back to the client bookmark store.
+- A request writes no object row (E2E write-budget check). It does not reduce D1 reads.
+
+Clients:
+
+- Desktop, web and mobile ask the socket when it is live and its `state` lists `hosts`. They list
+  at the same times as before; only the transport changes.
+- `requestHosts` in `packages/team-client/src/account-live.ts` waits at most 5 s and sends at most
+  4 requests at the same time. A timeout, a closed socket, a `hosts-error` or a missing feature
+  gives `null`, and `RemoteTeamDirectoryClient` sends the same request to the HTTP route. So an error
+  keeps the HTTP meaning.
+
+Browser extension:
+
+- The extension has no live socket. Its panel connects to a server through an offscreen document,
+  and `background.ts` closes that document when the panel connects and when it is idle
+  (`closeOffscreenIfIdle`). A socket would open again in each cycle, and one WebSocket upgrade costs
+  about as much as one list request. So a socket does not reduce its requests.
+- Instead, the extension keeps the last list that is not empty in `chrome.storage.local`
+  (`openbot.host-list.v1`) for 15 minutes, for the same account. It loads the list again only when
+  the 15 minutes end, after a sign-in, or after a server error that can come from an old list
+  (`identity_changed` or `unavailable`). An offline server (`server_off`) and `update_required` keep
+  the list. Sign-out deletes it.
+- `scripts/browser-extension-retry-e2e.ts` checks it: 6 send cycles inside the 15 minutes send 0
+  list requests, and 1 after the 15 minutes end.
 
 ## Host presence
 
