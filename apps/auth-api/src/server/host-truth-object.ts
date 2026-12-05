@@ -289,6 +289,7 @@ export class HostTruthTables {
   #bookmark: string | null | undefined;
   #flushedAt: number | null | undefined;
   #copyBookmark: string | null = null;
+  #primaryHasNoHost = false;
 
   constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
     this.#storage = storage;
@@ -517,6 +518,7 @@ export class HostTruthTables {
   }
 
   readMembership(userId: string): HostTruthMembershipAnswer {
+    if (!this.#schema && this.#primaryHasNoHost && this.#staleAt() === null) return { state: "deleted" };
     const answer = this.read();
     if (answer.state !== "valid") return answer;
     const [membership] = this.#sql
@@ -576,6 +578,7 @@ export class HostTruthTables {
     const filled = current !== null && current.deleted === 0;
     if (!this.#schema && snapshot.host === null) {
       this.#clearMark(snapshot.read_at);
+      this.#primaryHasNoHost = true;
       return { applied: true, filled, changes: [] };
     }
     const changes = this.#storage.transactionSync(() => {

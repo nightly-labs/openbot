@@ -371,6 +371,14 @@ try {
     },
   );
 
+  const unknownRead = await listMembers(READ, "a", "h-unknown");
+  const unknownWrite = await assertOwner(READ, "owner", "h-unknown");
+  check(
+    "read: a host ID that D1 does not have gives 403 as before, not a retryable 503",
+    denied(unknownRead) && denied(unknownWrite) && roleChecks(unknownRead) === 0 && roleChecks(unknownWrite) === 0,
+    { read: summary(unknownRead), write: summary(unknownWrite) },
+  );
+
   const deleteBefore = await listMembers(READ, "a", "h-delete");
   const deleted = await call(READ, {
     op: "delete-host",

@@ -523,12 +523,14 @@ In `read` these role checks use the object: `listMembers`, `listInvites`, `hostA
 ### When the object does not answer
 
 When the object answers `unsynced` or `stale`, the Worker syncs the host from the D1 primary inline
-(`hostTruth.sync(..., true)`) and asks again. When the object still does not give `valid` or
+(`hostTruth.sync(..., true)`) and asks again. When the primary has no row for the host, the sync writes no
+copy, and the object keeps this in memory: the next membership read gives `deleted`, so the role
+check gives 403 as before, not 503. When the object still does not give `valid` or
 `deleted`, or it fails or takes more than 2 s:
 
 - A read route (`listMembers`, `listInvites`, `hostAsset`, `pendingOwnerTransfer`) uses the
-  [local answer cache](#local-answer-cache) entry `membership:<hostId>:<userId>` when it is 60 s
-  old or less.
+  entry `membership:<hostId>:<userId>` of the location answer cache (`truth-answer-cache.ts`, always
+  on, not gated by `TRUTH_LOCAL_CACHE`) when it is 60 s old or less.
 - All other routes, and a read route with no cache entry, get the retryable 503
   `host_truth_unavailable` with `Retry-After: 5`.
 
