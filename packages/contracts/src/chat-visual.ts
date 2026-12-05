@@ -450,10 +450,22 @@ send({method:"${CHAT_VISUAL_KEY_DOWN}",params:{key:event.key,code:event.code,met
 addEventListener("keydown",late);
 setTimeout(()=>removeEventListener("keydown",late));
 },true);
+const imageHolders="a[href],button,label";
+const controls="a[href],area[href],button,label,input,select,textarea,summary,[role=button],[onclick],[tabindex]";
+const within=(inner,outer)=>inner.left>=outer.left-1&&inner.top>=outer.top-1&&inner.right<=outer.right+1&&inner.bottom<=outer.bottom+1;
+const coveredImage=(event,target)=>{
+if(event.detail<1||target.isContentEditable||target.closest(controls)||getComputedStyle(target).cursor==="pointer")return null;
+const image=document.elementsFromPoint(event.clientX,event.clientY).find((element)=>element instanceof HTMLImageElement&&!element.closest(imageHolders));
+const holder=image&&[image.parentElement,image.parentElement?.parentElement].find((element)=>element&&element!==document.body&&element!==root&&element.contains(target));
+if(!holder)return null;
+return within(target.getBoundingClientRect(),image.getBoundingClientRect())?image:null;
+};
 document.addEventListener("click",(event)=>{
 if(!event.isTrusted||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
-const image=event.target.closest("img");
-if(!image||image.closest("a[href],button,label"))return;
+const direct=event.target.closest("img");
+if(direct?.closest(imageHolders))return;
+const image=direct||coveredImage(event,event.target);
+if(!image)return;
 setTimeout(()=>{
 const src=image.currentSrc||image.src;
 if(!event.defaultPrevented&&src)send({method:"${CHAT_VISUAL_OPEN_IMAGE}",params:{src,name:image.alt||image.title||""}});
