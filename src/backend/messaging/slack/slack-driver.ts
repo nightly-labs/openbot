@@ -54,11 +54,13 @@ const PLACES_LIMIT = 500;
 
 function attachedFilesText(files: unknown): string {
   if (!Array.isArray(files)) return "";
-  const names = files
-    .filter(isDynamicRecord)
-    .flatMap((file) => [file.name, file.title, file.id].find(isString) ?? [])
-    .map((name) => name.replace(/[\r\n]+/g, " ").trim())
-    .filter(Boolean);
+  const names = files.filter(isDynamicRecord).flatMap(
+    (file) =>
+      [file.name, file.title, file.id]
+        .filter(isString)
+        .map((name) => name.replace(/[\r\n]+/g, " ").trim())
+        .find(Boolean) ?? [],
+  );
   return names.length ? `(Attached files: ${names.join(", ")})` : "";
 }
 
