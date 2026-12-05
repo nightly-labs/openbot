@@ -14,7 +14,7 @@ import {
   pruneExpiredRemoteSessions,
 } from "./auth-data-retention";
 import { billingD1 } from "./billing-d1";
-import { BILLING_D1_COPY_CRONS, tickBillingD1 } from "./billing-d1-copy";
+import { tickBillingD1 } from "./billing-d1-copy";
 import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
@@ -219,16 +219,12 @@ export function createWorkerHandler(
         >,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
-      const billingCopy =
-        controller.cron !== undefined && BILLING_D1_COPY_CRONS.has(controller.cron)
-          ? runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime)))
-          : null;
       if (controller.cron === SIGNAL_ENTRY_CRON) {
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
-          billingCopy,
+          runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
@@ -314,7 +310,6 @@ export function createWorkerHandler(
           ),
         ),
       );
-      await billingCopy;
       if (retention) log(retention);
       if (sites) console.info("Hosted site cleanup completed.", sites);
     },

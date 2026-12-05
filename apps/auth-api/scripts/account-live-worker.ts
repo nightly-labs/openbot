@@ -51,6 +51,12 @@ export class MeasuredAccountLive extends AccountLive {
   }
 }
 
+export class SignInStateAccountLive extends MeasuredAccountLive {
+  constructor(ctx: DurableObjectState, env: WorkerBindings) {
+    super(ctx, { ...env, ACCOUNT_LIVE_SIGN_IN_STATE: "on" });
+  }
+}
+
 export class TicketsOffAccountLive extends AccountLive {
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, { ...env, ACCOUNT_LIVE_TICKETS: "off" });
@@ -60,14 +66,17 @@ export class TicketsOffAccountLive extends AccountLive {
 interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_WRITES: DurableObjectNamespace<MeasuredAccountLive>;
   readonly ACCOUNT_LIVE_TICKETS_OFF: DurableObjectNamespace<AccountLive>;
+  readonly ACCOUNT_LIVE_SIGN_IN: DurableObjectNamespace<SignInStateAccountLive>;
 }
+
+export type ProbeObjects = "default" | "sign-in-state";
 
 export type ProbeRequest =
   | { op: "servers"; userIds: string[] }
   | { op: "profile"; userId: string }
   | { op: "credits"; userId: string }
-  | { op: "writes"; userId: string }
-  | { op: "sign-in-requests"; userId: string }
+  | { op: "writes"; userId: string; objects?: ProbeObjects }
+  | { op: "sign-in-requests"; userId: string; objects?: ProbeObjects }
   | { op: "access-token"; userId: string; expiresInMs: number }
   | { op: "revoke"; userId: string }
   | { op: "outbox" };
@@ -147,12 +156,14 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     return { ok: true };
   }
   if (request.op === "sign-in-requests") {
-    const store = accountLiveStore(env);
+    const store = accountLiveStore(
+      request.objects === "sign-in-state" ? { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_SIGN_IN } : env,
+    );
     if (store) await Effect.runPromise(store.signInRequests(request.userId));
     return { ok: true };
   }
   if (request.op === "writes") {
-    const namespace = env.ACCOUNT_LIVE_WRITES;
+    const namespace = request.objects === "sign-in-state" ? env.ACCOUNT_LIVE_SIGN_IN : env.ACCOUNT_LIVE_WRITES;
     return { ok: true, rowsWritten: await namespace.get(namespace.idFromName(request.userId)).rowsWritten() };
   }
   const rows = await env.DB.prepare(
@@ -179,6 +190,8 @@ export default {
     if (mode === "off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE_MODE: "off" });
     if (mode === "tickets-off")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TICKETS_OFF });
+    if (mode === "sign-in-state")
+      return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_SIGN_IN });
     return accountLiveResponse(request, env);
   },
 };
