@@ -333,3 +333,8 @@ server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
 no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+
+## Restore
+
+To restore one object to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).

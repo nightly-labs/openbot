@@ -268,3 +268,8 @@ Go back at any step: set `HOST_STATE_MODE` to `off` and deploy. To remove the cl
 
 The copy of the host truth (host credential, memberships, sessions) for step 5.3 is in
 [host-truth-shadow.md](host-truth-shadow.md).
+
+## Restore
+
+To restore one object to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).
