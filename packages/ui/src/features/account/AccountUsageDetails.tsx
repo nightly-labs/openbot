@@ -211,6 +211,9 @@ export function AccountUsageWindowList(props: {
                 {formatUsageResetIn(usageWindow.resetsAt, props.now, text)}
               </span>
             </span>
+            <Show when={usageWindow.onCredits}>
+              <span class="account-usage-window-credits">{t("composer.usageLimit.creditsTitle")}</span>
+            </Show>
           </>
         )}
       </For>
