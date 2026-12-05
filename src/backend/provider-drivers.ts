@@ -210,7 +210,10 @@ export interface ProviderHomeAccountSupport {
   };
   readonly keyAccount?: {
     readonly variable: string;
-    readonly checkKey: (key: string) => Effect.Effect<boolean, { readonly cause: unknown }>;
+    readonly checkKey: (
+      key: string,
+      providerVariables: Readonly<Record<string, string>>,
+    ) => Effect.Effect<boolean, { readonly cause: unknown }>;
   };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;

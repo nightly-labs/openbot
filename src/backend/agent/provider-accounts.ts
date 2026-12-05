@@ -63,6 +63,11 @@ export function ownApiKeyNotice(account: AccountReadResult["account"] | undefine
   return account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE ? sourceText("status.provider.claudeOwnApiKey") : null;
 }
 
+type ProviderKeyCheck = (
+  key: string,
+  providerVariables: Readonly<Record<string, string>>,
+) => Effect.Effect<boolean, { readonly cause: unknown }>;
+
 interface AccountLogin {
   email: string | null;
   organization: string | null;
@@ -91,6 +96,7 @@ export interface ProviderAccountsHost {
   defaultUsesApiKey(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
+  providerVariables?(provider: AgentProviderId): Readonly<Record<string, string>>;
   readonly launchProcess?: ProcessLaunch | undefined;
   authenticate(
     provider: AgentProviderId,
@@ -880,7 +886,7 @@ export class ProviderAccounts {
       this.#setState(account.id, { state: "checking", message: null });
     const support = ProviderAccounts.support(provider);
     const ownKey = this.#ownKey(account);
-    const checkKey = isKeyAccountSupport(support)
+    const checkKey: ProviderKeyCheck | undefined = isKeyAccountSupport(support)
       ? support.checkKey
       : ownKey
         ? support?.keyAccount?.checkKey
@@ -888,7 +894,8 @@ export class ProviderAccounts {
     if (checkKey) {
       const name = providerLabel(provider);
       const key = this.#host.accountKey(provider, account.id);
-      const accepted = yield* (key ? checkKey(key) : Effect.succeed(false)).pipe(
+      const variables = this.#host.providerVariables?.(provider) ?? {};
+      const accepted = yield* (key ? checkKey(key, variables) : Effect.succeed(false)).pipe(
         Effect.mapError((error) => {
           logger.warn("A provider did not answer a key check.", {
             provider,

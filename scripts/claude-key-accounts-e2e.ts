@@ -57,11 +57,6 @@ interface Start {
   authToken: "absent" | "present";
 }
 
-const PROVIDER_VARIABLES = {
-  ANTHROPIC_API_KEY: "sk-ant-e2e-provider-settings-5b21",
-  ANTHROPIC_AUTH_TOKEN: "e2e-provider-settings-token-5b21",
-};
-
 const accepted = new Set([GOOD_KEY, SECOND_GOOD_KEY]);
 let serverError = false;
 const checks: string[] = [];
@@ -79,7 +74,12 @@ const anthropic = createServer((request, response) => {
 await new Promise<void>((listening) => anthropic.listen(0, "127.0.0.1", listening));
 const address = anthropic.address();
 assert.ok(address && typeof address === "object", "the fake of Anthropic did not get a port");
-process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${address.port}/`;
+process.env.ANTHROPIC_BASE_URL = "http://127.0.0.1:9/";
+const PROVIDER_VARIABLES = {
+  ANTHROPIC_API_KEY: "sk-ant-e2e-provider-settings-5b21",
+  ANTHROPIC_AUTH_TOKEN: "e2e-provider-settings-token-5b21",
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${address.port}/`,
+};
 
 const cipher = {
   encrypt: (value: string) => Buffer.from([...Buffer.from(value, "utf8")].map((byte) => byte ^ 0x5a)),
@@ -111,6 +111,7 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
     defaultUsesApiKey: () => false,
     signInTemp: () => undefined,
     signInVariables: () => ({}),
+    providerVariables: () => PROVIDER_VARIABLES,
     authenticate: (_provider, cli, accountEnvironment) =>
       Effect.gen(function* () {
         environments.push(accountEnvironment);
