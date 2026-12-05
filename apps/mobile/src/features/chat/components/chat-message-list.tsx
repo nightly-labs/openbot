@@ -134,6 +134,7 @@ import {
   messageTargetFileName,
 } from "../model/message-file-target";
 import { messageTime } from "../model/message-time";
+import { isOutboxRowId } from "../model/outbox";
 import { isStreamingReply } from "../model/reply-reveal";
 import { uploadProgressAt } from "../model/upload-progress";
 import { type AttachmentTint, ChatAttachmentView } from "./chat-attachment";
@@ -1891,7 +1892,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     [latestMessages],
   );
   const chatAttachments = useCallback(
-    () => latestMessages.current.flatMap((row) => (row.kind === "message" ? (row.attachments ?? []) : [])),
+    () =>
+      latestMessages.current.flatMap((row) =>
+        row.kind === "message" && !isOutboxRowId(row.id) ? (row.attachments ?? []) : [],
+      ),
     [latestMessages],
   );
   const remoteContent = useRemoteChatContent(target.serverId);
