@@ -364,7 +364,8 @@ export class InstanceTransferService {
         fileBytes: files.reduce((total, file) => total + file.size, 0),
       });
     }
-    const shared = yield* walk(this.options.sharedRoot, isSharedData).pipe(Effect.orElseSucceed(() => []));
+    const shared = yield* walk(this.options.sharedRoot, isSharedData).pipe(Effect.orElseSucceed(() => null));
+    if (!shared) return { agents };
     return {
       agents,
       shared: { fileCount: shared.length, fileBytes: shared.reduce((total, file) => total + file.size, 0) },
@@ -612,7 +613,10 @@ export class InstanceTransferService {
     const byteLimit = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
     if (entries.length + 1 > limits.files || bytes > byteLimit) {
       const fitsWithoutShared =
-        sharedFileCount > 0 && entries.length - sharedFileCount + 1 <= limits.files && bytes - sharedBytes <= byteLimit;
+        input.includeShared !== undefined &&
+        sharedFileCount > 0 &&
+        entries.length - sharedFileCount + 1 <= limits.files &&
+        bytes - sharedBytes <= byteLimit;
       return yield* archiveFailure(new Error(fitsWithoutShared ? sharedTooLarge(limits) : limits.expandedTooLarge));
     }
 

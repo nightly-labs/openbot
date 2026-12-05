@@ -15862,6 +15862,11 @@ try {
       const exportInput = { agentIds: [transferAgent.id], includeFiles: true, includeSettings: false };
       const withShared = await call("POST", INSTANCE_TRANSFER_ROUTES.export, {
         token: adaToken,
+        json: { ...exportInput, includeShared: true },
+        capabilities,
+      });
+      const olderClient = await call("POST", INSTANCE_TRANSFER_ROUTES.export, {
+        token: adaToken,
         json: exportInput,
         capabilities,
       });
@@ -15872,13 +15877,14 @@ try {
       });
       const sharedBytes = field(transferSummary.body, "shared", "fileBytes");
       check(
-        "the summary counts the Shared folder, an export that only the Shared folder makes too large names it, and the same export without the Shared folder passes",
+        "the summary counts the Shared folder, an export with the Shared folder switch names it when only the Shared folder makes it too large, a request without the switch keeps the old text, and the same export without the Shared folder passes",
         transferSummary.status === 200 &&
           typeof sharedBytes === "number" &&
           sharedBytes > INSTANCE_TRANSFER_REMOTE_BYTES &&
           errorIs(withShared, 400, sourceText("error.import.transferSharedRemoteTooLarge")) &&
+          errorIs(olderClient, 400, sourceText("error.import.transferRemoteTooLarge")) &&
           withoutShared.status === 200,
-        [summary(transferSummary), summary(withShared), { withoutShared: withoutShared.status }],
+        [summary(transferSummary), summary(withShared), summary(olderClient), { withoutShared: withoutShared.status }],
       );
     } finally {
       rmSync(sharedFile, { force: true });
