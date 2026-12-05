@@ -88,6 +88,7 @@ import {
   decodeCodexAccountReadResult,
   decodeRateLimitResetCreditConsumeResult,
   decodeRecordResponse,
+  getRecord,
   getString,
 } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
@@ -2822,6 +2823,7 @@ export class ProviderRuntime implements ProviderPort {
       });
     }
     this.#confined.set(agentId, { client, key, accountId: own.account?.id ?? null, lastUsed: Date.now() });
+    if (own.account) this.#providerAccounts?.foundConnected(own.account, "process-start");
     this.#compactionModes.set(provider, client.contextCompaction ?? "unsupported");
     logger.info("Started an agent's own provider process.", {
       provider,
@@ -4187,6 +4189,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#reportMcpStartupStatus(client, notification.params);
       }
       if (notification.method === "error") this.#reportTurnSignedOut(client, notification.params);
+      if (notification.method === "turn/completed") this.#reportTurnCompleted(client, notification.params);
       if (notification.method === CUSTOM_AGENT_MODELS_LISTED) this.#relistLateModels(client);
     });
     client.once("exit", (error) => this.#handleExit(client, error));
@@ -4195,9 +4198,19 @@ export class ProviderRuntime implements ProviderPort {
   #reportTurnSignedOut(client: AgentClient, params: unknown): void {
     const expired = sourceText("error.provider.signInExpired", { provider: providerLabel(client.provider) });
     if (getString(params, "message") !== expired) return;
-    const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
-    const account = accountId ? this.#providerAccounts?.account(client.provider, accountId) : null;
+    const account = this.#clientAccount(client);
     if (account) this.#providerAccounts?.foundSignedOut(account);
+  }
+
+  #reportTurnCompleted(client: AgentClient, params: unknown): void {
+    if (getString(getRecord(params, "turn"), "status") !== "completed") return;
+    const account = this.#clientAccount(client);
+    if (account) this.#providerAccounts?.foundConnected(account, "completed-turn");
+  }
+
+  #clientAccount(client: AgentClient): StoredProviderAccount | null {
+    const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
+    return accountId ? (this.#providerAccounts?.account(client.provider, accountId) ?? null) : null;
   }
 
   #reportConfigWarning(client: AgentClient, params: unknown): void {

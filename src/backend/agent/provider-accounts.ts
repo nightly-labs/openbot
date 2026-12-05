@@ -701,6 +701,17 @@ export class ProviderAccounts {
     return message;
   }
 
+  foundConnected(account: StoredProviderAccount, proof: "process-start" | "completed-turn"): void {
+    if (
+      (proof === "process-start" && isKeyAccount(account)) ||
+      this.#signIns.has(account.id) ||
+      this.#removing.has(removalKey(account.provider, account.id)) ||
+      this.#states.get(account.id)?.state !== "error"
+    )
+      return;
+    this.#setState(account.id, { state: "connected", message: null });
+  }
+
   #startCheck(account: StoredProviderAccount): Effect.Effect<void> {
     const provider = account.provider;
     return Effect.gen({ self: this }, function* () {
