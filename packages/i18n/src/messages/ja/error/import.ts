@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "このファイルにはエージェントも設定も含まれていません。",
   "error.import.transferTooLarge":
     "移行ファイルは 2 GB 未満、かつ 50,000 ファイル未満である必要があります。ワークスペースのファイルをオフにするか、エクスポートするエージェントを減らしてください。",
+  "error.import.transferSharedTooLarge":
+    "共有フォルダーが大きすぎて転送ファイルに入りません。転送ファイルは 2 GB 未満、50,000 ファイル未満である必要があります。「共有フォルダー」をオフにするか、大きなファイルを共有フォルダーの外に移動してください。",
+  "error.import.transferSharedRemoteTooLarge":
+    "共有フォルダーが大きすぎて、参加しているサーバーからの転送ファイルに入りません。このファイルは 100 MB 未満である必要があります。「共有フォルダー」をオフにするか、大きなファイルを共有フォルダーの外に移動してください。",
   "error.import.transferAgentInvalid": "ファイル内のエージェント {number} は無効なため、スキップされます。",
   "error.import.transferSettingsInvalid": "ファイル内のアプリ設定は無効なため、インポートされません。",
   "error.import.transferModelMissing":

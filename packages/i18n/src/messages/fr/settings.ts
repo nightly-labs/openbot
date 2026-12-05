@@ -957,6 +957,7 @@ export const messages = {
   "settings.transfer.preset.templates": "Modèles",
   "settings.transfer.preset.everything": "Tout",
   "settings.transfer.meter.files": "sur {total} de fichiers des espaces de travail",
+  "settings.transfer.meter.allFiles": "sur {total} de fichiers",
   "settings.transfer.part.agents": "Agents et leur configuration",
   "settings.transfer.part.agentsDescription": "{contents}. Toujours dans le fichier.",
   "settings.transfer.part.settings": "Réglages du serveur",
@@ -968,6 +969,9 @@ export const messages = {
     "Les messages des canaux auxquels participent les agents exportés, avec leurs fichiers et l’historique des exécutions des routines des canaux.",
   "settings.transfer.part.files": "Fichiers des espaces de travail",
   "settings.transfer.part.filesDescription": "Les fichiers créés par vos agents et le dossier partagé.",
+  "settings.transfer.part.agentFilesDescription": "Les fichiers créés par vos agents.",
+  "settings.transfer.part.shared": "Dossier partagé",
+  "settings.transfer.part.sharedDescription": "Les fichiers que tous les agents de ce serveur peuvent utiliser.",
   "settings.transfer.part.preferences": "Préférences du serveur",
   "settings.transfer.part.preferencesDescription":
     "Nom, logo, fuseau horaire, personnalité, valeurs par défaut des agents, choix de modèles, réglages des souvenirs et des compétences, et les niveaux de notifications et éléments épinglés de chaque personne.",

@@ -13,6 +13,8 @@ import {
 
 export const INSTANCE_TRANSFER_CAPABILITY = "instance-transfer-v1";
 
+export const INSTANCE_TRANSFER_SHARED_CAPABILITY = "instance-transfer-shared-v1";
+
 export const INSTANCE_TRANSFER_REMOTE_BYTES = 100 * 1024 * 1024;
 
 export const INSTANCE_TRANSFER_ROUTES = {
@@ -27,23 +29,26 @@ const key = string(64);
 const name = string(80);
 const messages = list(string(500), 200);
 
-const summary = fields({
-  agents: list(
-    fields({
-      id: identifier,
-      name,
-      title: string(120),
-      avatarSeed: string(128),
-      avatarHue: nullable(count),
-      skillCount: count,
-      routineCount: count,
-      memoryCount: count,
-      fileCount: count,
-      fileBytes: count,
-    }),
-    500,
-  ),
-});
+const summary = fields(
+  {
+    agents: list(
+      fields({
+        id: identifier,
+        name,
+        title: string(120),
+        avatarSeed: string(128),
+        avatarHue: nullable(count),
+        skillCount: count,
+        routineCount: count,
+        memoryCount: count,
+        fileCount: count,
+        fileBytes: count,
+      }),
+      500,
+    ),
+  },
+  { shared: fields({ fileCount: count, fileBytes: count }) },
+);
 
 export const INSTANCE_TRANSFER_PREVIEW = fields({
   token: identifier,
@@ -79,7 +84,13 @@ export const INSTANCE_TRANSFER_CODECS: ReadonlyMap<string, OptionalRouteCodec> =
   [INSTANCE_TRANSFER_ROUTES.summary, adminRoute(empty, summary)],
   [
     INSTANCE_TRANSFER_ROUTES.export,
-    adminRoute(fields({ agentIds: list(identifier, 500), includeFiles: boolean, includeSettings: boolean }), empty),
+    adminRoute(
+      fields(
+        { agentIds: list(identifier, 500), includeFiles: boolean, includeSettings: boolean },
+        { includeShared: boolean },
+      ),
+      empty,
+    ),
   ],
   [INSTANCE_TRANSFER_ROUTES.stage, adminRoute(empty, INSTANCE_TRANSFER_PREVIEW)],
   [

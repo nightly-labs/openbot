@@ -1003,6 +1003,7 @@ function ServerSettings() {
                   onSignIn: (provider) => void connection.connect(provider),
                   history: true,
                   fullCopy: true,
+                  shared: true,
                   copy: copyOptions(),
                 }
               : serverCanAdminister(server(), "instance-transfer-v1")
@@ -1012,6 +1013,7 @@ function ServerSettings() {
                     fullCopy:
                       serverCanAdminister(server(), "instance-transfer-chunks-v1") &&
                       serverCanAdminister(server(), "instance-transfer-full-copy-v1"),
+                    shared: serverCanAdminister(server(), "instance-transfer-shared-v1"),
                     copy: copyOptions(),
                   }
                 : undefined

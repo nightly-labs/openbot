@@ -935,6 +935,7 @@ export const messages = {
   "settings.transfer.preset.templates": "テンプレート",
   "settings.transfer.preset.everything": "すべて",
   "settings.transfer.meter.files": "/ {total}（ワークスペースのファイル）",
+  "settings.transfer.meter.allFiles": "/ {total}（ファイル）",
   "settings.transfer.part.agents": "エージェントとその設定",
   "settings.transfer.part.agentsDescription": "{contents}。常にファイルに含まれます。",
   "settings.transfer.part.settings": "サーバー設定",
@@ -946,6 +947,9 @@ export const messages = {
     "エクスポートするエージェントが参加しているチャンネルのメッセージと、そのファイル、チャンネルのルーティンの実行履歴です。",
   "settings.transfer.part.files": "ワークスペースのファイル",
   "settings.transfer.part.filesDescription": "エージェントが作成したファイルと共有フォルダーです。",
+  "settings.transfer.part.agentFilesDescription": "エージェントが作成したファイルです。",
+  "settings.transfer.part.shared": "共有フォルダー",
+  "settings.transfer.part.sharedDescription": "このサーバーのすべてのエージェントが使えるファイルです。",
   "settings.transfer.part.preferences": "サーバーの環境設定",
   "settings.transfer.part.preferencesDescription":
     "名前、ロゴ、タイムゾーン、パーソナリティ、エージェントのデフォルト、モデルの選択、メモリーとスキルの設定、各メンバーの通知レベルとピン留めです。",

@@ -63,6 +63,10 @@ export const messages = {
   "error.import.transferEmpty": "Il file non contiene agenti né impostazioni.",
   "error.import.transferTooLarge":
     "Un file di trasferimento deve pesare meno di 2 GB e contenere meno di 50.000 file. Disattiva i file del workspace o esporta meno agenti.",
+  "error.import.transferSharedTooLarge":
+    "La cartella condivisa è troppo grande per un file di trasferimento. Un file di trasferimento deve essere inferiore a 2 GB e a 50.000 file. Disattiva Cartella condivisa, oppure sposta i file grandi fuori dalla cartella condivisa.",
+  "error.import.transferSharedRemoteTooLarge":
+    "La cartella condivisa è troppo grande per un file di trasferimento da un server a cui sei connesso. Questo file deve essere inferiore a 100 MB. Disattiva Cartella condivisa, oppure sposta i file grandi fuori dalla cartella condivisa.",
   "error.import.transferAgentInvalid": "L'agente {number} nel file non è valido, quindi viene saltato.",
   "error.import.transferSettingsInvalid":
     "Le impostazioni dell'app nel file non sono valide, quindi non vengono importate.",

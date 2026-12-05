@@ -20,9 +20,10 @@ export function ServerTransferExportScreen() {
   const { t, format, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const queryScope = useQueryScope();
-  const { canTransferServer } = useMobileWorkspace();
+  const { canTransferServer, canTransferShared } = useMobileWorkspace();
   const { loadInstanceTransferSummary, downloadInstanceTransfer } = useMobileWorkspaceActions();
   const available = canTransferServer(serverId);
+  const sharedSwitch = canTransferShared(serverId);
   const summary = useQuery({
     queryKey: queryKeys.instanceTransferSummary(queryScope, serverId),
     enabled: available,
@@ -33,6 +34,7 @@ export function ServerTransferExportScreen() {
   });
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [files, setFiles] = useState(true);
+  const [shared, setShared] = useState(true);
   const [settings, setSettings] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +119,10 @@ export function ServerTransferExportScreen() {
     );
 
   const selected = data.agents.filter((agent) => !excluded.has(agent.id));
-  const fileBytes = files ? selected.reduce((total, agent) => total + agent.fileBytes, 0) : 0;
+  const sharedBytes = data.shared?.fileBytes ?? 0;
+  const fileBytes =
+    (files ? selected.reduce((total, agent) => total + agent.fileBytes, 0) : 0) +
+    ((sharedSwitch ? shared : files) ? sharedBytes : 0);
   const contents = transferContents(t, format, selected, fileBytes, settings);
 
   async function exportFile() {
@@ -125,7 +130,12 @@ export function ServerTransferExportScreen() {
     setError(null);
     try {
       const download = await downloadInstanceTransfer(
-        { agentIds: selected.map((agent) => agent.id), includeFiles: files, includeSettings: settings },
+        {
+          agentIds: selected.map((agent) => agent.id),
+          includeFiles: files,
+          includeSettings: settings,
+          ...(sharedSwitch ? { includeShared: shared } : {}),
+        },
         serverId,
       );
       if (closed.current) return;
@@ -152,7 +162,11 @@ export function ServerTransferExportScreen() {
           </SettingsRow>
         ))}
       </SettingsSection>
-      <SettingsSection footer={t("mobile.server.transfer.includeFilesNote")}>
+      <SettingsSection
+        footer={t(
+          sharedSwitch ? "mobile.server.transfer.includeAgentFilesNote" : "mobile.server.transfer.includeFilesNote",
+        )}
+      >
         <IncludeRow
           label={t("mobile.server.transfer.includeFiles")}
           value={files}
@@ -160,6 +174,16 @@ export function ServerTransferExportScreen() {
           onValueChange={setFiles}
         />
       </SettingsSection>
+      {sharedSwitch ? (
+        <SettingsSection footer={t("mobile.server.transfer.includeSharedNote", { size: format.fileSize(sharedBytes) })}>
+          <IncludeRow
+            label={t("mobile.server.transfer.includeShared")}
+            value={shared}
+            disabled={exporting}
+            onValueChange={setShared}
+          />
+        </SettingsSection>
+      ) : null}
       <SettingsSection footer={t("mobile.server.transfer.includeSettingsNote")}>
         <IncludeRow
           label={t("mobile.server.transfer.includeSettings")}

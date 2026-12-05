@@ -10,6 +10,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -401,6 +402,7 @@ import {
 } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
 import {
   INSTANCE_TRANSFER_CAPABILITY,
+  INSTANCE_TRANSFER_REMOTE_BYTES,
   INSTANCE_TRANSFER_ROUTES,
 } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { LARGE_AGENT_LISTS_CAPABILITY } from "@openbot/contracts/team-protocol/large-agent-lists-v1";
@@ -15842,6 +15844,45 @@ try {
         uploads().length === 0,
       { download: download._tag === "Success" ? "saved" : String(download.failure), files: Object.keys(downloaded) },
     );
+  }
+
+  {
+    const capabilities = [INSTANCE_TRANSFER_CAPABILITY, INSTANCE_TRANSFER_CHUNKS_CAPABILITY];
+    const sharedFolder = join(root, "user-data", "shared");
+    const sharedFile = join(sharedFolder, "shared-transfer-e2e.bin");
+    mkdirSync(sharedFolder, { recursive: true });
+    writeFileSync(sharedFile, "");
+    truncateSync(sharedFile, INSTANCE_TRANSFER_REMOTE_BYTES + 1);
+    try {
+      const transferSummary = await call("POST", INSTANCE_TRANSFER_ROUTES.summary, {
+        token: adaToken,
+        json: {},
+        capabilities,
+      });
+      const exportInput = { agentIds: [transferAgent.id], includeFiles: true, includeSettings: false };
+      const withShared = await call("POST", INSTANCE_TRANSFER_ROUTES.export, {
+        token: adaToken,
+        json: exportInput,
+        capabilities,
+      });
+      const withoutShared = await call("POST", INSTANCE_TRANSFER_ROUTES.export, {
+        token: adaToken,
+        json: { ...exportInput, includeShared: false },
+        capabilities,
+      });
+      const sharedBytes = field(transferSummary.body, "shared", "fileBytes");
+      check(
+        "the summary counts the Shared folder, an export that only the Shared folder makes too large names it, and the same export without the Shared folder passes",
+        transferSummary.status === 200 &&
+          typeof sharedBytes === "number" &&
+          sharedBytes > INSTANCE_TRANSFER_REMOTE_BYTES &&
+          errorIs(withShared, 400, sourceText("error.import.transferSharedRemoteTooLarge")) &&
+          withoutShared.status === 200,
+        [summary(transferSummary), summary(withShared), { withoutShared: withoutShared.status }],
+      );
+    } finally {
+      rmSync(sharedFile, { force: true });
+    }
   }
 
   {

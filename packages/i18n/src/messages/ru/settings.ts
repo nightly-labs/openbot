@@ -967,6 +967,7 @@ export const messages = {
   "settings.transfer.preset.templates": "Шаблоны",
   "settings.transfer.preset.everything": "Всё",
   "settings.transfer.meter.files": "из {total} в файлах рабочих пространств",
+  "settings.transfer.meter.allFiles": "из {total} в файлах",
   "settings.transfer.part.agents": "Агенты и их настройка",
   "settings.transfer.part.agentsDescription": "{contents}. Всегда в файле.",
   "settings.transfer.part.settings": "Настройки сервера",
@@ -978,6 +979,9 @@ export const messages = {
     "Сообщения каналов, в которых состоят экспортируемые агенты, с их файлами и историей запусков регулярных задач каналов.",
   "settings.transfer.part.files": "Файлы рабочих пространств",
   "settings.transfer.part.filesDescription": "Файлы, созданные агентами, и общая папка.",
+  "settings.transfer.part.agentFilesDescription": "Файлы, созданные агентами.",
+  "settings.transfer.part.shared": "Общая папка",
+  "settings.transfer.part.sharedDescription": "Файлы, которые могут использовать все агенты на этом сервере.",
   "settings.transfer.part.preferences": "Параметры сервера",
   "settings.transfer.part.preferencesDescription":
     "Название, логотип, часовой пояс, характер, настройки агентов по умолчанию, выбор моделей, настройки памяти и навыков, а также уровни уведомлений и закрепления каждого участника.",

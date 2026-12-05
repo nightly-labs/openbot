@@ -986,6 +986,7 @@ export const messages = {
   "settings.transfer.preset.templates": "القوالب",
   "settings.transfer.preset.everything": "كل شيء",
   "settings.transfer.meter.files": "من {total} في ملفات مساحة العمل",
+  "settings.transfer.meter.allFiles": "من {total} في الملفات",
   "settings.transfer.part.agents": "الوكلاء وإعدادهم",
   "settings.transfer.part.agentsDescription": "{contents}. موجودة دائمًا في الملف.",
   "settings.transfer.part.settings": "إعدادات الخادم",
@@ -997,6 +998,9 @@ export const messages = {
     "رسائل القنوات التي يشارك فيها الوكلاء المُصدَّرون، مع ملفاتها وسجل تشغيل المهام الدورية للقنوات.",
   "settings.transfer.part.files": "ملفات مساحة العمل",
   "settings.transfer.part.filesDescription": "الملفات التي أنشأها وكلاؤك، والمجلد المشترك.",
+  "settings.transfer.part.agentFilesDescription": "الملفات التي أنشأها وكلاؤك.",
+  "settings.transfer.part.shared": "المجلد المشترك",
+  "settings.transfer.part.sharedDescription": "ملفات يمكن لكل الوكلاء على هذا الخادم استخدامها.",
   "settings.transfer.part.preferences": "تفضيلات الخادم",
   "settings.transfer.part.preferencesDescription":
     "الاسم والشعار والمنطقة الزمنية والشخصية والإعدادات الافتراضية للوكلاء واختيارات النماذج وإعدادات الذاكرة والمهارات، ومستويات الإشعارات والعناصر المثبّتة لكل شخص.",

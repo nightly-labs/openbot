@@ -880,6 +880,7 @@ export const messages = {
   "settings.transfer.preset.templates": "模板",
   "settings.transfer.preset.everything": "全部",
   "settings.transfer.meter.files": "/ {total}（工作区文件）",
+  "settings.transfer.meter.allFiles": "/ {total}（文件）",
   "settings.transfer.part.agents": "助手及其配置",
   "settings.transfer.part.agentsDescription": "{contents}。始终包含在文件中。",
   "settings.transfer.part.settings": "服务器设置",
@@ -890,6 +891,9 @@ export const messages = {
   "settings.transfer.part.channelsDescription": "导出的助手所在频道的消息，以及其文件和频道自动化任务的运行历史。",
   "settings.transfer.part.files": "工作区文件",
   "settings.transfer.part.filesDescription": "助手生成的文件以及共享文件夹。",
+  "settings.transfer.part.agentFilesDescription": "助手生成的文件。",
+  "settings.transfer.part.shared": "共享文件夹",
+  "settings.transfer.part.sharedDescription": "此服务器上所有助手都能使用的文件。",
   "settings.transfer.part.preferences": "服务器偏好",
   "settings.transfer.part.preferencesDescription":
     "名称、标志、时区、个性、助手默认值、模型选择、记忆和技能设置，以及每个人的通知级别和置顶项。",

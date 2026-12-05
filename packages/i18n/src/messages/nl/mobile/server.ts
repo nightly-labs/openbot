@@ -1679,6 +1679,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "Neem werkruimtebestanden mee",
   "mobile.server.transfer.includeFilesNote":
     "Bestanden die je agents hebben gemaakt, en de map Shared. Zet uit voor een klein bestand. Een bestand vanaf een telefoon moet kleiner zijn dan 100 MB.",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "Bestanden die je agents hebben gemaakt. Zet uit voor een klein bestand. Een bestand vanaf een telefoon moet kleiner zijn dan 100 MB.",
+  "mobile.server.transfer.includeShared": "Neem de map Shared mee",
+  "mobile.server.transfer.includeSharedNote": "{size}. Bestanden die alle agents op deze server kunnen gebruiken.",
   "mobile.server.transfer.includeSettings": "Neem serverinstellingen mee",
   "mobile.server.transfer.includeSettingsNote":
     "MCP-servers, aangepaste modelaanbieders, zijbalkonderdelen en routineflows.",

@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "Die Datei enthält keine Agenten und keine Einstellungen.",
   "error.import.transferTooLarge":
     "Eine Übertragungsdatei muss kleiner als 2 GB sein und weniger als 50.000 Dateien enthalten. Deaktiviere die Dateien der Arbeitsbereiche oder exportiere weniger Agenten.",
+  "error.import.transferSharedTooLarge":
+    "Der gemeinsame Ordner ist zu groß für eine Übertragungsdatei. Eine Übertragungsdatei muss kleiner als 2 GB sein und weniger als 50.000 Dateien enthalten. Deaktiviere „Gemeinsamer Ordner“ oder verschiebe große Dateien aus dem gemeinsamen Ordner.",
+  "error.import.transferSharedRemoteTooLarge":
+    "Der gemeinsame Ordner ist zu groß für eine Übertragungsdatei von einem verbundenen Server. Diese Datei muss kleiner als 100 MB sein. Deaktiviere „Gemeinsamer Ordner“ oder verschiebe große Dateien aus dem gemeinsamen Ordner.",
   "error.import.transferAgentInvalid": "Agent {number} in der Datei ist ungültig und wird übersprungen.",
   "error.import.transferSettingsInvalid":
     "Die App-Einstellungen in der Datei sind ungültig und werden nicht importiert.",

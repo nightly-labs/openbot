@@ -1706,6 +1706,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "Includi i file del workspace",
   "mobile.server.transfer.includeFilesNote":
     "I file creati dai tuoi agenti e la cartella condivisa. Disattiva per un file più piccolo. Un file da un telefono deve essere inferiore a 100 MB.",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "I file creati dai tuoi agenti. Disattiva per un file più piccolo. Un file da un telefono deve essere inferiore a 100 MB.",
+  "mobile.server.transfer.includeShared": "Includi la cartella condivisa",
+  "mobile.server.transfer.includeSharedNote": "{size}. File che tutti gli agenti di questo server possono usare.",
   "mobile.server.transfer.includeSettings": "Includi le impostazioni del server",
   "mobile.server.transfer.includeSettingsNote":
     "Server MCP, provider di modelli personalizzati, sezioni della barra laterale e flussi di routine.",
