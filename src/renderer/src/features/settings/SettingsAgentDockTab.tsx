@@ -3,6 +3,7 @@ import {
   type AgentDockDisplay,
   type AgentDockDisplayInfo,
   type AgentDockEdge,
+  findAgentDockDisplay,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
@@ -33,7 +34,7 @@ import { agentDockPort } from "../agent-dock/agent-dock-port";
 import {
   type AgentDockPlacement,
   agentDockSeats,
-  saveFoundAgentDockDisplay,
+  saveAgentDockDisplayBounds,
   setAgentDockPreference,
   setAgentDockSeats,
   useAgentDockPreference,
@@ -290,8 +291,9 @@ function ChoiceSelect<T extends string>(props: {
   );
 }
 
-function displayKey(display: AgentDockDisplay): string {
-  return display.kind === "display" ? `display:${display.id}` : display.kind;
+function displayKey(display: AgentDockDisplay, displays: readonly AgentDockDisplayInfo[]): string {
+  if (display.kind !== "display") return display.kind;
+  return `display:${(findAgentDockDisplay(display, displays) ?? display).id}`;
 }
 
 function keyDisplay(key: string, displays: readonly AgentDockDisplayInfo[]): AgentDockDisplay {
@@ -321,7 +323,7 @@ function DisplaySelect(props: {
       .then((list) => {
         if (!active) return;
         setDisplays(list);
-        saveFoundAgentDockDisplay(list, checked);
+        saveAgentDockDisplayBounds(list, checked);
       })
       .catch(() => undefined);
   };
@@ -335,7 +337,7 @@ function DisplaySelect(props: {
   const options = createMemo(
     (): string[] => {
       const listed = displays().map((display) => `display:${display.id}`);
-      const saved = displayKey(props.value);
+      const saved = displayKey(props.value, displays());
       const extra = props.value.kind === "display" && !listed.includes(saved) ? [saved] : [];
       return ["window", "primary", "all", ...listed, ...extra];
     },
@@ -355,13 +357,13 @@ function DisplaySelect(props: {
     <Select<string>
       class="settings-modal-select"
       options={options()}
-      value={displayKey(props.value)}
+      value={displayKey(props.value, displays())}
       disabled={props.disabled}
       onOpenChange={(open) => {
         if (open) load();
       }}
       onChange={(key) => {
-        if (key && key !== displayKey(props.value)) props.onChange(keyDisplay(key, displays()));
+        if (key && key !== displayKey(props.value, displays())) props.onChange(keyDisplay(key, displays()));
       }}
       placement="bottom-end"
       sameWidth={false}

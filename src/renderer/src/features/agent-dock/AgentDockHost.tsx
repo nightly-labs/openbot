@@ -94,8 +94,8 @@ import {
   type AgentDockPlacement,
   agentDockSeats,
   sameAgentDockSeats,
+  saveAgentDockDisplayBounds,
   saveAgentDockOffset,
-  saveFoundAgentDockDisplay,
   setAgentDockPreference,
   setAgentDockSeats,
   useAgentDockPreference,
@@ -1058,7 +1058,7 @@ function ScreenAgentDock(props: { serverId: string }) {
       void agentDockPort()
         .agentDock.listDisplays()
         .then((displays) => {
-          if (!disposed) saveFoundAgentDockDisplay(displays, checked);
+          if (!disposed) saveAgentDockDisplayBounds(displays, checked);
         })
         .catch(() => undefined);
     }
