@@ -44,7 +44,7 @@ const RESTART_WINDOW_MS = 10 * 60_000;
 const RESTART_LIMIT = 3;
 const PUBLISH_RETRY_FIRST_MS = 1_000;
 const PUBLISH_RETRY_MAX_MS = 60_000;
-const PUBLISH_RETRY_AFTER_LIMIT_MS = 10 * 60_000;
+const PUBLISH_RETRY_AFTER_LIMIT_MS = 60 * 60_000;
 const SESSION_RENEW_AFTER_MS = 7 * 24 * 60 * 60_000;
 const SESSION_CHECK_INTERVAL = Duration.hours(1);
 const PROVIDER_HOMES_FOLDER = "provider-homes";
@@ -600,7 +600,8 @@ export class LocalServers {
             if (
               !machineToken ||
               this.#options.account.accountId() !== accountId ||
-              this.#running.get(entry.id) !== running
+              this.#running.get(entry.id) !== running ||
+              running.stopping
             )
               return;
             registerSecretValue(machineToken);

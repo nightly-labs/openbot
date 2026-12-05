@@ -4334,8 +4334,10 @@ export async function createApplicationServices({
               return state.status === "signed_in" ? state.user.id : null;
             },
             accountPending: () => {
-              const { status } = centralAuth.getState();
-              return status === "loading" || status === "error";
+              const state = centralAuth.getState();
+              return (
+                state.status === "loading" || (state.status === "error" && state.issue.code === "auth_api_unavailable")
+              );
             },
             register: (input) => centralAuth.registerRemoteHost(input).pipe(Effect.asVoid, toRemoteWorkflowError),
             registerRetryAfterMs: (cause) =>
