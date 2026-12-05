@@ -64,7 +64,11 @@ statement text. Queries from Durable Objects, alarms and outbox flushes have the
   baseline.
 - Each event runs for 20 users. After the event batch, the probe forces `HostState.flushTruth()`
   for each host and the AccountLive activity copy for each user (`/__scale/copy`). Thus each
-  event pays one copy. This is an upper bound: production alarms put more changes in one flush.
+  HostState event pays one copy. This is an upper bound: production alarms put more changes in one
+  flush. The AccountLive copy runs only once per user in a profile, because the object waits
+  `ACTIVITY_COPY_GAP_MS` after its last copy. Thus only the first session check of a user pays the
+  B4 copy, and the later check events and logout pay none. Production also copies the activity once
+  per user per day, so the B4 row uses the rate of the first check of the day only.
 - A cold host ticket and a cold member list run first, so that the later events find warm
   HostState objects. The cold costs are in the report, with no rate.
 - A write is grouped by its verb, table and first `SET` column. A read is grouped by its full text.
