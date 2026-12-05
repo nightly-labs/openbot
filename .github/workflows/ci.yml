@@ -1961,6 +1961,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run the Signal route cache E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        run: bun run test:signal-route-cache
+      - name: Upload the Signal route cache report
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: signal-route-cache-report
+          path: .openbot-build/signal-route-cache/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Run the host truth source E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
         run: bun run test:host-truth-source
