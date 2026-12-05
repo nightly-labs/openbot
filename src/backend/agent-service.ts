@@ -1536,6 +1536,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       mcpProxyFingerprint: (configs) => this.#mcp.proxyFingerprint(configs).pipe(toMcpOperationError),
       mcpProxiedServerIds: (configs) => this.#mcp.proxiedServerIds(configs),
       ...(credentials.agentEnvironment ? { agentEnvironment: credentials.agentEnvironment } : {}),
+      ...(credentials.serverEnvironment?.SSL_CERT_FILE
+        ? {
+            codexCommandCertificates: codexCommandCertificates(
+              credentials,
+              credentials.serverEnvironment.SSL_CERT_FILE,
+            ),
+          }
+        : {}),
       passwordVaultConnected: () => options.passwordVault?.connected() ?? false,
       vaultItems: (agentId) => ({
         available: options.vaultItems?.ready() ?? false,
@@ -8499,4 +8507,14 @@ function localWorkspaceAccess(agent: AgentSummary): { allowOutside: boolean; all
 
 function userViewAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
   return { ...localWorkspaceAccess(agent), allowOutside: true };
+}
+
+function codexCommandCertificates(
+  credentials: ProviderClientContext,
+  file: string,
+): () => Readonly<{ SSL_CERT_FILE?: string }> {
+  return () => {
+    const variables = credentials.providerEnvironment?.("codex") ?? {};
+    return "SSL_CERT_FILE" in variables || "SSL_CERT_DIR" in variables ? {} : { SSL_CERT_FILE: file };
+  };
 }
