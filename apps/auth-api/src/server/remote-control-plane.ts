@@ -3096,7 +3096,7 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, applied),
         ]),
       );
-      yield* this.#hostChanged(hostId);
+      yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
       if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
       yield* this.#flushAuthEvents([hostId]);
       return { hostId, hostName: transfer.host_name };
@@ -4076,7 +4076,7 @@ export class RemoteControlPlane {
         ]),
       );
       this.#hostCredentials.forget(hostId);
-      yield* this.#hostChanged(hostId);
+      yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
       yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },

@@ -331,8 +331,10 @@ Changes that delete the copy:
   change, and a profile change.
 - With the mode on, each `#hostChanged` of a whole host (not the `access` scope) also adds
   `account-servers-changed` for each active member. This covers a key handover, a host
-  registration again and a credential revoke. A logo change, a plan change and a license change
-  already notify each active member, so they do not add this notice a second time. An invitation
+  registration again and a credential revoke. A logo change, a plan change, a license change and a
+  host deletion already notify each active member, so they do not add this notice a second time. An
+  accepted owner transfer notifies the old and the new owner; the host list has no owner field, so
+  the other members do not need a notice. An invitation
   accept, a join by company sign-in and a membership change notify only the member whose list
   changes, so they do not notify each member of the host.
 
