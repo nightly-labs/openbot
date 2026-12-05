@@ -79,6 +79,12 @@ function catalogFor(provider: AgentProviderId) {
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_CATALOG : BUILTIN_TOOL_CATALOG;
 }
 
+function isDirectTool(tool: (typeof BUILTIN_TOOL_CATALOG)[number]): boolean {
+  return tool.namespace === OPENBOT_BROWSER_NAMESPACE
+    ? DIRECT_BROWSER_NAMES.has(tool.tool)
+    : DIRECT_NAMES.has(tool.tool);
+}
+
 function catalogNames(catalog: typeof BUILTIN_TOOL_CATALOG): string {
   const groups = new Map<string, string[]>();
   for (const tool of catalog) groups.set(tool.namespace, [...(groups.get(tool.namespace) ?? []), tool.tool]);
@@ -120,7 +126,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     ...OPENBOT_TOOL_DEFINITIONS.filter((tool) => DIRECT_NAMES.has(tool.name)),
     {
       name: "tool_search",
-      description: `${TOOL_SEARCH_DESCRIPTION} Catalog: ${catalogNames(catalog)}`,
+      description: `${TOOL_SEARCH_DESCRIPTION} Catalog: ${catalogNames(catalog.filter((tool) => !isDirectTool(tool)))}`,
       shape: searchShape,
     },
     {
