@@ -139,6 +139,12 @@ export const messages = {
   "composer.voice.prepareFailed": "ไม่สามารถเตรียมโมเดลเสียงได้ ลองอีกครั้ง",
   "composer.voice.noSpeechRecorded": "ไม่ได้บันทึกเสียงพูด",
   "composer.voice.noSpeechDetected": "ไม่พบเสียงพูด",
+  "composer.voice.silentMicrophone": "ไมโครโฟน “{microphone}” ไม่ได้ส่งเสียงมา",
+  "composer.voice.silentMicrophoneUnnamed": "ไมโครโฟนไม่ได้ส่งเสียงมา",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "เปิดการตั้งค่าระบบ → เสียง แล้วเลือกไมโครโฟนในส่วนอินพุต และตรวจสอบด้วยว่าอนุญาตไมโครโฟนแล้วในการตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → ไมโครโฟน",
+  "composer.voice.silentMicrophoneHelp.windows": "เปิดการตั้งค่า → ระบบ → เสียง แล้วเลือกไมโครโฟนในส่วนอินพุต",
+  "composer.voice.silentMicrophoneHelp.linux": "เปิดการตั้งค่าเสียงของคอมพิวเตอร์ แล้วเลือกไมโครโฟนเป็นอุปกรณ์อินพุต",
   "composer.voice.readFailed": "ไม่สามารถอ่านคำตอบออกเสียงได้",
   "composer.voice.languageUnsupported": "ไม่สามารถอ่านคำตอบออกเสียงได้ ยังไม่รองรับภาษานี้",
   "composer.error.saveEditTryAgain": "ไม่สามารถบันทึกการแก้ไขนี้บนคอมพิวเตอร์เครื่องนี้ได้ ลองอีกครั้ง",

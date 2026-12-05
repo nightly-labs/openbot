@@ -146,6 +146,12 @@ export const messages = {
   "composer.voice.prepareFailed": "לא ניתן להכין את מודל הקול. יש לנסות שוב.",
   "composer.voice.noSpeechRecorded": "לא הוקלט דיבור.",
   "composer.voice.noSpeechDetected": "לא זוהה דיבור.",
+  "composer.voice.silentMicrophone": "המיקרופון „{microphone}” לא שלח קול.",
+  "composer.voice.silentMicrophoneUnnamed": "המיקרופון לא שלח קול.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "יש לפתוח את הגדרות המערכת ← צליל ולבחור את המיקרופון תחת קלט. יש לוודא גם שהמיקרופון מותר בהגדרות המערכת ← פרטיות ואבטחה ← מיקרופון.",
+  "composer.voice.silentMicrophoneHelp.windows": "יש לפתוח את ההגדרות ← מערכת ← קול ולבחור את המיקרופון תחת קלט.",
+  "composer.voice.silentMicrophoneHelp.linux": "יש לפתוח את הגדרות הקול של המחשב ולבחור את המיקרופון כהתקן הקלט.",
   "composer.voice.readFailed": "לא ניתן להקריא את התשובה.",
   "composer.voice.languageUnsupported": "לא ניתן להקריא את התשובה. השפה הזו עדיין לא זמינה.",
   "composer.error.saveEditTryAgain": "לא ניתן לשמור את העריכה הזו במחשב הזה. יש לנסות שוב.",
