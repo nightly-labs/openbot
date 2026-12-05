@@ -22,6 +22,9 @@ const MARK_CLEAR_DEADLINE_MS = 20_000;
 const MARK_POLL_MS = 250;
 const REPAIR_GAP_MS = 61_000;
 const LOCAL_CACHE_TTL_MS = 30_000;
+const CUT_HOSTS = Array.from({ length: 8 }, (_, index) => `h-cut-${index}`);
+const CUT_USER = "cutter";
+const CUT_OPTIONS = { object: "slow" as const, syncLimitMs: "500", backgroundCutMs: 1_000 };
 
 interface D1Call {
   session: string;
@@ -271,6 +274,12 @@ const report: {
       afterFlush: Record<string, number>;
       broken: Record<string, number>;
     };
+  };
+  laneCut?: {
+    queued: string[];
+    counts: Record<string, number>;
+    unequalBeforeRetry: string[];
+    unequalAfterRetry: string[];
   };
   localCache?: {
     off: Record<string, number>;
@@ -1315,6 +1324,56 @@ try {
       afterRevoke: readSummary(sessionAfterRevoke),
     },
   };
+
+  await call("off", {
+    op: "inject",
+    sql: "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
+    binds: [CUT_USER, `email:${CUT_USER}@example.test`, `${CUT_USER}@example.test`, CUT_USER],
+  });
+  for (const hostId of CUT_HOSTS) {
+    await seedHost(hostId);
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, ?, 'member', 'active', 1, 1)",
+      binds: [`${hostId}:${CUT_USER}`, hostId, CUT_USER],
+    });
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, ?, ?, ?, 1, ?, ?)",
+      binds: [`s-${hostId}`, hostId, CUT_USER, `${hostId}:${CUT_USER}`, FAR_FUTURE, tokenHash(signInToken(CUT_USER))],
+    });
+  }
+  const cutBase = (await call("shadow", { op: "counters" })).counts ?? {};
+  const cutEnded = await call("shadow", { op: "end-user-sessions", userId: CUT_USER }, CUT_OPTIONS);
+  const cutQueued = await call("shadow", { op: "counters" });
+  const unequalCopies = async () => {
+    const unequal: string[] = [];
+    for (const hostId of CUT_HOSTS) if ((await truth(hostId, "slow")).equal !== true) unequal.push(hostId);
+    return unequal;
+  };
+  const unequalBeforeRetry = await unequalCopies();
+  clock.now += RETRY_WAIT_MS;
+  const cutRetried = await call("shadow", { op: "retry" }, { object: "slow" });
+  const unequalAfterRetry = await unequalCopies();
+  const queuedCutHosts = (cutQueued.pending ?? []).map((row) => row.host_id).filter((id) => CUT_HOSTS.includes(id));
+  const cutCounts = Object.fromEntries(
+    Object.entries(cutQueued.counts ?? {})
+      .map(([kind, count]): [string, number] => [kind, count - (cutBase[kind] ?? 0)])
+      .filter(([, count]) => count !== 0),
+  );
+  check(
+    "lane cut: a sync round that runs past its limit sends each of its hosts to the outbox before the platform cuts the background work",
+    cutEnded.ok &&
+      [...queuedCutHosts].sort().join(",") === CUT_HOSTS.join(",") &&
+      cutCounts["sync.timeout"] === CUT_HOSTS.length,
+    { ended: { ok: cutEnded.ok, code: cutEnded.code }, queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry },
+  );
+  check(
+    "lane cut: the outbox retry copies each host of the cut round, so the sweep has nothing to repair",
+    unequalAfterRetry.length === 0 && (cutRetried.pending ?? []).every((row) => !CUT_HOSTS.includes(row.host_id)),
+    { unequalAfterRetry, pending: cutRetried.pending },
+  );
+  report.laneCut = { queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry, unequalAfterRetry };
 } finally {
   await worker.stop();
 }
