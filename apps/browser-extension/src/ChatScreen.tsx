@@ -1,4 +1,4 @@
-import type { ClientAgentSummary } from "@openbot/contracts/ipc";
+import type { ClientAgentSummary, ConversationMessage } from "@openbot/contracts/ipc";
 import { ArrowLeft, Check, ChevronDown, Plus, Settings } from "@openbot/ui";
 import { QuestionPromptBubble } from "@openbot/ui/components/QuestionPromptBubble";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
@@ -24,6 +24,17 @@ interface ChatScreenProps {
   onOpen: (agentId: string, taskId: string | null) => void;
 }
 
+function firstMessagePerRoutineRun(messages: readonly ConversationMessage[]): ReadonlySet<string> {
+  const runs = new Set<string>();
+  const starts = new Set<string>();
+  for (const message of messages) {
+    if (!message.routine || runs.has(message.routine.runId)) continue;
+    runs.add(message.routine.runId);
+    starts.add(message.id);
+  }
+  return starts;
+}
+
 export function ChatScreen(props: ChatScreenProps) {
   const chat = () => props.workspace.state.chat;
   const agent = createMemo(() => props.workspace.state.agents.find((entry) => entry.id === chat()?.agentId));
@@ -43,6 +54,7 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
   const state = () => props.workspace.state;
   const color = () => state().colors[props.agent.id];
   const messages = createMemo(() => props.chat.messages.filter(isChatMessage));
+  const routineRunStarts = createMemo(() => firstMessagePerRoutineRun(messages()));
   const prompts = createMemo(() =>
     state().prompts.filter((prompt) => prompt.agentId === props.agent.id && prompt.threadId === props.chat.threadId),
   );
@@ -235,7 +247,17 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
                     </div>
                   )}
                 </Show>
-                <Show when={message().text.trim()}>
+                <Show when={message().routine}>
+                  {(routine) => (
+                    <Show when={routineRunStarts().has(message().id)}>
+                      <div class="ch-routine-run">
+                        <span>{t("chat.marker.run.invoked")}</span>
+                        <strong>{routine().name}</strong>
+                      </div>
+                    </Show>
+                  )}
+                </Show>
+                <Show when={!message().routine && message().text.trim()}>
                   <Show
                     when={message().author !== "user"}
                     fallback={<div class="ch-bubble ch-user">{message().text}</div>}
