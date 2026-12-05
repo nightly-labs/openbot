@@ -652,6 +652,29 @@ try {
     turnAnswer(checker.id, userPlaceholder.turnId ?? "") === "No response requested.",
     userPlaceholder,
   );
+  const placeholderRequest = await requestTurnOf(
+    `Check the queue build. TEAMMATE-REQUEST-NOREPLY ${finalAnswer("No response requested.")}`,
+  );
+  const placeholderRequestId = /Message ID: (\S+)/.exec(placeholderRequest.turn.text ?? "")?.[1];
+  const placeholderRequestResults = await waitFor("the result for the placeholder request", () => {
+    const results = agents
+      .listQueue(relay.id)
+      .deliveries.filter(
+        (delivery) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId === checker.id &&
+          delivery.replyToMessageId === placeholderRequestId,
+      );
+    return results.length > 0 && results;
+  });
+  pass(
+    'A teammate request with no reply keeps an answer "No response requested." because it is the only result',
+    placeholderRequest.event.type === "turn-completed" &&
+      latestTurnAnswer(placeholderRequest.answers, placeholderRequest.turn.turnId)?.text === "No response requested." &&
+      placeholderRequestResults.length === 1 &&
+      placeholderRequestResults[0]?.text.includes("No response requested.") === true,
+    { placeholderRequest, placeholderRequestResults },
+  );
   const unanswered = await requestTurnOf("Check the site build. TEAMMATE-REQUEST-NOREPLY");
   const unansweredMessageId = /Message ID: (\S+)/.exec(unanswered.turn.text ?? "")?.[1];
   const sentResults = await waitFor("the result for the unanswered request", () => {
