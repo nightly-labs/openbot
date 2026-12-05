@@ -41,7 +41,7 @@ export interface CodexApiModel {
   readonly reasoning: boolean;
 }
 
-export function codexApiModelIds(response: unknown): CodexApiModel[] {
+function codexApiModelIds(response: unknown): CodexApiModel[] {
   const ids = getArray(response, "data")
     .map((item) => getString(item, "id")?.trim() ?? "")
     .filter(
