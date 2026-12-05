@@ -1174,7 +1174,7 @@ export class HostedServerService {
         ]),
       );
       if (redeemed?.meta.changes !== 1) return yield* invalidClaim();
-      dependencies.sessionTruth?.changed([row.owner_user_id]);
+      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id]);
       if (row.auth_session_id) yield* dependencies.flushSessionRevocations();
       if (poolStart) yield* this.#recordReady(poolStart, now);
       const user = yield* hostedCall(() =>
@@ -3054,7 +3054,7 @@ export class HostedServerService {
           .bind(now, row.auth_session_id),
       ]),
     );
-    dependencies.sessionTruth?.changed([row.owner_user_id]);
+    if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id]);
     yield* dependencies.flushSessionRevocations();
   });
 

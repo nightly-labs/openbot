@@ -1006,6 +1006,8 @@ async function phaseShadow(worker: Worker, users: Users) {
     query: "UPDATE truth_sessions SET created_at = ?, expires_at = ? WHERE kind = 'auth' AND id = ?",
     values: [now - 40 * DAY_MS, now - 2 * HOUR_MS, expiredId],
   });
+  const expiredDirectory = `SELECT token_hash FROM session_token_directory WHERE token_hash = '${await tokenHashOf(b.value.token)}'`;
+  const directoryBeforePrune = await d1(worker, expiredDirectory);
   const retentionTime = Math.floor(now / HOUR_MS) * HOUR_MS + 35 * 60_000;
   const prune = await measure(worker, "hourly retention prune", [b.value.userId], () =>
     scheduled(worker, FIVE_MINUTE_CRON, retentionTime),
@@ -1013,8 +1015,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   const prunedD1 = await d1(worker, `SELECT id FROM auth_sessions WHERE id = '${expiredId}'`);
   const afterPrune = await objectState(worker, b.value.userId);
   check(
-    "expiry prune: the D1 prune removes the expired session from the object",
+    "expiry prune: the D1 prune removes the expired session and its directory row, and the object row",
     prunedD1.length === 0 &&
+      directoryBeforePrune.length === 1 &&
+      (await d1(worker, expiredDirectory)).length === 0 &&
       truthRow(afterMobileRevoke, "auth", expiredId) !== undefined &&
       truthRow(afterPrune, "auth", expiredId) === undefined,
     { action: { ...prune.action }, rows: rowsJson(afterPrune) },

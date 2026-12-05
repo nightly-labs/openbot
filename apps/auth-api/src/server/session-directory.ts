@@ -31,6 +31,8 @@ LIMIT 1`,
 
 const OWNERS_KEPT = 10_000;
 const owners = new Map<string, SessionTokenOwner>();
+const UNKNOWN_TOKEN_MEMORY_MS = 10 * 60_000;
+const unknownTokens = new Map<string, number>();
 
 const DIRECTORY_FILL_BATCH = 500;
 
@@ -92,6 +94,19 @@ function rememberOwner(key: string, owner: SessionTokenOwner): void {
   owners.set(key, owner);
 }
 
+function rememberUnknown(key: string, now: number): void {
+  if (unknownTokens.size >= OWNERS_KEPT) unknownTokens.clear();
+  unknownTokens.set(key, now);
+}
+
+function knownUnknown(key: string, now: number): boolean {
+  const seenAt = unknownTokens.get(key);
+  if (seenAt === undefined) return false;
+  if (now - seenAt < UNKNOWN_TOKEN_MEMORY_MS) return true;
+  unknownTokens.delete(key);
+  return false;
+}
+
 function ownerRow(database: D1Database, kind: SessionTokenKind, tokenHash: string) {
   return Effect.tryPromise({
     try: () =>
@@ -111,9 +126,14 @@ export const sessionTokenOwner = Effect.fn("SessionDirectory.owner")(function* (
   const key = `${kind}:${tokenHash}`;
   const known = owners.get(key);
   if (known) return known;
+  const now = Date.now();
+  if (knownUnknown(key, now)) return null;
   const row =
     (yield* ownerRow(replicaD1(database), kind, tokenHash)) ?? (yield* ownerRow(primaryD1(database), kind, tokenHash));
-  if (!row) return null;
+  if (!row) {
+    rememberUnknown(key, now);
+    return null;
+  }
   const owner: SessionTokenOwner = { userId: row.user_id, sessionId: row.session_id, createdAt: row.created_at };
   rememberOwner(key, owner);
   return owner;

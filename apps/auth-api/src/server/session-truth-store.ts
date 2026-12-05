@@ -189,8 +189,7 @@ const AUTH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key,
 const WATCH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
   device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'watch' AND token_hash = ? LIMIT 1`;
 const PRUNE_ROWS = `DELETE FROM truth_sessions
-WHERE (revoked_at IS NOT NULL AND revoked_at <= ?1) OR expires_at <= ?1
-  OR (kind = 'auth' AND COALESCE(used_at, created_at) <= ?2)`;
+WHERE (revoked_at IS NOT NULL AND revoked_at <= ?1) OR expires_at <= ?1`;
 const ROWS_LEFT = "SELECT 1 FROM truth_sessions LIMIT 1";
 const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
@@ -448,7 +447,7 @@ export class SessionTruthStore {
   prune(now: number): boolean {
     if (!this.#sessionsExist()) return false;
     const ended = now - SESSION_TRUTH_PRUNE_AFTER_MS;
-    this.#storage.sql.exec(PRUNE_ROWS, ended, ended - SESSION_IDLE_TIMEOUT_MS - SESSION_TRUTH_IDLE_SLACK_MS);
+    this.#storage.sql.exec(PRUNE_ROWS, ended);
     return this.#storage.sql.exec(ROWS_LEFT).toArray().length > 0;
   }
 

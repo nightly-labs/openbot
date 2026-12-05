@@ -310,8 +310,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   async #armPrune(): Promise<void> {
     if (this.#pruneArmed) return;
     this.#pruneArmed = true;
-    if ((await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+      }
+    } catch {
+      this.#pruneArmed = false;
     }
   }
 

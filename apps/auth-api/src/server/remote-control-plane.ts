@@ -3054,7 +3054,8 @@ export class RemoteControlPlane {
           "Another request applied this ownership change. Try again.",
         );
       }
-      dependencies.sessionTruth?.changed([host.owner_user_id, transfer.from_user_id]);
+      if (dependencies.sessionTruth)
+        yield* dependencies.sessionTruth.changedNow([host.owner_user_id, transfer.from_user_id]);
       const owner = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?")
@@ -3349,7 +3350,7 @@ export class RemoteControlPlane {
       if (!revoked) {
         return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
       }
-      dependencies.sessionTruth?.changed([userId]);
+      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([userId]);
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

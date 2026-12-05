@@ -62,12 +62,15 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 Each statement batch that creates a session also runs `INSERT OR IGNORE ... SELECT` from the new
 session row, in the same batch: email sign-in, team ticket, phone link, server claim, owner
 transfer, hosted server, company sign-in and watch pairing. A row never changes. The retention
-prune deletes the directory rows of the session rows that it deletes.
+prune deletes the directory rows of the session rows that it deletes, and of the watch sessions that
+the delete of their parent removes, in the same batch as the session delete.
 
 The owner lookup reads the directory and, when no row is there, the unique `token_hash` index of
 `auth_sessions` or `watch_sessions`. It reads the replica first and the primary when the replica
 has no row. One isolate keeps at most 10,000 owners in memory. An owner never changes, so the copy
-cannot be wrong.
+cannot be wrong. A token that the primary also does not have gets no row later (a client gets its
+token only after the insert), so one isolate keeps at most 10,000 of those tokens for 10 minutes and
+does not read D1 for them again.
 
 A phone session is an `auth_sessions` row with a `mobile_auth_sessions` row, so the object keeps it
 as an `auth` row with its device fields.
@@ -126,8 +129,9 @@ When a direct sync or an outbox try fails, the Worker also calls `sessionTruthSt
 ## Prune and user delete
 
 The first sync of an object sets an alarm when the object has none. The alarm runs each 24 h. It
-deletes the rows that ended more than 2 days before: revoked, expired, or (for `auth` rows) not used
-for the idle limit plus the 2-day slack. When rows remain, it sets the next alarm. This is the object
+deletes the rows that ended more than 2 days before: revoked or expired. It keeps the idle rows,
+because D1 keeps them and each sync would write them again. A watch row also needs its parent row.
+When rows remain, it sets the next alarm. This is the object
 side of the triggers of migrations 0018, 0077 and 0083.
 
 D1 also deletes expired and revoked sessions in the hourly retention prune. When the copy is on, the
@@ -195,13 +199,14 @@ change list (`auth_session_changes`) and the triggers stay until B2b.
    The clients sign out only on 401.
 
 A valid answer writes no D1 row. When the object writes a new day of last use, the Worker also
-copies it to `auth_sessions.last_used_at` when the D1 value is more than 30 days old, so that the
-D1 idle prune and a rollback see a used session as used.
+copies it to `auth_sessions.last_used_at` when the D1 value is more than 6 h old (the D1 rule), so
+the session lists, the D1 idle check and a rollback see the last use to the day. This is at most 1 D1
+write for each session each day.
 
-A revoke on this Worker reaches the object before the response. A revoke in another code path (the
-remote control plane, a hosted server, a company sign-in) syncs in `waitUntil`, and the outbox, the
-stale mark and the change-list cron repair a failed sync. So a revoke takes effect in at most 60 s,
-and the existing auth-event path tells the clients.
+A revoke reaches the object before the response: the auth repository, sign-out, an owner transfer,
+a hosted server claim or delete, and a company sign-in all wait for the sync. When the sync fails,
+the Worker marks the user stale, and the outbox and the change-list cron repair it. So a revoke
+takes effect in at most 60 s, and the existing auth-event path tells the clients.
 
 ### Backfill and check before the switch
 
@@ -220,7 +225,7 @@ directory does not refuse a session.
 ### Rollback
 
 Set `SESSION_TRUTH_SOURCE` to `d1` and deploy. D1 has each session write, so no copy back is
-necessary. The last use in D1 is at most 30 days older than the last use in the object, and the D1
+necessary. The last use in D1 is at most 1 day older than the last use in the object, and the D1
 idle limit is 180 days. The E2E checks that the open sessions answer 200 and the ended sessions stay
 ended after a rollback.
 
@@ -234,8 +239,6 @@ prune and the support queries read D1 as before. D1 has each write in this step.
 - A user with more than 500 open web sessions: the snapshot has the newest 500, so an older session
   is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
 - The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
-- A watch row that D1 deletes with its parent session leaves its directory row. The row points to a
-  session that is gone, so the check answers 401.
 
 ## Compare
 
@@ -263,7 +266,7 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `outbox.delivered`, `outbox.retried`, `outbox.dropped`, `outbox.failed` | outbox runs |
 | `users.failed`, `sweep.failed` | cron runs that failed |
 | `read.valid` | the object answered the read |
-| `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason |
+| `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason. A session that is not in the object counts as `missing` (before B2a, `invalid`). |
 | `read.failed.<reason>` | the object call failed; D1 answered |
 | `read.slow` | the object did not answer in the read wait |
 | `read.verified` | object answers checked against the D1 primary |

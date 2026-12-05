@@ -2,7 +2,7 @@ import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { primaryD1 } from "./observed-d1";
 import { fillSessionDirectory, type SessionTokenKind } from "./session-directory";
-import { laterUtcDay } from "./session-policy";
+import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS } from "./session-policy";
 import {
   SESSION_TRUTH_SETTLE_MS,
   type SessionTruthAuthRow,
@@ -121,7 +121,6 @@ const DEFAULT_READ_WAIT_MS = 150;
 const DEFAULT_COMPARE_SAMPLE = 100;
 const DEFAULT_SWEEP_USERS = 100;
 const SESSION_TRUTH_REPAIR_SKEW_MS = 5_000;
-const SESSION_TRUTH_LAST_USE_COPY_MS = 30 * 24 * 60 * 60_000;
 const DIRECTORY_KINDS: readonly SessionTokenKind[] = ["auth", "watch"];
 
 const SNAPSHOT_USER_SQL = "SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE id = ?";
@@ -657,7 +656,7 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
     truthCall(() =>
       primaryD1(database)
         .prepare(LAST_USE_COPY_SQL)
-        .bind(now, sessionId, userId, now - SESSION_TRUTH_LAST_USE_COPY_MS)
+        .bind(now, sessionId, userId, now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS)
         .run(),
     ).pipe(Effect.asVoid, Effect.ignore);
   return {

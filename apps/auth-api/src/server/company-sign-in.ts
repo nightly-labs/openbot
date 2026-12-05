@@ -560,7 +560,7 @@ export class CompanySignInService {
         .bind(session.id)
         .first<UserRow>(),
     );
-    this.#sessionTruth?.changed([row?.id]);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([row?.id]);
     if (!row) return yield* failed;
     return { sessionToken: session.token, user: mapUser(row) };
   });
@@ -671,7 +671,7 @@ export class CompanySignInService {
           .bind(now, userId),
       ]),
     );
-    this.#sessionTruth?.changed([userId]);
+    if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId]);
     const membership = yield* storeCall(() =>
       this.#database
         .prepare(
