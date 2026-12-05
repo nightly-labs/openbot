@@ -186,6 +186,7 @@ function forget(tabId: number): void {
   dialogs.delete(tabId);
   frameSessions.delete(tabId);
   frameRefs.delete(tabId);
+  pageWatchers.delete(tabId);
   for (const key of worlds.keys()) if (key.split(":")[0] === String(tabId)) worlds.delete(key);
 }
 
@@ -447,7 +448,12 @@ async function watchPage(
     touch();
   };
   pageWatchers.set(tabId, (pageWatchers.get(tabId) ?? 0) + 1);
-  await send(tabId, "Network.enable", NETWORK_NO_BODIES).catch(quiet);
+  try {
+    await send(tabId, "Network.enable", NETWORK_NO_BODIES).catch(quiet);
+  } catch (error) {
+    releasePageWatcher(tabId);
+    throw error;
+  }
   chrome.debugger.onEvent.addListener(onEvent);
   chrome.tabs.onUpdated.addListener(onUpdated);
   return {
@@ -455,15 +461,19 @@ async function watchPage(
     stop: () => {
       chrome.debugger.onEvent.removeListener(onEvent);
       chrome.tabs.onUpdated.removeListener(onUpdated);
-      const left = (pageWatchers.get(tabId) ?? 1) - 1;
-      if (left > 0) {
-        pageWatchers.set(tabId, left);
-        return;
-      }
-      pageWatchers.delete(tabId);
-      void chrome.debugger.sendCommand({ tabId }, "Network.disable").catch(() => undefined);
+      releasePageWatcher(tabId);
     },
   };
+}
+
+function releasePageWatcher(tabId: number): void {
+  const left = (pageWatchers.get(tabId) ?? 1) - 1;
+  if (left > 0) {
+    pageWatchers.set(tabId, left);
+    return;
+  }
+  pageWatchers.delete(tabId);
+  void chrome.debugger.sendCommand({ tabId }, "Network.disable").catch(() => undefined);
 }
 
 async function settle(tabId: number, activity: PageActivity): Promise<chrome.tabs.Tab> {
