@@ -6,6 +6,8 @@ import { CUSTOM_AGENT_DEFAULT_MODEL, isAgentModel } from "@openbot/contracts/ipc
 import { Effect } from "effect";
 import { checkAcpAgent } from "../src/backend/acp-agent-check";
 import { mcpToolCallFallback } from "../src/backend/agent/mcp-tools";
+import { ModelCatalog } from "../src/backend/agent/model-catalog";
+import { listModelsPayload } from "../src/backend/agent/model-tools";
 import { isMissingProviderSessionError } from "../src/backend/agent/thread-items";
 import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -41,6 +43,7 @@ interface Report {
   switch?: { missingSession: boolean };
   delete?: { refused: string };
   hiddenMcpTools?: { agy: boolean; other: boolean };
+  listModelsTool?: { shownAgents: string[]; shown: number; omittedModels: number; searched: number };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-custom-agent-e2e-"));
@@ -317,6 +320,47 @@ try {
   assert.equal(agy, true, "A custom agent that runs agy runs hidden MCP tools through openbot.tool_call.");
   assert.equal(other, false, "Another custom agent keeps its MCP tool guidance.");
   report.hiddenMcpTools = { agy, other };
+
+  await runCauseEffect(
+    store.save({
+      id: "delta",
+      name: "Delta",
+      command: executable,
+      args: [],
+      env: [
+        { name: "FAKE_LOG", value: join(root, "delta.jsonl") },
+        { name: "FAKE_TITLE", value: "Delta" },
+        { name: "FAKE_MODELS", value: "1" },
+        { name: "FAKE_EXTRA_MODELS", value: "9" },
+      ],
+      usagePrompt: null,
+    }),
+  );
+  const catalogClient = open();
+  const catalog = new ModelCatalog({
+    client: () => catalogClient,
+    isSignedOut: () => false,
+    requestTimeoutMs: 20_000,
+    recordProviderError: () => undefined,
+    startSettingsChanged: () => Effect.void,
+  });
+  const { models: catalogModels } = await runCauseEffect(catalog.read(catalogClient, driver.catalog, 20_000));
+  const toolList = (query?: string) =>
+    listModelsPayload(catalogModels, "acp", () => undefined, [], query ? { query } : {}).providers.find(
+      (row) => row.provider === "acp",
+    );
+  const shortListed = toolList();
+  const shownAgents = [...new Set(shortListed?.models.map((model) => model.id.split("/")[0] ?? ""))].sort();
+  assert.deepEqual(shownAgents, ["alpha", "delta", "gamma"], "list_models shows a model of each custom agent.");
+  assert.ok((shortListed?.omittedModels ?? 0) > 0, "list_models still counts the models that it leaves out.");
+  const searched = toolList("delta");
+  assert.equal(searched?.models.length, 12, "A query lists every model of one custom agent.");
+  report.listModelsTool = {
+    shownAgents,
+    shown: shortListed?.models.length ?? 0,
+    omittedModels: shortListed?.omittedModels ?? 0,
+    searched: searched?.models.length ?? 0,
+  };
 
   report.passed = true;
 } finally {
