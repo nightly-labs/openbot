@@ -9,6 +9,7 @@ import heUrl from "./whats-new/he.json?url&no-inline";
 import itUrl from "./whats-new/it.json?url&no-inline";
 import jaUrl from "./whats-new/ja.json?url&no-inline";
 import koUrl from "./whats-new/ko.json?url&no-inline";
+import msUrl from "./whats-new/ms.json?url&no-inline";
 import nlUrl from "./whats-new/nl.json?url&no-inline";
 import plUrl from "./whats-new/pl.json?url&no-inline";
 import ptUrl from "./whats-new/pt.json?url&no-inline";
@@ -29,6 +30,7 @@ const TRANSLATED_NOTES_URLS: Record<Exclude<TranslatedLocale, "en">, string> = {
   it: itUrl,
   ja: jaUrl,
   ko: koUrl,
+  ms: msUrl,
   nl: nlUrl,
   pl: plUrl,
   pt: ptUrl,

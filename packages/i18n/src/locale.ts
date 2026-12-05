@@ -11,6 +11,7 @@ export const TRANSLATED_LOCALES = [
   "it",
   "ja",
   "ko",
+  "ms",
   "nl",
   "pl",
   "pt",

@@ -1,0 +1,53 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/memory";
+
+export const messages = {
+  "memory.title": "Memori",
+  "memory.single": "Memori",
+  "memory.backToSettings": "Kembali ke tetapan",
+  "memory.backToList": "Kembali ke memori",
+  "memory.closePane": "Tutup butiran",
+  "memory.add": "Tambah memori",
+  "memory.new": "Memori baharu",
+  "memory.newPlaceholder": "Tambah fakta kekal atau keutamaan",
+  "memory.save": "Simpan memori",
+  "memory.group.always": "Sentiasa digunakan",
+  "memory.group.relevant": "Digunakan apabila berkaitan",
+  "memory.everyChat": "Guna dalam setiap sembang",
+  "memory.inclusion.automatic": "Biarkan ejen tentukan",
+  "memory.limitAgent":
+    "Ejen ini telah mencapai had {limit} memori. Sunting, gabungkan, atau padam memori sebelum menambah yang lain.",
+  "memory.limitChannel":
+    "Saluran ini telah mencapai had {limit} memori. Sunting, gabungkan, atau padam memori sebelum menambah yang lain.",
+  "memory.loading": "Memuatkan memori…",
+  "memory.search": "Cari memori",
+  "memory.noMatches": "Tiada memori yang sepadan dengan carian ini.",
+  "memory.emptyLead": "Beritahu sekali sahaja.",
+  "memory.emptyTitle": "Ia akan {remember}.",
+  "memory.emptyRemember": "ingat",
+  "memory.emptyLearnsAgent": "{name} menyimpan apa yang dipelajarinya dalam sembang anda.",
+  "memory.emptyLearnsChannel": "Ejen dalam {name} menyimpan apa yang dipelajari di sini.",
+  "memory.emptyAddOwn": "Anda juga boleh menambah memori sendiri.",
+  "memory.sample.updates": "Pengguna lebih suka kemas kini kemajuan ringkas dengan hasil dahulu.",
+  "memory.sample.scripts": "Gunakan Bun untuk skrip pakej.",
+  "memory.sample.brief": "Hantar taklimat pagi pada 7:00 pada hari bekerja.",
+  "memory.sample.confirm": "Tanya sebelum memadam fail di luar ruang kerja.",
+  "memory.edit": "Sunting memori",
+  "memory.editAction": "Sunting",
+  "memory.deleteAction": "Padam",
+  "memory.learned": "Dipelajari secara automatik",
+  "memory.manual": "Ditambah secara manual",
+  "memory.unknownDate": "Tarikh tidak diketahui",
+  "memory.clearAll": "Kosongkan semua memori",
+  "memory.clearTitle": "Kosongkan semua memori?",
+  "memory.clearDescription":
+    "OpenBot akan membuang kesemua {total} memori yang disimpan untuk {name} secara kekal. Mesej asal akan kekal dalam sejarah perbualan.",
+
+  "memory.loadFailed": "Tidak dapat memuatkan memori.",
+  "memory.saveFailed": "Tidak dapat menyimpan memori.",
+  "memory.updateFailed": "Tidak dapat mengemas kini memori.",
+  "memory.deleteFailed": "Tidak dapat memadam memori.",
+  "memory.deleteUndo.title": "Memori dipadam",
+  "memory.deleteUndo.action": "Buat asal",
+  "memory.clearFailed": "Tidak dapat mengosongkan memori.",
+} as const satisfies PartialTranslation<typeof source>;

@@ -38,6 +38,10 @@ export function mobileCatalog(locale: TranslatedLocale): PartialTranslation<AppM
       const catalog: typeof import("./messages/ko/mobile") = require("./messages/ko/mobile");
       return catalog.koMobile;
     }
+    case "ms": {
+      const catalog: typeof import("./messages/ms/mobile") = require("./messages/ms/mobile");
+      return catalog.msMobile;
+    }
     case "nl": {
       const catalog: typeof import("./messages/nl/mobile") = require("./messages/nl/mobile");
       return catalog.nlMobile;

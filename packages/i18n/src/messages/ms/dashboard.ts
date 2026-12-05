@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Papan Pemuka",
+  "dashboard.page.openWindow": "Buka dalam tetingkap baharu",
+  "dashboard.page.empty": "Minta ejen untuk menambah carta, nombor atau nota ke Papan Pemuka.",
+  "dashboard.card.options": "Pilihan untuk {title}",
+  "dashboard.card.move": "Alihkan {title}",
+  "dashboard.card.resize": "Ubah saiz {title}",
+  "dashboard.card.askUpdate": "Minta {agent} mengemas kini",
+  "dashboard.card.remove": "Buang",
+  "dashboard.card.chartUnavailable": "Carta tidak dapat dipaparkan.",
+  "dashboard.card.autoUpdate": "Dikemas kini secara automatik",
+  "dashboard.card.autoUpdateFailed": "Kemas kini automatik terakhir gagal",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "Kecil",
+  "dashboard.size.wide": "Lebar",
+  "dashboard.size.tall": "Tinggi",
+  "dashboard.size.large": "Besar",
+  "dashboard.size.largeTall": "Besar, tinggi",
+  "dashboard.size.full": "Lebar penuh",
+  "dashboard.size.largeExtraTall": "Besar, sangat tinggi",
+  "dashboard.size.fullTall": "Lebar penuh, tinggi",
+  "dashboard.size.fullExtraTall": "Lebar penuh, sangat tinggi",
+  "dashboard.error.change": "Perubahan Papan Pemuka tidak disimpan.",
+  "dashboard.error.askUpdate": "Permintaan kemas kini tidak dihantar.",
+  "dashboard.error.tryAgain": "Cuba lagi.",
+  "dashboard.askUpdate.prompt": "Kemas kini kad Papan Pemuka “{title}” (ID {id}) dengan data semasa.",
+} as const satisfies PartialTranslation<typeof source>;

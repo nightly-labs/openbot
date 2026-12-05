@@ -36,6 +36,7 @@ const BUILT_IN_RULES: Readonly<Record<string, PluralRule>> = {
   },
   ja: () => "other",
   ko: () => "other",
+  ms: () => "other",
   th: () => "other",
   nl: (count) => (Math.abs(count) === 1 ? "one" : "other"),
   pl: (count) => {
