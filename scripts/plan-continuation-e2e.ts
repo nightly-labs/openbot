@@ -1214,6 +1214,7 @@ try {
 
   await check("a task report is checked against the user's request from many messages before", async () => {
     const lead = await createAgent("Stager");
+    const release = join(root, "stage-task-turn");
     const mark = loggedTurns().length;
     const checks = loggedChecks().length;
     const since = current.events.length;
@@ -1231,7 +1232,7 @@ try {
           calls: [
             {
               tool: "start_task",
-              arguments: { title: "Stage 1", brief: plan({ steps: [], answer: taskAnswer, delayMs: 3_000 }) },
+              arguments: { title: "Stage 1", brief: plan({ steps: [], answer: taskAnswer, holdUntil: release }) },
             },
           ],
         },
@@ -1245,6 +1246,7 @@ try {
       );
       assert.equal(await settled(status), "completed");
     }
+    await writeFile(release, "");
     await waitFor(
       "the continued answer",
       () => chatMessages(lead.id).some((message) => message.text === "Stage 2 is done."),

@@ -134,6 +134,7 @@ export class AgentTasks implements TaskLanes {
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
   readonly #instructionTurns = new Map<string, string>();
+  readonly #reportInstructionTurns = new Map<string, string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -161,21 +162,16 @@ export class AgentTasks implements TaskLanes {
     return this.#instructionTurns.get(taskId) ?? null;
   }
 
+  reportInstructionTurn(reportMessageId: string): string | null {
+    return this.#reportInstructionTurns.get(reportMessageId) ?? null;
+  }
+
   unfinishedStartedTaskIds(agentId: string): string[] {
     return this.#store
       .openTaskIds(agentId)
       .flatMap((taskId) => this.#store.task(taskId) ?? [])
       .filter((task) => isStartedTask(task) && !this.#finished(task))
       .map((task) => task.taskId);
-  }
-
-  #rememberInstructionTurn(taskId: string, turnId: string): void {
-    this.#instructionTurns.delete(taskId);
-    this.#instructionTurns.set(taskId, turnId);
-    for (const oldest of this.#instructionTurns.keys()) {
-      if (this.#instructionTurns.size <= INSTRUCTION_TURNS_KEPT) break;
-      this.#instructionTurns.delete(oldest);
-    }
   }
 
   limit(agentId: string): number {
@@ -621,7 +617,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
-    this.#rememberInstructionTurn(task.taskId, params.turnId);
+    keepNewest(this.#instructionTurns, task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
@@ -699,7 +695,7 @@ export class AgentTasks implements TaskLanes {
       if (archived.length > 0) this.changed(caller.agentId);
       return openBotToolFailure(sourceText("error.backend.taskStartFailed"));
     }
-    this.#rememberInstructionTurn(task.taskId, params.turnId);
+    keepNewest(this.#instructionTurns, task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return this.#startedResult(task);
@@ -925,7 +921,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     const text = taskReportText(task, event.status, this.#hooks.turnAnswer(task.agentId, task.threadId, event.turnId));
-    const queued = yield* this.#mailbox
+    const reportId = yield* this.#mailbox
       .enqueue({
         sender: { kind: "agent", agentId: task.agentId },
         requesterIds: this.#mailbox.taskRequesterIds(task.taskId),
@@ -938,15 +934,19 @@ export class AgentTasks implements TaskLanes {
         idempotencyKey: `task-report:${event.turnId}`,
       })
       .pipe(
-        Effect.as(true),
+        Effect.map((receipt) => receipt.messageId),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Could not queue a task report.", { agentId: task.agentId, error: failure.cause });
-            return false;
+            return null;
           }),
         ),
       );
-    if (queued) this.#hooks.queued(task.agentId);
+    if (reportId === null) return;
+    const instructionTurn = this.#instructionTurns.get(task.taskId);
+    if (instructionTurn && this.#userStops.get(task.taskId) !== event.turnId)
+      keepNewest(this.#reportInstructionTurns, reportId, instructionTurn);
+    this.#hooks.queued(task.agentId);
   });
 
   readonly #showTaskPages = Effect.fn("AgentTasks.showTaskPages")(function* (
@@ -1134,6 +1134,15 @@ function messagedTaskResult(task: AgentThreadRecord, running: boolean): OpenBotT
 
 function isStartedTask(task: AgentThreadRecord): boolean {
   return task.origin === "agent" && task.routineId === null && task.branch === null;
+}
+
+function keepNewest(map: Map<string, string>, key: string, value: string): void {
+  map.delete(key);
+  map.set(key, value);
+  for (const oldest of map.keys()) {
+    if (map.size <= INSTRUCTION_TURNS_KEPT) break;
+    map.delete(oldest);
+  }
 }
 
 function taskReportText(task: AgentThreadRecord, status: string, answer: string | null): string {
