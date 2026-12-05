@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import type { resolveAgentCommand } from "./acp-agent-command";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import {
   CLINE_ACP_FLAVOR,
@@ -482,6 +483,7 @@ export interface ProviderClientContext {
   readonly serverEnvironment?: Readonly<Record<string, string>>;
   readonly accountEnvironment?: Readonly<Record<string, string>>;
   readonly customAgents?: CustomAgentSource;
+  readonly resolveCustomAgentCommand?: typeof resolveAgentCommand;
   readonly promptCacheTtl?: () => PromptCacheTtl;
   readonly claudeUserSetup?: () => boolean;
   readonly launchProcess?: ProcessLaunch;
@@ -1524,7 +1526,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         () => savedCustomAgents(context),
         (config, executable, folder, history, launchPath) =>
           customAgentChild(config, executable, folder, timeout, context, confinement, false, history, launchPath),
-        undefined,
+        context.resolveCustomAgentCommand,
         context.history?.("acp"),
         confinement !== undefined,
       ),
@@ -1533,7 +1535,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         () => savedCustomAgents(context),
         (config, executable, folder, history, launchPath) =>
           customAgentChild(config, executable, folder, timeout, context, undefined, true, history, launchPath),
-        undefined,
+        context.resolveCustomAgentCommand,
         context.history?.("acp"),
       ),
     authState: () => ({ kind: "acp", email: null }),

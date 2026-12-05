@@ -327,6 +327,7 @@
     "test:hermes-session-processes": "bun scripts/hermes-session-processes-e2e.ts",
     "test:custom-agents": "bun scripts/custom-acp-agent-e2e.ts && bun scripts/custom-opencode-instructions-e2e.ts",
     "test:custom-agents:login-path": "bun scripts/custom-acp-agent-login-path-e2e.ts",
+    "test:custom-agents:managed-path": "bun scripts/custom-agent-managed-runtime-path-e2e.ts",
     "test:claude:login-path": "bun scripts/claude-session-login-path-e2e.ts",
     "test:claude:windows-cmd": "bun scripts/claude-windows-cmd-e2e.ts",
     "test:home-skills": "bun scripts/home-agent-skills-e2e.ts",
