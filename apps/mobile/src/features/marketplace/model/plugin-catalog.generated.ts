@@ -2020,6 +2020,48 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "adlicio",
+    name: "Adlicio",
+    tagline: "Customer comments and reviews",
+    description:
+      "Adlicio lets agents collect the comments and reviews people leave on Reddit, YouTube, TikTok, Instagram, Facebook, Amazon, Trustpilot and 25+ more sites, each with a link to where it was said, and search the research the account already saved. Each user signs in to their own Adlicio account through the browser, and paid calls use that account's credits.",
+    category: "research",
+    creatorName: "Adlicio",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-reddit-pains",
+        text: "What do people on Reddit complain about with standing desks? Quote them with links.",
+      },
+      {
+        id: "prompt-amazon-reviews",
+        text: "Pull the 1 to 3 star Amazon reviews for this product and group the complaints.",
+      },
+      {
+        id: "prompt-video-comments",
+        text: "Collect the comments under this YouTube video and list the questions people ask.",
+      },
+    ],
+    websiteUrl: "https://tryadlicio.com/",
+    privacyPolicyUrl: "https://tryadlicio.com/privacy",
+    termsUrl: "https://tryadlicio.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-adlicio-mcp",
+        name: "Adlicio",
+        description:
+          "Comments and reviews from 30+ sites, Reddit and YouTube search, competitor ads and saved research, over Adlicio's MCP server with browser sign-in.",
+        server: {
+          name: "adlicio",
+          transport: "http",
+          url: "https://mcp.tryadlicio.com/mcp",
+          auth: [{ id: "adlicio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "adobe-analytics",
     name: "Adobe Analytics",
     tagline: "Web analytics reports and segments",

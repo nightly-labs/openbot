@@ -2368,6 +2368,56 @@ const PLUGIN_2CHAT: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/2chat",
 };
 
+const ADLICIO: MarketplacePluginDetail = {
+  id: "plugin-adlicio",
+  slug: "adlicio",
+  name: "Adlicio",
+  tagline: "Customer comments and reviews",
+  description:
+    "Adlicio lets agents collect the comments and reviews people leave on Reddit, YouTube, TikTok, Instagram, Facebook, Amazon, Trustpilot and 25+ more sites, each with a link to where it was said, and search the research the account already saved. Each user signs in to their own Adlicio account through the browser, and paid calls use that account's credits.",
+  category: "research",
+  creatorName: "Adlicio",
+  iconUrl: "https://mcp.tryadlicio.com/icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-reddit-pains",
+      text: "What do people on Reddit complain about with standing desks? Quote them with links.",
+    },
+    {
+      id: "prompt-amazon-reviews",
+      text: "Pull the 1 to 3 star Amazon reviews for this product and group the complaints.",
+    },
+    {
+      id: "prompt-video-comments",
+      text: "Collect the comments under this YouTube video and list the questions people ask.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-adlicio-mcp",
+      name: "Adlicio",
+      description:
+        "Comments and reviews from 30+ sites, Reddit and YouTube search, competitor ads and saved research, over Adlicio's MCP server with browser sign-in.",
+      iconUrl: "https://mcp.tryadlicio.com/icon.png",
+      server: {
+        name: "adlicio",
+        transport: "http",
+        url: "https://mcp.tryadlicio.com/mcp",
+        auth: [{ id: "adlicio-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://tryadlicio.com/",
+  privacyPolicyUrl: "https://tryadlicio.com/privacy",
+  termsUrl: "https://tryadlicio.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/adlicio",
+};
+
 const ADOBE_ANALYTICS: MarketplacePluginDetail = {
   id: "plugin-adobe-analytics",
   slug: "adobe-analytics",
@@ -10937,6 +10987,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   PLUGIN_1INCH,
   PLUGIN_21ST,
   PLUGIN_2CHAT,
+  ADLICIO,
   ADOBE_ANALYTICS,
   ADSPIRER,
   AFFINITY,
