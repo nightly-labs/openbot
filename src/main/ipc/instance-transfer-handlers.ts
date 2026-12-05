@@ -205,8 +205,13 @@ export function instanceTransferIpcHandlers({
     );
   };
 
-  const exportTo = async (serverId: string, agentIds: string[], path: string): Promise<string[]> => {
-    const input: ExportInstanceInput = { agentIds, includeFiles: true, includeSettings: true };
+  const exportTo = async (
+    serverId: string,
+    agentIds: string[],
+    includeFiles: boolean,
+    path: string,
+  ): Promise<string[]> => {
+    const input: ExportInstanceInput = { agentIds, includeFiles, includeSettings: true };
     if (serverId === LOCAL_SERVER_ID) {
       const prepared = await runCauseEffect(
         instanceTransfer.prepareExport(input, undefined, undefined, { sharedSkills: false }),
@@ -230,7 +235,7 @@ export function instanceTransferIpcHandlers({
     });
 
   const copy = async (
-    { fromServerId, agentIds }: CopyInstanceAgentsInput,
+    { fromServerId, agentIds, includeFiles = true }: CopyInstanceAgentsInput,
     serverId: string,
   ): Promise<InstanceTransferResult> => {
     if (fromServerId === serverId) throw new Error("Invalid copy request: the servers are the same.");
@@ -238,7 +243,9 @@ export function instanceTransferIpcHandlers({
     try {
       const path = join(directory, "agents.zip");
       const sharedSkills = sourceText("error.import.transferSharedSkillsSkipped");
-      const exportWarnings = (await exportTo(fromServerId, agentIds, path)).filter((text) => text !== sharedSkills);
+      const exportWarnings = (await exportTo(fromServerId, agentIds, includeFiles, path)).filter(
+        (text) => text !== sharedSkills,
+      );
       await runCauseEffect(instanceTransfer.keepCopiedSettings(path));
       const preview = await stageAt(serverId, path);
       const input: ApplyInstanceTransferInput = {
@@ -260,7 +267,12 @@ export function instanceTransferIpcHandlers({
   const runningCopies = new Map<string, Promise<InstanceTransferResult>>();
 
   const copyOnce = (input: CopyInstanceAgentsInput, serverId: string): Promise<InstanceTransferResult> => {
-    const key = JSON.stringify([serverId, input.fromServerId, [...input.agentIds].sort()]);
+    const key = JSON.stringify([
+      serverId,
+      input.fromServerId,
+      [...input.agentIds].sort(),
+      input.includeFiles !== false,
+    ]);
     const running = runningCopies.get(key);
     if (running) return running;
     const result = copy(input, serverId);

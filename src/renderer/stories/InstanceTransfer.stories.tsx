@@ -194,6 +194,8 @@ const copyArgs = (overrides: Partial<CopyArgs> = {}): CopyArgs => ({
   phase: "idle",
   result: null,
   error: null,
+  includeFiles: true,
+  onIncludeFilesChange: fn(),
   onCopy: fn(),
   onOpenServer: fn(),
   onClose: fn(),

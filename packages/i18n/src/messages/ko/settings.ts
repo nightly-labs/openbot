@@ -1000,6 +1000,8 @@ export const messages = {
   "settings.transfer.copy.new": "새로 추가",
   "settings.transfer.copy.notCopied":
     "에이전트의 채널, 루틴 흐름, 워크플로, 공유 폴더도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "에이전트의 채널, 루틴 흐름, 워크플로도 복사돼요. API 키, 로그인, 커넥터, 채팅 기록은 복사되지 않아요. 다른 서버에서 다시 설정하세요.",
   "settings.transfer.copy.submit": { other: "에이전트 {count}개 복사" },
   "settings.transfer.copy.duplicatesTitle": "중복된 에이전트를 복사할까요?",
   "settings.transfer.copy.duplicatesDescription":

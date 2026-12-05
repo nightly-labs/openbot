@@ -1054,6 +1054,8 @@ export const messages = defineMessages("settings", {
   "settings.transfer.copy.new": "New",
   "settings.transfer.copy.notCopied":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "settings.transfer.copy.submit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Copy duplicate agents?",
   "settings.transfer.copy.duplicatesDescription":

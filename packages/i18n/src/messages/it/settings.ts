@@ -1024,6 +1024,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nuovo",
   "settings.transfer.copy.notCopied":
     "Vengono copiati anche i loro canali, i flussi di routine, i flussi di lavoro e la cartella condivisa. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Vengono copiati anche i loro canali, i flussi di routine e i flussi di lavoro. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
   "settings.transfer.copy.submit": { one: "Copia {count} agente", other: "Copia {count} agenti" },
   "settings.transfer.copy.duplicatesTitle": "Copiare gli agenti duplicati?",
   "settings.transfer.copy.duplicatesDescription":
