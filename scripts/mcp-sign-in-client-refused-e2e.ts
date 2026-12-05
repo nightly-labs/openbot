@@ -189,7 +189,10 @@ async function fakeServer(
         state.redirects.push(`token ${form.get("redirect_uri")}`);
         const withSecret = request.headers.authorization !== undefined || form.has("client_secret");
         state.tokenRequestsWithSecret.push(withSecret);
-        const secretInBody = request.headers.authorization === undefined && form.get("client_secret") === CLIENT_SECRET;
+        const secretInBody =
+          request.headers.authorization === undefined &&
+          form.has("client_id") &&
+          form.get("client_secret") === CLIENT_SECRET;
         const accepted =
           secretAccepted === "basic"
             ? basicSecret(request.headers.authorization)
@@ -456,7 +459,7 @@ async function main(): Promise<void> {
       ["client_secret_basic", "client_secret_post"],
       1,
       {
-        secretAccepted: "basic",
+        secretAccepted: true,
         methodRequired: true,
       },
     );
@@ -464,7 +467,7 @@ async function main(): Promise<void> {
     check(legalZoom, legalZoom.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
     check(
       legalZoom,
-      legalZoom.registrations.join() === "client_secret_basic",
+      legalZoom.registrations.join() === "client_secret_post",
       `the registration asked for ${legalZoom.registrations.join()}`,
     );
     check(
@@ -474,6 +477,35 @@ async function main(): Promise<void> {
     );
     check(legalZoom, legalZoom.signedIn, "no token is stored after the sign-in");
     report.cases.push(legalZoom);
+
+    const pythonSdk = await runCase(
+      "secret-post-and-basic-client-id-in-body",
+      ["client_secret_post", "client_secret_basic"],
+      2,
+      { secretAccepted: true },
+    );
+    for (const [index, attempt] of pythonSdk.attempts.entries())
+      check(pythonSdk, attempt.error === null, `attempt ${index + 1} reported: ${attempt.error}`);
+    check(pythonSdk, pythonSdk.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+    check(
+      pythonSdk,
+      pythonSdk.registrations.join() === "client_secret_post",
+      `the registrations were ${pythonSdk.registrations.join()}`,
+    );
+    check(pythonSdk, pythonSdk.signedIn, "no token is stored after the sign-in");
+    report.cases.push(pythonSdk);
+
+    const basicOnly = await runCase("secret-basic-only-accepted", ["client_secret_basic"], 1, {
+      secretAccepted: "basic",
+    });
+    check(basicOnly, basicOnly.attempts[0]?.error === null, `the sign-in failed: ${basicOnly.attempts[0]?.error}`);
+    check(
+      basicOnly,
+      basicOnly.registrations.join() === "client_secret_basic",
+      `the registration asked for ${basicOnly.registrations.join()}`,
+    );
+    check(basicOnly, basicOnly.signedIn, "no token is stored after the sign-in");
+    report.cases.push(basicOnly);
 
     const make = await runCase("secret-post-only", ["client_secret_post"], 1, { secretAccepted: true });
     check(make, make.attempts[0]?.error === null, `the sign-in failed: ${make.attempts[0]?.error}`);
