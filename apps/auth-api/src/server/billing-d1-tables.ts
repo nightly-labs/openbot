@@ -7,8 +7,6 @@ import {
   d1SplitTable,
 } from "./d1-split-tables";
 
-export type BillingD1Table = D1SplitTable;
-
 export const BILLING_D1_TABLES: readonly D1SplitTable[] = [
   d1SplitTable(
     "credit_media_models",
