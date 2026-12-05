@@ -3015,18 +3015,11 @@ textarea {
   height: var(--openbot-space-4);
   flex: 0 0 auto;
   color: var(--openbot-text-muted);
-  opacity: 0;
-  transition: opacity var(--openbot-duration-fast) ease;
 }
 
 .account-usage-pace-toggle.ui-button > svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-}
-
-.account-usage-provider:hover .account-usage-pace-toggle.ui-button,
-.account-usage-pace-toggle.ui-button:focus-visible {
-  opacity: 1;
 }
 
 .ui-tooltip.account-usage-pace-tip {
