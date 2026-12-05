@@ -806,6 +806,8 @@ export const messages = {
   "settings.shortcuts.reset": "重置",
   "settings.shortcuts.resetAll": "全部重置",
   "settings.voice.live.signIn": "請用 ChatGPT 帳號登入 Codex 以使用即時語音。",
+  "settings.voice.live.otherModelServer":
+    "當 Codex 使用其他模型伺服器時，即時語音無法使用。語音對話會使用聽寫，並朗讀回覆。",
   "settings.voice.live.account": "帳號",
   "settings.voice.live.accountAutomatic": "自動",
   "settings.voice.live.accountDescription": "即時語音使用的 ChatGPT 帳號。請選擇方案包含語音的帳號。",

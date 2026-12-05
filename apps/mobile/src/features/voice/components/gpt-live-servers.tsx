@@ -19,7 +19,7 @@ import { useText } from "@/shared/lib/text";
 
 const AUTOMATIC_ACCOUNT = "automatic";
 
-type GptLiveServerStatus = "ready" | "supported" | "offline" | "update" | "signIn";
+type GptLiveServerStatus = "ready" | "supported" | "offline" | "update" | "signIn" | "otherModelServer";
 
 const STATUS_TEXT: Record<GptLiveServerStatus, MobileTextKey> = {
   ready: "mobile.settings.voice.gptLive.status.ready",
@@ -27,6 +27,7 @@ const STATUS_TEXT: Record<GptLiveServerStatus, MobileTextKey> = {
   offline: "mobile.settings.voice.gptLive.status.offline",
   update: "mobile.settings.voice.gptLive.status.update",
   signIn: "mobile.settings.voice.gptLive.status.signIn",
+  otherModelServer: "mobile.settings.voice.gptLive.status.otherModelServer",
 };
 
 export function GptLiveServerRows() {
@@ -50,9 +51,11 @@ function GptLiveServerRow({ server }: { server: MobileServer }) {
             codex.state === "not-installed" ||
             (codex.state === "available" && codex.apiKeyInUse)
           ? "signIn"
-          : codex.state === "available"
-            ? "ready"
-            : "supported";
+          : codex.state === "available" && codex.routesOutsideOpenai
+            ? "otherModelServer"
+            : codex.state === "available"
+              ? "ready"
+              : "supported";
   return (
     <SettingsRow
       supportingText={t(STATUS_TEXT[status])}

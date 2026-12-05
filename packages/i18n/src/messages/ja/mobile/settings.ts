@@ -599,6 +599,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "オフライン",
   "mobile.settings.voice.gptLive.status.update": "そのコンピューターに新しい OpenBot が必要です",
   "mobile.settings.voice.gptLive.status.signIn": "ChatGPT で Codex にサインイン",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "利用不可：Codex は別のモデルサーバーを使用中",
   "mobile.settings.voice.server.title": "音声サーバー",
   "mobile.settings.voice.server.footer":
     "デスクトップと同じく、Speaches や Kokoro-FastAPI など、OpenAI の /v1/audio ルートを持つ自分のサーバーです。OpenBot は録音と返信のテキストをそのアドレスにだけ送ります。同じネットワークなど、電話からそのアドレスに接続できる必要があります。",

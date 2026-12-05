@@ -6207,6 +6207,7 @@
   "mobile.settings.voice.gptLive.serversFooter": ["nl"],
   "mobile.settings.voice.gptLive.serversTitle": ["nl"],
   "mobile.settings.voice.gptLive.status.offline": ["nl"],
+  "mobile.settings.voice.gptLive.status.otherModelServer": ["nl"],
   "mobile.settings.voice.gptLive.status.ready": ["nl"],
   "mobile.settings.voice.gptLive.status.signIn": ["nl"],
   "mobile.settings.voice.gptLive.status.supported": ["nl"],

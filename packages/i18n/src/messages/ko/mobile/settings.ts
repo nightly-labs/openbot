@@ -583,6 +583,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "오프라인",
   "mobile.settings.voice.gptLive.status.update": "해당 컴퓨터에 더 새로운 OpenBot이 필요합니다",
   "mobile.settings.voice.gptLive.status.signIn": "ChatGPT로 Codex에 로그인",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "사용 불가: Codex가 다른 모델 서버를 사용 중",
   "mobile.settings.voice.server.title": "음성 서버",
   "mobile.settings.voice.server.footer":
     "데스크톱과 같이 Speaches나 Kokoro-FastAPI처럼 OpenAI /v1/audio 경로가 있는 내 서버입니다. OpenBot은 녹음과 답장 텍스트를 그 주소로만 보내며, 같은 네트워크처럼 휴대폰이 그 주소에 연결할 수 있어야 합니다.",

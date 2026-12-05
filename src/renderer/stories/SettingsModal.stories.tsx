@@ -417,6 +417,10 @@ export const VoiceCodexSignIn: Story = {
   render: () => <SettingsModalStory initialOpen initialTab="voice" codexLiveAccess="signIn" />,
 };
 
+export const VoiceCodexOtherModelServer: Story = {
+  render: () => <SettingsModalStory initialOpen initialTab="voice" codexLiveAccess="otherModelServer" />,
+};
+
 export const MobileConnect: Story = {
   render: () => <SettingsModalStory initialOpen initialTab="mobile-connect" />,
 };
