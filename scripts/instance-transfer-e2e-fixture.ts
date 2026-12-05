@@ -51,6 +51,9 @@ export function emptyInstanceTransferService(
     },
     createAgentProfile: (_input) => Effect.fail(unexpected("createAgentProfile")),
     updateAgent: (_input) => Effect.fail(unexpected("updateAgent")),
+    setMarketplaceSource: (_agentId, _source) => {
+      throw unexpected("setMarketplaceSource");
+    },
     createRoutine: (_input, _options) => {
       throw unexpected("createRoutine");
     },

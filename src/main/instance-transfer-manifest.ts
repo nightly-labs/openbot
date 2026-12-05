@@ -82,6 +82,7 @@ const Agent = Schema.Struct({
   webhookRoutines: Schema.optionalKey(
     Schema.Array(Schema.Unknown).check(Schema.isMaxLength(INPUT_LIMITS.agentRoutines)),
   ),
+  marketplaceSource: Schema.optionalKey(Schema.Unknown),
 });
 
 const Settings = Schema.Struct({
