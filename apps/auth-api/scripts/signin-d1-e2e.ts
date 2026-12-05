@@ -274,6 +274,7 @@ const decodeErrorCode = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.S
 const decodeMe = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.NonEmptyString }));
 const decodeScimUser = Schema.decodeUnknownSync(Schema.Struct({ id: Schema.NonEmptyString }));
 const decodeCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Number }));
+const decodeTotal = Schema.decodeUnknownSync(Schema.Struct({ total: Schema.Number }));
 const decodeConsumed = Schema.decodeUnknownSync(
   Schema.Struct({ total: Schema.Number, open: Schema.NullOr(Schema.Number) }),
 );
@@ -610,6 +611,18 @@ async function openCodes(worker: Worker, database: Database, email: string) {
   return { total: decoded.total, open: decoded.open ?? 0 };
 }
 
+async function activeMemberships(worker: Worker, userId: string): Promise<number> {
+  const row = (
+    await sql(
+      worker,
+      "main",
+      "SELECT count(*) AS total FROM remote_memberships WHERE user_id = ? AND status = 'active'",
+      [userId],
+    )
+  )[0];
+  return decodeTotal(row ?? { total: 0 }).total;
+}
+
 async function scimRequest(worker: Worker, path: string, method: string, json?: Json) {
   const response = await fetch(`${worker.origin}${path}`, {
     method,
@@ -783,6 +796,13 @@ async function scenario(app: string) {
       await sql(
         worker,
         "main",
+        `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'owner', 'active', ?, ?)`,
+        [`scim-owner-${worker.config}`, HOST_ID, ownerId, now, now],
+      );
+      await sql(
+        worker,
+        "main",
         `INSERT INTO company_sign_in_connections(host_id, issuer, client_id, client_secret_ciphertext, enabled,
            updated_by_user_id, tested_at, scim_token_hash, scim_token_created_at, created_at, updated_at)
          VALUES (?, 'https://idp.example.test', 'client', 'cipher', 0, ?, ?, ?, ?, ?, ?)`,
@@ -870,8 +890,18 @@ async function scenario(app: string) {
       const target = email("scim-outage", COMPANY_DOMAIN);
       const userId = await scimCreate(worker, target);
       const code = await startCode(worker, target);
+      const joinedAt = Date.now();
+      await sql(
+        worker,
+        "main",
+        `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+         VALUES (?, ?, ?, 'member', 'active', ?, ?)`,
+        [`scim-outage-${worker.config}`, HOST_ID, userId, joinedAt, joinedAt],
+      );
+      const membersBefore = await activeMemberships(worker, userId);
       await control(worker, "error");
       const failed = await scimRequest(worker, `/scim/v2/Users/${userId}`, "DELETE");
+      const membersAfterFailure = await activeMemberships(worker, userId);
       const duringOutage = await verify(worker, code);
       await control(worker, "none");
       const retried = await scimRequest(worker, `/scim/v2/Users/${userId}`, "DELETE");
@@ -880,12 +910,16 @@ async function scenario(app: string) {
       check(
         `${worker.config}: SCIM during a SIGNIN_DB outage fails for a retry, and the retry consumes the code`,
         failed.status >= 500 &&
+          membersBefore === 1 &&
+          membersAfterFailure === 0 &&
           duringOutage.status !== 200 &&
           retried.status === 204 &&
           after.status !== 200 &&
           signin.open === 0,
         {
           failed: failed.status,
+          membersBefore,
+          membersAfterFailure,
           duringOutage: duringOutage.status,
           retried: retried.status,
           after: after.status,

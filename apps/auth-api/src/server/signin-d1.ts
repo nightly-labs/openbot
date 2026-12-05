@@ -273,10 +273,6 @@ export class SigninStore {
     this.#sample = positiveSetting(settings.SIGNIN_D1_COMPARE_SAMPLE, DEFAULT_COMPARE_SAMPLE);
   }
 
-  get mode(): SigninD1Mode {
-    return this.#mode;
-  }
-
   #signinCall<A>(name: string, operation: (database: D1Database) => Promise<A>): Effect.Effect<SigninAnswer<A>> {
     const database = this.#signin;
     if (!database) return Effect.succeed({ ok: false });

@@ -647,7 +647,7 @@ export class CompanySignInService {
         Effect.catch(() => Effect.succeed(false)),
       );
       if (!signinCodesConsumed) {
-        yield* this.#revokeUserAccess(userId, now);
+        yield* this.#revokeUserAccess(connection, userId, now);
         yield* this.#flushSessionRevocations();
         return yield* new CompanySignInOperationError({});
       }
@@ -663,22 +663,13 @@ export class CompanySignInService {
         .run(),
     );
     if (active) return yield* this.#join(connection.hostId, userId, { restore: true });
-    yield* this.#revokeUserAccess(userId, now);
-    const membership = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `SELECT membership_id FROM remote_memberships
-           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
-        )
-        .bind(connection.hostId, userId)
-        .first<{ membership_id: string }>(),
-    );
-    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
+    yield* this.#revokeUserAccess(connection, userId, now);
     yield* this.#flushSessionRevocations();
   });
 
   readonly #revokeUserAccess = Effect.fn("CompanySignIn.revokeUserAccess")(function* (
     this: CompanySignInService,
+    connection: { hostId: string; actorUserId: string },
     userId: string,
     now: number,
   ): Effect.fn.Return<void, CompanySignInFailure> {
@@ -699,6 +690,16 @@ export class CompanySignInService {
       ]),
     );
     if (this.#sessionTruth) yield* this.#sessionTruth.changedNow([userId], now);
+    const membership = yield* storeCall(() =>
+      this.#database
+        .prepare(
+          `SELECT membership_id FROM remote_memberships
+           WHERE host_id = ? AND user_id = ? AND status = 'active' AND role != 'owner' LIMIT 1`,
+        )
+        .bind(connection.hostId, userId)
+        .first<{ membership_id: string }>(),
+    );
+    if (membership) yield* this.#revokeMembership(connection.actorUserId, connection.hostId, membership.membership_id);
   });
 
   readonly #completeFlow = Effect.fn("CompanySignIn.completeFlow")(function* (
