@@ -109,7 +109,7 @@ object WatchMerge {
         .filter { it.state != WatchAgentState.Waiting }
         .groupBy { it.serverId }
         .values
-        .map { queue -> queue.sortedBy { rank(it) } }
+        .toList()
     var room = maxOf(0, AGENT_LIMIT - kept.size)
     var index = 0
     while (room > 0 && queues.any { index < it.size }) {
@@ -123,11 +123,4 @@ object WatchMerge {
     }
     return agents.filter { it.key in kept }.take(AGENT_LIMIT)
   }
-
-  private fun rank(agent: WatchAgent): Int =
-    when {
-      agent.isPinned -> 0
-      (agent.unread ?: 0) > 0 -> 1
-      else -> 2
-    }
 }

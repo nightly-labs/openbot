@@ -107,11 +107,7 @@ enum WatchMerge {
       if byServer[agent.serverId] == nil { serverIds.append(agent.serverId) }
       byServer[agent.serverId, default: []].append(agent)
     }
-    let queues = serverIds.map { id in
-      (byServer[id] ?? []).enumerated()
-        .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
-        .map(\.element)
-    }
+    let queues = serverIds.map { byServer[$0] ?? [] }
     var room = max(0, agentLimit - kept.count)
     var index = 0
     while room > 0, queues.contains(where: { index < $0.count }) {
@@ -122,10 +118,5 @@ enum WatchMerge {
       index += 1
     }
     return Array(agents.filter { kept.contains($0.key) }.prefix(agentLimit))
-  }
-
-  private static func rank(_ agent: WatchAgent) -> Int {
-    if agent.isPinned { return 0 }
-    return (agent.unread ?? 0) > 0 ? 1 : 2
   }
 }
