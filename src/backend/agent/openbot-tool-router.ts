@@ -85,7 +85,14 @@ import {
 import { isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isUiBlockId, normalizeUiBlockSpec } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger, maskIdentifiers, redactText, registerSecretValue, toLogValue } from "@openbot/logging";
+import {
+  createOpenBotLogger,
+  maskIdentifiers,
+  redactText,
+  registerSecretValue,
+  toLogValue,
+  toSecretSafeValue,
+} from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { z } from "zod";
 import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
@@ -1992,7 +1999,7 @@ export class OpenBotToolRouter {
         });
       return yield* Effect.gen({ self: this }, function* () {
         if (!this.#localSkillTools) throw new Error("Local skill tools are unavailable.");
-        const result = openBotToolResult(
+        const result = toSecretSafeValue(
           yield* runLocalSkillTool(
             this.#localSkillTools(),
             senderAgentId,
@@ -2027,10 +2034,7 @@ export class OpenBotToolRouter {
             },
           ),
         );
-        return {
-          ...result,
-          contentItems: result.contentItems.map((item) => ({ ...item, text: redactText(item.text) })),
-        };
+        return openBotToolResult(result);
       }).pipe(
         Effect.catch((failure) => reportFailure(failure.cause)),
         Effect.catchDefect(reportFailure),
