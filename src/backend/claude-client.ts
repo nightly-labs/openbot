@@ -2525,7 +2525,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const held = turn.heldSteers.splice(0);
     if (turn.stopRequested) return;
     const interrupts = now && turn.personRequests === 0 && !runtime.compacting;
-    for (const steer of held) this.#pushSteer(runtime, steer, interrupts);
+    try {
+      for (const steer of held) this.#pushSteer(runtime, steer, interrupts);
+    } catch {}
   }
 
   #startModelStep(runtime: ThreadRuntime, step: "working" | "reply", keepsCutReply = true): void {
@@ -3425,7 +3427,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ) {
     const turn = runtime.activeTurn;
     if (!turn) return;
-    this.#releaseHeldSteers(runtime, false);
+    if (processEnds) turn.heldSteers.length = 0;
+    else this.#releaseHeldSteers(runtime, false);
     if (runtime.compacting && status !== "completed") {
       runtime.compacting = false;
       this.emit("notification", {
