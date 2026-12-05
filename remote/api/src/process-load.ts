@@ -2,12 +2,14 @@ const LAG_SAMPLE_MILLISECONDS = 100;
 const LAG_WINDOW_MILLISECONDS = 60_000;
 
 export interface ProcessLoad {
+  readonly startedAtSeconds: number;
   readonly cpuSeconds: () => number;
   readonly eventLoopLagMaxMilliseconds: () => number;
   readonly stop: () => void;
 }
 
 export function startProcessLoad(): ProcessLoad {
+  const startedAtSeconds = Math.floor(Date.now() / 1_000);
   let expectedAt = performance.now() + LAG_SAMPLE_MILLISECONDS;
   let windowStartedAt = Date.now();
   let currentMaximum = 0;
@@ -25,6 +27,7 @@ export function startProcessLoad(): ProcessLoad {
   }, LAG_SAMPLE_MILLISECONDS);
   timer.unref();
   return {
+    startedAtSeconds,
     cpuSeconds: () => {
       const usage = process.cpuUsage();
       return (usage.user + usage.system) / 1_000_000;
@@ -36,6 +39,8 @@ export function startProcessLoad(): ProcessLoad {
 
 export function processLoadMetrics(load: ProcessLoad, peerAnswerMilliseconds: number | null): string[] {
   return [
+    "# TYPE openbot_remote_process_start_time_seconds gauge",
+    `openbot_remote_process_start_time_seconds ${load.startedAtSeconds}`,
     "# TYPE openbot_remote_process_cpu_seconds_total counter",
     `openbot_remote_process_cpu_seconds_total ${load.cpuSeconds().toFixed(3)}`,
     "# TYPE openbot_remote_event_loop_lag_max_milliseconds gauge",

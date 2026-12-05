@@ -268,6 +268,12 @@ try {
   const eventsBeforeOff = captures.length;
 
   const event = JSON.parse(capture.text);
+  const { signal_event_loop_lag_max_ms: firstLag, ...firstProperties } = event.payload.properties;
+  event.payload.properties = firstProperties;
+  assert.ok(Number.isFinite(firstLag) && firstLag >= 0, `The first event has the event loop lag: ${firstLag}`);
+  assert.ok(!("signal_cpu_core_pct" in firstProperties), "The first event has no CPU interval.");
+  const cpu = webhookProperties.signal_cpu_core_pct;
+  assert.ok(typeof cpu === "number" && Number.isFinite(cpu) && cpu >= 0, `A later event has the Signal CPU: ${cpu}`);
   assert.equal(capture.headers["openpanel-client-id"], "smoke-client");
   assert.equal(capture.headers["openpanel-client-secret"], clientSecret);
   assert.deepEqual(event, {

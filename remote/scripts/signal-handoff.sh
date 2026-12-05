@@ -39,7 +39,7 @@ fail() {
 }
 
 cpu_sample() {
-  awk '$1=="cpu"{busy=$2+$3+$4+$7+$8; total=0; for(i=2;i<=NF;i++) total+=$i; print busy, $9, total}' /proc/stat
+  awk '$1=="cpu"{busy=$2+$3+$4+$7+$8; total=0; for(i=2;i<=9&&i<=NF;i++) total+=$i; print busy, $9, total}' /proc/stat
 }
 
 check_host_load() {
