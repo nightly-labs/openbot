@@ -155,6 +155,9 @@ at most 60 s.
   `session:` key before the response, `sessionTruth.changed()` purges the `user:` key, and
   `#hostChanged` purges the `host:` key. A purge also writes a purge mark for one TTL, so an object
   read that started before the revoke cannot store its old answer after it.
+- The object sync comes after the first purge, so a read between the two can still get the old
+  answer from the object. Thus the `user:` and `host:` keys are purged again when the object sync
+  ends, also when it fails.
 - The Cache API is local to one location. Other locations keep the entry until its TTL ends
   (at most 60 s), inside the 60 s rule. A session entry stops sooner when the change list of that
   isolate shows the change.

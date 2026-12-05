@@ -5281,7 +5281,9 @@ export class RemoteControlPlane {
     if (!hostTruth || hostIds.length === 0) return;
     yield* hostTruth.forget(hostIds, dependencies.now());
     const inline = revoking && (hostTruth.mode === "read" || dependencies.ticketTruth?.mode === "read");
-    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline));
+    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline)).pipe(
+      Effect.ensuring(Effect.suspend(() => hostTruth.forget(hostIds, dependencies.now()))),
+    );
     if (inline || !dependencies.schedule) return yield* sync;
     dependencies.schedule(sync);
   });

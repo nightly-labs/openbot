@@ -628,14 +628,17 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
     changed: (userIds, now) => {
       const users = uniqueUsers(userIds);
       if (users.length === 0) return;
-      if (answers)
-        schedule(
-          answers.purge(
-            users.map((id): TruthAnswerKey => `user:${id}`),
-            now,
-          ),
-        );
-      schedule(syncSessionTruthUsers(bindings, users));
+      if (!answers) {
+        schedule(syncSessionTruthUsers(bindings, users));
+        return;
+      }
+      const keys = users.map((id): TruthAnswerKey => `user:${id}`);
+      schedule(answers.purge(keys, now));
+      schedule(
+        syncSessionTruthUsers(bindings, users).pipe(
+          Effect.ensuring(Effect.suspend(() => answers.purge(keys, Date.now()))),
+        ),
+      );
     },
     forget: (sessionIds, now) =>
       answers && sessionIds.length > 0
