@@ -133,16 +133,15 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     discard(unreferenced, serverId);
   }
 
-  function claimImport(requestId: string, serverId: string): boolean {
-    const key = openDraftKey();
-    if (!key) return false;
+  function claimImport(requestId: string, serverId: string, key = openDraftKey()): string | undefined {
+    if (!key) return;
     if (!deps.props.threads?.acceptsFiles) {
       refuseFiles();
-      return false;
+      return;
     }
-    if (currentConversationTarget(deps.props)?.serverId !== serverId) return false;
+    if (currentConversationTarget(deps.props)?.serverId !== serverId) return;
     trackImport(requestId, key);
-    return true;
+    return key;
   }
 
   function addFiles(

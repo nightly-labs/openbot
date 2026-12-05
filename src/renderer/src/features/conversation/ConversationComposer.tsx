@@ -79,6 +79,7 @@ import { createComposerResize } from "./composer-resize";
 import { useConversationController } from "./conversation-controller-context";
 import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
+import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import { voiceStopNoticeText } from "./voice-status";
 
@@ -207,18 +208,7 @@ export function ConversationComposer() {
   const callBlocked = () =>
     callVoice() === "start" && (!agentReady() || Boolean(providerUpdateRequired()) || sharedVoicePhase() !== "idle");
   const savePending = () => Boolean(editingDeliveryId() && editingPendingSave());
-  const uploadFiles = createMemo(() =>
-    currentUploads().flatMap((upload) =>
-      upload.files.map((file, index) => ({
-        key: `${upload.requestId}:${index}`,
-        uploadId: upload.requestId,
-        name: file.name,
-        size: file.size,
-        sent: upload.files.length === 1 ? upload.sent : null,
-        error: upload.error,
-      })),
-    ),
-  );
+  const uploadFiles = createMemo(() => composerUploadFiles(currentUploads()));
   const composerAttachmentRow = () =>
     rowDraftAttachments().length > 0 || currentPastePreviews().length > 0 || uploadFiles().length > 0;
   const composerResize = createComposerResize({
