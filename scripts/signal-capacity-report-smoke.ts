@@ -134,9 +134,10 @@ async function webhookRequest(routeId: string, headers: Record<string, string>) 
   return response.status;
 }
 
-const [turnPort, capturePort, signalPort, healthPort, controlPlanePort] = await Promise.all([
+const [turnPort, capturePort, signalPort, healthPort, controlPlanePort, unusedPort] = await Promise.all([
   listen(turnServer),
   listen(captureServer),
+  freePort(),
   freePort(),
   freePort(),
   freePort(),
@@ -309,6 +310,41 @@ try {
   assert.equal(captures.length, eventsBeforeOff, "The reporter without a client sends no event.");
   assert.equal(turnRequests, turnRequestsBefore, "The reporter without a client reads no metrics.");
 
+  const extraFirstIndex = captures.length + 1;
+  const extraReporter = spawn("bun", [reporterPath], {
+    cwd: root,
+    env: {
+      ...reporterEnvironment,
+      SIGNAL_EXTRA_METRICS_URL: `http://127.0.0.1:${unusedPort}/metrics,${signalMetricsUrl}`,
+      OPENPANEL_CLIENT_ID: "smoke-client",
+      OPENPANEL_CLIENT_SECRET: clientSecret,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const extraOutput = collect(extraReporter);
+  const extraExited = exitOf(extraReporter);
+  const extraFailed = extraExited.then((code) => {
+    throw new Error(`The extra worker reporter exited with ${code}: ${extraOutput.text}`);
+  });
+  const extraFirst = JSON.parse((await Promise.race([captured(extraFirstIndex), extraFailed])).text).payload.properties;
+  const extraSecond = JSON.parse((await Promise.race([captured(extraFirstIndex + 1), extraFailed])).text).payload
+    .properties;
+  extraReporter.kill("SIGTERM");
+  await extraExited;
+  assert.equal(extraFirst.signal_extra_sockets, OPEN_SOCKETS, "The report counts the sockets of the extra worker.");
+  assert.equal(extraFirst.signal_sockets, OPEN_SOCKETS, "The main worker count does not change.");
+  assert.equal(extraFirst.signal_extra_peer_connections, 0);
+  assert.ok(Number.isFinite(extraFirst.signal_extra_event_loop_lag_max_ms));
+  assert.ok(!("signal_extra_cpu_core_pct" in extraFirst), "The first extra worker event has no CPU interval.");
+  assert.ok(
+    typeof extraSecond.signal_extra_cpu_core_pct === "number" && extraSecond.signal_extra_cpu_core_pct >= 0,
+    "A later event has the extra worker CPU.",
+  );
+  assert.ok(
+    Object.keys(event.payload.properties).every((key) => !key.startsWith("signal_extra_")),
+    "With no extra worker URL, the report has no extra worker property.",
+  );
+
   mkdirSync(outputDirectory, { recursive: true });
   const reportPath = resolve(outputDirectory, "report.json");
   writeFileSync(
@@ -322,6 +358,7 @@ try {
         networkEvent: networkEvent.payload,
         unreadEvent: unreadEvent.payload,
         restoredEvent: restoredEvent.payload,
+        extraWorkerEvents: [extraFirst, extraSecond],
         offPathExitCode: 0,
         eventsSent: captures.length,
       },
