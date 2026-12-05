@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "Yukarı taşı",
   "email.side.moveDown": "Aşağı taşı",
   "email.side.moved": "{total} öğe içinde {position}. sıraya taşındı.",
+  "email.accounts.all": "Tüm hesaplar",
+  "email.accounts.label": "Posta kutusu hesabı, {account}",
   "email.list.resize": "İleti dizisi listesini yeniden boyutlandır",
   "email.list.label": "İleti dizileri",
   "email.list.empty": "E-posta yok",

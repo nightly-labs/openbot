@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "Переместить вверх",
   "email.side.moveDown": "Переместить вниз",
   "email.side.moved": "Перемещено на позицию {position} из {total}.",
+  "email.accounts.all": "Все аккаунты",
+  "email.accounts.label": "Аккаунт почтового ящика, {account}",
   "email.list.resize": "Изменить ширину списка цепочек",
   "email.list.label": "Цепочки",
   "email.list.empty": "Нет писем",

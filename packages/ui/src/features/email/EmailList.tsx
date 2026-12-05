@@ -638,7 +638,7 @@ export function ScopeMenu(props: { view: EmailViewState }) {
   const [aliasesOpen, setAliasesOpen] = createSignal(false);
   const [renameOpen, setRenameOpen] = createSignal(false);
   const [removeOpen, setRemoveOpen] = createSignal(false);
-  const account = () => view.accounts()[0];
+  const account = () => view.scopeAccount() ?? view.accounts()[0];
   const place = () => (view.data.query === "" ? view.placeName(view.data.place) : t("email.search.label"));
   return (
     <h2 class="email-title">
