@@ -7,7 +7,9 @@ import {
   calendarDayDate,
   calendarDayOf,
   calendarDays,
+  calendarHourExists,
   calendarHourOf,
+  calendarMinutesOfDay,
   calendarMonthStart,
   calendarWeekStart,
   clockChangeDay,
@@ -24,12 +26,25 @@ import {
   CirclePause,
   IconButton,
   Plus,
+  Popover,
   Skeleton,
   SlidingTabs,
   X,
 } from "@openbot/ui";
 import { PageHeader, type PageHeaderFrame } from "@openbot/ui/features/window/PageHeader";
-import { createMemo, createSignal, createStore, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createStore,
+  createUniqueId,
+  For,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
@@ -39,6 +54,15 @@ import {
   type RoutineCalendarSlot,
 } from "./RoutineCalendarCreateCard";
 import { RoutineCalendarEmpty } from "./RoutineCalendarEmpty";
+import {
+  initialTimelineFocusMinutes,
+  layoutDayTimeline,
+  MINUTES_PER_DAY,
+  type RoutineCalendarTone,
+  routineCalendarTone,
+  TIMELINE_HOURS,
+  type TimelineInput,
+} from "./routine-calendar-layout";
 import { routineScheduleSummary } from "./routine-schedule-ui";
 
 export type RoutineCalendarStatus = "active" | "paused" | "failed" | "completed";
@@ -84,10 +108,21 @@ interface CalendarEntry {
   run: RoutineCalendarRun;
   routine: RoutineCalendarRoutine;
   agents: RoutineCalendarAgent[];
+  tone: RoutineCalendarTone;
+  minutesOfDay: number;
 }
 
-const DAY_CELL_LIMIT = { week: 4, month: 3 } as const;
+interface OverflowPopoverState {
+  day: CalendarDay;
+  entries: CalendarEntry[];
+  x: number;
+  y: number;
+}
+
+const MONTH_CELL_LIMIT = 3;
 const UPCOMING_LIMIT = 6;
+const WEEK_MAX_COLUMNS = 2;
+const DAY_MAX_COLUMNS = 4;
 
 const STATUS_LABEL = {
   active: "routine.settings.active",
@@ -108,16 +143,37 @@ const NEXT_LABEL = {
   day: "routine.calendar.nextDay",
 } as const satisfies Record<RoutineCalendarView, AppTextKey>;
 
+function slotHourOf(time: string): number | null {
+  const hour = Number.parseInt(time.slice(0, 2), 10);
+  return Number.isInteger(hour) && hour >= 0 && hour < 24 ? hour : null;
+}
+
+function localizedZoneOffset(day: CalendarDay, timeZone: string, locale: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      timeZoneName: "shortOffset",
+    }).formatToParts(calendarDayDate(day));
+    return parts.find((part) => part.type === "timeZoneName")?.value ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function RoutineCalendar(props: RoutineCalendarProps) {
   const text = useText();
   const { t, format } = text;
   const today = () => calendarDayOf(props.now, props.timeZone);
+  const nowMinutes = () => calendarMinutesOfDay(props.now, props.timeZone);
+  const nowHour = () => calendarHourOf(props.now, props.timeZone);
+
   const [state, setState] = createStore(
     untrack(() => ({
       view: props.initialView ?? "week",
       anchor: calendarDayOf(props.now, props.timeZone),
     })),
   );
+  const [overflow, setOverflow] = createSignal<OverflowPopoverState | null>(null);
 
   const daysFor = (anchor: CalendarDay, view: RoutineCalendarView) => {
     if (view === "day") return [anchor];
@@ -133,6 +189,16 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
   };
   const visibleDays = createMemo(() => daysFor(state.anchor, state.view));
 
+  const visibleZoneOffset = createMemo(() => {
+    const days = visibleDays();
+    const first = days[0];
+    const last = days.at(-1);
+    if (!first || !last) return "";
+    const startOffset = localizedZoneOffset(first, props.timeZone, format.locale);
+    const endOffset = localizedZoneOffset(last, props.timeZone, format.locale);
+    return startOffset === endOffset ? startOffset : "";
+  });
+
   const entries = createMemo(() => {
     const routines = new Map(props.routines.map((routine) => [routine.id, routine]));
     const agents = new Map(props.agents.map((agent) => [agent.id, agent]));
@@ -141,7 +207,14 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
       const routine = routines.get(run.routineId);
       if (!routine) continue;
       const runAgents = routine.agentIds.flatMap((id) => agents.get(id) ?? []);
-      result.push({ run, routine, agents: runAgents });
+      const instant = new Date(run.at);
+      result.push({
+        run,
+        routine,
+        agents: runAgents,
+        tone: routineCalendarTone(runAgents[0], routine.id),
+        minutesOfDay: calendarMinutesOfDay(instant, props.timeZone),
+      });
     }
     return result.sort((left, right) => Date.parse(left.run.at) - Date.parse(right.run.at));
   });
@@ -183,6 +256,8 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
   const longDay = (day: CalendarDay) => dayText(day, { weekday: "long", month: "long", day: "numeric" });
   const timeText = (at: string) =>
     format.date(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: props.timeZone });
+  const hourText = (hour: number) =>
+    format.date(new Date(Date.UTC(2026, 0, 1, hour)), { hour: "numeric", timeZone: "UTC" });
   const statusText = (status: RoutineCalendarStatus) => t(STATUS_LABEL[status]);
 
   const rangeLabel = () => {
@@ -199,6 +274,7 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
 
   let heading: HTMLHeadingElement | undefined;
   const moveTo = (anchor: CalendarDay, view: RoutineCalendarView = state.view) => {
+    setOverflow(null);
     setState((draft) => {
       draft.anchor = anchor;
       draft.view = view;
@@ -244,40 +320,52 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
 
   const [slot, setSlot] = createSignal<RoutineCalendarSlot | null>(null);
   const creates = () => props.create !== undefined && props.agents.length > 0;
-  const nowHour = () => calendarHourOf(props.now, props.timeZone);
   const opensDay = (day: CalendarDay) =>
     creates() && (day > today() || (day === today() && nowHour() < 23)) && !outsideMonth(day);
+  const opensHour = (day: CalendarDay, hour: number) =>
+    opensDay(day) &&
+    (day > today() || (day === today() && hour > nowHour())) &&
+    calendarHourExists(day, hour, props.timeZone);
   const slotTime = (day: CalendarDay, hour?: number) => {
     const next = day === today() ? nowHour() + 1 : 9;
-    const chosen = hour !== undefined && (day !== today() || hour > nowHour()) ? hour : next;
+    const chosen = hour !== undefined && opensHour(day, hour) ? hour : next;
     return `${String(chosen).padStart(2, "0")}:00`;
   };
   const openSlot = (day: CalendarDay, x: number, y: number, hour?: number) => {
     if (!opensDay(day)) return false;
+    if (hour !== undefined && !opensHour(day, hour)) return false;
+    setOverflow(null);
     setSlot({ day, time: slotTime(day, hour), x, y });
     return true;
   };
 
   const slotTarget = (target: EventTarget | null) => {
     if (!(target instanceof Element)) return null;
+    const hourSlot = target.closest<HTMLElement>("[data-slot-hour]");
+    const column = target.closest<HTMLElement>("li.routine-planner-day-col[data-day]");
+    if (column?.dataset.day) {
+      const hour = hourSlot?.dataset.slotHour;
+      return { day: column.dataset.day, hour: hour === undefined ? undefined : Number(hour) };
+    }
     const cell = target.closest<HTMLElement>("li.routine-planner-day[data-day]");
     if (cell?.dataset.day) return { day: cell.dataset.day, hour: undefined };
-    if (state.view !== "day" || !target.closest(".routine-planner-day-view")) return null;
-    const hour = target.closest<HTMLElement>(".routine-planner-hour[data-hour]")?.dataset.hour;
-    return { day: state.anchor, hour: hour === undefined ? undefined : Number(hour) };
+    return null;
   };
+
   let root: HTMLElement | undefined;
   onSettled(() => {
     const element = root;
     if (!element) return;
     const menu = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest("button, a, [role='button']")) return;
       const found = slotTarget(event.target);
       if (found && openSlot(found.day, event.clientX, event.clientY, found.hour)) event.preventDefault();
     };
     let closing = false;
     const press = (event: PointerEvent) => {
       if (event.button === 0)
-        closing = slot() !== null && event.target instanceof Node && element.contains(event.target);
+        closing =
+          (slot() !== null || overflow() !== null) && event.target instanceof Node && element.contains(event.target);
     };
     const click = (event: MouseEvent) => {
       if (closing) {
@@ -421,28 +509,45 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
         <Match when={true}>
           <div class="routine-planner-body">
             <Show
-              when={state.view !== "day"}
+              when={state.view === "month"}
               fallback={
-                <RoutineCalendarDay
-                  entries={entriesByDay().get(state.anchor) ?? []}
-                  opens={opensDay(state.anchor)}
-                  onAdd={(x, y) => openSlot(state.anchor, x, y)}
-                  timeZone={props.timeZone}
+                <RoutineCalendarTimeline
+                  mode={state.view === "day" ? "day" : "week"}
+                  days={visibleDays()}
+                  today={today()}
+                  nowMinutes={nowMinutes()}
+                  showsToday={showsToday()}
+                  timeZoneOffset={visibleZoneOffset()}
+                  entriesByDay={entriesByDay()}
+                  slot={slot()}
+                  opensDay={opensDay}
+                  opensHour={opensHour}
+                  dayText={dayText}
+                  longDay={longDay}
+                  hourText={hourText}
                   timeText={timeText}
                   statusText={statusText}
+                  onSelectDay={(day) => moveFrom(day, "day")}
                   onOpenRoutine={props.onOpenRoutine}
                   onOpenAgent={props.onOpenAgent}
+                  onOpenOverflow={(day, items, anchor) => {
+                    const rect = anchor.getBoundingClientRect();
+                    setSlot(null);
+                    setOverflow({ day, entries: items, x: rect.right, y: rect.top });
+                  }}
+                  onAddSlot={(day, x, y, hour) => {
+                    openSlot(day, x, y, hour);
+                  }}
                 />
               }
             >
-              <div class="routine-planner-grid">
+              <div class="routine-planner-grid routine-planner-month-sheet">
                 {weekdayHeads()}
                 <ol class="routine-planner-week">
                   <For each={visibleDays()}>
                     {(day) => {
                       const dayEntries = () => entriesByDay().get(day) ?? [];
-                      const limit = () => (state.view === "month" ? DAY_CELL_LIMIT.month : DAY_CELL_LIMIT.week);
-                      const hidden = () => Math.max(0, dayEntries().length - limit());
+                      const hidden = () => Math.max(0, dayEntries().length - MONTH_CELL_LIMIT);
                       return (
                         <li
                           class="routine-planner-day"
@@ -468,13 +573,14 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
                           </h3>
                           <Show when={dayEntries().length > 0}>
                             <ul class="routine-planner-runs">
-                              <For each={dayEntries().slice(0, limit())}>
+                              <For each={dayEntries().slice(0, MONTH_CELL_LIMIT)}>
                                 {(entry) => (
                                   <li>
                                     <Button
                                       variant="ghost"
                                       class="routine-planner-run"
                                       data-status={entry.run.status}
+                                      data-tone={entry.tone}
                                       aria-label={t("routine.calendar.runLabel", {
                                         name: entry.routine.name,
                                         time: timeText(entry.run.at),
@@ -553,6 +659,23 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
           </div>
         </Match>
       </Switch>
+
+      <RoutineCalendarOverflowPopover
+        state={overflow()}
+        longDay={longDay}
+        timeText={timeText}
+        statusText={statusText}
+        onClose={() => setOverflow(null)}
+        onOpenRoutine={(routineId) => {
+          setOverflow(null);
+          props.onOpenRoutine(routineId);
+        }}
+        onOpenAgent={(agentId) => {
+          setOverflow(null);
+          props.onOpenAgent(agentId);
+        }}
+      />
+
       <Show when={props.create}>
         {(create) => (
           <RoutineCalendarCreateCard
@@ -568,71 +691,422 @@ export function RoutineCalendar(props: RoutineCalendarProps) {
   );
 }
 
-interface RoutineCalendarDayProps {
-  entries: CalendarEntry[];
-  opens: boolean;
-  onAdd: (x: number, y: number) => void;
-  timeZone: string;
+interface RoutineCalendarTimelineProps {
+  mode: "week" | "day";
+  days: readonly CalendarDay[];
+  today: CalendarDay;
+  nowMinutes: number;
+  showsToday: boolean;
+  timeZoneOffset: string;
+  entriesByDay: ReadonlyMap<CalendarDay, CalendarEntry[]>;
+  slot: RoutineCalendarSlot | null;
+  opensDay: (day: CalendarDay) => boolean;
+  opensHour: (day: CalendarDay, hour: number) => boolean;
+  dayText: (day: CalendarDay, options: Intl.DateTimeFormatOptions) => string;
+  longDay: (day: CalendarDay) => string;
+  hourText: (hour: number) => string;
   timeText: (at: string) => string;
   statusText: (status: RoutineCalendarStatus) => string;
+  onSelectDay: (day: CalendarDay) => void;
+  onOpenRoutine: (routineId: string) => void;
+  onOpenAgent: (agentId: string) => void;
+  onOpenOverflow: (day: CalendarDay, entries: CalendarEntry[], anchor: HTMLElement) => void;
+  onAddSlot: (day: CalendarDay, x: number, y: number, hour?: number) => void;
+}
+
+function RoutineCalendarTimeline(props: RoutineCalendarTimelineProps) {
+  const text = useText();
+  const { t } = text;
+  const headingPrefix = createUniqueId();
+  let scrollBox: HTMLDivElement | undefined;
+  let timelineHead: HTMLDivElement | undefined;
+  let hourLines: HTMLDivElement | undefined;
+
+  const activeSlotHour = () => (props.slot ? slotHourOf(props.slot.time) : null);
+  const dayHeadingId = (day: CalendarDay) => `${headingPrefix}-day-${day}`;
+
+  createEffect(
+    () => {
+      const mode = props.mode;
+      const firstDay = props.days[0] ?? "";
+      const count = props.days.length;
+      return untrack(() => {
+        const minutes: number[] = [];
+        for (const day of props.days) {
+          for (const entry of props.entriesByDay.get(day) ?? []) {
+            minutes.push(entry.minutesOfDay);
+          }
+        }
+        return {
+          key: `${mode}:${firstDay}:${count}`,
+          focusMinutes: initialTimelineFocusMinutes(minutes, props.nowMinutes, props.showsToday),
+          showsToday: props.showsToday,
+        };
+      });
+    },
+    (plan) => {
+      const frame = requestAnimationFrame(() => {
+        if (!scrollBox || !hourLines) return;
+        const hourHeight = hourLines.offsetHeight / TIMELINE_HOURS.length;
+        if (hourHeight <= 0) return;
+        const headerHeight = timelineHead?.offsetHeight ?? 0;
+        const visibleHeight = Math.max(hourHeight, scrollBox.clientHeight - headerHeight);
+        const leadOffset = plan.showsToday ? visibleHeight * 0.35 : 0;
+        const desired = Math.round((plan.focusMinutes / 60) * hourHeight - leadOffset);
+        const maxScroll = Math.max(0, scrollBox.scrollHeight - scrollBox.clientHeight);
+        scrollBox.scrollTop = Math.max(0, Math.min(maxScroll, desired));
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+
+  const maxColumns = () => (props.mode === "day" ? DAY_MAX_COLUMNS : WEEK_MAX_COLUMNS);
+
+  return (
+    <div
+      class="routine-planner-timeline"
+      data-mode={props.mode}
+      style={{ "--routine-cols": String(props.days.length) }}
+    >
+      <div ref={scrollBox} class="routine-planner-timeline-scroll">
+        <div class="routine-planner-timeline-canvas">
+          <div ref={timelineHead} class="routine-planner-timeline-head">
+            <div class="routine-planner-timezone-corner" aria-hidden="true">
+              <span>{props.timeZoneOffset}</span>
+            </div>
+            <div class="routine-planner-timeline-days">
+              <For each={props.days}>
+                {(day) => (
+                  <div
+                    class="routine-planner-col-head"
+                    aria-current={day === props.today ? "date" : undefined}
+                    data-past={day < props.today ? "" : undefined}
+                    data-opens={props.opensDay(day) ? "" : undefined}
+                    data-slot={props.slot?.day === day ? "" : undefined}
+                  >
+                    <h3 id={dayHeadingId(day)} class="routine-planner-col-heading">
+                      <Show
+                        when={props.mode === "week"}
+                        fallback={
+                          <span class="routine-planner-col-static">
+                            <span class="routine-planner-col-weekday">{props.dayText(day, { weekday: "short" })}</span>
+                            <strong class="routine-planner-col-date">{props.dayText(day, { day: "numeric" })}</strong>
+                          </span>
+                        }
+                      >
+                        <Button
+                          variant="ghost"
+                          class="routine-planner-col-button"
+                          aria-label={t("routine.calendar.openDay", { day: props.longDay(day) })}
+                          data-cuelume-tap="navigate"
+                          onClick={() => props.onSelectDay(day)}
+                        >
+                          <span class="routine-planner-col-weekday">{props.dayText(day, { weekday: "short" })}</span>
+                          <strong class="routine-planner-col-date">{props.dayText(day, { day: "numeric" })}</strong>
+                        </Button>
+                      </Show>
+                    </h3>
+                    <Show when={props.mode === "day" && (props.entriesByDay.get(day)?.length ?? 0) === 0}>
+                      <p class="routine-planner-col-empty">{t("routine.calendar.dayEmpty")}</p>
+                    </Show>
+                    <Show when={props.opensDay(day)}>
+                      <IconButton
+                        variant="ghost"
+                        size="icon-xs"
+                        class="routine-planner-col-add"
+                        label={t("routine.calendar.newOn", { day: props.longDay(day) })}
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          props.onAddSlot(day, rect.right, rect.top);
+                        }}
+                      >
+                        <Plus aria-hidden="true" />
+                      </IconButton>
+                    </Show>
+                  </div>
+                )}
+              </For>
+            </div>
+          </div>
+
+          <div class="routine-planner-timeline-body">
+            <div class="routine-planner-axis" aria-hidden="true">
+              <For each={TIMELINE_HOURS}>
+                {(hour) => (
+                  <div class="routine-planner-axis-cell">
+                    <Show when={hour > 0}>
+                      <span class="routine-planner-axis-label">{props.hourText(hour)}</span>
+                    </Show>
+                  </div>
+                )}
+              </For>
+            </div>
+
+            <div class="routine-planner-columns">
+              <div ref={hourLines} class="routine-planner-hour-lines" aria-hidden="true">
+                <For each={TIMELINE_HOURS}>{(hour) => <div class="routine-planner-hour-line" data-hour={hour} />}</For>
+              </div>
+
+              <ol class="routine-planner-day-columns">
+                <For each={props.days}>
+                  {(day) => {
+                    const placements = createMemo(() => {
+                      const dayEntries = props.entriesByDay.get(day) ?? [];
+                      const inputs: TimelineInput<CalendarEntry>[] = dayEntries.map((entry) => ({
+                        id: entry.run.id,
+                        startMinutes: entry.minutesOfDay,
+                        value: entry,
+                      }));
+                      return layoutDayTimeline(inputs, { maxColumns: maxColumns() });
+                    });
+
+                    return (
+                      <li
+                        class="routine-planner-day-col"
+                        aria-labelledby={dayHeadingId(day)}
+                        aria-current={day === props.today ? "date" : undefined}
+                        data-day={day}
+                        data-past={day < props.today ? "" : undefined}
+                        data-opens={props.opensDay(day) ? "" : undefined}
+                        data-slot={props.slot?.day === day ? "" : undefined}
+                      >
+                        <div class="routine-planner-hour-slots" aria-hidden="true">
+                          <For each={TIMELINE_HOURS}>
+                            {(hour) => (
+                              <div
+                                class="routine-planner-hour-slot"
+                                data-slot-hour={hour}
+                                data-opens-hour={props.opensHour(day, hour) ? "" : undefined}
+                                data-slot-active={props.slot?.day === day && activeSlotHour() === hour ? "" : undefined}
+                              />
+                            )}
+                          </For>
+                        </div>
+
+                        <Show when={day === props.today}>
+                          <div
+                            class="routine-planner-now-line"
+                            aria-hidden="true"
+                            style={{ top: `${(props.nowMinutes / MINUTES_PER_DAY) * 100}%` }}
+                          />
+                        </Show>
+
+                        <div class="routine-planner-events">
+                          <For each={placements()}>
+                            {(placement) => {
+                              const positionStyle = () => ({
+                                top: `${(placement.topMinutes / MINUTES_PER_DAY) * 100}%`,
+                                height: `calc(${(placement.spanMinutes / MINUTES_PER_DAY) * 100}% - 2px)`,
+                                "inset-inline-start": `calc(${(placement.column / placement.columns) * 100}% + 2px)`,
+                                width: `calc(${(1 / placement.columns) * 100}% - 4px)`,
+                              });
+                              if (placement.kind === "overflow") {
+                                const overflowEntries = placement.clusterItems.map((item) => item.value);
+                                return (
+                                  <Button
+                                    variant="ghost"
+                                    class="routine-planner-event routine-planner-event-overflow"
+                                    style={positionStyle()}
+                                    aria-label={t("routine.calendar.showAll", {
+                                      count: overflowEntries.length,
+                                      day: props.longDay(day),
+                                    })}
+                                    onClick={(event) => props.onOpenOverflow(day, overflowEntries, event.currentTarget)}
+                                  >
+                                    <span class="routine-planner-event-overflow-label">
+                                      {t("routine.calendar.more", { count: placement.items.length })}
+                                    </span>
+                                  </Button>
+                                );
+                              }
+                              const entry = placement.item.value;
+                              const runLabel = t("routine.calendar.runLabel", {
+                                name: entry.routine.name,
+                                time: props.timeText(entry.run.at),
+                                status: props.statusText(entry.run.status),
+                              });
+                              if (props.mode === "day") {
+                                return (
+                                  <div
+                                    class="routine-planner-event-card"
+                                    data-status={entry.run.status}
+                                    data-tone={entry.tone}
+                                    style={positionStyle()}
+                                  >
+                                    <Button
+                                      variant="ghost"
+                                      class="routine-planner-event-card-main"
+                                      title={runLabel}
+                                      aria-label={runLabel}
+                                      onClick={() => props.onOpenRoutine(entry.routine.id)}
+                                    >
+                                      <RoutineCalendarStatusMark status={entry.run.status} />
+                                      <span class="routine-planner-event-day-text">
+                                        <span class="routine-planner-event-name">{entry.routine.name}</span>
+                                        <span class="routine-planner-event-meta">
+                                          {t("routine.calendar.entryMeta", {
+                                            when: props.timeText(entry.run.at),
+                                            schedule: routineScheduleSummary(entry.routine.schedule, false, text),
+                                            status: props.statusText(entry.run.status),
+                                          })}
+                                        </span>
+                                      </span>
+                                    </Button>
+                                    <Show when={entry.agents.length > 0}>
+                                      <span class="routine-planner-event-card-agents">
+                                        <For each={entry.agents}>
+                                          {(agent) => (
+                                            <IconButton
+                                              variant="ghost"
+                                              size="icon-xs"
+                                              class="routine-planner-agent"
+                                              label={t("routine.calendar.openAgent", { name: agent.name })}
+                                              data-cuelume-tap="navigate"
+                                              onClick={() => props.onOpenAgent(agent.id)}
+                                            >
+                                              <AgentAvatar agent={agent} class="routine-planner-avatar" />
+                                            </IconButton>
+                                          )}
+                                        </For>
+                                      </span>
+                                    </Show>
+                                  </div>
+                                );
+                              }
+                              const isSplitWeek = placement.columns > 1;
+                              return (
+                                <Button
+                                  variant="ghost"
+                                  class="routine-planner-event"
+                                  data-status={entry.run.status}
+                                  data-tone={entry.tone}
+                                  data-split={isSplitWeek ? "" : undefined}
+                                  data-tall={placement.spanMinutes > 32 ? "" : undefined}
+                                  style={positionStyle()}
+                                  title={runLabel}
+                                  aria-label={runLabel}
+                                  onClick={() => props.onOpenRoutine(entry.routine.id)}
+                                >
+                                  <span class="routine-planner-event-head">
+                                    <RoutineCalendarStatusMark status={entry.run.status} />
+                                    <span class="routine-planner-event-time">{props.timeText(entry.run.at)}</span>
+                                    <Show when={!isSplitWeek && entry.agents.length > 0}>
+                                      <RoutineCalendarAvatars agents={entry.agents} />
+                                    </Show>
+                                  </span>
+                                  <span class="routine-planner-event-name">{entry.routine.name}</span>
+                                </Button>
+                              );
+                            }}
+                          </For>
+                        </div>
+                      </li>
+                    );
+                  }}
+                </For>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface RoutineCalendarOverflowPopoverProps {
+  state: OverflowPopoverState | null;
+  longDay: (day: CalendarDay) => string;
+  timeText: (at: string) => string;
+  statusText: (status: RoutineCalendarStatus) => string;
+  onClose: () => void;
   onOpenRoutine: (routineId: string) => void;
   onOpenAgent: (agentId: string) => void;
 }
 
-function RoutineCalendarDay(props: RoutineCalendarDayProps) {
-  const { t, format } = useText();
-  const hours = createMemo(() => {
-    const byHour = new Map<number, CalendarEntry[]>();
-    for (const entry of props.entries) {
-      const hour = calendarHourOf(new Date(entry.run.at), props.timeZone);
-      const list = byHour.get(hour);
-      if (list) list.push(entry);
-      else byHour.set(hour, [entry]);
-    }
-    return [...byHour.values()];
+function RoutineCalendarOverflowPopover(props: RoutineCalendarOverflowPopoverProps) {
+  const { t } = useText();
+  let card: HTMLElement | undefined;
+  let opener: HTMLElement | null = null;
+
+  createEffect(
+    () => props.state,
+    (opened) => {
+      if (!opened) {
+        const focused = document.activeElement;
+        const lost = !focused || focused === document.body || Boolean(card?.contains(focused));
+        if (opener?.isConnected && lost) opener.focus();
+        opener = null;
+        return;
+      }
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused !== document.body && !card?.contains(focused)) opener = focused;
+      const frame = requestAnimationFrame(() => {
+        const firstButton = card?.querySelector<HTMLElement>("button");
+        firstButton?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    },
+  );
+
+  onSettled(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || !props.state || !card) return;
+      event.preventDefault();
+      event.stopPropagation();
+      props.onClose();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   });
+
   return (
-    <div class="routine-planner-day-view" data-opens={props.opens ? "" : undefined}>
-      <Show when={hours().length > 0} fallback={<p class="routine-planner-note">{t("routine.calendar.dayEmpty")}</p>}>
-        <For each={hours()}>
-          {(group) => (
-            <section
-              class="routine-planner-hour"
-              data-hour={calendarHourOf(new Date(group[0]?.run.at ?? 0), props.timeZone)}
-            >
-              <h3>{format.date(new Date(group[0]?.run.at ?? 0), { hour: "numeric", timeZone: props.timeZone })}</h3>
-              <ul class="routine-planner-entries">
-                <For each={group}>
-                  {(entry) => (
-                    <RoutineCalendarEntry
-                      entry={entry}
-                      when={props.timeText(entry.run.at)}
-                      statusText={props.statusText}
-                      onOpenRoutine={props.onOpenRoutine}
-                      onOpenAgent={props.onOpenAgent}
-                    />
-                  )}
-                </For>
-              </ul>
-            </section>
-          )}
-        </For>
-      </Show>
-      <Show when={props.opens}>
-        <Button
-          variant="ghost"
-          size="sm"
-          class="routine-planner-day-add"
-          onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            props.onAdd(rect.right, rect.top);
+    <Popover.Root
+      open={props.state !== null}
+      onOpenChange={(next) => {
+        if (!next) props.onClose();
+      }}
+      getAnchorRect={() => ({ x: props.state?.x ?? 0, y: props.state?.y ?? 0, width: 0, height: 0 })}
+      placement="right-start"
+      gutter={8}
+      modal={false}
+    >
+      <Popover.Portal>
+        <Popover.Content
+          ref={card}
+          class="ui-popover-menu-surface routine-planner-overflow-popover"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            card?.querySelector<HTMLElement>("button")?.focus();
           }}
         >
-          <Plus aria-hidden="true" />
-          {t("routine.calendar.new")}
-        </Button>
-      </Show>
-    </div>
+          <Show when={props.state}>
+            {(popover) => (
+              <>
+                <header class="routine-planner-overflow-head">
+                  <Popover.Title class="routine-planner-overflow-title">{props.longDay(popover().day)}</Popover.Title>
+                  <IconButton variant="ghost" size="icon-sm" label={t("common.close")} onClick={() => props.onClose()}>
+                    <X aria-hidden="true" />
+                  </IconButton>
+                </header>
+                <ul class="routine-planner-entries">
+                  <For each={popover().entries}>
+                    {(entry) => (
+                      <RoutineCalendarEntry
+                        entry={entry}
+                        when={props.timeText(entry.run.at)}
+                        statusText={props.statusText}
+                        onOpenRoutine={props.onOpenRoutine}
+                        onOpenAgent={props.onOpenAgent}
+                      />
+                    )}
+                  </For>
+                </ul>
+              </>
+            )}
+          </Show>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
