@@ -23,7 +23,19 @@ import {
   SKILL_EVENT_ITEM_TYPE_PREFIX,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
-import { COLLAPSE_WHITESPACE_FUNCTION, type DatabaseCore, LOWERCASE_FUNCTION } from "./database-core";
+import {
+  agentExclusion,
+  decodeSearchCursor,
+  emptySearchPage,
+  encodeSearchCursor,
+  escapeLike,
+  type MessageSearchPlan,
+  normalizeSearchQuery,
+  runMessageSearch,
+  SIDE_THREAD_EXCLUSION,
+  searchTermCanUseIndex,
+} from "./conversation-message-search";
+import type { DatabaseCore } from "./database-core";
 import {
   databaseRow,
   databaseRows,
@@ -35,6 +47,7 @@ import {
   requiredStringColumn,
 } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
+import { COLLAPSE_WHITESPACE_FUNCTION, LOWERCASE_FUNCTION } from "./text-functions";
 
 export interface ConversationQueriesOptions {
   core: DatabaseCore;
@@ -47,12 +60,6 @@ export interface ConversationMarkerExclusions {
   excludeRoutineQuietAnswers?: boolean;
   excludeSettingLinks?: boolean;
 }
-
-const CHANNEL_THREAD_EXCLUSION = "AND message.thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)";
-const SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
-             AND message.thread_id NOT IN (SELECT thread_id FROM projection_agent_threads)`;
-const ARCHIVED_SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
-             AND message.thread_id NOT IN (SELECT thread_id FROM projection_agent_threads WHERE archived_at IS NOT NULL)`;
 
 export class ConversationQueries {
   readonly #core: DatabaseCore;
@@ -580,6 +587,29 @@ export class ConversationQueries {
     return row ? requiredStringColumn(row, "message_id") : null;
   }
 
+  prepareMessageSearch(
+    query: string,
+    agentId?: string,
+    cursor?: string,
+    requestedLimit = 100,
+    includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): MessageSearchPlan | null {
+    const normalized = normalizeSearchQuery(query);
+    if (!normalized) return null;
+    const limit = pageLimit(requestedLimit);
+    const offset = cursor ? decodeSearchCursor(cursor) : 0;
+    return {
+      normalized,
+      agentId: agentId || null,
+      limit,
+      offset,
+      includeSideThreads,
+      excludedAgentIds: [...excludedAgentIds],
+      useIndex: searchTermCanUseIndex(normalized) && this.isMessageSearchReady(),
+    };
+  }
+
   searchConversationMessages(
     query: string,
     agentId?: string,
@@ -588,88 +618,15 @@ export class ConversationQueries {
     includeSideThreads = false,
     excludedAgentIds: ReadonlySet<string> = new Set(),
   ): ConversationSearchPage {
-    const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
-    if (!normalized) return { results: [], total: 0, nextCursor: null };
-    const limit = pageLimit(requestedLimit);
-    const offset = cursor ? decodeSearchCursor(cursor) : 0;
-    const pattern = `%${escapeLike(normalized)}%`;
-    const storedText = "json_extract(message.message_json, '$.text')";
-    const textMatch = `LOWER(${storedText}) LIKE ? ESCAPE '\\'`;
-    const terms = normalized.split(" ");
-    const longestTerm = terms.reduce((longest, term) => (term.length > longest.length ? term : longest));
-    const useFts = [...longestTerm].length >= 3 && this.isMessageSearchReady();
-    const ftsPhrase = useFts ? `"${longestTerm.replaceAll('"', '""')}"` : null;
-    const ftsJoin = useFts
-      ? `JOIN thread_message_search_map fts_map
-           ON fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
-         JOIN thread_message_search
-           ON thread_message_search.rowid = fts_map.search_rowid`
-      : "";
-    const ftsFilter = useFts ? "thread_message_search.text MATCH ? AND " : "";
-    const textFilter =
-      terms.length > 1
-        ? `${ftsFilter}${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
-        : `${ftsFilter}${textMatch}`;
-    const textParameters = [
-      ...(ftsPhrase === null ? [] : [ftsPhrase]),
-      ...(terms.length > 1 ? [`%${escapeLike(longestTerm)}%`, pattern] : [pattern]),
-    ];
-    const exclusion = agentExclusion(excludedAgentIds);
-    const filter = `${agentId ? "AND thread.agent_id = ?" : ""} ${exclusion.sql}`;
-    const parameters = [...textParameters, ...(agentId ? [agentId] : []), ...exclusion.parameters];
-    const rows = databaseRows(
-      this.#core.connection
-        .prepare(
-          `WITH matches AS MATERIALIZED (
-             SELECT message.rowid AS message_rowid, thread.agent_id, message.created_at, message.ordinal, message.message_id
-             FROM projection_thread_messages message
-             ${ftsJoin}
-             JOIN projection_threads thread ON thread.thread_id = message.thread_id
-             WHERE ${textFilter}
-               AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
-               AND COALESCE(message.item_type, '') NOT IN ('commentary', '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
-               AND COALESCE(message.item_type, '') NOT LIKE '${SKILL_EVENT_ITEM_TYPE_PREFIX}%' AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_EVENT_ITEM_TYPE_PREFIX}%'
-               AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX}%'
-               AND COALESCE(message.item_type, '') NOT LIKE '${HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX}%'
-               AND COALESCE(message.item_type, '') NOT LIKE '${MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX}%'
-               AND COALESCE(message.item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'
-               AND json_extract(message.message_json, '$.routine') IS NULL
-               ${includeSideThreads ? ARCHIVED_SIDE_THREAD_EXCLUSION : SIDE_THREAD_EXCLUSION}
-               ${filter}
-           )
-           SELECT counted.count, page.agent_id, message.message_json,
-             COALESCE(side.legacy_task_id, side.thread_id) AS task_id
-           FROM (SELECT COUNT(*) AS count FROM matches) counted
-           LEFT JOIN (
-             SELECT * FROM matches
-             ORDER BY created_at DESC, ordinal DESC, message_id DESC
-             LIMIT ? OFFSET ?
-           ) page
-           LEFT JOIN projection_thread_messages message ON message.rowid = page.message_rowid
-           LEFT JOIN projection_agent_threads side ON side.thread_id = message.thread_id
-           ORDER BY page.created_at DESC, page.ordinal DESC, page.message_id DESC`,
-        )
-        .all(...parameters, limit, offset),
+    const plan = this.prepareMessageSearch(
+      query,
+      agentId,
+      cursor,
+      requestedLimit,
+      includeSideThreads,
+      excludedAgentIds,
     );
-    const total = rows[0] ? requiredNumberColumn(rows[0], "count") : 0;
-    const results = rows.flatMap((row) => {
-      const messageJson = optionalStringColumn(row, "message_json");
-      if (messageJson === null) return [];
-      const taskId = optionalStringColumn(row, "task_id");
-      return [
-        {
-          agentId: requiredStringColumn(row, "agent_id"),
-          message: decodeConversationMessageJson(messageJson),
-          ...(taskId === null ? {} : { taskId }),
-        },
-      ];
-    });
-    const nextOffset = offset + results.length;
-    return {
-      results,
-      total,
-      nextCursor: nextOffset < total ? encodeSearchCursor(nextOffset) : null,
-    };
+    return plan ? runMessageSearch(this.#core.connection, plan) : emptySearchPage();
   }
 
   searchConversationFiles(
@@ -1004,38 +961,4 @@ function decodeConversationCursor(value: string): ConversationPageCursor | Conve
   } catch {
     throw new Error("The conversation page cursor is invalid.");
   }
-}
-
-function encodeSearchCursor(offset: number): string {
-  return Buffer.from(JSON.stringify({ version: 1, offset }), "utf8").toString("base64url");
-}
-
-function decodeSearchCursor(value: string): number {
-  try {
-    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
-    if (
-      !isDynamicRecord(parsed) ||
-      parsed.version !== 1 ||
-      !isNumber(parsed.offset) ||
-      !Number.isSafeInteger(parsed.offset) ||
-      parsed.offset < 0
-    ) {
-      throw new Error("invalid cursor");
-    }
-    return parsed.offset;
-  } catch {
-    throw new Error("The conversation search cursor is invalid.");
-  }
-}
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-function agentExclusion(excludedAgentIds: ReadonlySet<string>): { sql: string; parameters: string[] } {
-  if (excludedAgentIds.size === 0) return { sql: "", parameters: [] };
-  return {
-    sql: "AND thread.agent_id NOT IN (SELECT value FROM json_each(?))",
-    parameters: [JSON.stringify([...excludedAgentIds])],
-  };
 }

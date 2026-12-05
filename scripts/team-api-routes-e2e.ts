@@ -659,6 +659,7 @@ import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy
 import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
+import { ConversationSearchBusy, ConversationSearchTimedOut } from "../src/backend/conversation-search";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -776,6 +777,8 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/team-api-routes-e2e"
 const APP_VERSION = "0.43.0";
 const PROMPT_DETAIL_E2E_TEXT = "Run:\n```sh\necho hello\n```";
 const MIB = 1024 * 1024;
+const SLOW_SEARCH_QUERY = "slow search words";
+const BUSY_SEARCH_QUERY = "busy search words";
 
 interface Check {
   name: string;
@@ -1993,6 +1996,10 @@ const fakeAgents: TeamApiAgents = {
   },
   searchConversationMessages: (query, agentId, cursor, limit, includeSideThreads) => {
     record("searchConversationMessages", query, agentId, cursor, limit, includeSideThreads);
+    if (query === SLOW_SEARCH_QUERY)
+      return Effect.fail(new ConversationSearchTimedOut({ cause: new Error("The fake search is slow.") }));
+    if (query === BUSY_SEARCH_QUERY)
+      return Effect.fail(new ConversationSearchBusy({ cause: new Error("The fake search queue is full.") }));
     const hit = (id: string): ConversationMessage => ({
       id,
       author: "assistant",
@@ -2005,7 +2012,7 @@ const fakeAgents: TeamApiAgents = {
       { agentId: "agent-ada", message: hit("hit-thread"), taskId: "task-1" },
       { agentId: "agent-pi", message: hit("hit-pi") },
     ].filter((result) => (includeSideThreads || !result.taskId) && (!agentId || result.agentId === agentId));
-    return { results, total: results.length, nextCursor: null };
+    return Effect.succeed({ results, total: results.length, nextCursor: null });
   },
   searchConversationFiles: unused("searchConversationFiles"),
   markConversationRead: unused("markConversationRead"),
@@ -16698,6 +16705,38 @@ try {
         list(field(released.body, "results")).every((result) => field(result, "taskId") === undefined) &&
         isDeepStrictEqual(callsOf("searchConversationMessages").at(-1), ["report", undefined, undefined, 50, false]),
       [summary(released), callsOf("searchConversationMessages").at(-1)],
+    );
+    const slow = await call("POST", THREAD_MESSAGE_SEARCH_ROUTES.search, {
+      token: bobToken,
+      capabilities: searchCapabilities,
+      json: { query: SLOW_SEARCH_QUERY, agentId: null, cursor: null },
+    });
+    const slowReleased = await call(
+      "GET",
+      `${TEAM_API_ROUTES.messages.search}?q=${encodeURIComponent(SLOW_SEARCH_QUERY)}`,
+      { token: bobToken },
+    );
+    check(
+      "a search past its deadline gives 503 with the timeout text on the new and the released route",
+      errorIs(slow, 503, sourceText("error.agent.searchTimedOut")) &&
+        errorIs(slowReleased, 503, sourceText("error.agent.searchTimedOut")),
+      [summary(slow), summary(slowReleased)],
+    );
+    const crowded = await call("POST", THREAD_MESSAGE_SEARCH_ROUTES.search, {
+      token: bobToken,
+      capabilities: searchCapabilities,
+      json: { query: BUSY_SEARCH_QUERY, agentId: null, cursor: null },
+    });
+    const crowdedReleased = await call(
+      "GET",
+      `${TEAM_API_ROUTES.messages.search}?q=${encodeURIComponent(BUSY_SEARCH_QUERY)}`,
+      { token: bobToken },
+    );
+    check(
+      "a search that waits too long in the queue gives 503 with the busy text on the new and the released route",
+      errorIs(crowded, 503, sourceText("error.agent.searchBusy")) &&
+        errorIs(crowdedReleased, 503, sourceText("error.agent.searchBusy")),
+      [summary(crowded), summary(crowdedReleased)],
     );
   }
 
