@@ -127,7 +127,7 @@ export function createEmailView(
   const [state, setState] = createStore<EmailViewStore>({
     filter: "all",
     sender: null,
-    scope: null,
+    scope: model.data.accountScope,
     composing: false,
     draft: null,
     searching: false,
@@ -151,7 +151,6 @@ export function createEmailView(
   const tagById = (tagId: string): EmailTag | undefined => overview()?.tags.find((tag) => tag.id === tagId);
   const tagsOf = (item: { tagIds: readonly string[] }) => tags().filter((tag) => item.tagIds.includes(tag.id));
   const account = (accountId: string) => accountById(overview(), accountId);
-  // A removed account must not leave the view scoped to a mailbox that no longer exists.
   const scope = () => {
     const accountId = state.scope;
     return accountId !== null && accounts().some((entry) => entry.id === accountId) ? accountId : null;
@@ -160,7 +159,10 @@ export function createEmailView(
     const accountId = scope();
     return accountId === null ? undefined : accountById(overview(), accountId);
   };
-  // The account scope only narrows what the UI shows; every account keeps syncing in the background.
+  const scopeAccounts = createMemo(() => {
+    const current = scope();
+    return current === null ? accounts() : accounts().filter((entry) => entry.id === current);
+  });
   const inScope = (accountId: string) => {
     const current = scope();
     return current === null || current === accountId;
@@ -292,7 +294,6 @@ export function createEmailView(
       draft.searching = false;
       draft.composing = false;
       draft.sender = null;
-      // Opening a mailbox keeps the scope truthful about the account that owns the folder.
       if (place.kind === "folder") draft.scope = place.accountId;
     });
     model.setPlace(place);
@@ -302,8 +303,7 @@ export function createEmailView(
       draft.scope = accountId;
       draft.sender = null;
     });
-    // Folder places belong to one account, so leaving them avoids an empty list under another scope.
-    if (data.place.kind === "folder") model.setPlace({ kind: "inbox" });
+    model.setAccountScope(accountId);
   };
   const setFilter = (filter: EmailFilter) =>
     setState((draft) => {
@@ -441,7 +441,7 @@ export function createEmailView(
   };
   const unreadSources = (place: EmailPlace) => {
     const current = overview();
-    return current ? placeSources(current, place).filter((entry) => entry.unread > 0) : [];
+    return current ? placeSources(current, place).filter((entry) => inScope(entry.accountId) && entry.unread > 0) : [];
   };
   const canMarkRead = (place: EmailPlace) => unreadSources(place).length > 0;
   const markRead = (place: EmailPlace) => {
@@ -607,6 +607,7 @@ export function createEmailView(
     account,
     scope,
     scopeAccount,
+    scopeAccounts,
     folder,
     tree,
     childrenOf,

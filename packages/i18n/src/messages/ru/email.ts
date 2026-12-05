@@ -14,6 +14,7 @@ export const messages = {
   "email.side.moved": "Перемещено на позицию {position} из {total}.",
   "email.accounts.all": "Все аккаунты",
   "email.accounts.label": "Аккаунт почтового ящика, {account}",
+  "email.accounts.add": "Добавить аккаунт",
   "email.list.resize": "Изменить ширину списка цепочек",
   "email.list.label": "Цепочки",
   "email.list.empty": "Нет писем",

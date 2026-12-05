@@ -14,6 +14,7 @@ export const messages = {
   "email.side.moved": "{total} 件中 {position} 番目に移動しました。",
   "email.accounts.all": "すべてのアカウント",
   "email.accounts.label": "メールボックスアカウント、{account}",
+  "email.accounts.add": "アカウントを追加",
   "email.list.resize": "スレッド一覧のサイズを変更",
   "email.list.label": "スレッド",
   "email.list.empty": "メールはありません",

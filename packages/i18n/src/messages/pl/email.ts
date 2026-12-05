@@ -14,6 +14,7 @@ export const messages = {
   "email.side.moved": "Przeniesiono na pozycję {position} z {total}.",
   "email.accounts.all": "Wszystkie konta",
   "email.accounts.label": "Konto skrzynki, {account}",
+  "email.accounts.add": "Dodaj konto",
   "email.list.resize": "Zmień szerokość listy wątków",
   "email.list.label": "Wątki",
   "email.list.empty": "Brak poczty",

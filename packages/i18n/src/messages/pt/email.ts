@@ -14,6 +14,7 @@ export const messages = {
   "email.side.moved": "Movido para a posição {position} de {total}.",
   "email.accounts.all": "Todas as contas",
   "email.accounts.label": "Conta da caixa de e-mail, {account}",
+  "email.accounts.add": "Adicionar conta",
   "email.list.resize": "Redimensionar a lista de conversas",
   "email.list.label": "Conversas",
   "email.list.empty": "Nenhum e-mail",

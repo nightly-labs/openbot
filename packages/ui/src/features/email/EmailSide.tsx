@@ -36,6 +36,7 @@ import {
   EMAIL_PLACE_NAMES,
   type EmailPlace,
   type EmailSystemPlace,
+  emailAccountName,
   FOLDER_ICONS,
   TAG_COLORS,
 } from "./email-model";
@@ -660,8 +661,14 @@ export function EmailSide(props: {
             )}
           </For>
         </ul>
-        <For each={view.accounts()} keyed={(account) => account.id}>
-          {(account) => <FolderSection view={view} account={account()} title={t("email.folders.title")} />}
+        <For each={view.scopeAccounts()} keyed={(account) => account.id}>
+          {(account) => (
+            <FolderSection
+              view={view}
+              account={account()}
+              title={view.accounts().length > 1 ? emailAccountName(account()) : t("email.folders.title")}
+            />
+          )}
         </For>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">

@@ -67,6 +67,7 @@ export interface EmailData {
   overview: EmailOverview | null;
   failed: boolean;
   place: EmailPlace;
+  accountScope: string | null;
   query: string;
   threads: EmailListItem[];
   loading: boolean;
@@ -97,6 +98,7 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly multiAccount: boolean;
   readonly templates: boolean;
   readonly templateLibrary: EmailTemplateLibrary;
   saveTemplate(input: EmailTemplateInput): Promise<EmailTemplate | null>;
@@ -115,6 +117,7 @@ export interface EmailModel {
   reorderTags(tagIds: string[]): void;
   reorderFolders(accountId: string, paths: string[]): void;
   setPlace(place: EmailPlace): void;
+  setAccountScope(accountId: string | null): void;
   setQuery(query: string): void;
   loadMore(): void;
   select(key: string | null): void;
@@ -191,6 +194,7 @@ export const EMAIL_ERROR_KEYS = {
   server: "error.email.server",
   keywords: "error.email.keywords",
   duplicate: "error.email.duplicate",
+  limit: "error.email.limit",
   missing: "error.email.missing",
   "too-large": "error.email.tooLarge",
   "files-gone": "error.email.filesGone",
@@ -262,6 +266,10 @@ export function initials(name: string): string {
 
 export function senderName(person: { name: string; address: string }): string {
   return person.name.trim() || person.address;
+}
+
+export function emailAccountName(account: { name: string; address: string }): string {
+  return account.name.trim() || account.address;
 }
 
 const GREETING = /^(hi|hello|hey|dear)\b[^.!?]*,$/iu;
