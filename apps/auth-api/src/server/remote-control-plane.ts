@@ -954,8 +954,8 @@ function sessionCopyOpen(session: HostStateSession, hostId: string, now: number)
 
 function signedInSessionSql(account: SignedInAccount): string {
   const match = "authSessionHash" in account ? "a.token_hash = ?" : "a.id = ? AND a.user_id = ?";
-  return `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at, a.token_hash AS account_token_hash,
-         t.session_id, t.expires_at, t.ended_at, t.membership_id, t.host_id, t.user_id, t.role, t.status,
+  return `SELECT a.user_id AS account_user_id, a.id AS account_session_id, a.last_used_at AS account_last_used_at,
+         a.token_hash AS account_token_hash, t.session_id, t.expires_at, t.ended_at, t.membership_id, t.host_id, t.user_id, t.role, t.status,
          t.auth_epoch, t.signal_home, t.auth_session_hash AS session_auth_hash
        FROM auth_sessions a
        JOIN users u ON u.id = a.user_id
@@ -982,7 +982,7 @@ function signedInAccountValues(account: SignedInAccount): string[] {
 
 function signedInAccountSql(account: SignedInAccount): string {
   const match = "authSessionHash" in account ? "a.token_hash = ?" : "a.id = ? AND a.user_id = ?";
-  return `SELECT a.user_id, a.last_used_at, a.token_hash FROM auth_sessions a
+  return `SELECT a.user_id, a.id, a.last_used_at, a.token_hash FROM auth_sessions a
        JOIN users u ON u.id = a.user_id
       WHERE ${match} AND a.revoked_at IS NULL AND a.expires_at > ?
       LIMIT 1`;
@@ -990,6 +990,7 @@ function signedInAccountSql(account: SignedInAccount): string {
 
 interface SignedInAccountRow {
   user_id: string;
+  id: string;
   last_used_at: number;
   token_hash: string;
 }
@@ -1025,6 +1026,7 @@ export type SignedInAccount = { authSessionHash: string } | { authSessionId: str
 
 type SignedInSessionRow = {
   account_user_id: string;
+  account_session_id: string;
   account_last_used_at: number;
   account_token_hash: string;
   session_auth_hash: string | null;
@@ -1062,6 +1064,7 @@ function countTicketKinds(tickets: TicketTruth, place: string, kinds: readonly s
 function signedInSession(row: SignedInSessionRow): SignedInSession {
   const {
     account_user_id: userId,
+    account_session_id: _id,
     account_last_used_at: _,
     account_token_hash: _hash,
     session_auth_hash: _sessionHash,
@@ -3723,17 +3726,28 @@ export class RemoteControlPlane {
         );
         if (picked.truth) {
           const found = picked.truth;
-          if (laterUtcDay(found.callerUsedAt, now)) {
-            yield* updateSessionActivity(dependencies.database, found.callerHash, found.callerUsedAt, now).pipe(
-              Effect.mapError(() => new RemoteOperationError({})),
-            );
+          const activity = dependencies.sessionTruth?.activity;
+          if (activity) {
+            activity({
+              kind: "auth",
+              userId: found.userId,
+              sessionId: found.callerId,
+              lastUsedAt: found.callerUsedAt,
+              now,
+            });
+          } else {
+            if (laterUtcDay(found.callerUsedAt, now)) {
+              yield* updateSessionActivity(dependencies.database, found.callerHash, found.callerUsedAt, now).pipe(
+                Effect.mapError(() => new RemoteOperationError({})),
+              );
+            }
+            dependencies.sessionTruth?.touched({
+              userId: found.userId,
+              sessionId: found.callerId,
+              lastUsedAt: found.callerUsedAt,
+              now,
+            });
           }
-          dependencies.sessionTruth?.touched({
-            userId: found.userId,
-            sessionId: found.callerId,
-            lastUsedAt: found.callerUsedAt,
-            now,
-          });
           if (tickets.sampled() && dependencies.schedule) {
             dependencies.schedule(
               read(primaryD1(dependencies.database)).pipe(
@@ -3765,9 +3779,20 @@ export class RemoteControlPlane {
         }
       }
       if (!row) return null;
-      yield* updateSessionActivity(dependencies.database, row.account_token_hash, row.account_last_used_at, now).pipe(
-        Effect.mapError(() => new RemoteOperationError({})),
-      );
+      const activity = dependencies.sessionTruth?.activity;
+      if (activity) {
+        activity({
+          kind: "auth",
+          userId: row.account_user_id,
+          sessionId: row.account_session_id,
+          lastUsedAt: row.account_last_used_at,
+          now,
+        });
+      } else {
+        yield* updateSessionActivity(dependencies.database, row.account_token_hash, row.account_last_used_at, now).pipe(
+          Effect.mapError(() => new RemoteOperationError({})),
+        );
+      }
       return signedInSession(row);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5343,9 +5368,14 @@ export class RemoteControlPlane {
       input.boundToAuthSession ? caller.token_hash : null,
       now,
     );
-    yield* updateSessionActivity(dependencies.database, caller.token_hash, caller.last_used_at, now).pipe(
-      Effect.mapError(() => new RemoteOperationError({})),
-    );
+    const activity = dependencies.sessionTruth?.activity;
+    if (activity) {
+      activity({ kind: "auth", userId: caller.user_id, sessionId: caller.id, lastUsedAt: caller.last_used_at, now });
+    } else {
+      yield* updateSessionActivity(dependencies.database, caller.token_hash, caller.last_used_at, now).pipe(
+        Effect.mapError(() => new RemoteOperationError({})),
+      );
+    }
     return { userId: caller.user_id, session };
   });
 
