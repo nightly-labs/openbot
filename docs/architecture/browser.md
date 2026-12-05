@@ -546,6 +546,9 @@ partition. Shutdown and `flushPersistentStorage` flush every persistent partitio
 A reload, by the person or by an agent, uses `reloadIgnoringCache`: it gets the files of the page
 from the site again. A site can send a bad file that the browser keeps for hours, and a normal
 reload used that file again (#7772). Opening an address keeps the saved files.
+Electron cannot ask whether to send a form again, so it does not reload a page that came from a sent
+form. The agent's `navigate direction=reload` sees that no load started and fails at once, and it
+never sends the form again (#21426).
 
 `src/main/browser-profile-service.ts` owns the operations: list, create (name of 1 to 60
 characters, unique, at most 100 profiles), update (name or color), clear data, delete, and assign.

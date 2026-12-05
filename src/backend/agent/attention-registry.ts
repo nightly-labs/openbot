@@ -313,9 +313,12 @@ function agentScriptTabOwner(
 
 function agentScriptNote(
   tabs: readonly AgentScriptTab[],
+  pageCannotReload: boolean,
   agentId: string,
   agentName: (agentId: string) => string | undefined,
 ): string {
+  if (pageCannotReload)
+    return "a script that ran with evaluate can still run in this page or in data that this site keeps in the browser, and this page came from a sent form, so it cannot reload without sending the form again. OpenBot does not fill a saved login on this page.";
   if (tabs.length === 0)
     return `a script that ran with evaluate can still run in this page or in data that this site keeps in the browser. Reload this page ${RELOAD_AND_RETRY}`;
   const usable = tabs.flatMap((tab) => (tab.tabId === null ? [] : [tab.tabId]));
@@ -2888,7 +2891,12 @@ export class AttentionRegistry {
       const savedLoginSkipped = this.#scriptSkippedLogins.get(tabId) === request.origin;
       return skip(
         "agent-scripted-origin",
-        agentScriptNote(pending.secret?.agentScriptTabs ?? [], agentId, this.#agentName),
+        agentScriptNote(
+          pending.secret?.agentScriptTabs ?? [],
+          pending.secret?.pageCannotReload === true,
+          agentId,
+          this.#agentName,
+        ),
         savedLoginSkipped ? { ...(loginId ? { loginId } : {}), card: "agent-script" } : {},
       );
     }
