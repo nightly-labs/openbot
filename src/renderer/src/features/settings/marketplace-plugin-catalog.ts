@@ -4092,6 +4092,53 @@ const COINMARKETCAP: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/coinmarketcap",
 };
 
+const COLDMEMORY: MarketplacePluginDetail = {
+  id: "plugin-coldmemory",
+  slug: "coldmemory",
+  name: "ColdMemory",
+  tagline: "Local Markdown memory with live file:line citations",
+  description:
+    "ColdMemory indexes plain Markdown notes and decisions locally on CPU using only the Python standard library. Agents receive exact file:line citations verified against live disk, and deleted or edited notes stop appearing on the next query.",
+  category: "coding",
+  creatorName: "ColdStack",
+  iconUrl: "https://coldstack.dev/favicon.svg",
+  version: "0.3.6",
+  prompts: [
+    {
+      id: "prompt-ask",
+      text: "Search my local ColdMemory notes for our latest deployment decision and cite the exact file and line.",
+    },
+    {
+      id: "prompt-decide",
+      text: "Record our current database decision in the ColdMemory ledger so future sessions keep it across compactions.",
+    },
+    { id: "prompt-verify", text: "Check whether any notes mention our old staging URL after I deleted that file." },
+  ],
+  apps: [
+    {
+      id: "app-coldmemory-mcp",
+      name: "ColdMemory",
+      description:
+        "Local CPU stdio MCP server over your Markdown folders with live file:line citations and instant delete.",
+      iconUrl: "https://coldstack.dev/favicon.svg",
+      server: {
+        name: "coldmemory",
+        transport: "stdio",
+        command: "uvx",
+        args: ["coldmemory", "mcp", "--local-unsigned", "--store", "~/.local/share/coldmemory"],
+      },
+    },
+  ],
+  websiteUrl: "https://coldstack.dev",
+  privacyPolicyUrl: null,
+  termsUrl: null,
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/coldmemory",
+};
+
 const CONVEX: MarketplacePluginDetail = {
   id: "plugin-convex",
   slug: "convex",
@@ -10979,6 +11026,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   CODA,
   COINGECKO,
   COINMARKETCAP,
+  COLDMEMORY,
   CONVEX,
   CRAFT,
   CRUSTDATA,
