@@ -334,18 +334,21 @@ Switch:
 - The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs `HOST_LIVE_MODE` `on` and the
   `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
 - To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
-  `apps/auth-api/wrangler.jsonc`. The change applies to the sockets that open after the deploy. A
-  deploy closes all sockets, so all hosts get it in 0.5 s to 2.5 s.
-- To roll back, remove the setting. New sockets get no hello, and the hosts send HTTP again. A
-  socket that opened while it was `on` keeps the feature until it closes, and its pushes still get
-  the full checks below.
+  `apps/auth-api/wrangler.jsonc`. `HostState` reads the setting from the objects Worker, not from
+  the route. The deploy script deploys the objects Worker first, and that deploy closes all
+  sockets. The hosts connect again after 0.5 s to 2.5 s, also when the main Worker is still the old
+  one, and get the hello from the new object. So all hosts get it in 0.5 s to 2.5 s.
+- To roll back, remove the setting. The objects deploy closes all sockets, new sockets get no
+  hello, and the hosts send HTTP again. The object also stops to answer socket pushes. A host that
+  gets no answer in 8 s sends the push over HTTP.
 
 Wire, in `packages/contracts/src/account-live.ts`:
 
-- When the setting is `on`, the route gives the SHA-256 of the machine credential (base64url) to the
-  object in `x-openbot-live-credential`. The route removes this header from the client request
-  first. The object keeps the hash in the socket attachment and sends the hello
-  `{"type":"state","features":["live-activity"]}`. The object never sees the credential itself.
+- While `HOST_LIVE_MODE` is `on`, the route gives the SHA-256 of the machine credential (base64url)
+  to the object in `x-openbot-live-credential`. The route removes this header from the client
+  request first. The object keeps the hash in the socket attachment. When its own
+  `HOST_LIVE_PUSH` is `on`, it sends the hello `{"type":"state","features":["live-activity"]}`. The
+  object never sees the credential itself.
 - The host sends `{"type":"live-activity","id",...push}`. The push fields are the same as the HTTP
   body. `id` has 1 to 64 characters.
 - The object replies `{"type":"live-activity-result","id","status","code"}` with the HTTP outcomes:
@@ -388,8 +391,8 @@ Revoke:
 - When this call fails, the next push checks the credential again in at most 30 s plus the replica
   lag. A push with a bad credential gets 401, and the object closes the sockets of that credential
   with 4003. So a revoke takes effect in less than 60 s.
-- The call happens only while `HOST_LIVE_PUSH` is `on`. After a rollback, the sockets that have the
-  feature still check each push.
+- The call happens only while `HOST_LIVE_PUSH` is `on`. After a rollback, the object answers no
+  socket push.
 
 Cost: a push is one WebSocket message (1/20 of a request) in place of one Worker request. The
 object stays awake while APNs answers, so it adds duration. A credential check reads D1 at most

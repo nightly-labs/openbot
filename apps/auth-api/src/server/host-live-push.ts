@@ -12,9 +12,9 @@ export type HostLivePushOutcome = Omit<HostLiveActivityResult, "type" | "id">;
 
 export type HostLiveCredentialCheck = "valid" | "invalid" | "unknown";
 
-export const HOST_LIVE_PUSH_SENT: HostLivePushOutcome = { status: 204, code: null };
+const SENT: HostLivePushOutcome = { status: 204, code: null };
 const INVALID: HostLivePushOutcome = { status: 400, code: "invalid_live_activity" };
-export const HOST_LIVE_PUSH_UNAUTHORIZED: HostLivePushOutcome = { status: 401, code: "host_unauthorized" };
+const UNAUTHORIZED: HostLivePushOutcome = { status: 401, code: "host_unauthorized" };
 const RATE_LIMITED: HostLivePushOutcome = { status: 429, code: "rate_limited" };
 const GONE: HostLivePushOutcome = { status: 410, code: "live_activity_gone" };
 const REJECTED: HostLivePushOutcome = { status: 400, code: "live_activity_rejected" };
@@ -41,7 +41,7 @@ export const relayHostLiveActivity = Effect.fn("HostLivePush.relay")(function* (
   const push = readLiveActivityRelayPush(body);
   if (!push) return INVALID;
   const checked = yield* credential;
-  if (checked === "invalid") return HOST_LIVE_PUSH_UNAUTHORIZED;
+  if (checked === "invalid") return UNAUTHORIZED;
   if (checked === "unknown") return HOST_LIVE_PUSH_UNAVAILABLE;
   const relay = apnsRelayParts(bindings);
   if (!relay) return HOST_LIVE_PUSH_UNAVAILABLE;
@@ -50,7 +50,7 @@ export const relayHostLiveActivity = Effect.fn("HostLivePush.relay")(function* (
   if (!permitted) return RATE_LIMITED;
   switch (yield* relay.sender.send(push)) {
     case "sent":
-      return HOST_LIVE_PUSH_SENT;
+      return SENT;
     case "gone":
       return GONE;
     case "rejected":

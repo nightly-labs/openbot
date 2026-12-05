@@ -33,8 +33,12 @@ export function hostLiveNamespace(bindings: HostLiveBindings): DurableObjectName
   return bindings.HOST_LIVE_MODE?.trim() === "on" && bindings.HOST_STATE ? bindings.HOST_STATE : null;
 }
 
-export function hostLivePushNamespace(bindings: HostLiveBindings): DurableObjectNamespace<HostState> | null {
-  return bindings.HOST_LIVE_PUSH?.trim() === "on" ? hostLiveNamespace(bindings) : null;
+export function hostLivePushOn(bindings: HostLiveBindings): boolean {
+  return bindings.HOST_LIVE_PUSH?.trim() === "on";
+}
+
+function hostLivePushNamespace(bindings: HostLiveBindings): DurableObjectNamespace<HostState> | null {
+  return hostLivePushOn(bindings) ? hostLiveNamespace(bindings) : null;
 }
 
 export function hostLiveCloser(bindings: HostLiveBindings): HostLiveCloser | null {

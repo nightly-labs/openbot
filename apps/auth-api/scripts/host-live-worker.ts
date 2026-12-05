@@ -45,8 +45,15 @@ export class MeasuredHostState extends HostState {
   }
 }
 
+export class PushHostState extends MeasuredHostState {
+  constructor(ctx: DurableObjectState, env: ProbeBindings) {
+    super(ctx, { ...env, HOST_LIVE_PUSH: "on" });
+  }
+}
+
 interface ProbeBindings extends WorkerBindings {
   readonly HOST_STATE: DurableObjectNamespace<MeasuredHostState>;
+  readonly HOST_STATE_PUSH: DurableObjectNamespace<PushHostState>;
   readonly ACCOUNT_LIVE: DurableObjectNamespace<MeasuredAccountLive>;
   readonly LIVE_ACTIVITY_RATE_LIMITER: RateLimit;
   readonly STRICT_LIVE_ACTIVITY_RATE_LIMITER: RateLimit;
@@ -54,11 +61,11 @@ interface ProbeBindings extends WorkerBindings {
 }
 
 export type ProbeRequest =
-  | { op: "host"; hostId: string }
+  | { op: "host"; hostId: string; push?: boolean }
   | { op: "user"; userId: string }
   | { op: "decode"; text: string }
   | { op: "rotate"; hostId: string; hash: string }
-  | { op: "close"; hostId: string; keep: string | null };
+  | { op: "close"; hostId: string; keep: string | null; push?: boolean };
 
 export interface ProbeResult {
   ok: true;
@@ -67,6 +74,10 @@ export interface ProbeResult {
   closed?: number;
   releasedDecoderDrops?: boolean;
   presenceDecoded?: boolean;
+}
+
+function hostObjects(env: ProbeBindings, push: boolean | undefined): DurableObjectNamespace<MeasuredHostState> {
+  return push ? env.HOST_STATE_PUSH : env.HOST_STATE;
 }
 
 async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeResult> {
@@ -83,11 +94,13 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     return { ok: true };
   }
   if (request.op === "close") {
-    const stub = env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId));
+    const objects = hostObjects(env, request.push);
+    const stub = objects.get(objects.idFromName(request.hostId));
     return { ok: true, closed: await stub.closeHostSockets(request.keep) };
   }
   if (request.op === "host") {
-    const stub = env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId));
+    const objects = hostObjects(env, request.push);
+    const stub = objects.get(objects.idFromName(request.hostId));
     return { ok: true, rowsWritten: await stub.rowsWritten(), alarms: await stub.alarms() };
   }
   const stub = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
@@ -105,7 +118,7 @@ export default {
     const hostId = hostLiveHostId(url.pathname);
     if (hostId === null) return new Response(null, { status: 404 });
     const mode = request.headers.get("x-probe-live") === "off" ? "off" : (env.HOST_LIVE_MODE ?? "off");
-    const push = request.headers.get("x-probe-push") === "on" ? "on" : "off";
-    return hostLiveResponse(request, hostId, { ...env, HOST_LIVE_MODE: mode, HOST_LIVE_PUSH: push });
+    const objects = hostObjects(env, request.headers.get("x-probe-push") === "on");
+    return hostLiveResponse(request, hostId, { ...env, HOST_LIVE_MODE: mode, HOST_STATE: objects });
   },
 };

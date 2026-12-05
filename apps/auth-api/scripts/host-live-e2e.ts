@@ -45,6 +45,7 @@ const SIGNAL_URL = "wss://signal.host-live.test";
 const PUSH_HOST_ID = "host-push";
 const STRICT_LIMIT_HOST_ID = "host-push-limited";
 const PUSH_TOKEN = "host-push-machine-token-0123456789";
+const PUSH_NEW_TOKEN = "host-push-new-machine-token-0123456789";
 const LIMITED_TOKEN = "host-push-limited-machine-token-0123456789";
 const ROTATED_HOST_ID = "host-push-rotated";
 const ROTATED_TOKEN = "host-push-rotated-machine-token-0123456789";
@@ -179,6 +180,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       durable_objects: {
         bindings: [
           { name: "HOST_STATE", class_name: "MeasuredHostState" },
+          { name: "HOST_STATE_PUSH", class_name: "PushHostState" },
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
           { name: "APNS_PROVIDER_TOKEN", class_name: "ApnsProviderToken" },
         ],
@@ -186,7 +188,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       migrations: [
         {
           tag: "host-live-v1",
-          new_sqlite_classes: ["MeasuredHostState", "MeasuredAccountLive", "ApnsProviderToken"],
+          new_sqlite_classes: ["MeasuredHostState", "PushHostState", "MeasuredAccountLive", "ApnsProviderToken"],
         },
       ],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
@@ -330,8 +332,8 @@ async function open(url: string, headers: Record<string, string>): Promise<LiveC
   return client;
 }
 
-async function hostState(hostId = HOST_ID): Promise<{ rowsWritten: number; alarms: number }> {
-  const result = await probe({ op: "host", hostId });
+async function hostState(hostId = HOST_ID, push = false): Promise<{ rowsWritten: number; alarms: number }> {
+  const result = await probe({ op: "host", hostId, push });
   return { rowsWritten: result.rowsWritten ?? -1, alarms: result.alarms ?? -1 };
 }
 
@@ -415,12 +417,16 @@ async function livePushChecks() {
   const quiet = await open(pushHostUrl(PUSH_HOST_ID), hostHeaders(PUSH_TOKEN));
   sendPush(quiet, "push-off", DEVICES.sent);
   const quietReply = await nextIsPong(quiet);
-  check("push off sends no hello and does not answer a push", quietReply === "pong", quietReply);
+  check("an object with push off sends no hello and does not answer a push", quietReply === "pong", quietReply);
   check("push off does not reach APNs", (fakeApns.requests.get(DEVICES.sent) ?? 0) === 0, [...fakeApns.requests]);
 
   const pusher = await open(pushHostUrl(PUSH_HOST_ID), { ...hostHeaders(PUSH_TOKEN), ...pushOn });
   const hello = helloFeatures(await pusher.next());
-  check("push on sends the hello with the live-activity feature", hello?.includes("live-activity") === true, hello);
+  check(
+    "an object with push on sends the hello through the same route",
+    hello?.includes("live-activity") === true,
+    hello,
+  );
 
   const sent = await pushResult(pusher, "push-sent", DEVICES.sent);
   check("socket push answers 204 when APNs takes it", isOutcome(sent, 204, null), sent);
@@ -449,7 +455,7 @@ async function livePushChecks() {
       fakeApns.requests.get(DEVICES.slow) === SLOW_PUSHES,
     { maxInFlight: fakeApns.maxInFlight, replies: slow.size },
   );
-  const pushRows = await hostState(PUSH_HOST_ID);
+  const pushRows = await hostState(PUSH_HOST_ID, true);
   check("socket pushes write 0 rows", pushRows.rowsWritten === 0, pushRows);
 
   const limited = await open(pushHostUrl(STRICT_LIMIT_HOST_ID), { ...hostHeaders(LIMITED_TOKEN), ...pushOn });
@@ -475,22 +481,25 @@ async function livePushChecks() {
     { refused, rotatedClose },
   );
 
-  const kept = await probe({ op: "close", hostId: PUSH_HOST_ID, keep: tokenHash(PUSH_TOKEN) });
-  const quietClose = await quiet.closed;
-  const stillOpen = await nextIsPong(pusher);
+  await probe({ op: "rotate", hostId: PUSH_HOST_ID, hash: tokenHash(PUSH_NEW_TOKEN) });
+  const fresh = await open(pushHostUrl(PUSH_HOST_ID), { ...hostHeaders(PUSH_NEW_TOKEN), ...pushOn });
+  await fresh.next();
+  const kept = await probe({ op: "close", hostId: PUSH_HOST_ID, keep: tokenHash(PUSH_NEW_TOKEN), push: true });
+  const oldClose = await pusher.closed;
+  const stillOpen = await nextIsPong(fresh);
   check(
     "a credential change closes the other sockets with 4003 and keeps the new credential",
-    kept.closed === 1 && quietClose.code === HOST_LIVE_CREDENTIAL_CLOSE_CODE && stillOpen === "pong",
-    { kept, quietClose, stillOpen },
+    kept.closed === 1 && oldClose.code === HOST_LIVE_CREDENTIAL_CLOSE_CODE && stillOpen === "pong",
+    { kept, oldClose, stillOpen },
   );
-  const revoked = await probe({ op: "close", hostId: PUSH_HOST_ID, keep: null });
-  const revokedClose = await pusher.closed;
+  const revoked = await probe({ op: "close", hostId: PUSH_HOST_ID, keep: null, push: true });
+  const revokedClose = await fresh.closed;
   check(
     "a revoke closes each host socket with 4003",
     revoked.closed === 1 && revokedClose.code === HOST_LIVE_CREDENTIAL_CLOSE_CODE,
     { revoked, revokedClose },
   );
-  const afterClose = await hostState(PUSH_HOST_ID);
+  const afterClose = await hostState(PUSH_HOST_ID, true);
   check("credential close writes 0 rows", afterClose.rowsWritten === 0, afterClose);
 }
 

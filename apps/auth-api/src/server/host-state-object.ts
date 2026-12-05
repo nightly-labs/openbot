@@ -18,6 +18,7 @@ import {
   HOST_LIVE_HOST_HEADER,
   HOST_LIVE_OFFLINE_DELAY_MS,
   HOST_LIVE_SOCKETS_PER_HOST,
+  hostLivePushOn,
 } from "./host-live";
 import {
   HOST_LIVE_PUSH_CONCURRENCY,
@@ -237,12 +238,13 @@ export class HostState extends DurableObject<WorkerBindings> {
     } satisfies HostLiveSocket);
     this.#hostId = hostId;
     this.#closeOldestHostSockets();
-    if (credential) server.send(HOST_LIVE_PUSH_STATE);
+    if (credential && hostLivePushOn(this.env)) server.send(HOST_LIVE_PUSH_STATE);
     if (this.#offlineAt !== null) this.#markOnline(hostId);
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (!hostLivePushOn(this.env)) return;
     const request = decodeHostLiveActivityRequest(message);
     if (!request) return;
     const attached = hostLiveSocket(socket);
