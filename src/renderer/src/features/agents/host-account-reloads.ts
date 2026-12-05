@@ -5,16 +5,13 @@ const RETRY_DELAY_LIMIT = 30_000;
 const PARTIAL_FAILURES_BEFORE_FULL = 3;
 const RETRIES_BEFORE_IDLE = 6;
 
-export function joinedReload(
-  pending: ProviderAccountsReload | null,
-  next: ProviderAccountsReload,
-): ProviderAccountsReload {
+function joinedReload(pending: ProviderAccountsReload | null, next: ProviderAccountsReload): ProviderAccountsReload {
   if (pending === null) return next;
   if (pending === "all" || next === "all") return "all";
   return [...new Set([...pending, ...next])];
 }
 
-export function accountReloadDelay(failures: number): number {
+function accountReloadDelay(failures: number): number {
   if (failures === 0) return RELOAD_DEBOUNCE;
   return Math.min(RELOAD_DEBOUNCE * 2 ** (failures - 1), RETRY_DELAY_LIMIT);
 }
