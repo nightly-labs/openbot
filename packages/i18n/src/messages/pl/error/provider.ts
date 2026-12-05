@@ -21,6 +21,10 @@ export const messages = {
     "{provider} nie załadował narzędzi OpenBot, więc ten agent nie może ich używać ani kontaktować się z członkami zespołu. Zasady zespołu {provider} mogą blokować lokalne serwery MCP. Poproś administratora zespołu o ich dopuszczenie, a potem spróbuj ponownie.",
   "error.provider.acpToolsNotLoaded":
     "{provider} wykonał tę wiadomość bez narzędzi OpenBot, więc agent nie mógł skontaktować się z członkami zespołu, użyć przeglądarki ani załączyć plików. Spróbuj ponownie.",
+  "error.provider.acpToolsUnreached":
+    "{provider} nie połączył się z narzędziami OpenBot, więc ten agent nie może kontaktować się z członkami zespołu, używać przeglądarki ani dołączać plików. Sprawdź, czy agent może używać serwerów MCP przez HTTP, a potem rozpocznij nowy czat.",
+  "error.provider.acpToolsUnreachedWsl":
+    "{provider} działa w WSL i nie może dotrzeć do narzędzi OpenBot, więc ten agent nie może kontaktować się z członkami zespołu, używać przeglądarki ani dołączać plików. Otwórz WSL Settings, ustaw Networking mode na Mirrored, uruchom ponownie komputer, a potem rozpocznij nowy czat.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} nie mógł uruchomić serwera MCP {name}, więc odpowiedź została przerwana. Ten serwer jest w Twoich ustawieniach {provider}, a nie w OpenBot. Usuń go tam lub napraw, a potem rozpocznij nowy czat.",
   "error.provider.endpointsReadOnly":

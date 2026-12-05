@@ -21,6 +21,10 @@ export const messages = {
     "{provider} n’a pas chargé les outils d’OpenBot : cet agent ne peut donc ni les utiliser ni joindre ses coéquipiers. Une règle d’équipe {provider} peut bloquer les serveurs MCP locaux. Demandez à l’administrateur de votre équipe de les autoriser, puis réessayez.",
   "error.provider.acpToolsNotLoaded":
     "{provider} a traité ce message sans les outils d’OpenBot : l’agent n’a donc pas pu joindre ses coéquipiers, utiliser le navigateur ni joindre de fichiers. Réessayez.",
+  "error.provider.acpToolsUnreached":
+    "{provider} ne s’est pas connecté aux outils d’OpenBot : cet agent ne peut donc ni joindre ses coéquipiers, ni utiliser le navigateur, ni joindre des fichiers. Vérifiez que l’agent peut utiliser des serveurs MCP en HTTP, puis lancez une nouvelle discussion.",
+  "error.provider.acpToolsUnreachedWsl":
+    "{provider} s’exécute dans WSL et ne peut pas atteindre les outils d’OpenBot : cet agent ne peut donc ni joindre ses coéquipiers, ni utiliser le navigateur, ni joindre des fichiers. Ouvrez WSL Settings, réglez Networking mode sur Mirrored, redémarrez l’ordinateur, puis lancez une nouvelle discussion.",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} n’a pas pu démarrer le serveur MCP {name}, la réponse s’est donc arrêtée. Ce serveur est dans vos propres réglages de {provider}, pas dans OpenBot. Supprimez-le ou réparez-le à cet endroit, puis démarrez une nouvelle conversation.",
   "error.provider.endpointsReadOnly":
