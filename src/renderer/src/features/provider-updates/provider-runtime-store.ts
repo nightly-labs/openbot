@@ -52,6 +52,7 @@ const DOWNLOAD_FAILURE_CODES: Readonly<Record<string, string>> = {
   "error.provider.largeMemoryPages": "large_memory_pages",
   "error.provider.ipv6Missing": "ipv6_missing",
   "error.provider.windowsBlocked": "windows_blocked",
+  "error.provider.windowsBlockedUpdate": "windows_blocked",
   "error.provider.runtimeInstallFailed": "runtime_install_failed",
   "error.provider.runtimeSetupFailed": "runtime_setup_failed",
   "error.provider.cliUpdateFailed": "cli_update_failed",
