@@ -17,6 +17,7 @@ export interface WorkerBindings {
   BILLING_D1_MODE?: string;
   BILLING_D1_COMPARE_SAMPLE?: string;
   BILLING_D1_BACKFILL_ROWS?: string;
+  BILLING_D1_REPLICA_READS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -92,6 +93,7 @@ export interface WorkerBindings {
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
+  ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   SESSION_TRUTH_MODE?: string;
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
@@ -102,6 +104,7 @@ export interface WorkerBindings {
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
   TRUTH_COUNTER_SINK?: string;
+  TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;

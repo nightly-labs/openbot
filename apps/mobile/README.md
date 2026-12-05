@@ -80,6 +80,11 @@ missing, the command stops with setup instructions. The standard command does no
 look for RocketSim, even if `ROCKETSIM_APP_PATH` or the old `OPENBOT_ROCKETSIM`
 variable is set.
 
+The iOS scheme embeds the Apple Watch app, so `xcodebuild` also needs the watchOS simulator runtime
+of the same Xcode SDK. Without it, the build stops after the pods with exit code 70 and
+"watchOS <version> must be installed". Before a build, check `xcrun simctl runtime list`, and install
+a missing runtime in Xcode > Settings > Components.
+
 A build for an iPhone signs all targets with the Apple team of `ios.appleTeamId` in `app.json`, so
 Expo does not ask for a team. To build with a different team, change that value on your computer and
 do not commit it: the app config is in the runtime version.

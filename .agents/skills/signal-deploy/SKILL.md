@@ -144,6 +144,17 @@ Signal closed hosts with 1013 for about 5 minutes.
   counter at 0, so read it on the new slot. Report `openbot_remote_auth_unavailable_reasons_total`
   with it: `ticket` and `resume` are the account service, `sibling` is the other slot. If it grows,
   or the account Worker log shows D1 `7429` errors, stop and report. Do not restart the next home.
+- A cold restart gives a burst of D1 `overloaded` errors in the Worker for 1–4 minutes (longest on
+  the entry home) that stops by itself. Wait until the count per minute goes to 0, then report it.
+  Do not roll back for this burst. Errors that continue after 5 minutes are a stop.
+- Before each handoff, read the CPU steal of the home (`mpstat 1 5`, or `st` in `top`). With high
+  steal the join can use most of its 60 s and the link can drop. Report a steal of more than 10%
+  before you continue.
+- The drain, ping and link logic of the old slot decides the handoff. A fix to that logic acts only
+  from the deploy after the one that ships it. Check `git merge-base --is-ancestor <fix> <running>`
+  for the old slot, and say before the deploy when the old slot does not have the fix.
+- Judge the recovery after a handoff by the socket counts of the handoff script.
+  `openbot_remote_peer_connections` counts peers, not sockets, and it can take hours to grow back.
 
 ### Drain a home with go-away
 
