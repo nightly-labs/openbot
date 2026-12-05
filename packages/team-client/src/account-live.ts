@@ -235,7 +235,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       features = new Set(message.features);
       failures = 0;
       setLive(true);
-      options.signInRequests?.();
+      if (!features.has("sign-in-requests")) options.signInRequests?.();
       if (previous !== null && previous !== message.version) options.changed(ALL_TOPICS, null);
       return;
     }
