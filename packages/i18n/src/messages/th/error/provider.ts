@@ -615,6 +615,7 @@ export const messages = {
   "error.provider.inceptionSignIn": "เพิ่ม Inception API key เพื่อดำเนินการต่อ",
   "error.provider.deepseekSignIn": "เพิ่ม DeepSeek API key เพื่อดำเนินการต่อ",
   "error.provider.openrouterSignIn": "เพิ่ม OpenRouter API key เพื่อดำเนินการต่อ",
+  "error.provider.openllmSignIn": "เพิ่ม OpenLLM API key เพื่อดำเนินการต่อ",
   "error.provider.terminalLoginFailed":
     "เปิดเทอร์มินัลลงชื่อเข้าใช้ไม่ได้ เปิด CLI ของผู้ให้บริการบนโฮสต์นี้แล้วลงชื่อเข้าใช้ที่นั่น จากนั้นรีเฟรชผู้ให้บริการ",
   "error.provider.nativeArchiveInvalid": "ไฟล์ดาวน์โหลดของผู้ให้บริการไม่มีการติดตั้งที่ถูกต้อง",

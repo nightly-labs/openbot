@@ -2451,6 +2451,19 @@ with the key, for the models that the key can use. Pi keeps its session files in
 files. OpenRouter's terms apply: <https://openrouter.ai/terms>. OpenRouter agents stay on this
 computer: OpenBot does not show them to team members.
 
+### OpenLLM
+
+OpenLLM agents run in the Pi CLI that OpenBot downloads for Pi. On this computer, Connect on the
+OpenLLM row saves an OpenLLM API key. OpenBot encrypts it in its existing provider credential store,
+gives it to the local Pi process in its environment, and redacts it from logs. Pi does not write the
+key to a file. Prompts, attachments, and tool results go to that process, and Pi sends them with
+this key to `www.openllm.sh`. OpenLLM sends the request to the provider that the user connected to
+their OpenLLM account for the selected model: a subscription, an API key, or a model server on one
+of the user's own computers. That provider's terms also apply. Pi keeps its session files in its own
+folder, as for Pi agents. OpenBot does not copy or upload these files. OpenLLM's terms apply:
+<https://www.openllm.sh/terms>. OpenLLM agents stay on this computer: OpenBot does not show them to
+team members.
+
 ### Local model servers
 
 When Server settings shows the Providers section of this computer, and once on the onboarding

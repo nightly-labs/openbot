@@ -221,6 +221,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "在主機上儲存 OpenRouter API 金鑰，即可使用 OpenRouter 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
   "provider.openrouterKey.label": "OpenRouter API 金鑰",
+  "provider.openllmKey.title": "OpenLLM API 金鑰",
+  "provider.openllmKey.description":
+    "在這台電腦上儲存 OpenLLM API 金鑰，即可使用 OpenLLM 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
+  "provider.openllmKey.descriptionHost":
+    "在主機上儲存 OpenLLM API 金鑰，即可使用 OpenLLM 提供的模型。OpenBot 會在它下載的 Pi CLI 中執行這些模型。",
+  "provider.openllmKey.label": "OpenLLM API 金鑰",
 
   "provider.openCodeKey.title": "登入 OpenCode Go",
   "provider.openCodeKey.description": "免費模型無需帳號，填寫金鑰可解鎖付費的 Go 模型。",

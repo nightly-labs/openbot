@@ -226,6 +226,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "OpenRouter modellerini kullanmak için ana makineye bir OpenRouter API anahtarı kaydedin. OpenBot bunları indirdiği Pi CLI'da çalıştırır.",
   "provider.openrouterKey.label": "OpenRouter API anahtarı",
+  "provider.openllmKey.title": "OpenLLM API anahtarı",
+  "provider.openllmKey.description":
+    "OpenLLM modellerini kullanmak için bu bilgisayara bir OpenLLM API anahtarı kaydedin. OpenBot bunları indirdiği Pi CLI'da çalıştırır.",
+  "provider.openllmKey.descriptionHost":
+    "OpenLLM modellerini kullanmak için ana makineye bir OpenLLM API anahtarı kaydedin. OpenBot bunları indirdiği Pi CLI'da çalıştırır.",
+  "provider.openllmKey.label": "OpenLLM API anahtarı",
   "provider.openCodeKey.title": "OpenCode Go'da oturum açın",
   "provider.openCodeKey.description":
     "Ücretsiz modeller hesap gerektirmez. Bir anahtar, ücretli Go modellerinin kilidini açar.",

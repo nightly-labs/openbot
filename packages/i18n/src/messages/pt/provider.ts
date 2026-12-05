@@ -219,6 +219,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "Salve uma chave de API do OpenRouter no host para usar os modelos do OpenRouter. O OpenBot os executa na CLI do Pi que ele baixa.",
   "provider.openrouterKey.label": "Chave de API do OpenRouter",
+  "provider.openllmKey.title": "Chave de API do OpenLLM",
+  "provider.openllmKey.description":
+    "Salve uma chave de API do OpenLLM neste computador para usar os modelos do OpenLLM. O OpenBot os executa na CLI do Pi que ele baixa.",
+  "provider.openllmKey.descriptionHost":
+    "Salve uma chave de API do OpenLLM no host para usar os modelos do OpenLLM. O OpenBot os executa na CLI do Pi que ele baixa.",
+  "provider.openllmKey.label": "Chave de API do OpenLLM",
   "provider.openCodeKey.title": "Entrar no OpenCode Go",
   "provider.openCodeKey.description":
     "Os modelos gratuitos não exigem uma conta. Uma chave libera os modelos pagos do Go.",

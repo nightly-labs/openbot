@@ -98,6 +98,7 @@ const PROVIDER_DESCRIPTION_KEYS: Readonly<Record<string, AppTextKey>> = {
   "Mercury models with an Inception API key": "onboarding.provider.inceptionKey",
   "DeepSeek models with a DeepSeek API key": "onboarding.provider.deepseekKey",
   "Many models with an OpenRouter API key": "onboarding.provider.openrouterKey",
+  "Your AI plans, API keys and local models through OpenLLM": "onboarding.provider.openllmKey",
   "Nous Portal plan or your Hermes setup": "onboarding.provider.hermesNous",
 };
 

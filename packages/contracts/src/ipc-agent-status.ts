@@ -213,6 +213,7 @@ export type AgentAuthState =
   | { kind: "inception"; email: string | null }
   | { kind: "deepseek"; email: string | null }
   | { kind: "openrouter"; email: string | null }
+  | { kind: "openllm"; email: string | null }
   | { kind: "hermes"; email: string | null }
   | { kind: "acp"; email: string | null };
 

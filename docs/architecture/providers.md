@@ -2144,6 +2144,20 @@ Pi unchanged. The catalog drops the aliases that start with `~`, such as
 `provider-model-options.ts`) and marks the `:free` models as free. A 402 means the account has no
 credits. Peers see OpenRouter from v8, as Inception.
 
+## OpenLLM
+
+OpenLLM works as Inception does: a key-only provider on Pi's managed CLI (`cliProvider: "pi"`). The
+key is stored as the `openllm` API key. OpenLLM is a gateway that the user controls: one key gives
+access to the subscriptions, API keys and local model servers that the user connected to their
+OpenLLM account, with the fallback order that the user set there. Pi has no built-in `openllm`
+provider, so the extension from `pi-key-providers.ts` calls `pi.registerProvider("openllm", ...)`
+with the `https://www.openllm.sh/v1` chat completions endpoint and three models: `ultra`, `plus` and
+`lite`. Each is an alias that the user sets in OpenLLM, so OpenBot keeps no list of the models
+behind them. The models use the same `compat` values as a custom endpoint that is not OpenAI. The
+OpenLLM client lists only the `openllm` models, and the default is `plus`. A 401 means the key is
+not valid or was deleted. OpenLLM agents stay on this computer, as OpenRouter agents do. Peers see
+OpenLLM from v8, as Inception.
+
 ## Muse
 
 Muse uses the official `@muse-code/sdk` to run `muse serve` over MSP. The SDK is pinned to `1.4.2`;

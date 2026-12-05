@@ -227,6 +227,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "OpenRouter のモデルを使うには、ホストに OpenRouter API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
   "provider.openrouterKey.label": "OpenRouter API キー",
+  "provider.openllmKey.title": "OpenLLM API キー",
+  "provider.openllmKey.description":
+    "OpenLLM のモデルを使うには、このコンピューターに OpenLLM API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
+  "provider.openllmKey.descriptionHost":
+    "OpenLLM のモデルを使うには、ホストに OpenLLM API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
+  "provider.openllmKey.label": "OpenLLM API キー",
 
   "provider.openCodeKey.title": "OpenCode Go にサインイン",
   "provider.openCodeKey.description": "無料モデルにアカウントは不要です。キーがあると有料の Go モデルを使えます。",
