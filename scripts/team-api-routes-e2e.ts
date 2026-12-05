@@ -19406,7 +19406,7 @@ try {
     const notFromChrome = await runTool([], "snapshot", { tabId: chromeTabId });
     const httpOnly = await runTool([bobId], "open", { url: "file:///etc/hosts", browser: "chrome" });
     check(
-      "a tool that Chrome tabs do not take, a role target, a person who did not request the turn, a turn of many people, a Chrome that is not shared, a tab of another member, a turn not from Chrome, or a file URL sends no command, and each refusal says why",
+      "a tool that Chrome tabs do not take, a role target, a requester who does not share, a turn of many people, a Chrome that is not shared, a tab of another member, a turn not from Chrome, or a file URL sends no command, and each refusal says why",
       !script.success &&
         text(script).startsWith("On a Chrome tab, use only") &&
         !role.success &&

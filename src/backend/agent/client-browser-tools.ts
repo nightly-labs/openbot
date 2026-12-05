@@ -208,7 +208,9 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
   const run = (next: ClientBrowserCommand) =>
     browser.call(member, chrome, agent, next).pipe(
       Effect.map((result) => toolResult(member, chrome, result)),
-      Effect.catchTag("ClientBrowserFailed", (error) => Effect.fail(failureText(error))),
+      Effect.catchTag("ClientBrowserFailed", (error) =>
+        Effect.fail(error.code === "not-shared" ? notSharedText(browser, [member]) : failureText(error)),
+      ),
     );
   const followed =
     isRecord(args) && args.snapshot === true && ["click", "type", "press", "scroll"].includes(tool)
