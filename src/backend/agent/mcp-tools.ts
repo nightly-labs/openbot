@@ -231,6 +231,7 @@ export interface McpServerToolCall {
   approve(reason: string, cwd?: string | null): Effect.Effect<boolean, ToolOperationFailed>;
   keysFromPerson(values: readonly string[]): Effect.Effect<boolean>;
   requestSignIn(config: McpServerConfig): Effect.Effect<void, ToolOperationFailed>;
+  inAgentTask: boolean;
   added(config: McpServerConfig): Effect.Effect<void>;
   removed(mcpServerId: string): Effect.Effect<void>;
 }
@@ -281,7 +282,7 @@ const runMarketplaceAppStatus = Effect.fn("McpServerTools.marketplaceAppStatus")
       setupSteps,
       next: "Give the user these steps, end your turn, and call openbot.test_mcp_server when the user says it is done.",
     });
-  return yield* report(servers, { requestSignIn }, config, outcome, false);
+  return yield* report(servers, { requestSignIn, inAgentTask: false }, config, outcome, false);
 });
 
 function asToolResult(
@@ -333,7 +334,7 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           server: describeServer(config, servers.signIns()),
           toolCount: outcome.toolCount,
           tools: outcome.tools,
-          next: `The server offers a sign-in, which some tools can need. When the user's request needs such a tool: ${SIGN_IN_NEXT}`,
+          next: `The server offers a sign-in, which some tools can need. When the user's request needs such a tool: ${signInNext(call)}`,
         });
       }
       return yield* report(servers, call, config, outcome, false);
@@ -447,19 +448,35 @@ const signInAppNeeded = Effect.fnUntraced(function* (
   };
 });
 
-function signInNeeded(servers: AgentMcpServers, config: McpServerConfig, when = "") {
+const TASK_SIGN_IN_NEXT =
+  "This task runs in its own tab, which the user does not read, so OpenBot put the Sign in card in your main chat. Only the user sees it: do not check it, and do not test again in this turn. When you can do the task now another way, do it. Otherwise end your report: the user must press Sign in on the card in your main chat and say when it is done; then test again. Another ask_requester means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, they sign in from Marketplace, Apps, the server's page. Do not send openbot.send_feedback about the card unless the user asks for it.";
+
+type SignInRequest = Pick<McpServerToolCall, "requestSignIn" | "inAgentTask">;
+
+const signInNext = (request: SignInRequest) => (request.inAgentTask ? TASK_SIGN_IN_NEXT : SIGN_IN_NEXT);
+
+const askForSignIn = Effect.fnUntraced(function* (
+  servers: AgentMcpServers,
+  request: SignInRequest,
+  config: McpServerConfig,
+  when = "",
+) {
+  yield* request.requestSignIn(config);
+  const next = signInNext(request);
+  const status = request.inAgentTask ? "ask_requester" : "needs_sign_in";
   const failure = servers.signInFailure(config);
-  if (failure === null) return { next: `${when}${SIGN_IN_NEXT}` };
+  if (failure === null) return { status, next: `${when}${next}` };
   return {
+    status,
     lastSignInError: servers.redact(failure),
-    next: `${when}The user's last sign-in to this server failed with lastSignInError. Tell the user this reason in plain words first. ${SIGN_IN_NEXT}`,
+    next: `${when}The user's last sign-in to this server failed with lastSignInError. Tell the user this reason in plain words first. ${next}`,
   };
-}
+});
 
 export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function* (
   servers: AgentMcpServers,
   named: readonly McpServerConfig[],
-  requestSignIn: McpServerToolCall["requestSignIn"],
+  request: SignInRequest,
 ) {
   const signIns = servers.signIns();
   const signedIn = new Set(signIns.flatMap((state) => (state.signedIn ? [state.mcpServerId] : [])));
@@ -479,12 +496,13 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
           "When the user's request needs this server: ",
         );
         if (appNeeded) return appNeeded;
-        yield* requestSignIn(config);
-        return {
-          status: "needs_sign_in",
-          server: describeServer(config, signIns),
-          ...signInNeeded(servers, config, "When the user's request needs this server: "),
-        };
+        const { status, ...signIn } = yield* askForSignIn(
+          servers,
+          request,
+          config,
+          "When the user's request needs this server: ",
+        );
+        return { status, server: describeServer(config, signIns), ...signIn };
       }),
     { concurrency: "unbounded" },
   );
@@ -493,7 +511,7 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
 
 const report = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
-  call: Pick<McpServerToolCall, "requestSignIn">,
+  call: SignInRequest,
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   justSaved: boolean,
@@ -512,12 +530,8 @@ const report = Effect.fnUntraced(function* (
   if (outcome.error === null || outcome.needs === "sign_in") {
     const appNeeded = yield* signInAppNeeded(servers, saved, outcome);
     if (appNeeded) return openBotToolResult(appNeeded);
-    yield* call.requestSignIn(saved);
-    return openBotToolResult({
-      status: "needs_sign_in",
-      server,
-      ...signInNeeded(servers, saved),
-    });
+    const { status, ...signIn } = yield* askForSignIn(servers, call, saved);
+    return openBotToolResult({ status, server, ...signIn });
   }
   const error = servers.redact(outcome.error);
   if (outcome.needs === "key")

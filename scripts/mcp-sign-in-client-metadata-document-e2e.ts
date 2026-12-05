@@ -347,6 +347,7 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
         approve: () => Effect.succeed(true),
         keysFromPerson: () => Effect.succeed(true),
         requestSignIn: (row) => Effect.sync(() => void agentCards.push(row.id)),
+        inAgentTask: false,
         added: () => Effect.void,
         removed: () => Effect.void,
       }),
@@ -355,7 +356,10 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
     const agentResult = z.object({ status: z.unknown(), error: z.unknown().optional() }).parse(JSON.parse(text));
     const searchCards: string[] = [];
     const found = await runCauseEffect(
-      searchSignIns(tools, [config], (row) => Effect.sync(() => void searchCards.push(row.id))),
+      searchSignIns(tools, [config], {
+        requestSignIn: (row) => Effect.sync(() => void searchCards.push(row.id)),
+        inAgentTask: false,
+      }),
     );
     return {
       name,
