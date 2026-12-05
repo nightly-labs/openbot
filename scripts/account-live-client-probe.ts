@@ -19,6 +19,7 @@ export interface ClientProbeInput {
   readonly clientPublicKey: string;
   readonly session: string;
   readonly endedSession: string;
+  readonly userId: string;
 }
 
 export interface ClientProbeStep {
@@ -29,6 +30,7 @@ export interface ClientProbeStep {
 
 const HTTP_TICKET = "http-ticket";
 const FAR_FUTURE = 4_102_444_800_000;
+const NOTICE_LIMIT_MS = 10_000;
 
 class ProbeLiveSocket implements AccountLiveSocket {
   onopen: (() => void) | null = null;
@@ -55,11 +57,16 @@ class ProbeLiveSocket implements AccountLiveSocket {
   }
 }
 
-function startLive(input: ClientProbeInput, headers: Record<string, string>): Promise<AccountLiveClient> {
+function startLive(
+  input: ClientProbeInput,
+  headers: Record<string, string>,
+  signInRequests?: () => void,
+): Promise<AccountLiveClient> {
   return new Promise((resolveLive) => {
     const client: AccountLiveClient = startAccountLiveClient({
       open: () => new ProbeLiveSocket(input.liveUrl, { Authorization: `Bearer ${input.bearer}`, ...headers }),
       changed: () => undefined,
+      ...(signInRequests ? { signInRequests } : {}),
       liveChanged: (live) => {
         if (live) resolveLive(client);
       },
@@ -88,11 +95,64 @@ function isJwt(value: string): boolean {
   return value.split(".").length === 3;
 }
 
+async function sendSignInNotice(input: ClientProbeInput): Promise<void> {
+  const response = await fetch(`${input.origin}/__probe`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ op: "sign-in-requests", userId: input.userId, objects: "sign-in-state" }),
+  });
+  if (!response.ok) throw new Error(`Sign-in notice probe failed with ${response.status}.`);
+}
+
+function withinLimit(promise: Promise<void>): Promise<boolean> {
+  return Promise.race([
+    promise.then(() => true),
+    new Promise<boolean>((resolveLimit) => setTimeout(() => resolveLimit(false), NOTICE_LIMIT_MS)),
+  ]);
+}
+
+async function signInReadSteps(
+  input: ClientProbeInput,
+  check: (name: string, passed: boolean, detail?: unknown) => void,
+) {
+  const reads = { withoutFeature: 0, withFeature: 0 };
+  let noticed: () => void = () => undefined;
+  const notice = new Promise<void>((resolveNotice) => {
+    noticed = resolveNotice;
+  });
+  const withoutFeature = await startLive(input, {}, () => {
+    reads.withoutFeature += 1;
+  });
+  const withFeature = await startLive(input, { "x-probe-live": "sign-in-state" }, () => {
+    reads.withFeature += 1;
+    noticed();
+  });
+  try {
+    check(
+      "a Worker without the sign-in-requests feature makes the client read the list at state",
+      reads.withoutFeature === 1,
+      reads,
+    );
+    check(
+      "a Worker with the sign-in-requests feature makes the client skip the list at state",
+      reads.withFeature === 0,
+      reads,
+    );
+    await sendSignInNotice(input);
+    const arrived = await withinLimit(notice);
+    check("the client reads the list when a notice arrives", arrived && reads.withFeature === 1, reads);
+  } finally {
+    withoutFeature.stop();
+    withFeature.stop();
+  }
+}
+
 export async function runClientProbe(input: ClientProbeInput): Promise<ClientProbeStep[]> {
   const steps: ClientProbeStep[] = [];
   const check = (name: string, passed: boolean, detail?: unknown) => {
     steps.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
   };
+  await signInReadSteps(input, check);
   const live = await startLive(input, {});
   const offLive = await startLive(input, { "x-probe-live": "tickets-off" });
   try {
