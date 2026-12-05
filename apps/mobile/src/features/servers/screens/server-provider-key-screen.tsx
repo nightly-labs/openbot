@@ -170,6 +170,12 @@ export function ServerProviderKeyScreen() {
   );
 }
 
+function apiKeyAccountHint(provider: AgentProviderId) {
+  if (provider === "claude") return "mobile.server.providers.claudeAccountKeyHint";
+  if (provider === "antigravity") return "mobile.server.providers.geminiAccountKeyHint";
+  return "mobile.server.providers.codexAccountKeyHint";
+}
+
 function AccountKeyPage({
   provider,
   accountId,
@@ -231,7 +237,7 @@ function AccountKeyPage({
             ? t("mobile.server.providers.accountKeyChecking")
             : providerAccountsAreKeys(provider)
               ? t("mobile.server.providers.accountKeyHint", { provider: name })
-              : t("mobile.server.providers.codexAccountKeyHint"))
+              : t(apiKeyAccountHint(provider)))
         }
       >
         <KeyField
