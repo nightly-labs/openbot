@@ -22,7 +22,9 @@ import {
 } from "@openbot/contracts/owner-transfer";
 import {
   decodeRemoteSession,
+  decodeRemoteSessionStart,
   decodeRemoteSessionTicket,
+  type RemoteSessionStart,
   type RemoteSessionTicket,
 } from "@openbot/contracts/remote-control-plane";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -496,6 +498,7 @@ export class RemoteTeamDirectoryClient {
     hostId: string,
     clientPublicKey: string,
     existingSessionId: string | null = null,
+    onStarted?: (sessionId: string) => void,
   ): Effect.Effect<RemoteTeamBootstrap, DirectoryFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteTeamBootstrap, DirectoryFailure> {
       if (existingSessionId) {
@@ -504,7 +507,12 @@ export class RemoteTeamDirectoryClient {
         );
         if (existing) return existing;
       }
-      const sessionId = yield* this.startSession(hostId);
+      const started = yield* this.#startSessionWithTicket(hostId, clientPublicKey);
+      onStarted?.(started.sessionId);
+      if (started.ticket) {
+        return { sessionId: started.sessionId, signalUrl: started.ticket.signalUrl, ticket: started.ticket.ticket };
+      }
+      const sessionId = started.sessionId;
       return yield* this.#ticket(sessionId, clientPublicKey).pipe(
         Effect.catch((error) =>
           isGoneSession(error)
@@ -522,6 +530,19 @@ export class RemoteTeamDirectoryClient {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<string, DirectoryFailure> {
       const value = yield* this.#request("/v2/remote/sessions/", { method: "POST", body: { hostId } });
       return (yield* directoryDecode(() => decodeRemoteSession(value))).sessionId;
+    });
+  }
+
+  #startSessionWithTicket(
+    hostId: string,
+    clientPublicKey: string,
+  ): Effect.Effect<RemoteSessionStart, DirectoryFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteSessionStart, DirectoryFailure> {
+      const value = yield* this.#request("/v2/remote/sessions/", {
+        method: "POST",
+        body: { hostId, clientPublicKey },
+      });
+      return yield* directoryDecode(() => decodeRemoteSessionStart(value));
     });
   }
 

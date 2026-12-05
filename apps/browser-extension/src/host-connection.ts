@@ -90,10 +90,12 @@ export async function createHostConnection(
   let startedSession: { hostId: string; sessionId: string } | null = null;
   async function bootstrap(hostId: string, clientPublicKey: string, sessionId: string | null) {
     const known = sessionId ?? (startedSession?.hostId === hostId ? startedSession.sessionId : null);
-    const id = known ?? (await runTeamEffect(directory.startSession(hostId)));
-    startedSession = { hostId, sessionId: id };
     try {
-      const value = await runTeamEffect(directory.createBootstrap(hostId, clientPublicKey, id));
+      const value = await runTeamEffect(
+        directory.createBootstrap(hostId, clientPublicKey, known, (started) => {
+          startedSession = { hostId, sessionId: started };
+        }),
+      );
       startedSession = { hostId, sessionId: value.sessionId };
       return value;
     } catch (error) {

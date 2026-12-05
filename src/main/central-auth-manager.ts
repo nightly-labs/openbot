@@ -56,12 +56,12 @@ import {
 } from "@openbot/contracts/owner-transfer";
 import {
   decodeIngressTickets,
-  decodeRemoteSession,
+  decodeRemoteSessionStart,
   decodeRemoteSessionTicket,
   type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
-  type RemoteSession,
+  type RemoteSessionStart,
   type RemoteSessionTicket,
 } from "@openbot/contracts/remote-control-plane";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -1242,11 +1242,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
       hostId: string,
-    ): Effect.fn.Return<RemoteSession, CentralAuthOperationError, CentralAuthTransport> {
+      clientPublicKey: string | null = null,
+    ): Effect.fn.Return<RemoteSessionStart, CentralAuthOperationError, CentralAuthTransport> {
       return yield* this.#authorizedRequestEffect(
         "/v2/remote/sessions/",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hostId }) },
-        decodeRemoteSession,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(clientPublicKey === null ? { hostId } : { hostId, clientPublicKey }),
+        },
+        decodeRemoteSessionStart,
       );
     },
     (operation) => this.#owned(operation),

@@ -212,6 +212,35 @@ row (E2E write-budget check). It does not reduce D1 reads: the session check sti
 HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
 That is a separate decision.
 
+### Ticket in the session start
+
+A client that starts a new remote session can get its first ticket in the same request. The Worker
+setting `SESSION_START_TICKET` turns it on (`on`). It is `off` in the production `vars` of
+`apps/auth-api/wrangler.jsonc` and `on` in `env.test`.
+
+- `POST /v2/remote/sessions/` and `POST /api/browser/v2/remote/sessions/` take an optional
+  `clientPublicKey`. When the setting is `on` and the key is text, the response adds
+  `sessionTicket: {ticket, expiresAt, signalUrl}`. The Worker issues it with `findSignedInSession`
+  and `issueSignedInSessionTicket`, the same checks as the ticket route
+  (`apps/auth-api/src/server/session-start-ticket.ts`).
+- A ticket failure does not fail the start: the response is the old `{sessionId, hostId, expiresAt}`
+  with no `sessionTicket`. An old client body (`{hostId}`) also gets the old response.
+- `createBootstrap` in `packages/team-client/src/remote-directory.ts` and `startRemoteSession` in
+  `src/main/central-auth-manager.ts` send the key and decode the response with
+  `decodeRemoteSessionStart`. With no `sessionTicket`, or one that does not decode, they send the
+  ticket route as before. An old Worker ignores the key. The browser extension now starts its session
+  through `createBootstrap` too.
+- The start route does not accept an access token. `requiresAccountSessionToken` now lists
+  `POST /v2/remote/sessions`, so a client sends the session token at once. Before, a client with an
+  access token got a 401 and sent the start again with the session token.
+- Signal accepts each ticket one time only (replay check on the ticket `jti`), so a client cannot
+  use a ticket again in the same session. A reconnect uses the resume token, or a new ticket.
+
+Requests for one connect with a new session (`bun run test:session-start-ticket`, report in
+`.openbot-build/session-start-ticket-e2e/report.json`): 2 with the setting `off` (start and ticket),
+1 with it `on`. Rollback: set `SESSION_START_TICKET` to `off`, or remove it. Clients then use the
+ticket route again. No data changes.
+
 ## Server list
 
 A client can get its server list over the live socket, so that it does not send
