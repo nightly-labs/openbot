@@ -4499,11 +4499,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const queued = previous?.pendingRuntime;
     if (
       queueable &&
+      previous &&
       queued &&
       runtimeFields &&
       input.providerAccountId === undefined &&
       (input.provider === undefined || input.provider === queued.provider) &&
-      (!requestedModel || requestedModel.provider === queued.provider)
+      (!requestedModel || requestedModel.provider === queued.provider) &&
+      (!providerBound || queued.provider === providerForAgent(previous))
     ) {
       const queuedModels = this.#agentModels(queued);
       const listedOnQueuedAccount = queuedModels.find(
@@ -4520,6 +4522,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#providers.status().providers ?? [],
           );
         });
+      if (input.provider || input.model) {
+        yield* this.#providers.ensureProvider(queued.provider);
+        yield* lifecycleStep("check provider switch", () => this.#providers.requireProviderOn(queued.provider));
+      }
       if (!runtimeOnly) yield* this.#applyFieldsNow(input, initiatingAgentId);
       return yield* queue(
         {
@@ -4527,7 +4533,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ...(requestedModel ? { model: requestedModel.id } : {}),
           reasoningEffort: queuedEffort(input.reasoningEffort ?? queued.reasoningEffort, queuedModel),
         },
-        {},
+        queuedModel === listedOnQueuedAccount ? {} : pin,
       );
     }
     if (
