@@ -38,17 +38,30 @@ const REJECT_LABEL = new RegExp(
   "u",
 );
 
-const COOKIE_TEXT = /cookie|ciasteczk/iu;
+const COOKIE_WORD = String.raw`(?:cookie|ciastecz)\S*`;
+
+const NOTICE_WORD = String.raw`(?:us(?:e|es|ed|ing|a|o|amos)|utili[sz]\S*|stor\S*|accept\S*|consent\S*|allow\S*|preferen\S*|setting\S*|choice\S*|necessary|essential|optional|analytic\S*|marketing|advertis\S*|partner\S*|device\S*|rel(?:y|ies|ying)|setze\S*|emplea\S*|verwende\S*|nutze\S*|einstellung\S*|akzeptier\S*|zustimm\S*|notwendig\S*|param\S*|n[ée]cessaire\S*|configura\S*|necesari\S*|necessari\S*|necessári\S*|impostazion\S*|accett\S*|używ\S*|akceptuj\S*|ustawie\S*|niezbędn\S*|gebruik\S*|instelling\S*|noodzakelijk\S*|aceit\S*)`;
+
+const COOKIE_TEXT = new RegExp(COOKIE_WORD, "u");
+
+const COOKIE_NOTICE = new RegExp(
+  String.raw`(?:^| )(?:${NOTICE_WORD}(?: \S+){0,6} ${COOKIE_WORD}|${COOKIE_WORD}(?: \S+){0,6} ${NOTICE_WORD})(?= |$)`,
+  "u",
+);
 
 const CONSENT_NAME = /cookie|consent|gdpr|cmp/iu;
+
+const NOTICE_NAME = /cookie|consent|gdpr/iu;
 
 const CONSENT_SCRIPT = String.raw`(() => {
   if (globalThis.__openbotConsent) return;
   globalThis.__openbotConsent = true;
   const selectors = ${JSON.stringify(REJECT_SELECTORS)};
   const rejectLabel = new RegExp(${JSON.stringify(REJECT_LABEL.source)}, "u");
-  const cookieText = new RegExp(${JSON.stringify(COOKIE_TEXT.source)}, "iu");
+  const cookieText = new RegExp(${JSON.stringify(COOKIE_TEXT.source)}, "u");
+  const cookieNotice = new RegExp(${JSON.stringify(COOKIE_NOTICE.source)}, "u");
   const consentName = new RegExp(${JSON.stringify(CONSENT_NAME.source)}, "iu");
+  const noticeName = new RegExp(${JSON.stringify(NOTICE_NAME.source)}, "iu");
   const candidates = "button, [role=button], input[type=button], input[type=submit], a";
   let done = false;
   let timer = 0;
@@ -66,11 +79,12 @@ const CONSENT_SCRIPT = String.raw`(() => {
     const style = getComputedStyle(element);
     return style.visibility !== "hidden" && style.display !== "none";
   };
-  const label = (element) =>
-    (element.getAttribute("aria-label") || element.innerText || element.value || "")
+  const words = (text) =>
+    text
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim();
+  const label = (element) => words(element.getAttribute("aria-label") || element.innerText || element.value || "");
   const safeLink = (element) => {
     if (element.tagName !== "A") return true;
     const href = element.getAttribute("href");
@@ -88,28 +102,31 @@ const CONSENT_SCRIPT = String.raw`(() => {
     }
     return content;
   };
+  const isBox = (node) => {
+    const role = node.getAttribute("role");
+    const position = getComputedStyle(node).position;
+    return (
+      node.tagName === "DIALOG" ||
+      role === "dialog" ||
+      role === "alertdialog" ||
+      node.getAttribute("aria-modal") === "true" ||
+      position === "fixed" ||
+      position === "sticky" ||
+      consentName.test(node.id) ||
+      consentName.test(node.getAttribute("class") || "")
+    );
+  };
+  const showsNotice = (node) => {
+    const content = words(deepText(node, 0));
+    if (content.length >= 5000) return false;
+    if (noticeName.test(node.id) || noticeName.test(node.getAttribute("class") || "")) return cookieText.test(content);
+    return cookieNotice.test(content);
+  };
   const inBanner = (element) => {
-    let text = false;
-    let container = false;
     let node = element;
     for (let depth = 0; node && node !== document.body && node !== document.documentElement && depth < 15; depth++) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        const content = text ? "" : deepText(node, 0);
-        if (!text && content.length < 5000 && cookieText.test(content)) text = true;
-        const role = node.getAttribute("role");
-        const position = getComputedStyle(node).position;
-        if (
-          node.tagName === "DIALOG" ||
-          role === "dialog" ||
-          role === "alertdialog" ||
-          node.getAttribute("aria-modal") === "true" ||
-          position === "fixed" ||
-          position === "sticky" ||
-          consentName.test(node.id) ||
-          consentName.test(node.getAttribute("class") || "")
-        )
-          container = true;
-        if (text && container) return true;
+        if (node.getBoundingClientRect().height <= innerHeight + 1 && isBox(node) && showsNotice(node)) return true;
       }
       node = node.parentElement || node.getRootNode().host;
     }

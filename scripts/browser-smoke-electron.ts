@@ -242,6 +242,7 @@ const server = createServer((request, response) => {
     const acceptOnly = url.searchParams.has("accept-only");
     const manual = url.searchParams.has("manual");
     const shadow = url.searchParams.has("shadow");
+    const pageAction = url.searchParams.has("page-action");
     const banner = shadow
       ? `<div id="notice" style="position:fixed;bottom:0;left:0;right:0;padding:16px;background:#eee">
         <banner-text></banner-text><banner-actions></banner-actions>
@@ -250,6 +251,15 @@ const server = createServer((request, response) => {
         <p>We use cookies to improve this site. Read more about how we use cookies.</p>
         <button onclick="decide('accepted')">Accept all</button>
         ${acceptOnly ? "" : `<button onclick="decide('rejected')">Reject all</button>`}
+      </div>`;
+    const pageActionPage = `<div id="app">
+        <main>
+          <output>banner</output>
+          <div style="position:sticky;bottom:0;padding:16px;background:#eee">
+            <button onclick="document.querySelector('output').textContent = 'rejected'">Reject</button>
+          </div>
+        </main>
+        <footer><a href="/legal">Cookies, privacy and terms</a></footer>
       </div>`;
     const components = `
         customElements.define("banner-text", class extends HTMLElement {
@@ -264,7 +274,7 @@ const server = createServer((request, response) => {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<!doctype html>
       <title>Cookie banner</title>
-      <main><output>banner</output></main>
+      ${pageAction ? pageActionPage : "<main><output>banner</output></main>"}
       ${acceptOnly ? banner : ""}
       <script>
         function decide(value) {
@@ -272,7 +282,7 @@ const server = createServer((request, response) => {
           document.getElementById("notice").remove();
         }
         ${shadow ? components : ""}
-        ${acceptOnly || manual ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
+        ${acceptOnly || manual || pageAction ? "" : `setTimeout(() => document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(banner)}), 300);`}
       </script>`);
     return;
   }
@@ -4331,6 +4341,12 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     "smoke-bot",
   );
   const takeover = await openTabWithContents(browser, `${origin}/cookie-banner?manual`, "smoke-thread", "smoke-bot");
+  const pageAction = await openTabWithContents(
+    browser,
+    `${origin}/cookie-banner?page-action`,
+    "smoke-thread",
+    "smoke-bot",
+  );
   const existingIds = new Set(webContents.getAllWebContents().map((contents) => contents.id));
   const personTab = await runCauseEffect(browser.open(`${origin}/cookie-banner`));
   const person = webContents
@@ -4346,6 +4362,8 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await waitFor(async () => (await output(shadow.contents)) === "rejected", "the shadow banner to be refused");
     await waitFor(async () => (await consentScript(acceptOnly.contents)) !== null, "the script in the accept-only tab");
     const acceptOnlyOutput = await output(acceptOnly.contents);
+    await waitFor(async () => (await consentScript(pageAction.contents)) !== null, "the script in the page action tab");
+    const pageActionOutput = await output(pageAction.contents);
     await waitFor(async () => (await consentScript(takeover.contents)) === true, "the script in the takeover tab");
     await runCauseEffect(browser.beginTakeover(takeover.tab.id));
     await waitFor(
@@ -4358,10 +4376,16 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     const personOutput = await output(person);
     const report = {
       status:
-        acceptOnlyOutput === "banner" && personScript === null && personOutput === "banner" ? "passed" : "issues_found",
+        acceptOnlyOutput === "banner" &&
+        pageActionOutput === "banner" &&
+        personScript === null &&
+        personOutput === "banner"
+          ? "passed"
+          : "issues_found",
       agentTab: "rejected",
       shadowTab: "rejected",
       acceptOnlyTab: acceptOnlyOutput,
+      pageActionTab: pageActionOutput,
       takeoverTab: "stopped",
       personTab: { output: personOutput, consentScript: personScript },
     };
@@ -4373,6 +4397,7 @@ async function runCookieBannerScenario(browser: BrowserHost, origin: string): Pr
     await runCauseEffect(browser.close(shadow.tab.id));
     await runCauseEffect(browser.close(acceptOnly.tab.id));
     await runCauseEffect(browser.close(takeover.tab.id));
+    await runCauseEffect(browser.close(pageAction.tab.id));
     await runCauseEffect(browser.close(personTab.id));
   }
 }
