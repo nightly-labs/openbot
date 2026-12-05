@@ -5,6 +5,10 @@ export const messages = defineMessages("error.provider", {
     "OpenBot could not register MCP servers in the Codex configuration. Check that your Codex config.toml is valid and writable, then restart OpenBot.",
   "error.provider.computerUseConfig":
     "OpenBot could not register Computer Use in the Codex configuration. Check that your Codex config.toml is valid and writable, then restart OpenBot. You can turn off Computer Use in the teammate settings to continue without it.",
+  "error.provider.codexSettingsRefused":
+    "Codex did not accept its settings. Correct the problem below, then send the message again.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex did not accept its settings. Correct the problem below, then send the message again. You can turn off Computer Use in the teammate settings to continue without it.\n{detail}",
   "error.provider.codexUnresponsive": "Codex stopped answering, so OpenBot ended its process.",
   "error.provider.acpUnresponsive": "{provider} did not answer in time, so OpenBot ended its process.",
   "error.provider.acpSignInLost": "{provider} lost its sign-in, so OpenBot ended its process. Send your message again.",
