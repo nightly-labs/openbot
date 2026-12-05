@@ -246,4 +246,6 @@ export const messages = {
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
   "error.agent.retryUnavailable": "このターンは今は再試行できません。",
   "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
+  "error.agent.deliveryProviderStopped": "{provider} がこの作業を終える前に停止しました。もう一度実行してください。",
+  "error.agent.deliveryRestarted": "この作業が終わる前に OpenBot が再起動しました。もう一度実行してください。",
 } as const satisfies PartialTranslation<typeof source>;

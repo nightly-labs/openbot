@@ -257,4 +257,6 @@ export const messages = {
   "error.agent.terminalFailed": "De terminal kon niet starten.",
   "error.agent.retryUnavailable": "Deze beurt kan nu niet opnieuw worden geprobeerd.",
   "error.agent.retryModelUnavailable": "Dit model is nu niet beschikbaar voor deze agent.",
+  "error.agent.deliveryProviderStopped": "{provider} stopte voordat dit werk klaar was. Voer het opnieuw uit.",
+  "error.agent.deliveryRestarted": "OpenBot is opnieuw gestart voordat dit werk klaar was. Voer het opnieuw uit.",
 } as const satisfies PartialTranslation<typeof source>;
