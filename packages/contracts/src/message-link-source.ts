@@ -30,14 +30,23 @@ export function withOpenBotSource(address: string): string {
 }
 
 export function mailLinkAddress(address: string): string | null {
-  const url = URL.parse(address);
-  if (url?.protocol !== "mailto:") return null;
+  const url = parsedUrl(address);
+  if (url?.protocol !== "mailto:" || url.pathname.includes("&")) return null;
   const fields = url.search
     .replace(/^\?/u, "")
     .split("&")
     .filter((pair) => MAIL_LINK_FIELDS.has(mailFieldName(pair)));
   url.search = fields.length > 0 ? `?${fields.join("&")}` : "";
+  url.hash = "";
   return url.href;
+}
+
+function parsedUrl(address: string): URL | null {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
 }
 
 function mailFieldName(pair: string): string {
