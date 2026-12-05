@@ -183,7 +183,7 @@ interface DesktopAnalyticsEvents {
     failure_code?: string;
   };
   remote_desktop_action: {
-    action: "connect" | "disconnect" | "select_display";
+    action: "connect" | "disconnect" | "disconnect_unseen" | "select_display";
     result: AnalyticsResult;
     transport?: "unknown" | "p2p" | "relay";
     failure_code?: string;
@@ -615,7 +615,7 @@ const EVENT_ACTIONS: Partial<Record<AnalyticsEventName, readonly string[]>> = {
     "invite_qr_shown",
   ],
   browser_action: ["open", "activate", "reload", "close"],
-  remote_desktop_action: ["connect", "disconnect", "select_display"],
+  remote_desktop_action: ["connect", "disconnect", "disconnect_unseen", "select_display"],
   update_action: ["check", "download", "install"],
   marketplace_action: ["view", "install", "update", "uninstall", "publish", "enable", "disable"],
   memory_action: ["create", "update", "delete", "clear"],
