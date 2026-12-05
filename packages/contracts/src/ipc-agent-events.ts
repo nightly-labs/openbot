@@ -40,6 +40,7 @@ import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
 import { isModelSwitchErrorEvent, type ModelSwitchErrorEvent } from "./team-protocol/model-switch-error-v1";
+import { isProviderAccountsReload, type ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import { isWorkflowSpotEvent, type WorkflowSpotEvent } from "./team-protocol/workflow-presence-v1";
 
 export type AgentTurnOrigin = "user" | "routine" | "agent" | "unknown";
@@ -95,6 +96,7 @@ export type AgentEvent =
   | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
+  | { type: "provider-accounts-changed"; parts: ProviderAccountsReload }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
@@ -267,6 +269,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "usage-credits-changed":
     case "openbot-credits-changed":
       return true;
+    case "provider-accounts-changed":
+      return isProviderAccountsReload(value.parts);
     case "channel-memories-changed":
     case "channel-routines-changed":
       return isIdentifier(value.channelId);

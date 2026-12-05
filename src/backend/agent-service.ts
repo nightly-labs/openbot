@@ -204,6 +204,7 @@ import {
   MODEL_SWITCH_ERROR_MODEL_LIMIT,
   MODEL_SWITCH_ERROR_REASON_LIMIT,
 } from "@openbot/contracts/team-protocol/model-switch-error-v1";
+import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
@@ -2763,6 +2764,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#drain.scheduleDrains(agentIds);
     this.#drain.retrySlotWaiters();
     this.#emit({ type: "host-turn-limits-changed" });
+  }
+
+  providerAccountsChanged(parts: readonly ProviderAccountsPart[]): void {
+    this.#emit({ type: "provider-accounts-changed", parts });
   }
 
   memoryLimitChanged(): void {
@@ -6127,6 +6132,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   liveVoiceAccount(): string | null {
     return this.#providers.liveVoiceAccount();
+  }
+
+  providerAccountModelsRevision(): number {
+    return this.#providers.accountModelsRevision();
   }
 
   #liveVoiceAccountId(agent: Pick<AgentSummary, "provider" | "providerAccountId"> | undefined): string | undefined {

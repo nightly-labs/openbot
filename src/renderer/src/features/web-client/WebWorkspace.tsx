@@ -1131,6 +1131,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     browser: workspace.runtime.browser,
     agents: () => workspace.profiles(),
   });
+  onCleanup(
+    workspace.onHostEvent((event) => {
+      if (event.type === "provider-accounts-changed") providerAdmin.hostAccounts.changed(event.parts);
+    }),
+  );
   const providerSettings = providerAdmin.settings;
   const liveVoiceAccount = () => {
     const choose = providerSettings()?.accountActions?.setLiveVoiceAccount;
