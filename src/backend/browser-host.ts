@@ -435,6 +435,7 @@ export interface PreparedBrowserSecret {
   agentScriptedOrigin: boolean;
   agentScriptTabs: AgentScriptTab[];
   vaultFillable: boolean;
+  confirmation: boolean;
   withCode: boolean;
   submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
   cancel(): void;
@@ -1842,6 +1843,7 @@ export class BrowserHost {
               ? kind.password
               : (args.method === "authenticator" || withCode) && kind.oneTimeCode,
           ),
+        confirmation,
         withCode,
         cancel: () => {
           if (tab.secret === protection && !protection.submitted) {
