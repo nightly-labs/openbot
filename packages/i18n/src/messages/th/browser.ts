@@ -62,6 +62,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot เปิดหน้าต่างเบราว์เซอร์ไม่ได้",
   "browser.popupBlocked.title": "บล็อกป๊อปอัปแล้ว",
   "browser.popupBlocked.dismiss": "ปิดข้อความป๊อปอัป",
+  "browser.googleSignInRefused.title": "Google ปฏิเสธการลงชื่อเข้าใช้นี้",
+  "browser.googleSignInRefused.description":
+    'Google หยุดการลงชื่อเข้าใช้ครั้งนี้ในเบราว์เซอร์ของ OpenBot ลงชื่อเข้าใช้ Google ใน Chrome ของคุณเอง เปิด "แชร์แท็บเบราว์เซอร์" ในส่วนขยาย OpenBot แล้วส่งคำขอจากส่วนขยาย',
   "browser.liveView.label": "มุมมองสดของหน้าเว็บบนเซิร์ฟเวอร์",
   "browser.liveView.connecting": "กำลังเชื่อมต่อกับหน้าเว็บบนเซิร์ฟเวอร์…",
   "browser.liveView.failed": "แสดงหน้านี้แบบสดไม่ได้",

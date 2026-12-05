@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot kon het browservenster niet openen.",
   "browser.popupBlocked.title": "Pop-up geblokkeerd",
   "browser.popupBlocked.dismiss": "Pop-upmelding sluiten",
+  "browser.googleSignInRefused.title": "Google heeft deze aanmelding geweigerd",
+  "browser.googleSignInRefused.description":
+    "Google heeft deze aanmeldpoging in de OpenBot-browser gestopt. Meld je aan bij Google in je eigen Chrome, zet ‘Browsertabbladen delen’ aan in de OpenBot-extensie en stuur je verzoek vanuit de extensie.",
   "browser.liveView.label": "Live weergave van de pagina op de server",
   "browser.liveView.connecting": "Verbinden met de pagina op de server…",
   "browser.liveView.failed": "Deze pagina kan niet live worden getoond.",

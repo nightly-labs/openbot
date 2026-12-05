@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot no pudo abrir la ventana del navegador.",
   "browser.popupBlocked.title": "Ventana emergente bloqueada",
   "browser.popupBlocked.dismiss": "Descartar mensaje de ventana emergente",
+  "browser.googleSignInRefused.title": "Google rechazó este inicio de sesión",
+  "browser.googleSignInRefused.description":
+    "Google detuvo este intento de inicio de sesión en el navegador de OpenBot. Inicia sesión en Google en tu propio Chrome, activa «Compartir pestañas del navegador» en la extensión de OpenBot y envía tu solicitud desde la extensión.",
   "browser.liveView.label": "Vista en directo de la página en el servidor",
   "browser.liveView.connecting": "Conectando con la página en el servidor…",
   "browser.liveView.failed": "No se pudo mostrar esta página en directo.",

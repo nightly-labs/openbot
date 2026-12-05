@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "O OpenBot não conseguiu abrir a janela do navegador.",
   "browser.popupBlocked.title": "Pop-up bloqueado",
   "browser.popupBlocked.dismiss": "Dispensar mensagem de pop-up",
+  "browser.googleSignInRefused.title": "O Google recusou este login",
+  "browser.googleSignInRefused.description":
+    'O Google interrompeu esta tentativa de login no navegador do OpenBot. Entre no Google no seu próprio Chrome, ative "Compartilhar abas do navegador" na extensão do OpenBot e envie seu pedido pela extensão.',
   "browser.liveView.label": "Visualização ao vivo da página no servidor",
   "browser.liveView.connecting": "Conectando à página no servidor…",
   "browser.liveView.failed": "Não foi possível mostrar esta página ao vivo.",

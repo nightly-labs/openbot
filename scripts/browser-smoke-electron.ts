@@ -13,6 +13,7 @@ import {
   clipboard,
   type DownloadItem,
   type Event as ElectronEvent,
+  net,
   type WebContents,
   type WebContentsConsoleMessageEventParams,
   webContents,
@@ -21,6 +22,7 @@ import { BrowserUploads } from "../src/backend/agent/browser-uploads";
 import { attachmentCall } from "../src/backend/attachment-effects";
 import { CONSENT_WORLD } from "../src/backend/browser-consent";
 import { BrowserHost } from "../src/backend/browser-host";
+import { GOOGLE_SIGN_IN_REFUSED } from "../src/backend/browser-script";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { type DynamicToolResult, getString } from "../src/backend/protocol";
 import { runSecretHandoffScenario } from "./browser-secret-smoke";
@@ -4443,10 +4445,15 @@ async function runIdentityScenario(browser: BrowserHost, origin: string): Promis
   const second = await checkBrowserIdentity(browser, secondTab.id);
   await runIdentityFrameProbe(browser, origin);
   const requestedHints = await runRequestedHintsProbe(browser, origin);
+  const googleRefusal = await runGoogleRefusalProbe(browser, origin);
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-identity.json",
-    JSON.stringify({ initial, reloaded, navigated, second, requestedHints, requests: recordedIdentityAgents }, null, 2),
+    JSON.stringify(
+      { initial, reloaded, navigated, second, requestedHints, googleRefusal, requests: recordedIdentityAgents },
+      null,
+      2,
+    ),
   );
   process.stdout.write("BrowserHost: matching page, reload, navigation, and second-tab identity passed.\n");
 }
@@ -4616,6 +4623,55 @@ async function waitForLive(check: () => Promise<boolean>, waitedFor: string): Pr
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`Timed out waiting for ${waitedFor}.`);
+}
+
+async function runGoogleRefusalProbe(browser: BrowserHost, origin: string) {
+  const { tab, contents } = await openTabWithContents(
+    browser,
+    `${origin}/headers?source=google-refusal`,
+    "smoke-thread",
+  );
+  const refusalNotes = async () =>
+    (await runCauseEffect(browser.snapshot(tab.id))).diagnostics.filter(
+      (entry) => entry.message === GOOGLE_SIGN_IN_REFUSED,
+    ).length;
+  contents.session.protocol.handle("https", (request) =>
+    new URL(request.url).hostname === "accounts.google.com"
+      ? new Response("<!doctype html><title>Sign in</title><p>Couldn't sign you in</p>", {
+          headers: { "content-type": "text/html" },
+        })
+      : net.fetch(request, { bypassCustomProtocolHandlers: true }),
+  );
+  try {
+    await runCauseEffect(browser.loadUrl(tab.id, "https://accounts.google.com/v3/signin/identifier?hl=en"));
+    const identifierNotes = await refusalNotes();
+    await contents.executeJavaScript("history.pushState(null, '', '/v3/signin/rejected?rrk=46')");
+    await waitFor(async () => contents.getURL().includes("/v3/signin/rejected"), "the in-page refusal address");
+    const inPageNotes = await refusalNotes();
+    await runCauseEffect(browser.loadUrl(tab.id, "https://accounts.google.com/v3/signin/rejected?rrk=46"));
+    const navigationNotes = await refusalNotes();
+    await runCauseEffect(
+      browser.loadUrl(tab.id, "https://accounts.google.com/signin/rejected?rhlk=js&flowName=WebLiteSignIn"),
+    );
+    const liteFlowNotes = await refusalNotes();
+    await runCauseEffect(browser.loadUrl(tab.id, "https://accounts.google.com/v3/signin/challenge/pwd"));
+    const otherPageNotes = await refusalNotes();
+    const report = { identifierNotes, inPageNotes, navigationNotes, liteFlowNotes, otherPageNotes };
+    if (
+      identifierNotes !== 0 ||
+      inPageNotes !== 1 ||
+      navigationNotes !== 1 ||
+      liteFlowNotes !== 1 ||
+      otherPageNotes !== 0
+    ) {
+      throw new Error(`The Google refusal note did not match the page: ${JSON.stringify(report)}`);
+    }
+    process.stdout.write("BrowserHost: Google refusal page gives the agent its next step.\n");
+    return report;
+  } finally {
+    contents.session.protocol.unhandle("https");
+    await runCauseEffect(browser.close(tab.id));
+  }
 }
 
 async function runGoogleLiveProbe(browser: BrowserHost): Promise<void> {

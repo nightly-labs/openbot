@@ -64,6 +64,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot לא הצליח לפתוח את חלון הדפדפן.",
   "browser.popupBlocked.title": "חלון קופץ נחסם",
   "browser.popupBlocked.dismiss": "סגירת הודעת החלון הקופץ",
+  "browser.googleSignInRefused.title": "Google דחתה את הכניסה הזו",
+  "browser.googleSignInRefused.description":
+    "Google עצרה את ניסיון הכניסה הזה בדפדפן של OpenBot. היכנסו ל-Google ב-Chrome שלכם, הפעילו את „שיתוף לשוניות דפדפן” בתוסף OpenBot ושלחו את הבקשה מהתוסף.",
   "browser.liveView.label": "תצוגה חיה של הדף בשרת",
   "browser.liveView.connecting": "מתחבר לדף בשרת…",
   "browser.liveView.failed": "לא ניתן להציג את הדף הזה בשידור חי.",

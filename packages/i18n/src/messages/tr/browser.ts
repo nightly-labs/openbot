@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot tarayıcı penceresini açamadı.",
   "browser.popupBlocked.title": "Açılır pencere engellendi",
   "browser.popupBlocked.dismiss": "Açılır pencere mesajını kapat",
+  "browser.googleSignInRefused.title": "Google bu oturum açmayı reddetti",
+  "browser.googleSignInRefused.description":
+    'Google, OpenBot tarayıcısındaki bu oturum açma denemesini durdurdu. Kendi Chrome’unuzda Google’da oturum açın, OpenBot uzantısında "Tarayıcı sekmelerini paylaş" seçeneğini açın ve isteğinizi uzantıdan gönderin.',
   "browser.liveView.label": "Sunucudaki sayfanın canlı görünümü",
   "browser.liveView.connecting": "Sunucudaki sayfaya bağlanılıyor…",
   "browser.liveView.failed": "Bu sayfa canlı olarak gösterilemedi.",

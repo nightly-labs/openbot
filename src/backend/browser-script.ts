@@ -36,6 +36,9 @@ export const BROWSER_PAGE_CRASH_RELOADED =
 
 export const BROWSER_PAGE_CRASH_KEPT = "The page crashed. OpenBot did not reload it.";
 
+export const GOOGLE_SIGN_IN_REFUSED =
+  'Google refused this sign-in attempt in the OpenBot browser. Do not repeat the same sign-in here. Tell the user to sign in to Google in their own Chrome, turn on "Share browser tabs" in the OpenBot Chrome extension, and send the request from the extension side panel. Then work in that shared Chrome tab.';
+
 export const BROWSER_SCRIPT_USER_CONTROL_ERROR =
   "A person took control of the tab. Wait for the release, then take a fresh snapshot.";
 

@@ -60,6 +60,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot이 브라우저 창을 열지 못했어요.",
   "browser.popupBlocked.title": "팝업 차단됨",
   "browser.popupBlocked.dismiss": "팝업 메시지 닫기",
+  "browser.googleSignInRefused.title": "Google에서 이 로그인을 거부했습니다",
+  "browser.googleSignInRefused.description":
+    "Google이 OpenBot 브라우저에서 이번 로그인 시도를 중단했습니다. 사용 중인 Chrome에서 Google에 로그인하고, OpenBot 확장 프로그램에서 '브라우저 탭 공유'를 켠 다음 확장 프로그램에서 요청을 보내세요.",
   "browser.liveView.label": "서버에 있는 페이지의 실시간 화면",
   "browser.liveView.connecting": "서버의 페이지에 연결 중…",
   "browser.liveView.failed": "이 페이지를 실시간으로 표시할 수 없어요.",

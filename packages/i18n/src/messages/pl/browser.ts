@@ -65,6 +65,9 @@ export const messages = {
   "browser.window.openFailed": "Nie udało się otworzyć okna przeglądarki.",
   "browser.popupBlocked.title": "Zablokowano wyskakujące okno",
   "browser.popupBlocked.dismiss": "Zamknij komunikat o wyskakującym oknie",
+  "browser.googleSignInRefused.title": "Google odrzucił to logowanie",
+  "browser.googleSignInRefused.description":
+    "Google zatrzymał tę próbę logowania w przeglądarce OpenBot. Zaloguj się do Google we własnym Chrome, włącz „Udostępniaj karty przeglądarki” w rozszerzeniu OpenBot i wyślij prośbę z rozszerzenia.",
   "browser.liveView.label": "Podgląd na żywo strony na serwerze",
   "browser.liveView.connecting": "Łączenie ze stroną na serwerze…",
   "browser.liveView.failed": "Nie udało się pokazać tej strony na żywo.",

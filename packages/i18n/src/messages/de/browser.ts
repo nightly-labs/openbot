@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot konnte das Browserfenster nicht öffnen.",
   "browser.popupBlocked.title": "Popup blockiert",
   "browser.popupBlocked.dismiss": "Popup-Meldung schließen",
+  "browser.googleSignInRefused.title": "Google hat diese Anmeldung abgelehnt",
+  "browser.googleSignInRefused.description":
+    "Google hat diesen Anmeldeversuch im OpenBot-Browser gestoppt. Melde dich in deinem eigenen Chrome bei Google an, schalte in der OpenBot-Erweiterung „Browser-Tabs teilen“ ein und sende deine Anfrage aus der Erweiterung.",
   "browser.liveView.label": "Live-Ansicht der Seite auf dem Server",
   "browser.liveView.connecting": "Verbindung zur Seite auf dem Server wird hergestellt…",
   "browser.liveView.failed": "Diese Seite konnte nicht live angezeigt werden.",

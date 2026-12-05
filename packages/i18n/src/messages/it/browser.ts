@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot non è riuscito ad aprire la finestra del browser.",
   "browser.popupBlocked.title": "Popup bloccato",
   "browser.popupBlocked.dismiss": "Chiudi il messaggio del popup",
+  "browser.googleSignInRefused.title": "Google ha rifiutato questo accesso",
+  "browser.googleSignInRefused.description":
+    "Google ha bloccato questo tentativo di accesso nel browser di OpenBot. Accedi a Google nel tuo Chrome, attiva «Condividi le schede del browser» nell’estensione OpenBot e invia la richiesta dall’estensione.",
   "browser.liveView.label": "Vista in diretta della pagina sul server",
   "browser.liveView.connecting": "Connessione alla pagina sul server…",
   "browser.liveView.failed": "Non è stato possibile mostrare questa pagina in diretta.",
