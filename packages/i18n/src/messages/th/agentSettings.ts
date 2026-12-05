@@ -229,6 +229,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "ให้เอเจนต์เริ่มแชทใหม่เมื่อแชทยาวเกินไป โดยจะบันทึกโน้ตไว้ก่อน",
   "agentSettings.quickAcknowledgement.title": "แสดงแผนก่อนงานที่ใช้เวลานาน",
   "agentSettings.quickAcknowledgement.description": "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผนของตน",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "ก่อนเริ่มงานที่ใช้เวลานาน เอเจนต์จะแสดงแผนของตน งานอาจเริ่มเองหลังจากรอสักครู่",
+  "agentSettings.planStart.descriptionLocal": "{note} มีผลกับเอเจนต์ทั้งหมดบนคอมพิวเตอร์นี้",
+  "agentSettings.planStart.descriptionServer": "{note} มีผลกับเอเจนต์ทั้งหมดบนเซิร์ฟเวอร์นี้",
   "agentSettings.builtinMemory.title": "ความจำของ OpenBot",
   "agentSettings.builtinMemory.description":
     "เอเจนต์จะบันทึกและอ่านความจำของตนเอง ปิดเพื่อใช้เฉพาะแอปความจำ เช่น Mem0 ความจำที่บันทึกไว้ยังคงอยู่",

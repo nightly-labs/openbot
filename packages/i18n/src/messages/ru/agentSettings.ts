@@ -298,6 +298,10 @@ export const messages = {
     "Агент может начать новый чат, когда его чат становится длинным. Сначала он сохраняет заметки.",
   "agentSettings.quickAcknowledgement.title": "Показывать план перед долгими задачами",
   "agentSettings.quickAcknowledgement.description": "Перед долгой задачей агент показывает свой план.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Перед долгой задачей агент показывает свой план. Работа может начаться сама после ожидания.",
+  "agentSettings.planStart.descriptionLocal": "{note} Действует для всех агентов на этом компьютере.",
+  "agentSettings.planStart.descriptionServer": "{note} Действует для всех агентов на этом сервере.",
   "agentSettings.builtinMemory.title": "Память OpenBot",
   "agentSettings.builtinMemory.description":
     "Агент сохраняет и читает свою память. Выключите, чтобы использовать только приложение памяти, например Mem0. Сохранённая память остаётся.",

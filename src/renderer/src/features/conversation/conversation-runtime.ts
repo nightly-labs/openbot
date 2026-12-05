@@ -27,6 +27,11 @@ import type { EventRoutinesApi } from "./routine-webhooks-api";
 import type { AgentRoutinesApi, RoutineResultsCalls } from "./routines-port";
 import type { CodexLivePort } from "./stores/codex-live-conversation-store";
 
+export type AgentDefaultsCalls = Pick<
+  OpenBotDesktopApi["agent"],
+  "getAgentDefaultsOverview" | "updateAgentDefaultsOverview"
+> & { subscribe?(listener: () => void): () => void };
+
 export interface ConversationRuntime {
   agent: Pick<
     OpenBotDesktopApi["agent"],
@@ -115,6 +120,7 @@ export interface ConversationRuntime {
   agentMemoryLimit?: (() => Promise<number>) | undefined;
   storageCalls?: FilesPort | undefined;
   agentNotificationLevels?: AgentNotificationLevelCalls | undefined;
+  agentDefaults?: AgentDefaultsCalls | undefined;
   admin?:
     | {
         skills: AgentSkillCalls;

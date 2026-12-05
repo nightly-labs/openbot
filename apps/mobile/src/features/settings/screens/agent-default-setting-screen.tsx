@@ -8,6 +8,7 @@ import {
   AgentDefaultsStatus,
   agentDefaultChoiceLabel,
 } from "@/features/settings/components/agent-defaults-parts";
+import { PlanStartPicker, planStartNote } from "@/features/settings/components/plan-start-picker";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import {
@@ -21,36 +22,12 @@ import {
 } from "@/features/settings/model/agent-defaults";
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import type { MenuAction } from "@/shared/components/menu-view";
-import { type MobileText, useText } from "@/shared/lib/text";
+import { useText } from "@/shared/lib/text";
 
-const PLAN_START_PRESETS: readonly number[] = [10_000, 30_000, 60_000, 300_000];
 const LIMIT_PRESETS: readonly number[] = [30, 60, 120, 300, 1_000];
-
-type PlanStartChoice = "wait" | `${number}`;
-
-function planStartChoice(ms: number | null): PlanStartChoice {
-  return ms === null ? "wait" : `${ms}`;
-}
-
-function planStartChoices(ms: number | null): PlanStartChoice[] {
-  const custom = ms !== null && !PLAN_START_PRESETS.includes(ms) ? [ms] : [];
-  return ["wait", ...[...PLAN_START_PRESETS, ...custom].map((value) => `${value}` as const)];
-}
 
 function limitChoices(limit: number): number[] {
   return LIMIT_PRESETS.includes(limit) ? [...LIMIT_PRESETS] : [...LIMIT_PRESETS, limit].sort((a, b) => a - b);
-}
-
-function delayText({ t, format }: MobileText, ms: number): string {
-  const total = Math.round(ms / 1_000);
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  if (minutes === 0) return t("mobile.settings.agents.planStart.seconds", { seconds: format.number(seconds) });
-  if (seconds === 0) return t("mobile.settings.agents.planStart.minutes", { minutes: format.number(minutes) });
-  return t("mobile.settings.agents.planStart.minutesSeconds", {
-    minutes: format.number(minutes),
-    seconds: format.number(seconds),
-  });
 }
 
 function commonChoice(
@@ -110,33 +87,15 @@ export function AgentDefaultSettingScreen() {
 
   const planStart = (current: AgentDefaultsOverview) => {
     const ms = current.defaults.planStartAfterMs;
-    const selected = planStartChoice(ms);
     return (
-      <SettingsSection
-        footer={
-          ms === null
-            ? t("mobile.settings.agents.planStart.waitNote")
-            : t("mobile.settings.agents.planStart.afterNote", { time: delayText(text, ms) })
-        }
-      >
+      <SettingsSection footer={planStartNote(text, ms)}>
         <SettingsRow
           trailing={
-            <SettingsPicker<PlanStartChoice>
-              value={selected}
-              options={planStartChoices(ms).map((choice) => ({
-                value: choice,
-                label:
-                  choice === "wait"
-                    ? t("mobile.settings.agents.planStart.wait")
-                    : t("mobile.settings.agents.planStart.after", { time: delayText(text, Number(choice)) }),
-              }))}
+            <PlanStartPicker
+              value={ms}
               enabled={enabled}
               dark={dark}
-              label={t("mobile.settings.agents.planStart.title")}
-              onChange={(next) => {
-                if (next !== selected)
-                  void state.updateDefaults({ planStartAfterMs: next === "wait" ? null : Number(next) });
-              }}
+              onChange={(planStartAfterMs) => void state.updateDefaults({ planStartAfterMs })}
             />
           }
         >

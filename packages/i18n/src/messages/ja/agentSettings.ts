@@ -251,6 +251,10 @@ export const messages = {
     "チャットが長くなったときに、エージェントが新しいチャットを開始できます。開始前にメモを保存します。",
   "agentSettings.quickAcknowledgement.title": "長いタスクの前に計画を表示",
   "agentSettings.quickAcknowledgement.description": "長いタスクの前に、エージェントが計画を表示します。",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "長いタスクの前に、エージェントが計画を表示します。待ち時間の後、作業が自動で始まることがあります。",
+  "agentSettings.planStart.descriptionLocal": "{note}このコンピューターのすべてのエージェントに適用されます。",
+  "agentSettings.planStart.descriptionServer": "{note}このサーバーのすべてのエージェントに適用されます。",
   "agentSettings.builtinMemory.title": "OpenBot のメモリー",
   "agentSettings.builtinMemory.description":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",
