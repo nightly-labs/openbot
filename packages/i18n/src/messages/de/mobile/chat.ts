@@ -255,6 +255,9 @@ export const messages = {
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",
   "mobile.chat.liveVoice.speakFailed": "Die Antwort konnte nicht vorgelesen werden.",
   "mobile.chat.liveVoice.voiceNotReady": "Wähle eine Antwortstimme unter Einstellungen > Stimme.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "Die Antwortstimme ist nicht bereit",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Um ein Sprachgespräch zu starten, lade das Sprachmodell unter Einstellungen > Stimme herunter.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 kann diese Sprache nicht lesen. Wähle eine andere Antwortstimme unter Einstellungen > Stimme.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs hat den API-Schlüssel nicht akzeptiert.",
