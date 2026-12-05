@@ -124,6 +124,7 @@ export type MessagingStopReason =
 export interface MessagingOutbound {
   keysUnreadable(connectionId: string): boolean;
   stopped(connectionId: string): MessagingStopReason | null;
+  react(connectionId: string, placeId: string, messageId: string): Effect.Effect<{ reacted: true } | { error: string }>;
   places(connectionId: string): Effect.Effect<{ places: MessagingPlace[]; note?: string } | { error: string }>;
   history(
     connectionId: string,
@@ -481,6 +482,11 @@ export class MessagingThreads {
       );
       if ("error" in read) return openBotToolFailure(read.error);
       return historyResult(read.history, "channel");
+    }
+    if (call.tool === "messaging_react") {
+      if (record.platform !== "whatsapp") return openBotToolFailure("Only WhatsApp groups support this reaction.");
+      const result = yield* outbound.react(record.connectionId, call.place, call.messageId);
+      return "error" in result ? openBotToolFailure(result.error) : openBotToolResult(result);
     }
     const answer =
       call.tool === "messaging_list_places"

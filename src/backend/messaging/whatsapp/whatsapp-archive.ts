@@ -67,6 +67,10 @@ export class WhatsAppArchive {
     return this.#store.recent(this.connectionId, chatJid, threadKey, limit, filter);
   }
 
+  has(chatJid: string, messageId: string): boolean {
+    return this.#store.has(this.connectionId, chatJid, messageId);
+  }
+
   async savedFile(file: InboundFile): Promise<string | null> {
     await this.#pending.get(file.id)?.();
     const [chatJid, messageId] = file.id.split("|");

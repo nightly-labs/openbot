@@ -114,9 +114,12 @@ function withDirection(
   ownNumber: string | null,
 ): ContextEntry[] {
   const ownChat = ownNumber === null || platformChannelId === userJid(ownNumber);
-  return messages.map(({ authorId, ...message }) =>
-    ownChat || !authorId ? message : { ...message, direction: authorId === ownNumber ? "outgoing" : "incoming" },
-  );
+  return messages.map(({ authorId, ...message }) => ({
+    ...message,
+    ...(!ownChat && authorId
+      ? { direction: authorId === ownNumber ? ("outgoing" as const) : ("incoming" as const) }
+      : {}),
+  }));
 }
 
 export function maskedNumber(number: string): string {
@@ -130,6 +133,8 @@ class WhatsAppAdapter implements MessagingAdapter {
   readonly #credentials: WhatsAppCredentials;
   #opened: WhatsAppConnectionHandle | null = null;
   readonly #sentAt = new Map<string, number>();
+  readonly #reactedMessages = new Set<string>();
+  readonly #pendingReactions = new Set<string>();
   #accounts: { socket: WhatsAppSocket; numbers: Set<string> } | null = null;
 
   constructor(runtime: WhatsAppRuntime, credentials: WhatsAppCredentials) {
@@ -227,6 +232,38 @@ class WhatsAppAdapter implements MessagingAdapter {
       ...(facts?.participant ? { participant: facts.participant } : {}),
     };
     yield* this.#session().send(target.platformChannelId, { react: { text: on ? REACTIONS[reaction] : "", key } });
+  });
+
+  readonly reactToMessage = Effect.fnUntraced(function* (
+    this: WhatsAppAdapter,
+    target: MessageTarget,
+    messageId: string,
+  ) {
+    const chatJid = target.platformChannelId;
+    if (!isJidGroup(chatJid))
+      return yield* Effect.fail(new MessagingAdapterError({ cause: new Error("place_not_allowed") }));
+    yield* this.#checkPlace(chatJid);
+    const facts = this.#handle.chats.keyOf(messageId);
+    if (facts?.chatJid === chatJid && facts.fromMe)
+      return yield* Effect.fail(new MessagingAdapterError({ cause: new Error("reaction_own_message") }));
+    const participant = this.#handle.chats.author(chatJid, messageId);
+    if (!participant) return yield* Effect.fail(new MessagingAdapterError({ cause: new Error("message_not_found") }));
+    const reactionKey = `${chatJid}:${messageId}`;
+    if (this.#reactedMessages.has(reactionKey) || this.#handle.store.hasReaction(chatJid, messageId)) return;
+    if (this.#pendingReactions.has(reactionKey))
+      return yield* Effect.fail(new MessagingAdapterError({ cause: new Error("reaction_in_progress") }));
+    const key: WAMessageKey = { remoteJid: chatJid, id: messageId, fromMe: false, participant };
+    this.#pendingReactions.add(reactionKey);
+    const sent = yield* Effect.result(this.#session().send(chatJid, { react: { text: "👍", key } })).pipe(
+      Effect.ensuring(Effect.sync(() => this.#pendingReactions.delete(reactionKey))),
+    );
+    if (Result.isFailure(sent)) return yield* Effect.fail(sent.failure);
+    this.#handle.store.markReaction(chatJid, messageId);
+    this.#reactedMessages.add(reactionKey);
+    if (this.#reactedMessages.size > 1_000) {
+      const oldest = this.#reactedMessages.values().next().value;
+      if (oldest !== undefined) this.#reactedMessages.delete(oldest);
+    }
   });
 
   readonly postAnswer = Effect.fnUntraced(function* (
@@ -494,7 +531,12 @@ class WhatsAppAdapter implements MessagingAdapter {
       threadKey: this.#threadKey(target, id),
       own: true,
     });
-    this.#handle.chats.rememberKey(id, { fromMe: true, participant: null, text: "" });
+    this.#handle.chats.rememberKey(id, {
+      chatJid: target.platformChannelId,
+      fromMe: true,
+      participant: null,
+      text: "",
+    });
   }
 
   #threadKey(target: MessageTarget, postId: string): string {

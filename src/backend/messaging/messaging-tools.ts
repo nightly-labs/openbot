@@ -103,7 +103,7 @@ const postSchema = z
     "Give text, files, embeds, or more than one.",
   );
 
-const MESSAGING_OUTBOUND_TOOLS = new Set(["messaging_list_places", "messaging_post"]);
+const MESSAGING_OUTBOUND_TOOLS = new Set(["messaging_list_places", "messaging_post", "messaging_react"]);
 
 export function isMessagingOutboundCall(tool: string, args: unknown): boolean {
   if (MESSAGING_OUTBOUND_TOOLS.has(tool)) return true;
@@ -144,6 +144,16 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
     description: `Post markdown as OpenBot to a place of a connected Slack workspace, Discord server, Telegram or WhatsApp chat, such as a report from a routine. Get connection and place ids from messaging_list_places. files: local files from your workspace or the OpenBot shared directory, sent after any text. replyTo puts the post in a thread: a Slack thread ts, a Discord or Telegram message id, or t<topic id> for a Telegram forum topic. embeds: Discord only, up to ${DISCORD_EMBEDS_LIMIT} Discord embed objects; text is then optional. Everyone in the place sees the post. A Slack or Discord <@user id>, Telegram @username, or Telegram or WhatsApp @<user id> pings that person. Your final answer still goes only to the conversation you answer. Works in any turn.`,
     shape: postShape,
   },
+  {
+    name: "messaging_react",
+    description:
+      "React with 👍 to one saved incoming message in an allowed WhatsApp group. Give its connection, place and message ID from messaging_history. Requires permission to post in the group. Older messages without their original WhatsApp key cannot be reacted to.",
+    shape: {
+      connection: z.string().min(1).max(INPUT_LIMITS.identifier),
+      place: z.string().min(1).max(INPUT_LIMITS.identifier),
+      messageId: z.string().min(1).max(INPUT_LIMITS.identifier),
+    },
+  },
 ];
 
 export type MessagingToolCall =
@@ -153,6 +163,7 @@ export type MessagingToolCall =
 
 export type MessagingOutboundToolCall =
   | { tool: "messaging_list_places"; connection: string | undefined }
+  | { tool: "messaging_react"; connection: string; place: string; messageId: string }
   | { tool: "messaging_history"; connection: string; place: string; limit: number; filter: HistoryFilter }
   | {
       tool: "messaging_post";
@@ -166,6 +177,16 @@ export type MessagingOutboundToolCall =
 
 export function parseMessagingOutboundTool(tool: string, args: unknown): MessagingOutboundToolCall | { error: string } {
   switch (tool) {
+    case "messaging_react": {
+      const parsed = z
+        .strictObject({
+          connection: z.string().min(1).max(INPUT_LIMITS.identifier),
+          place: z.string().min(1).max(INPUT_LIMITS.identifier),
+          messageId: z.string().min(1).max(INPUT_LIMITS.identifier),
+        })
+        .safeParse(args ?? {});
+      return parsed.success ? { tool, ...parsed.data } : invalid(parsed.error, "unknown argument.");
+    }
     case "messaging_list_places": {
       const parsed = z.strictObject(listPlacesShape).safeParse(args ?? {});
       return parsed.success ? { tool, connection: parsed.data.connection } : invalid(parsed.error, "unknown argument.");
