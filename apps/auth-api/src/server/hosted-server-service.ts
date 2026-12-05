@@ -70,6 +70,7 @@ import {
 import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
+import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import type { SessionTruth } from "./session-truth";
 import { priceHasCurrency } from "./stripe-client";
@@ -1169,10 +1170,11 @@ export class HostedServerService {
                   .bind(row.operator_host, row.server_id, sessionId, row.operator_host),
               ]
             : []),
+          sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
         ]),
       );
       if (redeemed?.meta.changes !== 1) return yield* invalidClaim();
-      dependencies.sessionTruth?.changed([row.owner_user_id], now);
+      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id], now);
       if (row.auth_session_id) yield* dependencies.flushSessionRevocations();
       if (poolStart) yield* this.#recordReady(poolStart, now);
       const user = yield* hostedCall(() =>
@@ -3052,7 +3054,7 @@ export class HostedServerService {
           .bind(now, row.auth_session_id),
       ]),
     );
-    dependencies.sessionTruth?.changed([row.owner_user_id], now);
+    if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([row.owner_user_id], now);
     yield* dependencies.flushSessionRevocations();
   });
 

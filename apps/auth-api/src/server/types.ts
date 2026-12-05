@@ -91,6 +91,7 @@ export interface WorkerBindings {
   HOST_TRUTH_SAMPLE?: string;
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
+  HOST_TRUTH_SOURCE?: string;
   HOST_LIVE_MODE?: string;
   HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
@@ -100,6 +101,8 @@ export interface WorkerBindings {
   SESSION_START_TICKET?: string;
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_SOURCE?: string;
+  SESSION_DIRECTORY_FILL?: string;
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;

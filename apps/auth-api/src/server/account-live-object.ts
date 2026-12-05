@@ -47,11 +47,13 @@ import {
   type SessionTruthTicketInput,
   type SessionTruthTicketRead,
   type SessionTruthTouch,
+  type SessionTruthWatchRead,
 } from "./session-truth-store";
 import { requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
+const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
 
 const AccountLiveAccountSchema = Schema.Union([
@@ -158,6 +160,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #auth: D1AuthRepository | null = null;
   #truth: SessionTruthStore | null = null;
   #signInNoticeAt: number | null | undefined;
+  #pruneArmed = false;
   readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -383,9 +386,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.#signInNoticeAt = now;
   }
 
-  sessionTruthSync(snapshot: SessionTruthSnapshot): void {
+  async sessionTruthSync(snapshot: SessionTruthSnapshot): Promise<void> {
     this.#sessionTruth().sync(snapshot);
     this.#closeEndedSessions(snapshot);
+    await this.#armPrune();
   }
 
   sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
@@ -394,6 +398,27 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
     return this.#sessionTruth().read(sessionId, now);
+  }
+
+  sessionTruthWatchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    return this.#sessionTruth().watchRead(tokenHash, now);
+  }
+
+  override async alarm(): Promise<void> {
+    this.#pruneArmed = this.#sessionTruth().prune(Date.now());
+    if (this.#pruneArmed) await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+  }
+
+  async #armPrune(): Promise<void> {
+    if (this.#pruneArmed) return;
+    this.#pruneArmed = true;
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+      }
+    } catch {
+      this.#pruneArmed = false;
+    }
   }
 
   sessionTruthTicket(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
