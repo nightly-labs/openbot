@@ -1974,6 +1974,8 @@ export function ConversationTimeline() {
                       plain={plainActivity()}
                       outputShown={activeTurnOutputShown()}
                       activity={activeStepActivity()}
+                      retry={props.activityRetry}
+                      providerName={agentProviderName()}
                     />
                   )}
                 </Show>

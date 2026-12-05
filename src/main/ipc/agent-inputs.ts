@@ -30,6 +30,7 @@ import {
   isAgentAccess,
   isAgentBackupModels,
   isAgentModel,
+  isAgentModelChoice,
   isAgentProvider,
   isAgentTaskLimit,
   isArchivedAgentTasksCursor,
@@ -66,6 +67,7 @@ import {
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
   type RespondToPromptInput,
+  type RetryTurnInput,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_POLICIES,
   ROUTINE_RUN_PLACES,
@@ -1103,6 +1105,16 @@ export function parseInterrupt(value: unknown): InterruptTurnInput {
   return {
     agentId: requireString(value.agentId, "agentId"),
     turnId: requireString(value.turnId, "turnId"),
+  };
+}
+
+export function parseRetryTurn(value: unknown): RetryTurnInput {
+  if (!isObject(value)) throw new Error("Invalid retry request.");
+  if (value.model !== undefined && !isAgentModelChoice(value.model)) throw new Error("Invalid retry model.");
+  return {
+    agentId: requireString(value.agentId, "agentId"),
+    turnId: requireString(value.turnId, "turnId"),
+    ...(value.model ? { model: value.model } : {}),
   };
 }
 

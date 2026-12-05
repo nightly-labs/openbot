@@ -234,4 +234,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "A captura de tela falhou. Tente de novo.",
   "error.agent.terminalNoAgent": "A pasta deste agente não está neste computador.",
   "error.agent.terminalFailed": "Não foi possível iniciar o terminal.",
+  "error.agent.retryUnavailable": "Não é possível repetir este turno agora.",
+  "error.agent.retryModelUnavailable": "Este modelo não está disponível para este agente agora.",
 } as const satisfies PartialTranslation<typeof source>;
