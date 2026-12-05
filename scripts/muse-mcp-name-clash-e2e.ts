@@ -80,7 +80,7 @@ try {
   await mkdir(home);
   await writeFile(executable, museFixture);
   await chmod(executable, 0o700);
-  const servers = [httpServer("github"), httpServer("context7"), httpServer("openbot_github")];
+  const servers = [httpServer("github"), httpServer("context7"), httpServer("browser")];
   const client = new MuseAgentClient(
     { executable, version: "fixture" },
     {
@@ -112,18 +112,11 @@ try {
     assert.equal(session.clash, false, "No session server has the name of a Muse host server.");
     assert.deepEqual(
       [...session.servers].sort(),
-      ["openbot_context7", "openbot_openbot_github"],
-      "Each OpenBot server goes to Muse with the openbot_ prefix.",
+      ["browser", "openbot_context7", "openbot_github"],
+      "Each OpenBot server goes to Muse with the openbot_ prefix, unless that name is reserved.",
     );
   }
-  for (const drops of report.drops) {
-    assert.deepEqual(
-      drops.map((drop) => [drop.name, drop.reason]),
-      [["github", "name_conflict"]],
-      "A server whose prefixed name is another OpenBot server is left out under its saved name.",
-    );
-  }
-  assert.ok(report.drops.length > 0, "The left-out server is reported.");
+  assert.deepEqual(report.drops.flat(), [], "No server is left out.");
   report.passed = true;
 } finally {
   await stopClients(clients);
