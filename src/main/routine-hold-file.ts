@@ -8,7 +8,12 @@ export const ROUTINE_HOLD_FILE = "routine-hold.json";
 export function writeRoutineHold(path: string, window: RoutineHoldWindow): void {
   writeFileSync(
     path,
-    JSON.stringify({ version: 1, since: window.since.toISOString(), until: window.until.toISOString() }),
+    JSON.stringify({
+      version: 1,
+      since: window.since.toISOString(),
+      until: window.until.toISOString(),
+      ...(window.restart ? { restart: true } : {}),
+    }),
   );
 }
 
@@ -17,15 +22,10 @@ export function clearRoutineHold(path: string): void {
 }
 
 export function holdRoutinesOverRestart(path: string, now: Date): void {
-  let earlier: RoutineHoldWindow | undefined;
-  try {
-    earlier = parseRoutineHold(readFileSync(path, "utf8"));
-  } catch (error) {
-    if (!isMissingFileError(error)) throw error;
-  }
+  const earlier = readRoutineHold(path);
   const since =
     earlier && now.getTime() - earlier.until.getTime() <= ROUTINE_HOLD_RESTART_LIMIT_MS ? earlier.since : now;
-  writeRoutineHold(path, { since, until: now });
+  writeRoutineHold(path, { since, until: now, restart: true });
 }
 
 export function takeRoutineHold(path: string, log: (message: string) => void): RoutineHoldWindow | undefined {
@@ -44,6 +44,14 @@ export function takeRoutineHold(path: string, log: (message: string) => void): R
   return parseRoutineHold(text);
 }
 
+function readRoutineHold(path: string): RoutineHoldWindow | undefined {
+  try {
+    return parseRoutineHold(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
 function parseRoutineHold(text: string): RoutineHoldWindow | undefined {
   try {
     const parsed = JSON.parse(text);
@@ -52,7 +60,8 @@ function parseRoutineHold(text: string): RoutineHoldWindow | undefined {
     }
     const since = new Date(parsed.since);
     const until = new Date(parsed.until);
-    return Number.isNaN(since.getTime()) || Number.isNaN(until.getTime()) ? undefined : { since, until };
+    if (Number.isNaN(since.getTime()) || Number.isNaN(until.getTime())) return undefined;
+    return parsed.restart === true ? { since, until, restart: true } : { since, until };
   } catch {
     return undefined;
   }
