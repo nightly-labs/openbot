@@ -51,105 +51,52 @@ function billingReady(binding: D1Database, billing: D1Database): Promise<boolean
 
 type ReadTarget = D1Database | D1DatabaseSession;
 
-interface ReadRoute {
-  readonly main: ReadTarget;
-  read<T>(readOnly: boolean, call: (target: ReadTarget) => Promise<T>): Promise<T>;
-}
-
 class BillingReadsStatement implements D1PreparedStatement {
   constructor(
-    readonly route: ReadRoute,
+    readonly reads: BillingReadsDatabase,
     readonly sql: string,
     readonly values: readonly unknown[] = [],
   ) {}
 
   bind(...values: unknown[]): D1PreparedStatement {
-    return new BillingReadsStatement(this.route, this.sql, values);
+    return new BillingReadsStatement(this.reads, this.sql, values);
   }
 
-  on(target: ReadTarget): D1PreparedStatement {
-    const statement = target.prepare(this.sql);
+  on(database: ReadTarget): D1PreparedStatement {
+    const statement = database.prepare(this.sql);
     return this.values.length > 0 ? statement.bind(...this.values) : statement;
   }
 
   first<T>(column?: string): Promise<T | null> {
-    return this.route.read(isReadOnlySql(this.sql), (target) =>
-      column === undefined ? this.on(target).first<T>() : this.on(target).first<T>(column),
+    return this.reads.read(this.sql, (database) =>
+      column === undefined ? this.on(database).first<T>() : this.on(database).first<T>(column),
     );
   }
 
   run<T>(): Promise<D1Result<T>> {
-    return this.on(this.route.main).run<T>();
+    return this.on(this.reads.main).run<T>();
   }
 
   all<T>(): Promise<D1Result<T>> {
-    return this.route.read(isReadOnlySql(this.sql), (target) => this.on(target).all<T>());
+    return this.reads.read(this.sql, (database) => this.on(database).all<T>());
   }
 
   raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
   raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
   raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
     if (options?.columnNames) {
-      return this.route.read(isReadOnlySql(this.sql), (target) => this.on(target).raw<T>({ columnNames: true }));
+      return this.reads.read(this.sql, (database) => this.on(database).raw<T>({ columnNames: true }));
     }
-    return this.route.read(isReadOnlySql(this.sql), (target) => this.on(target).raw<T>());
+    return this.reads.read(this.sql, (database) => this.on(database).raw<T>());
   }
 }
 
-function routeBatch<T>(route: ReadRoute, statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-  const own = statements.map((statement) => {
-    if (statement instanceof BillingReadsStatement && statement.route === route) return statement;
-    throw new TypeError("billing reads: a batch takes only its own statements");
-  });
-  const batched = (target: ReadTarget) => target.batch<T>(own.map((statement) => statement.on(target)));
-  return route.read(
-    own.every((statement) => isReadOnlySql(statement.sql)),
-    batched,
-  );
+function sourceStatement(reads: BillingReadsDatabase, statement: D1PreparedStatement): BillingReadsStatement {
+  if (statement instanceof BillingReadsStatement && statement.reads === reads) return statement;
+  throw new TypeError("billing reads: a batch takes only its own statements");
 }
 
-function billingSessionStart(
-  constraintOrBookmark: D1SessionBookmark | D1SessionConstraint | undefined,
-): D1SessionConstraint {
-  return constraintOrBookmark === "first-primary" ? "first-primary" : "first-unconstrained";
-}
-
-class BillingReadsSession implements D1DatabaseSession, ReadRoute {
-  readonly main: D1DatabaseSession;
-  #billing: D1DatabaseSession | null = null;
-
-  constructor(
-    readonly reads: BillingReadsDatabase,
-    readonly start: D1SessionConstraint,
-    constraintOrBookmark: D1SessionBookmark | D1SessionConstraint | undefined,
-  ) {
-    this.main = reads.main.withSession(constraintOrBookmark);
-  }
-
-  read<T>(readOnly: boolean, call: (target: ReadTarget) => Promise<T>): Promise<T> {
-    if (!readOnly) return call(this.main);
-    return this.reads.preferBilling(() => this.#billingSession(), this.main, call);
-  }
-
-  #billingSession(): D1DatabaseSession {
-    this.#billing ??= observedD1Session(this.reads.billing, this.start);
-    return this.#billing;
-  }
-
-  prepare(query: string): D1PreparedStatement {
-    return new BillingReadsStatement(this, query);
-  }
-
-  batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    return routeBatch<T>(this, statements);
-  }
-
-  getBookmark(): D1SessionBookmark | null {
-    return this.main.getBookmark();
-  }
-}
-
-class BillingReadsDatabase implements D1Database, ReadRoute {
+class BillingReadsDatabase implements D1Database {
   constructor(
     readonly binding: D1Database,
     readonly billing: D1Database,
@@ -157,27 +104,22 @@ class BillingReadsDatabase implements D1Database, ReadRoute {
     readonly replicaReads: boolean,
   ) {}
 
-  read<T>(readOnly: boolean, call: (target: ReadTarget) => Promise<T>): Promise<T> {
-    if (!readOnly) return call(this.main);
-    return this.preferBilling(() => this.#billingTarget(), this.main, call);
+  read<T>(sql: string, call: (database: ReadTarget) => Promise<T>): Promise<T> {
+    return isReadOnlySql(sql) ? this.#preferBilling(call) : call(this.main);
   }
 
   #billingTarget(): ReadTarget {
     return this.replicaReads ? observedD1Session(this.billing, "first-unconstrained") : this.billing;
   }
 
-  async preferBilling<T>(
-    billing: () => ReadTarget,
-    main: ReadTarget,
-    call: (target: ReadTarget) => Promise<T>,
-  ): Promise<T> {
-    if (!(await billingReady(this.binding, this.billing))) return call(main);
+  async #preferBilling<T>(call: (database: ReadTarget) => Promise<T>): Promise<T> {
+    if (!(await billingReady(this.binding, this.billing))) return call(this.main);
     try {
-      return await call(billing());
+      return await call(this.#billingTarget());
     } catch (error) {
       console.warn("billing reads: BILLING_DB read failed, main answers", d1FailureClass(error));
       readinessByDatabase.delete(this.binding);
-      return call(main);
+      return call(this.main);
     }
   }
 
@@ -186,7 +128,10 @@ class BillingReadsDatabase implements D1Database, ReadRoute {
   }
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
-    return routeBatch<T>(this, statements);
+    const own = statements.map((statement) => sourceStatement(this, statement));
+    const batched = (database: ReadTarget) => database.batch<T>(own.map((statement) => statement.on(database)));
+    if (!own.every((statement) => isReadOnlySql(statement.sql))) return batched(this.main);
+    return this.#preferBilling(batched);
   }
 
   exec(query: string): Promise<D1ExecResult> {
@@ -194,8 +139,7 @@ class BillingReadsDatabase implements D1Database, ReadRoute {
   }
 
   withSession(constraintOrBookmark?: D1SessionBookmark | D1SessionConstraint): D1DatabaseSession {
-    if (!this.replicaReads) return this.main.withSession(constraintOrBookmark);
-    return new BillingReadsSession(this, billingSessionStart(constraintOrBookmark), constraintOrBookmark);
+    return this.main.withSession(constraintOrBookmark);
   }
 
   dump(): Promise<ArrayBuffer> {

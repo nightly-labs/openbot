@@ -85,12 +85,8 @@ replicas of `openbot-billing` can answer them. A replica can be some seconds old
 reads go to the `BILLING_DB` primary. The readiness rules above apply in both cases. When a session read fails, the
 main D1 answers and the cached state is cleared.
 
-`withSession` on the display read handle returns a session with two parts: writes and all other
-statements go to a main D1 session, and read-only statements go to a `BILLING_DB` session. A
-bookmark is only for the main D1: the main session gets it, and the `BILLING_DB` session starts
-`first-unconstrained` (or `first-primary` when the caller asks for it). `getBookmark()` returns the
-bookmark of the main session, never a `BILLING_DB` bookmark. When the value is `off`, `withSession`
-returns the main D1 session. No caller uses `withSession` on this handle today.
+`withSession` on the display read handle still returns a main D1 session, so a caller with a
+bookmark reads its own writes.
 
 Turn it on only after the read stage has 2 clean days: set `"BILLING_D1_REPLICA_READS": "on"` in
 the top-level `vars` and deploy. Rollback: set it to `off` and deploy. No data moves.
