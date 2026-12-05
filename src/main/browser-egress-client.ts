@@ -2,10 +2,17 @@ import { connect, isIP, type Socket } from "node:net";
 import type { BrowserEgressRefusal } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { Effect } from "effect";
 import { isPublicAddress, systemAddressLookup } from "../backend/network-address";
-import { BrowserEgressMux, type BrowserEgressRequest } from "./browser-egress-mux";
-import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
+import { type BrowserEgressBridge, BrowserEgressMux, type BrowserEgressRequest } from "./browser-egress-mux";
 
 const CONNECT_TIMEOUT_MS = 20_000;
+const REOPEN_FIRST_DELAY_MS = 1_000;
+const REOPEN_MAX_DELAY_MS = 60_000;
+const STABLE_CHANNEL_MS = 30_000;
+
+interface Reopen {
+  delayMs: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
 
 interface BrowserEgressServers {
   serverIds(): readonly string[];
@@ -13,12 +20,15 @@ interface BrowserEgressServers {
 }
 
 export class BrowserEgressClient {
-  readonly #bridge: TeamWebRtcBridge;
+  readonly #bridge: BrowserEgressBridge;
   readonly #servers: BrowserEgressServers;
   readonly #requested = new Set<string>();
   readonly #muxes = new Map<string, BrowserEgressMux>();
+  readonly #openedAt = new Map<string, number>();
+  readonly #reopens = new Map<string, Reopen>();
+  #disposed = false;
 
-  constructor(bridge: TeamWebRtcBridge, servers: BrowserEgressServers) {
+  constructor(bridge: BrowserEgressBridge, servers: BrowserEgressServers) {
     this.#bridge = bridge;
     this.#servers = servers;
     bridge.on("egressOpen", this.#onOpen);
@@ -32,13 +42,17 @@ export class BrowserEgressClient {
     for (const serverId of wanted) {
       if (this.#requested.has(serverId)) continue;
       this.#requested.add(serverId);
-      void Effect.runPromise(this.#bridge.openEgress(serverId)).catch(() => this.#requested.delete(serverId));
+      void Effect.runPromise(this.#bridge.openEgress(serverId)).catch(() => {
+        this.#requested.delete(serverId);
+        this.#scheduleReopen(serverId);
+      });
     }
     for (const serverId of [...this.#requested]) {
       if (wanted.has(serverId)) continue;
       this.#stop(serverId);
       void Effect.runPromise(this.#bridge.closeEgress(serverId)).catch(() => undefined);
     }
+    for (const serverId of [...this.#reopens.keys()]) if (!wanted.has(serverId)) this.#cancelReopen(serverId);
   };
 
   dispose(): void {
@@ -46,12 +60,15 @@ export class BrowserEgressClient {
     this.#bridge.off("egressClosed", this.#onClosed);
     this.#bridge.off("egressData", this.#onData);
     this.#bridge.off("disconnected", this.#onClosed);
+    this.#disposed = true;
     for (const serverId of [...this.#requested]) this.#stop(serverId);
+    for (const serverId of [...this.#reopens.keys()]) this.#cancelReopen(serverId);
   }
 
   readonly #onOpen = (peerId: string): void => {
     if (!this.#requested.has(peerId)) return;
     this.#muxes.get(peerId)?.close();
+    this.#openedAt.set(peerId, Date.now());
     const mux: BrowserEgressMux = new BrowserEgressMux({
       send: (frame) => Effect.runPromise(this.#bridge.sendEgress(peerId, frame)),
       onRequest: openSite,
@@ -59,13 +76,16 @@ export class BrowserEgressClient {
         if (this.#muxes.get(peerId) !== mux) return;
         this.#stop(peerId);
         void Effect.runPromise(this.#bridge.closeEgress(peerId)).catch(() => undefined);
+        this.#scheduleReopen(peerId);
       },
     });
     this.#muxes.set(peerId, mux);
   };
 
   readonly #onClosed = (peerId: string): void => {
-    if (this.#requested.has(peerId)) this.#stop(peerId);
+    if (!this.#requested.has(peerId)) return;
+    this.#stop(peerId);
+    this.#scheduleReopen(peerId);
   };
 
   readonly #onData = (peerId: string, data: string | ArrayBuffer): void => {
@@ -76,6 +96,31 @@ export class BrowserEgressClient {
     this.#requested.delete(serverId);
     this.#muxes.get(serverId)?.close();
     this.#muxes.delete(serverId);
+  }
+
+  #scheduleReopen(serverId: string): void {
+    if (this.#disposed) return;
+    const openedAt = this.#openedAt.get(serverId);
+    this.#openedAt.delete(serverId);
+    const previous = this.#reopens.get(serverId);
+    if (previous?.timer) return;
+    const stable = openedAt !== undefined && Date.now() - openedAt >= STABLE_CHANNEL_MS;
+    const delayMs =
+      previous === undefined || stable ? REOPEN_FIRST_DELAY_MS : Math.min(previous.delayMs * 2, REOPEN_MAX_DELAY_MS);
+    const reopen: Reopen = { delayMs, timer: null };
+    reopen.timer = setTimeout(() => {
+      reopen.timer = null;
+      this.reconcile();
+    }, delayMs);
+    reopen.timer.unref?.();
+    this.#reopens.set(serverId, reopen);
+  }
+
+  #cancelReopen(serverId: string): void {
+    const reopen = this.#reopens.get(serverId);
+    if (reopen?.timer) clearTimeout(reopen.timer);
+    this.#reopens.delete(serverId);
+    this.#openedAt.delete(serverId);
   }
 }
 

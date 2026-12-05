@@ -1533,6 +1533,7 @@ export async function createApplicationServices({
   });
   let browserProxyStatusChanged = () => {};
   let agentBrowserProfiles: BrowserProfileService | null = null;
+  let browserMemberName: (memberId: string) => string | null = () => null;
   let crmHandle: CrmHandle | null = null;
   const agentThreads = new AgentThreadStore(store.database);
   const agentMemoryOn = (agentId: string) => {
@@ -1552,6 +1553,8 @@ export async function createApplicationServices({
     profileProxy: (profileId) => browserProxyConnection(browserProxyStore, browserProxyCipher, profileId),
     onProxyStatusChanged: () => browserProxyStatusChanged(),
     computerExit: (memberId) => browserEgress.exit(memberId),
+    computerOnline: (memberId) => browserEgress.online(memberId),
+    computerName: (memberId) => browserMemberName(memberId),
     quitShortcut: (input) => windows.handleQuitShortcut(mainWindow, input),
     pagePreload: join(__dirname, "../preload/browserPage.cjs"),
     siteMemories: (agentId, hostname) =>
@@ -3192,16 +3195,17 @@ export async function createApplicationServices({
     browse: agentFolders.browse,
   });
   const agentInstructions = createAgentInstructionsFiles(service);
+  browserMemberName = (memberId) => {
+    const member = teamStore.getMember(memberId);
+    return member?.name || member?.username || null;
+  };
   const browserProfiles = createBrowserProfileService({
     store: browserProfileStore,
     proxies: browserProxyStore,
     cipher: browserProxyCipher,
     agents: service,
     browser,
-    memberName: (memberId) => {
-      const member = teamStore.getMember(memberId);
-      return member ? (member.name ?? member.username) : null;
-    },
+    memberName: (memberId) => browserMemberName(memberId),
     computerOnline: (memberId) => browserEgress.online(memberId),
     onChanged: () => service.notifyBrowserProfilesChanged(),
   });

@@ -722,7 +722,12 @@ becomes one stream of the channel (`browser-egress-mux.ts`). The client resolves
 and connects only to a public address (`isPublicAddress`), on any port; it refuses loopback,
 private, link-local, carrier-grade NAT, multicast and reserved addresses, so the server cannot reach
 the member's network. When the member's app is closed or stops sharing, the computer is offline:
-its connections fail with 502, there is no direct fallback, and the list shows it offline. Stop
+its connections fail with 502, there is no direct fallback, and the list shows it offline. The page
+error then names the member and says to open OpenBot on that computer or to change the proxy to
+Automatic. When the client cannot resolve or reach a site, the relay keeps that reason for the host
+(`siteRefusal`), so the page error is about the site and the proxy is not marked as failing. When the
+channel closes while the peer stays connected, the client opens it again with backoff (1 s, doubled
+up to 60 s, reset after a channel that stayed open 30 s) while sharing is on. Stop
 sharing closes the channel; the row stays until an admin deletes it. Neither end logs a target or
 a byte. Only an owner or an admin can share, because the routes are `browser-proxies-v1` admin routes.
 

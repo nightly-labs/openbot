@@ -122,6 +122,7 @@ import {
   openBrowserProxyRelay,
   type RelayExit,
   type RelayExitFailure,
+  type RelaySiteRefusal,
   socksExit,
 } from "./browser-profiles/browser-proxy-relay";
 import type { BrowserProxyConnection } from "./browser-profiles/browser-proxy-store";
@@ -592,6 +593,8 @@ export class BrowserHost {
   readonly #profileProxy: (profileId: string) => BrowserProxyConnection | null;
   readonly #onProxyStatusChanged: () => void;
   readonly #computerExit: (memberId: string) => RelayExit;
+  readonly #computerOnline: (memberId: string) => boolean;
+  readonly #computerName: (memberId: string) => string | null;
   readonly #appliedProxies = new Map<string, AppliedProxy>();
   readonly #proxyLock = Semaphore.makeUnsafe(1);
   readonly #proxyFailures = new Map<string, { failure: BrowserProxyFailure; memberId: string | null }>();
@@ -679,6 +682,8 @@ export class BrowserHost {
       profileProxy?: (profileId: string) => BrowserProxyConnection | null;
       onProxyStatusChanged?: () => void;
       computerExit?: (memberId: string) => RelayExit;
+      computerOnline?: (memberId: string) => boolean;
+      computerName?: (memberId: string) => string | null;
       quitShortcut?: (input: Input) => boolean;
       pagePreload?: string;
       tabSleep?: { sweepMs: number; awakeGraceMs: number; freezeMs?: number };
@@ -710,6 +715,8 @@ export class BrowserHost {
     this.#profileProxy = options.profileProxy ?? (() => null);
     this.#onProxyStatusChanged = options.onProxyStatusChanged ?? (() => {});
     this.#computerExit = options.computerExit ?? (() => () => Promise.reject(new Error("No computer exit")));
+    this.#computerOnline = options.computerOnline ?? (() => true);
+    this.#computerName = options.computerName ?? (() => null);
     this.#quitShortcut = options.quitShortcut ?? (() => false);
     this.#siteMemories = options.siteMemories ?? (() => []);
     this.#userBrowsing = options.userBrowsing ?? null;
@@ -3795,7 +3802,7 @@ export class BrowserHost {
     failure: BrowserOperationError,
     url: string,
   ) {
-    const proxyFailure = this.#proxyLoadFailure(tab, failure);
+    const proxyFailure = this.#proxyLoadFailure(tab, failure, url);
     if (proxyFailure !== failure || chromiumErrorCode(String(failure.cause)) !== EMPTY_RESPONSE_ERROR_CODE)
       return proxyFailure;
     const route = yield* Effect.tryPromise(() => this.#tabSession(tab).resolveProxy(url)).pipe(
@@ -3813,7 +3820,7 @@ export class BrowserHost {
     );
   }).bind(this);
 
-  #proxyLoadFailure(tab: BrowserHostTab, failure: BrowserOperationError): BrowserOperationError {
+  #proxyLoadFailure(tab: BrowserHostTab, failure: BrowserOperationError, url: string): BrowserOperationError {
     const proxy = this.#tabProxy(tab);
     const proxyError = proxyErrorInText(String(failure.cause));
     if (proxyError === undefined) return failure;
@@ -3823,15 +3830,7 @@ export class BrowserHost {
       return computerProxy ? browserFailure(new Error(sourceText("error.backend.browserSystemProxyFailed"))) : failure;
     }
     if (proxy.kind === "computer")
-      return browserFailure(
-        new Error(
-          sourceText(
-            this.#tabRelay(tab)?.exitFailure() === "address"
-              ? "error.backend.browserProxyComputerLocalAddress"
-              : "error.backend.browserProxyComputerUnreachable",
-          ),
-        ),
-      );
+      return browserFailure(new Error(this.#computerFailureText(tab, proxy.memberId, url)));
     const reason = this.#proxyFailures.get(proxy.proxyId)?.failure ?? this.#tabProxyFailure(tab, proxyError);
     return browserFailure(
       new Error(
@@ -3840,6 +3839,29 @@ export class BrowserHost {
           : sourceText("error.backend.browserProxyUnreachable", { name: proxy.host }),
       ),
     );
+  }
+
+  #computerFailureText(tab: BrowserHostTab, memberId: string, url: string): string {
+    const relay = this.#tabRelay(tab);
+    if (relay?.exitFailure() === "address") return sourceText("error.backend.browserProxyComputerLocalAddress");
+    const siteRefusal = this.#siteRefusal(tab, url);
+    if (siteRefusal === "lookup") return sourceText("error.backend.browserProxyComputerSiteNotFound");
+    if (siteRefusal === "connect") return sourceText("error.backend.browserProxyComputerSiteNoAnswer");
+    if (this.#computerOnline(memberId)) return sourceText("error.backend.browserProxyComputerUnreachable");
+    const name = this.#computerName(memberId);
+    return name === null
+      ? sourceText("error.backend.browserProxyComputerOffline")
+      : sourceText("error.backend.browserProxyMemberComputerOffline", { name });
+  }
+
+  #siteRefusal(tab: BrowserHostTab, url: string): RelaySiteRefusal | null {
+    const relay = this.#tabRelay(tab);
+    if (relay === null) return null;
+    try {
+      return relay.siteRefusal(new URL(url).hostname);
+    } catch {
+      return null;
+    }
   }
 
   proxyFailure(proxyId: string): BrowserProxyFailure | null {
@@ -3986,7 +4008,7 @@ export class BrowserHost {
       const tab = [...this.#tabs.values()].find((candidate) => candidate.contents.id === details.webContentsId);
       const proxyError = PROXY_ERRORS.get(details.error);
       if (tab && details.resourceType === "mainFrame" && proxyError !== undefined) {
-        const failure = this.#tabProxyFailure(tab, proxyError);
+        const failure = this.#siteRefusal(tab, details.url) === null ? this.#tabProxyFailure(tab, proxyError) : null;
         this.#noteProxyLoad(tab, failure === "address" ? null : failure);
       }
       if (!tab || tab.secret || tab.keptSecrets) return;
