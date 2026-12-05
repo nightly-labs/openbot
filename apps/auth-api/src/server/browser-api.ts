@@ -53,6 +53,7 @@ import { readJsonObject } from "./json-body";
 import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
+import { startSessionWithTicket } from "./session-start-ticket";
 import { sendTeamInviteEmail } from "./team-invite-email";
 import type { AuthUser, OwnerTransferEmailDelivery, SessionReads, TeamInviteEmailDelivery } from "./types";
 
@@ -103,6 +104,7 @@ export interface BrowserApiServices {
     | "acceptOwnerTransfer"
     | "declineOwnerTransfer"
   >;
+  sessionStartTicket: () => boolean;
   companySignIn: () => CompanySignInService;
   extensionSignIn: () => ExtensionSignInService;
   hostLogo: (hostId: string, version: string) => ReturnType<typeof readHostLogo>;
@@ -448,7 +450,14 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
   const body = yield* readJsonObject(request);
   if (path === "v2/remote/sessions")
     return json(
-      yield* services.remote.startSession(user.id, yield* requiredString(body, "hostId"), yield* sha256(token)),
+      yield* startSessionWithTicket(services.remote, {
+        userId: user.id,
+        hostId: yield* requiredString(body, "hostId"),
+        authSessionHash: yield* sha256(token),
+        clientPublicKey: body.clientPublicKey,
+        boundToAuthSession: true,
+        ticketOn: services.sessionStartTicket(),
+      }),
       201,
     );
   const [, encodedEndedSessionId] = /^v2\/remote\/sessions\/([^/]+)\/end$/u.exec(path) ?? [];
