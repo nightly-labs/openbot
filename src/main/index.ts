@@ -72,6 +72,7 @@ import { filePreviewPages } from "./file-preview-pages";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { hostedDiskRestoreProbe, takeHostedServerEnvironment } from "./hosted-server-bootstrap";
 import { takeHostingDeveloperKey } from "./hosted-server-service";
+import { ignoreInspectorSignal } from "./inspector-signal";
 import { accountIpcHandlers } from "./ipc/account-handlers";
 import { acpRegistryIpcHandlers } from "./ipc/acp-registry-handlers";
 import { agentAdminIpcHandlers } from "./ipc/agent-admin-handlers";
@@ -530,6 +531,7 @@ const WM_ENDSESSION = 0x0016;
   process.once("SIGINT", quitAfterSignal);
   process.once("SIGTERM", quitAfterSignal);
   process.once("SIGHUP", quitAfterSignal);
+  ignoreInspectorSignal(app.isPackaged, process.platform);
   if (localServerChild) {
     if (localServerControl) {
       localServerControl.once("end", quitAfterSignal);
