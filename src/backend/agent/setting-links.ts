@@ -526,6 +526,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["vault", "api", "key", "keys", "token", "secret", "credential", "password"],
   },
   {
+    title: "Permissions",
+    place: `On a computer: ${SERVER_SETTINGS} > Permissions. To give a role to a member: ${SERVER_SETTINGS} > Members > the role menu next to the member > Roles. On the phone app: the server's Server settings > Permissions, and Members > the member > Roles.`,
+    about:
+      "Only the owner or an admin, and an older server shows Permissions only after an update. A member asks the owner. Chooses which agents the members see and use: No access, Can view, Can chat or Can manage for each agent. Everyone sets the access of all members; an agent with no change there gives them full access. A member gets the highest access of Everyone and of their roles, and owners and admins can use all agents. To let a person use only one agent: in Everyone, set the other agents to No access (Set all changes all agents at once). Then Create role, set that agent to Can chat, and give the role to the person in Members. Check that the person's other roles give no other agents.",
+    words: "permissions permission role roles member members everyone visibility restrict client guest",
+    foundWithoutServerWord: ["role", "roles", "permission", "permissions", "member", "members", "visibility"],
+  },
+  {
     title: "Use my Claude Code setup",
     place: `On a computer: ${SERVER_SETTINGS} > Providers > Claude > Use my Claude Code setup.`,
     about:
