@@ -420,6 +420,10 @@ export const messages = {
     "Hermes דחה את ההודעה הזו לפני שהתחילה. שלח אותה שוב. אם Hermes דוחה כל הודעה, הפעל מחדש את OpenBot במחשב שמריץ את הסוכן הזה.",
   "error.provider.hermesConnectionLost":
     "Hermes איבד את החיבור שלו במהלך ההודעה הזו, ולכן הוא לא יודע אם העבודה הסתיימה. יש לבדוק מה הסוכן עשה לפני שליחת ההודעה שוב.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes לא יכול להתחיל כי משימת הרקע שלו כבויה ב-Windows. יש לפתוח את Task Scheduler (מתזמן המשימות), ללחוץ לחיצה ימנית על משימת Hermes ולבחור Enable (הפעל). לאחר מכן יש להפעיל מחדש את OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes לא יכול להפעיל את שירות הרקע שלו, ולכן סוכני Hermes לא יכולים לעבוד כרגע. הסוכנים האחרים שלך ממשיכים לעבוד. יש לבדוק את התקנת Hermes במחשב שמריץ אותו, ולאחר מכן להפעיל מחדש את OpenBot.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot לא הצליח להשתמש במודל הזה: המודל לא קיבל את הגדרת החשיבה שלו. בחרו מודל אחר לסוכן הזה ושלחו שוב את ההודעה.",
   "error.provider.copilotAnswerIncomplete":

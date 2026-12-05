@@ -466,6 +466,10 @@ export const messages = {
     "Hermes a refusé ce message avant de commencer. Renvoyez-le. Si Hermes refuse chaque message, redémarrez OpenBot sur l’ordinateur qui exécute cet agent.",
   "error.provider.hermesConnectionLost":
     "Hermes a perdu sa connexion pendant ce message, il ne sait donc pas si le travail est terminé. Vérifiez ce que l’agent a fait avant de renvoyer le message.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes ne peut pas démarrer, car sa tâche en arrière-plan est désactivée dans Windows. Ouvrez le Planificateur de tâches, faites un clic droit sur la tâche Hermes et sélectionnez Activer. Redémarrez ensuite OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes ne peut pas démarrer son service en arrière-plan, donc les agents Hermes ne peuvent pas travailler pour le moment. Vos autres agents fonctionnent toujours. Vérifiez l’installation de Hermes sur l’ordinateur qui l’exécute, puis redémarrez OpenBot.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot n’a pas pu utiliser ce modèle : le modèle n’a pas accepté son réglage de réflexion. Sélectionnez un autre modèle pour cet agent, puis renvoyez votre message.",
   "error.provider.copilotAnswerIncomplete":

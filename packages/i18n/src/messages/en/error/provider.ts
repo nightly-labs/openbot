@@ -433,6 +433,10 @@ export const messages = defineMessages("error.provider", {
     "Hermes refused this message before it started. Send it again. If Hermes refuses each message, restart OpenBot on the computer that runs this agent.",
   "error.provider.hermesConnectionLost":
     "Hermes lost its connection during this message, so it does not know if the work finished. Check what the agent did before you send the message again.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes cannot start because its background task is turned off in Windows. Open Task Scheduler, right-click the Hermes task and select Enable. Then restart OpenBot.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes cannot start its background service, so Hermes agents cannot work now. Your other agents still work. Check the Hermes installation on the computer that runs it, then restart OpenBot.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot could not use this model: the model did not accept its thinking setting. Select a different model for this agent, then send your message again.",
   "error.provider.copilotAnswerIncomplete":

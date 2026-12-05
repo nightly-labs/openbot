@@ -463,6 +463,10 @@ export const messages = {
     "Hermes hat diese Nachricht abgelehnt, bevor sie begann. Sende sie erneut. Wenn Hermes jede Nachricht ablehnt, starte OpenBot auf dem Computer neu, auf dem dieser Agent läuft.",
   "error.provider.hermesConnectionLost":
     "Hermes hat während dieser Nachricht die Verbindung verloren und weiß daher nicht, ob die Arbeit fertig ist. Prüfe, was der Agent getan hat, bevor du die Nachricht erneut sendest.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes kann nicht starten, weil seine Hintergrundaufgabe in Windows deaktiviert ist. Öffne die Aufgabenplanung, klicke mit der rechten Maustaste auf die Hermes-Aufgabe und wähle „Aktivieren“. Starte OpenBot danach neu.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes kann seinen Hintergrunddienst nicht starten, daher können Hermes-Agenten gerade nicht arbeiten. Deine anderen Agenten funktionieren weiter. Prüfe die Hermes-Installation auf dem Computer, auf dem Hermes läuft, und starte OpenBot dann neu.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot konnte dieses Modell nicht verwenden: Das Modell hat die Denk-Einstellung nicht akzeptiert. Wähle ein anderes Modell für diesen Agenten und sende deine Nachricht erneut.",
   "error.provider.copilotAnswerIncomplete":

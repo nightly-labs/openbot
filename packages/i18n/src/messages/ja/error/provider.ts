@@ -462,6 +462,10 @@ export const messages = {
     "Hermes は開始前にこのメッセージを拒否しました。もう一度送信してください。Hermes がすべてのメッセージを拒否する場合は、このエージェントを実行しているコンピューターで OpenBot を再起動してください。",
   "error.provider.hermesConnectionLost":
     "このメッセージの処理中に Hermes の接続が切れたため、作業が完了したかどうかわかりません。メッセージをもう一度送信する前に、エージェントが行ったことを確認してください。",
+  "error.provider.hermesBackgroundTaskOff":
+    "Windows で Hermes のバックグラウンドタスクがオフになっているため、Hermes を起動できません。タスク スケジューラを開き、Hermes のタスクを右クリックして「有効化」を選択してください。その後、OpenBot を再起動してください。",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes がバックグラウンドサービスを起動できないため、Hermes のエージェントは現在動作できません。ほかのエージェントは引き続き動作します。Hermes を実行しているコンピューターで Hermes のインストールを確認してから、OpenBot を再起動してください。",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot はこのモデルを使用できませんでした。モデルが思考の設定を受け付けませんでした。このエージェントに別のモデルを選択してから、メッセージをもう一度送信してください。",
   "error.provider.copilotAnswerIncomplete":

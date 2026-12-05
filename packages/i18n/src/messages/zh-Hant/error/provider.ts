@@ -394,6 +394,10 @@ export const messages = {
     "Hermes 在開始前拒絕了這條訊息。請重新發送。如果 Hermes 拒絕每條訊息，請在執行此智慧體的電腦上重新啟動 OpenBot。",
   "error.provider.hermesConnectionLost":
     "Hermes 在處理這條訊息時連線斷開，因此不知道工作是否已完成。重新發送訊息前，請先檢查智慧體做了什麼。",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes 無法啟動，因為它的背景任務在 Windows 中已關閉。請開啟「任務計劃程式」，右鍵點選 Hermes 任務並選擇「啟用」，然後重新啟動 OpenBot。",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes 無法啟動其背景服務，因此 Hermes 智慧體目前無法工作。你的其他智慧體仍可正常工作。請檢查執行 Hermes 的電腦上的 Hermes 安裝，然後重新啟動 OpenBot。",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot 無法使用此模型：模型不接受其思考設定。請為此 Agent 選擇其他模型，然後重新發送訊息。",
   "error.provider.copilotAnswerIncomplete": "模型在完成回答前停止了。請重新發送訊息，或為此 Agent 選擇其他模型。",

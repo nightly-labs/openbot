@@ -1247,6 +1247,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
       emit: (event) => this.#emit(event),
       emitError: (code, error, agentId, context) => this.#emitError(code, error, agentId, context),
+      reportFailure: (code, error) => {
+        this.#reportFailure(code, error);
+      },
       requestTimeoutMs,
       preferredProvider,
       preferredModel,

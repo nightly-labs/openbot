@@ -447,6 +447,10 @@ export const messages = {
     "Hermes heeft dit bericht geweigerd voordat het begon. Stuur het opnieuw. Als Hermes elk bericht weigert, start OpenBot dan opnieuw op de computer waarop deze agent draait.",
   "error.provider.hermesConnectionLost":
     "Hermes heeft tijdens dit bericht de verbinding verloren en weet dus niet of het werk klaar is. Controleer wat de agent heeft gedaan voordat je het bericht opnieuw stuurt.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes kan niet starten omdat de achtergrondtaak ervan in Windows is uitgeschakeld. Open Taakplanner, klik met de rechtermuisknop op de Hermes-taak en kies Inschakelen. Start OpenBot daarna opnieuw.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes kan zijn achtergrondservice niet starten, dus Hermes-agents kunnen nu niet werken. Je andere agents werken nog. Controleer de Hermes-installatie op de computer waarop Hermes draait en start OpenBot daarna opnieuw.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot kon dit model niet gebruiken: het model accepteerde de denkinstelling niet. Selecteer een ander model voor deze agent en verstuur je bericht opnieuw.",
   "error.provider.copilotAnswerIncomplete":

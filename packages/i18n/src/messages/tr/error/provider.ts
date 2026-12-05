@@ -450,6 +450,10 @@ export const messages = {
     "Hermes bu mesajı başlamadan önce reddetti. Yeniden gönderin. Hermes her mesajı reddediyorsa bu ajanı çalıştıran bilgisayarda OpenBot'u yeniden başlatın.",
   "error.provider.hermesConnectionLost":
     "Hermes bu mesaj sırasında bağlantısını kaybetti, bu yüzden işin bitip bitmediğini bilmiyor. Mesajı yeniden göndermeden önce ajanın ne yaptığını kontrol edin.",
+  "error.provider.hermesBackgroundTaskOff":
+    "Hermes başlatılamıyor çünkü arka plan görevi Windows'ta kapalı. Görev Zamanlayıcı'yı açın, Hermes görevine sağ tıklayın ve Etkinleştir'i seçin. Ardından OpenBot'u yeniden başlatın.",
+  "error.provider.hermesBackgroundServiceUnavailable":
+    "Hermes arka plan hizmetini başlatamıyor, bu yüzden Hermes ajanları şu anda çalışamıyor. Diğer ajanlarınız çalışmaya devam ediyor. Hermes'i çalıştıran bilgisayardaki Hermes kurulumunu kontrol edin, ardından OpenBot'u yeniden başlatın.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot bu modeli kullanamadı: model, düşünme ayarını kabul etmedi. Bu ajan için başka bir model seçin, sonra mesajınızı yeniden gönderin.",
   "error.provider.copilotAnswerIncomplete":
