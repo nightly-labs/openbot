@@ -6,17 +6,30 @@ import { ReplyMask } from "./reply-mask";
 const vaultPassword = "Sl0pe-Harbor-7731";
 const shortPassword = "mint";
 const appKey = "app-env-value-4410";
+const owner = { agentId: "agent-1", threadId: "thread-1", turnId: "turn-1" };
 
-function stream(mask: ReplyMask, deltas: readonly string[]): string {
+function stream(mask: ReplyMask, deltas: readonly string[]): { shown: string; steps: string[] } {
   let shown = "";
-  for (const delta of deltas) shown = mask.append("turn-1", "message-1", shown, delta);
-  return shown;
+  const steps: string[] = [];
+  for (const delta of deltas) {
+    shown = mask.append(owner, "message-1", shown, delta);
+    steps.push(shown);
+  }
+  return { shown, steps };
 }
 
 function chunks(text: string, size: number): string[] {
   const parts: string[] = [];
   for (let index = 0; index < text.length; index += size) parts.push(text.slice(index, index + size));
   return parts;
+}
+
+function pemKey(lines: number): string {
+  const body = Array.from(
+    { length: lines },
+    (_, index) => `MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC${String(index).padStart(4, "0")}`,
+  );
+  return ["-----BEGIN PRIVATE KEY-----", ...body, "-----END PRIVATE KEY-----"].join("\n");
 }
 
 describe("ReplyMask", () => {
@@ -30,44 +43,75 @@ describe("ReplyMask", () => {
 
   const mask = () => new ReplyMask((text) => redactMcpModelText(text, [appKey]));
 
-  it("masks a Vault password that the provider streams in small parts", () => {
+  it("never shows a part of a Vault password that the provider streams in small parts", () => {
     const reply = `The ssh output shows the password ${vaultPassword} in the log.`;
-    const shown = stream(mask(), chunks(reply, 3));
-    expect(shown).toBe("The ssh output shows the password [redacted] in the log.");
+    const { shown, steps } = stream(mask(), chunks(reply, 3));
+    expect(steps.some((step) => step.includes(vaultPassword.slice(0, 4)))).toBe(false);
+    expect(shown).toBe("The ssh output shows the password [redacted] in the ");
   });
 
-  it("does not show the end of a known key format after the start is masked", () => {
+  it("never shows the start or the end of a known key format", () => {
     const key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
-    const shown = stream(mask(), chunks(`Key: ${key} done`, 4));
-    expect(shown).not.toContain("0123456789");
-    expect(shown).toBe("Key: [redacted] done");
+    const { shown, steps } = stream(mask(), chunks(`Key: ${key} done `, 4));
+    expect(steps.some((step) => step.includes("sk-ant") || step.includes("0123456789"))).toBe(false);
+    expect(shown).toBe("Key: [redacted] done ");
   });
 
   it("masks the value of an app of the agent", () => {
-    expect(stream(mask(), chunks(`env has ${appKey}`, 5))).toBe("env has •••");
+    expect(stream(mask(), chunks(`env has ${appKey} `, 5)).shown).toBe("env has ••• ");
   });
 
   it("keeps a normal word that contains a short Vault password", () => {
-    expect(stream(mask(), chunks("The mint tea and peppermint are ready.", 2))).toBe(
-      "The [redacted] tea and peppermint are ready.",
-    );
+    const { shown, steps } = stream(mask(), chunks("The mint tea and peppermint are ready. ", 2));
+    expect(shown).toBe("The [redacted] tea and peppermint are ready. ");
+    expect(steps.some((step) => step.endsWith("mint"))).toBe(false);
   });
 
-  it("masks a password at the end of a long reply", () => {
+  it("masks a password at the end of a long reply when the reply is finished", () => {
     const filler = "word ".repeat(1000);
-    const shown = stream(mask(), chunks(`${filler}password ${vaultPassword}`, 7));
-    expect(shown).toBe(`${filler}password [redacted]`);
+    const replies = mask();
+    let shown = "";
+    for (const delta of chunks(`${filler}password ${vaultPassword}`, 7))
+      shown = replies.append(owner, "message-1", shown, delta);
+    expect(shown).toBe(`${filler}password `);
+    expect(replies.finish("message-1")?.text).toBe(`${filler}password [redacted]`);
   });
 
   it("masks a password that a long reply divides at the settled part", () => {
     const filler = "word ".repeat(300);
     const reply = `${filler}${vaultPassword} ${"tail ".repeat(400)}`;
-    const shown = stream(mask(), chunks(reply, 1));
-    expect(shown).not.toContain(vaultPassword);
+    const { shown, steps } = stream(mask(), chunks(reply, 1));
+    expect(steps.some((step) => step.includes(vaultPassword.slice(0, 4)))).toBe(false);
     expect(shown).toBe(`${filler}[redacted] ${"tail ".repeat(400)}`);
   });
 
+  it("never shows a private key that is longer than the settled distance", () => {
+    const key = pemKey(40);
+    const { shown, steps } = stream(mask(), chunks(`Here is the key:\n${key}\nDone. `, 9));
+    expect(key.length).toBeGreaterThan(2048);
+    expect(steps.some((step) => step.includes("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC"))).toBe(false);
+    expect(shown).toBe("Here is the key:\n[redacted]\nDone. ");
+  });
+
+  it("gives the full masked text of each open message when the turn ends", () => {
+    const replies = mask();
+    replies.append(owner, "message-1", "", `thinking about ${vaultPassword}`);
+    replies.append({ ...owner, turnId: "turn-2" }, "message-2", "", "other turn");
+    expect(replies.finishTurn("turn-1")).toEqual([
+      { ...owner, messageId: "message-1", text: "thinking about [redacted]" },
+    ]);
+    expect(replies.finish("message-1")).toBeUndefined();
+    expect(replies.finish("message-2")?.text).toBe("other turn");
+  });
+
   it("masks the full text when the provider completes the message", () => {
-    expect(mask().complete("message-1", `done: ${vaultPassword}`, true)).toBe("done: [redacted]");
+    expect(mask().complete("message-1", `done: ${vaultPassword}`)).toBe("done: [redacted]");
+  });
+
+  it("starts again from the provider text after an item update", () => {
+    const replies = mask();
+    replies.append(owner, "message-1", "", "old text that the update replaces ");
+    const updated = replies.complete("message-1", "New text ");
+    expect(replies.append(owner, "message-1", updated, `with ${vaultPassword} `)).toBe("New text with [redacted] ");
   });
 });
