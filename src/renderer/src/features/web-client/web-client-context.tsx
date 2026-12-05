@@ -516,6 +516,7 @@ export function createWebWorkspace(
       serversChanged: retryHosts,
       liveTicket: (sessionId, clientPublicKey) =>
         accountLive?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+      liveHosts: (bookmark) => accountLive?.requestHosts(bookmark) ?? Promise.resolve(null),
       accessDenied(id, error) {
         if (!disposed && id === hostId) blockAccess(error);
       },

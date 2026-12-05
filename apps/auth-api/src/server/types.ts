@@ -96,6 +96,8 @@ export interface WorkerBindings {
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
+  ACCOUNT_LIVE_HOSTS?: string;
+  SESSION_START_TICKET?: string;
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   SESSION_TRUTH_MODE?: string;
   SESSION_TRUTH_COMPARE_SAMPLE?: string;

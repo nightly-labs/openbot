@@ -517,6 +517,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     subscribeAccountLive,
     subscribeHostPresence,
     requestLiveTicket,
+    requestLiveHosts,
   } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
@@ -538,8 +539,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         pairedHost: session.host,
         verifyHostKeySignature: verifyEd25519Base64Url,
         liveTicket: requestLiveTicket,
+        liveHosts: requestLiveHosts,
       }),
-    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket],
+    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket, requestLiveHosts],
   );
   const connections = useRef(new Map<string, ServerConnectionHandle>());
   const [connectionWaits] = useState(() => new ConnectionWaits());

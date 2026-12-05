@@ -9,7 +9,7 @@ import {
   retryPendingHostStateInvalidations,
 } from "../src/server/remote-control-plane";
 import type { AuthUser } from "../src/server/types";
-import { measuredRowsWritten, measureRows } from "./account-live-worker";
+import { measuredRowsWritten, measureRows } from "./measured-account-live";
 
 export { HostState };
 

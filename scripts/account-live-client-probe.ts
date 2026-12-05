@@ -19,6 +19,7 @@ export interface ClientProbeInput {
   readonly clientPublicKey: string;
   readonly session: string;
   readonly endedSession: string;
+  readonly tooLargeBearer: string;
   readonly userId: string;
 }
 
@@ -89,6 +90,75 @@ function directory(input: ClientProbeInput, client: AccountLiveClient, httpTicke
     verifyHostKeySignature: () => Effect.succeed(false),
     liveTicket: (sessionId, clientPublicKey) => client.requestTicket(sessionId, clientPublicKey),
   });
+}
+
+const HOST_LIST_PATH = "/v2/remote/hosts/";
+
+function hostDirectory(input: ClientProbeInput, bearer: string, client: AccountLiveClient | null, lists: string[]) {
+  const send = async (request: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(request instanceof Request ? request.url : request);
+    if (url.pathname === HOST_LIST_PATH) lists.push(url.pathname);
+    return fetch(request, init);
+  };
+  return new RemoteTeamDirectoryClient({
+    apiUrl: input.origin,
+    token: bearer,
+    fetch: Object.assign(send, { preconnect: fetch.preconnect }),
+    verifyHostKeySignature: () => Effect.succeed(false),
+    ...(client ? { liveHosts: (bookmark: string | null) => client.requestHosts(bookmark) } : {}),
+  });
+}
+
+async function listedHosts(input: ClientProbeInput, bearer: string, client: AccountLiveClient | null) {
+  const lists: string[] = [];
+  const hosts = await runTeamEffect(hostDirectory(input, bearer, client, lists).listHosts());
+  return { hosts: JSON.stringify(hosts), count: hosts.length, httpLists: lists.length };
+}
+
+export async function runHostListProbe(input: ClientProbeInput): Promise<ClientProbeStep[]> {
+  const steps: ClientProbeStep[] = [];
+  const check = (name: string, passed: boolean, detail?: unknown) => {
+    steps.push({ name, passed, ...(detail === undefined ? {} : { detail }) });
+  };
+  const live = await startLive(input, {});
+  const hostsOff = await startLive(input, { "x-probe-live": "hosts-off" });
+  const tooLarge = await startLive({ ...input, bearer: input.tooLargeBearer }, {});
+  try {
+    const http = await listedHosts(input, input.bearer, null);
+    check("without a live socket the client lists the servers over HTTP", http.count > 0 && http.httpLists === 1, {
+      count: http.count,
+      httpLists: http.httpLists,
+    });
+    const overSocket = await listedHosts(input, input.bearer, live);
+    check(
+      "with the hosts feature the client gets the same list over the socket and sends no HTTP request",
+      overSocket.hosts === http.hosts && overSocket.httpLists === 0,
+      { count: overSocket.count, httpLists: overSocket.httpLists, same: overSocket.hosts === http.hosts },
+    );
+    const off = await listedHosts(input, input.bearer, hostsOff);
+    check(
+      "a Worker without the hosts feature gets the HTTP list request",
+      off.hosts === http.hosts && off.httpLists === 1,
+      { count: off.count, httpLists: off.httpLists },
+    );
+    const largeHttp = await listedHosts(input, input.tooLargeBearer, null);
+    const large = await listedHosts(input, input.tooLargeBearer, tooLarge);
+    check(
+      "a list above the message limit falls back to HTTP with the same list",
+      large.hosts === largeHttp.hosts && large.httpLists === 1 && large.count > 0,
+      { count: large.count, httpLists: large.httpLists },
+    );
+    live.stop();
+    const stopped = await listedHosts(input, input.bearer, live);
+    check("a stopped live client falls back to HTTP", stopped.hosts === http.hosts && stopped.httpLists === 1, {
+      httpLists: stopped.httpLists,
+    });
+    return steps;
+  } finally {
+    live.stop();
+    hostsOff.stop();
+    tooLarge.stop();
+  }
 }
 
 function isJwt(value: string): boolean {
@@ -231,5 +301,5 @@ export async function runClientProbe(input: ClientProbeInput): Promise<ClientPro
 
 if (import.meta.main) {
   const input: ClientProbeInput = JSON.parse(await Bun.stdin.text());
-  process.stdout.write(JSON.stringify(await runClientProbe(input)));
+  process.stdout.write(JSON.stringify([...(await runClientProbe(input)), ...(await runHostListProbe(input))]));
 }

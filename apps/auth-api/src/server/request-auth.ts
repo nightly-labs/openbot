@@ -79,6 +79,7 @@ import {
   verifyRemoteServiceSignature,
 } from "./remote-control-plane";
 import { SessionCache } from "./session-cache";
+import { sessionStartTicketOn } from "./session-start-ticket";
 import { sessionTruth } from "./session-truth";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
@@ -637,6 +638,10 @@ function sharedRemoteControlPlane(bindings: WorkerBindings): RemoteControlPlane 
 
 export function requestRemoteControlPlane(): RemoteControlPlane {
   return sharedRemoteControlPlane(requireWorkerBindings(env));
+}
+
+export function requestSessionStartTicketOn(): boolean {
+  return sessionStartTicketOn(requireWorkerBindings(env));
 }
 
 function lazyRemoteControlPlane(bindings: WorkerBindings): () => RemoteControlPlane {

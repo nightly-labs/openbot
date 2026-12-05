@@ -4,8 +4,8 @@ import type { HostTruthAnswer, HostTruthPending, HostTruthSessionAnswer } from "
 import type { HostTruthSource } from "../src/server/host-truth-outbox";
 import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import { remoteControlPlaneErrorResponse } from "../src/server/request-auth";
-import { MeasuredAccountLive } from "./account-live-worker";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
+import { MeasuredAccountLive } from "./measured-account-live";
 
 export { MeasuredAccountLive };
 
