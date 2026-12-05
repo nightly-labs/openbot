@@ -778,6 +778,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "请按下按键",
   "settings.voice.talkKey.refused": "再加一个键",
   "settings.voice.talkKey.reset": "重置",
+  "settings.voice.talkKey.typesNote":
+    "此键会输入文字。光标在文本框中时，它不会开始说话。请再加一个键（例如 Ctrl），或将其重置。",
+  "settings.voice.talkKey.pressesNote":
+    "此键会输入文字并按下按钮。光标在文本框中或按钮上时，它不会开始说话。请再加一个键（例如 Ctrl），或将其重置。",
   "settings.tab.keyboard.title": "键盘",
   "settings.tab.keyboard.description": "更改此设备上的键盘快捷键。",
   "settings.shortcuts.section": "快捷键",

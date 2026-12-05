@@ -832,6 +832,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Tuşlara basın",
   "settings.voice.talkKey.refused": "Bir tuş daha ekleyin",
   "settings.voice.talkKey.reset": "Sıfırla",
+  "settings.voice.talkKey.typesNote":
+    "Bu tuş metin yazar. İmleç bir metin kutusundayken konuşmayı başlatmaz. Ctrl gibi bir tuş daha ekleyin veya sıfırlayın.",
+  "settings.voice.talkKey.pressesNote":
+    "Bu tuş metin yazar ve düğmelere basar. İmleç bir metin kutusunda veya bir düğmedeyken konuşmayı başlatmaz. Ctrl gibi bir tuş daha ekleyin veya sıfırlayın.",
   "settings.tab.keyboard.title": "Klavye",
   "settings.tab.keyboard.description": "Bu cihazdaki klavye kısayollarını değiştirin.",
   "settings.shortcuts.section": "Kısayollar",

@@ -851,6 +851,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Drücke die Tasten",
   "settings.voice.talkKey.refused": "Füge noch eine Taste hinzu",
   "settings.voice.talkKey.reset": "Zurücksetzen",
+  "settings.voice.talkKey.typesNote":
+    "Diese Taste schreibt Text. Sie startet das Sprechen nicht, während der Cursor in einem Textfeld ist. Füge eine weitere Taste wie Strg hinzu oder setze sie zurück.",
+  "settings.voice.talkKey.pressesNote":
+    "Diese Taste schreibt Text und drückt Schaltflächen. Sie startet das Sprechen nicht, während der Cursor in einem Textfeld oder auf einer Schaltfläche ist. Füge eine weitere Taste wie Strg hinzu oder setze sie zurück.",
   "settings.tab.keyboard.title": "Tastatur",
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
   "settings.shortcuts.section": "Tastenkürzel",

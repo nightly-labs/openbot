@@ -840,6 +840,10 @@ export const messages = defineMessages("settings", {
   "settings.voice.talkKey.recording": "Press the keys",
   "settings.voice.talkKey.refused": "Add one more key",
   "settings.voice.talkKey.reset": "Reset",
+  "settings.voice.talkKey.typesNote":
+    "This key types text. It does not start talking while the cursor is in a text box. Add one more key, such as Ctrl, or reset it.",
+  "settings.voice.talkKey.pressesNote":
+    "This key types text and presses buttons. It does not start talking while the cursor is in a text box or on a button. Add one more key, such as Ctrl, or reset it.",
   "settings.tab.keyboard.title": "Keyboard",
   "settings.tab.keyboard.description": "Change the keyboard shortcuts on this device.",
   "settings.shortcuts.section": "Shortcuts",

@@ -1,7 +1,8 @@
+import type { AppTextKey } from "@openbot/i18n";
 import { Button } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, createUniqueId, onCleanup, Show } from "solid-js";
 import { TalkKeyCaps } from "../conversation/TalkKeyCaps";
 import {
   defaultTalkKey,
@@ -11,6 +12,8 @@ import {
   type TalkKey,
   type TalkKeyBinding,
   talkKeyOfEvent,
+  talkKeyPresses,
+  talkKeyTypes,
 } from "../conversation/talk-key";
 
 export interface TalkKeyRecorderProps {
@@ -22,12 +25,19 @@ function keyCount(key: TalkKey): number {
   return [key.ctrl, key.alt, key.shift, key.meta, key.code !== null].filter(Boolean).length;
 }
 
+function typingKeyNote(key: TalkKey | null): AppTextKey | null {
+  if (!key || !talkKeyTypes(key)) return null;
+  return talkKeyPresses(key) ? "settings.voice.talkKey.pressesNote" : "settings.voice.talkKey.typesNote";
+}
+
 export function TalkKeyRecorder(props: TalkKeyRecorderProps): JSX.Element {
   const { t } = useText();
   const [recording, setRecording] = createSignal(false);
   const [held, setHeld] = createSignal<TalkKey | null>(null);
   const [refused, setRefused] = createSignal(false);
   let root!: HTMLDivElement;
+  const noteId = `talk-key-recorder-note-${createUniqueId()}`;
+  const note = () => typingKeyNote(recording() ? held() : props.binding.key);
   const isDefault = () => sameTalkKey(props.binding.key, defaultTalkKey(props.binding.platform));
 
   const swallow = (event: KeyboardEvent) => {
@@ -87,34 +97,44 @@ export function TalkKeyRecorder(props: TalkKeyRecorderProps): JSX.Element {
 
   return (
     <div class="talk-key-recorder" ref={root}>
-      <Show when={!isDefault() && !recording()}>
-        <Button variant="ghost" size="sm" type="button" onClick={() => props.onChange(null)}>
-          {t("settings.voice.talkKey.reset")}
-        </Button>
-      </Show>
-      <Button
-        variant="outline"
-        size="sm"
-        type="button"
-        class="talk-key-recorder-button"
-        aria-label={t("settings.voice.talkKey.change")}
-        aria-pressed={recording() ? "true" : "false"}
-        onClick={start}
-        onBlur={stop}
-      >
-        <Show when={recording()} fallback={<TalkKeyCaps binding={props.binding} class="talk-key-recorder-caps" />}>
-          <Show
-            when={held()}
-            fallback={
-              <span class="talk-key-recorder-prompt" aria-live="polite">
-                {t(refused() ? "settings.voice.talkKey.refused" : "settings.voice.talkKey.recording")}
-              </span>
-            }
-          >
-            {(chord) => <TalkKeyCaps binding={{ ...props.binding, key: chord() }} class="talk-key-recorder-caps" />}
-          </Show>
+      <div class="talk-key-recorder-controls">
+        <Show when={!isDefault() && !recording()}>
+          <Button variant="ghost" size="sm" type="button" onClick={() => props.onChange(null)}>
+            {t("settings.voice.talkKey.reset")}
+          </Button>
         </Show>
-      </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          class="talk-key-recorder-button"
+          aria-label={t("settings.voice.talkKey.change")}
+          aria-pressed={recording() ? "true" : "false"}
+          aria-describedby={note() ? noteId : undefined}
+          onClick={start}
+          onBlur={stop}
+        >
+          <Show when={recording()} fallback={<TalkKeyCaps binding={props.binding} class="talk-key-recorder-caps" />}>
+            <Show
+              when={held()}
+              fallback={
+                <span class="talk-key-recorder-prompt" aria-live="polite">
+                  {t(refused() ? "settings.voice.talkKey.refused" : "settings.voice.talkKey.recording")}
+                </span>
+              }
+            >
+              {(chord) => <TalkKeyCaps binding={{ ...props.binding, key: chord() }} class="talk-key-recorder-caps" />}
+            </Show>
+          </Show>
+        </Button>
+      </div>
+      <Show when={note()}>
+        {(key) => (
+          <p id={noteId} class="talk-key-recorder-note">
+            {t(key())}
+          </p>
+        )}
+      </Show>
     </div>
   );
 }
