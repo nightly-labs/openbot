@@ -147,6 +147,9 @@ async function startProbe(vars: Record<string, string>) {
           { name: "BROKEN_HOST_STATE", class_name: "BrokenTruthHostState" },
           { name: "SLOW_TRUTH_HOST_STATE", class_name: "SlowTruthHostState" },
           { name: "STALE_TRUTH_HOST_STATE", class_name: "StaleTruthHostState" },
+          { name: "ACCOUNT_LIVE", class_name: "AccountLive" },
+          { name: "TRUTH_COUNTERS", class_name: "ProbeTruthCounterSink" },
+          { name: "BROKEN_TRUTH_COUNTERS", class_name: "BrokenTruthCounterSink" },
         ],
       },
       migrations: [
@@ -157,6 +160,9 @@ async function startProbe(vars: Record<string, string>) {
             "BrokenTruthHostState",
             "SlowTruthHostState",
             "StaleTruthHostState",
+            "AccountLive",
+            "ProbeTruthCounterSink",
+            "BrokenTruthCounterSink",
           ],
         },
       ],
@@ -252,6 +258,14 @@ const report: {
     rows: Record<string, number>;
     counts: Record<string, number>;
     markClearedAfterMs: number | null;
+  };
+  sink?: {
+    host: { beforeFlush: Record<string, number>; afterFlush: Record<string, number>; broken: Record<string, number> };
+    session: {
+      beforeFlush: Record<string, number>;
+      afterFlush: Record<string, number>;
+      broken: Record<string, number>;
+    };
   };
 } = {};
 
@@ -1014,6 +1028,70 @@ try {
     rows: readRows,
     counts: readCounts,
     markClearedAfterMs,
+  };
+
+  const objectSink = { counterSink: "object" } as const;
+  const brokenSink = { counterSink: "broken" } as const;
+  const sinkBase = await flushed();
+  const sinkDelta = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts)
+        .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0)])
+        .filter(([, count]) => count > 0),
+    );
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, objectSink);
+  await readCall({ op: "assert", hostId: "h-read", token: readToken }, objectSink);
+  await call("read", { op: "retry" }, objectSink);
+  const hostBeforeFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  await call("off", { op: "sink-flush" });
+  const hostAfterFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  check(
+    "sink object: an isolate flush sends the read counters to the sink, and the sink writes them to D1 only at its flush",
+    Object.keys(hostBeforeFlush).length === 0 &&
+      Object.values(hostAfterFlush).reduce((total, count) => total + count, 0) >= 2 &&
+      Object.keys(hostAfterFlush).every((kind) => kind.startsWith("read.")) &&
+      differenceKinds(hostAfterFlush).length === 0,
+    { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush },
+  );
+
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, brokenSink);
+  await call("read", { op: "retry" }, brokenSink);
+  const afterBroken = (await call("read", { op: "counters" })).counts ?? {};
+  const hostBroken = Object.fromEntries(
+    Object.entries(afterBroken)
+      .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0) - (hostAfterFlush[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "sink object: when the sink call fails, the isolate writes the read counters to D1 directly",
+    Object.values(hostBroken).reduce((total, count) => total + count, 0) >= 1,
+    { broken: hostBroken },
+  );
+
+  const sessionCounts = async () => (await call("off", { op: "session-counters" })).counts ?? {};
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  const sessionBeforeFlush = await sessionCounts();
+  await call("off", { op: "sink-flush" });
+  const sessionAfterFlush = await sessionCounts();
+  check(
+    "sink object: the session counters go to the sink every 60 s and reach D1 with the exact count at the sink flush",
+    sessionBeforeFlush["probe.sink"] === undefined && sessionAfterFlush["probe.sink"] === 2,
+    { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush },
+  );
+
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.direct" }, brokenSink);
+  const sessionBroken = await sessionCounts();
+  check(
+    "sink object: when the sink call fails, the session counters are written to D1 directly",
+    sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 2,
+    { broken: sessionBroken },
+  );
+  report.sink = {
+    host: { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush, broken: hostBroken },
+    session: { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush, broken: sessionBroken },
   };
 } finally {
   await worker.stop();

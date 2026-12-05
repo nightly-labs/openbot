@@ -98,6 +98,8 @@ background (`read.verified`) and compares them with the copy (place `host-read`)
 makes `compare` 1 in 100.
 
 Read counters stay in the isolate and are written as one upsert after 60 s, or by the `*/1` cron.
+With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink instead (see
+[Counter sink](#counter-sink)).
 
 | Kind | Meaning |
 | --- | --- |
@@ -165,6 +167,25 @@ SELECT cursor, passes, updated_at FROM host_truth_sweep;
 | `outbox.failed`, `outbox.repaired`, `outbox.dropped` | Result of the outbox retry. |
 
 The object also keeps its own counts in `truth_difference`. `truthCopy()` returns them.
+
+### Counter sink
+
+The read counters (`read.*`, `mark.*`) are many, and in `read` mode each isolate wrote one upsert a
+minute (about 186 a minute in production on 2026-12-05). `TRUTH_COUNTER_SINK` selects how they go
+to D1:
+
+| Value | Effect |
+| --- | --- |
+| `d1` (production and `preview`) | Each isolate writes its read counters to D1 with one upsert. This is the earlier behaviour. |
+| `object` (`test`) | Each isolate sends its read counters to one `TruthCounterSink` object (binding `TRUTH_COUNTERS`, objects Worker). The sink writes the sum of all isolates to D1 with one batch about once a minute. |
+
+The sink uses the same upsert into `host_truth_differences`, so the gate queries do not change. The
+difference kinds (`compare.*`, `stale.*`, `check.*` and the others in the table above) do not go
+through the sink and stay exact. When the sink call fails or takes more than 5 s, the isolate writes
+to D1 directly. The retry, memory and double-count rules are in
+[session truth counter sink](session-truth.md#counter-sink). The E2E
+(`bun run test:host-truth-shadow`) checks that the sink holds the counts until its flush, that the
+flush writes the exact counts, and that a failed sink call writes to D1 directly, for both tables.
 
 ## Write budget (object SQLite rows, measured by the E2E)
 
