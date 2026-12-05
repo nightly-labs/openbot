@@ -187,6 +187,7 @@ export function ConversationTimeline() {
     markingRead,
     messageVirtualizer,
     newMessageCount,
+    shownMessages,
     timelineMessages,
     toggleRoutineRun,
     toggleAgentMessage,
@@ -744,6 +745,7 @@ export function ConversationTimeline() {
     messages: () => props.messages,
     lines: () => props.turnStepLines,
     activeTurnId: () => props.activeTurnId,
+    shownRows: shownMessages,
   });
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();

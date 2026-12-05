@@ -101,6 +101,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
     messages: () => messages,
     lines: () => undefined,
     activeTurnId: () => thread()?.task.activeTurnId,
+    shownRows: shownMessages,
   });
   const turnTrace = useTurnTrace({
     turnSteps,

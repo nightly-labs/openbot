@@ -30,7 +30,9 @@ import { useText } from "@/shared/lib/text";
 import { ChatMarkdown } from "../components/chat-markdown";
 import { turnDuration } from "../components/chat-turn-steps-row";
 import { firstParam, useAgentConversation } from "../components/use-conversation-message";
+import { progressUpdateIds } from "../model/chat-messages";
 import { type TurnThinkingStep, turnStartLoaded, turnThinkingSteps, turnTimes } from "../model/turn-thinking";
+import { useProgressUpdates } from "../model/use-progress-updates";
 
 const FOLLOW_SLACK = 48;
 const STEP_PAGE = 30;
@@ -220,7 +222,13 @@ export function TurnThinkingScreen() {
   const loadOlderMessages = useMobileWorkspaceSelector((current) => current.loadOlderMessages);
   const shownTurnIds = useMemo(() => [turnId], [turnId]);
   const lines = useTurnStepLinesOf(serverId, shownTurnIds)[turnId];
-  const steps = useMemo(() => turnThinkingSteps(messages, turnId, lines), [messages, turnId, lines]);
+  const ownAgents = useMemo(() => (agent ? [agent] : []), [agent]);
+  const progressUpdates = useProgressUpdates(serverId, ownAgents, agentId);
+  const bubbleIds = useMemo(() => progressUpdateIds(messages, progressUpdates), [messages, progressUpdates]);
+  const steps = useMemo(
+    () => turnThinkingSteps(messages, turnId, lines, bubbleIds),
+    [messages, turnId, lines, bubbleIds],
+  );
   const times = useMemo(() => turnTimes(messages, turnId), [messages, turnId]);
   const running = activeTurnId === turnId;
   const elapsed = useElapsedSeconds(times?.startedAt ?? null, running);

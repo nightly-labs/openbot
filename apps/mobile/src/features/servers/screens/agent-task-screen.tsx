@@ -50,6 +50,7 @@ import {
   chatRowIndex,
   keptIdSet,
   latestReadBoundaryMessage,
+  progressUpdateIds,
   projectChatMessages,
   withQuestionContext,
 } from "@/features/chat/model/chat-messages";
@@ -306,12 +307,16 @@ function AgentTaskChat({
   const turnLines = useTurnStepLines(serverId);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
+  const bubbleIds = useMemo(
+    () => progressUpdateIds(conversation.data?.messages ?? [], progressUpdates),
+    [conversation.data, progressUpdates],
+  );
   const allTurnSummaries = useMemo(() => {
     lastTurnSummaries.current = conversation.data
-      ? finishedTurnSummaries(conversation.data.messages, activeTurnId, turnLines, lastTurnSummaries.current)
+      ? finishedTurnSummaries(conversation.data.messages, activeTurnId, turnLines, bubbleIds, lastTurnSummaries.current)
       : undefined;
     return lastTurnSummaries.current;
-  }, [conversation.data, activeTurnId, turnLines]);
+  }, [conversation.data, activeTurnId, turnLines, bubbleIds]);
   const answerlessSummaries = useMemo(() => answerlessTurnSummaries(allTurnSummaries), [allTurnSummaries]);
   const turnSummaries = showThinking ? allTurnSummaries : answerlessSummaries;
   const rowShown = useChatRowShown(turnSummaries);
