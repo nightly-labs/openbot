@@ -50,6 +50,7 @@
       "./plugins/with-android-main-handler-first",
       "./plugins/with-android-view-preallocation-off",
       "./plugins/with-android-optional-features",
+      "./plugins/with-android-window-display-metrics",
       "./plugins/with-android-large-screen-rotation",
       "./plugins/with-wear-app",
       "expo-router",
