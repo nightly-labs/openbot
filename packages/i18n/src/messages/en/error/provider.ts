@@ -334,6 +334,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
   "error.provider.acpProcessStopped": "{provider} stopped before it answered. Send the message again.",
+  "error.provider.lowMemoryStopped":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again. A larger plan gives the server more memory.",
   "error.provider.chatgptPageFailed": "OpenBot could not open the ChatGPT connection page.",
   "error.provider.noneReady": "No agent provider is ready.",
   "error.provider.claudeTurnActive": "Wait for the active Claude turn before refreshing its context.",

@@ -220,6 +220,7 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
 
 const memory: HostMemory = {
   level: () => "ok",
+  recentShortage: () => false,
   turnLimit: () => 8,
   reserveTurn: () => () => {},
   subscribe: () => () => {},
