@@ -81,9 +81,17 @@ import { useConversationController } from "../conversation/conversation-controll
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { useDesktopMediaApproval } from "../conversation/desktop-media-approval";
 import { createAgentMessageDeleteAccess, desktopAgentMessageDeleteAccess } from "../conversation/message-delete-access";
-import { narrationRows, placeTurnRowsByTime } from "../conversation/narration-rows";
+import {
+  narrationRows,
+  naturalThreadRows,
+  placeTurnRowsByTime,
+  questionContextRows,
+} from "../conversation/narration-rows";
+import { withQuestionContext } from "../conversation/stores/scroll-store";
+import { createTurnStreamHold, heldWhileWritten } from "../conversation/turn-stream-hold";
 import { usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { serverSupportsCapability } from "../servers/server-capabilities";
+import { createServerResponseStyle } from "../servers/server-personality";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { useSidebar } from "../sidebar/sidebar-context";
@@ -411,17 +419,46 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       (row) => agentList().find((agent) => agent.id === row.senderAgentId)?.provider,
     );
   });
-  const agentMessages = (agentId: string): AgentMessage[] => {
+  const responseStyle = createServerResponseStyle(activeServer, window.openbot.hostAdmin);
+  const runningTurn = (agentId: string) => {
+    const thread = openThread(agentId);
+    return thread ? thread.activeTurnId : workingTurns()[agentId];
+  };
+  const openAgentId = createMemo(() => {
+    const seat = openSeat();
+    return seat?.kind === "agent" ? seat.id : null;
+  });
+  const streamHeld = createTurnStreamHold(() => {
+    const agentId = openAgentId();
+    return agentId ? runningTurn(agentId) : undefined;
+  });
+  const shownNotes = new Map<string, ReadonlyMap<string, AgentMessage>>();
+  const agentRows = (agentId: string): AgentMessage[] => {
     if (draftShown(agentId)) return [];
     const thread = openThread(agentId);
-    const running = thread ? thread.activeTurnId : workingTurns()[agentId];
+    const messages = (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn);
+    const provider = agentList().find((agent) => agent.id === agentId)?.provider;
     const asking = promptOf({ kind: "agent", id: agentId })?.turnId;
-    return withStepAnswers(
-      (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn),
-      new Set(running && running !== asking ? [running] : []),
-      () => agentList().find((agent) => agent.id === agentId)?.provider,
-    );
+    const running = runningTurn(agentId);
+    if (responseStyle() === "natural") {
+      const held =
+        agentId === openAgentId()
+          ? streamHeld
+          : (message: AgentMessage) =>
+              heldWhileWritten(message) && message.turnId !== undefined && message.turnId === running;
+      const rows = naturalDockRows(messages, provider, held, asking);
+      const { kept, notes } = keepNoteIdentity(rows, messages, shownNotes.get(agentId));
+      shownNotes.set(agentId, notes);
+      return kept;
+    }
+    return withStepAnswers(messages, new Set(running && running !== asking ? [running] : []), () => provider);
   };
+  const openAgentRows = createMemo(() => {
+    const agentId = openAgentId();
+    return agentId ? agentRows(agentId) : [];
+  });
+  const agentMessages = (agentId: string): AgentMessage[] =>
+    agentId === openAgentId() ? openAgentRows() : agentRows(agentId);
 
   const [failedAnswers, setFailedAnswers] = createSignal<Record<string, number>>({});
   const attemptOf = (key: string) => Math.min(failedAnswers()[key] ?? 0, AGENT_DOCK_LIMITS.count);
@@ -1240,6 +1277,63 @@ function withStepAnswers(
     return [];
   });
   return notes.length > 0 ? placeTurnRowsByTime(rows, notes) : rows;
+}
+
+function naturalDockRows(
+  messages: AgentMessage[],
+  provider: AgentProviderRef | undefined,
+  held: (message: AgentMessage) => boolean,
+  askingTurnId: string | undefined,
+): AgentMessage[] {
+  const rows = withQuestionContext(naturalThreadRows(messages, provider, held), messages, askingTurnId, (thinking) =>
+    questionContextRows(thinking, provider),
+  );
+  return withRoomForReplies(rows, messages);
+}
+
+function withRoomForReplies(rows: AgentMessage[], messages: readonly AgentMessage[]): AgentMessage[] {
+  const source = new Set(messages);
+  const latestTurnId = messages.findLast((message) => message.kind === "thinking")?.turnId;
+  const olderNote = (row: AgentMessage) => !source.has(row) && row.turnId !== latestTurnId && isDockMessage(row);
+  let room = AGENT_DOCK_LIMITS.messages - rows.filter((row) => isDockMessage(row) && !olderNote(row)).length;
+  const kept = new Set<AgentMessage>();
+  for (let index = rows.length - 1; index >= 0 && room > 0; index -= 1) {
+    const row = rows[index];
+    if (row && olderNote(row)) {
+      kept.add(row);
+      room -= 1;
+    }
+  }
+  return rows.filter((row) => !olderNote(row) || kept.has(row));
+}
+
+function keepNoteIdentity(
+  rows: AgentMessage[],
+  messages: readonly AgentMessage[],
+  previous: ReadonlyMap<string, AgentMessage> = new Map(),
+): { kept: AgentMessage[]; notes: ReadonlyMap<string, AgentMessage> } {
+  const source = new Set(messages);
+  const notes = new Map<string, AgentMessage>();
+  const kept = rows.map((row) => {
+    if (source.has(row)) return row;
+    const known = previous.get(row.id);
+    const note = known && sameNote(known, row) ? known : row;
+    notes.set(row.id, note);
+    return note;
+  });
+  return { kept, notes };
+}
+
+function sameNote(left: AgentMessage, right: AgentMessage): boolean {
+  return (
+    left.body === right.body &&
+    left.streaming === right.streaming &&
+    left.time === right.time &&
+    left.createdAt === right.createdAt &&
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.animate === right.animate
+  );
 }
 
 const stepNotes = new WeakMap<AgentMessage, { count: number; note: AgentMessage | undefined }>();
