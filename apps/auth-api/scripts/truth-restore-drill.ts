@@ -17,6 +17,7 @@ const BILLING_MODE_VAR = "BILLING_D1_MODE";
 const POLL_MS = 5_000;
 const QUIET_MS = 70_000;
 const ROLLOUT_LIMIT_MS = 120_000;
+const SETTLE_LIMIT_MS = ROLLOUT_LIMIT_MS + QUIET_MS;
 const TIME_INDEX_LIMIT_MS = 240_000;
 const BEFORE_TIME_INDEX_MS = 29 * 24 * 60 * 60_000;
 const BILLING_BASELINE_TABLES = ["credit_ledger", "credit_grants", "d1_migrations"];
@@ -290,10 +291,15 @@ async function settle(read: () => Promise<Inspect | null>, first: Inspect): Prom
   const moves: DynamicRecord[] = [];
   let current = first;
   let stableFrom = Date.now();
+  const deadline = stableFrom + SETTLE_LIMIT_MS;
   for (;;) {
     await new Promise((done) => setTimeout(done, POLL_MS));
     const next = await read();
     const now = Date.now();
+    if (now > deadline)
+      throw new Error(
+        `The object did not stay unchanged for ${QUIET_MS / 1000} s within ${SETTLE_LIMIT_MS / 1000} s (${moves.length} changes).`,
+      );
     if (next === null) continue;
     if (next.bookmark !== current.bookmark || next.state.digest !== current.state.digest) {
       moves.push({
