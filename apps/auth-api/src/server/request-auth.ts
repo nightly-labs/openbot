@@ -4,7 +4,7 @@ import { FEEDBACK_REPOSITORY } from "@openbot/contracts/feedback";
 import { HOSTING_DEVELOPER_KEY_HEADER } from "@openbot/contracts/hosted-servers";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { isAccessToken } from "./access-tokens";
+import { accessTokenLifetimeMs, isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
 import { accountLiveStore, withAccountLiveCredits } from "./account-live";
@@ -130,6 +130,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
       sessionTruth: sessionTruth(bindings, schedule),
     }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
+    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),

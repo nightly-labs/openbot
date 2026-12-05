@@ -10,7 +10,6 @@ import {
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
   ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
-  type AccountLiveFeature,
   type AccountLiveHostsReply,
   type AccountLiveHostsRequest,
   type AccountLiveTicketReply,
@@ -24,13 +23,22 @@ import {
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
+import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
-import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveHostsOn, accountLiveTicketsOn } from "./account-live";
+import {
+  ACCOUNT_LIVE_ACCOUNT_HEADER,
+  accountLiveFeatures,
+  accountLiveHostsOn,
+  accountLiveSignInStateOn,
+  accountLiveTicketsOn,
+} from "./account-live";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
+  type SessionTruthAuthRow,
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
   type SessionTruthRead,
@@ -66,6 +74,12 @@ const VERSION = "SELECT version FROM live_state WHERE slot = 1";
 const NEXT_VERSION = `INSERT INTO live_state(slot, version) VALUES (1, 1)
 ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
+const SIGN_IN_NOTICE_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sign_in_notice'";
+const SIGN_IN_NOTICE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS sign_in_notice (slot INTEGER PRIMARY KEY CHECK (slot = 1), at INTEGER NOT NULL)";
+const SIGN_IN_NOTICE_AT = "SELECT at FROM sign_in_notice WHERE slot = 1";
+const SIGN_IN_NOTICE_SET = `INSERT INTO sign_in_notice(slot, at) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET at = excluded.at`;
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -93,6 +107,21 @@ function signedInAccount(account: AccountLiveAccount): SignedInAccount {
   return "authSessionHash" in account
     ? { authSessionHash: account.authSessionHash }
     : { authSessionId: account.authSessionId, userId: account.userId };
+}
+
+function endedSessions(snapshot: SessionTruthSnapshot, now: number): readonly SessionTruthAuthRow[] {
+  return snapshot.auth.filter((row) => row.revokedAt !== null || row.expiresAt <= now);
+}
+
+function accountEnded(
+  account: AccountLiveAccount,
+  snapshot: SessionTruthSnapshot,
+  ended: readonly SessionTruthAuthRow[],
+): boolean {
+  if (!snapshot.userExists) return true;
+  return "authSessionHash" in account
+    ? ended.some((row) => row.tokenHash === account.authSessionHash)
+    : ended.some((row) => row.id === account.authSessionId);
 }
 
 function ticketError(id: string, status: number, code: string): AccountLiveTicketReply {
@@ -128,6 +157,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #remote: RemoteControlPlane | null = null;
   #auth: D1AuthRepository | null = null;
   #truth: SessionTruthStore | null = null;
+  #signInNoticeAt: number | null | undefined;
   readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -151,7 +181,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
-    const features = this.#features();
+    const features = accountLiveFeatures(this.env);
     server.send(
       encodeAccountLiveMessage(
         features.length > 0
@@ -159,14 +189,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
           : { type: "state", version: this.#version },
       ),
     );
+    if (features.includes("sign-in-requests") && this.#signInWaiting(Date.now())) {
+      server.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
+    }
     return new Response(null, { status: 101, webSocket: client });
-  }
-
-  #features(): AccountLiveFeature[] {
-    return [
-      ...(accountLiveTicketsOn(this.env) ? (["tickets"] as const) : []),
-      ...(accountLiveHostsOn(this.env) ? (["hosts"] as const) : []),
-    ];
   }
 
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -316,7 +342,20 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
+  }
+
   signInRequests(): number {
+    if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
       try {
@@ -327,8 +366,26 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  #signInWaiting(now: number): boolean {
+    if (this.#signInNoticeAt === undefined) {
+      const sql = this.ctx.storage.sql;
+      const exists = sql.exec(SIGN_IN_NOTICE_EXISTS).toArray().length > 0;
+      const [row] = exists ? sql.exec<{ at: number }>(SIGN_IN_NOTICE_AT).toArray() : [];
+      this.#signInNoticeAt = row?.at ?? null;
+    }
+    return this.#signInNoticeAt !== null && now - this.#signInNoticeAt < EXTENSION_SIGN_IN_TTL_MS;
+  }
+
+  #noteSignInRequest(now: number): void {
+    const sql = this.ctx.storage.sql;
+    if (typeof this.#signInNoticeAt !== "number") sql.exec(SIGN_IN_NOTICE_SCHEMA);
+    sql.exec(SIGN_IN_NOTICE_SET, now);
+    this.#signInNoticeAt = now;
+  }
+
   sessionTruthSync(snapshot: SessionTruthSnapshot): void {
     this.#sessionTruth().sync(snapshot);
+    this.#closeEndedSessions(snapshot);
   }
 
   sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
@@ -358,6 +415,16 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #sessionTruth(): SessionTruthStore {
     this.#truth ??= new SessionTruthStore(this.ctx.storage);
     return this.#truth;
+  }
+
+  #closeEndedSessions(snapshot: SessionTruthSnapshot): void {
+    const ended = endedSessions(snapshot, Date.now());
+    if (snapshot.userExists && ended.length === 0) return;
+    for (const socket of this.ctx.getWebSockets()) {
+      const account = socketInfo(socket).account;
+      if (account && accountEnded(account, snapshot, ended))
+        closeSocket(socket, ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE, "Check the session again.");
+    }
   }
 
   #closeOldest(): void {

@@ -130,12 +130,18 @@ async function startProbe(): Promise<Unstable_DevWorker> {
           { name: "ACCOUNT_LIVE_WRITES", class_name: "MeasuredAccountLive" },
           { name: "ACCOUNT_LIVE_TICKETS_OFF", class_name: "TicketsOffAccountLive" },
           { name: "ACCOUNT_LIVE_HOSTS_OFF", class_name: "HostsOffAccountLive" },
+          { name: "ACCOUNT_LIVE_SIGN_IN", class_name: "SignInStateAccountLive" },
         ],
       },
       migrations: [
         {
           tag: "account-live-v1",
-          new_sqlite_classes: ["MeasuredAccountLive", "TicketsOffAccountLive", "HostsOffAccountLive"],
+          new_sqlite_classes: [
+            "MeasuredAccountLive",
+            "TicketsOffAccountLive",
+            "HostsOffAccountLive",
+            "SignInStateAccountLive",
+          ],
         },
       ],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
@@ -466,6 +472,57 @@ try {
   const secondChangeRows = await rowsWritten("dave");
   check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
 
+  const signInHeaders = { ...bearer("dave"), "x-probe-live": "sign-in-state" };
+  const noticeRows = async () =>
+    (await probe({ op: "writes", userId: "dave", objects: "sign-in-state" })).rowsWritten ?? -1;
+  const signInState = await open(liveUrl, signInHeaders);
+  const signInStateMessage = await signInState.next();
+  check(
+    "sign-in state on lists the sign-in-requests feature",
+    typeof signInStateMessage === "object" &&
+      signInStateMessage.type === "state" &&
+      signInStateMessage.features?.join(",") === "tickets,hosts,sign-in-requests",
+    signInStateMessage,
+  );
+  signInState.socket.send("ping");
+  const noWaitingNotice = await signInState.next();
+  check("no waiting request sends no notice after state", noWaitingNotice === "pong", noWaitingNotice);
+  const signInIdleRows = await noticeRows();
+  check("sign-in state upgrade writes 0 rows", signInIdleRows === 0, signInIdleRows);
+  await probe({ op: "sign-in-requests", userId: "dave", objects: "sign-in-state" });
+  const signInStateNotice = await signInState.next();
+  check(
+    "sign-in state notice reaches the open socket",
+    typeof signInStateNotice === "object" && signInStateNotice.type === "sign-in-requests",
+    signInStateNotice,
+  );
+  const firstNoticeRows = await noticeRows();
+  check("first notice writes 3 rows: the table once and the time", firstNoticeRows === 3, firstNoticeRows);
+  signInState.socket.close(1000);
+  await signInState.closed;
+  const signInReconnect = await open(liveUrl, signInHeaders);
+  const reconnectState = await signInReconnect.next();
+  const reconnectNotice = await signInReconnect.next();
+  check(
+    "a reconnect within the request time gets state, then the notice",
+    typeof reconnectState === "object" &&
+      reconnectState.type === "state" &&
+      typeof reconnectNotice === "object" &&
+      reconnectNotice.type === "sign-in-requests",
+    { reconnectState, reconnectNotice },
+  );
+  const reconnectRows = await noticeRows();
+  check("sign-in state reconnect writes 0 rows", reconnectRows === firstNoticeRows, reconnectRows);
+  await probe({ op: "sign-in-requests", userId: "dave", objects: "sign-in-state" });
+  await signInReconnect.next();
+  const secondNoticeRows = await noticeRows();
+  check("next notice writes 1 row", secondNoticeRows - firstNoticeRows === 1, secondNoticeRows);
+  const otherUser = await open(liveUrl, { ...bearer("alice"), "x-probe-live": "sign-in-state" });
+  await otherUser.next();
+  otherUser.socket.send("ping");
+  const otherUserNext = await otherUser.next();
+  check("a notice of one user is not sent to another user", otherUserNext === "pong", otherUserNext);
+
   const ticketKey = await importJWK(keys.publicJwk, "ES256");
   let requestCount = 0;
   const requestTicket = async (client: LiveClient, sessionId: string) => {
@@ -782,6 +839,7 @@ try {
     session: "session-bob",
     endedSession: "session-bob-ended",
     tooLargeBearer: sessionToken("gina"),
+    userId: "bob",
   });
   check("client probe ran its steps", clientSteps.length > 0, clientSteps.length);
   for (const step of clientSteps) check(`client: ${step.name}`, step.passed, step.detail);

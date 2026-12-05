@@ -81,6 +81,28 @@ reconnect is different, the client reloads all topics.
 - The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
   wake it. With no answer in 15 s, the client connects again.
 
+## Revoke push
+
+When a sign-in ends, its open sockets close with code 4001. The client connects again, and the
+upgrade refuses the revoked token with 401.
+
+1. Each session write (a sign-out, a revoke, an expiry prune or a user delete) syncs the
+   [session truth copy](session-truth.md#write-path) of the user: `sessionTruthSync(snapshot)` on the
+   object of that user, the same object that holds the sockets.
+2. After the sync, the object finds the auth sessions of the snapshot that are revoked or expired.
+   When the user row is gone, all sessions count as ended.
+3. It closes each socket whose attachment names one of them: the token hash for a session-token
+   socket, the auth session ID for an access-token socket.
+
+The push is not state. It writes 0 rows: the object reads the socket attachments, not storage. It
+also runs when the object skips an old snapshot, because a revoke time never goes back. It needs no
+own timeout, retry or outbox, because it is part of the sync call, which has a 2 s limit, the
+outbox and the `*/1` cron. When a push is lost, each request of the client still checks the
+session (see [Access tokens](access-tokens.md#revocation)), and the socket closes at the next sync
+of that user or at the next reconnect.
+
+With `SESSION_TRUTH_MODE` set to `off`, no sync occurs, and so no push.
+
 ## Cost and limits
 
 - One socket for each signed-in client in the foreground: desktop, web tab, phone.
@@ -103,18 +125,32 @@ reconnect is different, the client reloads all topics.
 
 - A change between the first load of a client and its first `state` message is found only by the
   hourly check.
-- The 24-hour session check runs only when a change arrives. An idle socket of a revoked session
-  stays open until the next change, the next reconnect or the next hourly check. A Signal revocation
-  still ends the remote sessions at once.
+- With `SESSION_TRUTH_MODE` set to `off`, an idle socket of a revoked session stays open until the
+  next change, the next reconnect or the next hourly check, because no [revoke push](#revoke-push)
+  occurs. A Signal revocation still ends the remote sessions at once.
 - Outbox rows written before the deploy cause no message.
 - The `credits` message is a notification, not state: the Worker sends it after the response, with
   no outbox. When it fails, D1 still has the balance, and the next check shows it.
 - The `{type: "sign-in-requests"}` message is a notification, not state: a Chrome extension sign-in
   request waits for an answer ([extension-sign-in.md](extension-sign-in.md)). The Worker sends it
-  after the response, with no outbox and no retry, and the object writes 0 rows for it. When it
-  fails, D1 still has the request: the clients read the list again at each `state` message, at a
-  window focus and when the mobile app returns to the foreground. A client that does not know the
-  message ignores it.
+  after the response, with no outbox and no retry. When it fails, D1 still has the request: the
+  clients read the list again at a window focus and when the mobile app returns to the foreground.
+  A client that does not know the message ignores it.
+- How a client finds a sign-in request that arrived while its socket was closed depends on the
+  Worker setting `ACCOUNT_LIVE_SIGN_IN_STATE`:
+  - Not `on` (production default): the object writes 0 rows for the notice, and the clients read
+    the list again at each `state` message. Measured on 2026-12-04: this was 6.5% of all Worker
+    requests, the same count as the socket upgrades.
+  - `on`: the `state` message lists the feature `sign-in-requests`. The object keeps the time of
+    the last notice in `sign_in_notice.at` (3 rows for the first notice of a user: the table one
+    time, then the time; 1 row for each later notice; 0 rows for an upgrade or a reconnect). At an
+    upgrade, when that time is less than `EXTENSION_SIGN_IN_TTL_MS` (5 min) ago, the object sends
+    `{type: "sign-in-requests"}` after `state`. A client that sees the feature does not read the
+    list at `state`; an older client ignores the feature and reads the list at `state` as before.
+    A notice that fails to reach the object is not kept, so a client that reconnects later finds
+    that request only at a window focus or a foreground start. Rollback: remove the setting.
+    Not confirmed: the request cut in production, until the setting is on and the clients are
+    released.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
 - Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
@@ -380,3 +416,8 @@ server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
 no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+
+## Restore
+
+To restore one object to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).

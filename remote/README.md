@@ -241,6 +241,11 @@ set `net.ipv4.ip_local_port_range = 32768 60999` and an empty `ip_local_reserved
 the file. The coturn relay range (16384-65535) already shares ports with the default range; coturn
 tries another port when one is in use.
 
+For capacity, idle Signal sockets use about 14 MB of memory for each 1,000 sockets. The first limit
+is CPU: Bun runs Signal on one thread, so measure the CPU of the process over 60 s
+(`/proc/<pid>/stat`). Count the sockets from the file descriptors of the process, not from
+`openbot_remote_peer_connections`, which counts peers.
+
 Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a connection from another
 loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
 Signal port of the machine).
@@ -366,7 +371,12 @@ A browser allocates for each network interface and for each TURN URL (UDP, TCP a
 peers, also when the connection does not use the relay. Production had about 4 allocations for each
 peer connection. When the relay is full, coturn refuses each new allocation with 486, and every
 connection that needs a relay fails. The `signal_capacity` analytics event shows the allocations of
-each relay every 5 minutes.
+each relay every 5 minutes. coturn `simple-log` does not log the 486, so the log cannot show when the
+relay became full. Use `/health/turn` (503 `turn_full`) or `turn_total_allocations` on
+`127.0.0.1:9641/metrics`.
+
+After a coturn restart, about 10 minutes of `check_stun_auth: Cannot find credentials` lines is
+normal: direct paths that stay keep the expired credentials of their last gathering.
 
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
 [the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
@@ -408,7 +418,15 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
    ```
 
    nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+   An in-place package upgrade of nginx with the stream module can leave nginx stopped, and
+   `Restart=on-failure` does not start it again after a clean stop. Add
+   `/etc/systemd/system/nginx.service.d/restart.conf` with `[Service]`, `Restart=always` and
+   `RestartSec=5`, then `systemctl daemon-reload`. After an nginx package upgrade, check
+   `systemctl is-active nginx`.
 3. `nginx -t`, then `systemctl reload nginx`. If the reload fails, nginx keeps the old configuration.
+   `nginx -t` can pass while the reload fails, for example when a `limit_req_zone` keeps its name
+   with a new key. After each reload, look for a new `[emerg]` line in `/var/log/nginx/error.log`
+   and check the listeners with `ss -ltn`.
 4. Check `/health/ready` and `/health/turn` on the machine, and that the access log shows client
    addresses, not `127.0.0.1`. Then allocate through 443 without changing a client. On the machine,
    from a checkout of the release:

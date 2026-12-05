@@ -19,7 +19,7 @@ const ACCOUNT_LIVE_TICKET_ID_MAX_LENGTH = 64;
 const ACCOUNT_LIVE_TICKET_FIELD_MAX_LENGTH = 8_192;
 
 export const ACCOUNT_LIVE_TOPICS = ["servers", "profile", "credits"] as const;
-const ACCOUNT_LIVE_FEATURES = ["tickets", "hosts"] as const;
+const ACCOUNT_LIVE_FEATURES = ["tickets", "hosts", "sign-in-requests"] as const;
 export const ACCOUNT_LIVE_HOSTS_MAX_BYTES = 1_000_000;
 
 export type AccountLiveTopic = (typeof ACCOUNT_LIVE_TOPICS)[number];

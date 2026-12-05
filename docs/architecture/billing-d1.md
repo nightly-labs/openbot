@@ -76,6 +76,21 @@ changes the answer: the E2E shows the same balance and activity from both databa
 A display read can be older than the newest write by the time to the next copy run (1 minute, at
 most 3 minutes before the reads go back to the main D1). The write response itself is never old.
 
+### Replica reads
+
+`BILLING_D1_REPLICA_READS` (`off` in production, `env.test` and `env.preview`; `on` enables it)
+sends the display reads to a D1 session of `BILLING_DB` (`first-unconstrained`), so the read
+replicas of `openbot-billing` can answer them. A replica can be some seconds older than the
+`BILLING_DB` primary, and the readiness state comes from the primary. When it is `off`, the display
+reads go to the `BILLING_DB` primary. The readiness rules above apply in both cases. When a session read fails, the
+main D1 answers and the cached state is cleared.
+
+`withSession` on the display read handle still returns a main D1 session, so a caller with a
+bookmark reads its own writes.
+
+Turn it on only after the read stage has 2 clean days: set `"BILLING_D1_REPLICA_READS": "on"` in
+the top-level `vars` and deploy. Rollback: set it to `off` and deploy. No data moves.
+
 ## Checks before a stage change
 
 `bun run api:billing-d1:check` runs only read-only `SELECT` statements (the script refuses any other
@@ -287,3 +302,8 @@ rows in `read`. One transfer sends 12 statements and writes 28 rows on the main 
 statements with 34 rows in `shadow`. In `write`, it sends 5 statements and writes 0 rows on the main
 D1 (only the non-billing reads stay), and 7 statements with 32 rows on `BILLING_DB`. A `write` cron
 run sends 0 billing and 0 copy statements to the main D1.
+
+## Restore
+
+To restore the billing D1 to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).
