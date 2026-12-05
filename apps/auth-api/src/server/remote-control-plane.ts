@@ -152,6 +152,19 @@ import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsC
 import { sessionDirectoryEntry } from "./session-directory";
 import { laterUtcDay, PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { type SessionTruth, sessionTruth } from "./session-truth";
+import {
+  type CachedRouteHost,
+  type CachedSignalHome,
+  hostCacheKeys,
+  ingressHomeKey,
+  purgeSignalRoutes,
+  routeCacheKey,
+  routeHostPurgedBy,
+  type SignalRouteCache,
+  type SignalRouteCacheKey,
+  signalHomeKey,
+  signalRouteCache,
+} from "./signal-route-cache";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
 import {
   pickTruth,
@@ -1517,6 +1530,7 @@ class RemoteDependencies extends Context.Service<
     fetch: RemoteFetch;
     signal: RemoteSignalPlan | null;
     ingressHomeMode: SignalIngressHomeMode;
+    routeCache: SignalRouteCache | null;
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
@@ -1572,6 +1586,8 @@ export class RemoteControlPlane {
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
+      | "SIGNAL_ROUTE_CACHE"
+      | "SIGNAL_ROUTE_CACHE_TTL_S"
       | "SESSION_TRUTH_MODE"
       | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
@@ -1652,6 +1668,7 @@ export class RemoteControlPlane {
       fetch: fetcher,
       signal: sharedSignalPlan(bindings),
       ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
+      routeCache: signalRouteCache(bindings),
       webhookUrls,
       webhookSecret,
       hostState:
@@ -3087,6 +3104,7 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, applied),
         ]),
       );
+      yield* this.#purgeRouteCache(hostCacheKeys(hostId));
       yield* this.#hostChanged(hostId);
       if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
       yield* this.#flushAuthEvents([hostId]);
@@ -3642,6 +3660,9 @@ export class RemoteControlPlane {
       const url = signalHttpOrigin(signal.entryUrl);
       const entry = url ? { id: null, url } : null;
       if (dependencies.ingressHomeMode === "off" || hostId === null) return entry;
+      const cache = dependencies.routeCache;
+      const startedAt = dependencies.now();
+      const cached = cache ? yield* cache.lookup<CachedSignalHome>(ingressHomeKey(hostId), startedAt) : null;
       const read = (database: D1Database) =>
         remoteCall(() =>
           database
@@ -3649,8 +3670,12 @@ export class RemoteControlPlane {
             .bind(hostId)
             .first<{ ingress_signal_home: string | null }>(),
         );
-      const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
-      const home = configuredSignalHome(signal, row?.ingress_signal_home ?? null);
+      const stored = cached
+        ? cached.home
+        : (((yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database))))
+            ?.ingress_signal_home ?? null);
+      if (cache && !cached) yield* cache.store<CachedSignalHome>(ingressHomeKey(hostId), { home: stored }, startedAt);
+      const home = configuredSignalHome(signal, stored);
       const homeUrl = home ? signalHttpOrigin(home.url) : null;
       return home && homeUrl ? { id: home.id, url: homeUrl } : entry;
     },
@@ -4067,6 +4092,7 @@ export class RemoteControlPlane {
         ]),
       );
       this.#hostCredentials.forget(hostId);
+      yield* this.#purgeRouteCache(hostCacheKeys(hostId));
       yield* this.#hostChanged(hostId);
       yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
@@ -4103,13 +4129,16 @@ export class RemoteControlPlane {
         });
       const signal = dependencies.signal;
       if (!signal) return yield* remoteSignalNotConfigured();
-      if (placement.signalHome === null && host.signal_home !== null)
+      if (placement.signalHome === null && host.signal_home !== null && (yield* this.#knownSignalHome(hostId)) !== null)
         yield* remoteCall(() =>
           dependencies.database
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
             .bind(hostId)
             .run(),
-        ).pipe(Effect.andThen(this.#hostChanged(hostId, true, "access")));
+        ).pipe(
+          Effect.andThen(this.#replaceSignalHome(signalHomeKey(hostId), null)),
+          Effect.andThen(this.#hostChanged(hostId, true, "access")),
+        );
       const home = placement.signalHome
         ? yield* this.#placeHost(host, signal, placement.failedSignalUrl, {
             location: placement.location ?? null,
@@ -4197,6 +4226,11 @@ export class RemoteControlPlane {
       route: IngressRoute,
     ): Effect.fn.Return<string | null, RemoteFailure, RemoteDependencies> {
       const dependencies = yield* RemoteDependencies;
+      const cache = dependencies.routeCache;
+      const key = routeCacheKey(route);
+      const startedAt = dependencies.now();
+      const cached = cache ? yield* cache.lookup<CachedRouteHost>(key, startedAt, routeHostPurgedBy) : null;
+      if (cached) return cached.hostId;
       const statement = (database: D1Database) =>
         route.platform === "slack"
           ? database
@@ -4218,7 +4252,9 @@ export class RemoteControlPlane {
       const read = (database: D1Database) => remoteCall(() => statement(database).first<{ host_id: string }>());
       const row = (yield* read(replicaD1(dependencies.database))) ?? (yield* read(primaryD1(dependencies.database)));
       if (row) yield* this.#compareHostTruth(row.host_id, "route-host", { host: {} });
-      return row?.host_id ?? null;
+      const hostId = row?.host_id ?? null;
+      if (cache) yield* cache.store<CachedRouteHost>(key, { hostId }, startedAt);
+      return hostId;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -4247,7 +4283,10 @@ export class RemoteControlPlane {
           .bind(validRouteId, hostId, host.owner_user_id, now, hostId, WEBHOOK_ROUTES_LIMIT)
           .run(),
       );
-      if (inserted.meta.changes) return { routeId: validRouteId };
+      if (inserted.meta.changes) {
+        yield* this.#purgeRouteCache([routeCacheKey({ platform: "webhook", routeId: validRouteId })]);
+        return { routeId: validRouteId };
+      }
       const existing = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT host_id, account_id, revoked_at FROM webhook_routes WHERE route_id = ?")
@@ -4384,6 +4423,7 @@ export class RemoteControlPlane {
             .bind(now, validRouteId, hostId),
         ]),
       );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "webhook", routeId: validRouteId })]);
       if (removed?.meta.changes) yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4417,6 +4457,7 @@ export class RemoteControlPlane {
             .bind(teamId, hostId),
         ]),
       );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "slack", appId: link.app_id, teamId })]);
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4488,6 +4529,7 @@ export class RemoteControlPlane {
             .bind(guildId, hostId),
         ]),
       );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "discord", guildId })]);
       if (queued?.meta.changes) yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4506,6 +4548,7 @@ export class RemoteControlPlane {
           dependencies.database.prepare("DELETE FROM discord_guild_routes WHERE guild_id = ?").bind(guildId),
         ]),
       );
+      yield* this.#purgeRouteCache([routeCacheKey({ platform: "discord", guildId })]);
       if (queued?.meta.changes) yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4540,6 +4583,7 @@ export class RemoteControlPlane {
           ]),
         ),
       );
+      yield* this.#purgeRouteCache(stale.map((row) => routeCacheKey({ platform: "discord", guildId: row.guild_id })));
       yield* this.#flushAuthEvents();
       return stale.length;
     },
@@ -4669,6 +4713,9 @@ export class RemoteControlPlane {
         ]),
       );
       if ((used?.meta.changes ?? 0) === 1) {
+        yield* this.#purgeRouteCache([
+          routeCacheKey({ platform: "telegram", botId: input.botId, chatId: input.chatId }),
+        ]);
         yield* this.#flushAuthEvents();
         return { hostId, linkedAt: now };
       }
@@ -4745,14 +4792,7 @@ export class RemoteControlPlane {
           statements.length === 0
             ? Effect.succeed([])
             : remoteCall(() => dependencies.database.batch<IngressRouteRow>(statements)),
-          mode === "off"
-            ? Effect.succeed(null)
-            : remoteCall(() =>
-                dependencies.database
-                  .prepare("SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
-                  .bind(hostId)
-                  .first<IngressHomeRow>(),
-              ),
+          mode === "off" ? Effect.succeed(null) : this.#ingressHomeRow(hostId),
         ],
         { concurrency: "unbounded" },
       );
@@ -4812,7 +4852,7 @@ export class RemoteControlPlane {
             .prepare("UPDATE remote_hosts SET ingress_signal_home = ? WHERE host_id = ?")
             .bind(homeId, hostId)
             .run(),
-        );
+        ).pipe(Effect.andThen(this.#replaceSignalHome(ingressHomeKey(hostId), homeId)));
       const issued = yield* dependencies.signer.issue({
         sessionId: `host-${hostId}`,
         hostId,
@@ -4884,6 +4924,9 @@ export class RemoteControlPlane {
             .prepare("DELETE FROM telegram_chat_routes WHERE chat_id = ? AND host_id = ?")
             .bind(chatId, hostId),
         ]),
+      );
+      yield* this.#purgeRouteCache(
+        links.results.map((link) => routeCacheKey({ platform: "telegram", botId: link.bot_id, chatId })),
       );
       yield* this.#flushAuthEvents();
     },
@@ -6047,6 +6090,7 @@ export class RemoteControlPlane {
     failed: { id: string; at: number } | null,
   ): Effect.fn.Return<RemoteSignalHome, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
+    if (failed === null && (yield* this.#knownSignalHome(host.host_id)) === chosen.id) return chosen;
     const stored = yield* remoteCall(() =>
       (failed
         ? dependencies.database
@@ -6061,16 +6105,80 @@ export class RemoteControlPlane {
       ).run(),
     );
     if ((stored.meta.changes ?? 0) === 1) {
+      yield* this.#replaceSignalHome(signalHomeKey(host.host_id), chosen.id);
       yield* this.#hostChanged(host.host_id, true, "access");
       return chosen;
     }
+    const racedAt = dependencies.now();
     const raced = yield* remoteCall(() =>
       dependencies.database
         .prepare("SELECT signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
         .bind(host.host_id)
         .first<{ signal_home: string | null }>(),
     );
-    return configuredSignalHome(signal, raced?.signal_home ?? null) ?? chosen;
+    const racedHome = raced?.signal_home ?? null;
+    if (dependencies.routeCache)
+      yield* dependencies.routeCache.store<CachedSignalHome>(signalHomeKey(host.host_id), { home: racedHome }, racedAt);
+    return configuredSignalHome(signal, racedHome) ?? chosen;
+  });
+
+  readonly #knownSignalHome = Effect.fn("RemoteControlPlane.knownSignalHome")(function* (
+    hostId: string,
+  ): Effect.fn.Return<string | null | undefined, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const cache = dependencies.routeCache;
+    if (!cache) return undefined;
+    const known = yield* cache.lookup<CachedSignalHome>(signalHomeKey(hostId), dependencies.now());
+    return known ? known.home : undefined;
+  });
+
+  readonly #replaceSignalHome = Effect.fn("RemoteControlPlane.replaceSignalHome")(function* (
+    key: SignalRouteCacheKey,
+    home: string | null,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    if (dependencies.routeCache)
+      yield* dependencies.routeCache.replace<CachedSignalHome>(key, { home }, dependencies.now());
+  });
+
+  readonly #purgeRouteCache = Effect.fn("RemoteControlPlane.purgeRouteCache")(function* (
+    keys: readonly SignalRouteCacheKey[],
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    yield* purgeSignalRoutes(dependencies.routeCache, keys, dependencies.now());
+  });
+
+  readonly #ingressHomeRow = Effect.fn("RemoteControlPlane.ingressHomeRow")(function* (
+    hostId: string,
+  ): Effect.fn.Return<IngressHomeRow | null, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const cache = dependencies.routeCache;
+    const startedAt = dependencies.now();
+    if (cache) {
+      const [signalHome, ingressHome] = yield* Effect.all(
+        [
+          cache.lookup<CachedSignalHome>(signalHomeKey(hostId), startedAt),
+          cache.lookup<CachedSignalHome>(ingressHomeKey(hostId), startedAt),
+        ],
+        { concurrency: "unbounded" },
+      );
+      if (signalHome && ingressHome) return { signal_home: signalHome.home, ingress_signal_home: ingressHome.home };
+    }
+    const row = yield* remoteCall(() =>
+      dependencies.database
+        .prepare("SELECT signal_home, ingress_signal_home FROM remote_hosts WHERE host_id = ? LIMIT 1")
+        .bind(hostId)
+        .first<IngressHomeRow>(),
+    );
+    if (cache && row)
+      yield* Effect.all(
+        [
+          cache.store<CachedSignalHome>(signalHomeKey(hostId), { home: row.signal_home }, startedAt),
+          cache.store<CachedSignalHome>(ingressHomeKey(hostId), { home: row.ingress_signal_home }, startedAt),
+        ],
+        { concurrency: "unbounded", discard: true },
+      );
+    return row;
   });
 
   readonly #requireHostReservation = Effect.fn("RemoteControlPlane.requireHostReservation")(function* (
