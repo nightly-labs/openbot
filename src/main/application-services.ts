@@ -3628,14 +3628,16 @@ export async function createApplicationServices({
           Effect.flatMap((status) => {
             if (status.phase === "ready" && (isLocalVoiceModelId(status.modelId) || isGroqVoiceModelId(status.modelId)))
               return voice.transcribe(audio);
-            const preparing =
-              isLocalVoiceModelId(status.modelId) && (status.phase === "missing" || status.phase === "downloading");
+            const local = isLocalVoiceModelId(status.modelId);
+            const download =
+              local && (status.phase === "missing" || (status.phase === "error" && voice.hasLocalRuntime()));
+            const preparing = download || (local && status.phase === "downloading");
             const refusal = Effect.fail(
               new VoiceOperationError({
                 cause: new Error(sourceText(preparing ? "error.voice.host.preparing" : "error.voice.host.notSetUp")),
               }),
             );
-            return preparing && status.phase === "missing"
+            return download
               ? Effect.forkDetach(Effect.ignore(voice.prepareModel())).pipe(Effect.andThen(refusal))
               : refusal;
           }),

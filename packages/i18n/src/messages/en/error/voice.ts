@@ -2,6 +2,12 @@ import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.voice", {
   "error.voice.downloadFailed": "Could not download the voice model. Try again.",
+  "error.voice.downloadUnreachable":
+    "Could not connect to huggingface.co to download the voice model. Check the internet connection and the proxy settings, then try again.",
+  "error.voice.downloadDiskSpace":
+    "There is not enough free disk space for the voice model. Free some space, then try again.",
+  "error.voice.downloadDamaged": "The voice model download was damaged. Try again.",
+  "error.voice.downloadUnavailable": "huggingface.co cannot send the voice model now. Try again later.",
   "error.voice.downloadStopped": "Voice model download was stopped.",
   "error.voice.removeBusy": "Wait until the voice transcription ends, then remove the model.",
   "error.voice.removeFailed": "Could not remove the voice model. Try again.",

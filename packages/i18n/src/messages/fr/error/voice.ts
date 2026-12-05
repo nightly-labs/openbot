@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "Impossible de télécharger le modèle vocal. Réessayez.",
+  "error.voice.downloadUnreachable":
+    "OpenBot n’a pas pu se connecter à huggingface.co pour télécharger le modèle vocal. Vérifiez la connexion Internet et les réglages du proxy, puis réessayez.",
+  "error.voice.downloadDiskSpace":
+    "L’espace disque libre est insuffisant pour le modèle vocal. Libérez de l’espace, puis réessayez.",
+  "error.voice.downloadDamaged": "Le téléchargement du modèle vocal est endommagé. Réessayez.",
+  "error.voice.downloadUnavailable":
+    "huggingface.co ne peut pas envoyer le modèle vocal pour le moment. Réessayez plus tard.",
   "error.voice.downloadStopped": "Le téléchargement du modèle vocal a été arrêté.",
   "error.voice.removeBusy": "Attendez la fin de la transcription vocale, puis retirez le modèle.",
   "error.voice.removeFailed": "Impossible de retirer le modèle vocal. Réessayez.",
