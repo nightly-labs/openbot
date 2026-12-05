@@ -86,6 +86,7 @@ import { PROVIDER_ENVIRONMENT_CAPABILITY } from "@openbot/contracts/team-protoco
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
+import { PROVIDER_USE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-use-v1";
 import {
   PROVIDERS_ADMIN_CODE_SIGN_IN_PROVIDERS,
   PROVIDERS_ADMIN_ROUTES,
@@ -153,6 +154,7 @@ import {
   setLiveVoiceAccount,
   setProviderAccountPool,
   setProviderApiKey,
+  setProviderUse,
   signInRelayStatus,
   signOutProvider,
   startProviderAccountCodeLogin,
@@ -325,6 +327,7 @@ export function providerRows(
 export function providerStatusText(row: ProviderRow): { key: MobileTextKey } | { percent: number } {
   const { runtime, updatable } = row;
   const state = row.status?.state ?? "not-installed";
+  if (row.status?.off) return { key: "mobile.server.providers.status.off" };
   if (runtime?.phase === "downloading" && runtime.message)
     return { key: "mobile.server.providers.status.updateWaiting" };
   if (runtime?.phase === "downloading") return { percent: Math.max(0, Math.min(100, runtime.progress ?? 0)) / 100 };
@@ -595,6 +598,12 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             runTeamRequest(providerUsageResets(request, provider)),
           reset: (provider: AgentProviderId, accountId: string): Promise<ProviderUsageResetOutcome> =>
             runTeamRequest(resetProviderUsage(request, { provider, accountId })),
+        }
+      : null,
+    providerUse: has(PROVIDER_USE_CAPABILITY)
+      ? {
+          set: (provider: AgentProviderId, on: boolean): Promise<AgentProviderId[]> =>
+            runTeamRequest(setProviderUse(request, provider, on)),
         }
       : null,
     defaultProvider: has(PROVIDER_DEFAULT_CAPABILITY)

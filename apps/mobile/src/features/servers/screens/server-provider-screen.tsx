@@ -29,6 +29,7 @@ import LogIn from "lucide-react-native/icons/log-in";
 import LogOut from "lucide-react-native/icons/log-out";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
 import Package from "lucide-react-native/icons/package";
+import Power from "lucide-react-native/icons/power";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Scale from "lucide-react-native/icons/scale";
@@ -189,7 +190,8 @@ export function ServerProviderScreen() {
               : isInstallerProvider(runtime.provider)
                 ? null
                 : "check";
-  const connectable = !runtime || runtime.phase === "ready";
+  const off = row.status?.off === true;
+  const connectable = !off && (!runtime || runtime.phase === "ready");
   const connect = row.signIn;
   const alternative = connectable ? row.alternativeSignIn : null;
   const version = runtime?.version ?? row.status?.version ?? null;
@@ -202,7 +204,6 @@ export function ServerProviderScreen() {
   const signOut = admin.signOut;
   const keySaved = row.apiKey && keyState.data === "saved";
   const disconnectable = signOut !== null && providerSignOutOffered(row) && !keySaved && !hasAccounts;
-  const off = row.status?.off === true;
   const modelList = models.list.data;
   const modelsShown = !off && models.available && ((modelList?.models.length ?? 0) > 0 || models.list.isError);
   const users = agents.filter((agent) => agent.serverId === serverId && agent.provider === provider);
@@ -211,12 +212,21 @@ export function ServerProviderScreen() {
     connectable && !connect && state !== "available" && !(row.apiKey && isKeyOnlyProvider(provider));
   const keyAccounts = providerAccountsAreKeys(provider);
   const connectKey = admin.accounts?.connectKey ?? null;
+  const providerUse = provider !== "acp" ? admin.providerUse : null;
   const addWithKey = connectable && apiKeyAccountsOffered(provider, admin.accounts);
   const signInShown = hasAccounts
     ? keyAccounts && connectable && Boolean(connect)
     : Boolean(row.status?.email) || (connectable && Boolean(connect)) || disconnectable;
 
   const providerName = row.name;
+  function setProviderOn(on: boolean) {
+    if (!providerUse || !provider) return;
+    const target = provider;
+    void run("use", async () => {
+      await providerUse.set(target, on);
+      await Promise.all([refreshStatus(), accounts.refresh()]);
+    });
+  }
   const signedInAs = row.status?.email ?? row.name;
   function disconnect() {
     if (!signOut || !provider) return;
@@ -343,6 +353,7 @@ export function ServerProviderScreen() {
       {!hasAccounts && connectOnComputer && !signInShown ? (
         <SettingsNote>{t("mobile.server.providers.connectOnComputer")}</SettingsNote>
       ) : null}
+      {off && !providerUse ? <SettingsNote>{t("mobile.server.providers.turnOnOnComputer")}</SettingsNote> : null}
       {hasAccounts && providerAccounts ? (
         <ProviderAccountsSection
           serverId={serverId}
@@ -383,24 +394,37 @@ export function ServerProviderScreen() {
           }
         />
       ) : null}
-      {!off && (modelsShown || admin.defaultProvider) ? (
+      {providerUse || (!off && (modelsShown || admin.defaultProvider)) ? (
         <SettingsSection
           title={t("mobile.server.providers.sectionUse")}
           footer={
-            defaultProvider.error ??
-            (defaultProvider.current.isError
-              ? errorMessage(defaultProvider.current.error, t("mobile.server.providers.loadFailed"))
-              : models.list.isError
-                ? errorMessage(models.list.error, t("mobile.server.providers.modelsLoadFailed"))
-                : !admin.defaultProvider
-                  ? undefined
-                  : isDefault
-                    ? t("mobile.server.providers.startsWith", { name: row.name })
-                    : state !== "available"
-                      ? t("mobile.server.providers.connectFirst", { name: row.name })
-                      : undefined)
+            off
+              ? t("mobile.server.providers.turnOnToUse", { name: row.name })
+              : (defaultProvider.error ??
+                (defaultProvider.current.isError
+                  ? errorMessage(defaultProvider.current.error, t("mobile.server.providers.loadFailed"))
+                  : models.list.isError
+                    ? errorMessage(models.list.error, t("mobile.server.providers.modelsLoadFailed"))
+                    : !admin.defaultProvider
+                      ? undefined
+                      : isDefault
+                        ? t("mobile.server.providers.startsWith", { name: row.name })
+                        : state !== "available"
+                          ? t("mobile.server.providers.connectFirst", { name: row.name })
+                          : undefined))
           }
         >
+          {providerUse ? (
+            <SettingsRow leading={<RowIcon icon={Power} />}>
+              <SettingsSwitch
+                value={!off}
+                disabled={busy}
+                label={t("mobile.server.providers.useProvider", { name: row.name })}
+                dark={theme === "dark"}
+                onValueChange={setProviderOn}
+              />
+            </SettingsRow>
+          ) : null}
           {modelsShown ? (
             <SettingsRow
               disabled={!modelList}
@@ -422,7 +446,7 @@ export function ServerProviderScreen() {
               <Typography.Paragraph>{t("mobile.server.providers.models")}</Typography.Paragraph>
             </SettingsRow>
           ) : null}
-          {admin.defaultProvider ? (
+          {!off && admin.defaultProvider ? (
             <SettingsRow leading={<RowIcon icon={Star} />}>
               <SettingsSwitch
                 value={isDefault}
