@@ -96,12 +96,16 @@ plugin({
 
 const { Notification } = await import("electron");
 const { closeRetainedNotification, showRetainedNotification } = await import("../src/main/desktop-notifications");
-const { notificationServiceBroken, recheckNotificationService, whenNotificationServiceUsable } = await import(
-  "../src/main/notification-service-health"
-);
+const {
+  checkNotificationServiceOnLinux,
+  notificationServiceBroken,
+  recheckNotificationService,
+  whenNotificationServiceUsable,
+} = await import("../src/main/notification-service-health");
 
 assert.equal(process.platform, "linux", "This check needs Linux: the notification service is a Linux D-Bus service.");
 execFileSync("python3", ["-c", "import gi; gi.require_version('Gio', '2.0'); from gi.repository import Gio"]);
+checkNotificationServiceOnLinux(false);
 
 const work = await mkdtemp(join(tmpdir(), "openbot-notification-health-"));
 const buses: ChildProcess[] = [];

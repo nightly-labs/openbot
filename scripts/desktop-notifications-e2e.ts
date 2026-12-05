@@ -93,6 +93,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => {
               if (channel === IPC_ENDPOINTS.notifications.opened.channel) opened.push(payload);
@@ -121,16 +122,6 @@ plugin({
         systemPreferences: {},
         webContents: { getAllWebContents: () => [] },
       },
-    }));
-    build.onLoad({ filter: /notification-service-health\.ts$/ }, () => ({
-      loader: "js",
-      contents: [
-        "export const notificationServiceReady = () => true;",
-        "export const notificationServiceBroken = () => false;",
-        "export const whenNotificationServiceUsable = async () => true;",
-        "export const recheckNotificationService = () => undefined;",
-        "export const callNotificationService = (call) => call();",
-      ].join("\n"),
     }));
   },
 });

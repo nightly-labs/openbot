@@ -43,8 +43,8 @@ const PROBES: readonly (readonly [string, readonly string[]])[] = [
   ],
 ];
 
-const linux = process.platform === "linux";
-let state: ServiceState = linux ? "unknown" : "usable";
+let checking = false;
+let state: ServiceState = "usable";
 let checkedAt = Number.NEGATIVE_INFINITY;
 let pendingCheck: Promise<boolean> | null = null;
 let stopped = false;
@@ -67,8 +67,15 @@ const askService = Effect.fn("NotificationServiceHealth.askService")(function* (
   return "usable" as const;
 });
 
+export function checkNotificationServiceOnLinux(checkNow: boolean): void {
+  if (process.platform !== "linux" || checking) return;
+  checking = true;
+  state = "unknown";
+  if (checkNow) void whenNotificationServiceUsable();
+}
+
 function fresh(): boolean {
-  return !linux || Date.now() - checkedAt < RECHECK_AFTER_MS;
+  return !checking || Date.now() - checkedAt < RECHECK_AFTER_MS;
 }
 
 export function notificationServiceReady(): boolean {
@@ -105,7 +112,7 @@ export function callNotificationService(call: () => void): void {
   const started = performance.now();
   call();
   const blockedMs = performance.now() - started;
-  if (!linux || blockedMs < SLOW_CALL_MS) return;
+  if (!checking || blockedMs < SLOW_CALL_MS) return;
   stopped = true;
   logger.warn("Desktop notifications are off until the next start: the system notification service blocked OpenBot.", {
     blockedMs: Math.round(blockedMs),
