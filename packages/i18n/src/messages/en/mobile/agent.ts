@@ -178,6 +178,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.saveFailed": "Could not save changes. Try again.",
   "mobile.agent.record.testFailed": "Could not start the test run.",
   "mobile.agent.record.memory": "Memory",
+  "mobile.agent.record.memoryTooLong":
+    "Shorten the memory to {limit} characters, or split it into several memories. A longer memory is not saved.",
   "mobile.agent.record.deleteMemoryTitle": "Delete memory?",
   "mobile.agent.record.deleteMemoryBody": "This memory will be removed.",
   "mobile.agent.record.deleteMemory": "Delete memory",

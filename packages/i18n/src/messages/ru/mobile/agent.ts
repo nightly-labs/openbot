@@ -197,6 +197,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "Не удалось сохранить изменения. Повторите попытку.",
   "mobile.agent.record.testFailed": "Не удалось начать тестовый запуск.",
   "mobile.agent.record.memory": "Память",
+  "mobile.agent.record.memoryTooLong":
+    "Сократите запись до {limit} символов или разделите её на несколько записей. Более длинная запись не сохраняется.",
   "mobile.agent.record.deleteMemoryTitle": "Удалить запись памяти?",
   "mobile.agent.record.deleteMemoryBody": "Эта запись будет удалена.",
   "mobile.agent.record.deleteMemory": "Удалить запись",

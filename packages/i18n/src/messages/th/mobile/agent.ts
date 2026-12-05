@@ -178,6 +178,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองอีกครั้ง",
   "mobile.agent.record.testFailed": "เริ่มการทดสอบไม่สำเร็จ",
   "mobile.agent.record.memory": "ความจำ",
+  "mobile.agent.record.memoryTooLong":
+    "ย่อความจำให้เหลือไม่เกิน {limit} ตัวอักษร หรือแบ่งเป็นหลายความจำ ความจำที่ยาวกว่านี้จะไม่ถูกบันทึก",
   "mobile.agent.record.deleteMemoryTitle": "ลบความจำไหม",
   "mobile.agent.record.deleteMemoryBody": "ความจำนี้จะถูกนำออก",
   "mobile.agent.record.deleteMemory": "ลบความจำ",

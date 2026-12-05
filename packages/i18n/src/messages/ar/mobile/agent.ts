@@ -199,6 +199,7 @@ export const messages = {
   "mobile.agent.record.saveFailed": "تعذّر حفظ التغييرات. حاول مرة أخرى.",
   "mobile.agent.record.testFailed": "تعذّر بدء التشغيل التجريبي.",
   "mobile.agent.record.memory": "الذكرى",
+  "mobile.agent.record.memoryTooLong": "اختصر الذكرى إلى {limit} حرف، أو قسّمها إلى عدة ذكريات. لا تُحفظ الذكرى الأطول.",
   "mobile.agent.record.deleteMemoryTitle": "هل تريد حذف الذكرى؟",
   "mobile.agent.record.deleteMemoryBody": "ستُزال هذه الذكرى.",
   "mobile.agent.record.deleteMemory": "حذف الذكرى",

@@ -181,6 +181,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "変更を保存できませんでした。もう一度お試しください。",
   "mobile.agent.record.testFailed": "テスト実行を開始できませんでした。",
   "mobile.agent.record.memory": "メモリー",
+  "mobile.agent.record.memoryTooLong":
+    "メモリーを{limit}文字以内に短くするか、複数のメモリーに分けてください。これより長いメモリーは保存されません。",
   "mobile.agent.record.deleteMemoryTitle": "メモリーを削除しますか？",
   "mobile.agent.record.deleteMemoryBody": "このメモリーは削除されます。",
   "mobile.agent.record.deleteMemory": "メモリーを削除",

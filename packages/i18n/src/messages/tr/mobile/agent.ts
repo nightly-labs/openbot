@@ -190,6 +190,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "Değişiklikler kaydedilemedi. Tekrar deneyin.",
   "mobile.agent.record.testFailed": "Test çalıştırması başlatılamadı.",
   "mobile.agent.record.memory": "Bellek",
+  "mobile.agent.record.memoryTooLong":
+    "Belleği {limit} karaktere kısaltın veya birkaç belleğe bölün. Daha uzun bir bellek kaydedilmez.",
   "mobile.agent.record.deleteMemoryTitle": "Bellek silinsin mi?",
   "mobile.agent.record.deleteMemoryBody": "Bu bellek kaldırılacaktır.",
   "mobile.agent.record.deleteMemory": "Belleği sil",

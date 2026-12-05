@@ -180,6 +180,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "변경 사항을 저장할 수 없어요. 다시 시도해 주세요.",
   "mobile.agent.record.testFailed": "테스트 실행을 시작할 수 없어요.",
   "mobile.agent.record.memory": "메모리",
+  "mobile.agent.record.memoryTooLong":
+    "메모리를 {limit}자 이하로 줄이거나 여러 메모리로 나누세요. 더 긴 메모리는 저장되지 않습니다.",
   "mobile.agent.record.deleteMemoryTitle": "메모리를 삭제할까요?",
   "mobile.agent.record.deleteMemoryBody": "이 메모리가 삭제돼요.",
   "mobile.agent.record.deleteMemory": "메모리 삭제",

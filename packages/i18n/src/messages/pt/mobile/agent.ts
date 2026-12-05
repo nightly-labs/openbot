@@ -181,6 +181,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "Não foi possível salvar as alterações. Tente novamente.",
   "mobile.agent.record.testFailed": "Não foi possível iniciar a execução de teste.",
   "mobile.agent.record.memory": "Memória",
+  "mobile.agent.record.memoryTooLong":
+    "Encurte a memória para {limit} caracteres ou divida-a em várias memórias. Uma memória mais longa não é salva.",
   "mobile.agent.record.deleteMemoryTitle": "Excluir memória?",
   "mobile.agent.record.deleteMemoryBody": "Esta memória será removida.",
   "mobile.agent.record.deleteMemory": "Excluir memória",

@@ -178,6 +178,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "לא ניתן לשמור את השינויים. יש לנסות שוב.",
   "mobile.agent.record.testFailed": "לא ניתן להתחיל את ריצת הבדיקה.",
   "mobile.agent.record.memory": "זיכרון",
+  "mobile.agent.record.memoryTooLong":
+    "קצרו את הזיכרון ל־{limit} תווים, או חלקו אותו לכמה זיכרונות. זיכרון ארוך יותר לא נשמר.",
   "mobile.agent.record.deleteMemoryTitle": "למחוק את הזיכרון?",
   "mobile.agent.record.deleteMemoryBody": "הזיכרון הזה יוסר.",
   "mobile.agent.record.deleteMemory": "מחיקת זיכרון",

@@ -11,6 +11,8 @@ export const messages = {
   "memory.new": "新しいメモリー",
   "memory.newPlaceholder": "長く覚えておく事実や好みを追加",
   "memory.save": "メモリーを保存",
+  "memory.tooLong":
+    "メモリーを{limit}文字以内に短くするか、複数のメモリーに分けてください。これより長いメモリーは保存されません。",
   "memory.group.always": "常に使用",
   "memory.group.relevant": "必要なときに使用",
   "memory.everyChat": "すべてのチャットで使用",

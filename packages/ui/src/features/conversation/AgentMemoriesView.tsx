@@ -10,6 +10,7 @@ import {
 } from "@openbot/ui/components/SettingsPanel";
 import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
+import { InstructionsLimit, instructionsTooLong } from "../agents/InstructionsLimit";
 import { AgentMemoriesEmpty } from "./AgentMemoriesEmpty";
 
 type Inclusion = "essential" | "searchable";
@@ -348,9 +349,10 @@ function MemoryEditor(props: {
 }) {
   const { t } = useText();
   const [text, setText] = createSignal(props.initial);
+  const tooLong = () => instructionsTooLong(text().trim(), INPUT_LIMITS.agentMemoryText);
   const save = () => {
     const value = text().trim();
-    if (value && !props.saving) void props.onSave(value);
+    if (value && !tooLong() && !props.saving) void props.onSave(value);
   };
   return (
     <div class="agent-memories-editor">
@@ -363,10 +365,10 @@ function MemoryEditor(props: {
         }}
         class="agent-memories-field"
         rows="2"
-        maxlength={INPUT_LIMITS.agentMemoryText}
         value={text()}
         placeholder={props.placeholder}
         aria-label={props.label}
+        invalid={tooLong()}
         onValueChange={setText}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -380,11 +382,12 @@ function MemoryEditor(props: {
           }
         }}
       />
+      <InstructionsLimit text={text().trim()} limit={INPUT_LIMITS.agentMemoryText} tooLong="memory.tooLong" />
       <div class="agent-memories-editor-actions">
         <Button size="sm" variant="ghost" onClick={props.onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button size="sm" disabled={!text().trim()} loading={props.saving} onClick={save}>
+        <Button size="sm" disabled={!text().trim() || tooLong()} loading={props.saving} onClick={save}>
           {props.saveLabel}
         </Button>
       </div>
