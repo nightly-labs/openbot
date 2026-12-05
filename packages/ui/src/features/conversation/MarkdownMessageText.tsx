@@ -26,7 +26,7 @@ import { MathFormula } from "./MathFormula";
 import {
   linkTitle,
   MessageLink,
-  messageLinkUrl,
+  mailLinkUrl,
   RichMessageText,
   type RichMessageTextProps,
   safeBrowserUrl,
@@ -46,6 +46,7 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  mailLinks?: boolean | undefined;
 };
 
 type MarkdownContentProps = Omit<
@@ -740,7 +741,10 @@ function MarkdownInline(props: {
             if (item.semanticTag) {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
             }
-            const url = messageLinkUrl(token.href, props.content.mailLinks);
+            const url =
+              props.content.mailLinks === true && /mailto:/iu.test(token.raw)
+                ? mailLinkUrl(token.href)
+                : safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);
             const linkedAsWritten = linked === written ? undefined : written;

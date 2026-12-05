@@ -38,7 +38,6 @@ export interface RichMessageTextProps {
   streamingTailAfter?: number | undefined;
   linkFavicons?: boolean | undefined;
   remoteContent?: boolean | undefined;
-  mailLinks?: boolean | undefined;
 }
 
 const UNAVAILABLE_TAG_LABELS = {
@@ -529,14 +528,17 @@ export function safeBrowserUrl(value: string): string | null {
   }
 }
 
-export function messageLinkUrl(value: string, mailLinks: boolean | undefined): string | null {
-  const url = URL.parse(value);
-  if (mailLinks === true && url?.protocol === "mailto:") return url.href;
-  return safeBrowserUrl(value);
+export function mailLinkUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "mailto:" ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function isMailLink(value: string): boolean {
-  return URL.parse(value)?.protocol === "mailto:";
+  return mailLinkUrl(value) !== null;
 }
 
 function faviconUrl(value: string): string {
