@@ -2,9 +2,12 @@ import {
   AGENT_DOCK_LIMITS,
   AGENT_DOCK_SIZE_LIMITS,
   type AgentDockDisplay,
+  type AgentDockDisplayInfo,
   type AgentDockEdge,
   type AgentDockOffset,
   type AgentDockSeatRef,
+  findAgentDockDisplay,
+  sameAgentDockDisplayBounds,
 } from "@openbot/contracts/ipc";
 import { agentDockSeatKey } from "@openbot/ui/features/agent-dock/AgentDock";
 import { createSignal } from "solid-js";
@@ -41,6 +44,12 @@ const DEFAULT_PREFERENCE: AgentDockPreference = {
 const DISPLAY_EXTENT = AGENT_DOCK_LIMITS.inputExtent;
 const PREFERENCE_KEY = "openbot:agent-dock-preference";
 const SEATS_PREFIX = "openbot:agent-dock:";
+const boundsSchema = z.object({
+  x: z.number().int().min(-DISPLAY_EXTENT).max(DISPLAY_EXTENT),
+  y: z.number().int().min(-DISPLAY_EXTENT).max(DISPLAY_EXTENT),
+  width: z.number().int().min(1).max(DISPLAY_EXTENT),
+  height: z.number().int().min(1).max(DISPLAY_EXTENT),
+});
 
 const preferenceSchema = z
   .object({
@@ -51,7 +60,11 @@ const preferenceSchema = z
         z.object({ kind: z.literal("window") }),
         z.object({ kind: z.literal("primary") }),
         z.object({ kind: z.literal("all") }),
-        z.object({ kind: z.literal("display"), id: z.number().int().nonnegative() }),
+        z.object({
+          kind: z.literal("display"),
+          id: z.number().int().nonnegative(),
+          bounds: boundsSchema.optional().catch(undefined),
+        }),
       ])
       .catch(DEFAULT_PREFERENCE.display),
     edge: z.enum(["left", "right"]).catch(DEFAULT_PREFERENCE.edge),
@@ -70,15 +83,7 @@ const preferenceSchema = z
         z.object({
           displayId: z.number().int().nonnegative(),
           offset: z.number().min(0).max(1),
-          bounds: z
-            .object({
-              x: z.number().int().min(-DISPLAY_EXTENT).max(DISPLAY_EXTENT),
-              y: z.number().int().min(-DISPLAY_EXTENT).max(DISPLAY_EXTENT),
-              width: z.number().int().min(1).max(DISPLAY_EXTENT),
-              height: z.number().int().min(1).max(DISPLAY_EXTENT),
-            })
-            .optional()
-            .catch(undefined),
+          bounds: boundsSchema.optional().catch(undefined),
         }),
       )
       .max(AGENT_DOCK_LIMITS.displays)
@@ -180,6 +185,14 @@ export function saveAgentDockOffset(moved: AgentDockOffset): void {
   setAgentDockPreference({
     offsets: [...others, saved].slice(-AGENT_DOCK_LIMITS.displays),
   });
+}
+
+export function saveFoundAgentDockDisplay(displays: readonly AgentDockDisplayInfo[], checked: AgentDockDisplay): void {
+  const current = preference().display;
+  if (current !== checked || current.kind !== "display") return;
+  const found = findAgentDockDisplay(current, displays);
+  if (!found || (found.id === current.id && sameAgentDockDisplayBounds(found.bounds, current.bounds))) return;
+  setAgentDockPreference({ display: { kind: "display", id: found.id, bounds: { ...found.bounds } } });
 }
 
 const AGENT_DOCK_DEFAULT_SEATS = 3;

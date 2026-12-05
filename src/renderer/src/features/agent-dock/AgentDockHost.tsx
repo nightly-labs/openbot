@@ -95,6 +95,7 @@ import {
   agentDockSeats,
   sameAgentDockSeats,
   saveAgentDockOffset,
+  saveFoundAgentDockDisplay,
   setAgentDockPreference,
   setAgentDockSeats,
   useAgentDockPreference,
@@ -1052,6 +1053,15 @@ function ScreenAgentDock(props: { serverId: string }) {
       }
     });
     const stopMoved = agentDockPort().agentDock.onMoved(saveAgentDockOffset);
+    const checked = preference().display;
+    if (checked.kind === "display") {
+      void agentDockPort()
+        .agentDock.listDisplays()
+        .then((displays) => {
+          if (!disposed) saveFoundAgentDockDisplay(displays, checked);
+        })
+        .catch(() => undefined);
+    }
     return () => {
       disposed = true;
       unsubscribe();
