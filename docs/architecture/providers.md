@@ -520,8 +520,9 @@ does not cover the agent-list event or the server kinds.
 The start-up check verifies each installed copy, and a copy that fails is downloaded again. A file
 can also go away while OpenBot runs: a cleanup of AppData or an antivirus program can remove
 `codex-code-mode-host` and leave the `codex` program, which Windows keeps while it runs. Codex then
-fails each command, and the resolver does not check OpenBot's own copy for this file. At each
-agent status event, `repairDamagedCopies` checks the files that a descriptor lists in
+fails each command, and the resolver does not check OpenBot's own copy for this file. When an
+agent starts a turn (`turn-started`), and at each provider status event,
+`repairDamagedCopies` checks the files that a descriptor lists in
 `requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
 `OPENBOT_*_PATH`. When one is missing, it downloads the same release again. The commit puts back
 only the missing files in the existing folder, so it does not rename a folder whose program runs,

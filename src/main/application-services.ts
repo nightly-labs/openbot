@@ -2986,6 +2986,7 @@ export async function createApplicationServices({
   service.on("event", (event) => {
     if (event.type === "status") trackSystemCliVersions(event.status);
     else if (event.type === "agents-changed" && runsAsServer) trackSystemCliVersionsOnly(service.getStatus());
+    else if (event.type === "turn-started") Effect.runFork(providerRuntimes.repairDamagedCopies());
   });
   providerRuntimes.on("status", forwardProviderRuntimeStatus);
   if (diskRestoring()) {
