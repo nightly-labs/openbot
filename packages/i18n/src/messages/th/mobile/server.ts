@@ -564,7 +564,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "ไม่ตอบสนอง",
   "mobile.server.settings.signalHomePlaceHelsinki1": "เฮลซิงกิ 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "เฮลซิงกิ 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "ซานโฮเซ",
+  "mobile.server.settings.signalHomePlaceSanJose1": "ซานโฮเซ 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "mobile.server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "mobile.server.settings.signalHomePlaceSingapore": "สิงคโปร์",
   "mobile.server.settings.voiceModelDescription": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงจากวิดีโอที่ไม่มีคำบรรยาย",
@@ -1327,6 +1328,7 @@ export const messages = {
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ เพิ่มบัญชีใน OpenBot บนคอมพิวเตอร์",
   "mobile.server.providers.addAccount": "เพิ่มบัญชี",
   "mobile.server.providers.addAccountWithCode": "เพิ่มบัญชีด้วยรหัส",
+  "mobile.server.providers.addAccountWithKey": "เพิ่มบัญชีด้วยคีย์ API",
   "mobile.server.providers.accountGone": "บัญชีนี้ไม่อยู่บนเซิร์ฟเวอร์นี้แล้ว",
   "mobile.server.providers.accountFailed": "ไม่สามารถเปลี่ยนบัญชีนี้ได้ ลองอีกครั้ง",
   "mobile.server.providers.accountName": "ชื่อ",
@@ -1337,6 +1339,12 @@ export const messages = {
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ บัญชีใหม่ต้องใช้คีย์ API ของบัญชีนั้น",
   "mobile.server.providers.accountChangeKey": "เปลี่ยนคีย์",
   "mobile.server.providers.accountKeyHint": "วางคีย์ API ของบัญชี {provider} คีย์จะส่งไปยังเซิร์ฟเวอร์ โทรศัพท์นี้ไม่เก็บไว้",
+  "mobile.server.providers.codexAccountKeyHint":
+    "วางคีย์ API ของ OpenAI เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "วางคีย์ API ของ Anthropic เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Claude โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "วางคีย์ API ของ Gemini เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Google จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Google AI โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
   "mobile.server.providers.accountKeyChecking": "กำลังตรวจสอบคีย์…",
   "mobile.server.providers.accountKeyAddFailed": "ไม่สามารถเพิ่มบัญชีได้ ลองอีกครั้ง",
   "mobile.server.providers.removeAccount": "นำบัญชีออก",

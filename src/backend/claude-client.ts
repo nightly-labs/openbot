@@ -28,7 +28,13 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type AgentContextCategoryUsage, agentProviderName, defaultProviderModel } from "@openbot/contracts/ipc";
+import {
+  type AgentContextCategoryUsage,
+  agentProviderName,
+  defaultProviderModel,
+  isTurnRetryWait,
+  type TurnRetryWait,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
@@ -391,6 +397,7 @@ interface ActiveTurn {
   lastNarration: { id: string; text: string } | null;
   narrationCount: number;
   thinkingBoundary: boolean;
+  continuesCutReply: boolean;
   stopHookBlocked: boolean;
   thinking: string;
   thinkingStarted: boolean;
@@ -408,6 +415,8 @@ interface ActiveTurn {
   billingFailed: boolean;
   modelNotFound: boolean;
   retrying: boolean;
+  retryStartedAt: number;
+  retryAttempts: number;
   sandboxBlockedWarned: boolean;
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
@@ -672,6 +681,7 @@ interface ClaudeStreamMessage {
   resume_reason?: string;
   attempt?: unknown;
   max_retries?: unknown;
+  retry_delay_ms?: unknown;
   error_status?: unknown;
   no_response?: unknown;
   fast_mode_disabled_reason?: unknown;
@@ -2381,6 +2391,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       lastNarration: null,
       narrationCount: 0,
       thinkingBoundary: false,
+      continuesCutReply: false,
       stopHookBlocked: false,
       thinking: "",
       thinkingStarted: false,
@@ -2398,6 +2409,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       billingFailed: false,
       modelNotFound: false,
       retrying: false,
+      retryStartedAt: 0,
+      retryAttempts: 0,
       sandboxBlockedWarned: false,
       unprompted,
       prompt: null,
@@ -2595,10 +2608,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#completeTurn(runtime, "failed", error, true);
   });
 
-  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string): void {
+  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string, retry?: TurnRetryWait): void {
     this.emit("notification", {
       method: "openbot/turn-progress",
-      params: { threadId: runtime.id, turnId: turn.id, detail },
+      params: { threadId: runtime.id, turnId: turn.id, detail, ...(retry ? { retry } : {}) },
     });
   }
 
@@ -2666,7 +2679,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (message.type === "system" && message.subtype === "api_retry") {
       const turn = runtime.activeTurn;
       if (!turn || typeof message.attempt !== "number" || typeof message.max_retries !== "number") return;
+      const now = Date.now();
+      if (!turn.retrying) turn.retryStartedAt = now;
       turn.retrying = true;
+      turn.retryAttempts = message.attempt;
+      const wait: TurnRetryWait = {
+        attempt: message.attempt,
+        maxAttempts: message.max_retries,
+        nextAttemptAt:
+          now + (typeof message.retry_delay_ms === "number" ? Math.max(0, Math.round(message.retry_delay_ms)) : 0),
+        startedAt: turn.retryStartedAt,
+      };
       this.#emitTurnProgress(
         runtime,
         turn,
@@ -2680,6 +2703,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             maxAttempts: message.max_retries,
           },
         ),
+        isTurnRetryWait(wait) ? wait : undefined,
       );
       return;
     }
@@ -2799,6 +2823,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       } else if (isRecord(event) && event.type === "message_delta") {
         const request = runtime.streamMessage.id ? runtime.requestUsage.get(runtime.streamMessage.id) : undefined;
         if (request) request.usage = withLargerOutputTokens(request.usage, event.usage);
+        const stopReason = isRecord(delta) ? delta.stop_reason : null;
+        if (runtime.activeTurn && isString(stopReason))
+          runtime.activeTurn.continuesCutReply = stopReason === "max_tokens";
       } else if (
         isRecord(event) &&
         event.type === "content_block_start" &&
@@ -2823,7 +2850,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         this.#flushNarration(runtime);
       } else if (event && isRecord(event) && event.type === "content_block_delta" && isRecord(delta)) {
         if (delta.type === "text_delta" && isString(delta.text)) {
-          this.#outputTurn(runtime);
+          this.#outputTurn(runtime).continuesCutReply = false;
           this.#closeThinkingBoundary(runtime);
           this.#bufferText(runtime, delta.text);
         } else if (delta.type === "thinking_delta" && isString(delta.thinking)) {
@@ -3240,7 +3267,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const turn = runtime.activeTurn;
     if (!turn || !text || turn.thinkingBlocks.get(key) === text) return;
     const begins = !turn.thinkingBlocks.has(key);
-    if (streamed && begins) this.#flushNarration(runtime);
+    if (streamed && begins && !turn.continuesCutReply) this.#flushNarration(runtime);
     turn.thinkingBlocks.set(key, text);
     if (begins) turn.thinkingTail = key;
     const thinking = [...turn.thinkingBlocks.values()].join("\n");
@@ -3332,7 +3359,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #markThinkingBoundary(runtime: ThreadRuntime): void {
-    if (runtime.activeTurn) runtime.activeTurn.thinkingBoundary = true;
+    if (runtime.activeTurn && !runtime.activeTurn.continuesCutReply) runtime.activeTurn.thinkingBoundary = true;
   }
 
   #closeThinkingBoundary(runtime: ThreadRuntime): void {
@@ -3439,6 +3466,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                       ? { causeCode: "provider_exited" }
                       : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
+          ...(turn.retrying && turn.retryAttempts > 0 ? { retryAttempts: turn.retryAttempts } : {}),
         },
       });
     }

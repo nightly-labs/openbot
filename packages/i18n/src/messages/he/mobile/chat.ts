@@ -255,6 +255,8 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "השרת לא מחובר. השיחה תימשך כשהוא יתחבר שוב.",
   "mobile.chat.liveVoice.speakFailed": "לא ניתן היה להקריא את התשובה.",
   "mobile.chat.liveVoice.voiceNotReady": "יש לבחור קול תשובה בהגדרות > קול.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "קול התשובה לא מוכן",
+  "mobile.chat.liveVoice.voiceModelMissing": "כדי להתחיל שיחה קולית, יש להוריד את מודל הקול בהגדרות > קול.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 לא יכול לקרוא את השפה הזו. יש לבחור קול תשובה אחר בהגדרות > קול.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs לא קיבל את מפתח ה-API.",
@@ -505,6 +507,8 @@ export const messages = {
   "mobile.chat.failure.title": "לא נענה",
   "mobile.chat.failure.fallback": "הסוכן נעצר לפני שהספיק להשיב. יש לשלוח את ההודעה שוב כדי לנסות שוב.",
   "mobile.chat.failure.verifyAccount": "אימות החשבון",
+  "mobile.chat.failure.retryOn": "ניסיון חוזר עם…",
+  "mobile.chat.failure.retryFailed": "לא ניתן היה להתחיל ניסיון חוזר.",
   "mobile.chat.reply.to": "תשובה אל: {text}",
   "mobile.chat.reply.attachment": "קובץ מצורף",
   "mobile.chat.reply.unavailable": "ההודעה אינה זמינה",

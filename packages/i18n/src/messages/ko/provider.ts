@@ -189,6 +189,18 @@ export const messages = {
   "provider.claudeKey.description":
     "호스트에 Anthropic API 키를 저장하세요. Anthropic이 각 요청을 Claude 플랜이 아닌 키의 API 크레딧으로 청구해요. 에이전트에서 사용하려면 에이전트의 모델 메뉴에서 'API 키' 계정을 선택하세요. Claude에 로그인하지 않은 경우 모든 에이전트가 키를 사용해요.",
   "provider.claudeKey.label": "Anthropic API 키",
+  "provider.codexAccountKey.description":
+    "Codex는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex는 이 계정 전용으로 키를 호스트에 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.description":
+    "Claude는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude는 이 계정 전용으로 키를 호스트에 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.description":
+    "Gemini는 이 계정 전용으로 키를 이 컴퓨터에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini는 이 계정 전용으로 키를 호스트에 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 다른 계정은 바뀌지 않아요.",
   "provider.cursorKey.title": "Cursor API 키",
   "provider.cursorKey.description":
     "두 번째부터의 Cursor 계정은 API 키를 사용해요. Cursor 대시보드의 Integrations에서 키를 만들어 여기에 붙여넣으세요. 키는 이 컴퓨터에 저장돼요.",
@@ -229,8 +241,10 @@ export const messages = {
   "provider.account.add": "계정 추가",
   "provider.account.addLabel": "{name} 계정 추가",
   "provider.account.addWithCode": "코드로 계정 추가",
+  "provider.account.addWithKey": "API 키로 계정 추가",
   "provider.account.count": { other: "계정 {count}개" },
   "provider.account.numbered": "계정 {number}",
+  "provider.account.apiKeyNumbered": "API 키 {number}",
   "provider.account.apiKey": "API 키",
   "provider.account.listLabel": "{name} 계정",
   "provider.account.usedBy": "{agents}이(가) 사용 중",

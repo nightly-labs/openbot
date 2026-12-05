@@ -249,6 +249,9 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.offline": "The server is not connected. The conversation continues when it connects again.",
   "mobile.chat.liveVoice.speakFailed": "The reply could not be read aloud.",
   "mobile.chat.liveVoice.voiceNotReady": "Choose a reply voice in Settings > Voice.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "The reply voice is not ready",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "To start a voice conversation, download the voice model in Settings > Voice.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 cannot read this language. Choose another reply voice in Settings > Voice.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs did not accept the API key.",
@@ -498,6 +501,8 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.failure.title": "Not answered",
   "mobile.chat.failure.fallback": "The agent stopped before it could answer. Send the message again to try again.",
   "mobile.chat.failure.verifyAccount": "Verify account",
+  "mobile.chat.failure.retryOn": "Retry on…",
+  "mobile.chat.failure.retryFailed": "The retry did not start.",
   "mobile.chat.reply.to": "Reply to: {text}",
   "mobile.chat.reply.attachment": "Attachment",
   "mobile.chat.reply.unavailable": "Message unavailable",

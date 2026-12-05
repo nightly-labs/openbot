@@ -257,6 +257,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Le serveur n’est pas connecté. La conversation reprend quand il se reconnecte.",
   "mobile.chat.liveVoice.speakFailed": "La réponse n’a pas pu être lue à voix haute.",
   "mobile.chat.liveVoice.voiceNotReady": "Choisissez une voix dans Réglages > Voix.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "La voix de réponse n’est pas prête",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Pour démarrer une conversation vocale, téléchargez le modèle vocal dans Réglages > Voix.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 ne lit pas cette langue. Choisissez une autre voix dans Réglages > Voix.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs n’a pas accepté la clé d’API.",
@@ -519,6 +522,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "L’agent s’est arrêté avant de répondre. Envoyez de nouveau le message pour réessayer.",
   "mobile.chat.failure.verifyAccount": "Vérifier le compte",
+  "mobile.chat.failure.retryOn": "Réessayer avec…",
+  "mobile.chat.failure.retryFailed": "Le nouvel essai n’a pas pu démarrer.",
   "mobile.chat.reply.to": "Réponse à : {text}",
   "mobile.chat.reply.attachment": "Pièce jointe",
   "mobile.chat.reply.unavailable": "Message non disponible",

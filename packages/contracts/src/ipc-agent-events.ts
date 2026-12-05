@@ -38,8 +38,10 @@ import { isQueueSnapshot, type QueueSnapshot } from "./ipc-queue";
 import { isSidebarLayoutSnapshot, type SidebarLayoutSnapshot } from "./ipc-sidebar-layout";
 import { isSidebarPinsSnapshot, type SidebarPin } from "./ipc-sidebar-pins";
 import type { ServerNotificationLevel } from "./ipc-team-host";
+import { isTurnRetryOffer, isTurnRetryWait, type TurnRetryOffer, type TurnRetryWait } from "./ipc-turn-retry";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values";
 import { isModelSwitchErrorEvent, type ModelSwitchErrorEvent } from "./team-protocol/model-switch-error-v1";
+import { isProviderAccountsReload, type ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import { isWorkflowSpotEvent, type WorkflowSpotEvent } from "./team-protocol/workflow-presence-v1";
 
 export type AgentTurnOrigin = "user" | "routine" | "agent" | "unknown";
@@ -95,6 +97,7 @@ export type AgentEvent =
   | { type: "near-wallet-changed" }
   | { type: "browser-profiles-changed" }
   | { type: "host-turn-limits-changed" }
+  | { type: "provider-accounts-changed"; parts: ProviderAccountsReload }
   | { type: "library-folders-changed" }
   | { type: "dashboard-changed"; cards: number }
   | { type: "workflow-folders-changed" }
@@ -156,6 +159,7 @@ export type AgentEvent =
       running?: boolean;
       activity?: string;
       error?: string;
+      retry?: TurnRetryWait;
     }
   | { type: "turn-started"; agentId: string; threadId: string; turnId: string; origin?: AgentTurnOrigin }
   | AgentTurnCompletedEvent
@@ -200,6 +204,7 @@ export type AgentEvent =
       provider?: AgentProviderId;
       model?: string;
       link?: string;
+      retry?: TurnRetryOffer;
     }
   | {
       type: "usage-limit-reached";
@@ -267,6 +272,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
     case "usage-credits-changed":
     case "openbot-credits-changed":
       return true;
+    case "provider-accounts-changed":
+      return isProviderAccountsReload(value.parts);
     case "channel-memories-changed":
     case "channel-routines-changed":
       return isIdentifier(value.channelId);
@@ -357,7 +364,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         value.detail.length <= INPUT_LIMITS.promptQuestion &&
         (value.running === undefined || typeof value.running === "boolean") &&
         (value.activity === undefined || isBoundedString(value.activity, INPUT_LIMITS.identifier)) &&
-        (value.error === undefined || isBoundedString(value.error, CONVERSATION_TRACE_TEXT_LIMIT))
+        (value.error === undefined || isBoundedString(value.error, CONVERSATION_TRACE_TEXT_LIMIT)) &&
+        (value.retry === undefined || isTurnRetryWait(value.retry))
       );
     case "thread-turn-completed":
       return (
@@ -454,7 +462,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         isString(value.message) &&
         (value.provider === undefined || isAgentProvider(value.provider)) &&
         (value.model === undefined || isString(value.model)) &&
-        (value.link === undefined || isString(value.link))
+        (value.link === undefined || isString(value.link)) &&
+        (value.retry === undefined || isTurnRetryOffer(value.retry))
       );
     case "subagent-failed":
       return (

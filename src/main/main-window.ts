@@ -131,6 +131,7 @@ export interface MainWindowContext {
   developmentProfile: string | null;
   developmentRemoteRole: "host" | "client" | null;
   developmentTestClientEnabled: boolean;
+  server: boolean;
   stopsFirstRenderer: boolean;
   isQuitting: () => boolean;
   keepRunningInBackground: () => boolean;
@@ -172,6 +173,7 @@ export function createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server,
   stopsFirstRenderer,
   isQuitting,
   keepRunningInBackground,
@@ -577,6 +579,7 @@ export function createMainWindowController({
   }
 
   async function loadRenderer(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+    if (server) return;
     if (options.restarted) return loadRendererOnce(window, options);
     firstLoadPending = true;
     firstLoadRendererExits = [];
@@ -894,7 +897,7 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   });
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  window.setIgnoreMouseEvents(true, { forward: true });
+  window.setIgnoreMouseEvents(true);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -1053,9 +1056,9 @@ export function computerUseDesktopPoint(point: Point): Point {
 
 export function sendComputerUseHighlightPlacement(
   window: BrowserWindow,
-  placement: ComputerUseHighlightPlacement,
+  placements: readonly ComputerUseHighlightPlacement[],
 ): void {
-  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placement);
+  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placements);
 }
 
 let windowsKeptHidden = false;

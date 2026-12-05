@@ -34,6 +34,8 @@ export const messages = {
   "error.agent.addLocalOnly": "เพิ่มเอเจนต์ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.joinedServerUpdate": "อัปเดตเอเจนต์บนเซิร์ฟเวอร์ที่เข้าร่วมจากที่นี่ไม่ได้",
   "error.agent.searchQueryRequired": "ต้องระบุคำค้นหา",
+  "error.agent.searchTimedOut": "การค้นหาใช้เวลานานเกินไป ใช้คำที่เจาะจงมากขึ้นแล้วลองอีกครั้ง",
+  "error.agent.searchBusy": "มีการค้นหาที่ทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",
   "error.agent.messageTooLong": "ข้อความยาวเกินไป",
   "error.agent.messageOrAttachmentRequired": "ต้องมีข้อความหรือไฟล์แนบ",
   "error.agent.promptAnswersTooLong": "คำตอบของพรอมต์ยาวเกินไป",
@@ -206,4 +208,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "จับภาพหน้าจอไม่สำเร็จ ลองอีกครั้ง",
   "error.agent.terminalNoAgent": "โฟลเดอร์ของเอเจนต์นี้ไม่ได้อยู่บนคอมพิวเตอร์เครื่องนี้",
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
+  "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",
+  "error.agent.retryModelUnavailable": "โมเดลนี้ใช้กับเอเจนต์นี้ไม่ได้ในตอนนี้",
 } as const satisfies PartialTranslation<typeof source>;

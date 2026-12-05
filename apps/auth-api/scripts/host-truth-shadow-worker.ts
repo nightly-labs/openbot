@@ -1,5 +1,7 @@
 import { Effect } from "effect";
 import { decodeJwt } from "jose";
+import { AccountLive } from "../src/server/account-live-object";
+import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import { HostState } from "../src/server/host-state-object";
 import { HOST_TRUTH_RETRY_TARGETS, retryPendingHostTruthSyncs, sweepPendingHostTruth } from "../src/server/host-truth";
@@ -12,10 +14,38 @@ import type {
   HostTruthSnapshot,
 } from "../src/server/host-truth-object";
 import { deliverDueRemoteAuthEvents, RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
+import { type SessionTruth, sessionTruth, syncSessionTruthUsers } from "../src/server/session-truth";
+import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
+import { TRUTH_COUNTER_SINK_NAME } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 
-export { HostState, MeasuredHostState };
+export { AccountLive, HostState, MeasuredHostState };
+
+export class CountedAccountLive extends AccountLive {
+  #sessionReads = 0;
+
+  override sessionTruthRead(...args: Parameters<AccountLive["sessionTruthRead"]>) {
+    this.#sessionReads += 1;
+    return super.sessionTruthRead(...args);
+  }
+
+  sessionTruthReads(): number {
+    return this.#sessionReads;
+  }
+}
+
+export class ProbeTruthCounterSink extends TruthCounterSink {
+  async flushNow(): Promise<void> {
+    await this.alarm();
+  }
+}
+
+export class BrokenTruthCounterSink extends TruthCounterSink {
+  override async add(): Promise<void> {
+    throw new Error("truth counter sink unavailable");
+  }
+}
 
 export class BrokenTruthHostState extends MeasuredHostState {
   override syncTruth(): HostTruthApplied {
@@ -48,6 +78,9 @@ interface ProbeEnv {
   BROKEN_HOST_STATE: DurableObjectNamespace<BrokenTruthHostState>;
   SLOW_TRUTH_HOST_STATE: DurableObjectNamespace<SlowTruthHostState>;
   STALE_TRUTH_HOST_STATE: DurableObjectNamespace<StaleTruthHostState>;
+  ACCOUNT_LIVE: DurableObjectNamespace<CountedAccountLive>;
+  TRUTH_COUNTERS: DurableObjectNamespace<ProbeTruthCounterSink>;
+  BROKEN_TRUTH_COUNTERS: DurableObjectNamespace<BrokenTruthCounterSink>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -60,6 +93,7 @@ export type ProbeRequest =
   | { op: "revoke-member"; hostId: string; actorUserId: string; membershipId: string }
   | { op: "session-start"; userId: string; hostId: string; authSessionHash: string }
   | { op: "end-session"; userId: string; sessionId: string }
+  | { op: "end-user-sessions"; userId: string }
   | { op: "session-ticket"; sessionId: string; signedInTokenHash: string }
   | { op: "revoke-sign-in"; tokenHash: string }
   | { op: "deliver" }
@@ -75,7 +109,14 @@ export type ProbeRequest =
   | { op: "truth"; hostId: string }
   | { op: "old-sync"; hostId: string; signalHome: string }
   | { op: "writes"; hostIds: string[] }
-  | { op: "counters" };
+  | { op: "counters" }
+  | { op: "session-count"; kind: string }
+  | { op: "session-counters" }
+  | { op: "session-sync"; userId: string }
+  | { op: "session-read"; userId: string; sessionId: string }
+  | { op: "session-revoke"; userId: string; token: string }
+  | { op: "session-rename"; userId: string; name: string }
+  | { op: "sink-flush" };
 
 export interface ProbeOptions {
   mode: string;
@@ -84,6 +125,11 @@ export interface ProbeOptions {
   sweep?: string;
   sample?: string;
   readWaitMs?: string;
+  counterSink?: "object" | "broken";
+  localCache?: string;
+  localCacheTtl?: string;
+  syncLimitMs?: string;
+  backgroundCutMs?: number;
 }
 
 interface TruthState {
@@ -106,6 +152,12 @@ function ticketEpoch(ticket: string): number | null {
 
 function byKey<Row>(key: keyof Row) {
   return (left: Row, right: Row) => String(left[key]).localeCompare(String(right[key]));
+}
+
+function counterNamespace(env: ProbeEnv, sink: ProbeOptions["counterSink"]) {
+  if (sink === "broken") return env.BROKEN_TRUTH_COUNTERS;
+  if (sink === "object") return env.TRUTH_COUNTERS;
+  return undefined;
 }
 
 function probeNamespace(env: ProbeEnv, object: ProbeOptions["object"]) {
@@ -158,6 +210,29 @@ async function pendingSyncs(env: ProbeEnv) {
   return rows.results;
 }
 
+async function withSessionTruth<A>(
+  env: ProbeEnv,
+  bindings: ConstructorParameters<typeof RemoteControlPlane>[0],
+  userId: string,
+  clock: number,
+  use: (truth: SessionTruth | null) => Promise<A>,
+) {
+  const account = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(userId));
+  const readsBefore = await account.sessionTruthReads();
+  const scheduled: Effect.Effect<void>[] = [];
+  const truth = sessionTruth(
+    { ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "read" },
+    (work) => {
+      scheduled.push(work);
+    },
+    () => clock,
+  );
+  const result = await use(truth);
+  const objectCalls = (await account.sessionTruthReads()) - readsBefore;
+  for (let work = scheduled.shift(); work; work = scheduled.shift()) await Effect.runPromise(work);
+  return { result, objectCalls };
+}
+
 async function run(
   plane: RemoteControlPlane,
   request: ProbeRequest,
@@ -202,6 +277,10 @@ async function run(
     }
     case "end-session": {
       const result = await outcome(plane.endSession(request.userId, request.sessionId));
+      return result.ok ? { ok: true } : result;
+    }
+    case "end-user-sessions": {
+      const result = await outcome(plane.endUserSessions(request.userId));
       return result.ok ? { ok: true } : result;
     }
     case "session-ticket": {
@@ -317,6 +396,66 @@ async function run(
         pending: await pendingSyncs(env),
       };
     }
+    case "session-count": {
+      const scheduled: Effect.Effect<void>[] = [];
+      sessionTruth({ ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "shadow" }, (work) => {
+        scheduled.push(work);
+      })?.count(request.kind, options.clock);
+      for (const work of scheduled) await Effect.runPromise(work);
+      return { ok: true };
+    }
+    case "session-counters": {
+      const rows = await env.DB.prepare("SELECT kind, count FROM session_truth_counters ORDER BY kind").all<{
+        kind: string;
+        count: number;
+      }>();
+      return { ok: true, counts: Object.fromEntries(rows.results.map((row) => [row.kind, row.count])) };
+    }
+    case "session-sync": {
+      await Effect.runPromise(
+        syncSessionTruthUsers({ ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "read" }, [
+          request.userId,
+        ]),
+      );
+      return { ok: true };
+    }
+    case "session-read": {
+      const { result, objectCalls } = await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
+        Effect.runPromise(
+          truth?.read?.({
+            userId: request.userId,
+            sessionId: request.sessionId,
+            now: options.clock,
+            changedSince: () => false,
+          }) ?? Effect.succeed(null),
+        ),
+      );
+      return { ok: true, valid: result !== null, name: result?.user.name ?? null, objectCalls };
+    }
+    case "session-revoke": {
+      await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
+        Effect.runPromise(
+          new D1AuthRepository(env.DB, { sessionTruth: truth }).revokeSession(request.token, options.clock),
+        ),
+      );
+      return { ok: true };
+    }
+    case "session-rename": {
+      await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
+        Effect.runPromise(
+          new D1AuthRepository(env.DB, { sessionTruth: truth }).updateUserName(
+            request.userId,
+            request.name,
+            options.clock,
+          ),
+        ),
+      );
+      return { ok: true };
+    }
+    case "sink-flush": {
+      await env.TRUTH_COUNTERS.get(env.TRUTH_COUNTERS.idFromName(TRUTH_COUNTER_SINK_NAME)).flushNow();
+      return { ok: true };
+    }
   }
 }
 
@@ -327,6 +466,7 @@ export default {
     const count: D1Count = { rowsRead: 0 };
     const database = countedDatabase(env.DB, calls, count, false);
     const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
+    const counters = counterNamespace(env, body.options.counterSink);
     const bindings = {
       DB: database,
       REMOTE_TICKET_PRIVATE_JWK: env.REMOTE_TICKET_PRIVATE_JWK,
@@ -339,6 +479,11 @@ export default {
       HOST_TRUTH_SAMPLE: body.options.sample ?? "1",
       HOST_TRUTH_SWEEP: body.options.sweep ?? "50",
       HOST_TRUTH_READ_WAIT_MS: body.options.readWaitMs ?? "1000",
+      TRUTH_COUNTER_SINK: body.options.counterSink ? "object" : "d1",
+      TRUTH_LOCAL_CACHE: body.options.localCache ?? "off",
+      ...(body.options.localCacheTtl ? { TRUTH_LOCAL_CACHE_TTL_S: body.options.localCacheTtl } : {}),
+      ...(body.options.syncLimitMs ? { HOST_TRUTH_SYNC_LIMIT_MS: body.options.syncLimitMs } : {}),
+      ...(counters ? { TRUTH_COUNTERS: counters } : {}),
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => body.options.clock,
@@ -351,9 +496,10 @@ export default {
     });
     const result = await run(plane, body.request, env, body.options, bindings);
     let background = 0;
+    const cut = body.options.backgroundCutMs;
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
       background += 1;
-      await Effect.runPromise(Effect.exit(effect));
+      await Effect.runPromise(Effect.exit(cut === undefined ? effect : effect.pipe(Effect.timeout(cut))));
     }
     return Response.json({ ...result, background, d1: calls });
   },

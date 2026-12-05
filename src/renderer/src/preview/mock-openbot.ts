@@ -1,4 +1,5 @@
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@openbot/contracts/agent-memory-context";
+import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import { feedbackSentIssue, feedbackWithdrawnItemType } from "@openbot/contracts/feedback";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
@@ -596,6 +597,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       }),
     };
     emitAgentEvent({ type: "status", status: clone(agentStatus) });
+    emitAgentEvent({ type: "provider-accounts-changed", parts: ["accounts"] });
     return agentStatus;
   };
   let agents = clone(options.agents ?? STORY_AGENT_SUMMARIES);
@@ -1668,6 +1670,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
                 email: null,
                 state: "connected",
                 message: null,
+                ...(agentProviderDescriptor(provider).accountApiKeySignIn ? { usesApiKey: true } : {}),
               },
             ],
       );
@@ -3621,6 +3624,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           threadId: getSnapshot(input.agentId).threadId ?? `thread-${input.agentId}`,
           turnId: input.turnId,
           status: "interrupted",
+        });
+      },
+      retryTurn: async (input) => {
+        emitAgentEvent({
+          type: "turn-started",
+          agentId: input.agentId,
+          threadId: getSnapshot(input.agentId).threadId ?? `thread-${input.agentId}`,
+          turnId: `${input.turnId}-retry`,
         });
       },
       clearContext: async (agentId: string) => {

@@ -217,4 +217,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "ตัวเลือกการอนุมัติสื่อไม่ถูกต้อง",
   "error.team.remoteChatContentUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตั้งค่าเนื้อหาระยะไกล อัปเดต OpenBot บนเซิร์ฟเวอร์",
   "error.team.remoteChatContentRequired": "การตั้งค่าเนื้อหาระยะไกลต้องเปิดหรือปิด",
+  "error.team.turnRetryUnsupported": "เซิร์ฟเวอร์นี้ลองเทิร์นใหม่ไม่ได้ อัปเดต OpenBot บนเซิร์ฟเวอร์",
+  "error.team.retryModelInvalid": "โมเดลสำหรับการลองใหม่ไม่ถูกต้อง",
 } as const satisfies PartialTranslation<typeof source>;

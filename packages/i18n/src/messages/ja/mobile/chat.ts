@@ -252,6 +252,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "サーバーに接続していません。再接続すると会話を続けます。",
   "mobile.chat.liveVoice.speakFailed": "返信を読み上げられませんでした。",
   "mobile.chat.liveVoice.voiceNotReady": "設定 > 音声 で返信の声を選んでください。",
+  "mobile.chat.liveVoice.voiceMissingTitle": "返信の声の準備ができていません",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "音声会話を始めるには、設定 > 音声 で音声モデルをダウンロードしてください。",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 はこの言語を読み上げられません。設定 > 音声 で別の返信の声を選んでください。",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs が API キーを受け付けませんでした。",
@@ -504,6 +507,8 @@ export const messages = {
   "mobile.chat.failure.title": "未回答",
   "mobile.chat.failure.fallback": "エージェントは回答する前に停止しました。もう一度メッセージを送信してください。",
   "mobile.chat.failure.verifyAccount": "アカウントを確認",
+  "mobile.chat.failure.retryOn": "別のモデルで再試行…",
+  "mobile.chat.failure.retryFailed": "再試行を開始できませんでした。",
   "mobile.chat.reply.to": "返信先: {text}",
   "mobile.chat.reply.attachment": "添付ファイル",
   "mobile.chat.reply.unavailable": "メッセージを利用できません",

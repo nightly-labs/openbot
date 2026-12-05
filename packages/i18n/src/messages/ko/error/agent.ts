@@ -37,6 +37,8 @@ export const messages = {
   "error.agent.addLocalOnly": "에이전트는 실행하는 컴퓨터에서만 추가할 수 있어요.",
   "error.agent.joinedServerUpdate": "참여한 서버의 에이전트는 여기서 업데이트할 수 없어요.",
   "error.agent.searchQueryRequired": "검색어가 필요해요.",
+  "error.agent.searchTimedOut": "검색이 너무 오래 걸렸어요. 더 구체적인 단어로 다시 시도해 주세요.",
+  "error.agent.searchBusy": "지금 실행 중인 검색이 너무 많아요. 잠시 후 다시 시도해 주세요.",
   "error.agent.messageTooLong": "메시지가 너무 길어요.",
   "error.agent.messageOrAttachmentRequired": "메시지 또는 첨부 파일이 필요해요.",
   "error.agent.promptAnswersTooLong": "프롬프트 답변이 너무 길어요.",
@@ -235,4 +237,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "화면 캡처에 실패했어요. 다시 시도해 주세요.",
   "error.agent.terminalNoAgent": "이 에이전트의 폴더가 이 컴퓨터에 없습니다.",
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
+  "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",
+  "error.agent.retryModelUnavailable": "지금은 이 에이전트에서 이 모델을 사용할 수 없습니다.",
 } as const satisfies PartialTranslation<typeof source>;

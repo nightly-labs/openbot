@@ -36,6 +36,8 @@ export const messages = defineMessages("error.agent", {
   "error.agent.addLocalOnly": "Agents can only be added on the computer that runs them.",
   "error.agent.joinedServerUpdate": "An agent on a joined server cannot be updated from here.",
   "error.agent.searchQueryRequired": "A search query is required.",
+  "error.agent.searchTimedOut": "The search took too long. Use more specific words and try again.",
+  "error.agent.searchBusy": "Too many searches run now. Try again soon.",
   "error.agent.messageTooLong": "Message is too long.",
   "error.agent.messageOrAttachmentRequired": "A message or attachment is required.",
   "error.agent.promptAnswersTooLong": "Prompt answers are too long.",
@@ -234,4 +236,6 @@ export const messages = defineMessages("error.agent", {
   "error.agent.screenCaptureFailed": "The screen capture failed. Try again.",
   "error.agent.terminalNoAgent": "The folder of this agent is not on this computer.",
   "error.agent.terminalFailed": "The terminal could not start.",
+  "error.agent.retryUnavailable": "This turn cannot be retried now.",
+  "error.agent.retryModelUnavailable": "This model is not available for this agent now.",
 });

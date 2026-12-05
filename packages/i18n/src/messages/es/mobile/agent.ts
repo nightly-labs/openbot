@@ -314,6 +314,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Proveedor",
   "mobile.agent.runtime.account": "Cuenta",
   "mobile.agent.runtime.accountNumbered": "Cuenta {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "Clave de API {number}",
   "mobile.agent.runtime.accountApiKey": "Clave de API",
   "mobile.agent.runtime.accountUnsupported":
     "Este host no puede cambiar la cuenta del agente desde un dispositivo remoto.",
@@ -504,6 +505,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "El host no pudo terminar esta acción.",
   "mobile.agent.publish.unsupported": "Este host no puede publicar agentes desde un dispositivo remoto.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens sin lecturas de caché",
+  "mobile.agent.usage.cacheHitRate": "{rate} de aciertos de caché",
   "mobile.agent.usage.estimatedCost": "Coste estimado",
   "mobile.agent.usage.noCostEstimate": "Sin estimación de coste",
   "mobile.agent.usage.daily": "Uso diario",

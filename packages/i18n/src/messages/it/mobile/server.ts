@@ -480,7 +480,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Nessuna risposta",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
   "mobile.server.settings.voiceModelDescription":
@@ -1187,12 +1188,19 @@ export const messages = {
   "mobile.server.providers.status.checking": "Controllo",
   "mobile.server.providers.status.off": "Disattivato",
   "mobile.server.providers.addAccountWithCode": "Aggiungi account con codice",
+  "mobile.server.providers.addAccountWithKey": "Aggiungi account con chiave API",
   "mobile.server.providers.accountSignInWithCode": "Accedi con un codice",
   "mobile.server.providers.accountsKeyHint":
     "Ogni agente usa un account. Sceglilo nelle impostazioni dell'agente. Un nuovo account richiede una chiave API di quell'account.",
   "mobile.server.providers.accountChangeKey": "Cambia chiave",
   "mobile.server.providers.accountKeyHint":
     "Incolla una chiave API dell'account {provider}. La chiave va al server. Questo telefono non la conserva.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Incolla una chiave API di OpenAI. Il server la salva solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Questo telefono non conserva la chiave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Incolla una chiave API di Anthropic. Il server la salva solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Questo telefono non conserva la chiave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Incolla una chiave API di Gemini. Il server la salva solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Questo telefono non conserva la chiave.",
   "mobile.server.providers.accountKeyChecking": "Verifica della chiave…",
   "mobile.server.providers.accountKeyAddFailed": "Impossibile aggiungere l'account. Riprova.",
   "mobile.server.providers.pool": "Raggruppa account",

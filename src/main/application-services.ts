@@ -7,6 +7,7 @@ import { homedir, hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -43,6 +44,7 @@ import {
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
+import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
@@ -93,6 +95,7 @@ import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { agentLaunchPath } from "../backend/cli";
+import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
@@ -230,6 +233,7 @@ import {
   COMPUTER_USE_ACTION_MAX_AGE_MS,
   COMPUTER_USE_CURSOR_MAX_AGE_MS,
   chooseTarget,
+  chooseTargets,
   liveSession,
   pointerOnDesktop,
 } from "./computer-use-target-window";
@@ -293,7 +297,7 @@ import {
   hostAgentWebhookKeys,
   type WebhookDeliveryReport,
 } from "./host-events-service";
-import { HostLiveConnection } from "./host-live-connection";
+import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
 import { HostService } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
@@ -565,6 +569,7 @@ import { sizeWorkflowPicture } from "./workflow-picture-size";
 
 const logger = createOpenBotLogger("application-services");
 const SETUP_FILE = "openbot-setup-v2.json";
+const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
 const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
@@ -706,6 +711,7 @@ const TEARDOWN_ORDER = {
   providerLog: 121,
   agentLog: 122,
   accountLog: 123,
+  conversationSearch: 129,
   database: 130,
 } as const;
 
@@ -2141,6 +2147,7 @@ export async function createApplicationServices({
         runtimeDirectory: process.env.XDG_RUNTIME_DIR ?? null,
       }),
     ),
+    stateDirectory: join(app.getPath("userData"), "cua-driver-home"),
     supported: isSupportedCuaDriverTarget(process.platform, process.arch),
     hostBundleId: app.isPackaged ? PACKAGED_BUNDLE_IDENTIFIER : DEVELOPMENT_BUNDLE_IDENTIFIER,
     platform: process.platform,
@@ -2162,38 +2169,53 @@ export async function createApplicationServices({
   const computerUseReads = new CuaDriverDaemonClient(() =>
     cuaDriver.mcpServerForProviders() ? cuaDriver.socketPath() : null,
   );
-  let computerUseWindows: unknown = null;
   const computerUseHighlight = new ComputerUseHighlightController({
     createWindow: createComputerUseHighlightWindow,
     loadWindow: loadComputerUseHighlightRenderer,
     place: sendComputerUseHighlightPlacement,
     displays: computerUseDisplays,
     idle: () => service.earliestRunningTurnStartedAt() === null,
-    readPointer: () => {
-      const pointer = cuaDriver.lastPointer(COMPUTER_USE_CURSOR_MAX_AGE_MS);
-      const point = pointer ? pointerOnDesktop(pointer, computerUseWindows) : null;
-      return point ? computerUseDesktopPoint(point) : null;
-    },
-    readTarget: (previous) =>
+    readTargets: (previous) =>
       Effect.gen(function* () {
-        if (!cuaDriver.mcpServerForProviders()) return null;
+        if (!cuaDriver.mcpServerForProviders()) return [];
         const turnStartedAt = service.earliestRunningTurnStartedAt();
-        if (turnStartedAt === null) return null;
+        if (turnStartedAt === null) return [];
+        const sessions = cuaDriver.computerUseSessions();
+        if (sessions.length > 0) {
+          const windows = yield* computerUseReads.listWindows();
+          return chooseTargets({
+            windows,
+            sessions,
+            ownPid: process.pid,
+            ownCoveringWindowIds: computerUseCoveringWindowIds(),
+            previous,
+            toDesktop: computerUseDesktopRect,
+            now: Date.now(),
+          }).map(({ agentId, target, pointer }) => ({
+            id: agentId,
+            target,
+            cursor: pointer ? computerUseDesktopPoint(pointer) : null,
+          }));
+        }
         const session = liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000);
-        if (!session) return null;
+        if (!session) return [];
         const windows = yield* computerUseReads.listWindows();
-        computerUseWindows = windows;
-        const action = cuaDriver.lastAction(COMPUTER_USE_ACTION_MAX_AGE_MS);
-        return chooseTarget({
+        const target = chooseTarget({
           windows,
           session,
-          action,
+          action: cuaDriver.lastAction(COMPUTER_USE_ACTION_MAX_AGE_MS),
           ownPid: process.pid,
           ownCoveringWindowIds: computerUseCoveringWindowIds(),
-          previous,
+          previous: previous.get(SHARED_COMPUTER_USE_HIGHLIGHT_ID) ?? null,
           pointer: cuaDriver.lastPointer(COMPUTER_USE_ACTION_MAX_AGE_MS),
           toDesktop: computerUseDesktopRect,
         });
+        if (!target) return [];
+        const pointer = cuaDriver.lastPointer(COMPUTER_USE_CURSOR_MAX_AGE_MS);
+        const point = pointer ? pointerOnDesktop(pointer, windows) : null;
+        return [
+          { id: SHARED_COMPUTER_USE_HIGHLIGHT_ID, target, cursor: point ? computerUseDesktopPoint(point) : null },
+        ];
       }),
   });
   teardown.push(TEARDOWN_ORDER.computerUseHighlight, "the Computer Use highlight", async () => {
@@ -2296,11 +2318,21 @@ export async function createApplicationServices({
     agents: () => service.listAgents(),
   });
   let hostedStorageGb: number | null = null;
+  const conversationSearch = await Effect.runPromise(
+    createConversationSearch({
+      database: store.database,
+      workerPath: join(__dirname, "conversation-search-worker.js"),
+    }),
+  );
+  teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
+    Effect.runPromise(conversationSearch.close()),
+  );
   const service: AgentService = new AgentService({
     store,
     mailbox,
     browser,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
+    conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -2459,7 +2491,7 @@ export async function createApplicationServices({
         ...githubConnector.agentEnvironment(inherited, gitConfig),
       }),
     },
-    computerUseMcpServer: () => cuaDriver.mcpServerForProviders(),
+    computerUseMcpServer: (agentId) => cuaDriver.mcpServerForProviders(agentId),
     githubConnector: {
       mcpServer: () => githubConnector.mcpServer(),
       mcpAuthorization: () => githubConnector.mcpAuthorization().pipe(toMcpGatewayFailed),
@@ -2909,8 +2941,14 @@ export async function createApplicationServices({
     ),
   );
   service.on("event", (event) => {
-    if (event.type === "turn-started") startComputerUseHighlight();
-    if (event.type === "turn-completed" && !event.continues) computerUseDisplayAwake.turnEnded();
+    if (event.type === "turn-started") {
+      cuaDriver.agentTurnStarted(event.agentId, event.threadId);
+      startComputerUseHighlight();
+    }
+    if (event.type === "turn-completed" && !event.continues) {
+      computerUseDisplayAwake.turnEnded();
+      cuaDriver.agentTurnEnded(event.agentId, event.threadId);
+    }
   });
   if (!setupState.completed || service.enabledMcpServers().length > 0)
     Effect.runFork(providerRuntimes.ensureToolRuntimes());
@@ -3439,7 +3477,7 @@ export async function createApplicationServices({
     cancelMcpSignInPage: (state) => mcpOAuth.cancelSignInPage(state),
     printedLink: (agentId, url) =>
       agentPrintedLink(
-        service.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
+        store.database.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
         url,
         Date.now(),
       ),
@@ -3566,6 +3604,8 @@ export async function createApplicationServices({
     commands: () => watchCommands,
   });
   teardown.push(TEARDOWN_ORDER.watchRelay, "the Apple Watch relay", () => Effect.runPromise(watchRelay.dispose()));
+  let liveActivityOverSocket: (push: LiveActivityRelayPush) => Effect.Effect<HostLiveActivityResult | null> = () =>
+    Effect.succeed(null);
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
@@ -3824,7 +3864,12 @@ export async function createApplicationServices({
             centralAuth.applyTransferredOwnerSession(hostId, session).pipe(toRemoteWorkflowError),
         }
       : {}),
-    sendLiveActivityPush: (hostId, push) => centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+    sendLiveActivityPush: (hostId, push) =>
+      sendLiveActivityWithFallback(
+        Effect.suspend(() => liveActivityOverSocket(push)),
+        centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+        (cause) => new RemoteWorkflowError({ cause }),
+      ),
     sendAndroidLiveUpdate: (hostId, push) =>
       centralAuth.sendAndroidLiveUpdate(hostId, push).pipe(toRemoteWorkflowError),
     sendPushNotification: (hostId, push) => centralAuth.sendPushNotification(hostId, push).pipe(toRemoteWorkflowError),
@@ -3952,6 +3997,7 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
+  providerAccountsHost.watchChanges(service, () => host.providerAccountsListening());
   const hostLive = ManagedRuntime.make(
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),
@@ -3965,6 +4011,13 @@ export async function createApplicationServices({
       warn: (message) => logger.warn(message),
     }),
   );
+  liveActivityOverSocket = (push) =>
+    Effect.tryPromise((signal) =>
+      hostLive.runPromise(
+        HostLiveConnection.use((connection) => connection.sendLiveActivity(push)),
+        { signal },
+      ),
+    ).pipe(Effect.orElseSucceed(() => null));
   let hostLiveSignedIn = centralAuth.getState().status === "signed_in";
   const refreshHostLive = (restart: boolean) =>
     void hostLive.runPromise(HostLiveConnection.use((connection) => connection.refresh(restart)));
@@ -4235,7 +4288,7 @@ export async function createApplicationServices({
       webrtcTransport: new TeamWebRtcClientTransport({
         bridge: teamWebRtcBridge,
         listHosts: () => centralAuth.listRemoteHosts(),
-        startSession: (hostId) => centralAuth.startRemoteSession(hostId),
+        startSession: (hostId, clientPublicKey) => centralAuth.startRemoteSession(hostId, clientPublicKey),
         issueTicket: (sessionId, clientPublicKey) =>
           (accountLive?.requestTicket(sessionId, clientPublicKey) ?? Effect.succeed(null)).pipe(
             Effect.flatMap((ticket) =>
@@ -4281,12 +4334,14 @@ export async function createApplicationServices({
     signInRequests: () => centralAuth.extensionSignInRequestsChanged(),
   });
   accountLive = liveConnection;
+  centralAuth.useLiveHostList(() => liveConnection.requestHosts());
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
   centralAuth.on("changed", accountLiveAuthChanged);
   liveConnection.authChanged(centralAuth.getState());
   powerMonitor.on("resume", wakeAccountLive);
   teardown.push(TEARDOWN_ORDER.remoteServers, "the account live socket", () => {
     centralAuth.off("changed", accountLiveAuthChanged);
+    centralAuth.useLiveHostList(null);
     powerMonitor.removeListener("resume", wakeAccountLive);
     liveConnection.stop();
   });

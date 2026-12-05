@@ -466,7 +466,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "응답 없음",
   "mobile.server.settings.signalHomePlaceHelsinki1": "헬싱키 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "헬싱키 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "산호세",
+  "mobile.server.settings.signalHomePlaceSanJose1": "산호세 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "산호세 2",
   "mobile.server.settings.signalHomePlaceSydney": "시드니",
   "mobile.server.settings.signalHomePlaceSingapore": "싱가포르",
   "mobile.server.settings.voiceModelDescription":
@@ -1135,12 +1136,19 @@ export const messages = {
   "mobile.server.providers.status.checking": "확인 중",
   "mobile.server.providers.status.off": "꺼짐",
   "mobile.server.providers.addAccountWithCode": "코드로 계정 추가",
+  "mobile.server.providers.addAccountWithKey": "API 키로 계정 추가",
   "mobile.server.providers.accountSignInWithCode": "코드로 로그인",
   "mobile.server.providers.accountsKeyHint":
     "에이전트마다 계정 하나를 사용해요. 에이전트 설정에서 선택하세요. 새 계정에는 해당 계정의 API 키가 필요해요.",
   "mobile.server.providers.accountChangeKey": "키 변경",
   "mobile.server.providers.accountKeyHint":
     "{provider} 계정의 API 키를 붙여넣으세요. 키는 서버로 전송돼요. 이 휴대폰에는 저장되지 않아요.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "OpenAI API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
   "mobile.server.providers.accountKeyChecking": "키 확인 중…",
   "mobile.server.providers.accountKeyAddFailed": "계정을 추가하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.providers.pool": "계정 풀 사용",

@@ -538,7 +538,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Нет ответа",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Хельсинки 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Хельсинки 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "Сан-Хосе",
+  "mobile.server.settings.signalHomePlaceSanJose1": "Сан-Хосе 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "Сан-Хосе 2",
   "mobile.server.settings.signalHomePlaceSydney": "Сидней",
   "mobile.server.settings.signalHomePlaceSingapore": "Сингапур",
   "mobile.server.settings.voiceModelDescription":
@@ -1295,12 +1296,19 @@ export const messages = {
   "mobile.server.providers.status.checking": "Проверка",
   "mobile.server.providers.status.off": "Выключен",
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
+  "mobile.server.providers.addAccountWithKey": "Добавить аккаунт по API-ключу",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
   "mobile.server.providers.accountsKeyHint":
     "Каждый агент использует один аккаунт. Выберите его в настройках агента. Новому аккаунту нужен API-ключ этого аккаунта.",
   "mobile.server.providers.accountChangeKey": "Сменить ключ",
   "mobile.server.providers.accountKeyHint":
     "Вставьте API-ключ аккаунта {provider}. Ключ передаётся на сервер. Этот телефон его не хранит.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Вставьте API-ключ OpenAI. Сервер сохраняет его только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Этот телефон не хранит ключ.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Вставьте API-ключ Anthropic. Сервер сохраняет его только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Этот телефон не хранит ключ.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Вставьте API-ключ Gemini. Сервер сохраняет его только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Этот телефон не хранит ключ.",
   "mobile.server.providers.accountKeyChecking": "Проверка ключа…",
   "mobile.server.providers.accountKeyAddFailed": "Не удалось добавить аккаунт. Повторите попытку.",
   "mobile.server.providers.pool": "Объединить аккаунты",

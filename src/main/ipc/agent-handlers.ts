@@ -127,6 +127,7 @@ import {
   withAgentThreadRequests,
 } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -301,6 +302,7 @@ import {
   parseReadPendingApprovalInput,
   parseRenameAgentTask,
   parseReorderQueue,
+  parseRetryTurn,
   parseRunQueuedMessageAsTask,
   parseSearchConversationFiles,
   parseSearchConversationMessages,
@@ -1193,12 +1195,14 @@ export function agentIpcHandlers({
       }),
       searchConversationMessages: scopedHandler(parseSearchConversationMessages, {
         local: (parsed) =>
-          host.searchAgentConversationMessages(
-            parsed.query,
-            parsed.agentId,
-            parsed.cursor,
-            parsed.limit,
-            parsed.includeSideThreads,
+          runCauseEffect(
+            host.searchAgentConversationMessages(
+              parsed.query,
+              parsed.agentId,
+              parsed.cursor,
+              parsed.limit,
+              parsed.includeSideThreads,
+            ),
           ),
         remote: (parsed, serverId) =>
           runCauseEffect(
@@ -1693,6 +1697,26 @@ export function agentIpcHandlers({
               body: { turnId: parsed.turnId },
             }),
           ),
+      }),
+      retryTurn: scopedHandler(parseRetryTurn, {
+        local: (parsed) => runCauseEffect(service.retryTurn(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_TURN_RETRY_CAPABILITY))
+            throw new Error(sourceText("error.team.turnRetryUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(
+              serverId,
+              parsed.model
+                ? TEAM_API_ROUTES.agent.retryTurnOnModel(parsed.agentId)
+                : TEAM_API_ROUTES.agent.retryTurn(parsed.agentId),
+              decodeVoid,
+              {
+                method: "POST",
+                body: parsed.model ? { turnId: parsed.turnId, model: parsed.model } : { turnId: parsed.turnId },
+              },
+            ),
+          );
+        },
       }),
       clearContext: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.clearAgentContext(agentId)),

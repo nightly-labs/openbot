@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "エージェントは、それを実行するコンピューターでのみ追加できます。",
   "error.agent.joinedServerUpdate": "参加中のサーバーのエージェントはここから更新できません。",
   "error.agent.searchQueryRequired": "検索語句が必要です。",
+  "error.agent.searchTimedOut": "検索に時間がかかりすぎました。より具体的な語句で、もう一度お試しください。",
+  "error.agent.searchBusy": "実行中の検索が多すぎます。少し待ってから、もう一度お試しください。",
   "error.agent.messageTooLong": "メッセージが長すぎます。",
   "error.agent.messageOrAttachmentRequired": "メッセージまたは添付ファイルが必要です。",
   "error.agent.promptAnswersTooLong": "回答が長すぎます。",
@@ -242,4 +244,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
+  "error.agent.retryUnavailable": "このターンは今は再試行できません。",
+  "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
 } as const satisfies PartialTranslation<typeof source>;

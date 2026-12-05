@@ -489,7 +489,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Yanıt yok",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sidney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
@@ -1185,12 +1186,19 @@ export const messages = {
   "mobile.server.providers.status.checking": "Denetleniyor",
   "mobile.server.providers.status.off": "Kapalı",
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
+  "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
   "mobile.server.providers.accountChangeKey": "Anahtarı değiştir",
   "mobile.server.providers.accountKeyHint":
     "{provider} hesabının bir API anahtarını yapıştırın. Anahtar sunucuya gider. Bu telefon onu saklamaz.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Bir OpenAI API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Bir Anthropic API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Bir Gemini API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
   "mobile.server.providers.accountKeyChecking": "Anahtar denetleniyor…",
   "mobile.server.providers.accountKeyAddFailed": "Hesap eklenemedi. Tekrar deneyin.",
   "mobile.server.providers.pool": "Hesapları havuzla",

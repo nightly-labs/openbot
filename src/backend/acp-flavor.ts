@@ -12,6 +12,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
+import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
 import { enableCursorMcpServers } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
@@ -22,6 +23,11 @@ interface AcpRetryNotice {
   readonly attempt: number;
   readonly maxAttempts: number;
   readonly unreachable: boolean;
+}
+
+export interface AcpCompactionNotice {
+  readonly sessionId: string;
+  readonly status: "running" | "completed" | "failed";
 }
 
 export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
@@ -165,6 +171,7 @@ export interface AcpFlavor {
   childSessionUpdates?: true;
   planTool?: string;
   retryNotice?: (method: string, params: DynamicRecord) => AcpRetryNotice | null;
+  compactionNotice?: (method: string, params: DynamicRecord) => AcpCompactionNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
@@ -322,6 +329,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
     reply: (questions, answers) => grokPlanReply(answers[questions[0]?.id ?? ""]?.[0]?.trim()),
   },
   retryNotice: grokRetryNotice,
+  compactionNotice: grokCompactionNotice,
   holdsTurnWhileAsking: true,
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
@@ -359,6 +367,21 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
   return { sessionId, attempt, maxAttempts, unreachable };
+}
+
+const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
+  ["auto_compact_started", "running"],
+  ["auto_compact_completed", "completed"],
+  ["auto_compact_failed", "failed"],
+  ["auto_compact_cancelled", "failed"],
+]);
+
+function grokCompactionNotice(method: string, params: DynamicRecord): AcpCompactionNotice | null {
+  if (method.replace(/^_/u, "") !== "x.ai/session_notification") return null;
+  const { sessionId, update } = params;
+  if (typeof sessionId !== "string" || !isRecord(update) || typeof update.sessionUpdate !== "string") return null;
+  const status = GROK_COMPACTION_STATUS.get(update.sessionUpdate);
+  return status ? { sessionId, status } : null;
 }
 
 const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
@@ -463,9 +486,18 @@ function lastProviderSaid(text: string): string | null {
   return said || null;
 }
 
+function planLimitLastLine(answer: string): string | null {
+  const line = answer.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  return isPlanLimitDiagnostic(line) ? line : null;
+}
+
 function hermesProviderReason(error: { data: DynamicRecord }, answer: string): string | null {
   const { message } = error.data;
-  return (typeof message === "string" ? lastProviderSaid(message) : null) ?? lastProviderSaid(answer);
+  return (
+    (typeof message === "string" ? lastProviderSaid(message) : null) ??
+    lastProviderSaid(answer) ??
+    planLimitLastLine(answer)
+  );
 }
 
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
@@ -474,6 +506,7 @@ function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
   const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
   if (named) return named;
   const said = hermesProviderReason(error, answer);
+  if (said && isPlanLimitDiagnostic(said)) return "usage_limit";
   const cause = said ? classifyFailure(said) : "unknown";
   return cause === "unknown" ? null : cause;
 }

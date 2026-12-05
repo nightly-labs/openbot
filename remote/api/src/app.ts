@@ -1,4 +1,9 @@
-import type { RemoteAuthEvent } from "@openbot/contracts/signal-protocol/auth-events";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+  type RemoteAuthEvent,
+} from "@openbot/contracts/signal-protocol/auth-events";
 import {
   DISCORD_UPLOAD_BYTES_LIMIT,
   type DiscordApiErrorBody,
@@ -202,6 +207,11 @@ export interface RemoteApiAppOptions {
   handoff?: AppHandoff | null;
   ingressForward?: IngressForward | null;
   authEventApplied?: () => void;
+  authEventStore?: AuthEventStore | null;
+}
+
+export interface AuthEventStore {
+  append(body: string): Effect.Effect<boolean>;
 }
 
 export function applyAuthEvent(signal: SignalService, event: RemoteAuthEvent): void {
@@ -314,13 +324,20 @@ export function createRemoteApiApp(
         set.status = 400;
         return { error: { code: "invalid_event", message: "The auth event is invalid." } };
       }
+      const stored =
+        options.authEventStore && request.headers.get(AUTH_EVENT_STORE_HEADER) === AUTH_EVENT_STORE_VERSION
+          ? await runtime.runPromise(options.authEventStore.append(body))
+          : false;
       applyAuthEvent(signal, event);
       options.authEventApplied?.();
       if (handoff?.linked() && !(await handoff.authEvent(body))) {
         set.status = 503;
         return { error: { code: "handoff_unavailable", message: "The other Signal process did not take the event." } };
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, {
+        status: 204,
+        ...(stored ? { headers: { [AUTH_EVENT_STORED_HEADER]: AUTH_EVENT_STORE_VERSION } } : {}),
+      });
     })
     .post(
       SLACK_EVENTS_PATH,
@@ -1016,6 +1033,7 @@ export function prometheusMetrics(
   turnRelays: TurnRelays,
   entry: SignalEntry,
   ingressForward: IngressForward | null = null,
+  processLines: readonly string[] = [],
 ): string {
   const metrics = signal.metrics();
   const relays = turnRelays.states().filter((relay) => relay.available !== null);
@@ -1099,6 +1117,7 @@ export function prometheusMetrics(
           `openbot_remote_ingress_forwards_received_total{result="refused"} ${ingressForward.metrics.refused}`,
         ]
       : []),
+    ...processLines,
     "",
   ].join("\n");
 }

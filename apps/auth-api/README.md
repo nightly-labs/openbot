@@ -86,6 +86,11 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
+When the server wallet does not have enough credits for a model with a welcome route, the hold uses
+the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
+member who asked, so each active member can use them. A user who is not an active member gets
+`credits_spend_member`.
+
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
@@ -323,7 +328,9 @@ set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the adm
 one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
 `vars` only after the Access application exists. Development keeps them empty. The Access policy
 allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
-security key). No policy accepts a service token. Before a script calls an admin route of
+security key). Use the independent MFA setting of Access for that step. Do not write a policy rule
+that needs the `amr` claim: a sign-in with an email code has no such claim, so the rule refuses
+everyone. No policy accepts a service token. Before a script calls an admin route of
 `api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
 The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
 (`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.

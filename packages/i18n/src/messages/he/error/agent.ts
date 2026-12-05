@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "אפשר להוסיף סוכנים רק במחשב שמריץ אותם.",
   "error.agent.joinedServerUpdate": "אי אפשר לעדכן מכאן סוכן בשרת שהצטרפת אליו.",
   "error.agent.searchQueryRequired": "נדרשת שאילתת חיפוש.",
+  "error.agent.searchTimedOut": "החיפוש נמשך זמן רב מדי. השתמש במילים מדויקות יותר ונסה שוב.",
+  "error.agent.searchBusy": "יותר מדי חיפושים פועלים כעת. נסה שוב בעוד רגע.",
   "error.agent.messageTooLong": "ההודעה ארוכה מדי.",
   "error.agent.messageOrAttachmentRequired": "נדרשת הודעה או קובץ מצורף.",
   "error.agent.promptAnswersTooLong": "תשובות ההנחיה ארוכות מדי.",
@@ -220,4 +222,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
   "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
   "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
+  "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",
+  "error.agent.retryModelUnavailable": "המודל הזה לא זמין עכשיו לסוכן הזה.",
 } as const satisfies PartialTranslation<typeof source>;

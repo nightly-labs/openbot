@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Agents kun je alleen toevoegen op de computer waarop ze draaien.",
   "error.agent.joinedServerUpdate": "Een agent op een server waaraan je deelneemt, kun je hier niet bijwerken.",
   "error.agent.searchQueryRequired": "Een zoekopdracht is verplicht.",
+  "error.agent.searchTimedOut": "Het zoeken duurde te lang. Gebruik specifiekere woorden en probeer het opnieuw.",
+  "error.agent.searchBusy": "Er lopen nu te veel zoekopdrachten. Probeer het zo opnieuw.",
   "error.agent.messageTooLong": "Het bericht is te lang.",
   "error.agent.messageOrAttachmentRequired": "Een bericht of bijlage is verplicht.",
   "error.agent.promptAnswersTooLong": "De antwoorden op de prompt zijn te lang.",
@@ -253,4 +255,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "De schermopname is mislukt. Probeer het opnieuw.",
   "error.agent.terminalNoAgent": "De map van deze agent staat niet op deze computer.",
   "error.agent.terminalFailed": "De terminal kon niet starten.",
+  "error.agent.retryUnavailable": "Deze beurt kan nu niet opnieuw worden geprobeerd.",
+  "error.agent.retryModelUnavailable": "Dit model is nu niet beschikbaar voor deze agent.",
 } as const satisfies PartialTranslation<typeof source>;

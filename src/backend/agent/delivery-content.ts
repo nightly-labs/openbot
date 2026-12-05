@@ -49,18 +49,19 @@ export function visualReplyFileName(title: string): string {
   );
 }
 
+export function conversationMessageHash(messageJson: string): string {
+  return createHash("sha256").update(messageJson).digest("hex");
+}
+
 export function conversationContentSignature(
   snapshot: ConversationSnapshot,
-  messageJson: (message: ConversationMessage) => string = (message) => JSON.stringify(message),
+  messageHash: (message: ConversationMessage) => string = (message) => conversationMessageHash(JSON.stringify(message)),
 ): string {
   const hash = createHash("sha256").update(
-    `{"agentId":${JSON.stringify(snapshot.agentId)},"threadId":${JSON.stringify(snapshot.threadId)},"activeTurnId":${JSON.stringify(snapshot.activeTurnId)},"messages":[`,
+    JSON.stringify([snapshot.agentId, snapshot.threadId, snapshot.activeTurnId, snapshot.messages.length]),
   );
-  snapshot.messages.forEach((message, index) => {
-    if (index > 0) hash.update(",");
-    hash.update(messageJson(message));
-  });
-  return hash.update("]}").digest("base64");
+  for (const message of snapshot.messages) hash.update(messageHash(message));
+  return hash.digest("base64");
 }
 
 export function routineStatusForDelivery({ status, error }: Pick<QueueDelivery, "status" | "error">) {

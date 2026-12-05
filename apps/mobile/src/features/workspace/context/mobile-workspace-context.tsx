@@ -39,6 +39,7 @@ import {
 import { AGENT_PLAN_CARD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-plan-card-v1";
 import { AGENT_PUBLISH_CAPABILITY } from "@openbot/contracts/team-protocol/agent-publish-v1";
 import { AGENT_TASK_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
@@ -189,6 +190,7 @@ import {
   respondToApproval,
   respondToBrowserSecret,
   respondToBrowserTakeover,
+  retryAgentTurn,
   sendPhoneFeedback,
   type TeamApiRequest,
   uploadAttachmentDraft,
@@ -344,7 +346,7 @@ import {
   withoutTaskTurns,
 } from "@/features/workspace/model/task-cache";
 import {
-  applyAgentErrorLink,
+  applyAgentError,
   applyBrowserEvent,
   invalidateAgentsChangedQueries,
   syncEventQueries,
@@ -517,6 +519,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     subscribeAccountLive,
     subscribeHostPresence,
     requestLiveTicket,
+    requestLiveHosts,
   } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
@@ -538,8 +541,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         pairedHost: session.host,
         verifyHostKeySignature: verifyEd25519Base64Url,
         liveTicket: requestLiveTicket,
+        liveHosts: requestLiveHosts,
       }),
-    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket],
+    [session.apiUrl, session.sessionToken, session.user.id, session.host, requestLiveTicket, requestLiveHosts],
   );
   const connections = useRef(new Map<string, ServerConnectionHandle>());
   const [connectionWaits] = useState(() => new ConnectionWaits());
@@ -815,7 +819,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       liveState.update("browserTabs", (current) => withoutKeys(current, serverIds));
       liveState.update("browserPermissions", (current) => withoutKeys(current, serverIds));
       liveState.update("browserHttpSignIns", (current) => withoutKeys(current, serverIds));
-      liveState.update("agentErrorLinks", (current) => withoutKeys(current, serverIds));
+      liveState.update("agentErrors", (current) => withoutKeys(current, serverIds));
       const kept = keptHosts.current;
       if (kept?.some((host) => serverIds.has(host.hostId)))
         keepHosts(kept.filter((host) => !serverIds.has(host.hostId)));
@@ -2118,7 +2122,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return next === previous ? current : { ...current, [serverId]: next };
       });
       applyBrowserEvent(liveState, serverId, event);
-      applyAgentErrorLink(liveState, serverId, event);
+      applyAgentError(liveState, serverId, event);
       if (event.type === "sidebar-layout-changed") {
         applySidebarLayout(serverId, event.layout);
         return;
@@ -3005,6 +3009,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       deleteAgent: (agentId, serverId) => runTeamRequest(deleteAgent(teamApi(serverId), agentId)),
       interruptTurn: (agentId, turnId, serverId) =>
         runTeamRequest(interruptAgentTurn(teamApi(serverId), agentId, turnId)),
+      retryTurn: (serverId, input) => runTeamRequest(retryAgentTurn(teamApi(serverId), input)),
       loadConversation,
       loadConversationAround,
       loadLatestMessages,
@@ -3315,6 +3320,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             server && online(server) && hasCapability(capabilities, serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY),
           );
         },
+        canRetryTurn: (serverId) => {
+          const server = servers.find((candidate) => candidate.id === serverId);
+          return Boolean(
+            server && online(server) && hasCapability(capabilities, serverId, AGENT_TURN_RETRY_CAPABILITY),
+          );
+        },
+        canRetryTurnOnModel: (serverId) => administers(serverId, AGENT_TURN_RETRY_CAPABILITY),
         canManageMemoryReview: (serverId) => administers(serverId, MEMORY_REVIEW_CAPABILITY),
         canManageSkillLearning: (serverId) => administers(serverId, SKILL_LEARNING_CAPABILITY),
         canManageBrowsingMemory: (serverId) => administers(serverId, BROWSING_MEMORY_CAPABILITY),

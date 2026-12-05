@@ -1,4 +1,5 @@
-import type { AccountLiveTopic } from "@openbot/contracts/account-live";
+import type { AccountLiveFeature, AccountLiveTopic } from "@openbot/contracts/account-live";
+import type { ExtensionSignInRequests } from "@openbot/contracts/extension-sign-in";
 import { Effect } from "effect";
 import type { AccountAnalytics, AccountAnalyticsEvent, CreditActionEvent } from "./account-analytics";
 import type { AccountLive } from "./account-live-object";
@@ -20,10 +21,34 @@ export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_MODE?: string;
   readonly ACCOUNT_LIVE_TICKETS?: string;
+  readonly ACCOUNT_LIVE_HOSTS?: string;
+  readonly ACCOUNT_LIVE_SIGN_IN_STATE?: string;
+  readonly HOST_LIST_COPY_MODE?: string;
+  readonly EXTENSION_SIGN_IN_LIST_MODE?: string;
 }
 
 export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
   return bindings.ACCOUNT_LIVE_TICKETS?.trim() === "on";
+}
+
+export function accountLiveHostsOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_HOSTS?.trim() === "on";
+}
+
+export function hostListCopyOn(bindings: AccountLiveBindings): boolean {
+  return bindings.HOST_LIST_COPY_MODE?.trim() === "on" && accountLiveNamespace(bindings) !== null;
+}
+
+export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_SIGN_IN_STATE?.trim() === "on";
+}
+
+export function accountLiveFeatures(bindings: AccountLiveBindings): AccountLiveFeature[] {
+  return [
+    ...(accountLiveTicketsOn(bindings) ? (["tickets"] as const) : []),
+    ...(accountLiveHostsOn(bindings) ? (["hosts"] as const) : []),
+    ...(accountLiveSignInStateOn(bindings) ? (["sign-in-requests"] as const) : []),
+  ];
 }
 
 interface AccountLiveChange {
@@ -34,6 +59,16 @@ interface AccountLiveChange {
 export interface AccountLiveStore {
   changed(changes: readonly AccountLiveChange[], bookmark: string | null): Effect.Effect<ReadonlySet<string>>;
   signInRequests(userId: string): Effect.Effect<void>;
+}
+
+export interface SignInListRead {
+  readonly version: string;
+  readonly listed: ExtensionSignInRequests | null;
+}
+
+export interface SignInListCache {
+  read(userId: string, now: number): Effect.Effect<SignInListRead | null>;
+  remember(userId: string, version: string, listed: ExtensionSignInRequests, now: number): Effect.Effect<void>;
 }
 
 export function accountLiveNamespace(bindings: AccountLiveBindings): DurableObjectNamespace<AccountLive> | null {
@@ -74,6 +109,73 @@ function signInRequestsChanged(namespace: DurableObjectNamespace<AccountLive>, u
     Effect.asVoid,
     Effect.catch(() => Effect.sync(() => console.error("Account live sign-in notice failed."))),
   );
+}
+
+function signInListRead(
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  now: number,
+): Effect.Effect<SignInListRead | null> {
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInList(now)).pipe(
+    Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
+    Effect.catch(() =>
+      Effect.sync(() => {
+        console.error("Account live sign-in list read failed.");
+        return null;
+      }),
+    ),
+  );
+}
+
+function signInListRemembered(
+  namespace: DurableObjectNamespace<AccountLive>,
+  userId: string,
+  version: string,
+  listed: ExtensionSignInRequests,
+  now: number,
+): Effect.Effect<void> {
+  return Effect.tryPromise(() => namespace.get(namespace.idFromName(userId)).signInListed(version, listed, now)).pipe(
+    Effect.timeout(ACCOUNT_LIVE_CHANGE_LIMIT),
+    Effect.asVoid,
+    Effect.catch(() => Effect.void),
+  );
+}
+
+export function signInListCache(
+  bindings: AccountLiveBindings,
+  schedule: (work: Effect.Effect<void>) => void,
+): SignInListCache | null {
+  const namespace = accountLiveNamespace(bindings);
+  if (!namespace || !signInListCacheOn(bindings)) return null;
+  return {
+    read: (userId, now) => signInListRead(namespace, userId, now),
+    remember: (userId, version, listed, now) =>
+      Effect.sync(() => schedule(signInListRemembered(namespace, userId, version, listed, now))),
+  };
+}
+
+function signInListCacheOn(bindings: AccountLiveBindings): boolean {
+  return bindings.EXTENSION_SIGN_IN_LIST_MODE?.trim() === "object";
+}
+
+export interface SignInNotice {
+  readonly started: (userId: string) => Effect.Effect<void>;
+  readonly changed: (userId: string) => Effect.Effect<void>;
+}
+
+export const silentSignInNotice: SignInNotice = { started: () => Effect.void, changed: () => Effect.void };
+
+export function signInNotice(
+  bindings: AccountLiveBindings,
+  schedule: (work: Effect.Effect<void>) => void,
+): SignInNotice {
+  const live = accountLiveStore(bindings);
+  if (!live) return silentSignInNotice;
+  const scheduled = (userId: string) => Effect.sync(() => schedule(live.signInRequests(userId)));
+  return {
+    started: scheduled,
+    changed: signInListCacheOn(bindings) ? (userId) => live.signInRequests(userId) : scheduled,
+  };
 }
 
 export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStore | null {

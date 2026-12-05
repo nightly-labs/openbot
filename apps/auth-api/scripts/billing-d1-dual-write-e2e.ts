@@ -47,7 +47,7 @@ import worker from "./index.js";
 export * from "./index.js";
 
 const TABLES = ${JSON.stringify(PROBE_TABLES)};
-const emptyDatabase = () => ({ statements: 0, truthReads: 0, batches: 0, creditReads: 0, creditWrites: 0, copyWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
+const emptyDatabase = () => ({ statements: 0, truthReads: 0, batches: 0, creditReads: 0, sessionCreditReads: 0, creditWrites: 0, copyWrites: 0, rowsRead: 0, rowsWritten: 0, failed: 0 });
 const empty = () => ({ requests: 0, main: emptyDatabase(), billing: emptyDatabase(), blocked: [] });
 let counts = empty();
 let failure = "none";
@@ -87,9 +87,10 @@ function isCreditWrite(sql) {
   return /^\\s*(INSERT|UPDATE|DELETE|REPLACE)\\b/i.test(sql) && /\\bcredit_/i.test(sql) && !/\\bbilling_d1_/i.test(sql);
 }
 
-function failing(tag, sqls) {
+function failing(tag, sqls, session) {
   if (tag !== "billing") return false;
   if (failure === "all") return true;
+  if (failure === "session") return session === true;
   return failure === "copy" && sqls.some((sql) => /\\bINTO\\s+credit_/i.test(sql));
 }
 
@@ -107,15 +108,16 @@ function measured(call, describe, metaOf) {
     if (quiet) return call(this, args);
     const described = describe(this, args);
     if (!described) return call(this, args);
-    const { tag, sqls, batch } = described;
+    const { tag, sqls, batch, session } = described;
     const bucket = counts[tag];
     bucket.statements += sqls.length;
     bucket.truthReads += sqls.filter(isTruthRead).length;
     bucket.creditReads += sqls.filter(isCreditRead).length;
+    if (session) bucket.sessionCreditReads += sqls.filter(isCreditRead).length;
     bucket.creditWrites += sqls.filter(isCreditWrite).length;
     bucket.copyWrites += sqls.filter(isCopyWrite).length;
     if (batch) bucket.batches += 1;
-    if (failing(tag, sqls)) {
+    if (failing(tag, sqls, session)) {
       bucket.failed += 1;
       return track(Promise.reject(new Error("D1_ERROR: Network connection lost.")));
     }
@@ -130,7 +132,7 @@ function measured(call, describe, metaOf) {
 
 function statementInfo(statement) {
   const info = statements.get(statement);
-  return { tag: info ? info.tag : "main", sqls: [info ? info.sql : ""], batch: false };
+  return { tag: info ? info.tag : "main", sqls: [info ? info.sql : ""], batch: false, session: info ? info.session : false };
 }
 
 function patchPrototypes(database) {
@@ -150,7 +152,7 @@ function patchPrototypes(database) {
     const prepare = proto.prepare;
     proto.prepare = function (sql) {
       const statement = prepare.call(this, sql);
-      statements.set(statement, { sql, tag: tags.get(this) ?? "main" });
+      statements.set(statement, { sql, tag: tags.get(this) ?? "main", session: proto === sessionProto });
       return statement;
     };
     const batch = proto.batch;
@@ -160,6 +162,7 @@ function patchPrototypes(database) {
         tag: tags.get(self) ?? "main",
         sqls: list.map((statement) => statements.get(statement)?.sql ?? ""),
         batch: true,
+        session: proto === sessionProto,
       }),
       (value) => value,
     );
@@ -324,7 +327,8 @@ export default {
 `;
 
 type Mode = "off" | "shadow" | "compare" | "read" | "write";
-type Failure = "none" | "copy" | "all";
+type WorkerConfig = Mode | "read-replica";
+type Failure = "none" | "copy" | "all" | "session";
 
 interface Worker {
   process: ChildProcess;
@@ -336,6 +340,7 @@ const DatabaseCountsSchema = Schema.Struct({
   truthReads: Schema.Number,
   batches: Schema.Number,
   creditReads: Schema.Number,
+  sessionCreditReads: Schema.Number,
   creditWrites: Schema.Number,
   copyWrites: Schema.Number,
   rowsRead: Schema.Number,
@@ -436,8 +441,12 @@ async function testVars(): Promise<Record<string, string>> {
   };
 }
 
+function modeOf(workerConfig: WorkerConfig): Mode {
+  return workerConfig === "read-replica" ? "read" : workerConfig;
+}
+
 async function prepareConfigs(app: string, vars: Record<string, string>) {
-  const modes: readonly Mode[] = ["off", "shadow", "compare", "read", "write"];
+  const workerConfigs: readonly WorkerConfig[] = ["off", "shadow", "compare", "read", "read-replica", "write"];
   const server = join(app, "dist", "server");
   const built = JSON.parse(await readFile(join(server, "wrangler.json"), "utf8"));
   if (built.main !== "index.js") throw new Error(`Unexpected Worker entry: ${built.main}`);
@@ -454,10 +463,14 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
   await writeFile(probe, PROBE_SOURCE);
   await writeFile(gateway, GATEWAY_SOURCE);
   const required: string[] = built.secrets?.required ?? [];
-  const configs = new Map<Mode, string>();
-  for (const mode of modes) {
-    const config = join(directory, `worker-${mode}.json`);
-    const modeVars = { ...vars, BILLING_D1_MODE: mode };
+  const configs = new Map<WorkerConfig, string>();
+  for (const workerConfig of workerConfigs) {
+    const config = join(directory, `worker-${workerConfig}.json`);
+    const modeVars = {
+      ...vars,
+      BILLING_D1_MODE: modeOf(workerConfig),
+      BILLING_D1_REPLICA_READS: workerConfig === "read-replica" ? "on" : "off",
+    };
     await writeFile(
       config,
       JSON.stringify({
@@ -473,14 +486,14 @@ async function prepareConfigs(app: string, vars: Record<string, string>) {
         secrets: { ...built.secrets, required: required.filter((name) => !(name in modeVars)) },
       }),
     );
-    configs.set(mode, config);
+    configs.set(workerConfig, config);
   }
   await writeFile(
     gatewayConfig,
     JSON.stringify({ name: "openbot-media-gateway", main: gateway, compatibility_date: built.compatibility_date }),
   );
   return {
-    config: (mode: Mode) => configs.get(mode) ?? "",
+    config: (workerConfig: WorkerConfig) => configs.get(workerConfig) ?? "",
     gatewayConfig,
     cleanup: async () => {
       await rm(probe, { force: true });
@@ -807,10 +820,10 @@ async function scenario(app: string) {
       );
     }
     let worker = await startWorker(app, configs.config("off"), configs.gatewayConfig, state);
-    const switchMode = async (mode: Mode) => {
+    const switchMode = async (workerConfig: WorkerConfig) => {
       await stopWorker(worker);
-      worker = await startWorker(app, configs.config(mode), configs.gatewayConfig, state);
-      await expectMode(worker, mode);
+      worker = await startWorker(app, configs.config(workerConfig), configs.gatewayConfig, state);
+      await expectMode(worker, modeOf(workerConfig));
     };
     try {
       let phase = "setup";
@@ -1151,6 +1164,11 @@ async function scenario(app: string) {
         },
       );
       check(
+        "read: with BILLING_D1_REPLICA_READS off, BILLING_DB answers without a D1 session",
+        readCredits.counts.billing.sessionCreditReads === 0 && readActivity.counts.billing.sessionCreditReads === 0,
+        { credits: readCredits.counts.billing, activity: readActivity.counts.billing },
+      );
+      check(
         "read: the balance and activity are the same as in compare mode",
         readCredits.status === 200 &&
           readActivity.status === 200 &&
@@ -1220,6 +1238,70 @@ async function scenario(app: string) {
           sameJson(freshCredits.body, staleCredits.body),
         { stale: staleCredits.body, fresh: freshCredits.body },
       );
+
+      phase = "read-replica";
+      await switchMode("read-replica");
+      const replicaCredits = await step("GET /v1/me/credits (BILLING_DB session)", "/v1/me/credits", ownerAuth);
+      const replicaActivity = await step(
+        "GET /v1/me/credits/activity (BILLING_DB session)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+      check(
+        "read-replica: BILLING_DB answers the balance and activity reads through a D1 session",
+        replicaCredits.status === 200 &&
+          replicaActivity.status === 200 &&
+          replicaCredits.counts.billing.sessionCreditReads > 0 &&
+          replicaActivity.counts.billing.sessionCreditReads > 0 &&
+          replicaCredits.counts.billing.sessionCreditReads === replicaCredits.counts.billing.creditReads &&
+          replicaActivity.counts.billing.sessionCreditReads === replicaActivity.counts.billing.creditReads &&
+          replicaCredits.counts.main.creditReads === freshCredits.counts.main.creditReads,
+        { credits: replicaCredits.counts, activity: replicaActivity.counts, read: freshCredits.counts },
+      );
+      check("read-replica: the balance is the same as in read mode", sameJson(replicaCredits.body, freshCredits.body), {
+        read: freshCredits.body,
+        replica: replicaCredits.body,
+      });
+      await control(worker, "session");
+      const replicaDownCredits = await step(
+        "GET /v1/me/credits (BILLING_DB session fails)",
+        "/v1/me/credits",
+        ownerAuth,
+      );
+      const replicaDownActivity = await step(
+        "GET /v1/me/credits/activity (BILLING_DB session fails)",
+        "/v1/me/credits/activity",
+        ownerAuth,
+      );
+      await control(worker, "none");
+      check(
+        "read-replica: when the BILLING_DB session fails, the main D1 answers with the same results",
+        replicaDownCredits.status === 200 &&
+          replicaDownActivity.status === 200 &&
+          replicaDownCredits.counts.billing.failed > 0 &&
+          replicaDownActivity.counts.billing.failed > 0 &&
+          replicaDownCredits.counts.main.creditReads > replicaCredits.counts.main.creditReads &&
+          replicaDownActivity.counts.main.creditReads > replicaActivity.counts.main.creditReads &&
+          sameJson(replicaDownCredits.body, replicaCredits.body) &&
+          sameJson(replicaDownActivity.body, replicaActivity.body),
+        { credits: replicaDownCredits.counts, activity: replicaDownActivity.counts },
+      );
+      await sql(worker, "billing", ["UPDATE billing_d1_state SET synced_at = 1 WHERE id = 1"]);
+      await switchMode("read-replica");
+      const replicaStaleCredits = await step(
+        "GET /v1/me/credits (BILLING_DB session, not synced)",
+        "/v1/me/credits",
+        ownerAuth,
+      );
+      check(
+        "read-replica: while BILLING_DB is not marked as synced, the main D1 answers",
+        replicaStaleCredits.status === 200 &&
+          replicaStaleCredits.counts.billing.creditReads === 0 &&
+          replicaStaleCredits.counts.main.creditReads > 0 &&
+          sameJson(replicaStaleCredits.body, replicaCredits.body),
+        replicaStaleCredits.counts,
+      );
+      await tick("cron */1 (sync mark)");
 
       phase = "compare";
       await switchMode("compare");

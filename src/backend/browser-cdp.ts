@@ -98,9 +98,11 @@ import {
   fillPreparedFields,
 } from "./browser-fill-fields";
 import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import { BrowserPageRequests } from "./browser-page-requests";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
+import { elementBody } from "./browser-snapshot-delivery";
 import { CLICK_READ_TIMEOUT_MS, readClickTarget } from "./browser-user-click";
 import { BROWSER_VALUE_TOO_LARGE } from "./model-text-limit";
 import type { VaultCardSecret } from "./vault-items";
@@ -115,7 +117,10 @@ const PAGE_ANSWER_RETRY_MS = 100;
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
-const DOM_QUIET_MS = 250;
+const DOM_QUIET_MS = 150;
+const REQUEST_QUIET_MS = 100;
+const REQUEST_BUSY_MS = 800;
+const REQUEST_POLL_MS = 25;
 const CHOOSER_WAIT_MS = 5_000;
 const DROP_FRAME_WAIT_MS = 1_500;
 const DROP_FRAME_SCRIPT = "new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)))";
@@ -417,15 +422,19 @@ export class BrowserCdpEngine {
   #viewPress: PointerPoint | null = null;
   #targets = new Map<string, TargetRecord>();
   #lastSnapshot: BrowserSnapshot | null = null;
+  #referenceFloor = 0;
   #environment: BrowserEnvironment | null = null;
   #location: BrowserLocation | null = null;
   #locationApplied = false;
   readonly #viewViewports: Array<{ width: number; height: number }> = [];
   #navigationGeneration = 0;
   #documentGeneration = 0;
+  #readyDocument = -1;
+  #committedDocument = 0;
   #settleTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
   readonly #cardScrub: CardValueScrub;
+  readonly #pageRequests: BrowserPageRequests;
 
   readonly prepareSecret = Effect.fn("BrowserCdp.prepareSecret")(function* (
     this: BrowserCdpEngine,
@@ -967,9 +976,18 @@ export class BrowserCdpEngine {
   readonly #uploadDocumentIds = new Set<string>();
   readonly #targetSessions = new Map<string, { sessionId: string; url: string }>();
 
-  constructor(contents: WebContents, cardScrub = new CardValueScrub()) {
+  constructor(contents: WebContents, cardScrub = new CardValueScrub(), pageRequests = new BrowserPageRequests()) {
     this.#contents = contents;
     this.#cardScrub = cardScrub;
+    this.#pageRequests = pageRequests;
+    const contentsId = contents.id;
+    contents.once("destroyed", () => pageRequests.forget(contentsId));
+    contents.on("did-navigate", () => {
+      this.#committedDocument = this.#documentGeneration;
+    });
+    contents.on("dom-ready", () => {
+      if (this.#committedDocument === this.#documentGeneration) this.#readyDocument = this.#documentGeneration;
+    });
     contents.once("close", () => {
       this.#closing = true;
     });
@@ -1103,7 +1121,20 @@ export class BrowserCdpEngine {
         };
         boundSerializedSnapshot(snapshot);
         const retainedRefs = new Set(snapshot.elements.map((element) => element.ref));
-        this.#targets = new Map([...parsed.targets].filter(([ref]) => retainedRefs.has(ref)));
+        const previousTargets = this.#targets;
+        const previousRevision = this.#lastSnapshot?.revision;
+        this.#targets = new Map(
+          [...parsed.targets]
+            .filter(([ref]) => retainedRefs.has(ref))
+            .map(([ref, record]) => [
+              ref,
+              {
+                ...record,
+                unchangedSince: unchangedSince(record, previousTargets, previousRevision, ref, context.revision),
+              },
+            ]),
+        );
+        if (!this.#lastSnapshot) this.#referenceFloor = context.revision;
         this.#lastSnapshot = snapshot;
         const emptyPage =
           parsed.elements.length === 0 &&
@@ -1325,8 +1356,7 @@ export class BrowserCdpEngine {
     progress: BrowserFillFieldsProgress,
     checkPolicy: () => void,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    if (!this.#lastSnapshot || this.#lastSnapshot.revision !== revision)
-      return yield* fillFieldsFailure("stale_snapshot");
+    if (!this.#inReferenceChain(revision)) return yield* fillFieldsFailure("stale_snapshot");
     const generation = this.#navigationGeneration;
     const origin = yield* browserSync(() => new URL(this.#contents.getURL()).origin);
     yield* this.#leaseEffect(
@@ -1369,7 +1399,7 @@ export class BrowserCdpEngine {
             for (const [index, field] of fields.entries()) {
               progress.failedIndex = index;
               yield* checkDocument();
-              const record = this.#targets.get(field.ref);
+              const record = this.#referenceTarget(field.ref);
               if (!record || record.targetId) return yield* fillFieldsFailure("invalid_target");
               const target: BrowserTarget = { kind: "ref", ref: field.ref, revision };
               const resolved = yield* this.#resolveElementEffect(send, target, deadline).pipe(
@@ -2171,6 +2201,29 @@ export class BrowserCdpEngine {
     return this.#uploadDocumentIds.size > 0;
   }
 
+  get referenceFloor(): number | null {
+    return this.#lastSnapshot ? this.#referenceFloor : null;
+  }
+
+  #inReferenceChain(revision: number): boolean {
+    const last = this.#lastSnapshot;
+    return last !== null && revision >= this.#referenceFloor && revision <= last.revision;
+  }
+
+  #referenceTarget(ref: string): TargetRecord | undefined {
+    const separator = ref.indexOf(":");
+    const last = this.#lastSnapshot;
+    const revision = Number(ref.slice(0, separator));
+    if (separator < 0 || !last || !this.#inReferenceChain(revision)) return undefined;
+    const record = this.#targets.get(`${last.revision}${ref.slice(separator)}`);
+    if (!record || revision < (record.unchangedSince ?? last.revision)) return undefined;
+    return record;
+  }
+
+  isCurrentReference(ref: string): boolean {
+    return this.#referenceTarget(ref) !== undefined;
+  }
+
   invalidateReferences(): void {
     this.#targets.clear();
     this.#lastSnapshot = null;
@@ -2181,7 +2234,7 @@ export class BrowserCdpEngine {
   }
 
   forContents(contents: WebContents): BrowserCdpEngine {
-    return new BrowserCdpEngine(contents, this.#cardScrub);
+    return new BrowserCdpEngine(contents, this.#cardScrub, this.#pageRequests);
   }
 
   #namesCardValue(...values: Array<string | undefined>): boolean {
@@ -3162,36 +3215,83 @@ export class BrowserCdpEngine {
   readonly settle = Effect.fn("BrowserCdp.settle")(function* (
     this: BrowserCdpEngine,
     timeoutMs = ACTION_TIMEOUT_MS,
+    since = Date.now(),
   ): Effect.fn.Return<void, BrowserOperationError> {
     const deadline = Date.now() + timeoutMs;
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         while (true) {
           const navigationGeneration = this.#navigationGeneration;
-          if (this.#contents.isLoading()) yield* waitForLoading(this.#contents, Math.max(1, deadline - Date.now()));
+          if (this.#contents.isLoading()) yield* this.#waitForDocumentReady(deadline);
+          const [contexts] = yield* Effect.all(
+            [
+              watchDomAcrossTargets(send, this.#snapshotTargets(), Math.min(deadline - Date.now(), 1_500)),
+              this.#waitForQuietRequests(since, deadline),
+            ],
+            { concurrency: "unbounded" },
+          );
           const quiet = yield* waitForDomQuietAcrossTargets(
             send,
             this.#snapshotTargets(),
             Math.min(deadline - Date.now(), 1_500),
+            {
+              contexts,
+              floorMs: this.#requestQuietFloorMs(since),
+              replaced: () => navigationGeneration !== this.#navigationGeneration || !this.#documentReady(),
+            },
           ).pipe(
             Effect.as(true),
             Effect.catch((failure) =>
               browserSync(() => {
                 const error = failure.cause;
                 if (error instanceof Error && error.message === "DOM did not become quiet.") return true;
-                if (navigationGeneration !== this.#navigationGeneration || this.#contents.isLoading()) return false;
+                if (navigationGeneration !== this.#navigationGeneration || !this.#documentReady()) return false;
                 throw error;
               }),
             ),
           );
           const navigating = yield* browserSync(
-            () => navigationGeneration !== this.#navigationGeneration && this.#contents.isLoading(),
+            () => navigationGeneration !== this.#navigationGeneration && !this.#documentReady(),
           );
           if (Date.now() >= deadline || (quiet && !navigating)) return;
         }
       }),
     );
   });
+
+  #documentReady(): boolean {
+    return this.#readyDocument === this.#documentGeneration || !this.#contents.isLoading();
+  }
+
+  #waitForDocumentReady(deadline: number): Effect.Effect<void, BrowserOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      if (this.#documentReady()) return;
+      const ready = yield* waitForDocumentSignal(this.#contents, Math.max(1, deadline - Date.now()), () =>
+        this.#documentReady(),
+      );
+      if (!ready) yield* waitForLoading(this.#contents, 1);
+    });
+  }
+
+  #waitForQuietRequests(since: number, deadline: number): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const busyUntil = Math.min(deadline, Date.now() + REQUEST_BUSY_MS);
+      while (!this.#requestsQuiet(since, busyUntil)) yield* Effect.sleep(REQUEST_POLL_MS);
+    });
+  }
+
+  #requestQuietFloorMs(since: number): number {
+    if (this.#contents.isDestroyed()) return 0;
+    const { changedAt } = this.#pageRequests.state(this.#contents.id, since);
+    return DOM_QUIET_MS - (Date.now() - changedAt);
+  }
+
+  #requestsQuiet(since: number, busyUntil: number): boolean {
+    const now = Date.now();
+    if (now >= busyUntil || this.#dialog || this.#contents.isDestroyed()) return true;
+    const state = this.#pageRequests.state(this.#contents.id, since);
+    return state.pending === 0 && now - state.changedAt >= REQUEST_QUIET_MS;
+  }
 
   readonly stopLoading = Effect.fn("BrowserCdp.stopLoading")(function* (
     this: BrowserCdpEngine,
@@ -3287,10 +3387,10 @@ export class BrowserCdpEngine {
       return { x: target.x, y: target.y };
     }
     if (target.kind === "ref") {
-      if (!this.#lastSnapshot || target.revision !== this.#lastSnapshot.revision) {
+      if (!this.#inReferenceChain(target.revision)) {
         return yield* browserFailure(new Error("Stale browser reference. Take a fresh snapshot before acting."));
       }
-      const record = this.#targets.get(target.ref);
+      const record = this.#referenceTarget(target.ref);
       const sessionId = record?.targetId ? this.#targetSessions.get(record.targetId)?.sessionId : undefined;
       if (!record || (record.targetId && sessionId === undefined))
         return yield* browserFailure(new Error("Element reference is no longer available. Take a fresh snapshot."));
@@ -4103,85 +4203,157 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
   );
 });
 
-const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTargets")(function* (
+type DomQuietMode = "watch" | "wait" | "fresh";
+
+interface DomWatch {
+  readonly contexts: ReadonlyMap<string | undefined, number>;
+  readonly floorMs: number;
+  readonly replaced: () => boolean;
+}
+
+const DOM_WATCH_KEY = "openbot.domQuietWatch";
+const DOM_WATCH_LIFETIME_MS = 30_000;
+
+function domQuietScript(mode: DomQuietMode, deadlineMs: number, floorMs: number): string {
+  return `(() => {
+  const key = Symbol.for(${JSON.stringify(DOM_WATCH_KEY)});
+  let watch = globalThis[key];
+  if (!watch) {
+    const created = { last: performance.now(), observers: [], roots: new Set(), expiry: undefined };
+    const discover = () => {
+      const pending = [document];
+      let scanned = 0;
+      while (pending.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES}) {
+        const root = pending.shift();
+        if (!root) continue;
+        if (!created.roots.has(root)) {
+          const observer = new MutationObserver(changed);
+          observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+          created.roots.add(root);
+          created.observers.push(observer);
+          created.last = performance.now();
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        let node;
+        while ((node = walker.nextNode()) && scanned < ${MAX_SNAPSHOT_SCANNED_NODES}) {
+          scanned++;
+          if (node.shadowRoot) pending.push(node.shadowRoot);
+          if (node.localName === 'iframe' || node.localName === 'frame') {
+            try { if (node.contentDocument) pending.push(node.contentDocument); } catch {}
+          }
+        }
+      }
+    };
+    const changed = () => {
+      created.last = performance.now();
+      discover();
+    };
+    created.stop = () => {
+      clearTimeout(created.expiry);
+      for (const observer of created.observers) observer.disconnect();
+      if (globalThis[key] === created) delete globalThis[key];
+    };
+    discover();
+    globalThis[key] = created;
+    watch = created;
+  }
+  clearTimeout(watch.expiry);
+  watch.expiry = setTimeout(watch.stop, ${DOM_WATCH_LIFETIME_MS});
+  if (${JSON.stringify(mode)} === 'watch') return true;
+  if (${JSON.stringify(mode)} === 'fresh') watch.last = performance.now();
+  const started = performance.now();
+  return new Promise(resolve => {
+    let quietTimer;
+    let deadlineTimer;
+    const done = value => {
+      clearTimeout(quietTimer);
+      clearTimeout(deadlineTimer);
+      watch.stop();
+      resolve(value);
+    };
+    const check = () => {
+      const now = performance.now();
+      const left = Math.max(${DOM_QUIET_MS} - (now - watch.last), ${floorMs} - (now - started));
+      if (left <= 0) done(true);
+      else quietTimer = setTimeout(check, Math.ceil(left));
+    };
+    deadlineTimer = setTimeout(() => done(false), ${deadlineMs});
+    check();
+  });
+})()`;
+}
+
+const evaluateDomQuiet = (
+  send: SendCommand,
+  sessionId: string | undefined,
+  contextId: number,
+  mode: DomQuietMode,
+  deadlineMs: number,
+  floorMs = 0,
+) =>
+  send(
+    "Runtime.evaluate",
+    {
+      expression: domQuietScript(mode, deadlineMs, Math.max(0, Math.round(floorMs))),
+      contextId,
+      awaitPromise: mode !== "watch",
+      returnByValue: true,
+    },
+    sessionId,
+  );
+
+const watchDomAcrossTargets = Effect.fn("Browser.watchDomAcrossTargets")(function* (
   send: SendCommand,
   captures: SnapshotTarget[],
   timeoutMs: number,
 ) {
-  if (timeoutMs <= 0) return yield* browserFailure(new Error("DOM did not become quiet."));
-  const deadlineMs = Math.max(1, Math.floor(timeoutMs));
-  const results = yield* Effect.all(
+  if (timeoutMs <= 0) return new Map<string | undefined, number>();
+  const started = yield* Effect.all(
     captures.map((capture) =>
       Effect.gen(function* () {
         const contextId = yield* automationContextId(send, capture.sessionId);
-        return yield* send(
-          "Runtime.evaluate",
-          {
-            expression: `new Promise(resolve => {
-      let quietTimer;
-      let deadlineTimer;
-      let completed = false;
-      const observers = [];
-      const observedRoots = new Set();
-      const done = value => {
-        if (completed) return;
-        completed = true;
-        clearTimeout(quietTimer);
-        clearTimeout(deadlineTimer);
-        for (const observer of observers) observer.disconnect();
-        resolve(value);
-      };
-      const changed = () => {
-        discoverRoots();
-        clearTimeout(quietTimer);
-        quietTimer = setTimeout(() => done(true), ${DOM_QUIET_MS});
-      };
-      const discoverRoots = () => {
-        const pending = [document];
-        let discovered = false;
-        let scanned = 0;
-        while (pending.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES}) {
-          const root = pending.shift();
-          if (!root) continue;
-          if (!observedRoots.has(root)) {
-            const observer = new MutationObserver(changed);
-            observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
-            observedRoots.add(root);
-            observers.push(observer);
-            discovered = true;
-          }
-          const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-          let node;
-          while ((node = walker.nextNode()) && scanned < ${MAX_SNAPSHOT_SCANNED_NODES}) {
-            scanned++;
-            if (node.shadowRoot) pending.push(node.shadowRoot);
-            if (node.localName === 'iframe' || node.localName === 'frame') {
-              try { if (node.contentDocument) pending.push(node.contentDocument); } catch {}
-            }
-          }
-        }
-        if (discovered) {
-          clearTimeout(quietTimer);
-          quietTimer = setTimeout(() => done(true), ${DOM_QUIET_MS});
-        }
-      };
-      discoverRoots();
-      deadlineTimer = setTimeout(() => done(false), ${deadlineMs});
-    })`,
-            contextId,
-            awaitPromise: true,
-            returnByValue: true,
-          },
-          capture.sessionId,
-        );
+        yield* evaluateDomQuiet(send, capture.sessionId, contextId, "watch", timeoutMs);
+        const entry: [string | undefined, number] = [capture.sessionId, contextId];
+        return [entry];
       }).pipe(
+        Effect.timeoutOrElse({ duration: Math.floor(timeoutMs), orElse: () => Effect.succeed([]) }),
+        Effect.catch(() => Effect.succeed([])),
+      ),
+    ),
+    { concurrency: "unbounded" },
+  );
+  return new Map(started.flat());
+});
+
+const waitForDomQuietAcrossTargets = Effect.fn("Browser.waitForDomQuietAcrossTargets")(function* (
+  send: SendCommand,
+  captures: SnapshotTarget[],
+  timeoutMs: number,
+  watch?: DomWatch,
+) {
+  if (timeoutMs <= 0) return yield* browserFailure(new Error("DOM did not become quiet."));
+  const deadlineMs = Math.max(1, Math.floor(timeoutMs));
+  const results = yield* Effect.all(
+    captures.map((capture) => {
+      const fresh = Effect.gen(function* () {
+        const contextId = yield* automationContextId(send, capture.sessionId);
+        return yield* evaluateDomQuiet(send, capture.sessionId, contextId, "fresh", deadlineMs);
+      });
+      const watchedContext = watch?.contexts.get(capture.sessionId);
+      const read =
+        watch === undefined || watchedContext === undefined
+          ? fresh
+          : evaluateDomQuiet(send, capture.sessionId, watchedContext, "wait", deadlineMs, watch.floorMs).pipe(
+              Effect.catch((failure) => (watch.replaced() ? Effect.fail(failure) : fresh)),
+            );
+      return read.pipe(
         skipGoneFrame(capture.sessionId, { result: { type: "boolean", value: true } }),
         Effect.timeoutOrElse({
           duration: deadlineMs,
           orElse: () => Effect.succeed({ result: { type: "boolean", value: false } }),
         }),
-      ),
-    ),
+      );
+    }),
     { concurrency: "unbounded" },
   );
   if (results.some((result) => recordValue(result.result)?.value !== true)) {
@@ -4254,6 +4426,33 @@ function documentIdsExpression(documentIds: string[]): string {
     return { ids, complete: wanted.size === 0 || scanned < ${MAX_SNAPSHOT_SCANNED_NODES} };
   })()`;
 }
+const waitForDocumentSignal = Effect.fn("Browser.waitForDocumentSignal")(
+  (contents: WebContents, timeoutMs: number, ready: () => boolean) =>
+    Effect.callback<boolean>((resume) => {
+      let timer: NodeJS.Timeout | undefined;
+      const cleanup = () => {
+        clearTimeout(timer);
+        contents.off("dom-ready", check);
+        contents.off("did-stop-loading", check);
+        contents.off("destroyed", closed);
+      };
+      const finish = (value: boolean) => {
+        cleanup();
+        resume(Effect.succeed(value));
+      };
+      const closed = () => finish(true);
+      const check = () => {
+        if (contents.isDestroyed() || ready()) finish(true);
+      };
+      timer = setTimeout(() => finish(false), timeoutMs);
+      contents.on("dom-ready", check);
+      contents.on("did-stop-loading", check);
+      contents.once("destroyed", closed);
+      check();
+      return Effect.sync(cleanup);
+    }),
+);
+
 const waitForPageSignal = Effect.fn("Browser.waitForPageSignal")((contents: WebContents, timeoutMs: number) =>
   Effect.callback<void>((resume) => {
     let timer: NodeJS.Timeout;
@@ -4272,3 +4471,16 @@ const waitForPageSignal = Effect.fn("Browser.waitForPageSignal")((contents: WebC
     return Effect.sync(cleanup);
   }),
 );
+
+function unchangedSince(
+  record: TargetRecord,
+  previousTargets: ReadonlyMap<string, TargetRecord>,
+  previousRevision: number | undefined,
+  ref: string,
+  revision: number,
+): number {
+  if (previousRevision === undefined) return revision;
+  const previous = previousTargets.get(`${previousRevision}${ref.slice(ref.indexOf(":"))}`);
+  if (!previous || elementBody(previous.element) !== elementBody(record.element)) return revision;
+  return previous.unchangedSince ?? previousRevision;
+}

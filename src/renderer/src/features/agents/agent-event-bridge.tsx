@@ -114,6 +114,7 @@ export function AgentEventBridge() {
     applyUserHiddenAgents,
     ownAgentLevels,
     applyOwnAgentLevels,
+    hostAccountsChanged,
   } = useAgents();
   const { setConversationErrors, setConversationErrorRuns } = useConversationController();
   const { setUiErrors } = useUiErrors();
@@ -215,6 +216,9 @@ export function AgentEventBridge() {
       case "agents-changed":
         applyStoredAgents(event.agents);
         return;
+      case "provider-accounts-changed":
+        hostAccountsChanged(event.parts);
+        return;
       case "sidebar-layout-changed":
         setSidebarLayout(event.layout);
         return;
@@ -288,7 +292,8 @@ export function AgentEventBridge() {
             progress?.turnId === event.turnId &&
             progress.detail === detail &&
             progress.running === (event.running ? true : undefined) &&
-            progress.activity === (event.activity || undefined)
+            progress.activity === (event.activity || undefined) &&
+            sameData(progress.retry, event.retry)
           ) {
             return;
           }
@@ -297,6 +302,7 @@ export function AgentEventBridge() {
             detail,
             ...(event.running ? { running: true } : {}),
             ...(event.activity ? { activity: event.activity } : {}),
+            ...(event.retry ? { retry: event.retry } : {}),
           };
         });
         setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error));
@@ -515,8 +521,9 @@ export function AgentEventBridge() {
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);
+          const retry = event.retry;
           setConversationErrorRuns((current) => {
-            if (run || link || details || notice)
+            if (run || link || details || notice || retry)
               return {
                 ...current,
                 [key]: {
@@ -525,6 +532,7 @@ export function AgentEventBridge() {
                   ...(link ? { link } : {}),
                   ...(details ? { details } : {}),
                   ...(notice ? { notice } : {}),
+                  ...(retry ? { retry: { offer: retry, provider } } : {}),
                 },
               };
             if (!(key in current)) return current;

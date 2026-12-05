@@ -487,7 +487,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Sin respuesta",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sídney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
@@ -1207,12 +1208,19 @@ export const messages = {
   "mobile.server.providers.status.checking": "Comprobando",
   "mobile.server.providers.status.off": "Apagado",
   "mobile.server.providers.addAccountWithCode": "Añadir cuenta con código",
+  "mobile.server.providers.addAccountWithKey": "Añadir cuenta con clave de API",
   "mobile.server.providers.accountSignInWithCode": "Usar código",
   "mobile.server.providers.accountsKeyHint":
     "Cada agente usa una cuenta. Elígela en los ajustes del agente. Una cuenta nueva necesita una clave de API de esa cuenta.",
   "mobile.server.providers.accountChangeKey": "Cambiar clave",
   "mobile.server.providers.accountKeyHint":
     "Pega una clave de API de la cuenta de {provider}. La clave va al servidor. Este teléfono no la guarda.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Pega una clave de API de OpenAI. El servidor la guarda solo para esta cuenta. OpenAI factura cada solicitud a la clave, no a un plan de ChatGPT. Este teléfono no guarda la clave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Pega una clave de API de Anthropic. El servidor la guarda solo para esta cuenta. Anthropic factura cada solicitud a la clave, no a un plan de Claude. Este teléfono no guarda la clave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Pega una clave de API de Gemini. El servidor la guarda solo para esta cuenta. Google factura cada solicitud a la clave, no a un plan de Google AI. Este teléfono no guarda la clave.",
   "mobile.server.providers.accountKeyChecking": "Comprobando la clave…",
   "mobile.server.providers.accountKeyAddFailed": "No se pudo añadir la cuenta. Inténtalo de nuevo.",
   "mobile.server.providers.pool": "Agrupar cuentas",

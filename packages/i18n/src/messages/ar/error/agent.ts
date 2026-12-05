@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "لا يمكن إضافة الوكلاء إلا على الحاسوب الذي يشغّلهم.",
   "error.agent.joinedServerUpdate": "لا يمكن تحديث وكيل على خادم منضم إليه من هنا.",
   "error.agent.searchQueryRequired": "عبارة البحث مطلوبة.",
+  "error.agent.searchTimedOut": "استغرق البحث وقتًا طويلًا. استخدم كلمات أدق وحاول مرة أخرى.",
+  "error.agent.searchBusy": "تعمل عمليات بحث كثيرة الآن. حاول مرة أخرى بعد قليل.",
   "error.agent.messageTooLong": "الرسالة طويلة جدًا.",
   "error.agent.messageOrAttachmentRequired": "رسالة أو مرفق مطلوب.",
   "error.agent.promptAnswersTooLong": "الإجابات على المطالبة طويلة جدًا.",
@@ -222,4 +224,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
+  "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",
+  "error.agent.retryModelUnavailable": "هذا النموذج غير متاح لهذا الوكيل الآن.",
 } as const satisfies PartialTranslation<typeof source>;

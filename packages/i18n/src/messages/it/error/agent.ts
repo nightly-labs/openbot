@@ -38,6 +38,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Gli agenti si possono aggiungere solo sul computer che li esegue.",
   "error.agent.joinedServerUpdate": "Un agente su un server a cui ti sei unito non si può aggiornare da qui.",
   "error.agent.searchQueryRequired": "Serve un testo di ricerca.",
+  "error.agent.searchTimedOut": "La ricerca ha richiesto troppo tempo. Usa parole più precise e riprova.",
+  "error.agent.searchBusy": "Ci sono troppe ricerche in corso. Riprova tra poco.",
   "error.agent.messageTooLong": "Il messaggio è troppo lungo.",
   "error.agent.messageOrAttachmentRequired": "Serve un messaggio o un allegato.",
   "error.agent.promptAnswersTooLong": "Le risposte al prompt sono troppo lunghe.",
@@ -239,4 +241,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "L'acquisizione dello schermo non è riuscita. Riprova.",
   "error.agent.terminalNoAgent": "La cartella di questo agente non è su questo computer.",
   "error.agent.terminalFailed": "Impossibile avviare il terminale.",
+  "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",
+  "error.agent.retryModelUnavailable": "Questo modello ora non è disponibile per questo agente.",
 } as const satisfies PartialTranslation<typeof source>;

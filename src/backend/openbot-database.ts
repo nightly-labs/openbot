@@ -16,6 +16,7 @@ import type {
 import { AgentHistoryQueries, type AgentHistorySelection } from "./database/agent-history-queries";
 import { type AgentModelChange, AgentRoster } from "./database/agent-roster";
 import { AgentUsage } from "./database/agent-usage";
+import type { MessageSearchPlan } from "./database/conversation-message-search";
 import { type ConversationMarkerExclusions, ConversationQueries } from "./database/conversation-queries";
 import { ConversationWriter } from "./database/conversation-writer";
 import { DatabaseCore, type DatabaseCoreOptions, type OrchestrationEventInput } from "./database/database-core";
@@ -237,6 +238,10 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationRevision(agentId, threadId);
   }
 
+  threadMessageChangeSequence(threadId: string): number | null {
+    return this.#conversations.threadMessageChangeSequence(threadId);
+  }
+
   readConversationRuntime(
     agentId: string,
     threadId: string | null,
@@ -310,6 +315,24 @@ export class OpenBotDatabase {
     options: ConversationMarkerExclusions = {},
   ): string | null {
     return this.#conversations.supportedConversationCursor(threadId, throughMessageId, options);
+  }
+
+  prepareMessageSearch(
+    query: string,
+    agentId?: string,
+    cursor?: string,
+    requestedLimit = 100,
+    includeSideThreads = false,
+    excludedAgentIds: ReadonlySet<string> = new Set(),
+  ): MessageSearchPlan | null {
+    return this.#conversations.prepareMessageSearch(
+      query,
+      agentId,
+      cursor,
+      requestedLimit,
+      includeSideThreads,
+      excludedAgentIds,
+    );
   }
 
   searchConversationMessages(
@@ -724,6 +747,10 @@ export class OpenBotDatabase {
 
   backfillMessageSearchBatch(batchSize?: number): number {
     return this.#conversations.backfillMessageSearchBatch(batchSize);
+  }
+
+  isMessageSearchReady(): boolean {
+    return this.#conversations.isMessageSearchReady();
   }
 }
 

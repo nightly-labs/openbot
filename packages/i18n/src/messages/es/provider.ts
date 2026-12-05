@@ -193,6 +193,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Guarda una clave de API de Anthropic en el host. Anthropic factura cada solicitud al crédito de API de la clave, no a tu plan de Claude. Para usarla en un agente, selecciona la cuenta «Clave de API» en el menú de modelos del agente. Si Claude no tiene sesión iniciada, todos los agentes usan la clave.",
   "provider.claudeKey.label": "Clave de API de Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex guarda la clave en este ordenador solo para esta cuenta. OpenAI factura cada solicitud a la clave, no a un plan de ChatGPT. Tus otras cuentas no cambian.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex guarda la clave en el host solo para esta cuenta. OpenAI factura cada solicitud a la clave, no a un plan de ChatGPT. Tus otras cuentas no cambian.",
+  "provider.claudeAccountKey.description":
+    "Claude guarda la clave en este ordenador solo para esta cuenta. Anthropic factura cada solicitud a la clave, no a un plan de Claude. Tus otras cuentas no cambian.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude guarda la clave en el host solo para esta cuenta. Anthropic factura cada solicitud a la clave, no a un plan de Claude. Tus otras cuentas no cambian.",
+  "provider.geminiAccountKey.description":
+    "Gemini guarda la clave en este ordenador solo para esta cuenta. Google factura cada solicitud a la clave, no a un plan de Google AI. Tus otras cuentas no cambian.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini guarda la clave en el host solo para esta cuenta. Google factura cada solicitud a la clave, no a un plan de Google AI. Tus otras cuentas no cambian.",
   "provider.cursorKey.title": "Clave de API de Cursor",
   "provider.cursorKey.description":
     "Cada cuenta de Cursor después de la primera usa una clave de API. Crea una clave en el panel de Cursor, en Integrations, y pégala aquí. La clave se guarda en este equipo.",
@@ -233,8 +245,10 @@ export const messages = {
   "provider.account.add": "Añadir cuenta",
   "provider.account.addLabel": "Añadir otra cuenta de {name}",
   "provider.account.addWithCode": "Añadir cuenta con código",
+  "provider.account.addWithKey": "Añadir cuenta con clave de API",
   "provider.account.count": { one: "{count} cuenta", other: "{count} cuentas" },
   "provider.account.numbered": "Cuenta {number}",
+  "provider.account.apiKeyNumbered": "Clave de API {number}",
   "provider.account.apiKey": "Clave de API",
   "provider.account.listLabel": "Cuentas de {name}",
   "provider.account.usedBy": "Usada por {agents}",

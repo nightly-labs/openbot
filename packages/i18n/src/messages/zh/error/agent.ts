@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "助手只能在运行它们的电脑上添加。",
   "error.agent.joinedServerUpdate": "无法从这里更新已加入服务器上的助手。",
   "error.agent.searchQueryRequired": "需要提供搜索关键词。",
+  "error.agent.searchTimedOut": "搜索用时过长。请使用更具体的词语后重试。",
+  "error.agent.searchBusy": "当前运行的搜索过多。请稍后重试。",
   "error.agent.messageTooLong": "消息过长。",
   "error.agent.messageOrAttachmentRequired": "需要提供消息或附件。",
   "error.agent.promptAnswersTooLong": "提示词回答过长。",
@@ -206,4 +208,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "截屏失败，请重试。",
   "error.agent.terminalNoAgent": "此助手的文件夹不在这台电脑上。",
   "error.agent.terminalFailed": "无法启动终端。",
+  "error.agent.retryUnavailable": "现在无法重试此轮。",
+  "error.agent.retryModelUnavailable": "此代理现在无法使用该模型。",
 } as const satisfies PartialTranslation<typeof source>;

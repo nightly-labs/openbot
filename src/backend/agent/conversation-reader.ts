@@ -4,7 +4,6 @@ import type {
   ConversationFileSearchPage,
   ConversationPageAnchor,
   ConversationReadState,
-  ConversationSearchPage,
 } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import type { AgentStore } from "../agent-store";
@@ -87,24 +86,6 @@ export class ConversationReader {
     });
   }, Effect.uninterruptible);
 
-  search(
-    query: string,
-    agentId?: string,
-    cursor?: string,
-    limit = 100,
-    includeSideThreads = false,
-    excludedAgentIds: ReadonlySet<string> = new Set(),
-  ): ConversationSearchPage {
-    return this.#store.database.searchConversationMessages(
-      query,
-      agentId,
-      cursor,
-      limit,
-      includeSideThreads,
-      excludedAgentIds,
-    );
-  }
-
   searchFiles(
     query: string,
     cursor?: string,
@@ -114,8 +95,17 @@ export class ConversationReader {
     return this.#store.database.searchConversationFiles(query, cursor, limit, excludedAgentIds);
   }
 
-  listReads(memberId: string, options: ConversationMarkerExclusions = {}): Record<string, ConversationReadState> {
-    return this.#reads.listStates(memberId, this.#hooks.listAgents(), options);
+  listReads(
+    memberId: string,
+    options: ConversationMarkerExclusions = {},
+    agentIds?: ReadonlySet<string>,
+  ): Record<string, ConversationReadState> {
+    const agents = this.#hooks.listAgents();
+    return this.#reads.listStates(
+      memberId,
+      agentIds ? agents.filter((agent) => agentIds.has(agent.id)) : agents,
+      options,
+    );
   }
 
   adoptReads(sourceMemberId: string, targetMemberId: string): void {
