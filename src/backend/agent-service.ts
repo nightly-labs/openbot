@@ -675,6 +675,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #images: ImageGenRuntime;
   readonly #threads: ThreadLifecycle;
   readonly #threadsWithoutGitHub = new Map<string, number>();
+  readonly #threadsBeforeMcpSignIn = new Map<string, { mark: number; mcpServerIds: Set<string> }>();
   readonly #codexIdleSessions: CodexIdleSessions;
   readonly #memoryHold: MemoryHold;
   readonly #usageLimits: UsageLimitGate;
@@ -2359,6 +2360,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
       threadMissesGitHub: (threadId) => this.#threadMissesGitHub(threadId),
+      threadMissesMcpSignIn: (threadId, mcpServerId) => this.#threadMissesMcpSignIn(threadId, mcpServerId),
       ...(options.passwordManagerConnected === undefined
         ? {}
         : { passwordManagerConnected: options.passwordManagerConnected }),
@@ -3029,11 +3031,36 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     open?: McpSignInOpener,
     deepLinkRedirectUrl?: string,
   ): Effect.Effect<McpTestResult, AgentLifecycleFailed> {
-    return this.#mcp
-      .signIn(input, open, deepLinkRedirectUrl)
-      .pipe(
-        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause: failure.cause })),
-      );
+    const marks = this.#threads.threadRuntimeMarks();
+    const routed = new Set(this.#mcp.proxiedServerIds(this.#mcp.list()));
+    return this.#mcp.signIn(input, open, deepLinkRedirectUrl).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (result.error === null) this.#recordThreadsBeforeMcpSignIn(marks, routed);
+        }),
+      ),
+      Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause: failure.cause })),
+    );
+  }
+
+  #recordThreadsBeforeMcpSignIn(marks: ReadonlyMap<string, number>, routed: ReadonlySet<string>): void {
+    const signedIn = this.#mcp.proxiedServerIds(this.#mcp.list()).filter((id) => !routed.has(id));
+    if (signedIn.length === 0) return;
+    for (const [threadId, mark] of marks) {
+      if (!this.#threads.threadRuntimeUnchanged(threadId, mark)) continue;
+      const known = this.#threadsBeforeMcpSignIn.get(threadId);
+      const mcpServerIds = known?.mark === mark ? known.mcpServerIds : new Set<string>();
+      for (const id of signedIn) mcpServerIds.add(id);
+      this.#threadsBeforeMcpSignIn.set(threadId, { mark, mcpServerIds });
+    }
+  }
+
+  #threadMissesMcpSignIn(threadId: string, mcpServerId: string): boolean {
+    const known = this.#threadsBeforeMcpSignIn.get(threadId);
+    if (known === undefined) return false;
+    if (this.#threads.threadRuntimeUnchanged(threadId, known.mark)) return known.mcpServerIds.has(mcpServerId);
+    this.#threadsBeforeMcpSignIn.delete(threadId);
+    return false;
   }
 
   cancelMcpSignIn(input: CancelMcpSignInInput): void {
