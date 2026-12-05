@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "b851a2fe48d918d53c0897d13c998297bb370ab480ace1245e94b99f19b50d61",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1159,6 +1159,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7e02f4e6f52dfcc9bcbf5ece9e67bb7330b4e2fef03a9b554907c4cfb322c4e0",
+    },
+    {
+      slug: "plainmail",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "e508023fd0d6429cc6ead50859e8ad70edf5f0b39350d9516cd88c5160143b3d",
     },
     {
       slug: "planetscale",
@@ -8538,6 +8544,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.pipedrive.com",
     privacyPolicyUrl: "https://www.pipedrive.com/en/privacy",
     termsUrl: "https://www.pipedrive.com/en/terms-of-service",
+    skills: [],
+  },
+  plainmail: {
+    slug: "plainmail",
+    name: "Plainmail",
+    tagline: "Email on your own domains, run by your agent",
+    description:
+      "Plainmail gives you real mailboxes on your own domains. Agents add a domain, write its DNS records, create addresses such as hello@ and support@, then read, send and reply to mail. Each user signs in to their own Plainmail account through the browser. Adding and verifying a domain is free; mailboxes need the flat $5/mo plan, for up to 50 domains.",
+    category: "productivity",
+    creatorName: "Plainmail",
+    iconUrl: "https://plainmail.dev/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-setup", text: "Set up hello@ on my domain." },
+      { id: "prompt-summarize", text: "Summarize my unread email in support@." },
+      { id: "prompt-reply", text: "Reply to the latest email from Sam." },
+      { id: "prompt-dns", text: "Check my domain's mail DNS." },
+    ],
+    apps: [
+      {
+        id: "app-plainmail-mcp",
+        name: "Plainmail",
+        description: "Domain, DNS, mailbox, and message tools, over Plainmail's MCP server with browser sign-in.",
+        iconUrl: "https://plainmail.dev/apple-touch-icon.png",
+        server: {
+          name: "plainmail",
+          transport: "http",
+          url: "https://app.plainmail.dev/api/mcp/mcp",
+          auth: [{ id: "plainmail-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://plainmail.dev",
+    privacyPolicyUrl: "https://plainmail.dev/privacy",
+    termsUrl: "https://plainmail.dev/terms",
     skills: [],
   },
   planetscale: {
