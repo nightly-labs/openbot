@@ -2092,15 +2092,28 @@ ready VPS of the plan in the locations of its currency.
 
 The archive has `/home/user` and `/srv/openbot-hosted`: the database, the agents and their files, the
 vault and the other encrypted stores, the sign-ins of the providers, the browser profiles, and the GNOME
-keyring with its password, which hold the key of the encrypted stores. It does not have caches, provider
-runtime downloads, systemd units, Docker, or files outside these folders. The customer user has no
+keyring with its password, which hold the key of the encrypted stores. It also has the files and folders
+of `user` at the top of `/tmp` and `/var/tmp` (not sockets, X, D-Bus, tmux, ssh agent and OpenBot temporary
+files), and the crontab of `user`. Of `~/.cache` it has only the `rclone*` folders: rclone uploads a file
+that it did not send before the move at its next start. It does not have the other caches, provider
+runtime downloads, systemd units, Docker, or other files outside these folders. The customer user has no
 `sudo` on a pool VPS, so it cannot make them. As a safety net, `sync` first runs
 `move-from-boat.sh packages` and counts the Docker containers on the old VPS. When it finds a unit of the
-customer, a folder with files of `user` outside these paths, or a container, or the check does not
-complete, the server stays on the old VPS and `sync` logs a warning to examine it by hand. Then:
+customer, a folder with files of `user` outside these paths, a container, a mount with local data in the
+home (such as a `tmpfs` or a bind mount), or the check does not complete, the server stays on the old VPS
+and `sync` logs a warning to examine it by hand. A FUSE or network mount in the home (rclone, sshfs, NFS,
+SMB) does not stop the move: its data is on another computer. Then:
 
 1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
+   `move-from-boat.sh export` then stops `cron` and `atd`, so that they start no program during the
+   archive, sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
+   30 seconds, kills the programs that still run, and unmounts the FUSE and network mounts in the home and
+   in the `/tmp` entries of `user`. On boat (`/var/lib/ascii-lazy` or `/opt/ascii`) it stops nothing. A
+   mount with local data that the check before the downtime did not see (for an ended plan or a move
+   from boat) is not copied, and the manifest names it (`skipped=`). A FUSE mount without `allow_other` is closed to root, so the archive stopped on it
+   before (2026-12-04, a customer with an rclone mount of a Mac). The export counts the files of the
+   archive in the manifest (`members=`), with the hash of the crontab (`crontab=`).
 2. It uploads the archive as for an ended plan. The archive row has `plan_ended_at = move_started_at`, so
    it is kept for 14 days at most. The restore sets `restored_at`, and the next `sync --apply` deletes it.
 3. It sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`. The open plan makes the
@@ -2143,8 +2156,18 @@ bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.en
 A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
 `bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
 
-When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS, and
-deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
+When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
+its row is `running`, runs `move-from-boat.sh resume` also when OpenBot does not start or the customer
+stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again and
+runs the `@reboot` jobs of the crontab of `user` again when the export stopped its programs. When the
+export or the upload fails, `sync` writes `/var/lib/openbot-move-failed` on the old VPS and posts a
+`⚠️ Move failed` alert. It sets `move_requested_at` back only when the customer had asked for the move
+and that file was not there before, so a requested move gets one more try, with a new downtime, and
+then waits for an operator. With that file, a server with no use does not move: only a new request
+or an operator who removes the file starts a move again. The file goes with the erase of the VPS
+after a move that succeeds. Each start of OpenBot by `sync` also runs `resume`, so a server whose
+ended-plan archive did not complete, or that was renewed after it, gets `cron`, `atd` and its
+`@reboot` jobs back. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 
@@ -2158,6 +2181,23 @@ moves, for a schedule of one to two minutes. Where that schedule runs is not dec
 The Worker sends `movingTo` (the plan) in the server list and in the status while `move_started_at` is
 set and the server does not run. `hostedStartStep` gives `move_save` before the archive and `move_copy`
 during the restore. A client from before this change shows "Starting" and "Restoring data".
+
+After the restore, `move-from-boat.sh start` starts OpenBot, then starts each `@reboot` job of the crontab
+of `user` as a transient systemd service (`KillMode=process`, so the programs that the job starts stay
+when the job ends), because the restore is the first boot of the server on the new VPS. It writes
+`/var/lib/openbot-move-report`: the files in the manifest and the files that the import extracted, the
+restored and listed `/tmp` entries, the crontab hash before and after, and the started and failed
+`@reboot` jobs. When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
+report on the new VPS and post a `✅ Move checked` or a `⚠️ Move check` alert with what differs. They
+delete the archive only when nothing differs; else it stays until 14 days after the move, and `sync`
+deletes it then. They rename the report to `/var/lib/openbot-move-report.checked`, so the alert comes
+one time. A new VPS with no report (scripts from before this change) gets a `⚠️ Move check` too. `sync`
+does not delete the archive of a move before this check. A move report needs the scripts of this change
+on the new VPS: run `prepare` on the ready machines first. An `@reboot` line with `%` runs as written:
+the restore does not change `%` to a new line as cron does.
+
+`moves --server=<server ID>` moves one server only, for example when the operator moves the server of
+one customer by hand.
 
 `bun run test:hosted-pool-restore` checks the status of each step, the restore on a VPS of the new plan,
 and the end of the move.
@@ -2178,6 +2218,15 @@ Worker, with Stripe test mode. Run each phase with `.env.dev` and the Cloudflare
 5. `pool-move-e2e.ts verify --to=<VPS02> --address=<IPv4>` checks the steps in the server list, the
    restore, the marker, the sign-ins, the stores, and the decrypt with the moved keyring.
 6. `pool-move-e2e.ts cleanup` cancels the subscription and deletes the server.
+
+`start` also makes the state of a customer with programs of their own (`pool-move-user-state.sh`): it
+downloads rclone into `~/.local/bin`, mounts a folder with `rclone mount` from an `@reboot` job, starts a
+program that writes a line when it gets SIGTERM, and writes a file and a folder in `/tmp`, a file in
+`~/.cache/rclone-e2e` and one in another cache. It also mounts a `tmpfs` in the home for a moment and
+checks that `move-from-boat.sh packages` names it. `verify` checks that the `@reboot` job ran once on the
+new VPS and mounted the folder again, that the program got SIGTERM before the archive and runs again,
+that `/tmp` and the rclone cache moved and the other cache did not, and that the move report has the
+same file counts and crontab.
 
 The report is `.openbot-build/pool-move-e2e/report.json`. In test mode, `leaseweb-pool.ts` does not change
 the reference of a `pool-test-<NN>` machine and sends no alert. The first run passed on 2026-12-02: the
