@@ -3501,14 +3501,16 @@ export class OpenBotToolRouter {
       : [];
   }
 
-  #turnRequestContext(agentId: string, turnId: string) {
+  #turnRequestContext(agentId: string, turnId: string, threadId: string) {
     const turnDeliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     const messagingReturn = turnDeliveries
       .map(({ delivery }) => this.#mailbox.messagingOrigin(delivery.id))
       .find((origin) => origin !== null);
-    const senderTaskId = turnDeliveries
-      .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
-      .find((taskId) => taskId !== null);
+    const senderTaskId =
+      turnDeliveries
+        .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
+        .find((taskId) => taskId !== null) ??
+      this.#tasks.taskForThread(this.#conversation.publicThreadId(agentId, threadId));
     return { turnDeliveries, messagingReturn, senderTaskId };
   }
 
@@ -3716,7 +3718,7 @@ export class OpenBotToolRouter {
         ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
         ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
       };
-      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
+      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
       const request: TeammateRequestSender = {
         agentId: senderAgentId,
         requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
@@ -4087,7 +4089,11 @@ export class OpenBotToolRouter {
         throw new Error("expectsReply must be a boolean.");
       }
 
-      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
+      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(
+        senderAgentId,
+        params.turnId,
+        params.threadId,
+      );
       const replyReference =
         replyToMessageId
           ?.trim()
