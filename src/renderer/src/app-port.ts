@@ -13,6 +13,8 @@ export interface AppPort {
   onAppLanguagePreference: OpenBotDesktopApi["onAppLanguagePreference"];
   onAppLogoColorPreference: OpenBotDesktopApi["onAppLogoColorPreference"];
   openExternal: OpenBotDesktopApi["openExternal"];
+  getChromeExtensionSeen: OpenBotDesktopApi["getChromeExtensionSeen"];
+  onChromeExtensionSeen: OpenBotDesktopApi["onChromeExtensionSeen"];
   getSentMessageStats: OpenBotDesktopApi["getSentMessageStats"];
   reportRendererTiming: OpenBotDesktopApi["reportRendererTiming"];
   openUrl: OpenBotDesktopApi["openUrl"];

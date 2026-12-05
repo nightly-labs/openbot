@@ -156,6 +156,15 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const [chromeExtensionDismissed, setChromeExtensionDismissed] = createSignal(
     window.localStorage.getItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY) === "true",
   );
+  const [chromeExtensionSeen, setChromeExtensionSeen] = createSignal<boolean>();
+  onSettled(() => {
+    const unsubscribe = appPort().onChromeExtensionSeen(setChromeExtensionSeen);
+    void appPort()
+      .getChromeExtensionSeen()
+      .catch(() => false)
+      .then((seen) => setChromeExtensionSeen((current) => current || seen));
+    return unsubscribe;
+  });
   const { centralAuth } = useAuth();
   const chromeExtensionCard: SidebarPromoCard = {
     id: "chrome-extension",
@@ -190,7 +199,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     ),
   };
   const chromeExtensionCardShown = createMemo(
-    () => centralAuth().status === "signed_in" && !chromeExtensionDismissed(),
+    () => centralAuth().status === "signed_in" && !chromeExtensionDismissed() && chromeExtensionSeen() === false,
   );
   const promoCards = createMemo(() => [
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),

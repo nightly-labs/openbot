@@ -816,6 +816,7 @@ function registerIpcHandlers({
   remoteSessionReuse,
   externalLinkPreference,
   externalLinks,
+  chromeExtensionSeen,
   openLink,
   remoteNetworkRoute,
   remoteSessionCache,
@@ -898,6 +899,7 @@ function registerIpcHandlers({
       remoteSessionReuse,
       externalLinkPreference,
       externalLinks,
+      chromeExtensionSeen,
       openLink,
       remoteNetworkRoute,
       applyRemoteNetworkRoute: () => runCauseEffect(host.applyNetworkRoute()),
@@ -1774,6 +1776,11 @@ if (!hasSingleInstanceLock) {
       built.agentMemoryLimit.subscribe((preference) => {
         for (const window of BrowserWindow.getAllWindows()) {
           sendToRenderer(window, IPC_ENDPOINTS.app.agentMemoryLimitPreference, preference);
+        }
+      });
+      built.chromeExtensionSeen.subscribe((seen) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          sendToRenderer(window, IPC_ENDPOINTS.app.chromeExtensionSeen, seen);
         }
       });
       const forwardRemoteChatContent = (serverId: string, enabled: boolean) => {
