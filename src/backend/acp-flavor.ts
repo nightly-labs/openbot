@@ -18,10 +18,14 @@ import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
-interface AcpRetryNotice {
-  readonly sessionId: string;
+interface AcpRetryAttempts {
   readonly attempt: number;
   readonly maxAttempts: number;
+}
+
+export interface AcpRetryNotice {
+  readonly sessionId: string;
+  readonly attempts: AcpRetryAttempts | null;
   readonly unreachable: boolean;
 }
 
@@ -359,7 +363,7 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   const { attempt, max_retries: maxAttempts } = update;
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempt, maxAttempts, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
 }
 
 const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
@@ -606,8 +610,17 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   effortCategories: ["thought_level", "thinking"],
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
+  retryNotice: vibeRetryNotice,
+  turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
 };
+
+function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
+  if (method.replace(/^_/u, "") !== "session/retrying") return null;
+  const { sessionId, category } = params;
+  if (typeof sessionId !== "string") return null;
+  return { sessionId, attempts: null, unreachable: category === "connection" };
+}
 
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
   return error.code === -32603

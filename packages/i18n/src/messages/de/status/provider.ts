@@ -11,6 +11,10 @@ export const messages = {
     "{provider} kann keine Verbindung zu seinem Server herstellen. Versuch {attempt} von {maxAttempts}.",
   "status.provider.retryServerError":
     "Der {provider}-Server ist ausgelastet oder hat einen Fehler. Versuch {attempt} von {maxAttempts}.",
+  "status.provider.retryUnreachableAgain":
+    "{provider} kann keine Verbindung zu seinem Server herstellen und versucht es erneut.",
+  "status.provider.retryServerErrorAgain":
+    "Der {provider}-Server ist ausgelastet oder hat einen Fehler. {provider} versucht es erneut.",
   "status.provider.modelRetryUnreachable":
     "{provider} kann keine Verbindung zum Modellanbieter herstellen. Neuer Versuch: {attempt}.",
   "status.provider.modelRetryServerError":

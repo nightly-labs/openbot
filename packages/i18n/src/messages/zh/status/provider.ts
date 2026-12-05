@@ -9,6 +9,8 @@ export const messages = {
   "status.provider.confirmCancel": "取消",
   "status.provider.retryUnreachable": "{provider} 无法连接到其服务器。第 {attempt}/{maxAttempts} 次重试。",
   "status.provider.retryServerError": "{provider} 服务器繁忙或出错。第 {attempt}/{maxAttempts} 次重试。",
+  "status.provider.retryUnreachableAgain": "{provider} 无法连接到其服务器，正在重试。",
+  "status.provider.retryServerErrorAgain": "{provider} 服务器繁忙或出错。{provider} 正在重试。",
   "status.provider.modelRetryUnreachable": "{provider} 无法连接到模型提供商。正在重试：第 {attempt} 次。",
   "status.provider.modelRetryServerError": "模型提供商繁忙或出错。{provider} 正在重试：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":

@@ -9,6 +9,8 @@ export const messages = {
   "status.provider.confirmCancel": "إلغاء",
   "status.provider.retryUnreachable": "لا يستطيع {provider} الاتصال بخادمه. المحاولة {attempt} من {maxAttempts}.",
   "status.provider.retryServerError": "خادم {provider} مشغول أو به خطأ. المحاولة {attempt} من {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "لا يستطيع {provider} الاتصال بخادمه ويحاول مرة أخرى.",
+  "status.provider.retryServerErrorAgain": "خادم {provider} مشغول أو به خطأ. يحاول {provider} مرة أخرى.",
   "status.provider.modelRetryUnreachable":
     "لا يستطيع {provider} الاتصال بمزود النموذج. يحاول مرة أخرى: المحاولة {attempt}.",
   "status.provider.modelRetryServerError":

@@ -11,6 +11,9 @@ export const messages = {
     "{provider} não consegue se conectar ao servidor. Nova tentativa {attempt} de {maxAttempts}.",
   "status.provider.retryServerError":
     "O servidor do {provider} está ocupado ou com erro. Nova tentativa {attempt} de {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} não consegue se conectar ao servidor e está tentando de novo.",
+  "status.provider.retryServerErrorAgain":
+    "O servidor do {provider} está ocupado ou com erro. {provider} está tentando de novo.",
   "status.provider.modelRetryUnreachable":
     "{provider} não consegue se conectar ao provedor do modelo. Tentando de novo: tentativa {attempt}.",
   "status.provider.modelRetryServerError":
