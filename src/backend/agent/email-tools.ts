@@ -147,6 +147,11 @@ function emailFailure(error: EmailErrorCode): OpenBotToolResponse {
 
 const UNTRUSTED_OPEN = "<untrusted_email_content>";
 const UNTRUSTED_CLOSE = "</untrusted_email_content>";
+const UNTRUSTED_CLOSE_TAG = /<\/untrusted_email_content\b/giu;
+
+function untrustedBody(text: string): string {
+  return text.replace(UNTRUSTED_CLOSE_TAG, (tag) => `&lt;${tag.slice(1)}`);
+}
 
 export interface EmailToolContext {
   agentId: string;
@@ -205,7 +210,7 @@ function messageText(message: EmailThread["messages"][number]): string {
       : []),
     "",
     UNTRUSTED_OPEN,
-    message.text,
+    untrustedBody(message.text),
     UNTRUSTED_CLOSE,
   ].join("\n");
 }
