@@ -42,17 +42,17 @@ export const messages = defineMessages("status.messaging", {
   "status.messaging.telegramLinked":
     "OpenBot is connected to this chat. Mention {bot} or reply to a message of OpenBot to ask the agents.",
   "status.messaging.telegramNotLinked":
-    "OpenBot is not connected to this chat. To connect it, open the OpenBot app, go to Marketplace → Apps → Telegram, and select Add to a group or Open a direct chat.",
+    "OpenBot is not connected to this chat. To connect it, open the OpenBot app and go to Marketplace → Apps → Telegram. On a computer, first select Connect Telegram, or Link a chat when you already have linked chats. Then select Add to a group or Open a direct chat.",
   "status.messaging.telegramLinkTaken":
     "Another OpenBot account is connected to this chat. To connect it to your OpenBot, first disconnect it in the other account: Marketplace → Apps → Telegram → Disconnect.",
   "status.messaging.telegramLinkLimit":
     "This OpenBot server has the maximum number of Telegram chats. To connect this chat, disconnect a different chat in OpenBot: Marketplace → Apps → Telegram.",
   "status.messaging.telegramLinkExpired":
-    "This link expired or was already used. In OpenBot, go to Marketplace → Apps → Telegram and select Open a direct chat or Add to a group again.",
+    "This link expired or was already used. In OpenBot, go to Marketplace → Apps → Telegram. On a computer, first select Connect Telegram, or Link a chat when you already have linked chats. Then select Open a direct chat or Add to a group again.",
   "status.messaging.telegramLinkFailed":
-    "OpenBot could not connect this chat. Wait a few minutes. Then, in OpenBot, go to Marketplace → Apps → Telegram and select Add to a group or Open a direct chat again.",
+    "OpenBot could not connect this chat. Wait a few minutes. Then, in OpenBot, go to Marketplace → Apps → Telegram. On a computer, first select Connect Telegram, or Link a chat when you already have linked chats. Next, select Add to a group or Open a direct chat again.",
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot could not connect this group. Possible causes: the link expired, the OpenBot server has the maximum number of chats, or a different OpenBot account is connected to this group. In OpenBot, go to Marketplace → Apps → Telegram and select Add to a group again.",
+    "OpenBot could not connect this group. Possible causes: the link expired, the OpenBot server has the maximum number of chats, or a different OpenBot account is connected to this group. In OpenBot, go to Marketplace → Apps → Telegram. On a computer, first select Connect Telegram, or Link a chat when you already have linked chats. Then select Add to a group again.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Answers in Telegram and asks the team",
   "status.messaging.whatsappNoAgent": "No agent can answer here yet. Add the WhatsApp Orchestrator in OpenBot.",

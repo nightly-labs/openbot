@@ -44,17 +44,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot jest połączony z tym czatem. Oznacz {bot} lub odpowiedz na wiadomość OpenBot, aby zapytać agentów.",
   "status.messaging.telegramNotLinked":
-    "OpenBot nie jest połączony z tym czatem. Aby go połączyć, otwórz aplikację OpenBot, przejdź do Marketplace → Aplikacje → Telegram i wybierz „Dodaj do grupy” lub „Otwórz czat prywatny”.",
+    "OpenBot nie jest połączony z tym czatem. Aby go połączyć, otwórz aplikację OpenBot, przejdź do Marketplace → Aplikacje → Telegram. Na komputerze najpierw wybierz „Połącz Telegram” albo „Połącz czat”, jeśli masz już połączone czaty. Następnie wybierz „Dodaj do grupy” lub „Otwórz czat prywatny”.",
   "status.messaging.telegramLinkTaken":
     "Inne konto OpenBot jest połączone z tym czatem. Aby połączyć go z Twoim OpenBot, najpierw odłącz go na tamtym koncie: Marketplace → Aplikacje → Telegram → „Odłącz”.",
   "status.messaging.telegramLinkLimit":
     "Ten serwer OpenBot ma maksymalną liczbę czatów Telegram. Aby połączyć ten czat, odłącz inny czat w OpenBot: Marketplace → Aplikacje → Telegram.",
   "status.messaging.telegramLinkExpired":
-    "Ten link wygasł lub został już użyty. W OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Otwórz czat prywatny” lub „Dodaj do grupy”.",
+    "Ten link wygasł lub został już użyty. W OpenBot przejdź do Marketplace → Aplikacje → Telegram. Na komputerze najpierw wybierz „Połącz Telegram” albo „Połącz czat”, jeśli masz już połączone czaty. Następnie ponownie wybierz „Otwórz czat prywatny” lub „Dodaj do grupy”.",
   "status.messaging.telegramLinkFailed":
-    "OpenBot nie mógł połączyć tego czatu. Poczekaj kilka minut. Następnie w OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Dodaj do grupy” lub „Otwórz czat prywatny”.",
+    "OpenBot nie mógł połączyć tego czatu. Poczekaj kilka minut. Następnie w OpenBot przejdź do Marketplace → Aplikacje → Telegram. Na komputerze najpierw wybierz „Połącz Telegram” albo „Połącz czat”, jeśli masz już połączone czaty. Potem ponownie wybierz „Dodaj do grupy” lub „Otwórz czat prywatny”.",
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot nie mógł połączyć tej grupy. Możliwe przyczyny: link wygasł, serwer OpenBot ma maksymalną liczbę czatów albo inne konto OpenBot jest połączone z tą grupą. W OpenBot przejdź do Marketplace → Aplikacje → Telegram i ponownie wybierz „Dodaj do grupy”.",
+    "OpenBot nie mógł połączyć tej grupy. Możliwe przyczyny: link wygasł, serwer OpenBot ma maksymalną liczbę czatów albo inne konto OpenBot jest połączone z tą grupą. W OpenBot przejdź do Marketplace → Aplikacje → Telegram. Na komputerze najpierw wybierz „Połącz Telegram” albo „Połącz czat”, jeśli masz już połączone czaty. Następnie ponownie wybierz „Dodaj do grupy”.",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Odpowiada w Telegramie i pyta zespół",
   "status.messaging.whatsappNoAgent":
