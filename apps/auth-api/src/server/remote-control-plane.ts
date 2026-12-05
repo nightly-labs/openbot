@@ -74,7 +74,7 @@ import {
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { sourceText } from "@openbot/i18n/source-english";
-import { Context, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
+import { Context, Deferred, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
 import { billingD1 } from "./billing-d1";
@@ -5227,16 +5227,28 @@ export class RemoteControlPlane {
     sessionId: string,
     now: number,
   ): Effect.fn.Return<ObjectSessionRow | null, RemoteFailure> {
-    const answers = yield* Effect.forEach(
+    const firstValid = yield* Deferred.make<ObjectSessionRow>();
+    const everyAnswer = Effect.forEach(
       hostIds,
-      (hostId) => source.session(hostId, sessionId, now).pipe(Effect.map((answer) => ({ hostId, answer }))),
+      (hostId) =>
+        source.session(hostId, sessionId, now).pipe(
+          Effect.tap((answer) =>
+            answer.state === "valid" ? Deferred.succeed(firstValid, objectSessionRow(hostId, answer)) : Effect.void,
+          ),
+          Effect.map((answer) => ({ hostId, answer })),
+        ),
       { concurrency: HOST_TRUTH_READ_CONCURRENCY },
+    ).pipe(
+      Effect.flatMap((answers) => {
+        for (const { hostId, answer } of answers) {
+          if (answer.state === "valid")
+            return Effect.succeed<ObjectSessionRow | null>(objectSessionRow(hostId, answer));
+        }
+        if (answers.some(({ answer }) => answer.state === "unavailable")) return Effect.fail(hostTruthUnavailable());
+        return Effect.succeed(null);
+      }),
     );
-    for (const { hostId, answer } of answers) {
-      if (answer.state === "valid") return objectSessionRow(hostId, answer);
-    }
-    if (answers.some(({ answer }) => answer.state === "unavailable")) return yield* hostTruthUnavailable();
-    return null;
+    return yield* Effect.raceFirst(Deferred.await(firstValid), everyAnswer);
   });
 
   readonly #objectSession = Effect.fn("RemoteControlPlane.objectSession")(function* (
