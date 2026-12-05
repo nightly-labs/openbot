@@ -146,11 +146,11 @@ the issue route, the session ticket and the other session reads stay on D1.
 - The test D1 is small. Production D1 has more rows and slower queries.
 - `HOST_STATE_MODE` and `HOST_TRUTH_MODE` are `off` on the test Worker, so the host routes read D1
   only.
-- The test crons are `* * * * *`, but `worker-handler.ts` runs the session truth change follow, the
-  outbox and the sweep only for `*/1 * * * *` (`SIGNAL_ENTRY_CRON`). On the test Worker these jobs
-  never run, and `session_truth_progress` stays empty. The script cannot use the change follow to
-  delete the object copies of deleted users. In a read-mode run it reads each deleted session one
-  time, so that the repair sync deletes the copy.
+- The test crons are the same as in production: `*/5 * * * *` and `*/1 * * * *`. Before
+  2026-12-05 the test cron was `* * * * *`, and `worker-handler.ts` runs the session truth change
+  follow, the outbox and the sweep only for `*/1 * * * *` (`SIGNAL_ENTRY_CRON`). So runs before
+  that date had an empty `session_truth_progress`, and in a read-mode run the script read each
+  deleted session one time, so that the repair sync deleted the copy.
 - The object copies of up to 300 synthetic users of the first warm run stay in the test objects
   Worker. In `6ec37da4`, 20 of the deleted-session reads got HTTP 500, and 533 users had no access
   token, so their copies can also stay. They hold no real user data.
