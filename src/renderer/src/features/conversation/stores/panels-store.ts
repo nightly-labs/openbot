@@ -1037,6 +1037,8 @@ const MISSING_PATH_KEYS = new Set([
 
 const MISSING_LINK_TARGET_KEYS = new Set([...MISSING_PATH_KEYS, "error.backend.workspaceFileOutside"]);
 
+const MISSING_FILE_KEYS = new Set([...MISSING_PATH_KEYS, "error.attachment.unavailable"]);
+
 function targetMissing(error: unknown, keys: ReadonlySet<string>): boolean {
   if (error instanceof Error && /\bENOENT\b/u.test(error.message)) return true;
   return matchingSourceKeys(normalizeMessage(error)).some((key) => keys.has(key));
@@ -1047,7 +1049,7 @@ function linkTargetMissing(error: unknown): boolean {
 }
 
 function fileMissing(error: unknown): boolean {
-  return targetMissing(error, MISSING_PATH_KEYS);
+  return targetMissing(error, MISSING_FILE_KEYS);
 }
 
 interface WorkspaceLinkLookup {

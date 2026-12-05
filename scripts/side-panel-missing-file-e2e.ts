@@ -97,7 +97,7 @@ try {
   const tab = page.locator(FILE_TAB).filter({ hasText: FILE });
   await tab.waitFor({ timeout: WAIT_MS });
   await page.locator(`${FILE_TAB}[data-selected="true"]`).filter({ hasText: FILE }).waitFor({ timeout: WAIT_MS });
-  check("setup: the workspace file opens in a side panel tab", true);
+  check("setup: the workspace file opens in a side panel tab", (await tab.count()) === 1);
 
   await removeFile(page);
   await selectAgent(page, OTHER);
