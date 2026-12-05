@@ -390,6 +390,7 @@ async function main() {
     return { token, tokensKept: true, needsSignIn: true, recoveredAfterRenewal: true };
   });
 
+  auth.setTokenMode("rotate");
   const lateRenewal = await withOAuth(
     expiredRecord(auth.base),
     async (oauth, records, written) => {
@@ -408,6 +409,34 @@ async function main() {
     200,
   );
 
+  auth.setTokenMode("rotate");
+  const signInDuringSlowRenewal = await withOAuth(
+    expiredRecord(auth.base),
+    async (oauth, records, written) => {
+      const release = auth.holdToken();
+      const tokenHits = () => auth.hits.filter((hit) => hit.path === "/token");
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-on-file")), null);
+      records.set(mcpUrl, signedInAgain(auth.base));
+      assert.equal(await runCauseEffect(oauth.refreshAccessToken(mcpUrl, "access-new")), null);
+      await auth.waitFor(() => tokenHits().length === 2);
+      assert.deepEqual(
+        tokenHits().map((hit) => hit.body.refresh_token),
+        ["refresh-on-file", "refresh-new"],
+      );
+      const saved = written(
+        () =>
+          records.get(mcpUrl)?.tokens?.access_token === "access-rotated" &&
+          records.get(mcpUrl)?.renewalFailedAt === undefined,
+      );
+      release();
+      await saved;
+      assert.equal(oauth.needsSignIn(mcpUrl), false);
+      return { newRenewalStarted: true, needsSignIn: false };
+    },
+    200,
+  );
+
+  auth.setTokenMode("rotate");
   const signInDuringRenewal = await withOAuth(expiredRecord(auth.base), async (oauth, records) => {
     auth.setBeforeToken(() => records.set(mcpUrl, signedInAgain(auth.base)));
     assert.equal(await runCauseEffect(oauth.accessToken(mcpUrl)), "access-new");
@@ -460,6 +489,7 @@ async function main() {
     refusedForGood,
     unavailable,
     lateRenewal,
+    signInDuringSlowRenewal,
     signInDuringRenewal,
     signOut,
     revokeRefused,

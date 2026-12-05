@@ -147,7 +147,6 @@ export interface McpOAuthOptions {
   deepLinkRedirectUrl?: () => string | undefined;
   signInTimeoutMs?: number;
   refreshTimeoutMs?: number;
-  renewalTimeoutMs?: number;
   revocationTimeoutMs?: number;
   logger?: Pick<Logger, "warn">;
   lookup?: AddressLookup;
@@ -217,7 +216,10 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly #attempts = new Map<string, Set<SignInAttempt>>();
   readonly #unanswered = new Map<string, { url: string; openedElsewhere: boolean }>();
   readonly #scope = Scope.makeUnsafe();
-  readonly #refreshing = new Map<string, Fiber.Fiber<McpRefreshOutcome>>();
+  readonly #refreshing = new Map<
+    string,
+    { exchange: Fiber.Fiber<McpRefreshOutcome>; refreshToken: string | undefined }
+  >();
   readonly #generations = new Map<string, number>();
 
   constructor(options: McpOAuthOptions) {
@@ -306,21 +308,21 @@ export class McpOAuth implements McpOAuthAuthority {
   });
 
   readonly #refresh = Effect.fn("McpOAuth.refresh")(function* (this: McpOAuth, key: string) {
+    const refreshToken = yield* mcpSync(() => this.#options.storage.read(key)?.tokens?.refresh_token);
     const running = this.#refreshing.get(key);
-    if (running) return yield* this.#awaitRefresh(running);
+    if (running && running.refreshToken === refreshToken) return yield* this.#awaitRefresh(running.exchange);
     const controller = new AbortController();
-    const renewalTimeoutMs = this.#options.renewalTimeoutMs ?? MCP_TOKEN_RENEWAL_TIMEOUT_MS;
     const operation = this.#provider(key, null)
       .refresh(this.#fetch(key, controller.signal))
       .pipe(
-        Effect.timeoutOrElse({ duration: renewalTimeoutMs, orElse: () => Effect.succeed(KEPT) }),
+        Effect.timeoutOrElse({ duration: MCP_TOKEN_RENEWAL_TIMEOUT_MS, orElse: () => Effect.succeed(KEPT) }),
         Effect.catch(() => Effect.succeed(KEPT)),
         Effect.ensuring(Effect.sync(() => controller.abort())),
       );
     const exchange = yield* Effect.forkIn(operation, this.#scope, { startImmediately: true });
-    this.#refreshing.set(key, exchange);
+    this.#refreshing.set(key, { exchange, refreshToken });
     exchange.addObserver(() => {
-      if (this.#refreshing.get(key) === exchange) this.#refreshing.delete(key);
+      if (this.#refreshing.get(key)?.exchange === exchange) this.#refreshing.delete(key);
     });
     return yield* this.#awaitRefresh(exchange);
   });
@@ -1225,9 +1227,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       ),
     );
     if (Result.isSuccess(result)) {
-      if (this.#record().tokens?.refresh_token !== refreshToken) return "kept";
+      const replaced = () => this.#record().tokens?.refresh_token !== refreshToken;
+      if (replaced()) return "kept";
       if (typeof client.issuer !== "string")
         yield* mcpCall(() => this.saveClientInformation({ ...client, issuer })).pipe(Effect.catch(() => Effect.void));
+      if (replaced()) return "kept";
       yield* mcpCall(() => this.saveTokens({ ...result.success, issuer }));
       return "refreshed";
     }
