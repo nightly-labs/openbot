@@ -19,6 +19,7 @@ const OUT = join(ROOT, ".openbot-build", "account-access-token");
 const SERVER = join(ROOT, "apps", "auth-api", "scripts", "account-access-token-server.ts");
 const MOBILE_ACCOUNT_FETCH = join(ROOT, "apps", "mobile", "src", "features", "auth", "api", "account-fetch.ts");
 const ACCESS_LIFETIME_MS = 10 * 60_000;
+const LONG_ACCESS_LIFETIME_MS = 30 * 60_000;
 const START_LIMIT_MS = 30_000;
 const USER = { id: "user-1", email: "user@example.test", name: "User", avatarUrl: null };
 
@@ -43,6 +44,7 @@ interface ServiceControl {
   expireNextAccess?: boolean;
   refuseNextAccess?: boolean;
   clock?: number | null;
+  lifetimeMs?: number;
   addSessions?: string[];
 }
 
@@ -195,6 +197,11 @@ const d1: {
     sessionLookupsBefore: number;
     sessionLookupsAfter: number;
     d1QueriesOfIssueCalls: number;
+  };
+  oneHourAtOneRequestPer30sWith30MinTokens?: {
+    requests: number;
+    accessTokenRequests10Min: number;
+    accessTokenRequests30Min: number;
   };
 } = {};
 let passed = false;
@@ -426,7 +433,13 @@ try {
   const timedService = await startService({ addSessions: [timedToken], clock });
   const hourService = await startService({ addSessions: [timedToken], clock });
   const missingService = await startService({ addSessions: [timedToken], clock, mode: "missing" });
-  const clockServices = [timedService, hourService, missingService];
+  const longService = await startService({ addSessions: [timedToken], clock, lifetimeMs: LONG_ACCESS_LIFETIME_MS });
+  const longHourService = await startService({
+    addSessions: [timedToken],
+    clock,
+    lifetimeMs: LONG_ACCESS_LIFETIME_MS,
+  });
+  const clockServices = [timedService, hourService, missingService, longService, longHourService];
   const advance = async (milliseconds: number) => {
     clock += milliseconds;
     await Promise.all(clockServices.map((service) => service.control({ clock })));
@@ -474,6 +487,41 @@ try {
     "one hour at one request each 30 s needs 8 access tokens",
     hourLog.issued.length === 8,
     d1.oneHourAtOneRequestPer30s,
+  );
+
+  const longTokens = new AccountAccessTokens({ now: () => clock });
+  const longBearer = () => Effect.runPromise(longTokens.bearer(request(longService)));
+  const longFirst = await longBearer();
+  await advance(Math.floor(LONG_ACCESS_LIFETIME_MS * 0.8) - 2_000);
+  const longBeforeRefresh = await longBearer();
+  await advance(3_000);
+  const longAfterRefresh = await longBearer();
+  const longIssued = (await longService.log()).issued;
+  check(
+    "a 30 min access token stays in use until 24 min, then the client gets a new one",
+    longFirst.startsWith("oba1.") &&
+      longBeforeRefresh === longFirst &&
+      longAfterRefresh !== longFirst &&
+      longAfterRefresh.startsWith("oba1.") &&
+      longIssued.length === 2,
+    { issued: longIssued.length },
+  );
+
+  const longHourTokens = new AccountAccessTokens({ now: () => clock });
+  for (let second = 0; second < 3_600; second += 30) {
+    await Effect.runPromise(longHourTokens.bearer(request(longHourService)));
+    await advance(30_000);
+  }
+  const longHourLog = await longHourService.log();
+  d1.oneHourAtOneRequestPer30sWith30MinTokens = {
+    requests: 120,
+    accessTokenRequests10Min: hourLog.issued.length,
+    accessTokenRequests30Min: longHourLog.issued.length,
+  };
+  check(
+    "one hour at one request each 30 s needs 3 access tokens with a 30 min lifetime",
+    longHourLog.issued.length === 3,
+    d1.oneHourAtOneRequestPer30sWith30MinTokens,
   );
 
   const missingTokens = new AccountAccessTokens({ now: () => clock });

@@ -44,9 +44,29 @@ they do. This skill adds the rules for an agent.
      SSH connection before the greeting.
 
    Stop and tell the developer when the command says that another account is signed in.
+
+   Two resume traps:
+   - The bootstrap check stops `openbot.service` on purpose. When a run stops there, the next run
+     reads no account (it reads the account only while the service runs), installs again, and the
+     install refuses: "This server is signed in to an account". First run
+     `runuser -u <service user> -- openbot status` on the VPS. When it shows the owner, start
+     `openbot.service` and run the command again.
+   - A resumed run that finds the install, the bootstrap and the hostname done does not restart the
+     VPS. When the first run stopped before its restart, run
+     `bun scripts/hosting/leaseweb-bootstrap-e2e.ts --host=root@<address> --restart=yes`.
+
 5. Report the reference, the OpenBot version, and the result of the online check and of the D1
    owner check. The owner signs in to the app with that email, sees the server, and invites the
    other members.
+
+## A server from a Docker instance
+
+A container keeps its keyring in `~/.local/share/keyrings` and its password in
+`~/.config/openbot-container/keyring-password`. `openbot-hosted-server` reads
+`/srv/openbot-hosted/keyrings` and `~/.config/openbot-hosted/keyring-password`. When you copy the
+home of a container to a VPS, move the new keyring folder aside and copy both files of the container
+there. Otherwise the start stops with "The keyring exists, but its password file is missing.", or
+the provider accounts do not decrypt.
 
 ## A test run
 

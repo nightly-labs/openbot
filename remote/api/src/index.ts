@@ -12,6 +12,7 @@ import { SignalEntry } from "./entry";
 import { SignalHandoff } from "./handoff";
 import { IngressForward } from "./ingress-forward";
 import type { RouteWake } from "./ingress-queue";
+import { processLoadMetrics, startProcessLoad } from "./process-load";
 import { makeResumeBatcher } from "./resume-batch";
 import { sameSecret } from "./same-secret";
 import { type SignalHostSocket, SignalService } from "./signal-service";
@@ -74,7 +75,7 @@ const AuthEventPage = Schema.Struct({
 });
 type AuthEventCursor = { attemptedAt: number; eventId: string };
 const AUTH_EVENT_PAGE_LIMIT = 500;
-const AUTH_EVENT_CATCH_UP_MILLISECONDS = 3_000;
+const AUTH_EVENT_CATCH_UP_MILLISECONDS = 15_000;
 const AUTH_EVENT_CATCH_UP_OVERLAP_MILLISECONDS = 120_000;
 const SIGTERM_DRAIN_SLACK_MILLISECONDS = 15_000;
 const RouteWakeAnswer = Schema.Struct({
@@ -543,6 +544,7 @@ const discordWhileEntry: Effect.Effect<void> = discordConfig
     )
   : Effect.void;
 const startedAt = Date.now();
+const processLoad = startProcessLoad();
 let lastAuthEventAt: number | null = null;
 const stateDirectory = config.stateDirectory;
 const servers = new Set<Server<unknown>>();
@@ -579,7 +581,7 @@ const writeSnapshot = (): Promise<void> => {
   return write;
 };
 const writeSnapshotWhenIdle = () => {
-  if (pendingSnapshotWrite === null) void writeSnapshot();
+  if (pendingSnapshotWrite === null && handoff.role === null && handoff.state !== "draining") void writeSnapshot();
 };
 const handoff = new SignalHandoff({
   healthPort: config.healthPort,
@@ -630,7 +632,8 @@ const healthServer = Bun.serve({
       const authorization = request.headers.get("Authorization") ?? "";
       if (!config.metricsToken || !sameSecret(authorization, `Bearer ${config.metricsToken}`))
         return new Response("Not found", { status: 404 });
-      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward), {
+      const processLines = processLoadMetrics(processLoad, handoff.peerAnswerMilliseconds());
+      return new Response(prometheusMetrics(signal, turnRelays, entry, ingressForward, processLines), {
         headers: { "Content-Type": "text/plain; version=0.0.4" },
       });
     },
@@ -640,7 +643,9 @@ const healthServer = Bun.serve({
   fetch: () => new Response("Not found", { status: 404 }),
 });
 
-const catchUpAuthEvents = async (since: number): Promise<boolean> => {
+type AuthEventCatchUp = "complete" | "late" | "unavailable";
+
+const catchUpAuthEvents = async (since: number): Promise<AuthEventCatchUp> => {
   const deadline = Date.now() + AUTH_EVENT_CATCH_UP_MILLISECONDS;
   let cursor: AuthEventCursor = {
     attemptedAt: Math.max(0, since - AUTH_EVENT_CATCH_UP_OVERLAP_MILLISECONDS),
@@ -648,19 +653,24 @@ const catchUpAuthEvents = async (since: number): Promise<boolean> => {
   };
   for (;;) {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) return false;
+    if (remaining <= 0) return "late";
     const page = await controlPlane.runPromise(
       controlPlaneService.authEventsAfter(cursor, remaining).pipe(Effect.catch(() => Effect.succeed(null))),
     );
-    if (!page) return false;
+    if (!page) return Date.now() >= deadline ? "late" : "unavailable";
     for (const row of page.events) {
       const event = decodeAuthEvent(row.payload);
       if (event) applyAuthEvent(signal, event);
       cursor = { attemptedAt: row.attemptedAt, eventId: row.eventId };
     }
     if (page.events.length > 0) lastAuthEventAt = Date.now();
-    if (!page.more) return true;
+    if (!page.more) return "complete";
   }
+};
+
+const AUTH_EVENT_CATCH_UP_FAILURES: Record<Exclude<AuthEventCatchUp, "complete">, string> = {
+  late: `the account service did not send them in ${AUTH_EVENT_CATCH_UP_MILLISECONDS} ms`,
+  unavailable: "the account service did not answer",
 };
 
 const laterTime = (first: number | null, second: number | null): number | null =>
@@ -687,8 +697,11 @@ const restoreState = async (): Promise<void> => {
     signal.setCutoffs({ ticket: opened.payload.ticketCutoff, route: opened.payload.routeCutoff });
     tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
     lastAuthEventAt = laterTime(lastAuthEventAt, opened.payload.lastAuthEventAt);
-    if (!(await catchUpAuthEvents(opened.payload.writtenAt)))
-      console.error("OpenBot Signal could not read the recent auth events. The running process gave its state.");
+    const caughtUp = await catchUpAuthEvents(opened.payload.writtenAt);
+    if (caughtUp !== "complete")
+      console.error(
+        `OpenBot Signal could not read the recent auth events: ${AUTH_EVENT_CATCH_UP_FAILURES[caughtUp]}. The running process gave its state.`,
+      );
     console.log("OpenBot Signal joined the running process and took its state.");
     return;
   }
@@ -700,8 +713,11 @@ const restoreState = async (): Promise<void> => {
     return;
   }
   signal.importRefusals(opened.payload.refusals);
-  if (!(await catchUpAuthEvents(opened.payload.writtenAt))) {
-    console.error("OpenBot Signal could not read the recent auth events. Each session is checked again.");
+  const caughtUp = await catchUpAuthEvents(opened.payload.writtenAt);
+  if (caughtUp !== "complete") {
+    console.error(
+      `OpenBot Signal could not read the recent auth events: ${AUTH_EVENT_CATCH_UP_FAILURES[caughtUp]}. Each session is checked again.`,
+    );
     return;
   }
   tokens.importTrustedResumeTokens(opened.payload.trusted, (token) => signal.refusesTrust(token));
@@ -755,7 +771,7 @@ listen();
 handoff.ready();
 if (entry.isEntry && handoff.role === null) setTelegramWebhooks();
 const snapshotTimer = stateDirectory ? setInterval(writeSnapshotWhenIdle, config.snapshotSeconds * 1_000) : null;
-if (stateDirectory) void writeSnapshot();
+if (stateDirectory && handoff.role === null) void writeSnapshot();
 console.log(`OpenBot Signal health is at http://${config.healthHost}:${healthServer.port} (${startedAt}).`);
 
 const protocol = tlsPaths ? "https" : "http";
@@ -867,6 +883,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    processLoad.stop();
     await pendingSnapshotWrite?.catch(() => undefined);
     await handoff.releaseDiscord();
     handoff.close();
