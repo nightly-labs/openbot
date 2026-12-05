@@ -108,7 +108,7 @@ export interface HostTruthEndInput {
 
 export type HostTruthEnded =
   | { state: "unsynced" | "stale" | "deleted" | "missing" | "foreign" | "forbidden" | "protected" }
-  | { state: "ended"; user_id: string };
+  | { state: "ended"; user_id: string; pushed?: boolean };
 
 export type HostTruthOutboxRow = {
   session_id: string;
