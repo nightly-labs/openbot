@@ -753,6 +753,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   updateQueuedMessage: decodeVoid,
   reorderQueue: decodeVoid,
   interrupt: decodeVoid,
+  retryTurn: decodeVoid,
   clearContext: decodeVoid,
   deleteHistory: decodeVoid,
   compactContext: decodeVoid,

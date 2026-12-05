@@ -210,4 +210,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "截圖失敗，請重試。",
   "error.agent.terminalNoAgent": "此助手的資料夾不在這台電腦上。",
   "error.agent.terminalFailed": "無法啟動終端。",
+  "error.agent.retryUnavailable": "現在無法重試此輪。",
+  "error.agent.retryModelUnavailable": "此代理現在無法使用該模型。",
 } as const satisfies PartialTranslation<typeof source>;

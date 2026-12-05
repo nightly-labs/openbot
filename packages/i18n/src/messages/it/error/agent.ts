@@ -241,4 +241,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "L'acquisizione dello schermo non è riuscita. Riprova.",
   "error.agent.terminalNoAgent": "La cartella di questo agente non è su questo computer.",
   "error.agent.terminalFailed": "Impossibile avviare il terminale.",
+  "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",
+  "error.agent.retryModelUnavailable": "Questo modello ora non è disponibile per questo agente.",
 } as const satisfies PartialTranslation<typeof source>;

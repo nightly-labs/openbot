@@ -173,9 +173,12 @@ import {
   type RespondToCreditsHoldInput,
   type RespondToMediaApprovalInput,
   type ResponseStyle,
+  type RetryTurnInput,
   type SkillLearningMode,
   sameAgentBrowserProfile,
   sameAgentModelChoice,
+  TURN_RETRY_MODEL_LIMIT,
+  type TurnRetryOffer,
   WORKFLOW_CATALOG_PROVIDERS,
   WORKFLOW_MEDIA_CATALOG_MAX,
   WORKFLOW_MEDIA_SERVICE_ACCOUNT_MAX,
@@ -2158,7 +2161,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitFailure: (failure) => this.emit("failure", failure),
         emit: (event) => this.#emit(event),
-        emitError: (code, error, agentId, context, link) => this.#emitError(code, error, agentId, context, link),
+        emitError: (code, error, agentId, context, link) =>
+          this.#emitError(code, error, agentId, context, link, this.#retryOffer(agentId, context?.turnId)),
         emitRuntimeSnapshot: () => this.#emitRuntimeSnapshot(),
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
         steerAgentMessage: (recipientAgentId, deliveryId) =>
@@ -8348,7 +8352,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
-  #emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void {
+  #emitError(
+    code: string,
+    error: unknown,
+    agentId?: string,
+    context?: FailureContext,
+    link?: string,
+    retry?: TurnRetryOffer,
+  ): void {
     const message = this.#reportFailure(code, error, agentId, context);
     this.#emit({
       type: "error",
@@ -8358,8 +8369,93 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(context?.provider ? { provider: context.provider } : {}),
       ...(context?.model ? { model: context.model } : {}),
       ...(link ? { link } : {}),
+      ...(retry ? { retry } : {}),
     });
   }
+
+  #retryOffer(agentId: string | undefined, turnId: string | null | undefined): TurnRetryOffer | undefined {
+    if (agentId === undefined || !turnId) return undefined;
+    const attempts = this.#turn.gaveUpRetries(turnId);
+    const agent = this.#store.get(agentId);
+    if (attempts === undefined || !agent) return undefined;
+    return { turnId, attempts, models: this.#retryModels(agent) };
+  }
+
+  #retryModels(agent: AgentSummary): AgentModelChoice[] {
+    const current = agentModelChoice(agent);
+    const accountId = current.providerAccountId;
+    const backups = (agent.backupModels?.order ?? []).map(
+      ({ provider, model, providerAccountId }): AgentModelChoice => ({
+        provider,
+        model,
+        ...(providerAccountId ? { providerAccountId } : {}),
+      }),
+    );
+    const sameProvider = this.#agentModels(agent)
+      .filter((option) => option.provider === current.provider && option.listing !== "older")
+      .map(
+        (option): AgentModelChoice => ({
+          provider: option.provider,
+          model: option.id,
+          ...(accountId ? { providerAccountId: accountId } : {}),
+        }),
+      );
+    const models: AgentModelChoice[] = [];
+    for (const choice of [...backups, ...sameProvider]) {
+      if (models.length >= TURN_RETRY_MODEL_LIMIT) break;
+      if (
+        !sameAgentModelChoice(choice, current) &&
+        !models.some((kept) => sameAgentModelChoice(kept, choice)) &&
+        this.#usageLimitReady(choice) &&
+        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider))
+      )
+        models.push(choice);
+    }
+    return models;
+  }
+
+  retryTurn(input: RetryTurnInput): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#retryTurn(input);
+  }
+
+  readonly #retryTurn = Effect.fn("AgentService.retryTurn")(function* (this: AgentService, input: RetryTurnInput) {
+    const agent = yield* this.#store
+      .existing(input.agentId)
+      .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "retryTurn", cause: failure.cause })));
+    if (this.#mailbox.failedDeliveriesOfTurn(agent.id, input.turnId).length === 0)
+      return yield* new AgentLifecycleFailed({
+        operation: "retryTurn",
+        cause: new Error(sourceText("error.agent.retryUnavailable")),
+      });
+    const model = input.model;
+    if (model) {
+      const option = this.#agentModels(model).find(
+        (candidate) => candidate.provider === model.provider && candidate.id === model.model,
+      );
+      if (!option || !this.#retryModels(agent).some((choice) => sameAgentModelChoice(choice, model)))
+        return yield* new AgentLifecycleFailed({
+          operation: "retryTurn",
+          cause: new Error(sourceText("error.agent.retryModelUnavailable")),
+        });
+      yield* this.updateAgent({
+        agentId: agent.id,
+        provider: model.provider,
+        model: model.model,
+        reasoningEffort: option.supportedReasoningEfforts.includes(agent.reasoningEffort)
+          ? agent.reasoningEffort
+          : option.defaultReasoningEffort,
+        ...(model.providerAccountId ? { providerAccountId: model.providerAccountId } : {}),
+      });
+    }
+    const requeued = yield* this.#turn
+      .requeueFailedTurn(agent.id, agent.threadId, input.turnId)
+      .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "retryTurn", cause: failure })));
+    if (!requeued)
+      return yield* new AgentLifecycleFailed({
+        operation: "retryTurn",
+        cause: new Error(sourceText("error.agent.retryUnavailable")),
+      });
+  });
 
   #reportFailure(code: string, error: unknown, agentId?: string, context?: FailureContext): string {
     const causeCode = context?.causeCode ?? classifyFailure(error);

@@ -292,7 +292,8 @@ export function AgentEventBridge() {
             progress?.turnId === event.turnId &&
             progress.detail === detail &&
             progress.running === (event.running ? true : undefined) &&
-            progress.activity === (event.activity || undefined)
+            progress.activity === (event.activity || undefined) &&
+            sameData(progress.retry, event.retry)
           ) {
             return;
           }
@@ -301,6 +302,7 @@ export function AgentEventBridge() {
             detail,
             ...(event.running ? { running: true } : {}),
             ...(event.activity ? { activity: event.activity } : {}),
+            ...(event.retry ? { retry: event.retry } : {}),
           };
         });
         setTurnStepLines((current) => appendTurnStepLine(current, event.turnId, detail, event.error));
@@ -519,8 +521,9 @@ export function AgentEventBridge() {
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
           const notice = isRetryNotice(event.message);
+          const retry = event.retry;
           setConversationErrorRuns((current) => {
-            if (run || link || details || notice)
+            if (run || link || details || notice || retry)
               return {
                 ...current,
                 [key]: {
@@ -529,6 +532,7 @@ export function AgentEventBridge() {
                   ...(link ? { link } : {}),
                   ...(details ? { details } : {}),
                   ...(notice ? { notice } : {}),
+                  ...(retry ? { retry: { offer: retry, provider } } : {}),
                 },
               };
             if (!(key in current)) return current;
