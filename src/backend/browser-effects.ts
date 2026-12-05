@@ -8,6 +8,16 @@ export function browserFailure(cause: unknown): BrowserOperationError {
   return cause instanceof BrowserOperationError ? cause : new BrowserOperationError({ cause });
 }
 
+export class BrowserPageLoadFailure extends Error {}
+
+export function pageLoadFailure(failure: BrowserOperationError): BrowserOperationError {
+  const { cause } = failure;
+  if (cause instanceof BrowserPageLoadFailure) return failure;
+  return new BrowserOperationError({
+    cause: new BrowserPageLoadFailure(cause instanceof Error ? cause.message : String(cause), { cause }),
+  });
+}
+
 export const browserCall = <A>(operation: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({ try: operation, catch: browserFailure });
 export const browserSync = <A>(operation: () => A) => Effect.try({ try: operation, catch: browserFailure });

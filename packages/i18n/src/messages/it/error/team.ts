@@ -54,6 +54,8 @@ export const messages = {
   "error.team.agentNotFound": "Agente non trovato.",
   "error.team.routeNotFound": "Percorso non trovato.",
   "error.team.requestFailed": "Richiesta non riuscita.",
+  "error.team.browserPageNotOpened":
+    "Il browser sul server non è riuscito ad aprire questa pagina. Controlla che l’indirizzo funzioni sul server.",
   "error.team.tooManySignInAttempts": "Troppi tentativi di accesso. Riprova più tardi.",
   "error.team.clientUpdateRequired": "Aggiorna questo client OpenBot prima di connetterti a questo host.",
   "error.team.hostUpdateRequired": "Aggiorna OpenBot sull'host prima di connetterti.",

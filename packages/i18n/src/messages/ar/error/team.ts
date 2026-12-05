@@ -50,6 +50,7 @@ export const messages = {
   "error.team.agentNotFound": "لم يُعثر على الوكيل.",
   "error.team.routeNotFound": "لم يُعثر على المسار.",
   "error.team.requestFailed": "فشل الطلب.",
+  "error.team.browserPageNotOpened": "تعذّر على المتصفح في الخادم فتح هذه الصفحة. تأكد من أن العنوان يعمل على الخادم.",
   "error.team.tooManySignInAttempts": "محاولات تسجيل دخول كثيرة جدًا. أعد المحاولة لاحقًا.",
   "error.team.clientUpdateRequired": "حدّث عميل OpenBot هذا قبل الاتصال بهذا المضيف.",
   "error.team.hostUpdateRequired": "حدّث OpenBot على المضيف قبل الاتصال.",

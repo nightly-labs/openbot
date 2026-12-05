@@ -49,6 +49,8 @@ export const messages = {
   "error.team.agentNotFound": "Ajan bulunamadı.",
   "error.team.routeNotFound": "Rota bulunamadı.",
   "error.team.requestFailed": "İstek başarısız oldu.",
+  "error.team.browserPageNotOpened":
+    "Sunucudaki tarayıcı bu sayfayı açamadı. Adresin sunucuda çalıştığından emin olun.",
   "error.team.tooManySignInAttempts": "Çok fazla oturum açma denemesi. Daha sonra tekrar deneyin.",
   "error.team.clientUpdateRequired": "Bu ana makineye bağlanmadan önce bu OpenBot istemcisini güncelleyin.",
   "error.team.hostUpdateRequired": "Bağlanmadan önce ana makinedeki OpenBot'u güncelleyin.",

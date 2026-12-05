@@ -48,6 +48,7 @@ export const messages = {
   "error.team.agentNotFound": "ไม่พบเอเจนต์",
   "error.team.routeNotFound": "ไม่พบเส้นทาง",
   "error.team.requestFailed": "คำขอล้มเหลว",
+  "error.team.browserPageNotOpened": "เบราว์เซอร์บนเซิร์ฟเวอร์เปิดหน้านี้ไม่ได้ ตรวจสอบว่าที่อยู่นี้ใช้งานได้บนเซิร์ฟเวอร์",
   "error.team.tooManySignInAttempts": "พยายามลงชื่อเข้าใช้หลายครั้งเกินไป ลองอีกครั้งภายหลัง",
   "error.team.clientUpdateRequired": "อัปเดตไคลเอนต์ OpenBot นี้ก่อนเชื่อมต่อกับโฮสต์นี้",
   "error.team.hostUpdateRequired": "อัปเดต OpenBot บนโฮสต์ก่อนเชื่อมต่อ",

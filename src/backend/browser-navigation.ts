@@ -14,6 +14,10 @@ class NavigationTimeoutError extends Error {
   }
 }
 
+export function isTabClosedDuringNavigation(failure: BrowserOperationError): boolean {
+  return failure.cause instanceof Error && failure.cause.message === TAB_CLOSED;
+}
+
 export function isCommittedNavigationTimeout(failure: BrowserOperationError): boolean {
   return failure.cause instanceof NavigationTimeoutError && failure.cause.committed;
 }

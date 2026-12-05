@@ -48,6 +48,8 @@ export const messages = defineMessages("error.team", {
   "error.team.agentNotFound": "Agent not found.",
   "error.team.routeNotFound": "Route not found.",
   "error.team.requestFailed": "Request failed.",
+  "error.team.browserPageNotOpened":
+    "The browser on the server could not open this page. Make sure that the address works on the server.",
   "error.team.tooManySignInAttempts": "Too many sign-in attempts. Try again later.",
   "error.team.clientUpdateRequired": "Update this OpenBot client before connecting to this host.",
   "error.team.hostUpdateRequired": "Update OpenBot on the host before connecting.",
