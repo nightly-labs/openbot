@@ -117,6 +117,28 @@ services:
       REMOTE_HEALTH_PORT: 9643
       REMOTE_HANDOFF_PEER_PORT: 9642
 
+  remote-api-extra-blue: &remote-api-extra-slot
+    <<: *remote-api-slot
+    profiles: ["extra"]
+    environment: &remote-api-extra-blue-environment
+      <<: *remote-api-blue-environment
+      SIGNAL_ID: ${SIGNAL_EXTRA_ID:-}
+      SIGNAL_ENTRY_ROLE: never
+      REMOTE_SIGNAL_HOST: 127.0.0.1
+      REMOTE_SIGNAL_PORT: ${SIGNAL_EXTRA_PORT:-8101}
+      REMOTE_HEALTH_PORT: 9652
+      REMOTE_HANDOFF_PEER_PORT: 9653
+    volumes:
+      - acme-data:/acme:ro
+      - remote-api-extra-state:/var/lib/openbot-signal
+
+  remote-api-extra-green:
+    <<: *remote-api-extra-slot
+    environment:
+      <<: *remote-api-extra-blue-environment
+      REMOTE_HEALTH_PORT: 9653
+      REMOTE_HANDOFF_PEER_PORT: 9652
+
   coturn:
     build:
       context: ..
@@ -165,6 +187,7 @@ services:
       OPENPANEL_CLIENT_SECRET: ${OPENPANEL_CLIENT_SECRET:-}
       REMOTE_METRICS_TOKEN: ${REMOTE_METRICS_TOKEN:?REMOTE_METRICS_TOKEN is required}
       SIGNAL_METRICS_URL: ${SIGNAL_METRICS_URL:-http://127.0.0.1:9642/metrics,http://127.0.0.1:9643/metrics}
+      SIGNAL_EXTRA_METRICS_URL: ${SIGNAL_EXTRA_METRICS_URL:-}
       TURN_DOMAIN: ${TURN_DOMAIN}
     healthcheck:
       disable: true
@@ -177,3 +200,4 @@ services:
 volumes:
   acme-data:
   remote-api-state:
+  remote-api-extra-state:
