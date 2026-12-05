@@ -125,6 +125,8 @@ export interface WorkerBindings {
   SIGNAL_ROUTE_CACHE_TTL_S?: string;
   SERVER_WALLET_CACHE?: string;
   TOKEN_OWNER_READS?: string;
+  CATALOG_CACHE?: string;
+  SITE_UPLOAD_BATCH_READS?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;

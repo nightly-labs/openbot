@@ -116,7 +116,9 @@
     "SIGNAL_ROUTE_CACHE_TTL_S": "30",
     "SERVER_WALLET_CACHE": "off",
     "TOKEN_OWNER_READS": "off",
-    "EXTENSION_SIGN_IN_LIST_MODE": "off"
+    "EXTENSION_SIGN_IN_LIST_MODE": "off",
+    "CATALOG_CACHE": "off",
+    "SITE_UPLOAD_BATCH_READS": "off"
   },
   "durable_objects": {
     "bindings": [
@@ -300,7 +302,9 @@
         "SERVER_WALLET_CACHE": "off",
         "TOKEN_OWNER_READS": "off",
         "TRUTH_OBJECT_RESTORE": "off",
-        "EXTENSION_SIGN_IN_LIST_MODE": "off"
+        "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "CATALOG_CACHE": "off",
+        "SITE_UPLOAD_BATCH_READS": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -470,7 +474,9 @@
         "SERVER_WALLET_CACHE": "off",
         "TOKEN_OWNER_READS": "off",
         "TRUTH_OBJECT_RESTORE": "on",
-        "EXTENSION_SIGN_IN_LIST_MODE": "off"
+        "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "CATALOG_CACHE": "off",
+        "SITE_UPLOAD_BATCH_READS": "off"
       },
       "durable_objects": {
         "bindings": [
