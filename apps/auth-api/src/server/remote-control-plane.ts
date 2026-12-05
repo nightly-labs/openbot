@@ -3149,29 +3149,26 @@ export class RemoteControlPlane {
           ),
         );
       };
-      let row: StartSessionMembershipRow | null;
-      if (tickets?.mode === "read") {
-        const picked = yield* pickTruth(
-          tickets.start(truthInput),
-          readMembership(dependencies.database),
-          tickets.waitMs,
-          () => tickets.count("start.slow", now),
-        );
-        if (picked.truth) return started(picked.truth.sessionId, picked.truth.expiresAt);
-        row = picked.row;
-      } else {
-        const replica =
-          clientReplicaD1(dependencies.database) ??
-          (dependencies.hostTruth?.mode === "compare"
-            ? null
-            : observedD1Session(dependencies.database, "first-unconstrained"));
+      const replica =
+        clientReplicaD1(dependencies.database) ??
+        (dependencies.hostTruth?.mode === "compare"
+          ? null
+          : observedD1Session(dependencies.database, "first-unconstrained"));
+      const readD1 = Effect.gen(function* () {
         const copied = replica ? activeStartSession(yield* readMembership(replica)) : null;
-        if (copied) {
-          compareStart(copied);
-          return started(copied.sessionId, copied.expiresAt);
-        }
-        row = yield* readMembership(dependencies.database);
+        if (copied) return { copied, row: null };
+        return { copied: null, row: yield* readMembership(dependencies.database) };
+      });
+      const d1 =
+        tickets?.mode === "read"
+          ? yield* pickTruth(tickets.start(truthInput), readD1, tickets.waitMs, () => tickets.count("start.slow", now))
+          : { truth: null, row: yield* readD1 };
+      if (d1.truth) return started(d1.truth.sessionId, d1.truth.expiresAt);
+      if (d1.row.copied) {
+        compareStart(d1.row.copied);
+        return started(d1.row.copied.sessionId, d1.row.copied.expiresAt);
       }
+      const row = d1.row.row;
       yield* this.#compareHostTruth(hostId, "start-session", startSessionTruth(userId, row));
       const current = activeStartSession(row);
       compareStart(current ?? (row && START_SESSION_ROLES.includes(row.role) ? "new" : null));

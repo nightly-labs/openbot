@@ -293,6 +293,21 @@ try {
     { ticket: summary(newerBookmark), counts: bookmarkCounts },
   );
 
+  const newerStart = await start("read", "member", "h-main", {
+    ...READ,
+    bookmark: "ffffffff-ffffffffffffffff-00000000",
+  });
+  const startBookmarkCounts = await countDelta();
+  check(
+    "mode read: a start that falls back to D1 reads the replica first, as in mode off",
+    newerStart.ok &&
+      newerStart.sessionId === mainSession &&
+      newerStart.d1.length > 0 &&
+      newerStart.d1.every((call) => call.session !== "primary") &&
+      (startBookmarkCounts["start.fallback.bookmark"] ?? 0) >= 1,
+    { start: summary(newerStart), counts: startBookmarkCounts },
+  );
+
   const synced = await readySession("rev-synced", "h-revoke");
   const revokeSynced = await call("read", { op: "revoke-sign-in", token: signInToken("rev-synced") }, READ);
   const afterRevokeSynced = await ticket("read", "rev-synced", synced.sessionId, READ);
