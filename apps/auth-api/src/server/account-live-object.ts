@@ -23,7 +23,7 @@ import {
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
-import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
+import { EXTENSION_SIGN_IN_TTL_MS, type ExtensionSignInRequests } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
 import {
   ACCOUNT_LIVE_ACCOUNT_HEADER,
@@ -31,6 +31,7 @@ import {
   accountLiveHostsOn,
   accountLiveSignInStateOn,
   accountLiveTicketsOn,
+  type SignInListRead,
 } from "./account-live";
 import {
   ACTIVITY_COPY_GAP_MS,
@@ -72,6 +73,7 @@ const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
 const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
+const SIGN_IN_LIST_FRESH_MS = 60_000;
 
 const AccountLiveAccountSchema = Schema.Union([
   Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
@@ -160,6 +162,13 @@ function accountExpired(account: AccountLiveAccount | undefined): account is und
   return !account || ("until" in account && account.until <= Date.now());
 }
 
+function currentSignInList(listed: ExtensionSignInRequests, now: number): ExtensionSignInRequests {
+  return {
+    requests: listed.requests.filter((request) => request.expiresAt > now),
+    snoozedUntil: listed.snoozedUntil !== null && listed.snoozedUntil > now ? listed.snoozedUntil : null,
+  };
+}
+
 function sendSafely(socket: WebSocket, message: string): void {
   try {
     socket.send(message);
@@ -183,6 +192,9 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #truth: SessionTruthStore | null = null;
   #billingCopy: BillingCopyStore | null = null;
   #signInNoticeAt: number | null | undefined;
+  readonly #signInListEpoch = crypto.randomUUID();
+  #signInListChanges = 0;
+  #signInListed: { readonly at: number; readonly listed: ExtensionSignInRequests } | null = null;
   #pruneArmed = false;
   #pruneAt: number | null | undefined;
   #copyFailures = 0;
@@ -404,6 +416,8 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   signInRequests(): number {
+    this.#signInListChanges += 1;
+    this.#signInListed = null;
     if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
@@ -413,6 +427,22 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  signInList(now: number): SignInListRead {
+    const cached = this.#signInListed;
+    const fresh = cached !== null && now >= cached.at && now - cached.at < SIGN_IN_LIST_FRESH_MS;
+    return { version: this.#signInListVersion(), listed: fresh ? currentSignInList(cached.listed, now) : null };
+  }
+
+  signInListed(version: string, listed: ExtensionSignInRequests, now: number): boolean {
+    if (version !== this.#signInListVersion()) return false;
+    this.#signInListed = { at: now, listed };
+    return true;
+  }
+
+  #signInListVersion(): string {
+    return `${this.#signInListEpoch}:${this.#signInListChanges}`;
   }
 
   #signInWaiting(now: number): boolean {
