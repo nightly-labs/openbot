@@ -421,6 +421,7 @@ each element line and the page text that it sent. It sends a full snapshot when:
 - it has no state for the tab (a new tab, a restart of the host);
 - the thread or the turn is not the same as in the state. A new turn starts full because the
   provider can compact the context or drop an interrupted turn;
+- the context of the thread was compacted in the same turn (`contextCompacted`);
 - the agent passes `full: true` to `snapshot`;
 - the base revision is before the first snapshot of the current document (a navigation or an
   invalidation), or the URL is not the same;
@@ -429,11 +430,13 @@ each element line and the page text that it sent. It sends a full snapshot when:
 The text diff is a word-level Myers diff with at most 600 changes. Above that, the snapshot has the
 full text.
 
-`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 32 steps on 4 local pages (a form,
+`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 37 steps on 4 local pages (a form,
 a catalog of 240 rows, a panel with tabs and a long article) through the real host and engine in
 Electron, with no model. It builds the page that the agent saw from each result, asserts that each
 element the flow acts on came in a received result, that each navigation gives a full snapshot, and
-that the built page is equal to a `full: true` read at the end of each page. It writes
+that the built page is equal to a `full: true` read at the end of each page. It also asserts that a
+compaction of another thread keeps the diff and that a compaction of the same thread gives a full
+snapshot. It writes
 `.openbot-build/browser-snapshot-diff/<name>.json`. Tokens are UTF-8 bytes / 4, rounded up.
 
 | 2026-12-05 | First snapshot | Repeat median (27 reads) | Repeat total | Flow total |

@@ -189,6 +189,9 @@ async function main(): Promise<void> {
   const acted: Array<{ step: number; role: string; name: string; ref: string; revision: number }> = [];
   const consistency: Array<{ section: string; elements: number }> = [];
   let staleReference: { heldRef: string; refusal: string; freshRef: string } | undefined;
+  let compaction:
+    | { otherThreadForm: "full" | "diff"; ownThreadForm: "full" | "diff"; afterForm: "full" | "diff" }
+    | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -372,6 +375,18 @@ async function main(): Promise<void> {
       await act("click with the new ref", "click", { target: target("button", moved) });
       return { heldRef: held.ref, refusal: redactText(refusal).slice(0, 200), freshRef: fresh.ref };
     };
+    const compactionCase = async () => {
+      phase("compaction");
+      host.contextCompacted(OTHER_THREAD_ID);
+      const otherThread = await snap("read after another thread compacts");
+      assert.equal(otherThread.form, "diff", "A compaction in another thread reset the diff of this thread.");
+      host.contextCompacted(THREAD_ID);
+      const ownThread = await snap("read after this thread compacts");
+      assert.equal(ownThread.form, "full", "The first read after a compaction of this thread is not full.");
+      const after = await snap("repeat read after the full read");
+      assert.equal(after.form, "diff", "The read after the full read did not send a diff again.");
+      return { otherThreadForm: otherThread.form, ownThreadForm: ownThread.form, afterForm: after.form };
+    };
     const fullArgumentSupported = await (async () => {
       const probe = await call("snapshot", { tabId: "missing-tab", full: true });
       return !(probe.contentItems[0]?.type === "inputText" && /Unrecognized key/u.test(probe.contentItems[0].text));
@@ -421,6 +436,7 @@ async function main(): Promise<void> {
     await snap("repeat read, no change");
     await act("scroll article 1", "scroll", { deltaY: 900 });
     await act("scroll article 2", "scroll", { deltaY: 900 });
+    compaction = await compactionCase();
     await verifyView("article");
     await act("back to dashboard", "click", { target: target("link", "Back to the dashboard") }, "/panel");
     assert(steps.at(-1)?.newDocument, "The dashboard did not load again.");
@@ -462,6 +478,7 @@ async function main(): Promise<void> {
       acted,
       consistency,
       staleReference,
+      compaction,
       steps,
     };
     await mkdir(dirname(reportPath), { recursive: true });
