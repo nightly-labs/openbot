@@ -259,7 +259,12 @@ export const messages = {
   "browser.location.block": "Blocca",
   "browser.location.allow": "Consenti",
   "browser.location.allowAlways": "Consenti sempre",
-  "browser.location.unavailable": "Impossibile ottenere la posizione di questo dispositivo.",
+  "browser.location.retry":
+    "Impossibile ottenere la posizione di questo dispositivo. Fai clic su Consenti per riprovare, oppure su Blocca.",
+  "browser.location.denied":
+    "Questo dispositivo non ha condiviso la sua posizione. Attiva la posizione per OpenBot nelle impostazioni di questo dispositivo o del browser, poi fai di nuovo clic su Consenti. Per fermare la richiesta, fai clic su Blocca.",
+  "browser.location.deniedMac":
+    "Questo Mac non ha condiviso la sua posizione. Apri Impostazioni di Sistema > Privacy e sicurezza > Localizzazione, attiva la localizzazione e OpenBot, poi fai di nuovo clic su Consenti. Per fermare la richiesta, fai clic su Blocca.",
   "browser.location.answerFailed": "Impossibile rispondere alla richiesta di posizione.",
   "browser.elementNotes.pick": "Commenta elementi",
   "browser.elementNotes.list": "Note sugli elementi della pagina",
