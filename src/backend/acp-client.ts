@@ -1753,6 +1753,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     );
   }
 
+  #stoppedBeforeAnswer(failure: unknown): unknown {
+    return failure instanceof AgentProcessExitError
+      ? failure.withMessage(sourceText("error.provider.acpProcessStopped", { provider: this.#label }))
+      : failure;
+  }
+
   #reopenThread(thread: AcpThread): Effect.Effect<{ thread: { id: string } }, ProviderClientOperationError> {
     return this.#startThread(
       {
@@ -3168,7 +3174,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               .explainEnd(error, this.#transport.ended, true)
               .pipe(Effect.catch(() => Effect.succeed(error)))
           : transport
-            ? (yield* this.#explainSessionEnd(transport, error)).cause
+            ? this.#stoppedBeforeAnswer((yield* this.#explainSessionEnd(transport, error)).cause)
             : this.#transport.explainClose(error);
       if (serverLost && failure instanceof AgentProcessExitError) return;
       if (!turn.stopped && this.#flavor.emptyAnswerError?.test(failureText(failure))) {
