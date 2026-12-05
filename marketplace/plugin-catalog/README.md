@@ -485,3 +485,18 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Ads Uploader
+
+The listing connects to Ads Uploader's own MCP server at `https://adsuploader.com/api/mcp`
+(<https://adsuploader.com/docs/automation/mcp>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://adsuploader.com`, which has dynamic client registration
+with S256, the `code` response type, the `refresh_token` grant and the scope `mcp`, so the user signs
+in through the browser and types no key (checked 2026-12-04). Its registration accepts loopback
+redirect addresses on any port. A user who prefers a key can paste an Ads Uploader API key instead,
+sent as a `Bearer` header.
+
+The agent works in the Meta ad accounts that the user connected in Ads Uploader. Edits are previewed
+before they are applied and can be undone. Each ad account has an approval setting: when it is on,
+launches and edits that an agent makes wait in the Agent Inbox until the user approves them. Ads that
+are created or turned on can spend the advertiser's Meta budget.

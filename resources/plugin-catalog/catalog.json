@@ -321,6 +321,12 @@
       "detailSha256": "152f37abfb2a3b385ad46fc03ba0405cd48cc9230f8c513b5c11b9b8dc526943"
     },
     {
+      "slug": "ads-uploader",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ff2d41a946fbf0d17cc4e5e47fdb4fa2ec696f6839189433d93d96c3043bf785"
+    },
+    {
       "slug": "adspirer",
       "version": "1.0.0",
       "featured": false,
