@@ -413,6 +413,8 @@ export const messages = {
     "Der Grok-Dienst ist ausgelastet oder hat einen Fehler. Versuche es in ein paar Minuten erneut oder wähle ein anderes Modell.",
   "error.provider.grokConnectionFailed":
     "Grok kann keine Verbindung zu seinem Dienst herstellen. Prüfe deine Internetverbindung und sende die Nachricht dann erneut.",
+  "error.provider.grokRefused":
+    "Das Grok-Modell hat diese Anfrage abgelehnt. Ändere die Anfrage oder wähle ein anderes Modell für diesen Agenten und versuche es dann erneut.\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Auf einem Windows-Host öffnet Gemini die Google-Seite auf dem Host selbst. Verbinde Gemini auf dem Host-Computer.",
   "error.provider.cursorArchivePath": "Das Cursor-Archiv enthält eine unerwartete Datei.",
