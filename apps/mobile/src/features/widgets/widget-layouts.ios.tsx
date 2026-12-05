@@ -1,5 +1,16 @@
-import { AccessoryWidgetBackground, HStack, Image, Link, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
+  AccessoryWidgetBackground,
+  Button,
+  HStack,
+  Image,
+  Link,
+  Spacer,
+  Text,
+  VStack,
+  ZStack,
+} from "@expo/ui/swift-ui";
+import {
+  accessibilityLabel,
   background,
   clipShape,
   containerBackground,
@@ -260,6 +271,79 @@ function openBotWidget(props: WidgetProps, environment: WidgetEnvironment<AgentC
       );
     }
     return root(props.homeUrl, [notice()], accessory ? 0 : edge);
+  }
+
+  if (props.kind === "agentActions") {
+    const agent = props.agent;
+    if (!agent) {
+      return root(props.chooseUrl, [
+        <VStack key="choose" alignment="leading" spacing={4} modifiers={[fill]}>
+          {symbol("person.crop.circle", secondary, 22)}
+          <Spacer />
+          {line(props.choose.title, "headline", primary, 2)}
+          {props.choose.detail ? line(props.choose.detail, "footnote", secondary, 2) : null}
+        </VStack>,
+      ]);
+    }
+    const glass = full ? (dark ? "#FFFFFF26" : "#FFFFFFA6") : "#8080802E";
+    const grow = (limit: number) => frame({ maxWidth: limit, maxHeight: limit });
+    const control = wide ? 56 : 62;
+    const circle = (name: "camera" | "photo" | "mic" | "waveform", label: string, size: number) => (
+      <ZStack modifiers={[grow(size), background(glass, shapes.circle()), accessibilityLabel(label)]}>
+        <Image systemName={name} size={21} modifiers={[foregroundStyle(cardInk)]} />
+      </ZStack>
+    );
+    const link = (key: string, url: string, name: "camera" | "photo" | "mic", label: string) => (
+      <Link key={key} destination={url}>
+        {circle(name, label, control)}
+      </Link>
+    );
+    const tap = (key: string, url: string, name: "mic" | "waveform", label: string) => (
+      <Button key={key} target={url}>
+        {circle(name, label, control)}
+      </Button>
+    );
+    const talk = tap("voice", agent.voiceUrl, "waveform", props.voice);
+    if (!wide) {
+      return soloCard(agent.askUrl, agent.color, peek(agent, 112, 26), [
+        <HStack key="buttons" spacing={14} modifiers={[frame({ maxWidth: 10_000, maxHeight: control })]}>
+          {tap("dictate", agent.dictateUrl, "mic", props.dictate)}
+          {talk}
+        </HStack>,
+        <Spacer key="push" />,
+        <VStack key="name" alignment="leading" spacing={0} modifiers={[padding({ trailing: 70 })]}>
+          {line(agent.name, "headline", cardInk, 2)}
+        </VStack>,
+      ]);
+    }
+    return soloCard(agent.askUrl, agent.color, peek(agent, 120, 26), [
+      <VStack key="actions" alignment="leading" spacing={0} modifiers={[fill]}>
+        <Link destination={agent.askUrl}>
+          <HStack
+            modifiers={[
+              padding({ horizontal: 18 }),
+              frame({ maxWidth: 10_000, maxHeight: 64, alignment: "leading" }),
+              background(glass, shapes.capsule()),
+            ]}
+          >
+            <Text modifiers={[font({ textStyle: "title3" }), foregroundStyle(cardSoft), lineLimit(1)]}>
+              {agent.ask}
+            </Text>
+            <Spacer />
+          </HStack>
+        </Link>
+        <Spacer minLength={10} />
+        <HStack
+          spacing={8}
+          modifiers={[frame({ maxWidth: 10_000, maxHeight: control, alignment: "leading" }), padding({ trailing: 90 })]}
+        >
+          {link("camera", agent.cameraUrl, "camera", props.camera)}
+          {link("photos", agent.photosUrl, "photo", props.photos)}
+          {link("dictate", agent.dictateUrl, "mic", props.dictate)}
+          {talk}
+        </HStack>
+      </VStack>,
+    ]);
   }
 
   if (props.kind === "needsYou") {
@@ -656,6 +740,7 @@ const needsYou = createWidget(WIDGET_NAMES.needsYou, openBotWidget);
 const favoriteAgents = createWidget(WIDGET_NAMES.favoriteAgents, openBotWidget);
 const recentChats = createWidget(WIDGET_NAMES.recentChats, openBotWidget);
 const routines = createWidget(WIDGET_NAMES.routines, openBotWidget);
+const agentActions = createWidget(WIDGET_NAMES.agentActions, openBotWidget);
 
 export const nativeWidgets: WidgetKit = {
   dir: widgetsDirectory ?? "",
@@ -664,6 +749,7 @@ export const nativeWidgets: WidgetKit = {
     favoriteAgents.updateSnapshot(set.favoriteAgents);
     recentChats.updateSnapshot(set.recentChats);
     routines.updateTimeline(routineTimeline(set.routines, now));
+    agentActions.updateSnapshot(set.agentActions);
   },
   configure(options: WidgetKitConfiguration) {
     favoriteAgents.setConfigurationParameterEnum("agent", options.agents);

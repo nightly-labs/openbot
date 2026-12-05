@@ -88,6 +88,7 @@ import type { ChatTarget } from "../model/chat-target";
 import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
 import {
   deleteComposerFiles,
+  takeComposerAction,
   takeComposerFocus,
   takeComposerRequest,
   useComposerRequest,
@@ -724,6 +725,28 @@ export function ChatView({
   const writable = canSend && !readOnly && !notice;
   const voiceMissing = !speechNative;
   const composerDictation = useComposerDictationWithSettings(dictation);
+  const composerAction = useComposerRequest((state) => state.action);
+  const { takePhoto, choosePhotos } = attachments;
+  useEffect(() => {
+    if (!isFocused || !writable || !rowsShown || !composerAction) return;
+    if (composerAction.action === "dictate" && !(serverOnline && composerDictation.available)) return;
+    const action = takeComposerAction({ kind: target.kind, serverId: target.serverId, id: target.id });
+    if (action === "camera") void takePhoto();
+    else if (action === "photos") void choosePhotos();
+    else if (action === "dictate") composerDictation.start();
+  }, [
+    isFocused,
+    writable,
+    rowsShown,
+    serverOnline,
+    composerAction,
+    composerDictation,
+    takePhoto,
+    choosePhotos,
+    target.kind,
+    target.serverId,
+    target.id,
+  ]);
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
   const gptLiveMissing = useGptLiveMissing(target.serverId);

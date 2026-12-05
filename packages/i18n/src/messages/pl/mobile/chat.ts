@@ -279,6 +279,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "Załącznik jest uszkodzony. Wybierz go ponownie.",
   "mobile.chat.attachment.tooLarge": "{name} ma ponad {limit}.",
   "mobile.chat.attachment.cameraPermission": "Zezwól na dostęp do aparatu w Ustawieniach, aby zrobić zdjęcie.",
+  "mobile.chat.attachment.cameraUnavailable": "To urządzenie nie ma aparatu.",
   "mobile.chat.attachment.photoNotLoaded":
     "Zdjęcie się nie wczytało. Otwórz je w aplikacji Zdjęcia, aż wyświetli się w całości, i spróbuj ponownie.",
   "mobile.chat.composer.send": "Wyślij wiadomość",

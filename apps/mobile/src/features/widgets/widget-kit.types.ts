@@ -5,6 +5,7 @@ export const WIDGET_NAMES = {
   favoriteAgents: "OpenBotFavoriteAgents",
   recentChats: "OpenBotRecentChats",
   routines: "OpenBotRoutines",
+  agentActions: "OpenBotAgentActions",
 } as const;
 
 export interface WidgetKitConfiguration {

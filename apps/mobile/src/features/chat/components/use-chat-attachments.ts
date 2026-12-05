@@ -10,6 +10,7 @@ import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protoco
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import * as Crypto from "expo-crypto";
+import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -18,7 +19,7 @@ import { attachmentSizeBucket } from "@/features/analytics/events";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { haptics } from "@/shared/lib/haptics";
-import { isAndroid } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
 import { type ImageDimensions, imageDimensions } from "../model/image-dimensions";
@@ -272,6 +273,7 @@ export function useChatAttachments(
     return true;
   }
   async function takePhoto() {
+    if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
     if (!(await requestCamera())) return;
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ["images"],

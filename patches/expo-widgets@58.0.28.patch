@@ -59,6 +59,72 @@ index 4c474bb2730376c8e182159c096a6031da4864de..b29d95f43bbf88baf7884276d1df94b7
  };
  /**
   * @platform ios
+diff --git a/ios/Widgets/Buttons.swift b/ios/Widgets/Buttons.swift
+index 55fb9b3d5fa04d38ab8c2a8b3de7f7656afc401e..91a16a66f90087b1cb0e9a5f283fee8bb229088b 100644
+--- a/ios/Widgets/Buttons.swift
++++ b/ios/Widgets/Buttons.swift
+@@ -9,29 +9,45 @@ final class ButtonProps: ExpoUI.ButtonProps {
+   @Field var environmentString: String?
+ }
+ 
++public protocol ExpoWidgetsIntentButtonProvider {
++  static func button(target: String, label: AnyView) -> AnyView?
++}
++
+ @available(iOS 17.0, *)
+ struct WidgetButtonView: ExpoSwiftUI.View {
+   @ObservedObject var props: ButtonProps
+ 
+   var body: some View {
+-    SwiftUI.Button(
+-      role: props.role?.toNativeRole(),
+-      intent: WidgetUserInteraction(
+-        source: props.source,
+-        target: props.target,
+-        entryIndex: props.entryIndex,
+-        environmentString: props.environmentString
+-      )
+-    ) {
+-      if let label = props.label {
+-        if let systemImage = props.systemImage {
+-          Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+-        } else {
+-          Text(label)
+-        }
++    if let target = props.target,
++      let provider = NSClassFromString("ExpoWidgetsIntentButtons") as? ExpoWidgetsIntentButtonProvider.Type,
++      let button = provider.button(target: target, label: AnyView(content))
++    {
++      button
++    } else {
++      SwiftUI.Button(
++        role: props.role?.toNativeRole(),
++        intent: WidgetUserInteraction(
++          source: props.source,
++          target: props.target,
++          entryIndex: props.entryIndex,
++          environmentString: props.environmentString
++        )
++      ) {
++        content
++      }
++    }
++  }
++
++  @ViewBuilder
++  private var content: some View {
++    if let label = props.label {
++      if let systemImage = props.systemImage {
++        Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+       } else {
+-        Children()
++        Text(label)
+       }
++    } else {
++      Children()
+     }
+   }
+ }
 diff --git a/ios/Widgets/Utils.swift b/ios/Widgets/Utils.swift
 index 76b2199c2d3f879463fed5d2bd49038b0428a2e7..70b6475fdb00eda1f25b986f242965cbd16b3e24 100644
 --- a/ios/Widgets/Utils.swift

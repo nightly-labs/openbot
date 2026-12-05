@@ -206,6 +206,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "附件已損壞，請重新選擇。",
   "mobile.chat.attachment.tooLarge": "{name} 大於 {limit}。",
   "mobile.chat.attachment.cameraPermission": "請在系統設定中允許使用相機以拍照。",
+  "mobile.chat.attachment.cameraUnavailable": "此裝置沒有相機。",
   "mobile.chat.attachment.photoNotLoaded": "照片未能載入。請在「照片」App 中開啟它，等它完整顯示後再試一次。",
   "mobile.chat.composer.send": "傳送訊息",
   "mobile.chat.composer.stop": "停止 {name}",
