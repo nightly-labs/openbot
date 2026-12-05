@@ -533,7 +533,7 @@ async function d1(worker: Worker, sql: string): Promise<readonly Record<string, 
     ],
     worker.app,
   );
-  return decodeRows(output.slice(output.indexOf("["))).flatMap((entry) => entry.results);
+  return decodedText("wrangler d1 execute", jsonArrayIn(output), decodeRows).flatMap((entry) => entry.results);
 }
 
 async function request(
@@ -562,8 +562,26 @@ function parsedBody(text: string): Json {
   }
 }
 
+function jsonArrayIn(output: string): string {
+  const start = output.search(/^\[/m);
+  const end = output.lastIndexOf("\n]");
+  return start === -1 || end < start ? output : output.slice(start, end + 2);
+}
+
+function decodedText<T>(source: string, text: string, decode: (text: string) => T): T {
+  try {
+    return decode(text);
+  } catch (error) {
+    throw new Error(`${source} gave text that is not the expected JSON: ${String(error)}\n${text.slice(0, 2_000)}`);
+  }
+}
+
 async function settle(worker: Worker): Promise<Settle> {
-  return decodeSettle(await (await fetch(`${worker.origin}${PROBE_PREFIX}/settle`)).text());
+  return decodedText(
+    "settle probe",
+    await (await fetch(`${worker.origin}${PROBE_PREFIX}/settle`)).text(),
+    decodeSettle,
+  );
 }
 
 async function objectState(
@@ -576,7 +594,7 @@ async function objectState(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ userId, ...extra }),
   });
-  return decodeObjectState(await response.text());
+  return decodedText(`object probe ${response.status}`, await response.text(), decodeObjectState);
 }
 
 async function breakChangeList(worker: Worker, on: boolean): Promise<void> {
@@ -594,7 +612,7 @@ async function ageCachedAnswer(worker: Worker, key: string, ms: number): Promise
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ key, ms }),
   });
-  return decodeFound(await response.text()).found;
+  return decodedText(`age probe ${response.status}`, await response.text(), decodeFound).found;
 }
 
 async function startEmail(worker: Worker, email: string) {
