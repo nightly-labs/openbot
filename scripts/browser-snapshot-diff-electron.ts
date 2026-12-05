@@ -48,6 +48,7 @@ const runId = argument("run-id");
 const THREAD_ID = "snapshot-diff-thread";
 const AGENT_ID = "snapshot-diff-agent";
 const TURN_ID = "snapshot-diff-turn";
+const OTHER_THREAD_ID = "snapshot-diff-other-thread";
 const TOKEN_METHOD = "ceil(UTF-8 bytes of the tool result text / 4)";
 
 const FORM_PAGE = `<!doctype html><html><head><title>Account form</title></head><body>
@@ -187,6 +188,7 @@ async function main(): Promise<void> {
   const steps: StepRecord[] = [];
   const acted: Array<{ step: number; role: string; name: string; ref: string; revision: number }> = [];
   const consistency: Array<{ section: string; elements: number }> = [];
+  let staleReference: { heldRef: string; refusal: string; freshRef: string } | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -206,18 +208,23 @@ async function main(): Promise<void> {
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), join(fixtureRoot, "tabs.json"));
     const host = browser;
 
-    const call = (tool: string, args: DynamicToolCallParams["arguments"]): Promise<DynamicToolResult> =>
+    const callAs = (
+      threadId: string,
+      tool: string,
+      args: DynamicToolCallParams["arguments"],
+    ): Promise<DynamicToolResult> =>
       Effect.runPromise(
         host.handleDynamicTool({
           namespace: "openbot_browser",
           tool,
           arguments: args,
           ownerAgentId: AGENT_ID,
-          threadId: THREAD_ID,
+          threadId,
           turnId: TURN_ID,
           callId: `snapshot-diff-${++sequence}`,
         } satisfies DynamicToolCallParams),
       );
+    const call = (tool: string, args: DynamicToolCallParams["arguments"]) => callAs(THREAD_ID, tool, args);
     const resultText = (result: DynamicToolResult): string => {
       const item = result.contentItems.find((content) => content.type === "inputText");
       assert(item?.type === "inputText", "Missing tool result text.");
@@ -334,6 +341,37 @@ async function main(): Promise<void> {
       for (const element of truth) view.set(elementKey(element.ref), element);
       consistency.push({ section, elements: truth.length });
     };
+    const staleReferenceCase = async () => {
+      phase("stale reference");
+      const widget = "Widget action 1";
+      const moved = "Widget action 1 moved";
+      const held = find("button", widget);
+      const heldRevision = Number(held.ref.split(":", 1)[0]);
+      host.shareTab(tabId, { agentId: AGENT_ID, threadId: OTHER_THREAD_ID });
+      await page(
+        `[...document.querySelectorAll('button')].find((item) => item.textContent === ${JSON.stringify(widget)}).textContent = ${JSON.stringify(moved)}`,
+      );
+      resultText(await callAs(OTHER_THREAD_ID, "snapshot", { tabId, image: "never" }));
+      const refusal = await call("click", {
+        tabId,
+        target: { kind: "ref", ref: held.ref, revision: heldRevision },
+      }).then(
+        (result) => {
+          const item = result.contentItems.find((content) => content.type === "inputText");
+          return result.success ? null : item?.type === "inputText" ? item.text : "refused";
+        },
+        (error: unknown) => String(error),
+      );
+      assert(
+        refusal,
+        `The old ref ${held.ref} acted on an element that changed in a snapshot that the agent did not get.`,
+      );
+      await snap("read after a change the agent did not see");
+      const fresh = find("button", moved);
+      assert.notEqual(fresh.ref, held.ref, "The agent got no new ref for the changed element.");
+      await act("click with the new ref", "click", { target: target("button", moved) });
+      return { heldRef: held.ref, refusal: redactText(refusal).slice(0, 200), freshRef: fresh.ref };
+    };
     const fullArgumentSupported = await (async () => {
       const probe = await call("snapshot", { tabId: "missing-tab", full: true });
       return !(probe.contentItems[0]?.type === "inputText" && /Unrecognized key/u.test(probe.contentItems[0].text));
@@ -374,6 +412,7 @@ async function main(): Promise<void> {
     await act("hide details", "click", { target: target("button", "Hide details") });
     await snap("repeat read, no change");
     assert.equal(await page("document.getElementById('refreshed').textContent"), "Refreshed 1 times.");
+    staleReference = await staleReferenceCase();
     await verifyView("panel");
     await act("open article", "click", { target: target("link", "Read the article") }, "/article");
     assert(steps.at(-1)?.newDocument, "The article did not load.");
@@ -422,6 +461,7 @@ async function main(): Promise<void> {
       },
       acted,
       consistency,
+      staleReference,
       steps,
     };
     await mkdir(dirname(reportPath), { recursive: true });

@@ -23,13 +23,13 @@ export interface DeliveredSnapshot {
   text: string;
 }
 
-export interface TextChange {
+interface TextChange {
   before: string;
   removed?: string;
   added?: string;
 }
 
-export interface SnapshotDiff {
+interface SnapshotDiff {
   since: number;
   unchanged: number;
   added?: string[];
@@ -39,7 +39,7 @@ export interface SnapshotDiff {
 }
 
 export type FullSnapshotPayload = Omit<BrowserSnapshot, "elements"> & { elements: string[] };
-export type DiffSnapshotPayload = Omit<BrowserSnapshot, "elements" | "text"> & { text?: string; diff: SnapshotDiff };
+type DiffSnapshotPayload = Omit<BrowserSnapshot, "elements" | "text"> & { text?: string; diff: SnapshotDiff };
 export type DeliveredSnapshotPayload = FullSnapshotPayload | DiffSnapshotPayload;
 
 const ROLE_TAGS: Readonly<Record<string, readonly string[]>> = {
@@ -56,8 +56,12 @@ const ROLE_TAGS: Readonly<Record<string, readonly string[]>> = {
   img: ["img"],
 };
 
-export function elementLine(element: BrowserElement): string {
-  const tokens = [element.ref];
+function elementLine(element: BrowserElement): string {
+  return `${element.ref} ${elementBody(element)}`;
+}
+
+export function elementBody(element: BrowserElement): string {
+  const tokens: string[] = [];
   if (element.role) tokens.push(element.role);
   tokens.push(JSON.stringify(element.name));
   if (!element.role || !ROLE_TAGS[element.role]?.includes(element.tag)) tokens.push(`<${element.tag}>`);
@@ -121,6 +125,7 @@ export function deliverSnapshot(
   previous: DeliveredSnapshot | undefined,
   reader: SnapshotReader,
   referenceFloor: number | null,
+  isCurrentReference: (ref: string) => boolean,
 ): { payload: DeliveredSnapshotPayload; delivered: DeliveredSnapshot } {
   const full = fullSnapshotPayload(snapshot);
   const base = baseFor(snapshot, previous, reader, referenceFloor);
@@ -135,7 +140,7 @@ export function deliverSnapshot(
     present.add(key);
     const known = base.elements.get(key);
     if (!known) added.push(line);
-    else if (known.body !== lineBody(line, element.ref)) changed.push(line);
+    else if (known.body !== lineBody(line, element.ref) || !isCurrentReference(known.ref)) changed.push(line);
     else knownRefs.set(key, known.ref);
   });
   const removed = [...base.elements].filter(([key]) => !present.has(key)).map(([, element]) => element.ref);

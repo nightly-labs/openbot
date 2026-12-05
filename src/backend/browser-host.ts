@@ -4583,7 +4583,13 @@ export class BrowserHost {
     return (snapshot) => {
       const tab = this.#tabs.get(snapshot.tabId);
       if (!tab) return fullSnapshotPayload(snapshot);
-      const { payload, delivered } = deliverSnapshot(snapshot, tab.delivered, reader, tab.engine.referenceFloor);
+      const { payload, delivered } = deliverSnapshot(
+        snapshot,
+        tab.delivered,
+        reader,
+        tab.engine.referenceFloor,
+        (ref) => tab.engine.isCurrentReference(ref),
+      );
       tab.delivered = delivered;
       return payload;
     };
@@ -4943,6 +4949,10 @@ export class BrowserHost {
     if (tab.sharedThreadIds?.has(target.threadId)) return;
     tab.sharedThreadIds = (tab.sharedThreadIds ?? new Set()).add(target.threadId);
     this.#schedulePersist();
+  }
+
+  contextCompacted(threadId: string): void {
+    for (const tab of this.#tabs.values()) if (tab.delivered?.threadId === threadId) tab.delivered = undefined;
   }
 
   unshareThread(threadId: string): void {
