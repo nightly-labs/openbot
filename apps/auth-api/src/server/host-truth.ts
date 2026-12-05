@@ -42,6 +42,8 @@ const MAX_SWEEP = 200;
 const HOST_TRUTH_SYNC_ROUNDS = 3;
 const HOST_TRUTH_SYNC_ROUND_BUDGET_MS = 10_000;
 const HOST_TRUTH_LANE_STALE_MS = 30_000;
+const DEFAULT_SYNC_LIMIT_MS = 20_000;
+const MAX_SYNC_LIMIT_MS = 25_000;
 
 export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
   readonly DB: D1Database;
@@ -50,6 +52,7 @@ export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCache
   readonly HOST_TRUTH_SAMPLE?: string | undefined;
   readonly HOST_TRUTH_SWEEP?: string | undefined;
   readonly HOST_TRUTH_READ_WAIT_MS?: string | undefined;
+  readonly HOST_TRUTH_SYNC_LIMIT_MS?: string | undefined;
 }
 
 export type HostTruthPlace = "start-session" | "session-ticket" | "host-ticket" | "route-host" | "host-read";
@@ -71,6 +74,7 @@ interface HostTruthTarget {
   readonly database: D1Database;
   readonly namespace: DurableObjectNamespace<HostState>;
   readonly counters: TruthCounterBindings;
+  readonly syncLimitMs: number;
 }
 
 type HostRow = HostTruthHost & { kind: "host"; host_id: string; updated_at: number };
@@ -164,7 +168,12 @@ function positive(value: string | undefined, fallback: number, limit: number): n
 
 function truthTarget(bindings: HostTruthBindings, database: D1Database = bindings.DB): HostTruthTarget | null {
   if (!truthMode(bindings.HOST_TRUTH_MODE) || !bindings.HOST_STATE) return null;
-  return { database, namespace: bindings.HOST_STATE, counters: bindings };
+  return {
+    database,
+    namespace: bindings.HOST_STATE,
+    counters: bindings,
+    syncLimitMs: positive(bindings.HOST_TRUTH_SYNC_LIMIT_MS, DEFAULT_SYNC_LIMIT_MS, MAX_SYNC_LIMIT_MS),
+  };
 }
 
 function attempt<A>(call: () => Promise<A>): Effect.Effect<A | null> {
@@ -327,11 +336,12 @@ const queueDeferred = Effect.fn("HostTruth.queueDeferred")(function* (
   target: HostTruthTarget,
   deferred: readonly string[],
   now: number,
+  kind: "sync.deferred" | "sync.timeout",
 ) {
   const queued = yield* attempt(() =>
     target.database.batch([
       queueStatement(target.database, deferred, now),
-      ...countStatement(target.database, now, { "sync.deferred": deferred.length }),
+      ...countStatement(target.database, now, { [kind]: deferred.length }),
     ]),
   );
   if (!queued) console.error("Host truth sync could not be queued.");
@@ -385,6 +395,20 @@ function takeWaiting(lane: SyncLane): string[] {
   return hostIds;
 }
 
+const syncRound = Effect.fn("HostTruth.syncRound")(function* (
+  target: HostTruthTarget,
+  hostIds: readonly string[],
+  now: number,
+  limitMs: number,
+) {
+  const synced = yield* syncAndQueue(target, hostIds, now).pipe(Effect.timeoutOption(Math.max(limitMs, 1)));
+  if (Option.isNone(synced)) yield* queueDeferred(target, hostIds, now, "sync.timeout");
+});
+
+function roundAllowed(round: number, spent: number, limitMs: number): boolean {
+  return round < HOST_TRUTH_SYNC_ROUNDS && spent < HOST_TRUTH_SYNC_ROUND_BUDGET_MS && spent < limitMs;
+}
+
 const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   target: HostTruthTarget,
   hostIds: readonly string[],
@@ -394,18 +418,22 @@ const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   const lane = syncLane(target.namespace);
   for (const hostId of hostIds) lane.waiting.add(hostId);
   const started = Date.now();
-  if (lane.runningSince !== null && started - lane.runningSince < HOST_TRUTH_LANE_STALE_MS) return;
+  const previous = lane.runningSince;
+  if (previous !== null && started - previous < HOST_TRUTH_LANE_STALE_MS) return;
   lane.runningSince = started;
   yield* Effect.gen(function* () {
+    if (previous !== null) yield* countKinds(target.database, now, { "sync.stale-lane": 1 });
     for (
       let round = 0;
-      round < HOST_TRUTH_SYNC_ROUNDS && lane.waiting.size > 0 && Date.now() - started < HOST_TRUTH_SYNC_ROUND_BUDGET_MS;
+      lane.waiting.size > 0 && roundAllowed(round, Date.now() - started, target.syncLimitMs);
       round += 1
     ) {
-      yield* syncAndQueue(target, takeWaiting(lane), round === 0 ? now : Date.now());
+      const spent = Date.now() - started;
+      yield* syncRound(target, takeWaiting(lane), round === 0 ? now : Date.now(), target.syncLimitMs - spent);
     }
+    if (lane.runningSince === started) lane.runningSince = null;
     const left = takeWaiting(lane);
-    if (left.length > 0) yield* queueDeferred(target, left, Date.now());
+    if (left.length > 0) yield* queueDeferred(target, left, Date.now(), "sync.deferred");
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
