@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "9e676ce3436fd176fc1075cbb6d9a276449cb3bb090791d1258f211be3dc94c3",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -337,6 +337,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "152f37abfb2a3b385ad46fc03ba0405cd48cc9230f8c513b5c11b9b8dc526943",
+    },
+    {
+      slug: "ads-uploader",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "ff2d41a946fbf0d17cc4e5e47fdb4fa2ec696f6839189433d93d96c3043bf785",
     },
     {
       slug: "adspirer",
@@ -3700,6 +3706,68 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://business.adobe.com/products/analytics/adobe-analytics.html",
     privacyPolicyUrl: "https://www.adobe.com/privacy/policy.html",
     termsUrl: "https://www.adobe.com/legal/terms.html",
+    skills: [],
+  },
+  "ads-uploader": {
+    slug: "ads-uploader",
+    name: "Ads Uploader for Meta Ads",
+    tagline: "Your whole Meta ads workflow, inside your AI agent",
+    description:
+      "Your whole Meta ads workflow, inside your AI agent. Works on its own or with the Ads Uploader web app. Launch from a winning ad's settings with media from files on your computer or from Google Drive, Dropbox and Frame.io, build carousels and Multi Media ads, duplicate by Post ID to keep likes and comments, and run partnership ads. Launches and edits can wait for approval in the Agent Inbox, which you turn on per ad account. Sign in to your Ads Uploader account through the browser, or paste an API key from Account > MCP, CLI & API. Free 7-day trial, no card, full MCP, CLI and API access. Needs a connected Meta account.",
+    category: "data-analytics",
+    creatorName: "Ads Uploader",
+    iconUrl: "https://adsuploader.com/favicon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-launch",
+        text: "Build new ads from the videos in this Dropbox folder using my winning ad's settings. Preview first.",
+      },
+      {
+        id: "prompt-carousel",
+        text: "Make a carousel ad from the product photos in this Google Drive folder. Preview first.",
+      },
+      {
+        id: "prompt-results",
+        text: "Which of my Meta ads spent the most in the last 7 days, and what was the cost per purchase?",
+      },
+    ],
+    apps: [
+      {
+        id: "app-ads-uploader-mcp",
+        name: "Ads Uploader for Meta Ads",
+        description:
+          "Meta ad launches, edits and results over Ads Uploader's MCP server, with browser sign-in or an API key.",
+        iconUrl: "https://adsuploader.com/favicon.png",
+        server: {
+          name: "ads-uploader",
+          transport: "http",
+          url: "https://adsuploader.com/api/mcp",
+          auth: [
+            { id: "ads-uploader-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "ads-uploader-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Ads Uploader Account > MCP, CLI & API",
+                },
+              ],
+              docsUrl: "https://adsuploader.com/docs/automation/api-keys",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://adsuploader.com",
+    privacyPolicyUrl: "https://adsuploader.com/privacy-policy",
+    termsUrl: "https://adsuploader.com/terms-of-service",
     skills: [],
   },
   adspirer: {
