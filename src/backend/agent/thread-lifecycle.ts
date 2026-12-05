@@ -1386,7 +1386,7 @@ export class ThreadLifecycle {
     const descriptor = agentProviderDescriptor(client.provider);
     if (descriptor.homeSkills !== "instructions") return [];
     const read = new Set<string>();
-    for (const folder of descriptor.skillFolders)
+    for (const folder of client.skillFolders?.(agent.model) ?? descriptor.skillFolders)
       for (const name of yield* skillFolderNames(join(agent.workspacePath, folder))) read.add(name);
     return (yield* listHomeSkills()).filter((skill) => !read.has(skill.slug));
   });
