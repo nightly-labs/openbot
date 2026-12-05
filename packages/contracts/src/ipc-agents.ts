@@ -249,6 +249,7 @@ export interface AgentSummary {
   quickAcknowledgement?: boolean;
   ownBrowserSession?: boolean;
   browserProfileId?: string;
+  defaultMailboxId?: string;
   fastMode?: boolean;
   ultrafast?: boolean;
   busyMessageMode?: BusyMessageMode;
@@ -310,6 +311,7 @@ function hasAgentSummaryFields(value: DynamicRecord): boolean {
     (value.quickAcknowledgement === undefined || isBoolean(value.quickAcknowledgement)) &&
     (value.ownBrowserSession === undefined || isBoolean(value.ownBrowserSession)) &&
     (value.browserProfileId === undefined || isBrowserProfileId(value.browserProfileId)) &&
+    (value.defaultMailboxId === undefined || isIdentifier(value.defaultMailboxId)) &&
     (value.fastMode === undefined || isBoolean(value.fastMode)) &&
     (value.ultrafast === undefined || isBoolean(value.ultrafast)) &&
     (value.busyMessageMode === undefined || isBusyMessageMode(value.busyMessageMode)) &&
@@ -377,6 +379,7 @@ export interface UpdateAgentInput {
   chatColor?: AvatarColor | null;
   liveVoice?: CodexLiveVoice | null;
   spokenVoice?: SpeechVoice | null;
+  defaultMailboxId?: string | null;
 }
 
 export interface DuplicateAgentResult {

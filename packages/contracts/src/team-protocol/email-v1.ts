@@ -55,6 +55,7 @@ export const EMAIL_SIGNATURE_CARDS_CAPABILITY = "email-signature-cards-v1";
 export const EMAIL_DOMAIN_RULES_CAPABILITY = "email-domain-rules-v1";
 
 export const EMAIL_MULTI_MAILBOX_CAPABILITY = "email-multi-mailbox-v1";
+export const EMAIL_AGENT_ACCESS_CAPABILITY = "email-agent-access-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",

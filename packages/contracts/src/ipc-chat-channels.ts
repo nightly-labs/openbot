@@ -57,6 +57,7 @@ export interface ChannelDraft {
   leadAgentId: string | null;
   isolated?: boolean;
   browser?: ChannelBrowser;
+  mail?: ChannelMail;
   icon?: ChannelIcon | null;
 }
 
@@ -86,6 +87,38 @@ export function withBrowserMember<T extends ChannelDraft>(channel: T): T {
   if (browser?.kind !== "member" || channel.members.some((member) => member.agentId === browser.agentId))
     return channel;
   return { ...channel, browser: { kind: "none" } };
+}
+
+export type ChannelMail =
+  | { kind: "none" }
+  | { kind: "shared" }
+  | { kind: "member"; agentId: string }
+  | { kind: "dedicated"; mailboxId: string };
+
+export const CHANNEL_MAIL_NONE: ChannelMail = { kind: "none" };
+
+export function isChannelMail(value: unknown): value is ChannelMail {
+  if (!isDynamicRecord(value)) return false;
+  if (value.kind === "none" || value.kind === "shared") return Object.keys(value).length === 1;
+  if (value.kind === "member") return isIdentifier(value.agentId) && Object.keys(value).length === 2;
+  return value.kind === "dedicated" && isIdentifier(value.mailboxId) && Object.keys(value).length === 2;
+}
+
+export function channelMailPolicy(channel: Pick<ChannelDraft, "mail">): ChannelMail {
+  return channel.mail ?? CHANNEL_MAIL_NONE;
+}
+
+export function channelAllowsMail(channel: Pick<ChannelDraft, "mail">, agentId: string): boolean {
+  const mail = channelMailPolicy(channel);
+  if (mail.kind === "none") return false;
+  if (mail.kind === "member") return mail.agentId === agentId;
+  return true;
+}
+
+export function withMailMember<T extends ChannelDraft>(channel: T): T {
+  const mail = channel.mail;
+  if (mail?.kind !== "member" || channel.members.some((member) => member.agentId === mail.agentId)) return channel;
+  return { ...channel, mail: { kind: "none" } };
 }
 
 export interface Channel extends ChannelDraft {
@@ -238,7 +271,7 @@ export function normalizeChannelDraft(value: unknown): DynamicRecord | undefined
 }
 
 function normalizeSavedChannel(value: unknown): DynamicRecord | undefined {
-  const channel = readableLead(readableBrowser(normalizeChannelDraft(value)));
+  const channel = readableLead(readableMail(readableBrowser(normalizeChannelDraft(value))));
   if (!channel || channel.icon === undefined || channel.icon === null || isChannelIcon(channel.icon)) return channel;
   const { icon: _unreadable, ...rest } = channel;
   return rest;
@@ -258,6 +291,13 @@ function readableBrowser(channel: DynamicRecord | undefined): DynamicRecord | un
   return { ...channel, browser: { kind: "none" } };
 }
 
+function readableMail(channel: DynamicRecord | undefined): DynamicRecord | undefined {
+  if (!channel || channel.mail === undefined) return channel;
+  const members = Array.isArray(channel.members) ? channel.members.filter(isChannelMember) : [];
+  if (isChannelMail(channel.mail) && mailIsMember(channel.mail, members)) return channel;
+  return { ...channel, mail: { kind: "none" } };
+}
+
 export function isChannelDraft(
   value: unknown,
   instructionsLimit: number = INPUT_LIMITS.agentDescription,
@@ -270,6 +310,7 @@ export function isChannelDraft(
     isBoundedString(value.instructions, instructionsLimit) &&
     (value.isolated === undefined || typeof value.isolated === "boolean") &&
     (value.browser === undefined || isChannelBrowser(value.browser)) &&
+    (value.mail === undefined || isChannelMail(value.mail)) &&
     Array.isArray(value.members) &&
     value.members.length <= INPUT_LIMITS.hostAgents &&
     value.members.every(isChannelMember) &&
@@ -277,7 +318,8 @@ export function isChannelDraft(
     (value.leadAgentId === null ||
       (isIdentifier(value.leadAgentId) && value.members.some((member) => member.agentId === value.leadAgentId))) &&
     (value.icon === undefined || value.icon === null || isChannelIcon(value.icon)) &&
-    browserIsMember(value.browser, value.members)
+    browserIsMember(value.browser, value.members) &&
+    mailIsMember(value.mail, value.members)
   );
 }
 
@@ -287,6 +329,10 @@ function browserIsMember(browser: unknown, members: readonly ChannelMember[]): b
     browser.kind !== "member" ||
     members.some((member) => member.agentId === browser.agentId)
   );
+}
+
+function mailIsMember(mail: unknown, members: readonly ChannelMember[]): boolean {
+  return !isChannelMail(mail) || mail.kind !== "member" || members.some((member) => member.agentId === mail.agentId);
 }
 
 const CHANNEL_ICON_NAME = /^[a-z][a-z0-9-]{0,39}$/;
