@@ -3729,20 +3729,35 @@ try {
       service: {
         getStatus: accountModelsStatus,
         setProviderAccountPool: (provider, enabled, leftOut, strategy) =>
-          Effect.sync(() => {
-            record("setProviderAccountPool", { provider, enabled, leftOut, ...(strategy ? { strategy } : {}) });
-            const known = ["default", ULTRA_ACCOUNT, FREE_ACCOUNT];
-            const out = leftOut.filter((id) => known.includes(id));
-            const kept = strategy ?? antigravityPool?.strategy;
-            antigravityPool = enabled
-              ? {
-                  leftOut: out,
-                  inUse: known.find((id) => !out.includes(id)) ?? null,
-                  ...(kept && kept !== "fillFirst" ? { strategy: kept } : {}),
-                }
-              : undefined;
-            return accountModelsStatus();
-          }),
+          Effect.suspend(() => {
+            if (provider === "claude" && enabled)
+              return Effect.fail(
+                new AgentLifecycleFailed({
+                  operation: "setProviderAccountPool",
+                  cause: new Error(sourceText("error.provider.accountPoolUnsupported", { provider: "Claude" })),
+                }),
+              );
+            if (provider === "codex" && enabled)
+              return Effect.fail(
+                new AgentLifecycleFailed({ operation: "setProviderAccountPool", cause: new Error("disk I/O error") }),
+              );
+            return Effect.succeed(undefined);
+          }).pipe(
+            Effect.map(() => {
+              record("setProviderAccountPool", { provider, enabled, leftOut, ...(strategy ? { strategy } : {}) });
+              const known = ["default", ULTRA_ACCOUNT, FREE_ACCOUNT];
+              const out = leftOut.filter((id) => known.includes(id));
+              const kept = strategy ?? antigravityPool?.strategy;
+              antigravityPool = enabled
+                ? {
+                    leftOut: out,
+                    inUse: known.find((id) => !out.includes(id)) ?? null,
+                    ...(kept && kept !== "fillFirst" ? { strategy: kept } : {}),
+                  }
+                : undefined;
+              return accountModelsStatus();
+            }),
+          ),
         liveVoiceAccount: () => codexLiveVoiceAccount,
         setLiveVoiceAccount: (accountId) =>
           Effect.sync(() => {
@@ -6708,6 +6723,23 @@ try {
       "an account id that is not one gets 400, and the host writes nothing",
       badAccount.status === 400 && callsOf("setProviderAccountPool").length === writes,
       summary(badAccount),
+    );
+    const refused = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "claude", enabled: true, leftOut: [] },
+      ...v9,
+    });
+    const broken = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", enabled: true, leftOut: [] },
+      ...v9,
+    });
+    check(
+      "a refused pool gets 409 with the reason, an unexpected failure stays a generic 500, and the host writes nothing",
+      errorIs(refused, 409, sourceText("error.provider.accountPoolUnsupported", { provider: "Claude" })) &&
+        errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
+        callsOf("setProviderAccountPool").length === writes,
+      [summary(refused), summary(broken)],
     );
     const on = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
       token: adaToken,
