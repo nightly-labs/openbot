@@ -76,6 +76,7 @@ import {
   notifyAccountProfileChanged,
   RemoteControlPlane,
   RemoteControlPlaneError,
+  remoteSessionEndPush,
   verifyRemoteServiceSignature,
 } from "./remote-control-plane";
 import { SessionCache } from "./session-cache";
@@ -131,6 +132,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
     repository: new D1AuthRepository(bindings.DB, {
       sessionCache: new SessionCache(bindings.DB),
       sessionTruth: sessionTruth(bindings, schedule),
+      remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
     }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
     accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
