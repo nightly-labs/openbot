@@ -220,6 +220,16 @@ export function handleBrowserApi(request: Request, services: BrowserApiServices)
   return runApiResponse(handleBrowserOperation(request, path, services), services.errorResponse);
 }
 
+const endPreviousSession = Effect.fn("BrowserApi.endPreviousSession")(
+  function* (request: Request, services: BrowserApiServices) {
+    const previous = browserSessionToken(request);
+    if (!previous) return;
+    const user = yield* services.auth.authenticate(previous);
+    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
+  },
+  (effect) => Effect.ignore(effect),
+);
+
 const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function* (
   request: Request,
   services: BrowserApiServices,
@@ -250,11 +260,7 @@ const finishCompanySignIn = Effect.fn("BrowserApi.finishCompanySignIn")(function
       Effect.catchTag("CompanySignInError", (refusal) => Effect.succeed({ error: refusal.code })),
     );
   if ("error" in result) return back(result.error);
-  const previous = browserSessionToken(request);
-  if (previous) {
-    const user = yield* services.auth.authenticate(previous);
-    if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-  }
+  yield* endPreviousSession(request, services);
   cookies.push(`${COOKIE}=${result.session.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
   return back();
 });
@@ -284,11 +290,7 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
       firstTouch: requestFirstTouch(body.firstTouch),
       referralCode: isReferralCode(body.referralCode) ? body.referralCode : null,
     });
-    const previous = browserSessionToken(request);
-    if (previous) {
-      const user = yield* services.auth.authenticate(previous);
-      if (user) yield* services.remote.endAccountSession(user.id, yield* sha256(previous));
-    }
+    yield* endPreviousSession(request, services);
     const response = json({ user: result.user });
     response.headers.set("Set-Cookie", `${COOKIE}=${result.sessionToken}; ${COOKIE_ATTRIBUTES}; Max-Age=34560000`);
     return response;
