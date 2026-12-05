@@ -284,6 +284,7 @@ export class HostTruthTables {
   #flushSchema: boolean;
   #bookmark: string | null | undefined;
   #flushedAt: number | null | undefined;
+  #copyBookmark: string | null = null;
 
   constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
     this.#storage = storage;
@@ -409,7 +410,7 @@ export class HostTruthTables {
     return { count: row?.count ?? 0, oldest_queued_at: row?.oldest_queued_at ?? null, flushed_at };
   }
 
-  flushed(rows: readonly HostTruthOutboxRow[], startedAt: number): void {
+  flushed(rows: readonly HostTruthOutboxRow[], startedAt: number, bookmark: string | null): void {
     this.#storage.transactionSync(() => {
       if (!this.#flushSchema) {
         this.#sql.exec(FLUSH_SCHEMA);
@@ -421,6 +422,7 @@ export class HostTruthTables {
       }
     });
     this.#flushedAt = Math.max(this.#flushedAt ?? startedAt, startedAt);
+    this.#copyBookmark = newerAccountBookmark(this.#copyBookmark, bookmark);
   }
 
   #lastFlushAt(): number | null {
@@ -442,6 +444,10 @@ export class HostTruthTables {
   }
 
   #readBeforeFlush(snapshot: HostTruthSnapshot): boolean {
+    const copied = this.#copyBookmark;
+    if (copied !== null) {
+      return snapshot.bookmark !== copied && newerAccountBookmark(snapshot.bookmark, copied) === copied;
+    }
     const flushedAt = this.#lastFlushAt();
     return (
       flushedAt !== null && snapshot.read_at !== undefined && snapshot.read_at <= flushedAt + HOST_TRUTH_MARK_SLACK_MS
@@ -561,9 +567,7 @@ export class HostTruthTables {
     }
     const changes = this.#storage.transactionSync(() => {
       this.#clearMark(snapshot.read_at);
-      const written = this.#write(snapshot, current);
-      if (snapshot.host !== null && this.#readBeforeFlush(snapshot)) this.markStale(Date.now());
-      return written;
+      return this.#write(snapshot, current);
     });
     this.#bookmark = newerAccountBookmark(applied, snapshot.bookmark);
     return { applied: true, filled, changes: [...new Set(changes)].sort() };

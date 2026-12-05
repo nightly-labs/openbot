@@ -156,6 +156,15 @@ const ACCOUNT_LIVE_TARGET = "account-live:";
 const HOST_STATE_RETRY_MS = 10_000;
 const HOST_STATE_RETRY_DELAY = "1 second";
 const HOST_TRUTH_READ_CONCURRENCY = 6;
+
+const SESSION_HOST_CANDIDATES_SQL = `SELECT host_id, 1 AS copied FROM remote_sessions WHERE session_id = ?1
+UNION ALL SELECT host_id, 0 AS copied FROM remote_memberships WHERE user_id = ?2 AND status = 'active'`;
+
+interface SessionHostCandidate {
+  readonly host_id: string;
+  readonly copied: number;
+}
+
 export const REMOTE_AUTH_EVENT_DELIVERED = Number.MAX_SAFE_INTEGER;
 export const REMOTE_AUTH_EVENT_RETENTION_MS = 24 * 60 * 60_000;
 export const REMOTE_AUTH_EVENT_PAGE_LIMIT = 500;
@@ -5189,6 +5198,47 @@ export class RemoteControlPlane {
     return row?.host_id ?? null;
   });
 
+  readonly #sessionHostsFor = Effect.fn("RemoteControlPlane.sessionHostsFor")(function* (
+    this: RemoteControlPlane,
+    sessionId: string,
+    userId: string,
+  ): Effect.fn.Return<readonly string[], RemoteFailure, RemoteDependencies> {
+    const entry = yield* readSessionDirectory(sessionId);
+    if (entry) return [entry.hostId];
+    const dependencies = yield* RemoteDependencies;
+    const read = (database: D1Database) =>
+      remoteCall(() =>
+        database.prepare(SESSION_HOST_CANDIDATES_SQL).bind(sessionId, userId).all<SessionHostCandidate>(),
+      ).pipe(Effect.map(({ results }) => results));
+    const copiedHost = (rows: readonly SessionHostCandidate[]) => rows.find((row) => row.copied === 1)?.host_id;
+    const replica = yield* read(replicaD1(dependencies.database));
+    const copied = copiedHost(replica);
+    if (copied !== undefined) return [copied];
+    const primary = yield* read(primaryD1(dependencies.database));
+    const copiedOnPrimary = copiedHost(primary);
+    if (copiedOnPrimary !== undefined) return [copiedOnPrimary];
+    return [...new Set(primary.map((row) => row.host_id))];
+  });
+
+  readonly #objectSessionIn = Effect.fn("RemoteControlPlane.objectSessionIn")(function* (
+    this: RemoteControlPlane,
+    source: HostTruthSourceStore,
+    hostIds: readonly string[],
+    sessionId: string,
+    now: number,
+  ): Effect.fn.Return<ObjectSessionRow | null, RemoteFailure> {
+    const answers = yield* Effect.forEach(
+      hostIds,
+      (hostId) => source.session(hostId, sessionId, now).pipe(Effect.map((answer) => ({ hostId, answer }))),
+      { concurrency: HOST_TRUTH_READ_CONCURRENCY },
+    );
+    for (const { hostId, answer } of answers) {
+      if (answer.state === "valid") return objectSessionRow(hostId, answer);
+    }
+    if (answers.some(({ answer }) => answer.state === "unavailable")) return yield* hostTruthUnavailable();
+    return null;
+  });
+
   readonly #objectSession = Effect.fn("RemoteControlPlane.objectSession")(function* (
     this: RemoteControlPlane,
     source: HostTruthSourceStore,
@@ -5225,8 +5275,8 @@ export class RemoteControlPlane {
     authSessionHash: string | null,
     now: number,
   ): Effect.fn.Return<RemoteSessionRow | null, RemoteFailure, RemoteDependencies> {
-    const hostId = yield* this.#sessionHost(sessionId);
-    const row = hostId ? yield* this.#objectSession(source, hostId, sessionId, now) : null;
+    const hostIds = yield* this.#sessionHostsFor(sessionId, userId);
+    const row = yield* this.#objectSessionIn(source, hostIds, sessionId, now);
     if (!row || row.user_id !== userId) return null;
     if (authSessionHash !== null && row.auth_session_hash !== authSessionHash) return null;
     if (!(yield* this.#objectSessionsLive([row], now)).has(sessionId)) return null;

@@ -468,7 +468,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     }
     this.#flushFailures = 0;
     this.#retryAt = null;
-    this.#truth.flushed(rows, startedAt);
+    this.#truth.flushed(rows, startedAt, flushed.bookmark);
     if (flushed.diverged) this.#truth.markStale(Date.now());
     return rows.length;
   }
