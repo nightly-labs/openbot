@@ -63,6 +63,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot n’a pas pu ouvrir la fenêtre du navigateur.",
   "browser.popupBlocked.title": "Fenêtre contextuelle bloquée",
   "browser.popupBlocked.dismiss": "Ignorer le message de fenêtre contextuelle",
+  "browser.googleSignInRefused.title": "Google a refusé cette connexion",
+  "browser.googleSignInRefused.description":
+    "Google a arrêté cette tentative de connexion dans le navigateur OpenBot. Connectez-vous à Google dans votre propre Chrome, activez « Partager les onglets du navigateur » dans l’extension OpenBot, puis envoyez votre demande depuis l’extension.",
   "browser.liveView.label": "Vue en direct de la page sur le serveur",
   "browser.liveView.connecting": "Connexion à la page sur le serveur…",
   "browser.liveView.failed": "Impossible d’afficher cette page en direct.",

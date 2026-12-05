@@ -62,6 +62,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot はブラウザーのウィンドウを開けませんでした。",
   "browser.popupBlocked.title": "ポップアップがブロックされました",
   "browser.popupBlocked.dismiss": "ポップアップのメッセージを閉じる",
+  "browser.googleSignInRefused.title": "Google がこのログインを拒否しました",
+  "browser.googleSignInRefused.description":
+    "Google が OpenBot ブラウザでのこのログインを止めました。ご自身の Chrome で Google にログインし、OpenBot 拡張機能で「ブラウザのタブを共有」をオンにして、拡張機能からリクエストを送信してください。",
   "browser.liveView.label": "サーバー上のページのライブビュー",
   "browser.liveView.connecting": "サーバー上のページに接続しています…",
   "browser.liveView.failed": "このページはライブで表示できませんでした。",
