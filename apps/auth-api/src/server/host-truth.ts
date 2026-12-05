@@ -405,6 +405,10 @@ const syncRound = Effect.fn("HostTruth.syncRound")(function* (
   if (Option.isNone(synced)) yield* queueDeferred(target, hostIds, now, "sync.timeout");
 });
 
+function roundAllowed(round: number, spent: number, limitMs: number): boolean {
+  return round < HOST_TRUTH_SYNC_ROUNDS && spent < HOST_TRUTH_SYNC_ROUND_BUDGET_MS && spent < limitMs;
+}
+
 const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   target: HostTruthTarget,
   hostIds: readonly string[],
@@ -419,14 +423,15 @@ const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
   lane.runningSince = started;
   yield* Effect.gen(function* () {
     if (previous !== null) yield* countKinds(target.database, now, { "sync.stale-lane": 1 });
-    for (let round = 0; lane.waiting.size > 0 && Date.now() - started < target.syncLimitMs; round += 1) {
-      const roundHosts = takeWaiting(lane);
-      const at = round === 0 ? now : Date.now();
+    for (
+      let round = 0;
+      lane.waiting.size > 0 && roundAllowed(round, Date.now() - started, target.syncLimitMs);
+      round += 1
+    ) {
       const spent = Date.now() - started;
-      yield* round < HOST_TRUTH_SYNC_ROUNDS && spent < HOST_TRUTH_SYNC_ROUND_BUDGET_MS
-        ? syncRound(target, roundHosts, at, target.syncLimitMs - spent)
-        : queueDeferred(target, roundHosts, at, "sync.deferred");
+      yield* syncRound(target, takeWaiting(lane), round === 0 ? now : Date.now(), target.syncLimitMs - spent);
     }
+    if (lane.runningSince === started) lane.runningSince = null;
     const left = takeWaiting(lane);
     if (left.length > 0) yield* queueDeferred(target, left, Date.now(), "sync.deferred");
   }).pipe(
