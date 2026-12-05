@@ -233,7 +233,7 @@ export const messages = {
     "Su questo computer Codex usa un altro fornitore di modelli, e quel fornitore non usa un accesso a ChatGPT o una chiave API di OpenAI. Gli agenti ChatGPT possono già usare quel fornitore. Per usare il tuo account ChatGPT, reimposta OpenAI come fornitore di modelli di Codex.",
   "error.provider.signInExpired": "L'accesso a {provider} è scaduto. Accedi di nuovo per continuare.",
   "error.provider.claudeFolderUnavailable":
-    "Claude non può rinnovare l'accesso perché la sua cartella {path} non è disponibile. Se questa cartella si trova su un'unità non collegata, collega l'unità. Se ora non usi quell'unità per Claude, rinomina il collegamento così che Claude possa creare una nuova cartella. Poi invia di nuovo il messaggio.",
+    "Claude non può rinnovare l'accesso perché la sua cartella {path} non è disponibile. Collega l'unità che contiene questa cartella o rinomina il collegamento così che Claude possa creare una nuova cartella. Poi riprova.",
   "error.provider.claudeFolderReadOnly":
     "Claude non può rinnovare l'accesso perché non può scrivere nella sua cartella {path}. Concedi al tuo account utente l'accesso in scrittura a questa cartella, poi invia di nuovo il messaggio.",
   "error.provider.cliActivateFailed": "OpenBot non è riuscito ad attivare la CLI gestita.",

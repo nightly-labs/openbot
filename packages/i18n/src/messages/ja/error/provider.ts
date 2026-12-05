@@ -238,7 +238,7 @@ export const messages = {
   "error.provider.signInExpired":
     "{provider} のサインインの有効期限が切れました。続けるには、もう一度サインインしてください。",
   "error.provider.claudeFolderUnavailable":
-    "Claude のフォルダー {path} を使用できないため、Claude はサインインを更新できません。このフォルダーが接続されていないドライブにある場合は、ドライブを接続してください。そのドライブを今 Claude で使用していない場合は、Claude が新しいフォルダーを作成できるようにリンクの名前を変更してください。その後、メッセージをもう一度送信してください。",
+    "Claude のフォルダー {path} を使用できないため、Claude はサインインを更新できません。このフォルダーがあるドライブを接続するか、Claude が新しいフォルダーを作成できるようにリンクの名前を変更してから、もう一度お試しください。",
   "error.provider.claudeFolderReadOnly":
     "Claude のフォルダー {path} に書き込めないため、Claude はサインインを更新できません。ユーザーアカウントにこのフォルダーへの書き込み権限を与えてから、メッセージをもう一度送信してください。",
   "error.provider.cliActivateFailed": "OpenBot は管理対象 CLI を有効にできませんでした。",

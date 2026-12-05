@@ -237,7 +237,7 @@ export const messages = {
   "error.provider.signInExpired":
     "Deine Anmeldung bei {provider} ist abgelaufen. Melde dich erneut an, um fortzufahren.",
   "error.provider.claudeFolderUnavailable":
-    "Claude kann seine Anmeldung nicht erneuern, weil sein Ordner {path} nicht verfügbar ist. Wenn dieser Ordner auf einem Laufwerk liegt, das nicht verbunden ist, verbinde das Laufwerk. Wenn du dieses Laufwerk gerade nicht für Claude nutzt, benenne den Link um, damit Claude einen neuen Ordner anlegen kann. Sende deine Nachricht dann erneut.",
+    "Claude kann seine Anmeldung nicht erneuern, weil sein Ordner {path} nicht verfügbar ist. Verbinde das Laufwerk mit diesem Ordner oder benenne den Link um, damit Claude einen neuen Ordner anlegen kann. Versuche es dann erneut.",
   "error.provider.claudeFolderReadOnly":
     "Claude kann seine Anmeldung nicht erneuern, weil es nicht in seinen Ordner {path} schreiben kann. Gib deinem Benutzerkonto Schreibzugriff auf diesen Ordner und sende deine Nachricht dann erneut.",
   "error.provider.cliActivateFailed": "OpenBot konnte die verwaltete CLI nicht aktivieren.",

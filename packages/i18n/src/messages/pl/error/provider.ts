@@ -225,7 +225,7 @@ export const messages = {
     "Codex na tym komputerze używa innego dostawcy modeli, a ten dostawca nie używa logowania do ChatGPT ani klucza API OpenAI. Agenci ChatGPT mogą już używać tego dostawcy. Aby używać konta ChatGPT, ustaw z powrotem OpenAI jako dostawcę modeli w Codex.",
   "error.provider.signInExpired": "Logowanie do {provider} wygasło. Zaloguj się ponownie, aby kontynuować.",
   "error.provider.claudeFolderUnavailable":
-    "Claude nie może odnowić logowania, ponieważ jego folder {path} jest niedostępny. Jeśli ten folder jest na dysku, który nie jest podłączony, podłącz dysk. Jeśli teraz nie używasz tego dysku dla Claude, zmień nazwę linku, aby Claude mógł utworzyć nowy folder. Następnie wyślij wiadomość ponownie.",
+    "Claude nie może odnowić logowania, ponieważ jego folder {path} jest niedostępny. Podłącz dysk z tym folderem lub zmień nazwę linku, aby Claude mógł utworzyć nowy folder. Następnie spróbuj ponownie.",
   "error.provider.claudeFolderReadOnly":
     "Claude nie może odnowić logowania, ponieważ nie może zapisywać w swoim folderze {path}. Nadaj swojemu kontu użytkownika uprawnienia do zapisu w tym folderze, a następnie wyślij wiadomość ponownie.",
   "error.provider.cliActivateFailed": "Nie udało się aktywować zarządzanego CLI.",

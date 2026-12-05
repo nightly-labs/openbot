@@ -231,7 +231,7 @@ export const messages = {
     "O Codex neste computador usa outro provedor de modelos, e esse provedor não usa login do ChatGPT nem chave de API da OpenAI. Os agentes do ChatGPT já podem usar esse provedor. Para usar sua conta do ChatGPT, volte o provedor de modelos do Codex para OpenAI.",
   "error.provider.signInExpired": "Seu login em {provider} expirou. Entre novamente para continuar.",
   "error.provider.claudeFolderUnavailable":
-    "O Claude não consegue renovar o login porque a pasta dele {path} não está disponível. Se essa pasta estiver em um disco que não está conectado, conecte o disco. Se você não usa esse disco para o Claude agora, renomeie o link para que o Claude possa criar uma pasta nova. Depois, envie sua mensagem de novo.",
+    "O Claude não consegue renovar o login porque a pasta dele {path} não está disponível. Conecte o disco que contém essa pasta ou renomeie o link para que o Claude possa criar uma pasta nova. Depois, tente de novo.",
   "error.provider.claudeFolderReadOnly":
     "O Claude não consegue renovar o login porque não consegue gravar na pasta dele {path}. Dê à sua conta de usuário permissão de gravação nessa pasta e envie sua mensagem de novo.",
   "error.provider.cliActivateFailed": "O OpenBot não conseguiu ativar a CLI gerenciada.",

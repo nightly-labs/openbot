@@ -245,7 +245,7 @@ export const messages = {
     "Sur cet ordinateur, Codex utilise un autre fournisseur de modèles, et ce fournisseur n’utilise ni connexion ChatGPT ni clé d’API OpenAI. Les agents ChatGPT peuvent utiliser ce fournisseur dès maintenant. Pour utiliser votre compte ChatGPT, remettez OpenAI comme fournisseur de modèles de Codex.",
   "error.provider.signInExpired": "Votre connexion à {provider} a expiré. Reconnectez-vous pour continuer.",
   "error.provider.claudeFolderUnavailable":
-    "Claude ne peut pas renouveler sa connexion, car son dossier {path} n'est pas disponible. Si ce dossier se trouve sur un disque qui n'est pas branché, branchez le disque. Si vous n'utilisez pas ce disque pour Claude maintenant, renommez le lien pour que Claude puisse créer un nouveau dossier. Envoyez ensuite votre message à nouveau.",
+    "Claude ne peut pas renouveler sa connexion, car son dossier {path} n'est pas disponible. Branchez le disque qui contient ce dossier ou renommez le lien pour que Claude puisse créer un nouveau dossier. Puis réessayez.",
   "error.provider.claudeFolderReadOnly":
     "Claude ne peut pas renouveler sa connexion, car il ne peut pas écrire dans son dossier {path}. Donnez à votre compte utilisateur l'accès en écriture à ce dossier, puis envoyez votre message à nouveau.",
   "error.provider.cliActivateFailed": "OpenBot n’a pas pu activer la CLI gérée.",
