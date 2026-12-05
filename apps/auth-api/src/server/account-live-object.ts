@@ -27,6 +27,8 @@ import {
   type SessionTruthRead,
   type SessionTruthSnapshot,
   SessionTruthStore,
+  type SessionTruthTicketInput,
+  type SessionTruthTicketRead,
   type SessionTruthTouch,
 } from "./session-truth-store";
 import { requireWorkerBindings, type WorkerBindings } from "./types";
@@ -187,6 +189,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #remoteControlPlane(): RemoteControlPlane {
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
+      ticketTruth: null,
     });
     return this.#remote;
   }
@@ -254,6 +257,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
     return this.#sessionTruth().read(sessionId, now);
+  }
+
+  sessionTruthTicket(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
+    return this.#sessionTruth().ticketRead(input, now);
   }
 
   sessionTruthStale(at: number): void {

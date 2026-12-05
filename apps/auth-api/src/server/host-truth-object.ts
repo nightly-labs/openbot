@@ -65,6 +65,25 @@ export interface HostTruthCopy {
 
 export type HostTruthAnswer = { state: "unsynced" | "stale" | "deleted" } | { state: "valid"; host: HostTruthHost };
 
+type HostTruthTicketSession = HostTruthSession & {
+  role: RemoteMemberRole;
+  auth_epoch: number;
+  signal_home: string | null;
+};
+
+export type HostTruthSessionAnswer =
+  | { state: "unsynced" | "stale" | "deleted" | "missing" | "closed" | "inactive" }
+  | { state: "valid"; bookmark: string | null; session: HostTruthTicketSession };
+
+export type HostTruthStartAnswer =
+  | { state: "unsynced" | "stale" | "deleted" | "inactive" }
+  | {
+      state: "valid";
+      bookmark: string | null;
+      membership: { membership_id: string; role: RemoteMemberRole };
+      sessions: { session_id: string; expires_at: number }[];
+    };
+
 export const HOST_TRUTH_TABLES = [
   "truth_host",
   "truth_membership",
@@ -150,6 +169,14 @@ const ACTIVE_MEMBERSHIP =
 
 const OPEN_SESSION = "SELECT user_id, membership_id, expires_at FROM truth_session WHERE session_id = ?";
 
+const TICKET_SESSION =
+  "SELECT session_id, user_id, membership_id, auth_session_hash, expires_at FROM truth_session WHERE session_id = ?";
+
+const MEMBERSHIP_ROW = "SELECT membership_id, user_id, role, status FROM truth_membership WHERE membership_id = ?";
+
+const START_SESSIONS = `SELECT session_id, expires_at FROM truth_session
+WHERE user_id = ? AND membership_id = ? AND auth_session_hash = ? AND expires_at > ? ORDER BY session_id`;
+
 const COUNT_DIFFERENCES = `INSERT INTO truth_difference(kind, count, last_at)
 SELECT value, 1, ? FROM json_each(?) WHERE true
 ON CONFLICT(kind) DO UPDATE SET count = truth_difference.count + 1, last_at = excluded.last_at`;
@@ -215,6 +242,47 @@ export class HostTruthTables {
         signal_home: host.signal_home,
       },
     };
+  }
+
+  readSession(sessionId: string, now: number): HostTruthSessionAnswer {
+    const answer = this.read();
+    if (answer.state !== "valid") return answer;
+    const [session] = this.#sql.exec<HostTruthSession>(TICKET_SESSION, sessionId).toArray();
+    if (!session) return { state: "missing" };
+    if (session.expires_at <= now) return { state: "closed" };
+    const [membership] = this.#sql.exec<HostTruthMembership>(MEMBERSHIP_ROW, session.membership_id).toArray();
+    if (!membership || membership.status !== "active" || membership.user_id !== session.user_id) {
+      return { state: "inactive" };
+    }
+    return {
+      state: "valid",
+      bookmark: this.#appliedBookmark(),
+      session: {
+        ...session,
+        role: membership.role,
+        auth_epoch: answer.host.auth_epoch,
+        signal_home: answer.host.signal_home,
+      },
+    };
+  }
+
+  readStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
+    const answer = this.read();
+    if (answer.state !== "valid") return answer;
+    const [membership] = this.#sql
+      .exec<{ membership_id: string; role: RemoteMemberRole }>(ACTIVE_MEMBERSHIP, userId)
+      .toArray();
+    if (!membership) return { state: "inactive" };
+    const sessions = this.#sql
+      .exec<{ session_id: string; expires_at: number }>(
+        START_SESSIONS,
+        userId,
+        membership.membership_id,
+        authSessionHash,
+        now,
+      )
+      .toArray();
+    return { state: "valid", bookmark: this.#appliedBookmark(), membership, sessions };
   }
 
   #appliedBookmark(): string | null {

@@ -1,4 +1,5 @@
 import {
+  d1RequestClientBookmark,
   d1RequestClientReplicaTarget,
   d1RequestReplicaTarget,
   d1RequestShowsClientWrites,
@@ -234,6 +235,10 @@ export function observedD1Session(
 ): D1DatabaseSession {
   const source = database instanceof ObservedDatabase ? database.source : database;
   return new ObservedSession(source.withSession(constraintOrBookmark));
+}
+
+export function clientBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestClientBookmark(database instanceof ObservedDatabase ? database.source : database);
 }
 
 export function clientReplicaD1(database: D1Database): D1DatabaseSession | null {

@@ -331,6 +331,13 @@ export class SessionCache {
     Effect.orElseSucceed((): SessionLookup => ({ cached: null, mark: null })),
   ).bind(this);
 
+  readonly ready = Effect.fn("SessionCache.ready")(
+    function* (this: SessionCache, now: number) {
+      return (yield* this.#changes(now)) !== null;
+    },
+    Effect.orElseSucceed(() => false),
+  ).bind(this);
+
   changedAfter(sessionId: string, userId: string, at: number): boolean {
     if (!changeList) return true;
     const list = changeList;
