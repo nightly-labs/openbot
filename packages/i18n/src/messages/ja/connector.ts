@@ -267,9 +267,9 @@ export const messages = {
   "connector.telegram.helpRemoved":
     "ボットが削除されたか、グループがスーパーグループになりました。「チャットをリンク」でもう一度リンクしてください。",
   "connector.telegram.helpRelayUnavailable":
-    "このコンピューターでは OpenBot が Telegram のメッセージを受信できません。サインインし、サーバー設定でこのコンピューターに名前を付けて、OpenBot を開いたままにしてください。",
+    "このコンピューターでは OpenBot が Telegram のメッセージを受信できません。サインインし、サーバーの設定でこのコンピューターに名前を付けて、OpenBot を開いたままにしてください。",
   "connector.telegram.helpRelayUnavailableHost":
-    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
+    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバーの設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "connector.telegram.helpError": "OpenBot はこのチャットに接続できません。再接続するか、チャットを切断してください。",
   "connector.telegram.helpNotLinked":
     "このチャットはこのサーバーにリンクされていません。リンクするには「再接続」を選択してください。",
