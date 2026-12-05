@@ -188,7 +188,7 @@ export async function routeAgents(
     const cursor = url.searchParams.get("cursor") ?? undefined;
     return json(
       200,
-      searchPageWithinFrame(
+      await searchPageWithinFrame(
         (limit) => agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds),
         pageLimit(url),
       ),

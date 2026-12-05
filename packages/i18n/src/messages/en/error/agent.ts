@@ -36,6 +36,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.addLocalOnly": "Agents can only be added on the computer that runs them.",
   "error.agent.joinedServerUpdate": "An agent on a joined server cannot be updated from here.",
   "error.agent.searchQueryRequired": "A search query is required.",
+  "error.agent.searchTimedOut": "The search took too long. Use more specific words and try again.",
   "error.agent.messageTooLong": "Message is too long.",
   "error.agent.messageOrAttachmentRequired": "A message or attachment is required.",
   "error.agent.promptAnswersTooLong": "Prompt answers are too long.",

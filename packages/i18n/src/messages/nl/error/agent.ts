@@ -39,6 +39,7 @@ export const messages = {
   "error.agent.addLocalOnly": "Agents kun je alleen toevoegen op de computer waarop ze draaien.",
   "error.agent.joinedServerUpdate": "Een agent op een server waaraan je deelneemt, kun je hier niet bijwerken.",
   "error.agent.searchQueryRequired": "Een zoekopdracht is verplicht.",
+  "error.agent.searchTimedOut": "Het zoeken duurde te lang. Gebruik specifiekere woorden en probeer het opnieuw.",
   "error.agent.messageTooLong": "Het bericht is te lang.",
   "error.agent.messageOrAttachmentRequired": "Een bericht of bijlage is verplicht.",
   "error.agent.promptAnswersTooLong": "De antwoorden op de prompt zijn te lang.",

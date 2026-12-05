@@ -515,6 +515,7 @@
     "test:wear-crypto-interop": "bun scripts/wear-crypto-interop-e2e.ts",
     "test:signal-revoked-session": "bun scripts/signal-revoked-session-e2e.ts",
     "test:conversation-ownership": "bun scripts/conversation-ownership-e2e.ts",
+    "test:conversation-search-worker": "bun --preload ./scripts/team-api-routes-e2e-electron.mjs scripts/conversation-search-worker-e2e.ts",
     "test:remote-protocol": "bun remote/scripts/protocol-e2e.ts",
     "test:remote-sync": "bun scripts/remote-server-sync-e2e.ts",
     "test:remote-sync-webrtc": "bun scripts/remote-server-sync-webrtc-e2e.ts",

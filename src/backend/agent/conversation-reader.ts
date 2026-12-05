@@ -4,7 +4,6 @@ import type {
   ConversationFileSearchPage,
   ConversationPageAnchor,
   ConversationReadState,
-  ConversationSearchPage,
 } from "@openbot/contracts/ipc";
 import { Effect, Schema } from "effect";
 import type { AgentStore } from "../agent-store";
@@ -86,24 +85,6 @@ export class ConversationReader {
       };
     });
   }, Effect.uninterruptible);
-
-  search(
-    query: string,
-    agentId?: string,
-    cursor?: string,
-    limit = 100,
-    includeSideThreads = false,
-    excludedAgentIds: ReadonlySet<string> = new Set(),
-  ): ConversationSearchPage {
-    return this.#store.database.searchConversationMessages(
-      query,
-      agentId,
-      cursor,
-      limit,
-      includeSideThreads,
-      excludedAgentIds,
-    );
-  }
 
   searchFiles(
     query: string,

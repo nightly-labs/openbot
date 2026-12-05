@@ -37,6 +37,7 @@ export const messages = {
   "error.agent.addLocalOnly": "Los agentes solo se pueden añadir en el equipo que los ejecuta.",
   "error.agent.joinedServerUpdate": "No se puede actualizar desde aquí un agente de un servidor al que te has unido.",
   "error.agent.searchQueryRequired": "Se requiere una consulta de búsqueda.",
+  "error.agent.searchTimedOut": "La búsqueda tardó demasiado. Usa palabras más específicas e inténtalo de nuevo.",
   "error.agent.messageTooLong": "El mensaje es demasiado largo.",
   "error.agent.messageOrAttachmentRequired": "Se requiere un mensaje o un archivo adjunto.",
   "error.agent.promptAnswersTooLong": "Las respuestas a las preguntas son demasiado largas.",

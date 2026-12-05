@@ -36,6 +36,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Агентов можно добавлять только на компьютере, где они работают.",
   "error.agent.joinedServerUpdate": "Агента на подключённом сервере нельзя обновить отсюда.",
   "error.agent.searchQueryRequired": "Нужен поисковый запрос.",
+  "error.agent.searchTimedOut":
+    "Поиск занял слишком много времени. Используйте более точные слова и повторите попытку.",
   "error.agent.messageTooLong": "Сообщение слишком длинное.",
   "error.agent.messageOrAttachmentRequired": "Нужно сообщение или вложение.",
   "error.agent.promptAnswersTooLong": "Ответы на вопросы слишком длинные.",
