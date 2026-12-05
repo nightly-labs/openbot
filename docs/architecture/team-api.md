@@ -803,12 +803,12 @@ the usage-limit card for that host. Only an owner or admin sees "Next time, swit
 the card, because the backup models use `agent-backup-models-v1`.
 
 The optional `agent-usage-limit-backups-v1` capability (protocol 10) adds `usageLimitBackups` to the
-`agent-usage-limit-v1` list: the visible agents that have an automatic backup model that is ready now.
-The host sends it only to a peer that declares the capability. The desktop, the web client and the
-joined desktop hide the "Usage limit reached" banner above the message field for such an agent when
-one of its backup models, other than its current model, has no spent usage window, because its next
-message goes to the backup. Without the field the banner shows as before. "Using credits" still
-shows.
+`agent-usage-limit-v1` list: the visible agents that have a ready automatic backup model on another
+provider or another provider account. A backup on the same account shares the spent account window, so
+it does not count. The host sends the list only to a peer that declares the capability. The desktop,
+the web client and the joined desktop hide the "Usage limit reached" banner above the message field for
+these agents, because their next message goes to the backup. Without the field the banner shows as
+before. "Using credits" still shows.
 
 The optional `agent-pending-runtime-v1` capability (protocol 9 only) adds
 `POST /v1/agent-pending-runtime/update` (`agentId`, and one or more of `provider`, `model`,
