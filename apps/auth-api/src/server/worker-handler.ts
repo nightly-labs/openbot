@@ -36,6 +36,7 @@ import type { HostedServerBindings } from "./hosted-server-service";
 import { HostedSiteService } from "./hosted-site-service";
 import { enforceMarketplaceIngress, MarketplaceRateLimitError } from "./marketplace-request-policy";
 import { mediaGatewayFromBinding } from "./media-gateway";
+import { flushMembershipTruthCounts } from "./membership-truth";
 import { d1OverloadedRecently, observedD1 } from "./observed-d1";
 import { sharedPageCache } from "./page-cache";
 import { pageMarkdownResponse } from "./page-markdown";
@@ -236,6 +237,7 @@ export function createWorkerHandler(
               retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
                 Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
                 Effect.andThen(flushTicketTruthCounts(bindings, controller.scheduledTime)),
+                Effect.andThen(flushMembershipTruthCounts(bindings, controller.scheduledTime)),
                 Effect.andThen(flushBillingCopyCounts(bindings, controller.scheduledTime)),
               ),
             ),

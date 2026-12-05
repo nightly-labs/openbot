@@ -84,6 +84,10 @@ export type HostTruthStartAnswer =
       sessions: { session_id: string; expires_at: number }[];
     };
 
+export type HostTruthMembershipAnswer =
+  | { state: "unsynced" | "stale" | "deleted" }
+  | { state: "valid"; membership: { membership_id: string; role: RemoteMemberRole } | null };
+
 export interface HostTruthStartInput {
   host_id: string;
   session_id: string;
@@ -510,6 +514,15 @@ export class HostTruthTables {
         signal_home: answer.host.signal_home,
       },
     };
+  }
+
+  readMembership(userId: string): HostTruthMembershipAnswer {
+    const answer = this.read();
+    if (answer.state !== "valid") return answer;
+    const [membership] = this.#sql
+      .exec<{ membership_id: string; role: RemoteMemberRole }>(ACTIVE_MEMBERSHIP, userId)
+      .toArray();
+    return { state: "valid", membership: membership ?? null };
   }
 
   readStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
