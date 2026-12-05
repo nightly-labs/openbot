@@ -12,7 +12,7 @@ import { locationTruthAnswerCache } from "./truth-answer-cache";
 import { sendTruthCounts, TRUTH_COUNTER_SINK_FLUSH_MS, truthCounterSink } from "./truth-counters";
 import type { WorkerBindings } from "./types";
 
-export type BillingObjectMode = "off" | "compare" | "read";
+type BillingObjectMode = "off" | "compare" | "read";
 
 export type BillingCopyBindings = Pick<WorkerBindings, "DB"> &
   Partial<
@@ -39,8 +39,8 @@ export interface BillingWalletCopy {
 type Schedule = (work: Effect.Effect<void>) => void;
 type CopyFailure = "object" | "truth" | "timeout";
 
-export const BILLING_COPY_MAX_AGE_MS = 120_000;
-export const BILLING_COPY_ANSWER_MAX_AGE_MS = 60_000;
+const BILLING_COPY_MAX_AGE_MS = 120_000;
+const BILLING_COPY_ANSWER_MAX_AGE_MS = 60_000;
 const DEFAULT_COMPARE_SAMPLE = 10;
 const READ_CALL_LIMIT = "1 second";
 const SYNC_CALL_LIMIT = "2 seconds";
@@ -72,7 +72,9 @@ const pendingCounts: { readonly counts: Map<string, number>; flushedAt: number |
   flushedAt: null,
 };
 
-export function billingObjectMode(bindings: Pick<BillingCopyBindings, "BILLING_OBJECT_MODE" | "ACCOUNT_LIVE">) {
+function billingObjectMode(
+  bindings: Pick<BillingCopyBindings, "BILLING_OBJECT_MODE" | "ACCOUNT_LIVE">,
+): BillingObjectMode {
   if (!bindings.ACCOUNT_LIVE) return "off";
   const mode = bindings.BILLING_OBJECT_MODE?.trim();
   return mode === "compare" || mode === "read" ? mode : "off";

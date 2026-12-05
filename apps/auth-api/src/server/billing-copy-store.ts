@@ -13,7 +13,7 @@ export interface BillingCopySnapshot {
 
 export type BillingCopySync = "written" | "refreshed" | "confirmed" | "older" | "unsure";
 
-export type BillingCopyState = "missing" | "stale" | "old" | "changed" | "expired" | "valid";
+type BillingCopyState = "missing" | "stale" | "old" | "changed" | "expired" | "valid";
 
 export interface BillingCopyRead {
   readonly state: BillingCopyState;
