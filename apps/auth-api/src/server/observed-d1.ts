@@ -33,8 +33,12 @@ export function d1OverloadedRecently(now: number): boolean {
   return now - unrecoveredOverloadAt < UNRECOVERED_OVERLOAD_WINDOW_MS;
 }
 
+export function rememberD1Overload(): void {
+  unrecoveredOverloadAt = Date.now();
+}
+
 function rememberUnrecovered(failure: D1FailureClass): void {
-  if (failure === "overloaded") unrecoveredOverloadAt = Date.now();
+  if (failure === "overloaded") rememberD1Overload();
 }
 
 export function d1FailureClass(error: unknown): D1FailureClass {

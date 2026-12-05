@@ -16,6 +16,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
+import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -786,6 +787,7 @@ async function verifyHistoryKeepsRequests(agentId: string) {
       cwd: agentOf(agentId).workspacePath,
       findDelivery: (id) => mailbox.deliveryForProviderMessage(agentId, id),
       findMessageDelivery: (id) => mailbox.deliveryForMessage(id, agentId),
+      redactModelText: redactPostText,
       quietRoutineDelivery: () => false,
     }),
   );

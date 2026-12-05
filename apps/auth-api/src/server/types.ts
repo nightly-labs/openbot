@@ -100,6 +100,7 @@ export interface WorkerBindings {
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
   ACCOUNT_LIVE_HOSTS?: string;
+  HOST_LIST_COPY_MODE?: string;
   SESSION_START_TICKET?: string;
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   EXTENSION_SIGN_IN_LIST_MODE?: string;
@@ -121,6 +122,8 @@ export interface WorkerBindings {
   TRUTH_LOCAL_CACHE_TTL_S?: string;
   SIGNAL_ROUTE_CACHE?: string;
   SIGNAL_ROUTE_CACHE_TTL_S?: string;
+  SERVER_WALLET_CACHE?: string;
+  TOKEN_OWNER_READS?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
