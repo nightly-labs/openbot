@@ -5024,7 +5024,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #refreshHeldAgents(): void {
-    if (this.#usageLimits.limitedAgents().length > 0) this.#emitRuntimeSnapshot();
+    if (
+      this.#usageLimits.limitedAgents().length > 0 ||
+      this.#store.list().some((agent) => agent.backupModels?.automatic)
+    )
+      this.#emitRuntimeSnapshot();
   }
 
   #queuedContinuation(agentId: string): boolean {
