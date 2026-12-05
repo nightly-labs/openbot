@@ -2084,8 +2084,17 @@ try {
       "The backup's failure is held.",
     );
 
-    await runCauseEffect(service.updateAgent({ agentId: looper.id, provider: "claude", model: PRIMARY }));
     const switchNotes = (await markers(looper.id, MODEL_SWITCH_ITEM_TYPES["provider-error"])).length;
+    before = turns().length;
+    const stayed = await send(looper.id, "fail on the held backup");
+    assert.equal(stayed.status, "failed", "The message fails on the held backup.");
+    const stayedModels = turns()
+      .slice(before)
+      .map((turn) => turn.model);
+    assert.deepEqual(stayedModels, [BACKUP], "With no other model ready, the message runs on the held backup.");
+    assert.equal(agentOf(looper.id).model, BACKUP, "The agent stays on the backup.");
+
+    await runCauseEffect(service.updateAgent({ agentId: looper.id, provider: "claude", model: PRIMARY }));
     since = events.length;
     before = turns().length;
     const primaryFailed = await send(looper.id, "fail on the own model");
@@ -2102,7 +2111,7 @@ try {
     );
     assert.ok(errorsFor(looper.id, since).length > 0, "The own model's error shows.");
     failing([]);
-    return { backupModels, primaryModels };
+    return { backupModels, stayedModels, primaryModels };
   });
 
   for (const account of ["model", "account"] as const) {
