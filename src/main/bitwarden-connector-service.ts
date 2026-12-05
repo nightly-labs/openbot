@@ -10,9 +10,12 @@ import { Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { cliPathEnvironment, cliSpawnTarget, loginSearchPath, windowsRegistryPathFolders } from "../backend/cli";
 import { causeHelpers } from "../backend/effect-boundary";
 import {
+  isWebProtocol,
   type PasswordVault,
   PasswordVaultError,
+  type SkippedVaultLogin,
   type VaultLogin,
+  type VaultLoginReport,
   websiteMatchesOrigin,
   websiteUrl,
 } from "../backend/password-vault";
@@ -205,21 +208,47 @@ function serverAddress(value: string): string | null {
   }
 }
 
+function defaultMatch(match: number | null): boolean {
+  return match === null || match === 0 || match === 1;
+}
+
+function sameSite(website: URL, origin: string): boolean {
+  return websiteMatchesOrigin({ url: `https://${website.host}`, autofill: "anywhere" }, origin);
+}
+
+function uriSkipReason(
+  entry: { uri: string; match: number | null },
+  origin: string,
+): SkippedVaultLogin["reason"] | null {
+  const website = websiteUrl(entry.uri);
+  if (!website || !isWebProtocol(website) || !sameSite(website, origin)) return null;
+  if (entry.match === 2 || entry.match === 3 || entry.match === 4) return "matchRule";
+  if (!defaultMatch(entry.match) || website.protocol !== "http:") return null;
+  website.protocol = "https:";
+  return websiteMatchesOrigin({ url: website.href, autofill: entry.match === 1 ? "exact" : "anywhere" }, origin)
+    ? "httpWebsite"
+    : null;
+}
+
+function itemFit(item: Item, folderId: string, origin: string): "fits" | SkippedVaultLogin["reason"] | null {
+  if (item.type !== 1 || item.folderId !== folderId || item.deletedDate) return null;
+  let skipReason: SkippedVaultLogin["reason"] | null = null;
+  for (const entry of item.login?.uris ?? []) {
+    if (!entry.uri) continue;
+    const match = entry.match ?? null;
+    if (
+      defaultMatch(match) &&
+      websiteUrl(entry.uri)?.protocol === "https:" &&
+      websiteMatchesOrigin({ url: entry.uri, autofill: match === 1 ? "exact" : "anywhere" }, origin)
+    )
+      return item.reprompt !== undefined && item.reprompt !== 0 ? "reprompt" : "fits";
+    skipReason ??= uriSkipReason({ uri: entry.uri, match }, origin);
+  }
+  return skipReason && item.reprompt !== undefined && item.reprompt !== 0 ? "reprompt" : skipReason;
+}
+
 function matches(item: Item, folderId: string, origin: string): boolean {
-  if (
-    item.type !== 1 ||
-    item.folderId !== folderId ||
-    (item.reprompt !== undefined && item.reprompt !== 0) ||
-    item.deletedDate
-  )
-    return false;
-  return (
-    item.login?.uris?.some((entry) => {
-      if (!entry.uri || (entry.match != null && entry.match !== 0 && entry.match !== 1)) return false;
-      if (websiteUrl(entry.uri)?.protocol !== "https:") return false;
-      return websiteMatchesOrigin({ url: entry.uri, autofill: entry.match === 1 ? "exact" : "anywhere" }, origin);
-    }) ?? false
-  );
+  return itemFit(item, folderId, origin) === "fits";
 }
 
 export class BitwardenConnectorService implements PasswordVault {
@@ -378,10 +407,10 @@ export class BitwardenConnectorService implements PasswordVault {
     yield* Effect.tryPromise({ try: () => Promise.allSettled([...this.#running]), catch: failure });
   }).bind(this);
 
-  readonly loginsFor = Effect.fn("BitwardenConnector.loginsFor")(function* (
+  readonly loginReport = Effect.fn("BitwardenConnector.loginReport")(function* (
     this: BitwardenConnectorService,
     origin: string,
-  ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
+  ): Effect.fn.Return<VaultLoginReport | null, PasswordVaultError> {
     const session = yield* this.#ready();
     if (!session) return null;
     const items = yield* this.#reported(
@@ -395,14 +424,27 @@ export class BitwardenConnectorService implements PasswordVault {
         });
       }),
     );
-    return items
-      .filter((item) => matches(item, session.folderId, origin))
-      .map((item) => ({
-        id: item.id,
-        title: item.name,
-        username: item.login?.username ?? null,
-        hasOneTimePassword: Boolean(item.login?.totp),
-      }));
+    const logins: VaultLogin[] = [];
+    const skipped: SkippedVaultLogin[] = [];
+    for (const item of items) {
+      const result = itemFit(item, session.folderId, origin);
+      if (result === "fits")
+        logins.push({
+          id: item.id,
+          title: item.name,
+          username: item.login?.username ?? null,
+          hasOneTimePassword: Boolean(item.login?.totp),
+        });
+      else if (result) skipped.push({ title: item.name, reason: result });
+    }
+    return { logins, skipped };
+  }).bind(this);
+
+  readonly loginsFor = Effect.fn("BitwardenConnector.loginsFor")(function* (
+    this: BitwardenConnectorService,
+    origin: string,
+  ): Effect.fn.Return<VaultLogin[] | null, PasswordVaultError> {
+    return (yield* this.loginReport(origin))?.logins ?? null;
   }).bind(this);
 
   readonly secretFor = Effect.fn("BitwardenConnector.secretFor")(function* (

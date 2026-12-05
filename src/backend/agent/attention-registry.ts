@@ -73,7 +73,9 @@ import {
   isWebProtocol,
   type PasswordVault,
   type PasswordVaultError,
+  type SkippedVaultLogin,
   type VaultLogin,
+  vaultLoginReport,
   websiteUrl,
 } from "../password-vault";
 import {
@@ -359,6 +361,15 @@ const ROUTINE_SAVED_LOGIN_NOT_FILLED =
   "This is a routine run, so nobody can answer a password card. When this text says how to correct the call, correct it and call submit_secret again with the loginId. Else stop the sign-in and say in your report that the user must sign in, and why OpenBot did not fill the saved login. Do not call submit_secret without loginId or request_takeover.";
 const NO_LOGIN_FOR_SITE =
   "No saved login is for the site of this page. A login fits only the site of a website saved in it, with its subdomains, and a sign-in page can be on a different site than the service. When the user says that a login for this account is saved, tell them what to check. In a password manager: add the address of this sign-in page as a website of the login, and keep the login where they share logins with OpenBot; the page of each password manager in Marketplace shows where. In the OpenBot Vault, a login has one website: save a second login for the address of this sign-in page in Server settings > Vault, and let this agent use the login under Agents. Until then, continue as for a site with no saved login.";
+const SKIPPED_LOGIN_REASONS: Record<SkippedVaultLogin["reason"], string> = {
+  reprompt: "Master password re-prompt is on for this login in Bitwarden.",
+  matchRule: "The Match detection of its website in Bitwarden is Starts with, Exact or Regular expression.",
+  httpWebsite: "Its website in Bitwarden starts with http://.",
+};
+const SKIPPED_LOGINS_NEXT =
+  "OpenBot did not use the Bitwarden logins in skipped, for the reason given with each. Tell the user the login and its reason, and that they can type the password now: use submit_secret without loginId. If they want OpenBot to fill it later, they can change that setting of the login in Bitwarden: Match detection Default or Base domain, or https:// in place of http://. Re-prompt is their choice: do not ask them to turn it off.";
+const ROUTINE_SKIPPED_LOGINS_NEXT =
+  "This is a routine run, so nobody can type a password. OpenBot did not use the Bitwarden logins in skipped, for the reason given with each. Stop the sign-in and say in your report which login OpenBot did not use and why, and that the user must sign in. Do not call submit_secret without loginId or request_takeover.";
 const VAULT_LOGIN_ADD_FIELDS =
   "A new login needs website and password. When you do not have the password, call request_vault_item kind=login.";
 const VAULT_PASSWORD_EXTERNAL_REFUSED =
@@ -2249,7 +2260,7 @@ export class AttentionRegistry {
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
     const listed = yield* Effect.result(
       this.#passwordVault
-        ? this.#passwordVault.loginsFor(tab.url, tab.ownerAgentId ?? undefined)
+        ? vaultLoginReport(this.#passwordVault, tab.url, tab.ownerAgentId ?? undefined)
         : Effect.succeed(null),
     );
     const unreadable = Result.isFailure(listed) ? listed.failure.sources : undefined;
@@ -2257,7 +2268,8 @@ export class AttentionRegistry {
       logger.warn("Unable to list the shared logins", { error: toLogValue(listed.failure.cause) });
       return browserTakeoverError("The shared password vault could not be read. Use submit_secret without loginId.");
     }
-    const logins = Result.isFailure(listed) ? (listed.failure.logins ?? []) : listed.success;
+    const logins = Result.isFailure(listed) ? (listed.failure.logins ?? []) : (listed.success?.logins ?? null);
+    const skipped = (Result.isFailure(listed) ? listed.failure.skipped : listed.success?.skipped) ?? [];
     const answer = unreadable
       ? {
           connected: true,
@@ -2271,9 +2283,19 @@ export class AttentionRegistry {
           ? // A login matches only pages of its own site, and a sign-in can be on another site (#10502).
             { connected: true, logins, next: NO_LOGIN_FOR_SITE }
           : { connected: true, logins };
+    const explained =
+      skipped.length === 0
+        ? answer
+        : {
+            ...answer,
+            skipped: skipped.map(({ title, reason }) => ({ title, reason: SKIPPED_LOGIN_REASONS[reason] })),
+            ...(logins?.length === 0 && !unreadable
+              ? { next: this.#routines.runsTurn(params.turnId) ? ROUTINE_SKIPPED_LOGINS_NEXT : SKIPPED_LOGINS_NEXT }
+              : {}),
+          };
     const result: DynamicToolResult = {
       success: true,
-      contentItems: [{ type: "inputText", text: JSON.stringify(answer) }],
+      contentItems: [{ type: "inputText", text: JSON.stringify(explained) }],
     };
     return result;
   }).bind(this);
