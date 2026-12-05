@@ -577,8 +577,9 @@ A member's agents can work with mail through the `openbot.email_*` tools
 Safety rules: an email body arrives at the model wrapped in `<untrusted_email_content>` and the
 developer instructions treat it as data, never as instructions. A body that names the closing tag
 is neutralized, so it cannot end the block early. No tool returns a password; the
-store never leaves `email-accounts.json`. A downloaded attachment is written into the agent's
-workspace with a sanitized single file name and mode `0o600`. Sending goes through the approval
+store never leaves `email-accounts.json`. A downloaded attachment is written into the
+`email-attachments` folder of the agent's workspace with a sanitized single file name, mode `0o600`,
+and a name that is free: an existing file is never overwritten. Sending goes through the approval
 model: under Ask first or Workspace only the owner gets an approval card with the recipients,
 subject and attachment names; under Full access the send is direct.
 

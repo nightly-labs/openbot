@@ -1,7 +1,10 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { EmailOverview } from "@openbot/contracts/ipc";
 import { type ChannelDraft, channelAllowsMail, isChannelDraft, withMailMember } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AgentEmailTools, type EmailAgentPort, type EmailToolContext } from "./email-tools";
 
 const ACCOUNT_ID = "11111111-1111-4111-8111-111111111111";
@@ -93,6 +96,16 @@ async function run(port: EmailAgentPort, tool: string, args: unknown, context: E
   return JSON.parse(result.contentItems[0]?.text ?? "{}");
 }
 
+let workspace: string;
+
+beforeEach(async () => {
+  workspace = await mkdtemp(join(tmpdir(), "openbot-email-tools-"));
+});
+
+afterEach(async () => {
+  await rm(workspace, { recursive: true, force: true });
+});
+
 describe("AgentEmailTools", () => {
   it("lists the linked mailbox", async () => {
     const result = await run(fakePort(), "email_list_mailboxes", {});
@@ -169,9 +182,29 @@ describe("AgentEmailTools", () => {
         part: "1",
         filename: "../escape.pdf",
       },
-      { ...baseContext, workspacePath: "/tmp/opencode" },
+      { ...baseContext, workspacePath: workspace },
     );
-    expect(result.path).toBe("/tmp/opencode/escape.pdf");
+    expect(result.path).toBe(join(workspace, "email-attachments", "escape.pdf"));
+    expect(await readFile(result.path, "utf8")).toBe("\u0001");
+  });
+
+  it("does not overwrite a saved attachment", async () => {
+    const args = {
+      ref: { folderPath: "INBOX", uid: 7 },
+      part: "1",
+      filename: "report.pdf",
+    };
+    const first = await run(fakePort(), "email_download_attachment", args, {
+      ...baseContext,
+      workspacePath: workspace,
+    });
+    const second = await run(fakePort(), "email_download_attachment", args, {
+      ...baseContext,
+      workspacePath: workspace,
+    });
+    expect(first.path).toBe(join(workspace, "email-attachments", "report.pdf"));
+    expect(second.path).toBe(join(workspace, "email-attachments", "report (2).pdf"));
+    expect(await readFile(first.path, "utf8")).toBe("\u0001");
   });
 
   it("does not send when the approval is declined", async () => {

@@ -1,5 +1,5 @@
-import { chmod, writeFile } from "node:fs/promises";
-import { basename, join, resolve, sep } from "node:path";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { basename, extname, join, resolve, sep } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type ChannelMail,
@@ -148,6 +148,8 @@ function emailFailure(error: EmailErrorCode): OpenBotToolResponse {
 const UNTRUSTED_OPEN = "<untrusted_email_content>";
 const UNTRUSTED_CLOSE = "</untrusted_email_content>";
 const UNTRUSTED_CLOSE_TAG = /<\/untrusted_email_content\b/giu;
+const ATTACHMENT_FOLDER = "email-attachments";
+const ATTACHMENT_NAME_ATTEMPTS = 100;
 
 function untrustedBody(text: string): string {
   return text.replace(UNTRUSTED_CLOSE_TAG, (tag) => `&lt;${tag.slice(1)}`);
@@ -215,12 +217,40 @@ function messageText(message: EmailThread["messages"][number]): string {
   ].join("\n");
 }
 
+function attachmentDirectory(workspacePath: string): string {
+  return join(resolve(workspacePath), ATTACHMENT_FOLDER);
+}
+
 function safeAttachmentPath(workspacePath: string, filename: string): string | null {
   const name = basename(filename.replaceAll("\\", "/"));
   if (!name || name === "." || name === ".." || name.length > EMAIL_LIMITS.fileName) return null;
-  const target = resolve(join(resolve(workspacePath), name));
-  if (!target.startsWith(`${resolve(workspacePath)}${sep}`)) return null;
+  const directory = attachmentDirectory(workspacePath);
+  const target = resolve(join(directory, name));
+  if (!target.startsWith(`${directory}${sep}`)) return null;
   return target;
+}
+
+function isTaken(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "EEXIST";
+}
+
+async function saveAttachment(directory: string, name: string, bytes: Uint8Array): Promise<string> {
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const extension = extname(name);
+  const stem = extension === "" ? name : name.slice(0, name.length - extension.length);
+  for (let attempt = 0; attempt < ATTACHMENT_NAME_ATTEMPTS; attempt += 1) {
+    const suffix = attempt === 0 ? "" : ` (${attempt + 1})`;
+    const room = EMAIL_LIMITS.fileName - suffix.length - extension.length;
+    const target = join(directory, `${stem.slice(0, room)}${suffix}${extension}`);
+    try {
+      await writeFile(target, bytes, { mode: 0o600, flag: "wx" });
+      await chmod(target, 0o600);
+      return target;
+    } catch (error) {
+      if (!isTaken(error)) throw error;
+    }
+  }
+  throw new ToolOperationFailed({ cause: new Error("The attachment name is taken.") });
 }
 
 function threadSummary(thread: EmailThreadSummary) {
@@ -482,16 +512,14 @@ export class AgentEmailTools {
       if (!target) return openBotToolFailure("The attachment name is not safe to save in your workspace.");
       if (file.bytes.byteLength > EMAIL_LIMITS.fileBytes)
         return openBotToolFailure("The attachment is too large to save.");
-      yield* Effect.tryPromise({
-        try: async (): Promise<void> => {
-          await writeFile(target, file.bytes, { mode: 0o600 });
-          await chmod(target, 0o600);
-        },
+      const directory = attachmentDirectory(workspacePath);
+      const saved = yield* Effect.tryPromise({
+        try: () => saveAttachment(directory, basename(target), file.bytes),
         catch: (cause) => new ToolOperationFailed({ cause }),
       });
       return openBotToolResult({
-        path: target,
-        name: basename(target),
+        path: saved,
+        name: basename(saved),
         type: file.type,
         size: file.bytes.byteLength,
       });
@@ -672,7 +700,7 @@ export const EMAIL_AGENT_TOOL_DEFINITIONS: readonly {
   {
     name: "email_download_attachment",
     description:
-      "Download one attachment of a message into your workspace by its part id from email_read_thread. Returns the saved path.",
+      "Download one attachment of a message into the email-attachments folder of your workspace by its part id from email_read_thread. Returns the saved path. An existing file is never overwritten: a number marks a copy.",
     shape: emailDownloadAttachmentArguments.shape,
   },
   {
