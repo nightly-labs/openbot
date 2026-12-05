@@ -61,6 +61,8 @@ const TASK_REPORT_ERROR_LIMIT = 500;
 
 const TASK_REPORT_RUNNING_LIMIT = 8;
 
+const INSTRUCTION_TURNS_KEPT = 200;
+
 export const startTaskToolSchema = z.strictObject({
   title: z.string().trim().min(1).max(INPUT_LIMITS.agentTaskTitle),
   brief: z.string().trim().min(1).max(INPUT_LIMITS.messageText),
@@ -131,6 +133,7 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #instructionTurns = new Map<string, string>();
   readonly #branches = Semaphore.makeUnsafe(1);
   readonly #starts = Semaphore.makeUnsafe(1);
 
@@ -152,6 +155,27 @@ export class AgentTasks implements TaskLanes {
 
   openTaskIds(agentId: string): readonly string[] {
     return this.#store.openTaskIds(agentId);
+  }
+
+  instructionTurn(taskId: string): string | null {
+    return this.#instructionTurns.get(taskId) ?? null;
+  }
+
+  unfinishedStartedTaskIds(agentId: string): string[] {
+    return this.#store
+      .openTaskIds(agentId)
+      .flatMap((taskId) => this.#store.task(taskId) ?? [])
+      .filter((task) => isStartedTask(task) && !this.#finished(task))
+      .map((task) => task.taskId);
+  }
+
+  #rememberInstructionTurn(taskId: string, turnId: string): void {
+    this.#instructionTurns.delete(taskId);
+    this.#instructionTurns.set(taskId, turnId);
+    for (const oldest of this.#instructionTurns.keys()) {
+      if (this.#instructionTurns.size <= INSTRUCTION_TURNS_KEPT) break;
+      this.#instructionTurns.delete(oldest);
+    }
   }
 
   limit(agentId: string): number {
@@ -597,6 +621,7 @@ export class AgentTasks implements TaskLanes {
         ),
       );
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
+    this.#rememberInstructionTurn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
@@ -674,6 +699,7 @@ export class AgentTasks implements TaskLanes {
       if (archived.length > 0) this.changed(caller.agentId);
       return openBotToolFailure(sourceText("error.backend.taskStartFailed"));
     }
+    this.#rememberInstructionTurn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
     return this.#startedResult(task);
