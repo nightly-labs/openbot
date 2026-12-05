@@ -1140,14 +1140,17 @@ export class RoutineScheduler implements RoutineDueSource {
     const agent = yield* this.#store.getOrCreate(run.agentId).pipe(toRoutineOperationFailed);
     return yield* Effect.gen({ self: this }, function* () {
       yield* routineStep(validateRecipient);
-      const thread = yield* routineStep(() => {
+      const placed = yield* routineStep(() => {
         const waitTaskId = waitId ? this.#waits.sideThreadOfWait(agent.id, waitId) : null;
         const waitThread = waitTaskId ? this.#hooks.waitThread(agent.id, waitTaskId) : null;
-        if (waitThread) return waitThread;
-        return this.#routines.getRecord(run.agentId, run.routineId)?.runIn === "thread"
-          ? this.#hooks.routineThread(agent.id, run.routineId, run.routineName)
-          : null;
+        if (waitThread) return { thread: waitThread, runIn: null };
+        const runIn = this.#routines.getRecord(run.agentId, run.routineId)?.runIn ?? "chat";
+        return {
+          thread: runIn === "thread" ? this.#hooks.routineThread(agent.id, run.routineId, run.routineName) : null,
+          runIn,
+        };
       });
+      const thread = placed.thread;
       const receipt = yield* this.#mailbox
         .enqueue({
           ...(thread ? { taskId: thread.taskId } : {}),
@@ -1173,6 +1176,14 @@ export class RoutineScheduler implements RoutineDueSource {
           if (this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued")
             this.#mailbox.cancelNow(agent.id, deliveryId);
           return this.#routines.listRuns(run.agentId, run.routineId).find((entry) => entry.id === run.id) ?? null;
+        }
+        if (
+          placed.runIn !== null &&
+          placed.runIn !== (this.#routines.getRecord(run.agentId, run.routineId)?.runIn ?? "chat")
+        ) {
+          if (this.#mailbox.getDelivery(deliveryId)?.delivery.status === "queued")
+            this.#mailbox.cancelNow(agent.id, deliveryId);
+          return this.#transitionRunWithConversation(run, "cancelled");
         }
         try {
           return this.#routines.attachDelivery(run.id, deliveryId);

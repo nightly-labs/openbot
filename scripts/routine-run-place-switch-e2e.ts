@@ -31,6 +31,7 @@ interface Fixture {
   agentId: string;
   errors: string[];
   queue: { events: number };
+  race: { whileQueuing: (() => void) | null };
   close(): void;
 }
 
@@ -90,6 +91,7 @@ async function openFixture(): Promise<Fixture> {
     },
   });
   const queue = { events: 0 };
+  const race: Fixture["race"] = { whileQueuing: null };
   const scheduler = new RoutineScheduler({
     store,
     mailbox,
@@ -111,7 +113,12 @@ async function openFixture(): Promise<Fixture> {
       excludedAgents: () => new Set(),
       isRunning: () => false,
       usageLimited: () => false,
-      routineThread: () => ROUTINE_THREAD,
+      routineThread: () => {
+        const change = race.whileQueuing;
+        race.whileQueuing = null;
+        change?.();
+        return ROUTINE_THREAD;
+      },
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,
@@ -125,6 +132,7 @@ async function openFixture(): Promise<Fixture> {
     agentId: agent.id,
     errors,
     queue,
+    race,
     close() {
       timer.dispose();
       conversation.dispose();
@@ -234,6 +242,39 @@ async function waitingRunLeavesOldPlace(
   }
 }
 
+async function placeChangeWhileQueuing(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const routine = everyFiveMinutes(fixture, "thread");
+    const start = new Date(routine.trigger.nextRunAt);
+    fixture.race.whileQueuing = () => changePlace(fixture, routine, "chat", "update");
+    await runCauseEffect(fixture.scheduler.processDue(start));
+    const [run] = fixture.runs.listRuns(fixture.agentId, routine.id, 50, false);
+    assert.ok(run, "The first occurrence makes a run.");
+    assert.equal(run.status, "cancelled", "A run queued for the old place during the change is cancelled.");
+    assert.equal(run.deliveryId, null, "The run keeps no delivery in the old place.");
+    const routineDeliveries = fixture.mailbox
+      .queuedDeliveryIds(fixture.agentId)
+      .filter((id) => fixture.mailbox.getDelivery(id)?.delivery.sender.kind === "routine");
+    assert.deepEqual(routineDeliveries, [], "No routine delivery waits in the queue.");
+    const notes = cancelledNotes(fixture, run);
+    assert.equal(notes, 1, "The chat shows one cancelled run note.");
+    await runCauseEffect(fixture.scheduler.processDue(new Date(start.getTime() + STEP)));
+    const next = deliveredRuns(fixture, routine)[0];
+    assert.ok(next?.deliveryId, "The next slot queues a run instead of a skip.");
+    assert.equal(placeOf(fixture, next), "chat", "The next run goes to the new place.");
+    assert.deepEqual(fixture.errors, []);
+    return {
+      oldRunStatus: run.status,
+      oldDeliveryStatus: null,
+      cancelledNotes: notes,
+      nextRunPlace: placeOf(fixture, next),
+    };
+  } finally {
+    fixture.close();
+  }
+}
+
 async function samePlaceKeepsWaitingRun(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -284,6 +325,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ],
   ["chat to thread with save record (routine editor)", () => waitingRunLeavesOldPlace("chat", "thread", "save record")],
   ["thread to chat with update", () => waitingRunLeavesOldPlace("thread", "chat", "update")],
+  ["a place change while a run is being queued", placeChangeWhileQueuing],
   ["an edit that keeps the place keeps the waiting run", samePlaceKeepsWaitingRun],
 ];
 
