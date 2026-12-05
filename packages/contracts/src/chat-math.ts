@@ -9,7 +9,7 @@ const DISPLAY_DELIMITERS = [
   ["\\[", "\\]"],
 ] as const;
 
-const AMOUNT_BEFORE_DOLLAR = /\d[    ]?$/u;
+const AMOUNT_BEFORE_DOLLAR = /(?:^|\d)[ \u00a0\u2009\u202f]?$/u;
 const TEXT_AFTER_AMOUNT_DOLLAR = /^(?:[\s,.;:!?)\]}]|$)/u;
 
 export function chatMathStart(source: string): number | undefined {
