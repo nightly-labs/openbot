@@ -443,11 +443,10 @@ async function verify() {
   );
   record("verify", "the server runs on the VPS02 test machine and the move is over", true, moved);
   const archives = d1(
-    `SELECT count(*) AS n FROM hosted_server_archives
-     WHERE server_id = ${quote(state.serverId)} AND restored_at IS NULL AND deleted_at IS NULL`,
+    `SELECT count(*) AS n FROM hosted_server_archives WHERE server_id = ${quote(state.serverId)}`,
     z.object({ n: z.number() }),
   )[0]?.n;
-  record("verify", "the archive is marked restored, so the next sync deletes it", archives === 0, { archives });
+  record("verify", "the move copied the server directly, with no archive in B2", archives === 0, { archives });
   const marker = ssh(address, `cat ${MARKER}`);
   const active = ssh(address, "systemctl is-active openbot.service || true");
   record("verify", "the marker file moved with the server", marker === state.marker, { file: MARKER });

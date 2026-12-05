@@ -2081,9 +2081,9 @@ Not confirmed for Leaseweb:
 Leaseweb has no API to resize a VPS: `PUT /publicCloud/v1/vps/{id}` changes only the reference, and
 `POST /publicCloud/v1/vps/{id}/upgrade` answers `403` to each API key of the operator (pool-test-01,
 2026-12-01). The Customer Portal can upgrade a VPS by hand, but not down. Thus a server whose plan needs a
-larger VPS moves to a ready VPS of the pool, through the B2 archive of
-[Archive of an ended pool server](#archive-of-an-ended-pool-server). A change down keeps the larger VPS
-(developer default, 2026-12-01): its data can be larger than the smaller disk.
+larger VPS moves to a ready VPS of the pool. The old VPS sends its archive directly to the new VPS
+through SSH, with no copy in B2. A change down keeps the larger VPS (developer default, 2026-12-01): its
+data can be larger than the smaller disk.
 
 `sync` selects a server that has `desired_state = 'running'`, no deletion date, a VPS in
 `operator_hosts` whose `product` is smaller than the product of its plan, and no use for 7 minutes
@@ -2102,7 +2102,16 @@ runtime downloads, systemd units, Docker, or other files outside these folders. 
 customer, a folder with files of `user` outside these paths, a container, a mount with local data in the
 home (such as a `tmpfs` or a bind mount), or the check does not complete, the server stays on the old VPS
 and `sync` logs a warning to examine it by hand. A FUSE or network mount in the home (rclone, sshfs, NFS,
-SMB) does not stop the move: its data is on another computer. Then:
+SMB) does not stop the move: its data is on another computer.
+
+Before the downtime, the move takes the first ready VPS of the plan (`#moveCandidates`) and withdraws its
+offer, so the Worker gives it to no other server. It copies the operator's `scripts/hosting` to that VPS.
+When the VPS has an older OpenBot than the old VPS, it runs `move-from-boat.sh update` there. It checks
+that the new VPS has no data, OpenBot disabled, the same user IDs, an ed25519 host key, and free space
+for two times the data and 4 GB. The old VPS makes a one-time key in `/root/openbot-move-direct` with
+the pinned host key of the new VPS. The new VPS accepts that key only for
+`cat >/root/openbot-move.tar`. When a check fails, the move offers the VPS again and tries the next
+one. With no usable VPS, the server stays where it is until a later run. Then:
 
 1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
@@ -2114,13 +2123,20 @@ SMB) does not stop the move: its data is on another computer. Then:
    from boat) is not copied, and the manifest names it (`skipped=`). A FUSE mount without `allow_other` is closed to root, so the archive stopped on it
    before (2026-12-04, a customer with an rclone mount of a Mac). The export counts the files of the
    archive in the manifest (`members=`), with the hash of the crontab (`crontab=`).
-2. It uploads the archive as for an ended plan. The archive row has `plan_ended_at = move_started_at`, so
-   it is kept for 14 days at most. The restore sets `restored_at`, and the next `sync --apply` deletes it.
-3. It sets `operator_host = NULL` and `observed_state = 'awaiting_payment'`. The open plan makes the
-   Worker cron (after `STUCK_AFTER_MS`) restore the archive on a ready VPS of the plan, as for a renewal.
-   Clients show the step "Copying data to the new machine".
-4. It erases the old VPS and gives it back to the pool, and posts a `🚚 Moved` alert.
-5. The restore report of the new VPS sets `observed_state = 'running'` and clears `move_started_at`.
+2. `move-from-boat.sh export -` on the old VPS streams the archive through SSH to the new VPS, and the
+   new VPS runs `move-from-boat.sh import`. The old VPS keeps its data.
+3. It clears the offer of the old VPS, and sets `operator_host` to the new VPS and
+   `observed_state = 'starting'`. Then `move-from-boat.sh start` starts OpenBot there. When OpenBot runs
+   in 60 seconds, it sets `observed_state = 'running'`, clears `move_started_at` and sets
+   `restore_failures = 0`.
+4. It reads `/var/lib/openbot-move-report` on the new VPS at once and renames it to
+   `/var/lib/openbot-move-report.checked`. When nothing differs, it erases the old VPS, gives it back to
+   the pool, and posts a `🚚 Moved` alert with the size, the time offline and the facts of the report.
+   When something differs, it posts a `⚠️ Move check` alert and keeps the old VPS with its data, stopped
+   and not offered. Examine both VPSs, then run `prepare --reinstall` for the old one.
+
+A plan move that stored a B2 archive before this change (`plan_ended_at = move_started_at`) goes on as
+before: the Worker restores that archive on a ready VPS, and `sync` erases the old VPS.
 
 Before the download, `move-from-boat.sh restore` installs the newest release with `openbot-hosted-update
 stage` and `apply`, and disables OpenBot again. A ready VPS does not update itself, and the import refuses
@@ -2156,7 +2172,11 @@ bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.en
 A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
 `bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
 
-When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
+When the export or the import fails, the move runs `move-from-boat.sh discard` on the new VPS and offers
+it again. When OpenBot does not start on the new VPS, the move sets `operator_host` back to the old VPS,
+disables OpenBot on the new VPS, and keeps it out of the pool with its copy: its `⚠️ Move failed` alert
+says to run `prepare --reinstall` for it. In each of these cases, and when a step before 3 of a move
+through B2 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
 its row is `running`, runs `move-from-boat.sh resume` also when OpenBot does not start or the customer
 stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again and
 runs the `@reboot` jobs of the crontab of `user` again when the export stopped its programs. When the
@@ -2167,8 +2187,8 @@ then waits for an operator. With that file, a server with no use does not move: 
 or an operator who removes the file starts a move again. The file goes with the erase of the VPS
 after a move that succeeds. Each start of OpenBot by `sync` also runs `resume`, so a server whose
 ended-plan archive did not complete, or that was renewed after it, gets `cron`, `atd` and its
-`@reboot` jobs back. The server is offline for the save, the wait for the cron, the
-download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
+`@reboot` jobs back. A direct move is offline for the copy, the import and the start. A move through B2 is also
+offline for the wait for the cron and the download. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 
 The billing state of a hosted server whose VPS is smaller than its plan has `move: "pending"`. After an
@@ -2187,7 +2207,7 @@ of `user` as a transient systemd service (`KillMode=process`, so the programs th
 when the job ends), because the restore is the first boot of the server on the new VPS. It writes
 `/var/lib/openbot-move-report`: the files in the manifest and the files that the import extracted, the
 restored and listed `/tmp` entries, the crontab hash before and after, and the started and failed
-`@reboot` jobs. When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
+`@reboot` jobs. A direct move reads that report at once (step 4). When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
 report on the new VPS and post a `✅ Move checked` or a `⚠️ Move check` alert with what differs. They
 delete the archive only when nothing differs; else it stays until 14 days after the move, and `sync`
 deletes it then. They rename the report to `/var/lib/openbot-move-report.checked`, so the alert comes
