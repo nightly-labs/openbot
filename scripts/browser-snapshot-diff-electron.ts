@@ -169,12 +169,14 @@ interface StepRecord {
   removed?: number;
   unchanged?: number;
   textChanges?: number | "unchanged" | "full";
+  measured: boolean;
 }
 
 let browser: BrowserHost | undefined;
 let window: BrowserWindow | undefined;
 let sequence = 0;
 let currentPhase = "entry";
+let measuring = true;
 
 void main().catch((error) => {
   process.stderr.write(`${redactText(String(error))}\n`);
@@ -260,6 +262,7 @@ async function main(): Promise<void> {
         newDocument,
         bytes,
         tokens: Math.ceil(bytes / 4),
+        measured: measuring,
         elements: 0,
       };
       const diff = payload.diff;
@@ -346,6 +349,7 @@ async function main(): Promise<void> {
     };
     const staleReferenceCase = async () => {
       phase("stale reference");
+      measuring = false;
       const widget = "Widget action 1";
       const moved = "Widget action 1 moved";
       const held = find("button", widget);
@@ -373,10 +377,12 @@ async function main(): Promise<void> {
       const fresh = find("button", moved);
       assert.notEqual(fresh.ref, held.ref, "The agent got no new ref for the changed element.");
       await act("click with the new ref", "click", { target: target("button", moved) });
+      measuring = true;
       return { heldRef: held.ref, refusal: redactText(refusal).slice(0, 200), freshRef: fresh.ref };
     };
     const compactionCase = async () => {
       phase("compaction");
+      measuring = false;
       host.contextCompacted(OTHER_THREAD_ID);
       const otherThread = await snap("read after another thread compacts");
       assert.equal(otherThread.form, "diff", "A compaction in another thread reset the diff of this thread.");
@@ -385,6 +391,7 @@ async function main(): Promise<void> {
       assert.equal(ownThread.form, "full", "The first read after a compaction of this thread is not full.");
       const after = await snap("repeat read after the full read");
       assert.equal(after.form, "diff", "The read after the full read did not send a diff again.");
+      measuring = true;
       return { otherThreadForm: otherThread.form, ownThreadForm: ownThread.form, afterForm: after.form };
     };
     const fullArgumentSupported = await (async () => {
@@ -444,13 +451,14 @@ async function main(): Promise<void> {
     for (const step of steps.filter((one) => one.newDocument))
       assert.equal(step.form, "full", `Step ${step.step} (${step.label}) is the first read of a page but not full.`);
 
-    const repeats = steps.filter((step) => !step.newDocument);
+    const measured = steps.filter((step) => step.measured);
+    const repeats = measured.filter((step) => !step.newDocument);
     const median = (values: number[]) => {
       const sorted = [...values].sort((left, right) => left - right);
       const middle = Math.floor(sorted.length / 2);
       return sorted.length % 2 ? (sorted[middle] ?? 0) : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
     };
-    const totalBytes = steps.reduce((sum, step) => sum + step.bytes, 0);
+    const totalBytes = measured.reduce((sum, step) => sum + step.bytes, 0);
     const first = steps[0];
     assert(first);
     const report = {
@@ -463,9 +471,10 @@ async function main(): Promise<void> {
       scope:
         "Owned hidden Electron window, temporary profile, loopback fixture pages. BrowserHost tool calls only. No provider calls. Byte counts are the tool result text that the agent receives.",
       summary: {
-        steps: steps.length,
+        steps: measured.length,
+        checkSteps: steps.length - measured.length,
         firstSnapshot: { bytes: first.bytes, tokens: first.tokens },
-        newDocumentSnapshots: steps.filter((step) => step.newDocument).length,
+        newDocumentSnapshots: measured.filter((step) => step.newDocument).length,
         repeatSnapshots: {
           count: repeats.length,
           diffs: repeats.filter((step) => step.form === "diff").length,
@@ -473,7 +482,7 @@ async function main(): Promise<void> {
           medianTokens: median(repeats.map((step) => step.tokens)),
           totalBytes: repeats.reduce((sum, step) => sum + step.bytes, 0),
         },
-        total: { bytes: totalBytes, tokens: steps.reduce((sum, step) => sum + step.tokens, 0) },
+        total: { bytes: totalBytes, tokens: measured.reduce((sum, step) => sum + step.tokens, 0) },
       },
       acted,
       consistency,

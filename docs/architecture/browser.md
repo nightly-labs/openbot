@@ -430,13 +430,14 @@ each element line and the page text that it sent. It sends a full snapshot when:
 The text diff is a word-level Myers diff with at most 600 changes. Above that, the snapshot has the
 full text.
 
-`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 37 steps on 4 local pages (a form,
+`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 32 measured steps on 4 local pages (a form,
 a catalog of 240 rows, a panel with tabs and a long article) through the real host and engine in
 Electron, with no model. It builds the page that the agent saw from each result, asserts that each
 element the flow acts on came in a received result, that each navigation gives a full snapshot, and
 that the built page is equal to a `full: true` read at the end of each page. It also asserts that a
 compaction of another thread keeps the diff and that a compaction of the same thread gives a full
-snapshot. It writes
+snapshot. These checks and the stale ref check add 5 steps that the summary leaves out
+(`measured: false`). It writes
 `.openbot-build/browser-snapshot-diff/<name>.json`. Tokens are UTF-8 bytes / 4, rounded up.
 
 | 2026-12-05 | First snapshot | Repeat median (27 reads) | Repeat total | Flow total |
