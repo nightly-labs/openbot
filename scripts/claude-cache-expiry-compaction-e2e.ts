@@ -247,7 +247,7 @@ const report: {
     switchedOff?: { compactPrompts: number };
     backgroundWork?: { compactPrompts: number };
     releasedClient?: { compactPrompts: number; releasedBeforeTimer: boolean; clients: number };
-    usageLimit?: { compactPrompts: number; limitedBeforeTimer: boolean };
+    usageLimit?: { compactPrompts: number; limitedBeforeTimer: boolean; clients: number };
     fiveMinutes?: { compactPrompts: number };
     cancelled?: { compactPrompts: number };
     errors?: string[];
@@ -455,11 +455,22 @@ try {
   await waitFor("the usage limit", () =>
     agents.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === helper.id),
   );
+  const limitedClient = clients.at(-1);
+  idleRelease.afterMs = 0;
+  await waitFor("the idle provider CLI to stop during the usage limit", () => limitedClient && !limitedClient.running);
+  idleRelease.afterMs = 10 * 60_000;
   const limitedBeforeTimer = compactions() === beforeLimit;
+  const clientsDuringLimit = clients.length;
   await quietPeriod();
-  report.cases.usageLimit = { compactPrompts: compactions(), limitedBeforeTimer };
+  report.cases.usageLimit = {
+    compactPrompts: compactions(),
+    limitedBeforeTimer,
+    clients: clients.length - clientsDuringLimit,
+  };
   if (!limitedBeforeTimer) report.failures.push("The usage limit came after the timer, so this check did not run.");
   else if (compactions() !== beforeLimit) report.failures.push("A thread was compacted during a usage limit.");
+  if (clients.length !== clientsDuringLimit)
+    report.failures.push("The provider CLI started again for a compaction that the usage limit stops.");
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

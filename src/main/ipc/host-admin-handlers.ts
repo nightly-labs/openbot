@@ -396,7 +396,7 @@ export function hostAdminIpcHandlers({
     body: { tokens?: number | null },
   ): Promise<ContextCompactionSizes> {
     if (!remoteServers.supportsCapability(serverId, CLAUDE_COMPACT_WINDOW_CAPABILITY))
-      throw new Error(sourceText("error.team.contextCompactionSizesUnsupported"));
+      throw new Error(sourceText("error.team.claudeCompactWindowUnsupported"));
     const setting = await runCauseEffect(
       remoteServers.request(serverId, route, decodeClaudeCompactWindowResponse, { method: "POST", body }),
     );

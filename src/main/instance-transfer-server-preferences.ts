@@ -101,7 +101,7 @@ function parseCompactWindow(value: unknown): number | null {
 }
 
 function parseContextCompactionSizes(value: unknown): ContextCompactionSize[] {
-  return decodeContextCompactionSizes({ sizes: value }).sizes.filter((size) => size.provider !== "claude");
+  return decodeContextCompactionSizes({ sizes: value }).sizes;
 }
 
 function parseMediaApprovalCredits(value: unknown): MediaApprovalCreditsSetting {
@@ -151,7 +151,8 @@ function savers(
     claudeUserSetup: (value) => save(port.claudeUserSetup, parseBoolean, value),
     cacheExpiryCompaction: (value) => save(port.cacheExpiryCompaction, parseBoolean, value),
     mediaApprovalCredits: (value) => save(port.mediaApprovalCredits, parseMediaApprovalCredits, value),
-    claudeCompactWindow: (value) => save(port.claudeCompactWindow, parseCompactWindow, value),
+    claudeCompactWindow: (value) =>
+      value === null ? Effect.void : save(port.claudeCompactWindow, parseCompactWindow, value),
     contextCompactionSizes: (value) => save(port.contextCompactionSizes, parseContextCompactionSizes, value),
     machineAlerts: (value) => save(port.machineAlerts, parseMachineAlerts, value),
     modelVisibility: (value) => save(port.modelVisibility, parseHiddenModels, value),

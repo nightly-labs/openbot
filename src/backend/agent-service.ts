@@ -5474,6 +5474,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const agent = this.#store.get(agentId);
     if (!agent) return;
     if (!this.#providers.agentClientRunning(agent) && this.#providers.agentClientCurrent(agent)) {
+      if (!this.#mayCompactBeforeCacheExpiry(agentId, externalThreadId)) return;
       const started = yield* this.#providers.ensureAgentClient(agent).pipe(
         Effect.as(true),
         Effect.catch((failure) =>
@@ -5519,13 +5520,23 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #reserveCacheExpiryCompaction(agentId: string, externalThreadId: string): boolean {
     const agent = this.#store.get(agentId);
-    const client = agent ? this.#providers.clientForAgent(agent) : null;
     if (
       !agent ||
-      !client ||
-      client.contextCompaction === "handoff" ||
       !this.#providers.agentClientRunning(agent) ||
-      this.#threadOpenOnOtherClient(externalThreadId, client)
+      !this.#providers.clientForAgent(agent) ||
+      !this.#mayCompactBeforeCacheExpiry(agentId, externalThreadId)
+    )
+      return false;
+    return this.#compaction.reserve(agentId, externalThreadId, true, null, "cacheExpiry");
+  }
+
+  #mayCompactBeforeCacheExpiry(agentId: string, externalThreadId: string): boolean {
+    const agent = this.#store.get(agentId);
+    if (!agent) return false;
+    const client = this.#providers.clientForAgent(agent);
+    if (
+      (client?.contextCompaction ?? this.#compactionMode(agent)) === "handoff" ||
+      (client !== null && this.#threadOpenOnOtherClient(externalThreadId, client))
     )
       return false;
     const threadId = this.#conversation.publicThreadId(agentId, externalThreadId);
@@ -5536,7 +5547,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const task = taskId !== null && !this.#tasks.isRoutineThreadId(threadId);
     const channel = this.channels.store.channelForThread(threadId) !== null;
     if (!main && !task && !channel) return false;
-    if (
+    return !(
       !this.#usageLimits.mayDrain(agentId) ||
       this.#mailbox.hasUnfinishedDelivery(agentId) ||
       this.#compaction.heldThreads(agentId).length > 0 ||
@@ -5545,9 +5556,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#store.database.readActiveTurnId(agentId, threadId) ||
       (main && this.#threads.mainContextBusy(agent)) ||
       (task && taskId !== null && this.#mailbox.taskBusy(agentId, taskId))
-    )
-      return false;
-    return this.#compaction.reserve(agentId, externalThreadId, true, null, "cacheExpiry");
+    );
   }
 
   readonly clearChannelContext = Effect.fn("AgentService.clearChannelContext")(function* (

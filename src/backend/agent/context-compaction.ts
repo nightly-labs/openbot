@@ -446,8 +446,8 @@ export class ContextCompaction {
     if (estimated / budget.compactionWindow < CONTEXT_COMPACTION_THRESHOLD) return;
     budget.pending = true;
     logger.info("The next input fills the session, so it compacts first.", {
-      usedPercent: Math.round((budget.usedTokens / budget.contextWindow) * 100),
-      estimatedPercent: Math.round((estimated / budget.contextWindow) * 100),
+      usedPercent: Math.round((budget.usedTokens / budget.compactionWindow) * 100),
+      estimatedPercent: Math.round((estimated / budget.compactionWindow) * 100),
       compactionWindow: budget.compactionWindow,
     });
   }

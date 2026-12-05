@@ -241,6 +241,7 @@ import {
   contextCompactionSizesControl,
   createContextCompactionSizesPreferenceStore,
   openBotContextCompactionSize,
+  transferredContextCompactionSizes,
 } from "./context-compaction-sizes-preference-store";
 import { createCreditMediaGateway } from "./credit-media-gateway";
 import { CreditsDesktopService } from "./credits-service";
@@ -3427,7 +3428,8 @@ export async function createApplicationServices({
         set: (tokens) => claudeCompactWindowSetting.set(tokens),
       },
       contextCompactionSizes: {
-        get: () => contextCompactionSizesSetting.get().sizes.filter((size) => size.provider !== "claude"),
+        get: () =>
+          transferredContextCompactionSizes(contextCompactionSizes.get().sizes, claudeCompactWindow.get().tokens),
         set: (sizes) =>
           Effect.forEach(sizes, (size) => contextCompactionSizesSetting.set(size.provider, size.tokens), {
             discard: true,
