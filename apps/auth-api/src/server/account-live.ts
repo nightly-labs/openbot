@@ -20,11 +20,16 @@ export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly ACCOUNT_LIVE_MODE?: string;
   readonly ACCOUNT_LIVE_TICKETS?: string;
+  readonly ACCOUNT_LIVE_HOSTS?: string;
   readonly ACCOUNT_LIVE_SIGN_IN_STATE?: string;
 }
 
 export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
   return bindings.ACCOUNT_LIVE_TICKETS?.trim() === "on";
+}
+
+export function accountLiveHostsOn(bindings: AccountLiveBindings): boolean {
+  return bindings.ACCOUNT_LIVE_HOSTS?.trim() === "on";
 }
 
 export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean {
@@ -34,6 +39,7 @@ export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean
 export function accountLiveFeatures(bindings: AccountLiveBindings): AccountLiveFeature[] {
   return [
     ...(accountLiveTicketsOn(bindings) ? (["tickets"] as const) : []),
+    ...(accountLiveHostsOn(bindings) ? (["hosts"] as const) : []),
     ...(accountLiveSignInStateOn(bindings) ? (["sign-in-requests"] as const) : []),
   ];
 }

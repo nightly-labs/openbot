@@ -10,7 +10,7 @@ import { liveActivityLimitKey } from "../src/server/apns-relay-bindings";
 import { hostLiveResponse } from "../src/server/host-live-route";
 import { HostState } from "../src/server/host-state-object";
 import type { WorkerBindings } from "../src/server/types";
-import { MeasuredAccountLive, measuredRowsWritten, measureRows } from "./account-live-worker";
+import { MeasuredAccountLive, measuredRowsWritten, measureRows } from "./measured-account-live";
 
 export { ApnsProviderToken, MeasuredAccountLive };
 
