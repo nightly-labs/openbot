@@ -58,7 +58,7 @@ import {
 import { InstallServerOverlay } from "./features/servers/InstallServerOverlay";
 import { mcpToolRuntimeNote } from "./features/servers/mcp-servers";
 import { OwnerTransferPrompt } from "./features/servers/OwnerTransferPrompt";
-import { ServerPlanReminder } from "./features/servers/ServerPlanReminder";
+import { ServerPlanCountryPrompt, ServerPlanReminder } from "./features/servers/ServerPlanReminder";
 import type { ServerCopyOptions } from "./features/servers/ServerTransferPanel";
 import { useServerActions } from "./features/servers/server-actions";
 import {
@@ -274,13 +274,16 @@ function PlanReminder() {
   const platform = usePlatform();
   const { allServers, callbacks } = useServerActions();
   return (
-    <Show when={!platform.secondaryWindow}>
-      <ServerPlanReminder
-        servers={allServers()}
-        planDeletesAt={callbacks.planDeletesAt}
-        onRenew={callbacks.onRenewPlan}
-      />
-    </Show>
+    <>
+      <Show when={!platform.secondaryWindow}>
+        <ServerPlanReminder
+          servers={allServers()}
+          planDeletesAt={callbacks.planDeletesAt}
+          onRenew={callbacks.onRenewPlan}
+        />
+      </Show>
+      <ServerPlanCountryPrompt />
+    </>
   );
 }
 

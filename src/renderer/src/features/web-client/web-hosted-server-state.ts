@@ -4,6 +4,7 @@ import { serverPlanDeletionDates } from "@openbot/ui/features/servers/ServerPlan
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import type { AddServerResume } from "../servers/AddServerOverlay";
 import { openServerPlanCheckout, refreshEndedPlansOnFocus } from "../servers/ServerPlanReminder";
+import { createWebBillingCalls } from "./web-billing";
 import { createWebHostedServerCalls } from "./web-hosted-servers";
 
 export interface WebHostedServersOptions {
@@ -16,6 +17,7 @@ export interface WebHostedServersOptions {
 
 export function createWebHostedServers(options: WebHostedServersOptions) {
   const calls = createWebHostedServerCalls(options.accountFetch);
+  const billingDetails = createWebBillingCalls(options.accountFetch);
   const [addServer, setAddServer] = createSignal<{
     resume: AddServerResume | null;
     entryPoint: HostedServerEntryPoint;
@@ -66,7 +68,7 @@ export function createWebHostedServers(options: WebHostedServersOptions) {
     ownsHostedServer: () => hostedIds().size > 0,
     planDeletesAt: (serverId: string) => planDeletesAtById().get(serverId) ?? null,
     refresh,
-    renewPlan: (serverId: string) => openServerPlanCheckout(calls.openCheckout, serverId),
+    renewPlan: (serverId: string) => openServerPlanCheckout(calls.openCheckout, serverId, billingDetails),
     addServer,
     closeAddServer: () => setAddServer(null),
     openAddServer(entryPoint: HostedServerEntryPoint, order: PricingOrder | null = null): void {
