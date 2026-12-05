@@ -895,6 +895,35 @@ try {
     );
   });
 
+  await step(
+    "when one copy of a Vault key cannot be written, the agent still gets each key it can use (#23544)",
+    async () => {
+      const { vault, keys } = await vaultRegistry("blocked");
+      const vaultFolder = join(root, "blocked-api-keys", ".vault");
+      const saveKey = (name: string, key: string, agents?: string[]) =>
+        Effect.runPromise(
+          vault.save({ kind: "apiKey", id: null, name, notes: "", key, ...(agents ? { agents } : {}) }),
+        );
+      await saveKey("ALPHA_TOKEN", "e2e-alpha-shared-91d2");
+      await saveKey("ZULU_TOKEN", "e2e-zulu-shared-4c7e");
+      await saveKey("ALPHA_TOKEN", "e2e-alpha-chosen-0b3f", ["agent-5", "agent-6"]);
+      await mkdir(join(vaultFolder, AGENT, "ALPHA_TOKEN"), { recursive: true });
+      await mkdir(join(vaultFolder, "agent-5", "ALPHA_TOKEN"), { recursive: true });
+      const listed = await Effect.runPromise(keys.list(AGENT));
+      assert.deepEqual(listed, [
+        { name: "ALPHA_TOKEN", path: join(vaultFolder, "ALPHA_TOKEN"), source: "vault" },
+        { name: "ZULU_TOKEN", path: join(vaultFolder, AGENT, "ZULU_TOKEN"), source: "vault" },
+      ]);
+      assert.equal(await readFile(join(vaultFolder, "ALPHA_TOKEN"), "utf8"), "e2e-alpha-shared-91d2");
+      assert.equal(await readFile(join(vaultFolder, AGENT, "ZULU_TOKEN"), "utf8"), "e2e-zulu-shared-4c7e");
+      const chosen = await Effect.runPromise(keys.list("agent-5"));
+      assert.deepEqual(chosen, [
+        { name: "ZULU_TOKEN", path: join(vaultFolder, "agent-5", "ZULU_TOKEN"), source: "vault" },
+      ]);
+      return { listed: listed.map((key) => key.name), chosen: chosen.map((key) => key.name) };
+    },
+  );
+
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);
   process.stdout.write(`agent-api-keys-e2e: ${steps.length} steps passed\n`);
 } catch (error) {

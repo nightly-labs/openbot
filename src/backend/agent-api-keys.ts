@@ -103,12 +103,12 @@ export class AgentApiKeys {
       Effect.gen({ self: this }, function* () {
         yield* this.#moveIntoVault(agentId).pipe(Effect.catch(skipSync("move")));
         const own = yield* this.#plainKeys(agentId);
+        yield* this.#writeShared().pipe(Effect.ignore);
         const vault = yield* this.#writeAgent(folder, agentId).pipe(
           Effect.catch((failure) =>
             skipSync("vault copies")(failure).pipe(Effect.andThen(this.#readableVaultKeys(folder, agentId))),
           ),
         );
-        yield* this.#writeShared().pipe(Effect.ignore);
         yield* this.#linkOwnKeys(agentId);
         const shown = vault.filter((key) => !own.some((entry) => entry.name === key.name));
         return [...own, ...shown].sort((a, b) => a.name.localeCompare(b.name));
@@ -221,24 +221,31 @@ export class AgentApiKeys {
     return Effect.gen({ self: this }, function* () {
       const keys = (this.#readyVault()?.apiKeys(agentId) ?? []).filter(({ name }) => API_KEY_NAME_PATTERN.test(name));
       yield* removeKeyFiles(folder, new Map(keys.map(({ name, value }) => [name, value])));
-      const written: SavedApiKey[] = [];
-      for (const { name, value, own } of keys) {
-        const path = join(folder, name);
-        yield* writeIfChanged(path, value);
-        written.push({ name, path, ...(own ? {} : { source: "vault" as const }) });
-      }
-      return written;
+      yield* writeEach(keys.map(({ name, value }) => [join(folder, name), value] as const));
+      return keys.map(
+        ({ name, own }): SavedApiKey => ({
+          name,
+          path: join(folder, name),
+          ...(own ? {} : { source: "vault" as const }),
+        }),
+      );
     });
   }
 
   #readableVaultKeys(folder: string, agentId: string): Effect.Effect<SavedApiKey[]> {
-    const keys = (this.#readyVault()?.apiKeys(agentId) ?? []).filter(({ name }) => API_KEY_NAME_PATTERN.test(name));
+    const vault = this.#readyVault();
+    const keys = (vault?.apiKeys(agentId) ?? []).filter(({ name }) => API_KEY_NAME_PATTERN.test(name));
+    const shared = new Map((vault?.sharedApiKeys() ?? []).map(({ name, value }) => [name, value]));
+    const sharedFolder = join(this.#root, VAULT_FOLDER);
     return Effect.promise(async () => {
       const readable: SavedApiKey[] = [];
       for (const { name, value, own } of keys) {
-        const path = join(folder, name);
-        if ((await readFile(path, "utf8").catch(() => null)) === value)
+        const sharedCopy = !own && shared.get(name) === value ? [join(sharedFolder, name)] : [];
+        for (const path of [join(folder, name), ...sharedCopy]) {
+          if ((await readFile(path, "utf8").catch(() => null)) !== value) continue;
           readable.push({ name, path, ...(own ? {} : { source: "vault" as const }) });
+          break;
+        }
       }
       return readable;
     });
@@ -253,7 +260,7 @@ export class AgentApiKeys {
           .map(({ name, value }) => [name, value]),
       );
       yield* removeKeyFiles(folder, keys);
-      for (const [name, value] of keys) yield* writeIfChanged(join(folder, name), value);
+      yield* writeEach([...keys].map(([name, value]) => [join(folder, name), value] as const));
     });
   }
 
@@ -434,6 +441,24 @@ function writeIfChanged(path: string, value: string): Effect.Effect<void, AgentA
         ? Effect.void
         : writeFileAtomically(path, value, { createDirectory: true }).pipe(Effect.mapError(failed)),
     ),
+  );
+}
+
+function writeEach(files: ReadonlyArray<readonly [string, string]>): Effect.Effect<void, AgentApiKeyFailed> {
+  return Effect.forEach(files, ([path, value]) =>
+    writeIfChanged(path, value).pipe(
+      Effect.tapError((failure) =>
+        Effect.sync(() =>
+          logger.warn("A copy of a saved API key could not be written", { error: apiKeyFailureLog(failure) }),
+        ),
+      ),
+      Effect.result,
+    ),
+  ).pipe(
+    Effect.flatMap((results) => {
+      const firstFailure = results.find(Result.isFailure);
+      return firstFailure ? Effect.fail(firstFailure.failure) : Effect.void;
+    }),
   );
 }
 
