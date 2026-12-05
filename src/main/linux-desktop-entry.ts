@@ -13,8 +13,6 @@ const logger = createOpenBotLogger("linux-desktop-entry");
 
 const DESKTOP_FILE_NAME = "openbot.desktop";
 const ICON_FILE_NAME = "openbot.png";
-const ENTRY_NAME = "OpenBot";
-const ENTRY_COMMENT = "A local-first multi-agent desktop workspace.";
 const WM_CLASS = "openbot";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
@@ -27,8 +25,8 @@ function linuxDesktopEntry(executablePath: string, iconPath: string, ownsWindow:
   return `${[
     "[Desktop Entry]",
     "Type=Application",
-    `Name=${ENTRY_NAME}`,
-    `Comment=${ENTRY_COMMENT}`,
+    "Name=OpenBot",
+    "Comment=A local-first multi-agent desktop workspace.",
     `Exec=${execTarget(executablePath)} %U`,
     `Icon=${iconPath}`,
     "Terminal=false",
@@ -148,8 +146,13 @@ const removeEntryThatStartsNixStoreProgram = Effect.fn("LinuxDesktopEntry.remove
     const entry = yield* readEntry(path);
     if (entry === null) return;
     const keys = desktopEntryKeys(entry);
-    if (keys.get("Name") !== ENTRY_NAME || keys.get("Comment") !== ENTRY_COMMENT) return;
-    if (!isNixStoreInstall(execProgram(keys.get("Exec") ?? ""))) return;
+    const program = execProgram(keys.get("Exec") ?? "");
+    if (!isNixStoreInstall(program)) return;
+    const iconPath = keys.get("Icon") ?? "";
+    const writtenByOpenBot = [true, false].some(
+      (ownsWindow) => entry === linuxDesktopEntry(program, iconPath, ownsWindow),
+    );
+    if (!writtenByOpenBot) return;
     const result = yield* Effect.result(desktopEntryIO(() => unlink(path)));
     if (result._tag === "Success") {
       logger.info(`Removed the desktop entry at ${path}, because the Nix package entry starts OpenBot.`);
