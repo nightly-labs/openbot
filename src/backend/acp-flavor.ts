@@ -342,7 +342,12 @@ const GROK_MODEL_REFUSAL =
 
 function grokModelRefusal(error: unknown): string | null {
   if (!(error instanceof RequestError)) return null;
-  return GROK_MODEL_REFUSAL.exec(error.message)?.[1]?.trim() ?? null;
+  const dataMessage = isRecord(error.data) && typeof error.data.message === "string" ? error.data.message : "";
+  for (const text of [error.message, dataMessage]) {
+    const refusal = GROK_MODEL_REFUSAL.exec(text)?.[1]?.trim();
+    if (refusal) return refusal;
+  }
+  return null;
 }
 
 function grokTurnFailure(error: unknown, detail: string, redact: (text: string) => string): string {
