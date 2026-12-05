@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "3fec081c5022b0c07b921abcf70f87b8bce1df00358c57d6a0c1e9ae968e5fad",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -892,9 +892,9 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
     },
     {
       slug: "instantly",
-      version: "1.0.0",
+      version: "1.1.0",
       featured: false,
-      detailSha256: "55e478cd6b603388f974da6d88104faf31d733b1c7b4470650b574c838d36ceb",
+      detailSha256: "e37b82eb0456b4d89fce77645babfdbad319a5e65ce43becfd3589c945e9f66a",
     },
     {
       slug: "intercom",
@@ -6965,11 +6965,11 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     name: "Instantly",
     tagline: "Cold email campaigns",
     description:
-      "Instantly lets agents read campaigns, leads, and analytics, and draft campaigns and lead lists in the signed-in workspace. Each user signs in to their own Instantly account through the browser.",
+      "Instantly lets agents read campaigns, leads, and analytics, and draft campaigns and lead lists in their workspace. Each user connects with an API key from their own Instantly account. Agents can do what the key allows.",
     category: "productivity",
     creatorName: "Instantly",
     iconUrl: "https://avatars.githubusercontent.com/u/218805310?s=256&v=4",
-    version: "1.0.0",
+    version: "1.1.0",
     prompts: [
       { id: "prompt-campaign-stats", text: "Compare the open and reply rates of my active campaigns." },
       { id: "prompt-leads", text: "Which leads replied this week, and to which campaign?" },
@@ -6982,13 +6982,29 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       {
         id: "app-instantly-mcp",
         name: "Instantly",
-        description: "Campaigns, leads, and analytics, over Instantly's MCP server with browser sign-in.",
+        description: "Campaigns, leads, and analytics, over Instantly's MCP server with an API key.",
         iconUrl: "https://avatars.githubusercontent.com/u/218805310?s=256&v=4",
         server: {
           name: "instantly",
           transport: "http",
           url: "https://mcp.instantly.ai/mcp",
-          auth: [{ id: "instantly-oauth", kind: "link", label: "Sign in" }],
+          auth: [
+            {
+              id: "instantly-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "x-instantly-api-key",
+                  hint: "In Instantly, open Settings > Integrations > API Keys and create an API v2 key.",
+                },
+              ],
+              docsUrl: "https://app.instantly.ai/app/settings/integrations",
+              docsLabel: "Create a key",
+            },
+          ],
         },
       },
     ],

@@ -5092,10 +5092,10 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     name: "Instantly",
     tagline: "Cold email campaigns",
     description:
-      "Instantly lets agents read campaigns, leads, and analytics, and draft campaigns and lead lists in the signed-in workspace. Each user signs in to their own Instantly account through the browser.",
+      "Instantly lets agents read campaigns, leads, and analytics, and draft campaigns and lead lists in their workspace. Each user connects with an API key from their own Instantly account. Agents can do what the key allows.",
     category: "productivity",
     creatorName: "Instantly",
-    version: "1.0.0",
+    version: "1.1.0",
     prompts: [
       { id: "prompt-campaign-stats", text: "Compare the open and reply rates of my active campaigns." },
       { id: "prompt-leads", text: "Which leads replied this week, and to which campaign?" },
@@ -5112,12 +5112,28 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       {
         id: "app-instantly-mcp",
         name: "Instantly",
-        description: "Campaigns, leads, and analytics, over Instantly's MCP server with browser sign-in.",
+        description: "Campaigns, leads, and analytics, over Instantly's MCP server with an API key.",
         server: {
           name: "instantly",
           transport: "http",
           url: "https://mcp.instantly.ai/mcp",
-          auth: [{ id: "instantly-oauth", kind: "link", label: "Sign in" }],
+          auth: [
+            {
+              id: "instantly-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "x-instantly-api-key",
+                  hint: "In Instantly, open Settings > Integrations > API Keys and create an API v2 key.",
+                },
+              ],
+              docsUrl: "https://app.instantly.ai/app/settings/integrations",
+              docsLabel: "Create a key",
+            },
+          ],
         },
       },
     ],
