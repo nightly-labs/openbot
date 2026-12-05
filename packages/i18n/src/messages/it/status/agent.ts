@@ -159,6 +159,8 @@ export const messages = {
   "status.agent.planContinues": "Il piano ha passaggi aperti. L'agente continua ({current} di {limit}).",
   "status.agent.planStopped": "L'agente si è fermato con passaggi aperti nel piano. Invia un messaggio per continuare.",
   "status.agent.turnStopped": "L'agente si è fermato.",
+  "status.agent.restartStopped":
+    "OpenBot si è riavviato prima che l'agente finisse. Invia un messaggio per continuare.",
   "status.agent.continuationLimitReached":
     "L'agente si è fermato prima di finire la richiesta. Non può più continuare da solo. Invia un messaggio per continuare.",
   "status.agent.compactionContinues":

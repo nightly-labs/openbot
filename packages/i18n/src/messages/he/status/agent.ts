@@ -182,6 +182,7 @@ export const messages = {
   "status.agent.planContinues": "בתוכנית יש שלבים פתוחים. הסוכן ממשיך ({current} מתוך {limit}).",
   "status.agent.planStopped": "הסוכן עצר כשבתוכנית שלו יש שלבים פתוחים. שלחו הודעה כדי להמשיך.",
   "status.agent.turnStopped": "הסוכן עצר.",
+  "status.agent.restartStopped": "OpenBot הופעל מחדש לפני שהסוכן סיים. שלחו הודעה כדי להמשיך.",
   "status.agent.continuationLimitReached":
     "הסוכן עצר לפני שהבקשה הסתיימה. הוא לא יכול להמשיך שוב בעצמו. שלחו הודעה כדי להמשיך.",
   "status.agent.compactionContinues": "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו. הסוכן ממשיך.",
