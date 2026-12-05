@@ -11,9 +11,10 @@ import {
 } from "../openbot-database-schema";
 import { storedIO, storedSync } from "../stored-state-effects";
 import { databaseRow, databaseRows, errorCode, requiredNumberColumn, requiredStringColumn } from "./database-rows";
-import { withTransaction } from "./sqlite-transaction";
+import { observeCommits, withTransaction } from "./sqlite-transaction";
 import { cachedStatement, forgetStatements } from "./statement-cache";
 import { registerTextFunctions } from "./text-functions";
+import { MAIN_THREAD_CHECKPOINT_PAGES, WalCheckpointer } from "./wal-checkpointer";
 
 export interface OrchestrationEventInput {
   aggregateType: string;
@@ -40,6 +41,7 @@ export class DatabaseCore {
   readonly #legacyBackupRoot: string;
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
   #db: DatabaseSync | null = null;
+  #checkpointer: WalCheckpointer | null = null;
 
   constructor(options: DatabaseCoreOptions) {
     this.path = join(options.userDataPath, "openbot.db");
@@ -60,7 +62,7 @@ export class DatabaseCore {
           db.exec("PRAGMA busy_timeout = 5000");
           db.exec("PRAGMA synchronous = NORMAL");
           db.exec("PRAGMA cache_size = -65536");
-          db.exec("PRAGMA wal_autocheckpoint = 2000");
+          db.exec(`PRAGMA wal_autocheckpoint = ${MAIN_THREAD_CHECKPOINT_PAGES}`);
           registerTextFunctions(db);
         });
         const checkIntegrity = this.#checkIntegrity;
@@ -74,6 +76,7 @@ export class DatabaseCore {
           this.#migrate(closedCleanly || problems !== null);
         });
         yield* storedIO(() => chmod(this.path, 0o600));
+        yield* storedSync(() => this.#checkpointOffMainThread(db));
       }),
     );
     if (Result.isFailure(configured)) {
@@ -86,7 +89,15 @@ export class DatabaseCore {
     }
   }, Effect.uninterruptible);
 
+  #checkpointOffMainThread(db: DatabaseSync): void {
+    const checkpointer = new WalCheckpointer({ path: this.path, connection: db });
+    this.#checkpointer = checkpointer;
+    observeCommits(db, () => checkpointer.noteCommit());
+  }
+
   close(): void {
+    this.#checkpointer?.close();
+    this.#checkpointer = null;
     if (this.#db) forgetStatements(this.#db);
     this.#db?.close();
     this.#db = null;
