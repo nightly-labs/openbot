@@ -392,7 +392,7 @@ export const messages = {
   "error.provider.hermesVersionUnreadable": "อ่านเวอร์ชันของ Hermes Agent ไม่ได้",
   "error.provider.hermesSignIn": "ลงชื่อเข้าใช้ด้วย Nous Portal หรือรัน `hermes setup` ในเทอร์มินัล เพื่อใช้ Hermes",
   "error.provider.hermesTurnFailed":
-    "Hermes ทำรอบนี้ไม่เสร็จ หากคำตอบระบุสาเหตุ ให้ทำตามนั้น หากไม่ระบุ เซิร์ฟเวอร์ MCP ของเอเจนต์นี้อาจใช้งานไม่ได้: ตรวจสอบใน มาร์เก็ตเพลส → แอป แล้วส่งข้อความอีกครั้ง",
+    "Hermes ทำรอบนี้ไม่เสร็จ หากคำตอบด้านบนระบุสาเหตุ ให้ทำตามนั้น หากไม่ระบุ ให้ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่นให้เอเจนต์นี้",
   "error.provider.hermesProviderFailed":
     "Hermes ทำรอบนี้ไม่เสร็จเพราะผู้ให้บริการโมเดลส่งข้อผิดพลาดกลับมา ทำตามข้อความของผู้ให้บริการด้านล่าง หรือเลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง\n{detail}",
   "error.provider.hermesRefused":
