@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { z } from "zod";
 import { agentFoldersArgument } from "./agent-folders-tool";
+import type { ListedCustomEndpoint } from "./model-tools";
 
 const AVATAR_HUE_NAMES = {
   0: "red",
@@ -237,20 +238,58 @@ export function restrictionInput(
 
 const UNSUPPORTED_PROFILE_FIELDS = "Remove unsupported profile fields.";
 
+type ProfileToolIssue = z.ZodError["issues"][number];
+
+function profileToolIssueText(
+  issue: ProfileToolIssue,
+  unsupportedFields: (path: readonly PropertyKey[]) => string,
+): string {
+  if (issue.code === "unrecognized_keys") return unsupportedFields(issue.path);
+  const field = issue.path.join(".") || "arguments";
+  if (issue.code === "too_big" && issue.origin === "string" && typeof issue.input === "string") {
+    return `${field} must have at most ${issue.maximum} characters; received ${issue.input.length}. Shorten it and retry.`;
+  }
+  return `${field}: ${issue.message}`;
+}
+
 export function profileToolErrorMessage(
   error: unknown,
   unsupportedFields: (path: readonly PropertyKey[]) => string = () => UNSUPPORTED_PROFILE_FIELDS,
+  issueHint: (issue: ProfileToolIssue) => string | undefined = () => undefined,
 ): string {
   if (!(error instanceof z.ZodError)) return error instanceof Error ? error.message : String(error);
   const details = error.issues.map((issue) => {
-    if (issue.code === "unrecognized_keys") return unsupportedFields(issue.path);
-    const field = issue.path.join(".") || "arguments";
-    if (issue.code === "too_big" && issue.origin === "string" && typeof issue.input === "string") {
-      return `${field} must have at most ${issue.maximum} characters; received ${issue.input.length}. Shorten it and retry.`;
-    }
-    return `${field}: ${issue.message}`;
+    const text = profileToolIssueText(issue, unsupportedFields);
+    const hint = issueHint(issue);
+    return hint === undefined ? text : `${text} ${hint}`;
   });
   return `${details.join(" ")} Correct the arguments and retry.`;
+}
+
+type CustomProviderRunner = Pick<ListedCustomEndpoint, "id" | "name" | "provider">;
+
+function namedCustomProvider(value: string, endpoints: readonly CustomProviderRunner[]) {
+  const wanted = value.trim().toLowerCase();
+  const byId = endpoints.find((endpoint) => endpoint.id.toLowerCase() === wanted);
+  if (byId) return byId;
+  const byName = endpoints.filter((endpoint) => endpoint.name.trim().toLowerCase() === wanted);
+  return byName.length === 1 ? byName[0] : undefined;
+}
+
+function customProviderHint(
+  tool: string,
+  issue: ProfileToolIssue,
+  customProviders: () => readonly CustomProviderRunner[],
+): string | undefined {
+  if (issue.code !== "invalid_value" || issue.path.at(-1) !== "provider" || typeof issue.input !== "string") {
+    return undefined;
+  }
+  const endpoint = namedCustomProvider(issue.input, customProviders());
+  if (!endpoint) return undefined;
+  const runs = `The custom provider ${endpoint.id} runs on ${endpoint.provider}: pass provider "${endpoint.provider}"`;
+  return tool === "list_models"
+    ? `${runs} to see its models in customProviders.`
+    : `${runs} and a model id from its customProviders row in list_models, which starts with "${endpoint.id}/".`;
 }
 
 const PROFILE_TOOL_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -261,16 +300,24 @@ const PROFILE_TOOL_FIELDS: ReadonlyMap<string, readonly string[]> = new Map([
 const BACKUP_MODELS_FIELDS = Object.keys(backupModelsToolSchema.shape).join(", ");
 const BACKUP_MODEL_FIELDS = Object.keys(backupModelToolSchema.shape).join(", ");
 
-export function profileAgentToolErrorMessage(tool: string, error: unknown): string {
-  return profileToolErrorMessage(error, (path) => {
-    const toolFields = path.length === 0 ? PROFILE_TOOL_FIELDS.get(tool) : undefined;
-    if (toolFields) return `${UNSUPPORTED_PROFILE_FIELDS} ${tool} takes only: ${toolFields.join(", ")}.`;
-    if (tool !== "update_profile" || path[0] !== "backupModels") return UNSUPPORTED_PROFILE_FIELDS;
-    const entryFields = `Each backupModels.order entry takes only: ${BACKUP_MODEL_FIELDS}.`;
-    if (path.length === 1)
-      return `${UNSUPPORTED_PROFILE_FIELDS} backupModels takes only: ${BACKUP_MODELS_FIELDS}. ${entryFields}`;
-    if (path.length === 3 && path[1] === "order" && typeof path[2] === "number")
-      return `${UNSUPPORTED_PROFILE_FIELDS} ${entryFields}`;
-    return UNSUPPORTED_PROFILE_FIELDS;
-  });
+export function profileAgentToolErrorMessage(
+  tool: string,
+  error: unknown,
+  customProviders: () => readonly CustomProviderRunner[] = () => [],
+): string {
+  return profileToolErrorMessage(
+    error,
+    (path) => {
+      const toolFields = path.length === 0 ? PROFILE_TOOL_FIELDS.get(tool) : undefined;
+      if (toolFields) return `${UNSUPPORTED_PROFILE_FIELDS} ${tool} takes only: ${toolFields.join(", ")}.`;
+      if (tool !== "update_profile" || path[0] !== "backupModels") return UNSUPPORTED_PROFILE_FIELDS;
+      const entryFields = `Each backupModels.order entry takes only: ${BACKUP_MODEL_FIELDS}.`;
+      if (path.length === 1)
+        return `${UNSUPPORTED_PROFILE_FIELDS} backupModels takes only: ${BACKUP_MODELS_FIELDS}. ${entryFields}`;
+      if (path.length === 3 && path[1] === "order" && typeof path[2] === "number")
+        return `${UNSUPPORTED_PROFILE_FIELDS} ${entryFields}`;
+      return UNSUPPORTED_PROFILE_FIELDS;
+    },
+    (issue) => customProviderHint(tool, issue, customProviders),
+  );
 }
