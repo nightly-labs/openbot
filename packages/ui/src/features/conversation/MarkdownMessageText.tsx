@@ -736,9 +736,8 @@ function MarkdownInline(props: {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
             }
             const url =
-              props.content.mailLinks === true && /mailto:/iu.test(token.raw)
-                ? mailLinkAddress(token.href)
-                : safeBrowserUrl(token.href);
+              (props.content.mailLinks === true && /mailto:/iu.test(token.raw) ? mailLinkAddress(token.href) : null) ??
+              safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);
             const linkedAsWritten = linked === written ? undefined : written;
