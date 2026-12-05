@@ -9,6 +9,7 @@ import type { AppTextKey } from "@openbot/i18n";
 import { Button, CreditCard, Field, KeyRound, NativeSelect, UserRound } from "@openbot/ui";
 import { createEffect, createSignal, createUniqueId, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
+import { bindSecretFieldFocus } from "../conversation/ui-blocks/secret-field-focus";
 import { UiBlockCard } from "../conversation/ui-blocks/UiBlockCard";
 import {
   VAULT_BRAND_NAME,
@@ -144,6 +145,7 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
   const [apiKey, setApiKey] = createSignal("");
   const [scopeChoice, setScopeChoice] = createSignal(untrack(() => props.scope?.value ?? ""));
   const [saveFailure, setSaveFailure] = createSignal<string>();
+  const [cardElement, setCardElement] = createSignal<HTMLElement>();
   onCleanup(() => {
     props.elementRef?.(undefined);
     props.onUnsavedKeyChange?.(undefined);
@@ -154,6 +156,14 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
   createEffect(
     () => keyForm() && Boolean(props.onSave) && apiKey().trim() !== "",
     (unsaved) => props.onUnsavedKeyChange?.(unsaved ? saveApiKey : undefined),
+  );
+
+  createEffect(
+    () => (keyForm() && props.onSave ? cardElement() : undefined),
+    (card) => {
+      if (!card) return;
+      return bindSecretFieldFocus(card, () => document.getElementById(formId)?.querySelector("input"));
+    },
   );
 
   async function saveApiKey(): Promise<boolean> {
@@ -214,7 +224,10 @@ export function VaultRequestCard(props: VaultRequestCardProps) {
 
   return (
     <UiBlockCard
-      elementRef={(element) => props.elementRef?.(element)}
+      elementRef={(element) => {
+        setCardElement(element);
+        props.elementRef?.(element);
+      }}
       class="vault-request"
       status={props.status}
       title={props.saved?.name || props.title}
