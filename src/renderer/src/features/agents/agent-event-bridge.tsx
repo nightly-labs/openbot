@@ -507,7 +507,7 @@ export function AgentEventBridge() {
         if (agentId) {
           const key = composerDraftKey({ agentId, serverId: activeServerId() });
           const message = readableAgentError(shownError);
-          errorBanners.noteError(key, event.message, message);
+          errorBanners.noteError(key, event.message, message, event.code);
           setConversationErrors((current) => ({ ...current, [key]: message }));
           const provider = event.provider ? providerDisplayName(event.provider) : null;
           const run =
