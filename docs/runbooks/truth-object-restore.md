@@ -30,12 +30,22 @@ A restore is per object. It does not restore other objects, the main D1, or the 
 | Window | 30 days | 30 days on Workers Paid, 7 days on Free |
 | API | `ctx.storage` in the object only | `wrangler d1 time-travel` |
 | Undo | The restore returns an undo bookmark | The restore returns `previous_bookmark` |
-| Restore by time | Approximate. The time index trails writes by 10 to 40 s or more | Exact in the drill |
+| Restore by time | Approximate. The time index trails writes by up to about 1 minute | Approximate. The time index trails writes by up to about 1 minute, and a restore is not in it until the next write |
 | Local dev | Not supported | Not supported |
 | Scope | One object | The full database |
 
-Use bookmarks, not times, when you can. A restore by time can land up to about 1 minute before the
-time that you give.
+Use bookmarks, not times, when you can. Record a bookmark before each risky change. A restore by time
+can land up to about 1 minute before the time that you give.
+
+- **Object.** For a time before the first entry in the time index of the object, `inspect` and
+  `restore` with `at` return `502 object_call_failed`, not `invalid_time`. For a new object, the
+  first entry comes about 1 minute after its first write. Then no time gives the states before it:
+  use the bookmarks from `inspect`. Seen on AccountLive; HostState uses the same code, not tested.
+- **D1.** After a restore, a time after the restore gives a bookmark of the earlier lineage until the
+  next write. In the drill, the times 12:10 to 15:20 gave a state that was never live at those times
+  (a row that a restore at 12:05 had removed). Do not restore to a time between a restore and the next
+  write. Before a restore by time, compare the bookmark of `--timestamp` with the bookmarks that you
+  recorded.
 
 ## Object restore route
 
@@ -73,10 +83,15 @@ state again.
 | 400 | `invalid_time` | `at` is not valid, is in the future, or is older than 30 days, or `restore` has no `at` and no `bookmark` |
 | 401 | `unauthorized` | The admin token or the Access JWT is not correct |
 | 404 | `not_found` | `TRUTH_OBJECT_RESTORE` is not `on` |
-| 502 | `object_call_failed` | The object call failed |
+| 502 | `object_call_failed` | The object call failed. With `at`, the time can be before the first entry in the time index of the object |
 | 503 | `object_unavailable` | The namespace is not bound |
 
 ## Restore one object
+
+On the test Worker, use `https://openbot-auth-api-test.internal9671.workers.dev` in place of
+`https://api.openbot.run`. `TRUTH_OBJECT_RESTORE` is `on` there, so skip steps 2 and 10. The test
+Worker has no `SITE_OPERATIONS_ADMIN_TOKEN` and no Access policy, and `HOST_STATE_MODE` is `off`, so a
+HostState gets no writes. [Repeat the drill](#repeat-the-drill) does these settings for you.
 
 1. Get a decision from the developer. A production restore loses data.
 2. Open a PR that sets `TRUTH_OBJECT_RESTORE` to `on` in the top-level `vars` of
@@ -106,6 +121,8 @@ state again.
    connect again.
 7. Check the result. `after` must have the table counts and the digest that you expect. If you
    restored to a bookmark that you inspected before, the digest must be the same as that inspect.
+   A restore with `at` gives the bookmark in `target`. Compare it with the bookmarks that you
+   inspected.
 8. If the result is wrong, restore with `"bookmark":"<undo>"`. The digest must then be the same as
    the digest of step 4.
 9. Do the [repair steps](#repair-after-an-object-restore).
@@ -146,9 +163,9 @@ The rows have the same form as the rows of `host-truth.ts` and `remote-control-p
 bring back old `host_copy` rows with their old `checked_at`. They stay fresh for up to 10 minutes
 unless the invalidate clears them.
 
-The test Worker has the cron `* * * * *`, not `*/1 * * * *`. The delivery of `remote_auth_events`,
-the HostState retry, and the session truth minute work run only for `*/1 * * * *`. On the test
-Worker, these rows are not delivered. To clear one HostState copy on the test Worker, call
+Since PR #24073, the test Worker has the production crons (`*/5 * * * *` and `*/1 * * * *`), so the
+test Worker also delivers these rows. Not confirmed: the drill did not test the repair rows. To clear
+one HostState copy on the test Worker, set `HOST_STATE_MODE` to `write` and call
 `DELETE /v2/remote/hosts/<host id>/logo` as the owner of a host with no logo.
 
 ## Restore the billing D1
@@ -167,8 +184,13 @@ Test is `openbot-billing-test`, which the preview environment also uses.
    wrangler d1 time-travel info openbot-billing --json
    ```
 
-3. Find the target with `wrangler d1 time-travel info openbot-billing --timestamp=<ISO time> --json`.
-   Risk: none.
+   For the test database, use `openbot-billing-test`. Wrangler finds it by name, without `--env test`
+   (wrangler 4.152.0).
+
+3. Find the target. Use a bookmark that you recorded before the problem when you have one. Else use
+   `wrangler d1 time-travel info openbot-billing --timestamp=<ISO time> --json`. Risk: none. Read
+   [Limits](#limits) first: the time index trails writes, and it does not show a restore until the
+   next write.
 4. Restore. Risk: high. The restore cancels queries in progress and deletes all writes after the
    target. Wrangler does not ask for a confirmation when no terminal is attached.
 
@@ -180,11 +202,37 @@ Test is `openbot-billing-test`, which the preview environment also uses.
 5. Check the result with `bun run api:billing-d1:check` from the repository root, through the
    Dotenvx command (`--env test` for the test database). It compares the main D1 and the billing D1
    and writes `.openbot-build/billing-d1-check/report.json`. Also count the rows that you expect.
+   On the test databases, the check fails with `same: false` also before a restore:
+   `BILLING_D1_MODE` is `off` on the test Worker, and the test billing D1 has 3749 load-test rows in
+   `credit_ledger` and `credit_grants` that the test main D1 does not have. On test, compare the row
+   counts from before and after the restore instead.
 6. If the result is wrong, restore with `--bookmark=<previous_bookmark>`.
+
+## Repeat the drill
+
+`bun run api:truth-restore-drill` (`apps/auth-api/scripts/truth-restore-drill.ts`) runs the full
+drill on the test stack. Run it from the repository root through the Dotenvx command in
+[AGENTS.md](../../AGENTS.md#account-service-environment-settings). It takes about 4 minutes.
+
+1. It refuses to run unless `openbot-auth-api-test` binds `openbot-auth-test` and
+   `openbot-billing-test`, `TRUTH_OBJECT_RESTORE` is `on`, `BILLING_D1_MODE` is `off`, and no
+   `SITE_OPERATIONS_ADMIN_TOKEN` is set (another drill can be running).
+2. It adds a drill user, a session, a host and an owner membership to `openbot-auth-test`, sets a
+   random `SITE_OPERATIONS_ADMIN_TOKEN`, and sets `HOST_STATE_MODE` to `write`.
+3. For one AccountLive and one HostState: it inspects S0, writes S1, S2 and S3, restores by time to
+   S2, by bookmark to S1, and to the first undo (S3), and writes again. Each digest must match.
+4. For `openbot-billing-test`: it records B0, makes a drill table with step 1 (B1), writes step 2,
+   restores by time to B1, restores the `previous_bookmark`, and restores B0. It restores B0 only
+   when no other write came after the drill; else it drops the drill table.
+5. It removes the drill user, the drill table and the token, and sets `HOST_STATE_MODE` back.
+
+It writes each step, its result and its time to `.openbot-build/truth-restore-drill/report.json`. The
+AccountLive and HostState objects of the drill user and host stay, with only drill data. Do not run it
+while a load test or another script changes the test Worker settings.
 
 ## Drill record
 
-The drill ran on 2026-12-05 on the test stack only: Worker `openbot-auth-api-test`, objects Worker
+The first drill ran on 2026-12-05 on the test stack only: Worker `openbot-auth-api-test`, objects Worker
 `openbot-auth-api-test-objects`, D1 `openbot-auth-test` and `openbot-billing-test`. It did not touch
 production. All times are UTC.
 
@@ -258,6 +306,30 @@ rows.
 - Object restore by bookmark and undo worked on both object types. The digests matched each time.
 - Object restore by time is approximate. It landed 10 to 40 s or more before the write. Inspect with
   `at` first, and restore by bookmark.
-- D1 Time Travel by timestamp was exact.
-- On the test Worker, the cron `* * * * *` does not run the `*/1 * * * *` work, so the repair rows
-  are not delivered there. This problem existed before this change.
+- D1 Time Travel by timestamp landed on B0 in this drill. The second drill showed that this is not
+  always so (see below).
+- At that time, the test Worker had the cron `* * * * *`, so the repair rows were not delivered
+  there. PR #24073 gave it the production crons.
+
+### Second drill, 2026-12-05 15:15 to 15:29
+
+A manual run of the steps above, then `bun run api:truth-restore-drill`. Test stack only. The
+restore times are the times of the route call or the D1 API call.
+
+| Part | Data checked | Restores | Restore time | Result |
+| --- | --- | --- | --- | --- |
+| AccountLive, drill user | Table counts and SHA-256 digest of S1, S2, S3 after `PATCH /v1/me/profile` | By time to S2, by bookmark to S1, undo to S3 | 0.7 to 2.0 s | Pass |
+| HostState, drill host | Table counts and digest of S1, S2, S3 after `DELETE /v2/remote/hosts/<id>/logo` | By time to S2, by bookmark to S1, undo to S3 | 0.7 to 1.2 s | Pass |
+| Billing D1, `openbot-billing-test` | Drill table rows, and the counts of `credit_ledger` (3749), `credit_grants` (3749) and `d1_migrations` (4) | By time to B1, `previous_bookmark`, back to B0 | 2.5 to 2.8 s (API), 3.1 to 3.4 s (wrangler) | Pass |
+
+Findings:
+
+- On a new AccountLive object, `inspect` with `at` returned `502 object_call_failed` for all times
+  before 15:16:05. Its writes were at 15:15:08 and 15:15:37.
+- The time index caught up with the last write after 38 s (AccountLive), 52 s (HostState) and 52 s
+  (billing D1). The poll step was 5 s.
+- `wrangler d1 time-travel info openbot-billing-test --timestamp` gave `00000009-00000002-…` for
+  12:10 to 15:20:30. A test restore to it showed the drill table with step 1 from 12:04:42, which the
+  restore to B0 at 12:05:33 had removed. Directly after a restore, the bookmark for the current time
+  was also of the earlier lineage.
+- A write to an object after the restores worked.
