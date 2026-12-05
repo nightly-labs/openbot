@@ -394,7 +394,7 @@ function listedAccountId(
 ): string {
   if (provider !== "claude" || accountId !== CLAUDE_API_KEY_ACCOUNT_ID || !rows) return accountId;
   if (rows.some((account) => account.id === accountId)) return accountId;
-  return rows.find((account) => account.usesApiKey)?.id ?? accountId;
+  return rows.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey)?.id ?? accountId;
 }
 
 export function requestedBackupModels(

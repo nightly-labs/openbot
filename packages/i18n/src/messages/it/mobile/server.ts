@@ -1195,6 +1195,10 @@ export const messages = {
     "Incolla una chiave API dell'account {provider}. La chiave va al server. Questo telefono non la conserva.",
   "mobile.server.providers.codexAccountKeyHint":
     "Incolla una chiave API di OpenAI. Il server la salva solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Questo telefono non conserva la chiave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Incolla una chiave API di Anthropic. Il server la salva solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Questo telefono non conserva la chiave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Incolla una chiave API di Gemini. Il server la salva solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Questo telefono non conserva la chiave.",
   "mobile.server.providers.accountKeyChecking": "Verifica della chiave…",
   "mobile.server.providers.accountKeyAddFailed": "Impossibile aggiungere l'account. Riprova.",
   "mobile.server.providers.pool": "Raggruppa account",
