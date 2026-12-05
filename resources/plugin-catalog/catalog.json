@@ -657,6 +657,12 @@
       "detailSha256": "f77d58b834b80eae4d1763bb34602425348d36b9cf5848ed78f9964a6182c5a8"
     },
     {
+      "slug": "entropicmem",
+      "version": "3.0.4",
+      "featured": false,
+      "detailSha256": "98eee5e62aaa8c5a6025e7ce46afffab2e6b5df75c404c69f1cb03749030abef"
+    },
+    {
       "slug": "era",
       "version": "1.0.0",
       "featured": false,
