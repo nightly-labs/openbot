@@ -1085,7 +1085,7 @@ export class OpenBotToolRouter {
                 const message = this.#hooks.redactMcp(
                   CHANNEL_AGENT_TOOL_NAMES.has(tool)
                     ? channelAgentToolErrorMessage(tool, error)
-                    : profileAgentToolErrorMessage(tool, error),
+                    : profileAgentToolErrorMessage(tool, error, () => this.#hooks.customEndpoints()),
                 );
                 if (!(error instanceof z.ZodError)) logger.warn("An OpenBot tool failed.", { tool, error: message });
                 return openBotToolFailure(message);
@@ -2268,7 +2268,7 @@ export class OpenBotToolRouter {
     }
 
     if (params.tool === "list_models") {
-      const args = listModelsToolSchema.parse(params.arguments ?? {});
+      const args = listModelsToolSchema.parse(params.arguments ?? {}, { reportInput: true });
       const payload = listModelsPayload(
         this.#hooks.listModels(),
         this.#hooks.preferredProvider(),
