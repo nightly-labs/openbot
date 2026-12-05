@@ -168,13 +168,48 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |
 
-`diff.*` and the failure kinds are written at once. The `compare.*` counts collect in the isolate
-and are written once each minute, by the `*/1` cron or by the next compare after 60 s. Read them
-with a read-only query:
+`diff.*` and the failure kinds are written at once. The other counts collect in the isolate. With
+`TRUTH_COUNTER_SINK` `d1`, the isolate writes them by the `*/1` cron or by the next count after
+300 s. With `object`, it sends them to the counter sink after 60 s (see
+[Counter sink](#counter-sink)). Read them with a read-only query:
 
 ```sql
 SELECT day, kind, count FROM session_truth_counters ORDER BY day DESC, kind;
 ```
+
+## Counter sink
+
+The isolate counts (`read.*`, `compare.*` and the other kinds that are not written at once) can go
+through one object, `TruthCounterSink`, before they go to D1. The host truth read counters use the
+same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
+
+| Part | Location |
+| --- | --- |
+| Object class `TruthCounterSink`, binding `TRUTH_COUNTERS`, one instance named `truth-counters` | `apps/auth-api/src/server/truth-counter-sink-object.ts`, objects Worker |
+| Send with D1 fallback, upsert SQL | `apps/auth-api/src/server/truth-counters.ts` |
+
+`TRUTH_COUNTER_SINK` selects the path:
+
+| Value | Effect |
+| --- | --- |
+| `d1` (production and `preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
+| `object` (`test`) | Each isolate sends its counts to the sink after 60 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
+
+- The sink uses the same upsert SQL and the same tables (`session_truth_counters`,
+  `host_truth_differences`), so the gate queries do not change.
+- The sink removes a count only after the D1 batch succeeds. When the batch fails, it tries again
+  with exponential backoff and jitter (60 s to 15 min), at most 8 times. Then it keeps the counts and
+  sets a new alarm at the next count that it gets.
+- When the sink call fails or takes more than 5 s, the isolate writes its counts to D1 directly. No
+  count is lost because of a sink failure.
+- The sink keeps its counts in memory. Its only object storage write is the alarm: about 1 row
+  write a minute, set by the first count after a flush. When the object restarts (for
+  example at a deploy), it loses the counts of at most about 1 minute. The isolate counts of the `d1`
+  mode have the same risk.
+- A send has no idempotency key, because the isolate does not send again to the sink. When a sink
+  call times out after the sink got the counts, the D1 fallback can count that batch 2 times. These
+  counts are for monitoring only. `diff.*` and the failure kinds do not go through the sink and stay
+  exact.
 
 ## Cost
 

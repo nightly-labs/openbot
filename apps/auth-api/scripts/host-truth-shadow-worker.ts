@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import { decodeJwt } from "jose";
+import { AccountLive } from "../src/server/account-live-object";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import { HostState } from "../src/server/host-state-object";
 import { HOST_TRUTH_RETRY_TARGETS, retryPendingHostTruthSyncs, sweepPendingHostTruth } from "../src/server/host-truth";
@@ -12,10 +13,25 @@ import type {
   HostTruthSnapshot,
 } from "../src/server/host-truth-object";
 import { deliverDueRemoteAuthEvents, RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
+import { sessionTruth } from "../src/server/session-truth";
+import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
+import { TRUTH_COUNTER_SINK_NAME } from "../src/server/truth-counters";
 import type { AuthUser } from "../src/server/types";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 
-export { HostState, MeasuredHostState };
+export { AccountLive, HostState, MeasuredHostState };
+
+export class ProbeTruthCounterSink extends TruthCounterSink {
+  async flushNow(): Promise<void> {
+    await this.alarm();
+  }
+}
+
+export class BrokenTruthCounterSink extends TruthCounterSink {
+  override async add(): Promise<void> {
+    throw new Error("truth counter sink unavailable");
+  }
+}
 
 export class BrokenTruthHostState extends MeasuredHostState {
   override syncTruth(): HostTruthApplied {
@@ -48,6 +64,9 @@ interface ProbeEnv {
   BROKEN_HOST_STATE: DurableObjectNamespace<BrokenTruthHostState>;
   SLOW_TRUTH_HOST_STATE: DurableObjectNamespace<SlowTruthHostState>;
   STALE_TRUTH_HOST_STATE: DurableObjectNamespace<StaleTruthHostState>;
+  ACCOUNT_LIVE: DurableObjectNamespace<AccountLive>;
+  TRUTH_COUNTERS: DurableObjectNamespace<ProbeTruthCounterSink>;
+  BROKEN_TRUTH_COUNTERS: DurableObjectNamespace<BrokenTruthCounterSink>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -75,7 +94,10 @@ export type ProbeRequest =
   | { op: "truth"; hostId: string }
   | { op: "old-sync"; hostId: string; signalHome: string }
   | { op: "writes"; hostIds: string[] }
-  | { op: "counters" };
+  | { op: "counters" }
+  | { op: "session-count"; kind: string }
+  | { op: "session-counters" }
+  | { op: "sink-flush" };
 
 export interface ProbeOptions {
   mode: string;
@@ -84,6 +106,7 @@ export interface ProbeOptions {
   sweep?: string;
   sample?: string;
   readWaitMs?: string;
+  counterSink?: "object" | "broken";
 }
 
 interface TruthState {
@@ -106,6 +129,12 @@ function ticketEpoch(ticket: string): number | null {
 
 function byKey<Row>(key: keyof Row) {
   return (left: Row, right: Row) => String(left[key]).localeCompare(String(right[key]));
+}
+
+function counterNamespace(env: ProbeEnv, sink: ProbeOptions["counterSink"]) {
+  if (sink === "broken") return env.BROKEN_TRUTH_COUNTERS;
+  if (sink === "object") return env.TRUTH_COUNTERS;
+  return undefined;
 }
 
 function probeNamespace(env: ProbeEnv, object: ProbeOptions["object"]) {
@@ -317,6 +346,25 @@ async function run(
         pending: await pendingSyncs(env),
       };
     }
+    case "session-count": {
+      const scheduled: Effect.Effect<void>[] = [];
+      sessionTruth({ ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "shadow" }, (work) => {
+        scheduled.push(work);
+      })?.count(request.kind, options.clock);
+      for (const work of scheduled) await Effect.runPromise(work);
+      return { ok: true };
+    }
+    case "session-counters": {
+      const rows = await env.DB.prepare("SELECT kind, count FROM session_truth_counters ORDER BY kind").all<{
+        kind: string;
+        count: number;
+      }>();
+      return { ok: true, counts: Object.fromEntries(rows.results.map((row) => [row.kind, row.count])) };
+    }
+    case "sink-flush": {
+      await env.TRUTH_COUNTERS.get(env.TRUTH_COUNTERS.idFromName(TRUTH_COUNTER_SINK_NAME)).flushNow();
+      return { ok: true };
+    }
   }
 }
 
@@ -339,6 +387,8 @@ export default {
       HOST_TRUTH_SAMPLE: body.options.sample ?? "1",
       HOST_TRUTH_SWEEP: body.options.sweep ?? "50",
       HOST_TRUTH_READ_WAIT_MS: body.options.readWaitMs ?? "1000",
+      TRUTH_COUNTER_SINK: body.options.counterSink ? "object" : "d1",
+      TRUTH_COUNTERS: counterNamespace(env, body.options.counterSink),
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => body.options.clock,
