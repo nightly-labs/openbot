@@ -984,7 +984,12 @@ export function ConversationComposer() {
             <div class="composer-primary-actions">
               <Show when={contextUsageView(context())}>
                 {(usage) => (
-                  <ContextUsageMeter newChat={newChat()} compact={props.onCompactAgentContext} usage={usage()} />
+                  <ContextUsageMeter
+                    newChat={newChat()}
+                    compact={props.onCompactAgentContext}
+                    busy={Boolean(props.activeTurnId)}
+                    usage={usage()}
+                  />
                 )}
               </Show>
               <Show when={attachmentBusy() && props.runtime?.cancelImportFiles} keyed>

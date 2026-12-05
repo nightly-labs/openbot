@@ -191,6 +191,7 @@ export const messages = {
   "composer.newChat.action": "新しいチャット",
   "composer.context.compact": "今すぐ圧縮",
   "composer.context.compactFailed": "コンテキストを圧縮できませんでした。もう一度お試しください。",
+  "composer.context.compactWaitTurn": "エージェントが作業中です。終わったらコンテキストを圧縮できます。",
   "composer.picker.option.tab": "{name} ブラウザーのタブ",
   "composer.picker.option.thread": "{name} スレッド",
   "composer.picker.section.agents": "エージェント",
