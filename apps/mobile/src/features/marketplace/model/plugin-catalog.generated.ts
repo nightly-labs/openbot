@@ -7498,6 +7498,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "sniptide",
+    name: "Sniptide",
+    tagline: "Search and save code snippets and collections",
+    description:
+      "Sniptide is an open-source, self-hostable pastebin with optional end-to-end encrypted pastes. Agents can search a user's snippets, read one, create or update a snippet, change its visibility, move it to the trash, and list or create collections. Each user signs in to their own Sniptide account, and the agent can do what that account can do. Free on Sniptide Cloud and when self-hosted.",
+    category: "coding",
+    creatorName: "Sniptide",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-search", text: "Search my Sniptide snippets for a debounce helper and show me the best match." },
+      { id: "prompt-save", text: "Save this function to Sniptide as a private snippet in my utilities collection." },
+      {
+        id: "prompt-collection",
+        text: "List my Sniptide collections and show me what is in the one for this project.",
+      },
+    ],
+    websiteUrl: "https://sniptide.com",
+    privacyPolicyUrl: "https://sniptide.com/privacy",
+    termsUrl: "https://sniptide.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-sniptide-mcp",
+        name: "Sniptide",
+        description:
+          "Snippet search, read, create and update, visibility settings, trash, and collections, over one MCP server with browser sign-in.",
+        server: {
+          name: "sniptide",
+          transport: "http",
+          url: "https://app.sniptide.com/api/mcp",
+          auth: [{ id: "sniptide-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "sonarqube",
     name: "SonarQube Cloud",
     tagline: "Code quality and security issues",
