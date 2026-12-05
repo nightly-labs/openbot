@@ -577,6 +577,56 @@ async function aSiteServesOnlyItsOwnFiles() {
   }
 }
 
+async function theBareSiteDomainRedirectsToTheAccountSite() {
+  const reads: string[] = [];
+  const sites = {
+    get: async (key: string) => {
+      reads.push(String(key));
+      return null;
+    },
+  };
+  const send = async (
+    env: { SITE_SERVE_ENABLED?: string; ACCOUNT_ORIGIN?: string },
+    method = "GET",
+    path = "/any/page?x=1",
+  ) =>
+    Effect.runPromise(
+      routeRequest(
+        new Request(`https://OpenBot.site${path}`, { method }),
+        { SITES: sites, ...env },
+        Date.UTC(2026, 9, 17),
+      ),
+    );
+  const origin = { ACCOUNT_ORIGIN: "https://openbot.run" };
+  for (const [name, env, method] of [
+    ["a GET", { ...origin, SITE_SERVE_ENABLED: "true" }, "GET"],
+    ["a HEAD", { ...origin, SITE_SERVE_ENABLED: "true" }, "HEAD"],
+    ["a GET while site serving is off", origin, "GET"],
+  ] as const) {
+    const response = await send(env, method);
+    check(`the bare site domain redirects ${name} to the account site`, response.status === 302, {
+      status: response.status,
+    });
+    check(
+      `the bare site domain sends ${name} to the account home page and is not cached`,
+      response.headers.get("Location") === "https://openbot.run/" &&
+        /no-store/u.test(response.headers.get("Cache-Control") ?? ""),
+      { location: response.headers.get("Location"), cacheControl: response.headers.get("Cache-Control") },
+    );
+  }
+  const post = await send({ ...origin, SITE_SERVE_ENABLED: "true" }, "POST");
+  check("the bare site domain refuses a POST", post.status === 405, { status: post.status });
+  const noOrigin = await send({ SITE_SERVE_ENABLED: "true" });
+  check("the bare site domain gives site not found with no account origin", noOrigin.status === 404, {
+    status: noOrigin.status,
+  });
+  const badOrigin = await send({ SITE_SERVE_ENABLED: "true", ACCOUNT_ORIGIN: "not a url" });
+  check("the bare site domain gives site not found with an invalid account origin", badOrigin.status === 404, {
+    status: badOrigin.status,
+  });
+  check("the bare site domain reads no site object", reads.length === 0, reads);
+}
+
 async function aRateLimitIgnoresForwardedFor() {
   const keys: string[] = [];
   const bindings = {
@@ -636,6 +686,7 @@ const scenarios = [
   theJwksNeverPublishesAPrivateKey,
   aCheckoutReturnStaysOnTheAccountSite,
   aSiteServesOnlyItsOwnFiles,
+  theBareSiteDomainRedirectsToTheAccountSite,
   aRateLimitIgnoresForwardedFor,
 ];
 for (const scenario of scenarios) {

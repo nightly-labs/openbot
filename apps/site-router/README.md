@@ -7,7 +7,7 @@ This Worker is the public, read-only application path for `*.openbot.site`. The 
 1. Use the same Cloudflare account as `openbot.site`.
 2. Create the private Standard bucket with `bun run sites:bucket:create`.
 3. Create `openbot-sites-test` for preview and test deployments.
-4. Add a proxied wildcard `AAAA` record. Use name `*` and placeholder value `100::`.
+4. Add a proxied wildcard `AAAA` record. Use name `*` and placeholder value `100::`. Keep the record of the bare `openbot.site` proxied too: the router route `openbot.site/*` answers it with a `302` to `ACCOUNT_ORIGIN`, before the launch switches, so it does not wait for an origin.
 5. Confirm that Universal SSL covers `*.openbot.site`.
 6. Apply the lifecycle rule with `bun run sites:lifecycle`.
 7. Add `openbot.site` to the Public Suffix List and confirm the deployed list contains it. This is a launch requirement because tenant JavaScript can otherwise set cookies for sibling sites.
