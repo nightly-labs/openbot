@@ -20,6 +20,11 @@ export interface WorkerBindings {
   BILLING_D1_COMPARE_SAMPLE?: string;
   BILLING_D1_BACKFILL_ROWS?: string;
   BILLING_D1_REPLICA_READS?: string;
+  APPS_DB?: D1Database;
+  APPS_D1_MODE?: string;
+  APPS_D1_COMPARE_SAMPLE?: string;
+  APPS_D1_BACKFILL_ROWS?: string;
+  APPS_D1_REPLICA_READS?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
