@@ -28,6 +28,7 @@ import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
+import { emailToolSchema } from "./agent/email-tools";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -447,6 +448,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     description:
       "Post a request into a channel when the user gives it work. Members do not see this conversation: write the whole brief. paths attaches local files. recipientAgentIds names members; without it, the lead chooses. Results come back here. In a channel task, use channel_assign or channel_transfer.",
     shape: sendToChannelToolSchema.shape,
+  },
+  {
+    name: "email",
+    description:
+      "Read and send mail from the mailbox connected to OpenBot. Actions: accounts, list, read, send, apply. Use it only when the user asks about their mail. It works in a direct chat, not in a channel. Send opens a card that a person must approve. Only the default mailbox is available.",
+    shape: emailToolSchema.shape,
   },
   {
     name: "create_channel",

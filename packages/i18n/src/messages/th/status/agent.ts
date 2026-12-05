@@ -158,6 +158,7 @@ export const messages = {
   "status.agent.mcpServerDisable": "ปิดเซิร์ฟเวอร์ MCP {name} สำหรับเอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้",
   "status.agent.mcpServerRemove": "นำเซิร์ฟเวอร์ MCP {name} และการลงชื่อเข้าใช้ออกจากเอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้",
   "status.agent.mcpToolCall": "รันเครื่องมือ {tool} ของเซิร์ฟเวอร์ MCP {name}",
+  "status.agent.emailSend": "ส่งอีเมลนี้จาก {address} หรือไม่",
   "status.agent.mcpSignInRequested": "เซิร์ฟเวอร์ MCP {name} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ได้ที่ มาร์เก็ตเพลส, แอป, {name}",
   "status.agent.uiBlockClosedByMessage": "ปิดเนื่องจากมีข้อความใหม่",
   "status.agent.vaultAdded": "บันทึกในห้องนิรภัยแล้ว: {name}",

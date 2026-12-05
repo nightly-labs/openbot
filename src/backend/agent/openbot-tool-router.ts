@@ -192,6 +192,12 @@ import {
   visualReplyMessageId,
 } from "./delivery-content";
 import type { DrainScheduler } from "./drain-scheduler";
+import {
+  type AgentEmailApproval,
+  type AgentEmailOperations,
+  emailApprovalCommand,
+  runAgentEmailTool,
+} from "./email-tools";
 import type { FeedbackWithdrawal } from "./feedback-withdrawal";
 import { HistoryTools, historyCursorThread, isHistoryBrowse, MAIN_CHAT_TASK_ID } from "./history-tools";
 import type { HostedSiteCoordinator } from "./hosted-site-coordinator";
@@ -543,6 +549,7 @@ export interface OpenBotToolRouterOptions {
   fitImage?: ImageFitter | null | undefined;
   creditMediaTools?: CreditMediaTools | null | undefined;
   avatarDecoder?: AvatarImageDecoder | null | undefined;
+  email?: (() => AgentEmailOperations | null) | undefined;
   mcpServers?: AgentMcpServers | null | undefined;
   marketplaceAppServer?: ((appId: string) => MarketplaceAppServer | null) | undefined;
   githubConnected?: (() => boolean) | undefined;
@@ -605,6 +612,7 @@ export class OpenBotToolRouter {
   readonly #fitImage: ImageFitter | null;
   readonly #creditMediaTools: CreditMediaTools | null;
   readonly #avatarDecoder: AvatarImageDecoder | null;
+  readonly #email: () => AgentEmailOperations | null;
   readonly #mcpServers: AgentMcpServers | null;
   readonly #marketplaceAppServer: (appId: string) => MarketplaceAppServer | null;
   readonly #githubConnected: () => boolean;
@@ -681,6 +689,7 @@ export class OpenBotToolRouter {
     this.#fitImage = options.fitImage ?? null;
     this.#creditMediaTools = options.creditMediaTools ?? null;
     this.#avatarDecoder = options.avatarDecoder ?? null;
+    this.#email = options.email ?? (() => null);
     this.#mcpServers = options.mcpServers ?? null;
     this.#marketplaceAppServer = options.marketplaceAppServer ?? (() => null);
     this.#githubConnected = options.githubConnected ?? (() => false);
@@ -1109,6 +1118,7 @@ export class OpenBotToolRouter {
               tool === "organize_library" ||
               tool === "dashboard" ||
               tool === "send_message" ||
+              tool === "email" ||
               tool === "messaging_post" ||
               tool === "web_search" ||
               tool === "list_sites" ||
@@ -2112,6 +2122,29 @@ export class OpenBotToolRouter {
           },
         ],
       };
+    }
+
+    if (params.tool === "email") {
+      const approve = (approval: AgentEmailApproval) =>
+        this.#attention
+          .awaitToolApproval(client, request, {
+            requestId: request.id,
+            agentId: senderAgentId,
+            threadId: executionThreadId,
+            turnId: params.turnId,
+            kind: "permissions",
+            command: emailApprovalCommand(approval),
+            cwd: null,
+            reason: sourceText("status.agent.emailSend", { address: approval.from }),
+            grantRoot: null,
+            permissions: null,
+          })
+          .pipe(toToolOperationFailed);
+      return yield* runAgentEmailTool(this.#email(), params.arguments, {
+        channel: channelId !== null,
+        requesters: this.#turnRequesters(senderAgentId, params.turnId),
+        approve,
+      });
     }
 
     if (params.tool === "list_channels") {

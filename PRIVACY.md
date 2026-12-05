@@ -163,6 +163,11 @@ When a user selects "Teach a task" and saves the recording, OpenBot sends the ag
 message with the steps in an attached text file: the host, path and title of each page, and the role and name of each control
 that the user clicked. The steps have no query, no typed text and no field value. A discarded
 recording is sent to nobody.
+When a person asks an agent to read the connected mailbox, the message text that the agent reads
+goes to the selected provider as the result of the agent's request, and the provider can keep it in
+its session. OpenBot does not log that text. The agent can send mail only after a person approves
+the message in a card. The card shows the sender, the recipients, the subject and the start of the
+text.
 When a request needs where the user is, an agent can ask for the user's location with a card in the
 chat. Nothing is sent until a person answers the card. An agent cannot ask in a channel or an external
 chat. On the mobile app, **Share once** reads the phone's location (latitude, longitude, accuracy and

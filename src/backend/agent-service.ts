@@ -254,6 +254,7 @@ import { DeltaBuffer } from "./agent/delta-buffer";
 import type { SectionTeammates } from "./agent/developer-instructions";
 import { DrainScheduler } from "./agent/drain-scheduler";
 import { DuplicationGate, toAgentDuplicationFailed } from "./agent/duplication-gate";
+import type { AgentEmailOperations } from "./agent/email-tools";
 import type { FailureContext, FailureSignal } from "./agent/failure-signal";
 import { FeedbackWithdrawal } from "./agent/feedback-withdrawal";
 import {
@@ -529,6 +530,7 @@ export interface AgentServiceOptions {
   videoReader?: VideoReaderHost | null;
   fitImage?: ImageFitter | null;
   avatarDecoder?: AvatarImageDecoder | null;
+  email?: (() => AgentEmailOperations | null) | undefined;
   prepareMcpTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>;
   mcpAgentAccess?: (mcpServerId: string, agentId: string | null) => boolean;
   usageReportWorkerPath?: string | null;
@@ -2397,6 +2399,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.screenCapture === undefined ? {} : { screenCapture: options.screenCapture }),
       ...(options.videoReader === undefined ? {} : { videoReader: options.videoReader }),
       ...(options.avatarDecoder === undefined ? {} : { avatarDecoder: options.avatarDecoder }),
+      ...(options.email === undefined ? {} : { email: options.email }),
       ...(options.fitImage === undefined ? {} : { fitImage: options.fitImage }),
       creditMediaTools: new CreditMediaTools({
         media: () => this.#creditMedia,

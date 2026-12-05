@@ -2363,6 +2363,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
     Effect.runPromise(conversationSearch.close()),
   );
+  let emailServiceForAgents: EmailService | null = null;
   const service: AgentService = new AgentService({
     store,
     mailbox,
@@ -2377,6 +2378,7 @@ export async function createApplicationServices({
     visualPreview: new ChatVisualPreviewer(),
     remoteChatContent: () => remoteChatContent.get().enabled,
     avatarDecoder: (bytes) => !nativeImage.createFromBuffer(Buffer.from(bytes)).isEmpty(),
+    email: () => emailServiceForAgents,
     setCommitCoAuthor: (enabled) => agentDefaultsSettings.update({ commitCoAuthor: enabled }),
     clearPictureBackground: (bytes) => {
       const picture = nativeImage.createFromBuffer(Buffer.from(bytes));
@@ -2899,6 +2901,7 @@ export async function createApplicationServices({
       discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
     },
   });
+  emailServiceForAgents = email;
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({
