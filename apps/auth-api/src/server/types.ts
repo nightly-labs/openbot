@@ -96,6 +96,9 @@ export interface WorkerBindings {
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;
+  TICKET_TRUTH_MODE?: string;
+  TICKET_TRUTH_SAMPLE?: string;
+  TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
   TRUTH_COUNTER_SINK?: string;

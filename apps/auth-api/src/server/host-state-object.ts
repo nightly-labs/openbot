@@ -17,7 +17,9 @@ import {
   type HostTruthComparison,
   type HostTruthCopy,
   type HostTruthExpected,
+  type HostTruthSessionAnswer,
   type HostTruthSnapshot,
+  type HostTruthStartAnswer,
   HostTruthTables,
 } from "./host-truth-object";
 import type { WorkerBindings } from "./types";
@@ -357,6 +359,14 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   readTruth(): HostTruthAnswer {
     return this.#truth.read();
+  }
+
+  readTruthSession(sessionId: string, now: number): HostTruthSessionAnswer {
+    return this.#truth.readSession(sessionId, now);
+  }
+
+  readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
+    return this.#truth.readStart(userId, authSessionHash, now);
   }
 
   markTruthStale(at: number): void {
