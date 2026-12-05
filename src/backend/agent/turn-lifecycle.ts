@@ -325,7 +325,7 @@ export interface TurnHooks {
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
-  runsOnBackup(agentId: string): boolean;
+  runsOnBackup(agentId: string, model: string | null): boolean;
   backupReadyAt(agentId: string): number | null;
   blockedBackups(agentId: string): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
@@ -2500,10 +2500,23 @@ export class TurnLifecycle {
         if (
           runningFailure &&
           !passedOver &&
+          !this.#limitedTurns.has(errorTurnId) &&
           FAILOVER_CAUSES.has(context.causeCode) &&
-          this.#hooks.runsOnBackup(agentId)
-        )
-          yield* this.#markFailed(agentId, context.model, { message, context }, null);
+          !(
+            context.causeCode === "empty_answer" &&
+            threadId &&
+            this.#compaction.isCompactionTurn(threadId, errorTurnId)
+          ) &&
+          this.#hooks.runsOnBackup(agentId, context.model)
+        ) {
+          const failure = { message, context };
+          yield* this.#markFailed(
+            agentId,
+            context.model,
+            failure,
+            yield* this.#spentWindowReset(agentId, context.model, failure),
+          );
+        }
         if (notification.method === "warning" && userErrorMessage(message, "") === "") {
           logger.info("A provider warning has no text to show.", {
             provider: source.provider,
