@@ -113,6 +113,7 @@ export interface WorkerBindings {
   SESSION_TRUTH_READ_WAIT_MS?: string;
   ACTIVITY_TRUTH_MODE?: string;
   TICKET_TRUTH_MODE?: string;
+  MEMBERSHIP_TRUTH_MODE?: string;
   TICKET_TRUTH_SAMPLE?: string;
   TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
