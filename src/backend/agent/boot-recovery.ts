@@ -51,6 +51,7 @@ export interface BootRecoveryHooks {
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
   taskOpen(taskId: string): boolean;
   quietRoutineDelivery(deliveryId: string): boolean;
+  redactModelText(text: string): string;
   quietRunDelivery(deliveryId: string): boolean;
   isRoutineThread(threadId: string): boolean;
   emitError(code: string, error: unknown, agentId?: string): void;
@@ -523,6 +524,7 @@ export class BootRecovery {
             retired: session.state === "inactive",
             findDelivery: (deliveryId) => this.#mailbox.deliveryForProviderMessage(agent.id, deliveryId),
             findMessageDelivery: (messageId) => this.#mailbox.deliveryForMessage(messageId, agent.id),
+            redactModelText: (text) => this.#hooks.redactModelText(text),
             quietRoutineDelivery: (deliveryId) => this.#hooks.quietRoutineDelivery(deliveryId),
             quietTeammateThread:
               !this.#conversation.isExecutionThread(publicThreadId) || this.#hooks.isRoutineThread(publicThreadId),
