@@ -350,13 +350,20 @@ medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 
 submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
 5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
 
-Three changes remove agent turns at the start of a browser task:
+Four changes remove agent turns at the start of a browser task:
+
+- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+  (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
+  direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
+  in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
+  four tools add about 900 tokens to each request; one lost turn sends the full context again.
 
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
-- The first browser result in a thread brings the schemas and guidance of `open`, `snapshot`,
-  `navigate`, `click`, `type`, `wait_for` and `run_script` (`browserToolsPrimer` in
-  `tool-catalog.ts`), unless a search or describe result already gave them. The developer
+- The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
+  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
+  describe result already gave them. The direct tools are already in the tool list, so the primer
+  does not repeat their schemas. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
