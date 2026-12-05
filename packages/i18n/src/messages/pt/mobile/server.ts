@@ -1133,6 +1133,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "O OpenBot abre a página de login do provedor neste celular. Se você precisar copiar algo de volta, o OpenBot mostra as etapas antes.",
   "mobile.server.providers.connectOnComputer": "Conecte este provedor no OpenBot em um computador.",
+  "mobile.server.providers.turnOnOnComputer": "Ative este provedor no OpenBot em um computador.",
   "mobile.server.providers.signInTo": "Entrar em {name}",
   "mobile.server.providers.starting": "Iniciando o login no servidor…",
   "mobile.server.providers.openPage": "Abrir página de login",
@@ -1201,6 +1202,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Instalado",
   "mobile.server.providers.status.notInstalled": "Não instalado",
   "mobile.server.providers.status.checking": "Verificando",
+  "mobile.server.providers.status.off": "Desativado",
   "mobile.server.providers.addAccountWithCode": "Adicionar conta com código",
   "mobile.server.providers.addAccountWithKey": "Adicionar conta com chave de API",
   "mobile.server.providers.accountSignInWithCode": "Entrar com código",
@@ -1321,6 +1323,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "mobile.server.providers.sectionUse": "Uso",
+  "mobile.server.providers.useProvider": "Usar {name}",
+  "mobile.server.providers.turnOnToUse": "Ative {name} para usá-lo.",
   "mobile.server.providers.unused": "Nenhum agente o usa",
   "mobile.server.providers.usedByCount": { one: "1 agente o usa", other: "{count} agentes o usam" },
   "mobile.server.providers.defaultForNew": "Padrão para novos agentes",

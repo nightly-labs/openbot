@@ -1153,6 +1153,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot öffnet die Anmeldeseite des Anbieters auf diesem Telefon. Wenn du etwas zurückkopieren musst, zeigt OpenBot zuerst die Schritte.",
   "mobile.server.providers.connectOnComputer": "Verbinde diesen Anbieter in OpenBot auf einem Computer.",
+  "mobile.server.providers.turnOnOnComputer": "Schalte diesen Anbieter in OpenBot auf einem Computer ein.",
   "mobile.server.providers.signInTo": "Bei {name} anmelden",
   "mobile.server.providers.starting": "Anmeldung wird auf dem Server gestartet…",
   "mobile.server.providers.openPage": "Anmeldeseite öffnen",
@@ -1223,6 +1224,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installiert",
   "mobile.server.providers.status.notInstalled": "Nicht installiert",
   "mobile.server.providers.status.checking": "Wird geprüft",
+  "mobile.server.providers.status.off": "Aus",
   "mobile.server.providers.addAccountWithCode": "Konto mit Code hinzufügen",
   "mobile.server.providers.addAccountWithKey": "Konto mit API-Schlüssel hinzufügen",
   "mobile.server.providers.accountSignInWithCode": "Mit Code anmelden",
@@ -1343,6 +1345,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse nutzt diesen Schlüssel, nicht deine Anmeldung. Entferne den Schlüssel, um deine Anmeldung zu nutzen.",
   "mobile.server.providers.sectionUse": "Verwendung",
+  "mobile.server.providers.useProvider": "{name} verwenden",
+  "mobile.server.providers.turnOnToUse": "Schalte {name} ein, um ihn zu verwenden.",
   "mobile.server.providers.unused": "Kein Agent nutzt ihn",
   "mobile.server.providers.usedByCount": { one: "1 Agent nutzt ihn", other: "{count} Agenten nutzen ihn" },
   "mobile.server.providers.defaultForNew": "Standard für neue Agenten",
