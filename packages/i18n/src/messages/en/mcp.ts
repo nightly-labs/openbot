@@ -106,6 +106,13 @@ export const messages = defineMessages("mcp", {
   "mcp.panel.useAddress": "Use this address",
   "mcp.panel.signInTo": "Sign in to {name}",
   "mcp.panel.noSignInNeeded": "{name} does not need a sign-in. It works as it is.",
+  "mcp.panel.signInAppNeeded":
+    "The sign-in server cannot register OpenBot as an app. To sign in, add a sign-in app in the Sign-in app section.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "The server answers and has {count} tool. Its sign-in server cannot register OpenBot as an app. To sign in, add a sign-in app in the Sign-in app section.",
+    other:
+      "The server answers and has {count} tools. Its sign-in server cannot register OpenBot as an app. To sign in, add a sign-in app in the Sign-in app section.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minute.",
     other: "Finish the sign-in in your browser. OpenBot stops waiting after {count} minutes.",

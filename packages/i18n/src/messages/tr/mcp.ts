@@ -107,6 +107,13 @@ export const messages = {
   "mcp.panel.useAddress": "Bu adresi kullan",
   "mcp.panel.signInTo": "Oturum aç: {name}",
   "mcp.panel.noSignInNeeded": "{name} oturum açma gerektirmiyor. Zaten çalışıyor.",
+  "mcp.panel.signInAppNeeded":
+    "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Oturum açmak için Oturum açma uygulaması bölümünde bir oturum açma uygulaması ekleyin.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Sunucu yanıt veriyor ve {count} aracı var. Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Oturum açmak için Oturum açma uygulaması bölümünde bir oturum açma uygulaması ekleyin.",
+    other:
+      "Sunucu yanıt veriyor ve {count} aracı var. Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Oturum açmak için Oturum açma uygulaması bölümünde bir oturum açma uygulaması ekleyin.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",
     other: "Oturum açmayı tarayıcınızda tamamlayın. OpenBot {count} dakika sonra beklemeyi bırakır.",
