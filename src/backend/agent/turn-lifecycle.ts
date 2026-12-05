@@ -240,6 +240,7 @@ function isRefusedGeminiToken(provider: string | undefined, message: string): bo
 
 const CONTINUE_CAUSES: ReadonlySet<CauseCode> = new Set([
   "authentication",
+  "billing",
   "provider_unavailable",
   "rate_limit",
   "network",
