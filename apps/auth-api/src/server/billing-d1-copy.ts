@@ -18,8 +18,6 @@ import {
 import { d1FailureClass, primaryD1 } from "./observed-d1";
 import type { WorkerBindings } from "./types";
 
-export const BILLING_D1_COPY_CRONS: ReadonlySet<string> = new Set(["*/1 * * * *", "* * * * *"]);
-
 type BillingD1Stage =
   | "gate"
   | "lease"

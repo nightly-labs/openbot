@@ -13,6 +13,7 @@ import { storedIO, storedSync } from "../stored-state-effects";
 import { databaseRow, databaseRows, errorCode, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { withTransaction } from "./sqlite-transaction";
 import { cachedStatement, forgetStatements } from "./statement-cache";
+import { registerTextFunctions } from "./text-functions";
 
 export interface OrchestrationEventInput {
   aggregateType: string;
@@ -28,10 +29,6 @@ interface ReceiptRow {
   last_sequence: number;
   result_json: string;
 }
-
-export const COLLAPSE_WHITESPACE_FUNCTION = "openbot_collapse_whitespace";
-
-export const LOWERCASE_FUNCTION = "openbot_lowercase";
 
 export interface DatabaseCoreOptions {
   userDataPath: string;
@@ -64,12 +61,7 @@ export class DatabaseCore {
           db.exec("PRAGMA synchronous = NORMAL");
           db.exec("PRAGMA cache_size = -65536");
           db.exec("PRAGMA wal_autocheckpoint = 2000");
-          db.function(COLLAPSE_WHITESPACE_FUNCTION, { deterministic: true }, (value) =>
-            typeof value === "string" ? value.replace(/\s+/gu, " ") : value,
-          );
-          db.function(LOWERCASE_FUNCTION, { deterministic: true }, (value) =>
-            typeof value === "string" ? value.toLocaleLowerCase() : value,
-          );
+          registerTextFunctions(db);
         });
         const checkIntegrity = this.#checkIntegrity;
         const problems =

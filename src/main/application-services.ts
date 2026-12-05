@@ -7,6 +7,7 @@ import { homedir, hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -43,6 +44,7 @@ import {
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
+import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
@@ -93,6 +95,7 @@ import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { agentLaunchPath } from "../backend/cli";
+import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
@@ -293,7 +296,7 @@ import {
   hostAgentWebhookKeys,
   type WebhookDeliveryReport,
 } from "./host-events-service";
-import { HostLiveConnection } from "./host-live-connection";
+import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
 import { HostService } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
@@ -706,6 +709,7 @@ const TEARDOWN_ORDER = {
   providerLog: 121,
   agentLog: 122,
   accountLog: 123,
+  conversationSearch: 129,
   database: 130,
 } as const;
 
@@ -2297,11 +2301,21 @@ export async function createApplicationServices({
     agents: () => service.listAgents(),
   });
   let hostedStorageGb: number | null = null;
+  const conversationSearch = await Effect.runPromise(
+    createConversationSearch({
+      database: store.database,
+      workerPath: join(__dirname, "conversation-search-worker.js"),
+    }),
+  );
+  teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
+    Effect.runPromise(conversationSearch.close()),
+  );
   const service: AgentService = new AgentService({
     store,
     mailbox,
     browser,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
+    conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -3440,7 +3454,7 @@ export async function createApplicationServices({
     cancelMcpSignInPage: (state) => mcpOAuth.cancelSignInPage(state),
     printedLink: (agentId, url) =>
       agentPrintedLink(
-        service.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
+        store.database.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
         url,
         Date.now(),
       ),
@@ -3567,6 +3581,8 @@ export async function createApplicationServices({
     commands: () => watchCommands,
   });
   teardown.push(TEARDOWN_ORDER.watchRelay, "the Apple Watch relay", () => Effect.runPromise(watchRelay.dispose()));
+  let liveActivityOverSocket: (push: LiveActivityRelayPush) => Effect.Effect<HostLiveActivityResult | null> = () =>
+    Effect.succeed(null);
   const host = new HostService({
     watchRelay,
     pluginCatalogLoaded: () => pluginCatalog.loaded(),
@@ -3825,7 +3841,12 @@ export async function createApplicationServices({
             centralAuth.applyTransferredOwnerSession(hostId, session).pipe(toRemoteWorkflowError),
         }
       : {}),
-    sendLiveActivityPush: (hostId, push) => centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+    sendLiveActivityPush: (hostId, push) =>
+      sendLiveActivityWithFallback(
+        Effect.suspend(() => liveActivityOverSocket(push)),
+        centralAuth.sendLiveActivityPush(hostId, push).pipe(toRemoteWorkflowError),
+        (cause) => new RemoteWorkflowError({ cause }),
+      ),
     sendAndroidLiveUpdate: (hostId, push) =>
       centralAuth.sendAndroidLiveUpdate(hostId, push).pipe(toRemoteWorkflowError),
     sendPushNotification: (hostId, push) => centralAuth.sendPushNotification(hostId, push).pipe(toRemoteWorkflowError),
@@ -3967,6 +3988,13 @@ export async function createApplicationServices({
       warn: (message) => logger.warn(message),
     }),
   );
+  liveActivityOverSocket = (push) =>
+    Effect.tryPromise((signal) =>
+      hostLive.runPromise(
+        HostLiveConnection.use((connection) => connection.sendLiveActivity(push)),
+        { signal },
+      ),
+    ).pipe(Effect.orElseSucceed(() => null));
   let hostLiveSignedIn = centralAuth.getState().status === "signed_in";
   const refreshHostLive = (restart: boolean) =>
     void hostLive.runPromise(HostLiveConnection.use((connection) => connection.refresh(restart)));
@@ -4237,7 +4265,7 @@ export async function createApplicationServices({
       webrtcTransport: new TeamWebRtcClientTransport({
         bridge: teamWebRtcBridge,
         listHosts: () => centralAuth.listRemoteHosts(),
-        startSession: (hostId) => centralAuth.startRemoteSession(hostId),
+        startSession: (hostId, clientPublicKey) => centralAuth.startRemoteSession(hostId, clientPublicKey),
         issueTicket: (sessionId, clientPublicKey) =>
           (accountLive?.requestTicket(sessionId, clientPublicKey) ?? Effect.succeed(null)).pipe(
             Effect.flatMap((ticket) =>
@@ -4283,12 +4311,14 @@ export async function createApplicationServices({
     signInRequests: () => centralAuth.extensionSignInRequestsChanged(),
   });
   accountLive = liveConnection;
+  centralAuth.useLiveHostList(() => liveConnection.requestHosts());
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
   centralAuth.on("changed", accountLiveAuthChanged);
   liveConnection.authChanged(centralAuth.getState());
   powerMonitor.on("resume", wakeAccountLive);
   teardown.push(TEARDOWN_ORDER.remoteServers, "the account live socket", () => {
     centralAuth.off("changed", accountLiveAuthChanged);
+    centralAuth.useLiveHostList(null);
     powerMonitor.removeListener("resume", wakeAccountLive);
     liveConnection.stop();
   });

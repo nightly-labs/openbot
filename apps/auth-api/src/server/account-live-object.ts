@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
+import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import {
   ACCOUNT_LIVE_CAPS_PARAM,
+  ACCOUNT_LIVE_HOSTS_MAX_BYTES,
   ACCOUNT_LIVE_PING,
   ACCOUNT_LIVE_PONG,
   ACCOUNT_LIVE_PRESENCE_CAP,
@@ -8,20 +10,35 @@ import {
   ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE,
   ACCOUNT_LIVE_SIGN_IN_REQUESTS,
   ACCOUNT_LIVE_SOCKETS_PER_USER,
+  type AccountLiveHostsReply,
+  type AccountLiveHostsRequest,
   type AccountLiveTicketReply,
   type AccountLiveTicketRequest,
   type AccountLiveTopic,
   accountLiveCaps,
+  decodeAccountLiveHostsRequest,
   decodeAccountLiveTicketRequest,
+  encodeAccountLiveHostsReply,
   encodeAccountLiveMessage,
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
+import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
-import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
+import {
+  ACCOUNT_LIVE_ACCOUNT_HEADER,
+  accountLiveFeatures,
+  accountLiveHostsOn,
+  accountLiveSignInStateOn,
+  accountLiveTicketsOn,
+} from "./account-live";
+import { D1AuthRepository } from "./d1-auth-repository";
+import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
+  type SessionTruthAuthRow,
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
   type SessionTruthRead,
@@ -30,11 +47,14 @@ import {
   type SessionTruthTicketInput,
   type SessionTruthTicketRead,
   type SessionTruthTouch,
+  type SessionTruthWatchRead,
 } from "./session-truth-store";
 import { requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
+const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
+const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
 
 const AccountLiveAccountSchema = Schema.Union([
   Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
@@ -56,6 +76,12 @@ const VERSION = "SELECT version FROM live_state WHERE slot = 1";
 const NEXT_VERSION = `INSERT INTO live_state(slot, version) VALUES (1, 1)
 ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
+const SIGN_IN_NOTICE_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sign_in_notice'";
+const SIGN_IN_NOTICE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS sign_in_notice (slot INTEGER PRIMARY KEY CHECK (slot = 1), at INTEGER NOT NULL)";
+const SIGN_IN_NOTICE_AT = "SELECT at FROM sign_in_notice WHERE slot = 1";
+const SIGN_IN_NOTICE_SET = `INSERT INTO sign_in_notice(slot, at) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET at = excluded.at`;
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -85,8 +111,31 @@ function signedInAccount(account: AccountLiveAccount): SignedInAccount {
     : { authSessionId: account.authSessionId, userId: account.userId };
 }
 
+function endedSessions(snapshot: SessionTruthSnapshot, now: number): readonly SessionTruthAuthRow[] {
+  return snapshot.auth.filter((row) => row.revokedAt !== null || row.expiresAt <= now);
+}
+
+function accountEnded(
+  account: AccountLiveAccount,
+  snapshot: SessionTruthSnapshot,
+  ended: readonly SessionTruthAuthRow[],
+): boolean {
+  if (!snapshot.userExists) return true;
+  return "authSessionHash" in account
+    ? ended.some((row) => row.tokenHash === account.authSessionHash)
+    : ended.some((row) => row.id === account.authSessionId);
+}
+
 function ticketError(id: string, status: number, code: string): AccountLiveTicketReply {
   return { type: "ticket-error", id, status, code };
+}
+
+function hostsError(id: string, status: number, code: string): string {
+  return encodeAccountLiveHostsReply({ type: "hosts-error", id, status, code });
+}
+
+function accountExpired(account: AccountLiveAccount | undefined): account is undefined {
+  return !account || ("until" in account && account.until <= Date.now());
 }
 
 function sendSafely(socket: WebSocket, message: string): void {
@@ -105,8 +154,13 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #version: number;
   #schema: boolean;
   #ticketsInFlight = 0;
+  #hostsInFlight = 0;
+  #bookmark: string | null = null;
   #remote: RemoteControlPlane | null = null;
+  #auth: D1AuthRepository | null = null;
   #truth: SessionTruthStore | null = null;
+  #signInNoticeAt: number | null | undefined;
+  #pruneArmed = false;
   readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -130,17 +184,26 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
+    const features = accountLiveFeatures(this.env);
     server.send(
       encodeAccountLiveMessage(
-        accountLiveTicketsOn(this.env)
-          ? { type: "state", version: this.#version, features: ["tickets"] }
+        features.length > 0
+          ? { type: "state", version: this.#version, features }
           : { type: "state", version: this.#version },
       ),
     );
+    if (features.includes("sign-in-requests") && this.#signInWaiting(Date.now())) {
+      server.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const hosts = accountLiveHostsOn(this.env) ? decodeAccountLiveHostsRequest(message) : null;
+    if (hosts) {
+      sendSafely(socket, await this.#hostsReply(socketInfo(socket).account, hosts));
+      return;
+    }
     if (!accountLiveTicketsOn(this.env)) return;
     const request = decodeAccountLiveTicketRequest(message);
     if (!request) return;
@@ -151,8 +214,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     account: AccountLiveAccount | undefined,
     request: AccountLiveTicketRequest,
   ): Promise<AccountLiveTicketReply> {
-    if (!account || ("until" in account && account.until <= Date.now()))
-      return ticketError(request.id, 401, "sign_in_required");
+    if (accountExpired(account)) return ticketError(request.id, 401, "sign_in_required");
     if (this.#ticketsInFlight >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) return ticketError(request.id, 429, "rate_limited");
     this.#ticketsInFlight += 1;
     try {
@@ -186,6 +248,52 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     });
   }
 
+  async #hostsReply(account: AccountLiveAccount | undefined, request: AccountLiveHostsRequest): Promise<string> {
+    if (accountExpired(account)) return hostsError(request.id, 401, "unauthorized");
+    if (this.#hostsInFlight >= ACCOUNT_LIVE_HOSTS_IN_FLIGHT) return hostsError(request.id, 429, "rate_limited");
+    this.#hostsInFlight += 1;
+    try {
+      const listed = await withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, request.bookmark), () =>
+        runApiEffect(this.#listHosts(account)),
+      );
+      if (!listed.value) return hostsError(request.id, 401, "unauthorized");
+      const reply = encodeAccountLiveHostsReply({
+        type: "hosts",
+        id: request.id,
+        body: listed.value,
+        bookmark: listed.bookmark,
+      } satisfies AccountLiveHostsReply);
+      if (new TextEncoder().encode(reply).byteLength > ACCOUNT_LIVE_HOSTS_MAX_BYTES)
+        return hostsError(request.id, 413, "too_large");
+      return reply;
+    } catch (error) {
+      if (error instanceof RemoteControlPlaneError) return hostsError(request.id, error.status, error.code);
+      console.error("Account live server list failed.");
+      return hostsError(request.id, 503, "service_unavailable");
+    } finally {
+      this.#hostsInFlight -= 1;
+    }
+  }
+
+  #listHosts(account: AccountLiveAccount) {
+    const auth = this.#authRepository();
+    const remote = this.#remoteControlPlane();
+    return Effect.gen(function* () {
+      const now = Date.now();
+      const user =
+        "authSessionHash" in account
+          ? yield* auth.authenticateTokenHash(account.authSessionHash, now, "replica")
+          : yield* auth.authenticateSessionId(account.authSessionId, account.userId, now, "replica");
+      if (!user) return null;
+      return yield* remote.listHostsWithTransfers(user);
+    });
+  }
+
+  #authRepository(): D1AuthRepository {
+    this.#auth ??= new D1AuthRepository(this.env.DB);
+    return this.#auth;
+  }
+
   #remoteControlPlane(): RemoteControlPlane {
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
@@ -203,6 +311,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
     if (!this.#schema) {
       this.ctx.storage.sql.exec(SCHEMA);
       this.#schema = true;
@@ -236,7 +345,20 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
+  }
+
   signInRequests(): number {
+    if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
       try {
@@ -247,8 +369,27 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
-  sessionTruthSync(snapshot: SessionTruthSnapshot): void {
+  #signInWaiting(now: number): boolean {
+    if (this.#signInNoticeAt === undefined) {
+      const sql = this.ctx.storage.sql;
+      const exists = sql.exec(SIGN_IN_NOTICE_EXISTS).toArray().length > 0;
+      const [row] = exists ? sql.exec<{ at: number }>(SIGN_IN_NOTICE_AT).toArray() : [];
+      this.#signInNoticeAt = row?.at ?? null;
+    }
+    return this.#signInNoticeAt !== null && now - this.#signInNoticeAt < EXTENSION_SIGN_IN_TTL_MS;
+  }
+
+  #noteSignInRequest(now: number): void {
+    const sql = this.ctx.storage.sql;
+    if (typeof this.#signInNoticeAt !== "number") sql.exec(SIGN_IN_NOTICE_SCHEMA);
+    sql.exec(SIGN_IN_NOTICE_SET, now);
+    this.#signInNoticeAt = now;
+  }
+
+  async sessionTruthSync(snapshot: SessionTruthSnapshot): Promise<void> {
     this.#sessionTruth().sync(snapshot);
+    this.#closeEndedSessions(snapshot);
+    await this.#armPrune();
   }
 
   sessionTruthTouch(sessionId: string, usedAt: number): SessionTruthTouch {
@@ -257,6 +398,27 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
     return this.#sessionTruth().read(sessionId, now);
+  }
+
+  sessionTruthWatchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    return this.#sessionTruth().watchRead(tokenHash, now);
+  }
+
+  override async alarm(): Promise<void> {
+    this.#pruneArmed = this.#sessionTruth().prune(Date.now());
+    if (this.#pruneArmed) await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+  }
+
+  async #armPrune(): Promise<void> {
+    if (this.#pruneArmed) return;
+    this.#pruneArmed = true;
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+      }
+    } catch {
+      this.#pruneArmed = false;
+    }
   }
 
   sessionTruthTicket(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
@@ -278,6 +440,16 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #sessionTruth(): SessionTruthStore {
     this.#truth ??= new SessionTruthStore(this.ctx.storage);
     return this.#truth;
+  }
+
+  #closeEndedSessions(snapshot: SessionTruthSnapshot): void {
+    const ended = endedSessions(snapshot, Date.now());
+    if (snapshot.userExists && ended.length === 0) return;
+    for (const socket of this.ctx.getWebSockets()) {
+      const account = socketInfo(socket).account;
+      if (account && accountEnded(account, snapshot, ended))
+        closeSocket(socket, ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE, "Check the session again.");
+    }
   }
 
   #closeOldest(): void {
