@@ -1,4 +1,3 @@
-import { LIBRARY_SKILL_ICON_MAX_LENGTH } from "../ipc-skills";
 import { adminRoute, empty, fields, identifier, list, type OptionalRouteCodec, string } from "./admin-wire";
 
 export const SKILL_LIBRARY_CAPABILITY = "skill-library-v1";
@@ -16,7 +15,7 @@ const librarySkill = fields(
     description: string(1024),
     agentIds: list(identifier, 10_000),
   },
-  { iconUrl: string(LIBRARY_SKILL_ICON_MAX_LENGTH) },
+  { iconUrl: string(700_000) },
 );
 
 export const SKILL_LIBRARY_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
