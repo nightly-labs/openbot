@@ -226,6 +226,7 @@
 }
 
 .message-entry-actions-beside .message-shell {
+  align-items: flex-end;
   flex-wrap: wrap;
   row-gap: var(--openbot-space-1);
 }
