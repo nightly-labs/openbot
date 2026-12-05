@@ -477,6 +477,8 @@ export interface OpenBotToolRouterHooks {
   updateAgent(input: UpdateAgentInput, initiatingAgentId: string): Effect.Effect<AgentSummary, ToolOperationFailed>;
   ensureAgentDeletable(agentId: string): Effect.Effect<void, ToolOperationFailed>;
   deleteAgent(agentId: string): Effect.Effect<void, ToolOperationFailed>;
+  clearAgentHistory(agentId: string): Effect.Effect<void, ToolOperationFailed>;
+  deleteTask(agentId: string, taskId: string): Effect.Effect<void, ToolOperationFailed>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Effect.Effect<AgentSummary, ToolOperationFailed>;
   enabledMcpServers(agentId?: string): McpServerConfig[];
   computerUseMissingPermissions?(): readonly MacPermissionId[];
@@ -2817,6 +2819,30 @@ export class OpenBotToolRouter {
         approve: (reason) => this.#ownerApproval(client, request, params, senderAgentId, reason),
         redactMcp: (text) => this.#hooks.redactMcp(text),
       });
+
+    if (params.tool === "clear_history") {
+      const target =
+        isRecord(params.arguments) && typeof params.arguments.agentId === "string"
+          ? params.arguments.agentId
+          : senderAgentId;
+      if (!this.#hooks.listAgents().some((agent) => agent.id === target))
+        return openBotToolFailure(sourceText("error.backend.threadNotFound"));
+      return yield* this.#hooks.clearAgentHistory(target).pipe(
+        Effect.map(() => openBotToolResult({ status: "cleared", agentId: target })),
+        Effect.catch(() => Effect.succeed(openBotToolFailure(sourceText("error.agent.waitBeforeDeleteHistory")))),
+      );
+    }
+
+    if (params.tool === "delete_task") {
+      const taskId =
+        isRecord(params.arguments) && typeof params.arguments.taskId === "string" ? params.arguments.taskId : "";
+      if (!taskId || !this.#tasks.has(senderAgentId, taskId))
+        return openBotToolFailure(sourceText("error.backend.threadNotFound"));
+      return yield* this.#hooks.deleteTask(senderAgentId, taskId).pipe(
+        Effect.map(() => openBotToolResult({ status: "deleted", taskId })),
+        Effect.catch(() => Effect.succeed(openBotToolFailure(sourceText("error.backend.threadStillRunning")))),
+      );
+    }
 
     if (params.tool === "react_to_user_message") return yield* this.#react(params, senderAgentId);
 

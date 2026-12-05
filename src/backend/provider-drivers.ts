@@ -54,6 +54,7 @@ import type { TurnContext } from "./agent/turn-context";
 import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
+import { readDevinUsage } from "./devin-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient } from "./claude-client";
 import { claudeUserConfigDirectory } from "./claude-user-config";
@@ -1375,6 +1376,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         mcpToolRuntimes: context.mcpToolRuntimes,
         mcpEndpoint: context.mcpEndpoint,
         history: context.history?.("devin"),
+        readRateLimits: () =>
+          readDevinUsage({
+            executable: cli.executable,
+            environment: { ...process.env, ...context.agentEnvironment?.() },
+          }).pipe(Effect.mapError((failure) => providerFailure(failure.cause))),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

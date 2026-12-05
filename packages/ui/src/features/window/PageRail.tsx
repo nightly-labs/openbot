@@ -721,7 +721,6 @@ export function PageRail(props: PageRailProps) {
   });
   const [ringSlots, setRingSlots] = createSignal(START_RING_PLACES);
   const ringLayout = createMemo(() => {
-    if (rings().length <= ringSlots()) return { shown: rings(), more: [] };
     const all = providerRings(rings());
     if (all.length <= ringSlots()) return { shown: all, more: [] };
     const kept = new Set([...all].sort((a, b) => ringLeft(a) - ringLeft(b)).slice(0, ringSlots() - 1));

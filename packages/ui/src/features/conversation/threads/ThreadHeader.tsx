@@ -1,4 +1,4 @@
-import { Button, Plus } from "@openbot/ui";
+import { Button, Eraser, Plus } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, onSettled, Show } from "solid-js";
 import { ThreadMenu } from "./ThreadMenu";
@@ -58,6 +58,22 @@ function NewThreadButton(props: { disabled: boolean; onNew: () => void }) {
       onClick={() => props.onNew()}
     >
       <Plus aria-hidden="true" />
+    </Button>
+  );
+}
+
+function ClearHistoryButton(props: { onClear: () => void }) {
+  const { t } = useText();
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      class="agent-threads-icon-button agent-threads-clear-history no-drag"
+      aria-label={t("agentSettings.deleteHistory.title")}
+      title={t("agentSettings.deleteHistory.title")}
+      onClick={() => props.onClear()}
+    >
+      <Eraser aria-hidden="true" />
     </Button>
   );
 }
@@ -122,6 +138,7 @@ function ThreadRow(props: ThreadHeaderProps) {
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>
       <ThreadMenu {...props} mode={mode()} />
+      <Show when={props.onClearHistory}>{(clear) => <ClearHistoryButton onClear={() => clear()()} />}</Show>
       <Show when={mode() !== "tabs" && (foldMark() === undefined || foldMark() === "name")}>
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>
@@ -132,7 +149,15 @@ function ThreadRow(props: ThreadHeaderProps) {
 export function ThreadHeader(props: ThreadHeaderProps) {
   const single = () => props.tabs.length === 0 && props.threads.length === 0 && props.archived.length === 0;
   return (
-    <Show when={!single()} fallback={<NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />}>
+    <Show
+      when={!single()}
+      fallback={
+        <>
+          <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
+          <Show when={props.onClearHistory}>{(clear) => <ClearHistoryButton onClear={() => clear()()} />}</Show>
+        </>
+      }
+    >
       <ThreadRow {...props} />
     </Show>
   );
