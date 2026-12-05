@@ -98,6 +98,12 @@ export const messages = {
   "mcp.panel.useAddress": "ใช้ที่อยู่นี้",
   "mcp.panel.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mcp.panel.noSignInNeeded": "{name} ไม่ต้องลงชื่อเข้าใช้ ใช้งานได้เลย",
+  "mcp.panel.signInAppNeeded":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ หากต้องการลงชื่อเข้าใช้ ให้เพิ่มแอปลงชื่อเข้าใช้ในส่วนแอปลงชื่อเข้าใช้",
+  "mcp.panel.signInAppNeededTools": {
+    other:
+      "เซิร์ฟเวอร์ตอบกลับและมีเครื่องมือ {count} รายการ เซิร์ฟเวอร์ลงชื่อเข้าใช้ลงทะเบียน OpenBot เป็นแอปไม่ได้ หากต้องการลงชื่อเข้าใช้ ให้เพิ่มแอปลงชื่อเข้าใช้ในส่วนแอปลงชื่อเข้าใช้",
+  },
   "mcp.panel.signInWaiting": { other: "ลงชื่อเข้าใช้ในเบราว์เซอร์ให้เสร็จ OpenBot จะหยุดรอหลังจาก {count} นาที" },
   "mcp.panel.signInWaitingOn": { other: "กำลังเปิดหน้าลงชื่อเข้าใช้บน {host} OpenBot จะหยุดรอหลังจาก {count} นาที" },
   "mcp.panel.appTitle": "แอปลงชื่อเข้าใช้",
