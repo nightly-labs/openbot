@@ -313,9 +313,11 @@ type Mode = "off" | "shadow" | "compare" | "read";
 type Stage = Mode | "object" | "rollback";
 
 function stageVars(stage: Stage): Record<string, string> {
-  if (stage === "object") return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "object" };
-  if (stage === "rollback") return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "d1" };
-  return { SESSION_TRUTH_MODE: stage, SESSION_TRUTH_SOURCE: "d1" };
+  if (stage === "object")
+    return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "object", SESSION_DIRECTORY_FILL: "on" };
+  if (stage === "rollback")
+    return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "d1", SESSION_DIRECTORY_FILL: "on" };
+  return { SESSION_TRUTH_MODE: stage, SESSION_TRUTH_SOURCE: "d1", SESSION_DIRECTORY_FILL: "on" };
 }
 
 interface Worker {

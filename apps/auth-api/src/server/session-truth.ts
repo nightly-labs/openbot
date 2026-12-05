@@ -36,6 +36,7 @@ export interface SessionTruthBindings extends TruthCounterBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly SESSION_TRUTH_MODE?: string;
   readonly SESSION_TRUTH_SOURCE?: string;
+  readonly SESSION_DIRECTORY_FILL?: string;
   readonly SESSION_TRUTH_COMPARE_SAMPLE?: string;
   readonly SESSION_TRUTH_SWEEP_USERS?: string;
   readonly SESSION_TRUTH_READ_WAIT_MS?: string;
@@ -936,7 +937,7 @@ const fillDirectory = Effect.fn("SessionTruth.fillDirectory")(function* (
   kind: SessionTokenKind,
   now: number,
 ) {
-  if (!truthNamespace(bindings)) return;
+  if (!truthNamespace(bindings) || bindings.SESSION_DIRECTORY_FILL?.trim() !== "on") return;
   const database = bindings.DB;
   const name = `directory-${kind}`;
   const stored = yield* readProgress(database, name);
