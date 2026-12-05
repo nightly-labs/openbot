@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Aktualisiere auch jeden verbundenen Server auf diese Version. Die Anfragekarte, die Wiederholungskarte für einen ausgelasteten Claude-Anbieter, schnellere Videos in Chats und viele der Korrekturen unten funktionieren auf einem Server nur, wenn der Server diese Version hat."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Während ein Claude-Anbieter ausgelastet ist, zeigt der Chat, wann OpenBot es erneut versucht. Hört OpenBot auf, es zu versuchen, kannst du mit einer Karte denselben Durchlauf erneut starten oder ihn mit einem anderen Modell des Agenten wiederholen.",
+          "Das Menü der Menüleiste oder des Infobereichs zeigt jeden Agenten, der Computersteuerung nutzt, mit einem Eintrag, der sie beendet. Nur die Computersteuerung stoppt: Der Agent, sein Durchlauf und sein Chat bleiben.",
+          "Der Bildbetrachter hat ein neues Design. Wische auf dem Trackpad seitwärts, um Fotos zu wechseln, zieh nach unten, um den Betrachter zu schließen, und doppelklicke ein Foto, um es zu vergrößern.",
+          "Der Nutzungsbericht zeigt die Trefferquote des Prompt-Caches, für die gesamte Nutzung und für jedes Modell und jeden Agenten.",
+          "Unter Windows hat Einstellungen › App-Verhalten einen Schalter „Grafikkarte verwenden“. Schalte ihn aus, wenn die Dynamic Island oder das Agenten-Dock schwarze Flecken zeigt, und starte OpenBot dann neu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Wenn ein Agent eine Frage stellt, um eine Genehmigung bittet oder dich in seinem Browser braucht, zeigt sich die Anfrage jetzt in einer Karte über dem Nachrichtenfeld. Drücke 1–9, um eine Antwort zu wählen, und Enter, um sie zu senden.",
+          "Agenten klicken, tippen und öffnen Seiten schneller im OpenBot-Browser und in deinem Chrome. Liest ein Agent dieselbe Seite erneut, erhält er nur die Teile, die sich geändert haben, und verbraucht so weniger Tokens.",
+          "Auf einem verbundenen Server beginnt ein Video im Chat zu laufen, bevor die ganze Datei heruntergeladen ist.",
+          "Jeder Agent, der Computersteuerung gleichzeitig nutzt, bekommt seinen eigenen Fensterrand und Cursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Wenn der Durchlauf eines Agenten fehlschlägt, bevor er eine Antwort schreibt, behält der Chat jetzt eine Zeile, die den Grund nennt.",
+          "Ein Server mit vielen Agenten hört nicht mehr für einige Sekunden auf zu reagieren, wenn er Chats öffnet, Chat-Updates sendet oder den nächsten Durchlauf wählt. Eine lange Nachrichtensuche stoppt die App nicht mehr.",
+          "Eine Nachricht, die du sendest, während ein Agent an einer Anfrage eines anderen Agenten arbeitet, wartet jetzt in der Warteschlange und bekommt eine eigene Antwort.",
+          "Ein OpenCode-Agent oder ein anderer Agent, der über ACP läuft, wiederholt denselben Schritt nicht mehr Hunderte Male. OpenBot beendet den Durchlauf nach 8 gleichen Schritten.",
+          "Auf einem verbundenen Server bleiben Dateien, die du einer Nachricht anhängst, auch beim Neustart des Servers angehängt.",
+          "Unter Windows ruckelt die Maus nicht mehr, während ein Agent eine App auf deinem Computer nutzt.",
+          "Eine lange Claude-Antwort wird jetzt als eine vollständige Antwort angezeigt. Früher konnte sie mitten in einem Wort in zwei Teile zerfallen.",
+          "Die Befehle eines Agenten mit ChatGPT (Codex) vertrauen wieder den Stammzertifikaten deines Computers, zum Beispiel hinter einem Firmennetzwerk."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [
