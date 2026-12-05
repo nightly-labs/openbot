@@ -9,6 +9,7 @@ import { readCustomBackdrop, type CustomBackdrop as SavedBackdrop, useCustomBack
 import { setWindowGlass } from "../../window-glass";
 import { conversationPort, releaseFilePreviewPage } from "../conversation/conversation-port";
 import { setShownBackdropBubbles } from "./backdrop-bubbles";
+import { setWindowBackdropShown } from "./backdrop-removal";
 
 function dataUrl(backdrop: SavedBackdrop): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -122,9 +123,11 @@ export function WindowBackdrop(props: { pages?: "desktop" | "srcdoc"; remoteCont
       if (!active) return;
       setWindowGlass("backdrop", true);
       hideChatBackgroundForBackdrop(true);
+      setWindowBackdropShown(true);
       return () => {
         setWindowGlass("backdrop", false);
         hideChatBackgroundForBackdrop(false);
+        setWindowBackdropShown(false);
       };
     },
   );

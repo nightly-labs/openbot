@@ -63,6 +63,8 @@ export const messages = {
   "app.rail.dashboard": "Pano",
   "app.rail.marketplace": "Pazar yeri",
   "app.rail.settings": "Ayarlar",
+  "app.rail.removeBackdrop": "Arka planı kaldır",
+  "app.rail.backdropRemoved": "Arka plan kaldırıldı.",
   "app.rail.hideItem": "{name} öğesini gizle",
   "app.rail.showItem": "{name} öğesini göster",
   "app.rail.itemHidden": "{name} gizlendi",

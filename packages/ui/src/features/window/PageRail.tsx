@@ -26,6 +26,7 @@ import {
   Sparkles,
   Store,
   toast,
+  Wallpaper,
   Waypoints,
 } from "@openbot/ui";
 import { AccountUsageDetails, AccountUsageWindowList } from "@openbot/ui/features/account/AccountUsageDetails";
@@ -568,6 +569,7 @@ export interface PageRailProps {
   onSettings: (button: HTMLElement) => void;
   settingsNotice?: string | undefined;
   help: JSX.Element;
+  onRemoveBackdrop?: (() => void) | undefined;
   server?: JSX.Element;
   logo?: { variant: AppLogoVariant; href?: string | undefined } | undefined;
 }
@@ -936,6 +938,13 @@ export function PageRail(props: PageRailProps) {
               )}
             </Show>
             <Show when={shown("help")}>{props.help}</Show>
+            <Show when={props.onRemoveBackdrop}>
+              {(onRemoveBackdrop) => (
+                <RailButton label={t("app.rail.removeBackdrop")} onClick={() => onRemoveBackdrop()()}>
+                  <Wallpaper aria-hidden="true" />
+                </RailButton>
+              )}
+            </Show>
             <RailButton
               label={
                 props.settingsNotice

@@ -400,6 +400,7 @@ import { isReaderAuthor } from "../team/reader-identity";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
+import { useBackdropRemoval } from "../window/backdrop-removal";
 import { RailHelpMenu } from "../window/RailHelpMenu";
 import {
   openFirstSettingsSection,
@@ -1151,6 +1152,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     return agentAccountChoice() ? accountUsage() : undefined;
   }
   const usageRows = createMemo(() => accountUsageProviderRows(accountUsage(), providerAdmin.status().providers, text));
+  const backdropRemoval = useBackdropRemoval();
   createUsageRefreshPoll({
     target: () => (usageReading.usageReady() ? usageReading.usageTargetKey() : null),
     refreshAtStart: false,
@@ -3402,6 +3404,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onOpenUrl={openWebLink}
                 />
               }
+              onRemoveBackdrop={backdropRemoval()}
             />
             <WorkspaceFrame
               class="web-app-frame"

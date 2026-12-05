@@ -63,6 +63,8 @@ export const messages = {
   "app.rail.dashboard": "仪表板",
   "app.rail.marketplace": "市场",
   "app.rail.settings": "设置",
+  "app.rail.removeBackdrop": "移除背景",
+  "app.rail.backdropRemoved": "背景已移除。",
   "app.rail.hideItem": "隐藏{name}",
   "app.rail.showItem": "显示{name}",
   "app.rail.itemHidden": "已隐藏{name}",
