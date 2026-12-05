@@ -60,7 +60,7 @@ const RefusalLists = Schema.Struct({
 } satisfies { readonly [Key in keyof typeof SignalRefusals.fields]: Schema.Top });
 type RefusalLists = typeof RefusalLists.Type;
 const SnapshotHead = SignalStatePayload.mapFields(Struct.omit(["trusted", "refusals"]));
-export type SnapshotHead = typeof SnapshotHead.Type;
+type SnapshotHead = typeof SnapshotHead.Type;
 const SnapshotLists = Schema.Struct({ trusted: UnknownList, refusals: RefusalLists });
 export interface SnapshotPart {
   readonly trusted: readonly TrustedResumeTokenEntry[];
@@ -76,7 +76,7 @@ const decodeTrusted = Schema.decodeUnknownOption(SignalStatePayload.fields.trust
 const decodeRefusals = Schema.decodeUnknownOption(SignalRefusals);
 const decodeSealed = Schema.decodeUnknownOption(Schema.fromJsonString(SealedSnapshot));
 
-export type SnapshotRefusal = "format" | "signature" | "signal" | "old" | "future";
+type SnapshotRefusal = "format" | "signature" | "signal" | "old" | "future";
 
 class SnapshotFileError extends Schema.TaggedError<SnapshotFileError>()("SnapshotFileError", {
   message: Schema.String,
