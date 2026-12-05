@@ -633,10 +633,18 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       });
       if (present.every(Boolean)) return;
       this.#repairedCopies.add(installRoot);
-      logger.warn("Provider runtime files are missing. Repairing the runtime.", {
-        runtime: provider,
-        version: this.#statuses[provider].version,
-      });
+      const version = this.#statuses[provider].version;
+      const downgrades = () => version !== null && olderVersion(this.#targetSpec(provider, target).version, version);
+      if (downgrades()) yield* this.#findLatestRelease(provider, target);
+      if (downgrades()) {
+        logger.warn("Provider runtime files are missing. No release to repair them was found.", {
+          runtime: provider,
+          version,
+        });
+        return;
+      }
+      if (this.#stopping) return;
+      logger.warn("Provider runtime files are missing. Repairing the runtime.", { runtime: provider, version });
       yield* this.#startDownload(provider, target, true);
     });
   }
@@ -2288,7 +2296,13 @@ const restoreMissingFiles = Effect.fn("ProviderRuntime.restoreMissingFiles")(
       if (file.link !== null || (yield* pathExists(target))) continue;
       yield* runtimeIO(async () => {
         await mkdir(dirname(target), { recursive: true });
-        await copyFile(join(staging, file.path), target);
+        const partial = `${target}.restoring-${process.pid}-${randomBytes(4).toString("hex")}`;
+        try {
+          await copyFile(join(staging, file.path), partial);
+          await rename(partial, target);
+        } finally {
+          await rm(partial, { force: true });
+        }
       });
       restored = true;
     }

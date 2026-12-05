@@ -524,11 +524,15 @@ fails each command, and the resolver does not check OpenBot's own copy for this 
 agent starts a turn (`turn-started`), and at each provider status event,
 `repairDamagedCopies` checks the files that a descriptor lists in
 `requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
-`OPENBOT_*_PATH`. When one is missing, it downloads the same release again. The commit puts back
-only the missing files in the existing folder, so it does not rename a folder whose program runs,
-and the provider update path restarts Codex when it is idle. Each copy gets one repair per run, so
-a file that an antivirus program removes again does not start a download loop; Settings then shows
-the copy as ready, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
+`OPENBOT_*_PATH`. When one is missing, it downloads the same release again, or the newer release
+that the release check knows. It runs the release lookup first when the known release is older,
+and it never installs an older release: without a release that is not older, it only logs. The
+commit puts back only the missing files in the existing folder, each one through a temporary name
+and a rename, so it does not rename a folder whose program runs, and the provider update path
+restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
+copy gets one repair attempt per run, so a file that an antivirus program removes again does not
+start a download loop; Settings then shows the copy as ready, or the download error and Retry when
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
 runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
 the limit.
 
