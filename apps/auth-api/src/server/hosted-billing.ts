@@ -42,6 +42,7 @@ export type HostedBillingBindings = HostedServerBindings &
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SESSION_TRUTH_MODE"
+      | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
       | "SESSION_TRUTH_SWEEP_USERS"
     >
