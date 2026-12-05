@@ -3974,6 +3974,7 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
+  providerAccountsHost.watchChanges(service, () => host.providerAccountsListening());
   const hostLive = ManagedRuntime.make(
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),
