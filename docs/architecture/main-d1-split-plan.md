@@ -387,6 +387,25 @@ The auth path (`authenticate`, session tickets, host credentials) reads no table
 
 ## 11. Steps that need the developer's approval
 
+Decided by the developer on 2026-12-05:
+
+- Build both `openbot-apps` and `openbot-signin`, with each mode `off` in production. Each mode
+  change in production is a gated switch: one at a time, after 2 clean days and passing E2Es.
+- Accept that the sites of a transferred server follow the new owner up to 1 minute late.
+- Accept up to 2 times the sign-in rate limit for one window while `SIGNIN_DB` is down.
+- Decide between step 3 (C4) and more core work after the add-backs of B1, B2 and B4 are measured.
+
+The databases exist since 2026-12-05, all in `EEUR` with read replication `disabled`:
+
+| Database | ID |
+| --- | --- |
+| `openbot-apps` | `084f901a-e6e7-4070-9776-c868090ad97f` |
+| `openbot-apps-test` | `540d5a0c-c609-420c-93ef-cdeabbe4ec9b` |
+| `openbot-signin` | `734f8ec4-0ef5-40cb-878a-ec5e031638fb` |
+| `openbot-signin-test` | `7702c75e-098e-4082-996a-e20f4e4ff90f` |
+
+The steps below that are still open keep their approval rule.
+
 1. Create the D1 databases `openbot-apps`, `openbot-apps-test`, `openbot-signin` and
    `openbot-signin-test`, and add their bindings to `wrangler.jsonc`.
 2. Merge and apply the additive main migration (capture gate, outbox, triggers, fence, profile
