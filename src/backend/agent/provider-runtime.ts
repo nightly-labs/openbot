@@ -37,6 +37,7 @@ import {
   isAgentProvider,
   isCustomProviderHarness,
   isKeyOnlyProvider,
+  isProviderEnvironmentProvider,
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
@@ -584,6 +585,8 @@ export class ProviderRuntime implements ProviderPort {
             return temp && { ...temp, provider: providerLabel(provider) };
           },
           signInVariables: (provider) => this.#signInVariables(provider),
+          providerVariables: (provider) =>
+            isProviderEnvironmentProvider(provider) ? (this.#credentials.providerEnvironment?.(provider) ?? {}) : {},
           launchProcess: this.#credentials.launchProcess,
           authenticate: (provider, cli, accountEnvironment, longStart) =>
             this.#authenticateClient(provider, cli, {

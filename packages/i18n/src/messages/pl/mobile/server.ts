@@ -1307,6 +1307,10 @@ export const messages = {
     "Wklej klucz API konta {provider}. Klucz trafia na serwer. Ten telefon go nie przechowuje.",
   "mobile.server.providers.codexAccountKeyHint":
     "Wklej klucz API OpenAI. Serwer zapisuje go tylko dla tego konta. OpenAI nalicza opłatę za każde żądanie na klucz, a nie na plan ChatGPT. Ten telefon nie zapisuje klucza.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Wklej klucz API Anthropic. Serwer zapisuje go tylko dla tego konta. Anthropic nalicza opłatę za każde żądanie na klucz, a nie na plan Claude. Ten telefon nie zapisuje klucza.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Wklej klucz API Gemini. Serwer zapisuje go tylko dla tego konta. Google nalicza opłatę za każde żądanie na klucz, a nie na plan Google AI. Ten telefon nie zapisuje klucza.",
   "mobile.server.providers.accountKeyChecking": "Sprawdzanie klucza…",
   "mobile.server.providers.accountKeyAddFailed": "Nie udało się dodać konta. Spróbuj ponownie.",
   "mobile.server.providers.pool": "Łącz konta w pulę",

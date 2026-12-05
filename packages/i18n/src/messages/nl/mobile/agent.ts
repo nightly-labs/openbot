@@ -317,6 +317,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Aanbieder",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "API-sleutel {number}",
   "mobile.agent.runtime.accountApiKey": "API-sleutel",
   "mobile.agent.runtime.accountUnsupported": "Deze host kan het agentaccount niet wijzigen vanaf een extern apparaat.",
   "mobile.agent.runtime.model": "Model",

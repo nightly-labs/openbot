@@ -1170,6 +1170,10 @@ export const messages = {
     "{provider} アカウントの API キーを貼り付けてください。キーはサーバーに送られます。このスマートフォンには保存されません。",
   "mobile.server.providers.codexAccountKeyHint":
     "OpenAI API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Google は各リクエストを Google AI プランではなくキーに請求します。この電話はキーを保存しません。",
   "mobile.server.providers.accountKeyChecking": "キーを確認中…",
   "mobile.server.providers.accountKeyAddFailed": "アカウントを追加できませんでした。もう一度お試しください。",
   "mobile.server.providers.pool": "アカウントをプール",

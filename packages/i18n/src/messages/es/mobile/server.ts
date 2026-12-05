@@ -1215,6 +1215,10 @@ export const messages = {
     "Pega una clave de API de la cuenta de {provider}. La clave va al servidor. Este teléfono no la guarda.",
   "mobile.server.providers.codexAccountKeyHint":
     "Pega una clave de API de OpenAI. El servidor la guarda solo para esta cuenta. OpenAI factura cada solicitud a la clave, no a un plan de ChatGPT. Este teléfono no guarda la clave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Pega una clave de API de Anthropic. El servidor la guarda solo para esta cuenta. Anthropic factura cada solicitud a la clave, no a un plan de Claude. Este teléfono no guarda la clave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Pega una clave de API de Gemini. El servidor la guarda solo para esta cuenta. Google factura cada solicitud a la clave, no a un plan de Google AI. Este teléfono no guarda la clave.",
   "mobile.server.providers.accountKeyChecking": "Comprobando la clave…",
   "mobile.server.providers.accountKeyAddFailed": "No se pudo añadir la cuenta. Inténtalo de nuevo.",
   "mobile.server.providers.pool": "Agrupar cuentas",
