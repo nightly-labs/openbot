@@ -15,7 +15,9 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
+import { type SignInListCache, type SignInNotice, silentSignInNotice } from "./account-live";
 import { randomToken, sha256 } from "./crypto";
+import { primaryD1 } from "./observed-d1";
 import { allowEverySourceIp, SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { WorkerBindings } from "./types";
 
@@ -168,8 +170,9 @@ export class ExtensionSignInService {
   readonly #now: () => number;
   readonly #allowStartIp: SourceIpAllowance;
   readonly #allowPollIp: SourceIpAllowance;
-  readonly #notify: (userId: string) => Effect.Effect<void>;
+  readonly #notify: SignInNotice;
   readonly #issueCode: IssueCode;
+  readonly #listCache: SignInListCache | null;
 
   constructor(
     bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS">,
@@ -178,7 +181,8 @@ export class ExtensionSignInService {
       now?: () => number;
       allowStartIp?: SourceIpAllowance;
       allowPollIp?: SourceIpAllowance;
-      notify?: (userId: string) => Effect.Effect<void>;
+      notify?: SignInNotice;
+      listCache?: SignInListCache | null;
     },
   ) {
     this.#database = bindings.DB;
@@ -192,8 +196,9 @@ export class ExtensionSignInService {
     this.#now = options.now ?? Date.now;
     this.#allowStartIp = options.allowStartIp ?? allowEverySourceIp;
     this.#allowPollIp = options.allowPollIp ?? allowEverySourceIp;
-    this.#notify = options.notify ?? (() => Effect.void);
+    this.#notify = options.notify ?? silentSignInNotice;
     this.#issueCode = options.issueCode;
+    this.#listCache = options.listCache ?? null;
   }
 
   readonly #enforceRateLimit = Effect.fn("ExtensionSignIn.enforceRateLimit")(function* (
@@ -316,7 +321,7 @@ export class ExtensionSignInService {
           insert,
         ]),
       );
-      yield* this.#notify(userId);
+      yield* this.#notify.started(userId);
     }
     return { pollToken, number: match, expiresAt, pollIntervalMs: EXTENSION_SIGN_IN_POLL_INTERVAL_MS };
   });
@@ -371,8 +376,23 @@ export class ExtensionSignInService {
     userId: string,
   ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const now = this.#now();
+    const cache = this.#listCache;
+    const cached = cache ? yield* cache.read(userId, now) : null;
+    if (cached?.listed) return cached.listed;
+    if (!cache || !cached) return yield* this.#readList(this.#database, userId, now);
+    const listed = yield* this.#readList(primaryD1(this.#database), userId, now);
+    yield* cache.remember(userId, cached.version, listed, now);
+    return listed;
+  });
+
+  readonly #readList = Effect.fn("ExtensionSignIn.readList")(function* (
+    this: ExtensionSignInService,
+    database: D1Database,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const rows = yield* storeCall(() =>
-      this.#database
+      database
         .prepare(
           `SELECT id, choices, platform, created_at, expires_at, NULL AS snoozed_until FROM (
              SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
@@ -420,7 +440,7 @@ export class ExtensionSignInService {
         .first<{ status: "approved" | "blocked" }>(),
     );
     if (!row) return yield* requestGone();
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId);
     return { status: row.status };
   });
 
@@ -441,7 +461,7 @@ export class ExtensionSignInService {
     if (input.snooze === null) {
       const row = yield* storeCall(() => denied.first<{ id: string }>());
       if (!row) return yield* requestGone();
-      yield* this.#notify(userId);
+      yield* this.#notify.changed(userId);
       return { snoozedUntil: null };
     }
     const snoozedUntil =
@@ -457,7 +477,7 @@ export class ExtensionSignInService {
           .bind(userId, snoozedUntil),
       ]),
     );
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId);
     return { snoozedUntil };
   });
 
@@ -469,7 +489,7 @@ export class ExtensionSignInService {
     yield* storeCall(() =>
       this.#database.prepare("DELETE FROM extension_sign_in_snoozes WHERE user_id = ?").bind(userId).run(),
     );
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId);
   });
 }
 
