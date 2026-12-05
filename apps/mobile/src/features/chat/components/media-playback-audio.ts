@@ -1,3 +1,4 @@
+import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { replyReadingActive } from "@/features/voice/model/reply-voice";
 import { useVoiceCall } from "@/features/voice/model/voice-call";
 import { isIOS } from "@/shared/lib/platform";
@@ -19,5 +20,7 @@ export function restoreMediaPlaybackAudio(): void {
   try {
     if (speechRecognition.getAudioSessionCategoryAndOptionsIOS().category !== "playAndRecord") return;
     speechRecognition.setCategoryIOS({ category: "playback", categoryOptions: [], mode: "moviePlayback" });
-  } catch {}
+  } catch (error) {
+    supportLog.add("warn", "app", `Media audio: playback session not restored (${supportLogValue(error)})`);
+  }
 }
