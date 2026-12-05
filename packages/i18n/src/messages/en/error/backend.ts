@@ -300,6 +300,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "A Workspace only agent cannot start an MCP server in a working directory. Clear the working directory of the server, or choose Full access in the agent settings.",
   "error.backend.mcpRegistrationRefused":
     "The sign-in server does not accept OpenBot as an app yet. Your account is not the cause. Use another way to connect, such as a local MCP server.",
   "error.backend.mcpRegistrationUnavailable":
