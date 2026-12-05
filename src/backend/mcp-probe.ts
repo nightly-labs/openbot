@@ -280,7 +280,7 @@ function describeProbeFailure(
   if (otherAddress) return sourceText("error.backend.mcpSignInOtherAddress", { url: otherAddress });
   if (signIn?.signInServerMissing()) return BEARER_KEY;
   if (signIn && isRegistrationRefusal(error, signIn))
-    return signIn.registrationUnsupported() ? REGISTRATION_UNAVAILABLE : REGISTRATION_REFUSED;
+    return signIn.registrationUnsupported() ? signInAppNeededText(config) : REGISTRATION_REFUSED;
   if (accountRefused) return sourceText("error.backend.mcpSignInAccountRefused");
   const status = httpStatus(error);
   if (signIn && status === 401) return sourceText("error.backend.mcpSignInNotAccepted");
@@ -804,7 +804,21 @@ function isProtocolMismatch(error: Error, code: string | null): boolean {
 
 const REGISTRATION_REFUSED = sourceText("error.backend.mcpRegistrationRefused");
 
-const REGISTRATION_UNAVAILABLE = sourceText("error.backend.mcpSignInAppNeeded");
+const GITHUB_TOOL_SERVER_HOST = "api.githubcopilot.com";
+
+export function usesGitHubToolServer(config: McpServerConfig): boolean {
+  return (
+    config.id !== GITHUB_CONNECTOR_MCP_SERVER_ID &&
+    mcpServerHost(config) === GITHUB_TOOL_SERVER_HOST &&
+    !hasCredentialHeader(config)
+  );
+}
+
+export function signInAppNeededText(config: McpServerConfig): string {
+  return usesGitHubToolServer(config)
+    ? sourceText("error.backend.mcpGitHubToolServerSignIn")
+    : sourceText("error.backend.mcpSignInAppNeeded");
+}
 
 function isAccessRefusal(status: number | null): boolean {
   return status === 401 || status === 403;

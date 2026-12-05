@@ -20,7 +20,13 @@ import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentClient } from "../agent-client";
 import type { McpSignInOffer } from "../mcp-oauth-provider";
-import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
+import {
+  type McpProbeOutcome,
+  type McpToolArguments,
+  type McpToolCallResult,
+  signInAppNeededText,
+  usesGitHubToolServer,
+} from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
 import { redactMcpSecrets } from "../mcp-redaction";
 import type { DynamicToolResult } from "../protocol";
@@ -323,8 +329,8 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
           server: describeServer(config, servers.signIns()),
           toolCount: outcome.toolCount,
           tools: outcome.tools,
-          error: sourceText("error.backend.mcpSignInAppNeeded"),
-          next: SIGN_IN_APP_NEXT,
+          error: signInAppNeededText(config),
+          next: signInAppNext(config),
         });
       if (offer === "offered") {
         yield* call.requestSignIn(config);
@@ -432,6 +438,13 @@ const NO_TOOLS_NEXT =
 const SIGN_IN_APP_NEXT =
   "The tools that need a sign-in fail until the user adds a sign-in app to this server. Tell the user what the error says, in plain words. Do not offer a Sign in card or ask the user to sign in before the sign-in app is there.";
 
+const GITHUB_TOOL_SERVER_NEXT =
+  "This server is on GitHub's tool server. It cannot use the GitHub connection of OpenBot, and GitHub does not let OpenBot register as an app, so it cannot sign in. Tell the user what the error says, in plain words. Do not add servers on api.githubcopilot.com, and do not offer a Sign in card. When GitHub is connected, use the tools of the github server, and gh, when it is installed, for what they do not cover, such as GitHub Actions runs.";
+
+function signInAppNext(config: McpServerConfig) {
+  return usesGitHubToolServer(config) ? GITHUB_TOOL_SERVER_NEXT : SIGN_IN_APP_NEXT;
+}
+
 const signInAppNeeded = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
   config: McpServerConfig,
@@ -442,8 +455,8 @@ const signInAppNeeded = Effect.fnUntraced(function* (
   return {
     status: "error",
     server: describeServer(config, servers.signIns()),
-    error: sourceText("error.backend.mcpSignInAppNeeded"),
-    next: `${when}${SIGN_IN_APP_NEXT}`,
+    error: signInAppNeededText(config),
+    next: `${when}${signInAppNext(config)}`,
   };
 });
 

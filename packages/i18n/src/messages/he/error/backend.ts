@@ -291,6 +291,8 @@ export const messages = {
     "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. כדי להתחבר, יש לשמור את השרת הזה בחנות, אפליקציות, ואחר כך להוסיף לו אפליקציית התחברות.",
   "error.backend.mcpSignInAppNeeded":
     "שרת ההתחברות אינו יכול לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. כדי להתחבר, יש לפתוח את השרת הזה בחנות, אפליקציות, ללחוץ על בדיקת חיבור, ואחר כך להוסיף אפליקציית התחברות.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "שרת GitHub זה אינו יכול להשתמש בחיבור GitHub של OpenBot, ו-GitHub אינו מאפשר לרשום את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. סוכנים מקבלים כלי GitHub מחיבור GitHub בחנות, אפליקציות, GitHub. יש לחבר שם את GitHub אם הוא אינו מחובר, ואחר כך להסיר את השרת הזה.",
   "error.backend.mcpSignInAbandonedGeneric": "ההתחברות ננטשה.",
   "error.backend.mcpSignInForgotten": "התחברות ה-MCP נשכחה בזמן שהיא רצה.",
   "error.backend.mcpSignInAbandoned": "התחברות ה-MCP ננטשה.",

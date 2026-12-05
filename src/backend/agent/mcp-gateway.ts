@@ -36,6 +36,7 @@ import {
   type McpProbeOutcome,
   type McpSignInPlace,
   type McpToolArguments,
+  signInAppNeededText,
 } from "../mcp-probe";
 import {
   type McpEndpoint,
@@ -351,7 +352,7 @@ export class McpGateway {
     const refused =
       (outcome.error === null || outcome.needs === "sign_in") && (yield* this.signInOffer(config)) === "refused";
     const error = refused
-      ? sourceText("error.backend.mcpSignInAppNeeded")
+      ? signInAppNeededText(config)
       : outcome.error === null && this.#awaitsSignIn(config)
         ? sourceText(
             options.signInPlace === "host" ? "error.backend.mcpSignInOnHost" : "error.backend.mcpSignInRequired",
