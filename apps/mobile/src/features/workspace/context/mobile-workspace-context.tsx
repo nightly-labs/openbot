@@ -638,6 +638,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const removedServers = useRef(new Set<string>());
   const readRefresh = useMemo(() => createRemoteReadRefresh(), []);
   const serverCapabilities = useRef(new Map<string, readonly string[]>());
+  const [folderPinServers, setFolderPinServers] = useState<ReadonlySet<string>>(() => new Set());
   const { serverOrder, defaultServerId, orderedServers, sortByPreference, reorderServers } = useServerOrder(
     session.apiUrl,
     session.user.id,
@@ -763,13 +764,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const folderPinsByServer = useMemo(() => {
     const pins: Record<string, readonly SidebarPin[]> = {};
     for (const [serverId, saved] of Object.entries(preferences))
-      if (
-        saved.folderPins?.length &&
-        hasCapability(serverCapabilities.current, serverId, SIDEBAR_FOLDER_PINS_CAPABILITY)
-      )
-        pins[serverId] = saved.folderPins;
+      if (saved.folderPins?.length && folderPinServers.has(serverId)) pins[serverId] = saved.folderPins;
     return pins;
-  }, [preferences]);
+  }, [preferences, folderPinServers]);
   const pinnedWorkflowIds = useMemo(() => {
     const pins: Record<string, readonly string[]> = {};
     for (const [serverId, saved] of Object.entries(preferences))
@@ -1758,6 +1755,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         );
       }
       serverCapabilities.current.set(serverId, compatibility.capabilities);
+      const pinsInFolders = compatibility.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY);
+      setFolderPinServers((current) =>
+        current.has(serverId) === pinsInFolders ? current : withMember(current, serverId, pinsInFolders),
+      );
       channelStore.configure(serverId, compatibility.capabilities);
       serverSync.configure(serverId, compatibility.capabilities, (message) => client.sendSync(message));
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.serverTasks(queryScope, serverId), "task"] });
@@ -3630,4 +3631,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       </RecoveryCountdownContext.Provider>
     </WorkspaceContexts>
   );
+}
+
+function withMember(current: ReadonlySet<string>, member: string, included: boolean): ReadonlySet<string> {
+  const next = new Set(current);
+  if (included) next.add(member);
+  else next.delete(member);
+  return next;
 }
