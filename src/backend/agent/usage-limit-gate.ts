@@ -67,6 +67,7 @@ interface UsageLimit extends UsageLimitKey {
   resetFromUsage: boolean;
   readBlind: boolean;
   unannounced: boolean;
+  creditsRefused: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -297,6 +298,7 @@ export class UsageLimitGate {
     agentId: string,
     resetsAt: number | null,
     model: string | null = null,
+    creditsRefused = false,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -313,8 +315,10 @@ export class UsageLimitGate {
       resetFromUsage: false,
       readBlind: false,
       unannounced: false,
+      creditsRefused: false,
       timer: null,
     };
+    if (creditsRefused) limit.creditsRefused = true;
     const future = (value: number | null) => (value !== null && value * 1_000 > Date.now() ? value : null);
     const named = future(resetsAt);
     limit.resetsAt = named ?? future(limit.resetsAt);
@@ -353,7 +357,7 @@ export class UsageLimitGate {
       Effect.timeoutOrElse({ duration: RETURN_READ_TIMEOUT_MS, orElse: () => Effect.succeed(null) }),
       Effect.catch(() => Effect.succeed(null)),
     );
-    return usage ? spentWindowReset(usage) : null;
+    return usage ? spentWindowReset(usage, false) : null;
   }).bind(this);
 
   readonly completed = Effect.fn("UsageLimitGate.completed")(function* (
@@ -508,7 +512,7 @@ export class UsageLimitGate {
     if (this.#limits.get(key) !== limit) return null;
     if (limit.resetsAt !== null && !limit.resetFromUsage && limit.resetsAt !== named) return limit.resetsAt;
     if (!usage?.limits.some((reading) => reading.primary || reading.secondary)) return undefined;
-    const resetsAt = spentWindowReset(usage);
+    const resetsAt = spentWindowReset(usage, !limit.creditsRefused && creditsLiftLimit(limit.provider));
     if (resetsAt === null) return null;
     if (named !== null) {
       this.#arm(key, limit);
@@ -576,7 +580,7 @@ export class UsageLimitGate {
     );
     if (this.#returnHolds.get(key) !== hold) return;
     const resetsAt = usage?.limits.some((reading) => reading.primary || reading.secondary)
-      ? spentWindowReset(usage)
+      ? spentWindowReset(usage, creditsLiftLimit(limit.provider))
       : hold.resetsAt;
     if (resetsAt !== null && resetsAt * 1_000 + RESET_GRACE_MS > Date.now()) {
       const waited = !hold.spent;
@@ -626,10 +630,15 @@ function limitKey(provider: AgentProvider, accountId: string | null, model: stri
   return `${provider}\u0000${accountId ?? ""}\u0000${model}`;
 }
 
-function spentWindowReset(usage: AccountUsage): number | null {
+function creditsLiftLimit(provider: AgentProvider): boolean {
+  return provider === "claude";
+}
+
+function spentWindowReset(usage: AccountUsage, creditsLift: boolean): number | null {
   const now = Date.now() / 1_000;
   let latest: number | null = null;
   for (const limit of usage.limits) {
+    if (creditsLift && limit.creditsAvailable === true) continue;
     for (const window of [limit.primary, limit.secondary]) {
       if (!window || window.usedPercent < 100 || window.resetsAt === null || window.resetsAt <= now) continue;
       latest = Math.max(latest ?? window.resetsAt, window.resetsAt);
