@@ -19,7 +19,7 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
-import { USER_LANGUAGE_LINE } from "./developer-instructions";
+import { localTimeNote, USER_LANGUAGE_LINE } from "./developer-instructions";
 import type { LiveVoiceRelayed } from "./live-voice";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
@@ -114,7 +114,6 @@ export interface DeliveryPromptSources {
   workflowRunSource?: WorkflowRunSource | null;
   workflowStepFeedsWork?: boolean;
   routineTimezone?: string | undefined;
-  userTimezone?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
   executionText?: string | undefined;
@@ -361,9 +360,10 @@ export function routineLocalTime(scheduledFor: string, timeZone: string | undefi
   return localTimeLine("run", scheduledFor, timeZone);
 }
 
-function messageLocalTime(delivery: QueueDelivery, timeZone: string | undefined): string | null {
-  if (delivery.text.trimStart().startsWith("/")) return null;
-  return localTimeLine("message", delivery.createdAt, timeZone)[0] ?? null;
+export function messageLocalTimeNote(delivery: QueueDelivery, timeZone: string): string | null {
+  if (delivery.sender.kind !== "user" || delivery.text.trimStart().startsWith("/")) return null;
+  const [line] = localTimeLine("message", delivery.createdAt, timeZone);
+  return line ? localTimeNote(line) : null;
 }
 
 function localTimeLine(subject: "run" | "message", at: string, timeZone: string | undefined): string[] {
@@ -613,8 +613,6 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.executionText === undefined) {
     const note = taggedAgentsNote(delivery.text, delivery.recipientAgentId, agentNames);
     if (note) text += `\n\n${note}`;
-    const localTime = messageLocalTime(delivery, sources.userTimezone);
-    if (localTime) text += `\n\n${localTime}`;
   }
   const skillSuggestion = pendingSkillSuggestionNote(
     delivery,
