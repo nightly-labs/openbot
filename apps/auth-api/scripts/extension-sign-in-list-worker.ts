@@ -6,7 +6,7 @@ import type {
   ExtensionSignInStart,
 } from "@openbot/contracts/extension-sign-in";
 import { Cause, Effect, Exit, Option } from "effect";
-import { accountLiveStore, signInListCache } from "../src/server/account-live";
+import { signInListCache, signInNotice } from "../src/server/account-live";
 import { ExtensionSignInError, ExtensionSignInService } from "../src/server/extension-sign-in";
 import type { WorkerBindings } from "../src/server/types";
 import { MeasuredAccountLive } from "./measured-account-live";
@@ -38,6 +38,7 @@ interface ListProbeValue {
   readonly listed?: ExtensionSignInRequests;
   readonly answered?: ExtensionSignInAnswer;
   readonly denied?: ExtensionSignInDenial;
+  readonly listedAfter?: ExtensionSignInRequests;
 }
 
 export interface ListProbeResult extends ListProbeValue {
@@ -108,14 +109,11 @@ function service(
   const schedule = (work: Effect.Effect<void>) => {
     scheduled.push(work);
   };
-  const live = accountLiveStore(bindings);
+  const sendNotice = signInNotice(bindings, schedule);
   return new ExtensionSignInService(bindings, {
     issueCode: () => Effect.succeed({ code: "unused" }),
     now: () => Date.now() + clock.offsetMs,
-    notify: (userId) =>
-      Effect.sync(() => {
-        if (live && notice) schedule(live.signInRequests(userId));
-      }),
+    notify: (userId) => (notice ? sendNotice(userId) : Effect.void),
     listCache: signInListCache(bindings, schedule),
   });
 }
@@ -150,6 +148,12 @@ function operation(
   }
 }
 
+function changesList(
+  request: ListProbeRequest,
+): request is Extract<ListProbeRequest, { op: "answer" | "deny" | "unsnooze" }> {
+  return request.op === "answer" || request.op === "deny" || request.op === "unsnooze";
+}
+
 async function probe(request: ListProbeRequest, env: ProbeBindings): Promise<ListProbeResult> {
   if (request.op === "writes") {
     const object = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
@@ -167,8 +171,11 @@ async function probe(request: ListProbeRequest, env: ProbeBindings): Promise<Lis
   const scheduled: Effect.Effect<void>[] = [];
   const signIn = service(env, request, counter, scheduled, request.op !== "start" || request.notice);
   const exit = await Effect.runPromise(Effect.exit(operation(request, signIn)));
+  const queries = counter.queries;
+  const listedAfter =
+    Exit.isSuccess(exit) && changesList(request) ? await Effect.runPromise(signIn.list(request.userId)) : undefined;
   for (const work of scheduled) await Effect.runPromise(work);
-  if (Exit.isSuccess(exit)) return { queries: counter.queries, ...exit.value };
+  if (Exit.isSuccess(exit)) return { queries, ...exit.value, ...(listedAfter ? { listedAfter } : {}) };
   const failure = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
   return { queries: counter.queries, error: failure instanceof ExtensionSignInError ? failure.code : "failed" };
 }

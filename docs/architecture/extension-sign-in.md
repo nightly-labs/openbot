@@ -69,7 +69,9 @@ in each env).
   whose time ended before it answers. A miss reads D1 and gives the list back to the object with the
   version that the object gave at the start of the read. Each sign-in notice (create, approve, deny,
   snooze, unsnooze) adds 1 to the version and clears the list, so the object does not keep a list that
-  D1 read before a notice. The object writes 0 SQLite rows for the cache.
+  D1 read before a notice. In this mode the change waits for the notice (at most 1 s) before it
+  answers, so the list that the desktop reads right after its own change does not get the old list.
+  The object writes 0 SQLite rows for the cache.
 - The notice is not critical state: when it does not reach the object, the old list stays for at
   most 60 s, then D1 gives the correct list. When the object fails or is slow (1 s), the Worker
   reads D1. A new object instance starts with no list.

@@ -141,12 +141,26 @@ export function signInListCache(
   schedule: (work: Effect.Effect<void>) => void,
 ): SignInListCache | null {
   const namespace = accountLiveNamespace(bindings);
-  if (!namespace || bindings.EXTENSION_SIGN_IN_LIST_MODE?.trim() !== "object") return null;
+  if (!namespace || !signInListCacheOn(bindings)) return null;
   return {
     read: (userId, now) => signInListRead(namespace, userId, now),
     remember: (userId, version, listed, now) =>
       Effect.sync(() => schedule(signInListRemembered(namespace, userId, version, listed, now))),
   };
+}
+
+function signInListCacheOn(bindings: AccountLiveBindings): boolean {
+  return bindings.EXTENSION_SIGN_IN_LIST_MODE?.trim() === "object";
+}
+
+export function signInNotice(
+  bindings: AccountLiveBindings,
+  schedule: (work: Effect.Effect<void>) => void,
+): (userId: string) => Effect.Effect<void> {
+  const live = accountLiveStore(bindings);
+  if (!live) return () => Effect.void;
+  if (signInListCacheOn(bindings)) return (userId) => live.signInRequests(userId);
+  return (userId) => Effect.sync(() => schedule(live.signInRequests(userId)));
 }
 
 export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStore | null {

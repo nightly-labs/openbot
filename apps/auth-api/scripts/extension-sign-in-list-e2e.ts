@@ -197,6 +197,7 @@ try {
     number: approved.number,
   });
   check("on: approve succeeds", answer.answered?.status === "approved", answer);
+  check("on: the list right after approve has no request", answer.listedAfter?.requests.length === 0, answer);
   const afterApprove = await list("object", "alice");
   check("on: approve removes the request", afterApprove.ids.length === 0, afterApprove);
   const afterApproveAgain = await list("object", "alice");
@@ -212,6 +213,7 @@ try {
   check("on: a second request shows at once", sameIds(beforeDeny.ids, [deniedId]), beforeDeny);
   const deny = await probe({ op: "deny", mode: "object", offsetMs: 0, userId: "alice", id: deniedId, snooze: null });
   check("on: deny succeeds", deny.error === undefined, deny);
+  check("on: the list right after deny has no request", deny.listedAfter?.requests.length === 0, deny);
   const afterDeny = await list("object", "alice");
   check("on: deny removes the request", afterDeny.ids.length === 0, afterDeny);
   const afterDenyAgain = await list("object", "alice");
@@ -245,6 +247,11 @@ try {
   await list("object", "bob");
   const snooze = await probe({ op: "deny", mode: "object", offsetMs: 0, userId: "bob", id: snoozedId, snooze: "1h" });
   const snoozedUntil = snooze.denied?.snoozedUntil ?? null;
+  check(
+    "on: the list right after a snooze shows the snooze",
+    snoozedUntil !== null && snooze.listedAfter?.snoozedUntil === snoozedUntil,
+    snooze,
+  );
   const snoozed = await list("object", "bob");
   check(
     "on: a snooze shows in the list",
@@ -257,7 +264,12 @@ try {
     snoozedAgain.queries === 0 && snoozedAgain.value?.snoozedUntil === snoozedUntil,
     snoozedAgain,
   );
-  await probe({ op: "unsnooze", mode: "object", offsetMs: 0, userId: "bob" });
+  const unsnooze = await probe({ op: "unsnooze", mode: "object", offsetMs: 0, userId: "bob" });
+  check(
+    "on: the list right after unsnooze has no snooze",
+    unsnooze.listedAfter !== undefined && unsnooze.listedAfter.snoozedUntil === null,
+    unsnooze,
+  );
   const unsnoozed = await list("object", "bob");
   check("on: unsnooze clears the snooze", unsnoozed.value?.snoozedUntil === null, unsnoozed);
 
