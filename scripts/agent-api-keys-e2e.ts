@@ -895,6 +895,28 @@ try {
     );
   });
 
+  await step("a saved SSH key file ends with one line break after each sync, and a token stays as saved", async () => {
+    const { vault, keys } = await vaultRegistry("pem");
+    const agent = { id: AGENT, name: undefined };
+    const pem = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----";
+    const sshKey = await Effect.runPromise(keys.save(agent, "SSH_KEY_E2E", `${pem}\n`));
+    const token = await Effect.runPromise(keys.save(agent, "PEM_E2E_TOKEN", VAULT_KEY));
+    assert.equal(vault.items.apiKeys(AGENT).find((key) => key.name === "SSH_KEY_E2E")?.value, pem);
+    assert.equal(await readFile(sshKey.path, "utf8"), `${pem}\n`);
+    assert.equal(await readFile(token.path, "utf8"), VAULT_KEY);
+    await writeFile(sshKey.path, pem);
+    await Effect.runPromise(keys.syncVault());
+    assert.equal(await readFile(sshKey.path, "utf8"), `${pem}\n`);
+    await Effect.runPromise(keys.syncVault());
+    assert.equal(await readFile(sshKey.path, "utf8"), `${pem}\n`);
+    assert.equal(await readFile(token.path, "utf8"), VAULT_KEY);
+    const plain = await Effect.runPromise(
+      new AgentApiKeys(join(root, "pem-plain-api-keys")).save(agent, "SSH_KEY_E2E", pem),
+    );
+    assert.equal(await readFile(plain.path, "utf8"), `${pem}\n`);
+    return { sshKey: sshKey.name, token: token.name };
+  });
+
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed: true, steps }, null, 2)}\n`);
   process.stdout.write(`agent-api-keys-e2e: ${steps.length} steps passed\n`);
 } catch (error) {

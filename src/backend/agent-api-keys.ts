@@ -79,7 +79,7 @@ export class AgentApiKeys {
             copies,
             [...copies].filter((copy) => copy !== name),
           );
-          yield* writeFileAtomically(path, value, { createDirectory: true }).pipe(Effect.mapError(failed));
+          yield* writeFileAtomically(path, keyFileText(value), { createDirectory: true }).pipe(Effect.mapError(failed));
         }),
       );
       return { name, path } satisfies SavedApiKey;
@@ -168,7 +168,7 @@ export class AgentApiKeys {
       const keys = yield* this.#plainKeys(agentId).pipe(Effect.catch(() => Effect.succeed<SavedApiKey[]>([])));
       for (const key of keys) {
         const value = yield* Effect.promise(() => readFile(key.path, "utf8").catch(() => ""));
-        registerSecretValue(value);
+        registerSecretValue(value.trim());
       }
     }
   });
@@ -237,7 +237,7 @@ export class AgentApiKeys {
       const readable: SavedApiKey[] = [];
       for (const { name, value, own } of keys) {
         const path = join(folder, name);
-        if ((await readFile(path, "utf8").catch(() => null)) === value)
+        if ((await readFile(path, "utf8").catch(() => null)) === keyFileText(value))
           readable.push({ name, path, ...(own ? {} : { source: "vault" as const }) });
       }
       return readable;
@@ -427,12 +427,20 @@ function replaceWithLink(link: LinkFile, path: string, target: string): Effect.E
   );
 }
 
+const PEM_BLOCK_END = /(?:^|\n)-----END ([A-Z0-9 ]+)-----$/u;
+
+function keyFileText(value: string): string {
+  const label = PEM_BLOCK_END.exec(value)?.[1];
+  return label !== undefined && value.includes(`-----BEGIN ${label}-----`) ? `${value}\n` : value;
+}
+
 function writeIfChanged(path: string, value: string): Effect.Effect<void, AgentApiKeyFailed> {
+  const text = keyFileText(value);
   return Effect.promise(() => readFile(path, "utf8").catch(() => null)).pipe(
     Effect.flatMap((saved) =>
-      saved === value
+      saved === text
         ? Effect.void
-        : writeFileAtomically(path, value, { createDirectory: true }).pipe(Effect.mapError(failed)),
+        : writeFileAtomically(path, text, { createDirectory: true }).pipe(Effect.mapError(failed)),
     ),
   );
 }
