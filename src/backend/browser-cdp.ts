@@ -3311,7 +3311,9 @@ export class BrowserCdpEngine {
                 Effect.catch(() => Effect.succeed(null)),
               );
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        if (!current?.visible && !(allowHiddenFileInput && current?.hiddenFileInput))
+        if (current?.hiddenFileInput && !allowHiddenFileInput)
+          return yield* browserFailure(new Error("This ref is a hidden file input. Use upload_files with it."));
+        if (!current?.visible && !current?.hiddenFileInput)
           return yield* browserFailure(new Error("Element reference is no longer visible."));
         if (
           current.role !== record.element.role ||
@@ -3596,7 +3598,10 @@ export class BrowserCdpEngine {
           for (let element = parentOf(this); element && ancestorsShown; element = parentOf(element))
             ancestorsShown = !hides(element);
           const visible = ancestorsShown && this.getClientRects().length > 0 && !hides(this);
-          if (!visible && !(ancestorsShown && this.localName === 'input' && this.type === 'file' && !this.disabled)) return null;
+          const modal = this.ownerDocument.querySelector(':modal');
+          let reachable = !modal;
+          for (let element = this; element && !reachable; element = parentOf(element)) reachable = element === modal;
+          if (!visible && !(ancestorsShown && reachable && this.localName === 'input' && this.type === 'file' && !this.disabled)) return null;
           return { visibleText: ${ELEMENT_TEXT_EXPRESSION}, visible };
         }`,
           [drawnOnly],
