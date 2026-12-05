@@ -3624,6 +3624,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           status: "interrupted",
         });
       },
+      retryTurn: async (input) => {
+        emitAgentEvent({
+          type: "turn-started",
+          agentId: input.agentId,
+          threadId: getSnapshot(input.agentId).threadId ?? `thread-${input.agentId}`,
+          turnId: `${input.turnId}-retry`,
+        });
+      },
       clearContext: async (agentId: string) => {
         updateSnapshot(agentId, (snapshot) => {
           snapshot.messages.push({

@@ -220,4 +220,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "اختيار موافقة الوسائط غير صالح.",
   "error.team.remoteChatContentUnsupported": "هذا الاتصال لا يدعم إعداد المحتوى البعيد. حدّث OpenBot على الخادم.",
   "error.team.remoteChatContentRequired": "يجب أن يكون إعداد المحتوى البعيد مفعّلًا أو متوقفًا.",
+  "error.team.turnRetryUnsupported": "لا يستطيع هذا الخادم إعادة جولة. حدّث OpenBot على الخادم.",
+  "error.team.retryModelInvalid": "نموذج إعادة المحاولة غير صالح.",
 } as const satisfies PartialTranslation<typeof source>;
