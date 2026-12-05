@@ -1666,14 +1666,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               : model;
           const client = this.#providers.createProfileClient(selected.provider, selected.providerAccountId);
           if (!background) this.#usageLimits.tryStarted(selected.id);
-          let providerError: { causeCode: CauseCode; message: string } | null = null;
+          let providerError: { causeCode: CauseCode; message: string; accessDenied: boolean } | null = null;
           const observe = (notification: AppServerNotification) => {
             const params = notification.params;
             if (notification.method !== "error" || !isRecord(params) || params.willRetry === true) return;
             const error = getRecord(params, "error");
             const message = getString(params, "message") ?? getString(error, "message") ?? "";
             const causeCode = isCauseCode(params.causeCode) ? params.causeCode : classifyFailure(error ?? message);
-            providerError = { causeCode, message };
+            providerError = { causeCode, message, accessDenied: params.accessDenied === true };
           };
           return yield* this.#profileClients
             .run(client, (cancelled) => generateTextWithoutTools(client, turnModel, prompt, cancelled, observe))
@@ -1686,7 +1686,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                       ? null
                       : undefined;
                 if (resetsAt !== undefined) return this.#usageLimits.reached(selected.id, resetsAt, selected.model);
-                const failed: { causeCode: CauseCode; message: string } | null = providerError;
+                const failed: { causeCode: CauseCode; message: string; accessDenied: boolean } | null = providerError;
                 if (
                   !background &&
                   selected === lead &&
@@ -1727,15 +1727,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 return Effect.void;
               }),
               Effect.mapError((failure) => {
-                const failed: { causeCode: CauseCode; message: string } | null = providerError;
+                const failed: { causeCode: CauseCode; message: string; accessDenied: boolean } | null = providerError;
                 const ended =
                   failure instanceof ProfileGenerationFailed && failure.cause instanceof Error ? failure.cause : null;
                 const exited = ended?.message === sourceText("error.agent.profileDisconnected");
                 const shown =
                   background || selected !== lead
                     ? null
-                    : ((failed ? channelLeadFailureText(failed.causeCode) : null) ??
-                      (exited ? channelLeadFailureText("provider_exited") : null));
+                    : ((failed
+                        ? channelLeadFailureText(failed.accessDenied ? "permission" : failed.causeCode)
+                        : null) ?? (exited ? channelLeadFailureText("provider_exited") : null));
                 return shown && ended && (exited || ended.message === sourceText("error.agent.profileFailed"))
                   ? new ProfileGenerationFailed({ cause: new Error(shown, { cause: ended }) })
                   : failure;
