@@ -25,7 +25,7 @@ import { STANDARD_WEBHOOKS_FORMAT, WEBHOOK_ROUTES_LIMIT } from "@openbot/contrac
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
-import { Effect, Semaphore } from "effect";
+import { Effect, References, Semaphore } from "effect";
 import { RoutineOperationFailed } from "../backend/agent/routine-scheduler";
 import {
   removeWebhookSecretKey,
@@ -305,16 +305,17 @@ export class HostEventsService implements HostEventsApi {
   readonly saveRoutine = Effect.fn("HostEvents.saveRoutine")(function* (
     this: HostEventsService,
     input: SaveEventRoutineInput,
+    mayWrite?: Effect.Effect<boolean>,
   ) {
-    const { saved, secret } = yield* this.#saveRecord(input);
+    const { saved, secret } = yield* this.#saveRecord(input, mayWrite);
     yield* this.syncRoutes({ all: false });
     const current = yield* eventStep(() => this.#options.routines.get(input.owner, saved.id) ?? saved);
     return { routine: eventRoutine(input.owner, current), secret };
   }).bind(this);
 
   readonly deleteRoutine = Effect.fn("HostEvents.deleteRoutine")(
-    function* (this: HostEventsService, input: EventRoutineRef) {
-      yield* toHostEventsFailure(this.#options.routines.delete(input.owner, input.id));
+    function* (this: HostEventsService, input: EventRoutineRef, mayDeleteAgentRoutine?: Effect.Effect<boolean>) {
+      yield* toHostEventsFailure(this.#options.routines.delete(input.owner, input.id, mayDeleteAgentRoutine));
     },
     (operation) => this.#writes.withPermit(operation),
   ).bind(this);
@@ -671,7 +672,7 @@ export class HostEventsService implements HostEventsApi {
   }
 
   readonly #saveRecord = Effect.fn("HostEvents.saveRecord")(
-    function* (this: HostEventsService, input: SaveEventRoutineInput) {
+    function* (this: HostEventsService, input: SaveEventRoutineInput, mayWrite?: Effect.Effect<boolean>) {
       const { owner, trigger } = input;
       const routines = this.#options.routines;
       yield* this.#requireOwner(owner);
@@ -691,7 +692,7 @@ export class HostEventsService implements HostEventsApi {
         }
         recordTrigger = { kind: "webhook", eventType: trigger.eventType, filters: trigger.filters, secretCiphertext };
       }
-      const saved = yield* eventStep(() =>
+      const writeRecord = eventStep(() =>
         routines.save(owner, input.id, {
           name: input.name,
           instruction: input.instruction,
@@ -703,6 +704,14 @@ export class HostEventsService implements HostEventsApi {
           ...(input.runIn === undefined ? {} : { runIn: input.runIn }),
         }),
       );
+      const saved = yield* mayWrite
+        ? mayWrite.pipe(
+            Effect.flatMap((allowed) =>
+              allowed ? writeRecord : eventFailure(sourceText("error.backend.channelAssignmentChanged")),
+            ),
+            Effect.provideService(References.PreventSchedulerYield, true),
+          )
+        : writeRecord;
       if (existing && (existing.trigger.kind === "webhook") !== (trigger.kind === "webhook"))
         yield* this.#dropAgentKey({ owner, id: existing.id });
       return { saved, secret };
@@ -775,19 +784,24 @@ export function agentWebhookRoutineWriter(events: HostEventsService): WebhookRou
     return new RoutineOperationFailed({ cause: message === null ? failure : new RoutineInputError(message) });
   };
   return {
-    save: ({ routineId, agentId, eventType, filters, ...routine }) =>
+    save: ({ routineId, agentId, eventType, filters, ...routine }, mayWrite) =>
       events
-        .saveRoutine({
-          ...routine,
-          ...(routineId === undefined ? {} : { id: routineId }),
-          owner: { kind: "agent", id: agentId },
-          trigger: { kind: "webhook", eventType, filters },
-        })
+        .saveRoutine(
+          {
+            ...routine,
+            ...(routineId === undefined ? {} : { id: routineId }),
+            owner: { kind: "agent", id: agentId },
+            trigger: { kind: "webhook", eventType, filters },
+          },
+          mayWrite,
+        )
         .pipe(
           Effect.map((saved) => saved.routine),
           Effect.mapError(toolFailure),
         ),
-    delete: ({ agentId, routineId }) =>
-      events.deleteRoutine({ owner: { kind: "agent", id: agentId }, id: routineId }).pipe(Effect.mapError(toolFailure)),
+    delete: ({ agentId, routineId }, mayWrite) =>
+      events
+        .deleteRoutine({ owner: { kind: "agent", id: agentId }, id: routineId }, mayWrite)
+        .pipe(Effect.mapError(toolFailure)),
   };
 }

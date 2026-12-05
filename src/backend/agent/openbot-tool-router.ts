@@ -2074,6 +2074,27 @@ export class OpenBotToolRouter {
       return yield* this.#messaging.tool(link, params.turnId, params.callId, params.tool, params.arguments);
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
+    const liveChannelRequester = channelId
+      ? this.#channels.turnRequester(channelId, senderAgentId, params.turnId)
+      : null;
+    const channelRequester = liveChannelRequester ? yield* Effect.cached(liveChannelRequester) : null;
+    const requestedByOwner = channelRequester
+      ? channelRequester.pipe(Effect.map((requester) => requester.kind === "local"))
+      : Effect.sync(() => this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId));
+    const channelAssignmentStillHolds =
+      channelRequester && liveChannelRequester
+        ? Effect.gen(function* () {
+            const original = yield* channelRequester;
+            const current = yield* liveChannelRequester;
+            return (
+              !request.signal?.aborted &&
+              original.kind === "local" &&
+              current.kind === "local" &&
+              current.assignmentId === original.assignmentId &&
+              current.taskRevision === original.taskRevision
+            );
+          })
+        : undefined;
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
       if (params.tool === "send_message") throw new Error("Use channel_assign or channel_transfer for channel work.");
       return openBotToolResult(
@@ -2426,8 +2447,11 @@ export class OpenBotToolRouter {
           ? "This run reported that the task could not be done. A failure is not a stop condition, so this routine stays on. Give your answer as usual."
           : "This run ended with nothing to report. Nothing to report is not a stop condition, so this routine stays on. This is not a failure: do not report one. End your turn now.",
       );
-    const routineResult = yield* this.#routines.handleTool(params, senderAgentId, () =>
-      this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId),
+    const routineResult = yield* this.#routines.handleTool(
+      params,
+      senderAgentId,
+      requestedByOwner,
+      channelAssignmentStillHolds,
     );
     const pausedRoutine =
       runPause !== null && routineResult?.success
@@ -2484,14 +2508,27 @@ export class OpenBotToolRouter {
         this.#mailbox.findDeliveriesByTurn(senderAgentId, params.turnId).map(({ delivery }) => delivery.id),
       );
 
-    if (
-      WORKFLOW_CHANGE_TOOL_NAMES.has(params.tool) &&
-      !this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId)
-    )
-      return openBotToolFailure(
-        "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
-      );
     if (WORKFLOW_TOOL_NAMES.has(params.tool)) {
+      const requester = channelRequester ? yield* channelRequester : null;
+      const fromRemoteChannelMember =
+        requester !== null && (requester.kind === "remote" || this.#fromRemoteMember(senderAgentId, params.turnId));
+      if (WORKFLOW_CHANGE_TOOL_NAMES.has(params.tool)) {
+        if (requester && (fromRemoteChannelMember || requester.kind !== "local"))
+          return openBotToolFailure(
+            fromRemoteChannelMember
+              ? "Only a person's message from the local owner can change, delete or run a workflow in a channel. Ask the team member to use Workflows."
+              : "Only a person's message from the local owner can change, delete or run a workflow in a channel. Ask the owner to send a new request.",
+          );
+        if (!requester && !this.#requestedInPersonChat(senderAgentId, params.turnId, executionThreadId))
+          return openBotToolFailure(
+            "Only a person's message, in your OpenBot chat or a thread they opened, can change, delete or run a workflow. This turn did not start with one, and an answer to ask_user or ask_ui does not change that. Do not retry in this turn: ask the user to send the request there as a new message.",
+          );
+      }
+      if (fromRemoteChannelMember)
+        return openBotToolFailure(
+          "A team member's message cannot read workflows in a channel. Ask the member to use Workflows.",
+        );
+      if (requester?.kind === "inactive") return openBotToolFailure("The channel assignment is no longer active.");
       const workflowResult = yield* handleWorkflowTool(
         params.tool,
         params.arguments,
@@ -2517,13 +2554,14 @@ export class OpenBotToolRouter {
                 grantRoot: null,
                 permissions: null,
               },
-              { alwaysAsk: true },
+              { alwaysAsk: true, ownerOnly: true },
             )
             .pipe(
-              Effect.map((decision) => decision === "accept"),
+              Effect.map((decision) => decision === "accept" && !request.signal?.aborted),
               toToolOperationFailed,
             ),
-        this.#workflowMemberAccess(senderAgentId, params.turnId),
+        requester ? null : this.#workflowMemberAccess(senderAgentId, params.turnId),
+        channelAssignmentStillHolds,
       );
       if (workflowResult) return workflowResult;
     }

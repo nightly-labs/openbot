@@ -420,7 +420,7 @@ name, and no task. It starts no task and no member answers it; the members read 
 history. The released channel codecs already accept that author kind, so a joined client and a phone
 decode the note. The step id gives the operation id, so a step that a restart resumes posts no second
 note. A missing or an archived channel fails the step. Only this computer offers the target, and over
-the Team API only an owner or admin can add or change one (`adminNodes` in `route-workflows.ts`).
+the Team API only an owner or admin can add or change one (`workflowChangeNeedsAdmin` in `workflow-access.ts`).
 
 A member can also change its channel when a person asks: `channel_add_member`,
 `channel_remove_member`, `channel_set_instructions`, and `channel_list_routines`,
@@ -503,7 +503,14 @@ they need a task whose request this computer's user wrote (`ChannelService.reque
 the same `channelRequester` check as the channel tools, which refuses a routine run, an agent's
 request and a member reply, and also a team member. There, `update_channel` does not change the
 task's own channel: the channel tools change it, write the note, and keep the caller's work from
-stopping. Webhook routines still need the agent's own chat.
+stopping.
+
+The local owner can ask an agent in a channel to create, edit, run or delete a workflow, or to create,
+change or delete a webhook routine. An assigned or transferred task can act on the owner's request.
+OpenBot checks the original request and the follow-ups of the task and its ancestors. A remote
+member's request in that chain blocks workflow reads and changes and webhook routine changes.
+Routine runs, agent handoffs and agent reply turns cannot change workflows or webhook routines.
+Only the owner can approve workflow deletion. The signing secret controls stay in Routines settings.
 
 Channel work holds only the agent that does it. Each channel has its own mailbox lane
 (`channelLane(channelId)`, from `StoredMessage.channelId`), and its execution thread is a side thread

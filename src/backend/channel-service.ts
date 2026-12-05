@@ -169,6 +169,10 @@ interface ChannelHandoffCommand {
 
 type ChannelServiceCommand = ChannelCommand | ChannelHandoffCommand;
 
+type ChannelTurnRequester =
+  | { kind: "local"; assignmentId: string; taskRevision: number }
+  | { kind: "remote" | "automated" | "inactive" };
+
 const CHANNEL_HANDOFF_AUTHOR_PREFIX = "agent:";
 
 function withoutFolders({ folders: _folders, ...channel }: Channel): Channel {
@@ -198,7 +202,7 @@ export class ChannelService {
   #scope = Scope.makeUnsafe();
   readonly #pumps = new Map<string, Fiber.Fiber<void>>();
   readonly #commands = new Map<string, Deferred.Deferred<void>>();
-  readonly #commandFibers = new Set<Fiber.Fiber<Channel | void, ChannelOperationError | MessageDeleteRefused>>();
+  readonly #commandFibers = new Set<Fiber.Fiber<Channel | undefined, ChannelOperationError | MessageDeleteRefused>>();
   readonly #interrupts = new Set<Fiber.Fiber<void>>();
   readonly #events = new Set<Fiber.Fiber<void>>();
   readonly #summaries = new Map<string, Fiber.Fiber<void>>();
@@ -327,13 +331,14 @@ export class ChannelService {
         const author = { kind: "coordinator" as const, ...input.author };
         this.store.update(channel, { messages: [this.message(channel.id, null, author, input.text)] }, operationId);
         this.publish(channel.id);
+        return undefined;
       }),
     );
     return result;
   });
 
   readonly #serialize = Effect.fn("ChannelService.serialize")(
-    <A extends Channel | void, E extends ChannelOperationError | MessageDeleteRefused = ChannelOperationError>(
+    <A extends Channel | undefined, E extends ChannelOperationError | MessageDeleteRefused = ChannelOperationError>(
       channelId: string,
       operation: Effect.Effect<A, E>,
     ) =>
@@ -422,7 +427,8 @@ export class ChannelService {
                 text: "",
               });
           });
-          return yield* members.end(threads);
+          yield* members.end(threads);
+          return undefined;
         }
         const id = `context-reset-${randomUUID()}`;
         const marker: ChannelMessage = {
@@ -449,6 +455,7 @@ export class ChannelService {
           this.store.saveSummary(channelId, { version: summary.version + 1, throughSequence: sequence, text: "" });
         });
         yield* members.end(threads);
+        return undefined;
       }).pipe(Effect.uninterruptible),
     );
     this.publish(channelId);
@@ -478,6 +485,7 @@ export class ChannelService {
         yield* channelSync(() => this.store.deleteHistory(channel));
         yield* this.mailbox.deleteChannelMessageCopies(channelId, "all").pipe(Effect.mapError(channelFailure));
         yield* members.forget(contexts);
+        return undefined;
       }).pipe(Effect.uninterruptible),
     );
     this.publish(channelId);
@@ -606,6 +614,7 @@ export class ChannelService {
           yield* this.#releaseHeldAgents(agentIds);
           this.hooks.changed(channelId, channel.revision + 1);
         }).pipe(Effect.ensuring(Effect.sync(() => this.#deletedChannels.delete(channelId))));
+        return undefined;
       }),
     ),
   );
@@ -639,6 +648,7 @@ export class ChannelService {
             .deleteChannelMessageCopy(input.channelId, message.id)
             .pipe(Effect.mapError(channelFailure));
           this.publish(input.channelId);
+          return undefined;
         }),
       ),
   );
@@ -2985,6 +2995,7 @@ export class ChannelService {
           if (!changed) return;
           yield* channelSync(() => this.store.update(open(), { messages: [note(changed)] }, receipt));
           this.publish(channelId);
+          return undefined;
         }),
       );
       return result;
@@ -3155,9 +3166,26 @@ export class ChannelService {
           instruction:
             "The run is cancelled. Its running turns are stopped, and its queued subtasks will not start. Go on with your current task.",
         };
+        return undefined;
       }),
     );
     return result;
+  });
+
+  readonly #runningAssignment = Effect.fn("ChannelService.runningAssignment")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+  ) {
+    const channel = yield* channelSync(() => this.store.get(channelId));
+    yield* channelSync(() => this.requireMember(channel, agentId));
+    const assignment = (yield* channelSync(() =>
+      this.store.assignmentsInStates(channelId, ACTIVE_ASSIGNMENT_STATES),
+    )).find((item) => item.agentId === agentId && item.turnId === turnId);
+    if (!assignment || channel.archived)
+      return yield* channelFailure(new Error("The channel assignment is no longer active."));
+    return { channel, assignment };
   });
 
   readonly #runningTask = Effect.fn("ChannelService.runningTask")(function* (
@@ -3166,16 +3194,10 @@ export class ChannelService {
     agentId: string,
     turnId: string,
   ) {
-    const channel = yield* channelSync(() => this.store.get(channelId));
-    yield* channelSync(() => this.requireMember(channel, agentId));
-    const assignment = (yield* channelSync(() => this.store.assignments(channelId))).find(
-      (item) => item.agentId === agentId && item.turnId === turnId && activeAssignment(item),
-    );
-    if (!assignment || channel.archived)
-      return yield* channelFailure(new Error("The channel assignment is no longer active."));
+    const { channel, assignment } = yield* this.#runningAssignment(channelId, agentId, turnId);
     const tasks = yield* channelSync(() => this.store.tasks(channelId));
     const task = tasks.find((item) => item.id === assignment.taskId);
-    if (!task || task.revision !== assignment.taskRevision || task.state !== "running")
+    if (!runningAssignmentTask(task, assignment))
       return yield* channelFailure(new Error("The channel task has changed."));
     return { channel, assignment, tasks, task };
   });
@@ -3236,9 +3258,45 @@ export class ChannelService {
     agentId: string,
     turnId: string,
   ) {
-    const { task, tasks } = yield* this.#runningTask(channelId, agentId, turnId);
-    const person = this.#requester(channelId, task, tasks);
+    const running = yield* this.#runningTask(channelId, agentId, turnId).pipe(Effect.catch(() => Effect.succeed(null)));
+    if (!running) return false;
+    const person = this.#requester(channelId, running.task, running.tasks);
     return person !== null && !(this.hooks.remotePerson?.(person.id) ?? false);
+  });
+
+  readonly turnRequester = Effect.fn("ChannelService.turnRequester")(function* (
+    this: ChannelService,
+    channelId: string,
+    agentId: string,
+    turnId: string,
+  ): Effect.fn.Return<ChannelTurnRequester> {
+    return yield* this.#runningAssignment(channelId, agentId, turnId).pipe(
+      Effect.flatMap(({ assignment }) =>
+        channelSync((): ChannelTurnRequester => {
+          const task = this.store.task(channelId, assignment.taskId);
+          if (!runningAssignmentTask(task, assignment)) return { kind: "inactive" };
+          const chain: ChannelTask[] = [];
+          const seen = new Set<string>();
+          for (let item: ChannelTask | null = task; item && !seen.has(item.id); ) {
+            chain.push(item);
+            seen.add(item.id);
+            const parentId: string | null = item.parentTaskId;
+            item = parentId === null ? null : this.store.task(channelId, parentId);
+          }
+          const { messages, hasOrigins } = this.store.taskRequestMessages(channelId, chain);
+          const people = messages.map(requestPerson);
+          if (people.some((person) => person && this.hooks.remotePerson?.(person.id) === true))
+            return { kind: "remote" };
+          const root = chain.at(-1);
+          if (!hasOrigins || root?.id !== task.rootTaskId || root.parentTaskId !== null || messages.includes(null))
+            return { kind: "inactive" };
+          return !isReplyTask(task) && people.every((person) => person !== null)
+            ? { kind: "local", assignmentId: assignment.id, taskRevision: task.revision }
+            : { kind: "automated" };
+        }),
+      ),
+      Effect.catch(() => Effect.succeed<ChannelTurnRequester>({ kind: "inactive" })),
+    );
   });
 
   readonly localRequestHolds = Effect.fn("ChannelService.localRequestHolds")(function* (
@@ -4212,6 +4270,12 @@ function channelCandidate(message: ConversationMessage): boolean {
 
 function activeAssignment(assignment: ChannelAssignment): boolean {
   return ACTIVE_ASSIGNMENT_STATES.includes(assignment.state);
+}
+function runningAssignmentTask(
+  task: ChannelTask | null | undefined,
+  assignment: ChannelAssignment,
+): task is ChannelTask {
+  return task?.revision === assignment.taskRevision && task.state === "running";
 }
 function descendants(tasks: ChannelTask[], id: string): ChannelTask[] {
   const selected = new Set([id]);
