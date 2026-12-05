@@ -138,6 +138,7 @@ FROM events
 WHERE name = 'system_startup' AND ${environment} AND ${window}
   AND properties['app_version'] IN (${versionList(versions)})
   AND properties['start_kind'] != 'updated'
+  AND properties['host_kind'] != 'server'
 GROUP BY version, platform`;
 
 const failureSql = (versions: readonly string[]) => `SELECT

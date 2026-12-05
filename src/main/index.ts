@@ -18,6 +18,7 @@ import { localizeSourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createRemoteDirectoryRefresh, REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
+import { classifyUserError } from "@openbot/user-errors";
 import { Effect, Fiber, Semaphore } from "effect";
 import {
   app,
@@ -617,6 +618,7 @@ const windows = createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server: serverMode !== null || hostedServer !== null,
   stopsFirstRenderer: forcedRendererStop === "first-load",
   isQuitting: () => isQuitting,
   keepRunningInBackground: () => services?.appBehavior.keepRunningInBackground ?? false,
@@ -1709,8 +1711,11 @@ if (!hasSingleInstanceLock) {
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
       service.on("event", (event) => forwardAgentEvent("local", event));
+      const refreshesProvidersOnAuthError = serverMode !== null || hostedServer !== null;
       service.on("event", (event) => {
         if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
+        else if (refreshesProvidersOnAuthError && event.type === "error" && classifyUserError(event.message) === "auth")
+          Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
       });
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
       const onRoutineEvent = (event: AgentEvent): void => {
