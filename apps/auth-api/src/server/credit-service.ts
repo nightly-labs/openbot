@@ -20,6 +20,9 @@ import { isDynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Option, Schema } from "effect";
 import { type AccountAnalytics, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
+import { type BillingWalletCopy, personalWalletStatement } from "./billing-copy";
+import { billingWalletChanged } from "./billing-copy-notice";
+import type { BillingWallet } from "./billing-copy-store";
 import {
   BillingError,
   type BillingOperationError,
@@ -34,15 +37,7 @@ import type { CheckoutTax } from "./billing-tax";
 import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
-import {
-  CreditGrants,
-  consumeGrantsSql,
-  creditExpiring,
-  expiringGrantsSql,
-  moveGrantsSql,
-  welcomeGrantId,
-  welcomeTenthsSql,
-} from "./credit-grants";
+import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
 import { availableTenthsSql, overdueGrantTenthsSql, paidTenthsSql } from "./credit-spending";
 import { replicaD1 } from "./observed-d1";
 import {
@@ -78,6 +73,7 @@ export interface CreditServiceOptions {
   database: D1Database;
   billing: D1Database;
   billingReads?: D1Database | null;
+  walletCopy?: BillingWalletCopy | null;
   stripe: StripeClient;
   secretKey: string;
   checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, Failure>;
@@ -115,14 +111,6 @@ interface FulfilAccountRow {
 
 interface LockedCurrencyRow {
   currency: string;
-}
-
-interface WalletRow {
-  balance_tenths: number;
-  welcome_tenths: number;
-  expiring_tenths: number;
-  expiring_at: number | null;
-  welcome_issued: number;
 }
 
 interface PurchaseRow {
@@ -219,6 +207,7 @@ export class CreditService {
   readonly #database: D1Database;
   readonly #billing: D1Database;
   readonly #billingReads: D1Database | null;
+  readonly #walletCopy: BillingWalletCopy | null;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
   readonly #checkoutTax: CreditServiceOptions["checkoutTax"];
@@ -232,6 +221,7 @@ export class CreditService {
     this.#database = options.database;
     this.#billing = options.billing;
     this.#billingReads = options.billingReads ?? null;
+    this.#walletCopy = options.walletCopy ?? null;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
     this.#checkoutTax = options.checkoutTax;
@@ -250,6 +240,10 @@ export class CreditService {
     const now = this.#now();
     const replicaServers = serverReads === "replica";
     const displayReads = replicaServers ? this.#billingReads : null;
+    const displayWallet = billingCall(() =>
+      personalWalletStatement(displayReads ?? this.#billing, userId, now).first<BillingWallet>(),
+    );
+    const walletCopy = replicaServers ? this.#walletCopy : null;
     const [[lockedRows, batchedRows], replicaRows, personalRow] = yield* Effect.all(
       [
         billingCall(() =>
@@ -261,7 +255,7 @@ export class CreditService {
         replicaServers
           ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<CreditStateRow>())
           : Effect.succeed(null),
-        billingCall(() => personalWalletStatement(displayReads ?? this.#billing, userId, now).first<WalletRow>()),
+        walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
       ],
       { concurrency: "unbounded" },
     );
@@ -470,6 +464,7 @@ export class CreditService {
         .first<{ moved: number }>(),
     );
     if (!moved) return yield* new BillingError(409, "credits_not_enough", sourceText("error.billing.creditsNotEnough"));
+    billingWalletChanged(userId);
     this.#analytics.track(userId, {
       name: "credit_action",
       action: "moved",
@@ -526,6 +521,7 @@ export class CreditService {
       request,
       report,
     });
+    billingWalletChanged(userId);
     return { credits: redeemed.credits, state: yield* this.getState(userId) };
   }).bind(this);
 
@@ -606,6 +602,7 @@ export class CreditService {
         detail: { refunded_tenths: share, reversed_tenths: reversedTenths },
       });
     if (!entry) return;
+    billingWalletChanged(purchase.user_id);
     this.#analytics.track(purchase.buyer_id, {
       name: "credit_action",
       action: "reversed",
@@ -699,10 +696,12 @@ export class CreditService {
         detail: { currency, amount },
       });
     }
+    const serverWallet = isDynamicRecord(entry) && typeof entry.server_id === "string";
+    billingWalletChanged(serverWallet ? null : target.userId);
     this.#analytics.track(target.userId, {
       name: "credit_action",
       action: "purchased",
-      wallet: isDynamicRecord(entry) && typeof entry.server_id === "string" ? "server" : "personal",
+      wallet: serverWallet ? "server" : "personal",
       credits: target.credits,
       ...(isBillingCurrency(currency) ? { currency, amount } : {}),
     });
@@ -714,7 +713,7 @@ export class CreditService {
       credits: target.credits,
       currency,
       amount,
-      wallet: isDynamicRecord(entry) && typeof entry.server_id === "string" ? "server" : "personal",
+      wallet: serverWallet ? "server" : "personal",
       serverId: target.serverId,
     });
   }).bind(this);
@@ -795,7 +794,7 @@ export class CreditService {
   readonly #personalAfterWelcome = Effect.fn("CreditService.personalAfterWelcome")(function* (
     this: CreditService,
     userId: string,
-  ): Effect.fn.Return<WalletRow | null, Failure> {
+  ): Effect.fn.Return<BillingWallet | null, Failure> {
     yield* new CreditGrants({
       database: this.#database,
       billing: this.#billing,
@@ -804,7 +803,7 @@ export class CreditService {
     })
       .issueWelcome(userId)
       .pipe(Effect.orElseSucceed(() => false));
-    return yield* billingCall(() => personalWalletStatement(this.#billing, userId, this.#now()).first<WalletRow>());
+    return yield* billingCall(() => personalWalletStatement(this.#billing, userId, this.#now()).first<BillingWallet>());
   });
 
   readonly #prices = Effect.fn("CreditService.prices")(function* (
@@ -838,17 +837,6 @@ function lockedCurrencyStatement(database: D1Database, userId: string): D1Prepar
 
 function lockedCurrencyOf(row: LockedCurrencyRow): BillingCurrency | null {
   return isBillingCurrency(row.currency) ? row.currency : null;
-}
-
-function personalWalletStatement(billing: D1Database, userId: string, now: number): D1PreparedStatement {
-  return billing
-    .prepare(
-      `SELECT ${availableTenthsSql("user_id", "?1")} AS balance_tenths,
-              ${welcomeTenthsSql("user_id", "?1")} AS welcome_tenths,
-              ${expiringGrantsSql("user_id", "?1", "?2")},
-              EXISTS (SELECT 1 FROM credit_grants WHERE grant_id = ?3) AS welcome_issued`,
-    )
-    .bind(userId, now, welcomeGrantId(userId));
 }
 
 function unavailable(): Effect.Effect<never, BillingError> {

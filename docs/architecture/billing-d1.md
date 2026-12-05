@@ -303,6 +303,144 @@ statements with 34 rows in `shadow`. In `write`, it sends 5 statements and write
 D1 (only the non-billing reads stay), and 7 statements with 32 rows on `BILLING_DB`. A `write` cron
 run sends 0 billing and 0 copy statements to the main D1.
 
+## Billing hot reads
+
+Status: `off` in production and `env.preview` (`BILLING_OBJECT_MODE`). `compare` in `env.test`
+(`BILLING_OBJECT_COMPARE_SAMPLE` 1). The billing truth does not move: the ledger stays in the
+billing truth database (the main D1, or `BILLING_DB` in `write`). Only the personal wallet of
+`GET /v1/me/credits` can come from a copy.
+
+### Where each value lives
+
+| Value | Place | Used for |
+| --- | --- | --- |
+| Ledger, grants, holds, purchases | billing truth D1 | each spend, hold, transfer, redeem, grant and webhook |
+| Personal wallet: `balance_tenths`, `welcome_tenths`, `expiring_tenths`, `expiring_at`, `welcome_issued` | copy in the `AccountLive` object of the user (table `billing_copy`, 1 row) | display only (`getState(userId, "replica")`) |
+| Copy time: `read_at` (time of the truth read), `stale_at` (stale mark) | same row | freshness |
+| Locked currency, server wallets, member roles, plan entitlements, activity | D1, as before | display and decisions |
+| Last answer for an outage | Cache API and an isolate memo (`truth-answers`, key `billing-wallet:<user>`), at most 60 s old | answer when the object does not answer |
+
+A spend never reads the copy. The debit SQL checks the balance in the same statement that writes
+the ledger (the B6 rule). The E2E proves it with a copy that is too high (the spend gets `409
+credits_not_enough`) and a copy that is too low (the spend goes through).
+
+### Modes
+
+| `BILLING_OBJECT_MODE` | Answer | Object calls |
+| --- | --- | --- |
+| `off` (default) | D1, as before | none; the writer notice does nothing |
+| `compare` | D1, as before | 1 in `BILLING_OBJECT_COMPARE_SAMPLE` reads compares the copy with a primary truth read, after the answer; writer notices keep the copy in step |
+| `read` | the copy when it is valid; else 1 primary truth read, and the copy is filled again | each read; writer notices keep the copy in step |
+
+The mode is `off` when the Worker has no `ACCOUNT_LIVE` binding.
+
+### How the copy stays in step
+
+- **Writer notice.** Each writer calls `billingWalletChanged(userId)` after its commit: transfer,
+  redeem, purchase, payment reversal, hold, settle and sweep (`#trackSettled`), welcome grant,
+  license grant, grant expiry and the credit move when a host is removed. The notice reads the truth
+  on the primary and sends the snapshot to the object (`billingCopySync`). When that fails, it marks
+  the copy stale (`billingCopyStale`). When that also fails, it counts `billing.stale.failed` at
+  once. The notice runs in `waitUntil`, with at most 6 users at a time, so it never changes or
+  delays the answer of the writer.
+- **Versions.** Each snapshot has `readAt`, the time before the truth read. The object keeps a
+  snapshot only when `readAt` is newer than the one it has. A snapshot with the same `readAt` and
+  other values marks the copy stale, because the order is not known. A stale mark stays until a
+  snapshot read after it arrives.
+- **Same isolate.** The Worker isolate keeps the time of its last notice for each user (at most
+  10,000 users). A copy that is not newer than that time is `changed`, and the read goes to the truth.
+- **Age.** A copy older than 120 s (`BILLING_COPY_MAX_AGE_MS`) is `old`, and the read goes to the
+  truth. A copy with an `expiring_at` in the past is `expired`. This bounds each missed notice to
+  120 s of a wrong display.
+- **Rows written.** A read writes 0 object rows. A sync with new values writes 1 row (the first one
+  also creates the table, 2 more rows). A sync with the same values writes 0 rows, or 1 row when the
+  stored `read_at` is older than 60 s.
+
+The notice is not critical state: the 120 s age limit and the next truth read repair a lost notice.
+So it has no outbox and no retry.
+
+### When the object does not answer
+
+Each object call has a deadline (read 1 s, sync 2 s, stale mark 1 s). In `read`, when the object
+call fails, the read answers the last cached answer when it is at most 60 s old
+(`billing.read.cached`). Else it answers `503 credits_unavailable` and counts
+`billing.read.unavailable` at once. It does not read D1 then. The truth reads for missing, stale,
+old, changed or expired copies have a budget of 600 for each isolate in 60 s. Above the budget, the
+read uses the cached answer or gets the 503 (`billing.read.budget`). So an object outage or a cold
+start cannot send an unbounded number of reads to D1.
+
+### Counters
+
+In `session_truth_counters`. The rows that show a problem are written at once:
+`billing.compare.different`, `billing.diff.<field>`, `billing.compare.object_failed`,
+`billing.read.unavailable` and `billing.stale.failed`. The other counts stay in the isolate and go
+out with the `*/1` cron, or after 300 s (60 s with the counter sink object).
+
+| Prefix | Values |
+| --- | --- |
+| `billing.compare.` | `same`, `different`, `newer`, `missing`, `stale`, `old`, `changed`, `expired`, `truth_failed`, `object_failed` |
+| `billing.diff.` | `balance_tenths`, `welcome_tenths`, `expiring_tenths`, `expiring_at`, `welcome_issued` |
+| `billing.read.` | `object`, `missing`, `stale`, `old`, `changed`, `expired`, `budget`, `truth_failed`, `object_failed`, `cached`, `unavailable` |
+| `billing.sync.` | `written`, `refreshed`, `confirmed`, `older`, `unsure`, `marked_stale` |
+
+### Parts
+
+| Part | File |
+| --- | --- |
+| Mode, compare, read with fallback, writer notice, counts | `apps/auth-api/src/server/billing-copy.ts` |
+| Object table and versions | `apps/auth-api/src/server/billing-copy-store.ts` |
+| Writer notice hook (no imports, so writers have no cycle) | `apps/auth-api/src/server/billing-copy-notice.ts` |
+| E2E | `apps/auth-api/scripts/billing-object-e2e.ts` (`bun run test:billing-object`) |
+
+### Stages
+
+1. `off`. No object call.
+2. `compare`, with sample 10 or more. Look at `billing.compare.*` for some days. Each
+   `billing.compare.different` needs a cause.
+3. `compare` with sample 1 for one day.
+4. `read`. Look at `billing.read.object` against the fallbacks, and at `billing.read.unavailable`.
+5. To go back, set `off` (or `compare`) in `wrangler.jsonc` and merge. Deploys use `--keep-vars`,
+   so change the value; do not remove the var. The copy rows stay in the objects and do no harm. The
+   next switch to `read` checks their age.
+
+### E2E results
+
+From `.openbot-build/billing-object/report.json` (17 checks, all pass):
+
+| Action | Wallet reads on D1 | Object rows written |
+| --- | --- | --- |
+| `off`: 2 reads | 3 | 0 |
+| `compare`: first read (copy missing) | 2 | 3 (table and row) |
+| `compare`: read, copy agrees | 2 | 0 |
+| `compare`: read, copy differs (repaired) | 2 | 1 |
+| `read`: 3 reads from a valid copy | 0 | 0 |
+| `read`: transfer of 3 credits, copy below the truth | 2 | 1 |
+| `read`: 2 reads after the debit | 0 or 1 (1 when a read comes before the sync) | 0 |
+| `read`: read with a stale copy | 1 | 1 |
+| `read`: read with a copy older than 120 s | 1 | 1 |
+| `read`: 2 reads with the object down (cached answer, then 503) | 0 | 0 |
+| `read`: read with the object down, answer older than 60 s (503) | 0 | 0 |
+
+### Gaps before a switch to `read`
+
+- Only the personal wallet moves. Server wallets, the locked currency, member roles and limits, and
+  plan entitlements still read D1 in each `GET /v1/me/credits`. Hosted plan and entitlement reads
+  are not in the copy.
+- Writers without a notice: admin scripts, D1 consoles, a restore, and a migration that changes
+  credit rows. Their changes show after at most 120 s.
+- A restore of the object storage can bring back an older copy. The 120 s age limit bounds it. A
+  restore of the billing D1 needs the copies marked stale or a wait of 120 s.
+- The `changed` memo is per isolate. Another isolate sees a debit only when the notice sync reaches
+  the object. Between the commit and the sync (some milliseconds), another isolate can show the old
+  balance.
+- `readAt` uses the clock of the Worker isolate. Clock skew between isolates can order two snapshots
+  in the wrong way. The age limit bounds it.
+- In `compare`, a race between a writer and the compare can count a difference that is not a bug.
+  Compare the count of `billing.compare.different` with the writes before a switch.
+- Counts that wait in an isolate are lost when the isolate stops before the cron.
+- The production cost (object calls per read, object CPU) is not measured. Measure it in `compare`
+  before `read`.
+
 ## Restore
 
 To restore the billing D1 to an earlier point in time, use
