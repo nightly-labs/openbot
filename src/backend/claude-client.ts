@@ -3442,7 +3442,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                     ? { causeCode: "stalled" }
                     : crashed
                       ? { causeCode: "provider_exited" }
-                      : {}),
+                      : turn.refusedPrompt
+                        ? { causeCode: "content_blocked" }
+                        : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
         },
       });

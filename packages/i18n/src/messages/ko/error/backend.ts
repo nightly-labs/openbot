@@ -139,7 +139,7 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "채널 리더의 모델이 사용 한도에 도달했어요. 멤버를 선택하거나 리더에게 다른 모델을 선택해 주세요.",
   "error.backend.channelLeadBlocked":
-    "채널 리더의 제공업체가 이 요청을 차단했어요. 요청을 바꾸거나 멤버를 선택해 주세요.",
+    "채널 리더의 모델이 안전 규칙 때문에 이 요청을 차단했어요. 이 채널의 이전 메시지 때문일 수도 있어요. 계속하려면 다시 배정으로 멤버를 선택해 주세요. 또는 작업 취소를 선택하고 채널 설정에서 새 대화를 시작한 뒤, 다른 말로 요청을 다시 보내 주세요.",
   "error.backend.channelLeadNoAnswer": "채널 리더의 모델이 답하지 않았어요. 다시 시도하거나 멤버를 선택해 주세요.",
   "error.backend.channelLeadProviderError":
     "채널 리더의 제공업체에 오류가 생겼어요. 몇 분 뒤에 다시 시도하거나 멤버를 선택해 주세요.",

@@ -146,7 +146,8 @@ export const messages = {
     "Konto lidera kanału nie ma środków albo jego plan nie obejmuje tego modelu. Sprawdź plan lub wybierz członka.",
   "error.backend.channelLeadUsageLimit":
     "Model lidera kanału osiągnął limit użycia. Wybierz członka lub wybierz inny model dla lidera.",
-  "error.backend.channelLeadBlocked": "Dostawca lidera kanału zablokował tę prośbę. Zmień prośbę lub wybierz członka.",
+  "error.backend.channelLeadBlocked":
+    "Model lidera kanału zablokował tę prośbę z powodu swoich zasad bezpieczeństwa. Przyczyną mogą być też wcześniejsze wiadomości w tym kanale. Aby kontynuować, użyj Przekaż i wybierz członka. Albo wybierz Anuluj zadanie, rozpocznij nową rozmowę w Ustawieniach kanału i wyślij prośbę ponownie innymi słowami.",
   "error.backend.channelLeadNoAnswer": "Model lidera kanału nie dał odpowiedzi. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelLeadProviderError":
     "U dostawcy lidera kanału wystąpił błąd. Spróbuj ponownie za kilka minut lub wybierz członka.",

@@ -143,7 +143,7 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "Kanal liderinin modeli kullanım sınırına ulaştı. Bir üye seçin veya lider için başka bir model seçin.",
   "error.backend.channelLeadBlocked":
-    "Kanal liderinin sağlayıcısı bu isteği engelledi. İsteği değiştirin veya bir üye seçin.",
+    "Kanal liderinin modeli güvenlik kuralları nedeniyle bu isteği engelledi. Bu kanaldaki önceki mesajlar da buna neden olabilir. Devam etmek için Yeniden ata ile bir üye seçin. Ya da Görevi iptal et'i seçin, Kanal ayarları'nda yeni bir konuşma başlatın ve isteği farklı sözcüklerle yeniden gönderin.",
   "error.backend.channelLeadNoAnswer": "Kanal liderinin modeli yanıt vermedi. Tekrar deneyin veya bir üye seçin.",
   "error.backend.channelLeadProviderError":
     "Kanal liderinin sağlayıcısında bir hata oluştu. Birkaç dakika sonra tekrar deneyin veya bir üye seçin.",

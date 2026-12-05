@@ -118,7 +118,8 @@ export const messages = {
   "error.backend.channelLeadNotPermitted": "频道主责的提供方拒绝了此账户的访问。请检查账户，或选择一位成员。",
   "error.backend.channelLeadBilling": "频道主责的账户没有余额，或其套餐不包含此模型。请检查套餐，或选择一位成员。",
   "error.backend.channelLeadUsageLimit": "频道主责的模型已达到使用上限。请选择一位成员，或为主责选择其他模型。",
-  "error.backend.channelLeadBlocked": "频道主责的提供方拦截了此请求。请修改请求，或选择一位成员。",
+  "error.backend.channelLeadBlocked":
+    "频道主责的模型因其安全规则拦截了此请求。此频道中较早的消息也可能导致这种情况。要继续，请用“重新分配”选择一位成员。或者选择“取消任务”，在频道设置中开始新对话，然后换一种说法重新发送请求。",
   "error.backend.channelLeadNoAnswer": "频道主责的模型没有给出回答。请重试，或选择一位成员。",
   "error.backend.channelLeadProviderError": "频道主责的提供方出现错误。请几分钟后重试，或选择一位成员。",
   "error.backend.channelLeadStopped": "频道主责的模型在回答前停止了。请重试，或选择一位成员。",

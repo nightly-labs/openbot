@@ -121,7 +121,8 @@ export const messages = {
   "error.backend.channelLeadNotPermitted": "頻道主責的提供方拒絕了此帳戶的訪問。請檢查帳戶，或選擇一位成員。",
   "error.backend.channelLeadBilling": "頻道主責的帳戶沒有餘額，或其方案不包含此模型。請檢查方案，或選擇一位成員。",
   "error.backend.channelLeadUsageLimit": "頻道主責的模型已達到使用上限。請選擇一位成員，或為主責選擇其他模型。",
-  "error.backend.channelLeadBlocked": "頻道主責的提供方攔截了此請求。請修改請求，或選擇一位成員。",
+  "error.backend.channelLeadBlocked":
+    "頻道主責的模型因其安全規則攔截了此請求。此頻道中較早的訊息也可能導致這種情況。要繼續，請用「重新分配」選擇一位成員。或者選擇「取消任務」，在頻道設定中開始新對話，然後換一種說法重新發送請求。",
   "error.backend.channelLeadNoAnswer": "頻道主責的模型沒有給出回答。請重試，或選擇一位成員。",
   "error.backend.channelLeadProviderError": "頻道主責的提供方出現錯誤。請幾分鐘後重試，或選擇一位成員。",
   "error.backend.channelLeadStopped": "頻道主責的模型在回答前停止了。請重試，或選擇一位成員。",

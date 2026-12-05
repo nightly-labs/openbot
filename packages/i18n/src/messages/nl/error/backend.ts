@@ -149,7 +149,7 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "Het model van de kanaalleider heeft zijn gebruikslimiet bereikt. Kies een lid, of kies een ander model voor de leider.",
   "error.backend.channelLeadBlocked":
-    "De provider van de kanaalleider blokkeerde dit verzoek. Wijzig het verzoek, of kies een lid.",
+    "Het model van de kanaalleider blokkeerde dit verzoek vanwege zijn veiligheidsregels. Eerdere berichten in dit kanaal kunnen dit ook veroorzaken. Gebruik Opnieuw toewijzen om een lid te kiezen. Of kies Taak annuleren, start een nieuw gesprek in Kanaalinstellingen en stuur het verzoek opnieuw met andere woorden.",
   "error.backend.channelLeadNoAnswer":
     "Het model van de kanaalleider gaf geen antwoord. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelLeadProviderError":
