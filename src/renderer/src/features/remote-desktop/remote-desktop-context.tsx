@@ -8,6 +8,8 @@ import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { remoteDesktopPort } from "./remote-desktop-port";
 
+const UNSEEN_STREAM_DISCONNECT_MS = 10 * 60_000;
+
 const RemoteDesktop = createSimpleContext({
   name: "Remote desktop",
   init: () => {
@@ -22,6 +24,8 @@ const RemoteDesktop = createSimpleContext({
       createSignal<RemoteDesktopErrorCode | null>(null);
     const [remoteDesktopSessionEstablished, setRemoteDesktopSessionEstablished] = createSignal(false);
     const [remoteDesktopViewerFailed, setRemoteDesktopViewerFailed] = createSignal(false);
+    const [documentVisible, setDocumentVisible] = createSignal(!document.hidden);
+    let serverIdToReopenWhenSeen: string | null = null;
     let remoteDesktopRestoreTarget: HTMLElement | null = null;
     let remoteDesktopConnectPromise: Promise<RemoteDesktopSession | undefined> | null = null;
     let remoteDesktopConnectionRequest = 0;
@@ -223,6 +227,23 @@ const RemoteDesktop = createSimpleContext({
       if (restoreFocus) restoreRemoteDesktopFocus();
       else remoteDesktopRestoreTarget = null;
     }
+
+    async function disconnectUnseenRemoteDesktop(): Promise<void> {
+      const serverId = remoteDesktopWorkspaceServerId();
+      if (!serverId) return;
+      serverIdToReopenWhenSeen = remoteDesktopWorkspaceVisible() ? serverId : null;
+      desktopAnalytics.scope().track("remote_desktop_action", { action: "disconnect_unseen", result: "succeeded" });
+      await disconnectRemoteDesktopWorkspace(false);
+    }
+
+    function reopenRemoteDesktopAfterUnseen(): void {
+      const serverId = serverIdToReopenWhenSeen;
+      serverIdToReopenWhenSeen = null;
+      if (!serverId || remoteDesktopWorkspaceServerId()) return;
+      const focused = document.activeElement;
+      void openRemoteDesktopWorkspace(serverId, focused instanceof HTMLElement ? focused : document.body);
+    }
+
     const activeRemoteDesktopSession = createMemo(() => {
       const server = activeServer();
       return server ? latestRemoteDesktopSession(server.id) : undefined;
@@ -263,6 +284,36 @@ const RemoteDesktop = createSimpleContext({
         }
       },
     );
+
+    createEffect(
+      () => ({
+        sessionId: remoteDesktopWorkspaceSession()?.id ?? null,
+        seen: remoteDesktopWorkspaceVisible() && documentVisible(),
+      }),
+      ({ sessionId, seen }) => {
+        if (!sessionId || seen) return;
+        const timer = window.setTimeout(() => {
+          void disconnectUnseenRemoteDesktop().catch(() => undefined);
+        }, UNSEEN_STREAM_DISCONNECT_MS);
+        return () => {
+          window.clearTimeout(timer);
+        };
+      },
+    );
+
+    createEffect(documentVisible, (visible) => {
+      if (visible) reopenRemoteDesktopAfterUnseen();
+    });
+
+    onSettled(() => {
+      const updateDocumentVisible = () => {
+        setDocumentVisible(!document.hidden);
+      };
+      document.addEventListener("visibilitychange", updateDocumentVisible);
+      return () => {
+        document.removeEventListener("visibilitychange", updateDocumentVisible);
+      };
+    });
 
     onSettled(() => {
       if (platform.landingPreview) return;
