@@ -51,10 +51,18 @@ const LABEL_MARKER = "__openbot_registered_secret_authorization";
 const MARKERS = new RegExp(`${VALUE_MARKER}|${LABEL_MARKER}`, "gu");
 const registeredSecrets = new Set<string>();
 let registeredSecretPattern: RegExp | null = null;
+let registeredSecretSource = "";
 const publicValues = new Set<string>();
+let redactionState = 0;
+
+export function redactionStateVersion() {
+  return redactionState;
+}
 
 export function registerPublicValues(values: Iterable<string>): void {
+  const size = publicValues.size;
   for (const value of values) if (value) publicValues.add(value);
+  if (publicValues.size !== size) redactionState += 1;
 }
 
 function isPublicValueAround(candidate: string, secret: string): boolean {
@@ -107,7 +115,11 @@ function rebuildRegisteredSecretPattern(): void {
   const alternatives = [...secrets]
     .sort((left, right) => right.length - left.length)
     .map((secret) => secret.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-  registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(alternatives.join("|"), "gu");
+  const source = alternatives.join("|");
+  if (source === registeredSecretSource) return;
+  registeredSecretSource = source;
+  registeredSecretPattern = alternatives.length === 0 ? null : new RegExp(source, "gu");
+  redactionState += 1;
 }
 
 function uriEncoded(value: string): string | null {
