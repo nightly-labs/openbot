@@ -306,6 +306,8 @@ export const messages = defineMessages("error.backend", {
     "The sign-in server cannot register OpenBot as an app. Your account is not the cause. To connect, save this server in Marketplace, Apps, then add a sign-in app to it.",
   "error.backend.mcpSignInAppNeeded":
     "The sign-in server cannot register OpenBot as an app. Your account is not the cause. To connect, open this server in Marketplace, Apps, click Test connection, then add a sign-in app.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "This GitHub server cannot use the GitHub connection of OpenBot, and GitHub does not let OpenBot register as an app. Your account is not the cause. Agents get GitHub tools from the GitHub connection in Marketplace, Apps, GitHub. Connect GitHub there if it is not connected, then remove this server.",
   "error.backend.mcpSignInAbandonedGeneric": "The sign-in was abandoned.",
   "error.backend.mcpSignInForgotten": "The MCP sign-in was forgotten while it was running.",
   "error.backend.mcpSignInAbandoned": "The MCP sign-in was abandoned.",

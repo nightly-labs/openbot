@@ -328,6 +328,8 @@ export const messages = {
     "El servidor de inicio de sesión no puede registrar OpenBot como aplicación. Tu cuenta no es la causa. Para conectar, guarda este servidor en Marketplace, Apps, y después añádele una app de inicio de sesión.",
   "error.backend.mcpSignInAppNeeded":
     "El servidor de inicio de sesión no puede registrar OpenBot como aplicación. Tu cuenta no es la causa. Para conectar, abre este servidor en Marketplace, Apps, haz clic en Probar conexión y después añade una app de inicio de sesión.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Este servidor de GitHub no puede usar la conexión de GitHub de OpenBot, y GitHub no permite registrar OpenBot como aplicación. Tu cuenta no es la causa. Los agentes obtienen las herramientas de GitHub de la conexión de GitHub en Marketplace, Apps, GitHub. Conecta GitHub allí si no está conectado y después elimina este servidor.",
   "error.backend.mcpSignInAbandonedGeneric": "Se abandonó el inicio de sesión.",
   "error.backend.mcpSignInForgotten": "Se olvidó el inicio de sesión de MCP mientras estaba en curso.",
   "error.backend.mcpSignInAbandoned": "Se abandonó el inicio de sesión de MCP.",
