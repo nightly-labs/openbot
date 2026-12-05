@@ -3268,6 +3268,7 @@ export class TurnLifecycle {
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
           if (failover.context.causeCode === "empty_answer" && !channelTask && teammateReply(delivery))
             this.#emptyAnswerRetries.add(delivery.id);
+          else this.#emptyAnswerRetries.delete(delivery.id);
         }
         if (failedOver) yield* this.#closeAnswered(snapshot, answeredDeliveries);
         const marksFailure = failedOver || (channelRunsAgain && backupTakes());

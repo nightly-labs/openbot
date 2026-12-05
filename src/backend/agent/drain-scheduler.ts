@@ -1028,12 +1028,15 @@ export class DrainScheduler {
           [...stillWorking],
         );
         const restarted = batch.filter((item) => item.restartedResult);
-        const emptyAnswer = batch.some(
-          (item) =>
-            !item.resumeAfterUsageLimit &&
-            !item.planContinuation &&
-            this.#hooks.runsAgainAfterEmptyAnswer(item.delivery.id),
-        );
+        const emptyAnswer =
+          batch.length > 0 &&
+          batch.every(
+            (item) =>
+              !item.restartedResult &&
+              !item.resumeAfterUsageLimit &&
+              !item.planContinuation &&
+              this.#hooks.runsAgainAfterEmptyAnswer(item.delivery.id),
+          );
         return restarted.length || emptyAnswer
           ? restartedResultInput(input, {
               routine: restarted.some((item) => item.delivery.sender.kind === "routine"),
