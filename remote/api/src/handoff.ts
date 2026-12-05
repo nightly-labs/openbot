@@ -22,14 +22,13 @@ import {
   decodeDiscordSessionHandoff,
   decodeJoinAnswer,
   decodeQueueHandoff,
-  decodeRefusals,
   decodeStatusAnswer,
   decodeTrustedBatch,
 } from "./handoff-bodies";
 import type { RemoteTicketClaims } from "./protocol";
 import { sameSecret } from "./same-secret";
 import type { SignalService, SignalSibling, SignalSocketCounts, SignalTokens } from "./signal-service";
-import { jsonStringStream, type TrustedResumeTokenEntry } from "./state-snapshot";
+import { decodeRefusalsInTurns, eachInTurns, jsonStringStream, type TrustedResumeTokenEntry } from "./state-snapshot";
 import { type RemoteTokenService, RemoteTokenUnavailableError } from "./tokens";
 
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
@@ -462,9 +461,9 @@ export class SignalHandoff {
         return new Response(null, { status: 204 });
       }),
       "/handoff/refusals": linkedOnly(async (request) => {
-        const body = decodeRefusals(await readText(request));
-        if (!body) return new Response(null, { status: 400 });
-        this.#dependencies.signal.importRefusals(body);
+        const parts = await decodeRefusalsInTurns(await readText(request));
+        if (!parts) return new Response(null, { status: 400 });
+        await eachInTurns(this.#dependencies.signal.importRefusalSteps(parts), () => undefined);
         return new Response(null, { status: 204 });
       }),
       "/handoff/forward": linkedOrJoining((request) => this.#acceptForward(request)),
@@ -489,8 +488,8 @@ export class SignalHandoff {
         return new Response(null, { status: 204 });
       }),
       "/handoff/leave": linkedOnly(async (request) => {
-        const body = decodeRefusals(await readText(request));
-        if (body) this.#dependencies.signal.importRefusals(body);
+        const parts = await decodeRefusalsInTurns(await readText(request));
+        if (parts) await eachInTurns(this.#dependencies.signal.importRefusalSteps(parts), () => undefined);
         await this.#flushTrust();
         this.#unlink("left");
         return new Response(null, { status: 204 });
