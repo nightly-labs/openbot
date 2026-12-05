@@ -465,6 +465,11 @@ function runBrowserTool<Name extends BrowserToolName>(
 const AGENT_CODE_CARD_FILL =
   "Card fill is unavailable while a script from evaluate can still run in this page or in another open page of this site. First close or navigate each other tab of this site, also a popup or opener tab where you did not run evaluate. A tab of another chat or agent can also block the fill, and list_tabs does not show it: when no other tab of this site is in list_tabs, ask the user to close the other tabs of this site. Then reload this page with navigate direction=reload, not with evaluate or by opening its address again, take a fresh snapshot, and call fill_card again, or use request_takeover.";
 
+function rendererUnloaded(tab: BrowserHostTab): boolean {
+  if (!tab.pendingRestore) return false;
+  return tab.contents.isDestroyed() || tab.contents.isCrashed() || tab.contents.getURL() === "";
+}
+
 function frameOrigins(contents: WebContents): string[] {
   if (contents.isDestroyed() || contents.mainFrame.isDestroyed()) return [];
   return contents.mainFrame.framesInSubtree.flatMap((frame) => (frame.isDestroyed() ? [] : [frame.origin]));
@@ -690,10 +695,14 @@ export class BrowserHost {
       const syncBackgroundWindow = () => {
         if (this.#syncBackgroundWindow()) this.#syncAttachedView();
       };
+      const syncShownWindow = () => {
+        this.#syncBackgroundWindow();
+        this.#syncAttachedView();
+      };
       window.on("hide", syncBackgroundWindow);
-      window.on("show", syncBackgroundWindow);
+      window.on("show", syncShownWindow);
       window.on("minimize", syncBackgroundWindow);
-      window.on("restore", syncBackgroundWindow);
+      window.on("restore", syncShownWindow);
       window.once("closed", () => this.#closeBackgroundWindow());
     }
     this.#memoryLow = options.memoryLow ?? (() => false);
@@ -774,6 +783,7 @@ export class BrowserHost {
         tabSession,
       );
       if (stored.sharedThreadIds) tab.sharedThreadIds = new Set(stored.sharedThreadIds);
+      tab.pendingRestore = () => loadSavedPage(tab);
       this.#tabs.set(tab.id, tab);
       this.#bindTabEvents(tab);
       tabs.push(tab);
@@ -782,7 +792,6 @@ export class BrowserHost {
     this.#syncAttachedView();
     this.#emitChanged();
 
-    for (const tab of tabs) tab.pendingRestore = () => loadSavedPage(tab);
     const activeTab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
     if (activeTab && this.#visible) yield* this.#wake(activeTab);
   }).bind(this);
@@ -792,6 +801,7 @@ export class BrowserHost {
     if (!pending) return;
     tab.pendingRestore = undefined;
     tab.sleeping = undefined;
+    this.#syncBackgroundWindow();
     yield* Effect.forkIn(
       enqueueTabOperation(tab, pending, true).pipe(
         Effect.ignore,
@@ -958,10 +968,10 @@ export class BrowserHost {
     yield* browserSync(() => {
       if (tab.closing || this.#destroying || this.#tabs.get(tab.id) !== tab) return;
       const next = this.#createView(undefined, this.#tabSession(tab));
-      this.#mountView(next);
-      next.setBounds(view.getBounds());
       tab.view = next;
       tab.contents = next.webContents;
+      this.#mountView(next);
+      next.setBounds(view.getBounds());
       tab.engine = engine.forContents(next.webContents);
       this.#bindTabEvents(tab);
       this.#unmountView(view);
@@ -1133,6 +1143,7 @@ export class BrowserHost {
     );
 
     this.#tabs.set(tab.id, tab);
+    this.#syncBackgroundWindow();
     this.#bindTabEvents(tab);
     this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
@@ -4339,7 +4350,10 @@ export class BrowserHost {
         level: "error",
         message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
       });
-      if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
+      if (reload) {
+        tab.pendingRestore = () => reloadCrashedPage(tab);
+        this.#syncBackgroundWindow();
+      }
       this.#emitChanged();
     });
     let focusedBeforeCommit: WebContents | null = null;
@@ -4467,6 +4481,7 @@ export class BrowserHost {
             tab.hasSharedBrowsingContext = true;
           }
           this.#tabs.set(popup.id, popup);
+          this.#syncBackgroundWindow();
           this.#bindTabEvents(popup);
           tab.popupFailure = undefined;
           this.#activeTabId = popup.id;
@@ -4694,6 +4709,7 @@ export class BrowserHost {
     view.setVisible(true);
     view.setBounds(this.#hiddenViewBounds(window));
     this.#hideView(view);
+    this.#syncBackgroundWindow();
   }
 
   #hiddenViewBounds(window: BrowserWindow): Rectangle {
@@ -4737,7 +4753,8 @@ export class BrowserHost {
       (process.platform === "darwin" && app.isHidden())
     )
       return false;
-    const background = !window.isVisible() || window.isMinimized();
+    const background =
+      (!window.isVisible() || window.isMinimized()) && (!SHOWS_VIEWS_IN_BACKGROUND || this.#mainWindowHasAwakeView());
     if (background === this.#mainViewsInBackground) return false;
     const from = this.#nativeParent(window);
     if (background) {
@@ -4749,6 +4766,13 @@ export class BrowserHost {
     this.#moveMainViews(from, this.#nativeParent(window), background);
     if (!background) this.#backgroundWindow?.hide();
     return true;
+  }
+
+  #mainWindowHasAwakeView(): boolean {
+    for (const tab of this.#tabs.values()) {
+      if (this.#mountedViews.get(tab.view) === this.#window && !rendererUnloaded(tab)) return true;
+    }
+    return false;
   }
 
   #openBackgroundWindow(): BaseWindow {
@@ -4811,6 +4835,7 @@ export class BrowserHost {
       this.#attachedView = null;
       this.#attachedViewShown = false;
     }
+    this.#syncBackgroundWindow();
   }
 
   #rendererGone(tabId: string): Effect.Effect<BrowserStepOutcome> {
