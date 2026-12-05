@@ -302,3 +302,8 @@ rows in `read`. One transfer sends 12 statements and writes 28 rows on the main 
 statements with 34 rows in `shadow`. In `write`, it sends 5 statements and writes 0 rows on the main
 D1 (only the non-billing reads stay), and 7 statements with 32 rows on `BILLING_DB`. A `write` cron
 run sends 0 billing and 0 copy statements to the main D1.
+
+## Restore
+
+To restore the billing D1 to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).
