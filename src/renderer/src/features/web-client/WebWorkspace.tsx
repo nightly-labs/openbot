@@ -109,6 +109,7 @@ import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/messag
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { PROVIDER_DEFAULT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-default-v1";
 import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/routine-recovery-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
@@ -391,6 +392,7 @@ import { licenseContactUs, trackLicenseEvent } from "../settings/license-analyti
 import type { HostClaudeCompactWindowCalls } from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
+import { createHostCreationPreference } from "../settings/provider-host-default";
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
@@ -2462,6 +2464,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   const serverOnboarding = () =>
     agentFormOpen() && firstAgent() && serverSetupChoice() === null ? providerSettings() : undefined;
+  const hostCreationPreference = createHostCreationPreference(() => {
+    const current = server();
+    return agentFormOpen() &&
+      workspace.runtime.admin !== undefined &&
+      serverCanAdminister(current, PROVIDER_DEFAULT_CAPABILITY)
+      ? { calls: providerAdmin.hostDefaultProviderCalls, serverId: current.id }
+      : undefined;
+  });
+  const agentCreationPreference = () => serverSetupChoice() ?? hostCreationPreference() ?? null;
   createEffect(firstAgent, (first) => {
     if (first && !untrack(channelOpen)) setCreating(true);
   });
@@ -4288,7 +4299,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   runtime={workspace.runtime}
                   capabilities={workspace.state.capabilities}
                   first={firstAgent()}
-                  preference={serverSetupChoice()}
+                  preference={agentCreationPreference()}
                   customProviders={providerSettings()?.customProviders}
                   onManageProviders={providerSettings() ? openProviderSettings : undefined}
                   liveModels={models()}
