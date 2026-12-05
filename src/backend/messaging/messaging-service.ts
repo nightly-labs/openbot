@@ -92,7 +92,7 @@ import {
 import { type SlackAppPort, SlackConnect, type SlackConnectFailed } from "./slack/slack-connect";
 import { slackOrchestratorMemories, slackOrchestratorProfile } from "./slack/slack-orchestrator";
 import { slackPingedUsers } from "./slack/slack-render";
-import { SlackApiError, SlackWebApi } from "./slack/slack-web-api";
+import { SlackApiError } from "./slack/slack-web-api";
 import { type TelegramAppPort, telegramLinkUrl } from "./telegram/telegram-connect";
 import { telegramOrchestratorMemories, telegramOrchestratorProfile } from "./telegram/telegram-orchestrator";
 import { parseTelegramUpdate, telegramLink, telegramMigration, telegramRemoval } from "./telegram/telegram-updates";
@@ -142,7 +142,6 @@ export interface MessagingServiceOptions {
   ingress?: MessagingIngress;
   slackApp?: SlackAppPort;
   discordApp?: DiscordAppPort;
-  slackOrigin?: string;
   telegramApp?: TelegramAppPort;
   whatsapp?: WhatsAppRuntime;
   sidebar?: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent">;
@@ -212,7 +211,6 @@ export class MessagingService {
   readonly #ingress: MessagingIngress | null;
   readonly #connect: SlackConnect | null;
   readonly #discordConnect: DiscordConnect | null;
-  readonly #slackOrigin: string | undefined;
   readonly #telegramApp: TelegramAppPort | null;
   readonly #whatsapp: WhatsAppConnect | null;
   readonly #whatsappRuntime: WhatsAppRuntime | null;
@@ -231,7 +229,6 @@ export class MessagingService {
     this.#ingress = options.ingress ?? null;
     this.#connect = options.ingress && options.slackApp ? new SlackConnect(options.slackApp) : null;
     this.#discordConnect = options.ingress && options.discordApp ? new DiscordConnect(options.discordApp) : null;
-    this.#slackOrigin = options.slackOrigin;
     this.#telegramApp = options.ingress && options.telegramApp ? options.telegramApp : null;
     this.#whatsappRuntime = options.whatsapp ?? null;
     this.#whatsapp = options.whatsapp
@@ -549,6 +546,8 @@ export class MessagingService {
     const record = yield* messagingStep(() => this.#requireLinked(platform, workspaceId));
     if (platform === "discord" && record.lastErrorCode === "invalid_token")
       return yield* this.connectDiscordGuild(opensPage);
+    if (platform === "slack" && record.lastErrorCode === "invalid_token")
+      return yield* this.connectSlackWorkspace(opensPage);
     if (this.#live.get(record.connectionId)?.state === "not_linked") {
       if (platform === "slack") return yield* this.connectSlackWorkspace(opensPage);
       if (platform === "discord") return yield* this.connectDiscordGuild(opensPage);
@@ -723,11 +722,6 @@ export class MessagingService {
     const record = yield* messagingStep(() => this.#requireConnection("slack", workspaceId));
     const orphan = yield* this.#orphanedOrchestrator(record);
     yield* this.#stopConnection(record.connectionId);
-    const botToken = this.#credentials.get(record.connectionId)?.botToken;
-    if (botToken)
-      yield* new SlackWebApi({ token: botToken, origin: this.#slackOrigin })
-        .call("auth.revoke")
-        .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
     yield* this.#credentials.clear(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
