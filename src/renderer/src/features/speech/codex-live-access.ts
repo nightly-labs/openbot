@@ -19,7 +19,8 @@ export function codexLiveOffered(providers: readonly AgentProviderStatus[] | und
 
 function hasPlanAccount(codex: AgentProviderStatus): boolean {
   return (
-    codex.accounts?.some((account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.state === "connected") ??
-    false
+    codex.accounts?.some(
+      (account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.state === "connected" && !account.usesApiKey,
+    ) ?? false
   );
 }

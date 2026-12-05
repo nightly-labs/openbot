@@ -1,3 +1,4 @@
+import { type AgentProviderStatus, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -5,7 +6,7 @@ import { useState } from "react";
 import { Alert } from "react-native";
 import { useUniwind } from "uniwind";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
-import { isProviderKeyAccount } from "@/features/servers/model/provider-admin";
+import { isProviderKeyAccount, usesAccountKey } from "@/features/servers/model/provider-admin";
 import {
   useProviderAdmin,
   useServerProviderAccounts,
@@ -30,6 +31,17 @@ const STATUS_TEXT: Record<GptLiveServerStatus, MobileTextKey> = {
   otherModelServer: "mobile.settings.voice.gptLive.status.otherModelServer",
 };
 
+function hasPlanAccount(codex: AgentProviderStatus): boolean {
+  return (
+    codex.accounts?.some(
+      (account) =>
+        account.id !== DEFAULT_PROVIDER_ACCOUNT_ID &&
+        account.state === "connected" &&
+        !usesAccountKey("codex", account),
+    ) ?? false
+  );
+}
+
 export function GptLiveServerRows() {
   const servers = useMobileWorkspaceSelector((current) => current.servers);
   return servers.map((server) => <GptLiveServerRow key={server.id} server={server} />);
@@ -51,7 +63,7 @@ function GptLiveServerRow({ server }: { server: MobileServer }) {
             codex.state === "not-installed" ||
             (codex.state === "available" && codex.apiKeyInUse)
           ? "signIn"
-          : codex.state === "available" && codex.routesOutsideOpenai
+          : codex.state === "available" && codex.routesOutsideOpenai && !hasPlanAccount(codex)
             ? "otherModelServer"
             : codex.state === "available"
               ? "ready"
