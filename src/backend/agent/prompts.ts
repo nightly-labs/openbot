@@ -31,6 +31,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import type { SavedApiKey } from "../agent-api-keys";
 import type { BrowserToolArguments } from "../browser-tools";
+import { isWebProtocol, websiteUrl } from "../password-vault";
 import { type DynamicToolResult, getArray, getRecord, getString, isRecord } from "../protocol";
 
 const MCP_ELICITATION_ALLOW_ONCE = "Allow once";
@@ -609,6 +610,20 @@ export function locationPromptResult(blockId: string, response: UiBlockResponse 
 
 type VaultRequestArguments = BrowserToolArguments<"request_vault_item">;
 
+export const VAULT_WEBSITE_INVALID =
+  "website must be an HTTP or HTTPS website, such as example.com or http://192.168.1.1.";
+
+const VAULT_REQUEST_WEBSITE_REFUSED = `${VAULT_WEBSITE_INVALID} The Vault keeps only website logins. Tell the user that OpenBot cannot keep this login in the Vault.`;
+
+const VAULT_REQUEST_WEBSITE_CREDENTIALS =
+  "website must not hold a user name or password. Give the website without them, and the user name as username.";
+
+function vaultWebsiteProblem(value: string): string | null {
+  const url = websiteUrl(value);
+  if (!url || !isWebProtocol(url) || !url.hostname) return VAULT_REQUEST_WEBSITE_REFUSED;
+  return url.username || url.password ? VAULT_REQUEST_WEBSITE_CREDENTIALS : null;
+}
+
 const VAULT_REQUEST_PREFILL: Record<VaultRequestArguments["kind"], readonly string[]> = {
   login: ["website", "username"],
   card: ["label", "nameOnCard", "expMonth", "expYear"],
@@ -653,6 +668,8 @@ export function vaultRequestFormSpec(args: VaultRequestArguments): UiBlockSpec |
     ([key, value]) => value !== undefined && key !== "kind" && key !== "title" && !allowed.includes(key),
   );
   if (misplaced) return `${misplaced[0]} is not a field of a ${args.kind}. You can fill in: ${allowed.join(", ")}.`;
+  const websiteProblem = args.website?.trim() ? vaultWebsiteProblem(args.website) : null;
+  if (websiteProblem) return websiteProblem;
   if ((args.expMonth === undefined) !== (args.expYear === undefined)) return "Give expMonth and expYear together.";
   const fields = UI_VAULT_REQUEST_FIELDS[args.kind].map((id): UiFormField => {
     const value = vaultRequestValue(args, id);
