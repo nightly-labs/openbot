@@ -145,6 +145,7 @@ export function ConversationComposer() {
     submitComposer,
     steerComposer,
     composerAnswersPrompt,
+    composerAnswerStep,
     submitting,
     rowDraftAttachments,
     currentPastePreviews,
@@ -497,7 +498,10 @@ export function ConversationComposer() {
   const sendLabel = () => {
     if (editingDeliveryId()) return t("composer.send.saveQueued");
     if (voicePhase() === "recording") return t("composer.send.voice");
-    return composerAnswersPrompt() ? t("composer.send.answer") : t("composer.send.message");
+    const step = composerAnswerStep();
+    if (!step) return t("composer.send.message");
+    if (step.total === 1) return t("composer.send.answer");
+    return step.current < step.total ? t("composer.send.nextQuestion") : t("composer.send.answers");
   };
   const sendKeyShortcuts = () =>
     voicePhase() === "recording" ? undefined : sendShortcutAriaKey(deviceSendShortcut(props.platform));

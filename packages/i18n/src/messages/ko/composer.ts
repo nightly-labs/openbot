@@ -118,6 +118,8 @@ export const messages = {
   "composer.send.saveQueued": "대기열 메시지 저장",
   "composer.send.voice": "음성 메시지 보내기",
   "composer.send.message": "메시지 보내기",
+  "composer.send.nextQuestion": "다음 질문",
+  "composer.send.answers": "답변 보내기",
   "composer.send.stop": "에이전트 중지",
   "composer.send.hint.enter": "보내기 (Enter). Shift+Enter로 줄을 바꿔요.",
   "composer.send.hint.modEnterMac": "보내기 (⌘Enter). Enter로 줄을 바꿔요.",

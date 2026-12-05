@@ -126,6 +126,8 @@ export const messages = {
   "composer.send.saveQueued": "Bericht in wachtrij opslaan",
   "composer.send.voice": "Spraakbericht sturen",
   "composer.send.message": "Bericht sturen",
+  "composer.send.nextQuestion": "Volgende vraag",
+  "composer.send.answers": "Antwoorden sturen",
   "composer.send.stop": "Agent stoppen",
   "composer.send.hint.enter": "Sturen (Enter). Shift+Enter voegt een nieuwe regel toe.",
   "composer.send.hint.modEnterMac": "Sturen (⌘Enter). Enter voegt een nieuwe regel toe.",
