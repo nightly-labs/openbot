@@ -487,7 +487,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Sem resposta",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinque 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinque 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapura",
   "mobile.server.settings.voiceModelDescription":
