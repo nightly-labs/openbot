@@ -286,6 +286,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpHeaderNameInvalid":
     "Header names cannot contain spaces or symbols such as : ( ) /. Use a name such as Authorization, and put the key or token in Value.",
   "error.backend.mcpServerNoAnswer": "The server did not answer in {seconds} seconds.",
+  "error.backend.mcpServerNoAnswerWithOutput": "The server did not answer in {seconds} seconds. It wrote: {detail}",
   "error.backend.mcpSignInNotAccepted": "The server did not accept that sign-in.",
   "error.backend.mcpSignInGrantRefused":
     "The server did not accept the sign-in. Sign in again. If the problem continues, make sure that your account is on the same site or region as this app.",
