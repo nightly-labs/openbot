@@ -9,10 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Reasignar la tarea detenida de {name}",
   "channel.stoppedTask.reassign": "Reasignar",
   "channel.stoppedTask.cancel": "Cancelar tarea",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Los miembros se pasaron esta tarea demasiadas veces. Se detuvo para evitar un bucle.",
+  "channel.stoppedTask.assignmentLimit":
+    "Los agentes alcanzaron el límite automático para repartir trabajo en esta tarea. Continúala o reasígnala.",
   "channel.conversation.noMembers": "Añade agentes en los ajustes del canal para empezar a trabajar.",
   "channel.conversation.waitFull": "En espera: {name} empieza cuando termine una tarea en curso",
   "channel.conversation.waitPlace": "En espera: {name} empieza cuando haya un lugar libre. Trabajando ahora: {working}",

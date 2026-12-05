@@ -9,10 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Przydziel ponownie zatrzymane zadanie: {name}",
   "channel.stoppedTask.reassign": "Przekaż",
   "channel.stoppedTask.cancel": "Anuluj zadanie",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Członkowie przekazywali sobie to zadanie zbyt wiele razy. Zatrzymano je, aby uniknąć pętli.",
+  "channel.stoppedTask.assignmentLimit":
+    "Agenci osiągnęli automatyczny limit przekazywania pracy w tym zadaniu. Kontynuuj je lub przekaż innemu członkowi.",
   "channel.conversation.noMembers": "Dodaj agentów w ustawieniach kanału, aby rozpocząć pracę.",
   "channel.conversation.waitFull": "Oczekiwanie – {name} zacznie, gdy skończy się trwające zadanie",
   "channel.conversation.waitPlace": "Oczekiwanie – {name} zacznie, gdy zwolni się miejsce. Teraz pracują: {working}",
