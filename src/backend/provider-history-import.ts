@@ -243,12 +243,10 @@ function importCompletedTurn(
   fragment: ProviderHistoryFragment,
 ): Effect.Effect<number, ProviderClientOperationError> {
   return Effect.gen(function* () {
-    const routine =
-      fragment.status === undefined || fragment.status === "completed"
-        ? yield* routineTurnAnswers(input, fragment.turnId)
-        : "none";
+    const answers = yield* routineTurnAnswers(input, fragment.turnId);
+    const routine = fragment.status === undefined || fragment.status === "completed" ? answers.routine : "none";
     const routineKeep = routine === "none" ? null : keptRoutineMessage(routine, input.provider);
-    const keep = (yield* teammateUpdatesOnly(input, fragment.turnId))
+    const keep = answers.teammateUpdatesOnly
       ? (message: ConversationMessage) =>
           (routineKeep === null ? [message] : routineKeep(message)).flatMap(withoutNoResponseRequested)
       : routineKeep;
@@ -345,10 +343,15 @@ function importCompletedTurn(
 
 type RoutineTurnAnswers = "none" | "answered" | "image" | "quiet" | "replied";
 
+interface TurnAnswers {
+  readonly routine: RoutineTurnAnswers;
+  readonly teammateUpdatesOnly: boolean;
+}
+
 function routineTurnAnswers(
   input: ProviderHistoryImportInput,
   turnId: string,
-): Effect.Effect<RoutineTurnAnswers, ProviderClientOperationError> {
+): Effect.Effect<TurnAnswers, ProviderClientOperationError> {
   const followsUpOwnAnswer = (delivery: DeliveryContext["delivery"]) => input.followsUpOwnAnswer?.(delivery) === true;
   return Effect.gen(function* () {
     let routine: boolean | undefined;
@@ -361,14 +364,27 @@ function routineTurnAnswers(
     let failureReported = false;
     let imageGenerated = false;
     let needsNoUpdate = false;
+    let teammateUpdates = true;
+    let userMessages = 0;
     let afterIndex = -1;
+    const answers = (routine: RoutineTurnAnswers): TurnAnswers => ({
+      routine,
+      teammateUpdatesOnly: teammateUpdates && userMessages > 0,
+    });
     while (true) {
       const page = yield* providerSync(() =>
         input.database.stagedProviderHistoryItems({ sessionId: input.sessionId, turnId, afterIndex, limit: 50 }),
       );
       for (const { item } of page) {
-        if (routine !== false && item.type === "userMessage" && typeof item.clientId === "string") {
-          const delivery = input.findDelivery(item.clientId)?.delivery;
+        const delivery =
+          item.type === "userMessage" && typeof item.clientId === "string"
+            ? input.findDelivery(item.clientId)?.delivery
+            : null;
+        if (delivery !== null) {
+          userMessages += 1;
+          teammateUpdates &&= delivery !== undefined && teammateUpdate(delivery);
+        }
+        if (routine !== false && delivery !== null) {
           const continuesQuietRun =
             delivery !== undefined &&
             input.quietTeammateThread === true &&
@@ -397,45 +413,23 @@ function routineTurnAnswers(
         if (isNoUpdateToolCall(item)) noUpdateCalled = true;
       }
       const last = page.at(-1);
-      if (routine === false) return "none";
+      if (routine === false && !teammateUpdates) return answers("none");
       if (page.length < 50 || !last || last.itemIndex <= afterIndex) break;
       afterIndex = last.itemIndex;
     }
-    if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
-    if (failureReported) return "answered";
-    if (noUpdateCalled) return imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet";
+    if (!routine || (needsNoUpdate && !noUpdateCalled)) return answers("none");
+    if (failureReported) return answers("answered");
+    if (noUpdateCalled)
+      return answers(imageGenerated ? "image" : requestsOnly && replied && filler ? "replied" : "quiet");
     if (requestsOnly)
-      return imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
-        ? "answered"
-        : filler
-          ? "replied"
-          : "quiet";
-    return markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered";
-  });
-}
-
-function teammateUpdatesOnly(
-  input: ProviderHistoryImportInput,
-  turnId: string,
-): Effect.Effect<boolean, ProviderClientOperationError> {
-  return Effect.gen(function* () {
-    let teammateMessages = 0;
-    let afterIndex = -1;
-    while (true) {
-      const page = yield* providerSync(() =>
-        input.database.stagedProviderHistoryItems({ sessionId: input.sessionId, turnId, afterIndex, limit: 50 }),
+      return answers(
+        imageGenerated || reported || (filler && !replied) || storedTurnReport(input, turnId)
+          ? "answered"
+          : filler
+            ? "replied"
+            : "quiet",
       );
-      for (const { item } of page) {
-        if (item.type !== "userMessage" || typeof item.clientId !== "string") continue;
-        const delivery = input.findDelivery(item.clientId)?.delivery;
-        if (delivery === undefined || !teammateUpdate(delivery)) return false;
-        teammateMessages += 1;
-      }
-      const last = page.at(-1);
-      if (page.length < 50 || !last || last.itemIndex <= afterIndex) break;
-      afterIndex = last.itemIndex;
-    }
-    return teammateMessages > 0;
+    return answers(markers > 0 && !reported && !filler && !imageGenerated ? "quiet" : "answered");
   });
 }
 
