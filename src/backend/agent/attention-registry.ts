@@ -1500,7 +1500,7 @@ export class AttentionRegistry {
     approval: AgentApproval,
     hold: { call: CreditsHoldCall; balance: number | null; wallet: CreditsHoldWallet },
   ) {
-    if (request.signal?.aborted) return { action: "skip" } satisfies CreditsHoldAnswer;
+    if (request.signal?.aborted) return { action: "skip", stopped: true } satisfies CreditsHoldAnswer;
     const answer = Deferred.makeUnsafe<CreditsHoldAnswer>();
     const settle = (value: CreditsHoldAnswer) => Deferred.doneUnsafe(answer, Effect.succeed(value));
     this.#holdApproval({
