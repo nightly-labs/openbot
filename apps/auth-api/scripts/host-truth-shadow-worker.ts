@@ -93,6 +93,7 @@ export type ProbeRequest =
   | { op: "revoke-member"; hostId: string; actorUserId: string; membershipId: string }
   | { op: "session-start"; userId: string; hostId: string; authSessionHash: string }
   | { op: "end-session"; userId: string; sessionId: string }
+  | { op: "end-user-sessions"; userId: string }
   | { op: "session-ticket"; sessionId: string; signedInTokenHash: string }
   | { op: "revoke-sign-in"; tokenHash: string }
   | { op: "deliver" }
@@ -127,6 +128,8 @@ export interface ProbeOptions {
   counterSink?: "object" | "broken";
   localCache?: string;
   localCacheTtl?: string;
+  syncLimitMs?: string;
+  backgroundCutMs?: number;
 }
 
 interface TruthState {
@@ -274,6 +277,10 @@ async function run(
     }
     case "end-session": {
       const result = await outcome(plane.endSession(request.userId, request.sessionId));
+      return result.ok ? { ok: true } : result;
+    }
+    case "end-user-sessions": {
+      const result = await outcome(plane.endUserSessions(request.userId));
       return result.ok ? { ok: true } : result;
     }
     case "session-ticket": {
@@ -475,6 +482,7 @@ export default {
       TRUTH_COUNTER_SINK: body.options.counterSink ? "object" : "d1",
       TRUTH_LOCAL_CACHE: body.options.localCache ?? "off",
       ...(body.options.localCacheTtl ? { TRUTH_LOCAL_CACHE_TTL_S: body.options.localCacheTtl } : {}),
+      ...(body.options.syncLimitMs ? { HOST_TRUTH_SYNC_LIMIT_MS: body.options.syncLimitMs } : {}),
       ...(counters ? { TRUTH_COUNTERS: counters } : {}),
     };
     const plane = new RemoteControlPlane(bindings, {
@@ -488,9 +496,10 @@ export default {
     });
     const result = await run(plane, body.request, env, body.options, bindings);
     let background = 0;
+    const cut = body.options.backgroundCutMs;
     for (let effect = scheduled.shift(); effect; effect = scheduled.shift()) {
       background += 1;
-      await Effect.runPromise(Effect.exit(effect));
+      await Effect.runPromise(Effect.exit(cut === undefined ? effect : effect.pipe(Effect.timeout(cut))));
     }
     return Response.json({ ...result, background, d1: calls });
   },
