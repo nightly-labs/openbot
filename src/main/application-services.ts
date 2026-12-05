@@ -4298,12 +4298,14 @@ export async function createApplicationServices({
     signInRequests: () => centralAuth.extensionSignInRequestsChanged(),
   });
   accountLive = liveConnection;
+  centralAuth.useLiveHostList(() => liveConnection.requestHosts());
   const accountLiveAuthChanged = (state: CentralAuthState) => liveConnection.authChanged(state);
   centralAuth.on("changed", accountLiveAuthChanged);
   liveConnection.authChanged(centralAuth.getState());
   powerMonitor.on("resume", wakeAccountLive);
   teardown.push(TEARDOWN_ORDER.remoteServers, "the account live socket", () => {
     centralAuth.off("changed", accountLiveAuthChanged);
+    centralAuth.useLiveHostList(null);
     powerMonitor.removeListener("resume", wakeAccountLive);
     liveConnection.stop();
   });
