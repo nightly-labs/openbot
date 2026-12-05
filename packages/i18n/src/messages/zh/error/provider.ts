@@ -529,6 +529,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} 最多只能保存 {limit} 个账号。",
   "error.provider.accountNotFound": "该 {provider} 账号不在本电脑上。请刷新后重试。",
   "error.provider.accountAlreadyAdded": "该 {provider} 账号已连接。",
+  "error.provider.claudeAccountAlreadyAdded":
+    "该 Claude 账号已连接。要添加其他 Claude 账号，请先在浏览器中退出 Claude 网站，然后重新添加账号。",
   "error.provider.accountDefault": "第一个 {provider} 账号无法移除。",
   "error.provider.accountUsesKey":
     "此 {provider} 账号使用已保存的 API 密钥，没有登录。请在服务器设置 → 服务商中更改密钥。",

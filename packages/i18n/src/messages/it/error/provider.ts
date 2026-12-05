@@ -605,6 +605,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} può avere al massimo {limit} account.",
   "error.provider.accountNotFound": "Questo account {provider} non è su questo computer. Aggiorna e riprova.",
   "error.provider.accountAlreadyAdded": "Questo account {provider} è già connesso.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Questo account Claude è già connesso. Per aggiungere un altro account Claude, esci dal sito di Claude nel browser, poi aggiungi di nuovo l'account.",
   "error.provider.accountDefault": "Il primo account {provider} non può essere rimosso.",
   "error.provider.accountUsesKey":
     "Questo account {provider} usa la chiave API salvata e non ha un accesso. Cambia la chiave in Impostazioni server → Provider.",

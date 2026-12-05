@@ -604,6 +604,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} en fazla {limit} hesap destekler.",
   "error.provider.accountNotFound": "Bu {provider} hesabı bu bilgisayarda yok. Yenileyip tekrar deneyin.",
   "error.provider.accountAlreadyAdded": "Bu {provider} hesabı zaten bağlı.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Bu Claude hesabı zaten bağlı. Başka bir Claude hesabı eklemek için tarayıcınızda Claude web sitesinden çıkış yapın, ardından hesabı yeniden ekleyin.",
   "error.provider.accountDefault": "İlk {provider} hesabı kaldırılamaz.",
   "error.provider.accountUsesKey":
     "Bu {provider} hesabı kayıtlı API anahtarını kullanır ve oturum açma içermez. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde değiştirin.",

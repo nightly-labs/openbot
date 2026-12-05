@@ -567,6 +567,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} יכול להחזיק עד {limit} חשבונות.",
   "error.provider.accountNotFound": "חשבון {provider} הזה אינו במחשב הזה. יש לרענן ולנסות שוב.",
   "error.provider.accountAlreadyAdded": "חשבון {provider} הזה כבר מחובר.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "חשבון Claude הזה כבר מחובר. כדי להוסיף חשבון Claude אחר, יש להתנתק מאתר Claude בדפדפן ולהוסיף את החשבון שוב.",
   "error.provider.accountDefault": "לא ניתן להסיר את חשבון {provider} הראשון.",
   "error.provider.accountUsesKey":
     "חשבון {provider} הזה משתמש במפתח ה-API השמור ואין לו התחברות. יש לשנות את המפתח בהגדרות שרת ← ספקים.",

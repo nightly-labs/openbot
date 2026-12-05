@@ -622,6 +622,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} peut avoir au maximum {limit} comptes.",
   "error.provider.accountNotFound": "Ce compte {provider} n’est pas sur cet ordinateur. Actualisez et réessayez.",
   "error.provider.accountAlreadyAdded": "Ce compte {provider} est déjà connecté.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Ce compte Claude est déjà connecté. Pour ajouter un autre compte Claude, déconnectez-vous du site Claude dans votre navigateur, puis ajoutez de nouveau le compte.",
   "error.provider.accountDefault": "Le premier compte {provider} ne peut pas être supprimé.",
   "error.provider.accountUsesKey":
     "Ce compte {provider} utilise la clé API enregistrée et n'a pas de connexion. Changez la clé dans Réglages du serveur → Fournisseurs.",

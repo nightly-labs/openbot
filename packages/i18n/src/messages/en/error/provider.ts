@@ -585,6 +585,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.accountLimit": "{provider} can hold at most {limit} accounts.",
   "error.provider.accountNotFound": "This {provider} account is not on this computer. Refresh and try again.",
   "error.provider.accountAlreadyAdded": "This {provider} account is already connected.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "This Claude account is already connected. To add a different Claude account, sign out of the Claude website in your browser, then add the account again.",
   "error.provider.accountDefault": "The first {provider} account cannot be removed.",
   "error.provider.accountUsesKey":
     "This {provider} account uses the saved API key and has no sign-in. Change the key in Server settings → Providers.",
