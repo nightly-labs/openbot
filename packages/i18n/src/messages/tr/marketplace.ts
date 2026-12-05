@@ -457,6 +457,17 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "Lansman duyurusu taslağını beta listesine gönder.",
   "marketplace.plugin.resend.prompt.status": "Fatura e-postası müşteriye ulaştı mı?",
   "marketplace.plugin.resend.prompt.template": "Yeni akış için bir parola sıfırlama e-postası taslağı hazırla.",
+  "marketplace.plugin.smsportal.tagline": "Kendi Android telefonunuzdan SMS",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app, ajanların kullanıcının kendi Android telefonundan ve numarasından SMS göndermesini, teslimatı kontrol etmesini ve telefonun aldığı yanıtları okumasını sağlar. Her kullanıcı kendi SMS Portal|app hesabıyla oturum açar veya bu hesaptan bir API anahtarı girer. Ajanlar SMS geçmişini okuyabilir ve gönderilen bir SMS geri alınamaz; mobil operatör bunun için ücret alabilir.",
+  "marketplace.plugin.smsportal.app":
+    "Oturum açarak veya bir API anahtarıyla SMS Portal|app MCP sunucusu üzerinden gönderim, geçmiş, teslimat durumu ve telefonlar.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Yarın için bir SMS hatırlatması hazırla ve göndermeden önce bana göster.",
+  "marketplace.plugin.smsportal.prompt.replies": "Bugün gelen SMS yanıtlarını özetle.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Bu haftaki mesajlarımdan hangileri teslim edilmedi?",
+  "marketplace.plugin.smsportal.hint.apiKey":
+    "SMS Portal|app panelinde bir API anahtarı oluşturun ve buraya yapıştırın.",
   "marketplace.plugin.omnisend.tagline": "E-posta ve SMS pazarlaması",
   "marketplace.plugin.omnisend.description":
     "Omnisend, ajanların kampanya ve form raporlarını okumasını, kişileri ve segmentleri bulmasını, kampanyalar, otomasyonlar, e-posta şablonları, formlar ve ürünler oluşturup düzenlemesini sağlar. Her kullanıcı kendi Omnisend hesabından aldığı bir API anahtarıyla bağlanır. Ajanlar anahtarın izin verdiği her şeyi yapabilir; buna kampanya göndermek ve veri silmek de dahil olabilir.",

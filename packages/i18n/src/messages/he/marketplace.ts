@@ -434,6 +434,15 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "שלח את טיוטת הודעת ההשקה לרשימת הבטא.",
   "marketplace.plugin.resend.prompt.status": "האם אימייל החשבונית הגיע ללקוח?",
   "marketplace.plugin.resend.prompt.template": "נסח אימייל לאיפוס סיסמה עבור התהליך החדש.",
+  "marketplace.plugin.smsportal.tagline": "הודעות SMS מטלפון ה-Android שלך",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app מאפשר לסוכנים לשלוח הודעות SMS מטלפון ה-Android ומהמספר של המשתמש, לבדוק את המסירה ולקרוא תשובות שהטלפון קיבל. כל משתמש מתחבר עם חשבון SMS Portal|app שלו או מזין מפתח API ממנו. הסוכנים יכולים לקרוא את היסטוריית ה-SMS, ולא ניתן לבטל הודעה שנשלחה; מפעיל הסלולר עשוי לגבות עליה תשלום.",
+  "marketplace.plugin.smsportal.app":
+    "שליחה, היסטוריה, מצב מסירה וטלפונים, דרך שרת ה-MCP של SMS Portal|app עם התחברות או מפתח API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "הכן טיוטת תזכורת SMS למחר והצג לי אותה לפני השליחה.",
+  "marketplace.plugin.smsportal.prompt.replies": "סכם את תשובות ה-SMS שהגיעו היום.",
+  "marketplace.plugin.smsportal.prompt.delivery": "אילו מההודעות שלי מהשבוע לא נמסרו?",
+  "marketplace.plugin.smsportal.hint.apiKey": "בלוח הבקרה של SMS Portal|app, צור מפתח API והדבק אותו כאן.",
   "marketplace.plugin.omnisend.tagline": "שיווק באימייל וב-SMS",
   "marketplace.plugin.omnisend.description":
     "Omnisend מאפשר לסוכנים לקרוא דוחות קמפיינים וטפסים, למצוא אנשי קשר ופלחים וליצור ולערוך קמפיינים, אוטומציות, תבניות אימייל, טפסים ומוצרים. כל משתמש מתחבר עם מפתח API מחשבון Omnisend שלו. סוכנים יכולים לעשות את מה שהמפתח מתיר, כולל שליחת קמפיינים ומחיקת נתונים.",
