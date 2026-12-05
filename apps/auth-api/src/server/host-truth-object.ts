@@ -84,6 +84,10 @@ export type HostTruthStartAnswer =
       sessions: { session_id: string; expires_at: number }[];
     };
 
+export type HostTruthMembershipAnswer =
+  | { state: "unsynced" | "stale" | "deleted" }
+  | { state: "valid"; membership: { membership_id: string; role: RemoteMemberRole } | null };
+
 export interface HostTruthStartInput {
   host_id: string;
   session_id: string;
@@ -285,6 +289,7 @@ export class HostTruthTables {
   #bookmark: string | null | undefined;
   #flushedAt: number | null | undefined;
   #copyBookmark: string | null = null;
+  #primaryHasNoHost = false;
 
   constructor(storage: DurableObjectStorage, tables: ReadonlySet<string>) {
     this.#storage = storage;
@@ -512,6 +517,16 @@ export class HostTruthTables {
     };
   }
 
+  readMembership(userId: string): HostTruthMembershipAnswer {
+    if (!this.#schema && this.#primaryHasNoHost && this.#staleAt() === null) return { state: "deleted" };
+    const answer = this.read();
+    if (answer.state !== "valid") return answer;
+    const [membership] = this.#sql
+      .exec<{ membership_id: string; role: RemoteMemberRole }>(ACTIVE_MEMBERSHIP, userId)
+      .toArray();
+    return { state: "valid", membership: membership ?? null };
+  }
+
   readStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
     const answer = this.read();
     if (answer.state !== "valid") return answer;
@@ -563,6 +578,7 @@ export class HostTruthTables {
     const filled = current !== null && current.deleted === 0;
     if (!this.#schema && snapshot.host === null) {
       this.#clearMark(snapshot.read_at);
+      this.#primaryHasNoHost = true;
       return { applied: true, filled, changes: [] };
     }
     const changes = this.#storage.transactionSync(() => {

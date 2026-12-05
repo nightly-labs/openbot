@@ -489,8 +489,98 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached answer and the 503, and
 `drain` then `d1`.
 
+## Membership truth
+
+`MEMBERSHIP_TRUTH_MODE` (`membership-truth.ts`) moves the role checks of the control plane
+(`#requireRole`) from D1 to the membership rows of the host truth copy (`truth_membership`). The
+HostState RPC is `readTruthMembership(userId)`. It answers `unsynced`, `stale`, `deleted`, or
+`valid` with the active membership of the user or none. The mode works only when `HOST_TRUTH_MODE`
+is not `off` and `HOST_STATE` is bound.
+
+| Mode | Behavior |
+| --- | --- |
+| `off` | All environments. The role checks read D1 as before, with the same queries. |
+| `compare` | The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
+
+### Reads that move
+
+In `read` these role checks use the object: `listMembers`, `listInvites`, `hostAsset`,
+`pendingOwnerTransfer`, `createInvite`, `assertHostOwner`, `setHostLogo`, `setHostAppearance`,
+`emailableInvite`, `revokeInvite`, the actor check of `changeMembership`, `createOwnerTransfer`,
+`cancelOwnerTransfer`, the actor check of `endSession`, `removeOwnedHost` and `setHostHidden`.
+
+### Reads that stay on D1
+
+- The membership reads inside a write that decides security: `acceptInvite`, `joinByCompanySignIn`,
+  the target row of `changeMembership`, the membership reads of `registerHost`, and the session row
+  and target role reads of `endSession`. The copy cannot prove these answers in the same
+  transaction as the write.
+- The read-back after `registerHost` (`#requireRole(..., "written")`) reads the primary.
+- The member list with user names and emails. The copy has no user data.
+- Presence (`activeMembers` in `host-live.ts`). This mode does not change it.
+
+### When the object does not answer
+
+When the object answers `unsynced` or `stale`, the Worker syncs the host from the D1 primary inline
+(`hostTruth.sync(..., true)`) and asks again. When the primary has no row for the host, the sync writes no
+copy, and the object keeps this in memory: the next membership read gives `deleted`, so the role
+check gives 403 as before, not 503. When the object still does not give `valid` or
+`deleted`, or it fails or takes more than 2 s:
+
+- A read route (`listMembers`, `listInvites`, `hostAsset`, `pendingOwnerTransfer`) uses the
+  entry `membership:<hostId>:<userId>` of the location answer cache (`truth-answer-cache.ts`, always
+  on, not gated by `TRUTH_LOCAL_CACHE`) when it is 60 s old or less.
+- All other routes, and a read route with no cache entry, get the retryable 503
+  `host_truth_unavailable` with `Retry-After: 5`.
+
+Each answer from the object puts a new cache entry. The cache keeps a removal too (no membership),
+so a removed member does not get an old `valid` entry back.
+
+### Purge rules
+
+Every membership write calls the host truth sync in the same request: `registerHost`,
+`acceptInvite`, `joinByCompanySignIn`, `changeMembership` (role change and removal),
+`acceptOwnerTransfer` and `deleteHost`. With `MEMBERSHIP_TRUTH_MODE` `read`, the sync of a revoking
+write runs inline before the response. When the sync fails, the Worker sets the stale mark and
+queues an outbox row, as in [Sync after a write](#sync-after-a-write). A stale copy does not answer:
+the next role check syncs it inline or refuses.
+
+### Worst stale time
+
+- Object answers: 0 s after a write whose inline sync succeeds.
+- Object fails, read route: up to 60 s from the cache in one location.
+- Inline sync and stale mark both fail, object answers: the old copy answers until the outbox retry.
+  This is the same gap as host truth `read`.
+
+### Counters
+
+The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
+prefix `membership.`:
+
+- `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
+  `stale`, `slow`, `failed`.
+- `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
+
+The cron flushes them with the other truth counters.
+
+### Test
+
+`bun run test:membership-truth` (`apps/auth-api/scripts/membership-truth-e2e.ts`) counts the D1
+queries in each mode and checks the purge after a role change, a removal, an invite accept and a
+host delete, the 60 s cache with the object down, and the 503. The report is in
+`.openbot-build/membership-truth/report.json`.
+
+### Rollback
+
+Set `MEMBERSHIP_TRUTH_MODE` to `off` and deploy. The role checks read D1 again at once. The mode
+writes no data of its own, so there is nothing to clean up.
+
 ## Known gaps
 
+- Membership truth: when the inline sync and the stale mark both fail, a removed member keeps
+  access until the outbox retry. When the object fails, a read route can serve a removed member
+  for up to 60 s from the cache in one location.
 - A user delete has no Worker path. The member cascade is repaired by the sweep or by a compare. The
   owner cascade is repaired when the deleted host connects again (`issueHostTicket` compares with
   "no host"). A host that never connects again keeps a stale copy: the sweep reads only the hosts
