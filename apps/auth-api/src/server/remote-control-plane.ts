@@ -96,6 +96,7 @@ import {
   sendAuthEvent,
   userRemoteSessions,
 } from "./auth-event-push";
+import { billingWalletChanged } from "./billing-copy-notice";
 import { billingD1 } from "./billing-d1";
 import {
   type BillingEntitlement,
@@ -3992,6 +3993,7 @@ export class RemoteControlPlane {
           .bind(hostId, ownerUserId),
       ]),
     );
+    billingWalletChanged(ownerUserId);
   });
 
   readonly deleteHost = Effect.fn("RemoteControlPlane.deleteHost")(

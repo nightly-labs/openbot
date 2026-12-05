@@ -4,6 +4,7 @@ import { isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit } from "effect";
 import { type AccountAnalytics, type CreditActionEvent, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
+import { billingWalletChanged } from "./billing-copy-notice";
 import { BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
 import { consumeGrantsSql, type WalletColumn, welcomeTenthsSql } from "./credit-grants";
@@ -92,6 +93,7 @@ export type CreditMediaDetails = Pick<CreditActionEvent, "resolution" | "duratio
 
 interface TrackedHoldRow {
   account_id: string | null;
+  wallet_user_id: string | null;
   server_id: string | null;
   model_id: string;
   kind: string | null;
@@ -102,7 +104,7 @@ interface TrackedHoldRow {
 }
 
 const TRACKED_HOLD_SQL = `RETURNING server_id, model_id, credits_tenths, charged_tenths, outcome, failure_reason,
-  COALESCE(actor_user_id, user_id) AS account_id,
+  COALESCE(actor_user_id, user_id) AS account_id, user_id AS wallet_user_id,
   (SELECT kind FROM credit_media_models WHERE model_id = credit_holds.model_id) AS kind`;
 
 interface HoldRow {
@@ -283,6 +285,7 @@ export class CreditSpending {
   }
 
   #trackSettled(rows: readonly TrackedHoldRow[]): Effect.Effect<void> {
+    billingWalletChanged(...rows.map((row) => row.wallet_user_id));
     return this.#withAccounts(rows).pipe(
       Effect.flatMap((tracked) =>
         Effect.forEach(tracked, (row) => Effect.sync(() => this.#analytics.track(row.account_id, settledEvent(row))), {
@@ -339,6 +342,7 @@ export class CreditSpending {
     );
     const stored = yield* this.find(input.jobId);
     if (stored) {
+      billingWalletChanged(ids.userId);
       if (sameRequest(stored, input)) return stored;
       return yield* new BillingError(409, "credits_job_conflict", sourceText("error.billing.creditsJobConflict"));
     }
