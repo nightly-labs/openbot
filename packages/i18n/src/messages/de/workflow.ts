@@ -74,6 +74,7 @@ export const messages = {
   "workflow.node.place.choose": "Kanal wählen",
   "workflow.node.result.title": "Ergebnis",
   "workflow.node.result.copy": "Ergebnis kopieren",
+  "workflow.node.result.inputShortened": "Die Eingabe war zu lang. Dieser Schritt hat nicht alles erhalten.",
   "workflow.node.result.yes": "Ja",
   "workflow.node.result.no": "Nein",
   "workflow.node.result.list": "Ergebnisse",

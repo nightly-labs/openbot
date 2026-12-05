@@ -75,6 +75,11 @@ export function WorkflowRunStepRow({
             {t(step.branch === "yes" ? "mobile.workflow.run.answerYes" : "mobile.workflow.run.answerNo")}
           </Typography.Paragraph>
         ) : null}
+        {step?.inputShortened ? (
+          <Typography.Paragraph className="text-warning-text" style={typeScale.caption}>
+            {t("mobile.workflow.run.inputShortened")}
+          </Typography.Paragraph>
+        ) : null}
         {step?.error ? (
           <Typography.Paragraph className="text-danger-text" style={typeScale.caption}>
             {step.error}

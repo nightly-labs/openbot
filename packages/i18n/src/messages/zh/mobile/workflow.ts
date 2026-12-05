@@ -229,6 +229,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "隐藏输出",
   "mobile.workflow.run.answerYes": "回答：是",
   "mobile.workflow.run.answerNo": "回答：否",
+  "mobile.workflow.run.inputShortened": "输入过长。此步骤只收到了部分输入。",
   "mobile.workflow.run.approve": "批准",
   "mobile.workflow.run.decline": "拒绝",
   "mobile.workflow.run.retry": "重试步骤",
