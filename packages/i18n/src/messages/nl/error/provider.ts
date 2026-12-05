@@ -603,6 +603,10 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dit {provider}-account staat niet op deze computer. Vernieuw en probeer het opnieuw.",
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "De {provider}-werkruimte “{workspace}” is al verbonden. Om een andere werkruimte toe te voegen, klik je opnieuw op Account toevoegen en kies je de andere werkruimte op de aanmeldpagina. Vraagt de pagina niet om een werkruimte, meld je dan eerst af bij chatgpt.com in je browser.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Dit {provider}-account is al verbonden. Om een andere werkruimte toe te voegen, klik je opnieuw op Account toevoegen en kies je de andere werkruimte op de aanmeldpagina. Vraagt de pagina niet om een werkruimte, meld je dan eerst af bij chatgpt.com in je browser.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":
     "Dit {provider}-account gebruikt de opgeslagen API-sleutel en heeft geen inlog. Wijzig de sleutel in Serverinstellingen → Aanbieders.",

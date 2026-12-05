@@ -622,6 +622,10 @@ export const messages = {
   "error.provider.accountLimit": "{provider} peut avoir au maximum {limit} comptes.",
   "error.provider.accountNotFound": "Ce compte {provider} n’est pas sur cet ordinateur. Actualisez et réessayez.",
   "error.provider.accountAlreadyAdded": "Ce compte {provider} est déjà connecté.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "L'espace de travail {provider} « {workspace} » est déjà connecté. Pour ajouter un autre espace de travail, cliquez de nouveau sur Ajouter un compte et choisissez l'autre espace de travail sur la page de connexion. Si la page ne demande pas d'espace de travail, déconnectez-vous d'abord de chatgpt.com dans votre navigateur.",
+  "error.provider.codexAccountAlreadyAdded":
+    "Ce compte {provider} est déjà connecté. Pour ajouter un autre espace de travail, cliquez de nouveau sur Ajouter un compte et choisissez l'autre espace de travail sur la page de connexion. Si la page ne demande pas d'espace de travail, déconnectez-vous d'abord de chatgpt.com dans votre navigateur.",
   "error.provider.accountDefault": "Le premier compte {provider} ne peut pas être supprimé.",
   "error.provider.accountUsesKey":
     "Ce compte {provider} utilise la clé API enregistrée et n'a pas de connexion. Changez la clé dans Réglages du serveur → Fournisseurs.",

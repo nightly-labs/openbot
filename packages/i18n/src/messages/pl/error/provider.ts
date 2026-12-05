@@ -596,6 +596,10 @@ export const messages = {
   "error.provider.accountLimit": "Maksymalna liczba kont dla {provider} to {limit}.",
   "error.provider.accountNotFound": "Tego konta {provider} nie ma na tym komputerze. Odśwież i spróbuj ponownie.",
   "error.provider.accountAlreadyAdded": "To konto {provider} jest już połączone.",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "Obszar roboczy {provider} „{workspace}” jest już połączony. Aby dodać inny obszar roboczy, kliknij ponownie Dodaj konto i wybierz inny obszar roboczy na stronie logowania. Jeśli strona nie pyta o obszar roboczy, najpierw wyloguj się z chatgpt.com w przeglądarce.",
+  "error.provider.codexAccountAlreadyAdded":
+    "To konto {provider} jest już połączone. Aby dodać inny obszar roboczy, kliknij ponownie Dodaj konto i wybierz inny obszar roboczy na stronie logowania. Jeśli strona nie pyta o obszar roboczy, najpierw wyloguj się z chatgpt.com w przeglądarce.",
   "error.provider.accountDefault": "Nie można usunąć pierwszego konta {provider}.",
   "error.provider.accountUsesKey":
     "To konto {provider} używa zapisanego klucza API i nie ma logowania. Zmień klucz w Ustawienia serwera → Dostawcy.",

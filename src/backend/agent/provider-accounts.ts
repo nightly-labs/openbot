@@ -56,6 +56,14 @@ function accountFailure(text: string): ProviderAccountFailed {
   return new ProviderAccountFailed({ cause: new Error(text) });
 }
 
+function accountAlreadyAddedText(provider: AgentProviderId, workspace: string | null): string {
+  const name = providerLabel(provider);
+  if (provider !== "codex") return sourceText("error.provider.accountAlreadyAdded", { provider: name });
+  return workspace
+    ? sourceText("error.provider.codexWorkspaceAlreadyAdded", { provider: name, workspace })
+    : sourceText("error.provider.codexAccountAlreadyAdded", { provider: name });
+}
+
 export function ownApiKeyNotice(account: AccountReadResult["account"] | undefined): string | null {
   return account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE ? sourceText("status.provider.claudeOwnApiKey") : null;
 }
@@ -865,9 +873,7 @@ export class ProviderAccounts {
             this.#loginTaken(provider, account.id, { email, organization }, yield* this.#ownLogin(provider))
           ) {
             this.#usage.delete(account.id);
-            return yield* accountFailure(
-              sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
-            );
+            return yield* accountFailure(accountAlreadyAddedText(provider, organization));
           }
           const reading = this.#host
             .readUsage(client, defaultUsageModel(provider))
