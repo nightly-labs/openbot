@@ -8,6 +8,7 @@ const SESSION_CHANGES_POLL_MS = 30_000;
 const SESSION_CHANGES_WINDOW_MS = 15 * 60_000;
 const SESSION_CHANGES_STALE_MS = 60_000;
 const CHANGE_CLOCK_SKEW_MS = 2_000;
+const SESSION_ANSWER_MAX_AGE_MS = 60_000;
 export const SESSION_CHANGES_RETENTION_MS = 60 * 60_000;
 
 const CACHE_NAME = "auth-sessions";
@@ -257,6 +258,14 @@ function entryValid(entry: CacheEntry, list: ChangeList, now: number): boolean {
   return !changedSince(list, entry.sessionId, entry.user.id, entry.changeMark, entry.readAt);
 }
 
+function answerFresh(entry: CacheEntry | null, now: number): entry is CacheEntry {
+  if (!entry || now - entry.readAt > SESSION_ANSWER_MAX_AGE_MS || now >= entry.expiresAt) return false;
+  return !subjects(entry.sessionId, entry.user.id).some((subject) => {
+    if ((localChanges.get(subject) ?? -1) >= entry.readAt) return true;
+    return changeList !== null && (changeList.changes.get(subject)?.id ?? 0) > entry.changeMark;
+  });
+}
+
 function noteLocalChanges(changed: readonly SessionCacheSubject[], now: number) {
   for (const subject of changed) {
     localChanges.delete(subject);
@@ -329,6 +338,20 @@ export class SessionCache {
       return { cached: null, mark: list.mark } satisfies SessionLookup;
     },
     Effect.orElseSucceed((): SessionLookup => ({ cached: null, mark: null })),
+  ).bind(this);
+
+  readonly recent = Effect.fn("SessionCache.recent")(
+    function* (this: SessionCache, key: SessionCacheKey, now: number) {
+      const remembered = memo.get(key) ?? null;
+      if (answerFresh(remembered, now)) return remembered;
+      const cache = yield* openCache();
+      if (!cache) return null;
+      const request = yield* entryRequest(key);
+      const response = yield* Effect.tryPromise(() => cache.match(request)).pipe(Effect.orElseSucceed(() => undefined));
+      const shared = yield* readJson<CacheEntry>(response);
+      return answerFresh(shared, now) ? shared : null;
+    },
+    Effect.orElseSucceed(() => null),
   ).bind(this);
 
   readonly ready = Effect.fn("SessionCache.ready")(

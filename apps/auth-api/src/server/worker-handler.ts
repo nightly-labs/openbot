@@ -318,6 +318,7 @@ export function createWorkerHandler(
 
 type SessionTruthBindingKey =
   | "SESSION_TRUTH_MODE"
+  | "SESSION_TRUTH_SOURCE"
   | "SESSION_TRUTH_COMPARE_SAMPLE"
   | "SESSION_TRUTH_SWEEP_USERS"
   | "TRUTH_COUNTERS"
