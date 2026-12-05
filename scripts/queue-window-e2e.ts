@@ -144,6 +144,7 @@ function queueAgents(mailbox: MailboxStore): AgentQueueRouteDependencies["agents
     updateQueuedMessage: () => Effect.sync(() => unused("updateQueuedMessage")),
     reorderQueue: () => Effect.sync(() => unused("reorderQueue")),
     interrupt: () => Effect.sync(() => unused("interrupt")),
+    retryTurn: () => Effect.sync(() => unused("retryTurn")),
     listAgents: () => [],
   };
 }

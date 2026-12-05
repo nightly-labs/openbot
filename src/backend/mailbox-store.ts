@@ -2594,6 +2594,15 @@ export class MailboxStore {
     );
   }
 
+  failedDeliveriesOfTurn(agentId: string, turnId: string): DeliveryContext[] {
+    return this.#contexts(
+      this.#state.deliveries.filter(
+        (delivery) =>
+          delivery.recipientAgentId === agentId && delivery.turnId === turnId && delivery.status === "failed",
+      ),
+    );
+  }
+
   completedDeliveriesOfTurn(agentId: string, turnId: string): DeliveryContext[] {
     return this.#contexts(
       this.#state.deliveries.filter(
@@ -3672,6 +3681,13 @@ export class MailboxStore {
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
     }
+  }, Effect.uninterruptible).bind(this);
+
+  requeueFailed = Effect.fn("MailboxStore.requeueFailed")(function* (
+    this: MailboxStore,
+    deliveryId: string,
+  ): Effect.fn.Return<void, StoredStateFailure> {
+    yield* this.#updateDeliveryEffect(deliveryId, ["failed"], { status: "queued", turnId: null, error: null });
   }, Effect.uninterruptible).bind(this);
 
   requeueRefused = Effect.fn("MailboxStore.requeueRefused")(function* (

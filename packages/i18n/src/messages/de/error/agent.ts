@@ -258,4 +258,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "Die Bildschirmaufnahme ist fehlgeschlagen. Versuche es erneut.",
   "error.agent.terminalNoAgent": "Der Ordner dieses Agenten ist nicht auf diesem Computer.",
   "error.agent.terminalFailed": "Das Terminal konnte nicht starten.",
+  "error.agent.retryUnavailable": "Dieser Durchgang kann jetzt nicht wiederholt werden.",
+  "error.agent.retryModelUnavailable": "Dieses Modell ist für diesen Agenten gerade nicht verfügbar.",
 } as const satisfies PartialTranslation<typeof source>;

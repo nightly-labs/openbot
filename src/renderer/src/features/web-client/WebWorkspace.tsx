@@ -1,4 +1,4 @@
-import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
+import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
 import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
@@ -2420,8 +2420,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         const details = agentErrorDetails(event.message, message);
         const link = event.link;
         const notice = isRetryNotice(event.message);
+        const retry = event.retry;
+        const provider = event.provider ? providerDisplayName(event.provider) : null;
         controller.setConversationErrorRuns((current) => {
-          if (link || details || notice)
+          if (link || details || notice || retry)
             return {
               ...current,
               [key]: {
@@ -2430,6 +2432,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 ...(link ? { link } : {}),
                 ...(details ? { details } : {}),
                 ...(notice ? { notice } : {}),
+                ...(retry ? { retry: { offer: retry, provider } } : {}),
               },
             };
           if (!(key in current)) return current;
@@ -4522,6 +4525,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       ? workspace.state.progress[workspace.state.selectedId]?.activity
                       : undefined
                   }
+                  activityRetry={
+                    workspace.state.selectedId ? workspace.state.progress[workspace.state.selectedId]?.retry : undefined
+                  }
                   backgroundWorkSince={(taskId) => {
                     const agentId = workspace.state.selectedId;
                     return agentId ? workspace.state.backgroundWork[backgroundWorkKey(agentId, taskId)] : undefined;
@@ -4581,6 +4587,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   sendToChannel={sendToChannel()}
                   onDeleteMessage={agentDeleteMessageAction()}
                   canDeleteMessage={canDeleteAgentMessage}
+                  retriesOnOtherModel={deletesAnyAgentMessage(workspace.state.selectedId ?? undefined)}
                   messagePins={agentMessagePins()}
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}

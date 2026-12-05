@@ -123,6 +123,7 @@ import {
   AGENT_INSTALL_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_PUBLISH_CAPABILITY,
+  AGENT_TURN_RETRY_CAPABILITY,
   AGENT_UPDATE_CAPABILITY,
   ANDROID_PUSH_NOTIFICATIONS_CAPABILITY,
   ATTACHMENT_PREVIEW_CAPABILITY,
@@ -2045,6 +2046,7 @@ export class TeamApiServer {
         queueHold: capabilities.has(QUEUE_HOLD_CAPABILITY),
         queueHoldSignIn: capabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
         errorLink: capabilities.has(AGENT_ERROR_LINK_CAPABILITY),
+        turnRetry: capabilities.has(AGENT_TURN_RETRY_CAPABILITY),
         uiBlocks: capabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
         subagents: capabilities.has(TEAM_SUBAGENTS_CAPABILITY),
         promptMultiSelect: capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -4075,6 +4077,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   AGENT_ERROR_LINK_CAPABILITY,
   TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY,
   ATTACHMENT_THUMBHASH_CAPABILITY,
+  AGENT_TURN_RETRY_CAPABILITY,
 ];
 
 function eventEncodingKey(capabilities: ReadonlySet<string>, options: { preserveSemanticTags?: boolean }): string {

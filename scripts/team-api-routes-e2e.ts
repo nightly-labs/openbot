@@ -1666,6 +1666,7 @@ const fakeAgents: TeamApiAgents = {
     return Effect.void;
   },
   interrupt: (agentId, turnId) => Effect.sync(() => record("interrupt", agentId, turnId)),
+  retryTurn: (input) => Effect.sync(() => record("retryTurn", input)),
   prepareImportedAttachments: (paths, data) =>
     Effect.sync(() => {
       record("prepareImportedAttachments", paths, data);
@@ -16554,6 +16555,36 @@ try {
         errorIs(interruptGone, 404, sourceText("error.team.agentNotFound")) &&
         isDeepStrictEqual(callsOf("interrupt"), [["agent-ada", "turn-3"]]),
       [summary(interrupt), summary(interruptGone)],
+    );
+
+    const otherModel = { provider: "claude", model: "claude-sonnet-5-5" };
+    const retrySame = await call("POST", TEAM_API_ROUTES.agent.retryTurn("agent-ada"), {
+      token: bobToken,
+      json: { turnId: "turn-3" },
+    });
+    const retryGone = await call("POST", TEAM_API_ROUTES.agent.retryTurn("agent-gone"), {
+      token: bobToken,
+      json: { turnId: "turn-3" },
+    });
+    const retryOther = await call("POST", TEAM_API_ROUTES.agent.retryTurnOnModel("agent-ada"), {
+      token: adaToken,
+      json: { turnId: "turn-3", model: otherModel },
+    });
+    const retryBadModel = await call("POST", TEAM_API_ROUTES.agent.retryTurnOnModel("agent-ada"), {
+      token: adaToken,
+      json: { turnId: "turn-3", model: { provider: "claude" } },
+    });
+    check(
+      "retry-turn starts the failed turn again on the same model or on a valid other model",
+      retrySame.status === 204 &&
+        errorIs(retryGone, 404, sourceText("error.team.agentNotFound")) &&
+        retryOther.status === 204 &&
+        retryBadModel.status === 400 &&
+        isDeepStrictEqual(callsOf("retryTurn"), [
+          [{ agentId: "agent-ada", turnId: "turn-3" }],
+          [{ agentId: "agent-ada", turnId: "turn-3", model: otherModel }],
+        ]),
+      [summary(retrySame), summary(retryGone), summary(retryOther), summary(retryBadModel)],
     );
 
     const unsupported = sourceText("error.team.queueEditUnsupported");

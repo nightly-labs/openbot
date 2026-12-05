@@ -7,6 +7,7 @@ import type {
   NearWalletDesktopApi,
   OpenBotDesktopApi,
   ResetAgentSessionSettingInput,
+  RetryTurnInput,
   SaveSkillSuggestionInput,
   SaveSkillSuggestionResult,
   SetAgentSessionSettingInput,
@@ -99,6 +100,7 @@ export interface ConversationRuntime {
   withdrawFeedback?: ((input: { agentId: string; messageId: string }) => Promise<WithdrawFeedbackResult>) | undefined;
   nearWallet?: NearWalletDesktopApi | undefined;
   saveSkillSuggestion?: ((input: SaveSkillSuggestionInput) => Promise<SaveSkillSuggestionResult>) | undefined;
+  retryTurn?: ((input: RetryTurnInput) => Promise<void>) | undefined;
   previewAttachment?: (attachment: AttachmentSummary) => Promise<FilePreview>;
   attachmentMedia?: AttachmentMediaSource;
   imageCopies?: ImageCopies | undefined;

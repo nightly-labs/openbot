@@ -229,4 +229,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Esta conexão não oferece suporte à configuração de conteúdo remoto. Atualize o OpenBot no servidor.",
   "error.team.remoteChatContentRequired": "A configuração de conteúdo remoto deve estar ativada ou desativada.",
+  "error.team.turnRetryUnsupported": "Este servidor não consegue repetir um turno. Atualize o OpenBot no servidor.",
+  "error.team.retryModelInvalid": "O modelo da nova tentativa não é válido.",
 } as const satisfies PartialTranslation<typeof source>;

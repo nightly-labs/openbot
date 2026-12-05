@@ -7,6 +7,7 @@ import {
   type AttachmentImportEvent,
   type AttachmentSummary,
   decodeSaveSkillSuggestionResult,
+  type RetryTurnInput,
   type SaveSkillSuggestionInput,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
@@ -15,6 +16,7 @@ import {
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
+import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -59,7 +61,12 @@ import {
   uninstallAgentSkill,
   unpublishAgentTemplate,
 } from "@openbot/team-client/team-admin-requests";
-import { listInstalledSkills, type TeamApiRequest, teamAgentRoutinesApi } from "@openbot/team-client/team-api-requests";
+import {
+  listInstalledSkills,
+  retryAgentTurn,
+  type TeamApiRequest,
+  teamAgentRoutinesApi,
+} from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { onCleanup } from "solid-js";
@@ -533,6 +540,11 @@ export function createWebConversationRuntime(
       if (!adminRequest || !onHostEvent || !administers(NEAR_WALLET_CAPABILITY)) return undefined;
       nearWallet ??= webNearWalletApi(adminRequest, onHostEvent);
       return nearWallet;
+    },
+    get retryTurn() {
+      if (!adminRequest || hasCapability?.(AGENT_TURN_RETRY_CAPABILITY) !== true) return undefined;
+      return (input: RetryTurnInput) =>
+        runTeamEffect(retryAgentTurn(adminRequest(), input).pipe(Effect.mapError((error) => error.cause)));
     },
     get saveSkillSuggestion() {
       if (!adminRequest || skillLearningEnabled?.() !== true) return undefined;

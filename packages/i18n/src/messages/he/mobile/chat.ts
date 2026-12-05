@@ -505,6 +505,8 @@ export const messages = {
   "mobile.chat.failure.title": "לא נענה",
   "mobile.chat.failure.fallback": "הסוכן נעצר לפני שהספיק להשיב. יש לשלוח את ההודעה שוב כדי לנסות שוב.",
   "mobile.chat.failure.verifyAccount": "אימות החשבון",
+  "mobile.chat.failure.retryOn": "ניסיון חוזר עם…",
+  "mobile.chat.failure.retryFailed": "לא ניתן היה להתחיל ניסיון חוזר.",
   "mobile.chat.reply.to": "תשובה אל: {text}",
   "mobile.chat.reply.attachment": "קובץ מצורף",
   "mobile.chat.reply.unavailable": "ההודעה אינה זמינה",

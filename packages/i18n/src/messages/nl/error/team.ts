@@ -233,4 +233,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Deze verbinding ondersteunt de instelling voor externe inhoud niet. Werk OpenBot op de server bij.",
   "error.team.remoteChatContentRequired": "De instelling voor externe inhoud moet aan of uit staan.",
+  "error.team.turnRetryUnsupported": "Deze server kan een beurt niet opnieuw proberen. Werk OpenBot op de server bij.",
+  "error.team.retryModelInvalid": "Het model voor de nieuwe poging is ongeldig.",
 } as const satisfies PartialTranslation<typeof source>;

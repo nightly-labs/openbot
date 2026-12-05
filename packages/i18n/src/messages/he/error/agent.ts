@@ -222,4 +222,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
   "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
   "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
+  "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",
+  "error.agent.retryModelUnavailable": "המודל הזה לא זמין עכשיו לסוכן הזה.",
 } as const satisfies PartialTranslation<typeof source>;

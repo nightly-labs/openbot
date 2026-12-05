@@ -208,4 +208,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "截屏失败，请重试。",
   "error.agent.terminalNoAgent": "此助手的文件夹不在这台电脑上。",
   "error.agent.terminalFailed": "无法启动终端。",
+  "error.agent.retryUnavailable": "现在无法重试此轮。",
+  "error.agent.retryModelUnavailable": "此代理现在无法使用该模型。",
 } as const satisfies PartialTranslation<typeof source>;

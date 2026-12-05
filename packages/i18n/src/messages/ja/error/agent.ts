@@ -244,4 +244,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "画面キャプチャに失敗しました。もう一度お試しください。",
   "error.agent.terminalNoAgent": "このエージェントのフォルダーはこのコンピューターにありません。",
   "error.agent.terminalFailed": "ターミナルを起動できませんでした。",
+  "error.agent.retryUnavailable": "このターンは今は再試行できません。",
+  "error.agent.retryModelUnavailable": "このモデルは今このエージェントで使用できません。",
 } as const satisfies PartialTranslation<typeof source>;

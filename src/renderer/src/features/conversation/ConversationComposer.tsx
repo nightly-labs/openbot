@@ -8,6 +8,7 @@ import {
 import { supportedAttachmentExtensions } from "@openbot/contracts/attachment-files";
 import {
   type AccountUsageLimit,
+  type AgentModelChoice,
   type AgentWait,
   type ClientAgentModelOption,
   CUSTOM_PROVIDER_DEFAULT_INPUTS,
@@ -35,7 +36,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { sourceText } from "@openbot/i18n/source";
 import { spentUsageWindow } from "@openbot/team-client/plan-limits";
-import { Button, CopyButton, Input, toast } from "@openbot/ui";
+import { Button, buttonVariants, CopyButton, DropdownMenu, Input, toast } from "@openbot/ui";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import { splitServiceName } from "@openbot/ui/components/provider-model-options";
 import { AwaitingReplies } from "@openbot/ui/features/conversation/AwaitingReplies";
@@ -66,7 +67,7 @@ import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { usesTouchLayout } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, createStore, Loading, lazy, Show, snapshot } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, Loading, lazy, Show, snapshot } from "solid-js";
 import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
@@ -108,6 +109,12 @@ export function ConversationComposer() {
     currentChatErrorLink,
     currentChatErrorDetails,
     currentChatErrorNotice,
+    currentChatErrorRetry,
+    currentRetryModels,
+    currentRetriedTurn,
+    retryingTurn,
+    retryCurrentTurn,
+    dismissRetriedTurn,
     currentDraft,
     dismissCurrentChatErrors,
     installedSkills,
@@ -286,7 +293,70 @@ export function ConversationComposer() {
     return keyError ? props.onManageProviders : undefined;
   };
   const errorBannerHasAction = () =>
-    Boolean(updateOpenCodeKey() || currentChatErrorLink() || currentChatErrorDetails());
+    Boolean(updateOpenCodeKey() || currentChatErrorRetry() || currentChatErrorLink() || currentChatErrorDetails());
+  const retryModelName = (choice: AgentModelChoice) =>
+    findModelOption(props.modelOptions, props.agentStatus.providers, choice.provider, choice.model)?.name ??
+    choice.model;
+  const chatErrorTitle = () => {
+    const retry = currentChatErrorRetry();
+    if (!retry) return currentChatErrorRun() ?? undefined;
+    return t("chat.retry.title", {
+      provider: retry.provider ?? t("chat.activity.retryProviderFallback"),
+      count: retry.offer.attempts,
+    });
+  };
+  const retriedText = () => {
+    const retried = currentRetriedTurn();
+    if (!retried) return null;
+    return retried.model
+      ? t("chat.retry.retriedOn", { model: retryModelName(retried.model) })
+      : t("chat.retry.retried");
+  };
+  const retryActions = (models: readonly AgentModelChoice[]) => (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        loading={retryingTurn()}
+        loadingLabel={t("chat.retry.pending")}
+        onClick={() => void retryCurrentTurn()}
+      >
+        {t("common.retry")}
+      </Button>
+      <Show when={models.length === 1 ? models[0] : undefined}>
+        {(model) => (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            disabled={retryingTurn()}
+            onClick={() => void retryCurrentTurn(model())}
+          >
+            {t("chat.retry.retryOn", { model: retryModelName(model()) })}
+          </Button>
+        )}
+      </Show>
+      <Show when={models.length > 1}>
+        <DropdownMenu.Root placement="top-end">
+          <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} disabled={retryingTurn()}>
+            {t("chat.retry.retryOnMenu")}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content>
+              <For each={models}>
+                {(model) => (
+                  <DropdownMenu.Item onSelect={() => void retryCurrentTurn(model)}>
+                    {retryModelName(model)}
+                  </DropdownMenu.Item>
+                )}
+              </For>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </Show>
+    </>
+  );
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
@@ -301,6 +371,7 @@ export function ConversationComposer() {
     return false;
   };
   const errorBannerAction = () => {
+    if (currentChatErrorRetry()) return retryActions(currentRetryModels());
     const updateKey = updateOpenCodeKey();
     if (updateKey)
       return (
@@ -854,7 +925,7 @@ export function ConversationComposer() {
             {(message) => (
               <ComposerErrorBanner
                 message={message()}
-                title={currentChatErrorRun() ?? undefined}
+                title={chatErrorTitle()}
                 tone={chatErrorTone()}
                 reference={currentChatErrorReference()}
                 onShown={() => reportErrorBanner(message(), "turn")}
@@ -866,6 +937,9 @@ export function ConversationComposer() {
                 action={errorBannerAction()}
               />
             )}
+          </ComposerStackCard>
+          <ComposerStackCard when={currentChatError() ? null : retriedText()}>
+            {(text) => <ComposerNotice tone="info" body={text()} onDismiss={dismissRetriedTurn} />}
           </ComposerStackCard>
         </div>
         <div

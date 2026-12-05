@@ -475,6 +475,8 @@ export const messages = {
   "mobile.chat.failure.title": "ไม่ได้ตอบ",
   "mobile.chat.failure.fallback": "เอเจนต์หยุดก่อนที่จะตอบได้ ส่งข้อความอีกครั้งเพื่อลองใหม่",
   "mobile.chat.failure.verifyAccount": "ยืนยันบัญชี",
+  "mobile.chat.failure.retryOn": "ลองใหม่ด้วย…",
+  "mobile.chat.failure.retryFailed": "เริ่มการลองใหม่ไม่ได้",
   "mobile.chat.reply.to": "ตอบกลับ: {text}",
   "mobile.chat.reply.attachment": "ไฟล์แนบ",
   "mobile.chat.reply.unavailable": "ข้อความใช้งานไม่ได้",

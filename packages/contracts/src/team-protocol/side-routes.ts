@@ -1,4 +1,5 @@
 import { withAgentTaskUiBlocks } from "./agent-task-ui-blocks-v1";
+import { AGENT_TURN_RETRY_CODEC, isAgentTurnRetryRoute } from "./agent-turn-retry-v1";
 import { ATTACHMENT_PREVIEW_CODEC, isAttachmentPreviewRoute } from "./attachment-preview-v1";
 import { isChannelAttentionRoute, withChannelAttention } from "./channel-attention-v1";
 import { withChannelBrowser, withChannelDraftBrowser } from "./channel-browser-v1";
@@ -108,6 +109,10 @@ const ATTACHMENT_PREVIEW_SIDE_CODEC: TeamSideRouteCodec = {
   request: (_path, value) => ATTACHMENT_PREVIEW_CODEC.request(value),
   response: (_path, status, value) => ATTACHMENT_PREVIEW_CODEC.response(status, value),
 };
+const AGENT_TURN_RETRY_SIDE_CODEC: TeamSideRouteCodec = {
+  request: (_path, value) => AGENT_TURN_RETRY_CODEC.request(value),
+  response: (_path, status, value) => AGENT_TURN_RETRY_CODEC.response(status, value),
+};
 
 export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   if (isChannelRoute(path)) return CHANNEL_CODEC;
@@ -115,6 +120,7 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   if (isMcpRoute(path)) return MCP_CODEC;
   if (isStorageRoute(path)) return STORAGE_CODEC;
   if (isAttachmentPreviewRoute(path)) return ATTACHMENT_PREVIEW_SIDE_CODEC;
+  if (isAgentTurnRetryRoute(path)) return AGENT_TURN_RETRY_SIDE_CODEC;
   const admin = optionalRouteCodec(path);
   return admin
     ? {
