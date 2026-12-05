@@ -3752,6 +3752,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (this.#isEventReply(thread, turn, update)) return;
     if (!turn.stopped && this.#flavor.attemptRetry?.(update)) this.#closeRetriedAttempt(thread, turn);
+    const refusal = turn.stopped || turn.failureCause !== null ? null : this.#flavor.refusedRetry?.(update);
+    if (refusal) {
+      this.#stopRefusedTurn(thread, turn, refusal);
+      return;
+    }
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
       turn.retrying = "model";
@@ -4398,6 +4403,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
             provider: this.options.customEndpoint?.(thread.currentModelId)?.name ?? this.#label,
           }),
         );
+      }).pipe(Effect.forkIn(this.#scope)),
+    );
+  }
+
+  #stopRefusedTurn(thread: AcpThread, turn: AcpTurn, reason: string): void {
+    turn.failureCause = "invalid_request";
+    turn.stallCancel = "waiting";
+    const detail = this.#redact(reason);
+    this.emit("diagnostic", `${this.#label} stopped retrying a request that the model refused: ${detail}`);
+    Effect.runFork(
+      Effect.gen({ self: this }, function* () {
+        yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+        yield* this.#abandonTurn(thread, turn, "failed", detail);
       }).pipe(Effect.forkIn(this.#scope)),
     );
   }
