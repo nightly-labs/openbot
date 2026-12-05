@@ -273,6 +273,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "postwith",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "9ed0804470c9b8abe7cc8d4e9c8fe48c7f08463999d16cd53e9fcbde17d8839d"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,

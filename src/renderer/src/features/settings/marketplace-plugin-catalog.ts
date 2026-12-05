@@ -2072,6 +2072,68 @@ const BULKPUBLISH: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/bulkpublish",
 };
 
+const POSTWITH: MarketplacePluginDetail = {
+  id: "plugin-postwith",
+  slug: "postwith",
+  name: "Postwith",
+  tagline: "Post and schedule to your social accounts",
+  description:
+    "Postwith lets agents post and schedule photos, videos and text to Instagram (professional accounts), Facebook Pages, Threads, TikTok, YouTube, Pinterest and LinkedIn (your own profile), through each network's official API. Agents make a draft with a version for each account, show you every version, and schedule it only after you say yes. They can also list what's scheduled, cancel a post, read and reply to comments, and show how each post did. Sign in to Postwith through the browser, or paste an API key from Settings › Developers in Postwith. Your first 5 posts are free, no card.",
+  category: "automation",
+  creatorName: "Postwith",
+  iconUrl: "https://postwith.app/brand/app-icon-1024.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-accounts", text: "Which social accounts are connected to Postwith?" },
+    { id: "prompt-week", text: "What's scheduled to post this week?" },
+    {
+      id: "prompt-draft",
+      text: "Draft an Instagram and Facebook post for our weekend sale, show me each version, and don't schedule it yet.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-postwith-mcp",
+      name: "Postwith",
+      description:
+        "Social accounts, drafts, scheduled posts, comments and results, over Postwith's MCP server with browser sign-in or an API key.",
+      iconUrl: "https://postwith.app/brand/app-icon-1024.png",
+      server: {
+        name: "postwith",
+        transport: "http",
+        url: "https://mcp.postwith.app/mcp",
+        auth: [
+          { id: "postwith-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "postwith-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Postwith › Settings › Developers › API keys",
+              },
+            ],
+            docsUrl: "https://postwith.app/docs/",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://postwith.app",
+  privacyPolicyUrl: "https://postwith.app/privacy/",
+  termsUrl: "https://postwith.app/terms/",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/postwith",
+};
+
 const COMPOSIO: MarketplacePluginDetail = {
   id: "plugin-composio",
   slug: "composio",
@@ -10930,6 +10992,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   POSTIZ,
   TRYPOST,
   BULKPUBLISH,
+  POSTWITH,
   COMPOSIO,
   CLICKUP,
   COINBASE,
