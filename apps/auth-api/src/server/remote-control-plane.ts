@@ -154,6 +154,7 @@ import {
   hostTruthSourceStore,
   type SourceSession,
 } from "./host-truth-source";
+import { type MembershipTruth, membershipTruth } from "./membership-truth";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { purgeServerWallets, type ServerWalletCache, serverWalletCache } from "./server-wallet-cache";
 import { sessionDirectoryEntry } from "./session-directory";
@@ -1549,6 +1550,7 @@ class RemoteDependencies extends Context.Service<
     hostTruth: HostTruthStore | null;
     ticketTruth: TicketTruth | null;
     truthSource: HostTruthSourceStore | null;
+    membershipTruth: MembershipTruth | null;
     authEventPush: boolean;
     hostListCopy: boolean;
     serverWallets: ServerWalletCache | null;
@@ -1607,6 +1609,7 @@ export class RemoteControlPlane {
       | "TICKET_TRUTH_MODE"
       | "TICKET_TRUTH_SAMPLE"
       | "TICKET_TRUTH_READ_WAIT_MS"
+      | "MEMBERSHIP_TRUTH_MODE"
       | "TRUTH_COUNTERS"
       | "TRUTH_COUNTER_SINK"
       | "TRUTH_LOCAL_CACHE"
@@ -1624,6 +1627,7 @@ export class RemoteControlPlane {
       hostTruth?: HostTruthStore | null;
       ticketTruth?: TicketTruth | null;
       truthSource?: HostTruthSourceStore | null;
+      membershipTruth?: MembershipTruth | null;
     } = {},
   ) {
     if (!bindings.REMOTE_TICKET_PRIVATE_JWK || !bindings.REMOTE_TICKET_PUBLIC_JWKS || !bindings.REMOTE_TICKET_KEY_ID) {
@@ -1671,6 +1675,12 @@ export class RemoteControlPlane {
               schedule,
             })
           : null;
+    const memberships =
+      options.membershipTruth !== undefined
+        ? options.membershipTruth
+        : hostTruth
+          ? membershipTruth(bindings, { repair: (hostId, at) => hostTruth.sync([hostId], at, true), schedule })
+          : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
       database: this.#database,
       signer: this.#signer,
@@ -1695,6 +1705,7 @@ export class RemoteControlPlane {
       hostTruth,
       ticketTruth: tickets,
       truthSource,
+      membershipTruth: memberships,
       authEventPush: authEventPushMode(bindings) === "on",
       hostListCopy: hostListCopyOn(bindings),
       serverWallets: serverWalletCache(bindings),
@@ -1812,7 +1823,7 @@ export class RemoteControlPlane {
             "This host belongs to another account.",
           );
         }
-        const membership = yield* this.#requireRole(hostId, user.id, ["owner"]);
+        const membership = yield* this.#requireRole(hostId, user.id, ["owner"], "written");
         return {
           hostId,
           name,
@@ -1883,7 +1894,7 @@ export class RemoteControlPlane {
           "A newer host registration replaced this one.",
         );
       }
-      const ownerMembership = yield* this.#requireRole(hostId, user.id, ["owner"]);
+      const ownerMembership = yield* this.#requireRole(hostId, user.id, ["owner"], "written");
       return {
         hostId,
         name,
@@ -5071,9 +5082,24 @@ export class RemoteControlPlane {
     hostId: string,
     userId: string,
     roles: RemoteMemberRole[],
-    reads: "request" | "replica" = "request",
+    reads: "request" | "replica" | "written" = "request",
   ): Effect.fn.Return<RemoteMembershipRow, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
+    const truth = dependencies.membershipTruth;
+    if (truth?.mode === "read" && reads !== "written") {
+      const answer = yield* truth.read(hostId, userId, dependencies.now(), reads === "replica" ? "cache" : "none");
+      if (answer.state === "unavailable") return yield* hostTruthUnavailable();
+      const found = answer.membership;
+      return yield* remoteValidate(() =>
+        this.#assertRole(found && { ...found, host_id: hostId, user_id: userId, status: "active" }, roles),
+      );
+    }
+    const compared = <Row extends RemoteMembershipRow | null>(row: Row): Row => {
+      if (truth?.mode === "compare") {
+        truth.compare(hostId, userId, row && { membership_id: row.membership_id, role: row.role }, dependencies.now());
+      }
+      return row;
+    };
     const membership = (database: D1Database) =>
       remoteCall(() =>
         database
@@ -5086,9 +5112,11 @@ export class RemoteControlPlane {
       );
     if (reads === "replica") {
       const replica = yield* membership(replicaD1(dependencies.database));
-      if (replica && roles.includes(replica.role)) return replica;
+      if (replica && roles.includes(replica.role)) return compared(replica);
     }
-    const row = yield* membership(reads === "replica" ? primaryD1(dependencies.database) : dependencies.database);
+    const row = compared(
+      yield* membership(reads === "replica" ? primaryD1(dependencies.database) : dependencies.database),
+    );
     return yield* remoteValidate(() => this.#assertRole(row, roles));
   });
 
@@ -6051,7 +6079,11 @@ export class RemoteControlPlane {
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth || hostIds.length === 0) return;
     yield* hostTruth.forget(hostIds, dependencies.now());
-    const inline = revoking && (hostTruth.mode === "read" || dependencies.ticketTruth?.mode === "read");
+    const inline =
+      revoking &&
+      (hostTruth.mode === "read" ||
+        dependencies.ticketTruth?.mode === "read" ||
+        dependencies.membershipTruth?.mode === "read");
     const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline)).pipe(
       Effect.ensuring(Effect.suspend(() => hostTruth.forget(hostIds, dependencies.now()))),
     );
