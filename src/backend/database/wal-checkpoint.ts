@@ -80,7 +80,7 @@ export class WalCheckpointWorker {
   #onReply(reply: WalCheckpointWorkerReply): void {
     if (this.#stopped) return;
     if (reply.kind === "failed") {
-      logger.warn("A WAL checkpoint in the worker failed. The main thread checkpoints the database.", {
+      logger.warn("A WAL checkpoint in the worker failed.", {
         message: reply.message,
       });
       return;

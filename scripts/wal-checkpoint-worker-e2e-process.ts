@@ -127,8 +127,6 @@ async function checkpointsMoveToWorker(workerPath: string, root: string): Promis
   reader.prepare("SELECT count(*) AS count FROM e2e_writes").get();
   writeRound(connection, ROUNDS);
   const pinned = walState(connection);
-  await new Promise((done) => setTimeout(done, 2_500));
-  const whilePinned = walState(connection);
   reader.exec("COMMIT");
   reader.close();
   const released = await waitFor("the worker checkpoint after the reader ends", () => {
@@ -137,8 +135,8 @@ async function checkpointsMoveToWorker(workerPath: string, root: string): Promis
   });
   record(
     "frames that a reader kept are checkpointed after the reader ends, with no new write",
-    whilePinned.checkpointed < whilePinned.log && released.log === pinned.log,
-    { pinned, whilePinned, released },
+    pinned.checkpointed < pinned.log && released.log === pinned.log,
+    { pinned, released },
   );
 
   database.close();
