@@ -204,6 +204,10 @@ export const messages = {
   "provider.claudeKey.description":
     "Сохраните API-ключ Anthropic на хосте. Anthropic списывает каждый запрос с кредитов API ключа, а не с тарифа Claude. Чтобы использовать его для агента, выберите аккаунт «API-ключ» в меню моделей агента. Если в Claude не выполнен вход, все агенты используют ключ.",
   "provider.claudeKey.label": "Ключ API Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex сохраняет ключ на этом компьютере только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex сохраняет ключ на хосте только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
   "provider.cursorKey.title": "Ключ API Cursor",
   "provider.cursorKey.description":
     "Каждый аккаунт Cursor после первого использует ключ API. Создайте ключ в панели Cursor в разделе Integrations и вставьте его сюда. Ключ сохраняется на этом компьютере.",
@@ -244,6 +248,7 @@ export const messages = {
   "provider.account.add": "Добавить аккаунт",
   "provider.account.addLabel": "Добавить ещё один аккаунт {name}",
   "provider.account.addWithCode": "Добавить аккаунт по коду",
+  "provider.account.addWithKey": "Добавить аккаунт по API-ключу",
   "provider.account.count": {
     one: "{count} аккаунт",
     few: "{count} аккаунта",

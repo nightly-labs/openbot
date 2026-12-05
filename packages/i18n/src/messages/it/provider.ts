@@ -190,6 +190,10 @@ export const messages = {
   "provider.claudeKey.description":
     "Salva una chiave API di Anthropic sull'host. Anthropic addebita ogni richiesta al credito API della chiave, non al tuo piano Claude. Per usarla per un agente, seleziona l'account «Chiave API» nel menu dei modelli dell'agente. Se Claude non ha un accesso, tutti gli agenti usano la chiave.",
   "provider.claudeKey.label": "Chiave API di Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex salva la chiave su questo computer solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex salva la chiave sull'host solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
   "provider.cursorKey.title": "Chiave API di Cursor",
   "provider.cursorKey.description":
     "Ogni account Cursor dopo il primo usa una chiave API. Crea una chiave nella dashboard di Cursor, in Integrations, e incollala qui. La chiave viene salvata su questo computer.",
@@ -231,6 +235,7 @@ export const messages = {
   "provider.account.add": "Aggiungi account",
   "provider.account.addLabel": "Aggiungi un altro account {name}",
   "provider.account.addWithCode": "Aggiungi account con codice",
+  "provider.account.addWithKey": "Aggiungi account con chiave API",
   "provider.account.count": { one: "{count} account", other: "{count} account" },
   "provider.account.numbered": "Account {number}",
   "provider.account.apiKey": "Chiave API",

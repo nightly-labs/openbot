@@ -73,6 +73,7 @@ export interface AgentProviderDescriptor {
   readonly localCodeSignIn: "device" | "paste" | null;
   readonly windowsCodeSignIn?: "paste" | "link";
   readonly accountSignIn?: "key";
+  readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
   readonly signInPageEnd: "callback" | "page";
   readonly mainlandChinaSignInSite?: string;
@@ -101,6 +102,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     pickerOrder: 1,
     localCodeSignIn: "device",
     accountCodeSignIn: "device",
+    accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".agents/skills"],
     homeSkills: "native",
