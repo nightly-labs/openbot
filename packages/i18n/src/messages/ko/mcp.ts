@@ -105,6 +105,12 @@ export const messages = {
   "mcp.panel.useAddress": "이 주소 사용",
   "mcp.panel.signInTo": "{name}에 로그인",
   "mcp.panel.noSignInNeeded": "{name}은(는) 로그인이 필요 없어요. 지금 그대로 작동해요.",
+  "mcp.panel.signInAppNeeded":
+    "로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 로그인하려면 로그인 앱 섹션에서 로그인 앱을 추가하세요.",
+  "mcp.panel.signInAppNeededTools": {
+    other:
+      "서버가 응답하고 도구가 {count}개 있어요. 로그인 서버가 OpenBot을 앱으로 등록할 수 없어요. 로그인하려면 로그인 앱 섹션에서 로그인 앱을 추가하세요.",
+  },
   "mcp.panel.signInWaiting": {
     other: "브라우저에서 로그인을 완료하세요. OpenBot은 {count}분 후 대기를 중지해요.",
   },

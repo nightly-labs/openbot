@@ -110,6 +110,13 @@ export const messages = {
   "mcp.panel.useAddress": "Usar esta dirección",
   "mcp.panel.signInTo": "Iniciar sesión en {name}",
   "mcp.panel.noSignInNeeded": "{name} no necesita iniciar sesión. Ya funciona.",
+  "mcp.panel.signInAppNeeded":
+    "El servidor de inicio de sesión no puede registrar OpenBot como aplicación. Para iniciar sesión, añade una app de inicio de sesión en la sección App de inicio de sesión.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "El servidor responde y tiene {count} herramienta. Su servidor de inicio de sesión no puede registrar OpenBot como aplicación. Para iniciar sesión, añade una app de inicio de sesión en la sección App de inicio de sesión.",
+    other:
+      "El servidor responde y tiene {count} herramientas. Su servidor de inicio de sesión no puede registrar OpenBot como aplicación. Para iniciar sesión, añade una app de inicio de sesión en la sección App de inicio de sesión.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Completa el inicio de sesión en tu navegador. OpenBot deja de esperar después de {count} minuto.",
     other: "Completa el inicio de sesión en tu navegador. OpenBot deja de esperar después de {count} minutos.",

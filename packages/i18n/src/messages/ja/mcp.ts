@@ -106,6 +106,12 @@ export const messages = {
   "mcp.panel.useAddress": "このアドレスを使う",
   "mcp.panel.signInTo": "{name} にサインイン",
   "mcp.panel.noSignInNeeded": "{name} はサインイン不要です。このまま使えます。",
+  "mcp.panel.signInAppNeeded":
+    "サインインサーバーは OpenBot をアプリとして登録できません。サインインするには、「サインインアプリ」セクションでサインインアプリを追加してください。",
+  "mcp.panel.signInAppNeededTools": {
+    other:
+      "サーバーは応答し、ツールが {count} 個あります。サインインサーバーは OpenBot をアプリとして登録できません。サインインするには、「サインインアプリ」セクションでサインインアプリを追加してください。",
+  },
   "mcp.panel.signInWaiting": {
     other: "ブラウザーでサインインを完了してください。OpenBot は {count} 分後に待機をやめます。",
   },
