@@ -6,12 +6,17 @@ import { installedSkillsRequestKey } from "../installed-skills-source";
 
 const SKILL_AGENT_ID_SEPARATOR = "\u0001";
 
+type SkillsStoreProps = Pick<
+  ConversationProps,
+  "channel" | "mentionAgents" | "agent" | "server" | "skillsMarketplaceOpen" | "activeTurnId" | "runtime"
+>;
+
 export interface SkillsStoreDeps {
-  props: ConversationProps;
+  props: SkillsStoreProps;
   settingsOpen: () => boolean;
 }
 
-function skillAgentIds(props: ConversationProps): string[] {
+function skillAgentIds(props: SkillsStoreProps): string[] {
   if (props.channel) return [...new Set((props.mentionAgents ?? []).map((agent) => agent.id))].sort();
   return props.agent?.id ? [props.agent.id] : [];
 }

@@ -79,6 +79,7 @@ export function TasksPanel(props: TasksPanelProps) {
   return (
     <TasksView
       {...props}
+      server={servers().find((server) => server.id === props.serverId)}
       source={desktopTasksSource()}
       failureText={props.serverId === LOCAL_SERVER_ID ? undefined : remoteAgentError}
       agents={agentList()}

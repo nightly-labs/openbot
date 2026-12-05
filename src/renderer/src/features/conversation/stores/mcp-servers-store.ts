@@ -4,8 +4,13 @@ import { serverCanManageMcp } from "../../servers/server-capabilities";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps } from "../conversation-types";
 
+type McpServersStoreProps = Pick<
+  ConversationProps,
+  "threads" | "messages" | "refreshMcpSignIns" | "server" | "mcpSettingsOpen" | "runtime"
+>;
+
 export interface McpServersStoreDeps {
-  props: ConversationProps;
+  props: McpServersStoreProps;
 }
 
 export function createMcpServersStore(deps: McpServersStoreDeps) {
