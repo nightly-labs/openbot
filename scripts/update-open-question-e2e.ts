@@ -67,6 +67,7 @@ interface Report {
     managedHostSafeToRestart?: boolean;
   };
   idleRestart?: {
+    routinesHeldWhileAnAgentWorks?: boolean;
     routinesHeldWhileOnlyACardWaits?: boolean;
     relaunchesWhileOpen?: number;
     routinesHeldAtRelaunch?: boolean;
@@ -447,11 +448,13 @@ try {
   let relaunches = 0;
   let routinesHeldAtRelaunch = false;
   let idleChecks = 0;
+  let agentWorks = true;
   const idleRestart = new IdleRestart({
     updater: new StagedReleaseUpdater(),
     describeReadiness: () => {
       idleChecks += 1;
-      return readiness();
+      const ready = readiness();
+      return agentWorks ? { safeToRestart: false, reasons: [...ready.reasons, "agent-turn"] } : ready;
     },
     holdRoutines: () => {
       routinesHeld = true;
@@ -469,6 +472,11 @@ try {
     pollMs: POLL_MS,
   });
   idleRestart.request("relaunch");
+  const workTarget = idleChecks + POLLS_WHILE_HELD;
+  await until("idle restart checks while an agent works", () => idleChecks >= workTarget);
+  report.idleRestart.routinesHeldWhileAnAgentWorks = routinesHeld;
+  assert.equal(routinesHeld, false, "Routines were held while the restart waited for an agent turn.");
+  agentWorks = false;
   const target = idleChecks + POLLS_WHILE_HELD;
   await until("more idle restart checks", () => idleChecks >= target);
   report.idleRestart.routinesHeldWhileOnlyACardWaits = routinesHeld;
