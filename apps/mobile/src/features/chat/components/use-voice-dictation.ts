@@ -79,6 +79,10 @@ function transcriptionOf(options: StartOptions | null): "cloud" | "local" | unde
 
 let owner: symbol | null = null;
 
+export function voiceDictationRunning(): boolean {
+  return owner !== null;
+}
+
 const STOP_TIMEOUT_MS = 3000;
 
 const CALL_AUDIO_CATEGORY = {
