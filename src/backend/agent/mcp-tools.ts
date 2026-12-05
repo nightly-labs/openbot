@@ -432,7 +432,7 @@ const SIGN_IN_NEXT =
   "A Sign in card is in this conversation. Only the user sees it: do not check it, and do not test again in this turn. Tell the user to press Sign in on it, end your turn, and test again when the user says it is done. Another needs_sign_in means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, tell them to sign in from Marketplace, Apps, the server's page, and end your turn. Do not send openbot.send_feedback about the card unless the user asks for it, or says that the sign-in there failed too.";
 
 const SIGNED_IN_NEXT_TURN =
-  "The sign-in is done, but your current session started before it, so in this turn the tools of this server still fail with an authentication error. They work from your next turn. Do not call them again in this turn: end your answer, tell the user in one sentence that the sign-in is done, and ask them to send the request again.";
+  "The sign-in is done, but your current session started before it, so in this turn the tools of this server still fail with an authentication error. They work from your next turn. Do not call them again in this turn: end your answer, tell the one who sent this request, in one sentence, that the sign-in is done, and ask them to send the request again.";
 
 const NO_TOOLS_NEXT =
   "The server answers, but it lists no tools. Tell the user this in plain words: check which tools are turned on for this connection in the service's own settings, then test it again. It is not an OpenBot fault.";
