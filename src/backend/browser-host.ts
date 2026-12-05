@@ -4967,7 +4967,7 @@ export class BrowserHost {
   }
 
   contextCompacted(threadId: string): void {
-    for (const tab of this.#tabs.values()) if (tab.delivered?.threadId === threadId) tab.delivered = undefined;
+    for (const tab of this.#tabs.values()) if (tab.delivered?.threadId === threadId) delete tab.delivered;
   }
 
   unshareThread(threadId: string): void {
