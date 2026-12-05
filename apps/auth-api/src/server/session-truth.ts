@@ -12,12 +12,20 @@ import {
   type SessionTruthUser,
   type SessionTruthWatchRow,
 } from "./session-truth-store";
+import {
+  sendTruthCounts,
+  TRUTH_COUNTER_SINK_FLUSH_MS,
+  type TruthCounterBindings,
+  truthCounterDay,
+  truthCounterSink,
+  truthCounterStatement,
+} from "./truth-counters";
 
 type SessionTruthMode = "off" | "shadow" | "compare" | "read";
 
 export type SessionTruthValid = Extract<SessionTruthRead, { readonly state: "valid" }>;
 
-export interface SessionTruthBindings {
+export interface SessionTruthBindings extends TruthCounterBindings {
   readonly DB: D1Database;
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly SESSION_TRUTH_MODE?: string;
@@ -110,9 +118,6 @@ WHERE next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?`;
 const OUTBOX_DONE_SQL = "DELETE FROM session_truth_outbox WHERE user_id = ? AND created_at <= ?";
 const OUTBOX_RETRY_SQL = `UPDATE session_truth_outbox SET attempts = ?, next_attempt_at = ?
 WHERE user_id = ? AND created_at <= ?`;
-const COUNTER_SQL = `INSERT INTO session_truth_counters(day, kind, count)
-SELECT ?, key, value FROM json_each(?) WHERE true
-ON CONFLICT(day, kind) DO UPDATE SET count = session_truth_counters.count + excluded.count`;
 const AUTH_BY_TOKEN_SQL = "SELECT id, user_id FROM auth_sessions WHERE token_hash = ?";
 const AUTH_BY_ID_SQL = "SELECT id, user_id FROM auth_sessions WHERE id = ?";
 const WATCH_BY_TOKEN_SQL = "SELECT watch_session_id AS id, user_id FROM watch_sessions WHERE token_hash = ?";
@@ -249,10 +254,6 @@ function truthObject(namespace: DurableObjectNamespace<AccountLive>, userId: str
   return namespace.get(namespace.idFromName(userId));
 }
 
-function counterDay(now: number): string {
-  return new Date(now).toISOString().slice(0, 10);
-}
-
 function retryDelay(attempts: number): number {
   const base = Math.min(SESSION_TRUTH_RETRY_MAX_MS, SESSION_TRUTH_RETRY_BASE_MS * 2 ** attempts);
   return Math.round(base / 2 + Math.random() * (base / 2));
@@ -327,12 +328,8 @@ const syncUser = Effect.fn("SessionTruth.syncUser")(function* (
 
 function addCounts(database: D1Database, now: number, counts: ReadonlyMap<string, number>): Effect.Effect<void> {
   if (counts.size === 0) return Effect.void;
-  const day = counterDay(now);
   return truthCall(() =>
-    database
-      .prepare(COUNTER_SQL)
-      .bind(day, JSON.stringify(Object.fromEntries(counts)))
-      .run(),
+    truthCounterStatement(database, "session", truthCounterDay(now), Object.fromEntries(counts)).run(),
   ).pipe(Effect.asVoid, Effect.ignore);
 }
 
@@ -340,20 +337,22 @@ function countNow(database: D1Database, now: number, kind: string, count = 1): E
   return addCounts(database, now, new Map([[kind, count]]));
 }
 
-function countLater(database: D1Database, now: number, kind: string): Effect.Effect<void> {
-  pendingCounts.flushedAt ??= now;
-  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
-  return now - pendingCounts.flushedAt >= SESSION_TRUTH_COUNT_FLUSH_MS
-    ? flushSessionTruthCounts(database, now)
-    : Effect.void;
+function countFlushMs(bindings: SessionTruthBindings) {
+  return truthCounterSink(bindings) ? TRUTH_COUNTER_SINK_FLUSH_MS : SESSION_TRUTH_COUNT_FLUSH_MS;
 }
 
-function flushSessionTruthCounts(database: D1Database, now: number): Effect.Effect<void> {
+function countLater(bindings: SessionTruthBindings, now: number, kind: string): Effect.Effect<void> {
+  pendingCounts.flushedAt ??= now;
+  pendingCounts.counts.set(kind, (pendingCounts.counts.get(kind) ?? 0) + 1);
+  return now - pendingCounts.flushedAt >= countFlushMs(bindings) ? flushSessionTruthCounts(bindings, now) : Effect.void;
+}
+
+function flushSessionTruthCounts(bindings: SessionTruthBindings, now: number): Effect.Effect<void> {
   if (pendingCounts.counts.size === 0) return Effect.void;
-  const counts = new Map(pendingCounts.counts);
+  const counts = Object.fromEntries(pendingCounts.counts);
   pendingCounts.counts.clear();
   pendingCounts.flushedAt = now;
-  return addCounts(database, now, counts);
+  return sendTruthCounts(bindings, bindings.DB, "session", now, counts).pipe(Effect.asVoid);
 }
 
 function enqueueUsers(database: D1Database, userIds: readonly string[], now: number): Effect.Effect<void> {
@@ -486,13 +485,13 @@ function recordCheck(
 ): Effect.Effect<void> {
   const database = bindings.DB;
   if (result.state === "unsynced") {
-    return countLater(database, now, "compare.unsynced").pipe(
+    return countLater(bindings, now, "compare.unsynced").pipe(
       Effect.andThen(syncSessionTruthUsers(bindings, [userId])),
     );
   }
   const differences = new Map<string, number>();
   for (const difference of result.differences) differences.set(`diff.${difference}`, 1);
-  return countLater(database, now, `compare.${kind}`).pipe(Effect.andThen(addCounts(database, now, differences)));
+  return countLater(bindings, now, `compare.${kind}`).pipe(Effect.andThen(addCounts(database, now, differences)));
 }
 
 const compareWith = Effect.fn("SessionTruth.compare")(function* (
@@ -518,14 +517,14 @@ const compareWith = Effect.fn("SessionTruth.compare")(function* (
       ? yield* Effect.result(objectCall(async () => await stub.sessionTruthPing()))
       : null;
   const pingTook = Date.now() - pinged;
-  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.wait.slow");
-  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(database, now, "compare.settle.slow");
-  yield* countLater(database, now, `compare.ms.${latencyBucket(took)}`);
+  if (queued - now > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(bindings, now, "compare.wait.slow");
+  if (started - queued > SESSION_TRUTH_SLOW_CALL_MS) yield* countLater(bindings, now, "compare.settle.slow");
+  yield* countLater(bindings, now, `compare.ms.${latencyBucket(took)}`);
   if (ping) {
-    yield* countLater(database, now, "compare.slow");
-    yield* countLater(database, now, result.ageMs <= took ? "compare.slow.cold" : "compare.slow.warm");
+    yield* countLater(bindings, now, "compare.slow");
+    yield* countLater(bindings, now, result.ageMs <= took ? "compare.slow.cold" : "compare.slow.warm");
     const pingBucket = Result.isSuccess(ping) ? latencyBucket(pingTook) : "failed";
-    yield* countLater(database, now, `compare.slow.ping.${pingBucket}`);
+    yield* countLater(bindings, now, `compare.slow.ping.${pingBucket}`);
   }
   yield* recordCheck(bindings, userId, check.kind, result, now);
 });
@@ -550,19 +549,19 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
     ).pipe(
       Effect.map((result): SessionTruthValid | null => {
         if (result.state === "valid" && !changedSince(result.syncedAt)) {
-          schedule(countLater(database, now, "read.valid"));
+          schedule(countLater(bindings, now, "read.valid"));
           return result;
         }
         const reason = result.state === "valid" ? "changed" : result.state;
         if ((reason === "unsynced" || reason === "stale" || reason === "changed") && claimRepair(userId, now)) {
           schedule(syncSessionTruthUsers(bindings, [userId]));
         }
-        schedule(countLater(database, now, `read.fallback.${reason}`));
+        schedule(countLater(bindings, now, `read.fallback.${reason}`));
         return null;
       }),
       Effect.catch((error) =>
         Effect.sync(() => {
-          schedule(countLater(database, now, `read.failed.${error.reason}`));
+          schedule(countLater(bindings, now, `read.failed.${error.reason}`));
           return null;
         }),
       ),
@@ -570,7 +569,7 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
   return {
     read: mode === "read" ? read : null,
     readWaitMs: positiveSetting(bindings.SESSION_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS),
-    count: (kind, now) => schedule(countLater(database, now, kind)),
+    count: (kind, now) => schedule(countLater(bindings, now, kind)),
     verifyRead: ({ sessionId, now, session }) => {
       if (!sampled()) return;
       schedule(
@@ -580,8 +579,8 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
           Effect.flatMap((row) => {
             const difference = readDifference(row, session, now);
             return difference === null
-              ? countLater(database, now, "read.verified")
-              : countLater(database, now, "read.verified").pipe(
+              ? countLater(bindings, now, "read.verified")
+              : countLater(bindings, now, "read.verified").pipe(
                   Effect.andThen(countNow(database, now, `diff.${difference}`)),
                 );
           }),
@@ -669,7 +668,7 @@ const deliverSessionTruthOutbox = Effect.fn("SessionTruth.deliverOutbox")(functi
   const namespace = truthNamespace(bindings);
   if (!namespace) return;
   const database = bindings.DB;
-  yield* flushSessionTruthCounts(database, now);
+  yield* flushSessionTruthCounts(bindings, now);
   const due = yield* truthCall(() =>
     database.prepare(OUTBOX_DUE_SQL).bind(now, SESSION_TRUTH_OUTBOX_BATCH).all<{ user_id: string; attempts: number }>(),
   ).pipe(Effect.map((result) => result.results));

@@ -9,6 +9,7 @@ import type { EmailDeliveryError } from "./email-delivery";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
+import type { TruthCounterSink } from "./truth-counter-sink-object";
 
 export interface WorkerBindings {
   DB: D1Database;
@@ -96,6 +97,8 @@ export interface WorkerBindings {
   SESSION_TRUTH_SWEEP_USERS?: string;
   SESSION_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
+  TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
+  TRUTH_COUNTER_SINK?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
