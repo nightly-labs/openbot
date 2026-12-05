@@ -2298,16 +2298,16 @@ export const ChatMessageList = memo(function ChatMessageList({
 
   const historyVisible = motion.historyVisible;
   const startReached = useLatest(() => {
-    if (historyVisible && canLoadOlder && !olderError) onLoadOlder();
+    const loads = historyVisible && canLoadOlder && !olderError;
+    if (loads) onLoadOlder();
+    return loads;
   });
-  const { admitsOlderPage, onFingerScrollBegin, onMomentumScrollBegin, onScrollSettle } = useOlderPageGate(
+  const { loadOlderPage, onFingerScrollBegin, onMomentumScrollBegin, onScrollSettle } = useOlderPageGate(
     conversationKey,
     motion.onScrollBeginDrag,
     motion.onScrollEndDrag,
   );
-  const onStartReached = useCallback(() => {
-    if (admitsOlderPage()) startReached.current();
-  }, [startReached, admitsOlderPage]);
+  const onStartReached = useCallback(() => loadOlderPage(startReached.current), [startReached, loadOlderPage]);
   const { listRef: startListRef } = motion;
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();

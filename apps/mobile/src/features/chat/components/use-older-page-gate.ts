@@ -22,14 +22,19 @@ export function useOlderPageGate<ScrollEvent>(
     },
     [onScrollEndDrag],
   );
-  const admitsOlderPage = useCallback(() => {
-    if (fingerScroll.current) return true;
-    if (unattendedPageIn.current === conversationKey) return false;
-    unattendedPageIn.current = conversationKey;
-    return true;
-  }, [conversationKey]);
+  const loadOlderPage = useCallback(
+    (load: () => boolean) => {
+      if (fingerScroll.current) {
+        load();
+        return;
+      }
+      if (unattendedPageIn.current === conversationKey) return;
+      if (load()) unattendedPageIn.current = conversationKey;
+    },
+    [conversationKey],
+  );
   return useMemo(
-    () => ({ admitsOlderPage, onFingerScrollBegin, onMomentumScrollBegin: scrollByFinger, onScrollSettle }),
-    [admitsOlderPage, onFingerScrollBegin, scrollByFinger, onScrollSettle],
+    () => ({ loadOlderPage, onFingerScrollBegin, onMomentumScrollBegin: scrollByFinger, onScrollSettle }),
+    [loadOlderPage, onFingerScrollBegin, scrollByFinger, onScrollSettle],
   );
 }
