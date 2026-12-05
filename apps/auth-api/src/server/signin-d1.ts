@@ -163,7 +163,7 @@ function isSigninD1Mode(mode: string | undefined): mode is SigninD1Mode {
   return mode !== undefined && SIGNIN_D1_MODES.has(mode);
 }
 
-export function signinD1Mode(settings: SigninD1Settings): SigninD1Mode {
+function signinD1Mode(settings: SigninD1Settings): SigninD1Mode {
   if (!settings.SIGNIN_DB) return "off";
   const mode = settings.SIGNIN_D1_MODE?.trim();
   return isSigninD1Mode(mode) ? mode : "off";
