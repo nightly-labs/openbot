@@ -456,11 +456,8 @@ The script writes the counts to `.openbot-build/agent-context-budget/report.json
 measure the schemas that the Claude Agent SDK makes from the Zod shapes of Claude's visible tools.
 CI runs it in the `check` job.
 
-`developerInstructions()` adds the Computer Use rules only on macOS, so a Mac measures about 1 KB
-more for `instructions.*` than CI on Linux. Do not copy the sizes of a Mac run into the baseline.
-Take them from the log of the CI `Check` job, or measure as Linux with a preload file outside the
-repository that contains `Object.defineProperty(process, "platform", { value: "linux" });`:
-`bun --preload <file> scripts/agent-context-budget.ts`.
+`developerInstructions()` adds some rules only on macOS or Windows. The script sets the `platform`
+option to `linux`, so it measures the same sizes as CI on each computer.
 
 ### Frozen migrations
 
