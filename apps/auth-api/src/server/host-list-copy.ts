@@ -6,9 +6,9 @@ import { d1OverloadedRecently, rememberD1Overload } from "./observed-d1";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
 import type { AuthUser } from "./types";
 
-export const HOST_LIST_COPY_MAX_AGE_MS = 45_000;
+const HOST_LIST_COPY_MAX_AGE_MS = 45_000;
 
-export type HostList = Effect.Success<ReturnType<RemoteControlPlane["listHostsWithTransfers"]>>;
+type HostList = Effect.Success<ReturnType<RemoteControlPlane["listHostsWithTransfers"]>>;
 
 export type HostListCopyReply =
   | { readonly kind: "list"; readonly text: string }
