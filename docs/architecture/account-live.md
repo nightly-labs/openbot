@@ -81,6 +81,28 @@ reconnect is different, the client reloads all topics.
 - The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
   wake it. With no answer in 15 s, the client connects again.
 
+## Revoke push
+
+When a sign-in ends, its open sockets close with code 4001. The client connects again, and the
+upgrade refuses the revoked token with 401.
+
+1. Each session write (a sign-out, a revoke, an expiry prune or a user delete) syncs the
+   [session truth copy](session-truth.md#write-path) of the user: `sessionTruthSync(snapshot)` on the
+   object of that user, the same object that holds the sockets.
+2. After the sync, the object finds the auth sessions of the snapshot that are revoked or expired.
+   When the user row is gone, all sessions count as ended.
+3. It closes each socket whose attachment names one of them: the token hash for a session-token
+   socket, the auth session ID for an access-token socket.
+
+The push is not state. It writes 0 rows: the object reads the socket attachments, not storage. It
+also runs when the object skips an old snapshot, because a revoke time never goes back. It needs no
+own timeout, retry or outbox, because it is part of the sync call, which has a 2 s limit, the
+outbox and the `*/1` cron. When a push is lost, each request of the client still checks the
+session (see [Access tokens](access-tokens.md#revocation)), and the socket closes at the next sync
+of that user or at the next reconnect.
+
+With `SESSION_TRUTH_MODE` set to `off`, no sync occurs, and so no push.
+
 ## Cost and limits
 
 - One socket for each signed-in client in the foreground: desktop, web tab, phone.
@@ -103,18 +125,32 @@ reconnect is different, the client reloads all topics.
 
 - A change between the first load of a client and its first `state` message is found only by the
   hourly check.
-- The 24-hour session check runs only when a change arrives. An idle socket of a revoked session
-  stays open until the next change, the next reconnect or the next hourly check. A Signal revocation
-  still ends the remote sessions at once.
+- With `SESSION_TRUTH_MODE` set to `off`, an idle socket of a revoked session stays open until the
+  next change, the next reconnect or the next hourly check, because no [revoke push](#revoke-push)
+  occurs. A Signal revocation still ends the remote sessions at once.
 - Outbox rows written before the deploy cause no message.
 - The `credits` message is a notification, not state: the Worker sends it after the response, with
   no outbox. When it fails, D1 still has the balance, and the next check shows it.
 - The `{type: "sign-in-requests"}` message is a notification, not state: a Chrome extension sign-in
   request waits for an answer ([extension-sign-in.md](extension-sign-in.md)). The Worker sends it
-  after the response, with no outbox and no retry, and the object writes 0 rows for it. When it
-  fails, D1 still has the request: the clients read the list again at each `state` message, at a
-  window focus and when the mobile app returns to the foreground. A client that does not know the
-  message ignores it.
+  after the response, with no outbox and no retry. When it fails, D1 still has the request: the
+  clients read the list again at a window focus and when the mobile app returns to the foreground.
+  A client that does not know the message ignores it.
+- How a client finds a sign-in request that arrived while its socket was closed depends on the
+  Worker setting `ACCOUNT_LIVE_SIGN_IN_STATE`:
+  - Not `on` (production default): the object writes 0 rows for the notice, and the clients read
+    the list again at each `state` message. Measured on 2026-12-04: this was 6.5% of all Worker
+    requests, the same count as the socket upgrades.
+  - `on`: the `state` message lists the feature `sign-in-requests`. The object keeps the time of
+    the last notice in `sign_in_notice.at` (3 rows for the first notice of a user: the table one
+    time, then the time; 1 row for each later notice; 0 rows for an upgrade or a reconnect). At an
+    upgrade, when that time is less than `EXTENSION_SIGN_IN_TTL_MS` (5 min) ago, the object sends
+    `{type: "sign-in-requests"}` after `state`. A client that sees the feature does not read the
+    list at `state`; an older client ignores the feature and reads the list at `state` as before.
+    A notice that fails to reach the object is not kept, so a client that reconnects later finds
+    that request only at a window focus or a foreground start. Rollback: remove the setting.
+    Not confirmed: the request cut in production, until the setting is on and the clients are
+    released.
 - A member of a server gets no `credits` message when the server wallet changes. Only the user who
   made the credit action gets one.
 - Without `REMOTE_AUTH_WEBHOOK_SECRET`, the dispatch sends no webhook. When the mode is `on`, it
@@ -127,8 +163,8 @@ reconnect is different, the client reloads all topics.
 
 A client can get a Signal session ticket over the live socket, so that a reconnect does not need a
 separate `POST /v2/remote/sessions/<id>/ticket` request. The Worker setting `ACCOUNT_LIVE_TICKETS`
-turns it on (`on`). When it is not `on`, the object sends no `features` and ignores ticket requests,
-and clients keep the HTTP route.
+turns it on (`on`). When it is not `on`, the `state` message does not list `tickets`, the object
+ignores ticket requests, and clients keep the HTTP route.
 
 Wire, in `packages/contracts/src/account-live.ts`:
 
@@ -175,6 +211,98 @@ Cost: a ticket request is a WebSocket message, billed at 1/20 of a request, and 
 row (E2E write-budget check). It does not reduce D1 reads: the session check still reads D1, as the
 HTTP route does. A D1 cut needs the object to keep the session state and get revocations as events.
 That is a separate decision.
+
+### Ticket in the session start
+
+A client that starts a new remote session can get its first ticket in the same request. The Worker
+setting `SESSION_START_TICKET` turns it on (`on`). It is `off` in the production `vars` of
+`apps/auth-api/wrangler.jsonc` and `on` in `env.test`.
+
+- `POST /v2/remote/sessions/` and `POST /api/browser/v2/remote/sessions/` take an optional
+  `clientPublicKey`. When the setting is `on` and the key is text, the response adds
+  `sessionTicket: {ticket, expiresAt, signalUrl}`. The Worker issues it with `findSignedInSession`
+  and `issueSignedInSessionTicket`, the same checks as the ticket route
+  (`apps/auth-api/src/server/session-start-ticket.ts`).
+- A ticket failure does not fail the start: the response is the old `{sessionId, hostId, expiresAt}`
+  with no `sessionTicket`. An old client body (`{hostId}`) also gets the old response.
+- `createBootstrap` in `packages/team-client/src/remote-directory.ts` and `startRemoteSession` in
+  `src/main/central-auth-manager.ts` send the key and decode the response with
+  `decodeRemoteSessionStart`. With no `sessionTicket`, or one that does not decode, they send the
+  ticket route as before. An old Worker ignores the key. The browser extension now starts its session
+  through `createBootstrap` too.
+- The start route does not accept an access token. `requiresAccountSessionToken` now lists
+  `POST /v2/remote/sessions`, so a client sends the session token at once. Before, a client with an
+  access token got a 401 and sent the start again with the session token.
+- Signal accepts each ticket one time only (replay check on the ticket `jti`), so a client cannot
+  use a ticket again in the same session. A reconnect uses the resume token, or a new ticket.
+
+Requests for one connect with a new session (`bun run test:session-start-ticket`, report in
+`.openbot-build/session-start-ticket-e2e/report.json`): 2 with the setting `off` (start and ticket),
+1 with it `on`. Rollback: set `SESSION_START_TICKET` to `off`, or remove it. Clients then use the
+ticket route again. No data changes.
+
+## Server list
+
+A client can get its server list over the live socket, so that it does not send
+`GET /v2/remote/hosts/`. On 2026-12-04 that route was 11.1% of the Worker requests (about 1.7 M a
+day): the browser extension sent 68%, desktop 13%, iOS 12% and Android 5%.
+
+Switch and rollback:
+
+- The Worker setting `ACCOUNT_LIVE_HOSTS` turns it on (`on`). It is on in `env.test` and off in
+  production (not set).
+- To roll back, remove the setting or set it to `off` and deploy. The `state` message then does not
+  list `hosts`, the object ignores server list requests, and each client goes back to the HTTP route
+  at its next list. No data changes.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- The `state` message lists the feature `hosts` when the setting is on.
+- The client sends `{"type":"hosts-request","id","bookmark"}`. `bookmark` is the newest D1 bookmark
+  of the client, or `null`.
+- The object answers `{"type":"hosts","id","body","bookmark"}`. `body` is the same JSON as the HTTP
+  route body (`listHostsWithTransfers`, in `src/server/host-list-route.ts`). The other answer is
+  `{"type":"hosts-error","id","status","code"}`, with the codes of the HTTP route: `unauthorized`
+  (401), `rate_limited` (429), `too_large` (413), `service_unavailable` (503), and each
+  `RemoteControlPlaneError`.
+- A request that does not decode gets no reply. Released clients ignore the new messages.
+
+Limits:
+
+- Each request checks the sign-in in D1 again, so a revoked sign-in gets 401 on its next request.
+  A socket opened with an access token gets 401 after the token expires.
+- One object handles at most 4 server list requests at the same time; more get 429.
+- A reply is at most 1 MB (`ACCOUNT_LIVE_HOSTS_MAX_BYTES`). A larger list gets 413, and the client
+  uses HTTP. The E2E test lists 1500 servers in one message and gets 413 for 4000 servers with long
+  names.
+- The read uses the newer of the object bookmark and the request bookmark, so a list after a change
+  that the client made shows that change. The reply bookmark goes back to the client bookmark store.
+- A request writes no object row (E2E write-budget check). It does not reduce D1 reads.
+
+Clients:
+
+- Desktop, web and mobile ask the socket when it is live and its `state` lists `hosts`. They list
+  at the same times as before; only the transport changes.
+- `requestHosts` in `packages/team-client/src/account-live.ts` waits at most 5 s and sends at most
+  4 requests at the same time. A timeout, a closed socket, a `hosts-error` or a missing feature
+  gives `null`, and `RemoteTeamDirectoryClient` sends the same request to the HTTP route. So an error
+  keeps the HTTP meaning.
+
+Browser extension:
+
+- The extension has no live socket. Its panel connects to a server through an offscreen document,
+  and `background.ts` closes that document when the panel connects and when it is idle
+  (`closeOffscreenIfIdle`). A socket would open again in each cycle, and one WebSocket upgrade costs
+  about as much as one list request. So a socket does not reduce its requests.
+- Instead, the extension keeps the last list that is not empty in `chrome.storage.local`
+  (`openbot.host-list.v1`) for 15 minutes, for the same account. It loads the list again only when
+  the 15 minutes end, after a sign-in, or after a server error that can come from an old list
+  (`identity_changed` or `unavailable`). An offline server (`server_off`) and `update_required` keep
+  the list. Sign-out deletes it.
+- The side panel does not read this copy. Each time it opens or lists again, it loads the list,
+  so a new server shows at once, and it saves the new list for the offscreen document.
+- `scripts/browser-extension-retry-e2e.ts` checks it: the side panel sends 1 list request, 6 send
+  cycles inside the 15 minutes send 0, and 1 after the 15 minutes end.
 
 ## Host presence
 
@@ -237,7 +365,8 @@ its next connect.
 
 Known gaps:
 
-- A revoked host credential keeps its open socket until the socket closes.
+- While `HOST_LIVE_PUSH` is not `on`, a revoked host credential keeps its open socket until the
+  socket closes. With it `on`, see [Live Activity pushes](#live-activity-pushes).
 - When a deploy restarts the object in the 3 s window, the object can miss an `offline`. No false
   `offline` is the better failure.
 - A host with more than 1000 active members tells only the first 1000.
@@ -253,7 +382,8 @@ Known gaps:
 and the released decoder in the local Worker, and writes `.openbot-build/host-live/report.json`.
 It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
 in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
-socket without the cap and a user who is not a member get nothing; the old client keeps its version.
+socket without the cap and a user who is not a member get nothing; the old client keeps its version. It
+also checks the Live Activity pushes (see [Live Activity pushes](#live-activity-pushes)).
 
 ### Host client
 
@@ -319,3 +449,94 @@ server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
 no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+
+## Live Activity pushes
+
+The host sends its Live Activity pushes over the host socket of [Host presence](#host-presence), not
+as one `POST /v2/remote/hosts/<id>/live-activity` each. That route was 6.4% of all account Worker
+requests (about 990,000 a day), and 98% of it came from hosts. Cloudflare bills an incoming
+WebSocket message to a Durable Object at 1/20 of a request.
+
+Switch:
+
+- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs `HOST_LIVE_MODE` `on` and the
+  `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
+- To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
+  `apps/auth-api/wrangler.jsonc`. `HostState` reads the setting from the objects Worker, not from
+  the route. The deploy script deploys the objects Worker first, and that deploy closes all
+  sockets. The hosts connect again after 0.5 s to 2.5 s, also when the main Worker is still the old
+  one, and get the hello from the new object. So all hosts get it in 0.5 s to 2.5 s.
+- To roll back, remove the setting. The objects deploy closes all sockets, new sockets get no
+  hello, and the hosts send HTTP again. The object also stops to answer socket pushes. A host that
+  gets no answer in 8 s sends the push over HTTP.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- While `HOST_LIVE_MODE` is `on`, the route gives the SHA-256 of the machine credential (base64url)
+  to the object in `x-openbot-live-credential`. The route removes this header from the client
+  request first. The object keeps the hash in the socket attachment. When its own
+  `HOST_LIVE_PUSH` is `on`, it sends the hello `{"type":"state","features":["live-activity"]}`. The
+  object never sees the credential itself.
+- The host sends `{"type":"live-activity","id",...push}`. The push fields are the same as the HTTP
+  body. `id` has 1 to 64 characters.
+- The object replies `{"type":"live-activity-result","id","status","code"}` with the HTTP outcomes:
+
+| Status | Code | Cause | Host |
+| --- | --- | --- | --- |
+| 204 | `null` | APNs took the push | sent |
+| 410 | `live_activity_gone` | APNs says the token is gone | gone |
+| 400 | `invalid_live_activity` | the push fields are not valid | error, no HTTP |
+| 400 | `live_activity_rejected` | APNs rejected the push | error, no HTTP |
+| 429 | `rate_limited` | the per-host limit of `LIVE_ACTIVITY_RATE_LIMITER` | error, no HTTP |
+| 401 | `host_unauthorized` | the credential changed | HTTP |
+| 503 | `live_activity_unavailable` | APNs, D1, the rate limiter or the queue failed | HTTP |
+
+- A released host never sends the message, and a released Worker never sends the hello, so both
+  directions in the support window keep HTTP. The host socket is not the Team API, so there is no
+  team capability.
+
+Host client (`sendLiveActivityWithFallback` in `src/main/host-live-connection.ts`):
+
+- It sends over the socket only when the socket is open and its hello has `live-activity`.
+- It uses HTTP when there is no socket, no feature, no reply in 8 s, or the socket closes before the
+  reply, and for each status that the table does not mark "no HTTP".
+- A reply that comes after the 8 s limit is dropped. The HTTP push that follows can then show the
+  same update twice. Both carry the same `timestamp`, so the phone shows the same state.
+
+Limits and checks in `HostState`:
+
+- At most 6 APNs requests at the same time for each host. At most 64 pushes wait; more get 503.
+- A push writes 0 rows. The object checks the credential hash before each push: from memory for
+  30 s after a good check, then from the fresh local copy of the host row, then from the D1
+  replica, then from the primary.
+- The rate limit key is `host:<id>`, the same key as HTTP, so both paths share one budget.
+
+Revoke:
+
+- `registerHost` (a new credential), `revokeHostCredential` and `deleteHost` call
+  `HostState.closeHostSockets` after the change. It closes each host socket with another credential
+  with code 4003 (`HOST_LIVE_CREDENTIAL_CLOSE_CODE`), with a 1 s limit and no retry.
+- When this call fails, the next push checks the credential again in at most 30 s plus the replica
+  lag. A push with a bad credential gets 401, and the object closes the sockets of that credential
+  with 4003. So a revoke takes effect in less than 60 s.
+- The call happens only while `HOST_LIVE_PUSH` is `on`. After a rollback, the object answers no
+  socket push.
+
+Cost: a push is one WebSocket message (1/20 of a request) in place of one Worker request. The
+object stays awake while APNs answers, so it adds duration. A credential check reads D1 at most
+once each 30 s for each host. The objects Worker bundle is 1,004,853 bytes (limit 3,000,000).
+
+Follow-ups: the Android relay (`/v2/remote/hosts/<id>/notification`) still uses HTTP. It needs a
+session check and FCM in the object, so it is not in this change.
+
+`bun run test:host-live` checks: no hello and no APNs call while off; the hello while on; 204, 410,
+400 rejected, 503 and 400 invalid; at most 6 APNs requests at the same time; 0 rows written; 429;
+401 and the 4003 close after a credential change; `closeHostSockets` keeps the new credential and
+closes the others; a revoke closes all. `bun run test:host-live-client` checks: HTTP with no hello;
+204 sent; 410 gone; 429 and 400 with no HTTP; 401 and 503 with HTTP; HTTP after a reply timeout;
+HTTP at once after a close.
+
+## Restore
+
+To restore one object to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).

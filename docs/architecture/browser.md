@@ -331,13 +331,39 @@ Before, `navigate` returned only the heading, and the agent took a second snapsh
 3 calls and 101k input tokens. After, `navigate` returned the prices: 2 calls and 75k tokens in all
 5 runs.
 
-Three changes remove agent turns at the start of a browser task:
+After an action, `BrowserCdpEngine.settle` waits until the page is ready, not until it has fully
+loaded. It waits for `dom-ready` of the current document. Then it starts a DOM watcher in the
+automation world of each frame and, at the same time, waits until no page request that started after
+the action is open for 100 ms, for at most 800 ms. Then it waits until the DOM is unchanged for 150 ms
+since the last change that the watcher saw, and for at least 150 ms after the last request. The
+watcher stops at the end of the wait, or after 30 seconds. When its document is gone because of a
+navigation, the loop waits for the new document; otherwise the wait starts a new watcher.
+The session `webRequest` hooks of `BrowserHost` feed the request count (`BrowserPageRequests` in
+`browser-page-requests.ts`): only documents, frames and `xhr` (also fetch) requests count, and a
+repeat of a URL that already finished after the action does not count, so a polling page does not
+keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
+`end: "ready"`) and then settle. The page keeps loading its images after the result: the action
+does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
+fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
+medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
+submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
+5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
+
+Four changes remove agent turns at the start of a browser task:
+
+- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+  (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
+  direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
+  in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
+  four tools add about 900 tokens to each request; one lost turn sends the full context again.
 
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
-- The first browser result in a thread brings the schemas and guidance of `open`, `snapshot`,
-  `navigate`, `click`, `type`, `wait_for` and `run_script` (`browserToolsPrimer` in
-  `tool-catalog.ts`), unless a search or describe result already gave them. The developer
+- The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
+  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
+  describe result already gave them. The direct tools are already in the tool list, so the primer
+  does not repeat their schemas. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -534,6 +560,25 @@ site tasks (3 repeats) gave `run_script` 118k median input tokens and 30 of 30 c
 agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
+
+Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
+not from the size of one result. A smaller action result does not pay off unless it removes turns. The
+guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
+known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+`openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
+OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
+
+Rules for `bench:browser-tools` results:
+
+- Read the agent transcripts before you trust a change in the numbers. A new tool description can
+  change what the agent sends, so the path under test does not always run.
+- The spread between runs of one task is large. A small change needs many repeats.
+- A task that the model does not take by itself does not test a recovery path. Use a task that forces
+  the path, and the provider whose model fails on it.
+- The bench profile keeps cookies and sessions between runs. For a real site, count only the first
+  run, or clear the profile between runs.
+- X refuses a sign-in from a page of exactly 800x600, and limits repeated sign-in tries. Use another
+  page size and wait some minutes between runs.
 
 The script runs each step through the same code as the single tool, with its own tab queue slot.
 Before each step, the host checks the tab again: ownership, secret protection, takeover, and user

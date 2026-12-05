@@ -55,7 +55,6 @@ import type {
   ConversationPage,
   ConversationPageAnchor,
   ConversationReadState,
-  ConversationSearchPage,
   ConversationSnapshot,
   ConversationWithReadState,
   CreateAgentInput,
@@ -205,6 +204,7 @@ import {
   MODEL_SWITCH_ERROR_MODEL_LIMIT,
   MODEL_SWITCH_ERROR_REASON_LIMIT,
 } from "@openbot/contracts/team-protocol/model-switch-error-v1";
+import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
@@ -390,6 +390,11 @@ import { ChannelRoutineScheduler } from "./channel-routine-scheduler";
 import { ChannelService, channelLeadFailureText } from "./channel-service";
 import type { BundledProviderExecutables } from "./cli";
 import type { ConversationMarkerExclusions } from "./conversation-read-store";
+import {
+  type ConversationSearchBudget,
+  type ConversationSearchHandle,
+  mainThreadConversationSearch,
+} from "./conversation-search";
 import type { CrmHandle } from "./crm/crm";
 import type { ProviderSession } from "./database/provider-sessions";
 import { readUsageReportInWorker } from "./database/usage-report-reader";
@@ -509,6 +514,7 @@ export interface AgentServiceOptions {
   prepareMcpTest?: (config: McpServerConfig) => Effect.Effect<void, unknown>;
   mcpAgentAccess?: (mcpServerId: string, agentId: string | null) => boolean;
   usageReportWorkerPath?: string | null;
+  conversationSearch?: ConversationSearchHandle;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
@@ -663,6 +669,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #creditMedia: CreditMediaWorkflows | null;
   readonly #mcpAgentAccess: AgentServiceOptions["mcpAgentAccess"];
   readonly #usageReportWorkerPath: string | null;
+  readonly #conversationSearch: ConversationSearchHandle;
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
   readonly #clearPictureBackground: AgentServiceOptions["clearPictureBackground"];
   readonly #providers: ProviderRuntime;
@@ -722,6 +729,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     super();
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
+    this.#conversationSearch = options.conversationSearch ?? mainThreadConversationSearch(options.store.database);
     this.#hiddenModels = options.hiddenModels;
     this.#clearPictureBackground = options.clearPictureBackground;
     const {
@@ -2757,6 +2765,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#drain.scheduleDrains(agentIds);
     this.#drain.retrySlotWaiters();
     this.#emit({ type: "host-turn-limits-changed" });
+  }
+
+  providerAccountsChanged(parts: readonly ProviderAccountsPart[]): void {
+    this.#emit({ type: "provider-accounts-changed", parts });
   }
 
   memoryLimitChanged(): void {
@@ -6123,6 +6135,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#providers.liveVoiceAccount();
   }
 
+  providerAccountModelsRevision(): number {
+    return this.#providers.accountModelsRevision();
+  }
+
   #liveVoiceAccountId(agent: Pick<AgentSummary, "provider" | "providerAccountId"> | undefined): string | undefined {
     const agentAccount = agent?.provider === "codex" ? agent.providerAccountId : undefined;
     const ownAccount = agentAccount === DEFAULT_PROVIDER_ACCOUNT_ID ? undefined : agentAccount;
@@ -6769,8 +6785,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     limit?: number,
     includeSideThreads = false,
     excludedAgentIds: ReadonlySet<string> = new Set(),
-  ): ConversationSearchPage {
-    return this.#reader.search(query, agentId, cursor, limit, includeSideThreads, excludedAgentIds);
+    budget?: ConversationSearchBudget,
+  ) {
+    return this.#conversationSearch.messages({
+      query,
+      agentId,
+      cursor,
+      limit,
+      includeSideThreads,
+      excludedAgentIds,
+      budget,
+    });
   }
 
   searchConversationFiles(

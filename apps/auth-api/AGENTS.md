@@ -97,3 +97,42 @@ starts in about 50 ms. A deploy of the main Worker does not close the live socke
   the main Worker, where they are no longer. A move back to the main Worker needs a new
   `transferred_classes` migration in `wrangler.jsonc`. Do it only in an emergency: wrangler applies
   all migrations again when the deployed tag is not in the config, so each older config then fails.
+
+## Production limits and diagnosis
+
+- **Worker size.** Keep the main Worker modules at or under 57,000,000 bytes. Above about 60 MB, the
+  objects failed with `exceededMemory` and the version showed `startup_time_ms` 0.
+  `scripts/auth-api-server-size.ts` checks the limit after each build: in `api:build:check` on a pull
+  request, in the CI deploy job, and in `scripts/deploy-auth-api.ts`.
+- **Deploy and rollback.** CI deploys first and verifies after, and it does not roll back. To roll
+  back, read `wrangler deployments list` and run `wrangler rollback <version>` after approval. Each
+  later push to `main` deploys again, so merge the fix before that.
+- **Vars.** Deploys use `wrangler deploy --keep-vars`, so a var that you remove from `wrangler.jsonc`
+  stays on the live Worker. To retire a var, set it to `""` and merge, or remove it in the Worker
+  settings.
+- **Logs.** Workers Logs are off (`observability.enabled: false`). Use `wrangler tail` and the GraphQL
+  analytics: `workersInvocationsAdaptive` by `httpResponseStatus` and `scriptVersion`,
+  `d1AnalyticsAdaptiveGroups` by `databaseRole`, and `d1QueriesAdaptiveGroups` by query. Tail
+  samples the requests, so it gives a mix, not a count. Count it in memory and keep no raw lines.
+- **Failure lines.** `auth/<16 hex>` in an error answer is a log reference from
+  `requestFailureReference()`. `observed-d1.ts` logs `D1 call failed: <class> <operation>
+  retry=<outcome>`.
+- **D1 capacity.** The primary refuses queries with 7429 (`overloaded`) at about 23,000 queries a
+  minute, also with fast queries. A load test on one database stopped at about 395 requests a second.
+  The limit is D1 concurrency for each database, not query time or Worker CPU. When 7429 starts,
+  look first at a release and a Signal restart in the same minutes.
+- **Overload answer.** Keep the overload answer at 500 with `Retry-After` (`withOverloadRetryAfter`).
+  A 503 clears the GitHub token cache of the desktop (`src/main/github-bot-tokens.ts`).
+- **Fewer queries.** Measure the D1 writes of a client change for each installed client: a client
+  that retries must keep its session (`HostConnection.abandon()` in the extension), not end it and
+  start a new one. A cache in one isolate gets almost no hits, and `batch()` does not lower the
+  query count.
+- **Writes.** D1 `meta.changes` counts the rows that triggers change too. Use `RETURNING` to know the
+  changed rows. Delete many rows in batches of 1,000 with a pause.
+- **Production queries.** Run an ad-hoc query on the production D1 only when it uses an index, with
+  no `lower()` join, one query at a time, and print aggregates only.
+- **Sessions.** `mobile_auth_sessions.platform` `unknown` is the browser extension.
+- **Cache.** The Worker cache key has no host and no scheme, so `canonicalHostRedirect` runs only on a
+  cache miss. Do host and scheme redirects for `openbot.run` in zone rules, not in the Worker.
+- **Test database.** Keep read replication `auto` on the test D1, as on production. Without it, a
+  load test gets 500s at the normal load.

@@ -26,6 +26,7 @@ import { type ClientBrowserLink, createClientBrowserLink } from "./client-browse
 import {
   clearSession,
   type ExtensionSession,
+  forgetHostList,
   readServerId,
   readSession,
   saveServerId,
@@ -82,6 +83,7 @@ export function App() {
   }
 
   async function signedIn(next: ExtensionSession, method: SignInMethod) {
+    await forgetHostList();
     await saveSession(next);
     setSession(next);
     void track("account_sign_in_completed", { method, result: "succeeded" });
@@ -375,6 +377,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function listServers(current: HostConnection) {
+    await forgetHostList();
     const hosts = await current.listHosts();
     setView((draft) => {
       draft.hosts = hosts;

@@ -211,7 +211,7 @@ Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. 
 workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
 On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
 06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
-same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, signal1 `90m`. The value applies only to
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, signal1 `90m`. The value applies only to
 workers that start after it: the reload that adds it keeps the workers of the old configuration until
 you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
 down`).
@@ -240,6 +240,11 @@ Apply only this file with `sudo sysctl -p /etc/sysctl.d/90-openbot-signal.conf`.
 set `net.ipv4.ip_local_port_range = 32768 60999` and an empty `ip_local_reserved_ports`, then delete
 the file. The coturn relay range (16384-65535) already shares ports with the default range; coturn
 tries another port when one is in use.
+
+For capacity, idle Signal sockets use about 14 MB of memory for each 1,000 sockets. The first limit
+is CPU: Bun runs Signal on one thread, so measure the CPU of the process over 60 s
+(`/proc/<pid>/stat`). Count the sockets from the file descriptors of the process, not from
+`openbot_remote_peer_connections`, which counts peers.
 
 Before you reload Nginx with `proxy_bind`, make sure that Signal accepts a connection from another
 loopback address: `curl -fsS --interface 127.0.0.2 http://127.0.0.1:8081/health/live` (use the
@@ -366,7 +371,12 @@ A browser allocates for each network interface and for each TURN URL (UDP, TCP a
 peers, also when the connection does not use the relay. Production had about 4 allocations for each
 peer connection. When the relay is full, coturn refuses each new allocation with 486, and every
 connection that needs a relay fails. The `signal_capacity` analytics event shows the allocations of
-each relay every 5 minutes.
+each relay every 5 minutes. coturn `simple-log` does not log the 486, so the log cannot show when the
+relay became full. Use `/health/turn` (503 `turn_full`) or `turn_total_allocations` on
+`127.0.0.1:9641/metrics`.
+
+After a coturn restart, about 10 minutes of `check_stun_auth: Cannot find credentials` lines is
+normal: direct paths that stay keep the expired credentials of their last gathering.
 
 Production uses `turn2.openbot.run` on the second Signal machine as the second relay; see
 [the deployment procedure](../docs/remote-session-deployment.md#second-signal-machine).
@@ -408,7 +418,15 @@ Signal gives one port for all its relays, so set 443 only when the machine of ea
    ```
 
    nginx then gives the client address in `$remote_addr` and `X-Forwarded-For` as before.
+   An in-place package upgrade of nginx with the stream module can leave nginx stopped, and
+   `Restart=on-failure` does not start it again after a clean stop. Add
+   `/etc/systemd/system/nginx.service.d/restart.conf` with `[Service]`, `Restart=always` and
+   `RestartSec=5`, then `systemctl daemon-reload`. After an nginx package upgrade, check
+   `systemctl is-active nginx`.
 3. `nginx -t`, then `systemctl reload nginx`. If the reload fails, nginx keeps the old configuration.
+   `nginx -t` can pass while the reload fails, for example when a `limit_req_zone` keeps its name
+   with a new key. After each reload, look for a new `[emerg]` line in `/var/log/nginx/error.log`
+   and check the listeners with `ss -ltn`.
 4. Check `/health/ready` and `/health/turn` on the machine, and that the access log shows client
    addresses, not `127.0.0.1`. Then allocate through 443 without changing a client. On the machine,
    from a checkout of the release:
