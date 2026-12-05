@@ -10,6 +10,7 @@ import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts
 import {
   EMAIL_ADMIN_ROUTES,
   EMAIL_CAPABILITY,
+  EMAIL_MULTI_MAILBOX_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -20,6 +21,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { EmailFile } from "../email/email-operations";
 import { EmailError } from "../email/email-operations";
+import { emailOverviewForClient } from "../email/email-overview-projection";
 import {
   parseEmailAccountInput,
   parseEmailAccountPatch,
@@ -183,7 +185,10 @@ export async function routeEmail(
     case EMAIL_ROUTES.setSettings:
       return json(200, await run(email.setSettings(parse(parseEmailSettings, body))));
     case EMAIL_ROUTES.overview:
-      return json(200, fitted(await run(email.overview())));
+      return json(
+        200,
+        fitted(emailOverviewForClient(await run(email.overview()), capabilities.has(EMAIL_MULTI_MAILBOX_CAPABILITY))),
+      );
     case EMAIL_ROUTES.detect:
       return json(200, await run(email.detect(parse(parseEmailDetect, body))));
     case EMAIL_ROUTES.addAccount:
