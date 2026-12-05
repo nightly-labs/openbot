@@ -81,6 +81,7 @@ const FIXED_LANGUAGE: Partial<Record<VoiceModelInfo["id"], { language: VoiceLang
   "zipformer-thai": { language: "th", description: "settings.voice.language.thaiOnly" },
   "parakeet-unified-en-0.6b": { language: "en", description: "settings.voice.language.parakeetUnifiedEnglishOnly" },
   "bark-3.0-plus": { language: "en", description: "settings.voice.language.englishOnly" },
+  "lomasub-open": { language: "th", description: "settings.voice.language.thaiOnly" },
 };
 
 function flagFor(language: VoiceLanguage): string {

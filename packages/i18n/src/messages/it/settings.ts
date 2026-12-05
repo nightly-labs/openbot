@@ -773,6 +773,8 @@ export const messages = {
   "settings.voice.model.whisper.description": "Più lento. Circa 100 lingue, e puoi impostare la lingua parlata.",
   "settings.voice.model.cohere.description":
     "Più lento. 14 lingue. Imposti tu la lingua parlata. Usa circa 4 GB di memoria.",
+  "settings.voice.model.lomasub.description":
+    "Solo tailandese. Addestrato sul parlato tailandese. Più piccolo e veloce di Whisper.",
   "settings.voice.model.size": "Dimensione del download: {size}",
   "settings.voice.model.failed": "Il download si è interrotto. Controlla la connessione e riprova.",
   "settings.voice.model.progressLabel": "Download di {name}",

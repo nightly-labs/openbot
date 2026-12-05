@@ -786,6 +786,8 @@ export const messages = {
     "Langsamer. Etwa 100 Sprachen, und du kannst die gesprochene Sprache festlegen.",
   "settings.voice.model.cohere.description":
     "Langsamer. 14 Sprachen. Du legst die gesprochene Sprache fest. Braucht etwa 4 GB Arbeitsspeicher.",
+  "settings.voice.model.lomasub.description":
+    "Nur Thailändisch. Mit thailändischer Sprache trainiert. Kleiner und schneller als Whisper.",
   "settings.voice.model.size": "Downloadgröße: {size}",
   "settings.voice.model.failed": "Der Download wurde unterbrochen. Prüfe die Verbindung und versuche es erneut.",
   "settings.voice.model.progressLabel": "{name} wird geladen",

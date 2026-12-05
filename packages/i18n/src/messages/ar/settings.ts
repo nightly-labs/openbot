@@ -792,6 +792,7 @@ export const messages = {
   "settings.voice.model.bark.description": "سريع. الإنجليزية فقط. يكتب غالبًا بأحرف صغيرة، مع قليل من علامات الترقيم.",
   "settings.voice.model.whisper.description": "أبطأ. نحو 100 لغة، ويمكنك تحديد اللغة المنطوقة.",
   "settings.voice.model.cohere.description": "أبطأ. 14 لغة. أنت تحدد اللغة المنطوقة. يستخدم نحو 4 غيغابايت من الذاكرة.",
+  "settings.voice.model.lomasub.description": "التايلاندية فقط. مدرّب على الكلام التايلاندي. أصغر وأسرع من Whisper.",
   "settings.voice.model.size": "حجم التنزيل: {size}",
   "settings.voice.model.failed": "توقف التنزيل. تحقق من الاتصال وحاول مرة أخرى.",
   "settings.voice.model.progressLabel": "جارٍ تنزيل {name}",

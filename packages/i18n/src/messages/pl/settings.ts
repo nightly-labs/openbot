@@ -797,6 +797,8 @@ export const messages = {
   "settings.voice.model.whisper.description": "Wolniejszy. Około 100 języków i możesz ustawić język mowy.",
   "settings.voice.model.cohere.description":
     "Wolniejszy. 14 języków. Język mowy ustawiasz sam. Używa około 4 GB pamięci.",
+  "settings.voice.model.lomasub.description":
+    "Tylko tajski. Wytrenowany na mowie tajskiej. Mniejszy i szybszy niż Whisper.",
   "settings.voice.model.size": "Rozmiar pobierania: {size}",
   "settings.voice.model.failed": "Pobieranie zostało przerwane. Sprawdź połączenie i spróbuj ponownie.",
   "settings.voice.model.progressLabel": "Pobieranie: {name}",

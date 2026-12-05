@@ -754,6 +754,7 @@ export const messages = defineMessages("settings", {
   "settings.voice.model.whisper.description": "Slower. About 100 languages, and you can set the spoken language.",
   "settings.voice.model.cohere.description":
     "Slower. 14 languages. You set the spoken language. Uses about 4 GB of memory.",
+  "settings.voice.model.lomasub.description": "Thai only. Trained on Thai speech. Smaller and faster than Whisper.",
   "settings.voice.model.size": "Download size: {size}",
   "settings.voice.model.failed": "The download stopped. Check the connection and try again.",
   "settings.voice.model.progressLabel": "Downloading {name}",

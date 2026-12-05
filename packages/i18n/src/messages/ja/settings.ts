@@ -764,6 +764,7 @@ export const messages = {
   "settings.voice.model.whisper.description": "低速です。約 100 言語に対応し、話す言語を指定できます。",
   "settings.voice.model.cohere.description":
     "低速です。14 言語に対応し、話す言語を指定します。約 4 GB のメモリを使用します。",
+  "settings.voice.model.lomasub.description": "タイ語専用。タイ語の音声で学習。Whisper より小さく高速です。",
   "settings.voice.model.size": "ダウンロードサイズ: {size}",
   "settings.voice.model.failed": "ダウンロードが止まりました。接続を確認して、もう一度お試しください。",
   "settings.voice.model.progressLabel": "{name} をダウンロード中",

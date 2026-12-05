@@ -751,6 +751,7 @@ export const messages = {
   "settings.voice.model.whisper.description": "느려요. 약 100개 언어를 지원하고 말하는 언어를 지정할 수 있어요.",
   "settings.voice.model.cohere.description":
     "느려요. 14개 언어를 지원하고 말하는 언어를 직접 지정해요. 메모리를 약 4GB 사용해요.",
+  "settings.voice.model.lomasub.description": "태국어 전용. 태국어 음성으로 학습했습니다. Whisper보다 작고 빠릅니다.",
   "settings.voice.model.size": "다운로드 크기: {size}",
   "settings.voice.model.failed": "다운로드가 중단되었어요. 연결을 확인하고 다시 시도해 주세요.",
   "settings.voice.model.progressLabel": "{name} 다운로드 중",

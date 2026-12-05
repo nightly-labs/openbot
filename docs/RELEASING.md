@@ -734,6 +734,11 @@ its notice are in `build/licenses/NVIDIA-Parakeet-Unified-EN-0.6B-LICENSE`. The 
 Transcribe int8 model, which takes one of its 14 languages, is downloaded the same way when the user
 selects Download in Settings > Voice. Its four pinned files (about 2.9 GB) go in
 `runtimes/cohere-transcribe-14-lang-int8`. Its license is in `build/licenses/Cohere-Transcribe-LICENSE`.
+The optional Lomasub Open int8 model, which recognizes Thai only, is downloaded the same way when the
+user selects Download in Settings > Voice. It is the default dictation model for a Thai computer.
+Its three pinned files (about 299 MB) go in `runtimes/lomasub-open-int8`. It is an unofficial
+sherpa-onnx conversion of `lomasub/lomasub-open`, with an int8 encoder and an int8 decoder. Its
+license is in `build/licenses/Lomasub-Open-LICENSE`.
 At startup, a packaged application removes the old `runtimes/whisper` directory if it exists. The
 Supertonic 3 int8 voice model, which reads replies aloud, is downloaded the same way only when the
 user turns on Read replies aloud or selects Download in the Spoken replies section. Its eight pinned
