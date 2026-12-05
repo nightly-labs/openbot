@@ -130,7 +130,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
   const analytics = accountAnalytics(bindings);
   return new AuthService({
     repository: new D1AuthRepository(bindings.DB, {
-      sessionCache: new SessionCache(bindings.DB),
+      sessionCache: new SessionCache(bindings.DB, bindings.SESSION_FEED_SHARED),
       sessionTruth: sessionTruth(bindings, schedule),
       remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
     }),

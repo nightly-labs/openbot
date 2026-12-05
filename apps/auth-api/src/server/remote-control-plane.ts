@@ -1602,6 +1602,7 @@ export class RemoteControlPlane {
       | "TICKET_TRUTH_MODE"
       | "TICKET_TRUTH_SAMPLE"
       | "TICKET_TRUTH_READ_WAIT_MS"
+      | "SESSION_FEED_SHARED"
       | "TRUTH_COUNTERS"
       | "TRUTH_COUNTER_SINK"
       | "TRUTH_LOCAL_CACHE"
