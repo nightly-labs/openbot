@@ -71,7 +71,7 @@ const SKIP_HIDDEN_SUBTREES = skipHiddenSubtrees("strict");
 
 export const ELEMENT_TEXT_EXPRESSION = String.raw`String(this.localName === 'input' && this.type === 'file' ? [...(this.labels ?? [])].map(label => label.innerText ?? label.textContent ?? '').join(' ') : this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500)`;
 
-export function isFileInputNode(node: CdpResult): boolean {
+function isFileInputNode(node: CdpResult): boolean {
   const tag = (stringValue(node.localName) || stringValue(node.nodeName)).toLowerCase();
   return tag === "input" && nodeAttributes(node.attributes).type?.toLowerCase() === "file";
 }
@@ -968,7 +968,7 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
     for (const root of seenRoots) {
       for (const input of root.querySelectorAll('input[type=file]')) {
         if (hiddenFileInputs.length >= ${MAX_HIDDEN_FILE_INPUTS}) break;
-        if (input.disabled || !hides(input) || !ancestorsShown(input) || outsideModal(input) || inView.includes(input) || outside.includes(input)) continue;
+        if (input.disabled || !hides(input) || !ancestorsShown(input) || outsideModal(input)) continue;
         hiddenFileInputs.push(input);
       }
     }
