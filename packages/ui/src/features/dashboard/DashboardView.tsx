@@ -25,6 +25,7 @@ import {
   TriangleAlert,
 } from "@openbot/ui";
 import { useChatChartView } from "@openbot/ui/features/conversation/chat-chart-view";
+import { MarkdownMessageText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { PageHeader } from "@openbot/ui/features/window/PageHeader";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -38,6 +39,7 @@ export type DashboardViewProps = Readonly<{
   onResize: (cardId: string, cols: number, rows: number) => void;
   onRemove: (cardId: string) => void;
   onAskUpdate?: ((card: DashboardCard) => void) | undefined;
+  onOpenLink: (url: string) => void;
   onOpenWindow?: (() => void) | undefined;
   class?: string | undefined;
 }>;
@@ -410,7 +412,7 @@ function ChartBody(props: { card: DashboardCard; source: string; height: number 
   );
 }
 
-function CardBody(props: { card: DashboardCard; height: number }) {
+function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url: string) => void }) {
   const body = () => props.card.body;
   const chartSource = () => {
     const value = body();
@@ -438,7 +440,20 @@ function CardBody(props: { card: DashboardCard; height: number }) {
           </div>
         )}
       </Show>
-      <Show when={text()}>{(value) => <p class="dashboard-text">{value()}</p>}</Show>
+      <Show when={text()}>
+        {(value) => (
+          <div class="dashboard-text message-markdown">
+            <MarkdownMessageText
+              imagesAsLinks
+              linkFavicons={false}
+              body={value()}
+              agents={[]}
+              onSelectAgent={() => undefined}
+              onOpenLink={props.onOpenLink}
+            />
+          </div>
+        )}
+      </Show>
     </div>
   );
 }
@@ -453,6 +468,7 @@ function DashboardGridCard(props: {
   grid: DashboardGrid;
   agentName: (agentId: string) => string | undefined;
   onAskUpdate: ((card: DashboardCard) => void) | undefined;
+  onOpenLink: (url: string) => void;
 }) {
   const { t } = useText();
   const agent = () => props.agentName(props.card.agentId);
@@ -522,7 +538,7 @@ function DashboardGridCard(props: {
             onRemove={() => props.grid.remove(props.card.id)}
           />
         </header>
-        <CardBody card={props.card} height={height()} />
+        <CardBody card={props.card} height={height()} onOpenLink={props.onOpenLink} />
         <Button
           variant="ghost"
           class="dashboard-resize"
@@ -583,6 +599,7 @@ export function DashboardView(props: DashboardViewProps) {
                 grid={grid}
                 agentName={props.agentName}
                 onAskUpdate={props.onAskUpdate}
+                onOpenLink={props.onOpenLink}
               />
             )}
           </For>

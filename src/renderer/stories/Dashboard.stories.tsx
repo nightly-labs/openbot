@@ -30,6 +30,7 @@ function DashboardStory(props: { seed: DashboardSnapshot }) {
           onResize={(cardId, cols, rows) => change({ type: "resize", cardId, cols, rows })}
           onRemove={(cardId) => change({ type: "remove", cardId })}
           onAskUpdate={() => undefined}
+          onOpenLink={() => undefined}
           onOpenWindow={() => undefined}
         />
       </div>

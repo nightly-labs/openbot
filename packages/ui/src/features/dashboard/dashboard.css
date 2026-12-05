@@ -258,8 +258,11 @@
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-sm);
   line-height: 1.45;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.dashboard-text p {
+  white-space: pre-wrap;
 }
 
 .dashboard-stat {

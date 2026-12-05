@@ -20,6 +20,7 @@ export function DashboardScreen(props: {
   port?: (() => DashboardPort) | undefined;
   agentName: (agentId: string) => string | undefined;
   onAskUpdate: (card: DashboardCard) => void;
+  onOpenLink: (url: string) => void;
   onOpenWindow?: (() => void) | undefined;
 }) {
   const store = createDashboardStore(() => props.serverId, props.port);
@@ -33,6 +34,7 @@ export function DashboardScreen(props: {
         onResize={(cardId, cols, rows) => store.change({ type: "resize", cardId, cols, rows })}
         onRemove={(cardId) => store.change({ type: "remove", cardId })}
         onAskUpdate={props.onAskUpdate}
+        onOpenLink={props.onOpenLink}
         onOpenWindow={props.onOpenWindow}
       />
     </div>
@@ -81,6 +83,7 @@ function DesktopDashboard(props: { serverId: string }) {
       serverId={props.serverId}
       agentName={agentName}
       onAskUpdate={askUpdate}
+      onOpenLink={(url) => void appPort().openUrl(url)}
       onOpenWindow={openWindowAction()}
     />
   );
