@@ -1296,7 +1296,9 @@ Leaseweb accounts use one scheme:
 traffic in and out of each VPS on the six accounts, from the first day of this month (UTC) to today,
 and the part of the traffic pack of its contract that the outgoing traffic used. Leaseweb counts only
 the outgoing traffic of a VPS against the pack. The output has the reference with no email, and
-`server` for a hosted server.
+`server` for a hosted server. Without `--from` and `--to`, it also shows the part of the pack that
+the VPS uses at the end of the calendar month at the rate since the first day, and gives a warning
+at 80% or more. Leaseweb bills each GB more than the pack; it does not stop the VPS.
 
 To take a VPS:
 
