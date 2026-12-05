@@ -91,6 +91,7 @@ export const messages = {
   "workflow.node.place.choose": "Выберите канал",
   "workflow.node.result.title": "Результат",
   "workflow.node.result.copy": "Копировать результат",
+  "workflow.node.result.inputShortened": "Входные данные были слишком длинными. Этот шаг получил их не полностью.",
   "workflow.node.result.yes": "Да",
   "workflow.node.result.no": "Нет",
   "workflow.node.result.list": "Результаты",
