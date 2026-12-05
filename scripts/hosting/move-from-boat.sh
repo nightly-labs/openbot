@@ -1127,7 +1127,6 @@ start() {
 resume() {
   [ "$#" -eq 0 ] || fail "usage: $0 resume"
   [ -e "$STOPPED_PROGRAMS" ] || return 0
-  systemctl is-active --quiet openbot.service || fail "OpenBot does not run. Start it, then run this again."
   local service
   while read -r service; do
     systemctl start "$service" || echo "$service did not start again." >&2

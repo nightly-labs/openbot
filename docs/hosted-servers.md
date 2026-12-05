@@ -2156,11 +2156,14 @@ bunx @dotenvx/dotenvx@2.38.2 run -f apps/auth-api/.env.production -fk <root>/.en
 A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks the Worker side, and
 `bun scripts/hosting/pool-wait-restore-failure-e2e.ts` (Docker) checks the machine side.
 
-When a step before 3 fails, `sync` clears `move_started_at`, sets `move_requested_at` back when the
-customer had asked for the move, starts OpenBot again on the old VPS, runs `move-from-boat.sh resume`,
-which starts `cron` and `atd` again and runs the `@reboot` jobs of the crontab of `user` again when the
-export stopped its programs, and deletes an archive that it stored. A move that fails after the downtime
-started gets the request back, so the next `moves` or `sync` tries it again with a new downtime. The server is offline for the save, the wait for the cron, the
+When a step before 3 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
+its row is `running`, runs `move-from-boat.sh resume` also when OpenBot does not start or the customer
+stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again and
+runs the `@reboot` jobs of the crontab of `user` again when the export stopped its programs. When the
+export or the upload fails, `sync` writes `/var/lib/openbot-move-failed` on the old VPS and posts a
+`⚠️ Move failed` alert. It sets `move_requested_at` back only when the customer had asked for the move
+and that file was not there before, so a requested move gets one more try, with a new downtime, and
+then waits for an operator. The file goes with the erase of the VPS after a move that succeeds. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 

@@ -93,6 +93,7 @@ const PRODUCT_OF_PLAN_SQL = `CASE h.plan ${Object.entries(PRODUCT_OF_PLAN)
 const MOVE_AFTER_NO_USE_MS = 7 * 60_000;
 const MOVE_CHECK_AFTER_MS = 5 * 60_000;
 const MOVE_REPORT = "/var/lib/openbot-move-report";
+const MOVE_FAILED = "/var/lib/openbot-move-failed";
 const AUTH_API_URL = {
   production: "https://api.openbot.run",
   test: "https://openbot-auth-api-test.internal9671.workers.dev",
@@ -1256,6 +1257,7 @@ class Pool {
     logger.info(`Move server ${row.server_id} (${row.plan}) from ${machine.host} (${row.product}) to a ${target}.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
+    const failedBefore = this.#moveFailedBefore(machine);
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
@@ -1290,7 +1292,17 @@ class Pool {
           "move_started_at",
         );
       } catch (error) {
-        this.#undoMove(machine, host, server, row.move_requested_at);
+        this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
+        await this.#alert(
+          [
+            `⚠️ **Move failed** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
+            row.server_id.slice(0, 8),
+            `${machine.host} runs it again`,
+            row.move_requested_at !== null && !failedBefore
+              ? "the next moves or sync tries one more time"
+              : "examine it by hand",
+          ].join(" · "),
+        );
         throw error;
       }
     }
@@ -1396,7 +1408,11 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
     ];
   }
 
-  #undoMove(machine: Vps, host: string, server: string, requestedAt: number | null) {
+  #moveFailedBefore(machine: Vps): boolean {
+    return this.#remote(machine, `[ -e ${MOVE_FAILED} ] && echo yes || echo no`, { capture: true }).trim() === "yes";
+  }
+
+  #undoMove(machine: Vps, host: string, server: string, requestedAt: number | null, failed = false) {
     this.#write(
       `UPDATE hosted_servers SET move_started_at = NULL,
          move_requested_at = COALESCE(move_requested_at, ${requestedAt === null ? "NULL" : literal(requestedAt)}),
@@ -1411,9 +1427,14 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
     );
     this.#remote(
       machine,
-      running.length > 0
-        ? `rm -f /run/openbot-pre-stop && systemctl start openbot.service && if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "The @reboot jobs of the customer did not start again." >&2; fi`
-        : "rm -f /run/openbot-pre-stop",
+      `rm -f /run/openbot-pre-stop
+${failed ? `date +%s >${MOVE_FAILED}` : ""}
+started=0
+${running.length > 0 ? "systemctl start openbot.service || started=$?" : ""}
+if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then
+  bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "cron, atd or the @reboot jobs of the customer did not start again." >&2
+fi
+exit "$started"`,
     );
   }
 
