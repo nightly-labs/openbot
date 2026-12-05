@@ -17,7 +17,7 @@ const AUTH_EVENT_SEND_TIMEOUT_MS = 5_000;
 
 export type AuthEventFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-export class AuthEventSendError extends Schema.TaggedError<AuthEventSendError>()("AuthEventSendError", {}) {}
+class AuthEventSendError extends Schema.TaggedError<AuthEventSendError>()("AuthEventSendError", {}) {}
 
 export interface EndedRemoteSession {
   readonly host_id: string;
@@ -31,7 +31,7 @@ export interface RevokeBatchRow {
   readonly user_id?: string;
 }
 
-export interface PushedSessionEnds {
+interface PushedSessionEnds {
   readonly kept: readonly D1PreparedStatement[];
   readonly committed: (missed: boolean) => Effect.Effect<void>;
 }
