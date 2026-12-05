@@ -489,7 +489,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   `REMOTE_SIGNAL_URL`, which stays the entry Signal. A host ticket request with `signalHome: true` can
   also send `preferredSignalHome`, the ID of the home that an owner or admin chose. The host gets that
   home when it is not the `failedSignalUrl` and its `/health/ready` answers in 2 seconds; otherwise the
-  rules below choose. An ID that is not a home is ignored. `POST /v2/remote/hosts/:hostId/signal-homes`
+  rules below choose. It can also send `measuredSignalHome`, the home with the fastest relay path from
+  the host. When there is no usable chosen home, the host gets the measured home on the same
+  conditions, and only when the country rule lists no homes for the request country or lists that
+  home. The request place can be the exit of a proxy, but the relay traffic often goes directly. An ID
+  that is not a home is ignored. `POST /v2/remote/hosts/:hostId/signal-homes`
   with the machine token lists the homes (`{ homes: [{ id, url }] }`).
 - `REMOTE_SIGNAL_HOME_LOCATIONS`: the place of each home, as `id=latitude:longitude,...`, for example
   `a=60.17:24.94,us=37.34:-121.89`. Empty means no places. Otherwise it must name each home of

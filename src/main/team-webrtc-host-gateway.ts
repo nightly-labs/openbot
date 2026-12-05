@@ -21,6 +21,7 @@ interface TeamWebRtcHostGatewayOptions extends TeamWebRtcHostPeerOptions {
   privateNetwork?: () => boolean;
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
+  measuredSignalHome?: (current: string | null) => Effect.Effect<string | null>;
 }
 
 const logger = createOpenBotLogger("team-webrtc-host");
@@ -29,6 +30,7 @@ const SIGNAL_MOVE_AFTER_MS = 20_000;
 const SIGNAL_MOVE_LIMIT_MS = 10 * 60_000;
 const SIGNAL_LOST_REPORT_AFTER_MS = 3 * 60_000;
 const SIGNAL_HOME_RETURN_CHECK_MS = 15 * 60_000;
+const MEASURED_HOME_REFUSAL_HOLD_MS = 60 * 60_000;
 const SIGNAL_HOME_FOLLOW_DELAY_MS = 1_000;
 
 class HostSignal extends Context.Service<
@@ -128,6 +130,7 @@ export class TeamWebRtcHostGateway {
   #signalUrl: string | null = null;
   #signalHome: string | null = null;
   #signalHomeReturnTimer: ReturnType<typeof setInterval> | null = null;
+  #measuredHomeRefusal: { home: string; at: number } | null = null;
   #signalHomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
   #signalMoveTimer: ReturnType<typeof setTimeout> | null = null;
   #signalGoAwayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -332,14 +335,41 @@ export class TeamWebRtcHostGateway {
 
   readonly #checkSignalHomeReturn = (): void => {
     const preferred = this.#options.preferredSignalHome?.() ?? null;
-    if (preferred === null || preferred === this.#signalHome || this.#signalEnded || !this.#signalHomed) return;
-    const answers = this.#options.signalHomeAnswers?.(preferred) ?? Effect.succeed(true);
-    const fiber = this.#runtime.runFork(
-      answers.pipe(Effect.flatMap((answered) => (answered ? this.#followSignalHome() : Effect.void))),
-    );
+    if (preferred === this.#signalHome || this.#signalEnded || !this.#signalHomed) return;
+    const follow =
+      preferred === null
+        ? (this.#options.measuredSignalHome?.(this.#signalHome) ?? Effect.succeed(null)).pipe(
+            Effect.flatMap((measured) =>
+              measured === null || !this.#measuredHomeMovable(measured)
+                ? Effect.void
+                : (this.#options.signalHomeAnswers?.(measured) ?? Effect.succeed(true)).pipe(
+                    Effect.flatMap((answered) =>
+                      answered && this.#measuredHomeMovable(measured)
+                        ? this.#followSignalHome().pipe(
+                            Effect.andThen(Effect.sync(() => this.#noteMeasuredHome(measured))),
+                          )
+                        : Effect.void,
+                    ),
+                  ),
+            ),
+          )
+        : (this.#options.signalHomeAnswers?.(preferred) ?? Effect.succeed(true)).pipe(
+            Effect.flatMap((answered) => (answered ? this.#followSignalHome() : Effect.void)),
+          );
+    const fiber = this.#runtime.runFork(follow);
     this.#operations.add(fiber);
     fiber.addObserver(() => this.#operations.delete(fiber));
   };
+
+  #measuredHomeMovable(measured: string): boolean {
+    if (measured === this.#signalHome || this.hasActiveTransfers()) return false;
+    const refusal = this.#measuredHomeRefusal;
+    return refusal === null || refusal.home !== measured || Date.now() - refusal.at >= MEASURED_HOME_REFUSAL_HOLD_MS;
+  }
+
+  #noteMeasuredHome(measured: string): void {
+    this.#measuredHomeRefusal = this.#signalHome === measured ? null : { home: measured, at: Date.now() };
+  }
 
   readonly applyNetworkRoute = Effect.fn("HostGateway.applyNetworkRoute")(function* (this: TeamWebRtcHostGateway) {
     if (this.#hostId) yield* this.#bridge.setPrivateNetwork(this.#hostId, this.#options.privateNetwork?.() ?? false);

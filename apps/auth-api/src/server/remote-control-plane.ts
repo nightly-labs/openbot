@@ -1047,6 +1047,7 @@ interface SignalHostPlace {
   location: SignalLocation | null;
   country: string | null;
   preferred: string | null;
+  measured: string | null;
 }
 
 export interface SignalLocation {
@@ -3766,6 +3767,7 @@ export class RemoteControlPlane {
         location?: SignalLocation | null;
         country?: string | null;
         preferredSignalHome?: string | null;
+        measuredSignalHome?: string | null;
       } = {
         signalHome: null,
         failedSignalUrl: null,
@@ -3796,6 +3798,7 @@ export class RemoteControlPlane {
             location: placement.location ?? null,
             country: placement.country ?? null,
             preferred: placement.preferredSignalHome ?? null,
+            measured: placement.measuredSignalHome ?? null,
           })
         : null;
       const issued = yield* dependencies.signer.issue({
@@ -5204,6 +5207,12 @@ export class RemoteControlPlane {
       if (yield* signalAnswers(dependencies.fetch, preferred.url, SIGNAL_HOME_MOVE_TIMEOUT_MS))
         return yield* store(preferred);
     }
+    const measured = configuredSignalHome(signal, place.measured);
+    if (measured && !avoided.includes(measured.url) && countryPermits(signal, place.country, measured.id)) {
+      if (measured.id === host.signal_home) return measured;
+      if (yield* signalAnswers(dependencies.fetch, measured.url, SIGNAL_HOME_MOVE_TIMEOUT_MS))
+        return yield* store(measured);
+    }
     const candidates = nearSignalHomes(signal, avoided, place);
     if (current && candidates.includes(current.id)) return current;
     const chosen = configuredSignalHome(signal, yield* rendezvousSignalHome(host.host_id, candidates));
@@ -5527,6 +5536,11 @@ function avoidedSignalUrls(
       ? configuredSignalHome(signal, host.signal_home_failed)
       : null;
   return [failedSignalUrl, failedRecently?.url ?? null].filter((url): url is string => url !== null);
+}
+
+function countryPermits(signal: RemoteSignalPlan, country: string | null, home: string): boolean {
+  const countryHomes = country === null ? undefined : signal.countries.get(country);
+  return countryHomes === undefined || countryHomes.includes(home);
 }
 
 function nearSignalHomes(signal: RemoteSignalPlan, avoided: readonly string[], place: SignalHostPlace): string[] {

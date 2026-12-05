@@ -24,7 +24,8 @@ export const Route = createFileRoute("/v2/remote/hosts/$hostId/ticket")({
             if (
               (body.signalHome !== undefined && !isBoolean(body.signalHome)) ||
               (body.failedSignalUrl !== undefined && !isString(body.failedSignalUrl)) ||
-              (body.preferredSignalHome !== undefined && !isSignalHomeId(body.preferredSignalHome))
+              (body.preferredSignalHome !== undefined && !isSignalHomeId(body.preferredSignalHome)) ||
+              (body.measuredSignalHome !== undefined && !isSignalHomeId(body.measuredSignalHome))
             )
               return apiError(400, "invalid_remote_request", "The Signal home request is invalid.");
             const signalHome = isBoolean(body.signalHome) ? body.signalHome : null;
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/v2/remote/hosts/$hostId/ticket")({
                 country: signalHome === true ? requestCountry(request) : null,
                 preferredSignalHome:
                   signalHome === true && isSignalHomeId(body.preferredSignalHome) ? body.preferredSignalHome : null,
+                measuredSignalHome:
+                  signalHome === true && isSignalHomeId(body.measuredSignalHome) ? body.measuredSignalHome : null,
               }),
             );
           }),

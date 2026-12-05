@@ -3812,10 +3812,18 @@ export async function createApplicationServices({
     onKeyRotated: () => remoteServers.requestDirectoryRefresh(),
     issueRemoteHostTicket: (hostId, home) =>
       centralAuth
-        .issueRemoteHostTicket(hostId, home && { ...home, preferredSignalHome: hostSignalHome.preferred() })
+        .issueRemoteHostTicket(
+          hostId,
+          home && {
+            ...home,
+            preferredSignalHome: hostSignalHome.preferred(),
+            measuredSignalHome: hostSignalHome.measured(),
+          },
+        )
         .pipe(toRemoteWorkflowError),
     preferredSignalHome: () => hostSignalHome.preferred(),
     signalHomeAnswers: (home) => hostSignalHome.answers(home),
+    measuredSignalHome: (current) => hostSignalHome.measure(current).pipe(Effect.orElseSucceed(() => null)),
     ...(serverModeEnvironment && !hostedServer
       ? {
           requestTransferredOwnerSession: (hostId: string) =>

@@ -155,6 +155,7 @@ async function hostTicket(
     location?: SignalLocation | null;
     country?: string | null;
     preferredSignalHome?: string | null;
+    measuredSignalHome?: string | null;
   },
 ) {
   const answer = await Effect.runPromise(remote.issueHostTicket(hostId, machineToken(hostId), placement));
@@ -563,6 +564,55 @@ async function aChosenHomeWinsAndFallsBack() {
   );
 }
 
+async function aMeasuredHomeWinsOverThePlace() {
+  const hostIds = ["measured-1", "measured-2", "measured-3", "measured-4"];
+  const database = await hostsWithSessions(hostIds);
+  const remote = plane(database, REGION_HOMES, ENTRY_URL, REGION_LOCATIONS, "CN=us");
+  const measures = (
+    place: SignalLocation,
+    country: string,
+    measuredSignalHome: string | null,
+    failedSignalUrl: string | null = null,
+  ) => ({ ...asksFromCountry(place, country, failedSignalUrl), measuredSignalHome });
+
+  const byPlace = await hostTicket(remote, "measured-1", measures(PLACES.sydney, "SG", null));
+  const measured = await hostTicket(remote, "measured-1", measures(PLACES.sydney, "SG", "us"));
+  const member = await sessionTicket(remote, "measured-1");
+  const kept = await hostTicket(remote, "measured-1", measures(PLACES.sydney, "SG", "us"));
+  check(
+    "a host whose proxy exit is near Sydney but whose relay path is fastest to San Jose moves to San Jose, keeps it, and its members follow",
+    byPlace.signal === "au" &&
+      measured.signal === "us" &&
+      storedHome(database, "measured-1") === "us" &&
+      member.signal === "us" &&
+      kept.signal === "us",
+    { byPlace, measured, member, kept },
+  );
+
+  const inChina = await hostTicket(remote, "measured-2", measures(PLACES.beijing, "CN", "au"));
+  check(
+    "a measured home outside the homes of a listed country does not replace the country rule",
+    inChina.signal === "us" && storedHome(database, "measured-2") === "us",
+    { inChina },
+  );
+
+  downMachines.add("signal-us.test");
+  const down = await hostTicket(remote, "measured-3", measures(PLACES.berlin, "DE", "us"));
+  downMachines.delete("signal-us.test");
+  const failed = await hostTicket(remote, "measured-1", measures(PLACES.sydney, "SG", "us", REGION_URLS.us));
+  check(
+    "a measured home that does not answer or has failed for the host is not used",
+    ["a", "b"].includes(down.signal) && failed.signal === "au" && storedHome(database, "measured-1") === "au",
+    { down, failed },
+  );
+
+  const chosen = await hostTicket(remote, "measured-4", {
+    ...measures(PLACES.berlin, "DE", "us"),
+    preferredSignalHome: "au",
+  });
+  check("a home that the owner chose wins over the measured home", chosen.signal === "au", { chosen });
+}
+
 async function invalidLocationsFailClosed() {
   const database = await hostsWithSessions(["host-1"]);
   const invalid = {
@@ -905,6 +955,7 @@ const scenarios = [
   hostsSpreadOverTheHomes,
   hostsGetANearHome,
   aChosenHomeWinsAndFallsBack,
+  aMeasuredHomeWinsOverThePlace,
   invalidLocationsFailClosed,
   hostsInAListedCountryGetItsHomes,
   invalidCountriesFailClosed,
