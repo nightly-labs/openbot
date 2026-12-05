@@ -438,9 +438,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   override async alarm(): Promise<void> {
     const copyAt = this.#activityCopyAt();
-    if (copyAt !== null && copyAt <= Date.now()) await this.#copyActivity();
+    const copyDue = copyAt !== null && copyAt <= Date.now();
+    if (copyDue) await this.#copyActivity();
     const now = Date.now();
-    if (this.#pruneAt === undefined || (this.#pruneAt !== null && this.#pruneAt <= now)) {
+    if (!copyDue || this.#pruneAt === undefined || (this.#pruneAt !== null && this.#pruneAt <= now)) {
       this.#pruneArmed = this.#sessionTruth().prune(now);
       this.#pruneAt = this.#pruneArmed ? now + SESSION_TRUTH_PRUNE_EVERY_MS : null;
     }
@@ -490,12 +491,14 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   async #armPrune(): Promise<void> {
     if (this.#pruneArmed) return;
     this.#pruneArmed = true;
+    const pruneAt = Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS;
+    this.#pruneAt = pruneAt;
     try {
-      if ((await this.ctx.storage.getAlarm()) === null) {
-        await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
-      }
+      const current = await this.ctx.storage.getAlarm();
+      if (current === null || current > pruneAt) await this.ctx.storage.setAlarm(pruneAt);
     } catch {
       this.#pruneArmed = false;
+      this.#pruneAt = undefined;
     }
   }
 
