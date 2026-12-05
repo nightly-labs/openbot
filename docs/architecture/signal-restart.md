@@ -99,14 +99,16 @@ revoked and ended session IDs, route floors, the trusted resume tokens by token 
 auth epoch and expiry, the ticket and route cutoffs, and the time of the last auth event. It holds no
 token, ticket, body or secret.
 
-On 2026-12-03 the snapshot of each home was 37–46 MB, mostly the revoked and the ended session IDs
-of the last 24 hours. The limit is 64 MB. On `signal-sg` the join answer took more than 5 s, and the
-old process unlinked after two 409 pings while the new process read the answer. The handoff failed
-and the old slot kept all sockets. The cause of the slow answer on `signal-sg` is not confirmed: on
-an Apple M-series computer, sealing, sending and opening a 44 MB snapshot takes about 300 ms. Since
-then the join waits 60 s, and the new process answers pings while it waits (step 4 above). A new
-process of an older release still waits only 5 s for the answer, so a rollback to such an image can
-still fail the handoff and need a cold restart.
+The snapshot of a busy home is about 40 MB, mostly the revoked and the ended session IDs of the last
+24 hours. The limit is 64 MB. On a 4-core home, export and seal took 1.2–1.9 s and parse and open
+took 2.5–3 s, so the join answer took more than 5 s with CPU steal, and the old process unlinked
+after two 409 pings while the new process read the answer. The handoff failed and the old slot kept
+all sockets. A laptop measures about 300 ms for the same work, so measure on the home. Now the join
+waits 60 s, the new process answers pings while it waits (step 4 above), the old process seals in
+8 ms turns, and it streams the join answer and the file write. `openSnapshot` (decode and HMAC) on
+the new process is still one synchronous step. A new process of an older release still waits only
+5 s for the answer, so a rollback to such an image can still fail the handoff and need a cold
+restart.
 
 It is sealed with HMAC-SHA256 over `openbot-signal-state-v1.` and the payload, with the key
 `REMOTE_SESSION_SECRET`. A process refuses a snapshot when the signature is wrong, when the
