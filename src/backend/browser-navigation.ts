@@ -131,7 +131,7 @@ const watchNavigation = Effect.fn("Browser.watchNavigation")(
         if (started && !inPlace) complete();
       };
       const domReady = () => {
-        if (end === "ready" && started && committed && !inPlace) complete();
+        if (end === "ready" && started && committed && !inPlace && !documentPending) complete();
       };
       const didNavigateInPage = (_event: unknown, _url: string, isMainFrame: boolean) => {
         if (started && inPlace && isMainFrame) complete();

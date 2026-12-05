@@ -206,12 +206,11 @@ import {
 } from "./browser-tools";
 import { runCauseEffect } from "./effect-boundary";
 import {
-  BROWSER_STRING_MORE,
   BROWSER_VALUE_MORE,
   BROWSER_VALUE_TEXT_LIMIT,
+  boundedScriptValue,
   cutModelText,
-  jsonStringFit,
-  type ModelTextCut,
+  cutStringValue,
 } from "./model-text-limit";
 import { isWebProtocol, websiteMatchesOrigin } from "./password-vault";
 import { allowPinchZoom, blockPinchZoom } from "./pinch-zoom";
@@ -5404,23 +5403,6 @@ function valueTextResult(value: BrowserJsonValue): DynamicToolResult {
     if (cut) shown = `${cut.text}\n${cut.note}`;
   }
   return { success: true, contentItems: [{ type: "inputText", text: shown }] };
-}
-
-function cutStringValue(value: string): ModelTextCut | null {
-  if (JSON.stringify(value).length <= BROWSER_VALUE_TEXT_LIMIT) return null;
-  return cutModelText(value, jsonStringFit(value, BROWSER_VALUE_TEXT_LIMIT), BROWSER_STRING_MORE);
-}
-
-function boundedScriptValue(value: BrowserJsonValue | undefined): { value?: string; valueCut?: string } {
-  if (value === undefined) return {};
-  if (isString(value)) {
-    const cut = cutStringValue(value);
-    return cut ? { value: cut.text, valueCut: cut.note } : {};
-  }
-  const json = JSON.stringify(value);
-  if (json.length <= BROWSER_VALUE_TEXT_LIMIT) return {};
-  const cut = cutModelText(json, jsonStringFit(json, BROWSER_VALUE_TEXT_LIMIT), BROWSER_VALUE_MORE);
-  return cut ? { value: cut.text, valueCut: cut.note } : {};
 }
 
 type ClosedTabResult = { tabId: string; closed: true; openerTabId?: string };

@@ -17,6 +17,7 @@ import {
   type BrowserToolArguments,
   parseBrowserToolCall,
 } from "../browser-tools";
+import { boundedScriptValue } from "../model-text-limit";
 import { type DynamicToolResult, isRecord } from "../protocol";
 
 const TAB_PREFIX = "chrome:";
@@ -219,21 +220,24 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
           status: "error",
           error: command === UNSUPPORTED ? SCRIPT_UNSUPPORTED : command,
         });
+      latest.read = null;
       return call(command).pipe(
         Effect.map((result): BrowserStepOutcome => {
           if (result.tab) url = result.tab.url;
-          latest.read = action === "snapshot" ? result : null;
+          if (action === "snapshot") latest.read = result;
           return action === "snapshot" ? { status: "ok", value: result.text } : { status: "ok" };
         }),
         Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(stepOutcome(error))),
       );
     },
   });
+  const valueIsRead = latest.read !== null && run.value === latest.read.text;
   const summary = {
     tabId: args.tabId,
     status: run.status,
     steps: run.steps,
     ...(run.value === undefined ? {} : { value: run.value }),
+    ...(valueIsRead ? {} : boundedScriptValue(run.value)),
     ...(run.error === undefined ? {} : { error: redactText(run.error) }),
     ...(run.log ? { log: run.log } : {}),
     ...(url === undefined ? {} : { url }),
@@ -243,7 +247,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
     args.finalSnapshot === false || ended
       ? []
       : latest.read
-        ? toolResult(memberId, chrome, run.value === latest.read.text ? { ...latest.read, text: "" } : latest.read)
+        ? toolResult(memberId, chrome, valueIsRead ? { ...latest.read, text: "" } : latest.read)
         : yield* readAfter(call, tabId, memberId, chrome);
   const items: DynamicToolResult["contentItems"] = [{ type: "inputText", text: JSON.stringify(summary) }, ...final];
   return { success: run.status === "completed", contentItems: items };
@@ -289,7 +293,9 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
   }
   const command = clientCommand(tool, args, tabId);
   if (isString(command)) return failure(command);
-  const reads = READS_PAGE.has(tool) || (isRecord(args) && args.snapshot === true && ACTS_ON_PAGE.has(tool));
+  const reads =
+    (READS_PAGE.has(tool) && !(command.kind === "wait_for" && "ms" in command)) ||
+    (isRecord(args) && args.snapshot === true && ACTS_ON_PAGE.has(tool));
   return yield* call(command).pipe(
     Effect.flatMap((result) => {
       const items = toolResult(member, chrome, result);

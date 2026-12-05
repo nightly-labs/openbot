@@ -57,7 +57,11 @@ export interface CommandContext {
   groupId: number | null;
   allow: (kind: AskKind, url: string, detail: string) => Promise<void>;
   addToGroup: (tabId: number) => Promise<void>;
-  watchDownloads: (url: string, allowed: boolean, action: () => Promise<void>) => Promise<string[]>;
+  watchDownloads: <T>(
+    url: string,
+    allowed: boolean,
+    action: () => Promise<T>,
+  ) => Promise<{ value: T; downloads: string[] }>;
   workingLabel: string;
 }
 
@@ -76,6 +80,7 @@ const attached = new Map<number, Attached>();
 const dialogs = new Map<number, OpenDialog>();
 const dialogWatchers = new Map<number, Set<(dialog: OpenDialog) => void>>();
 const running = new Map<number, number>();
+const pageWatchers = new Map<number, number>();
 let workingLabel = "";
 let groupTab: (tabId: number) => Promise<void> = async () => undefined;
 const revisions = new Map<number, number>();
@@ -441,6 +446,7 @@ async function watchPage(
     activity.navigating = true;
     touch();
   };
+  pageWatchers.set(tabId, (pageWatchers.get(tabId) ?? 0) + 1);
   await send(tabId, "Network.enable", NETWORK_NO_BODIES).catch(quiet);
   chrome.debugger.onEvent.addListener(onEvent);
   chrome.tabs.onUpdated.addListener(onUpdated);
@@ -449,6 +455,12 @@ async function watchPage(
     stop: () => {
       chrome.debugger.onEvent.removeListener(onEvent);
       chrome.tabs.onUpdated.removeListener(onUpdated);
+      const left = (pageWatchers.get(tabId) ?? 1) - 1;
+      if (left > 0) {
+        pageWatchers.set(tabId, left);
+        return;
+      }
+      pageWatchers.delete(tabId);
       void chrome.debugger.sendCommand({ tabId }, "Network.disable").catch(() => undefined);
     },
   };
@@ -492,7 +504,7 @@ async function newTabLoaded(tabId: number): Promise<chrome.tabs.Tab> {
   try {
     const watch = await watchPage(tabId, { navigating: true, committed: true });
     try {
-      watch.activity.domReady = await documentReady(tabId);
+      watch.activity.domReady ||= await documentReady(tabId);
       return await settle(tabId, watch.activity);
     } finally {
       watch.stop();
@@ -943,9 +955,10 @@ async function click(
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
   await overlay(id, { step: "click", label: workingLabel, x: found.x, y: found.y });
-  const { value: downloads, tab } = await afterAction(id, () =>
-    context.watchDownloads(url, found.download, () => mouseClick(id, found.x, found.y)),
-  );
+  const {
+    value: { tab },
+    downloads,
+  } = await context.watchDownloads(url, found.download, () => afterAction(id, () => mouseClick(id, found.x, found.y)));
   const moved = tab.url && tab.url !== url ? ` The tab is now at ${tab.url}.` : "";
   const files = downloads.length ? ` ${downloads.join(" ")}` : "";
   return result(`Clicked ${found.label}.${moved}${files}`, tab);

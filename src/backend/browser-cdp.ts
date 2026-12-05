@@ -428,6 +428,7 @@ export class BrowserCdpEngine {
   #navigationGeneration = 0;
   #documentGeneration = 0;
   #readyDocument = -1;
+  #committedDocument = 0;
   #settleTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
   readonly #cardScrub: CardValueScrub;
@@ -979,8 +980,11 @@ export class BrowserCdpEngine {
     this.#pageRequests = pageRequests;
     const contentsId = contents.id;
     contents.once("destroyed", () => pageRequests.forget(contentsId));
+    contents.on("did-navigate", () => {
+      this.#committedDocument = this.#documentGeneration;
+    });
     contents.on("dom-ready", () => {
-      this.#readyDocument = this.#documentGeneration;
+      if (this.#committedDocument === this.#documentGeneration) this.#readyDocument = this.#documentGeneration;
     });
     contents.once("close", () => {
       this.#closing = true;
@@ -3196,7 +3200,7 @@ export class BrowserCdpEngine {
             {
               contexts,
               floorMs: this.#requestQuietFloorMs(since),
-              replaced: () => navigationGeneration !== this.#navigationGeneration || this.#contents.isLoading(),
+              replaced: () => navigationGeneration !== this.#navigationGeneration || !this.#documentReady(),
             },
           ).pipe(
             Effect.as(true),
@@ -3204,13 +3208,13 @@ export class BrowserCdpEngine {
               browserSync(() => {
                 const error = failure.cause;
                 if (error instanceof Error && error.message === "DOM did not become quiet.") return true;
-                if (navigationGeneration !== this.#navigationGeneration || this.#contents.isLoading()) return false;
+                if (navigationGeneration !== this.#navigationGeneration || !this.#documentReady()) return false;
                 throw error;
               }),
             ),
           );
           const navigating = yield* browserSync(
-            () => navigationGeneration !== this.#navigationGeneration && this.#contents.isLoading(),
+            () => navigationGeneration !== this.#navigationGeneration && !this.#documentReady(),
           );
           if (Date.now() >= deadline || (quiet && !navigating)) return;
         }
