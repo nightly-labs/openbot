@@ -763,6 +763,20 @@ const API_KEY_ACCOUNT_TEXT: Partial<Record<AgentProviderId, KeyDialogText>> = {
     descriptionHost: "provider.codexAccountKey.descriptionHost",
     label: "provider.codexKey.label",
   },
+  claude: {
+    name: "Claude",
+    title: "provider.claudeKey.title",
+    description: "provider.claudeAccountKey.description",
+    descriptionHost: "provider.claudeAccountKey.descriptionHost",
+    label: "provider.claudeKey.label",
+  },
+  antigravity: {
+    name: "Gemini",
+    title: "provider.geminiKey.title",
+    description: "provider.geminiAccountKey.description",
+    descriptionHost: "provider.geminiAccountKey.descriptionHost",
+    label: "provider.geminiKey.label",
+  },
 };
 
 function AccountsSection(props: SectionProps) {

@@ -1191,6 +1191,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:claude-api-key
 
+      - name: Run the Claude key accounts E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
+        run: bun run test:claude-key-accounts
+
       - name: Run the Claude stored sign-in E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:claude-stored-sign-in
@@ -1379,6 +1383,7 @@ jobs:
             .openbot-build/discord-github-files-e2e/
             .openbot-build/opencode-usage-metering-e2e/
             .openbot-build/claude-api-key-e2e/
+            .openbot-build/claude-key-accounts-e2e/
             .openbot-build/claude-stored-sign-in-e2e/
             .openbot-build/cursor-usage-e2e/
             .openbot-build/cursor-key-accounts-e2e/
