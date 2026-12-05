@@ -2186,6 +2186,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         queryLogger.warn("An unattended Claude run starts without some MCP servers.", {
           failed: startup?.failed.length ?? null,
           pending: startup?.pending ?? null,
+          empty: startup?.empty.length ?? null,
         });
         return;
       }
