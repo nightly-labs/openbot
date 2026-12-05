@@ -23,6 +23,8 @@ import { isRecord } from "./protocol";
 
 const logger = createOpenBotLogger("acp-client");
 
+const OPENCODE_COMPACTION_COMMAND = "compact";
+
 function isOpenCodeTimeoutRetry(update: SessionUpdate): boolean {
   if (update.sessionUpdate !== "session_info_update" || !isRecord(update._meta)) return false;
   if (!("opencode/retry" in update._meta)) return false;
@@ -364,6 +366,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
+  unsentCommandAnswer: (command) =>
+    command === OPENCODE_COMPACTION_COMMAND ? null : sourceText("error.provider.opencodeCommandAnswerUnsent"),
   textToolCallFailure: (answer) =>
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,

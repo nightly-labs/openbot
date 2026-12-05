@@ -334,6 +334,7 @@ interface AcpTurn {
   textToolCallAt: number | null;
   answerPaused: boolean;
   answerOptional: boolean;
+  command: string | null;
   messages: ThreadItem[];
   toolNames: Map<string, string>;
   toolKinds: Map<string, string>;
@@ -469,6 +470,10 @@ export const ACP_SESSION_PROCESS_START_TIMEOUT_MS = 180_000;
 const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 10;
 
 const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
+
+function slashCommandName(text: string): string {
+  return text.slice(1).split(/\s/u, 1)[0] ?? "";
+}
 
 const ACP_COMPACTION_CONTEXT_RATIO = 0.6;
 
@@ -697,6 +702,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #openingSessionProcesses = new Set<AcpConnection>();
   readonly #historyReplays = new Map<string, HistoryReplay>();
   readonly #backgroundReplays = new Map<string, SessionUpdate[]>();
+  readonly #commandNames = new Map<string, ReadonlySet<string>>();
   readonly #openingTurns = new Map<string, number>();
   #privateSession: { connection: ClientSideConnection; sessionId: string } | null = null;
   readonly #discardedSessions = new Set<string>();
@@ -1165,6 +1171,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#turnContext.forget(sessionId);
     stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
     idleStoppedSessions.delete(sessionId);
+    this.#commandNames.delete(sessionId);
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
     this.#threads.detach(thread);
@@ -1224,6 +1231,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     for (const [id, at] of this.#closedSessions)
       if (now - at >= UNCLAIMED_MCP_FAILURE_MS) this.#closedSessions.delete(id);
     this.#closedSessions.set(sessionId, now);
+    this.#commandNames.delete(sessionId);
   }
 
   #closedRecently(sessionId: string): boolean {
@@ -2759,6 +2767,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       unprompted: false,
       answerOptional: isRecord(params) && params.answerOptional === true,
     });
+    if (command) turn.command = slashCommandName(first.text);
     turn.task = yield* Effect.forkIn(this.#consumePrompt(thread, turn, blocks, params), this.#scope, {
       startImmediately: true,
     });
@@ -2795,6 +2804,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (available && option?.currentValue !== value) yield* this.#configuration.set(thread, configId, value);
     }
   });
+
+  #unsentCommandAnswer(thread: AcpThread, turn: AcpTurn): string | null {
+    const command = turn.command;
+    if (command === null || turn.reasoned || turn.showedPlanOrCompaction) return null;
+    if (this.#commandNames.get(thread.id)?.has(command) !== true) return null;
+    return this.#flavor.unsentCommandAnswer?.(command) ?? null;
+  }
 
   #turnActiveError(turn: AcpTurn): Error {
     return turn.unprompted || turn.wake
@@ -2847,6 +2863,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       textToolCallAt: null,
       answerPaused: false,
       answerOptional,
+      command: null,
       messages: [],
       toolNames: new Map(),
       toolKinds: new Map(),
@@ -3042,10 +3059,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         yield* Deferred.await(answered);
         if (thread.activeTurn !== turn || turn.completing) return;
       }
-      const emptyAnswerFailure =
-        response.stopReason === "end_turn" && !turn.receivedOutput && !turn.answerOptional && !turn.stopped
-          ? (this.#flavor.emptyAnswerFailure?.(turn, this.#label) ?? null)
-          : null;
+      const endedEmpty =
+        response.stopReason === "end_turn" && !turn.receivedOutput && !turn.answerOptional && !turn.stopped;
+      const unsentCommandAnswer = endedEmpty ? this.#unsentCommandAnswer(thread, turn) : null;
+      const emptyAnswerFailure = endedEmpty
+        ? (unsentCommandAnswer ?? this.#flavor.emptyAnswerFailure?.(turn, this.#label) ?? null)
+        : null;
       const savedSignInCheck = emptyAnswerFailure === null ? undefined : this.options.savedSignInCheck;
       const refusal = savedSignInCheck ? yield* savedSignInCheck.refusedAfterEmptyAnswer(thread.currentModelId) : null;
       if (savedSignInCheck && (thread.activeTurn !== turn || turn.completing)) return;
@@ -3059,7 +3078,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           yield* this.#endAgentProcess(this.options.signInMessage);
           return;
         }
-        turn.failureCause = "empty_answer";
+        turn.failureCause = unsentCommandAnswer === null ? "empty_answer" : "unknown";
         yield* this.#completeTurn(thread, turn, "failed", emptyAnswerFailure);
         return;
       }
@@ -3680,6 +3699,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.#privateAnswer?.push(update.content.text);
       return;
     }
+    if (notification.update.sessionUpdate === "available_commands_update")
+      this.#commandNames.set(
+        notification.sessionId,
+        new Set(notification.update.availableCommands.map(({ name }) => name)),
+      );
     const replay = this.#historyReplays.get(notification.sessionId);
     if (replay) {
       this.#historyUpdate(replay, notification);

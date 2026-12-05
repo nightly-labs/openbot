@@ -340,6 +340,8 @@ export const messages = {
     "OpenCode のモデルが、回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode のモデルが、推論のあと回答がないままターンを終了しました。もう一度お試しいただくか、別のモデルを選択してください。",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode はコマンドを開始しましたが、その回答を OpenBot に送信しませんでした。コマンドをもう一度送信しないでください。結果をエージェントに自分の言葉で尋ねてください。",
   "error.provider.opencodeToolCallsAsText":
     "OpenCode のモデルが操作をテキストとして書き、実行しませんでした。もう一度お試しいただくか、別のモデルを選択してください。",
   "error.provider.acpNoAnswer":

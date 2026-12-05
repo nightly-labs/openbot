@@ -94,6 +94,7 @@ export interface AcpFlavor {
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
     label: string,
   ): string | null;
+  unsentCommandAnswer?(command: string): string | null;
   emptyAnswerError?: RegExp;
   textToolCallFailure?(answer: string): string | null;
   restoreFailure?(
