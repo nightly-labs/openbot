@@ -321,6 +321,25 @@ try {
   assert.equal(row("docs")?.enabled, true);
   assert.equal(refreshes, 1);
 
+  const testDocs = (name: string) => call(name, "test_mcp_server", { name: "docs" });
+  assert.equal((await testDocs("a ready test after the add")).result.status, "ready");
+  let settled = refreshes;
+  await testDocs("a second ready test with the same tools");
+  assert.equal(refreshes, settled, "a ready test with the same tools reloaded the chats");
+  const grokDrop = (reason: "failed_in_provider" | "failed_to_start" | "unsupported_schema") =>
+    gateway.reportDrops("grok", [{ name: "docs", reason, detail: "Grok could not start the MCP server docs." }]);
+  for (const reason of ["failed_in_provider", "failed_in_provider", "failed_to_start"] as const) {
+    grokDrop(reason);
+    await testDocs(`a ready test after a Grok ${reason} drop`);
+    assert.equal(refreshes, settled + 1, `a ready test after a Grok ${reason} drop did not reload the chats once`);
+    settled = refreshes;
+    await testDocs(`a second ready test after a Grok ${reason} drop`);
+    assert.equal(refreshes, settled, `a second ready test after a Grok ${reason} drop reloaded the chats again`);
+  }
+  grokDrop("unsupported_schema");
+  await testDocs("a ready test after a refused tool schema");
+  assert.equal(refreshes, settled, "a refused tool schema made a ready test reload the chats");
+
   const signIn = await call("add a server that needs a sign-in", "save_mcp_server", {
     name: "calendar",
     url: servers["sign-in"].url,
