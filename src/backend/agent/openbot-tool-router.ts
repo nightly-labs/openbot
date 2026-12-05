@@ -1206,7 +1206,7 @@ export class OpenBotToolRouter {
             ? Effect.succeed(answer)
             : computerUse
               ? Effect.succeed({ error: sourceText("error.backend.mcpServerStoppedDuringCall") })
-              : servers.callTool(found.config, found.tool, call.arguments),
+              : servers.callTool(found.config, found.tool, call.arguments, params.threadId),
         ),
       ),
     ).pipe(Effect.raceFirst(requestAborted(request.signal)));
