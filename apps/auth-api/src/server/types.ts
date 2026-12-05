@@ -91,6 +91,7 @@ export interface WorkerBindings {
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_LIVE_MODE?: string;
+  HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
@@ -106,6 +107,8 @@ export interface WorkerBindings {
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
   TRUTH_COUNTER_SINK?: string;
+  TRUTH_LOCAL_CACHE?: string;
+  TRUTH_LOCAL_CACHE_TTL_S?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
