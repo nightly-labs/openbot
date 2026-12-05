@@ -31,11 +31,12 @@ of an unknown route does not read D1 again.
 - The Cache API is local to one location. Other locations keep the old entry until its TTL ends.
 - A Cache API failure is a miss. The read then asks D1, as with `off`.
 
-## Equal home
+## Stale host row
 
-`#storeSignalHome` makes no UPDATE when the entry says that D1 already holds the chosen home and the
-request has no failed Signal home. Before, the host row from the session or truth read had an old
-`signal_home`, so the UPDATE matched no row and a second read followed.
+`#storeSignalHome` does not use the cache entry to skip its UPDATE. An entry is valid in one location
+only, so a home move in another location can make it stale. Then D1 would keep another
+`signal_home`, and Signal would close the host as homed elsewhere. A host row with an old
+`signal_home` still makes the UPDATE and a second read of D1, as with `off`.
 
 ## Stale route after an unlink
 

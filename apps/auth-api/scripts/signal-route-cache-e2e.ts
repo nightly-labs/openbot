@@ -305,7 +305,7 @@ async function homeMoveReplacesEntries(probe: ReturnType<typeof caller>) {
   );
 }
 
-async function equalHomeSkipsUpdate(probe: ReturnType<typeof caller>) {
+async function staleHostRowKeepsUpdate(probe: ReturnType<typeof caller>) {
   for (const [options, hostId] of [
     [OFF, "h-equal-off"],
     [ON, "h-equal-on"],
@@ -313,14 +313,12 @@ async function equalHomeSkipsUpdate(probe: ReturnType<typeof caller>) {
     const host = hostCall(hostId);
     const placed = await probe(options, { op: "host-ticket", ...host });
     const stale = await probe({ ...options, staleSignalHome: null }, { op: "host-ticket", ...host });
-    const label = options.cache;
-    const expectedWrites = options.cache === "on" ? 0 : 1;
     check(
-      `${label}: a host row with an old Signal home and an equal stored home makes ${expectedWrites} UPDATE`,
+      `${options.cache}: a host row with an old Signal home still makes its UPDATE and reads D1`,
       homeWrites(placed).length === 1 &&
         stale.value === placed.value &&
-        homeWrites(stale).length === expectedWrites &&
-        racedReads(stale).length === expectedWrites,
+        homeWrites(stale).length === 1 &&
+        racedReads(stale).length === 1,
       { placed: { value: placed.value, d1: sqlOf(placed.d1) }, stale: { value: stale.value, d1: sqlOf(stale.d1) } },
     );
   }
@@ -336,7 +334,7 @@ try {
   await onAnswersRepeatsFromCache(probe);
   await unlinkAndLinkPurge(probe);
   await homeMoveReplacesEntries(probe);
-  await equalHomeSkipsUpdate(probe);
+  await staleHostRowKeepsUpdate(probe);
 } catch (error) {
   failure = error;
 } finally {

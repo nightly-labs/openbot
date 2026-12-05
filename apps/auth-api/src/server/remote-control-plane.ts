@@ -4129,7 +4129,7 @@ export class RemoteControlPlane {
         });
       const signal = dependencies.signal;
       if (!signal) return yield* remoteSignalNotConfigured();
-      if (placement.signalHome === null && host.signal_home !== null && (yield* this.#knownSignalHome(hostId)) !== null)
+      if (placement.signalHome === null && host.signal_home !== null)
         yield* remoteCall(() =>
           dependencies.database
             .prepare("UPDATE remote_hosts SET signal_home = NULL WHERE host_id = ?")
@@ -6090,7 +6090,6 @@ export class RemoteControlPlane {
     failed: { id: string; at: number } | null,
   ): Effect.fn.Return<RemoteSignalHome, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    if (failed === null && (yield* this.#knownSignalHome(host.host_id)) === chosen.id) return chosen;
     const stored = yield* remoteCall(() =>
       (failed
         ? dependencies.database
@@ -6120,16 +6119,6 @@ export class RemoteControlPlane {
     if (dependencies.routeCache)
       yield* dependencies.routeCache.store<CachedSignalHome>(signalHomeKey(host.host_id), { home: racedHome }, racedAt);
     return configuredSignalHome(signal, racedHome) ?? chosen;
-  });
-
-  readonly #knownSignalHome = Effect.fn("RemoteControlPlane.knownSignalHome")(function* (
-    hostId: string,
-  ): Effect.fn.Return<string | null | undefined, never, RemoteDependencies> {
-    const dependencies = yield* RemoteDependencies;
-    const cache = dependencies.routeCache;
-    if (!cache) return undefined;
-    const known = yield* cache.lookup<CachedSignalHome>(signalHomeKey(hostId), dependencies.now());
-    return known ? known.home : undefined;
   });
 
   readonly #replaceSignalHome = Effect.fn("RemoteControlPlane.replaceSignalHome")(function* (
