@@ -201,6 +201,7 @@ The truth tables use `WITHOUT ROWID`, so a row with a text primary key writes 1 
 | Session start | 1 |
 | Session start with an open session | 0 |
 | Session ticket, host ticket, reconnect, route (reads) | 0 |
+| Host socket close and reconnect within 3 s (KV writes counted) | 0 |
 | Session end | 1 |
 | Membership removed with an open session | 2 |
 | Session ended by the sign-out trigger, copied by the event delivery | 1 |
@@ -324,15 +325,27 @@ most 1,000 rows. A session start or end makes no D1 write.
   object deletes only the rows whose `(session_id, version)` it copied. An end that arrives during
   the copy has a new version and stays for the next copy.
 - **Divergence.** D1 does not copy a row whose membership or user is not in D1. It ends an open row
-  whose sign-in is not valid in D1, or that has another open session of the same user and sign-in.
+  whose sign-in is not valid in D1, whose membership is not active in D1, or that has another open
+  session of the same user and sign-in.
   The copy reads the result (`RETURNING`), and marks the object stale when an open row did not stay
   open. The next read syncs the object from D1.
 - **Failure.** A failed batch leaves the rows in the outbox. The retry uses exponential backoff with
   jitter (30 s to 30 min, 8 tries, then 60 min). The retry count is kept in memory.
+- **End events.** The same batch adds one `remote-session-ended` event to `remote_auth_events`
+  for each open outbox row that D1 did not keep open (`END_EVENTS`). The trigger of migration 0018
+  sees only the rows that are in D1 when the revoke runs, so a session that was only in the object
+  gets its event from the copy. A copy that commits but is not deleted from the outbox can send a
+  second event for the same session.
+- **Copy before a revoke.** A member removal, an owner transfer and a host delete copy the host's
+  outbox (`flushTruth`) before their D1 batch, so that their statements and the trigger see every
+  session.
 - **Sync.** A D1 snapshot does not remove or change a session that is in the outbox.
 
-The alarm slot is shared with the host presence alarm. The object stores the presence due time in
-its KV storage (`v1:presence-due-at`) and sets the alarm to the earlier of the two times.
+The alarm slot is shared with the host presence alarm. The object keeps the presence due time in
+memory only, so that a host disconnect and reconnect write 0 rows, KV included. The alarm is set to
+the earlier of the two times. After an eviction the object does not know the presence time: an
+alarm that is at most 3 s ahead counts as a presence alarm, and an outbox alarm that runs with no
+host socket sets the presence check again for 3 s later.
 
 ### Reads when the object does not answer
 
@@ -395,6 +408,9 @@ The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached ans
 - Ticket truth: a new session still needs one D1 primary read and one batch write.
 - Object source: when the object does not answer, a cached answer can accept a revoked credential,
   membership or session for up to 60 s in that location.
+- Object source: a sign-in revoke (sign-out of all sessions, the revoke of one sign-in) does not
+  know the hosts. A session that is only in the object gets its `remote-session-ended` event at the
+  next copy, up to 5 min after the session start, or later while a copy fails.
 - Object source: an end of a session that another location started, and that is not copied yet,
   can find no host for the session ID. The end then does nothing; the session stays bound to its
   sign-in.

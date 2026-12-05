@@ -81,12 +81,25 @@ export type ProbeRequest =
   | { op: "object"; hostId: string }
   | { op: "flush"; hostId: string }
   | { op: "use-source"; hostId: string; source: HostTruthSource }
-  | { op: "d1-sessions"; hostId: string };
+  | { op: "d1-sessions"; hostId: string }
+  | { op: "revoke-sign-in"; userId: string }
+  | { op: "remove-member"; hostId: string; membershipId: string }
+  | { op: "delete-host"; hostId: string }
+  | { op: "d1-events"; hostId: string };
 
 export interface ProbeOptions {
   source: string;
   object: ProbeObject;
   clockOffsetMs?: number;
+}
+
+const ENDED_EVENTS = `SELECT json_extract(payload, '$.sessionId') AS session_id FROM remote_auth_events
+  WHERE json_extract(payload, '$.type') = 'remote-session-ended' AND json_extract(payload, '$.hostId') = ?
+  ORDER BY created_at, event_id`;
+
+async function endedEvents(database: D1Database, hostId: string): Promise<string[]> {
+  const rows = await database.prepare(ENDED_EVENTS).bind(hostId).all<{ session_id: string }>();
+  return rows.results.map((row) => row.session_id);
 }
 
 export interface D1Session {
@@ -158,6 +171,23 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
         .all<D1Session>();
       return { ok: true, sessions: rows.results };
     }
+    case "revoke-sign-in":
+      await env.DB.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ?")
+        .bind(Date.now(), request.userId)
+        .run();
+      return { ok: true };
+    case "remove-member": {
+      const result = await outcome(
+        plane.changeMembership("owner", { hostId: request.hostId, membershipId: request.membershipId, revoke: true }),
+      );
+      return result.ok ? { ok: true, endedSessions: await endedEvents(env.DB, request.hostId) } : result;
+    }
+    case "delete-host": {
+      const result = await outcome(plane.deleteHost("owner", request.hostId));
+      return result.ok ? { ok: true, endedSessions: await endedEvents(env.DB, request.hostId) } : result;
+    }
+    case "d1-events":
+      return { ok: true, endedSessions: await endedEvents(env.DB, request.hostId) };
   }
 }
 

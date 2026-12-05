@@ -110,7 +110,6 @@ const HOST_TRUTH_OUTBOX_ROWS = 1_000;
 const CREDENTIAL_KEY = "v1:credential";
 const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
-const PRESENCE_DUE_KEY = "v1:presence-due-at";
 const SESSION_KEY_PREFIX = "v1:session:";
 
 const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
@@ -187,6 +186,7 @@ export class HostState extends DurableObject<WorkerBindings> {
   #offlineAt: number | null;
   #hostId: string | null = null;
   #announcing: Promise<void> = Promise.resolve();
+  #presenceDueAt: number | null | undefined;
   #flushFailures = 0;
   #retryAt: number | null = null;
   #flushing: Promise<number> | null = null;
@@ -219,7 +219,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ connectedAt: Date.now(), hostId } satisfies HostLiveSocket);
     this.#hostId = hostId;
-    if (this.#presenceAt()) this.#storePresenceAt(null);
+    this.#presenceDueAt = null;
     this.#closeOldestHostSockets();
     if (this.#offlineAt !== null) this.#markOnline(hostId);
     return new Response(null, { status: 101, webSocket: client });
@@ -240,38 +240,45 @@ export class HostState extends DurableObject<WorkerBindings> {
   override async alarm(): Promise<void> {
     const now = Date.now();
     const outboxDueAt = this.#outboxDueAt();
-    const presenceAt = this.#presenceAt();
-    const presenceDue = presenceAt === undefined ? outboxDueAt === null : presenceAt !== null && presenceAt <= now;
-    if (outboxDueAt !== null && outboxDueAt <= now) await this.#flushOutbox(false);
+    const outboxDue = outboxDueAt !== null && outboxDueAt <= now;
+    const presenceDue = this.#presenceDue(now, outboxDue);
+    if (outboxDue) await this.#flushOutbox(false);
     if (presenceDue) await this.#presenceAlarm();
     await this.#resetAlarm();
   }
 
   #presenceAt(): number | null | undefined {
-    const stored = this.ctx.storage.kv.get<number>(PRESENCE_DUE_KEY);
-    if (stored === undefined) return undefined;
-    return stored > 0 ? stored : null;
+    if (this.#presenceDueAt !== undefined) return this.#presenceDueAt;
+    return this.#openHostSockets() > 0 || this.#offlineAt !== null ? null : undefined;
   }
 
-  #storePresenceAt(at: number | null): void {
-    this.ctx.storage.kv.put(PRESENCE_DUE_KEY, at ?? 0);
+  #presenceDue(now: number, outboxDue: boolean): boolean {
+    const presenceAt = this.#presenceAt();
+    if (presenceAt !== undefined) return presenceAt !== null && presenceAt <= now;
+    if (!outboxDue) return true;
+    this.#presenceDueAt = now + HOST_LIVE_OFFLINE_DELAY_MS;
+    return false;
   }
 
   async #resetAlarm(): Promise<void> {
+    const current = await this.ctx.storage.getAlarm();
     const due = this.#outboxDueAt();
     const presenceAt = this.#presenceAt();
-    const known = presenceAt ?? null;
+    const known = presenceAt === undefined ? HostState.#possiblePresenceAlarm(current) : presenceAt;
     const next = known === null ? due : due === null ? known : Math.min(due, known);
-    const current = await this.ctx.storage.getAlarm();
     if (next === null) {
-      if (current !== null && presenceAt !== undefined) await this.ctx.storage.deleteAlarm();
+      if (current !== null) await this.ctx.storage.deleteAlarm();
       return;
     }
     if (current !== next) await this.ctx.storage.setAlarm(next);
   }
 
+  static #possiblePresenceAlarm(current: number | null): number | null {
+    return current !== null && current <= Date.now() + HOST_LIVE_OFFLINE_DELAY_MS ? current : null;
+  }
+
   async #presenceAlarm(): Promise<void> {
-    this.#storePresenceAt(null);
+    this.#presenceDueAt = null;
     if (this.#openHostSockets() > 0 || this.#offlineAt !== null) return;
     const hostId = this.#hostId ?? this.ctx.id.name;
     if (!hostId) return;
@@ -289,7 +296,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     const left = hostLiveSocket(socket);
     if (left) this.#hostId = left.hostId;
     if (this.#openHostSockets(socket) > 0 || this.#offlineAt !== null) return;
-    this.#storePresenceAt(Date.now() + HOST_LIVE_OFFLINE_DELAY_MS);
+    this.#presenceDueAt = Date.now() + HOST_LIVE_OFFLINE_DELAY_MS;
     await this.#resetAlarm();
   }
 

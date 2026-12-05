@@ -2691,6 +2691,7 @@ export class RemoteControlPlane {
           };
       const closingInvites = input.revoke === true || (membership.role === "admin" && role !== "admin");
       const revokingAccess = input.revoke === true;
+      yield* this.#copyObjectSessions(input.hostId);
       this.#authEvents().unleased = true;
       const changed = yield* remoteCall(() =>
         dependencies.database.batch([
@@ -2967,6 +2968,7 @@ export class RemoteControlPlane {
             `UPDATE ${table} SET ${ownerColumnName} = ? WHERE ${keyColumn} = ? AND ${ownerColumnName} = ? AND ${applied.sql}`,
           )
           .bind(user.id, hostId, fromUserId, ...applied.binds);
+      yield* this.#copyObjectSessions(hostId);
       this.#authEvents().unleased = true;
       const [accepted] = yield* remoteCall(() =>
         dependencies.database.batch([
@@ -3923,6 +3925,7 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       yield* this.#moveServerCredits(ownerUserId, hostId, now);
+      yield* this.#copyObjectSessions(hostId);
       this.#authEvents().unleased = true;
       yield* remoteCall(() =>
         dependencies.database.batch([
@@ -5108,6 +5111,14 @@ export class RemoteControlPlane {
     if (!membership || !roles.includes(membership.role)) throw remotePermissionDenied();
     return membership;
   }
+
+  readonly #copyObjectSessions = Effect.fn("RemoteControlPlane.copyObjectSessions")(function* (
+    this: RemoteControlPlane,
+    hostId: string,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const source = (yield* RemoteDependencies).truthSource;
+    if (source) yield* source.copy(hostId);
+  });
 
   readonly #authSessionOwners = Effect.fn("RemoteControlPlane.authSessionOwners")(function* (
     this: RemoteControlPlane,

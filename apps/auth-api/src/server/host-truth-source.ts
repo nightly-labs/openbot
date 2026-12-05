@@ -12,7 +12,7 @@ import type {
 import { hostTruthSource } from "./host-truth-outbox";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
 
-export const HOST_TRUTH_ANSWER_MAX_AGE_MS = 60_000;
+const HOST_TRUTH_ANSWER_MAX_AGE_MS = 60_000;
 export const HOST_TRUTH_UNAVAILABLE_RETRY_S = 5;
 
 const OBJECT_CALL_LIMIT = "2 seconds";
@@ -29,7 +29,7 @@ type ObjectReply<A> = A | { readonly state: "slow" | "failed" };
 
 type Valid<A> = Extract<A, { state: "valid" }>;
 
-export type SourceHost =
+type SourceHost =
   | { readonly state: "valid"; readonly host: HostTruthHost }
   | { readonly state: "deleted" }
   | Unavailable;
@@ -37,11 +37,8 @@ export type SourceSession =
   | Valid<HostTruthSessionAnswer>
   | { readonly state: "deleted" | "missing" | "closed" | "inactive" }
   | Unavailable;
-export type SourceStarted =
-  | Valid<HostTruthStarted>
-  | { readonly state: "deleted" | "inactive" | "forbidden" }
-  | Unavailable;
-export type SourceEnded =
+type SourceStarted = Valid<HostTruthStarted> | { readonly state: "deleted" | "inactive" | "forbidden" } | Unavailable;
+type SourceEnded =
   | Extract<HostTruthEnded, { state: "ended" }>
   | { readonly state: "deleted" | "missing" | "foreign" | "forbidden" | "protected" }
   | Unavailable;
@@ -51,6 +48,7 @@ export interface HostTruthSourceStore {
   readonly session: (hostId: string, sessionId: string, now: number) => Effect.Effect<SourceSession>;
   readonly start: (input: HostTruthStartInput) => Effect.Effect<SourceStarted>;
   readonly end: (input: HostTruthEndInput) => Effect.Effect<SourceEnded>;
+  readonly copy: (hostId: string) => Effect.Effect<void>;
 }
 
 export interface HostTruthSourceOptions {
@@ -112,7 +110,7 @@ function needsRepair(state: string): boolean {
   return state === "unsynced" || state === "stale";
 }
 
-export function hostTruthSourceOn(bindings: HostTruthSourceBindings): boolean {
+function hostTruthSourceOn(bindings: HostTruthSourceBindings): boolean {
   return (
     hostTruthSource(bindings) !== "d1" &&
     bindings.HOST_TRUTH_MODE?.trim() === "read" &&
@@ -228,5 +226,9 @@ export function hostTruthSourceStore(
     return answer;
   });
 
-  return { host, session, start, end };
+  const copy = Effect.fn("HostTruthSource.copy")(function* (hostId: string) {
+    yield* objectCall(async () => await stub(hostId).flushTruth());
+  });
+
+  return { host, session, start, end, copy };
 }

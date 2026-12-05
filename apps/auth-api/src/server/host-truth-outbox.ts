@@ -31,6 +31,9 @@ SELECT o.session_id, o.host_id, o.user_id, o.membership_id, o.started_at, o.expi
       SELECT 1 FROM auth_sessions a
        WHERE a.token_hash = o.auth_session_hash AND a.user_id = o.user_id AND a.revoked_at IS NULL AND a.expires_at > ?2
     ) THEN ?2
+    WHEN NOT EXISTS(
+      SELECT 1 FROM remote_memberships m WHERE m.membership_id = o.membership_id AND m.status = 'active'
+    ) THEN ?2
     WHEN EXISTS(
       SELECT 1 FROM remote_sessions s
        WHERE s.host_id = o.host_id AND s.user_id = o.user_id AND s.auth_session_hash IS o.auth_session_hash
@@ -46,6 +49,22 @@ WHERE EXISTS(SELECT 1 FROM remote_memberships m WHERE m.membership_id = o.member
 ORDER BY o.ended_at IS NULL, o.ord
 ON CONFLICT(session_id) DO UPDATE SET ended_at = coalesce(remote_sessions.ended_at, excluded.ended_at)
 RETURNING session_id, ended_at`;
+
+const END_EVENTS = `WITH o AS (
+  SELECT json_extract(value, '$.session_id') AS session_id,
+    json_extract(value, '$.host_id') AS host_id
+  FROM json_each(?1)
+  WHERE json_extract(value, '$.ended_at') IS NULL
+)
+INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+SELECT lower(hex(randomblob(16))),
+  json_object('type', 'remote-session-ended', 'hostId', o.host_id, 'sessionId', o.session_id),
+  ?2, 0, ?2
+FROM o
+WHERE NOT EXISTS(
+  SELECT 1 FROM remote_sessions s
+   WHERE s.session_id = o.session_id AND (s.ended_at IS NULL OR s.ended_at <> ?2)
+)`;
 
 export function hostTruthSource(env: { readonly HOST_TRUTH_SOURCE?: string | undefined }): HostTruthSource {
   const source = env.HOST_TRUTH_SOURCE?.trim();
@@ -80,9 +99,10 @@ export async function flushHostTruthOutbox(
   if (rows.length === 0) return { copied: true, diverged: false };
   try {
     const results = await database.batch<{ session_id: string; ended_at: number | null }>(
-      chunks(rows, OUTBOX_STATEMENT_ROWS).map((group) =>
-        database.prepare(COPY_SESSIONS).bind(JSON.stringify(group), now),
-      ),
+      chunks(rows, OUTBOX_STATEMENT_ROWS).flatMap((group) => {
+        const values = JSON.stringify(group);
+        return [database.prepare(COPY_SESSIONS).bind(values, now), database.prepare(END_EVENTS).bind(values, now)];
+      }),
     );
     const open = new Set(
       results

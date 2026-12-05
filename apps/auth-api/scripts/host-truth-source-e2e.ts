@@ -33,6 +33,7 @@ interface ProbeResult {
   sessionId?: string;
   object?: ProbeObjectState;
   sessions?: D1Session[];
+  endedSessions?: string[];
   background: number;
   d1: D1Call[];
   backgroundD1: D1Call[];
@@ -50,8 +51,8 @@ function tokenHash(token: string): string {
 const signInHash = (userId: string) => tokenHash(`sign-in-${userId}`);
 const membershipId = (hostId: string, userId: string) => `${hostId}:${userId}`;
 
-const USERS = ["owner", "a", "b", "c"] as const;
-const HOSTS = ["h-quiet", "h-fast", "h-down", "h-switch"] as const;
+const USERS = ["owner", "a", "b", "c", "d"] as const;
+const HOSTS = ["h-quiet", "h-fast", "h-down", "h-switch", "h-revoke", "h-member", "h-delete"] as const;
 
 function seedSql(usedAt: number): string {
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -196,6 +197,13 @@ async function untilDrained(options: ProbeOptions, hostId: string): Promise<Prob
   }
   return null;
 }
+
+async function endedEvents(hostId: string): Promise<string[]> {
+  return (await call(OBJECT, { op: "d1-events", hostId })).endedSessions ?? [];
+}
+
+const once = (events: string[], sessionId: string | undefined) =>
+  sessionId !== undefined && events.filter((id) => id === sessionId).length === 1;
 
 const open = (sessions: D1Session[]) =>
   sessions.filter((session) => session.ended_at === null).map((s) => s.session_id);
@@ -342,6 +350,68 @@ try {
       d1Tickets: [summary(d1TicketA), summary(d1TicketB)],
       d1Start: summary(d1Start),
     },
+  );
+
+  const revokeKeep = await start(OBJECT, "a", "h-revoke");
+  const revokeGone = await start(OBJECT, "d", "h-revoke");
+  const revokeRowsBefore = await d1Sessions("h-revoke");
+  const revoked = await call(OBJECT, { op: "revoke-sign-in", userId: "d" });
+  const revokeCopy = await call(OBJECT, { op: "flush", hostId: "h-revoke" });
+  const revokeRows = await d1Sessions("h-revoke");
+  const revokeEvents = await endedEvents("h-revoke");
+  const revokeCopyAgain = await call(OBJECT, { op: "flush", hostId: "h-revoke" });
+  const revokeEventsAgain = await endedEvents("h-revoke");
+  check(
+    "object source: a session that is only in the object gets one remote-session-ended event when the copy finds its sign-in revoked",
+    revokeKeep.ok &&
+      revokeGone.ok &&
+      revokeRowsBefore.length === 0 &&
+      revoked.ok &&
+      revokeCopy.ok &&
+      revokeCopyAgain.ok &&
+      revokeRows.some((row) => row.session_id === revokeGone.sessionId && row.ended_at !== null) &&
+      revokeRows.some((row) => row.session_id === revokeKeep.sessionId && row.ended_at === null) &&
+      once(revokeEvents, revokeGone.sessionId) &&
+      !revokeEvents.includes(revokeKeep.sessionId ?? "") &&
+      revokeEventsAgain.length === revokeEvents.length,
+    { d1Sessions: revokeRows, endedSessions: revokeEvents, afterSecondCopy: revokeEventsAgain },
+  );
+
+  const memberKeep = await start(OBJECT, "a", "h-member");
+  const memberGone = await start(OBJECT, "c", "h-member");
+  const memberRowsBefore = await d1Sessions("h-member");
+  const removed = await call(OBJECT, {
+    op: "remove-member",
+    hostId: "h-member",
+    membershipId: membershipId("h-member", "c"),
+  });
+  const memberRows = await d1Sessions("h-member");
+  check(
+    "object source: a member removal copies the object sessions first and sends remote-session-ended for the removed member",
+    memberKeep.ok &&
+      memberGone.ok &&
+      memberRowsBefore.length === 0 &&
+      removed.ok &&
+      once(removed.endedSessions ?? [], memberGone.sessionId) &&
+      !(removed.endedSessions ?? []).includes(memberKeep.sessionId ?? "") &&
+      memberRows.some((row) => row.session_id === memberGone.sessionId && row.ended_at !== null) &&
+      memberRows.some((row) => row.session_id === memberKeep.sessionId && row.ended_at === null),
+    { remove: summary(removed), endedSessions: removed.endedSessions, d1Sessions: memberRows },
+  );
+
+  const deleteA = await start(OBJECT, "a", "h-delete");
+  const deleteB = await start(OBJECT, "b", "h-delete");
+  const deleteRowsBefore = await d1Sessions("h-delete");
+  const deleted = await call(OBJECT, { op: "delete-host", hostId: "h-delete" });
+  check(
+    "object source: a host delete copies the object sessions first and sends remote-session-ended for each one",
+    deleteA.ok &&
+      deleteB.ok &&
+      deleteRowsBefore.length === 0 &&
+      deleted.ok &&
+      once(deleted.endedSessions ?? [], deleteA.sessionId) &&
+      once(deleted.endedSessions ?? [], deleteB.sessionId),
+    { delete: summary(deleted), endedSessions: deleted.endedSessions },
   );
 } finally {
   await worker.stop();

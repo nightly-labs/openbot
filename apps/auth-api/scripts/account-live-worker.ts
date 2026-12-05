@@ -18,6 +18,24 @@ interface WrittenRows {
 
 const MINIFLARE_TABLE_PREFIX = "__miniflare_";
 const cursors = new WeakMap<DurableObjectState, WrittenRows[]>();
+const kvWrites = new WeakMap<DurableObjectState, { count: number }>();
+
+function measureKvWrites(ctx: DurableObjectState): void {
+  const written = { count: 0 };
+  const kv = ctx.storage.kv;
+  const put = kv.put.bind(kv);
+  const remove = kv.delete.bind(kv);
+  kv.put = (key, value) => {
+    written.count += 1;
+    put(key, value);
+  };
+  kv.delete = (key) => {
+    const deleted = remove(key);
+    if (deleted) written.count += 1;
+    return deleted;
+  };
+  kvWrites.set(ctx, written);
+}
 
 export function measureRows(ctx: DurableObjectState): void {
   const opened: WrittenRows[] = [];
@@ -33,11 +51,13 @@ export function measureRows(ctx: DurableObjectState): void {
   }
   sql.exec = measuredExec;
   cursors.set(ctx, opened);
+  measureKvWrites(ctx);
 }
 
 export function measuredRowsWritten(ctx: DurableObjectState): number {
   const opened = cursors.get(ctx);
-  return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+  const kv = kvWrites.get(ctx)?.count ?? 0;
+  return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, kv) : -1;
 }
 
 export class MeasuredAccountLive extends AccountLive {
