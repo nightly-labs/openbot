@@ -806,7 +806,7 @@ try {
     .locator('[data-testid="replyComposerSubmit"][data-openbot-x="armed"]')
     .waitFor({ timeout: 60_000 })
     .catch(async (error: unknown) => {
-      const known = await page.evaluate<string>(
+      const known = await worker.evaluate<string>(
         `Promise.all([${PANEL_X_STATUS}, chrome.storage.local.get("openbot.x-rules.v1")]).then((value) => JSON.stringify(value))`,
       );
       throw new Error(`The reply button did not change. The extension knew: ${known}`, { cause: error });
