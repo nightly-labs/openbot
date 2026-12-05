@@ -126,14 +126,12 @@ export function StoredFile({
   const { t, format } = useText();
   const { deleting, confirmDelete } = useStoredFileDelete(serverId, file, onChanged);
   const image = showsAsImage(file);
-  const missing = file.status === "missing";
-  const attachment = useAttachmentFile(serverId, file, image && !missing);
+  const attachment = useAttachmentFile(serverId, file, image);
   const preview = useAttachmentPreview(serverId, file);
   const details = [
     format.fileSize(file.size),
     file.source === "generated" ? t("mobile.agent.files.fromAgent") : null,
     file.conversation?.title ?? null,
-    missing ? t("mobile.agent.files.missing") : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -147,15 +145,13 @@ export function StoredFile({
       trailing={
         canDelete ? (
           <RowDeleteButton
-            label={t(missing ? "mobile.agent.files.removeNamed" : "mobile.agent.files.deleteNamed", {
-              name: file.name,
-            })}
+            label={t("mobile.agent.files.deleteNamed", { name: file.name })}
             deleting={deleting}
             onPress={confirmDelete}
           />
         ) : undefined
       }
-      onPress={missing ? undefined : preview.kind ? preview.open : attachment.share}
+      onPress={preview.kind ? preview.open : attachment.share}
     >
       <Typography numberOfLines={1}>{file.name}</Typography>
     </SettingsRow>
@@ -166,43 +162,36 @@ export function useStoredFileDelete(serverId: string, file: StoredFileRow, onCha
   const { t } = useText();
   const { deleteStoredFile } = useMobileWorkspaceActions();
   const [deleting, setDeleting] = useState(false);
-  const missing = file.status === "missing";
 
   function confirmDelete() {
-    Alert.alert(
-      t(missing ? "mobile.agent.files.removeTitle" : "mobile.agent.files.deleteTitle"),
-      missing
-        ? t("mobile.agent.files.removeBody", { name: file.name })
-        : t("mobile.agent.files.deleteBody", { name: file.name }),
-      [
-        { text: t("mobile.agent.files.keep"), style: "cancel" },
-        {
-          text: t(missing ? "common.remove" : "common.delete"),
-          style: "destructive",
-          onPress: () => {
-            setDeleting(true);
-            deleteStoredFile(file.id, serverId)
-              .then(() => {
-                void haptics.notification("success");
-              })
-              .catch((cause: unknown) => {
-                void haptics.notification("error");
-                const text = currentText();
-                showFailureAlert(
-                  cause,
-                  "agent",
-                  text.t("mobile.agent.files.deleteFailed"),
-                  text.errorMessage(cause, text.t("mobile.agent.files.deleteFailedBody")),
-                );
-              })
-              .finally(() => {
-                setDeleting(false);
-                onChanged();
-              });
-          },
+    Alert.alert(t("mobile.agent.files.deleteTitle"), t("mobile.agent.files.deleteBody", { name: file.name }), [
+      { text: t("mobile.agent.files.keep"), style: "cancel" },
+      {
+        text: t("common.delete"),
+        style: "destructive",
+        onPress: () => {
+          setDeleting(true);
+          deleteStoredFile(file.id, serverId)
+            .then(() => {
+              void haptics.notification("success");
+            })
+            .catch((cause: unknown) => {
+              void haptics.notification("error");
+              const text = currentText();
+              showFailureAlert(
+                cause,
+                "agent",
+                text.t("mobile.agent.files.deleteFailed"),
+                text.errorMessage(cause, text.t("mobile.agent.files.deleteFailedBody")),
+              );
+            })
+            .finally(() => {
+              setDeleting(false);
+              onChanged();
+            });
         },
-      ],
-    );
+      },
+    ]);
   }
 
   return { deleting, confirmDelete };

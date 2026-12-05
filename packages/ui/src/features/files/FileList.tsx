@@ -514,17 +514,8 @@ function FileStatusBadge(props: { status: StoredFileRow["status"] }) {
   const { t } = useText();
   return (
     <Show when={props.status !== "available"}>
-      <Badge
-        class="file-row-status"
-        variant={
-          props.status === "missing" ? "warning-light" : props.status === "failed" ? "destructive-light" : "info-light"
-        }
-      >
-        {props.status === "missing"
-          ? t("files.status.missing")
-          : props.status === "failed"
-            ? t("files.status.failed")
-            : t("files.status.remote")}
+      <Badge class="file-row-status" variant={props.status === "failed" ? "destructive-light" : "info-light"}>
+        {props.status === "failed" ? t("files.status.failed") : t("files.status.remote")}
       </Badge>
     </Show>
   );
