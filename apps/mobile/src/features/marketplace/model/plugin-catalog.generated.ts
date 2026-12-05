@@ -4615,6 +4615,45 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "greentick",
+    name: "GreenTick",
+    tagline: "WhatsApp messages and broadcasts",
+    description:
+      "GreenTick lets agents list WhatsApp Business accounts and approved templates, read an open chat, draft a reply, and send a message, template, or broadcast the owner asked to send. Each user signs in to their own GreenTick account through the browser. A send, schedule, enroll, or publish runs only after the owner asks for that action.",
+    category: "productivity",
+    creatorName: "GreenTick",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-accounts",
+        text: "List my WhatsApp Business accounts and the saved default. Do not send anything.",
+      },
+      {
+        id: "prompt-templates",
+        text: "List my approved WhatsApp templates with name and language. Do not send anything.",
+      },
+      { id: "prompt-draft-reply", text: "Draft a reply for the latest open chat. Do not send it." },
+    ],
+    websiteUrl: "https://greentick.ai",
+    privacyPolicyUrl: "https://greentick.ai/privacy-policy/",
+    termsUrl: "https://greentick.ai/terms-conditions/",
+    featured: false,
+    apps: [
+      {
+        id: "app-greentick-mcp",
+        name: "GreenTick",
+        description:
+          "WhatsApp accounts, templates, chats, broadcasts, and automations, over GreenTick's MCP server with browser sign-in.",
+        server: {
+          name: "greentick",
+          transport: "http",
+          url: "https://api.greentick.ai/mcp",
+          auth: [{ id: "greentick-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "guru",
     name: "Guru",
     tagline: "Company knowledge search",
