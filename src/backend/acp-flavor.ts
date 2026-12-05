@@ -242,6 +242,7 @@ const COPILOT_SESSION_EVENT = "github.com/copilot/sessionEvent";
 
 export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   relayStdioMcpServers: true,
+  mcpListLimit: { ms: Number.POSITIVE_INFINITY, since: "1.0.118" },
   turnFailure: copilotTurnFailure,
   planUsedUpChunk: COPILOT_PLAN_USED_UP,
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
