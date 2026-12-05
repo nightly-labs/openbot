@@ -486,6 +486,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Yeni sürümümüz hakkında bir LinkedIn gönderisi taslağı hazırla, ama planlama.",
   "marketplace.plugin.trypost.prompt.analytics": "Geçen ayki gönderilerimden hangileri en çok etkileşim aldı?",
+  "marketplace.plugin.kitful.tagline": "SEO makaleleri ve Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful, ajanların sitenizin üslubunda SEO makaleleri yazmasını, bunları taslak olarak kaydetmesini ve WordPress, Shopify, Ghost, Framer, headless bir blog veya bir webhook üzerinde yayınlamasını sağlar. Ajanlar ayrıca Google Search Console verilerinizle ilgili soruları yanıtlayabilir ve üzerinde çalışmaya değer sayfaları bulabilir. Tarayıcıda Kitful hesabınıza giriş yapın. Bir makale 20 kredidir. Kitful bir makaleyi yalnızca ajan maliyeti tekrarladığında başlatır ve yalnızca ajan makale kimliğini tekrarladığında yayınlar, böylece ajan önce size sorabilir.",
+  "marketplace.plugin.kitful.app":
+    "Makaleler, yayınlama ve Search Console verileri; tarayıcıda giriş ile Kitful'un MCP sunucusu üzerinden.",
+  "marketplace.plugin.kitful.prompt.opportunities": "Sayfalarımdan hangileri Google'ın ilk sayfasına yakın?",
+  "marketplace.plugin.kitful.prompt.article":
+    "Olukların ne sıklıkla temizlenmesi gerektiği hakkında bir makale yaz ve taslak olarak bırak.",
+  "marketplace.plugin.kitful.prompt.published": "Geçen ay yayınladığım makaleler aramada nasıl gidiyor?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ve 1.000'den fazla uygulama",
   "marketplace.plugin.composio.description":
     "Composio, ajanlarınızı tek bir MCP sunucusu üzerinden Gmail, Slack, GitHub ve 1.000'den fazla başka uygulamaya bağlar. Composio hesabınızla oturum açın. Bir ajanın bir uygulamaya ihtiyacı olduğunda, o uygulamayı bağlamanızı ister.",

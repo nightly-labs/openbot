@@ -373,6 +373,18 @@ const PLUGIN_TEXT = {
       "prompt-analytics": "marketplace.plugin.trypost.prompt.analytics",
     },
   },
+  kitful: {
+    tagline: "marketplace.plugin.kitful.tagline",
+    description: "marketplace.plugin.kitful.description",
+    apps: {
+      "app-kitful-mcp": "marketplace.plugin.kitful.app",
+    },
+    prompts: {
+      "prompt-opportunities": "marketplace.plugin.kitful.prompt.opportunities",
+      "prompt-article": "marketplace.plugin.kitful.prompt.article",
+      "prompt-published": "marketplace.plugin.kitful.prompt.published",
+    },
+  },
   composio: {
     tagline: "marketplace.plugin.composio.tagline",
     description: "marketplace.plugin.composio.description",

@@ -263,6 +263,27 @@ Troubleshooting:
 - A self-hosted TryPost: add an MCP server with the address of the instance followed by
   `/mcp/trypost`, in the MCP servers settings, and select Sign in.
 
+## Kitful
+
+The listing connects to Kitful's own MCP server at `https://kitful.ai/mcp`
+(<https://kitful.ai/docs/integrations/mcp>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://kitful.ai`, which has dynamic client registration with
+S256, so the user signs in through the browser and types no key. One connection reaches every site
+of the Kitful account.
+
+`write_article` costs 20 credits and `publish_article` publishes to the site. Each answers the first
+call with the cost or the destination, and acts only when the agent calls again with that cost or
+the article id.
+
+Troubleshooting:
+
+- A tool answers with a plan name and a link: the Search Console tools and webhook publishing need
+  a paid Kitful plan. The link opens the plan page.
+- "Google Search Console is not connected": connect it on the site's Optimize page in Kitful.
+- "has no publishing destination connected": connect one under Integrations on the site in Kitful.
+- The agent is asked to sign in again: the connection went unused for 30 days. Select Sign in on the
+  Kitful server in the MCP servers settings.
+
 ## Adobe Analytics
 
 The listing connects to Adobe's own MCP server at `https://aa-mcp.adobe.io/mcp`

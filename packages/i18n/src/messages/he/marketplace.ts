@@ -459,6 +459,13 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "אילו פוסטים מתוזמנים לשבוע הזה?",
   "marketplace.plugin.trypost.prompt.draft": "נסח פוסט ל-LinkedIn על הגרסה החדשה שלנו, אבל אל תתזמן אותו.",
   "marketplace.plugin.trypost.prompt.analytics": "אילו מהפוסטים שלי מהחודש שעבר קיבלו הכי הרבה מעורבות?",
+  "marketplace.plugin.kitful.tagline": "מאמרי SEO ו-Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful מאפשר לסוכנים לכתוב מאמרי SEO בסגנון האתר שלך, לשמור אותם כטיוטות ולפרסם אותם ב-WordPress, Shopify, Ghost, Framer, בבלוג headless או דרך webhook. הסוכנים יכולים גם לענות על שאלות על נתוני Google Search Console שלך ולמצוא את הדפים שכדאי לעבוד עליהם. התחבר לחשבון Kitful שלך בדפדפן. מאמר עולה 20 קרדיטים. Kitful מתחיל מאמר רק כשהסוכן חוזר על העלות, ומפרסם רק כשהסוכן חוזר על מזהה המאמר, כך שהסוכן יכול לשאול אותך קודם.",
+  "marketplace.plugin.kitful.app": "מאמרים, פרסום ונתוני Search Console, דרך שרת ה-MCP של Kitful עם התחברות בדפדפן.",
+  "marketplace.plugin.kitful.prompt.opportunities": "אילו מהדפים שלי קרובים לעמוד הראשון של Google?",
+  "marketplace.plugin.kitful.prompt.article": "כתוב מאמר על כל כמה זמן צריך לנקות מרזבים, והשאר אותו כטיוטה.",
+  "marketplace.plugin.kitful.prompt.published": "איך מסתדרים בחיפוש המאמרים שפרסמתי בחודש שעבר?",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub ועוד יותר מ-1,000 אפליקציות",
   "marketplace.plugin.composio.description":
     "Composio מחבר את הסוכנים שלך ל-Gmail, Slack, GitHub ולעוד יותר מ-1,000 אפליקציות אחרות דרך שרת MCP אחד. יש להתחבר עם חשבון Composio שלך. כשסוכן צריך אפליקציה, הוא מבקש ממך לחבר אותה.",

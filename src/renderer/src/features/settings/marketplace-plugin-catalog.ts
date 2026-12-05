@@ -2072,6 +2072,46 @@ const BULKPUBLISH: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/bulkpublish",
 };
 
+const KITFUL: MarketplacePluginDetail = {
+  id: "plugin-kitful",
+  slug: "kitful",
+  name: "Kitful",
+  tagline: "SEO articles and Search Console",
+  description:
+    "Kitful lets agents write SEO articles in your site's voice, save them as drafts, and publish them to WordPress, Shopify, Ghost, Framer, a headless blog or a webhook. Agents can also answer questions about your Google Search Console data and find the pages worth working on. Sign in to your Kitful account through the browser. An article costs 20 credits. Kitful starts an article only when the agent repeats its cost, and publishes only when the agent repeats the article id, so the agent can ask you first.",
+  category: "research",
+  creatorName: "Kitful",
+  iconUrl: "https://kitful.ai/logo.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-opportunities", text: "Which of my pages are close to the first page of Google?" },
+    { id: "prompt-article", text: "Write an article about how often to clean gutters, and keep it as a draft." },
+    { id: "prompt-published", text: "How are the articles I published last month doing in search?" },
+  ],
+  apps: [
+    {
+      id: "app-kitful-mcp",
+      name: "Kitful",
+      description: "Articles, publishing and Search Console data, over Kitful's MCP server with browser sign-in.",
+      iconUrl: "https://kitful.ai/logo.png",
+      server: {
+        name: "kitful",
+        transport: "http",
+        url: "https://kitful.ai/mcp",
+        auth: [{ id: "kitful-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://kitful.ai",
+  privacyPolicyUrl: "https://kitful.ai/privacy",
+  termsUrl: "https://kitful.ai/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/kitful",
+};
+
 const COMPOSIO: MarketplacePluginDetail = {
   id: "plugin-composio",
   slug: "composio",
@@ -10930,6 +10970,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   POSTIZ,
   TRYPOST,
   BULKPUBLISH,
+  KITFUL,
   COMPOSIO,
   CLICKUP,
   COINBASE,

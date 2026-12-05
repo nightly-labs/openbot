@@ -273,6 +273,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "kitful",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2385540c889ac2fdaf5da4960bedbb7ed0a978f7f9f77b2e8002d2793a04e6c8"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,

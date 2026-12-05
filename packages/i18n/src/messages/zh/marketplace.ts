@@ -419,6 +419,13 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "本周排程了哪些帖子？",
   "marketplace.plugin.trypost.prompt.draft": "起草一篇关于我们新版本的 LinkedIn 帖子，但不要排程。",
   "marketplace.plugin.trypost.prompt.analytics": "上个月我的哪些帖子互动最多？",
+  "marketplace.plugin.kitful.tagline": "SEO 文章和 Search Console",
+  "marketplace.plugin.kitful.description":
+    "Kitful 让智能体按你网站的风格撰写 SEO 文章、保存为草稿，然后发布到 WordPress、Shopify、Ghost、Framer、无头博客或 Webhook。智能体还可以回答关于你的 Google Search Console 数据的问题，并找出值得优化的页面。在浏览器中登录你的 Kitful 账户。一篇文章花费 20 积分。只有当智能体重复费用时，Kitful 才会开始写文章；只有当智能体重复文章 ID 时，Kitful 才会发布，因此智能体可以先询问你。",
+  "marketplace.plugin.kitful.app": "通过 Kitful 的 MCP 服务器和浏览器登录，管理文章、发布和 Search Console 数据。",
+  "marketplace.plugin.kitful.prompt.opportunities": "我的哪些页面接近 Google 第一页？",
+  "marketplace.plugin.kitful.prompt.article": "写一篇关于多久清理一次排水槽的文章，并保留为草稿。",
+  "marketplace.plugin.kitful.prompt.published": "我上个月发布的文章在搜索中表现如何？",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub 等 1000 多款应用",
   "marketplace.plugin.composio.description":
     "Composio 通过一个 MCP 服务器把你的助手连接到 Gmail、Slack、GitHub 等 1000 多款应用。使用 Composio 账号登录。助手需要某个应用时，会请你连接该应用。",
