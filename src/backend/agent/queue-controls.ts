@@ -36,6 +36,7 @@ export interface QueueControlsHooks {
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
   turnSession(turnId: string): string | undefined;
+  asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
 }
 
 export interface QueueControlsOptions {
@@ -316,7 +317,10 @@ export class QueueControls {
           threadId: session,
           expectedTurnId: turnId,
           clientUserMessageId: input.deliveryId,
-          ...(busyModeSteer && providerForAgent(agent) === "claude" && context.delivery.sender.kind !== "user"
+          ...(providerForAgent(agent) === "claude" &&
+          busyModeSteer &&
+          (context.delivery.sender.kind !== "user" ||
+            (publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId)))
             ? { waitsForRunningTools: true }
             : {}),
           input: [
