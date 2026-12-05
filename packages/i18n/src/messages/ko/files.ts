@@ -100,7 +100,6 @@ export const messages = {
   "files.action.reveal": "Finder에서 보기",
   "files.action.showInChat": "채팅에서 보기",
   "files.action.moreActions": "{name} 추가 작업",
-  "files.status.missing": "찾을 수 없음",
   "files.status.failed": "실패",
   "files.status.remote": "서버에 있음",
   "files.delete.titleAvailable": "이 파일을 삭제할까요?",

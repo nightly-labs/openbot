@@ -112,7 +112,6 @@ export const messages = {
   "files.action.reveal": "הצגה ב-Finder",
   "files.action.showInChat": "הצגה בצ'אט",
   "files.action.moreActions": "פעולות נוספות עבור {name}",
-  "files.status.missing": "לא נמצא",
   "files.status.failed": "נכשל",
   "files.status.remote": "בשרת",
   "files.delete.titleAvailable": "למחוק את הקובץ הזה?",

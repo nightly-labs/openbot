@@ -90,6 +90,7 @@ export {
   fileTypeCounts,
   fileTypeOf,
   queryFiles,
+  withoutMissingFiles,
 } from "@openbot/team-client/stored-files";
 
 export const FILE_TYPE_FILTERS: ReadonlyArray<{ value: FileTypeFilter; label: AppTextKey }> = [

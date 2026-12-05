@@ -43,6 +43,7 @@ import {
   queryFiles,
   type StoredFileAction,
   type StoredFileRow,
+  withoutMissingFiles,
 } from "./files-view";
 
 export interface FileListProps {
@@ -95,9 +96,10 @@ export function FileList(props: FileListProps) {
   const [pendingDelete, setPendingDelete] = createSignal<StoredFileRow | null>(null);
   const now = () => props.now ?? new Date();
   const labelOf = (key: AppTextKey | undefined) => (key ? t(key) : undefined);
-  const searched = createMemo(() => queryFiles(props.files, { ...query(), type: "all" }));
+  const files = createMemo(() => withoutMissingFiles(props.files));
+  const searched = createMemo(() => queryFiles(files(), { ...query(), type: "all" }));
   const counts = createMemo(() => fileTypeCounts(searched()));
-  const visible = createMemo(() => queryFiles(props.files, { ...query() }));
+  const visible = createMemo(() => queryFiles(files(), { ...query() }));
   const groups = createMemo(() =>
     props.groupByDay && query().sort === "newest"
       ? groupFilesByDay(visible(), now(), t, format)
@@ -164,7 +166,7 @@ export function FileList(props: FileListProps) {
         loading={props.loading}
         error={props.error}
         onRetry={props.onRetry}
-        empty={props.files.length === 0}
+        empty={files().length === 0}
         emptyTitle={props.emptyTitle}
         emptyDescription={props.emptyDescription}
       >
@@ -512,17 +514,8 @@ function FileStatusBadge(props: { status: StoredFileRow["status"] }) {
   const { t } = useText();
   return (
     <Show when={props.status !== "available"}>
-      <Badge
-        class="file-row-status"
-        variant={
-          props.status === "missing" ? "warning-light" : props.status === "failed" ? "destructive-light" : "info-light"
-        }
-      >
-        {props.status === "missing"
-          ? t("files.status.missing")
-          : props.status === "failed"
-            ? t("files.status.failed")
-            : t("files.status.remote")}
+      <Badge class="file-row-status" variant={props.status === "failed" ? "destructive-light" : "info-light"}>
+        {props.status === "failed" ? t("files.status.failed") : t("files.status.remote")}
       </Badge>
     </Show>
   );

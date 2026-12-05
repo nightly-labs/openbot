@@ -100,7 +100,6 @@ export const messages = {
   "files.action.reveal": "Finder で表示",
   "files.action.showInChat": "チャットで表示",
   "files.action.moreActions": "{name} のその他の操作",
-  "files.status.missing": "見つかりません",
   "files.status.failed": "失敗",
   "files.status.remote": "サーバー上",
   "files.delete.titleAvailable": "このファイルを削除しますか？",

@@ -32,6 +32,7 @@ import {
   sharePercentLabel,
   storageGroupTotals,
   storageTotal,
+  withoutMissingFiles,
 } from "./files-view";
 import { StorageUsageBar } from "./StorageUsageBar";
 
@@ -92,7 +93,8 @@ export function StorageOverview(props: StorageOverviewProps) {
   const largestChats = createMemo(() =>
     [...props.conversations].sort((left, right) => right.bytes - left.bytes).slice(0, LARGEST_CHATS),
   );
-  const filesBytes = () => props.files.reduce((sum, file) => sum + file.size, 0);
+  const files = createMemo(() => withoutMissingFiles(props.files));
+  const filesBytes = () => files().reduce((sum, file) => sum + file.size, 0);
   const agentName = (agentId: string) =>
     props.agents.find((agent) => agent.id === agentId)?.name ?? t("files.storage.removedAgent");
 
@@ -288,7 +290,7 @@ export function StorageOverview(props: StorageOverviewProps) {
           </section>
         </Show>
 
-        <Show when={props.files.length > 0}>
+        <Show when={files().length > 0}>
           <section class="storage-section" aria-labelledby={`${headingId}-files`}>
             <h3 id={`${headingId}-files`} class="storage-section-heading">
               {t("files.storage.files")}
@@ -308,7 +310,7 @@ export function StorageOverview(props: StorageOverviewProps) {
                   </span>
                   <span class="storage-row-size">
                     {format.fileSize(filesBytes())}
-                    <span class="storage-row-percent">{fileCountLabel(props.files.length, t)}</span>
+                    <span class="storage-row-percent">{fileCountLabel(files().length, t)}</span>
                   </span>
                   <ChevronRight class="storage-row-chevron" aria-hidden="true" />
                 </Button>

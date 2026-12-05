@@ -546,7 +546,6 @@
   color: var(--openbot-danger-text);
 }
 
-.files-file-visual[data-status="missing"],
 .files-file-visual[data-status="failed"] {
   opacity: 0.5;
 }
@@ -571,12 +570,6 @@
   font-size: var(--openbot-text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.file-row[data-status="missing"] .file-row-name {
-  color: var(--openbot-text-muted);
-  text-decoration: line-through;
-  text-decoration-color: var(--openbot-text-dim);
 }
 
 .file-row-meta {

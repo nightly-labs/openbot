@@ -461,7 +461,7 @@ export class StorageUsageScanner {
       title: thread.title.slice(0, STORAGE_LIMITS.title),
       agentId,
       bytes: size.bytes + uniqueBytes(shown),
-      fileCount: shown.length,
+      fileCount: countFilesOnDisk(shown),
       messageCount: size.messageCount,
     };
   }
@@ -483,7 +483,7 @@ export class StorageUsageScanner {
     return {
       agentId,
       bytes: workspaceBytes + uniqueBytes(owned) + chatBytes,
-      fileCount: owned.length,
+      fileCount: countFilesOnDisk(owned),
       conversationCount: chats.length,
     };
   }
@@ -526,6 +526,10 @@ export class StorageUsageScanner {
       complete,
     };
   });
+}
+
+function countFilesOnDisk(files: readonly MeasuredFile[]): number {
+  return files.filter((file) => file.status === "available").length;
 }
 
 function uniqueBytes(files: readonly MeasuredFile[]): number {

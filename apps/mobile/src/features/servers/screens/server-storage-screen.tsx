@@ -7,6 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { withoutMissingFiles } from "@openbot/team-client/stored-files";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
@@ -162,7 +163,8 @@ export function ServerStorageScreen() {
   const selected = groups.find((group) => group.key === selectedGroup);
   const agentRows = [...usage.agents].sort((left, right) => right.bytes - left.bytes);
   const chats = [...usage.conversations].sort((left, right) => right.bytes - left.bytes).slice(0, LARGEST_CHATS);
-  const filesBytes = usage.files.reduce((sum, file) => sum + file.size, 0);
+  const files = withoutMissingFiles(usage.files);
+  const filesBytes = files.reduce((sum, file) => sum + file.size, 0);
   const removable = canAdministerServer(server.role)
     ? usage.breakdown.flatMap((entry) =>
         entry.removable && entry.bytes > 0 && isOneOf(CLEARABLE_STORAGE_CATEGORIES, entry.category)
@@ -261,10 +263,10 @@ export function ServerStorageScreen() {
           ))}
         </SettingsSection>
       ) : null}
-      {usage.files.length ? (
+      {files.length ? (
         <SettingsSection title={t("mobile.agent.files.files")}>
           <SettingsRow
-            supportingText={t("mobile.agent.files.fileCount", { count: usage.files.length })}
+            supportingText={t("mobile.agent.files.fileCount", { count: files.length })}
             trailing={<TrailingValue value={format.fileSize(filesBytes)} />}
             onPress={() => router.push({ pathname: "/server-settings/storage-files", params: { serverId } })}
           >
@@ -357,7 +359,7 @@ export function ServerStorageFilesScreen() {
   const { servers } = useMobileWorkspace();
   const server = servers.find((item) => item.id === serverId);
   const { query, rescan } = useServerStorage(serverId);
-  const files = query.data?.files ?? [];
+  const files = withoutMissingFiles(query.data?.files ?? []);
   if (!server)
     return (
       <SettingsContent>

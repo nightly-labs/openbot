@@ -78,18 +78,13 @@ export const messages = {
   "mobile.agent.files.empty": "I file che invii a {name} e quelli che crea compaiono qui.",
   "mobile.agent.files.truncated": "L'host mostra solo i file più grandi.",
   "mobile.agent.files.fromAgent": "Dall'agente",
-  "mobile.agent.files.missing": "Mancante",
-  "mobile.agent.files.removeTitle": "Rimuovere questo file?",
   "mobile.agent.files.deleteTitle": "Eliminare questo file?",
-  "mobile.agent.files.removeBody":
-    "«{name}» viene rimosso dall'elenco. Il messaggio che lo ha inviato resta nella chat.",
   "mobile.agent.files.deleteBody":
     "«{name}» viene eliminato dal disco. I messaggi che lo mostrano restano nella chat senza il file.",
   "mobile.agent.files.keep": "Mantieni",
   "mobile.agent.files.deleteFailed": "Impossibile eliminare il file",
   "mobile.agent.files.deleteFailedBody": "OpenBot non è riuscito a eliminare questo file.",
   "mobile.agent.files.downloading": "Download in corso…",
-  "mobile.agent.files.removeNamed": "Rimuovi {name}",
   "mobile.agent.files.deleteNamed": "Elimina {name}",
   "mobile.agent.photo.openFailed": "Impossibile aprire questa foto. Riprova.",
   "mobile.agent.photo.change": "Cambia foto",

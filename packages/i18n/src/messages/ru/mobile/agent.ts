@@ -89,18 +89,13 @@ export const messages = {
     "Здесь появятся файлы, которые вы отправляете агенту {name}, и файлы, которые он создаёт.",
   "mobile.agent.files.truncated": "Хост показывает только самые большие файлы.",
   "mobile.agent.files.fromAgent": "От агента",
-  "mobile.agent.files.missing": "Не найден",
-  "mobile.agent.files.removeTitle": "Убрать этот файл?",
   "mobile.agent.files.deleteTitle": "Удалить этот файл?",
-  "mobile.agent.files.removeBody":
-    "Файл «{name}» будет убран из списка. Сообщение, в котором он был отправлен, останется в чате.",
   "mobile.agent.files.deleteBody":
     "Файл «{name}» будет удалён с диска. Сообщения с ним останутся в чате, но уже без файла.",
   "mobile.agent.files.keep": "Оставить",
   "mobile.agent.files.deleteFailed": "Не удалось удалить файл",
   "mobile.agent.files.deleteFailedBody": "OpenBot не удалось удалить этот файл.",
   "mobile.agent.files.downloading": "Скачивание…",
-  "mobile.agent.files.removeNamed": "Убрать: {name}",
   "mobile.agent.files.deleteNamed": "Удалить: {name}",
   "mobile.agent.photo.openFailed": "Не удалось открыть фото. Повторите попытку.",
   "mobile.agent.photo.change": "Изменить фото",
