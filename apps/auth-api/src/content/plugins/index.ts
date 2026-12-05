@@ -18,6 +18,7 @@ import { HINDSIGHT_PLUGIN_GUIDE } from "./hindsight";
 import { HONCHO_PLUGIN_GUIDE } from "./honcho";
 import { HUGGINGFACE_PLUGIN_GUIDE } from "./huggingface";
 import { LINEAR_PLUGIN_GUIDE } from "./linear";
+import { MASKO_PLUGIN_GUIDE } from "./masko";
 import { NEON_PLUGIN_GUIDE } from "./neon";
 import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
 import { NOTION_PLUGIN_GUIDE } from "./notion";
@@ -57,6 +58,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   notion: NOTION_PLUGIN_GUIDE,
   paper: PAPER_PLUGIN_GUIDE,
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,
+  masko: MASKO_PLUGIN_GUIDE,
   sunra: SUNRA_PLUGIN_GUIDE,
   elevenlabs: ELEVENLABS_PLUGIN_GUIDE,
   posthog: POSTHOG_PLUGIN_GUIDE,

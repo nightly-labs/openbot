@@ -99,6 +99,12 @@
       "detailSha256": "d527206a8519ea548c3438fa2ee3c4c158a33c85557a650fc62686b257236271"
     },
     {
+      "slug": "masko",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7ae732b22fcbe4df8f475079ba484051ad52b3c361bdbaa0513108a15d02a49f"
+    },
+    {
       "slug": "sunra",
       "version": "1.0.0",
       "featured": false,
