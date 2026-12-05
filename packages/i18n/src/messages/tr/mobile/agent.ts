@@ -516,6 +516,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "Ana makine bu eylemi tamamlayamadı.",
   "mobile.agent.publish.unsupported": "Bu ana makine uzak bir cihazdan ajan yayımlayamaz.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Önbellek okumaları hariç token'lar",
+  "mobile.agent.usage.cacheHitRate": "Önbellek isabet oranı {rate}",
   "mobile.agent.usage.estimatedCost": "Tahmini maliyet",
   "mobile.agent.usage.noCostEstimate": "Maliyet tahmini yok",
   "mobile.agent.usage.daily": "Günlük kullanım",
