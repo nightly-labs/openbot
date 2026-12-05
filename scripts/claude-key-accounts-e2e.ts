@@ -25,6 +25,7 @@ const executable = join(root, "claude.cjs");
 const log = join(root, "claude.jsonl");
 const credentialPath = join(root, "profile", "provider-credentials.json");
 delete process.env.ANTHROPIC_API_KEY;
+delete process.env.ANTHROPIC_AUTH_TOKEN;
 process.env.CLAUDE_CONFIG_DIR = join(root, "own-sign-in");
 process.env.FAKE_CLAUDE_LOG = log;
 
@@ -36,6 +37,7 @@ fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({
   args: process.argv.slice(2, 5),
   configDir: process.env.CLAUDE_CONFIG_DIR ?? null,
   key: key === undefined ? "absent" : known[key] ?? "other",
+  authToken: process.env.ANTHROPIC_AUTH_TOKEN === undefined ? "absent" : "present",
 }) + String.fromCharCode(10));
 if (process.argv.includes("--version")) { process.stdout.write("${VERSION} (Claude Code)\\n"); process.exit(0); }
 if (process.argv.slice(2).join(" ") === "auth status --json") {
@@ -52,7 +54,13 @@ interface Start {
   args: string[];
   configDir: string | null;
   key: "absent" | "good" | "second" | "other";
+  authToken: "absent" | "present";
 }
+
+const PROVIDER_VARIABLES = {
+  ANTHROPIC_API_KEY: "sk-ant-e2e-provider-settings-5b21",
+  ANTHROPIC_AUTH_TOKEN: "e2e-provider-settings-token-5b21",
+};
 
 const accepted = new Set([GOOD_KEY, SECOND_GOOD_KEY]);
 let serverError = false;
@@ -106,7 +114,11 @@ function host(credentials: ProviderCredentialStore): ProviderAccountsHost {
     authenticate: (_provider, cli, accountEnvironment) =>
       Effect.gen(function* () {
         environments.push(accountEnvironment);
-        const client = claude.createClient(cli, 5_000, { ...NO_PROVIDER_CREDENTIALS, accountEnvironment });
+        const client = claude.createClient(cli, 5_000, {
+          ...NO_PROVIDER_CREDENTIALS,
+          accountEnvironment,
+          providerEnvironment: () => PROVIDER_VARIABLES,
+        });
         client.start();
         const read = yield* client.request("account/read", {}, decodeAccountReadResult).pipe(Effect.orDie);
         if (!read.account) {
@@ -226,7 +238,8 @@ try {
   assert.equal(environment.CLAUDE_CONFIG_DIR, store.home(account));
   assert.ok(accountStarts.length > 0, "the account check started Claude");
   for (const start of accountStarts) {
-    assert.equal(start.key, "good", "the account process gets its own key");
+    assert.equal(start.key, "good", "the account key wins over the provider settings key");
+    assert.equal(start.authToken, "absent", "the account process does not get the provider settings token");
     assert.equal(start.configDir, store.home(account), "the account process uses its own folder");
   }
 

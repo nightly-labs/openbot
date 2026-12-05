@@ -183,6 +183,8 @@ export const messages = {
   "provider.geminiKey.descriptionHost":
     "在主機上儲存 Gemini API 金鑰。儲存後會替代 Google 帳號登入。若要用 Google 登入，請先移除金鑰，再在 Gemini 行上選擇「連線」。",
   "provider.geminiKey.label": "Gemini API 金鑰",
+  "provider.claudeKey.title": "Anthropic API 金鑰",
+  "provider.claudeKey.label": "Anthropic API 金鑰",
   "provider.codexAccountKey.description":
     "Codex 將金鑰儲存在這台電腦上，僅供此帳號使用。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。其他帳號不受影響。",
   "provider.codexAccountKey.descriptionHost":
@@ -238,6 +240,7 @@ export const messages = {
   "provider.account.addWithKey": "用 API 金鑰新增帳號",
   "provider.account.count": { one: "{count} 個帳號", other: "{count} 個帳號" },
   "provider.account.numbered": "帳號 {number}",
+  "provider.account.apiKey": "API 金鑰",
   "provider.account.apiKeyNumbered": "API 金鑰 {number}",
   "provider.account.listLabel": "{name} 的帳號",
   "provider.account.usedBy": "被 {agents} 使用",

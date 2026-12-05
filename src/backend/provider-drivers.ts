@@ -549,6 +549,7 @@ function claudeAgentEnvironment(
   context: ProviderClientContext,
 ): (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>> {
   const environment = withAccountEnvironment(context);
+  const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
   return (inherited) => {
     const compactWindow = context.claudeCompactWindow?.() ?? null;
     return {
@@ -557,9 +558,19 @@ function claudeAgentEnvironment(
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
-      ...context.providerEnvironment?.("claude"),
+      ...claudeProviderVariables(context, Boolean(accountKey)),
+      ...(accountKey ? { ANTHROPIC_API_KEY: accountKey } : {}),
     };
   };
+}
+
+function claudeProviderVariables(
+  context: ProviderClientContext,
+  accountUsesKey: boolean,
+): Readonly<Record<string, string>> {
+  const variables = context.providerEnvironment?.("claude") ?? {};
+  if (!accountUsesKey) return variables;
+  return Object.fromEntries(Object.entries(variables).filter(([name]) => name !== "ANTHROPIC_AUTH_TOKEN"));
 }
 
 function claudeUserSetupDirectory(context: ProviderClientContext): () => string | null {

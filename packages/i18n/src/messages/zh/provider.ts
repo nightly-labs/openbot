@@ -182,6 +182,8 @@ export const messages = {
   "provider.geminiKey.descriptionHost":
     "在主机上保存 Gemini API 密钥。保存后会替代 Google 账号登录。若要用 Google 登录，请先移除密钥，再在 Gemini 行上选择“连接”。",
   "provider.geminiKey.label": "Gemini API 密钥",
+  "provider.claudeKey.title": "Anthropic API 密钥",
+  "provider.claudeKey.label": "Anthropic API 密钥",
   "provider.codexAccountKey.description":
     "Codex 将密钥保存在这台电脑上，仅供此账号使用。OpenAI 按密钥对每个请求计费，而不是按 ChatGPT 套餐。其他账号不受影响。",
   "provider.codexAccountKey.descriptionHost":
@@ -237,6 +239,7 @@ export const messages = {
   "provider.account.addWithKey": "用 API 密钥添加账号",
   "provider.account.count": { one: "{count} 个账号", other: "{count} 个账号" },
   "provider.account.numbered": "账号 {number}",
+  "provider.account.apiKey": "API 密钥",
   "provider.account.apiKeyNumbered": "API 密钥 {number}",
   "provider.account.listLabel": "{name} 的账号",
   "provider.account.usedBy": "被 {agents} 使用",

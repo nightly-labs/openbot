@@ -304,6 +304,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "服务商",
   "mobile.agent.runtime.account": "账号",
   "mobile.agent.runtime.accountNumbered": "账号 {number}",
+  "mobile.agent.runtime.accountApiKey": "API 密钥",
   "mobile.agent.runtime.accountApiKeyNumbered": "API 密钥 {number}",
   "mobile.agent.runtime.accountUnsupported": "这台主机不支持从远程设备更改助手账号。",
   "mobile.agent.runtime.model": "模型",
