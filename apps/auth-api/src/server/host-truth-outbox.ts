@@ -89,19 +89,22 @@ function chunks<A>(values: readonly A[], size: number): A[][] {
   return result;
 }
 
-export type OutboxFlush = { readonly copied: false } | { readonly copied: true; readonly diverged: boolean };
+export type OutboxFlush =
+  | { readonly copied: false }
+  | { readonly copied: true; readonly diverged: boolean; readonly bookmark: string | null };
 
 export async function flushHostTruthOutbox(
   database: D1Database,
   rows: readonly HostTruthOutboxRow[],
   now: number,
 ): Promise<OutboxFlush> {
-  if (rows.length === 0) return { copied: true, diverged: false };
+  if (rows.length === 0) return { copied: true, diverged: false, bookmark: null };
   try {
-    const results = await database.batch<{ session_id: string; ended_at: number | null }>(
+    const session = database.withSession("first-primary");
+    const results = await session.batch<{ session_id: string; ended_at: number | null }>(
       chunks(rows, OUTBOX_STATEMENT_ROWS).flatMap((group) => {
         const values = JSON.stringify(group);
-        return [database.prepare(COPY_SESSIONS).bind(values, now), database.prepare(END_EVENTS).bind(values, now)];
+        return [session.prepare(COPY_SESSIONS).bind(values, now), session.prepare(END_EVENTS).bind(values, now)];
       }),
     );
     const open = new Set(
@@ -109,7 +112,11 @@ export async function flushHostTruthOutbox(
         .flatMap((result) => result.results ?? [])
         .flatMap((row) => (row.ended_at === null ? [row.session_id] : [])),
     );
-    return { copied: true, diverged: rows.some((row) => row.ended_at === null && !open.has(row.session_id)) };
+    return {
+      copied: true,
+      diverged: rows.some((row) => row.ended_at === null && !open.has(row.session_id)),
+      bookmark: session.getBookmark(),
+    };
   } catch {
     return { copied: false };
   }
