@@ -445,15 +445,6 @@ export class MessagingService {
     yield* whatsapp.setStatusReactions(workspaceId, statusReactions).pipe(toMessagingOperationFailed);
   }).bind(this);
 
-  readonly setWhatsAppWorkingMessage = Effect.fn("MessagingService.setWhatsAppWorkingMessage")(function* (
-    this: MessagingService,
-    workspaceId: string,
-    workingMessage: boolean,
-  ) {
-    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
-    yield* whatsapp.setWorkingMessage(workspaceId, workingMessage).pipe(toMessagingOperationFailed);
-  }).bind(this);
-
   readonly disconnectWhatsAppNumber = Effect.fn("MessagingService.disconnectWhatsAppNumber")(function* (
     this: MessagingService,
     workspaceId: string,
@@ -507,8 +498,8 @@ export class MessagingService {
     if (updated) yield* this.#startConnection(updated);
   }, Effect.uninterruptible);
 
-  #withoutStatusPost(connectionId: string, target: MessageTarget): boolean {
-    return this.#whatsapp?.postsStatus(connectionId, target.platformChannelId) === false;
+  #withoutStatusPost(connectionId: string): boolean {
+    return this.#whatsapp?.postsStatus(connectionId) === false;
   }
 
   #react(
@@ -1532,10 +1523,7 @@ export class MessagingService {
           if (result.status === "duplicate") return;
           const key = `${result.link.linkId}:${message.platformMessageId}`;
           if (result.status === "busy") {
-            if (
-              !this.#quietEnd(live.record.connectionId, message.target) &&
-              !this.#withoutStatusPost(live.record.connectionId, message.target)
-            )
+            if (!this.#withoutStatusPost(live.record.connectionId))
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })
                 .pipe(toMessagingOperationFailed);
@@ -1551,8 +1539,7 @@ export class MessagingService {
                 if (
                   this.#posts.has(key) ||
                   !this.#targets.has(key) ||
-                  this.#withoutStatusPost(live.record.connectionId, message.target) ||
-                  this.#quietEnd(live.record.connectionId, message.target)
+                  this.#withoutStatusPost(live.record.connectionId)
                 )
                   return;
                 const messageId = yield* adapter
@@ -1990,12 +1977,7 @@ export class MessagingService {
     }
     if (activity.type === "started") {
       if (!live) return;
-      if (
-        !post?.messageId &&
-        (activity.teammateRequest ||
-          this.#withoutStatusPost(live.record.connectionId, target) ||
-          this.#quietEnd(live.record.connectionId, target))
-      ) {
+      if (!post?.messageId && (activity.teammateRequest || this.#withoutStatusPost(live.record.connectionId))) {
         this.#posts.set(key, { connectionId: live.record.connectionId, target, messageId: null, stopToken: null });
         this.#status.restored.delete(key);
         yield* this.#status.save();
@@ -2027,7 +2009,7 @@ export class MessagingService {
       activity,
       () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
       this.#quietEnd(activity.link.connectionId, target),
-      this.#withoutStatusPost(activity.link.connectionId, target),
+      this.#withoutStatusPost(activity.link.connectionId),
       live !== undefined,
     );
     if (final.answer && live?.record.platform === "slack") {
@@ -2165,7 +2147,7 @@ export class MessagingService {
         if (!this.#status.restored.has(key)) continue;
         if (this.#threads.isPending(linkId, key.slice(linkId.length + 1))) continue;
         this.#status.restored.delete(key);
-        const quiet = this.#withoutStatusPost(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
+        const quiet = this.#withoutStatusPost(connectionId);
         const text = quiet ? "" : sourceText("status.messaging.stopped");
         post = { ...post, final: { answer: false, text, reaction: "stopped" } };
         this.#posts.set(key, post);

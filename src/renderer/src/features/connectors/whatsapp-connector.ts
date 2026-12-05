@@ -1,5 +1,6 @@
 import type {
   MessagingDesktopApi,
+  SetWhatsAppWorkingMessageInput,
   StartWhatsAppLinkInput,
   WhatsAppLinkState,
   WhatsAppOverview,
@@ -30,12 +31,16 @@ export type WhatsAppPort = Pick<
   | "removeWhatsAppSender"
   | "answerWhatsAppRequest"
   | "setWhatsAppOwnNumber"
-  | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
   | "setWhatsAppSenderReadOnly"
->;
+> & {
+  setWhatsAppWorkingMessage: (input: SetWhatsAppWorkingMessageInput) => Promise<void>;
+};
 
-export const whatsappPort = (): WhatsAppPort => window.openbot.messaging;
+export const whatsappPort = (): WhatsAppPort => ({
+  ...window.openbot.messaging,
+  setWhatsAppWorkingMessage: () => Promise.reject(new Error(sourceText("error.team.connectorsUnsupported"))),
+});
 
 export type HostWhatsAppApi = Pick<
   MessagingDesktopApi,

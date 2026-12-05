@@ -1416,7 +1416,6 @@ const openbotApi: OpenBotDesktopApi = {
     removeWhatsAppSender: decodeVoid,
     answerWhatsAppRequest: decodeVoid,
     setWhatsAppOwnNumber: decodeVoid,
-    setWhatsAppWorkingMessage: decodeVoid,
     setWhatsAppStatusReactions: decodeVoid,
     setWhatsAppSenderReadOnly: decodeVoid,
     hostOverview: decodeTelegramOverviewReply,

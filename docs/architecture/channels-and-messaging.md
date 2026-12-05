@@ -945,7 +945,8 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   message needs no answer. In WhatsApp chats it does so when the agent must not answer, for example
   when its instructions say not to answer a contact. `finalPost` then keeps the reaction and posts
   nothing, and the adapter's `remove` deletes the status post. An adapter without `remove` edits it
-  to the no-answer text.
+  to the no-answer text. WhatsApp gets no status post (`WhatsAppConnect.postsStatus`), so it has
+  nothing to delete: WhatsApp shows "This message was deleted" for each deleted post.
 - **Quiet end.** On a personal WhatsApp number, a post in another person's chat shows as the
   owner's own message (`WhatsAppConnect.postsAsOwner`). There OpenBot posts no waiting or
   "Working on it…" post: WhatsApp shows "This message was deleted" for each deleted post, and a
@@ -954,8 +955,9 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   "Stopped." text, also when a restart ends the request. The failure shows in OpenBot. A status
   post that an earlier version made is still deleted at the end. When a later part of an answer
   that replaced such a post fails, the WhatsApp adapter reports `WhatsAppAnswerPartlySent`: the
-  post holds the first part, so OpenBot leaves it. The owner's "Message yourself" chat, a number
-  only for OpenBot, Slack, Telegram and Discord still get the status post and the text.
+  post holds the first part, so OpenBot leaves it. No WhatsApp chat gets a status post, also not
+  the owner's "Message yourself" chat or a number only for OpenBot (#21017). Slack, Telegram and
+  Discord still get the status post and the text.
 - **Order.** The external conversations of an agent run one turn at a time in `MESSAGING_LANE`, beside
   its own chat. On a provider that runs one turn at a time (`concurrentTurns: false`) they keep the own
   chat's lane, so Slack requests wait behind the agent's own work, in queue order, and behind its
