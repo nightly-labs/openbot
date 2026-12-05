@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: pominięto wspomnienia ({skipped}), ponieważ są puste lub dłuższe niż {limit} znaków.",
   "error.import.memoryLimit": "{name}: zaimportowano tylko pierwsze wspomnienia (limit: {limit}).",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot nie mógł przywrócić wspomnień używanych w każdym czacie, więc wybrał je ponownie.",
   "error.import.manifestMissing": "Eksport musi zawierać {manifest}.",
   "error.import.skillFolderMissing": "{name}: folder umiejętności {skill} nie zawiera SKILL.md.",
   "error.import.avatarSkipped":

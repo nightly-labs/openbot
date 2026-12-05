@@ -17,6 +17,8 @@ export const messages = {
     '{name}: 루틴 "{routine}"은(는) 이름, 텍스트 또는 일정이 올바르지 않아서 건너뛰었어요.',
   "error.import.memoriesSkipped": "{name}: 비어 있거나 {limit}자보다 긴 메모리 {skipped}개를 건너뛰었어요.",
   "error.import.memoryLimit": "{name}: 처음 {limit}개의 메모리만 가져왔어요.",
+  "error.import.memoryInclusionReset":
+    "{name}: 모든 채팅에서 사용할 메모리를 복원하지 못해 OpenBot이 다시 선택했습니다.",
   "error.import.manifestMissing": "내보내기 파일에 {manifest}이(가) 있어야 해요.",
   "error.import.skillFolderMissing": "{name}: 스킬 폴더 {skill}에 SKILL.md가 없어요.",
   "error.import.avatarSkipped": "{name}: 아바타가 512 KB 이하의 PNG, JPEG 또는 WebP가 아니어서 건너뛰었어요.",

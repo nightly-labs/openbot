@@ -16,6 +16,8 @@ export const messages = defineMessages("error.import", {
   "error.import.memoriesSkipped":
     "{name}: {skipped} memories are skipped because they are empty or longer than {limit} characters.",
   "error.import.memoryLimit": "{name}: only the first {limit} memories are imported.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot could not restore which memories are used in every chat, so it chose them again.",
   "error.import.manifestMissing": "The export must contain {manifest}.",
   "error.import.skillFolderMissing": "{name}: the skill folder {skill} has no SKILL.md.",
   "error.import.avatarSkipped": "{name}: the avatar is skipped because it is not a PNG, JPEG, or WebP under 512 KB.",

@@ -19,6 +19,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} Erinnerungen werden ausgelassen, da sie leer oder länger als {limit} Zeichen sind.",
   "error.import.memoryLimit": "{name}: Nur die ersten {limit} Erinnerungen werden importiert.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot konnte nicht wiederherstellen, welche Erinnerungen in jedem Chat genutzt werden, und hat sie neu gewählt.",
   "error.import.manifestMissing": "Der Export muss {manifest} enthalten.",
   "error.import.skillFolderMissing": "{name}: Der Fähigkeitsordner {skill} enthält keine SKILL.md.",
   "error.import.avatarSkipped": "{name}: Der Avatar wird ausgelassen, da er kein PNG, JPEG oder WebP unter 512 KB ist.",

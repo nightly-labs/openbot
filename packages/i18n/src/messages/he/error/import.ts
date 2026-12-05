@@ -15,6 +15,8 @@ export const messages = {
   "error.import.routineInvalid": '{name}: השגרה "{routine}" מדולגת כי השם, הטקסט או לוח הזמנים שלה אינם תקינים.',
   "error.import.memoriesSkipped": "{name}: {skipped} זיכרונות מדולגים כי הם ריקים או ארוכים מ-{limit} תווים.",
   "error.import.memoryLimit": "{name}: רק {limit} הזיכרונות הראשונים מיובאים.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot לא הצליח לשחזר אילו זיכרונות משמשים בכל צ׳אט, ולכן בחר אותם מחדש.",
   "error.import.manifestMissing": "הייצוא חייב להכיל את {manifest}.",
   "error.import.skillFolderMissing": "{name}: בתיקיית המיומנות {skill} אין SKILL.md.",
   "error.import.avatarSkipped": "{name}: האווטאר מדולג כי אינו PNG, JPEG או WebP קטן מ-512 KB.",

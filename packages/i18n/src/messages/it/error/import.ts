@@ -18,6 +18,8 @@ export const messages = {
   "error.import.memoriesSkipped":
     "{name}: {skipped} memorie vengono saltate perché sono vuote o più lunghe di {limit} caratteri.",
   "error.import.memoryLimit": "{name}: vengono importate solo le prime {limit} memorie.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot non ha potuto ripristinare quali memorie usare in ogni chat, quindi le ha scelte di nuovo.",
   "error.import.manifestMissing": "L'esportazione deve contenere {manifest}.",
   "error.import.skillFolderMissing": "{name}: la cartella della skill {skill} non ha un file SKILL.md.",
   "error.import.avatarSkipped": "{name}: l'avatar viene saltato perché non è un PNG, JPEG o WebP sotto i 512 KB.",

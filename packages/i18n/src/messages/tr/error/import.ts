@@ -16,6 +16,8 @@ export const messages = {
   "error.import.routineInvalid": '{name}: adı, metni veya zamanlaması geçersiz olduğu için "{routine}" rutini atlandı.',
   "error.import.memoriesSkipped": "{name}: boş veya {limit} karakterden uzun olduğu için {skipped} bellek atlandı.",
   "error.import.memoryLimit": "{name}: yalnızca ilk {limit} bellek içe aktarıldı.",
+  "error.import.memoryInclusionReset":
+    "{name}: OpenBot her sohbette kullanılan anıları geri yükleyemedi, bu yüzden onları yeniden seçti.",
   "error.import.manifestMissing": "Dışa aktarım {manifest} içermelidir.",
   "error.import.skillFolderMissing": "{name}: {skill} beceri klasöründe SKILL.md yok.",
   "error.import.avatarSkipped": "{name}: 512 KB altında bir PNG, JPEG veya WebP olmadığı için avatar atlandı.",
