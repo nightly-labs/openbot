@@ -17,6 +17,7 @@ const BILLING_MODE_VAR = "BILLING_D1_MODE";
 const POLL_MS = 5_000;
 const ROLLOUT_LIMIT_MS = 120_000;
 const TIME_INDEX_LIMIT_MS = 240_000;
+const BEFORE_TIME_INDEX_MS = 29 * 24 * 60 * 60_000;
 const BILLING_BASELINE_TABLES = ["credit_ledger", "credit_grants", "d1_migrations"];
 
 interface Step {
@@ -311,6 +312,33 @@ async function waitForTimeIndex(
   });
 }
 
+async function timeBeforeIndex(
+  drill: Drill,
+  part: "account-live" | "host-state",
+  name: string,
+  previous: Inspect,
+): Promise<void> {
+  await step(part, "time before the time index gives invalid_time", async () => {
+    const at = new Date(Date.now() - BEFORE_TIME_INDEX_MS).toISOString();
+    const answers = await Promise.all(
+      (["inspect", "restore"] as const).map(async (action) => {
+        const result = await restoreRoute(drill, { object: part, name, action, at });
+        return { action, status: result.status, code: text(record(result.body.error).code) };
+      }),
+    );
+    const current = await inspect(drill, part, name);
+    const unchanged =
+      current !== null &&
+      current.state.digest === previous.state.digest &&
+      JSON.stringify(current.state.tables) === JSON.stringify(previous.state.tables);
+    return {
+      ok: unchanged && answers.every((answer) => answer.status === 400 && answer.code === "invalid_time"),
+      value: null,
+      detail: { at, answers, unchanged, digest: current?.state.digest ?? null },
+    };
+  });
+}
+
 async function objectDrill(
   drill: Drill,
   part: "account-live" | "host-state",
@@ -323,6 +351,7 @@ async function objectDrill(
     return { ok: value !== null, value: value ?? { bookmark: "", state: { tables: {}, digest: "" } }, detail: {} };
   });
   const s1 = await writeAndInspect(part, "write 1 and inspect S1", () => write(1), read, s0);
+  await timeBeforeIndex(drill, part, name, s1);
   const s2 = await writeAndInspect(part, "write 2 and inspect S2", () => write(2), read, s1);
   const at = await waitForTimeIndex(
     part,

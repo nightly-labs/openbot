@@ -38,9 +38,9 @@ Use bookmarks, not times, when you can. Record a bookmark before each risky chan
 can land up to about 1 minute before the time that you give.
 
 - **Object.** For a time before the first entry in the time index of the object, `inspect` and
-  `restore` with `at` return `502 object_call_failed`, not `invalid_time`. For a new object, the
+  `restore` with `at` return `400 invalid_time` and do not change the object. For a new object, the
   first entry comes about 1 minute after its first write. Then no time gives the states before it:
-  use the bookmarks from `inspect`. Seen on AccountLive; HostState uses the same code, not tested.
+  use the bookmarks from `inspect`.
 - **D1.** After a restore, a time after the restore gives a bookmark of the earlier lineage until the
   next write. In the drill, the times 12:10 to 15:20 gave a state that was never live at those times
   (a row that a restore at 12:05 had removed). Do not restore to a time between a restore and the next
@@ -80,10 +80,10 @@ state again.
 | Status | Code | Meaning |
 | --- | --- | --- |
 | 400 | `invalid_request` | The body does not match the table above |
-| 400 | `invalid_time` | `at` is not valid, is in the future, or is older than 30 days, or `restore` has no `at` and no `bookmark` |
+| 400 | `invalid_time` | `at` is not valid, is in the future, is older than 30 days, or is before the first entry in the time index of the object, or `restore` has no `at` and no `bookmark` |
 | 401 | `unauthorized` | The admin token or the Access JWT is not correct |
 | 404 | `not_found` | `TRUTH_OBJECT_RESTORE` is not `on` |
-| 502 | `object_call_failed` | The object call failed. With `at`, the time can be before the first entry in the time index of the object |
+| 502 | `object_call_failed` | The object call failed |
 | 503 | `object_unavailable` | The namespace is not bound |
 
 ## Restore one object
@@ -219,8 +219,10 @@ drill on the test stack. Run it from the repository root through the Dotenvx com
    `SITE_OPERATIONS_ADMIN_TOKEN` is set (another drill can be running).
 2. It adds a drill user, a session, a host and an owner membership to `openbot-auth-test`, sets a
    random `SITE_OPERATIONS_ADMIN_TOKEN`, and sets `HOST_STATE_MODE` to `write`.
-3. For one AccountLive and one HostState: it inspects S0, writes S1, S2 and S3, restores by time to
-   S2, by bookmark to S1, and to the first undo (S3), and writes again. Each digest must match.
+3. For one AccountLive and one HostState: it inspects S0, writes S1, and makes sure that `inspect`
+   and `restore` with a time 29 days ago return `400 invalid_time` and do not change S1. Then it
+   writes S2 and S3, restores by time to S2, by bookmark to S1, and to the first undo (S3), and writes
+   again. Each digest must match.
 4. For `openbot-billing-test`: it records B0, makes a drill table with step 1 (B1), writes step 2,
    restores by time to B1, restores the `previous_bookmark`, and restores B0. It restores B0 only
    when no other write came after the drill; else it drops the drill table.
