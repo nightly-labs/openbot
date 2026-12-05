@@ -238,6 +238,7 @@
           "microphonePermission": "Allow OpenBot to use the microphone to dictate messages."
         }
       ],
+      "./plugins/with-widget-intents",
       [
         "expo-widgets",
         {
@@ -334,6 +335,16 @@
                 "resizeMode": "both",
                 "previewImage": "./assets/widgets/routines.png"
               }
+            },
+            {
+              "name": "OpenBotAgentActions",
+              "displayName": "Ask your agent",
+              "description": "Ask the agent that you chose in Settings > Shortcuts, add a photo, dictate or start a voice conversation.",
+              "ios": {
+                "contentMarginsDisabled": true,
+                "supportedFamilies": ["systemSmall", "systemMedium"]
+              },
+              "android": null
             }
           ]
         }

@@ -1,8 +1,11 @@
+import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useCSSVariable } from "uniwind";
 import { useAppLock } from "@/features/app-lock/model/app-lock";
 import { appLockEnabled } from "@/features/app-lock/model/app-lock-storage";
+import { useShortcutAgent } from "@/features/shortcuts/model/shortcut-agent";
+import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { buildWatchSnapshot, WATCH_SNAPSHOT_LIVE_KEYS } from "@/features/watch/model/watch-snapshot";
 import { useMobileWorkspaceActions, useMobileWorkspaceSelector } from "@/features/workspace/context/workspace-store";
@@ -76,6 +79,8 @@ export function resetWidgets(): void {
     buildWidgetProps({
       status: "signedOut",
       snapshot: null,
+      shortcutAgent: null,
+      shortcutAgentChoosable: shortcutsSupported,
       routines: [],
       picture: () => null,
       dir: kit.dir,
@@ -106,6 +111,8 @@ function WidgetKitSync({
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
+  const shortcutTarget = useShortcutAgent((state) => state.target);
+  const lastShortcutRef = useRef<MobileAgent | null>(null);
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const serversRef = useRef(servers);
   serversRef.current = servers;
@@ -122,6 +129,8 @@ function WidgetKitSync({
       return buildWidgetProps({
         status: "locked",
         snapshot: null,
+        shortcutAgent: null,
+        shortcutAgentChoosable: shortcutsSupported,
         routines: [],
         picture: () => null,
         dir: kit.dir,
@@ -158,9 +167,27 @@ function WidgetKitSync({
       accent,
     });
     const serverIds = new Set(servers.map((server) => server.id));
+    const shortcutKey = shortcutTarget ? `${shortcutTarget.serverId}/${shortcutTarget.agentId}` : null;
+    const shortcutServerLoaded = agents.some((agent) => agent.serverId === shortcutTarget?.serverId);
+    const lastShortcut = shortcutServerLoaded ? null : lastShortcutRef.current;
+    const shortcut = shortcutKey
+      ? (byKey.get(shortcutKey) ??
+        (lastShortcut && `${lastShortcut.serverId}/${lastShortcut.id}` === shortcutKey ? lastShortcut : undefined))
+      : undefined;
+    lastShortcutRef.current = shortcut ?? null;
+    if (shortcutKey && shortcut) byKey.set(shortcutKey, shortcut);
     return buildWidgetProps({
       status: "ready",
       snapshot,
+      shortcutAgent: shortcut
+        ? {
+            serverId: shortcut.serverId,
+            agentId: shortcut.id,
+            name: shortcut.name,
+            color: avatarHeadColor(shortcut.avatarSeed, shortcut.avatarHue, shortcut.avatarColor),
+          }
+        : null,
+      shortcutAgentChoosable: shortcutsSupported,
       routines: routines.filter((item) => serverIds.has(item.serverId)),
       picture: ({ serverId, agentId }) => {
         const agent = byKey.get(`${serverId}/${agentId}`);
@@ -171,7 +198,20 @@ function WidgetKitSync({
       text,
       accent,
     });
-  }, [locked, kit, agents, servers, preferences, sidebarByServer, liveState, actions, text, accent, routines]);
+  }, [
+    locked,
+    kit,
+    agents,
+    servers,
+    preferences,
+    sidebarByServer,
+    liveState,
+    actions,
+    text,
+    accent,
+    routines,
+    shortcutTarget,
+  ]);
   const buildRef = useRef(build);
   buildRef.current = build;
 

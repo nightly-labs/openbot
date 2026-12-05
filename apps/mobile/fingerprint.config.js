@@ -30,6 +30,7 @@ module.exports = {
     { type: "dir", filePath: "plugins/share-extension", reasons: ["shareExtension"] },
     { type: "dir", filePath: "plugins/notification-service", reasons: ["notificationService"] },
     { type: "dir", filePath: "plugins/shortcuts", reasons: ["shortcuts"] },
+    { type: "dir", filePath: "plugins/widget-intents", reasons: ["widgetIntents"] },
     { type: "dir", filePath: "assets/sounds", reasons: ["notificationSounds"] },
     { type: "dir", filePath: "targets", reasons: ["watchApp"] },
     { type: "dir", filePath: "certs", reasons: ["updateSigningCertificate"] },
