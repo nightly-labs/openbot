@@ -86,21 +86,29 @@ export function pinThreadMessage(
   ).run(threadId, messageId, pinnedAt, pinnedBy.kind, id, name);
 }
 
-export function threadMessagesContaining(
+export function newestThreadMessageContaining(
   db: DatabaseSync,
   threadId: string,
   quote: string,
-  limit: number,
-): ConversationMessage[] {
-  return databaseRows(
-    db
-      .prepare(
-        `SELECT message_json FROM projection_thread_messages
-         WHERE thread_id = ? AND instr(lower(json_extract(message_json, '$.text')), lower(?)) > 0
-         ORDER BY ordinal DESC LIMIT ?`,
-      )
-      .all(threadId, quote, limit),
-  ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+  options: { pinnedOnly: boolean; accept: (message: ConversationMessage) => boolean },
+): ConversationMessage | null {
+  const pinnedFilter = options.pinnedOnly
+    ? `AND EXISTS (SELECT 1 FROM projection_pinned_thread_messages AS pins
+         WHERE pins.thread_id = messages.thread_id AND pins.message_id = messages.message_id)`
+    : "";
+  const statement = db.prepare(
+    `SELECT messages.message_json FROM projection_thread_messages AS messages
+     WHERE messages.thread_id = ? AND instr(lower(json_extract(messages.message_json, '$.text')), lower(?)) > 0
+       ${pinnedFilter}
+     ORDER BY messages.ordinal DESC`,
+  );
+  for (const raw of statement.iterate(threadId, quote)) {
+    const row = databaseRow(raw);
+    if (!row) throw new Error("Invalid thread message row.");
+    const message = decodeConversationMessageJson(requiredStringColumn(row, "message_json"));
+    if (options.accept(message)) return message;
+  }
+  return null;
 }
 
 export function unpinThreadMessage(db: DatabaseSync, threadId: string, messageId: string): void {
