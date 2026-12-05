@@ -1115,6 +1115,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot apre la pagina di accesso del provider su questo telefono. Se devi ricopiare qualcosa, OpenBot mostra prima i passaggi.",
   "mobile.server.providers.connectOnComputer": "Connetti questo provider in OpenBot su un computer.",
+  "mobile.server.providers.turnOnOnComputer": "Attiva questo provider in OpenBot su un computer.",
   "mobile.server.providers.signInTo": "Accedi a {name}",
   "mobile.server.providers.starting": "Avvio dell’accesso sul server…",
   "mobile.server.providers.openPage": "Apri pagina di accesso",
@@ -1184,6 +1185,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installato",
   "mobile.server.providers.status.notInstalled": "Non installato",
   "mobile.server.providers.status.checking": "Controllo",
+  "mobile.server.providers.status.off": "Disattivato",
   "mobile.server.providers.addAccountWithCode": "Aggiungi account con codice",
   "mobile.server.providers.accountSignInWithCode": "Accedi con un codice",
   "mobile.server.providers.accountsKeyHint":
@@ -1297,6 +1299,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
   "mobile.server.providers.sectionUse": "Utilizzo",
+  "mobile.server.providers.useProvider": "Usa {name}",
+  "mobile.server.providers.turnOnToUse": "Attiva {name} per usarlo.",
   "mobile.server.providers.unused": "Nessun agente lo usa",
   "mobile.server.providers.usedByCount": { one: "1 agente lo usa", other: "{count} agenti lo usano" },
   "mobile.server.providers.defaultForNew": "Predefinito per i nuovi agenti",

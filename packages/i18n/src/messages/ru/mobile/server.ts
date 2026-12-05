@@ -1224,6 +1224,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot открывает страницу входа провайдера на этом телефоне. Если нужно скопировать что-то обратно, OpenBot сначала показывает шаги.",
   "mobile.server.providers.connectOnComputer": "Подключите этого провайдера в OpenBot на компьютере.",
+  "mobile.server.providers.turnOnOnComputer": "Включите этого провайдера в OpenBot на компьютере.",
   "mobile.server.providers.signInTo": "Вход в {name}",
   "mobile.server.providers.starting": "Запуск входа на сервере…",
   "mobile.server.providers.openPage": "Открыть страницу входа",
@@ -1292,6 +1293,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Установлено",
   "mobile.server.providers.status.notInstalled": "Не установлено",
   "mobile.server.providers.status.checking": "Проверка",
+  "mobile.server.providers.status.off": "Выключен",
   "mobile.server.providers.addAccountWithCode": "Добавить аккаунт по коду",
   "mobile.server.providers.accountSignInWithCode": "Войти по коду",
   "mobile.server.providers.accountsKeyHint":
@@ -1402,6 +1404,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "mobile.server.providers.sectionUse": "Использование",
+  "mobile.server.providers.useProvider": "Использовать {name}",
+  "mobile.server.providers.turnOnToUse": "Включите {name}, чтобы использовать его.",
   "mobile.server.providers.unused": "Не используется агентами",
   "mobile.server.providers.usedByCount": {
     one: "Используется {count} агентом",
