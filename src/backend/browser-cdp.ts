@@ -438,7 +438,7 @@ export class BrowserCdpEngine {
       enter: (
         values: readonly string[],
         vault: boolean,
-        onSubmitSent: () => void,
+        onValuesTyped: () => void,
       ) => Effect.Effect<void, BrowserOperationError>;
       clear: (secrets: readonly string[], keepPassword: boolean) => Effect.Effect<boolean, BrowserOperationError>;
       hide: (secret: string, shown: boolean) => void;
@@ -614,7 +614,7 @@ export class BrowserCdpEngine {
         node.sessionId,
         node.contextId,
       );
-    const enter = (values: readonly string[], vault: boolean, onSubmitSent: () => void) =>
+    const enter = (values: readonly string[], vault: boolean, onValuesTyped: () => void) =>
       Effect.gen({ self: this }, function* () {
         yield* Effect.gen({ self: this }, function* () {
           yield* this.#leaseEffect((send) =>
@@ -689,6 +689,7 @@ export class BrowserCdpEngine {
                 if (text === undefined) return yield* browserFailure(new Error("Authentication target changed."));
                 yield* send("Input.insertText", { text }, node.sessionId);
               }
+              onValuesTyped();
               if (submission === "on_input" || generation !== this.#documentGeneration) return;
               const { button } = nodes;
               if (submission === "click" && button) {
@@ -721,7 +722,6 @@ export class BrowserCdpEngine {
                 );
                 if (generation !== this.#documentGeneration)
                   return yield* browserFailure(new Error("Authentication page changed."));
-                onSubmitSent();
                 yield* dispatchMouseClick(send, point, "left", 1, 0, sessionId);
               } else if (submission === "enter") {
                 const last = nodes.inputs.at(-1);
@@ -738,7 +738,6 @@ export class BrowserCdpEngine {
                 )
                   return yield* browserFailure(new Error("Authentication target changed."));
                 yield* send("DOM.focus", { backendNodeId: last.backendNodeId }, last.sessionId);
-                onSubmitSent();
                 yield* dispatchShortcut(send, "Enter", last.sessionId);
               }
             }),
