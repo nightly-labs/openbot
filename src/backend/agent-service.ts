@@ -7569,7 +7569,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     yield* this.#providers.ensureProvider(provider).pipe(
       Effect.catchIf(
         (failure) =>
-          this.#providers.signInRecheckPending(provider) &&
+          (lateAnswer || this.#providers.signInRecheckPending(provider)) &&
           this.#providers.signInRequired(provider) &&
           failure.cause instanceof Error &&
           failure.cause.message ===
