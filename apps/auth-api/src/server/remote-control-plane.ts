@@ -1474,6 +1474,8 @@ export class RemoteControlPlane {
       | "TICKET_TRUTH_READ_WAIT_MS"
       | "TRUTH_COUNTERS"
       | "TRUTH_COUNTER_SINK"
+      | "TRUTH_LOCAL_CACHE"
+      | "TRUTH_LOCAL_CACHE_TTL_S"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1518,7 +1520,7 @@ export class RemoteControlPlane {
           ? ticketTruth(bindings, {
               schedule,
               repairHost: (hostId) => schedule(Effect.suspend(() => hostTruth.sync([hostId], now(), false))),
-              repairUser: (userId) => sessions.changed([userId]),
+              repairUser: (userId) => sessions.changed([userId], now()),
             })
           : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
@@ -3051,7 +3053,7 @@ export class RemoteControlPlane {
           "Another request applied this ownership change. Try again.",
         );
       }
-      dependencies.sessionTruth?.changed([host.owner_user_id, transfer.from_user_id]);
+      dependencies.sessionTruth?.changed([host.owner_user_id, transfer.from_user_id], now);
       const owner = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?")
@@ -3346,7 +3348,7 @@ export class RemoteControlPlane {
       if (!revoked) {
         return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
       }
-      dependencies.sessionTruth?.changed([userId]);
+      dependencies.sessionTruth?.changed([userId], now);
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5277,6 +5279,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth || hostIds.length === 0) return;
+    yield* hostTruth.forget(hostIds, dependencies.now());
     const inline = revoking && (hostTruth.mode === "read" || dependencies.ticketTruth?.mode === "read");
     const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline));
     if (inline || !dependencies.schedule) return yield* sync;
@@ -5305,6 +5308,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
+    else if (dependencies.hostTruth) yield* dependencies.hostTruth.forget([hostId], dependencies.now());
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(

@@ -102,6 +102,8 @@ export interface WorkerBindings {
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
   TRUTH_COUNTER_SINK?: string;
+  TRUTH_LOCAL_CACHE?: string;
+  TRUTH_LOCAL_CACHE_TTL_S?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;

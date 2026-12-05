@@ -134,6 +134,9 @@ in the object is from an earlier UTC day, the read also updates `last_used_at` i
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
+With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
+at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
+
 The result of the 10x load test of read mode is in [Session truth load test](session-truth-load-test.md).
 
 ## Compare
@@ -165,6 +168,7 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason |
 | `read.failed.<reason>` | the object call failed; D1 answered |
 | `read.slow` | the object did not answer in the read wait |
+| `cache.hit`, `cache.miss` | with `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object |
 | `read.verified` | object answers checked against the D1 primary |
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |

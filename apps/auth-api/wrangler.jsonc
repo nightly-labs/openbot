@@ -96,7 +96,9 @@
     "TRUTH_COUNTER_SINK": "object",
     "TICKET_TRUTH_MODE": "off",
     "TICKET_TRUTH_SAMPLE": "100",
-    "TICKET_TRUTH_READ_WAIT_MS": "50"
+    "TICKET_TRUTH_READ_WAIT_MS": "50",
+    "TRUTH_LOCAL_CACHE": "off",
+    "TRUTH_LOCAL_CACHE_TTL_S": "30"
   },
   "durable_objects": {
     "bindings": [
@@ -265,7 +267,8 @@
         "BILLING_D1_MODE": "off",
         "SESSION_TRUTH_MODE": "off",
         "TRUTH_COUNTER_SINK": "d1",
-        "TICKET_TRUTH_MODE": "off"
+        "TICKET_TRUTH_MODE": "off",
+        "TRUTH_LOCAL_CACHE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -417,7 +420,8 @@
         "BILLING_D1_MODE": "off",
         "SESSION_TRUTH_MODE": "off",
         "TRUTH_COUNTER_SINK": "object",
-        "TICKET_TRUTH_MODE": "off"
+        "TICKET_TRUTH_MODE": "off",
+        "TRUTH_LOCAL_CACHE": "off"
       },
       "durable_objects": {
         "bindings": [
