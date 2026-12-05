@@ -36,7 +36,12 @@ import { sourceText } from "@openbot/i18n/source";
 import { referenceFrom, safeReference } from "@openbot/user-errors/reference";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import { accountAccessTokens } from "./account-access-token";
-import { accountBookmarkHeaders, rememberAccountBookmark } from "./account-bookmark";
+import {
+  accountBookmark,
+  accountBookmarkHeaders,
+  adoptAccountBookmark,
+  rememberAccountBookmark,
+} from "./account-bookmark";
 import { runTeamEffect } from "./effect-boundary";
 import {
   followHostKeyHandovers,
@@ -158,6 +163,13 @@ function directoryDecode<A>(decode: () => A): Effect.Effect<A, RemoteDirectoryOp
 }
 
 export type LiveSessionTicket = (sessionId: string, clientPublicKey: string) => Promise<RemoteSessionTicket | null>;
+export type LiveHostList = (
+  bookmark: string | null,
+) => Promise<{ readonly body: unknown; readonly bookmark: string | null } | null>;
+export interface HostListCache {
+  readonly read: () => Promise<unknown>;
+  readonly write: (body: unknown) => Promise<void>;
+}
 
 export class RemoteTeamDirectoryClient {
   readonly #apiUrl: string;
@@ -168,6 +180,8 @@ export class RemoteTeamDirectoryClient {
   readonly #inviteLinks: InviteLinkOptions;
   readonly #verifyHostKeySignature: HostKeySignatureCheck;
   readonly #liveTicket: LiveSessionTicket | undefined;
+  readonly #liveHosts: LiveHostList | undefined;
+  readonly #hostListCache: HostListCache | undefined;
   readonly #pinLock = Semaphore.makeUnsafe(1);
   readonly #listedTransfers = new ListedOwnerTransfers();
 
@@ -180,6 +194,8 @@ export class RemoteTeamDirectoryClient {
       inviteLinks?: InviteLinkOptions;
       verifyHostKeySignature: HostKeySignatureCheck;
       liveTicket?: LiveSessionTicket;
+      liveHosts?: LiveHostList;
+      hostListCache?: HostListCache;
     } & ({ token: string; authentication?: never } | { token?: never; authentication: { kind: "browser" } }),
   ) {
     this.#apiUrl = input.apiUrl;
@@ -189,6 +205,8 @@ export class RemoteTeamDirectoryClient {
     this.#pairedHost = input.pairedHost;
     this.#verifyHostKeySignature = input.verifyHostKeySignature;
     this.#liveTicket = input.liveTicket;
+    this.#liveHosts = input.liveHosts;
+    this.#hostListCache = input.hostListCache;
     this.#inviteLinks = { selfHostedApiOrigin: selfHostedApiOrigin(input.apiUrl), ...input.inviteLinks };
     const keys = new Map<string, string>();
     this.#hostKeys = input.hostKeys ?? {
@@ -201,7 +219,7 @@ export class RemoteTeamDirectoryClient {
 
   listHosts(): Effect.Effect<RemoteTeamHost[], DirectoryFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteTeamHost[], DirectoryFailure> {
-      const value = yield* this.#request("/v2/remote/hosts/");
+      const value = yield* this.#hostList();
       if (!isDynamicRecord(value) || !Array.isArray(value.hosts))
         return yield* directoryFailure("The server list is invalid.");
       this.#listedTransfers.record(decodeListedOwnerTransfers(value));
@@ -657,6 +675,29 @@ export class RemoteTeamDirectoryClient {
       });
       const ticket = yield* directoryDecode(() => decodeRemoteSessionTicket(value));
       return { sessionId, signalUrl: ticket.signalUrl, ticket: ticket.ticket };
+    });
+  }
+
+  #hostList(): Effect.Effect<unknown, DirectoryFailure> {
+    const cache = this.#hostListCache;
+    if (!cache) return this.#loadHostList();
+    return Effect.gen({ self: this }, function* () {
+      const cached = yield* Effect.promise(() => cache.read().catch(() => null));
+      if (cached !== null && cached !== undefined) return cached;
+      const body = yield* this.#loadHostList();
+      yield* Effect.promise(() => cache.write(body).catch(() => undefined));
+      return body;
+    });
+  }
+
+  #loadHostList(): Effect.Effect<unknown, DirectoryFailure> {
+    const liveHosts = this.#liveHosts;
+    if (!liveHosts) return this.#request("/v2/remote/hosts/");
+    return Effect.gen({ self: this }, function* () {
+      const live = yield* Effect.promise(() => liveHosts(accountBookmark(this.#apiUrl)));
+      if (!live) return yield* this.#request("/v2/remote/hosts/");
+      adoptAccountBookmark(this.#apiUrl, live.bookmark);
+      return live.body;
     });
   }
 

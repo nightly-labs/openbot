@@ -561,6 +561,19 @@ export class D1AuthRepository implements AuthRepository {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly authenticateTokenHash = Effect.fn("D1AuthRepository.authenticateTokenHash")(
+    function* (
+      this: D1AuthRepository,
+      tokenHash: string,
+      now: number,
+      reads: SessionReads = "primary",
+    ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
+      const session = yield* this.#readSession({ tokenHash }, now, reads);
+      return session?.user ?? null;
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly authenticateDesktopSession = Effect.fn("D1AuthRepository.authenticateDesktopSession")(
     function* (
       this: D1AuthRepository,
