@@ -1022,10 +1022,14 @@ uses `antigravity-acp`, the folder that 1.4 used. The default account uses `open
 tools that start `agy acp --app-data-dir antigravity-acp` use the Keychain in the shared folder, and the CLI
 moves tokens between the Keychain and the token file of that folder, so OpenBot's default account was signed
 out again and again (#23434). Before the first start of a process, `prepareOwnAntigravityAppData` copies
-`~/.gemini/antigravity-acp` to `openbot-acp.copying` without `log` and `crashes` (with a clone where the file
-system has one) and renames it to `openbot-acp`. The sessions and the sign-in come along, so chats resume and
-the user stays signed in. A failed copy is removed and logged, and that process keeps the shared folder; the
-next process tries again. The shared folder is not changed. With no shared folder, OpenBot makes an empty
+`~/.gemini/antigravity-acp` to `openbot-acp.copying-<pid>` without `log` and `crashes` (with a clone where the
+file system has one) and renames it to `openbot-acp`. The sessions and the sign-in come along, so chats resume
+and the user stays signed in. Each process has its own staging folder, so two OpenBot processes on one home
+do not mix their copies; a rename that finds `openbot-acp` already there uses it, and a staging folder of a
+stopped process is removed. A failed copy is removed and logged, and that process keeps the shared folder
+until it ends, so its start command, sandbox and usage reader use one folder; the next process tries again.
+The copy blocks the main process once; a clone on APFS takes little time, and a plain copy of 239 MB took
+about 1.4 s on Linux. The shared folder is not changed. With no shared folder, OpenBot makes an empty
 `openbot-acp`. CLI 1.5.24 reads its token file and writes its sessions in `openbot-acp` (checked on Linux).
 `scripts/antigravity-own-folder-e2e.ts` covers the copy, a new install, an added account and a failed copy. On macOS the CLI keeps the Google token in one Keychain
 item (`gemini`/`antigravity`) that every account would share. With `WSL_DISTRO_NAME` set it keeps the

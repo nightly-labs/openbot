@@ -10,7 +10,7 @@ const SCENARIO_FLAG = "--scenario=";
 const TOKEN = '{"id_token_email":"person@example.com"}';
 const OTHER_TOKEN = '{"id_token_email":"other@example.com"}';
 
-const SCENARIOS = ["copy", "fresh", "account", "failed"] as const;
+const SCENARIOS = ["copy", "fresh", "account", "abandoned", "failed"] as const;
 
 type Scenario = (typeof SCENARIOS)[number];
 
@@ -101,6 +101,23 @@ async function runScenario(name: Scenario): Promise<void> {
     return;
   }
 
+  if (name === "abandoned") {
+    await sharedFolder(geminiHome);
+    const abandoned = join(geminiHome, "openbot-acp.copying-999999999");
+    await mkdir(join(abandoned, "conversations"), { recursive: true });
+    const argvFolder = appDataFlag(signInArgv({ ...process.env }));
+    const result = {
+      argvFolder,
+      token: readFileSync(join(own, "antigravity-oauth-token"), "utf8"),
+      leftovers: (await readdir(geminiHome)).filter((entry) => entry.startsWith("openbot-acp.copying")),
+    };
+    assert.equal(result.argvFolder, "openbot-acp", "A copy that a stopped process left does not block the copy.");
+    assert.equal(result.token, TOKEN, "The Gemini sign-in is copied after an abandoned copy.");
+    assert.deepEqual(result.leftovers, [], "The copy of a stopped process is removed.");
+    await saveResult(name, result);
+    return;
+  }
+
   if (name === "fresh") {
     const result = { argvFolder: appDataFlag(signInArgv({ ...process.env })), own: existsSync(own) };
     assert.equal(result.argvFolder, "openbot-acp", "A new install starts in OpenBot's own folder.");
@@ -133,10 +150,20 @@ async function runScenario(name: Scenario): Promise<void> {
     own: existsSync(own),
     leftovers: (await readdir(geminiHome)).filter((entry) => entry.startsWith("openbot-acp")),
     sharedKept: readFileSync(join(shared, "antigravity-oauth-token"), "utf8") === TOKEN,
+    sandboxAfterOtherCopy: "",
   };
+  await mkdir(own, { recursive: true });
+  result.sandboxAfterOtherCopy = antigravityStatePaths(process.env).writable.includes(shared)
+    ? "antigravity-acp"
+    : "openbot-acp";
   assert.equal(result.argvFolder, "antigravity-acp", "A failed copy keeps the shared folder.");
   assert.ok(!result.own && result.leftovers.length === 0, "A failed copy leaves no partial folder.");
   assert.ok(result.sharedKept, "A failed copy does not change the shared folder.");
+  assert.equal(
+    result.sandboxAfterOtherCopy,
+    "antigravity-acp",
+    "The run keeps its folder when another process makes OpenBot's folder later.",
+  );
   await saveResult(name, result);
 }
 
