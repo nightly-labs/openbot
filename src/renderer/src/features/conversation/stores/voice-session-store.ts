@@ -58,8 +58,9 @@ export function createVoiceSessions() {
       session = next;
       return next.conversation;
     },
-    end(kind: VoiceConversationKind): void {
-      if (session?.kind === kind) end();
+    activeAgentId,
+    release(): void {
+      end();
     },
   };
 }
