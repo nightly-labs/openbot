@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import type {
   VoiceSpeechCheckRequest,
   VoiceTranscriptionEngine,
@@ -36,6 +37,11 @@ const SPEECH_MARGIN_SAMPLES = (450 * SAMPLE_RATE) / 1_000;
 const SPEECH_END_SILENCE_SAMPLES = SAMPLE_RATE;
 const DIGITAL_SILENCE_DB = -90;
 const WHISPER_TOKENS_PER_SECOND = "15";
+const REPETITIVE_COMPRESSION_RATIO = 2.4;
+const REPEAT_RUN = /(.{1,32}?)\1{4,}/gsu;
+const WHITESPACE = /\s/u;
+const LETTER = /\p{L}/u;
+const TRAILING_MARKS = /[\s\p{P}]+$/u;
 const MAXIMUM_LEADING_SILENCE_SAMPLES = SAMPLE_RATE;
 const MAXIMUM_THREADS = 64;
 const SESSION_CONFIG_PATTERN = /^(?:[a-z0-9-]+\.cfg)?$/u;
@@ -407,18 +413,69 @@ async function transcribe(request: VoiceTranscriptionRequest): Promise<string> {
   const samples = speech ?? recording;
   const parts = splitIntoParts(samples, partsFor(loaded.engine));
   let text = "";
-  for (const part of parts) text = joinText(text, await decode(loaded, speech ? withEndSilence(part) : part));
+  for (const part of parts) {
+    const audio = speech ? withEndSilence(part) : part;
+    text = joinText(text, loaded.engine === "whisper" ? await whisperText(loaded, audio) : await decode(loaded, audio));
+  }
   return text;
+}
+
+async function whisperText(loaded: LoadedRecognizer, samples: Float32Array): Promise<string> {
+  const text = await decode(loaded, samples);
+  if (!isRepetitive(text)) return text;
+  if (loaded.language && loaded.language !== "en") {
+    const automatic = await decode(loaded, samples, `${loaded.language},en`).catch(() => "");
+    if (automatic && !isRepetitive(automatic)) return automatic;
+  }
+  return withoutRepeatLoops(text);
+}
+
+function isRepetitive(text: string): boolean {
+  const codes = new Map<string, number>();
+  const characters = Uint8Array.from(text, (character) => {
+    const code = codes.get(character) ?? codes.size % 256;
+    codes.set(character, code);
+    return code;
+  });
+  return (
+    characters.byteLength > 0 &&
+    characters.byteLength / deflateSync(characters).byteLength > REPETITIVE_COMPRESSION_RATIO
+  );
+}
+
+function withoutRepeatLoops(text: string): string {
+  let kept = "";
+  let next = 0;
+  for (const loop of text.matchAll(REPEAT_RUN)) {
+    const unit = loop[1] ?? "";
+    const start = loop.index ?? 0;
+    if (!LETTER.test(unit)) continue;
+    const end = start + loop[0].length;
+    if (unit.startsWith(text.slice(end).replace(TRAILING_MARKS, ""))) {
+      let cut = start + unit.length;
+      if (WHITESPACE.test(unit) && !WHITESPACE.test(text[cut - 1] ?? " "))
+        while (cut < text.length && !WHITESPACE.test(text[cut] ?? " ")) cut += 1;
+      return `${kept}${text.slice(next, cut)}`.trim();
+    }
+    kept += text.slice(next, start + unit.length);
+    next = end;
+  }
+  return `${kept}${text.slice(next)}`.trim();
 }
 
 async function decode(
   { addon, recognizer, engine, language }: LoadedRecognizer,
   samples: Float32Array,
+  languageCandidates?: string,
 ): Promise<string> {
   try {
     const stream = addon.createOfflineStream(recognizer);
     if (engine === "cohere-transcribe") addon.offlineStreamSetOption(stream, "language", language || "en");
     if (engine === "whisper") addon.offlineStreamSetOption(stream, "max_tokens_per_second", WHISPER_TOKENS_PER_SECOND);
+    if (languageCandidates) {
+      addon.offlineStreamSetOption(stream, "language", "");
+      addon.offlineStreamSetOption(stream, "language_candidates", languageCandidates);
+    }
     addon.acceptWaveformOffline(stream, { samples, sampleRate: SAMPLE_RATE });
     await addon.decodeOfflineStreamAsync(recognizer, stream);
     return resultText(JSON.parse(addon.getOfflineStreamResultAsJson(stream))).trim();
