@@ -4252,7 +4252,7 @@ export class ProviderRuntime implements ProviderPort {
     const attempts = this.#restartAttempts.get(client.provider) ?? 0;
     const stopped = startStopped || attempts >= 3;
     const providers = updateProviderStatus(this.#status.providers, client.provider, {
-      state: "error",
+      state: error instanceof ProviderSignInError ? "sign-in-required" : "error",
       version: this.#cli.get(client.provider)?.version ?? null,
       message: startStopped
         ? this.#startStoppedMessage(client.provider, error.message)
