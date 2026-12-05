@@ -516,7 +516,7 @@ export class SkillMarketplaceService {
             ...(yield* this.savedRevisionFolders(detail)),
           ]))
         )
-          return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.replaceModified")) });
+          return yield* new SkillMarketplaceFailure({ cause: replaceModifiedRefusal() });
       }
       const owned = new Set(Object.values(lock.skills).flatMap(entryFolders));
       for (const [folder, folderFiles] of folders) {
@@ -1316,5 +1316,18 @@ const assertSkillPaths = Effect.fn("SkillMarketplace.checkPaths")(function* (wor
 export class SkillMarketplaceFailure extends Schema.TaggedError<SkillMarketplaceFailure>()("SkillMarketplaceFailure", {
   cause: Schema.Defect(),
 }) {}
+
+const REPLACE_MODIFIED_CODE = "replaceModified";
+
+/**
+ * The install path refuses to replace a skill whose installed files were changed. The code lets
+ * the agent tool path name the only action that works: the user confirms the replacement.
+ */
+export function replaceModifiedRefusal(): Error {
+  return Object.assign(new Error(sourceText("error.skill.replaceModified")), { code: REPLACE_MODIFIED_CODE });
+}
+
+export const isReplaceModifiedRefusal = (cause: unknown): boolean =>
+  isDynamicRecord(cause) && cause.code === REPLACE_MODIFIED_CODE;
 
 const { io: skillIO, sync: skillSync, rewrap: toSkillMarketplaceFailure } = causeHelpers(SkillMarketplaceFailure);
