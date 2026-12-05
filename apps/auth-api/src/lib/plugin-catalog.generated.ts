@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "ac4b27d786482b4669187eca416cc4edcd49be8d1217a80859888c7abe77395d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -811,6 +811,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "79bccb2e68d34a7e9b932b651c6e7b4e27e281a5ad36fd7b06e3f190083b0765",
+    },
+    {
+      slug: "greentick",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2b4e7c365d9f46a7a6243ef37f59153c014cca247eea984b85e719b880fcfef7",
     },
     {
       slug: "guru",
@@ -6451,6 +6457,47 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.greenhouse.com",
     privacyPolicyUrl: "https://www.greenhouse.com/privacy-policy",
     termsUrl: "https://www.greenhouse.com/legal",
+    skills: [],
+  },
+  greentick: {
+    slug: "greentick",
+    name: "GreenTick",
+    tagline: "WhatsApp messages and broadcasts",
+    description:
+      "GreenTick lets agents list WhatsApp Business accounts and approved templates, read an open chat, draft a reply, and send a message, template, or broadcast the owner asked to send. Each user signs in to their own GreenTick account through the browser. A send, schedule, enroll, or publish runs only after the owner asks for that action.",
+    category: "productivity",
+    creatorName: "GreenTick",
+    iconUrl: "https://raw.githubusercontent.com/AkshayAgrawal1997/greentick-plugins/main/chatgpt/assets/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-accounts",
+        text: "List my WhatsApp Business accounts and the saved default. Do not send anything.",
+      },
+      {
+        id: "prompt-templates",
+        text: "List my approved WhatsApp templates with name and language. Do not send anything.",
+      },
+      { id: "prompt-draft-reply", text: "Draft a reply for the latest open chat. Do not send it." },
+    ],
+    apps: [
+      {
+        id: "app-greentick-mcp",
+        name: "GreenTick",
+        description:
+          "WhatsApp accounts, templates, chats, broadcasts, and automations, over GreenTick's MCP server with browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/AkshayAgrawal1997/greentick-plugins/main/chatgpt/assets/icon.png",
+        server: {
+          name: "greentick",
+          transport: "http",
+          url: "https://api.greentick.ai/mcp",
+          auth: [{ id: "greentick-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://greentick.ai",
+    privacyPolicyUrl: "https://greentick.ai/privacy-policy/",
+    termsUrl: "https://greentick.ai/terms-conditions/",
     skills: [],
   },
   guru: {

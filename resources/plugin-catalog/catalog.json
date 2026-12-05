@@ -795,6 +795,12 @@
       "detailSha256": "79bccb2e68d34a7e9b932b651c6e7b4e27e281a5ad36fd7b06e3f190083b0765"
     },
     {
+      "slug": "greentick",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "2b4e7c365d9f46a7a6243ef37f59153c014cca247eea984b85e719b880fcfef7"
+    },
+    {
       "slug": "guru",
       "version": "1.0.0",
       "featured": false,
