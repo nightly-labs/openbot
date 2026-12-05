@@ -432,10 +432,6 @@ async function prepareConfig(app: string, directory: string, stage: Stage, vars:
   const config = join(directory, `worker-${stage}.json`);
   const allVars = { ...vars, ...stageVars(stage) };
   const required: string[] = built.secrets?.required ?? [];
-  const bindings: { name: string; class_name: string }[] = built.durable_objects.bindings.map(
-    (binding: { name: string; class_name: string }) =>
-      binding.name === "ACCOUNT_LIVE" ? { name: binding.name, class_name: "ProbeAccountLive" } : binding,
-  );
   await writeFile(
     config,
     JSON.stringify({
@@ -446,10 +442,8 @@ async function prepareConfig(app: string, directory: string, stage: Stage, vars:
         ...database,
         migrations_dir: resolve(server, database.migrations_dir),
       })),
-      durable_objects: { bindings },
-      migrations: [
-        { tag: "activity-truth-probe-v1", new_sqlite_classes: bindings.map((binding) => binding.class_name) },
-      ],
+      durable_objects: { bindings: [{ name: "ACCOUNT_LIVE", class_name: "ProbeAccountLive" }] },
+      migrations: [{ tag: "activity-truth-probe-v1", new_sqlite_classes: ["ProbeAccountLive"] }],
       vars: { ...built.vars, ...allVars },
       secrets: { ...built.secrets, required: required.filter((name) => !(name in allVars)) },
     }),
