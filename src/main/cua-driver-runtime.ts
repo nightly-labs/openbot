@@ -42,6 +42,7 @@ const RECHECK_STABLE_MS = 5 * 60_000;
 const EMBEDDED_ENV = "CUA_DRIVER_EMBEDDED";
 const PARENT_LIVENESS_ENV = "CUA_DRIVER_PARENT_LIVENESS_STDIN";
 const HOST_BUNDLE_ID_ENV = "CUA_DRIVER_HOST_BUNDLE_ID";
+const DRIVER_HOME_ENV = "CUA_DRIVER_RS_HOME";
 const WAYLAND_ENV = "CUA_DRIVER_RS_ENABLE_WAYLAND";
 const KEEP_DISPLAY_AWAKE_ENV = "CUA_DRIVER_KEEP_DISPLAY_AWAKE";
 const CLICK_HOLD_ENV = "CUA_DRIVER_CLICK_GAP_MS";
@@ -136,6 +137,7 @@ export interface CuaDriverRuntimeOptions {
   resolveExecutable?: () => Effect.Effect<string | null, CuaDriverFailure>;
   commandAlias?: string | null;
   endpoint: CuaDriverEndpoint;
+  stateDirectory: string;
   supported: boolean;
   hostBundleId: string;
   platform: NodeJS.Platform;
@@ -373,6 +375,7 @@ export class CuaDriverRuntime {
     }
     yield* this.#stopOrphanedDaemon(socketPath);
     yield* this.#removeSocket();
+    yield* cuaIO(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     this.#command = yield* this.#linkCommandAlias(executable);
     const tapListening = yield* this.#startTap(socketPath);
     const serveArguments = ["serve", "--socket", socketPath, ...(this.#options.drawsCursor ? [] : ["--no-overlay"])];
@@ -386,6 +389,7 @@ export class CuaDriverRuntime {
           [PARENT_LIVENESS_ENV]: "1",
           ...CUA_DRIVER_VENDOR_CALLS_OFF,
           [HOST_BUNDLE_ID_ENV]: this.#options.hostBundleId,
+          [DRIVER_HOME_ENV]: this.#options.stateDirectory,
           ...waylandEnvironment(this.#options.platform),
           ...clickHoldEnvironment(this.#options.platform),
           ...(tapListening ? displayAwakeEnvironment(this.#options.platform) : {}),

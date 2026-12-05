@@ -2141,6 +2141,7 @@ export async function createApplicationServices({
         runtimeDirectory: process.env.XDG_RUNTIME_DIR ?? null,
       }),
     ),
+    stateDirectory: join(app.getPath("userData"), "cua-driver-home"),
     supported: isSupportedCuaDriverTarget(process.platform, process.arch),
     hostBundleId: app.isPackaged ? PACKAGED_BUNDLE_IDENTIFIER : DEVELOPMENT_BUNDLE_IDENTIFIER,
     platform: process.platform,
