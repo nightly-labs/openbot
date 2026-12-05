@@ -492,6 +492,8 @@ export const messages = {
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert: {reason} Der Agent sieht diese Nachricht jetzt nicht mehr, daher hält sie deine nächsten Nachrichten nicht auf. Sende deine Anfrage erneut mit anderen Worten.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert: {reason} Wenn {provider} auch deine nächsten Nachrichten blockiert, starte einen neuen Chat.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} konnte diesen langen Chat nicht zusammenfassen, weil seine Sicherheitsregeln Inhalte in früheren Nachrichten markiert haben. Deine letzte Nachricht bleibt im Chat. Eine andere Formulierung hilft nicht, weil {provider} bei jeder neuen Nachricht denselben Verlauf erneut zusammenfasst. Starte einen neuen Chat, um weiterzumachen.",
   "error.provider.claudeSafetyBlocked":
     "{provider} hat diese Nachricht wegen seiner Sicherheitsregeln blockiert. Der Agent sieht diese Nachricht jetzt nicht mehr, daher hält sie deine nächsten Nachrichten nicht auf. Sende deine Anfrage erneut mit anderen Worten.",
   "error.provider.claudeSafetyBlockedKept":

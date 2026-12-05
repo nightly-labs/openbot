@@ -481,6 +481,8 @@ export const messages = {
     "{provider} ha bloccato questo messaggio per le sue regole di sicurezza: {reason} L'agente non vede più questo messaggio, quindi non blocca i tuoi prossimi messaggi. Invia di nuovo la richiesta con parole diverse.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} ha bloccato questo messaggio per le sue regole di sicurezza: {reason} Se {provider} blocca anche i tuoi prossimi messaggi, avvia una nuova chat.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} non è riuscito a riassumere questa chat lunga, perché le sue regole di sicurezza hanno segnalato contenuti nei messaggi precedenti. Il tuo ultimo messaggio resta nella chat. Riformularlo non aiuta, perché ogni nuovo messaggio fa riassumere a {provider} di nuovo la stessa cronologia. Avvia una nuova chat per continuare.",
   "error.provider.claudeSafetyBlocked":
     "{provider} ha bloccato questo messaggio per le sue regole di sicurezza. L'agente non vede più questo messaggio, quindi non blocca i tuoi prossimi messaggi. Invia di nuovo la richiesta con parole diverse.",
   "error.provider.claudeSafetyBlockedKept":

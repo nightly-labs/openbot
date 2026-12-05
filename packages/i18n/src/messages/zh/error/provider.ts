@@ -421,6 +421,8 @@ export const messages = {
     "{provider} 因其安全规则拦截了此消息：{reason} 智能体现在看不到此消息，因此它不会阻止你后续的消息。请换一种说法重新发送你的请求。",
   "error.provider.codexSafetyBlockedKept":
     "{provider} 因其安全规则拦截了此消息：{reason} 如果 {provider} 也拦截你后续的消息，请开始新对话。",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} 无法总结这段长聊天，因为其安全规则标记了之前消息中的内容。你的最后一条消息仍保留在聊天中。改写它没有帮助，因为每条新消息都会让 {provider} 再次总结相同的历史记录。请开始新聊天以继续。",
   "error.provider.claudeSafetyBlocked":
     "{provider} 因其安全规则拦截了此消息。智能体现在看不到此消息，因此它不会阻止你后续的消息。请换一种说法重新发送你的请求。",
   "error.provider.claudeSafetyBlockedKept":
