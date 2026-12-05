@@ -37,6 +37,7 @@ import {
   type SkillPackagePreview,
   type SkillSubmission,
   toAgentTemplateSnapshot,
+  withLibraryIcon,
 } from "@openbot/contracts/ipc";
 import {
   decodeRecord,
@@ -214,6 +215,7 @@ export function decodeLibrarySkillsFromMain(value: unknown): LibrarySkill[] {
       name: requiredString(item, "name"),
       description: item.description,
       agentIds: [...item.agentIds],
+      ...withLibraryIcon(item.iconUrl),
     };
   });
 }
