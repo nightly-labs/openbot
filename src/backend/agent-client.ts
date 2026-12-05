@@ -145,14 +145,17 @@ export class ProviderStoppedError extends Error {
 }
 
 export class ProviderModelNotOfferedError extends Error {
+  readonly agentWideMessage: string;
+
   constructor(providerName: string, model: string, onlyThisChat = false) {
+    const agentWideMessage = sourceText("error.provider.acpModelNotOffered", { provider: providerName, model });
     super(
-      sourceText(onlyThisChat ? "error.provider.acpModelNotOfferedInChat" : "error.provider.acpModelNotOffered", {
-        provider: providerName,
-        model,
-      }),
+      onlyThisChat
+        ? sourceText("error.provider.acpModelNotOfferedInChat", { provider: providerName, model })
+        : agentWideMessage,
     );
     this.name = "ProviderModelNotOfferedError";
+    this.agentWideMessage = agentWideMessage;
   }
 }
 
