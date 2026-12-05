@@ -1,3 +1,4 @@
+import type { ConversationPage } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
 import { createStore } from "solid-js";
@@ -36,6 +37,18 @@ const QUEUED_REVEAL_MS = 400;
 
 export function pendingSendRetrySafe(send: PendingSend, now = Date.now()): boolean {
   return send.retrySafe && now - Date.parse(send.createdAt) < RETRY_WINDOW_MS;
+}
+
+export function absentSentMessageIds(
+  page: Pick<ConversationPage, "messages" | "pageInfo">,
+  messageIds: readonly string[],
+  sentSince: number,
+): string[] {
+  const oldest = page.messages[0];
+  const reachesSend = !page.pageInfo.hasOlder || (oldest !== undefined && Date.parse(oldest.createdAt) <= sentSince);
+  if (!reachesSend) return [];
+  const pageIds = new Set(page.messages.map((message) => message.id));
+  return messageIds.filter((messageId) => !pageIds.has(messageId));
 }
 
 export function pendingSendHoldsQueue(send: PendingSend): boolean {

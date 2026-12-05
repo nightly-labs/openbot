@@ -332,6 +332,7 @@ import {
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
+import { absentSentMessageIds } from "../conversation/stores/pending-send-store";
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
@@ -4580,17 +4581,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
-                  onSentMessageMissing={async (agentId, messageIds) => {
-                    const readable = () =>
-                      workspace.state.status === "online" &&
-                      agentId === workspace.state.selectedId &&
-                      workspace.conversation()?.around !== true;
-                    if (!readable()) return [];
-                    await workspace.refresh();
-                    const conversation = workspace.conversation();
-                    if (!readable() || !conversation?.page || conversation.error) return [];
-                    const loadedIds = new Set(conversation.page.messages.map((message) => message.id));
-                    return messageIds.filter((messageId) => !loadedIds.has(messageId));
+                  onSentMessageMissing={async (agentId, messageIds, sentSince) => {
+                    if (workspace.state.status !== "online") return [];
+                    if (agentId === workspace.state.selectedId && workspace.conversation()?.around !== true)
+                      void workspace.refresh();
+                    const page = await workspace.runtime.conversation(agentId).catch(() => null);
+                    return page ? absentSentMessageIds(page, messageIds, sentSince) : [];
                   }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;

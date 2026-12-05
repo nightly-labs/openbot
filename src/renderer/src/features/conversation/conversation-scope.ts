@@ -908,11 +908,16 @@ export function createConversationViewScope(props: ConversationProps) {
     ({ missing, agentId, readMissing }) => {
       if (!missing || !agentId || !readMissing) return;
       const messageIds = missing.split("\n");
+      const sentSince = Math.min(
+        ...untrack(currentPendingSends)
+          .filter((send) => send.messageId !== null && messageIds.includes(send.messageId))
+          .map((send) => Date.parse(send.createdAt)),
+      );
       let stopped = false;
       const lastDelay = SENT_MESSAGE_CHECK_DELAYS_MS.at(-1);
       const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
         window.setTimeout(() => {
-          const read = readMissing(agentId, messageIds);
+          const read = readMissing(agentId, messageIds, sentSince).catch(() => []);
           if (delay !== lastDelay) return;
           void read.then((absentIds) => {
             if (!stopped) unconfirmAbsentSends(agentId, absentIds);
