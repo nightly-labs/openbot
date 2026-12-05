@@ -19429,7 +19429,7 @@ try {
       [deniedResult, unansweredResult, queuedTooLongResult, timedOut, bobSocket.events.map((event) => event.command)],
     );
 
-    const script = await runTool([bobId], "run_script", { tabId: chromeTabId, script: "await snapshot()" });
+    const script = await runTool([bobId], "hover", { tabId: chromeTabId, target: { kind: "text", text: "More" } });
     const role = await runTool([bobId], "click", { tabId: chromeTabId, target: { kind: "role", role: "button" } });
     const notRequester = await runTool([adaId], "snapshot", { tabId: chromeTabId });
     const groupTurn = await runTool([adaId, bobId], "snapshot", { tabId: chromeTabId });
@@ -19453,8 +19453,161 @@ try {
       [script, role, notRequester, groupTurn, otherChrome, httpOnly],
     );
 
+    const answerCommand = async (
+      index: number,
+      answer: { ok: true; result: Json } | { ok: false; error: string; code: string },
+    ) => {
+      await bobSocket.until(() => bobSocket.events.length > index);
+      const event = bobSocket.events[index];
+      assert.ok(event, `Chrome command ${index} did not arrive.`);
+      await call("POST", CLIENT_BROWSER_ROUTES.result, { token: bobToken, ...v10, json: { id: event.id, ...answer } });
+      return event.command;
+    };
+    const page = (pageText: string, pageTab: Json = null) => ({
+      ok: true as const,
+      result: { text: pageText, image: null, tab: pageTab },
+    });
+    const navigateFrom = bobSocket.events.length;
+    const navigating = runTool([bobId], "navigate", { tabId: chromeTabId, url: "https://example.com/next" });
+    const navigateCommands = [
+      await answerCommand(navigateFrom, page("Navigated.", tab)),
+      await answerCommand(navigateFrom + 1, page('[e1] button "Next page"')),
+    ];
+    const navigated = await navigating;
+    const opening = runTool([bobId], "open", { url: "https://example.com/new", browser: "chrome" });
+    const newTab = { id: "42", url: "https://example.com/new", title: "New", active: true };
+    const openCommands = [
+      await answerCommand(navigateFrom + 2, page("Opened.", newTab)),
+      await answerCommand(navigateFrom + 3, page('[e2] link "Docs"')),
+    ];
+    const opened = await opening;
+    check(
+      "open and navigate on Chrome return the page snapshot in the same tool call, and open reads its new tab",
+      navigated.success &&
+        text(navigated).includes('[e1] button "Next page"') &&
+        opened.success &&
+        text(opened).includes('[e2] link "Docs"') &&
+        isDeepStrictEqual(
+          [...navigateCommands, ...openCommands].map((sent) => [sent.kind, "tabId" in sent ? sent.tabId : null]),
+          [
+            ["navigate", "41"],
+            ["snapshot", "41"],
+            ["open", null],
+            ["snapshot", "42"],
+          ],
+        ),
+      [navigated, opened, navigateCommands, openCommands],
+    );
+
+    const clickFrom = bobSocket.events.length;
+    const clickAndRead = runTool([bobId], "click", {
+      tabId: chromeTabId,
+      target: { kind: "text", text: "More" },
+      snapshot: true,
+    });
+    await answerCommand(clickFrom, page("Clicked More."));
+    await answerCommand(clickFrom + 1, { ok: false, error: "The page did not answer.", code: "failed" });
+    const clickedButNoRead = await clickAndRead;
+    check(
+      "a click whose snapshot fails still reports the click as done, with the snapshot error",
+      clickedButNoRead.success &&
+        text(clickedButNoRead).includes("Clicked More.") &&
+        text(clickedButNoRead).includes("snapshotError"),
+      clickedButNoRead,
+    );
+
+    const scriptFrom = bobSocket.events.length;
+    const scripted = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: [
+        'await click(text("More"));',
+        'await type("#q", "eggs");',
+        "const read = await snapshot();",
+        "try { await evaluate(() => 1); } catch (error) { log(String(error)); }",
+        "return read.length;",
+      ].join("\n"),
+    });
+    const scriptCommands = [
+      await answerCommand(scriptFrom, page("Clicked More.")),
+      await answerCommand(scriptFrom + 1, page("Typed 4 characters.")),
+      await answerCommand(scriptFrom + 2, page('results page [e3] link "Eggs"')),
+    ];
+    const scriptResult = await scripted;
+    const scriptSummary = parseJson(
+      scriptResult.contentItems[0]?.type === "inputText" ? scriptResult.contentItems[0].text : "",
+    );
+    const scriptLog = list(field(scriptSummary, "log")).join(" ");
+    check(
+      "run_script on a Chrome tab sends each step as a Chrome command, refuses a step Chrome does not take, and reuses its last snapshot as the final read",
+      scriptResult.success &&
+        field(scriptSummary, "status") === "completed" &&
+        field(scriptSummary, "value") === 'results page [e3] link "Eggs"'.length &&
+        scriptLog.includes("a script can use") &&
+        text(scriptResult).includes('[e3] link "Eggs"') &&
+        isDeepStrictEqual(
+          scriptCommands.map((sent) => sent.kind),
+          ["click", "type", "snapshot"],
+        ) &&
+        bobSocket.events.length === scriptFrom + 3,
+      [scriptResult, scriptCommands],
+    );
+
+    const sleepFrom = bobSocket.events.length;
+    const sleptScript = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: "await snapshot();\nawait sleep(10);\nreturn 1;",
+    });
+    const sleptCommands = [
+      await answerCommand(sleepFrom, page('[e5] button "Before"')),
+      await answerCommand(sleepFrom + 1, page('[e6] button "After"')),
+    ];
+    const sleptResult = await sleptScript;
+    check(
+      "a Chrome script that sleeps after its last snapshot reads the page again for the final read",
+      sleptResult.success &&
+        text(sleptResult).includes('[e6] button "After"') &&
+        isDeepStrictEqual(
+          sleptCommands.map((sent) => sent.kind),
+          ["snapshot", "snapshot"],
+        ) &&
+        bobSocket.events.length === sleepFrom + 2,
+      [sleptResult, sleptCommands],
+    );
+
+    const lateFrom = bobSocket.events.length;
+    const lateScript = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      timeoutMs: 1_000,
+      script: 'await click(text("More"));\nreturn "clicked";',
+    });
+    await bobSocket.until(() => bobSocket.events.length === lateFrom + 1);
+    await new Promise((resolveAfterScriptTimeout) => setTimeout(resolveAfterScriptTimeout, 1_200));
+    const commandsWhileStepRuns = bobSocket.events.length - lateFrom;
+    const lateCommands = [
+      await answerCommand(lateFrom, page("Clicked More.")),
+      await answerCommand(lateFrom + 1, page('[e4] link "Less"')),
+    ];
+    const lateResult = await lateScript;
+    const lateSummary = parseJson(
+      lateResult.contentItems[0]?.type === "inputText" ? lateResult.contentItems[0].text : "",
+    );
+    check(
+      "a Chrome script step that answers after the script time-out runs to its end, and the script reports its result",
+      commandsWhileStepRuns === 1 &&
+        lateResult.success &&
+        field(lateSummary, "status") === "completed" &&
+        field(lateSummary, "value") === "clicked" &&
+        text(lateResult).includes('[e4] link "Less"') &&
+        isDeepStrictEqual(
+          lateCommands.map((sent) => sent.kind),
+          ["click", "snapshot"],
+        ),
+      [lateResult, lateCommands, commandsWhileStepRuns],
+    );
+
+    const waitingFrom = bobSocket.events.length;
     const waiting = runTool([bobId], "snapshot", { tabId: chromeTabId });
-    await bobSocket.until(() => bobSocket.events.length === 6);
+    await bobSocket.until(() => bobSocket.events.length === waitingFrom + 1);
     const stopped = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
       token: bobToken,
       ...v10,
