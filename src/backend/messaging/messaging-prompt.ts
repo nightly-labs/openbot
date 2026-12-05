@@ -85,10 +85,16 @@ export function messagingPromptText(input: MessagingPromptInput): string {
       "--- the message this one replies to (context) ---",
       `[${input.replyTo.sentAt}] ${input.replyTo.authorName}: ${input.replyTo.text.slice(0, REPLY_CHARACTERS)}`,
     );
-  if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
+  if (input.mentioned) lines.push(mentionLine(input.platform));
   lines.push("--- message ---", input.text || "(The message has no text.)");
   if (input.skippedFiles.length) lines.push(`Files that were not given to you: ${input.skippedFiles.join(", ")}.`);
   return lines.filter((line) => line !== null).join("\n");
+}
+
+function mentionLine(platform: MessagingPlatform): string {
+  return platform === "whatsapp"
+    ? "This message mentions the linked WhatsApp number directly."
+    : `This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`;
 }
 
 function directPlace(input: MessagingPromptInput, words: (typeof PLATFORM_WORDS)[MessagingPlatform]): string {

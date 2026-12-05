@@ -1312,6 +1312,27 @@ try {
       },
     );
 
+    await step("group mention: the agent is told that the message mentions the linked number (#21760)", async () => {
+      const MENTION_LINE = "This message mentions the linked WhatsApp number directly.";
+      const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
+      assert.ok(link, "No conversation for the group mention.");
+      const requests = mailbox.unresolvedMessagingDeliveries(link.linkId);
+      const originOf = (request: (typeof requests)[number]) => mailbox.messagingOrigin(request.delivery.id);
+      const mention = requests.find((request) => originOf(request)?.platformMessageId === groupThreadKey);
+      const reply = requests.find((request) => originOf(request)?.platformMessageId !== groupThreadKey);
+      assert.ok(mention && reply, "The group mention and its reply do not both wait.");
+      assert.equal(originOf(mention)?.mentioned, true, "The mention was not stored.");
+      assert.equal(originOf(reply)?.mentioned, undefined, "A reply without a mention was stored as a mention.");
+      const prompt = async (request: (typeof requests)[number]) =>
+        (await runCauseEffect(agents.messaging.prepare({ delivery: request.delivery, managedAttachments: [] })))
+          ?.text ?? "";
+      const mentionPrompt = await prompt(mention);
+      assert.ok(mentionPrompt.includes(MENTION_LINE), "The agent is not told that the message mentions it.");
+      assert.ok(!mentionPrompt.includes("answer it. Do not answer NO_REPLY"), "A WhatsApp mention orders an answer.");
+      assert.ok(!(await prompt(reply)).includes(MENTION_LINE), "A reply without a mention is told that it mentions.");
+      return { mention: "told", reply: "not told" };
+    });
+
     await step("group quiet turn: a dedicated number posts and deletes no status message (#20308)", async () => {
       const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
       assert.ok(link, "No conversation for the group mention.");
