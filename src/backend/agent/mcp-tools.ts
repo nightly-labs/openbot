@@ -439,7 +439,7 @@ const SIGN_IN_APP_NEXT =
   "The tools that need a sign-in fail until the user adds a sign-in app to this server. Tell the user what the error says, in plain words. Do not offer a Sign in card or ask the user to sign in before the sign-in app is there.";
 
 const GITHUB_TOOL_SERVER_NEXT =
-  "This server is on GitHub's tool server. It cannot use the GitHub connection of OpenBot, and GitHub does not let OpenBot register as an app, so it cannot sign in. Tell the user what the error says, in plain words. Do not add servers on api.githubcopilot.com, and do not offer a Sign in card. When GitHub is connected, use the tools of the github server, and gh, when it is installed, for what they do not cover, such as GitHub Actions runs.";
+  "This server is on GitHub's tool server. It cannot use the GitHub connection of OpenBot, and GitHub does not let OpenBot register as an app, so it cannot sign in. Tell the user what the error says, in plain words. Do not add a server on api.githubcopilot.com without an Authorization header, and do not offer a Sign in card. After the user connects GitHub in Marketplace, Apps, GitHub and removes this server, agents get the built-in GitHub tools; use gh, when it is installed, for what those tools do not cover, such as GitHub Actions runs.";
 
 function signInAppNext(config: McpServerConfig) {
   return usesGitHubToolServer(config) ? GITHUB_TOOL_SERVER_NEXT : SIGN_IN_APP_NEXT;
