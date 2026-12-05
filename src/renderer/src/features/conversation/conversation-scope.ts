@@ -1062,6 +1062,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setPastePreviews,
     draftLocked: threadQueue.draftLocked,
     keepsAttachment: threadQueue.keepsAttachment,
+    uploadFailed: (key) => attachmentUploads.hasFailed(key),
   });
   const messagePins = createMessagePinsStore({ props });
   const [threadFocusRequest, setThreadFocusRequest] = createSignal(0);
@@ -1119,8 +1120,7 @@ export function createConversationViewScope(props: ConversationProps) {
         const destination = besideId === null ? threads : threads.side.thread(besideId);
         if (!destination || (besideId === null && threadComposer.openDraftKey() !== key)) return;
         if (threadQueue.editsDraft(key)) {
-          await threadComposer.importsEnded(key);
-          await threadQueue.save(key);
+          if (await threadComposer.uploadsReady(key)) await threadQueue.save(key);
         } else await threadComposer.send(destination, threadComposer.draft(key).text.trim(), key);
         requestDraftFocus(key);
       },
@@ -1769,7 +1769,10 @@ export function createConversationViewScope(props: ConversationProps) {
         const threadRetry = retried && retried.draftKey !== composerDraftKey(retried.target) ? retried : undefined;
         if (threadRetry || (!retried && threadComposer.openDraftKey() !== undefined)) {
           const key = threadComposer.claimImport(event.requestId, event.serverId, threadRetry?.draftKey);
-          if (key === undefined) return;
+          if (key === undefined) {
+            if (threadRetry) removeUpload(event.requestId);
+            return;
+          }
           importSounds.started(event.requestId);
           const target = threadRetry?.target ?? currentTarget();
           if (target && event.files.length > 0) attachmentUploads.start(event.requestId, target, event.files, key);
