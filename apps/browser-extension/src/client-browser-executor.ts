@@ -1216,7 +1216,7 @@ function pageSnapshot(input: { text: number; elements: number; interactive: stri
   };
 }
 
-async function pageOverlay(input: {
+function pageOverlay(input: {
   step: "show" | "hide" | "remove" | "point" | "click";
   label: string;
   x: number;
@@ -1329,35 +1329,41 @@ async function pageOverlay(input: {
       : cursor.style.transform;
   cursor.style.display = "block";
   cursor.style.transform = to;
-  if (!reduced && !document.hidden && from !== to)
-    await cursor
-      .animate([{ transform: from }, { transform: to }], { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)" })
-      .finished.catch(() => undefined);
-  if (input.step === "click") {
-    const ripple = document.createElement("div");
-    Object.assign(ripple.style, {
-      position: "fixed",
-      left: `${input.x - 14}px`,
-      top: `${input.y - 14}px`,
-      width: "28px",
-      height: "28px",
-      borderRadius: "50%",
-      border: `2px solid rgb(${ACCENT})`,
-      background: `rgb(${ACCENT} / 0.3)`,
-      boxShadow: `0 0 0 1px ${INK}`,
+  const arrived =
+    !reduced && !document.hidden && from !== to
+      ? cursor
+          .animate([{ transform: from }, { transform: to }], {
+            duration: 150,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          })
+          .finished.catch(() => undefined)
+      : Promise.resolve();
+  if (input.step === "click")
+    void arrived.then(() => {
+      const ripple = document.createElement("div");
+      Object.assign(ripple.style, {
+        position: "fixed",
+        left: `${input.x - 14}px`,
+        top: `${input.y - 14}px`,
+        width: "28px",
+        height: "28px",
+        borderRadius: "50%",
+        border: `2px solid rgb(${ACCENT})`,
+        background: `rgb(${ACCENT} / 0.3)`,
+        boxShadow: `0 0 0 1px ${INK}`,
+      });
+      root.append(ripple);
+      const press = reduced
+        ? ripple.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 })
+        : ripple.animate(
+            [
+              { transform: "scale(0.3)", opacity: 1 },
+              { transform: "scale(1.6)", opacity: 0 },
+            ],
+            { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+      press.onfinish = () => ripple.remove();
     });
-    root.append(ripple);
-    const press = reduced
-      ? ripple.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 })
-      : ripple.animate(
-          [
-            { transform: "scale(0.3)", opacity: 1 },
-            { transform: "scale(1.6)", opacity: 0 },
-          ],
-          { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-        );
-    press.onfinish = () => ripple.remove();
-  }
   return { done: true };
 }
 

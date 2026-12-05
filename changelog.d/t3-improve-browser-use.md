@@ -8,8 +8,9 @@
 - The OpenBot Chrome extension clicks, types, opens and goes to pages faster. It continues when the
   page is ready and stops loading data, not when all images have loaded or after a fixed time.
   Opening a page, going to a page, typing and scrolling take about 0.1 to 0.4 s, not 0.3 to 1.5 s. A
-  click takes about 0.7 s, not 1.2 to 1.4 s. After a click that loads data, the agent now sees that
-  data. The cursor moves faster too. This needs the new extension version.
+  click takes about 0.5 s, not 1.2 to 1.4 s. After a click that loads data, the agent now sees that
+  data. The click and the typing start while the cursor moves to them. This needs the new extension
+  version.
 - An agent clicks, types, opens and goes to pages faster in the OpenBot browser too. It continues
   when the page is ready and stops loading data, not when all images have loaded. Most actions take
   about 0.3 to 0.5 s, not 1.4 to 1.7 s. After a click that loads data, the agent now sees that data.
