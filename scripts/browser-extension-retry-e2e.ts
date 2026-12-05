@@ -333,7 +333,11 @@ try {
   };
   assert.equal(panelPhase.sessionEnds, 0, "Closing the side panel must keep the remote session for sharing.");
   assert.equal(panelPhase.sessionCreates, 0, "The offscreen page must use the session of the side panel.");
-  assert.equal(panelPhase.lists, 0, "The side panel and the offscreen page must use the saved server list.");
+  assert.equal(
+    panelPhase.lists,
+    1,
+    "The side panel must read a fresh server list once, and the offscreen page must use it.",
+  );
 
   const freshLists = await sendCycles(worker);
   assert.ok(await expireHostList(worker), "The extension must keep the server list.");

@@ -377,6 +377,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function listServers(current: HostConnection) {
+    await forgetHostList();
     const hosts = await current.listHosts();
     setView((draft) => {
       draft.hosts = hosts;

@@ -270,8 +270,10 @@ Browser extension:
   the 15 minutes end, after a sign-in, or after a server error that can come from an old list
   (`identity_changed` or `unavailable`). An offline server (`server_off`) and `update_required` keep
   the list. Sign-out deletes it.
-- `scripts/browser-extension-retry-e2e.ts` checks it: 6 send cycles inside the 15 minutes send 0
-  list requests, and 1 after the 15 minutes end.
+- The side panel does not read this copy. Each time it opens or lists again, it loads the list,
+  so a new server shows at once, and it saves the new list for the offscreen document.
+- `scripts/browser-extension-retry-e2e.ts` checks it: the side panel sends 1 list request, 6 send
+  cycles inside the 15 minutes send 0, and 1 after the 15 minutes end.
 
 ## Host presence
 
