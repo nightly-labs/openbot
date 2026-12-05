@@ -1966,10 +1966,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
         : "";
       const label = `VPS ${vps.id} (${vps.account}, ${vps.location}, ${referenceLabel(vps.reference)})`;
       logger.info(`${label}: in ${gigabytes(down)}, out ${gigabytes(up)}${pack}.`);
-      if (monthEndShare !== null && monthEndShare >= PACK_WARNING_SHARE)
+      if (monthEndShare !== null && monthEndShare >= PACK_WARNING_SHARE) {
+        const fix = vps.reference.startsWith("openbot-signal-")
+          ? "Get a larger pack, or move hosts to another Signal home."
+          : "Get a larger pack.";
         logger.warn(
-          `${label} can use ${Math.round(monthEndShare * 100)}% of its traffic pack this month at this rate. Get a larger pack, or move hosts to another Signal home.`,
+          `${label} can use ${Math.round(monthEndShare * 100)}% of its traffic pack this month at this rate. ${fix}`,
         );
+      }
     }
     for (const account of new Set(rows.map(({ vps }) => vps.account))) {
       const own = rows.filter(({ vps }) => vps.account === account);
