@@ -489,6 +489,7 @@ import {
   PROVIDER_ACCOUNT_CODE_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
   PROVIDER_ACCOUNT_KEYS_CAPABILITY,
   PROVIDER_ACCOUNT_KEYS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
@@ -6990,6 +6991,37 @@ try {
       errorIs(refused, 409, sourceText("error.provider.accountKeyRefused", { provider: "Cursor" })) &&
         !JSON.stringify(refused.body).includes(REFUSED_ACCOUNT_KEY),
       summary(refused),
+    );
+  }
+
+  {
+    const v10 = {
+      capabilities: [PROVIDER_ACCOUNT_KEYS_CAPABILITY, PROVIDER_ACCOUNT_API_KEYS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises provider-account-api-keys-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const writes = callsOf("connectProviderAccountKey").length;
+    const added = await call("POST", PROVIDER_ACCOUNT_KEYS_ROUTES.connect, {
+      token: adaToken,
+      json: { provider: "codex", accountId: null, key: ACCOUNT_KEY },
+      ...v10,
+    });
+    check(
+      "an admin adds a Codex account from an API key; the answer holds no key",
+      added.status === 200 &&
+        isDeepStrictEqual(added.body, {}) &&
+        isDeepStrictEqual(callsOf("connectProviderAccountKey").slice(writes), [
+          [{ provider: "codex", accountId: null, keyLength: ACCOUNT_KEY.length }],
+        ]),
+      summary(added),
     );
   }
 

@@ -210,6 +210,10 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "يحفظ Codex المفتاح على المضيف. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لاستخدام الخطة مرة أخرى، افصل الحساب ووصّل ChatGPT.",
   "provider.codexKey.label": "مفتاح OpenAI API",
+  "provider.codexAccountKey.description":
+    "يحفظ Codex المفتاح على هذا الكمبيوتر لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا تتغير حساباتك الأخرى.",
+  "provider.codexAccountKey.descriptionHost":
+    "يحفظ Codex المفتاح على المضيف لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا تتغير حساباتك الأخرى.",
   "provider.cursorKey.title": "مفتاح Cursor API",
   "provider.cursorKey.description":
     "كل حساب Cursor بعد الأول يستخدم مفتاح API. أنشئ مفتاحًا في لوحة تحكم Cursor ضمن Integrations، ثم الصقه هنا. يُحفظ المفتاح على هذا الحاسوب.",
@@ -249,6 +253,7 @@ export const messages = {
   "provider.account.add": "إضافة حساب",
   "provider.account.addLabel": "إضافة حساب {name} آخر",
   "provider.account.addWithCode": "إضافة حساب برمز",
+  "provider.account.addWithKey": "إضافة حساب بمفتاح API",
   "provider.account.count": {
     zero: "لا حسابات",
     one: "حساب واحد",

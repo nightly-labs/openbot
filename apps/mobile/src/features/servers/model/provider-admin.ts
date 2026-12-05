@@ -73,7 +73,10 @@ import {
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
@@ -244,6 +247,26 @@ export function providerAccountsAreKeys(provider: AgentProviderId): boolean {
 
 export function isProviderKeyAccount(provider: AgentProviderId, accountId: string): boolean {
   return providerAccountsAreKeys(provider) && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
+}
+
+export function usesAccountKey(
+  provider: AgentProviderId,
+  account: { readonly id: string; readonly usesApiKey?: boolean | undefined },
+): boolean {
+  return (
+    isProviderKeyAccount(provider, account.id) ||
+    (account.id !== DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey === true)
+  );
+}
+
+export function apiKeyAccountsOffered(
+  provider: AgentProviderId,
+  accounts: { readonly connectKey: unknown; readonly apiKeyAccounts: boolean } | null | undefined,
+): boolean {
+  return (
+    Boolean(accounts?.connectKey && accounts.apiKeyAccounts) &&
+    agentProviderDescriptor(provider).accountApiKeySignIn === true
+  );
 }
 
 export interface ProviderRow {
@@ -477,6 +500,7 @@ export function createProviderAdmin(request: TeamApiRequest, capabilities: reado
             ? (provider: AgentProviderId, accountId: string | null, key: string): Promise<void> =>
                 runTeamRequest(connectProviderAccountKey(request, { provider, accountId, key }))
             : null,
+          apiKeyAccounts: has(PROVIDER_ACCOUNT_KEYS_CAPABILITY) && has(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY),
           startRelay: async (provider: AgentProviderId, accountId: string | null): Promise<string> => {
             if (!accountRelay || !isOneOf(accountRelay.providers, provider))
               throw new Error(currentText().t("mobile.server.providers.signInUnsupported"));

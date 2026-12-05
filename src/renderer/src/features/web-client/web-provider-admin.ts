@@ -30,7 +30,10 @@ import {
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
@@ -690,6 +693,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         ? {
             connectKey: (provider: AgentProviderId, accountId: string | null, key: string) =>
               changed(admin.connectAccountKey({ provider, accountId, key }, id)),
+            apiKeyAccounts: remoteAdminServer(options.server(), PROVIDER_ACCOUNT_API_KEYS_CAPABILITY)?.id === id,
           }
         : {}),
     };
