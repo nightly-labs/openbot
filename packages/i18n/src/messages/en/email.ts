@@ -27,7 +27,6 @@ export const messages = defineMessages("email", {
   "email.place.folder": "Folder",
   "email.place.tag": "Tag",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "Remove {address}",
   "email.scope.removed": "Removed {address}",
   "email.scope.removedHint": "The mail stays on the mail server.",

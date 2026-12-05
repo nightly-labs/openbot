@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "フォルダー",
   "email.place.tag": "タグ",
 
-  "email.scope.label": "{place}、{scope}",
   "email.scope.remove": "{address} を削除",
   "email.scope.removed": "{address} を削除しました",
   "email.scope.removedHint": "メールはメールサーバーに残ります。",

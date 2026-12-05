@@ -4,6 +4,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_MAILBOX_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -30,6 +31,7 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
     signatureCards: serverSupportsCapability(server, EMAIL_SIGNATURE_CARDS_CAPABILITY),
     domainRules: serverSupportsCapability(server, EMAIL_DOMAIN_RULES_CAPABILITY),
+    multiMailbox: serverSupportsCapability(server, EMAIL_MULTI_MAILBOX_CAPABILITY),
   };
 }
 

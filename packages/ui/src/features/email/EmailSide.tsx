@@ -3,10 +3,12 @@ import {
   Archive,
   ArrowDown,
   ArrowUp,
+  AtSign,
   Button,
   CheckCheck,
   ChevronRight,
   ConfirmDialog,
+  Dialog,
   DropdownMenu,
   FilePen,
   Folder,
@@ -28,11 +30,15 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
+import { AliasDialog } from "./EmailAliases";
+import { ConnectAccount } from "./EmailConnect";
 import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
+import { RenameDialog } from "./EmailRename";
 import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
+  type EmailModel,
   type EmailPlace,
   type EmailSystemPlace,
   FOLDER_ICONS,
@@ -371,43 +377,130 @@ function SideSection(props: {
   );
 }
 
-function FolderSection(props: { view: EmailViewState; account: EmailAccount; title: string }) {
+function FolderSection(props: { view: EmailViewState; account: EmailAccount; title: string; several: boolean }) {
   const { t } = useText();
-  return (
-    <SideSection
-      view={props.view}
-      section={sectionTarget({ accountId: props.account.id })}
-      titleId={`email-folders-${props.account.id}`}
-      title={props.title}
-      menu={
-        <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewFolder(props.account.id, null)}>
-          <FolderPlus aria-hidden="true" />
-          {t("email.folders.new")}
+  const [renameOpen, setRenameOpen] = createSignal(false);
+  const [aliasesOpen, setAliasesOpen] = createSignal(false);
+  const [removeOpen, setRemoveOpen] = createSignal(false);
+  const [addOpen, setAddOpen] = createSignal(false);
+  const mailbox = () => (props.account.name.trim() === "" ? props.account.address : props.account.name.trim());
+  const canAdd = () =>
+    props.view.model.canManage &&
+    props.view.model.canAddMailbox &&
+    props.view.accounts().length < EMAIL_LIMITS.accounts;
+  const items = () => (
+    <>
+      <DropdownMenu.Item onSelectAfterClose={() => props.view.startNewFolder(props.account.id, null)}>
+        <FolderPlus aria-hidden="true" />
+        {t("email.folders.new")}
+      </DropdownMenu.Item>
+      <Show when={props.view.model.canManage}>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item onSelectAfterClose={() => setRenameOpen(true)}>
+          <Pencil aria-hidden="true" />
+          {t("email.rename.menu")}
         </DropdownMenu.Item>
-      }
-      action={
-        <IconButton
-          label={t("email.folders.newIn", { address: props.account.address })}
-          size="icon-xs"
-          variant="ghost"
-          class="email-side-action"
-          onClick={() => props.view.startNewFolder(props.account.id, null)}
-        >
-          <FolderPlus aria-hidden="true" />
-        </IconButton>
-      }
+        <DropdownMenu.Item onSelectAfterClose={() => setAliasesOpen(true)}>
+          <AtSign aria-hidden="true" />
+          {t("email.aliases.menu")}
+        </DropdownMenu.Item>
+      </Show>
+      <Show when={canAdd()}>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item onSelectAfterClose={() => setAddOpen(true)}>
+          <Plus aria-hidden="true" />
+          {t("email.connect.title")}
+        </DropdownMenu.Item>
+      </Show>
+      <Show when={props.view.model.canManage}>
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item class="ui-action-menu-danger" onSelectAfterClose={() => setRemoveOpen(true)}>
+          <Trash2 aria-hidden="true" />
+          <span class="email-switcher-name">{t("email.scope.remove", { address: props.account.address })}</span>
+        </DropdownMenu.Item>
+      </Show>
+    </>
+  );
+  return (
+    <>
+      <SideSection
+        view={props.view}
+        section={sectionTarget({ accountId: props.account.id })}
+        titleId={`email-folders-${props.account.id}`}
+        title={props.several ? mailbox() : props.title}
+        menu={items()}
+        action={
+          <>
+            <IconButton
+              label={t("email.folders.newIn", { address: props.account.address })}
+              size="icon-xs"
+              variant="ghost"
+              class="email-side-action"
+              onClick={() => props.view.startNewFolder(props.account.id, null)}
+            >
+              <FolderPlus aria-hidden="true" />
+            </IconButton>
+            <MoreMenu label={t("email.side.more", { name: props.several ? mailbox() : props.title })} menu={items()} />
+          </>
+        }
+      >
+        <ul class="email-side-list">
+          <For each={props.view.childrenOf(props.account.id, null)} keyed={(entry) => entry.folder.path}>
+            {(entry) => <FolderBranch view={props.view} folder={entry().folder} parent={null} depth={0} />}
+          </For>
+          <Show when={namingNewIn(props.view, props.account.id, null)}>
+            <li>
+              <FolderNameRow view={props.view} name={t("email.folders.new")} depth={0} />
+            </li>
+          </Show>
+        </ul>
+      </SideSection>
+      <Show when={renameOpen()}>
+        <RenameDialog model={props.view.model} account={props.account} onClose={() => setRenameOpen(false)} />
+      </Show>
+      <Show when={aliasesOpen()}>
+        <AliasDialog model={props.view.model} account={props.account} onClose={() => setAliasesOpen(false)} />
+      </Show>
+      <Show when={addOpen()}>
+        <AddMailboxDialog model={props.view.model} onClose={() => setAddOpen(false)} />
+      </Show>
+      <ConfirmDialog
+        open={removeOpen()}
+        initialFocus="cancel"
+        title={t("email.scope.removeTitle", { address: props.account.address })}
+        description={t("email.scope.removeBody")}
+        confirmLabel={t("email.scope.removeConfirm")}
+        onCancel={() => setRemoveOpen(false)}
+        onConfirm={() => {
+          setRemoveOpen(false);
+          props.view.model.removeAccount(props.account.id);
+        }}
+      />
+    </>
+  );
+}
+
+function AddMailboxDialog(props: { model: EmailModel; onClose: () => void }) {
+  const { t } = useText();
+  const close = () => props.onClose();
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) close();
+      }}
     >
-      <ul class="email-side-list">
-        <For each={props.view.childrenOf(props.account.id, null)} keyed={(entry) => entry.folder.path}>
-          {(entry) => <FolderBranch view={props.view} folder={entry().folder} parent={null} depth={0} />}
-        </For>
-        <Show when={namingNewIn(props.view, props.account.id, null)}>
-          <li>
-            <FolderNameRow view={props.view} name={t("email.folders.new")} depth={0} />
-          </li>
-        </Show>
-      </ul>
-    </SideSection>
+      <Dialog.Portal>
+        <Dialog.Overlay class="ui-confirm-dialog-overlay">
+          <Dialog.Content as="section" class="ui-dialog-content ui-confirm-dialog">
+            <Dialog.Title as="h2" class="sr-only">
+              {t("email.connect.title")}
+            </Dialog.Title>
+            <ConnectAccount model={props.model} title={t("email.connect.title")} onDone={close} onCancel={close} />
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -660,7 +753,14 @@ export function EmailSide(props: {
           </For>
         </ul>
         <For each={view.accounts()} keyed={(account) => account.id}>
-          {(account) => <FolderSection view={view} account={account()} title={t("email.folders.title")} />}
+          {(account) => (
+            <FolderSection
+              view={view}
+              account={account()}
+              title={t("email.folders.title")}
+              several={view.accounts().length > 1}
+            />
+          )}
         </For>
         <TagSection view={view} />
         <span class="sr-only" aria-live="polite">

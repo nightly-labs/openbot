@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "โฟลเดอร์",
   "email.place.tag": "แท็ก",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "นำ {address} ออก",
   "email.scope.removed": "นำ {address} ออกแล้ว",
   "email.scope.removedHint": "อีเมลยังอยู่บนเซิร์ฟเวอร์อีเมล",

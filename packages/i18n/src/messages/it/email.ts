@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "Cartella",
   "email.place.tag": "Tag",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "Rimuovi {address}",
   "email.scope.removed": "{address} rimosso",
   "email.scope.removedHint": "La posta resta sul server di posta.",

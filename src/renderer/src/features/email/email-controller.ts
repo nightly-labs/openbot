@@ -1346,6 +1346,9 @@ export function createEmailController(
     get canManage() {
       return access.canManage();
     },
+    get canAddMailbox() {
+      return features().multiMailbox;
+    },
     get templates() {
       return access.templates();
     },

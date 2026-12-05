@@ -1,14 +1,11 @@
 import type { EmailFolder } from "@openbot/contracts/ipc";
 import {
   Archive,
-  AtSign,
   Button,
   buttonVariants,
   Check,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
-  ConfirmDialog,
   ContextMenu,
   DropdownMenu,
   Filter,
@@ -18,22 +15,18 @@ import {
   Inbox,
   Input,
   Mail,
-  Pencil,
   Plus,
   Search,
   Spinner,
   Star,
   Tag,
-  Trash2,
   UserRound,
   UsersRound,
   X,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
-import { AliasDialog } from "./EmailAliases";
 import { FolderMark, MenuMark, RowTags, SenderMark, TagMark, useEmailTime } from "./EmailParts";
-import { RenameDialog } from "./EmailRename";
 import { EMAIL_FILTER_NAMES, EMAIL_FILTERS, type EmailListItem, senderName } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
@@ -635,66 +628,10 @@ export function ThreadList(props: { view: EmailViewState }) {
 export function ScopeMenu(props: { view: EmailViewState }) {
   const { t } = useText();
   const view = props.view;
-  const [aliasesOpen, setAliasesOpen] = createSignal(false);
-  const [renameOpen, setRenameOpen] = createSignal(false);
-  const [removeOpen, setRemoveOpen] = createSignal(false);
-  const account = () => view.accounts()[0];
   const place = () => (view.data.query === "" ? view.placeName(view.data.place) : t("email.search.label"));
   return (
     <h2 class="email-title">
-      <Show
-        when={view.model.canManage ? account() : undefined}
-        fallback={<span class="email-title-text">{place()}</span>}
-      >
-        {(mailbox) => (
-          <>
-            <DropdownMenu.Root placement="bottom-start" gutter={4}>
-              <DropdownMenu.Trigger
-                class={`${buttonVariants({ variant: "ghost", size: "sm" })} email-title-trigger`}
-                aria-label={t("email.scope.label", { place: place(), scope: mailbox().address })}
-              >
-                <span class="email-title-text">{place()}</span>
-                <ChevronDown aria-hidden="true" />
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content class="email-switcher-menu">
-                  <DropdownMenu.Item onSelect={() => setRenameOpen(true)}>
-                    <Pencil aria-hidden="true" />
-                    {t("email.rename.menu")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item onSelect={() => setAliasesOpen(true)}>
-                    <AtSign aria-hidden="true" />
-                    {t("email.aliases.menu")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Separator />
-                  <DropdownMenu.Item class="ui-action-menu-danger" onSelect={() => setRemoveOpen(true)}>
-                    <Trash2 aria-hidden="true" />
-                    <span class="email-switcher-name">{t("email.scope.remove", { address: mailbox().address })}</span>
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-            <Show when={renameOpen()}>
-              <RenameDialog model={view.model} account={mailbox()} onClose={() => setRenameOpen(false)} />
-            </Show>
-            <Show when={aliasesOpen()}>
-              <AliasDialog model={view.model} account={mailbox()} onClose={() => setAliasesOpen(false)} />
-            </Show>
-            <ConfirmDialog
-              open={removeOpen()}
-              initialFocus="cancel"
-              title={t("email.scope.removeTitle", { address: mailbox().address })}
-              description={t("email.scope.removeBody")}
-              confirmLabel={t("email.scope.removeConfirm")}
-              onCancel={() => setRemoveOpen(false)}
-              onConfirm={() => {
-                setRemoveOpen(false);
-                view.model.removeAccount(mailbox().id);
-              }}
-            />
-          </>
-        )}
-      </Show>
+      <span class="email-title-text">{place()}</span>
     </h2>
   );
 }

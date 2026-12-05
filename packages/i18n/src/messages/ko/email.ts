@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "폴더",
   "email.place.tag": "태그",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "{address} 제거",
   "email.scope.removed": "{address} 제거됨",
   "email.scope.removedHint": "메일은 메일 서버에 그대로 남아 있어요.",

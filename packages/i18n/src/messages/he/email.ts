@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "תיקייה",
   "email.place.tag": "תגית",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "הסרת {address}",
   "email.scope.removed": "{address} הוסרה",
   "email.scope.removedHint": "הדואר נשאר בשרת הדואר.",

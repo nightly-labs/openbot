@@ -97,6 +97,7 @@ export interface EmailFlagsChange {
 export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
+  readonly canAddMailbox: boolean;
   readonly templates: boolean;
   readonly templateLibrary: EmailTemplateLibrary;
   saveTemplate(input: EmailTemplateInput): Promise<EmailTemplate | null>;

@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "Папка",
   "email.place.tag": "Метка",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "Удалить {address}",
   "email.scope.removed": "{address} удалён",
   "email.scope.removedHint": "Письма остаются на почтовом сервере.",

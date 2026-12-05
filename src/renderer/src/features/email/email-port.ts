@@ -50,6 +50,7 @@ export interface EmailFeatures {
   files: boolean;
   signatureCards: boolean;
   domainRules: boolean;
+  multiMailbox: boolean;
 }
 
 export interface EmailHost {

@@ -29,7 +29,6 @@ export const messages = {
   "email.place.folder": "資料夾",
   "email.place.tag": "標籤",
 
-  "email.scope.label": "{place}，{scope}",
   "email.scope.remove": "移除 {address}",
   "email.scope.removed": "已移除 {address}",
   "email.scope.removedHint": "郵件仍保留在郵件伺服器上。",

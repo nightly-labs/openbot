@@ -33,15 +33,21 @@ again.
 
 ## Data
 
-A server has at most one mailbox (`EMAIL_LIMITS.accounts`). An add while a mailbox exists fails with
-`server`. Remove the mailbox to connect another one.
+A server has at most ten mailboxes (`EMAIL_LIMITS.accounts`). An add while ten exist fails with
+`duplicate`. A server shares one mailbox list with every client: the overview and the sync progress
+show one mailbox only to a client that does not advertise `email-multi-mailbox-v1`
+(`emailOverviewForClient` and `emailSyncStatusesForClient` in
+`src/main/email/email-overview-projection.ts`). An owner or an admin adds, renames, changes the
+aliases of, and removes each mailbox from the "More" menu of its own folder section. Email is on for
+the server: every member reads and sends from every mailbox.
 
 - `email-accounts.json` in the user data folder: a versioned file with the accounts. The password is
   encrypted with the operating system's secret storage and registered for redaction when it is read
   or saved. An update that changes the IMAP or SMTP server must give the password again, so that
   the saved password never goes to a new server. A damaged file makes the store read-only, so that a save cannot overwrite it.
 - Each account has a `name` (empty when it is added). Sent mail uses it as the display name of the
-  From address. An owner or an admin changes it with "Rename mailbox" in the mailbox menu, through
+  From address. An owner or an admin changes it with "Rename mailbox" in the More menu of the
+  mailbox, through
   `updateAccount`, so a joined server uses the same Team API route.
 - Each account has `aliases`: up to 50 more addresses that it can send from, as Private Email,
   Fastmail and other providers allow. An entry without `aliases` reads as no aliases. The list does

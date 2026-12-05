@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "مجلد",
   "email.place.tag": "وسم",
 
-  "email.scope.label": "{place}، {scope}",
   "email.scope.remove": "إزالة {address}",
   "email.scope.removed": "تمت إزالة {address}",
   "email.scope.removedHint": "يبقى البريد على خادم البريد.",

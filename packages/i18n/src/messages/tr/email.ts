@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "Klasör",
   "email.place.tag": "Etiket",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "{address} adresini kaldır",
   "email.scope.removed": "{address} kaldırıldı",
   "email.scope.removedHint": "E-postalar posta sunucusunda kalır.",

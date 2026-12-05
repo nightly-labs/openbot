@@ -28,7 +28,6 @@ export const messages = {
   "email.place.folder": "Map",
   "email.place.tag": "Tag",
 
-  "email.scope.label": "{place}, {scope}",
   "email.scope.remove": "{address} verwijderen",
   "email.scope.removed": "{address} verwijderd",
   "email.scope.removedHint": "De e-mail blijft op de mailserver.",
