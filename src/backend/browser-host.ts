@@ -1906,10 +1906,7 @@ export class BrowserHost {
               return Effect.sync(cleanup);
             });
             const signedInOnNewDocument = (error: BrowserOperationError) =>
-              (protection.replaced || leaked || contents.isDestroyed() || !contents.isLoading()
-                ? Effect.void
-                : waitForNewDocument
-              ).pipe(
+              (protection.replaced || leaked || contents.isDestroyed() ? Effect.void : waitForNewDocument).pipe(
                 Effect.andThen(
                   Effect.suspend(() => (protection.replaced && !leaked ? Effect.void : Effect.fail(error))),
                 ),
