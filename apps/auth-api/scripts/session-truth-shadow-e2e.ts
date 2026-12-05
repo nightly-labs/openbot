@@ -615,7 +615,7 @@ async function scheduled(worker: Worker, cron: string, time = Date.now()): Promi
 }
 
 async function startEmail(worker: Worker, email: string) {
-  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000");
+  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000; DELETE FROM auth_rate_limits");
   const response = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
   if (response.status !== 200) throw new Error(`The email sign-in did not start: ${JSON.stringify(response)}`);
   return decodeEmailStarted(response.body);
