@@ -87,6 +87,8 @@ export function createHostAccounts(source: HostAccountsSource) {
   let generation = 0;
   let usageGeneration = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let scheduledRefresh: Promise<void> | null = null;
+  let changedDuringRefresh = false;
 
   async function refresh(): Promise<void> {
     clearTimeout(timer);
@@ -116,10 +118,28 @@ export function createHostAccounts(source: HostAccountsSource) {
   function schedule(): void {
     if (!untrack(source.serverId)) return;
     clearTimeout(timer);
-    timer = setTimeout(() => void refresh().catch(() => undefined), 1_000);
+    timer = setTimeout(refreshAfterRunning, 1_000);
+  }
+
+  function refreshAfterRunning(): void {
+    if (scheduledRefresh) {
+      changedDuringRefresh = true;
+      return;
+    }
+    const running = refresh().catch(() => undefined);
+    scheduledRefresh = running;
+    void running.then(() => {
+      if (scheduledRefresh !== running) return;
+      scheduledRefresh = null;
+      if (!changedDuringRefresh || !isCurrent()) return;
+      changedDuringRefresh = false;
+      schedule();
+    });
   }
 
   createEffect(source.serverId, () => {
+    scheduledRefresh = null;
+    changedDuringRefresh = false;
     setHost(null);
     setLimits([]);
     void refresh().catch(() => undefined);

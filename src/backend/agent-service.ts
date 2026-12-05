@@ -5030,16 +5030,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #modelChoiceReady(choice: AgentModelChoice): boolean {
-    const accountId = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-    const provider = this.getStatus().providers?.find((status) => status.id === choice.provider);
-    const accounts = provider?.accounts;
     return (
-      provider !== undefined &&
-      provider.off !== true &&
-      provider.state === "available" &&
-      (accounts === undefined
-        ? accountId === DEFAULT_PROVIDER_ACCOUNT_ID
-        : accounts.some((account) => account.id === accountId && account.state === "connected")) &&
+      this.#providers.accountReady(choice.provider, choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
       this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
     );
   }
@@ -5889,6 +5881,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#initialized = true;
       this.#memoryHold.start();
     });
+    yield* this.#boot.backfillMessageSearch().pipe(Effect.forkIn(this.#scope));
     if (options.rosterLoaded) yield* options.rosterLoaded;
     if (options.beforeProviderStart) yield* options.beforeProviderStart;
     yield* this.#providers
@@ -6225,6 +6218,47 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (queued.length > 0) this.#emit({ type: "agents-changed", agents: this.listAgents() });
   });
 
+  #accountReferenceUpdates(
+    gone: (provider: AgentProvider, accountId: string) => boolean,
+  ): Parameters<AgentStore["updateAgent"]>[0][] {
+    const onGoneAccount = (choice: AgentModelChoice) =>
+      choice.providerAccountId !== undefined && gone(choice.provider, choice.providerAccountId);
+    const updates: Parameters<AgentStore["updateAgent"]>[0][] = [];
+    for (const agent of this.#store.list()) {
+      const backups = agent.backupModels;
+      const order = backups?.order.filter((choice) => !onGoneAccount(choice));
+      const returnTo = agent.usageLimitReturn;
+      const dropBackups = backups !== undefined && order !== undefined && order.length < backups.order.length;
+      const moveReturn = returnTo !== undefined && onGoneAccount(returnTo);
+      if (!dropBackups && !moveReturn) continue;
+      updates.push({
+        agentId: agent.id,
+        ...(dropBackups
+          ? { backupModels: backups.automatic || order.length > 0 ? { automatic: backups.automatic, order } : null }
+          : {}),
+        ...(moveReturn
+          ? {
+              usageLimitReturn: {
+                ...returnTo,
+                providerAccountId: undefined,
+                ...this.#modelForAccount(returnTo, undefined),
+              },
+            }
+          : {}),
+      });
+    }
+    return updates;
+  }
+
+  readonly #writeAccountReferenceUpdates = Effect.fn("AgentService.writeAccountReferenceUpdates")(function* (
+    this: AgentService,
+    updates: readonly Parameters<AgentStore["updateAgent"]>[0][],
+  ) {
+    if (updates.length === 0) return;
+    for (const update of updates) yield* this.#store.updateAgent(update);
+    this.#emit({ type: "agents-changed", agents: this.listAgents() });
+  });
+
   readonly #removeIdleProviderAccount = Effect.fn("AgentService.removeIdleProviderAccount")(function* (
     this: AgentService,
     provider: AgentProvider,
@@ -6241,7 +6275,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ...this.#modelForAccount({ ...agent, provider }, undefined),
       });
     yield* this.#moveQueuedRuntimesOffAccount(provider, accountId);
-    return yield* this.#providers.removeProviderAccount(provider, accountId);
+    const referenceUpdates = this.#accountReferenceUpdates(
+      (choiceProvider, choiceAccount) => choiceProvider === provider && choiceAccount === accountId,
+    );
+    const removed = yield* this.#providers.removeProviderAccount(provider, accountId);
+    yield* this.#writeAccountReferenceUpdates(referenceUpdates);
+    return removed;
   });
 
   readonly #removeProviderAccountAfterTurns = Effect.fn("AgentService.removeProviderAccountAfterTurns")(function* (
@@ -6749,8 +6788,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   listConversationReads(
     memberId: string,
     options?: ConversationMarkerExclusions,
+    agentIds?: ReadonlySet<string>,
   ): Record<string, ConversationReadState> {
-    return this.#reader.listReads(memberId, options);
+    return this.#reader.listReads(memberId, options, agentIds);
   }
 
   adoptConversationReads(sourceMemberId: string, targetMemberId: string): void {
