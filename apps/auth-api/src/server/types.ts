@@ -128,6 +128,7 @@ export interface WorkerBindings {
   CATALOG_CACHE?: string;
   SITE_UPLOAD_BATCH_READS?: string;
   HOSTED_SERVER_D1_CUTS?: string;
+  SESSION_FEED_SHARED?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
