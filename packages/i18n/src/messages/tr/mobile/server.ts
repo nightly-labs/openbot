@@ -489,7 +489,8 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Yanıt yok",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sidney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
   "mobile.server.settings.voiceModelDescription":
