@@ -3,7 +3,6 @@ import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary, ConversationMessage, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
-  WATCH_AGENT_LIMIT,
   WATCH_APPROVAL_LIMIT,
   WATCH_CHANNEL_MEMBERS,
   WATCH_HIDDEN_LIMIT,
@@ -15,6 +14,7 @@ import {
   type WatchQuestion,
   type WatchSnapshot,
   type WatchWait,
+  watchAgentsWithinLimit,
   watchChannelsWithinLimit,
   watchText,
   watchTimestamp,
@@ -338,16 +338,6 @@ function watchChannel(input: WatchSnapshotInput, server: MobileServer, placed: P
   };
 }
 
-function withinLimit(agents: readonly WatchAgent[]): WatchAgent[] {
-  const room = Math.max(0, WATCH_AGENT_LIMIT - agents.filter((agent) => agent.state === "waiting").length);
-  let others = 0;
-  return agents.filter((agent) => {
-    if (agent.state === "waiting") return true;
-    others += 1;
-    return others <= room;
-  });
-}
-
 export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
   const { servers, live, text } = input;
   const listed: WatchAgent[] = [];
@@ -388,7 +378,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
       });
     }
   }
-  const shown = withinLimit(listed).slice(0, WATCH_AGENT_LIMIT);
+  const shown = watchAgentsWithinLimit(listed);
   const waiting = shown.filter((agent) => agent.state === "waiting").length;
   return {
     version: WATCH_PROTOCOL_VERSION,
