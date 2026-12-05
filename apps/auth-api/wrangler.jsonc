@@ -114,6 +114,8 @@
     "TRUTH_LOCAL_CACHE_TTL_S": "30",
     "SIGNAL_ROUTE_CACHE": "off",
     "SIGNAL_ROUTE_CACHE_TTL_S": "30",
+    "SERVER_WALLET_CACHE": "off",
+    "TOKEN_OWNER_READS": "off",
     "EXTENSION_SIGN_IN_LIST_MODE": "off"
   },
   "durable_objects": {
@@ -295,6 +297,8 @@
         "MEMBERSHIP_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
+        "SERVER_WALLET_CACHE": "off",
+        "TOKEN_OWNER_READS": "off",
         "TRUTH_OBJECT_RESTORE": "off",
         "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },
@@ -463,6 +467,8 @@
         "MEMBERSHIP_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
+        "SERVER_WALLET_CACHE": "off",
+        "TOKEN_OWNER_READS": "off",
         "TRUTH_OBJECT_RESTORE": "on",
         "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },

@@ -85,6 +85,7 @@ import { sessionTruth } from "./session-truth";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
 import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
+import { tokenOwnerReadsOn } from "./token-owner-reads";
 import {
   type OwnerTransferEmailDelivery,
   requireWorkerBindings,
@@ -240,6 +241,7 @@ export function requestCreditMedia(): CreditMediaService {
     gateway: mediaGatewayFromBinding(bindings.MEDIA_GATEWAY),
     now: () => Date.now(),
     analytics: accountAnalytics(bindings),
+    replicaOwnerReads: tokenOwnerReadsOn(bindings),
   });
 }
 
