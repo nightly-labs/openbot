@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -48,6 +48,8 @@ const MESSAGE = "Please list three launch risks.";
 const ANSWER = "Here are three launch risks.";
 const NO_MESSAGE_ANSWER = "You did not pick a pet. I wait for your new message.";
 const SHOWN_ORDER = [`Question: ${QUESTION}`, MESSAGE, ANSWER];
+const SCRIPT_MESSAGE = "The nightly build finished.";
+const SCRIPT_ANSWER = "I read the build result.";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -94,10 +96,9 @@ const answerMessage = (message, text) => {
 };
 let question = null;
 let queued = [];
-let asked = false;
 setInterval(() => {
-  if (asked || !fs.existsSync(${JSON.stringify(askTrigger)})) return;
-  asked = true;
+  if (question || !fs.existsSync(${JSON.stringify(askTrigger)})) return;
+  fs.rmSync(${JSON.stringify(askTrigger)});
   const toolUseId = "toolu_" + randomUUID().replaceAll("-", "");
   const input = { questions: [{ question: ${JSON.stringify(QUESTION)}, header: "Pet", multiSelect: false,
     options: [{ label: "Cat", description: "Choose Cat" }, { label: "Dog", description: ${JSON.stringify(DOG_DESCRIPTION)} }] }] };
@@ -134,6 +135,9 @@ process.stdin.on("data", (chunk) => {
       } else if (JSON.stringify(message.message).includes(${JSON.stringify(MESSAGE)})) {
         log("message-after-question");
         answerMessage(message, ${JSON.stringify(ANSWER)});
+      } else if (JSON.stringify(message.message).includes(${JSON.stringify(SCRIPT_MESSAGE)})) {
+        log("script-after-question");
+        answerMessage(message, ${JSON.stringify(SCRIPT_ANSWER)});
       } else answerMessage(message, "Started.");
     }
   }
@@ -228,6 +232,11 @@ const report: {
   messageTurnId?: string | null;
   shownLive?: string[];
   shownStored?: string[];
+  scriptDuringQuestion?: {
+    openAfterScript: number;
+    statusWhileAsking: string | null;
+    standInEvents: string[];
+  };
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -390,6 +399,40 @@ try {
     .readConversationPage(agent.id, threadId, { type: "latest" }, 100)
     .messages.flatMap((message) => checked(message.text) ?? []);
   assert.deepEqual(report.shownStored, SHOWN_ORDER, "The stored page shows the message under the question.");
+
+  rmSync(asking);
+  writeFileSync(askTrigger, "");
+  await waitFor("the second question", () => existsSync(asking));
+  const prompt = await waitFor("the second question card", () => agents.getLocalAttention(agent.id).prompts[0]);
+  const questionId = prompt.questions[0]?.id;
+  assert.ok(questionId, "The second question has an ID.");
+  const scriptReceipt = await runCauseEffect(
+    agents.sendQueuedMessage({ agentId: agent.id, text: SCRIPT_MESSAGE, clientMessageId: "script-during-question" }),
+  );
+  const scriptDeliveryId = scriptReceipt.deliveries[0]?.id;
+  assert.ok(scriptDeliveryId, "The script message has a delivery.");
+  const openAfterScript = agents.getLocalAttention(agent.id).prompts.length;
+  const statusWhileAsking =
+    agents.listQueue(agent.id).deliveries.find((delivery) => delivery.id === scriptDeliveryId)?.status ?? null;
+  assert.equal(openAfterScript, 1, "A script message leaves the question open.");
+  assert.equal(statusWhileAsking, "queued", "The script message waits behind the question.");
+  await runCauseEffect(
+    agents.respondToLocalAttention(agent.id, {
+      kind: "prompt",
+      requestId: prompt.requestId,
+      answers: { [questionId]: ["Cat"] },
+    }),
+  );
+  await waitFor(
+    "the script answer and the end of all turns",
+    async () => (await live()).messages.some((message) => message.text === SCRIPT_ANSWER) && (await idle()),
+  );
+  report.scriptDuringQuestion = { openAfterScript, statusWhileAsking, standInEvents: standInEvents().slice(2) };
+  assert.deepEqual(
+    report.scriptDuringQuestion.standInEvents,
+    ["question-result", "script-after-question"],
+    "The script message starts its own turn after the answer.",
+  );
   report.passed = true;
 } catch (error) {
   report.standInEvents ??= standInEvents();
