@@ -211,7 +211,7 @@ Also set `worker_shutdown_timeout` at the top level of `/etc/nginx/nginx.conf`. 
 workers until their last WebSocket closes, and each old generation keeps about 200 MB for each worker.
 On a 6 GB home, 3 old generations filled the memory, and the kernel stopped Signal (sg, 2026-12-04
 06:24 UTC). Give each home a different value, so that the old sockets of all homes do not close in the
-same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, signal1 `90m`. The value applies only to
+same minute: sg `30m`, au `40m`, us `50m`, signal2 `60m`, sfo `70m`, signal1 `90m`. The value applies only to
 workers that start after it: the reload that adds it keeps the workers of the old configuration until
 you stop them with `kill -TERM <pid>` (only processes that show `nginx: worker process is shutting
 down`).
