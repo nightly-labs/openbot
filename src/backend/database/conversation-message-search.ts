@@ -49,7 +49,7 @@ export function normalizeSearchQuery(query: string): string {
   return query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
-export function longestSearchTerm(normalized: string): string {
+function longestSearchTerm(normalized: string): string {
   return normalized.split(" ").reduce((longest, term) => (term.length > longest.length ? term : longest));
 }
 

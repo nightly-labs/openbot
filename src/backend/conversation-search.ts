@@ -31,10 +31,9 @@ export class ConversationSearchBusy extends Schema.TaggedError<ConversationSearc
   cause: Schema.Defect(),
 }) {}
 
-export class ConversationSearchFailed extends Schema.TaggedError<ConversationSearchFailed>()(
-  "ConversationSearchFailed",
-  { cause: Schema.Defect() },
-) {}
+class ConversationSearchFailed extends Schema.TaggedError<ConversationSearchFailed>()("ConversationSearchFailed", {
+  cause: Schema.Defect(),
+}) {}
 
 export type ConversationSearchError = ConversationSearchTimedOut | ConversationSearchBusy | ConversationSearchFailed;
 
@@ -46,7 +45,7 @@ export function conversationSearchBudget(): ConversationSearchBudget {
   return { spentMs: 0 };
 }
 
-export interface ConversationSearchInput {
+interface ConversationSearchInput {
   readonly query: string;
   readonly agentId?: string | undefined;
   readonly cursor?: string | undefined;
