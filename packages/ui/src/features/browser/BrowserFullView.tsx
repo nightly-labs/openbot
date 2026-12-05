@@ -1,4 +1,5 @@
 import { Alert, AlertContent, AlertDescription, AlertTitle, ArrowLeft, Button, Tabs } from "@openbot/ui";
+import { BrowserPreviewCard } from "@openbot/ui/features/conversation/BrowserPreviewSidebar";
 import { CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
 import { useText } from "@openbot/ui/text";
 import { clamp, holdFlag } from "@openbot/ui/utils";
@@ -107,7 +108,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
   );
 
   createEffect(
-    () => viewOpen() && settled() && covers().size === 0 && !overlapped(),
+    () => viewOpen() && settled() && covers().size === 0 && !overlapped() && !props.pageShownElsewhere,
     (shown) => props.onSurface(shown ? surfaceElement : undefined),
   );
 
@@ -346,7 +347,23 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
                 />
               )}
             </Show>
-            <Show when={props.open && props.tabs.length > 0 && !props.teach}>{props.dock}</Show>
+            <Show when={props.pageShownElsewhere && props.activeTab}>
+              {(tab) => (
+                <div class="browser-page-elsewhere">
+                  <span>{t("browser.fullView.pageShownElsewhere")}</span>
+                  <BrowserPreviewCard
+                    tab={tab()}
+                    contextKey={tab().id}
+                    enabled={props.open}
+                    capturePreview={props.pageShownElsewhere?.capturePreview}
+                    onOpen={(tabId) => props.pageShownElsewhere?.onShowHere(tabId)}
+                  />
+                </div>
+              )}
+            </Show>
+            <Show when={props.open && props.tabs.length > 0 && !props.teach && !props.pageShownElsewhere}>
+              {props.dock}
+            </Show>
             <Show when={props.tabs.length === 0}>
               <div class="browser-empty-state">
                 <strong>{t("browser.empty.title")}</strong>

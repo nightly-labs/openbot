@@ -21,6 +21,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   const {
     props,
     activeBrowserTab,
+    activateBrowserTab,
     browserControlForTab,
     browserControllerForTab,
     browserExpandedOpen,
@@ -51,6 +52,14 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   const { t } = useText();
   const controls = createBrowserFullViewControls();
   const windowOpener = () => (browserCanDetach() ? openBrowserWindow : undefined);
+  const pageShownHere = {
+    capturePreview: (tabId: string) => conversationPort().browser.capturePreview(tabId),
+    onShowHere: activateBrowserTab,
+  };
+  const nativePageShownElsewhere = createMemo(() => {
+    const tab = activeBrowserTab();
+    return !props.runtime && props.server?.kind === "local" && tab !== undefined && tab.id !== props.activeBrowserTabId;
+  });
 
   async function saveTeach() {
     const steps = await stopBrowserTeach(true);
@@ -158,6 +167,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       }
       liveViewRuntime={props.browserRuntime ?? conversationPort().browser}
       liveViewClipboard={serverSupportsCapability(props.server, "browser-view-clipboard")}
+      pageShownElsewhere={nativePageShownElsewhere() ? pageShownHere : undefined}
       onBack={() => setActiveRightPanel("browser")}
       onOpenFullView={full() ? undefined : () => setActiveRightPanel("browser-expanded")}
       onEnterPip={props.runtime ? () => undefined : showBrowserPip}
