@@ -287,6 +287,8 @@ export const messages = {
     "Il provider del modello di OpenCode ha segnalato una richiesta di caricamento non valida. Scegli un altro modello e continua. Controlla le routine salvate prima di ricrearle.\n{detail}",
   "error.provider.opencodeUnreadableContent":
     "Questo modello non può leggere un file o un'immagine in questa chat. OpenBot ha avviato una nuova sessione OpenCode con la cronologia della chat. Invia di nuovo il messaggio senza il file, oppure scegli un modello che legge i file. Se hai aggiunto questo modello a un provider personalizzato, deseleziona «Immagini» in «Accetta» nelle sue impostazioni.",
+  "error.provider.opencodeMessageFormatRefused":
+    "Il servizio del modello ha rifiutato i messaggi che OpenCode gli invia. Una risposta breve può funzionare, ma ogni turno in cui l'agente usa uno strumento non riesce, quindi inviare di nuovo il messaggio non aiuta. Scegli un altro modello per questo agente o aggiungi un modello di riserva nelle sue impostazioni.",
   "error.provider.opencodeOutOfMemory":
     "Il server del modello ha esaurito la memoria per questa chat. Avvia una nuova chat, oppure carica il modello con un contesto più corto e inserisci la stessa finestra nelle impostazioni del suo provider in OpenBot.",
   "error.provider.opencodeContextTooSmall":
