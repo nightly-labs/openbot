@@ -123,7 +123,12 @@ export function githubOutputPlan(
 export function githubOutputInput(inputs: readonly string[], message: string | null = null): string {
   const events = inputs.map((input) => input.trim()).filter((input) => input.startsWith(EXTERNAL_EVENT_START));
   const text = message ?? inputText(inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START)));
-  return shortenedText([text, ...events].filter(Boolean).join("\n\n"), INPUT_LIMITS.workflowStepInput);
+  const eventText = events.join("\n\n");
+  const textRoom = INPUT_LIMITS.workflowStepInput - (eventText ? eventText.length + 2 : 0);
+  const joined = [shortenedText(text, Math.max(0, textRoom)), eventText].filter(Boolean).join("\n\n");
+  return joined.length <= INPUT_LIMITS.workflowStepInput
+    ? joined
+    : shortenedText([text, eventText].filter(Boolean).join("\n\n"), INPUT_LIMITS.workflowStepInput);
 }
 
 const FRAME_END = `\n${EXTERNAL_EVENT_END}`;
