@@ -4,7 +4,10 @@ For iOS builds uploaded to TestFlight through GitHub Actions, see
 [the mobile release guide](../apps/mobile/README.md#github-actions-testflight-release). For Android
 builds uploaded to Google Play, see
 [the Google Play release guide](../apps/mobile/README.md#github-actions-google-play-release).
-The mobile workflows are separate from the desktop tag release described below.
+The mobile workflows are separate from the desktop tag release described below. A request to release
+OpenBot is a desktop release only. An agent does not start `release-ios.yml` or `release-android.yml`
+and does not run `mobile:ios:release:testflight` or `mobile:android:release:play`: a maintainer
+releases mobile by hand. A mobile version bump and mobile notes in the preparation PR are permitted.
 
 OpenBot updates are published through GitHub Releases and installed with `electron-updater`.
 macOS requires every auto-updatable build to be signed with a Developer ID Application certificate.
@@ -45,6 +48,11 @@ Create the `release` environment in `nightly-labs/openbot`, then add these envir
 
 Do not use an Apple Development certificate. Direct distribution and native macOS updates require a
 Developer ID Application certificate. Never commit signing credentials to the repository.
+
+Only the Account Holder of the Apple developer team can make a Developer ID Installer certificate,
+at developer.apple.com, not from a command line. An agent stops and asks at this step. Keep the
+private key of each Developer ID certificate in safe storage outside the repository: Apple allows a
+team only 5 Developer ID Installer certificates.
 
 ### Docker package access
 
@@ -624,6 +632,9 @@ Before the merge of the preparation, the release-upgrade-safety skill starts the
 workflow on that branch (Step 2c). It sends one real message to each provider
 ([Live provider test](provider-live-e2e.md)). Do not push the tag when it has a stop.
 
+The tag must point to a commit on `origin/main` (`Require release commit on main`). When `main` moved
+after the preparation merged, tag the merge commit of the preparation.
+
 Pushing the version tag runs `.github/workflows/release.yml`.
 The tag workflow builds nothing until `https://openbot.run/join` and the Apple association file return
 direct `200` responses: `/join` with `Cache-Control: no-store`, and the association file as
@@ -666,6 +677,34 @@ The workflow:
 
 Users can verify a downloaded artifact with
 `gh attestation verify <file> --repo nightly-labs/openbot`.
+
+### When the tag run fails
+
+The publish jobs wait for every platform job, so a failed attempt publishes nothing.
+
+1. Read only the failed log: `gh run view <run-id> --log-failed`. Search for ` FAIL ` and `Z error: `.
+   A search for a tool name such as `hdiutil` also finds the text of the workflow script.
+2. When the cause is transient (a download that failed after its retries, a runner or GitHub
+   Actions error), wait until the run ends, then run `gh run rerun <run-id> --failed` once. It keeps
+   the platform jobs that passed.
+3. When the same step fails again, or the cause is a build, package-check or signing error, find the
+   cause. A rerun uses the workflow and the code at the tag, so a fix must merge to `main` first.
+   Then a new tag is necessary. To use the same version, the old tag must be deleted
+   (`release:preflight` reports `tag vX.Y.Z already exists` until then). Ask the developer before you
+   delete a pushed tag.
+4. `gh run watch --exit-status` can exit with 1 while the `discord-announce` job still runs. Read
+   the job states before you act.
+
+### After the tag run
+
+- The `nix-sources` job opens a `build(nix)` PR and turns on auto-merge. Only some maintainers can
+  push to `main`, and GitHub cannot add GitHub Actions to that list, so a maintainer merges the PR
+  when its checks pass. First compare its hashes with the `SHA256SUMS*.txt` files of the release.
+- When the release changed the database schema, run `bun scripts/released-schema-fixtures.ts` with
+  the tags fetched, and open a PR with `src/backend/released-schemas/releases.json` and the
+  `no-changelog` label. Do it before a Worker change that must deploy. Until it merges,
+  `Check released database schemas` fails on each push to `main`, so `Deploy Cloudflare production`
+  does not run, also for a PR that was green.
 
 Before a tag, run the release path without publishing:
 
@@ -796,6 +835,9 @@ such as the SHA-512 or the size of a file.
 
    You can go to 50 first. Add `-f dry-run=true` to see the change in the run summary and upload
    nothing.
+
+Decide the rollout of a release before you push the next tag. electron-updater reads only the
+latest release, so a percentage change on an older release has no effect after a newer one is out.
 
 `release-rollout.yml` downloads the four manifests, changes only `stagingPercentage`, and checks
 that each other value is the same. It uploads only these four `.yml` files, downloads them again and
@@ -938,7 +980,7 @@ skill (`.agents/skills/openpanel/SKILL.md`):
 
 ```sh
 MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.dev -fk "$MAIN/.env.keys" -- \
+GH_TOKEN="$(gh auth token)" ./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.dev -fk "$MAIN/.env.keys" -- \
   bun scripts/release-health.ts <version>
 ```
 
@@ -995,6 +1037,8 @@ Before creating the first tag or any later release:
 0. run the Team API compatibility matrix for every protocol that remains in the adapter registry. The matrix must cover an older client with the new host, the new client with an older host, matching versions, no shared protocol, capability omission, unknown optional events, and malformed known events. Do not reduce this matrix because a protocol is old or because many application versions separate the peers. Confirm that each supported protocol still has unchanged client and host fixtures;
 
 1. run `bun run release:preflight` and resolve every reported release-secret or repository gate.
+   In a checkout with more than one GitHub remote, set `GH_REPO=nightly-labs/openbot`: without it,
+   `gh` cannot select a repository, and the preflight reports every secret as missing.
    It also stops when the live Marketplace does not have the catalog of `main`: publish it as
    [the catalog README](../marketplace/production-catalog/README.md#prepare-and-publish) says;
 2. confirm the `release` environment contains all eight macOS secrets above; Windows signs through
