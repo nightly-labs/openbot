@@ -491,6 +491,10 @@ export const messages = {
   "error.provider.modelServiceRefused": "模型服務拒絕了該請求。請選擇其他模型，或在該服務中檢查你對此模型的存取權限。",
   "error.provider.modelServiceRefusedReason":
     "模型服務拒絕了該請求：{reason}。請選擇其他模型，或在該服務中檢查你對此模型的存取權限。",
+  "error.provider.openrouterGuardrailBlocked":
+    "OpenRouter 的提示注入防護攔截了此請求。你的金鑰可以使用。在 openrouter.ai 上，把 Prompt injection detection 設為 Flag 或 Off。此對話保留了被攔截的文字，所以請在助手設定中開始新對話。",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "OpenRouter 的提示注入防護攔截了此請求。你的金鑰可以使用。在 openrouter.ai 上，把 Prompt injection detection 設為 Flag 或 Off。此對話保留了被攔截的文字，所以請在助手設定中開始新對話。\n模式：{patterns}",
   "error.provider.messageTooLarge": "由於 {provider} 傳送了大於 {limit} MB 的訊息，OpenBot 已將其停止。",
   "error.provider.customAgentIdInvalid": "助手 ID 只能包含小寫字母、數字或 `-`，且不能與內建供應商的 ID 相同。",
   "error.provider.customAgentEnvInvalid":

@@ -496,6 +496,10 @@ export const messages = {
   "error.provider.modelServiceRefused": "บริการโมเดลปฏิเสธคำขอ เลือกโมเดลอื่น หรือตรวจสอบสิทธิ์การเข้าถึงโมเดลนี้ที่บริการ",
   "error.provider.modelServiceRefusedReason":
     "บริการโมเดลปฏิเสธคำขอ: {reason} เลือกโมเดลอื่น หรือตรวจสอบสิทธิ์การเข้าถึงโมเดลนี้ที่บริการ",
+  "error.provider.openrouterGuardrailBlocked":
+    "ระบบป้องกันการแทรกพรอมต์ของ OpenRouter บล็อกคำขอนี้ คีย์ของคุณใช้งานได้ ใน openrouter.ai ให้ตั้ง Prompt injection detection เป็น Flag หรือ Off แชทนี้ยังเก็บข้อความที่ถูกบล็อกไว้ จึงให้เริ่ม แชทใหม่ ในการตั้งค่าของเอเจนต์",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "ระบบป้องกันการแทรกพรอมต์ของ OpenRouter บล็อกคำขอนี้ คีย์ของคุณใช้งานได้ ใน openrouter.ai ให้ตั้ง Prompt injection detection เป็น Flag หรือ Off แชทนี้ยังเก็บข้อความที่ถูกบล็อกไว้ จึงให้เริ่ม แชทใหม่ ในการตั้งค่าของเอเจนต์\nรูปแบบ: {patterns}",
   "error.provider.messageTooLarge": "OpenBot หยุด {provider} เพราะส่งข้อความที่ใหญ่กว่า {limit} MB",
   "error.provider.customAgentIdInvalid":
     "ID เอเจนต์ต้องประกอบด้วยตัวอักษรพิมพ์เล็ก ตัวเลข หรือ `-` และต้องไม่ซ้ำกับ ID ของผู้ให้บริการในตัว",
