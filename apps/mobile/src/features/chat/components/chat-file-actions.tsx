@@ -42,8 +42,17 @@ const FOLDER_REFUSALS = new Set<string>([
   "error.backend.workspacePathNotFile",
 ]);
 
+const MISSING_FILE_REFUSALS = new Set<string>([
+  "error.backend.workspacePathMissing",
+  "error.backend.workspacePathMissingForMember",
+]);
+
+function refusedFor(error: unknown, refusals: ReadonlySet<string>): boolean {
+  return error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key));
+}
+
 function isFolderRefusal(error: unknown): boolean {
-  return error instanceof Error && matchingSourceKeys(error.message).some((key) => FOLDER_REFUSALS.has(key));
+  return refusedFor(error, FOLDER_REFUSALS);
 }
 
 async function localMessageFile(
@@ -97,14 +106,22 @@ export function useMessageFileOpener(serverId: string) {
   const opening = useRef(false);
 
   const open = useCallback(
-    async (target: MessageFileTarget, written: MessageFileTarget | null, attachment?: AttachmentSummary) => {
+    async (
+      target: MessageFileTarget,
+      written: MessageFileTarget | null,
+      attachment?: AttachmentSummary,
+      missingFileAttachment?: AttachmentSummary,
+    ) => {
       if (opening.current) return;
       opening.current = true;
       void haptics.selection();
       try {
         const file = attachment
           ? await localAttachment(serverId, attachment, downloadAttachment)
-          : await localMessageFile(serverId, target, written, downloadMessageFile);
+          : await localMessageFile(serverId, target, written, downloadMessageFile).catch((error: unknown) => {
+              if (!missingFileAttachment || !refusedFor(error, MISSING_FILE_REFUSALS)) throw error;
+              return localAttachment(serverId, missingFileAttachment, downloadAttachment);
+            });
         const kind = attachmentPreviewKind(file);
         if (file.mimeType.startsWith("image/")) setImage(file);
         else if (kind) await openFilePreview(kind, file, remoteContent);
