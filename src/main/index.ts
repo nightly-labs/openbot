@@ -2221,6 +2221,7 @@ function exitAfterLogFlush(): void {
 }
 
 async function prepareForUpdateInstall(deadlineMs = UPDATE_INSTALL_TIMEOUT_MS): Promise<void> {
+  services?.holdRoutinesOverUpdateRestart();
   recordExit("update");
   if (services) await runCauseEffect(services.browser.flushPersistentStorage());
   await prepareForShutdown(deadlineMs);

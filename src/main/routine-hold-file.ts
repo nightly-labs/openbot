@@ -1,7 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { isMissingFileError } from "../backend/file-errors";
-import type { RoutineHoldWindow } from "../backend/routine-store";
+import { ROUTINE_HOLD_RESTART_LIMIT_MS, type RoutineHoldWindow } from "../backend/routine-store";
 
 export const ROUTINE_HOLD_FILE = "routine-hold.json";
 
@@ -14,6 +14,18 @@ export function writeRoutineHold(path: string, window: RoutineHoldWindow): void 
 
 export function clearRoutineHold(path: string): void {
   rmSync(path, { force: true });
+}
+
+export function holdRoutinesOverRestart(path: string, now: Date): void {
+  let earlier: RoutineHoldWindow | undefined;
+  try {
+    earlier = parseRoutineHold(readFileSync(path, "utf8"));
+  } catch (error) {
+    if (!isMissingFileError(error)) throw error;
+  }
+  const since =
+    earlier && now.getTime() - earlier.until.getTime() <= ROUTINE_HOLD_RESTART_LIMIT_MS ? earlier.since : now;
+  writeRoutineHold(path, { since, until: now });
 }
 
 export function takeRoutineHold(path: string, log: (message: string) => void): RoutineHoldWindow | undefined {
@@ -29,6 +41,10 @@ export function takeRoutineHold(path: string, log: (message: string) => void): R
   } catch (error) {
     log(`The routine hold could not be removed: ${String(error)}`);
   }
+  return parseRoutineHold(text);
+}
+
+function parseRoutineHold(text: string): RoutineHoldWindow | undefined {
   try {
     const parsed = JSON.parse(text);
     if (!isDynamicRecord(parsed) || parsed.version !== 1 || !isString(parsed.since) || !isString(parsed.until)) {
