@@ -88,6 +88,25 @@ runs real Haiku turns and reports the prompt tokens, tools, and skills of each s
 session through the core tools, a subagent, a skill, a deferred tool, and a commit, and writes
 `.openbot-build/claude-agent-smoke/report-setup-<on|off>.json`.
 
+"Use my Claude Code setup" (`settingSources` in `claude-client.ts`) is off by default, also after an
+upgrade. The user's agents, skills and plugins make each request of each agent larger, and a user
+with many agents pays for that on each turn. Do not turn the default on again.
+`scripts/home-agent-skills-e2e.ts` tests the setup on.
+
+When the user sets `ENABLE_TOOL_SEARCH=auto` and Claude uses the first-party API, OpenBot sends
+`true`. Below its token threshold, `auto` turns tool search off, and each request then carries all
+tool schemas. Claude Code can also defer the tools of an SDK MCP server, the direct OpenBot tools
+included, behind its own `ToolSearch`. Then the model needs one more request to find a tool, or it
+does not find it. When a feature depends on an agent that calls an OpenBot tool, make the tool direct
+(`DIRECT_NAMES` in `agent/tool-catalog.ts`), set `alwaysLoad` on it for Claude, and give the exact
+argument names in the instructions, because the model guesses them. Agents seldom search for a tool
+that is only behind `tool_call`. To check, count the `ToolSearch` calls in the bench transcripts.
+
+A toolless Claude call (`generateTextWithoutTools`) sends a plain system prompt and no tools in place
+of the `claude_code` preset. It also works with a subscription sign-in. Background calls use the
+lowest effort of the model above `none` (`withBackgroundEffort`). `scripts/background-call-bench.ts` measures the toolless
+calls of Claude and Codex.
+
 Pi adds its own system prompt, tools, and skill listing to each request of the Pi-based providers
 (`pi`, `inception`, `deepseek`, `openrouter`). The MCP extension of `pi-mcp.ts` removes Pi's `<docs>`
 section, which gives the paths of Pi's own documentation, from the copy of the messages that each
@@ -119,6 +138,12 @@ stay, as agent capabilities. `bun run bench:codex-prompt-settings` runs real tur
 `.openbot-build/codex-prompt-settings-bench/report.json`. `bun run smoke:codex-agent` runs one thread
 through `update_plan`, the shell, `apply_patch`, a subagent, a skill, a deferred OpenBot tool, Codex's
 own web search, and a commit, and writes `.openbot-build/codex-agent-smoke/report.json`.
+
+Codex `thread/resume` ignores `developerInstructions`, and `thread/inject_items` only adds items. So
+the context that can change during a session, such as memories and section teammates, goes with each
+turn (`turnContext` in `app-server-client.ts`). A resume also sends `CODEX_FEATURES_CONFIG`: without
+it, the goal tools come back and the cached prompt prefix changes. `scripts/codex-turn-context-e2e.ts`
+tests this with a fake model.
 
 Codex keeps its own inline web search (`web__run`, about 2,450 tokens in each request). Agents on a
 provider with no web search of its own (the Pi-based providers and custom ACP agents) get the deferred
@@ -1377,6 +1402,10 @@ session got first. It advertises `sessionCapabilities.close._meta["cognition.ai/
 client sends that `_meta` with each `session/close`, and a forced close before it loads a session that
 it does not hold. The session then gets the new token of the OpenBot bridge (#12082).
 
+Devin has no plan usage in the dock (`reportsUsage: false`). Over ACP the CLI sends only context
+tokens and turn statistics. Its plan quota comes from a private API with the token of
+`credentials.toml`, and OpenBot does not read that file or call that API.
+
 No frozen Team API protocol knows `devin`. The host hides Devin agents, models, status, and sign-in
 state from peers below protocol 8, and `providers-v8` carries it.
 
@@ -2056,7 +2085,9 @@ Pi uses its native `--mode rpc` interface. It does not use an ACP wrapper. Reque
 `agent_settled` completes a turn. A successful `prompt` response only accepts the prompt. Cancellation
 clears queued work before abort. Session paths and the active conversation branch are preserved.
 Models come from the running CLI. A small extension uses Pi's `registerMcpServer` interface to
-register configured MCP servers and OpenBot tools. Secrets are supplied through process state,
+register configured MCP servers and OpenBot tools. Pi hashes a tool name that is longer than 64
+characters, and `tool_search` cannot find a hashed name, so the server names are short
+(`piMcpServerName`, `openbot_` and 8 hex characters). Secrets are supplied through process state,
 not copied into the extension source. A Workspace only Pi runs in a sandbox that its MCP servers
 would inherit, so OpenBot starts each stdio server itself (`mcp-stdio-relay.ts`) and registers it
 in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session of the server
