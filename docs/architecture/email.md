@@ -35,7 +35,8 @@ again.
 
 A server has at most ten mailboxes (`EMAIL_LIMITS.accounts`). An add while ten exist fails with
 `duplicate`. A server shares one mailbox list with every client: the overview and the sync progress
-show one mailbox only to a client that does not advertise `email-multi-mailbox-v1`
+show the same first mailbox only to a client that does not advertise `email-multi-mailbox-v1`, and
+the sync status is selected by that mailbox account id
 (`emailOverviewForClient` and `emailSyncStatusesForClient` in
 `src/main/email/email-overview-projection.ts`). An owner or an admin adds, renames, changes the
 aliases of, and removes each mailbox from the "More" menu of its own folder section. Email is on for

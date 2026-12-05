@@ -462,7 +462,7 @@ export type TeamApiWorkflows = Pick<
 
 export type TeamApiCrm = CrmPeopleOperations;
 
-export type TeamApiEmail = EmailOperations;
+export type TeamApiEmail = EmailOperations & { firstAccountId?: () => string | null };
 
 interface TeamApiDefaultProvider {
   get(): Effect.Effect<ProviderDefaultSetting, { readonly cause: unknown }>;

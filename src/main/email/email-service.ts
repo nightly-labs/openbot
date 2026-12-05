@@ -1423,6 +1423,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
   return {
     settings,
     setSettings,
+    firstAccountId: () => accounts.list()[0]?.account.id ?? null,
     overview: gated(overview),
     detect: gated((input: EmailDetectInput) => detectEmailSettings(input)),
     addAccount: gated(addAccount),

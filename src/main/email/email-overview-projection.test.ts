@@ -94,10 +94,22 @@ describe("emailOverviewForClient", () => {
 
 describe("emailSyncStatusesForClient", () => {
   it("keeps every status when the client reads multi-mailbox", () => {
-    expect(emailSyncStatusesForClient([sync("one"), sync("two")], true)).toHaveLength(2);
+    expect(emailSyncStatusesForClient([sync("one"), sync("two")], true, "one")).toHaveLength(2);
   });
 
-  it("keeps one status for a client without the capability", () => {
-    expect(accountIds(emailSyncStatusesForClient([sync("one"), sync("two")], false))).toEqual(["one"]);
+  it("keeps the status of the first mailbox", () => {
+    expect(accountIds(emailSyncStatusesForClient([sync("one"), sync("two")], false, "one"))).toEqual(["one"]);
+  });
+
+  it("finds the first mailbox when the statuses are in another order", () => {
+    expect(accountIds(emailSyncStatusesForClient([sync("two"), sync("one")], false, "one"))).toEqual(["one"]);
+  });
+
+  it("keeps the first status before the host reads its accounts", () => {
+    expect(accountIds(emailSyncStatusesForClient([sync("two"), sync("one")], false, null))).toEqual(["two"]);
+  });
+
+  it("keeps no status for a mailbox that the host does not have", () => {
+    expect(emailSyncStatusesForClient([sync("two")], false, "one")).toEqual([]);
   });
 });

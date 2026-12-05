@@ -28,6 +28,10 @@ export function emailOverviewForClient(overview: EmailOverview, multiMailbox: bo
 export function emailSyncStatusesForClient(
   statuses: readonly EmailSyncStatus[],
   multiMailbox: boolean,
+  firstAccountId: string | null,
 ): EmailSyncStatus[] {
-  return multiMailbox ? [...statuses] : statuses.slice(0, 1);
+  if (multiMailbox) return [...statuses];
+  const status = statuses.find((entry) => entry.accountId === firstAccountId);
+  if (status !== undefined) return [status];
+  return firstAccountId === null ? statuses.slice(0, 1) : [];
 }
