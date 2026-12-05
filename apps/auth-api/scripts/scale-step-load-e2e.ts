@@ -31,6 +31,25 @@ const NEUTRAL_HOST = "scale-step.invalid";
 const HOST_VAR = /_(?:HOST|DOMAIN)$/u;
 const TAIL_EVENTS = 10_355;
 const PRODUCTION_PEAK = { requestsPerMinute: 13_200, mainPrimary: 14_350, mainAll: 23_200 };
+const PEAK_VARS: Record<string, string> = {
+  ACCOUNT_LIVE_MODE: "on",
+  ACTIVITY_TRUTH_MODE: "off",
+  AUTH_EVENT_PUSH: "off",
+  BILLING_D1_COMPARE_SAMPLE: "4",
+  BILLING_D1_MODE: "compare",
+  BILLING_D1_REPLICA_READS: "off",
+  BILLING_OBJECT_MODE: "off",
+  HOST_TRUTH_MODE: "compare",
+  HOST_TRUTH_SAMPLE: "1",
+  HOST_TRUTH_SOURCE: "d1",
+  SESSION_DIRECTORY_FILL: "off",
+  SESSION_TRUTH_COMPARE_SAMPLE: "10",
+  SESSION_TRUTH_MODE: "compare",
+  SESSION_TRUTH_SOURCE: "d1",
+  TICKET_TRUTH_MODE: "off",
+  TRUTH_COUNTER_SINK: "d1",
+  TRUTH_LOCAL_CACHE: "off",
+};
 const HALF_PLATEAU = { primary: 11_500, all: 22_000 };
 const DEFAULT_STEPS = [10, 20, 40];
 const LOCAL_SECRET_VARS = new Set([
@@ -586,6 +605,25 @@ async function issueAccessTokens(stack: Stack, seed: Seed): Promise<void> {
     throw new Error(`${missing} synthetic users got no access token. Statuses: ${JSON.stringify(statuses)}.`);
 }
 
+async function warmSessionState(stack: Stack, seed: Seed): Promise<void> {
+  const statuses: Record<string, number> = {};
+  for (let start = 0; start < seed.users.length; start += 50) {
+    const samples = await Promise.all(
+      seed.users.slice(start, start + 50).flatMap((user) => {
+        const headers = { authorization: `Bearer ${user.accessToken ?? ""}` };
+        return [
+          httpRequest(stack, "me", "/v1/me", { headers }),
+          httpRequest(stack, "hosts", "/v2/remote/hosts/", { headers }),
+        ];
+      }),
+    );
+    for (const sample of samples) statuses[String(sample.status)] = (statuses[String(sample.status)] ?? 0) + 1;
+  }
+  const failed = Object.entries(statuses).filter(([status]) => status !== "200");
+  if (failed.length > 0) throw new Error(`The warm-up got error responses. Statuses: ${JSON.stringify(statuses)}.`);
+  await settledCounts(stack);
+}
+
 function percentile(values: number[], fraction: number): number {
   if (values.length === 0) return 0;
   const sorted = values.toSorted((left, right) => left - right);
@@ -646,6 +684,7 @@ async function runProfile(
   const stack = await startStack(label, vars, ratelimits, sql);
   try {
     await issueAccessTokens(stack, seed);
+    await warmSessionState(stack, seed);
     const steps: StepResult[] = [];
     for (const rps of options.steps) {
       const step = await runStep(stack, seed, rps, options.stepSeconds);
@@ -818,13 +857,22 @@ interface Criterion {
   readonly passed: boolean;
 }
 
-function project(production: ProfileRun, candidate: ProfileRun) {
-  const productionCovered = coveredPerMinute(mergeCounts(production.steps));
+function sameVars(left: Record<string, string>, right: Record<string, string>) {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => left[key] === right[key]);
+}
+
+function modeVars(vars: Record<string, string>) {
+  return Object.fromEntries(Object.keys(PEAK_VARS).map((key) => [key, vars[key] ?? ""]));
+}
+
+function project(peak: ProfileRun, candidate: ProfileRun) {
+  const peakCovered = coveredPerMinute(mergeCounts(peak.steps));
   const candidateCovered = coveredPerMinute(mergeCounts(candidate.steps));
   const all = (roles: PerRole) => roles.primary + roles.replica + roles.bookmark;
   const remainder = {
-    mainPrimary: Math.max(0, PRODUCTION_PEAK.mainPrimary - productionCovered.d1.main.primary),
-    mainAll: Math.max(0, PRODUCTION_PEAK.mainAll - all(productionCovered.d1.main)),
+    mainPrimary: Math.max(0, PRODUCTION_PEAK.mainPrimary - peakCovered.d1.main.primary),
+    mainAll: Math.max(0, PRODUCTION_PEAK.mainAll - all(peakCovered.d1.main)),
   };
   const projected = {
     mainPrimary: SCALE * (candidateCovered.d1.main.primary + remainder.mainPrimary),
@@ -843,11 +891,11 @@ function project(production: ProfileRun, candidate: ProfileRun) {
   return {
     coveredRequestsPerMinute: Math.round(WEIGHTS.reduce((sum, route) => sum + productionRatePerMinute(route), 0)),
     coveredShare: round(COVERED_EVENTS / TAIL_EVENTS, 3),
-    productionCoveredPerMinute: {
-      mainPrimary: Math.round(productionCovered.d1.main.primary),
-      mainAll: Math.round(all(productionCovered.d1.main)),
-      billingPrimary: Math.round(productionCovered.d1.billing.primary),
-      billingAll: Math.round(all(productionCovered.d1.billing)),
+    peakCoveredPerMinute: {
+      mainPrimary: Math.round(peakCovered.d1.main.primary),
+      mainAll: Math.round(all(peakCovered.d1.main)),
+      billingPrimary: Math.round(peakCovered.d1.billing.primary),
+      billingAll: Math.round(all(peakCovered.d1.billing)),
     },
     candidateCoveredPerMinute: {
       mainPrimary: Math.round(candidateCovered.d1.main.primary),
@@ -897,7 +945,7 @@ const LIMITS = [
   "Local workerd and local D1 (SQLite) only. Real D1 latency, overload, replica lag, and placement are not measured.",
   "Local p50 and p99 are a regression signal only. They are not production latency.",
   "One isolate serves all requests, so per-isolate caches and counter flushes hit more often than in production.",
-  "Crons do not run. Their D1 queries are in the remainder, which comes from the production peak.",
+  "Crons do not run. Their D1 queries are in the remainder, which comes from the production peak and the peak profile.",
   "D1 queries made inside Durable Objects go to the 'objects' bucket and are spread over the covered requests.",
   "The load clients send no D1 bookmark header, so all GET reads start with first-unconstrained.",
   "The billing D1 has no production peak in the plan, so its remainder is 0.",
@@ -939,25 +987,30 @@ async function main(): Promise<void> {
     STRIPE_SECRET_KEY: "sk_test_scale_step",
   };
   const production = neutralVars(config.vars);
-  const productionVars = { ...production.vars, ...local };
+  const peakVars = { ...production.vars, ...PEAK_VARS, ...local };
+  const candidateVars = { ...production.vars, ...local, ...options.overrides };
   const startedAt = new Date().toISOString();
-  const productionRun = await runProfile("production", productionVars, ratelimits, options);
-  const candidateRun =
-    Object.keys(options.overrides).length === 0
-      ? productionRun
-      : await runProfile("candidate", { ...productionVars, ...options.overrides }, ratelimits, options);
-  const projection = project(productionRun, candidateRun);
+  const peakRun = await runProfile("peak", peakVars, ratelimits, options);
+  const candidateRun = sameVars(peakVars, candidateVars)
+    ? peakRun
+    : await runProfile("candidate", candidateVars, ratelimits, options);
+  const projection = project(peakRun, candidateRun);
   const localSignals = signals(candidateRun);
   const validityChecks = [
-    ...validity(productionRun, "production"),
-    ...(candidateRun === productionRun ? [] : validity(candidateRun, "candidate")),
+    ...validity(peakRun, "peak"),
+    ...(candidateRun === peakRun ? [] : validity(candidateRun, "candidate")),
   ];
   const passed = [...projection.criteria, ...validityChecks].every((criterion) => criterion.passed);
   await writeReport({
     mode: "local",
     startedAt,
     finishedAt: new Date().toISOString(),
-    profile: { name: "production", overrides: options.overrides, neutralizedUrlVars: production.neutralized },
+    profile: {
+      peakVars: PEAK_VARS,
+      candidateModeVars: modeVars(candidateVars),
+      overrides: options.overrides,
+      neutralizedUrlVars: production.neutralized,
+    },
     ramp: { stepsRps: options.steps, stepSeconds: options.stepSeconds, users: options.users },
     weights: WEIGHTS.map((route) => ({
       ...route,
@@ -972,10 +1025,10 @@ async function main(): Promise<void> {
     localSignals,
     projection,
     perThousand: {
-      production: summaryTable(productionRun),
-      ...(candidateRun === productionRun ? {} : { candidate: summaryTable(candidateRun) }),
+      peak: summaryTable(peakRun),
+      ...(candidateRun === peakRun ? {} : { candidate: summaryTable(candidateRun) }),
     },
-    runs: [productionRun, ...(candidateRun === productionRun ? [] : [candidateRun])].map((run) => ({
+    runs: [peakRun, ...(candidateRun === peakRun ? [] : [candidateRun])].map((run) => ({
       ...run,
       steps: run.steps.map(({ counts, ...step }) => ({ ...step, counts })),
     })),
