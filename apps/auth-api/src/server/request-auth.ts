@@ -70,6 +70,8 @@ import {
 import { Referrals } from "./referrals";
 import {
   deliverPendingRemoteAuthEvents,
+  HOST_TRUTH_UNAVAILABLE,
+  HOST_TRUTH_UNAVAILABLE_RETRY_AFTER_S,
   inRequestAuthEventLeases,
   notifyAccountProfileChanged,
   RemoteControlPlane,
@@ -715,8 +717,12 @@ export function verifyRemoteServiceRequest(request: Request, body: string) {
 }
 
 export function remoteControlPlaneErrorResponse(error: unknown): Response {
-  if (error instanceof RemoteControlPlaneError) return apiError(error.status, error.code, error.message);
-  return authErrorResponse(error);
+  if (!(error instanceof RemoteControlPlaneError)) return authErrorResponse(error);
+  const response = apiError(error.status, error.code, error.message);
+  if (error.code === HOST_TRUTH_UNAVAILABLE) {
+    response.headers.set("Retry-After", String(HOST_TRUTH_UNAVAILABLE_RETRY_AFTER_S));
+  }
+  return response;
 }
 
 export function githubRouteErrorResponse(error: unknown): Response {

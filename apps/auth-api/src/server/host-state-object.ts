@@ -16,12 +16,25 @@ import {
   type HostTruthApplied,
   type HostTruthComparison,
   type HostTruthCopy,
+  type HostTruthEnded,
+  type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthPending,
   type HostTruthSessionAnswer,
   type HostTruthSnapshot,
   type HostTruthStartAnswer,
+  type HostTruthStarted,
+  type HostTruthStartInput,
   HostTruthTables,
 } from "./host-truth-object";
+import {
+  flushHostTruthOutbox,
+  HOST_TRUTH_OUTBOX_GAP_MS,
+  type HostTruthSource,
+  hostTruthSource,
+  outboxRetriesSpent,
+  outboxRetryAt,
+} from "./host-truth-outbox";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -91,9 +104,12 @@ export type HostStateInvalidation = "all" | "access";
 
 const HOST_STATE_SESSION_COPY_LIMIT = 256;
 
+const HOST_TRUTH_OUTBOX_ROWS = 1_000;
+
 const CREDENTIAL_KEY = "v1:credential";
 const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
+const PRESENCE_DUE_KEY = "v1:presence-due-at";
 const SESSION_KEY_PREFIX = "v1:session:";
 
 const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
@@ -170,6 +186,9 @@ export class HostState extends DurableObject<WorkerBindings> {
   #offlineAt: number | null;
   #hostId: string | null = null;
   #announcing: Promise<void> = Promise.resolve();
+  #flushFailures = 0;
+  #retryAt: number | null = null;
+  #flushing: Promise<number> | null = null;
   readonly #truth: HostTruthTables;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -199,6 +218,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ connectedAt: Date.now(), hostId } satisfies HostLiveSocket);
     this.#hostId = hostId;
+    if (this.#presenceAt()) this.#storePresenceAt(null);
     this.#closeOldestHostSockets();
     if (this.#offlineAt !== null) this.#markOnline(hostId);
     return new Response(null, { status: 101, webSocket: client });
@@ -217,6 +237,40 @@ export class HostState extends DurableObject<WorkerBindings> {
   }
 
   override async alarm(): Promise<void> {
+    const now = Date.now();
+    const outboxDueAt = this.#outboxDueAt();
+    const presenceAt = this.#presenceAt();
+    const presenceDue = presenceAt === undefined ? outboxDueAt === null : presenceAt !== null && presenceAt <= now;
+    if (outboxDueAt !== null && outboxDueAt <= now) await this.#flushOutbox(false);
+    if (presenceDue) await this.#presenceAlarm();
+    await this.#resetAlarm();
+  }
+
+  #presenceAt(): number | null | undefined {
+    const stored = this.ctx.storage.kv.get<number>(PRESENCE_DUE_KEY);
+    if (stored === undefined) return undefined;
+    return stored > 0 ? stored : null;
+  }
+
+  #storePresenceAt(at: number | null): void {
+    this.ctx.storage.kv.put(PRESENCE_DUE_KEY, at ?? 0);
+  }
+
+  async #resetAlarm(): Promise<void> {
+    const due = this.#outboxDueAt();
+    const presenceAt = this.#presenceAt();
+    const known = presenceAt ?? null;
+    const next = known === null ? due : due === null ? known : Math.min(due, known);
+    const current = await this.ctx.storage.getAlarm();
+    if (next === null) {
+      if (current !== null && presenceAt !== undefined) await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    if (current !== next) await this.ctx.storage.setAlarm(next);
+  }
+
+  async #presenceAlarm(): Promise<void> {
+    this.#storePresenceAt(null);
     if (this.#openHostSockets() > 0 || this.#offlineAt !== null) return;
     const hostId = this.#hostId ?? this.ctx.id.name;
     if (!hostId) return;
@@ -234,7 +288,52 @@ export class HostState extends DurableObject<WorkerBindings> {
     const left = hostLiveSocket(socket);
     if (left) this.#hostId = left.hostId;
     if (this.#openHostSockets(socket) > 0 || this.#offlineAt !== null) return;
-    await this.ctx.storage.setAlarm(Date.now() + HOST_LIVE_OFFLINE_DELAY_MS);
+    this.#storePresenceAt(Date.now() + HOST_LIVE_OFFLINE_DELAY_MS);
+    await this.#resetAlarm();
+  }
+
+  protected truthSource(): HostTruthSource {
+    return hostTruthSource(this.env);
+  }
+
+  protected outboxGapMs(): number {
+    return this.truthSource() === "object" ? HOST_TRUTH_OUTBOX_GAP_MS : 0;
+  }
+
+  #outboxDueAt(): number | null {
+    const pending = this.#truth.pendingSummary();
+    if (pending.oldest_queued_at === null) return null;
+    const due = Math.max(pending.oldest_queued_at, pending.flushed_at ?? 0) + this.outboxGapMs();
+    return this.#retryAt === null ? due : Math.max(due, this.#retryAt);
+  }
+
+  #flushOutbox(force: boolean): Promise<number> {
+    if (this.#flushing) return this.#flushing;
+    const flushing = this.#runFlush(force).finally(() => {
+      this.#flushing = null;
+    });
+    this.#flushing = flushing;
+    return flushing;
+  }
+
+  async #runFlush(force: boolean): Promise<number> {
+    const rows = this.#truth.pending(HOST_TRUTH_OUTBOX_ROWS);
+    if (rows.length === 0) return 0;
+    const startedAt = Date.now();
+    const flushed = await flushHostTruthOutbox(this.env.DB, rows, startedAt);
+    if (!flushed.copied) {
+      if (!force) {
+        this.#flushFailures = outboxRetriesSpent(this.#flushFailures) ? 1 : this.#flushFailures + 1;
+        this.#retryAt = outboxRetryAt(Date.now(), this.#flushFailures);
+      }
+      console.error("Host truth outbox flush failed.");
+      return 0;
+    }
+    this.#flushFailures = 0;
+    this.#retryAt = null;
+    this.#truth.flushed(rows, startedAt);
+    if (flushed.diverged) this.#truth.markStale(Date.now());
+    return rows.length;
   }
 
   #markOnline(hostId: string): void {
@@ -357,12 +456,18 @@ export class HostState extends DurableObject<WorkerBindings> {
     return this.#truth.copy();
   }
 
-  readTruth(): HostTruthAnswer {
+  async readTruth(): Promise<HostTruthAnswer> {
+    await this.#drainOnRead();
     return this.#truth.read();
   }
 
-  readTruthSession(sessionId: string, now: number): HostTruthSessionAnswer {
+  async readTruthSession(sessionId: string, now: number): Promise<HostTruthSessionAnswer> {
+    await this.#drainOnRead();
     return this.#truth.readSession(sessionId, now);
+  }
+
+  async #drainOnRead(): Promise<void> {
+    if (this.truthSource() === "drain") await this.#resetAlarm();
   }
 
   readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
@@ -371,5 +476,27 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   markTruthStale(at: number): void {
     this.#truth.markStale(at);
+  }
+
+  async startTruthSession(input: HostTruthStartInput): Promise<HostTruthStarted> {
+    const started = this.#truth.start(input);
+    if (started.state === "valid" && started.created) await this.#resetAlarm();
+    return started;
+  }
+
+  async endTruthSession(input: HostTruthEndInput): Promise<HostTruthEnded> {
+    const ended = this.#truth.end(input);
+    if (ended.state === "ended") await this.#resetAlarm();
+    return ended;
+  }
+
+  pendingTruth(): HostTruthPending {
+    return this.#truth.pendingSummary();
+  }
+
+  async flushTruth(): Promise<HostTruthPending> {
+    await this.#flushOutbox(true);
+    await this.#resetAlarm();
+    return this.#truth.pendingSummary();
   }
 }

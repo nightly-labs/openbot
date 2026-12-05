@@ -1,7 +1,8 @@
 # Host truth shadow copy
 
 Step 5.3, item 1: the `HostState` object keeps a copy of the host truth (host credential,
-memberships, open remote sessions). D1 stays the truth in every mode. In the modes `shadow` and
+memberships, open remote sessions). D1 stays the truth in every mode, except in the object
+source (see [Object source](#object-source)), which is off in production. In the modes `shadow` and
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
 checks; see [Read mode](#read-mode). Production went to `read` on 2026-12-05 after 2 full days with 0
 `compare.host.*` rows (2026-12-03 and 2026-12-04), and went back to `compare` on the same day: see
@@ -281,6 +282,90 @@ Measured in the E2E (local workerd): a valid session ticket makes 0 D1 statement
 replica statement in `off`. A start of a known session makes 0 D1 statements in `read` and 1 to 3 in
 `off`.
 
+## Object source
+
+Plan item B1. `HOST_TRUTH_SOURCE` (`d1`, `drain`, `object`) makes HostState the source of truth for
+the open remote sessions of its host. It is `d1` in production, `env.preview` and `env.test`. The
+object source is on only when the value is `object` or `drain`, `HOST_TRUTH_MODE` and
+`TICKET_TRUTH_MODE` are both `read`, and `HOST_STATE` is bound. Code:
+`apps/auth-api/src/server/host-truth-source.ts` (Worker side), `host-truth-outbox.ts` (D1 copy),
+`truth-answer-cache.ts` (cached answers) and `host-state-object.ts` (alarm). E2E:
+`apps/auth-api/scripts/host-truth-source-e2e.ts` (`bun run test:host-truth-source`).
+
+### Data that the object owns
+
+| Data | Write | Read in the object source |
+| --- | --- | --- |
+| Open remote sessions (start, end) | HostState first (`startTruthSession`, `endTruthSession`), in one SQLite transaction with an outbox row. | HostState only. |
+| Host credential (`auth_epoch`, token hash, device key, Signal home) | D1 first, then the inline sync, as in `read`. | HostState only. |
+| Memberships and roles | D1 first, then the inline sync, as in `read`. | HostState only. |
+| Accounts and sign-ins (`users`, `auth_sessions`) | D1 (account data). | D1 replica, then primary. |
+
+The host name, logo and other display columns stay in D1. `authenticateHost` reads them from the
+replica after the object accepted the credential.
+
+### Outbox format
+
+Table `truth_outbox` in HostState, created on first use: `session_id` (primary key), `host_id`,
+`user_id`, `membership_id`, `auth_session_hash`, `started_at`, `expires_at`, `ended_at`,
+`queued_at`, `version`. A start adds a row with `ended_at` null. An end sets `ended_at` and adds 1 to
+`version`. Table `truth_flush` keeps the time of the last copy. A new session writes 2 object rows
+(the session and the outbox row); a start that finds the open session writes 0.
+
+### Copy to D1
+
+The alarm copies the outbox at `max(oldest queued_at, last copy) + 5 min`: at most one copy for each
+host in 5 min. One copy is one D1 batch of statements of up to 100 rows each (`COPY_SESSIONS`), at
+most 1,000 rows. A session start or end makes no D1 write.
+
+- **Ordering.** The batch writes ended rows before open rows, then by queue order.
+- **Idempotency.** The copy is an upsert on `session_id`. `ended_at` only goes from null to a time
+  (`coalesce`), so a second copy of the same row changes nothing. After the batch commits, the
+  object deletes only the rows whose `(session_id, version)` it copied. An end that arrives during
+  the copy has a new version and stays for the next copy.
+- **Divergence.** D1 does not copy a row whose membership or user is not in D1. It ends an open row
+  whose sign-in is not valid in D1, or that has another open session of the same user and sign-in.
+  The copy reads the result (`RETURNING`), and marks the object stale when an open row did not stay
+  open. The next read syncs the object from D1.
+- **Failure.** A failed batch leaves the rows in the outbox. The retry uses exponential backoff with
+  jitter (30 s to 30 min, 8 tries, then 60 min). The retry count is kept in memory.
+- **Sync.** A D1 snapshot does not remove or change a session that is in the outbox.
+
+The alarm slot is shared with the host presence alarm. The object stores the presence due time in
+its KV storage (`v1:presence-due-at`) and sets the alarm to the earlier of the two times.
+
+### Reads when the object does not answer
+
+Each object call stops after 2 s. For `unsynced` and `stale` the Worker syncs the host inline and
+asks once more. When the object does not answer, the Worker uses the last answer for the same host
+or session in this location, when it is at most 60 s old. Else it refuses with 503
+`host_truth_unavailable` and `Retry-After: 5`. The Worker never reads the D1 copy of a session in
+the object source.
+
+The cached answers stay in the isolate (up to 10,000) and in the Cache API (`truth-answers`, 60 s).
+`TruthAnswerCache` is the interface, so that the location cache of plan item A4 can replace it.
+
+### Readers of the D1 copy
+
+Admin pages, crons, member lists and other D1 readers see a session start or end up to 5 min late,
+or later while a copy fails. The D1 writers that end sessions (member removal, sign-out of all
+sessions, the revoke trigger) stay on D1 and reach the object through the inline sync.
+
+### Switch and rollback
+
+1. Before the switch: `HOST_TRUTH_MODE` and `TICKET_TRUTH_MODE` are `read`, the sweep has backfilled
+   every host, and the compare counters show no difference. A host that is `unsynced` at the switch
+   syncs from D1 inline on its first read.
+2. Switch: set `HOST_TRUTH_SOURCE` to `object`.
+3. Rollback, step 1: set `drain`. The Worker still uses the object, and the gap is 0: each write and
+   each read schedules the copy at once. A host with no request copies at its alarm, at most 5 min
+   later.
+4. Rollback, step 2: after more than 5 min, plus the retry time if copies failed, set `d1`. In `d1`
+   an outbox that is not empty still copies at its next alarm.
+
+The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached answer and the 503, and
+`drain` then `d1`.
+
 ## Known gaps
 
 - A user delete has no Worker path. The member cascade is repaired by the sweep or by a compare. The
@@ -308,3 +393,8 @@ replica statement in `off`. A start of a known session makes 0 D1 statements in 
   or failed Signal home, and the HostState credential copy already answers this route.
 - Ticket truth: the AccountLive socket ticket stays on D1, so that an object never calls itself.
 - Ticket truth: a new session still needs one D1 primary read and one batch write.
+- Object source: when the object does not answer, a cached answer can accept a revoked credential,
+  membership or session for up to 60 s in that location.
+- Object source: an end of a session that another location started, and that is not copied yet,
+  can find no host for the session ID. The end then does nothing; the session stays bound to its
+  sign-in.
