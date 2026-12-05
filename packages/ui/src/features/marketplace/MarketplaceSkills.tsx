@@ -31,7 +31,7 @@ import { createEffect, createMemo, createStore, For, Match, onCleanup, Show, Swi
 import { DialogAgents, type DialogSkill } from "./MarketplaceAgentsDialog";
 import { useInstalls } from "./MarketplaceCards";
 import { ListingPanel, MenuCheck, MissingNotice, SkillMark } from "./MarketplaceParts";
-import { UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
+import { libraryEntry, UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
 import { createGithubRead, GithubTrustNote, githubLinkOf, githubListings } from "./marketplace-github";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
@@ -90,6 +90,7 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
     return new Map(seen);
   });
   const listingOf = (skillId: string) => listings().get(skillId);
+  const iconOf = (skillId: string) => listingOf(skillId)?.iconUrl ?? libraryEntry(model(), skillId)?.iconUrl;
   const fromSource = (skillId: string) => {
     const source = state().skillSource;
     if (source === null) return true;
@@ -141,7 +142,7 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
     const listing = listingOf(skillId);
     scope.nav.go(listing ? { kind: "skill", listing } : { kind: "localSkill", skillId });
   };
-  return { listingOf, all, mine, available, byCategory, sortKey, open };
+  return { listingOf, iconOf, all, mine, available, byCategory, sortKey, open };
 }
 type SkillRows = ReturnType<typeof createSkillRows>;
 
@@ -225,7 +226,7 @@ function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: read
         {(skill) => (
           <LibraryRow
             name={skill().name}
-            iconUrl={props.rows.listingOf(skill().skillId)?.iconUrl}
+            iconUrl={props.rows.iconOf(skill().skillId)}
             verified={props.rows.listingOf(skill().skillId)?.verified === true}
             line={words.stateOn(skill().skillId, version(skill().skillId))}
             fallback={words.restingLine(skill())}
@@ -241,7 +242,7 @@ function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: read
               skill={{
                 id: skill().skillId,
                 name: skill().name,
-                iconUrl: props.rows.listingOf(skill().skillId)?.iconUrl,
+                iconUrl: props.rows.iconOf(skill().skillId),
               }}
             />
           </LibraryRow>

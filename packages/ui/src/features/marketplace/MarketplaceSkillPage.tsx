@@ -431,12 +431,17 @@ export function MarketplaceLocalSkillPage(props: { scope: MarketplaceScope; skil
         {(skill) => (
           <IntegrationPage
             class="marketplace-skill-page"
-            logo={<SkillIcon url={null} />}
+            logo={<SkillIcon url={library()?.iconUrl} />}
             name={skill().name}
             status={status(props.skillId).status}
             statusLabel={status(props.skillId).label}
             subtitle={skill().subtitle}
-            actions={<AddToAgents model={model()} skill={{ id: props.skillId, name: skill().name }} />}
+            actions={
+              <AddToAgents
+                model={model()}
+                skill={{ id: props.skillId, name: skill().name, iconUrl: library()?.iconUrl }}
+              />
+            }
           >
             <SkillAgents
               model={model()}
