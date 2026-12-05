@@ -321,6 +321,8 @@ export const messages = {
     "이 제공자에는 IPv6가 필요한데, 이 컴퓨터에서 IPv6가 꺼져 있어요. IPv6를 켠 다음 다시 시도해 주세요. WSL에서는 .wslconfig에서 ipv6.disable=1을 지우고 wsl --shutdown을 실행해 주세요.",
   "error.provider.windowsBlocked":
     "스마트 앱 컨트롤 같은 Windows 보안 설정 때문에 이 공급자를 시작할 수 없습니다. 다른 공급자를 사용하세요.",
+  "error.provider.windowsBlockedUpdate":
+    "스마트 앱 컨트롤 같은 Windows 보안 설정이 {provider} 새 버전의 파일을 차단했습니다. OpenBot은 현재 버전을 계속 사용합니다.",
   "error.provider.opencodeDatabaseNewer":
     "더 새로운 OpenCode 버전이 데이터베이스를 변경해서 OpenCode가 데이터베이스를 열 수 없었어요. OpenCode를 버전 2 이상으로 업데이트한 후 다시 시도해 주세요.",
   "error.provider.grokDefaultModelNotAllowed":

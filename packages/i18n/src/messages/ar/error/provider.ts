@@ -300,6 +300,8 @@ export const messages = {
     "يحتاج هذا المزوّد إلى IPv6، وIPv6 متوقف على هذا الكمبيوتر. شغّل IPv6 ثم حاول مرة أخرى. في WSL، احذف ipv6.disable=1 من .wslconfig وشغّل wsl --shutdown.",
   "error.provider.windowsBlocked":
     "منعت إعدادات أمان Windows، مثل التحكم الذكي في التطبيقات، هذا المزوّد من البدء. استخدم مزوّدًا آخر.",
+  "error.provider.windowsBlockedUpdate":
+    "حظرت إعدادات أمان Windows، مثل التحكم الذكي في التطبيقات، ملفًا من الإصدار الجديد من {provider}. يواصل OpenBot استخدام الإصدار الحالي.",
   "error.provider.opencodeDatabaseNewer":
     "تعذّر على OpenCode فتح قاعدة بياناته لأن إصدارًا أحدث من OpenCode غيّرها. حدّث OpenCode إلى الإصدار 2 أو أحدث، ثم أعد المحاولة.",
   "error.provider.grokDefaultModelNotAllowed":

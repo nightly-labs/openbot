@@ -316,6 +316,8 @@ export const messages = {
     "Этому провайдеру нужен IPv6, а на этом компьютере IPv6 выключен. Включите IPv6 и повторите попытку. В WSL удалите ipv6.disable=1 из .wslconfig и выполните wsl --shutdown.",
   "error.provider.windowsBlocked":
     "Параметры безопасности Windows, например интеллектуальное управление приложениями, не дали запустить этого провайдера. Используйте другого провайдера.",
+  "error.provider.windowsBlockedUpdate":
+    "Параметры безопасности Windows, например интеллектуальное управление приложениями, заблокировали файл новой версии {provider}. OpenBot продолжает использовать текущую версию.",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode не смог открыть свою базу данных, потому что её изменила более новая версия OpenCode. Обновите OpenCode до версии 2 или новее и повторите попытку.",
   "error.provider.grokDefaultModelNotAllowed":

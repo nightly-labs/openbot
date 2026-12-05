@@ -64,6 +64,7 @@ import {
   cliSpawnTarget,
   forgetWindowsLookups,
   isVersion,
+  windowsBlockedExecutable,
 } from "./../cli";
 import { readCursorUsage } from "./../cursor-usage";
 import { CUSTOM_AGENT_MODELS_LISTED } from "./../custom-acp-agents-client";
@@ -2558,7 +2559,11 @@ export class ProviderRuntime implements ProviderPort {
           const cli = yield* this.#resolveProviderCli(provider, { preferInstalled: false });
           if (cli.source !== "managed" || cli.executable !== executable)
             return yield* new ProviderOperationFailed({
-              cause: new Error(sourceText("error.provider.cliSelectFailed")),
+              cause: new Error(
+                windowsBlockedExecutable(executable)
+                  ? sourceText("error.provider.windowsBlocked")
+                  : sourceText("error.provider.cliSelectFailed"),
+              ),
             });
           yield* this.#reloadProviderCli(provider, cli, firstInstall);
           this.cancelProviderRestart(provider);
@@ -2578,11 +2583,14 @@ export class ProviderRuntime implements ProviderPort {
               else this.#bundledExecutables[provider] = previousExecutable;
             }
             const cause = error.cause;
+            const blockedWhileCurrentStays =
+              !firstInstall && cause instanceof Error && cause.message === sourceText("error.provider.windowsBlocked");
             const failure = new Error(
               sourceText("error.provider.cliUpdateFailed", {
                 provider: providerLabel(provider),
-                reason:
-                  cause instanceof Error && matchingSourceKeys(cause.message).length > 0
+                reason: blockedWhileCurrentStays
+                  ? sourceText("error.provider.windowsBlockedUpdate", { provider: providerLabel(provider) })
+                  : cause instanceof Error && matchingSourceKeys(cause.message).length > 0
                     ? redactText(cause.message)
                     : sourceText("error.provider.tryAgain"),
               }),

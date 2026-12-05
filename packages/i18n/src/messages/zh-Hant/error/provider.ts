@@ -282,6 +282,8 @@ export const messages = {
   "error.provider.ipv6Missing":
     "此供應商需要 IPv6，但這台電腦上的 IPv6 已關閉。請開啟 IPv6 後重試。在 WSL 中，請從 .wslconfig 中刪除 ipv6.disable=1，然後執行 wsl --shutdown。",
   "error.provider.windowsBlocked": "Windows 安全設定（例如智慧應用控制）阻止了此供應商啟動。請使用其他供應商。",
+  "error.provider.windowsBlockedUpdate":
+    "Windows 安全設定（例如智慧應用控制）阻止了 {provider} 新版本的一個檔案。OpenBot 會繼續使用目前版本。",
   "error.provider.opencodeDatabaseNewer":
     "OpenCode 無法開啟它的資料庫，因為較新的 OpenCode 版本已更改了資料庫。請把 OpenCode 更新到版本 2 或更高，然後重試。",
   "error.provider.grokDefaultModelNotAllowed":
