@@ -1671,8 +1671,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           message: this.#redact(failureText(error)),
         });
         this.#signedIn = false;
-        if (this.options.recheckSignIn)
-          yield* Effect.forkIn(Effect.interruptible(this.#recheckSignIn(timeoutMs)), this.#scope);
+        if (this.options.recheckSignIn) yield* Effect.forkIn(this.#recheckSignIn(timeoutMs), this.#scope);
         return;
       }
       const unusable = this.#signInUnusable(error);
