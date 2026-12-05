@@ -189,13 +189,31 @@ export class AgentRemoval {
           Effect.timeoutOrElse({
             duration: PROVIDER_STEP_WAIT_MS,
             orElse: () =>
-              Effect.sync(() => {
-                this.#logger.warn("A provider step of an agent delete did not end in time.", { stage, agentId });
-                return onTimeout;
-              }),
+              Effect.sync(() =>
+                this.#logger.warn("A provider step of an agent delete did not end in time.", { stage, agentId }),
+              ).pipe(
+                Effect.andThen(Effect.forkDetach(this.#logLateFailure(stage, agentId, running))),
+                Effect.as(onTimeout),
+              ),
           }),
         ),
       ),
+    );
+  }
+
+  #logLateFailure<A, E>(stage: string, agentId: string, running: Fiber.Fiber<A, E>): Effect.Effect<void> {
+    return Fiber.await(running).pipe(
+      Effect.tap((exit) =>
+        Effect.sync(() => {
+          if (Exit.isFailure(exit))
+            this.#logger.warn("A provider step of an agent delete failed after its time limit.", {
+              stage,
+              agentId,
+              ...removalErrorCode(Option.getOrUndefined(Cause.findErrorOption(exit.cause))),
+            });
+        }),
+      ),
+      Effect.asVoid,
     );
   }
 
