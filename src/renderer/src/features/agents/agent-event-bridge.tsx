@@ -114,6 +114,7 @@ export function AgentEventBridge() {
     applyUserHiddenAgents,
     ownAgentLevels,
     applyOwnAgentLevels,
+    hostAccountsChanged,
   } = useAgents();
   const { setConversationErrors, setConversationErrorRuns } = useConversationController();
   const { setUiErrors } = useUiErrors();
@@ -214,6 +215,9 @@ export function AgentEventBridge() {
       }
       case "agents-changed":
         applyStoredAgents(event.agents);
+        return;
+      case "provider-accounts-changed":
+        hostAccountsChanged(event.parts);
         return;
       case "sidebar-layout-changed":
         setSidebarLayout(event.layout);

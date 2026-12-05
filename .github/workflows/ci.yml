@@ -433,6 +433,9 @@ jobs:
       - name: Run the revocation latency E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:revocation-latency
+      - name: Run the auth event push E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun run test:auth-event-push
       - name: Run the Signal ingress resume E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:signal-ingress-resume
@@ -519,6 +522,7 @@ jobs:
             .openbot-build/ingress-combined-tickets-e2e/
             .openbot-build/signal-host-home-ingress/
             .openbot-build/revocation-latency-e2e/
+            .openbot-build/auth-event-push/
             .openbot-build/host-signal-home-follow-e2e/
             .openbot-build/remote-protocol-e2e/
             .openbot-build/d1-request-session-e2e/
@@ -551,6 +555,14 @@ jobs:
 
       - name: Run the Team API routes E2E test
         run: bun run test:team-api-routes
+
+      - name: Run the provider account events E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:provider-accounts-events
+
+      - name: Run the conversation search worker E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:conversation-search-worker
 
       - name: Run the Apple Watch relay host E2E test
         if: ${{ !cancelled() }}
@@ -1897,6 +1909,17 @@ jobs:
         with:
           name: revocation-latency-report
           path: .openbot-build/revocation-latency-e2e/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Run the auth event push E2E test
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
+        run: bun run test:auth-event-push
+      - name: Upload the auth event push report
+        if: ${{ (!cancelled() && needs.detect.outputs.remote != 'true') && (matrix.shard == 4 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: auth-event-push-report
+          path: .openbot-build/auth-event-push/report.json
           if-no-files-found: ignore
           retention-days: 7
 

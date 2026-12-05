@@ -95,6 +95,7 @@ import { type BrowserAgentChat, BrowserHost } from "../backend/browser-host";
 import { BrowserProfileStore } from "../backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../backend/browser-profiles/browser-proxy-store";
 import { agentLaunchPath } from "../backend/cli";
+import { createConversationSearch } from "../backend/conversation-search";
 import { type CrmHandle, createCrm } from "../backend/crm/crm";
 import { CrmError } from "../backend/crm/crm-handle";
 import { stripeSource } from "../backend/crm/crm-stripe";
@@ -708,6 +709,7 @@ const TEARDOWN_ORDER = {
   providerLog: 121,
   agentLog: 122,
   accountLog: 123,
+  conversationSearch: 129,
   database: 130,
 } as const;
 
@@ -2299,11 +2301,21 @@ export async function createApplicationServices({
     agents: () => service.listAgents(),
   });
   let hostedStorageGb: number | null = null;
+  const conversationSearch = await Effect.runPromise(
+    createConversationSearch({
+      database: store.database,
+      workerPath: join(__dirname, "conversation-search-worker.js"),
+    }),
+  );
+  teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
+    Effect.runPromise(conversationSearch.close()),
+  );
   const service: AgentService = new AgentService({
     store,
     mailbox,
     browser,
     usageReportWorkerPath: join(__dirname, "usage-report-worker.js"),
+    conversationSearch,
     finishCheck: true,
     cacheExpiryCompaction: () => cacheExpiryCompaction.get().enabled,
     mediaApprovalCredits: () => mediaApprovalCredits.get(),
@@ -3442,7 +3454,7 @@ export async function createApplicationServices({
     cancelMcpSignInPage: (state) => mcpOAuth.cancelSignInPage(state),
     printedLink: (agentId, url) =>
       agentPrintedLink(
-        service.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
+        store.database.searchConversationMessages(url, agentId, undefined, 20).results.map(({ message }) => message),
         url,
         Date.now(),
       ),
@@ -3962,6 +3974,7 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
+  providerAccountsHost.watchChanges(service, () => host.providerAccountsListening());
   const hostLive = ManagedRuntime.make(
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),

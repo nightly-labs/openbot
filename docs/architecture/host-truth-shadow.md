@@ -371,10 +371,22 @@ most 1,000 rows. A session start or end makes no D1 write.
   sees only the rows that are in D1 when the revoke runs, so a session that was only in the object
   gets its event from the copy. A copy that commits but is not deleted from the outbox can send a
   second event for the same session.
+- **Pushed end events.** With `AUTH_EVENT_PUSH` `on`, an end on the object source
+  (`#endObjectSession`) does not insert a `remote_auth_events` row. The Worker sends the event to
+  each Signal home and writes a row only for a home that did not store it. The host truth sync of
+  the host runs before the push. See [Auth event push](auth-event-push.md).
 - **Copy before a revoke.** A member removal, an owner transfer and a host delete copy the host's
   outbox (`flushTruth`) before their D1 batch, so that their statements and the trigger see every
   session.
 - **Sync.** A D1 snapshot does not remove or change a session that is in the outbox.
+- **Sync after a copy.** The copy batch runs in a D1 session (`first-primary`), and the object keeps
+  the bookmark of the batch in memory. A snapshot with an older bookmark does not change the
+  sessions of the object, because its D1 read can miss the copied rows. A snapshot with the same or a
+  newer bookmark is applied in full, also when it comes less than 2 s after the copy. Thus the sync
+  after a member removal, which always runs just after the copy, ends the sessions of the removed
+  member at once. A snapshot does not set the stale mark. Only when the object does not know the
+  bookmark (after an eviction, or when D1 gives no bookmark) does it use the time order: a snapshot
+  read less than 2 s after the copy does not change the sessions.
 
 The alarm slot is shared with the host presence alarm. The object keeps the presence due time in
 memory only, so that a host disconnect and reconnect write 0 rows, KV included. The alarm is set to
@@ -395,6 +407,19 @@ The object source does not use the [local answer cache](#local-answer-cache) (`t
 That cache is on only with `TRUTH_LOCAL_CACHE` `on`, so the outage fallback would stop when it is
 off. It has no isolate copy, so each object answer would add a Cache API write. Its `host:` key
 already holds another value in `read` mode.
+
+### Session lookup for a ticket
+
+The session ticket request has no host ID. The Worker first reads the session directory of its
+location. On a miss, one D1 statement reads the host of the session in `remote_sessions` and the
+hosts of the active memberships of the caller (index `remote_memberships(user_id, status)`): first
+the replica, then the primary, as before. When D1 has the session, the Worker asks only that host.
+Else the session can be in the outbox of an object in another location: the Worker asks the object
+of each of the caller's hosts, at most 6 at the same time. The first `valid` answer decides, and the
+Worker writes the host in the directory, so this location asks only that object for the next ticket.
+When no object answers `valid` and one of them does not answer, the Worker uses the cached-answer rule
+above, else it refuses with 503 `host_truth_unavailable`. A caller with many hosts makes one object
+call for each host on the first ticket in a location.
 
 ### Readers of the D1 copy
 
@@ -449,6 +474,12 @@ The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached ans
 - Object source: a sign-in revoke (sign-out of all sessions, the revoke of one sign-in) does not
   know the hosts. A session that is only in the object gets its `remote-session-ended` event at the
   next copy, up to 5 min after the session start, or later while a copy fails.
+- Object source with `AUTH_EVENT_PUSH` `on`: an isolate that stops after the object end and before
+  the push loses the event. See [Auth event push](auth-event-push.md#known-gaps).
 - Object source: an end of a session that another location started, and that is not copied yet,
   can find no host for the session ID. The end then does nothing; the session stays bound to its
   sign-in.
+- Object source: a copy that finds a divergence sets the stale mark. A snapshot clears it only when
+  it was read more than 2 s after the mark. For these 2 s, a read gets the cached answer or a 503.
+- Object source: on a ticket lookup, when no object answers `valid` and one object of the caller's
+  hosts does not answer, the caller gets a retryable 503, also when the session is not valid.
