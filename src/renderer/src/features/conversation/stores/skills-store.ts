@@ -6,7 +6,7 @@ import { installedSkillsRequestKey } from "../installed-skills-source";
 
 const SKILL_AGENT_ID_SEPARATOR = "\u0001";
 
-export type SkillsStoreProps = Pick<
+type SkillsStoreProps = Pick<
   ConversationProps,
   "channel" | "mentionAgents" | "agent" | "server" | "skillsMarketplaceOpen" | "activeTurnId" | "runtime"
 >;
