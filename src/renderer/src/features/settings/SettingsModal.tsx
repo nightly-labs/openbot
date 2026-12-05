@@ -170,9 +170,12 @@ export function SettingsModal(props: SettingsModalProps) {
     { activity: true },
   );
   createEffect(
-    () => props.creditsChanges ?? 0,
-    (changes) => {
-      if (changes > 0 && untrack(() => props.open && activeTab() === "billing")) void credits.load();
+    () => ({
+      changes: props.creditsChanges ?? 0,
+      open: untrack(() => props.open),
+    }),
+    ({ changes, open }) => {
+      if (changes > 0 && open && untrack(() => activeTab() === "billing")) void credits.load();
     },
   );
   const hostedServers = createSettingsHostedServersStore(props, () => activeTab() === "billing");
