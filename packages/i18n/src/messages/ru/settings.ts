@@ -859,6 +859,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Нажмите клавиши",
   "settings.voice.talkKey.refused": "Добавьте ещё одну клавишу",
   "settings.voice.talkKey.reset": "Сбросить",
+  "settings.voice.talkKey.typesNote":
+    "Эта клавиша вводит текст. Она не начинает разговор, пока курсор в текстовом поле. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
+  "settings.voice.talkKey.pressesNote":
+    "Эта клавиша вводит текст и нажимает кнопки. Она не начинает разговор, пока курсор в текстовом поле или на кнопке. Добавьте ещё одну клавишу, например Ctrl, или сбросьте её.",
   "settings.tab.keyboard.title": "Клавиатура",
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
   "settings.shortcuts.section": "Сочетания клавиш",

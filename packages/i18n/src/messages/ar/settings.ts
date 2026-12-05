@@ -856,6 +856,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "اضغط على المفاتيح",
   "settings.voice.talkKey.refused": "أضف مفتاحًا آخر",
   "settings.voice.talkKey.reset": "إعادة تعيين",
+  "settings.voice.talkKey.typesNote":
+    "هذا المفتاح يكتب نصًا. لا يبدأ التحدث عندما يكون المؤشر في مربع نص. أضف مفتاحًا آخر، مثل Ctrl، أو أعد تعيينه.",
+  "settings.voice.talkKey.pressesNote":
+    "هذا المفتاح يكتب نصًا ويضغط الأزرار. لا يبدأ التحدث عندما يكون المؤشر في مربع نص أو على زر. أضف مفتاحًا آخر، مثل Ctrl، أو أعد تعيينه.",
   "settings.tab.keyboard.title": "لوحة المفاتيح",
   "settings.tab.keyboard.description": "غيّر اختصارات لوحة المفاتيح على هذا الجهاز.",
   "settings.shortcuts.section": "الاختصارات",

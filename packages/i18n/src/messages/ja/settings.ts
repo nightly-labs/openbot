@@ -829,6 +829,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "キーを押してください",
   "settings.voice.talkKey.refused": "キーをもう 1 つ追加",
   "settings.voice.talkKey.reset": "リセット",
+  "settings.voice.talkKey.typesNote":
+    "このキーは文字を入力します。カーソルがテキストボックスにあるときは、話し始めません。Ctrl などのキーをもう 1 つ追加するか、リセットしてください。",
+  "settings.voice.talkKey.pressesNote":
+    "このキーは文字を入力し、ボタンを押します。カーソルがテキストボックスやボタンにあるときは、話し始めません。Ctrl などのキーをもう 1 つ追加するか、リセットしてください。",
   "settings.tab.keyboard.title": "キーボード",
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
   "settings.shortcuts.section": "ショートカット",

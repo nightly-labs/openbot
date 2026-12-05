@@ -816,6 +816,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "הקישו על המקשים",
   "settings.voice.talkKey.refused": "הוסיפו מקש נוסף",
   "settings.voice.talkKey.reset": "איפוס",
+  "settings.voice.talkKey.typesNote":
+    "המקש הזה מקליד טקסט. הוא לא מתחיל דיבור כשהסמן נמצא בתיבת טקסט. הוסיפו מקש נוסף, כמו Ctrl, או אפסו אותו.",
+  "settings.voice.talkKey.pressesNote":
+    "המקש הזה מקליד טקסט ולוחץ על כפתורים. הוא לא מתחיל דיבור כשהסמן נמצא בתיבת טקסט או על כפתור. הוסיפו מקש נוסף, כמו Ctrl, או אפסו אותו.",
   "settings.tab.keyboard.title": "מקלדת",
   "settings.tab.keyboard.description": "שנו את קיצורי המקלדת במכשיר הזה.",
   "settings.shortcuts.section": "קיצורים",

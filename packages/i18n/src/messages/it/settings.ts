@@ -838,6 +838,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Premi i tasti",
   "settings.voice.talkKey.refused": "Aggiungi un altro tasto",
   "settings.voice.talkKey.reset": "Ripristina",
+  "settings.voice.talkKey.typesNote":
+    "Questo tasto scrive testo. Non inizia a registrare la voce mentre il cursore è in una casella di testo. Aggiungi un altro tasto, come Ctrl, o ripristinalo.",
+  "settings.voice.talkKey.pressesNote":
+    "Questo tasto scrive testo e preme i pulsanti. Non inizia a registrare la voce mentre il cursore è in una casella di testo o su un pulsante. Aggiungi un altro tasto, come Ctrl, o ripristinalo.",
   "settings.tab.keyboard.title": "Tastiera",
   "settings.tab.keyboard.description": "Modifica le scorciatoie da tastiera su questo dispositivo.",
   "settings.shortcuts.section": "Scorciatoie",

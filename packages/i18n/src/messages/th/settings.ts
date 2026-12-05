@@ -806,6 +806,9 @@ export const messages = {
   "settings.voice.talkKey.recording": "กดปุ่ม",
   "settings.voice.talkKey.refused": "เพิ่มอีกหนึ่งปุ่ม",
   "settings.voice.talkKey.reset": "รีเซ็ต",
+  "settings.voice.talkKey.typesNote": "ปุ่มนี้พิมพ์ข้อความ จึงไม่เริ่มพูดขณะที่เคอร์เซอร์อยู่ในช่องข้อความ เพิ่มอีกหนึ่งปุ่ม เช่น Ctrl หรือรีเซ็ตปุ่มนี้",
+  "settings.voice.talkKey.pressesNote":
+    "ปุ่มนี้พิมพ์ข้อความและกดปุ่มบนหน้าจอ จึงไม่เริ่มพูดขณะที่เคอร์เซอร์อยู่ในช่องข้อความหรือบนปุ่ม เพิ่มอีกหนึ่งปุ่ม เช่น Ctrl หรือรีเซ็ตปุ่มนี้",
   "settings.tab.keyboard.title": "แป้นพิมพ์",
   "settings.tab.keyboard.description": "เปลี่ยนปุ่มลัดแป้นพิมพ์บนอุปกรณ์นี้",
   "settings.shortcuts.section": "ปุ่มลัด",
