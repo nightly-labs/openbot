@@ -1326,7 +1326,7 @@ export class DrainScheduler {
                 agentId: delivery.recipientAgentId,
                 model: requestedModel,
               });
-              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.message);
+              this.#usageLimits.notOffered(delivery.recipientAgentId, requestedModel, error.agentWideMessage);
             }
             for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
             this.#mailboxSync.emitQueue(delivery.recipientAgentId);
