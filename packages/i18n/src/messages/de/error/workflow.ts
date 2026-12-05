@@ -147,6 +147,8 @@ export const messages = {
     "Dieses Higgsfield-Modell braucht einen Higgsfield-Plan. Wähle einen Plan unter higgsfield.ai/pricing oder ein anderes Modell.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield hat die Datei nicht erstellt, weil die Inhaltsprüfung sie gestoppt hat. Ändere den Prompt oder die Eingabebilder und führe den Schritt dann erneut aus.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Dieses Higgsfield-Modell kann Start- oder Endbilder nicht zusammen mit Referenzmedien verwenden. Entferne die Bilder oder die Referenzen und führe den Schritt dann erneut aus.",
   "error.workflow.higgsfieldFailed": "Higgsfield konnte die Datei nicht erstellen: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield hat die Datei nicht rechtzeitig fertiggestellt. Sieh in deinem Verlauf auf higgsfield.ai nach, bevor du den Schritt erneut ausführst.",

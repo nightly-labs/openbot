@@ -129,6 +129,8 @@ export const messages = {
     "이 Higgsfield 모델에는 Higgsfield 요금제가 필요해요. higgsfield.ai/pricing에서 요금제를 선택하거나 다른 모델을 선택하세요.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield의 콘텐츠 검사가 막아서 파일을 만들지 않았어요. 프롬프트나 입력 이미지를 바꾼 다음 단계를 다시 실행하세요.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "이 Higgsfield 모델은 시작 또는 끝 프레임을 참조 미디어와 함께 사용할 수 없습니다. 프레임이나 참조를 제거한 다음 단계를 다시 실행하세요.",
   "error.workflow.higgsfieldFailed": "Higgsfield에서 파일을 만들지 못했어요: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield가 제시간에 파일을 완성하지 못했어요. 단계를 다시 실행하기 전에 higgsfield.ai의 기록을 확인하세요.",

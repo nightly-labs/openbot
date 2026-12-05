@@ -117,6 +117,8 @@ export const messages = {
     "מודל Higgsfield זה דורש תוכנית Higgsfield. אפשר לבחור תוכנית ב-higgsfield.ai/pricing או לבחור מודל אחר.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield לא יצר את הקובץ כי בדיקת התוכן עצרה אותו. יש לשנות את ההנחיה או את תמונות הקלט ואז להריץ את השלב שוב.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "מודל Higgsfield זה לא יכול להשתמש בפריים התחלה או סיום יחד עם מדיית ייחוס. הסר את הפריימים או את ההפניות, ואז הרץ את השלב שוב.",
   "error.workflow.higgsfieldFailed": "Higgsfield לא הצליח ליצור את הקובץ: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield לא סיים את הקובץ בזמן. כדאי לבדוק את ההיסטוריה ב-higgsfield.ai לפני שמריצים את השלב שוב.",
