@@ -209,12 +209,25 @@ const OPENCODE_REQUEST_FAILURES = [
   ],
 ] as const satisfies readonly (readonly [keyof SourceMessages, RegExp])[];
 
+function outputLimitFailure(endpoint: boolean, offersLowerEffort: boolean): string {
+  if (endpoint)
+    return sourceText(
+      offersLowerEffort
+        ? "error.provider.opencodeOutputLimitEndpoint"
+        : "error.provider.opencodeOutputLimitEndpointNoLowerEffort",
+    );
+  return sourceText(
+    offersLowerEffort ? "error.provider.opencodeOutputLimit" : "error.provider.opencodeOutputLimitNoLowerEffort",
+  );
+}
+
 function openCodeRequestFailure(
   error: unknown,
   detail: string,
   redact: (text: string) => string,
   log: (text: string) => void,
   endpoint: AcpCustomEndpoint | null,
+  offersLowerEffort: boolean,
 ): string {
   if (isOpenCodeSafetyRefusal(error)) {
     logger.warn("A model provider's safety rules refused an OpenCode turn.", { detail });
@@ -236,7 +249,7 @@ function openCodeRequestFailure(
   if (isRecord(error.data) && error.data.errorName === "provider.invalid-output")
     return sourceText("error.provider.opencodeIncompleteReply", { detail: shownFailureDetail(redact(reason)) });
   if (isRecord(error.data) && error.data.errorName === "output-limit")
-    return sourceText(endpoint ? "error.provider.opencodeOutputLimitEndpoint" : "error.provider.opencodeOutputLimit");
+    return outputLimitFailure(endpoint !== null, offersLowerEffort);
   if (/\breasoning start before end\b/u.test(reason)) {
     log(`OpenCode could not read the model's reasoning stream: ${reason}`);
     return sourceText("error.provider.opencodeReasoningOverlap");
@@ -336,6 +349,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     _label,
     refusalStatus,
     savedKeyShadowed,
+    _answer,
+    offersLowerEffort,
   ) => {
     const authRequired = openCodeAuthRequired(
       error,
@@ -358,7 +373,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });
     }
-    return openCodeRequestFailure(error, detail, redact, log, endpoint);
+    return openCodeRequestFailure(error, detail, redact, log, endpoint, offersLowerEffort);
   },
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
   serverLost: isOpenCodeServerLost,

@@ -28,7 +28,13 @@ import {
 } from "@agentclientprotocol/sdk";
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
-import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@openbot/contracts/ipc";
+import {
+  AGENT_REASONING_EFFORTS,
+  type AgentSessionSettingsSnapshot,
+  type AgentSessionSettingValue,
+  isReasoningEffort,
+  type McpServerConfig,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isString } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
@@ -39,6 +45,7 @@ import {
   AcpConfiguration,
   type AcpModel,
   currentModelFromSessionSetup,
+  listedEffort,
   modelsFromSessionSetup,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
@@ -405,6 +412,7 @@ interface AcpThread {
   promptsSinceInstructions: number;
   configOptions: SessionConfigOption[];
   currentModelId: string | null;
+  requestedEffort?: string | null;
   mcp: LocalMcpSession;
   mcpListed: boolean;
   mcpSentAt: number;
@@ -2921,6 +2929,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return model;
   }
 
+  #offersLowerEffort(thread: AcpThread): boolean {
+    const model = this.#models.find((candidate) => candidate.id === thread.currentModelId);
+    if (!model?.reasoningEffortConfigurable) return false;
+    const effort = listedEffort(thread.requestedEffort ?? model.defaultReasoningEffort, (level) =>
+      model.supportedReasoningEfforts.includes(level),
+    );
+    if (!isReasoningEffort(effort)) return false;
+    const rank = AGENT_REASONING_EFFORTS.indexOf(effort);
+    return model.supportedReasoningEfforts.some(
+      (level) => isReasoningEffort(level) && AGENT_REASONING_EFFORTS.indexOf(level) < rank,
+    );
+  }
+
   #requireServedModel(thread: AcpThread): void {
     const model = thread.currentModelId;
     if (!model || !this.options.servesModel) return;
@@ -5003,6 +5024,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           () => this.options.providerRefusalStatus?.(thread.id) ?? null,
           () => this.options.savedKeyShadowed?.() ?? false,
           answer,
+          this.#offersLowerEffort(thread),
         ) ??
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
