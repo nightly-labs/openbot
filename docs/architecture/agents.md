@@ -1117,6 +1117,12 @@ result, so the turn completes quietly, with no error, no toast and no new row, a
 empty turn for a background completion. This applies to the empty completion and to an `empty_answer`
 error from the provider. A report that teammates wait for (its message has held requests or
 requesters) keeps the error, so `endedTaskReportNote` still tells them.
+The agent can also end such a report with `routine_no_update` when it has nothing new for the user,
+for example when the task only says that it still waits for its subagents (#23910). The turn then
+completes quietly, as for a late teammate result, unless the agent writes text after the call. A report
+that teammates wait for is not an own task report for this rule, so the tool refuses it. For the report of
+a task that failed or stopped before it finished, the tool answers `shown`: the user must get that
+report. A quiet report turn starts no plan continuation.
 
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the
