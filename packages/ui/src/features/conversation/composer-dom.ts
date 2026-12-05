@@ -447,6 +447,17 @@ export function restoreEditorSelection(editor: HTMLElement, saved: EditorSelecti
     ?.setBaseAndExtent(anchor.startContainer, anchor.startOffset, focus.startContainer, focus.startOffset);
 }
 
+export function moveRangeOutOfText(range: Range): void {
+  const node = range.startContainer;
+  if (!(node instanceof Text)) return;
+  if (range.startOffset === 0) range.setStartBefore(node);
+  else {
+    if (range.startOffset < node.length) node.splitText(range.startOffset);
+    range.setStartAfter(node);
+  }
+  range.collapse(true);
+}
+
 export function rangeFromTextOffsets(root: HTMLElement, start: number, end: number): Range | null {
   const range = document.createRange();
   const segments = editorSegments(root);
