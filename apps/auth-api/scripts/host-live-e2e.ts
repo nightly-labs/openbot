@@ -529,7 +529,7 @@ try {
   const hostPong = await nextIsPong(host);
   check("host ping gets pong", hostPong === "pong", hostPong);
   const connected = await hostState();
-  check("host connect writes 0 rows", connected.rowsWritten === 0, connected);
+  check("host connect writes 0 rows, KV writes counted", connected.rowsWritten === 0, connected);
 
   host.socket.close(1000);
   await host.closed;
@@ -542,7 +542,11 @@ try {
     { reconnected, quiet },
   );
   const afterReconnect = await hostState();
-  check("close and reconnect write 0 rows", afterReconnect.rowsWritten === 0, afterReconnect);
+  check(
+    "a close and a reconnect within 3 s write 0 rows, KV writes counted",
+    afterReconnect.rowsWritten === 0,
+    afterReconnect,
+  );
 
   const closedAt = Date.now();
   again.socket.terminate();

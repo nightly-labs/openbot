@@ -204,7 +204,7 @@ const storeDirectory = Effect.fn("TicketTruth.storeDirectory")(
   (operation) => Effect.ignore(operation),
 );
 
-const readDirectory = Effect.fn("TicketTruth.readDirectory")(
+export const readSessionDirectory = Effect.fn("TicketTruth.readDirectory")(
   function* (sessionId: string) {
     const known = directory.get(sessionId);
     if (known) return known;
@@ -294,7 +294,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
   };
 
   const session = Effect.fn("TicketTruth.session")(function* ({ account, sessionId, bound, now }: TicketSessionInput) {
-    const entry = yield* readDirectory(sessionId);
+    const entry = yield* readSessionDirectory(sessionId);
     if (!entry) return miss("ticket", "directory", now);
     if ("userId" in account && account.userId !== entry.userId) return miss("ticket", "user", now);
     if (bound && entry.authSessionHash === null) return miss("ticket", "unbound", now);
