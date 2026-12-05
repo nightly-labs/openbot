@@ -331,7 +331,32 @@ Before, `navigate` returned only the heading, and the agent took a second snapsh
 3 calls and 101k input tokens. After, `navigate` returned the prices: 2 calls and 75k tokens in all
 5 runs.
 
-Three changes remove agent turns at the start of a browser task:
+After an action, `BrowserCdpEngine.settle` waits until the page is ready, not until it has fully
+loaded. It waits for `dom-ready` of the current document. Then it starts a DOM watcher in the
+automation world of each frame and, at the same time, waits until no page request that started after
+the action is open for 100 ms, for at most 800 ms. Then it waits until the DOM is unchanged for 150 ms
+since the last change that the watcher saw, and for at least 150 ms after the last request. The
+watcher stops at the end of the wait, or after 30 seconds. When its document is gone because of a
+navigation, the loop waits for the new document; otherwise the wait starts a new watcher.
+The session `webRequest` hooks of `BrowserHost` feed the request count (`BrowserPageRequests` in
+`browser-page-requests.ts`): only documents, frames and `xhr` (also fetch) requests count, and a
+repeat of a URL that already finished after the action does not count, so a polling page does not
+keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
+`end: "ready"`) and then settle. The page keeps loading its images after the result: the action
+does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
+fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
+medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
+submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
+5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
+
+Four changes remove agent turns at the start of a browser task:
+
+- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+  (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
+  direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
+  in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
+  four tools add about 900 tokens to each request; one lost turn sends the full context again.
 
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
