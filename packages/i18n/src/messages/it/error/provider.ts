@@ -452,6 +452,8 @@ export const messages = {
     "Hermes ha rifiutato questo messaggio prima di iniziare. Invialo di nuovo. Se Hermes rifiuta ogni messaggio, riavvia OpenBot sul computer che esegue questo agente.",
   "error.provider.hermesConnectionLost":
     "Hermes ha perso la connessione durante questo messaggio, quindi non sa se il lavoro è finito. Controlla cosa ha fatto l'agente prima di inviare di nuovo il messaggio.",
+  "error.provider.hermesModelSwitchFailed":
+    "Hermes non è riuscito a passare a quel modello. Controlla i nomi del modello e del provider nel messaggio, oppure scegli un modello per questo agente nel selettore dei modelli.",
   "error.provider.copilotThinkingRejected":
     "GitHub Copilot non ha potuto usare questo modello: il modello non ha accettato la sua impostazione di ragionamento. Seleziona un altro modello per questo agente, poi invia di nuovo il messaggio.",
   "error.provider.copilotAnswerIncomplete":
