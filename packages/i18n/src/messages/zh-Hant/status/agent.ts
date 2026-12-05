@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.contextCleared": "上下文已清空，將從這裡開始新對話。",
   "status.agent.instructionsChanged": "更新了它的指令",
   "status.agent.modelSwitchedForLimit": "額度已用完，已切換到 {model}。",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "工作開始後額度已用完，因此已在備用模型順序中第一個可用的 {model} 上繼續工作。",
   "status.agent.modelReturnedAfterLimit": "額度已恢復，已切回 {model}。",
   "status.agent.routineSkippedRunOpen": "已跳過：上一次執行尚未結束",
   "status.agent.routineSkippedUsageLimit": "已跳過：已達到使用額度上限",

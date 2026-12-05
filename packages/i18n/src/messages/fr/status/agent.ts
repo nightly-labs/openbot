@@ -8,6 +8,8 @@ export const messages = {
   "status.agent.contextCleared": "Contexte effacé. Une nouvelle discussion commence ici.",
   "status.agent.instructionsChanged": "A mis à jour ses instructions",
   "status.agent.modelSwitchedForLimit": "Limite d’utilisation atteinte. Passage à {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "Limite d’utilisation atteinte après le début du travail. Le travail a continué sur {model}, le premier modèle disponible dans l’ordre des modèles de secours.",
   "status.agent.modelReturnedAfterLimit": "Limite d’utilisation terminée. Retour à {model}.",
   "status.agent.routineSkippedRunOpen": "Non exécutée : la dernière exécution n’était pas terminée",
   "status.agent.routineSkippedUsageLimit": "Non exécutée : limite d’utilisation atteinte",

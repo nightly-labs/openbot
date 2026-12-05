@@ -18,6 +18,8 @@ export const messages = {
   "status.agent.contextCleared": "ล้างบริบทแล้ว แชทใหม่เริ่มต้นที่นี่",
   "status.agent.instructionsChanged": "อัปเดตคำสั่งของตัวเองแล้ว",
   "status.agent.modelSwitchedForLimit": "ถึงขีดจำกัดการใช้งานแล้ว สลับไปใช้ {model}",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "ถึงขีดจำกัดการใช้งานหลังจากเริ่มงานแล้ว จึงทำงานต่อด้วย {model} ซึ่งเป็นโมเดลแรกที่ใช้ได้ในลำดับโมเดลสำรอง",
   "status.agent.modelReturnedAfterLimit": "ขีดจำกัดการใช้งานสิ้นสุดแล้ว สลับกลับไปใช้ {model}",
   "status.agent.routineSkippedRunOpen": "ข้าม: การรันครั้งก่อนยังไม่เสร็จ",
   "status.agent.routineSkippedUsageLimit": "ข้าม: ถึงขีดจำกัดการใช้งานแล้ว",
