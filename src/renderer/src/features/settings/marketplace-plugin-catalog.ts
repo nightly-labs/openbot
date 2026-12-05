@@ -6020,6 +6020,56 @@ const HOSTINGER: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/hostinger",
 };
 
+const HOTKEY: MarketplacePluginDetail = {
+  id: "plugin-hotkey",
+  slug: "hotkey",
+  name: "Hotkey",
+  tagline: "Signed-in cloud browsers for agents",
+  description:
+    "Hotkey gives agents a browser of their own in the cloud that stays signed in to the user's sites, one browser per identity such as work, personal or each client. Agents read pages, click, fill in forms, download files and read PDFs there. When a site wants a code, a sign-in or the user's OK, the agent asks with request_human and the user's phone gets a link to that one tab. Each user signs in to their own Hotkey account through the browser. Clicks and form fills can submit, buy or delete on a site, so ask agents to check with you first.",
+  category: "automation",
+  creatorName: "Hotkey",
+  iconUrl: "https://mcp.hotkey.so/icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-notifications",
+      text: "Use my Hotkey browser to open my GitHub notifications and summarize the unread ones.",
+    },
+    {
+      id: "prompt-statements",
+      text: "Download last month's statements from my bank in my Hotkey browser. Ask me if it wants a code.",
+    },
+    {
+      id: "prompt-table",
+      text: "Read the first three pages of books.toscrape.com and give me the five cheapest books as a table.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-hotkey-mcp",
+      name: "Hotkey",
+      description:
+        "Signed-in cloud browsers, page reading and actions, downloads and hand-offs to the user's phone, over Hotkey's MCP server with browser sign-in.",
+      iconUrl: "https://mcp.hotkey.so/icon-512.png",
+      server: {
+        name: "hotkey",
+        transport: "http",
+        url: "https://mcp.hotkey.so",
+        auth: [{ id: "hotkey-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://hotkey.so",
+  privacyPolicyUrl: "https://console.hotkey.so/privacy",
+  termsUrl: "https://console.hotkey.so/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/hotkey",
+};
+
 const HUBSPOT: MarketplacePluginDetail = {
   id: "plugin-hubspot",
   slug: "hubspot",
@@ -11026,6 +11076,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   HIGHLEVEL,
   HOSPITABLE,
   HOSTINGER,
+  HOTKEY,
   HUBSPOT,
   IBKR,
   IFTTT,
