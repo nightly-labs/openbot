@@ -108,7 +108,7 @@ export type DeliveryInputItem =
 export interface DeliveryPromptSources {
   agentNames: ReadonlyMap<string, string>;
   snapshot: ConversationSnapshot;
-  routineRun: Pick<RoutineRun, "kind" | "source" | "agentId"> | null;
+  routineRun: Pick<RoutineRun, "kind" | "source" | "agentId" | "createdAt"> | null;
   skippedRoutineRuns?: SkippedRoutineRuns | null;
   workflowRunSource?: WorkflowRunSource | null;
   workflowStepFeedsWork?: boolean;
@@ -129,11 +129,20 @@ export interface DeliveryPromptSources {
   taskReportWaiting?: readonly string[];
 }
 
+interface SkippedRoutineRunGroup {
+  count: number;
+  from: string;
+  until: string | null;
+  reason: string;
+}
+
 export interface SkippedRoutineRuns {
   count: number;
   complete: boolean;
-  reasons: readonly string[];
+  groups: readonly SkippedRoutineRunGroup[];
 }
+
+const LATE_ROUTINE_START_MS = 60_000;
 
 function skippedRunsCount({ count, complete }: SkippedRoutineRuns): string {
   if (count > ROUTINE_MISSED_COUNT_LIMIT) return `More than ${ROUTINE_MISSED_COUNT_LIMIT} scheduled runs`;
@@ -141,10 +150,30 @@ function skippedRunsCount({ count, complete }: SkippedRoutineRuns): string {
   return count === 1 ? "1 scheduled run" : `${count} scheduled runs`;
 }
 
-function skippedRoutineRunsNote(skipped: SkippedRoutineRuns): string {
-  const { reasons } = skipped;
+function skippedGroupText(group: SkippedRoutineRunGroup, timeZone: string | undefined): string {
+  const count = group.count > ROUTINE_MISSED_COUNT_LIMIT ? `More than ${ROUTINE_MISSED_COUNT_LIMIT}` : `${group.count}`;
+  const from = routineNoteTime(group.from, timeZone);
+  const when = group.until ? `from ${from} to ${routineNoteTime(group.until, timeZone)}` : `at ${from}`;
+  return `${count} ${when}. Reason: ${group.reason.replace(/\.$/u, "")}`;
+}
+
+function skippedRoutineRunsNote(skipped: SkippedRoutineRuns, timeZone: string | undefined): string {
   const runs = skippedRunsCount(skipped);
-  return `OpenBot note, not from the user: ${runs} of this routine did not happen before this run. Reason: ${reasons.map((reason) => reason.replace(/\.$/u, "")).join("; ")}. Start your answer with this, in plain words: how many runs did not happen, the reason as OpenBot gives it (do not guess another cause), what the user missed, and what to change if it can happen again. Then report this run.`;
+  const zone = timeZone ? ` Times are in ${timeZone}.` : "";
+  const groups = skipped.groups.map((group) => skippedGroupText(group, timeZone)).join(". ");
+  return `OpenBot note, not from the user: ${runs} of this routine did not happen before this run.${zone} ${groups}. Start your answer with this, in plain words: how many runs did not happen and their dates, the reason as OpenBot gives it (do not guess another cause), what the user missed, and what to change if it can happen again. Then report this run apart from them.`;
+}
+
+function lateRoutineStart(
+  run: Pick<RoutineRun, "kind" | "source" | "createdAt"> | null,
+  scheduledFor: string,
+  timeZone: string | undefined,
+): string[] {
+  if (run?.kind !== "scheduled" || run.source !== undefined) return [];
+  if (!(Date.parse(run.createdAt) - Date.parse(scheduledFor) >= LATE_ROUTINE_START_MS)) return [];
+  return [
+    `This run started late: OpenBot started it at ${routineNoteTime(run.createdAt, timeZone)}, after its scheduled time. When you report, say which scheduled time this run is for.`,
+  ];
 }
 
 export interface TaskReportState {
@@ -355,9 +384,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
-  const date = new Date(scheduledFor);
-  if (!timeZone || Number.isNaN(date.getTime())) return [];
+function zonedClock(date: Date, timeZone: string): { local: string; offset: string } | null {
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat("en-US", {
@@ -372,13 +399,29 @@ export function routineLocalTime(scheduledFor: string, timeZone: string | undefi
       timeZoneName: "longOffset",
     }).formatToParts(date);
   } catch {
-    return [];
+    return null;
   }
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
-  const local = `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+  return {
+    local: `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`,
+    offset: part("timeZoneName"),
+  };
+}
+
+export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
+  const date = new Date(scheduledFor);
+  if (!timeZone || Number.isNaN(date.getTime())) return [];
+  const clock = zonedClock(date, timeZone);
+  if (!clock) return [];
   return [
-    `Local time of this run: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
+    `Local time of this run: ${clock.local} in ${timeZone} (${clock.offset}). Read dates such as today on this clock.`,
   ];
+}
+
+function routineNoteTime(value: string, timeZone: string | undefined): string {
+  const date = new Date(value);
+  const clock = timeZone && !Number.isNaN(date.getTime()) ? zonedClock(date, timeZone) : null;
+  return clock ? clock.local : value;
 }
 
 function taskReportFraming(taskId: string, report: TaskReportState | null, waiting: readonly string[]): string[] {
@@ -565,6 +608,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       `Run type: ${runKind}`,
       `Scheduled for: ${delivery.sender.scheduledFor}`,
       ...routineLocalTime(delivery.sender.scheduledFor, sources.routineTimezone),
+      ...lateRoutineStart(run, delivery.sender.scheduledFor, sources.routineTimezone),
       "The routine already exists, and its schedule is already configured.",
       ...(canPause
         ? [
@@ -575,7 +619,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           ]
         : ["Do not create, update, delete, or test routines during this run."]),
       "Perform the task below now. Do not answer only that the routine or monitoring is active.",
-      ...(sources.skippedRoutineRuns ? [skippedRoutineRunsNote(sources.skippedRoutineRuns)] : []),
+      ...(sources.skippedRoutineRuns
+        ? [skippedRoutineRunsNote(sources.skippedRoutineRuns, sources.routineTimezone)]
+        : []),
       "Nobody answers you during this run. Do all of the task in this turn: do not stop after a step to report progress or to ask whether to continue.",
       `A request to a teammate is not a failure: finish the parts that do not need its reply, then end this turn. The reply starts a turn that continues this task. Do not call the ${ROUTINE_REPORT_FAILURE_TOOL} tool only because a reply has not come yet.`,
       "A task can tell you to remind the user or to send the user a message. When it names no other place, write that message as your final answer. OpenBot shows your final answer to the user in this chat. openbot.send_message sends to other agents, not to the user.",
