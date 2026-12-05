@@ -76,7 +76,13 @@ import {
 import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Deferred, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
-import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
+import {
+  type AccountLiveStore,
+  accountLiveNamespace,
+  accountLiveStore,
+  hostListCopyOn,
+  primaryBookmark,
+} from "./account-live";
 import {
   AUTH_EVENT_RETRY_MS,
   AUTH_EVENT_SEND_CONCURRENCY,
@@ -1541,6 +1547,7 @@ class RemoteDependencies extends Context.Service<
     ticketTruth: TicketTruth | null;
     truthSource: HostTruthSourceStore | null;
     authEventPush: boolean;
+    hostListCopy: boolean;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
 
@@ -1682,6 +1689,7 @@ export class RemoteControlPlane {
       ticketTruth: tickets,
       truthSource,
       authEventPush: authEventPushMode(bindings) === "on",
+      hostListCopy: hostListCopyOn(bindings),
     });
   }
 
@@ -2337,7 +2345,7 @@ export class RemoteControlPlane {
           .bind(logoKey, dependencies.now(), hostId)
           .run(),
       );
-      yield* this.#hostChanged(hostId, false);
+      yield* this.#hostChanged(hostId, false, "all", "notified-by-caller");
       yield* this.#hostPictureChanged(hostId);
       return host.logo_key;
     },
@@ -2576,7 +2584,8 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now),
         ]),
       );
-      if ((accepted[0]?.meta.changes ?? 0) > 0) yield* this.#hostChanged(invite.host_id);
+      if ((accepted[0]?.meta.changes ?? 0) > 0)
+        yield* this.#hostChanged(invite.host_id, true, "all", "notified-by-caller");
       if ((accepted[0]?.meta.changes ?? 0) !== 1 || (accepted[1]?.meta.changes ?? 0) !== 1) {
         const concurrent = yield* remoteCall(() =>
           dependencies.database
@@ -2659,7 +2668,7 @@ export class RemoteControlPlane {
         ]),
       );
       if ((joined[0]?.meta.changes ?? 0) === 1) {
-        yield* this.#hostChanged(hostId);
+        yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
         yield* this.#flushAuthEvents();
         return "joined";
       }
@@ -2823,7 +2832,7 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: membership.user_id }, now, applied),
         ]),
       );
-      yield* this.#hostChanged(input.hostId);
+      yield* this.#hostChanged(input.hostId, true, "all", "notified-by-caller");
       yield* this.#flushAuthEvents([input.hostId]);
       if ((changed[0]?.meta.changes ?? 0) === 1) return;
       const current = yield* remoteCall(() =>
@@ -3102,10 +3111,24 @@ export class RemoteControlPlane {
           this.#authEpochEventStatement(hostId, now, user.id, applied),
           this.#authEventStatement({ type: "account-servers-changed", userId: fromUserId }, now, applied),
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, applied),
+          ...(dependencies.hostListCopy
+            ? [
+                dependencies.database
+                  .prepare(
+                    `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+                     SELECT lower(hex(randomblob(16))),
+                            json_object('type', 'account-servers-changed', 'userId', user_id),
+                            ?, 0, ?
+                       FROM remote_memberships
+                      WHERE host_id = ? AND status = 'active' AND user_id NOT IN (?, ?) AND ${applied.sql}`,
+                  )
+                  .bind(now, now, hostId, fromUserId, user.id, ...applied.binds),
+              ]
+            : []),
         ]),
       );
       yield* this.#purgeRouteCache(hostCacheKeys(hostId));
-      yield* this.#hostChanged(hostId);
+      yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
       if ((accepted?.meta.changes ?? 0) !== 1) return yield* ownerTransferInvalid();
       yield* this.#flushAuthEvents([hostId]);
       return { hostId, hostName: transfer.host_name };
@@ -3921,7 +3944,7 @@ export class RemoteControlPlane {
 
   readonly planChanged = Effect.fn("RemoteControlPlane.planChanged")(
     function* (this: RemoteControlPlane, hostId: string): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
-      yield* this.#hostChanged(hostId, false);
+      yield* this.#hostChanged(hostId, false, "all", "notified-by-caller");
       yield* this.#activeMembersChanged(hostId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -4093,7 +4116,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#purgeRouteCache(hostCacheKeys(hostId));
-      yield* this.#hostChanged(hostId);
+      yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
       yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },
@@ -5971,10 +5994,14 @@ export class RemoteControlPlane {
         .bind(ownerUserId)
         .all<{ host_id: string }>(),
     );
-    yield* Effect.forEach(owned.results ?? [], (host) => this.#hostChanged(host.host_id, false), {
-      concurrency: "unbounded",
-      discard: true,
-    });
+    yield* Effect.forEach(
+      owned.results ?? [],
+      (host) => this.#hostChanged(host.host_id, false, "all", "notified-by-caller"),
+      {
+        concurrency: "unbounded",
+        discard: true,
+      },
+    );
   });
 
   readonly #hostTruthChanged = Effect.fn("RemoteControlPlane.hostTruthChanged")(function* (
@@ -6021,9 +6048,12 @@ export class RemoteControlPlane {
     hostId: string,
     truth = true,
     scope: HostStateInvalidation = "all",
+    members: "notify" | "notified-by-caller" = "notify",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
+    if (scope === "all" && members === "notify" && dependencies.hostListCopy)
+      yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
