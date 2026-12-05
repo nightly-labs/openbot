@@ -192,8 +192,8 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
 
 | Value | Effect |
 | --- | --- |
-| `d1` (production and `preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
-| `object` (`test`) | Each isolate sends its counts to the sink after 60 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
+| `d1` (`preview`) | Each isolate writes its counts to D1 with one upsert. This is the earlier behaviour. |
+| `object` (production since 2026-12-05, and `test`) | Each isolate sends its counts to the sink after 60 s, or by the `*/1` cron. The sink adds them and writes all of them to D1 with one batch about once a minute (alarm). |
 
 - The sink uses the same upsert SQL and the same tables (`session_truth_counters`,
   `host_truth_differences`), so the gate queries do not change.
