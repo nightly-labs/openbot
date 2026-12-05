@@ -56,6 +56,7 @@ import {
 } from "./session-truth";
 import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from "./signal-entry-failover";
 import { flushTicketTruthCounts } from "./ticket-truth";
+import { tokenOwnerReadsOn } from "./token-owner-reads";
 import type { WorkerBindings } from "./types";
 
 type WorkerFetch = (request: Request) => Response | Promise<Response>;
@@ -426,13 +427,17 @@ const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
     console.info("Credit hold sweep completed.", { ...result, auditPruned });
 });
 
-const tickCreditGrants = Effect.fn("CreditGrants.tick")(function* (bindings: AnalyticsBindings, now: number) {
+const tickCreditGrants = Effect.fn("CreditGrants.tick")(function* (
+  bindings: AnalyticsBindings & Pick<WorkerBindings, "TOKEN_OWNER_READS">,
+  now: number,
+) {
   const { analytics, flush } = tickAnalytics(bindings);
   const result = yield* new CreditGrants({
     database: bindings.DB,
     billing: billingD1(bindings),
     now: () => now,
     analytics,
+    replicaOwnerReads: tokenOwnerReadsOn(bindings),
   })
     .sweep()
     .pipe(Effect.ensuring(flush));
