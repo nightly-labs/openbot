@@ -769,7 +769,20 @@ export class ProviderAccounts {
             return kept();
           }),
         ),
+        Effect.map((limit) => limit ?? this.#unreadIdleAccountUsage(account)),
       );
+  }
+
+  #unreadIdleAccountUsage(account: StoredProviderAccount): AccountUsageLimit | null {
+    if (
+      isKeyAccount(account) ||
+      !homeSupport(account.provider)?.usageLeavesSession ||
+      !agentProviderDescriptor(account.provider).reportsUsage
+    )
+      return null;
+    const reading = this.#usage.get(account.id)?.limit ?? null;
+    if (reading && !usageWindowResetSince(reading, 0)) return reading;
+    return { id: account.provider, accountId: account.id, primary: null, secondary: null, readFailed: true };
   }
 
   readonly usageFor = Effect.fn("ProviderAccounts.usageFor")(function* (
