@@ -550,15 +550,18 @@ try {
     ["GET", "/v1/me/license"],
     ["GET", "/v1/mobile-auth/devices?includeDesktop=true"],
     ["POST", "/v1/mobile-auth/session/revoke"],
+    ["POST", "/v2/remote/sessions/"],
   ];
   const accessPaths = [
     ["GET", "/v1/me"],
     ["PUT", "/v1/me/analytics"],
     ["GET", "/v2/remote/hosts/"],
     ["POST", "/v2/hosting/servers/x/wake"],
+    ["POST", "/v2/remote/sessions/session-1/ticket"],
+    ["POST", "/v2/remote/sessions/session-1/end"],
   ];
   check(
-    "sign-out, account delete, email change, billing, license and the session list are session-token paths",
+    "sign-out, account delete, email change, billing, license, the session list and the remote session start are session-token paths",
     sessionOnlyPaths.every(([method, path]) => requiresAccountSessionToken(path ?? "", method)) &&
       accessPaths.every(([method, path]) => !requiresAccountSessionToken(path ?? "", method)),
   );

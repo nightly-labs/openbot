@@ -21,7 +21,8 @@ const ACCOUNT_LIVE_TICKET_ID_MAX_LENGTH = 64;
 const ACCOUNT_LIVE_TICKET_FIELD_MAX_LENGTH = 8_192;
 
 export const ACCOUNT_LIVE_TOPICS = ["servers", "profile", "credits"] as const;
-const ACCOUNT_LIVE_FEATURES = ["tickets", "sign-in-requests"] as const;
+const ACCOUNT_LIVE_FEATURES = ["tickets", "hosts", "sign-in-requests"] as const;
+export const ACCOUNT_LIVE_HOSTS_MAX_BYTES = 1_000_000;
 
 export type AccountLiveTopic = (typeof ACCOUNT_LIVE_TOPICS)[number];
 export type AccountLiveFeature = (typeof ACCOUNT_LIVE_FEATURES)[number];
@@ -87,6 +88,28 @@ export interface AccountLiveTicketError {
 }
 
 export type AccountLiveTicketReply = AccountLiveTicket | AccountLiveTicketError;
+
+export interface AccountLiveHostsRequest {
+  readonly type: "hosts-request";
+  readonly id: string;
+  readonly bookmark: string | null;
+}
+
+export interface AccountLiveHosts {
+  readonly type: "hosts";
+  readonly id: string;
+  readonly body: DynamicRecord;
+  readonly bookmark: string | null;
+}
+
+export interface AccountLiveHostsError {
+  readonly type: "hosts-error";
+  readonly id: string;
+  readonly status: number;
+  readonly code: string;
+}
+
+export type AccountLiveHostsReply = AccountLiveHosts | AccountLiveHostsError;
 
 export interface AccountLivePresence {
   readonly type: "presence";
@@ -171,7 +194,7 @@ export function decodeAccountLiveMessage(text: unknown): AccountLiveMessage | nu
     type: "changed",
     version: value.version,
     topics,
-    bookmark: isString(value.bookmark) && isAccountBookmark(value.bookmark) ? value.bookmark : null,
+    bookmark: replyBookmark(value.bookmark),
   };
 }
 
@@ -226,6 +249,35 @@ export function decodeAccountLiveTicketReply(text: unknown): AccountLiveTicketRe
 }
 
 export function encodeAccountLiveTicketReply(reply: AccountLiveTicketReply): string {
+  return JSON.stringify(reply);
+}
+
+function replyBookmark(value: unknown): string | null {
+  return isString(value) && isAccountBookmark(value) ? value : null;
+}
+
+export function decodeAccountLiveHostsRequest(text: unknown): AccountLiveHostsRequest | null {
+  const value = parsedRecord(text);
+  if (value?.type !== "hosts-request" || !isTicketId(value.id)) return null;
+  return { type: "hosts-request", id: value.id, bookmark: replyBookmark(value.bookmark) };
+}
+
+export function encodeAccountLiveHostsRequest(request: Omit<AccountLiveHostsRequest, "type">): string {
+  return JSON.stringify({ type: "hosts-request", ...request } satisfies AccountLiveHostsRequest);
+}
+
+export function decodeAccountLiveHostsReply(text: unknown): AccountLiveHostsReply | null {
+  const value = parsedRecord(text);
+  if (!value || !isTicketId(value.id)) return null;
+  if (value.type === "hosts-error") {
+    if (!isNumber(value.status) || !Number.isSafeInteger(value.status) || !isString(value.code)) return null;
+    return { type: "hosts-error", id: value.id, status: value.status, code: value.code };
+  }
+  if (value.type !== "hosts" || !isDynamicRecord(value.body)) return null;
+  return { type: "hosts", id: value.id, body: value.body, bookmark: replyBookmark(value.bookmark) };
+}
+
+export function encodeAccountLiveHostsReply(reply: AccountLiveHostsReply): string {
   return JSON.stringify(reply);
 }
 
