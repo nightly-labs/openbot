@@ -10,8 +10,8 @@ import { SessionCache } from "../src/server/session-cache";
 import { sessionTruth } from "../src/server/session-truth";
 import { flushTicketTruthCounts } from "../src/server/ticket-truth";
 import type { AuthUser } from "../src/server/types";
-import { MeasuredAccountLive } from "./account-live-worker";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
+import { MeasuredAccountLive } from "./measured-account-live";
 
 export { MeasuredAccountLive, MeasuredHostState };
 
