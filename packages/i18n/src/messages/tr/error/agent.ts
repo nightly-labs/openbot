@@ -228,4 +228,6 @@ export const messages = {
   "error.agent.terminalFailed": "Terminal başlatılamadı.",
   "error.agent.retryUnavailable": "Bu tur şu anda yeniden denenemez.",
   "error.agent.retryModelUnavailable": "Bu model şu anda bu ajan için kullanılamıyor.",
+  "error.agent.deliveryProviderStopped": "{provider} bu işi bitirmeden durdu. Yeniden çalıştırın.",
+  "error.agent.deliveryRestarted": "OpenBot bu iş bitmeden yeniden başladı. Yeniden çalıştırın.",
 } as const satisfies PartialTranslation<typeof source>;

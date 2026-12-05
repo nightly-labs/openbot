@@ -239,4 +239,6 @@ export const messages = {
   "error.agent.terminalFailed": "터미널을 시작할 수 없습니다.",
   "error.agent.retryUnavailable": "지금은 이 턴을 다시 시도할 수 없습니다.",
   "error.agent.retryModelUnavailable": "지금은 이 에이전트에서 이 모델을 사용할 수 없습니다.",
+  "error.agent.deliveryProviderStopped": "{provider}이(가) 이 작업을 끝내기 전에 멈췄어요. 다시 실행하세요.",
+  "error.agent.deliveryRestarted": "이 작업이 끝나기 전에 OpenBot이 다시 시작됐어요. 다시 실행하세요.",
 } as const satisfies PartialTranslation<typeof source>;

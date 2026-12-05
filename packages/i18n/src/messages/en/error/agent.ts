@@ -238,4 +238,6 @@ export const messages = defineMessages("error.agent", {
   "error.agent.terminalFailed": "The terminal could not start.",
   "error.agent.retryUnavailable": "This turn cannot be retried now.",
   "error.agent.retryModelUnavailable": "This model is not available for this agent now.",
+  "error.agent.deliveryProviderStopped": "{provider} stopped before it finished this work. Run it again.",
+  "error.agent.deliveryRestarted": "OpenBot restarted before this work finished. Run it again.",
 });
