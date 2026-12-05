@@ -152,12 +152,21 @@ export function createSettingsHostedServersStore(props: HostedServersStoreProps,
 
   async function openCheckout(server: HostedServerSummary): Promise<void> {
     if (!props.hostedServersApi || panel.checkoutServerId) return;
-    await countryGate.beforePayment(props.billingApi, () => startCheckout(server));
+    setPanel((state) => {
+      state.checkoutServerId = server.serverId;
+    });
+    try {
+      await countryGate.beforePayment(props.billingApi, () => startCheckout(server));
+    } finally {
+      setPanel((state) => {
+        state.checkoutServerId = null;
+      });
+    }
   }
 
   async function startCheckout(server: HostedServerSummary): Promise<void> {
     const api = props.hostedServersApi;
-    if (!api || panel.checkoutServerId) return;
+    if (!api) return;
     setPanel((state) => {
       state.checkoutServerId = server.serverId;
       state.error = null;
