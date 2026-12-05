@@ -451,7 +451,7 @@
     "test:messaging-owner-card": "bun scripts/messaging-owner-card-e2e.ts",
     "test:agent-profile-accounts": "bun scripts/agent-profile-accounts-e2e.ts",
     "test:claude-usage-resume": "bun scripts/claude-usage-resume-e2e.ts",
-    "test:claude-background-hold": "bun scripts/claude-background-hold-e2e.ts",
+    "test:claude-background-hold": "bun scripts/claude-background-hold-e2e.ts && bun scripts/claude-quiet-background-e2e.ts",
     "test:claude-turn-context": "bun scripts/claude-turn-context-e2e.ts",
     "test:claude-late-steer": "bun scripts/claude-late-steer-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts && bun scripts/claude-steer-idle-release-e2e.ts --drop && bun scripts/claude-steer-idle-release-e2e.ts --exit-mid",
     "test:claude-steer-now": "bun scripts/claude-steer-now-e2e.ts && bun scripts/claude-steer-now-e2e.ts --held=takeover",
