@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
 import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
+import { assertServerModuleSize } from "./auth-api-server-size";
 
 const logger = createOpenBotLogger("deploy-auth-api");
 
@@ -98,20 +99,6 @@ async function deployMainWorker(): Promise<void> {
   } finally {
     writeFileSync(builtConfigPath(apiRoot), original);
   }
-}
-
-const SERVER_MODULE_BYTES_LIMIT = 57_000_000;
-
-function assertServerModuleSize(): void {
-  const serverRoot = join(apiRoot, "dist", "server");
-  const bytes = readdirSync(serverRoot, { recursive: true, encoding: "utf8" })
-    .filter((path) => path.endsWith(".js") || path.endsWith(".mjs"))
-    .reduce((total, path) => total + statSync(join(serverRoot, path)).size, 0);
-  logger.info("Auth API server module size", { bytes, limit: SERVER_MODULE_BYTES_LIMIT });
-  if (bytes <= SERVER_MODULE_BYTES_LIMIT) return;
-  throw new Error(
-    `The Worker modules are ${bytes} bytes. The limit is ${SERVER_MODULE_BYTES_LIMIT}. Above about 60 MB, Durable Objects stop with exceededMemory (2026-12-01). Keep browser-only packages out of the server build.`,
-  );
 }
 
 function assertLandingBeam(): void {

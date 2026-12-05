@@ -98,6 +98,7 @@ import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPay
 import { updateSessionActivity } from "./d1-auth-repository";
 import type { GitHubInstallationTokensError, GitHubRepositoryRoute } from "./github-installation-tokens";
 import { type HostCredentialCache, isolateHostCredentials, sameHash } from "./host-credential-cache";
+import { type HostLiveCloser, hostLiveCloser } from "./host-live";
 import {
   HOST_STATE_RECHECK_MS,
   HOST_STATE_SIGN_IN_RECHECK_MS,
@@ -1422,6 +1423,7 @@ class RemoteDependencies extends Context.Service<
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
+    hostLive: HostLiveCloser | null;
     accountLive: AccountLiveStore | null;
     sessionTruth: SessionTruth | null;
     hostTruth: HostTruthStore | null;
@@ -1464,6 +1466,8 @@ export class RemoteControlPlane {
       | "HOST_TRUTH_SAMPLE"
       | "HOST_TRUTH_SWEEP"
       | "HOST_TRUTH_READ_WAIT_MS"
+      | "HOST_LIVE_MODE"
+      | "HOST_LIVE_PUSH"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
@@ -1476,6 +1480,8 @@ export class RemoteControlPlane {
       | "TICKET_TRUTH_READ_WAIT_MS"
       | "TRUTH_COUNTERS"
       | "TRUTH_COUNTER_SINK"
+      | "TRUTH_LOCAL_CACHE"
+      | "TRUTH_LOCAL_CACHE_TTL_S"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1511,7 +1517,7 @@ export class RemoteControlPlane {
     const fetcher: RemoteFetch = options.fetch ?? ((input, init) => fetch(input, init));
     const now = options.now ?? Date.now;
     const schedule = options.schedule ?? null;
-    const sessions = schedule ? sessionTruth(bindings, schedule) : null;
+    const sessions = schedule ? sessionTruth(bindings, schedule, now) : null;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
     const tickets =
       options.ticketTruth !== undefined
@@ -1520,7 +1526,7 @@ export class RemoteControlPlane {
           ? ticketTruth(bindings, {
               schedule,
               repairHost: (hostId) => schedule(Effect.suspend(() => hostTruth.sync([hostId], now(), false))),
-              repairUser: (userId) => sessions.changed([userId]),
+              repairUser: (userId) => schedule(sessions.changedNow([userId], now())),
             })
           : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
@@ -1540,6 +1546,7 @@ export class RemoteControlPlane {
         options.hostState === undefined
           ? hostStateStore(bindings.HOST_STATE, bindings.HOST_STATE_MODE)
           : options.hostState,
+      hostLive: hostLiveCloser(bindings),
       accountLive: accountLiveStore(bindings),
       sessionTruth: sessions,
       hostTruth,
@@ -1715,6 +1722,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, machineTokenHash);
       if ([hostWrite, ...events].some((result) => (result?.meta.changes ?? 0) !== 1)) {
         return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
       }
@@ -1761,6 +1769,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3055,7 +3064,7 @@ export class RemoteControlPlane {
         );
       }
       if (dependencies.sessionTruth)
-        yield* dependencies.sessionTruth.changedNow([host.owner_user_id, transfer.from_user_id]);
+        yield* dependencies.sessionTruth.changedNow([host.owner_user_id, transfer.from_user_id], now);
       const owner = yield* remoteCall(() =>
         dependencies.database
           .prepare("SELECT id, email, name, avatar_url FROM users WHERE id = ?")
@@ -3350,7 +3359,7 @@ export class RemoteControlPlane {
       if (!revoked) {
         return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
       }
-      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([userId]);
+      if (dependencies.sessionTruth) yield* dependencies.sessionTruth.changedNow([userId], now);
       yield* this.#flushAuthEvents();
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3900,6 +3909,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5281,8 +5291,11 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth || hostIds.length === 0) return;
+    yield* hostTruth.forget(hostIds, dependencies.now());
     const inline = revoking && (hostTruth.mode === "read" || dependencies.ticketTruth?.mode === "read");
-    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline));
+    const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline)).pipe(
+      Effect.ensuring(Effect.suspend(() => hostTruth.forget(hostIds, dependencies.now()))),
+    );
     if (inline || !dependencies.schedule) return yield* sync;
     dependencies.schedule(sync);
   });
@@ -5299,6 +5312,14 @@ export class RemoteControlPlane {
     const comparison = Effect.suspend(() => hostTruth.compare(hostId, place, expected, dependencies.now()));
     if (!dependencies.schedule) return yield* comparison;
     dependencies.schedule(comparison);
+  });
+
+  readonly #closeHostSockets = Effect.fn("RemoteControlPlane.closeHostSockets")(function* (
+    hostId: string,
+    keepCredential: string | null,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    if (dependencies.hostLive) yield* dependencies.hostLive.close(hostId, keepCredential);
   });
 
   readonly #hostChanged = Effect.fn("RemoteControlPlane.hostChanged")(function* (

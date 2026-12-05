@@ -98,8 +98,11 @@
     "SESSION_TRUTH_READ_WAIT_MS": "50",
     "TRUTH_COUNTER_SINK": "object",
     "TICKET_TRUTH_MODE": "compare",
+    "TRUTH_OBJECT_RESTORE": "off",
     "TICKET_TRUTH_SAMPLE": "100",
-    "TICKET_TRUTH_READ_WAIT_MS": "50"
+    "TICKET_TRUTH_READ_WAIT_MS": "50",
+    "TRUTH_LOCAL_CACHE": "off",
+    "TRUTH_LOCAL_CACHE_TTL_S": "30"
   },
   "durable_objects": {
     "bindings": [
@@ -271,7 +274,9 @@
         "SESSION_TRUTH_SOURCE": "d1",
         "SESSION_DIRECTORY_FILL": "off",
         "TRUTH_COUNTER_SINK": "d1",
-        "TICKET_TRUTH_MODE": "off"
+        "TICKET_TRUTH_MODE": "off",
+        "TRUTH_LOCAL_CACHE": "off",
+        "TRUTH_OBJECT_RESTORE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -378,7 +383,7 @@
       "preview_urls": false,
       "routes": [],
       "triggers": {
-        "crons": ["* * * * *"]
+        "crons": ["*/5 * * * *", "*/1 * * * *"]
       },
       "secrets": {
         "required": [
@@ -426,7 +431,9 @@
         "SESSION_TRUTH_SOURCE": "d1",
         "SESSION_DIRECTORY_FILL": "on",
         "TRUTH_COUNTER_SINK": "object",
-        "TICKET_TRUTH_MODE": "off"
+        "TICKET_TRUTH_MODE": "off",
+        "TRUTH_LOCAL_CACHE": "off",
+        "TRUTH_OBJECT_RESTORE": "on"
       },
       "durable_objects": {
         "bindings": [

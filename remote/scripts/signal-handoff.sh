@@ -4,12 +4,30 @@ set -eu
 project="${SIGNAL_COMPOSE_PROJECT:-openbot-remote}"
 ready_seconds="${SIGNAL_HANDOFF_READY_SECONDS:-120}"
 stop_seconds="${SIGNAL_HANDOFF_STOP_SECONDS:-1080}"
+steal_limit="${SIGNAL_HANDOFF_STEAL_LIMIT:-10}"
+ignore_load="${SIGNAL_HANDOFF_IGNORE_LOAD:-0}"
+worker="${SIGNAL_HANDOFF_WORKER:-main}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 status_probe='const token=process.env.REMOTE_HANDOFF_TOKEN||process.env.REMOTE_METRICS_TOKEN||"";const answer=await fetch("http://127.0.0.1:"+process.env.REMOTE_HEALTH_PORT+"/handoff/status",{method:"POST",headers:{"OpenBot-Handoff-Token":token},signal:AbortSignal.timeout(3000)}).catch(()=>null);if(!answer||!answer.ok)process.exit(1);const body=await answer.json();console.log(JSON.stringify({state:body.state,linked:body.linked,sockets:body.sockets,drain:body.drain??null}))'
 
+case "$worker" in
+  main)
+    profile=slots
+    slot_prefix=remote-api
+    ;;
+  extra)
+    profile=extra
+    slot_prefix=remote-api-extra
+    ;;
+  *)
+    printf 'SIGNAL_HANDOFF_WORKER must be main or extra.\n' >&2
+    exit 1
+    ;;
+esac
+
 compose() {
-  docker compose -p "$project" -f "$root/remote/compose.yaml" --profile slots "$@"
+  docker compose -p "$project" -f "$root/remote/compose.yaml" --profile "$profile" "$@"
 }
 
 container() {
@@ -36,24 +54,48 @@ fail() {
   exit 1
 }
 
-if [ -n "$(container remote-api)" ]; then
+cpu_sample() {
+  awk '$1=="cpu"{busy=$2+$3+$4+$7+$8; total=0; for(i=2;i<=9&&i<=NF;i++) total+=$i; print busy, $9, total}' /proc/stat
+}
+
+check_host_load() {
+  [ -r /proc/stat ] || return 0
+  first="$(cpu_sample)"
+  sleep 5
+  second="$(cpu_sample)"
+  cores="$(nproc)"
+  load="$(cut -d' ' -f1 /proc/loadavg)"
+  verdict="$(printf '%s %s %s %s\n' "$first" "$second" "$cores" "$load" | awk -v limit="$steal_limit" '{
+    total=$6-$3; steal=(total>0)?100*($5-$2)/total:0; busy=(total>0)?100*($4-$1)/total:0
+    printf "steal_pct=%.1f busy_pct=%.1f load=%s cores=%s", steal, busy, $8, $7
+    if (steal>limit || $8>$7) print " refuse"; else print " ok"}')"
+  printf 'Host load: %s\n' "$verdict"
+  case "$verdict" in
+    *refuse)
+      [ "$ignore_load" = "1" ] && { printf 'SIGNAL_HANDOFF_IGNORE_LOAD=1: the handoff continues.\n'; return 0; }
+      fail "The host CPU is stolen or overloaded (limit: steal ${steal_limit}%, load ${cores}). A new slot can starve during the reconnect flood. Nothing changed. Try again later, or set SIGNAL_HANDOFF_IGNORE_LOAD=1."
+      ;;
+  esac
+}
+
+if [ "$worker" = main ] && [ -n "$(container remote-api)" ]; then
   fail "The single remote-api service runs. Move this home to the slots first (signal-deploy skill, step 6)."
 fi
 
-blue="$(container remote-api-blue)"
-green="$(container remote-api-green)"
+blue="$(container "$slot_prefix-blue")"
+green="$(container "$slot_prefix-green")"
 if [ -n "$blue" ] && [ -n "$green" ]; then
   fail "Both slots run. A handoff is not complete. Wait, or stop one slot."
 fi
 if [ -z "$blue" ] && [ -z "$green" ]; then
-  fail "No slot runs. Start one slot with: docker compose --profile slots up -d --no-build --no-deps remote-api-blue"
+  fail "No slot runs. Start one slot with: docker compose --profile $profile up -d --no-build --no-deps $slot_prefix-blue"
 fi
 if [ -n "$blue" ]; then
-  old=remote-api-blue
-  new=remote-api-green
+  old="$slot_prefix-blue"
+  new="$slot_prefix-green"
 else
-  old=remote-api-green
-  new=remote-api-blue
+  old="$slot_prefix-green"
+  new="$slot_prefix-blue"
 fi
 
 before="$(status "$old")" || fail "The running slot $old does not answer the handoff status. Nothing changed."
@@ -62,6 +104,7 @@ case "$before" in
   *) fail "The running slot $old is not ready. Nothing changed." ;;
 esac
 printf 'Before: %s %s\n' "$old" "$before"
+check_host_load
 
 compose up -d --no-build --no-deps "$new"
 
@@ -76,7 +119,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
     *'"state":"ready"'*'"linked":true'*) break ;;
   esac
   joined=""
-  sleep 1
+  sleep 2
 done
 if [ -z "$joined" ]; then
   compose stop -t "$stop_seconds" "$new" || true
@@ -89,7 +132,7 @@ stopping=$!
 drain=""
 while [ -n "$(container "$old")" ]; do
   drain="$(status "$old" || printf '%s' "$drain")"
-  sleep 1
+  sleep 5
 done
 wait "$stopping" || fail "docker compose stop $old failed. Check the two slots."
 

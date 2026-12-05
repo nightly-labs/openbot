@@ -167,6 +167,9 @@ in the object is from an earlier UTC day, the read also updates `last_used_at` i
 object. So in read mode, D1 and the object each write the last use at most once a day. A sampled read is checked against the D1 primary
 (`read.verified` and `diff.read.*`). Sessions that changed in the last 60 s are skipped.
 
+With `TRUTH_LOCAL_CACHE` `on`, a valid object answer is kept in the Cache API of the location for
+at most 60 s. See [Local answer cache](host-truth-shadow.md#local-answer-cache).
+
 The result of the 10x load test of read mode is in [Session truth load test](session-truth-load-test.md).
 
 ## Object source
@@ -269,6 +272,7 @@ made or revoked in the last 60 s are skipped. The object counts each difference 
 | `read.fallback.unsynced`, `read.fallback.stale`, `read.fallback.changed`, `read.fallback.<state>` | D1 answered the read; the reason. A session that is not in the object counts as `missing` (before B2a, `invalid`). |
 | `read.failed.<reason>` | the object call failed; D1 answered |
 | `read.slow` | the object did not answer in the read wait |
+| `cache.hit`, `cache.miss` | with `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object |
 | `read.verified` | object answers checked against the D1 primary |
 | `diff.read.missing`, `diff.read.revoked`, `diff.read.expired`, `diff.read.user`, `diff.read.mobile` | an object answer that the D1 primary does not agree with |
 | `stale.marked`, `stale.failed` | stale marks set, and stale marks that failed |
@@ -315,6 +319,8 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
   call times out after the sink got the counts, the D1 fallback can count that batch 2 times. These
   counts are for monitoring only. `diff.*` and the failure kinds do not go through the sink and stay
   exact.
+- The batch writes of the sink do not show in `d1QueriesAdaptiveGroups` or in `wrangler tail`. To
+  see that the counts grow, read `SUM(count)` of the table two times, some minutes apart.
 
 ## Cost
 

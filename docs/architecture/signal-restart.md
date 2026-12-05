@@ -11,6 +11,7 @@ with 1013. This page describes how a home now restarts with no gap, and what it 
 | --- | --- | --- |
 | single (default) | `remote-api` with a Docker port map | Cold. All sockets close. The snapshot keeps the refusals and the trust. |
 | slots | `remote-api-blue` and `remote-api-green`, profile `slots`, `network_mode: host` | Handoff with `remote/scripts/signal-handoff.sh`. No socket closes before the new process listens. |
+| extra worker | `remote-api-extra-blue` and `remote-api-extra-green`, profile `extra`, next to the slots | Handoff with `SIGNAL_HANDOFF_WORKER=extra`. A separate home on the same machine, never the entry. See [Signal capacity](signal-capacity.md#extra-workers). |
 
 The slots layout needs the Nginx proxy (`REMOTE_SIGNAL_BIND_ADDRESS=127.0.0.1`, port 8081). The slots
 run as the image user `bun` and cannot bind port 443. Each slot listens on the same Signal port with
@@ -30,7 +31,11 @@ A home moves from single to slots with one cold restart, with developer approval
 ## Handoff sequence
 
 1. The script refuses to start when `remote-api` runs, when both slots run, or when the running slot
-   is not `ready`.
+   is not `ready`. It also measures the host CPU for 5 s and refuses when the steal is more than
+   `SIGNAL_HANDOFF_STEAL_LIMIT` (10 %) or the 1-minute load is more than the core count.
+   `SIGNAL_HANDOFF_IGNORE_LOAD=1` continues anyway. On 2026-12-04 the us host had 47 % steal, and
+   the new slot did not answer for about 50 s in the reconnect flood: the pair unlinked and 868
+   sessions got `auth_unavailable`.
 2. `docker compose up` starts the other slot. Before it listens, the new process sends
    `/handoff/join` to the peer port and waits up to 60 s for the full answer.
 3. The old process links as the old side, seals its state, and answers with the snapshot and the
@@ -40,9 +45,12 @@ A home moves from single to slots with one cold restart, with developer approval
    arrives then stays in the new process, and the snapshot import adds to it. A forwarded request
    gets 421 with the not-held marker, so the old process handles it as if it were not linked.
 5. The new process opens the snapshot, links, imports the refusals, the cutoffs and the trusted
-   resume tokens, and reads the auth events since `writtenAt − 120 s` (3 s limit). Then it listens.
-6. While both run, they ping each other every 1 s, with a 3 s limit, and send the next ping only
-   after the answer. Two refused pings (no listener, or the other process is not linked) or 30 s
+   resume tokens, and reads the auth events since `writtenAt − 120 s` (15 s limit; the log gives the
+   reason when it cannot). Then it listens. A linked process does not write its snapshot on start or
+   on the snapshot timer; the old process writes it when the drain starts, and the new process writes
+   it on the next timer tick after the old process leaves.
+6. While both run, they ping each other every 1 s, with a 10 s limit, and send the next ping only
+   after the answer. Two refused pings (no listener, or the other process is not linked) or 60 s
    with no answer unlink the pair, and each process continues alone. The old process counts a 409
    from the new process as no answer until the new process answers a ping one time: a new process
    of a release before this rule answers 409 until it has read the snapshot. Trusted resume tokens go
@@ -65,7 +73,11 @@ A home moves from single to slots with one cold restart, with developer approval
       - the host series closes each host with its clients in waves over `REMOTE_DRAIN_SECONDS`
         (90 s). It does not wait for the ingress series: a client on the new process cannot reach
         a host on the old process;
-   5. waits until 10 s after the longer series, closes the rest, flushes the trust, sends
+   5. before each wave of both series, waits while the new process answers slowly: its last answer
+      is more than 3 s old, or its last ping took more than 1 s. The pauses of one drain are at
+      most 120 s together; the SIGTERM limit of the process grows by the same 120 s. The log says
+      when the drain pauses and continues, and the drain report gives `pausedMilliseconds`;
+   6. waits until 10 s after the longer series and the pauses, closes the rest, flushes the trust, sends
       `/handoff/leave` with the last refusals, and exits.
 9. The script prints the drain report and the status of the new slot.
 
@@ -99,14 +111,16 @@ revoked and ended session IDs, route floors, the trusted resume tokens by token 
 auth epoch and expiry, the ticket and route cutoffs, and the time of the last auth event. It holds no
 token, ticket, body or secret.
 
-On 2026-12-03 the snapshot of each home was 37–46 MB, mostly the revoked and the ended session IDs
-of the last 24 hours. The limit is 64 MB. On `signal-sg` the join answer took more than 5 s, and the
-old process unlinked after two 409 pings while the new process read the answer. The handoff failed
-and the old slot kept all sockets. The cause of the slow answer on `signal-sg` is not confirmed: on
-an Apple M-series computer, sealing, sending and opening a 44 MB snapshot takes about 300 ms. Since
-then the join waits 60 s, and the new process answers pings while it waits (step 4 above). A new
-process of an older release still waits only 5 s for the answer, so a rollback to such an image can
-still fail the handoff and need a cold restart.
+The snapshot of a busy home is about 40 MB, mostly the revoked and the ended session IDs of the last
+24 hours. The limit is 64 MB. On a 4-core home, export and seal took 1.2–1.9 s and parse and open
+took 2.5–3 s, so the join answer took more than 5 s with CPU steal, and the old process unlinked
+after two 409 pings while the new process read the answer. The handoff failed and the old slot kept
+all sockets. A laptop measures about 300 ms for the same work, so measure on the home. Now the join
+waits 60 s, the new process answers pings while it waits (step 4 above), the old process seals in
+8 ms turns, and it streams the join answer and the file write. `openSnapshot` (decode and HMAC) on
+the new process is still one synchronous step. A new process of an older release still waits only
+5 s for the answer, so a rollback to such an image can still fail the handoff and need a cold
+restart.
 
 It is sealed with HMAC-SHA256 over `openbot-signal-state-v1.` and the payload, with the key
 `REMOTE_SESSION_SECRET`. A process refuses a snapshot when the signature is wrong, when the

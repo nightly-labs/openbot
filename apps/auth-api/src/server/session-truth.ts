@@ -2,7 +2,7 @@ import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { primaryD1 } from "./observed-d1";
 import { fillSessionDirectory, type SessionTokenKind } from "./session-directory";
-import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS } from "./session-policy";
+import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import {
   SESSION_TRUTH_SETTLE_MS,
   type SessionTruthAuthRow,
@@ -22,6 +22,12 @@ import {
   truthCounterSink,
   truthCounterStatement,
 } from "./truth-counters";
+import {
+  type TruthAnswerKey,
+  type TruthLocalCache,
+  type TruthLocalCacheBindings,
+  truthLocalCache,
+} from "./truth-local-cache";
 
 type SessionTruthMode = "off" | "shadow" | "compare" | "read";
 
@@ -31,7 +37,7 @@ export type SessionTruthValid = Extract<SessionTruthRead, { readonly state: "val
 
 export type SessionTruthWatchValid = Extract<SessionTruthWatchRead, { readonly state: "valid" }>;
 
-export interface SessionTruthBindings extends TruthCounterBindings {
+export interface SessionTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
   readonly DB: D1Database;
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   readonly SESSION_TRUTH_MODE?: string;
@@ -69,11 +75,11 @@ export interface SessionTruth {
   readonly read: ((input: SessionTruthReadInput) => Effect.Effect<SessionTruthValid | null>) | null;
   readonly answer: (input: SessionTruthAnswerInput) => Effect.Effect<SessionTruthValid | null, SessionTruthError>;
   readonly watch: (input: SessionTruthWatchInput) => Effect.Effect<SessionTruthWatchValid | null, SessionTruthError>;
-  readonly changedNow: (userIds: readonly (string | null | undefined)[]) => Effect.Effect<void>;
+  readonly changedNow: (userIds: readonly (string | null | undefined)[], now: number) => Effect.Effect<void>;
   readonly readWaitMs: number;
   readonly count: (kind: string, now: number) => void;
   readonly verifyRead: (input: { sessionId: string; now: number; session: SessionTruthValid }) => void;
-  readonly changed: (userIds: readonly (string | null | undefined)[]) => void;
+  readonly forget: (sessionIds: readonly string[], now: number) => Effect.Effect<void>;
   readonly touched: (input: { userId: string; sessionId: string; lastUsedAt: number; now: number }) => void;
   readonly compareAuth: (input: {
     locator: SessionTruthLocator;
@@ -621,7 +627,29 @@ function quietly(bindings: SessionTruthBindings, work: Effect.Effect<void, Sessi
   );
 }
 
-export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTruthSchedule): SessionTruth | null {
+interface CachedSessionAnswer {
+  readonly userId: string;
+  readonly session: SessionTruthValid;
+}
+
+function cachedSessionAnswer(
+  answers: TruthLocalCache,
+  { userId, sessionId, now, changedSince }: SessionTruthReadInput,
+): Effect.Effect<SessionTruthValid | null> {
+  return answers.lookup<CachedSessionAnswer>(`session:${sessionId}`, now, [`user:${userId}`]).pipe(
+    Effect.map((cached) => {
+      const session = cached?.userId === userId ? cached.session : null;
+      if (!session || session.expiresAt <= now || session.usedAt <= now - SESSION_IDLE_TIMEOUT_MS) return null;
+      return changedSince(session.syncedAt) ? null : session;
+    }),
+  );
+}
+
+export function sessionTruth(
+  bindings: SessionTruthBindings,
+  schedule: SessionTruthSchedule,
+  clock: () => number = Date.now,
+): SessionTruth | null {
   const namespace = truthNamespace(bindings);
   if (!namespace) return null;
   const mode = sessionTruthMode(bindings);
@@ -629,13 +657,16 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
   const sample = positiveSetting(bindings.SESSION_TRUTH_COMPARE_SAMPLE, DEFAULT_COMPARE_SAMPLE);
   const sampled = () => compare && Math.random() * sample < 1;
   const database = bindings.DB;
-  const read = ({ userId, sessionId, now, changedSince }: SessionTruthReadInput) =>
+  const answers = mode === "read" ? truthLocalCache(bindings) : null;
+  const askObject = ({ userId, sessionId, now, changedSince }: SessionTruthReadInput) =>
     objectCall<SessionTruthRead>(
       async () => await truthObject(namespace, userId).sessionTruthRead(sessionId, now),
     ).pipe(
       Effect.map((result): SessionTruthValid | null => {
         if (result.state === "valid" && !changedSince(result.syncedAt)) {
           schedule(countLater(bindings, now, "read.valid"));
+          if (answers)
+            schedule(answers.store<CachedSessionAnswer>(`session:${sessionId}`, { userId, session: result }, now));
           return result;
         }
         const reason = result.state === "valid" ? "changed" : result.state;
@@ -660,6 +691,15 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
         .bind(now, sessionId, userId, now - SESSION_ACTIVITY_UPDATE_INTERVAL_MS)
         .run(),
     ).pipe(Effect.asVoid, Effect.ignore);
+  const read = (input: SessionTruthReadInput) =>
+    answers
+      ? cachedSessionAnswer(answers, input).pipe(
+          Effect.flatMap((cached) => {
+            schedule(countLater(bindings, input.now, cached ? "cache.hit" : "cache.miss"));
+            return cached ? Effect.succeed(cached) : askObject(input);
+          }),
+        )
+      : askObject(input);
   return {
     source,
     read: mode === "read" || source === "object" ? read : null,
@@ -679,10 +719,15 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
         { userId, now, createdAt, changedSince: () => false },
         async () => await truthObject(namespace, userId).sessionTruthWatchRead(tokenHash, now),
       ),
-    changedNow: (userIds) => {
-      if (uniqueUsers(userIds).length === 0) return Effect.void;
-      if (source === "object") return syncSessionTruthUsers(bindings, userIds);
-      schedule(syncSessionTruthUsers(bindings, userIds));
+    changedNow: (userIds, now) => {
+      const users = uniqueUsers(userIds);
+      if (users.length === 0) return Effect.void;
+      const keys = users.map((id): TruthAnswerKey => `user:${id}`);
+      const purge = (at: number) => (answers ? answers.purge(keys, at) : Effect.void);
+      const sync = syncSessionTruthUsers(bindings, users).pipe(Effect.ensuring(Effect.suspend(() => purge(clock()))));
+      if (source === "object") return purge(now).pipe(Effect.andThen(sync));
+      schedule(purge(now));
+      schedule(sync);
       return Effect.void;
     },
     readWaitMs: positiveSetting(bindings.SESSION_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS),
@@ -705,9 +750,13 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
         ),
       );
     },
-    changed: (userIds) => {
-      if (uniqueUsers(userIds).length > 0) schedule(syncSessionTruthUsers(bindings, userIds));
-    },
+    forget: (sessionIds, now) =>
+      answers && sessionIds.length > 0
+        ? answers.purge(
+            sessionIds.map((id): TruthAnswerKey => `session:${id}`),
+            now,
+          )
+        : Effect.void,
     touched: ({ userId, sessionId, lastUsedAt, now }) => {
       if (!laterUtcDay(lastUsedAt, now)) return;
       schedule(

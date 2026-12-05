@@ -41,10 +41,14 @@ const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
 const JOIN_TIMEOUT_MILLISECONDS = 60_000;
-const PING_TIMEOUT_MILLISECONDS = 3_000;
+const PING_TIMEOUT_MILLISECONDS = 10_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
-const PEER_HUNG_MILLISECONDS = 30_000;
+const PEER_HUNG_MILLISECONDS = 60_000;
+const PEER_SLOW_ANSWER_MILLISECONDS = 1_000;
+const PEER_QUIET_MILLISECONDS = 3_000;
+const DRAIN_PAUSE_STEP_MILLISECONDS = 250;
+const DRAIN_PAUSE_LIMIT_MILLISECONDS = 120_000;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
@@ -93,6 +97,7 @@ export interface DrainReport {
   waves: number;
   discordHandedOver: boolean;
   queueHandedOver: number;
+  pausedMilliseconds: number;
 }
 
 function connectionRefused(error: unknown): boolean {
@@ -125,7 +130,9 @@ export class SignalHandoff {
   #peerAnsweredSinceLink = false;
   #missedPings = 0;
   #lastAnswerAt = 0;
+  #lastAnswerMilliseconds = 0;
   #pinging = false;
+  #drainPause: Promise<void> | null = null;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
   #pendingTrust: TrustedResumeTokenEntry[] = [];
@@ -153,7 +160,11 @@ export class SignalHandoff {
   drainMilliseconds(): number {
     const ingress = this.#dependencies.signal.socketCounts().ingress;
     const perWave = ingressPerWave(ingress, this.#dependencies.drainIngressPerSecond);
-    return drainWindowMilliseconds(ingress, perWave, this.#dependencies.drainSeconds);
+    return drainWindowMilliseconds(ingress, perWave, this.#dependencies.drainSeconds) + DRAIN_PAUSE_LIMIT_MILLISECONDS;
+  }
+
+  peerAnswerMilliseconds(): number | null {
+    return this.#role === null ? null : this.#lastAnswerMilliseconds;
   }
 
   readonly app: AppHandoff = {
@@ -202,6 +213,7 @@ export class SignalHandoff {
     this.#peerAnsweredSinceLink = false;
     this.#missedPings = 0;
     this.#lastAnswerAt = Date.now();
+    this.#lastAnswerMilliseconds = 0;
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -397,6 +409,7 @@ export class SignalHandoff {
       this.#peerAnsweredSinceLink = true;
       this.#missedPings = 0;
       this.#lastAnswerAt = Date.now();
+      this.#lastAnswerMilliseconds = this.#lastAnswerAt - sentAt;
       return;
     }
     if (result === "gone") this.#missedPings += 1;
@@ -560,6 +573,7 @@ export class SignalHandoff {
       waves: 0,
       discordHandedOver: false,
       queueHandedOver: 0,
+      pausedMilliseconds: 0,
     };
     this.#lastDrain = report;
     if (this.#role !== "new") {
@@ -581,10 +595,10 @@ export class SignalHandoff {
     const perWave = Math.max(1, Math.ceil(groups.hosts.length / waves));
     const [ingressWaves, hostWaves] = await Promise.all([
       this.#drainIngress(groups.ingress, ingressWave, report),
-      this.#closeInWaves(groups.hosts, perWave),
+      this.#closeInWaves(groups.hosts, perWave, report),
     ]);
     report.waves += ingressWaves + hostWaves;
-    await this.#waitForSockets(deadline, (counts) => totalSockets(counts) === 0);
+    await this.#waitForSockets(deadline + report.pausedMilliseconds, (counts) => totalSockets(counts) === 0);
     report.sockets = signal.socketCounts();
     signal.closeAllForHandoff();
     await this.#flushTrust();
@@ -595,21 +609,48 @@ export class SignalHandoff {
   }
 
   async #drainIngress(groups: string[][], perWave: number, report: DrainReport): Promise<number> {
-    const waves = await this.#closeInWaves(groups, perWave);
+    const waves = await this.#closeInWaves(groups, perWave, report);
     await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
     report.discordHandedOver = await this.#handOverDiscord();
     report.queueHandedOver += await this.#handOverQueue();
     return waves;
   }
 
-  async #closeInWaves(groups: string[][], perWave: number): Promise<number> {
+  async #closeInWaves(groups: string[][], perWave: number, report: DrainReport): Promise<number> {
     let waves = 0;
     for (let index = 0; index < groups.length; index += perWave) {
       if (waves > 0) await wait(WAVE_MILLISECONDS);
+      await this.#waitUntilPeerKeepsUp(report);
       this.#dependencies.signal.closeForHandoff(groups.slice(index, index + perWave).flat());
       waves += 1;
     }
     return waves;
+  }
+
+  #peerKeepsUp(): boolean {
+    if (this.#role === null) return true;
+    return (
+      Date.now() - this.#lastAnswerAt <= PEER_QUIET_MILLISECONDS &&
+      this.#lastAnswerMilliseconds <= PEER_SLOW_ANSWER_MILLISECONDS
+    );
+  }
+
+  #waitUntilPeerKeepsUp(report: DrainReport): Promise<void> {
+    if (this.#peerKeepsUp() || report.pausedMilliseconds >= DRAIN_PAUSE_LIMIT_MILLISECONDS) return Promise.resolve();
+    this.#drainPause ??= this.#pauseDrain(report).finally(() => {
+      this.#drainPause = null;
+    });
+    return this.#drainPause;
+  }
+
+  async #pauseDrain(report: DrainReport): Promise<void> {
+    const startedAt = Date.now();
+    console.log("OpenBot Signal pauses the drain: the new process answers slowly.");
+    const limitAt = startedAt + DRAIN_PAUSE_LIMIT_MILLISECONDS - report.pausedMilliseconds;
+    while (!this.#peerKeepsUp() && Date.now() < limitAt) await wait(DRAIN_PAUSE_STEP_MILLISECONDS);
+    const paused = Date.now() - startedAt;
+    report.pausedMilliseconds += paused;
+    console.log(`OpenBot Signal continues the drain after a pause of ${paused} ms.`);
   }
 
   async #waitForSockets(deadline: number, done: (counts: SignalSocketCounts) => boolean): Promise<void> {

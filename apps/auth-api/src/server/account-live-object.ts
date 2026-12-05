@@ -26,8 +26,10 @@ import {
   accountLiveTicketsOn,
 } from "./account-live";
 import { runApiEffect } from "./effect-runtime";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
+  type SessionTruthAuthRow,
   type SessionTruthCheckInput,
   type SessionTruthCheckResult,
   type SessionTruthRead,
@@ -97,6 +99,21 @@ function signedInAccount(account: AccountLiveAccount): SignedInAccount {
   return "authSessionHash" in account
     ? { authSessionHash: account.authSessionHash }
     : { authSessionId: account.authSessionId, userId: account.userId };
+}
+
+function endedSessions(snapshot: SessionTruthSnapshot, now: number): readonly SessionTruthAuthRow[] {
+  return snapshot.auth.filter((row) => row.revokedAt !== null || row.expiresAt <= now);
+}
+
+function accountEnded(
+  account: AccountLiveAccount,
+  snapshot: SessionTruthSnapshot,
+  ended: readonly SessionTruthAuthRow[],
+): boolean {
+  if (!snapshot.userExists) return true;
+  return "authSessionHash" in account
+    ? ended.some((row) => row.tokenHash === account.authSessionHash)
+    : ended.some((row) => row.id === account.authSessionId);
 }
 
 function ticketError(id: string, status: number, code: string): AccountLiveTicketReply {
@@ -256,6 +273,18 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
+  }
+
   signInRequests(): number {
     if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
@@ -287,6 +316,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   async sessionTruthSync(snapshot: SessionTruthSnapshot): Promise<void> {
     this.#sessionTruth().sync(snapshot);
+    this.#closeEndedSessions(snapshot);
     await this.#armPrune();
   }
 
@@ -338,6 +368,16 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #sessionTruth(): SessionTruthStore {
     this.#truth ??= new SessionTruthStore(this.ctx.storage);
     return this.#truth;
+  }
+
+  #closeEndedSessions(snapshot: SessionTruthSnapshot): void {
+    const ended = endedSessions(snapshot, Date.now());
+    if (snapshot.userExists && ended.length === 0) return;
+    for (const socket of this.ctx.getWebSockets()) {
+      const account = socketInfo(socket).account;
+      if (account && accountEnded(account, snapshot, ended))
+        closeSocket(socket, ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE, "Check the session again.");
+    }
   }
 
   #closeOldest(): void {

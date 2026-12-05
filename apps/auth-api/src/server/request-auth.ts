@@ -4,7 +4,7 @@ import { FEEDBACK_REPOSITORY } from "@openbot/contracts/feedback";
 import { HOSTING_DEVELOPER_KEY_HEADER } from "@openbot/contracts/hosted-servers";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
-import { isAccessToken } from "./access-tokens";
+import { accessTokenLifetimeMs, isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
 import { accountLiveStore, withAccountLiveCredits } from "./account-live";
@@ -12,7 +12,7 @@ import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
 import { type FcmRelaySender, sharedFcmSender } from "./android-notification-relay";
-import { apnsProviderTokenSource } from "./apns-provider-token";
+import { apnsRelayParts, liveActivityLimitKey } from "./apns-relay-bindings";
 import {
   AuthOperationError,
   AuthService,
@@ -53,7 +53,7 @@ import { enforceHostedSiteReportRateLimit as enforceReportRateLimit } from "./ho
 import { adoptUnlinkedHostedSites, resolveHostedSiteScope } from "./hosted-site-server";
 import { HostedSiteService } from "./hosted-site-service";
 import { JsonBodyError } from "./json-body";
-import { type ApnsRelaySender, sharedApnsSender } from "./live-activity-relay";
+import type { ApnsRelaySender } from "./live-activity-relay";
 import { MarketplaceQueryError } from "./marketplace-pagination";
 import {
   enforceMarketplaceMutation,
@@ -130,6 +130,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
       sessionTruth: sessionTruth(bindings, schedule),
     }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
+    accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),
     delivery: exposeDevelopmentCode ? null : createEmailCodeDelivery(bindings, analytics),
     exposeDevelopmentCode,
     storeReviewSignIn: readStoreReviewSignIn(bindings.STORE_REVIEW_EMAIL, bindings.STORE_REVIEW_CODE),
@@ -496,25 +497,12 @@ export function requestApnsRelay(): {
   allowNotification(hostId: string): Effect.Effect<boolean, AuthOperationError>;
   allowWidgetPush(hostId: string): Effect.Effect<boolean, AuthOperationError>;
 } | null {
-  const bindings = requireWorkerBindings(env);
-  const {
-    APNS_PRIVATE_KEY,
-    APNS_KEY_ID,
-    APNS_TEAM_ID,
-    APNS_TOPIC,
-    APNS_ORIGIN,
-    APNS_PROVIDER_TOKEN,
-    LIVE_ACTIVITY_RATE_LIMITER,
-  } = bindings;
-  if (!APNS_PRIVATE_KEY || !APNS_KEY_ID || !APNS_TEAM_ID || !APNS_TOPIC || !LIVE_ACTIVITY_RATE_LIMITER) return null;
-  if (!APNS_PROVIDER_TOKEN) return null;
-  const origin = developmentApnsOrigin(APNS_ORIGIN);
-  const limit = relayLimit(LIVE_ACTIVITY_RATE_LIMITER);
+  const relay = apnsRelayParts(requireWorkerBindings(env));
+  if (!relay) return null;
+  const limit = relayLimit(relay.limiter);
   return {
-    sender: sharedApnsSender({ topic: APNS_TOPIC, ...(origin ? { origin } : {}) }, () =>
-      apnsProviderTokenSource(APNS_PROVIDER_TOKEN),
-    ),
-    allow: (hostId) => limit(`host:${hostId}`),
+    sender: relay.sender,
+    allow: (hostId) => limit(liveActivityLimitKey(hostId)),
     allowNotification: (hostId) => limit(`notification:host:${hostId}`),
     allowWidgetPush: (hostId) => limit(`widget:host:${hostId}`),
   };
@@ -545,10 +533,6 @@ function relayLimit(limiter: RateLimit) {
       try: () => limiter.limit({ key }),
       catch: () => new AuthOperationError({ message: "Account operation failed." }),
     }).pipe(Effect.map((result) => result.success));
-}
-
-function developmentApnsOrigin(value: string | undefined): string | undefined {
-  return value && /^http:\/\/127\.0\.0\.1:\d+\/__dev\/apns$/u.test(value) ? value : undefined;
 }
 
 export function enforceMarketplaceMutationRateLimit(kind: MarketplaceMutationKind, principal: string) {
