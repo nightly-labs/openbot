@@ -17,9 +17,16 @@ import {
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
+import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
-import { ACCOUNT_LIVE_ACCOUNT_HEADER, accountLiveTicketsOn } from "./account-live";
+import {
+  ACCOUNT_LIVE_ACCOUNT_HEADER,
+  accountLiveFeatures,
+  accountLiveSignInStateOn,
+  accountLiveTicketsOn,
+} from "./account-live";
 import { runApiEffect } from "./effect-runtime";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
   type SessionTruthCheckInput,
@@ -56,6 +63,12 @@ const VERSION = "SELECT version FROM live_state WHERE slot = 1";
 const NEXT_VERSION = `INSERT INTO live_state(slot, version) VALUES (1, 1)
 ON CONFLICT(slot) DO UPDATE SET version = live_state.version + 1
 RETURNING version`;
+const SIGN_IN_NOTICE_EXISTS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sign_in_notice'";
+const SIGN_IN_NOTICE_SCHEMA =
+  "CREATE TABLE IF NOT EXISTS sign_in_notice (slot INTEGER PRIMARY KEY CHECK (slot = 1), at INTEGER NOT NULL)";
+const SIGN_IN_NOTICE_AT = "SELECT at FROM sign_in_notice WHERE slot = 1";
+const SIGN_IN_NOTICE_SET = `INSERT INTO sign_in_notice(slot, at) VALUES (1, ?)
+ON CONFLICT(slot) DO UPDATE SET at = excluded.at`;
 
 const decodeSocketInfo = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -107,6 +120,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #ticketsInFlight = 0;
   #remote: RemoteControlPlane | null = null;
   #truth: SessionTruthStore | null = null;
+  #signInNoticeAt: number | null | undefined;
   readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -130,13 +144,17 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
+    const features = accountLiveFeatures(this.env);
     server.send(
       encodeAccountLiveMessage(
-        accountLiveTicketsOn(this.env)
-          ? { type: "state", version: this.#version, features: ["tickets"] }
+        features.length > 0
+          ? { type: "state", version: this.#version, features }
           : { type: "state", version: this.#version },
       ),
     );
+    if (features.includes("sign-in-requests") && this.#signInWaiting(Date.now())) {
+      server.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -236,7 +254,20 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return sent;
   }
 
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
+  }
+
   signInRequests(): number {
+    if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
       try {
@@ -245,6 +276,23 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  #signInWaiting(now: number): boolean {
+    if (this.#signInNoticeAt === undefined) {
+      const sql = this.ctx.storage.sql;
+      const exists = sql.exec(SIGN_IN_NOTICE_EXISTS).toArray().length > 0;
+      const [row] = exists ? sql.exec<{ at: number }>(SIGN_IN_NOTICE_AT).toArray() : [];
+      this.#signInNoticeAt = row?.at ?? null;
+    }
+    return this.#signInNoticeAt !== null && now - this.#signInNoticeAt < EXTENSION_SIGN_IN_TTL_MS;
+  }
+
+  #noteSignInRequest(now: number): void {
+    const sql = this.ctx.storage.sql;
+    if (typeof this.#signInNoticeAt !== "number") sql.exec(SIGN_IN_NOTICE_SCHEMA);
+    sql.exec(SIGN_IN_NOTICE_SET, now);
+    this.#signInNoticeAt = now;
   }
 
   sessionTruthSync(snapshot: SessionTruthSnapshot): void {

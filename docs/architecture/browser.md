@@ -482,6 +482,25 @@ agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
 
+Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
+not from the size of one result. A smaller action result does not pay off unless it removes turns. The
+guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
+known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+`openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
+OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
+
+Rules for `bench:browser-tools` results:
+
+- Read the agent transcripts before you trust a change in the numbers. A new tool description can
+  change what the agent sends, so the path under test does not always run.
+- The spread between runs of one task is large. A small change needs many repeats.
+- A task that the model does not take by itself does not test a recovery path. Use a task that forces
+  the path, and the provider whose model fails on it.
+- The bench profile keeps cookies and sessions between runs. For a real site, count only the first
+  run, or clear the profile between runs.
+- X refuses a sign-in from a page of exactly 800x600, and limits repeated sign-in tries. Use another
+  page size and wait some minutes between runs.
+
 The script runs each step through the same code as the single tool, with its own tab queue slot.
 Before each step, the host checks the tab again: ownership, secret protection, takeover, and user
 control. The action steps read no result. `evaluate` keeps the scripted-origin

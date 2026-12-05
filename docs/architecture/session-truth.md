@@ -215,6 +215,8 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
   call times out after the sink got the counts, the D1 fallback can count that batch 2 times. These
   counts are for monitoring only. `diff.*` and the failure kinds do not go through the sink and stay
   exact.
+- The batch writes of the sink do not show in `d1QueriesAdaptiveGroups` or in `wrangler tail`. To
+  see that the counts grow, read `SUM(count)` of the table two times, some minutes apart.
 
 ## Cost
 

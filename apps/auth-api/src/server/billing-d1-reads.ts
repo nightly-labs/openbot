@@ -1,5 +1,5 @@
 import { BILLING_D1_TABLES } from "./billing-d1-tables";
-import { d1FailureClass, isReadOnlySql, observedD1 } from "./observed-d1";
+import { d1FailureClass, isReadOnlySql, observedD1, observedD1Session } from "./observed-d1";
 
 const READY_CHECK_MS = 5_000;
 const BILLING_D1_SYNC_STALE_MS = 3 * 60_000;
@@ -49,6 +49,8 @@ function billingReady(binding: D1Database, billing: D1Database): Promise<boolean
   return ready;
 }
 
+type ReadTarget = D1Database | D1DatabaseSession;
+
 class BillingReadsStatement implements D1PreparedStatement {
   constructor(
     readonly reads: BillingReadsDatabase,
@@ -60,7 +62,7 @@ class BillingReadsStatement implements D1PreparedStatement {
     return new BillingReadsStatement(this.reads, this.sql, values);
   }
 
-  on(database: D1Database): D1PreparedStatement {
+  on(database: ReadTarget): D1PreparedStatement {
     const statement = database.prepare(this.sql);
     return this.values.length > 0 ? statement.bind(...this.values) : statement;
   }
@@ -99,16 +101,21 @@ class BillingReadsDatabase implements D1Database {
     readonly binding: D1Database,
     readonly billing: D1Database,
     readonly main: D1Database,
+    readonly replicaReads: boolean,
   ) {}
 
-  read<T>(sql: string, call: (database: D1Database) => Promise<T>): Promise<T> {
+  read<T>(sql: string, call: (database: ReadTarget) => Promise<T>): Promise<T> {
     return isReadOnlySql(sql) ? this.#preferBilling(call) : call(this.main);
   }
 
-  async #preferBilling<T>(call: (database: D1Database) => Promise<T>): Promise<T> {
+  #billingTarget(): ReadTarget {
+    return this.replicaReads ? observedD1Session(this.billing, "first-unconstrained") : this.billing;
+  }
+
+  async #preferBilling<T>(call: (database: ReadTarget) => Promise<T>): Promise<T> {
     if (!(await billingReady(this.binding, this.billing))) return call(this.main);
     try {
-      return await call(this.billing);
+      return await call(this.#billingTarget());
     } catch (error) {
       console.warn("billing reads: BILLING_DB read failed, main answers", d1FailureClass(error));
       readinessByDatabase.delete(this.binding);
@@ -122,7 +129,7 @@ class BillingReadsDatabase implements D1Database {
 
   batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
     const own = statements.map((statement) => sourceStatement(this, statement));
-    const batched = (database: D1Database) => database.batch<T>(own.map((statement) => statement.on(database)));
+    const batched = (database: ReadTarget) => database.batch<T>(own.map((statement) => statement.on(database)));
     if (!own.every((statement) => isReadOnlySql(statement.sql))) return batched(this.main);
     return this.#preferBilling(batched);
   }
@@ -140,6 +147,6 @@ class BillingReadsDatabase implements D1Database {
   }
 }
 
-export function billingD1ReadsDatabase(billing: D1Database, main: D1Database): D1Database {
-  return new BillingReadsDatabase(billing, observedD1(billing), main);
+export function billingD1ReadsDatabase(billing: D1Database, main: D1Database, replicaReads: boolean): D1Database {
+  return new BillingReadsDatabase(billing, observedD1(billing), main, replicaReads);
 }
