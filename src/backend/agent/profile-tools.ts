@@ -102,9 +102,7 @@ const backupModelToolSchema = z
   .object({
     provider: z.enum(AGENT_PROVIDERS),
     model: z.string().trim().min(1).max(INPUT_LIMITS.modelName).describe("Model id from list_models."),
-    providerAccountId: providerAccountId
-      .describe("Account id from list_models. Omit it for the provider's own sign-in.")
-      .optional(),
+    providerAccountId: providerAccountId.optional(),
     reasoningEffort: z.enum(AGENT_REASONING_EFFORTS).describe("Omit for the agent's effort.").optional(),
   })
   .strict();
@@ -154,9 +152,10 @@ export const updateProfileToolSchema = z
     providerAccountId: providerAccountId
       .nullable()
       .describe(
-        "Account id from list_models ('default' is the provider's own sign-in), or null for it (also after a provider change). A runtime change during work waits as pendingRuntime for the next turn. With pooled accounts, a named account stays until a limit; null gives it to the pool.",
+        "Account id from list_models ('default' is the provider's own sign-in), or null for it, also after a provider change. During work it waits as pendingRuntime for the next turn. With pooled accounts, a named account stays until a limit; null gives it to the pool.",
       )
       .optional(),
+    providerAccountEmail: z.string().trim().describe("Or the account email that the user names.").optional(),
     backupModels: backupModelsToolSchema
       .nullable()
       .describe("Replaces the backup models. null removes them: the agent asks in the chat.")
