@@ -427,6 +427,8 @@ const syncTogether = Effect.fn("HostTruth.syncTogether")(function* (
         ? syncRound(target, roundHosts, at, target.syncLimitMs - spent)
         : queueDeferred(target, roundHosts, at, "sync.deferred");
     }
+    const left = takeWaiting(lane);
+    if (left.length > 0) yield* queueDeferred(target, left, Date.now(), "sync.deferred");
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
