@@ -102,6 +102,7 @@ export interface WorkerBindings {
   ACCOUNT_LIVE_SIGN_IN_STATE?: string;
   SESSION_TRUTH_MODE?: string;
   SESSION_TRUTH_SOURCE?: string;
+  AUTH_EVENT_PUSH?: string;
   SESSION_DIRECTORY_FILL?: string;
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;

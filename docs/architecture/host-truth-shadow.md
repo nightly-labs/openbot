@@ -371,6 +371,10 @@ most 1,000 rows. A session start or end makes no D1 write.
   sees only the rows that are in D1 when the revoke runs, so a session that was only in the object
   gets its event from the copy. A copy that commits but is not deleted from the outbox can send a
   second event for the same session.
+- **Pushed end events.** With `AUTH_EVENT_PUSH` `on`, an end on the object source
+  (`#endObjectSession`) does not insert a `remote_auth_events` row. The Worker sends the event to
+  each Signal home and writes a row only for a home that did not store it. The host truth sync of
+  the host runs before the push. See [Auth event push](auth-event-push.md).
 - **Copy before a revoke.** A member removal, an owner transfer and a host delete copy the host's
   outbox (`flushTruth`) before their D1 batch, so that their statements and the trigger see every
   session.
@@ -470,6 +474,8 @@ The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached ans
 - Object source: a sign-in revoke (sign-out of all sessions, the revoke of one sign-in) does not
   know the hosts. A session that is only in the object gets its `remote-session-ended` event at the
   next copy, up to 5 min after the session start, or later while a copy fails.
+- Object source with `AUTH_EVENT_PUSH` `on`: an isolate that stops after the object end and before
+  the push loses the event. See [Auth event push](auth-event-push.md#known-gaps).
 - Object source: an end of a session that another location started, and that is not copied yet,
   can find no host for the session ID. The end then does nothing; the session stays bound to its
   sign-in.

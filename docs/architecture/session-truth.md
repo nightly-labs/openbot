@@ -349,5 +349,10 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
   directory (session ID to host ID, user ID and sign-in hash) gives the host. The object method
   `sessionTruthTicket` answers for the caller and for the sign-in that owns the remote session. It
   writes no row. See [Ticket truth](host-truth-shadow.md#ticket-truth).
+- With `AUTH_EVENT_PUSH` `on`, a sign-out, an account session revoke, a phone session revoke and a
+  phone device revoke end the bound remote sessions in the same batch, before the revoke. The
+  trigger of migration 0018 then inserts no `remote_auth_events` row, and the Worker sends the end
+  events to each Signal home. Set the mode to `off` to go back to the trigger rows. See
+  [Auth event push](auth-event-push.md).
 - The triggers of migrations 0018, 0077 and 0083 and the `auth_session_changes` poll stay. B2b
   moves the revokes to the object first and removes them.
