@@ -2581,7 +2581,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       attention: this.#attention,
       usageLimits: this.#usageLimits,
       waitsForLimit: (agentId) => this.#waitsForLimit(agentId),
-      failsOverAtLimit: (agentId) => this.#usageLimitBackup(agentId) !== undefined,
+      failsOverAtLimit: (agentId) => this.#otherAccountBackupReady(agentId),
     });
   }
 
@@ -4985,10 +4985,25 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #readyBackup(agent: AgentSummary): AgentBackupModelChoice | undefined {
     const current = agentModelChoice(agent);
     return agent.backupModels?.order.find(
+      (choice) => !sameAgentModelChoice(choice, current) && this.#backupUsable(agent, choice),
+    );
+  }
+
+  #backupUsable(agent: AgentSummary, choice: AgentModelChoice): boolean {
+    return (
+      this.#usageLimitReady(choice) && !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider))
+    );
+  }
+
+  #otherAccountBackupReady(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    if (!agent?.backupModels?.automatic) return false;
+    const current = agentModelChoice(agent);
+    const account = (choice: AgentModelChoice) => choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    return agent.backupModels.order.some(
       (choice) =>
-        !sameAgentModelChoice(choice, current) &&
-        this.#usageLimitReady(choice) &&
-        !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
+        (choice.provider !== current.provider || account(choice) !== account(current)) &&
+        this.#backupUsable(agent, choice),
     );
   }
 
