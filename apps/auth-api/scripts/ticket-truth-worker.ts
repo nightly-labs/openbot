@@ -1,6 +1,8 @@
+import { ACCOUNT_BOOKMARK_HEADER } from "@openbot/contracts/account-bookmark";
 import { Effect } from "effect";
 import { decodeJwt } from "jose";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { withD1RequestSession } from "../src/server/d1-request-session";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type { HostTruthCopy } from "../src/server/host-truth-object";
 import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
@@ -41,6 +43,7 @@ export interface ProbeOptions {
   sample?: string;
   readWaitMs?: string;
   dropBackground?: boolean;
+  bookmark?: string;
 }
 
 async function outcome<A>(operation: Effect.Effect<A, RemoteFailure | object>) {
@@ -184,7 +187,20 @@ export default {
       sessionCache: new SessionCache(database),
       sessionTruth: sessionTruth(bindings, schedule),
     });
-    const result = await run(plane, body.request, env, auth);
+    let result: Awaited<ReturnType<typeof run>> | undefined;
+    const bookmark = body.options.bookmark;
+    if (bookmark === undefined) {
+      result = await run(plane, body.request, env, auth);
+    } else {
+      const probe = new Request("https://probe.test/", {
+        method: "POST",
+        headers: { [ACCOUNT_BOOKMARK_HEADER]: bookmark },
+      });
+      await withD1RequestSession(probe, database, async () => {
+        result = await run(plane, body.request, env, auth);
+        return new Response(null, { status: 204 });
+      });
+    }
     const foreground = calls.splice(0);
     let background = 0;
     if (body.options.dropBackground) {

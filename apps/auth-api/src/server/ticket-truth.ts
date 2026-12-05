@@ -3,9 +3,9 @@ import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket
 import { Duration, Effect, Fiber, Option, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { sha256 } from "./crypto";
-import { d1RequestClientBookmark } from "./d1-request-session";
 import type { HostState } from "./host-state-object";
 import type { HostTruthSessionAnswer, HostTruthStartAnswer } from "./host-truth-object";
+import { clientBookmarkD1 } from "./observed-d1";
 import { SessionCache } from "./session-cache";
 import type { SessionTruthTicketInput, SessionTruthTicketRead } from "./session-truth-store";
 import {
@@ -322,7 +322,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", entry.hostId, entry.userId, host.state, owner.state, now);
       return miss("ticket", "changed", now);
     }
-    if (newerThanCopy(d1RequestClientBookmark(database), host.bookmark)) return miss("ticket", "bookmark", now);
+    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("ticket", "bookmark", now);
     count("ticket.valid", now);
     return {
       userId: entry.userId,
@@ -372,7 +372,7 @@ export function ticketTruth(bindings: TicketTruthBindings, options: TicketTruthO
       repair("changed", hostId, userId, host.state, owner.state, now);
       return miss("start", "changed", now);
     }
-    if (newerThanCopy(d1RequestClientBookmark(database), host.bookmark)) return miss("start", "bookmark", now);
+    if (newerThanCopy(clientBookmarkD1(database), host.bookmark)) return miss("start", "bookmark", now);
     count("start.valid", now);
     return { sessionId: only.session_id, expiresAt: only.expires_at } satisfies TicketTruthStart;
   });

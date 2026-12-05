@@ -278,6 +278,21 @@ try {
     { before: rowsBefore, after: rowsAfter },
   );
 
+  await countDelta();
+  const newerBookmark = await ticket("read", "member", mainSession, {
+    ...READ,
+    bookmark: "ffffffff-ffffffffffffffff-00000000",
+  });
+  const bookmarkCounts = await countDelta();
+  check(
+    "mode read: a client bookmark newer than the object copy sends the ticket to D1",
+    newerBookmark.ok &&
+      newerBookmark.sessionId === mainSession &&
+      newerBookmark.d1.length > 0 &&
+      (bookmarkCounts["ticket.fallback.bookmark"] ?? 0) >= 1,
+    { ticket: summary(newerBookmark), counts: bookmarkCounts },
+  );
+
   const synced = await readySession("rev-synced", "h-revoke");
   const revokeSynced = await call("read", { op: "revoke-sign-in", token: signInToken("rev-synced") }, READ);
   const afterRevokeSynced = await ticket("read", "rev-synced", synced.sessionId, READ);
