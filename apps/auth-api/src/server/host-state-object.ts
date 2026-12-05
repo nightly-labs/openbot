@@ -35,6 +35,7 @@ import {
   outboxRetriesSpent,
   outboxRetryAt,
 } from "./host-truth-outbox";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -472,6 +473,18 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
     return this.#truth.readStart(userId, authSessionHash, now);
+  }
+
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
   markTruthStale(at: number): void {

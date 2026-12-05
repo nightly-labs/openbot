@@ -26,6 +26,7 @@ import {
   accountLiveTicketsOn,
 } from "./account-live";
 import { runApiEffect } from "./effect-runtime";
+import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import {
   type SessionTruthCheckInput,
@@ -251,6 +252,18 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  restorePoint(at: number | null): Promise<ObjectRestorePoint> {
+    return objectRestorePoint(this.ctx.storage, at);
+  }
+
+  restoreTo(bookmark: string): Promise<string> {
+    return this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  restart(): void {
+    this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
   signInRequests(): number {
