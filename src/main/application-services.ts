@@ -416,7 +416,7 @@ import { NEAR_PASSKEY_WALLET_ORIGIN, NearOwnerSigning, nearPasskeyPageOrigin } f
 import { NearWalletStore } from "./near-wallet-store";
 import { NotificationPreferenceStore } from "./notification-preference-store";
 import { NotificationRulesStore } from "./notification-rules-store";
-import { notificationServiceBroken, whenNotificationServiceUsable } from "./notification-service-health";
+import { checkNotificationServiceOnLinux, notificationServiceBroken } from "./notification-service-health";
 import { OnePasswordConnectorService } from "./onepassword-connector-service";
 import { OnePasswordConnectorStore } from "./onepassword-connector-store";
 import { EncryptedRecordStore } from "./password-managers/encrypted-record-store";
@@ -1777,7 +1777,7 @@ export async function createApplicationServices({
   void Effect.runPromise(appBehavior.refreshLoginItem()).catch((error) =>
     logger.warn("The login item did not refresh.", toLogValue(error)),
   );
-  if (notificationPreference.get().desktopNotifications && !localServerChild) void whenNotificationServiceUsable();
+  checkNotificationServiceOnLinux(notificationPreference.get().desktopNotifications && !localServerChild);
   const remoteSessionCache = new RemoteSessionCache({
     path: join(app.getPath("userData"), REMOTE_SESSIONS_FILE),
     enabled: remoteSessionReuse.get().keepBetweenRuns,

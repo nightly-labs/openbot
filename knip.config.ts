@@ -40,6 +40,7 @@ const config: KnipConfig = {
     "browser-harness",
     "vm_stat",
     "dbus-run-session",
+    "dbus-daemon",
     "xcode-select",
     "sips",
     "iconutil",
