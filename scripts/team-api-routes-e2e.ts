@@ -528,6 +528,10 @@ import {
   PROVIDER_MODEL_SOURCE_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-model-source-v1";
 import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDER_USAGE_RESET_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
@@ -3811,7 +3815,21 @@ try {
             return accountModelsStatus();
           }),
         renameProviderAccount: unused("providerAccounts.renameProviderAccount"),
-        removeProviderAccount: unused("providerAccounts.removeProviderAccount"),
+        removeProviderAccount: (provider, accountId) => {
+          record("removeProviderAccount", { provider, accountId });
+          if (accountId === "default")
+            return Effect.fail(
+              new AgentLifecycleFailed({
+                operation: "removeProviderAccount",
+                cause: new Error(sourceText("error.provider.accountDefault", { provider: "Claude" })),
+              }),
+            );
+          if (accountId === FREE_ACCOUNT)
+            return Effect.fail(
+              new AgentLifecycleFailed({ operation: "removeProviderAccount", cause: new Error("disk I/O error") }),
+            );
+          return Effect.sync(accountModelsStatus);
+        },
       },
       browser: {
         openPrivate: unused("providerAccounts.openPrivate"),
@@ -3819,6 +3837,23 @@ try {
         close: unused("providerAccounts.close"),
       },
     }),
+    providerSignOut: {
+      signOutProvider: (provider) => {
+        record("signOutProvider", provider);
+        if (provider === "claude")
+          return Effect.fail(
+            new AgentLifecycleFailed({
+              operation: "signOutProvider",
+              cause: new Error(sourceText("error.provider.cliBusySignOut", { provider: "Claude" })),
+            }),
+          );
+        if (provider === "codex")
+          return Effect.fail(
+            new AgentLifecycleFailed({ operation: "signOutProvider", cause: new Error("disk I/O error") }),
+          );
+        return Effect.sync(accountModelsStatus);
+      },
+    },
     providerUsageResets: {
       providerUsageResets: (provider) =>
         Effect.sync(() => {
@@ -6655,6 +6690,39 @@ try {
           ],
         ),
       summary(listed),
+    );
+  }
+
+  {
+    const v9 = {
+      capabilities: [PROVIDER_ACCOUNTS_CAPABILITY, PROVIDER_SIGN_OUT_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    };
+    const remove = (accountId: string) =>
+      call("POST", PROVIDER_ACCOUNTS_ROUTES.remove, {
+        token: adaToken,
+        json: { provider: "claude", accountId },
+        ...v9,
+      });
+    const signOut = (provider: string) =>
+      call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, { token: adaToken, json: { provider }, ...v9 });
+    const refusedRemove = await remove("default");
+    const brokenRemove = await remove(FREE_ACCOUNT);
+    const removed = await remove(ULTRA_ACCOUNT);
+    const refusedSignOut = await signOut("claude");
+    const brokenSignOut = await signOut("codex");
+    const signedOut = await signOut("cursor");
+    check(
+      "a refused account removal or disconnect gets 409 with the reason, an unexpected failure stays a generic 500, and a good request succeeds",
+      errorIs(refusedRemove, 409, sourceText("error.provider.accountDefault", { provider: "Claude" })) &&
+        errorIs(brokenRemove, 500, sourceText("error.team.requestFailed")) &&
+        removed.status === 200 &&
+        errorIs(refusedSignOut, 409, sourceText("error.provider.cliBusySignOut", { provider: "Claude" })) &&
+        errorIs(brokenSignOut, 500, sourceText("error.team.requestFailed")) &&
+        signedOut.status === 200 &&
+        callsOf("removeProviderAccount").length === 3 &&
+        callsOf("signOutProvider").length === 3,
+      [refusedRemove, brokenRemove, removed, refusedSignOut, brokenSignOut, signedOut].map(summary),
     );
   }
 

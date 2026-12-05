@@ -60,7 +60,8 @@ import {
   TEAM_PROTOCOL_V10,
   type TeamCapabilitiesV10,
 } from "@openbot/contracts/team-protocol/v10";
-import { sourceText } from "@openbot/i18n/source";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { readBodyWithin } from "../http-body";
 import { HttpError } from "./http-error";
 import type { TeamApiRequestContext } from "./request-context";
@@ -647,4 +648,10 @@ export function pageLimit(url: URL): number {
     throw new HttpError(400, "The conversation page limit must be between 1 and 100.");
   }
   return value;
+}
+
+export function rethrowRefusal(error: unknown, refusals: ReadonlySet<string>): never {
+  if (error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key)))
+    throw new HttpError(409, redactText(error.message));
+  throw error;
 }
