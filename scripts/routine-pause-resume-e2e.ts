@@ -345,6 +345,7 @@ try {
       );
     const quiet = waiting("quiet report");
     const recorded = waiting("recorded report");
+    const saved = waiting("saved report");
     setSystemTime(at("12:30"));
     await pass(at("12:30"));
     const queuedRun = (id: string) => {
@@ -355,17 +356,44 @@ try {
     };
     const quietRun = queuedRun(quiet.id);
     const recordedRun = queuedRun(recorded.id);
+    const savedRun = queuedRun(saved.id);
+    const wake = await runCauseEffect(
+      mailbox.enqueue({
+        sender: {
+          kind: "routine",
+          routineId: quiet.id,
+          runId: quietRun.id,
+          routineName: quietRun.routineName,
+          scheduledFor: quietRun.scheduledFor,
+        },
+        recipientAgentIds: [agentId],
+        text: quietRun.instruction,
+        draftIds: [],
+        replyToMessageId: null,
+        idempotencyKey: `wake:${quietRun.id}`,
+      }),
+    );
+    const wakeId = wake.deliveries[0]?.id;
+    assert.ok(wakeId, "The run has a second queue entry, as a woken wait makes.");
     setSystemTime(at("12:31"));
     update({ routineId: quiet.id, active: false });
     scheduler.update(parseUpdateRoutine({ agentId, routineId: recorded.id, active: false }));
+    scheduler.saveRecord(agentId, saved.id, {
+      name: saved.name,
+      instruction: saved.instruction,
+      active: false,
+      timezone: "UTC",
+      trigger: { kind: "schedule", schedule: { kind: "custom", expression: "*/15 * * * *" } },
+    });
     const outcome = (run: typeof quietRun) => ({
       run: current().runs.run(run.id)?.status,
       delivery: run.deliveryId ? mailbox.getDelivery(run.deliveryId)?.delivery.status : undefined,
     });
-    for (const run of [quietRun, recordedRun]) {
+    for (const run of [quietRun, recordedRun, savedRun]) {
       assert.equal(current().runs.run(run.id)?.status, "cancelled", "Pause cancels the waiting run.");
       assert.ok(run.deliveryId && !mailbox.queuedDeliveryIds(agentId).includes(run.deliveryId));
     }
+    assert.ok(!mailbox.queuedDeliveryIds(agentId).includes(wakeId), "Pause cancels every queue entry of the run.");
     const manual = await runCauseEffect(scheduler.test({ agentId, routineId: quiet.id }));
     assert.ok(manual.deliveryId, "Run now on a paused routine queues a run.");
     assert.equal(mailbox.getDelivery(manual.deliveryId)?.delivery.status, "queued");
@@ -373,7 +401,7 @@ try {
     assert.equal(mailbox.getDelivery(manual.deliveryId)?.delivery.status, "queued", "An edit keeps a Run now.");
     await cancelQueued();
     assert.deepEqual(current().errors, []);
-    return { quiet: outcome(quietRun), recorded: outcome(recordedRun) };
+    return { quiet: outcome(quietRun), recorded: outcome(recordedRun), saved: outcome(savedRun) };
   });
 
   report.passed = true;

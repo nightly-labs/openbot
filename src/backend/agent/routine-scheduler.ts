@@ -362,19 +362,20 @@ export class RoutineScheduler implements RoutineDueSource {
   update(input: UpdateRoutineInput, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
     const waiting = this.#runsToCancelOnPause(input.agentId, input.routineId, input.active);
-    const routine = this.#saveWithPause(input.agentId, waiting, () =>
-      options.recordConversationEvent === false
-        ? this.#cancelRunsThen(input.agentId, waiting, () => this.#routines.update(input))
-        : this.#mutateWithConversation(
-            input.agentId,
-            "updated",
-            () => this.#routines.update(input),
-            (updated) => updated,
-            options.turnId,
-            this.#cancelRunsInConversation(input.agentId, waiting),
-            options.sideThreadId,
-          ),
-    );
+    const routine = this.#saveWithPause(input.agentId, waiting, () => {
+      if (options.recordConversationEvent === false)
+        return this.#cancelRunsThen(input.agentId, waiting, () => this.#routines.update(input));
+      if (options.sideThreadId !== undefined) this.#cancelRunsInMainConversation(input.agentId, waiting);
+      return this.#mutateWithConversation(
+        input.agentId,
+        "updated",
+        () => this.#routines.update(input),
+        (updated) => updated,
+        options.turnId,
+        options.sideThreadId === undefined ? this.#cancelRunsInConversation(input.agentId, waiting) : undefined,
+        options.sideThreadId,
+      );
+    });
     this.stateChanged(input.agentId);
     this.arm();
     return routine;
@@ -1292,25 +1293,44 @@ export class RoutineScheduler implements RoutineDueSource {
   }
 
   #cancelRunsThen<T>(agentId: string, runs: readonly RoutineRun[], save: () => T): T {
-    for (const run of runs) {
-      this.#cancelRunDelivery(agentId, run);
-      this.#routines.updateRunStatus(run.id, "cancelled");
-    }
+    this.#cancelRunDeliveries(agentId, runs);
+    for (const run of runs) this.#routines.updateRunStatus(run.id, "cancelled");
     return save();
   }
 
   #cancelRunsInConversation(agentId: string, runs: readonly RoutineRun[]) {
     return {
-      beforeMutate: (snapshot: ConversationSnapshot) =>
-        runs.map((run) => {
-          this.#cancelRunDelivery(agentId, run);
-          return this.#appendRunTransition(snapshot, run, "cancelled").message;
-        }),
+      beforeMutate: (snapshot: ConversationSnapshot) => {
+        this.#cancelRunDeliveries(agentId, runs);
+        return runs.map((run) => this.#appendRunTransition(snapshot, run, "cancelled").message);
+      },
     };
   }
 
-  #cancelRunDelivery(agentId: string, run: RoutineRun): void {
-    if (run.deliveryId) this.#mailbox.cancelNow(agentId, run.deliveryId);
+  #cancelRunsInMainConversation(agentId: string, runs: readonly RoutineRun[]): void {
+    if (runs.length === 0) return;
+    const database = this.#store.database;
+    this.#conversation.withConversationTransaction(agentId, ({ threadId, snapshot }) => {
+      const messages = this.#cancelRunsInConversation(agentId, runs).beforeMutate(snapshot);
+      sortConversationMessages(snapshot.messages);
+      snapshot.revision = database.persistConversationChanges({
+        agentId,
+        threadId,
+        activeTurnId: snapshot.activeTurnId,
+        changedMessages: messages,
+        eventType: "routine.run-cancelled",
+        detail: { runIds: runs.map((run) => run.id) },
+      });
+      return { result: undefined, snapshot };
+    });
+  }
+
+  #cancelRunDeliveries(agentId: string, runs: readonly RoutineRun[]): void {
+    const runIds = new Set(runs.map((run) => run.id));
+    for (const deliveryId of this.#mailbox.queuedDeliveryIds(agentId)) {
+      const sender = this.#mailbox.getDelivery(deliveryId)?.delivery.sender;
+      if (sender?.kind === "routine" && runIds.has(sender.runId)) this.#mailbox.cancelNow(agentId, deliveryId);
+    }
   }
 
   readonly #interruptRunsEffect = Effect.fn("RoutineScheduler.interruptRuns")(function* (
