@@ -36,6 +36,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "אי אפשר לעדכן מכאן סוכן בשרת שהצטרפת אליו.",
   "error.agent.searchQueryRequired": "נדרשת שאילתת חיפוש.",
   "error.agent.searchTimedOut": "החיפוש נמשך זמן רב מדי. השתמש במילים מדויקות יותר ונסה שוב.",
+  "error.agent.searchBusy": "יותר מדי חיפושים פועלים כעת. נסה שוב בעוד רגע.",
   "error.agent.messageTooLong": "ההודעה ארוכה מדי.",
   "error.agent.messageOrAttachmentRequired": "נדרשת הודעה או קובץ מצורף.",
   "error.agent.promptAnswersTooLong": "תשובות ההנחיה ארוכות מדי.",

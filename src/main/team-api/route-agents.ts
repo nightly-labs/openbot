@@ -189,7 +189,8 @@ export async function routeAgents(
     return json(
       200,
       await searchPageWithinFrame(
-        (limit) => agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds),
+        (limit, budget) =>
+          agents.searchConversationMessages(query, agentId, cursor, limit, false, hiddenAgentIds, budget),
         pageLimit(url),
       ),
     );

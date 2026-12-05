@@ -1,17 +1,25 @@
+import { existsSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
 import type { ConversationSearchPage } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { Context, Effect, Exit, Layer, ManagedRuntime, Result, Schema, Semaphore } from "effect";
+import { Clock, Context, Effect, Exit, Layer, ManagedRuntime, Result, Schema, Semaphore } from "effect";
 import { emptySearchPage, type MessageSearchPlan, runMessageSearch } from "./database/conversation-message-search";
-import type { SearchWorkerData, SearchWorkerReply, SearchWorkerRequest } from "./database/conversation-search-protocol";
+import {
+  SEARCH_CANCELLED_MESSAGE,
+  type SearchWorkerData,
+  type SearchWorkerReply,
+  type SearchWorkerRequest,
+} from "./database/conversation-search-protocol";
 
 const logger = createOpenBotLogger("conversation-search");
 
 const SEARCH_DEADLINE_MS = 15_000;
+const SEARCH_QUEUE_LIMIT_MS = 15_000;
 const WORKER_START_DEADLINE_MS = 10_000;
 const WORKER_CLOSE_DEADLINE_MS = 2_000;
+const WORKER_START_RETRY_DELAYS_MS: readonly number[] = [30_000, 120_000, 600_000];
 const LAST_JOB_ID = 0x7fff_ffff;
 
 export class ConversationSearchTimedOut extends Schema.TaggedError<ConversationSearchTimedOut>()(
@@ -19,10 +27,24 @@ export class ConversationSearchTimedOut extends Schema.TaggedError<ConversationS
   { cause: Schema.Defect() },
 ) {}
 
+export class ConversationSearchBusy extends Schema.TaggedError<ConversationSearchBusy>()("ConversationSearchBusy", {
+  cause: Schema.Defect(),
+}) {}
+
 export class ConversationSearchFailed extends Schema.TaggedError<ConversationSearchFailed>()(
   "ConversationSearchFailed",
   { cause: Schema.Defect() },
 ) {}
+
+export type ConversationSearchError = ConversationSearchTimedOut | ConversationSearchBusy | ConversationSearchFailed;
+
+export interface ConversationSearchBudget {
+  spentMs: number;
+}
+
+export function conversationSearchBudget(): ConversationSearchBudget {
+  return { spentMs: 0 };
+}
 
 export interface ConversationSearchInput {
   readonly query: string;
@@ -31,6 +53,7 @@ export interface ConversationSearchInput {
   readonly limit?: number | undefined;
   readonly includeSideThreads?: boolean | undefined;
   readonly excludedAgentIds?: ReadonlySet<string> | undefined;
+  readonly budget?: ConversationSearchBudget | undefined;
 }
 
 export interface ConversationSearchDatabase {
@@ -50,12 +73,12 @@ export interface ConversationSearchOptions {
   readonly database: ConversationSearchDatabase;
   readonly workerPath: string | null;
   readonly deadlineMs?: number;
+  readonly queueLimitMs?: number;
+  readonly startRetryDelaysMs?: readonly number[];
 }
 
 interface ConversationSearchShape {
-  readonly messages: (
-    input: ConversationSearchInput,
-  ) => Effect.Effect<ConversationSearchPage, ConversationSearchTimedOut | ConversationSearchFailed>;
+  readonly messages: (input: ConversationSearchInput) => Effect.Effect<ConversationSearchPage, ConversationSearchError>;
 }
 
 export type ConversationSearchHandle = ConversationSearchShape & { readonly close: () => Effect.Effect<void> };
@@ -79,6 +102,23 @@ interface SearchWorker {
 
 function failed(cause: unknown): ConversationSearchFailed {
   return new ConversationSearchFailed({ cause });
+}
+
+function requestFailed(): ConversationSearchFailed {
+  return failed(new Error(sourceText("error.team.requestFailed")));
+}
+
+function workerFailed(detail: unknown): ConversationSearchFailed {
+  logger.warn("A conversation search in the worker failed.", toLogValue(detail));
+  return requestFailed();
+}
+
+function timedOut(): ConversationSearchTimedOut {
+  return new ConversationSearchTimedOut({ cause: new Error(sourceText("error.agent.searchTimedOut")) });
+}
+
+function busy(): ConversationSearchBusy {
+  return new ConversationSearchBusy({ cause: new Error(sourceText("error.agent.searchBusy")) });
 }
 
 function prepare(database: ConversationSearchDatabase, input: ConversationSearchInput) {
@@ -157,7 +197,9 @@ function runInWorker(running: SearchWorker, id: number, plan: MessageSearchPlan)
       settle: (outcome) => {
         running.worker.unref();
         if (outcome.kind === "page") resume(Effect.succeed(outcome.page));
-        else resume(Effect.fail(failed(outcome.kind === "failed" ? new Error(outcome.message) : outcome.cause)));
+        else if (outcome.kind === "exited") resume(Effect.fail(workerFailed(outcome.cause)));
+        else if (outcome.message === SEARCH_CANCELLED_MESSAGE) resume(Effect.fail(requestFailed()));
+        else resume(Effect.fail(workerFailed(new Error(outcome.message))));
       },
     };
     const request: SearchWorkerRequest = { kind: "search", id, plan };
@@ -183,8 +225,17 @@ function closeWorker(running: SearchWorker) {
         duration: WORKER_CLOSE_DEADLINE_MS,
         orElse: () => Effect.promise(() => running.worker.terminate()).pipe(Effect.asVoid),
       }),
+      Effect.interruptible,
     );
   });
+}
+
+function spend(budget: ConversationSearchBudget | undefined, startedAt: number) {
+  return Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    Effect.sync(() => {
+      if (budget) budget.spentMs += now - startedAt;
+    }),
+  );
 }
 
 class ConversationSearch extends Context.Service<ConversationSearch, ConversationSearchShape>()(
@@ -196,9 +247,13 @@ class ConversationSearch extends Context.Service<ConversationSearch, Conversatio
       Effect.gen(function* () {
         const { database, workerPath } = options;
         const deadlineMs = options.deadlineMs ?? SEARCH_DEADLINE_MS;
+        const queueLimitMs = options.queueLimitMs ?? SEARCH_QUEUE_LIMIT_MS;
+        const startRetryDelaysMs = options.startRetryDelaysMs ?? WORKER_START_RETRY_DELAYS_MS;
         const permit = Semaphore.makeUnsafe(1);
         let current: SearchWorker | null = null;
         let workerUnavailable = workerPath === null;
+        let startFailures = 0;
+        let nextStartAt = 0;
         let closed = false;
         let lastJobId = 0;
 
@@ -207,11 +262,38 @@ class ConversationSearch extends Context.Service<ConversationSearch, Conversatio
           return lastJobId;
         };
 
+        const startFailed = Effect.fn("ConversationSearch.startFailed")(function* (cause: unknown) {
+          const retryDelayMs = startRetryDelaysMs[startFailures];
+          startFailures += 1;
+          if (retryDelayMs === undefined) {
+            workerUnavailable = true;
+            logger.warn("The conversation search worker did not start. Search runs on the main thread.", {
+              tries: startFailures,
+              cause: toLogValue(cause),
+            });
+            return;
+          }
+          nextStartAt = (yield* Clock.currentTimeMillis) + retryDelayMs;
+          logger.warn("The conversation search worker did not start. Search runs on the main thread for a time.", {
+            tries: startFailures,
+            retryDelayMs,
+            cause: toLogValue(cause),
+          });
+        });
+
         const readyWorker = Effect.gen(function* () {
-          if (closed) return yield* Effect.fail(failed(new Error("The conversation search is closed.")));
+          if (closed) return yield* Effect.fail(requestFailed());
           if (workerUnavailable || workerPath === null) return null;
           if (current?.alive) return current;
           current = null;
+          if ((yield* Clock.currentTimeMillis) < nextStartAt) return null;
+          if (!existsSync(workerPath)) {
+            workerUnavailable = true;
+            logger.warn("The conversation search worker file is missing. Search runs on the main thread.", {
+              workerPath,
+            });
+            return null;
+          }
           const started = yield* startWorker(workerPath, database.path).pipe(
             Effect.timeoutOrElse({
               duration: WORKER_START_DEADLINE_MS,
@@ -219,30 +301,63 @@ class ConversationSearch extends Context.Service<ConversationSearch, Conversatio
             }),
             Effect.result,
           );
+          if (closed) {
+            if (Result.isSuccess(started)) yield* closeWorker(started.success);
+            return yield* Effect.fail(requestFailed());
+          }
           if (Result.isFailure(started)) {
-            workerUnavailable = true;
-            logger.warn(
-              "The conversation search worker did not start. Search runs on the main thread.",
-              toLogValue(started.failure.cause),
-            );
+            yield* startFailed(started.failure.cause);
             return null;
           }
+          startFailures = 0;
           current = started.success;
           return current;
         });
 
-        const search = (plan: MessageSearchPlan) =>
-          permit.withPermits(1)(
+        const inTurn = <A, E>(work: Effect.Effect<A, E>) =>
+          Effect.suspend(() => {
+            let admitted = false;
+            const turn = permit.withPermits(1)(
+              Effect.suspend(() => {
+                admitted = true;
+                return work;
+              }),
+            );
+            const queueLimit = Effect.sleep(queueLimitMs).pipe(
+              Effect.andThen(Effect.suspend(() => (admitted ? Effect.never : Effect.fail(busy())))),
+            );
+            return Effect.raceFirst(turn, queueLimit);
+          });
+
+        const search = (plan: MessageSearchPlan, budget: ConversationSearchBudget | undefined) =>
+          inTurn(
             Effect.gen(function* () {
               const running = yield* readyWorker;
-              if (!running) return yield* searchOnMain(database, plan);
-              return yield* runInWorker(running, nextJobId(), plan);
+              const remainingMs = deadlineMs - (budget?.spentMs ?? 0);
+              if (remainingMs <= 0) return yield* Effect.fail(timedOut());
+              const startedAt = yield* Clock.currentTimeMillis;
+              const page = running ? runInWorker(running, nextJobId(), plan) : searchOnMain(database, plan);
+              return yield* page.pipe(
+                Effect.timeoutOrElse({ duration: remainingMs, orElse: () => Effect.fail(timedOut()) }),
+                Effect.ensuring(spend(budget, startedAt)),
+              );
             }),
           );
 
         yield* Effect.addFinalizer(() =>
           Effect.gen(function* () {
             closed = true;
+            const runningJob = current?.job;
+            if (current && runningJob) Atomics.store(current.cancelled, 0, runningJob.id);
+            yield* permit
+              .withPermits(1)(Effect.void)
+              .pipe(
+                Effect.timeoutOrElse({
+                  duration: WORKER_START_DEADLINE_MS + WORKER_CLOSE_DEADLINE_MS,
+                  orElse: () => Effect.void,
+                }),
+                Effect.interruptible,
+              );
             const running = current;
             current = null;
             if (running) yield* closeWorker(running);
@@ -253,15 +368,7 @@ class ConversationSearch extends Context.Service<ConversationSearch, Conversatio
           messages: Effect.fn("ConversationSearch.messages")(function* (input: ConversationSearchInput) {
             const plan = yield* prepare(database, input);
             if (!plan) return emptySearchPage();
-            return yield* search(plan).pipe(
-              Effect.timeoutOrElse({
-                duration: deadlineMs,
-                orElse: () =>
-                  Effect.fail(
-                    new ConversationSearchTimedOut({ cause: new Error(sourceText("error.agent.searchTimedOut")) }),
-                  ),
-              }),
-            );
+            return yield* search(plan, input.budget);
           }),
         });
       }),

@@ -40,6 +40,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "参加中のサーバーのエージェントはここから更新できません。",
   "error.agent.searchQueryRequired": "検索語句が必要です。",
   "error.agent.searchTimedOut": "検索に時間がかかりすぎました。より具体的な語句で、もう一度お試しください。",
+  "error.agent.searchBusy": "実行中の検索が多すぎます。少し待ってから、もう一度お試しください。",
   "error.agent.messageTooLong": "メッセージが長すぎます。",
   "error.agent.messageOrAttachmentRequired": "メッセージまたは添付ファイルが必要です。",
   "error.agent.promptAnswersTooLong": "回答が長すぎます。",

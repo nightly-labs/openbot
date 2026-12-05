@@ -6,4 +6,6 @@
 
 ### Changed
 
-- A message search that takes more than 15 seconds now stops and asks for more specific words.
+- A message search that takes more than 15 seconds now stops and asks for more specific words. The
+  time that a search waits for other searches does not count. A search that waits more than 15
+  seconds stops and asks you to try again soon.

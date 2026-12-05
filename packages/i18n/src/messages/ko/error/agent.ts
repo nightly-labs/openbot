@@ -38,6 +38,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "참여한 서버의 에이전트는 여기서 업데이트할 수 없어요.",
   "error.agent.searchQueryRequired": "검색어가 필요해요.",
   "error.agent.searchTimedOut": "검색이 너무 오래 걸렸어요. 더 구체적인 단어로 다시 시도해 주세요.",
+  "error.agent.searchBusy": "지금 실행 중인 검색이 너무 많아요. 잠시 후 다시 시도해 주세요.",
   "error.agent.messageTooLong": "메시지가 너무 길어요.",
   "error.agent.messageOrAttachmentRequired": "메시지 또는 첨부 파일이 필요해요.",
   "error.agent.promptAnswersTooLong": "프롬프트 답변이 너무 길어요.",

@@ -37,6 +37,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "無法從這裡更新已加入伺服器上的助手。",
   "error.agent.searchQueryRequired": "需要提供搜尋關鍵詞。",
   "error.agent.searchTimedOut": "搜尋用時過長。請使用更具體的詞語後重試。",
+  "error.agent.searchBusy": "目前執行的搜尋過多。請稍後重試。",
   "error.agent.messageTooLong": "訊息過長。",
   "error.agent.messageOrAttachmentRequired": "需要提供訊息或附件。",
   "error.agent.promptAnswersTooLong": "提示詞回答過長。",

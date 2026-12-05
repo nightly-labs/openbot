@@ -38,6 +38,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "Katılınan bir sunucudaki ajan buradan güncellenemez.",
   "error.agent.searchQueryRequired": "Bir arama sorgusu gereklidir.",
   "error.agent.searchTimedOut": "Arama çok uzun sürdü. Daha belirgin kelimeler kullanıp yeniden deneyin.",
+  "error.agent.searchBusy": "Şu anda çok fazla arama çalışıyor. Birazdan yeniden deneyin.",
   "error.agent.messageTooLong": "Mesaj çok uzun.",
   "error.agent.messageOrAttachmentRequired": "Bir mesaj veya ek gereklidir.",
   "error.agent.promptAnswersTooLong": "İstem yanıtları çok uzun.",

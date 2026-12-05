@@ -659,7 +659,7 @@ import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy
 import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
-import { ConversationSearchTimedOut } from "../src/backend/conversation-search";
+import { ConversationSearchBusy, ConversationSearchTimedOut } from "../src/backend/conversation-search";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -778,6 +778,7 @@ const APP_VERSION = "0.43.0";
 const PROMPT_DETAIL_E2E_TEXT = "Run:\n```sh\necho hello\n```";
 const MIB = 1024 * 1024;
 const SLOW_SEARCH_QUERY = "slow search words";
+const BUSY_SEARCH_QUERY = "busy search words";
 
 interface Check {
   name: string;
@@ -1997,6 +1998,8 @@ const fakeAgents: TeamApiAgents = {
     record("searchConversationMessages", query, agentId, cursor, limit, includeSideThreads);
     if (query === SLOW_SEARCH_QUERY)
       return Effect.fail(new ConversationSearchTimedOut({ cause: new Error("The fake search is slow.") }));
+    if (query === BUSY_SEARCH_QUERY)
+      return Effect.fail(new ConversationSearchBusy({ cause: new Error("The fake search queue is full.") }));
     const hit = (id: string): ConversationMessage => ({
       id,
       author: "assistant",
@@ -16718,6 +16721,22 @@ try {
       errorIs(slow, 503, sourceText("error.agent.searchTimedOut")) &&
         errorIs(slowReleased, 503, sourceText("error.agent.searchTimedOut")),
       [summary(slow), summary(slowReleased)],
+    );
+    const crowded = await call("POST", THREAD_MESSAGE_SEARCH_ROUTES.search, {
+      token: bobToken,
+      capabilities: searchCapabilities,
+      json: { query: BUSY_SEARCH_QUERY, agentId: null, cursor: null },
+    });
+    const crowdedReleased = await call(
+      "GET",
+      `${TEAM_API_ROUTES.messages.search}?q=${encodeURIComponent(BUSY_SEARCH_QUERY)}`,
+      { token: bobToken },
+    );
+    check(
+      "a search that waits too long in the queue gives 503 with the busy text on the new and the released route",
+      errorIs(crowded, 503, sourceText("error.agent.searchBusy")) &&
+        errorIs(crowdedReleased, 503, sourceText("error.agent.searchBusy")),
+      [summary(crowded), summary(crowdedReleased)],
     );
   }
 

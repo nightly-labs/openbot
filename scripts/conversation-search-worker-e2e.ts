@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage, ConversationSearchPage } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit } from "effect";
 import { build } from "esbuild";
 
@@ -16,6 +17,8 @@ const TASK_MESSAGES = 600;
 const CONCURRENT_SEARCHES = 4;
 const TICK_MS = 10;
 const CANCEL_AFTER_MS = 20;
+const QUEUED_SEARCHES = 12;
+const BUSY_QUEUE_LIMIT_MS = 20;
 const MAIN_START_AT = Date.parse("2026-11-01T00:00:00.000Z");
 const TASK_START_AT = Date.parse("2026-12-01T00:00:00.000Z");
 const WORDS = ["kalo", "miren", "tusa", "vebor", "lanit", "quorra", "sefi", "dalom", "pirex", "zuna", "hobri", "ex"];
@@ -29,6 +32,7 @@ const { runMessageSearch, SEARCH_LIVE_FUNCTION } = await import("../src/backend/
 const { registerTextFunctions } = await import("../src/backend/database/text-functions");
 type Search = Awaited<ReturnType<typeof runCreate>>;
 type Input = Parameters<Search["messages"]>[0];
+type SearchOptions = Parameters<typeof createConversationSearch>[0];
 type MessageSearchPlan = NonNullable<ReturnType<InstanceType<typeof OpenBotDatabase>["prepareMessageSearch"]>>;
 
 interface LagRun {
@@ -43,7 +47,9 @@ const report: {
   baselineSearchMs: number;
   lag: LagRun[];
   cancel: { firstTimedOut: boolean; cancelPlusNextMs: number };
-  close: { closeMs: number; inFlightFailed: boolean };
+  queue: { deadlineMs: number; searches: number; wallMs: number; busyTag: string };
+  close: { closeMs: number; inFlightFailed: boolean; closedDuringStartWalLeft: boolean };
+  retry: { firstStartFailed: boolean; laterStartRan: boolean };
   checks: string[];
   passed: boolean;
 } = {
@@ -51,7 +57,9 @@ const report: {
   baselineSearchMs: 0,
   lag: [],
   cancel: { firstTimedOut: false, cancelPlusNextMs: 0 },
-  close: { closeMs: 0, inFlightFailed: false },
+  queue: { deadlineMs: 0, searches: QUEUED_SEARCHES, wallMs: 0, busyTag: "" },
+  close: { closeMs: 0, inFlightFailed: false, closedDuringStartWalLeft: true },
+  retry: { firstStartFailed: false, laterStartRan: false },
   checks: [],
   passed: false,
 };
@@ -100,10 +108,35 @@ function writeMessages(
   }
 }
 
-function runCreate(database: InstanceType<typeof OpenBotDatabase>, workerPath: string | null, deadlineMs?: number) {
-  return Effect.runPromise(
-    createConversationSearch({ database, workerPath, ...(deadlineMs === undefined ? {} : { deadlineMs }) }),
+function runCreate(
+  database: SearchOptions["database"],
+  workerPath: string | null,
+  options: Omit<SearchOptions, "database" | "workerPath"> = {},
+) {
+  return Effect.runPromise(createConversationSearch({ database, workerPath, ...options }));
+}
+
+function failingFirstWorker(workerPath: string, failFlag: string, startedFlag: string): string {
+  const path = join(OUT, "failing-first-worker.cjs");
+  writeFileSync(
+    path,
+    [
+      'const fs = require("node:fs");',
+      `if (fs.existsSync(${JSON.stringify(failFlag)})) {`,
+      `  fs.rmSync(${JSON.stringify(failFlag)});`,
+      '  throw new Error("The first start fails.");',
+      "}",
+      `fs.writeFileSync(${JSON.stringify(startedFlag)}, "1");`,
+      `require(${JSON.stringify(workerPath)});`,
+      "",
+    ].join("\n"),
   );
+  return path;
+}
+
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((left, right) => left - right);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
 }
 
 function run(search: Search, input: Input): Promise<ConversationSearchPage> {
@@ -331,7 +364,7 @@ try {
   );
   check("searches in the worker do not block the main thread");
 
-  const shortDeadline = await runCreate(database, workerPath, 1);
+  const shortDeadline = await runCreate(database, workerPath, { deadlineMs: 1 });
   const deadlineError = await Effect.runPromise(Effect.flip(shortDeadline.messages({ query: "ex", limit: 20 })));
   await Effect.runPromise(shortDeadline.close());
   report.cancel.firstTimedOut = deadlineError._tag === "ConversationSearchTimedOut";
@@ -354,6 +387,81 @@ try {
   assert.deepEqual(await run(worker, { query: "ex", limit: 20 }), inWorker.value[0]);
   check("a cancelled scan stops early and the worker gives the right next pages");
 
+  const singleRuns: number[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const single = await longestGapWhile(() => run(worker, { query: "ex", limit: 20 }));
+    singleRuns.push(single.ms);
+  }
+  report.queue.deadlineMs = Math.ceil(median(singleRuns) * 3);
+  const queued = await runCreate(database, workerPath, { deadlineMs: report.queue.deadlineMs });
+  await run(queued, { query: "kalo", limit: 1 });
+  const queuedRun = await longestGapWhile(() =>
+    Promise.all(Array.from({ length: QUEUED_SEARCHES }, () => run(queued, { query: "ex", limit: 20 }))),
+  );
+  await Effect.runPromise(queued.close());
+  report.queue.wallMs = Math.round(queuedRun.ms);
+  assert.ok(
+    queuedRun.ms > report.queue.deadlineMs * 2,
+    `The queue was too short to test: ${report.queue.wallMs} ms for a ${report.queue.deadlineMs} ms deadline.`,
+  );
+  for (const page of queuedRun.value) assert.deepEqual(page, inWorker.value[0]);
+  check("the time in the queue does not count toward the search deadline");
+
+  const crowded = await runCreate(database, workerPath, { queueLimitMs: BUSY_QUEUE_LIMIT_MS });
+  await run(crowded, { query: "kalo", limit: 1 });
+  const [admitted, turnedAway] = await Promise.all([
+    Effect.runPromiseExit(crowded.messages({ query: "ex", limit: 20 })),
+    Effect.runPromise(Effect.flip(crowded.messages({ query: "ex", limit: 20 }))),
+  ]);
+  await Effect.runPromise(crowded.close());
+  report.queue.busyTag = turnedAway._tag;
+  assert.ok(Exit.isSuccess(admitted), "The search that held the worker failed.");
+  assert.equal(turnedAway._tag, "ConversationSearchBusy");
+  assert.ok(turnedAway.cause instanceof Error);
+  assert.equal(turnedAway.cause.message, sourceText("error.agent.searchBusy"));
+  check("a search that waits past the queue limit fails with ConversationSearchBusy, not a timeout");
+
+  const failFlag = join(OUT, "failing-first-worker.fail");
+  const startedFlag = join(OUT, "failing-first-worker.started");
+  rmSync(startedFlag, { force: true });
+  writeFileSync(failFlag, "1");
+  const retrying = await runCreate(database, failingFirstWorker(workerPath, failFlag, startedFlag), {
+    startRetryDelaysMs: [0],
+  });
+  const expectedQuorra = await runCauseEffect(main.messages({ query: "quorra", limit: 20 }));
+  assert.deepEqual(await run(retrying, { query: "quorra", limit: 20 }), expectedQuorra);
+  report.retry.firstStartFailed = !existsSync(failFlag) && !existsSync(startedFlag);
+  assert.deepEqual(await run(retrying, { query: "quorra", limit: 20 }), expectedQuorra);
+  report.retry.laterStartRan = existsSync(startedFlag);
+  await Effect.runPromise(retrying.close());
+  assert.ok(report.retry.firstStartFailed, "The first worker start did not fail.");
+  assert.ok(report.retry.laterStartRan, "The service did not start the worker again after a failed start.");
+  check("a worker that fails to start once starts again on a later search");
+
+  database.connection.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  const copyPath = join(dir, "close-during-start.db");
+  copyFileSync(database.path, copyPath);
+  const copyConnection = new DatabaseSync(copyPath);
+  copyConnection.exec("CREATE TABLE e2e_close_during_start (value INTEGER)");
+  assert.ok(existsSync(`${copyPath}-wal`), "The copy is not in WAL mode.");
+  const starting = await runCreate(
+    {
+      path: copyPath,
+      connection: copyConnection,
+      prepareMessageSearch: (...args) => database.prepareMessageSearch(...args),
+    },
+    workerPath,
+  );
+  const searchDuringStart = Effect.runPromiseExit(starting.messages({ query: "kalo", limit: 1 }));
+  await new Promise((done) => setImmediate(done));
+  await Effect.runPromise(starting.close());
+  const duringStartExit = await searchDuringStart;
+  copyConnection.close();
+  report.close.closedDuringStartWalLeft = existsSync(`${copyPath}-wal`);
+  assert.ok(Exit.isFailure(duringStartExit), "A search that started the worker during close did not fail.");
+  assert.ok(!report.close.closedDuringStartWalLeft, "A worker that was starting at close kept its connection open.");
+  check("close waits for a worker that is starting and closes it");
+
   const fallback = await runCreate(database, join(OUT, "missing-worker.cjs"));
   assert.deepEqual(
     await run(fallback, { query: "quorra", limit: 20 }),
@@ -372,9 +480,10 @@ try {
   const inFlightExit = await inFlight;
   report.close.inFlightFailed = Exit.isFailure(inFlightExit);
   assert.ok(report.close.closeMs < 1_000, `Close took ${report.close.closeMs} ms.`);
-  const afterClose = await Effect.runPromiseExit(closing.messages({ query: "kalo", limit: 1 }));
-  assert.ok(Exit.isFailure(afterClose), "A search after close did not fail.");
-  check("close stops the worker quickly and later searches fail");
+  await assert.rejects(run(closing, { query: "kalo", limit: 1 }), {
+    message: sourceText("error.team.requestFailed"),
+  });
+  check("close stops the worker quickly and later searches fail with localized text");
 
   await Effect.runPromise(worker.close());
   database.close();

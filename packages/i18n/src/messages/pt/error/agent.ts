@@ -39,6 +39,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "Um agente de um servidor ao qual você se conectou não pode ser atualizado daqui.",
   "error.agent.searchQueryRequired": "É necessário informar um termo de busca.",
   "error.agent.searchTimedOut": "A busca demorou demais. Use palavras mais específicas e tente de novo.",
+  "error.agent.searchBusy": "Há buscas demais em andamento. Tente de novo em instantes.",
   "error.agent.messageTooLong": "A mensagem é muito longa.",
   "error.agent.messageOrAttachmentRequired": "É necessário incluir uma mensagem ou um anexo.",
   "error.agent.promptAnswersTooLong": "As respostas às perguntas são muito longas.",

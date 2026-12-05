@@ -36,6 +36,7 @@ export const messages = {
   "error.agent.joinedServerUpdate": "无法从这里更新已加入服务器上的助手。",
   "error.agent.searchQueryRequired": "需要提供搜索关键词。",
   "error.agent.searchTimedOut": "搜索用时过长。请使用更具体的词语后重试。",
+  "error.agent.searchBusy": "当前运行的搜索过多。请稍后重试。",
   "error.agent.messageTooLong": "消息过长。",
   "error.agent.messageOrAttachmentRequired": "需要提供消息或附件。",
   "error.agent.promptAnswersTooLong": "提示词回答过长。",
