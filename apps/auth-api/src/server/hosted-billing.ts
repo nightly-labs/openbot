@@ -23,6 +23,7 @@ import {
 } from "./hosted-server-service";
 import { parseLicenseTrialEnd } from "./license-service";
 import type { RemoteFailure } from "./remote-control-plane";
+import { serverWalletCache } from "./server-wallet-cache";
 import { sessionTruth } from "./session-truth";
 import type { SmtpFailure } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
@@ -50,6 +51,7 @@ export type HostedBillingBindings = HostedServerBindings &
       | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
       | "SESSION_TRUTH_SWEEP_USERS"
+      | "SERVER_WALLET_CACHE"
     >
   >;
 
@@ -92,6 +94,7 @@ export function createHostedBilling(
         billing: billingD1(bindings),
         billingReads: billingD1Reads(bindings),
         walletCopy: billingWalletCopy(bindings, options.schedule),
+        serverWallets: serverWalletCache(bindings),
         secretKey,
         webhookSecret: bindings.STRIPE_WEBHOOK_SECRET?.trim() || null,
         licenseTrialEnd: parseLicenseTrialEnd(bindings.LICENSE_TRIAL_END),

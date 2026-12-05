@@ -51,6 +51,7 @@ const PEAK_VARS: Record<string, string> = {
   TRUTH_LOCAL_CACHE: "off",
 };
 const HALF_PLATEAU = { primary: 11_500, all: 22_000 };
+const DEFAULT_REPLICA_PRIMARY_SHARE = 0.4;
 const DEFAULT_STEPS = [10, 20, 40];
 const LOCAL_SECRET_VARS = new Set([
   "REMOTE_TICKET_PRIVATE_JWK",
@@ -93,6 +94,7 @@ interface Options {
   readonly steps: number[];
   readonly stepSeconds: number;
   readonly users: number;
+  readonly replicaPrimaryShare: number;
 }
 
 interface LoadUser {
@@ -150,6 +152,7 @@ function readOptions(argv: string[]): Options {
   let steps = DEFAULT_STEPS;
   let stepSeconds = DEFAULT_STEP_SECONDS;
   let users = DEFAULT_USERS;
+  let replicaPrimaryShare = DEFAULT_REPLICA_PRIMARY_SHARE;
   for (let index = 0; index < rest.length; index += 1) {
     const argument = rest[index] ?? "";
     if (argument === "--set" || argument.startsWith("--set=")) {
@@ -179,9 +182,15 @@ function readOptions(argv: string[]): Options {
       if (!Number.isInteger(users) || users < 10) throw new Error("--users needs an integer of 10 or more.");
       continue;
     }
+    if (argument.startsWith("--replica-primary-share=")) {
+      replicaPrimaryShare = Number(argument.slice("--replica-primary-share=".length));
+      if (!Number.isFinite(replicaPrimaryShare) || replicaPrimaryShare < 0 || replicaPrimaryShare > 1)
+        throw new Error("--replica-primary-share needs a number from 0 to 1.");
+      continue;
+    }
     throw new Error(`Unknown option ${argument}.`);
   }
-  return { command, overrides, steps, stepSeconds, users };
+  return { command, overrides, steps, stepSeconds, users, replicaPrimaryShare };
 }
 
 function tokenHash(token: string): string {
@@ -866,19 +875,31 @@ function modeVars(vars: Record<string, string>) {
   return Object.fromEntries(Object.keys(PEAK_VARS).map((key) => [key, vars[key] ?? ""]));
 }
 
-function project(peak: ProfileRun, candidate: ProfileRun) {
+function project(peak: ProfileRun, candidate: ProfileRun, replicaPrimaryShare: number) {
   const peakCovered = coveredPerMinute(mergeCounts(peak.steps));
   const candidateCovered = coveredPerMinute(mergeCounts(candidate.steps));
   const all = (roles: PerRole) => roles.primary + roles.replica + roles.bookmark;
-  const remainder = {
-    mainPrimary: Math.max(0, PRODUCTION_PEAK.mainPrimary - peakCovered.d1.main.primary),
-    mainAll: Math.max(0, PRODUCTION_PEAK.mainAll - all(peakCovered.d1.main)),
+  const onPrimary = (roles: PerRole, share: number) => roles.primary + share * roles.replica;
+  const primaryAt = (share: number) => {
+    const remainder = Math.max(0, PRODUCTION_PEAK.mainPrimary - onPrimary(peakCovered.d1.main, share));
+    return {
+      remainder,
+      peakCovered: onPrimary(peakCovered.d1.main, share),
+      candidateCovered: onPrimary(candidateCovered.d1.main, share),
+      main: SCALE * (onPrimary(candidateCovered.d1.main, share) + remainder),
+      billing: SCALE * onPrimary(candidateCovered.d1.billing, share),
+    };
   };
+  const sessionLabel = primaryAt(0);
+  const withShare = primaryAt(replicaPrimaryShare);
+  const remainderAll = Math.max(0, PRODUCTION_PEAK.mainAll - all(peakCovered.d1.main));
   const projected = {
-    mainPrimary: SCALE * (candidateCovered.d1.main.primary + remainder.mainPrimary),
-    mainAll: SCALE * (all(candidateCovered.d1.main) + remainder.mainAll),
+    mainPrimary: withShare.main,
+    mainPrimarySessionLabel: sessionLabel.main,
+    mainAll: SCALE * (all(candidateCovered.d1.main) + remainderAll),
     mainBookmark: SCALE * candidateCovered.d1.main.bookmark,
-    billingPrimary: SCALE * candidateCovered.d1.billing.primary,
+    billingPrimary: withShare.billing,
+    billingPrimarySessionLabel: sessionLabel.billing,
     billingAll: SCALE * all(candidateCovered.d1.billing),
     objectCalls: SCALE * candidateCovered.objectCalls,
   };
@@ -888,31 +909,61 @@ function project(peak: ProfileRun, candidate: ProfileRun) {
     limit,
     passed: value < limit,
   });
+  const shareLabel = `replica share ${replicaPrimaryShare}`;
   return {
+    replicaPrimaryShare,
     coveredRequestsPerMinute: Math.round(WEIGHTS.reduce((sum, route) => sum + productionRatePerMinute(route), 0)),
     coveredShare: round(COVERED_EVENTS / TAIL_EVENTS, 3),
     peakCoveredPerMinute: {
-      mainPrimary: Math.round(peakCovered.d1.main.primary),
+      mainPrimary: Math.round(withShare.peakCovered),
+      mainPrimarySessionLabel: Math.round(sessionLabel.peakCovered),
       mainAll: Math.round(all(peakCovered.d1.main)),
-      billingPrimary: Math.round(peakCovered.d1.billing.primary),
+      billingPrimary: Math.round(onPrimary(peakCovered.d1.billing, replicaPrimaryShare)),
+      billingPrimarySessionLabel: Math.round(peakCovered.d1.billing.primary),
       billingAll: Math.round(all(peakCovered.d1.billing)),
     },
     candidateCoveredPerMinute: {
-      mainPrimary: Math.round(candidateCovered.d1.main.primary),
+      mainPrimary: Math.round(withShare.candidateCovered),
+      mainPrimarySessionLabel: Math.round(sessionLabel.candidateCovered),
       mainAll: Math.round(all(candidateCovered.d1.main)),
-      billingPrimary: Math.round(candidateCovered.d1.billing.primary),
+      billingPrimary: Math.round(onPrimary(candidateCovered.d1.billing, replicaPrimaryShare)),
+      billingPrimarySessionLabel: Math.round(candidateCovered.d1.billing.primary),
       billingAll: Math.round(all(candidateCovered.d1.billing)),
       objectCalls: Math.round(candidateCovered.objectCalls),
     },
-    remainderPerMinute: { mainPrimary: Math.round(remainder.mainPrimary), mainAll: Math.round(remainder.mainAll) },
+    remainderPerMinute: {
+      mainPrimary: Math.round(withShare.remainder),
+      mainPrimarySessionLabel: Math.round(sessionLabel.remainder),
+      mainAll: Math.round(remainderAll),
+    },
     projected10xPerMinute: Object.fromEntries(
       Object.entries(projected).map(([key, value]) => [key, Math.round(value)]),
     ),
     criteria: [
-      criterion("main D1 primary q/min at 10x < 50% of plateau", projected.mainPrimary, HALF_PLATEAU.primary),
+      criterion(
+        `main D1 primary q/min at 10x, ${shareLabel} < 50% of plateau`,
+        projected.mainPrimary,
+        HALF_PLATEAU.primary,
+      ),
       criterion("main D1 all roles q/min at 10x < 50% of plateau", projected.mainAll, HALF_PLATEAU.all),
-      criterion("billing D1 primary q/min at 10x < 50% of plateau", projected.billingPrimary, HALF_PLATEAU.primary),
+      criterion(
+        `billing D1 primary q/min at 10x, ${shareLabel} < 50% of plateau`,
+        projected.billingPrimary,
+        HALF_PLATEAU.primary,
+      ),
       criterion("billing D1 all roles q/min at 10x < 50% of plateau", projected.billingAll, HALF_PLATEAU.all),
+    ],
+    sessionLabelCriteria: [
+      criterion(
+        "main D1 primary q/min at 10x, session label only < 50% of plateau (info)",
+        projected.mainPrimarySessionLabel,
+        HALF_PLATEAU.primary,
+      ),
+      criterion(
+        "billing D1 primary q/min at 10x, session label only < 50% of plateau (info)",
+        projected.billingPrimarySessionLabel,
+        HALF_PLATEAU.primary,
+      ),
     ],
   };
 }
@@ -948,6 +999,7 @@ const LIMITS = [
   "Crons do not run. Their D1 queries are in the remainder, which comes from the production peak and the peak profile.",
   "D1 queries made inside Durable Objects go to the 'objects' bucket and are spread over the covered requests.",
   "The load clients send no D1 bookmark header, so all GET reads start with first-unconstrained.",
+  "Local D1 has no replica and marks each query as served by the primary. The primary criteria count each first-unconstrained read as replicaPrimaryShare of a primary query, from the 2026-12-02 production role data. sessionLabelCriteria count by the session label only and do not gate.",
   "The billing D1 has no production peak in the plan, so its remainder is 0.",
   "The probe Worker blocks all outbound fetch and counts it in blockedOutboundFetches. A route that calls Stripe sees a network error.",
   "Vars that hold URLs, SMTP hosts or domains point to scale-step.invalid, and secrets are random local values, so the local Worker sends nothing to production services.",
@@ -994,7 +1046,7 @@ async function main(): Promise<void> {
   const candidateRun = sameVars(peakVars, candidateVars)
     ? peakRun
     : await runProfile("candidate", candidateVars, ratelimits, options);
-  const projection = project(peakRun, candidateRun);
+  const projection = project(peakRun, candidateRun, options.replicaPrimaryShare);
   const localSignals = signals(candidateRun);
   const validityChecks = [
     ...validity(peakRun, "peak"),
@@ -1012,6 +1064,7 @@ async function main(): Promise<void> {
       neutralizedUrlVars: production.neutralized,
     },
     ramp: { stepsRps: options.steps, stepSeconds: options.stepSeconds, users: options.users },
+    replicaPrimaryShare: options.replicaPrimaryShare,
     weights: WEIGHTS.map((route) => ({
       ...route,
       share: round(route.tailEvents / TAIL_EVENTS, 4),
@@ -1021,6 +1074,7 @@ async function main(): Promise<void> {
     halfPlateau: HALF_PLATEAU,
     passed,
     criteria: projection.criteria,
+    sessionLabelCriteria: projection.sessionLabelCriteria,
     validityChecks,
     localSignals,
     projection,
@@ -1037,6 +1091,11 @@ async function main(): Promise<void> {
   for (const criterion of [...projection.criteria, ...validityChecks, ...localSignals]) {
     console.log(
       `${criterion.passed ? "pass" : "FAIL"} ${criterion.name}: ${criterion.value} (limit ${criterion.limit})`,
+    );
+  }
+  for (const criterion of projection.sessionLabelCriteria) {
+    console.log(
+      `${criterion.passed ? "pass" : "fail"} ${criterion.name}: ${criterion.value} (limit ${criterion.limit})`,
     );
   }
   console.log(`Report: ${REPORT}`);
