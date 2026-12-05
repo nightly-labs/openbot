@@ -13,6 +13,7 @@ const quietMs = Number(process.env.FAKE_QUIET_MS ?? 0);
 const retryMs = Number(process.env.FAKE_RETRY_MS ?? 0);
 const rateRetryMs = Number(process.env.FAKE_RATE_RETRY_MS ?? 0);
 const compactMs = Number(process.env.FAKE_COMPACT_MS ?? 0);
+const vibeRetryMs = Number(process.env.FAKE_VIBE_RETRY_MS ?? 0);
 const loadSession = process.env.FAKE_NO_LOAD !== "1";
 const silentNew = process.env.FAKE_SILENT_NEW === "1";
 const sessionCapabilities = process.env.FAKE_RESUME === "1" ? { sessionCapabilities: { resume: {} } } : {};
@@ -118,6 +119,22 @@ serveFakeAcpAgent(
             },
             retryMs * (attempt - 1),
           );
+        return;
+      }
+      if (text === "vibe-retry") {
+        const categories = ["server_error", "connection", "rate_limited"];
+        for (const [index, category] of categories.entries())
+          setTimeout(
+            () => peer.notify("_session/retrying", { sessionId, category, detail: "The model did not answer" }),
+            vibeRetryMs * (index + 1),
+          );
+        setTimeout(
+          () => {
+            peer.say(sessionId, "ok");
+            peer.reply(request, { stopReason: "end_turn" });
+          },
+          vibeRetryMs * (categories.length + 0.5),
+        );
         return;
       }
       if (text === "compact-slow") {

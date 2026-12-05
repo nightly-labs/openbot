@@ -9,6 +9,10 @@ export const messages = {
   "status.provider.confirmCancel": "취소",
   "status.provider.retryUnreachable": "{provider}이(가) 서버에 연결할 수 없습니다. 재시도 {attempt}/{maxAttempts}.",
   "status.provider.retryServerError": "{provider} 서버가 혼잡하거나 오류가 있습니다. 재시도 {attempt}/{maxAttempts}.",
+  "status.provider.retryUnreachableUncounted":
+    "{provider}이(가) 서버에 연결할 수 없습니다. {provider}이(가) 다시 시도합니다.",
+  "status.provider.retryServerErrorUncounted":
+    "{provider} 서버가 혼잡하거나 오류가 있습니다. {provider}이(가) 다시 시도합니다.",
   "status.provider.modelRetryUnreachable":
     "{provider}이(가) 모델 제공자에 연결할 수 없습니다. 다시 시도하는 중: {attempt}번째.",
   "status.provider.modelRetryServerError":
