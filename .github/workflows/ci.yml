@@ -408,6 +408,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
         run: bun run test:signal-cross-home
 
+      - name: Run the Signal capacity report smoke test
+        if: ${{ (!cancelled()) && (matrix.shard == 3 || matrix.shard == 0) }}
+        run: bun scripts/signal-capacity-report-smoke.ts
+
       - name: Run the Signal host home check E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:signal-host-home-check
