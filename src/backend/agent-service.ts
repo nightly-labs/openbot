@@ -247,7 +247,7 @@ import {
   CreditMediaTools,
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "./agent/credit-media-tools";
-import { CustomEndpoints, toEndpointChangeFailed } from "./agent/custom-endpoints";
+import { CustomEndpoints, MODEL_REMOVED_RETURN_CAUSE, toEndpointChangeFailed } from "./agent/custom-endpoints";
 import type { AgentDashboard } from "./agent/dashboard-tools";
 import { agentNamesById, displayMessageReferences, type TagReferenceSource } from "./agent/delivery-content";
 import { DeltaBuffer } from "./agent/delta-buffer";
@@ -1207,6 +1207,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         endpointsPending: (harness) => this.#endpoints.pending(harness),
         onModelsRelisted: (provider, configRevision) => {
           if (isCustomProviderHarness(provider)) this.#endpoints.clearReleased(provider, configRevision);
+          this.#returnToListedModels(provider);
         },
         onProviderActivated: (provider, configRevision) =>
           Effect.gen({ self: this }, function* () {
@@ -1238,6 +1239,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   : this.#endpoints.moveAgentsOffUnlistedModels(provider);
               }),
             );
+            this.#returnToListedModels(provider);
           }),
         onAccountModelsListed: (provider, accountId) =>
           requireProviderDriver(provider).catalog?.partialListAtStart
@@ -1310,6 +1312,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       providers: this.#providers,
       hooks: {
         applyAgentUpdate: (input) => this.#applyAgentUpdate(input).pipe(toEndpointChangeFailed),
+        moveOffRemovedModel: (input, returnTo) =>
+          this.#applyAgentUpdate(input, undefined, null, false, returnTo).pipe(toEndpointChangeFailed),
         queueAgentUpdate: (input) => this.#applyAgentUpdate(input, undefined, null, true).pipe(toEndpointChangeFailed),
         endpointHarness: (endpointId) => {
           const endpoint = credentials.customProviders().find((provider) => provider.id === endpointId);
@@ -4365,6 +4369,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     initiatingAgentId?: string,
     move: ModelMove | null = null,
     queueWhileBusy = false,
+    returnWhenListed: AgentUsageLimitReturn | null = null,
   ) {
     const returning = move === "return";
     const failingOver = move === "provider-error";
@@ -4612,7 +4617,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               }))
         : move === "pool"
           ? previous?.usageLimitReturn
-          : undefined;
+          : returnWhenListed
+            ? (previous?.usageLimitReturn ?? returnWhenListed)
+            : undefined;
     const usageLimitReturn =
       returning || (returnTo && nextChoice && sameAgentModelChoice(returnTo, nextChoice))
         ? null
@@ -4643,7 +4650,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : "usage-limit"
           : previous?.usageLimitReturn?.cause === "provider-error"
             ? "provider-error-ended"
-            : "usage-limit-ended",
+            : previous?.usageLimitReturn?.cause === MODEL_REMOVED_RETURN_CAUSE
+              ? "model-listed-again"
+              : "usage-limit-ended",
         previousChoice,
         !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
         leaving && failingOver,
@@ -4727,7 +4736,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
       this.#moveInput(agentId, choice, reasoningEffort);
     const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
-    if (returnTo && this.#usageLimitReady(returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
+    if (
+      returnTo &&
+      this.#usageLimitReady(returnTo) &&
+      (returnTo.cause === MODEL_REMOVED_RETURN_CAUSE || this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
+    )
       return {
         input: {
           ...move(returnTo, returnTo.reasoningEffort),
@@ -5033,6 +5046,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
+  #returnToListedModels(provider: AgentProvider): void {
+    for (const agent of this.#store.list()) {
+      const returnTo = agent.usageLimitReturn;
+      if (
+        returnTo?.cause === MODEL_REMOVED_RETURN_CAUSE &&
+        returnTo.provider === provider &&
+        this.#modelChoiceReady(returnTo)
+      )
+        this.#drain.scheduleDrain(agent.id);
+    }
+  }
+
   #retryHeldMoves(): void {
     for (const agent of this.#store.list())
       if (!this.#usageLimits.mayDrain(agent.id) && this.#hasWaitingWork(agent.id) && !this.#waitsAtLimit(agent.id))
@@ -5204,7 +5229,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #appendModelSwitchMarker(
     agent: AgentSummary,
-    reason: ModelSwitchReason,
+    reason: ModelSwitchNote,
     left: AgentModelChoice | undefined,
     held: "spent" | "unlicensed" | null,
     failedOver: boolean,
@@ -5241,6 +5266,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);
+    const itemType = MODEL_SWITCH_ITEM_TYPES[reason === "model-listed-again" ? "model-removed" : reason];
     const switchRow = (turnId?: string): ConversationMessage => ({
       id: `model-switch-${randomUUID()}`,
       ...(turnId ? { turnId } : {}),
@@ -5249,10 +5275,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       text,
       createdAt: new Date().toISOString(),
       status: "completed",
-      itemType: MODEL_SWITCH_ITEM_TYPES[reason],
+      itemType,
     });
     try {
-      this.channels.noteModelSwitch(agent.id, note(false), MODEL_SWITCH_ITEM_TYPES[reason]);
+      this.channels.noteModelSwitch(agent.id, note(false), itemType);
     } catch (error) {
       this.#emitError("model_switch_marker_failed", error, agent.id);
     }
@@ -8574,6 +8600,8 @@ const PROVIDER_ACCOUNT_REMOVAL_POLL_MS = 1_000;
 
 type ModelMove = "return" | "provider-error" | "next-turn" | "pool";
 
+type ModelSwitchNote = ModelSwitchReason | "model-listed-again";
+
 const RUNTIME_UPDATE_KEYS: ReadonlySet<string> = new Set([
   "agentId",
   "provider",
@@ -8596,6 +8624,7 @@ const MODEL_SWITCH_TEXT = {
   "usage-limit-ended": "status.agent.modelReturnedAfterLimit",
   "provider-error": "status.agent.modelSwitchedForError",
   "provider-error-ended": "status.agent.modelReturnedAfterError",
+  "model-listed-again": "status.agent.modelReturnedWhenListed",
 } as const;
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
