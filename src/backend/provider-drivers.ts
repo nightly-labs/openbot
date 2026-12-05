@@ -325,10 +325,11 @@ function antigravitySettingsUnreadable(appDataDir: string): boolean {
 
 const ANTIGRAVITY_ENV = { WSL_DISTRO_NAME: "OpenBot", ...ANTIGRAVITY_UPDATE_ENV };
 
-const antigravityArgv = (env: Readonly<Record<string, string | undefined>>): readonly string[] => {
-  prepareOwnAntigravityAppData(env);
-  return ["acp", `${GEMINI_DIR_FLAG}${antigravityGeminiHome(env)}`, `--app-data-dir=${antigravityAppDataName(env)}`];
-};
+const antigravityArgv = (env: Readonly<Record<string, string | undefined>>): readonly string[] => [
+  "acp",
+  `${GEMINI_DIR_FLAG}${antigravityGeminiHome(env)}`,
+  `--app-data-dir=${antigravityAppDataName(env)}`,
+];
 
 function antigravityAccountStatePaths(context: ProviderClientContext) {
   const state = antigravityStatePaths({ ...process.env, ...context.accountEnvironment });
@@ -1033,10 +1034,14 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       codeSignIn: { flow: "paste", command: ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
-      readOwnEmail: () => {
-        prepareOwnAntigravityAppData(process.env);
-        return readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE));
-      },
+      readOwnEmail: () =>
+        prepareOwnAntigravityAppData(process.env).pipe(
+          Effect.andThen(
+            Effect.suspend(() =>
+              readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
+            ),
+          ),
+        ),
     },
     signOut: {
       get argv() {
@@ -1047,7 +1052,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       acpLogout: true,
     },
     catalog: { slowList: true, ownOrder: true, relistWhileRunning: true },
-    resolveCli: resolveAntigravityCli,
+    resolveCli: (input) => prepareOwnAntigravityAppData(process.env).pipe(Effect.andThen(resolveAntigravityCli(input))),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,

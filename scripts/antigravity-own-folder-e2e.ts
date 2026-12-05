@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { Effect } from "effect";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-own-folder-e2e");
 const SCENARIO_FLAG = "--scenario=";
@@ -59,11 +60,17 @@ async function runScenario(name: Scenario): Promise<void> {
     argv.find((arg) => arg.startsWith("--app-data-dir="))?.slice("--app-data-dir=".length);
   const geminiHome = join(homedir(), ".gemini");
   const own = join(geminiHome, "openbot-acp");
+  const fakeCli = join(homedir(), "antigravity");
+  await writeFile(fakeCli, "#!/bin/sh\necho 1.5.24\n", { mode: 0o755 });
+  const startArgv = async () => {
+    await Effect.runPromise(driver.resolveCli({ bundledExecutable: fakeCli }));
+    return signInArgv({ ...process.env });
+  };
 
   if (name === "copy") {
     const shared = await sharedFolder(geminiHome);
     if (process.platform !== "win32") execFileSync("mkfifo", [join(shared, "conversations", "agent.pipe")]);
-    const argvFolder = appDataFlag(signInArgv({ ...process.env }));
+    const argvFolder = appDataFlag(await startArgv());
     assert.ok(driver.signOut, "Gemini has a sign-out command.");
     const result = {
       argvFolder,
@@ -94,7 +101,7 @@ async function runScenario(name: Scenario): Promise<void> {
     assert.ok(result.sharedKept, "The shared folder stays as it was.");
     assert.ok(result.sandboxWritable && result.sandboxProtected, "The sandbox uses OpenBot's own folder.");
     await writeFile(join(shared, "antigravity-oauth-token"), OTHER_TOKEN);
-    signInArgv({ ...process.env });
+    await startArgv();
     result.tokenAfterOtherSignIn = readFileSync(join(own, "antigravity-oauth-token"), "utf8");
     assert.equal(
       result.tokenAfterOtherSignIn,
@@ -109,7 +116,7 @@ async function runScenario(name: Scenario): Promise<void> {
     await sharedFolder(geminiHome);
     const abandoned = join(geminiHome, "openbot-acp.copying-999999999");
     await mkdir(join(abandoned, "conversations"), { recursive: true });
-    const argvFolder = appDataFlag(signInArgv({ ...process.env }));
+    const argvFolder = appDataFlag(await startArgv());
     const result = {
       argvFolder,
       token: readFileSync(join(own, "antigravity-oauth-token"), "utf8"),
@@ -123,7 +130,7 @@ async function runScenario(name: Scenario): Promise<void> {
   }
 
   if (name === "fresh") {
-    const result = { argvFolder: appDataFlag(signInArgv({ ...process.env })), own: existsSync(own) };
+    const result = { argvFolder: appDataFlag(await startArgv()), own: existsSync(own) };
     assert.equal(result.argvFolder, "openbot-acp", "A new install starts in OpenBot's own folder.");
     assert.ok(result.own, "A new install makes OpenBot's own folder.");
     await saveResult(name, result);
@@ -152,7 +159,7 @@ async function runScenario(name: Scenario): Promise<void> {
   await writeFile(unreadable, "locked");
   await chmod(unreadable, 0o000);
   const result = {
-    argvFolder: appDataFlag(signInArgv({ ...process.env })),
+    argvFolder: appDataFlag(await startArgv()),
     own: existsSync(own),
     leftovers: (await readdir(geminiHome)).filter((entry) => entry.startsWith("openbot-acp")),
     sharedKept: readFileSync(join(shared, "antigravity-oauth-token"), "utf8") === TOKEN,
