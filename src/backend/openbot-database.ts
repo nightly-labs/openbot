@@ -237,6 +237,10 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationRevision(agentId, threadId);
   }
 
+  threadMessageChangeSequence(threadId: string): number | null {
+    return this.#conversations.threadMessageChangeSequence(threadId);
+  }
+
   readConversationRuntime(
     agentId: string,
     threadId: string | null,
@@ -724,6 +728,10 @@ export class OpenBotDatabase {
 
   backfillMessageSearchBatch(batchSize?: number): number {
     return this.#conversations.backfillMessageSearchBatch(batchSize);
+  }
+
+  isMessageSearchReady(): boolean {
+    return this.#conversations.isMessageSearchReady();
   }
 }
 

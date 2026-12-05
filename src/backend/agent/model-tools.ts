@@ -403,13 +403,24 @@ export function requestedBackupModels(
   accounts: ProviderAccountRows,
   own: AgentModelChoice,
   statuses: readonly ProviderStatusRow[],
+  saved: AgentBackupModels | null | undefined,
 ): AgentBackupModels | null {
   if (request === null) return null;
   const order: AgentBackupModelChoice[] = [];
+  const add = (choice: AgentBackupModelChoice) => {
+    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+  };
   for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
     const accountId = listedAccountId(provider, providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID, rows);
     if (rows ? !rows.some((account) => account.id === accountId) : accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
+      const kept = saved?.order.find((choice) =>
+        sameAgentModelChoice(choice, { provider, model, ...(providerAccountId ? { providerAccountId } : {}) }),
+      );
+      if (kept) {
+        add(kept);
+        continue;
+      }
       throw new AgentSettingsRefused(
         sourceText("error.provider.accountNotFound", { provider: providerLabel(provider) }),
       );
@@ -426,7 +437,7 @@ export function requestedBackupModels(
       ...account,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     };
-    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+    add(choice);
   }
   return request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null;
 }
