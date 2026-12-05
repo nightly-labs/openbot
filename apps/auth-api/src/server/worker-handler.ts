@@ -77,6 +77,7 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
       | "ACCOUNT_LIVE_MODE"
       | "HOST_STATE"
       | "HOST_LIVE_MODE"
+      | "HOST_LIVE_PUSH"
     >
   >;
 

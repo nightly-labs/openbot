@@ -91,6 +91,7 @@ export interface WorkerBindings {
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_LIVE_MODE?: string;
+  HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;

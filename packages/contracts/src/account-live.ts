@@ -1,4 +1,5 @@
 import { isAccountBookmark } from "./account-bookmark";
+import type { LiveActivityRelayPush } from "./live-activity-relay";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isOneOf, isString } from "./runtime-values";
 
 export const ACCOUNT_LIVE_PATH = "/v1/live";
@@ -10,6 +11,7 @@ export const ACCOUNT_LIVE_REPLACED_CLOSE_CODE = 4000;
 export const ACCOUNT_LIVE_SESSION_ENDED_CLOSE_CODE = 4001;
 export const ACCOUNT_LIVE_CAPS_PARAM = "caps";
 export const ACCOUNT_LIVE_PRESENCE_CAP = "presence";
+export const HOST_LIVE_CREDENTIAL_CLOSE_CODE = 4003;
 
 const HOST_LIVE_PATH_PREFIX = "/v2/remote/hosts/";
 const HOST_LIVE_PATH_SUFFIX = "/live";
@@ -23,6 +25,29 @@ const ACCOUNT_LIVE_FEATURES = ["tickets", "sign-in-requests"] as const;
 
 export type AccountLiveTopic = (typeof ACCOUNT_LIVE_TOPICS)[number];
 export type AccountLiveFeature = (typeof ACCOUNT_LIVE_FEATURES)[number];
+
+const HOST_LIVE_FEATURES = ["live-activity"] as const;
+const HOST_LIVE_REQUEST_ID_MAX_LENGTH = 64;
+const HOST_LIVE_CODE_MAX_LENGTH = 64;
+
+export type HostLiveFeature = (typeof HOST_LIVE_FEATURES)[number];
+
+export interface HostLiveState {
+  readonly type: "state";
+  readonly features: readonly HostLiveFeature[];
+}
+
+export interface HostLiveActivityRequest {
+  readonly id: string;
+  readonly push: DynamicRecord;
+}
+
+export interface HostLiveActivityResult {
+  readonly type: "live-activity-result";
+  readonly id: string;
+  readonly status: number;
+  readonly code: string | null;
+}
 
 export interface AccountLiveState {
   readonly type: "state";
@@ -202,4 +227,42 @@ export function decodeAccountLiveTicketReply(text: unknown): AccountLiveTicketRe
 
 export function encodeAccountLiveTicketReply(reply: AccountLiveTicketReply): string {
   return JSON.stringify(reply);
+}
+
+export function encodeHostLiveState(state: HostLiveState): string {
+  return JSON.stringify(state);
+}
+
+export function decodeHostLiveState(text: unknown): HostLiveState | null {
+  const value = parsedRecord(text);
+  if (value?.type !== "state" || !Array.isArray(value.features)) return null;
+  const features = new Set<HostLiveFeature>();
+  for (const feature of value.features) if (isOneOf(HOST_LIVE_FEATURES, feature)) features.add(feature);
+  return { type: "state", features: [...features] };
+}
+
+function isHostLiveRequestId(value: unknown): value is string {
+  return isString(value) && value.length > 0 && value.length <= HOST_LIVE_REQUEST_ID_MAX_LENGTH;
+}
+
+export function encodeHostLiveActivityRequest(id: string, push: LiveActivityRelayPush): string {
+  return JSON.stringify({ ...push, type: "live-activity", id });
+}
+
+export function decodeHostLiveActivityRequest(text: unknown): HostLiveActivityRequest | null {
+  const value = parsedRecord(text);
+  if (value?.type !== "live-activity" || !isHostLiveRequestId(value.id)) return null;
+  return { id: value.id, push: value };
+}
+
+export function encodeHostLiveActivityResult(result: Omit<HostLiveActivityResult, "type">): string {
+  return JSON.stringify({ type: "live-activity-result", ...result } satisfies HostLiveActivityResult);
+}
+
+export function decodeHostLiveActivityResult(text: unknown): HostLiveActivityResult | null {
+  const value = parsedRecord(text);
+  if (value?.type !== "live-activity-result" || !isHostLiveRequestId(value.id)) return null;
+  if (!isNumber(value.status) || !Number.isSafeInteger(value.status)) return null;
+  const code = isString(value.code) && value.code.length <= HOST_LIVE_CODE_MAX_LENGTH ? value.code : null;
+  return { type: "live-activity-result", id: value.id, status: value.status, code };
 }
