@@ -66,7 +66,8 @@ in each env).
 - `off`: each list reads D1.
 - `object` (needs `ACCOUNT_LIVE_MODE` `on`): the list asks the `AccountLive` object of the user
   first. The object keeps the last D1 list in memory for 60 s, and removes the requests and the snooze
-  whose time ended before it answers. A miss reads D1 and gives the list back to the object with the
+  whose time ended before it answers. A miss reads the D1 primary, not a replica, because a replica can
+lag behind the notice that cleared the list. It gives the list back to the object with the
   version that the object gave at the start of the read. Each sign-in notice (create, approve, deny,
   snooze, unsnooze) adds 1 to the version and clears the list, so the object does not keep a list that
   D1 read before a notice. In this mode approve, deny, snooze and unsnooze wait for the notice (at

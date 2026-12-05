@@ -17,6 +17,7 @@ import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
 import { type SignInListCache, type SignInNotice, silentSignInNotice } from "./account-live";
 import { randomToken, sha256 } from "./crypto";
+import { primaryD1 } from "./observed-d1";
 import { allowEverySourceIp, SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { WorkerBindings } from "./types";
 
@@ -378,18 +379,20 @@ export class ExtensionSignInService {
     const cache = this.#listCache;
     const cached = cache ? yield* cache.read(userId, now) : null;
     if (cached?.listed) return cached.listed;
-    const listed = yield* this.#readList(userId, now);
-    if (cache && cached) yield* cache.remember(userId, cached.version, listed, now);
+    if (!cache || !cached) return yield* this.#readList(this.#database, userId, now);
+    const listed = yield* this.#readList(primaryD1(this.#database), userId, now);
+    yield* cache.remember(userId, cached.version, listed, now);
     return listed;
   });
 
   readonly #readList = Effect.fn("ExtensionSignIn.readList")(function* (
     this: ExtensionSignInService,
+    database: D1Database,
     userId: string,
     now: number,
   ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const rows = yield* storeCall(() =>
-      this.#database
+      database
         .prepare(
           `SELECT id, choices, platform, created_at, expires_at, NULL AS snoozed_until FROM (
              SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
