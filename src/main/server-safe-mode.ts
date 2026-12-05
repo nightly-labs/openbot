@@ -83,9 +83,10 @@ const open = Effect.fn("ServerSafeMode.open")(function* (options: ServerSafeMode
     (manager) => manager.dispose().pipe(Effect.ignore),
   );
   yield* centralAuth.initialize().pipe(Effect.mapError(unavailable));
-  const preferredSignalHome = yield* readSignalHomeChoice(join(options.userDataPath, SIGNAL_HOME_PREFERENCE_FILE));
+  const signalHome = yield* readSignalHomeChoice(join(options.userDataPath, SIGNAL_HOME_PREFERENCE_FILE));
+  const ticketHome = { preferredSignalHome: signalHome.home, measuredSignalHome: signalHome.measured };
   const bootstrap = yield* centralAuth
-    .issueRemoteHostTicket(identity.serverId, { preferredSignalHome })
+    .issueRemoteHostTicket(identity.serverId, ticketHome)
     .pipe(Effect.mapError(unavailable));
 
   if (!session.defaultSession.protocol.isProtocolHandled("openbot-app")) configureApplicationProtocol();
@@ -113,7 +114,7 @@ const open = Effect.fn("ServerSafeMode.open")(function* (options: ServerSafeMode
             centralAuth
               .issueRemoteHostTicket(
                 hostId,
-                failedSignalUrl === undefined ? { preferredSignalHome } : { failedSignalUrl, preferredSignalHome },
+                failedSignalUrl === undefined ? ticketHome : { failedSignalUrl, ...ticketHome },
               )
               .pipe(toRemoteWorkflowError),
           renewalRefused: isFinalClientError,

@@ -1346,11 +1346,27 @@ defaults for a joined server; mobile shows it in Server settings > Agents.
 `host-signal-home-v1` gives the Signal server (Signal home) of the host to an owner or an admin
 (`HostSignalHomeService`, `src/main/host-signal-home.ts`). The host asks the account service for the
 homes (`POST /v2/remote/hosts/:hostId/signal-homes`, machine token) and measures the latency of each
-one: one `GET /health/ready` to open the connection, then the median of three more. A home that does
-not answer in 3 seconds has no latency. The host uses a measurement again for 60 seconds, because any
-member can read the list. The choice is in `openbot-signal-home-v1.json` (`null` is
+one on the relay path: the median of three STUN binding requests over UDP to port 3478 of the Signal
+machine, which also runs its TURN relay (1 second for each). When UDP gets no answer, it uses the
+median of three TCP connects to port 3478 (3 seconds for each). These go directly, not through the
+system proxy, as the relay traffic does. When neither answers, the list shows the HTTPS latency: one
+`GET /health/ready` to open the connection, then the median of three more, through the proxy. A home
+that does not answer in 3 seconds has no latency. The check that a chosen home answers uses only
+`/health/ready`. The host uses a measurement again for 60 seconds, because any member can read the
+list. The choice is in `openbot-signal-home-v1.json` (`null` is
 automatic) and does not go with an instance transfer, because the latency belongs to the computer.
-Each host ticket that asks for a home sends it as `preferredSignalHome`. The account service gives
+Each host ticket that asks for a home sends it as `preferredSignalHome`, and the measured home as
+`measuredSignalHome`. With no chosen home, the host measures the relay path of each home every hour,
+at its 15-minute check. The measured home is the fastest one, over UDP when any home answers UDP,
+else over TCP. The host keeps its current home unless the other one is at least 30 ms and one third
+faster, and changes a saved measured home only when two measurements in a row agree. The file keeps
+it as `measured`. When the measured home is not the current home, no file transfer runs, and the
+measured home answers `/health/ready` from the host's network, the host asks for a new ticket. When the
+account service does not give that home, the host asks for it again only after an hour. A failed
+measurement keeps the saved home. A choice in Server settings clears the measured home, and the next
+check measures again. The relay probe uses the IPv4 address of each home, and the list measures the
+HTTPS latency at the same time, so it does not wait longer when the relay port does not answer. Safe
+mode sends both saved values. The account service gives
 the chosen home when it answers, and the automatic home when it fails or does not answer. A change
 asks for a new ticket one second after the answer, so the answer reaches a remote admin first; when
 the URL changes, the host moves to the new Signal and its members connect again. While the host is on another home than the chosen one, it checks every 15 minutes that the

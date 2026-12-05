@@ -291,6 +291,12 @@ that home while the home answers, also when the home is far. When the chosen hom
 as above, and it asks for the chosen home again every 15 minutes. Deploy the Worker before a desktop
 release that lists the homes: an older Worker has no `signal-homes` route, so the row shows an error.
 
+With no chosen home, the host measures the relay path to each home (UDP STUN, or TCP, to port 3478)
+and sends the fastest home as `measuredSignalHome`. The Worker gives it before the place rules while it
+answers, so a host behind a proxy does not get the home near the proxy exit when its relay traffic
+goes directly. The country rule still wins over a measured home that it does not list. An older Worker
+ignores the field. To turn it off, deploy a Worker that ignores `measuredSignalHome`.
+
 Known limits: the host status shows the home URL from its first ticket and does not change after a
 move. A host that goes back to a released desktop sends no `signalHome`; its ticket request removes the
 stored home, so its clients go to the entry with it.
