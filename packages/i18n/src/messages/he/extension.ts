@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "OpenBot לא יכול להתחבר אל {host} מהדפדפן הזה. ודא שלתוסף יש גישה אל {host} בהגדרות הגישה לאתרים, ושאין חומת אש, VPN או מדיניות ארגונית שחוסמים אותו. אחר כך נסה שוב.",
+  "extension.signIn.allowAccess": "אפשר גישה אל {host}",
   "extension.home.settings": "הגדרות",
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":

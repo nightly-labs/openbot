@@ -9,6 +9,9 @@ export const messages = {
   "extension.signIn.cancelled": "ยกเลิกการลงชื่อเข้าใช้แล้ว",
   "extension.signIn.failed": "ลงชื่อเข้าใช้ไม่สำเร็จ",
   "extension.signIn.sessionFailed": "ไม่สามารถตรวจสอบเซสชันนี้ได้",
+  "extension.signIn.unreachable":
+    "OpenBot เชื่อมต่อกับ {host} จากเบราว์เซอร์นี้ไม่ได้ ตรวจสอบว่าส่วนขยายเข้าถึง {host} ได้ในการตั้งค่าการเข้าถึงเว็บไซต์ และไม่มีไฟร์วอลล์ VPN หรือนโยบายของบริษัทบล็อกไว้ แล้วลองอีกครั้ง",
+  "extension.signIn.allowAccess": "อนุญาตให้เข้าถึง {host}",
   "extension.signIn.companyUnsupported": "อีเมลนี้ลงชื่อเข้าใช้ผ่านบริษัทของคุณ ย้อนกลับแล้วใช้ ลงชื่อเข้าใช้ด้วย openbot.run",
   "extension.connection.connecting": "กำลังเชื่อมต่อกับ {server}…",
   "extension.connection.offline": "{server} ออฟไลน์",

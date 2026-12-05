@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "OpenBot no puede conectarse a {host} desde este navegador. Comprueba que la extensión puede acceder a {host} en la configuración de Acceso a sitios y que ningún firewall, VPN o política de empresa lo bloquea. Después, vuelve a intentarlo.",
+  "extension.signIn.allowAccess": "Permitir acceso a {host}",
   "extension.home.settings": "Ajustes",
   "extension.browser.shareTabs": "Compartir pestañas del navegador",
   "extension.browser.shareTabsDescription":

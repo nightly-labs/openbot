@@ -9,7 +9,14 @@ import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Match, onCleanup, Show, Switch } from "solid-js";
 import { APP_SIGN_IN_NUMBER, AppSignInFailed, type AppSignInResult, AppSignInWaiting } from "./AppSignInCard";
-import { endSession, SignInIssue, signInOutcome, signInWithWeb } from "./account";
+import {
+  accountApiHost,
+  endSession,
+  requestAccountApiAccess,
+  SignInIssue,
+  signInOutcome,
+  signInWithWeb,
+} from "./account";
 import { type SignInMethod, track } from "./analytics";
 import { startAppSignIn, waitForAppApproval } from "./app-sign-in";
 import type { ExtensionSession } from "./extension-storage";
@@ -19,6 +26,7 @@ const MINUTE_SECONDS = 60;
 
 interface SignInScreenProps {
   login: CentralAuthState;
+  apiAccessMissing: boolean;
   onRetry: () => Promise<void>;
   onRequestEmailCode: (email: string) => Promise<void>;
   onVerifyEmailCode: (challengeId: string, code: string, referralCode?: string) => Promise<void>;
@@ -64,7 +72,8 @@ export function SignInScreen(props: SignInScreenProps) {
   const { t, sourceText } = useText();
   const [withCode, setWithCode] = createSignal(false);
   const [busy, setBusy] = createSignal<"web" | "app" | null>(null);
-  const [issue, setIssue] = createSignal<string | null>(null);
+  const [ownIssue, setIssue] = createSignal<string | null | undefined>(undefined);
+  const [ownAccessRetry, setAccessRetry] = createSignal<(() => Promise<void>) | null | undefined>(undefined);
   const [email, setEmail] = createSignal("");
   const [step, setStep] = createSignal<Step>("start");
   const [sent, setSent] = createSignal<SentRequest | null>(null);
@@ -86,14 +95,49 @@ export function SignInScreen(props: SignInScreenProps) {
     return error instanceof Error ? error.message : t("extension.signIn.failed");
   }
 
+  const issue = () => {
+    const own = ownIssue();
+    if (own !== undefined) return own;
+    return props.login.status === "error" ? sourceText(props.login.issue.message) : null;
+  };
+
+  const accessRetry = () => {
+    const own = ownAccessRetry();
+    if (own !== undefined) return own;
+    return props.login.status === "error" && props.apiAccessMissing ? props.onRetry : null;
+  };
+
+  function clearIssue() {
+    setIssue(null);
+    setAccessRetry(null);
+  }
+
+  function showFailure(error: unknown, retry: () => Promise<void>) {
+    setIssue(issueText(error));
+    setAccessRetry(() => (error instanceof SignInIssue && error.accessMissing ? retry : null));
+  }
+
+  async function allowAccess(retry: () => Promise<void>) {
+    if (!(await requestAccountApiAccess())) return;
+    const next = retry === props.onRetry ? undefined : null;
+    setIssue(next);
+    setAccessRetry(next);
+    await retry();
+  }
+
+  async function retryWithAccess() {
+    await requestAccountApiAccess();
+    await props.onRetry();
+  }
+
   async function signIn() {
     setBusy("web");
-    setIssue(null);
+    clearIssue();
     try {
       await props.onSignedIn(await signInWithWeb(), "web");
     } catch (error) {
       void track("account_sign_in_completed", { method: "web", ...signInOutcome(error) });
-      setIssue(issueText(error));
+      showFailure(error, signIn);
     } finally {
       setBusy(null);
     }
@@ -106,7 +150,7 @@ export function SignInScreen(props: SignInScreenProps) {
     const current = new AbortController();
     attempt = current;
     setBusy("app");
-    setIssue(null);
+    clearIssue();
     try {
       const request = await startAppSignIn(address);
       setBusy(null);
@@ -128,7 +172,7 @@ export function SignInScreen(props: SignInScreenProps) {
       setBusy(null);
       if (current.signal.aborted) return;
       void track("account_sign_in_completed", { method: "app", ...signInOutcome(error) });
-      setIssue(issueText(error));
+      showFailure(error, sendToApps);
       setStep("start");
     }
   }
@@ -182,6 +226,18 @@ export function SignInScreen(props: SignInScreenProps) {
               <p class="account-login-error" role="alert">
                 {text()}
               </p>
+            )}
+          </Show>
+          <Show when={accessRetry()}>
+            {(retry) => (
+              <Button
+                variant="outline"
+                type="button"
+                disabled={busy() !== null}
+                onClick={() => void allowAccess(retry())}
+              >
+                {t("extension.signIn.allowAccess", { host: accountApiHost() })}
+              </Button>
             )}
           </Show>
           <label class="sr-only" for="extension-sign-in-email">
@@ -248,7 +304,7 @@ export function SignInScreen(props: SignInScreenProps) {
           <AccountLogin
             variant={variant}
             state={props.login}
-            onRetry={props.onRetry}
+            onRetry={retryWithAccess}
             onRequestEmailCode={props.onRequestEmailCode}
             onVerifyEmailCode={props.onVerifyEmailCode}
             onReset={props.onReset}
