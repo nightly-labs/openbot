@@ -14,6 +14,7 @@ const LOAD_WAIT_MS = 15_000;
 const SETTLE_QUIET_MS = 100;
 const SETTLE_BUSY_MS = 800;
 const SETTLE_POLL_MS = 25;
+const NAVIGATION_START_MS = 2_000;
 const SCROLL_WAIT_MS = 1_000;
 const SCROLL_POLL_MS = 50;
 const SCROLL_START_MS = 300;
@@ -116,6 +117,7 @@ export function installExecutor(): void {
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
     if (tabId === undefined || !attached.has(tabId) || !isDynamicRecord(params)) return;
+    if (method === "Page.frameNavigated") forgetNavigatedWorlds(tabId, source.sessionId, params);
     if (method === "Page.javascriptDialogOpening") return dialogOpened(tabId, params);
     if (method === "Page.javascriptDialogClosed" || topFrameNavigated(source.sessionId, method, params))
       return dialogClosed(tabId);
@@ -162,6 +164,16 @@ function topFrameNavigated(sessionId: string | undefined, method: string, params
   return params.frame.parentId === undefined;
 }
 
+function forgetNavigatedWorlds(tabId: number, sessionId: string | undefined, params: DynamicRecord): void {
+  const frameId = isDynamicRecord(params.frame) && isString(params.frame.id) ? params.frame.id : null;
+  if (topFrameNavigated(sessionId, "Page.frameNavigated", params)) forgetWorlds(tabId);
+  else if (frameId) worlds.delete(`${tabId}:${sessionId ?? ""}:${frameId}`);
+}
+
+function forgetWorlds(tabId: number): void {
+  for (const key of worlds.keys()) if (key.split(":")[0] === String(tabId)) worlds.delete(key);
+}
+
 function watchDialog(tabId: number, notify: (dialog: OpenDialog) => void): () => void {
   const watchers = dialogWatchers.get(tabId) ?? new Set();
   dialogWatchers.set(tabId, watchers);
@@ -187,7 +199,7 @@ function forget(tabId: number): void {
   frameSessions.delete(tabId);
   frameRefs.delete(tabId);
   pageWatchers.delete(tabId);
-  for (const key of worlds.keys()) if (key.split(":")[0] === String(tabId)) worlds.delete(key);
+  forgetWorlds(tabId);
 }
 
 function errorText(error: unknown): string {
@@ -433,6 +445,10 @@ async function watchPage(
       activity.navigating = true;
       return touch();
     }
+    if (method === "Page.navigatedWithinDocument" && params.frameId === mainFrame) {
+      activity.navigating = true;
+      return touch();
+    }
     if (topFrameNavigated(source.sessionId, method, params)) {
       Object.assign(activity, { navigating: true, committed: true, domReady: false, since: Date.now() });
       return touch();
@@ -443,7 +459,7 @@ async function watchPage(
     }
   };
   const onUpdated: chrome.tabs.TabUpdatedListener = (id, change) => {
-    if (id !== tabId || change.status !== "loading") return;
+    if (id !== tabId || (change.status !== "loading" && change.url === undefined)) return;
     activity.navigating = true;
     touch();
   };
@@ -476,7 +492,7 @@ function releasePageWatcher(tabId: number): void {
   void chrome.debugger.sendCommand({ tabId }, "Network.disable").catch(() => undefined);
 }
 
-async function settle(tabId: number, activity: PageActivity): Promise<chrome.tabs.Tab> {
+async function settle(tabId: number, activity: PageActivity, navigationStartsBy = 0): Promise<chrome.tabs.Tab> {
   const deadline = Date.now() + LOAD_WAIT_MS;
   for (;;) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
@@ -485,18 +501,24 @@ async function settle(tabId: number, activity: PageActivity): Promise<chrome.tab
     if (now > deadline || dialogs.has(tabId)) return tab;
     const quietNetwork = activity.requests.size === 0 && now - activity.changedAt >= SETTLE_QUIET_MS;
     const calm = quietNetwork || now - activity.since >= SETTLE_BUSY_MS;
-    if (calm && (!activity.navigating || tab.status !== "loading" || activity.domReady)) return tab;
+    const awaitingNavigation = !activity.navigating && now < navigationStartsBy;
+    if (!awaitingNavigation && calm && (!activity.navigating || tab.status !== "loading" || activity.domReady))
+      return tab;
     await sleep(SETTLE_POLL_MS);
   }
 }
 
-async function afterAction<T>(tabId: number, action: () => Promise<T>): Promise<{ value: T; tab: chrome.tabs.Tab }> {
+async function afterAction<T>(
+  tabId: number,
+  action: () => Promise<T>,
+  startsNavigation = false,
+): Promise<{ value: T; tab: chrome.tabs.Tab }> {
   const watch = await watchPage(tabId, { navigating: false, committed: false });
   try {
     const value = await action();
     const done = Date.now();
     Object.assign(watch.activity, { changedAt: done, since: done });
-    return { value, tab: await settle(tabId, watch.activity) };
+    return { value, tab: await settle(tabId, watch.activity, startsNavigation ? done + NAVIGATION_START_MS : 0) };
   } finally {
     watch.stop();
   }
@@ -532,7 +554,7 @@ async function navigated(tabId: number, action: () => Promise<void>): Promise<ch
       return false;
     },
   );
-  if (attachedNow) return (await afterAction(tabId, action)).tab;
+  if (attachedNow) return (await afterAction(tabId, action, true)).tab;
   await action();
   return waitForLoad(tabId);
 }
