@@ -34,7 +34,7 @@ const CASES: Case[] = [
   },
   {
     name: "amount-with-no-break-space-then-formulas",
-    input: "Prix : 45 $. Puis $x^2$ et $\\alpha$.",
+    input: "Prix\u00a0: 45\u00a0$. Puis $x^2$ et $\\alpha$.",
     math: ["x^2", "\\alpha"],
     links: [],
     preview: "Prix : 45 $. Puis x^2 et \\alpha.",
@@ -71,6 +71,22 @@ const CASES: Case[] = [
     links: [],
     preview: "Total : 12 $, puis y.",
     liveActivity: "**Total :** 12 $, puis y.",
+  },
+  {
+    name: "one-digit-amount-at-paragraph-start",
+    input: "5 $, soit 7 Md$ cette année.",
+    math: [],
+    links: [],
+    preview: "5 $, soit 7 Md$ cette année.",
+    liveActivity: "5 $, soit 7 Md$ cette année.",
+  },
+  {
+    name: "one-digit-amount-in-list-item",
+    input: "- 5 $, puis 7 Md$ ici.\n- Et $x^2$.",
+    math: ["x^2"],
+    links: [],
+    preview: "5 $, puis 7 Md$ ici. Et x^2.",
+    liveActivity: "• 5 $, puis 7 Md$ ici. • Et x².",
   },
 ];
 
