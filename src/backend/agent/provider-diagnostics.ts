@@ -240,6 +240,10 @@ export function isBalanceDiagnostic(message: string): boolean {
   return /\b(?:credits?|balance|quota|billing)\b/iu.test(message);
 }
 
+export function isCreditBalanceDiagnostic(message: string): boolean {
+  return /\b(?:credits?|balance|billing|insufficient[ _]quota)\b/iu.test(message);
+}
+
 export function isWorkspaceCreditsDiagnostic(message: string): boolean {
   return /\bworkspace is out of credits\b/iu.test(message);
 }

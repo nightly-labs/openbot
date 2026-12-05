@@ -314,7 +314,7 @@ import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account
 import type { ProviderAccountStore } from "./agent/provider-account-store";
 import { ProviderAccounts } from "./agent/provider-accounts";
 import {
-  isBalanceDiagnostic,
+  isCreditBalanceDiagnostic,
   isGeminiLicenseRefusal,
   isPlanLimitDiagnostic,
   providerResetDelayMs,
@@ -1692,7 +1692,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                     cause: failed.causeCode,
                   });
                   const resetDelayMs = providerResetDelayMs(failed.message);
-                  const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
+                  const spent = resetDelayMs === null && isCreditBalanceDiagnostic(failed.message);
                   const refused = failed.causeCode === "authentication";
                   return (
                     spent && !refused ? this.#usageLimits.spentWindowReset(lead.id, lead.model) : Effect.succeed(null)
