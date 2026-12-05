@@ -24,13 +24,18 @@ export function createHostDefaultProvider(
   const calls = (): HostDefaultProviderCalls => source()?.calls ?? window.openbot.providerAdmin;
   const [value, setValue] = createSignal<HostDefaultProvider | null>(null);
   let generation = 0;
+  let shownServerId: string | undefined;
+  let valueServerId: string | undefined;
 
   createEffect(
     () => source()?.serverId,
     (serverId) => {
+      if (serverId === shownServerId) return;
+      shownServerId = serverId;
       const current = ++generation;
-      setValue(null);
       if (serverId === undefined) return;
+      if (serverId !== valueServerId) setValue(null);
+      valueServerId = serverId;
       untrack(calls)
         .hostDefaultProvider(serverId)
         .then(
