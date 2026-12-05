@@ -18,8 +18,6 @@ Code: `apps/auth-api/src/server/marketplace-cache.ts`, `skill-marketplace.ts` an
 | Key | Read |
 | --- | --- |
 | `skills:answer:list:<filters>` | `SkillMarketplace.list` |
-| `skills:answer:get:<skillId>` | `SkillMarketplace.get` |
-| `skills:answer:slug:<slug>` | `SkillMarketplace.getBySlug` |
 | `skills:answer:page:<slug>` | `SkillMarketplace.pageBySlug` |
 | `skills:answer:summaries:<skillIds>` | `SkillMarketplace.summariesByIds` |
 | `agents:answer:list:<filters>` | `AgentMarketplace.list` |
@@ -30,6 +28,11 @@ The key is a SHA-256 hash. A list key holds the query, category, featured and ve
 cursor and limit. The cache keeps only public answers. The reads for the signed-in user
 (`mine`, `listMine`, `pending`, `listPending`), the icon, card, avatar and content reads, and the
 install count writes do not use it.
+
+`SkillMarketplace.get` and `getBySlug` do not use the cache. The desktop installs a skill with the
+`bundleSha256` of the detail and the bundle of the content route, which reads D1. A detail that is
+60 s old in another location after a version approval gives the old hash with the new bundle, and
+the install fails with `error.skill.bundleMismatch`.
 
 ### Purge rules
 

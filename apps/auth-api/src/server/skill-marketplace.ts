@@ -173,18 +173,11 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
-      cachedCatalogAnswer(this.cache, "skills", `get:${skillId}`, read),
-    );
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
   }
 
   getBySlug(slug: string) {
-    return cachedCatalogAnswer(
-      this.cache,
-      "skills",
-      `slug:${slug}`,
-      this.approvedIdBySlug(slug).pipe(Effect.flatMap((skillId) => this.get(skillId))),
-    );
+    return this.approvedIdBySlug(slug).pipe(Effect.flatMap((skillId) => this.get(skillId)));
   }
 
   pageBySlug(slug: string) {

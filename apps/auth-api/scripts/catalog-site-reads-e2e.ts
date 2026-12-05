@@ -178,7 +178,6 @@ async function catalogOffKeepsReads(probe: Probe, ids: Awaited<ReturnType<typeof
 async function catalogOnAnswersFromCache(probe: Probe, ids: Awaited<ReturnType<typeof seed>>) {
   const requests: ProbeRequest[] = [
     { op: "skills-list" },
-    { op: "skills-get", skillId: ids.skillId },
     { op: "skills-page", slug: ids.slug },
     { op: "skills-summaries", skillIds: [ids.skillId] },
     { op: "agents-list" },
@@ -194,6 +193,16 @@ async function catalogOnAnswersFromCache(probe: Probe, ids: Awaited<ReturnType<t
       { cached: sqlOf(cached.d1) },
     );
   }
+}
+
+async function catalogSkillDetailStaysLive(probe: Probe, ids: Awaited<ReturnType<typeof seed>>) {
+  await probe(CATALOG_ON, { op: "skills-get", skillId: ids.skillId });
+  const again = await probe(CATALOG_ON, { op: "skills-get", skillId: ids.skillId });
+  check(
+    "catalog on: skills-get is not cached, so its bundle hash matches the content route",
+    again.ok && reads(again).length > 0,
+    { again: sqlOf(again.d1) },
+  );
 }
 
 async function catalogUserAnswersStayLive(probe: Probe) {
@@ -349,6 +358,7 @@ try {
   const ids = await seed(probe);
   await catalogOffKeepsReads(probe, ids);
   await catalogOnAnswersFromCache(probe, ids);
+  await catalogSkillDetailStaysLive(probe, ids);
   await catalogUserAnswersStayLive(probe);
   await catalogWritesPurge(probe, ids);
   await uploadReads(probe);
