@@ -14,6 +14,7 @@ import { databaseRow, databaseRows, errorCode, requiredNumberColumn, requiredStr
 import { withTransaction } from "./sqlite-transaction";
 import { cachedStatement, forgetStatements } from "./statement-cache";
 import { registerTextFunctions } from "./text-functions";
+import { MAIN_WAL_AUTOCHECKPOINT_FRAMES, WalCheckpointWorker } from "./wal-checkpoint";
 
 export interface OrchestrationEventInput {
   aggregateType: string;
@@ -33,18 +34,22 @@ interface ReceiptRow {
 export interface DatabaseCoreOptions {
   userDataPath: string;
   checkIntegrity?: ((databasePath: string) => Effect.Effect<readonly unknown[] | null>) | undefined;
+  checkpointWorkerPath?: string | undefined;
 }
 
 export class DatabaseCore {
   readonly path: string;
   readonly #legacyBackupRoot: string;
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
+  readonly #checkpointWorkerPath: string | undefined;
   #db: DatabaseSync | null = null;
+  #checkpoints: WalCheckpointWorker | null = null;
 
   constructor(options: DatabaseCoreOptions) {
     this.path = join(options.userDataPath, "openbot.db");
     this.#legacyBackupRoot = join(options.userDataPath, "legacy-backup-v1");
     this.#checkIntegrity = options.checkIntegrity;
+    this.#checkpointWorkerPath = options.checkpointWorkerPath;
   }
 
   initialize = Effect.fn("DatabaseCore.initialize")(function* (this: DatabaseCore) {
@@ -60,7 +65,7 @@ export class DatabaseCore {
           db.exec("PRAGMA busy_timeout = 5000");
           db.exec("PRAGMA synchronous = NORMAL");
           db.exec("PRAGMA cache_size = -65536");
-          db.exec("PRAGMA wal_autocheckpoint = 2000");
+          db.exec(`PRAGMA wal_autocheckpoint = ${MAIN_WAL_AUTOCHECKPOINT_FRAMES}`);
           registerTextFunctions(db);
         });
         const checkIntegrity = this.#checkIntegrity;
@@ -84,9 +89,22 @@ export class DatabaseCore {
       yield* storedSync(() => appendFileSync(`${this.path}-wal`, "", { mode: 0o600 })).pipe(Effect.ignore);
       return yield* configured.failure;
     }
+    yield* Effect.sync(() => this.#startCheckpoints());
   }, Effect.uninterruptible);
 
+  #startCheckpoints(): void {
+    const workerPath = this.#checkpointWorkerPath;
+    if (!workerPath) return;
+    this.#checkpoints = WalCheckpointWorker.start({
+      workerPath,
+      databasePath: this.path,
+      setAutocheckpoint: (frames) => this.#db?.exec(`PRAGMA wal_autocheckpoint = ${frames}`),
+    });
+  }
+
   close(): void {
+    this.#checkpoints?.stop();
+    this.#checkpoints = null;
     if (this.#db) forgetStatements(this.#db);
     this.#db?.close();
     this.#db = null;

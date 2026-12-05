@@ -1380,7 +1380,11 @@ export async function createApplicationServices({
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
-    new OpenBotDatabase(app.getPath("userData"), checkDatabaseIntegrityInHost),
+    new OpenBotDatabase(
+      app.getPath("userData"),
+      checkDatabaseIntegrityInHost,
+      join(__dirname, "wal-checkpoint-worker.js"),
+    ),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,
     () => hostAgentLimitPreference.agentLimit(),

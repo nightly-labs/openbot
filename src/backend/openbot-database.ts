@@ -110,8 +110,9 @@ export class OpenBotDatabase {
   constructor(
     readonly userDataPath: string,
     checkIntegrity?: DatabaseCoreOptions["checkIntegrity"],
+    checkpointWorkerPath?: string,
   ) {
-    this.#core = new DatabaseCore({ userDataPath, checkIntegrity });
+    this.#core = new DatabaseCore({ userDataPath, checkIntegrity, checkpointWorkerPath });
     this.usage = new AgentUsage(this.#core);
     this.#conversations = new ConversationQueries({ core: this.#core });
     this.#roster = new AgentRoster({ core: this.#core });
