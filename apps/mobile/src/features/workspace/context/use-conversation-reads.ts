@@ -7,7 +7,7 @@ import { type RefObject, useCallback, useRef } from "react";
 import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure-reports";
 import { latestReadBoundaryMessage } from "@/features/chat/model/chat-messages";
 import type { WorkspaceRequest } from "@/features/workspace/context/host-request-actions";
-import { isConnectionStop } from "@/features/workspace/model/connection-waits";
+import { ConnectionUnavailableError, isConnectionStop } from "@/features/workspace/model/connection-waits";
 import { decodeConversationPage } from "@/features/workspace/model/conversation";
 import type { MobileConversationStore } from "@/features/workspace/model/conversation-store";
 import type { LiveWorkspaceStore } from "@/features/workspace/model/live-workspace-store";
@@ -17,6 +17,8 @@ import type { MobileAgent, MobileWorkspaceContextValue } from "@/features/worksp
 import { currentText } from "@/shared/lib/text";
 
 const EVENT_READS_INTERVAL_MS = 1_000;
+
+type FailedRead = { throughMessageId: string; firstUnreadMessageId: string | null; markNumber: number };
 
 type ReadMark = { kind: "read"; throughMessageId?: string } | { kind: "unread"; fromMessageId?: string };
 
@@ -144,7 +146,7 @@ export function useConversationReads({
     [activeServerId, removedServers, readConversationReadsNow],
   );
 
-  const failedReads = useRef(new Map<string, Map<string, string>>());
+  const failedReads = useRef(new Map<string, Map<string, FailedRead>>());
   const latestMarks = useRef(new Map<string, number>());
   const writeAgentRead = useCallback(
     (agentId: string, mark: ReadMark, serverId = activeServerId.current): Promise<void> => {
@@ -203,19 +205,20 @@ export function useConversationReads({
           }
         })
         .catch((error: unknown) => {
-          if (generation === loadGeneration.current) {
-            if (
-              sentThroughMessageId !== undefined &&
-              latestMarks.current.get(markKey) === markNumber &&
-              error instanceof Error &&
-              isConnectionStop(error)
-            ) {
-              const failed = failedReads.current.get(serverId) ?? new Map<string, string>();
-              failed.set(agentId, sentThroughMessageId);
-              failedReads.current.set(serverId, failed);
-            }
-            void readConversationReadsNow(serverId).catch(() => undefined);
+          if (
+            sentThroughMessageId !== undefined &&
+            latestMarks.current.get(markKey) === markNumber &&
+            (error instanceof ConnectionUnavailableError || (error instanceof Error && isConnectionStop(error)))
+          ) {
+            const failed = failedReads.current.get(serverId) ?? new Map<string, FailedRead>();
+            failed.set(agentId, {
+              throughMessageId: sentThroughMessageId,
+              firstUnreadMessageId: liveState.get().firstUnreadMessageIds[agentId] ?? null,
+              markNumber,
+            });
+            failedReads.current.set(serverId, failed);
           }
+          if (generation === loadGeneration.current) void readConversationReadsNow(serverId).catch(() => undefined);
           throw error;
         });
       const settled = write.catch(() => undefined);
@@ -238,18 +241,37 @@ export function useConversationReads({
     ],
   );
 
-  const latestWriteAgentRead = useRef(writeAgentRead);
-  latestWriteAgentRead.current = writeAgentRead;
+  const latestReadActions = useRef({ writeAgentRead, readConversationReadsNow });
+  latestReadActions.current = { writeAgentRead, readConversationReadsNow };
   const resendFailedReads = useCallback(
     (serverId: string) => {
       const failed = failedReads.current.get(serverId);
       if (!failed) return;
       failedReads.current.delete(serverId);
-      if (removedServers.current.has(serverId)) return;
-      for (const [agentId, throughMessageId] of failed)
-        void latestWriteAgentRead.current(agentId, { kind: "read", throughMessageId }, serverId).catch(() => undefined);
+      const stillLatest = (agentId: string, read: FailedRead) =>
+        latestMarks.current.get(`${serverId}\n${agentId}`) === read.markNumber;
+      void (async () => {
+        if (removedServers.current.has(serverId)) return;
+        try {
+          await latestReadActions.current.readConversationReadsNow(serverId);
+        } catch {
+          const kept = failedReads.current.get(serverId) ?? new Map<string, FailedRead>();
+          for (const [agentId, read] of failed)
+            if (stillLatest(agentId, read) && !kept.has(agentId)) kept.set(agentId, read);
+          if (kept.size) failedReads.current.set(serverId, kept);
+          return;
+        }
+        const { firstUnreadMessageIds } = liveState.get();
+        for (const [agentId, read] of failed) {
+          if (!stillLatest(agentId, read) || (firstUnreadMessageIds[agentId] ?? null) !== read.firstUnreadMessageId)
+            continue;
+          void latestReadActions.current
+            .writeAgentRead(agentId, { kind: "read", throughMessageId: read.throughMessageId }, serverId)
+            .catch(() => undefined);
+        }
+      })();
     },
-    [removedServers],
+    [liveState, removedServers],
   );
 
   const markAgentRead = useCallback(
