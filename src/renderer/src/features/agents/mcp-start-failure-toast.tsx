@@ -3,7 +3,8 @@ import { TOAST_DURATION, toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { For } from "solid-js";
 
-type McpStartFailureGroup = { id: string; lines: string[] };
+type McpStartFailureAction = { label: string; onClick: () => void };
+type McpStartFailureGroup = { id: string; lines: string[]; action?: McpStartFailureAction };
 
 const groups = new Map<string, McpStartFailureGroup>();
 let groupCount = 0;
@@ -23,18 +24,19 @@ function durationThatRestartsTimer(lineCount: number): number {
 export function showMcpStartFailureToast(
   serverId: string,
   line: string,
-  options: { action?: { label: string; onClick: () => void }; report: NotificationMetadata },
+  options: { action?: McpStartFailureAction; report: NotificationMetadata },
 ): void {
   const group = openGroup(serverId);
   if (group.lines.includes(line)) return;
   group.lines.push(line);
+  if (options.action) group.action ??= options.action;
   const lines = [...group.lines];
   const { t } = currentText();
   toast.error(lines.length === 1 ? t("agent.error.mcpNotStarted") : t("agent.error.mcpNotStartedSeveral"), {
     id: group.id,
     description: lines.length === 1 ? line : () => <For each={lines}>{(text) => <div>{text}</div>}</For>,
     duration: durationThatRestartsTimer(lines.length),
-    action: options.action,
+    action: group.action,
     report: options.report,
   });
 }

@@ -312,6 +312,8 @@ export const messages = {
     "{provider} 無法啟動 MCP 伺服器 {name}。請在 市場、應用 中開啟 {name} 並選擇「測試連線」檢視原因。",
   "error.backend.mcpServerFailedInProvider":
     "{provider} 無法啟動 MCP 伺服器 {name}，{provider} 無法使用它的工具。{provider} 會自行啟動伺服器，因此 OpenBot 中的連線測試可能會成功。請開始新的聊天后再試一次。",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "{provider} 無法啟動 MCP 伺服器 {name}，因為伺服器收到的請求過多。請等幾分鐘，然後開始新的聊天再試一次。",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} 無法啟動 MCP 伺服器 {name}，因為伺服器沒有及時響應。請開始新的聊天后再試一次。",
   "error.backend.mcpServerUnavailableInProvider":
