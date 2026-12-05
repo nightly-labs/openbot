@@ -820,6 +820,7 @@ export class TeamApiServer {
   readonly #workflowPresence: WorkflowPresenceRelay<EventClientState | "local">;
   readonly #reportedUnrepresentableAgents = new Set<string>();
   readonly #representableAgents = new Map<string, Map<string, { json: string; representable: boolean }>>();
+  #hiddenAgentIdsMemo: Map<string, ReadonlySet<string>> | null = null;
   #nextRateLimitSweepAt = 0;
   readonly #attachmentSizes: AttachmentSizeLookup;
   readonly #attachmentThumbhashes: AttachmentThumbhashLookup;
@@ -2159,6 +2160,7 @@ export class TeamApiServer {
     memberId?: string,
     agentList?: readonly AgentSummary[],
   ): void {
+    this.#hiddenAgentIdsMemo = null;
     this.#signalSync(broadcast);
     this.#signalSyncLog(broadcast);
     type EncodedPayload = { value: string | null; bytes: number };
@@ -3195,7 +3197,28 @@ export class TeamApiServer {
   }
 
   hiddenAgentIds(protocol: number, capabilities: ReadonlySet<string>, member?: AccessMember | string): Set<string> {
-    return this.#hiddenAgentIdsOf(this.#options.agents.listAgents(), protocol, capabilities, member);
+    const resolved = member === undefined ? undefined : this.#accessMember(member);
+    const key = [
+      resolved ? `${resolved.id}\n${resolved.role}` : "",
+      String(protocol),
+      [...capabilities].sort().join(","),
+    ].join("\n");
+    const memo = this.#dispatchHiddenAgentIdsMemo();
+    const known = memo.get(key);
+    if (known) return new Set(known);
+    const hidden = this.#hiddenAgentIdsOf(this.#options.agents.listAgents(), protocol, capabilities, resolved);
+    memo.set(key, new Set(hidden));
+    return hidden;
+  }
+
+  #dispatchHiddenAgentIdsMemo(): Map<string, ReadonlySet<string>> {
+    if (this.#hiddenAgentIdsMemo) return this.#hiddenAgentIdsMemo;
+    const memo = new Map<string, ReadonlySet<string>>();
+    this.#hiddenAgentIdsMemo = memo;
+    queueMicrotask(() => {
+      if (this.#hiddenAgentIdsMemo === memo) this.#hiddenAgentIdsMemo = null;
+    });
+    return memo;
   }
 
   #hiddenAgentIdsOf(

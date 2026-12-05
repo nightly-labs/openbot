@@ -114,8 +114,17 @@ export class ConversationReader {
     return this.#store.database.searchConversationFiles(query, cursor, limit, excludedAgentIds);
   }
 
-  listReads(memberId: string, options: ConversationMarkerExclusions = {}): Record<string, ConversationReadState> {
-    return this.#reads.listStates(memberId, this.#hooks.listAgents(), options);
+  listReads(
+    memberId: string,
+    options: ConversationMarkerExclusions = {},
+    agentIds?: ReadonlySet<string>,
+  ): Record<string, ConversationReadState> {
+    const agents = this.#hooks.listAgents();
+    return this.#reads.listStates(
+      memberId,
+      agentIds ? agents.filter((agent) => agentIds.has(agent.id)) : agents,
+      options,
+    );
   }
 
   adoptReads(sourceMemberId: string, targetMemberId: string): void {

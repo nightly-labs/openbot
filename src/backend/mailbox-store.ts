@@ -362,6 +362,8 @@ export class MailboxStore {
   #state: StoredState = structuredClone(EMPTY_STATE);
   #taskRunsInProvider: (agentId: string, taskId: string) => boolean = () => false;
   #keptConversationIndex: ConversationIndex | undefined;
+  #stateGeneration = 0;
+  #generationSource: Pick<StoredState, "messages" | "deliveries" | "idempotency"> | undefined;
   #keptTaskRequestDeliveries: KeptTaskRequestDeliveries | undefined;
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
@@ -1131,6 +1133,25 @@ export class MailboxStore {
     return index;
   }
 
+  savedStateGeneration(): number | null {
+    if (this.#hasUnsavedChanges()) return null;
+    const source = this.#generationSource;
+    const state = this.#state;
+    if (
+      source?.messages !== state.messages ||
+      source.deliveries !== state.deliveries ||
+      source.idempotency !== state.idempotency
+    ) {
+      this.#stateGeneration += 1;
+      this.#generationSource = {
+        messages: state.messages,
+        deliveries: state.deliveries,
+        idempotency: state.idempotency,
+      };
+    }
+    return this.#stateGeneration;
+  }
+
   #hasUnsavedChanges(): boolean {
     return Object.values(this.#changes).some((keys) => keys.size > 0);
   }
@@ -1321,7 +1342,7 @@ export class MailboxStore {
 
   laneActive(agentId: string, taskId: string | null): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) =>
         (delivery.status === "starting" || delivery.status === "running") &&
         this.#laneOf(delivery, messages) === taskId,
@@ -1330,7 +1351,7 @@ export class MailboxStore {
 
   laneRunningTurnIds(agentId: string, taskId: string | null): string[] {
     const messages = this.#messagesById();
-    const turnIds = this.#deliveriesFor(agentId).flatMap((delivery) =>
+    const turnIds = this.#openDeliveriesOf(agentId).flatMap((delivery) =>
       delivery.status === "running" && delivery.turnId !== null && this.#laneOf(delivery, messages) === taskId
         ? [delivery.turnId]
         : [],
@@ -1347,14 +1368,14 @@ export class MailboxStore {
 
   taskBusy(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some(
+    return this.#openDeliveriesOf(agentId).some(
       (delivery) => isActiveDelivery(delivery) && this.#taskIdOf(delivery, messages) === taskId,
     );
   }
 
   taskAwaitsAgent(agentId: string, taskId: string): boolean {
     const messages = this.#messagesById();
-    return this.#deliveriesFor(agentId).some((delivery) => {
+    return this.#openDeliveriesOf(agentId).some((delivery) => {
       if (!isActiveDelivery(delivery)) return false;
       const message = messages.get(delivery.messageId);
       return message?.taskId === taskId && message.sender.kind === "agent";
@@ -2191,6 +2212,7 @@ export class MailboxStore {
 
   #idempotencyChanged(): void {
     this.#idempotencyRevision += 1;
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
   }
 
@@ -2566,11 +2588,8 @@ export class MailboxStore {
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
     return this.#contexts(
-      this.#state.deliveries.filter(
-        (delivery) =>
-          delivery.recipientAgentId === agentId &&
-          delivery.turnId === turnId &&
-          (delivery.status === "starting" || delivery.status === "running"),
+      this.#openDeliveriesOf(agentId).filter(
+        (delivery) => delivery.turnId === turnId && (delivery.status === "starting" || delivery.status === "running"),
       ),
     );
   }
@@ -3206,6 +3225,7 @@ export class MailboxStore {
 
   restorePersistedState(): void {
     this.#state = normalizeStoredState(readStoredMailboxState(this.#database.readMailboxState()).state);
+    this.#stateGeneration += 1;
     this.#keptConversationIndex = undefined;
     if (!this.#database.connection.isTransaction) this.#clearChanges();
   }
@@ -4401,6 +4421,7 @@ export class MailboxStore {
     replaceAll = false,
   ): void {
     this.#keptConversationIndex = undefined;
+    this.#stateGeneration += 1;
     const ownsTransaction = !this.#database.connection.isTransaction;
     const wrote = replaceAll
       ? this.#database.replaceMailboxState(commandId, this.#state, eventType, fileDeletions, true)
@@ -4421,6 +4442,7 @@ export class MailboxStore {
   };
 
   #clearChanges(): void {
+    this.#stateGeneration += 1;
     if (this.#keptOpenDeliveries?.source === this.#state.deliveries) this.#openDeliveryIndex();
     else this.#keptOpenDeliveries = undefined;
     for (const keys of Object.values(this.#changes)) keys.clear();

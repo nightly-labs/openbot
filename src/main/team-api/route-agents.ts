@@ -92,8 +92,9 @@ export function visibleConversationReads(
   memberId: string,
   capabilities: ReadonlySet<string>,
   hiddenAgentIds: ReadonlySet<string>,
+  agentIds?: ReadonlySet<string>,
 ): Record<string, ConversationReadState> {
-  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities));
+  const reads = agents.listConversationReads(memberId, markerExclusionsForCapabilities(capabilities), agentIds);
   return Object.fromEntries(Object.entries(reads).filter(([agentId]) => !hiddenAgentIds.has(agentId)));
 }
 
