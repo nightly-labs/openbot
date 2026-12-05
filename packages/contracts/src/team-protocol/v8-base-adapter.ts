@@ -7,6 +7,7 @@ import { withRuntimeSnapshotBackgroundWork } from "./agent-background-work-v1";
 import { withAgentErrorLink } from "./agent-error-link-v1";
 import { withEventAgentPendingRuntimes } from "./agent-pending-runtime-v1";
 import { withRuntimeSnapshotPlanSteps } from "./agent-plan-steps-v1";
+import { withAgentTurnRetry } from "./agent-turn-retry-v1";
 import { restoreBrowserSecretMetadata } from "./browser-secret-v1";
 import { restoreBrowserTakeoverReason } from "./browser-sign-in-v1";
 import { restoreBrowserVaultSkip } from "./browser-vault-skip-v1";
@@ -66,7 +67,10 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
                         withUsageEventTertiary(
                           withRuntimeSnapshotPlanSteps(
                             withRuntimeSnapshotBackgroundWork(
-                              withRuntimeSnapshotContextUsage(withAgentErrorLink(decodedValue, value), value),
+                              withRuntimeSnapshotContextUsage(
+                                withAgentTurnRetry(withAgentErrorLink(decodedValue, value), value),
+                                value,
+                              ),
                               value,
                             ),
                             value,
@@ -126,9 +130,14 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
     errorLink?: boolean;
+    turnRetry?: boolean;
   } = {},
 ): string | null {
-  if (event.type === "turn-progress") return JSON.stringify(toWireAgentKeys(JSON.parse(JSON.stringify(event))));
+  if (event.type === "turn-progress") {
+    const { retry, ...progress } = event;
+    const sent = options.turnRetry === true && retry !== undefined ? { ...progress, retry } : progress;
+    return JSON.stringify(toWireAgentKeys(JSON.parse(JSON.stringify(sent))));
+  }
   const eventValue: TeamProtocolV8BaseJsonValue = JSON.parse(JSON.stringify(event));
   const currentValue =
     isDynamicRecord(eventValue) && event.type === "status" && eventValue.status !== undefined
@@ -149,6 +158,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const pendingRuntime = options.agentPendingRuntime === true && event.type === "agents-changed";
   const queueHold = options.queueHold === true && event.type === "queue-changed";
   const errorLink = options.errorLink === true && event.type === "error";
+  const turnRetry = options.turnRetry === true && event.type === "error";
   if (
     !encoded ||
     (!options.preserveBrowserSecrets &&
@@ -164,7 +174,8 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
       !usageReadFailed &&
       !pendingRuntime &&
       !queueHold &&
-      !errorLink)
+      !errorLink &&
+      !turnRetry)
   )
     return encoded;
   const withPlans = withEventConversationPlans(
@@ -191,7 +202,8 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const withSecrets = options.preserveBrowserSecrets ? restoreBrowserSecretMetadata(output, wireValue) : output;
   const withReason = options.browserSignIn ? restoreBrowserTakeoverReason(withSecrets, wireValue) : withSecrets;
   const withVaultSkip = options.browserVaultSkip ? restoreBrowserVaultSkip(withReason, wireValue) : withReason;
-  return JSON.stringify(errorLink ? withAgentErrorLink(withVaultSkip, currentValue, true) : withVaultSkip);
+  const withLink = errorLink ? withAgentErrorLink(withVaultSkip, currentValue, true) : withVaultSkip;
+  return JSON.stringify(turnRetry ? withAgentTurnRetry(withLink, currentValue, true) : withLink);
 }
 
 function withEventConversationPlans(
