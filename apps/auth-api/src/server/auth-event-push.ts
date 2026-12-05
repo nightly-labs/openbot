@@ -1,7 +1,23 @@
-import type { Effect } from "effect";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+} from "@openbot/contracts/signal-protocol/auth-events";
+import { Effect, Result, Schema } from "effect";
+import { hmacSha256 } from "./crypto";
 import type { WorkerBindings } from "./types";
 
 export type AuthEventPushMode = "off" | "on";
+
+export const AUTH_EVENT_RETRY_MS = 60_000;
+export const AUTH_EVENT_SEND_CONCURRENCY = 6;
+export const REMOTE_AUTH_EVENT_DELIVERED = Number.MAX_SAFE_INTEGER;
+
+const AUTH_EVENT_SEND_TIMEOUT_MS = 5_000;
+
+export type AuthEventFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+export class AuthEventSendError extends Schema.TaggedError<AuthEventSendError>()("AuthEventSendError", {}) {}
 
 export interface EndedRemoteSession {
   readonly host_id: string;
@@ -15,34 +31,177 @@ export interface RevokeBatchRow {
   readonly user_id?: string;
 }
 
+export interface PushedSessionEnds {
+  readonly kept: readonly D1PreparedStatement[];
+  readonly committed: (missed: boolean) => Effect.Effect<void>;
+}
+
 export interface RemoteSessionEndPush {
-  readonly ended: (sessions: readonly EndedRemoteSession[], now: number) => Effect.Effect<void>;
+  readonly push: (
+    database: D1Database,
+    sessions: readonly EndedRemoteSession[],
+    now: number,
+  ) => Effect.Effect<PushedSessionEnds>;
+}
+
+export interface AuthEventSender {
+  readonly webhookUrls: readonly string[];
+  readonly webhookSecret: string | null;
+  readonly fetch: AuthEventFetch;
+  readonly now: number;
+}
+
+export interface PushedAuthEvents {
+  readonly kept: readonly D1PreparedStatement[];
+  readonly retryAt: number | null;
 }
 
 export function authEventPushMode(bindings: Pick<WorkerBindings, "AUTH_EVENT_PUSH">): AuthEventPushMode {
   return bindings.AUTH_EVENT_PUSH?.trim() === "on" ? "on" : "off";
 }
 
-export function endBoundRemoteSessionsStatement(
+export function remoteAuthWebhookUrls(
+  bindings: Pick<WorkerBindings, "REMOTE_AUTH_WEBHOOK_URL" | "REMOTE_AUTH_WEBHOOK_URLS">,
+): string[] {
+  const urls = (bindings.REMOTE_AUTH_WEBHOOK_URLS ?? "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean);
+  if (urls.length > 0) return [...new Set(urls)];
+  const url = bindings.REMOTE_AUTH_WEBHOOK_URL?.trim();
+  return url ? [url] : [];
+}
+
+export function remoteAuthWebhookSecret(bindings: Pick<WorkerBindings, "REMOTE_AUTH_WEBHOOK_SECRET">): string | null {
+  return bindings.REMOTE_AUTH_WEBHOOK_SECRET?.trim() || null;
+}
+
+export function remoteSessionEndedPayload(session: EndedRemoteSession): string {
+  return JSON.stringify({ type: "remote-session-ended", hostId: session.host_id, sessionId: session.session_id });
+}
+
+export interface RemoteSessionScope {
+  readonly where: string;
+  readonly binds: readonly (string | number)[];
+}
+
+export function boundRemoteSessions(revoking: string, binds: readonly (string | number)[]): RemoteSessionScope {
+  return {
+    where: `user_id = (SELECT user_id FROM auth_sessions WHERE ${revoking} AND revoked_at IS NULL LIMIT 1)
+          AND ended_at IS NULL
+          AND (auth_session_hash IS NULL
+            OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE ${revoking} AND revoked_at IS NULL LIMIT 1))`,
+    binds: [...binds, ...binds],
+  };
+}
+
+export function userRemoteSessions(userId: string): RemoteSessionScope {
+  return { where: "user_id = ? AND ended_at IS NULL", binds: [userId] };
+}
+
+export function openRemoteSessionsStatement(database: D1Database, scope: RemoteSessionScope): D1PreparedStatement {
+  return database.prepare(`SELECT host_id, session_id FROM remote_sessions WHERE ${scope.where}`).bind(...scope.binds);
+}
+
+export function missedRemoteSessionEndsStatement(
   database: D1Database,
+  scope: RemoteSessionScope,
+  pushed: readonly EndedRemoteSession[],
   now: number,
-  revoking: string,
-  binds: readonly (string | number)[],
 ): D1PreparedStatement {
   return database
     .prepare(
-      `UPDATE remote_sessions SET ended_at = ?
-        WHERE user_id = (SELECT user_id FROM auth_sessions WHERE ${revoking} AND revoked_at IS NULL LIMIT 1)
-          AND ended_at IS NULL
-          AND (auth_session_hash IS NULL
-            OR auth_session_hash = (SELECT token_hash FROM auth_sessions WHERE ${revoking} AND revoked_at IS NULL LIMIT 1))
-        RETURNING host_id, session_id`,
+      `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+       SELECT lower(hex(randomblob(16))),
+              json_object('type', 'remote-session-ended', 'hostId', host_id, 'sessionId', session_id),
+              ?, 0, ?
+         FROM remote_sessions
+        WHERE ${scope.where} AND session_id NOT IN (SELECT value FROM json_each(?))`,
     )
-    .bind(now, ...binds, ...binds);
+    .bind(now, now, ...scope.binds, JSON.stringify(pushed.map((session) => session.session_id)));
 }
 
-export function endedRemoteSessions(rows: readonly RevokeBatchRow[]): EndedRemoteSession[] {
-  return rows.flatMap(({ host_id, session_id }) =>
-    host_id !== undefined && session_id !== undefined ? [{ host_id, session_id }] : [],
-  );
+export function endRemoteSessionsStatement(
+  database: D1Database,
+  scope: RemoteSessionScope,
+  now: number,
+): D1PreparedStatement {
+  return database
+    .prepare(`UPDATE remote_sessions SET ended_at = ? WHERE ${scope.where} RETURNING host_id, session_id`)
+    .bind(now, ...scope.binds);
 }
+
+export const sendAuthEvent = Effect.fn("AuthEventPush.send")(function* (
+  sender: Pick<AuthEventSender, "webhookSecret" | "fetch" | "now">,
+  url: string,
+  payload: string,
+  store: boolean,
+) {
+  if (!sender.webhookSecret) return yield* new AuthEventSendError({});
+  const timestamp = Math.floor(sender.now / 1_000).toString();
+  const signature = yield* hmacSha256(sender.webhookSecret, `${timestamp}.${payload}`).pipe(
+    Effect.mapError(() => new AuthEventSendError({})),
+  );
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "OpenBot-Timestamp": timestamp,
+    "OpenBot-Signature": signature,
+  };
+  if (store) headers[AUTH_EVENT_STORE_HEADER] = AUTH_EVENT_STORE_VERSION;
+  const response = yield* Effect.tryPromise({
+    try: (signal) =>
+      sender.fetch(url, {
+        method: "POST",
+        headers,
+        body: payload,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(AUTH_EVENT_SEND_TIMEOUT_MS)]),
+      }),
+    catch: () => new AuthEventSendError({}),
+  });
+  if (!response.ok) return yield* new AuthEventSendError({});
+  return response.headers.get(AUTH_EVENT_STORED_HEADER) === AUTH_EVENT_STORE_VERSION;
+});
+
+export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
+  database: D1Database,
+  sender: AuthEventSender,
+  payloads: readonly string[],
+) {
+  const webhookUrls = sender.webhookSecret ? sender.webhookUrls : [];
+  const sends = payloads.flatMap((payload, index) => webhookUrls.map((url) => ({ index, url, payload })));
+  const sent = yield* Effect.forEach(
+    sends,
+    ({ index, url, payload }) =>
+      Effect.result(sendAuthEvent(sender, url, payload, true)).pipe(Effect.map((result) => ({ index, url, result }))),
+    { concurrency: AUTH_EVENT_SEND_CONCURRENCY },
+  );
+  const retryAt = sender.now + AUTH_EVENT_RETRY_MS;
+  const fallbacks = payloads.flatMap((payload, index) => {
+    const targets = sent.filter((target) => target.index === index);
+    const stored =
+      targets.length > 0 && targets.every(({ result }) => Result.isSuccess(result) && result.success === true);
+    if (stored) return [];
+    return [{ payload, failed: targets.filter(({ result }) => Result.isFailure(result)).map(({ url }) => url) }];
+  });
+  const kept = fallbacks.map(({ payload, failed }) =>
+    database
+      .prepare(
+        `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        payload,
+        sender.now,
+        failed.length > 0 ? 1 : 0,
+        failed.length > 0 ? retryAt : REMOTE_AUTH_EVENT_DELIVERED,
+        sender.now,
+        failed.length > 0 ? JSON.stringify(failed) : null,
+      ),
+  );
+  const pushed: PushedAuthEvents = {
+    kept,
+    retryAt: fallbacks.some(({ failed }) => failed.length > 0) ? retryAt : null,
+  };
+  return pushed;
+});

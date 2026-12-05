@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
@@ -7,22 +7,33 @@ import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { AUTH_EVENT_STORE_HEADER, AUTH_EVENT_STORE_VERSION } from "@openbot/contracts/signal-protocol/auth-events";
+import { promisify } from "node:util";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+} from "@openbot/contracts/signal-protocol/auth-events";
 import { REMOTE_TICKET_AUDIENCE, REMOTE_TICKET_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/ticket";
-import { Effect } from "effect";
+import { Effect, Exit } from "effect";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { setReplicaRoute } from "../src/server/observed-d1";
 import {
   deliverPendingRemoteAuthEvents,
   REMOTE_AUTH_EVENT_DELIVERED,
   RemoteControlPlane,
   remoteSessionEndPush,
 } from "../src/server/remote-control-plane";
+import type { PushedEventRow, PushObject, PushObjectState, PushProbeRequest } from "./auth-event-push-object-worker";
 import { sqliteD1 } from "./sqlite-d1";
 
+const execFileAsync = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
+const APP = join(ROOT, "apps", "auth-api");
 const OUT = join(ROOT, ".openbot-build", "auth-event-push");
-const MIGRATIONS = join(ROOT, "apps", "auth-api", "migrations");
+const MIGRATIONS = join(APP, "migrations");
+const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
+const FAR_FUTURE = 4_102_444_800_000;
 const WAIT_MS = 20_000;
 const RETRY_MS = 60_000;
 const SIGNAL_ID = "push";
@@ -82,9 +93,9 @@ function closeServer(server: Server) {
   return closed;
 }
 
-async function waitFor(done: () => boolean, label: string) {
+async function waitFor(done: () => boolean | Promise<boolean>, label: string) {
   const deadline = Date.now() + WAIT_MS;
-  while (!done()) {
+  while (!(await done())) {
     if (Date.now() > deadline) throw new Error(`Timed out: ${label}.`);
     await new Promise((wake) => setTimeout(wake, 25));
   }
@@ -204,7 +215,10 @@ interface FakeTarget {
   readonly server: Server;
 }
 
-async function fakeTarget(name: string, up: boolean): Promise<FakeTarget> {
+const receivedFor = (target: FakeTarget, sessionId: string) =>
+  target.received.filter((entry) => entry.body.includes(`"sessionId":"${sessionId}"`));
+
+async function fakeTarget(name: string, up: boolean, stores = false): Promise<FakeTarget> {
   const port = await freePort();
   const target: FakeTarget = {
     url: `http://127.0.0.1:${port}/internal/auth-events`,
@@ -218,7 +232,8 @@ async function fakeTarget(name: string, up: boolean): Promise<FakeTarget> {
         askedToStore: request.headers[AUTH_EVENT_STORE_HEADER.toLowerCase()] === AUTH_EVENT_STORE_VERSION,
         signed: request.headers["openbot-signature"] === hmac(AUTH_WEBHOOK_SECRET, `${timestamp}.${body}`),
       });
-      response.writeHead(target.up ? 204 : 503).end();
+      if (!target.up) return response.writeHead(503).end();
+      response.writeHead(204, stores ? { [AUTH_EVENT_STORED_HEADER]: AUTH_EVENT_STORE_VERSION } : {}).end();
     }),
   };
   await listen(target.server, port);
@@ -416,7 +431,16 @@ function resealWithout(sessionId: string) {
 
 async function harness(mode: "on" | "off", webhookUrls: readonly string[]) {
   const database = await migratedDatabase();
-  const d1 = sqliteD1(database);
+  const d1Down = { batch: false };
+  const source = sqliteD1(database);
+  const d1: D1Database = {
+    prepare: (query) => source.prepare(query),
+    batch: <T = unknown>(statements: D1PreparedStatement[]) =>
+      d1Down.batch ? Promise.reject(new Error("D1 is not available.")) : source.batch<T>(statements),
+    exec: (query) => source.exec(query),
+    withSession: (constraintOrBookmark) => source.withSession(constraintOrBookmark),
+    dump: () => source.dump(),
+  };
   const ownerToken = randomUUID();
   addUser(database, OWNER_ID, ownerToken);
   database
@@ -437,7 +461,15 @@ async function harness(mode: "on" | "off", webhookUrls: readonly string[]) {
     }),
   });
   activePlane = plane;
-  return { database, bindings, plane, repository, ownerToken, settle: () => Promise.all(scheduled.splice(0)) };
+  return {
+    database,
+    bindings,
+    plane,
+    repository,
+    ownerToken,
+    d1Down,
+    settle: () => Promise.all(scheduled.splice(0)),
+  };
 }
 
 async function capableSignalTakesEachEndWithNoD1Write(signal: SignalProcess) {
@@ -682,6 +714,356 @@ async function modeOffWritesRowsAsToday(signal: SignalProcess) {
   return { rows: rows.length, writes: authEventWrites(database) };
 }
 
+async function pushBeforeCommitFailsClosed(signal: SignalProcess) {
+  const { database, plane, repository, d1Down, settle } = await harness("on", [signalUrl(signal)]);
+  const revokeToken = randomUUID();
+  addUser(database, "user-revoke", revokeToken);
+  const sessions = { end: `session-closed-${randomUUID()}`, revoke: `session-closed-${randomUUID()}` };
+  const host = await hello(signal.port, "host", await signalTicket("host", `session-host-${randomUUID()}`));
+  const client = await hello(signal.port, "client", await signalTicket("owner", sessions.end));
+  addRemoteSession(database, OWNER_ID, sessions.end, null);
+  addRemoteSession(database, "user-revoke", sessions.revoke, revokeToken);
+  const signInRevoked = () =>
+    Number(
+      database
+        .prepare("SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id = ? AND revoked_at IS NOT NULL")
+        .get("user-revoke")?.count ?? 0,
+    );
+  d1Down.batch = true;
+  const ended = await Effect.runPromiseExit(plane.endSession(OWNER_ID, sessions.end));
+  const revoked = await Effect.runPromiseExit(repository.revokeSession(revokeToken, Date.now()));
+  d1Down.batch = false;
+  await settle();
+  const failed = {
+    endFailed: Exit.isFailure(ended),
+    revokeFailed: Exit.isFailure(revoked),
+    endedInD1: endedSessions(database, [sessions.end, sessions.revoke]),
+    signInRevoked: signInRevoked(),
+    rows: authEventRows(database).length,
+    journal: { end: journalCount(sessions.end), revoke: journalCount(sessions.revoke) },
+  };
+  check(
+    "when the D1 commit fails after the push, the end and the revoke fail and D1 keeps both sessions valid",
+    failed.endFailed &&
+      failed.revokeFailed &&
+      failed.endedInD1 === 0 &&
+      failed.signInRevoked === 0 &&
+      failed.rows === 0,
+    failed,
+  );
+  const refused = client.resumeToken ? await hello(signal.port, "client", client.resumeToken) : null;
+  check(
+    "the push came before the commit, so Signal already refuses the session that D1 still has as valid",
+    failed.journal.end === 1 && failed.journal.revoke === 1 && refused !== null && refused.socket === null,
+    { journal: failed.journal, admitted: client.resumeToken !== null, closeCode: refused?.closeCode },
+  );
+  refused?.socket?.close();
+  client.socket?.close();
+  host.socket?.close();
+  await Effect.runPromise(plane.endSession(OWNER_ID, sessions.end));
+  await Effect.runPromise(repository.revokeSession(revokeToken, Date.now()));
+  await settle();
+  const retried = {
+    endedInD1: endedSessions(database, [sessions.end, sessions.revoke]),
+    signInRevoked: signInRevoked(),
+    rows: authEventRows(database).length,
+    journal: { end: journalCount(sessions.end), revoke: journalCount(sessions.revoke) },
+  };
+  check(
+    "a retry after the failed commit ends both sessions in D1 with no D1 event row",
+    retried.endedInD1 === 2 && retried.signInRevoked === 1 && retried.rows === 0,
+    retried,
+  );
+  return { failed, retried };
+}
+
+async function missedSessionsGetAGuardRow(signal: SignalProcess) {
+  const watcher = await fakeTarget("guard Signal", true, true);
+  const { database, bindings, plane, repository, settle } = await harness("on", [signalUrl(signal), watcher.url]);
+  setReplicaRoute(bindings.DB, sqliteD1(await migratedDatabase()));
+  const userToken = randomUUID();
+  const revokeToken = randomUUID();
+  addUser(database, "user-guard", userToken);
+  addUser(database, "user-guard-revoke", revokeToken);
+  const sessions = { all: `session-guard-${randomUUID()}`, revoke: `session-guard-${randomUUID()}` };
+  addRemoteSession(database, "user-guard", sessions.all, userToken);
+  addRemoteSession(database, "user-guard-revoke", sessions.revoke, revokeToken);
+  await Effect.runPromise(plane.endUserSessions("user-guard"));
+  await Effect.runPromise(repository.revokeSession(revokeToken, Date.now()));
+  await settle();
+  const delivered = () => {
+    const rows = authEventRows(database);
+    return rows.length === 2 && rows.every((row) => row.next_attempt_at === REMOTE_AUTH_EVENT_DELIVERED);
+  };
+  await waitFor(delivered, "the guard rows are delivered");
+  const rows = authEventRows(database);
+  const result = {
+    rows: rows.length,
+    endedInD1: endedSessions(database, [sessions.all, sessions.revoke]),
+    received: { all: receivedFor(watcher, sessions.all).length, revoke: receivedFor(watcher, sessions.revoke).length },
+  };
+  check(
+    "when the replica read misses an open session, the commit writes a guard row for it and the delivery sends it",
+    result.rows === 2 &&
+      result.endedInD1 === 2 &&
+      result.received.all === 1 &&
+      result.received.revoke === 1 &&
+      rows.some((row) => row.payload.includes(sessions.all)) &&
+      rows.some((row) => row.payload.includes(sessions.revoke)),
+    result,
+  );
+  await closeServer(watcher.server);
+  return result;
+}
+
+interface PushProbeAnswer {
+  readonly ok: boolean;
+  readonly code?: string;
+  readonly status?: number;
+  readonly sessionId?: string;
+  readonly object?: PushObjectState;
+  readonly events?: PushedEventRow[];
+  readonly workerPushes: string[];
+}
+
+function objectSeedSql(authSessionHash: string): string {
+  const now = Date.now();
+  return [
+    `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES ('${OWNER_ID}', 'email:${OWNER_ID}', '${OWNER_ID}@example.test', 'owner', 1, 1);`,
+    `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES ('auth-${OWNER_ID}', '${OWNER_ID}', '${authSessionHash}', ${FAR_FUTURE}, 1, ${now}, NULL);`,
+    `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES ('${HOST_ID}', '${OWNER_ID}', '${HOST_ID}', '${tokenHash(`token-${HOST_ID}`)}', 'key-${HOST_ID}', 1, 1, 1);`,
+    `INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES ('${HOST_ID}:${OWNER_ID}', '${HOST_ID}', '${OWNER_ID}', 'owner', 'active', 1, 1);`,
+    `INSERT INTO licenses(stripe_subscription_id, user_id, stripe_customer_id, users, currency, status, current_period_end, cancel_at_period_end, updated_at) VALUES ('sub-push', '${OWNER_ID}', 'cus-push', 50, 'eur', 'active', ${FAR_FUTURE}, 0, 1);`,
+  ].join("\n");
+}
+
+const objectHosts: ChildProcess[] = [];
+
+async function startObjectProbe(webhookUrls: readonly string[], authSessionHash: string) {
+  const work = join(STATE_DIR, "object");
+  const state = join(work, "state");
+  const config = join(work, "wrangler.jsonc");
+  await mkdir(work, { recursive: true });
+  await writeFile(
+    config,
+    JSON.stringify({
+      name: "auth-event-push-object",
+      main: join(APP, "scripts", "auth-event-push-object-worker.ts"),
+      compatibility_date: "2026-08-18",
+      compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
+      d1_databases: [
+        {
+          binding: "DB",
+          database_name: "openbot-auth",
+          database_id: "auth-event-push-object",
+          migrations_dir: MIGRATIONS,
+        },
+      ],
+      durable_objects: {
+        bindings: [
+          { name: "HOST_STATE", class_name: "PushHostState" },
+          { name: "CRASHING_HOST_STATE", class_name: "CrashingHostState" },
+          { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
+        ],
+      },
+      migrations: [
+        {
+          tag: "auth-event-push-object-v1",
+          new_sqlite_classes: ["PushHostState", "CrashingHostState", "MeasuredAccountLive"],
+        },
+      ],
+      vars: {
+        ...(await ticketKeys()),
+        AUTH_EVENT_PUSH: "on",
+        REMOTE_AUTH_WEBHOOK_URLS: webhookUrls.join(","),
+        REMOTE_AUTH_WEBHOOK_SECRET: AUTH_WEBHOOK_SECRET,
+        HOST_TRUTH_SOURCE: "object",
+      },
+    }),
+  );
+  const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
+  const wrangler = (args: string[]) => execFileAsync(WRANGLER, args, { cwd: work, env, maxBuffer: 64 * 1024 * 1024 });
+  await wrangler(["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", config]);
+  const seed = join(work, "seed.sql");
+  await writeFile(seed, objectSeedSql(authSessionHash));
+  await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
+  const child = spawn("node", [join(APP, "scripts", "auth-event-push-object-host.ts"), config, state], {
+    cwd: work,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  objectHosts.push(child);
+  const exited = new Promise<void>((resolveExit) => child.once("exit", () => resolveExit()));
+  const output: string[] = [];
+  child.stderr?.on("data", (chunk: Buffer) => output.push(chunk.toString()));
+  const port = await new Promise<number>((resolvePort, reject) => {
+    const timer = setTimeout(() => reject(new Error(`The object probe did not start: ${output.join("")}`)), 60_000);
+    child.stdout?.on("data", (chunk: Buffer) => {
+      const ready = /READY (\d+)/.exec(chunk.toString());
+      if (!ready) return;
+      clearTimeout(timer);
+      resolvePort(Number(ready[1]));
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      reject(new Error(`The object probe exited with ${code}: ${output.join("").slice(-2_000)}`));
+    });
+  });
+  const probe = async (request: PushProbeRequest): Promise<PushProbeAnswer> => {
+    const response = await fetch(`http://127.0.0.1:${port}/`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    const text = await response.text();
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error(`The object probe failed with ${response.status}: ${text.slice(0, 2_000)}`);
+    }
+    return JSON.parse(text);
+  };
+  const stop = async () => {
+    if (child.exitCode === null) child.kill("SIGTERM");
+    await exited;
+  };
+  return { probe, stop };
+}
+
+const workerPushCount = (answer: PushProbeAnswer) =>
+  answer.workerPushes.filter((url) => url.endsWith("/internal/auth-events")).length;
+
+async function objectSourcePushesFromTheObject(signal: SignalProcess) {
+  const flaky = await fakeTarget("flaky Signal", true, true);
+  const authSessionHash = tokenHash(randomUUID());
+  const { probe, stop } = await startObjectProbe([signalUrl(signal), flaky.url], authSessionHash);
+  try {
+    const start = async (object: PushObject) => {
+      const started = await probe({ op: "start", object, userId: OWNER_ID, hostId: HOST_ID, authSessionHash });
+      if (!started.sessionId) throw new Error(`The ${object} session did not start: ${JSON.stringify(started)}`);
+      return started.sessionId;
+    };
+    const end = (object: PushObject, sessionId: string) =>
+      probe({ op: "end", object, userId: OWNER_ID, sessionId, authSessionHash });
+    const objectState = async (object: PushObject) => {
+      const answer = await probe({ op: "object", object, hostId: HOST_ID });
+      if (!answer.object) throw new Error(`No ${object} object state: ${JSON.stringify(answer)}`);
+      return answer.object;
+    };
+    const eventRows = async (sessionId: string) =>
+      ((await probe({ op: "d1-events" })).events ?? []).filter((row) => row.payload.includes(sessionId));
+
+    const capable = await start("object");
+    const host = await hello(signal.port, "host", await signalTicket("host", `session-host-${randomUUID()}`));
+    const client = await hello(signal.port, "client", await signalTicket("owner", capable));
+    const endedCapable = await end("object", capable);
+    await waitFor(
+      () => journalCount(capable) === 1 && receivedFor(flaky, capable).length === 1,
+      "the object pushes the end",
+    );
+    await waitFor(async () => (await objectState("object")).queued === 0, "the object empties its push queue");
+    const capableState = await objectState("object");
+    const capableRows = await eventRows(capable);
+    const capableResult = {
+      ok: endedCapable.ok,
+      workerPushes: workerPushCount(endedCapable),
+      journal: journalCount(capable),
+      received: receivedFor(flaky, capable),
+      d1Rows: capableRows.length,
+      object: capableState,
+    };
+    check(
+      "with the object source, the object pushes the end from its alarm and the Worker makes no push",
+      capableResult.ok &&
+        capableResult.workerPushes === 0 &&
+        capableResult.journal === 1 &&
+        capableResult.received.every((entry) => entry.signed && entry.askedToStore),
+      capableResult,
+    );
+    check(
+      "with the object source and capable Signals, the end makes no D1 event row and the object queue is empty",
+      capableResult.d1Rows === 0 && capableState.queued === 0,
+      { d1Rows: capableResult.d1Rows, object: capableState },
+    );
+    const refused = client.resumeToken ? await hello(signal.port, "client", client.resumeToken) : null;
+    check(
+      "Signal refuses the resume token of the session that the object ended",
+      refused !== null && refused.socket === null,
+      { admitted: client.resumeToken !== null, closeCode: refused?.closeCode },
+    );
+    refused?.socket?.close();
+    client.socket?.close();
+    host.socket?.close();
+
+    const crashed = await start("crashing");
+    const endedCrashed = await end("crashing", crashed);
+    await waitFor(() => journalCount(crashed) === 1, "the alarm pushes the end after the object stops");
+    await waitFor(async () => (await objectState("crashing")).queued === 0, "the stopped object empties its queue");
+    const crashResult = {
+      reply: { ok: endedCrashed.ok, code: endedCrashed.code, status: endedCrashed.status },
+      workerPushes: workerPushCount(endedCrashed),
+      journal: journalCount(crashed),
+      received: receivedFor(flaky, crashed).length,
+      d1Rows: (await eventRows(crashed)).length,
+    };
+    check(
+      "when the object stops after the end commit, its alarm still pushes the end and the Worker makes no push",
+      crashResult.workerPushes === 0 &&
+        crashResult.journal === 1 &&
+        crashResult.received === 1 &&
+        crashResult.d1Rows === 0,
+      crashResult,
+    );
+
+    flaky.up = false;
+    const down = await start("object");
+    const endedDown = await end("object", down);
+    await waitFor(async () => (await eventRows(down)).length === 1, "the object keeps a pending D1 row");
+    await waitFor(async () => (await objectState("object")).queued === 0, "the object empties its push queue");
+    const pending = await eventRows(down);
+    const downResult = {
+      ok: endedDown.ok,
+      workerPushes: workerPushCount(endedDown),
+      journal: journalCount(down),
+      received: receivedFor(flaky, down).length,
+      pending,
+    };
+    check(
+      "when a Signal home is down during the object push, the object keeps one pending D1 row for that home only",
+      downResult.ok &&
+        downResult.workerPushes === 0 &&
+        downResult.journal === 1 &&
+        downResult.received === 1 &&
+        pending.length === 1 &&
+        pending[0]?.attempts === 1 &&
+        pending[0]?.pending_targets === JSON.stringify([flaky.url]),
+      downResult,
+    );
+    flaky.up = true;
+    await probe({ op: "deliver", at: Date.now() + RETRY_MS + 1_000 });
+    const delivered = await eventRows(down);
+    const later = receivedFor(flaky, down);
+    check(
+      "the existing delivery later sends the event to the home that was down and marks the row delivered",
+      delivered.length === 1 &&
+        delivered[0]?.next_attempt_at === REMOTE_AUTH_EVENT_DELIVERED &&
+        delivered[0]?.pending_targets === null &&
+        later.length === 2 &&
+        later[1]?.signed === true &&
+        later[1]?.askedToStore === false &&
+        journalCount(down) === 1,
+      { rows: delivered, received: later.length },
+    );
+    return {
+      capable: { d1Rows: capableResult.d1Rows, objectRowsWritten: capableState.rowsWritten },
+      crash: crashResult.reply,
+      downPendingRows: pending.length,
+    };
+  } finally {
+    await stop();
+    await closeServer(flaky.server);
+  }
+}
+
 const controlPlanePort = await freePort();
 const controlPlane = await startControlPlane(controlPlanePort);
 const report: {
@@ -689,6 +1071,9 @@ const report: {
   capable?: { writes: number };
   nonCapable?: Record<string, NonCapableResult>;
   failedPush?: ScenarioWrites;
+  failClosed?: Awaited<ReturnType<typeof pushBeforeCommitFailsClosed>>;
+  guard?: Awaited<ReturnType<typeof missedSessionsGetAGuardRow>>;
+  object?: Awaited<ReturnType<typeof objectSourcePushesFromTheObject>>;
   modeOff?: ScenarioWrites;
 } = { platform: process.platform };
 let fatal: string | null = null;
@@ -699,11 +1084,15 @@ try {
   const restarted = await crashRestartReplaysTheJournal(controlPlanePort, signal, admitted);
   report.nonCapable = await nonCapableSignalGetsADeliveredRow(restarted, controlPlanePort);
   report.failedPush = await failedPushWritesAPendingRow(restarted);
+  report.failClosed = await pushBeforeCommitFailsClosed(restarted);
+  report.guard = await missedSessionsGetAGuardRow(restarted);
+  report.object = await objectSourcePushesFromTheObject(restarted);
   report.modeOff = await modeOffWritesRowsAsToday(restarted);
 } catch (error) {
   fatal = error instanceof Error ? (error.stack ?? error.message) : String(error);
   console.error(fatal);
 } finally {
+  for (const host of objectHosts) if (host.exitCode === null) host.kill("SIGTERM");
   for (const started of processes) if (started.child.exitCode === null) started.child.kill("SIGKILL");
   await Promise.all(processes.map((started) => started.exited));
   await closeServer(controlPlane);
