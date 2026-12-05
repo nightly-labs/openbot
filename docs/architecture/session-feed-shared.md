@@ -69,10 +69,8 @@ later. The mode does not change these rules.
 ## Check
 
 `bun run test:session-feed-shared` runs two Workers that share one Cache API, as two isolates of one
-location, with a counted D1. It runs the same steps for the `origin/main` session cache, for `off`
-and for `on`, and writes `.openbot-build/session-feed-shared/report.json`. It checks that:
+location, with a counted D1. It runs the same steps for `off` and for `on`, and writes `.openbot-build/session-feed-shared/report.json`. It checks that:
 
-- `off` makes the same D1 feed reads and gives the same answers as `origin/main`;
 - `on` reads D1 once for 8 concurrent lookups (`off`: 8), and makes fewer feed reads in total;
 - `on` does not read D1 while a claim is fresh and the list is usable, and reads it when the claim
   is old or the list is 60 s old;
@@ -80,7 +78,8 @@ and for `on`, and writes `.openbot-build/session-feed-shared/report.json`. It ch
 - a purge deletes the shared list, and a revoke with or without a purge, and a user change, are
   refused in 60 s in both isolates.
 
-A local run on 2026-12-05 made 18 feed reads with `origin/main` and `off`, and 12 with `on`.
+A local run on 2026-12-05 made 18 feed reads with `off`, and 12 with `on`. Before the merge, the
+same steps on the `origin/main` session cache also made 18 feed reads with the same answers.
 
 ## Rollback
 

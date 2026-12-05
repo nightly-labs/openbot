@@ -1,5 +1,5 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -10,17 +10,15 @@ import type { ProbeRequest } from "./session-feed-shared-worker";
 const run = promisify(execFile);
 const ROOT = resolve(import.meta.dirname, "../../..");
 const APP = join(ROOT, "apps", "auth-api");
-const SERVER = join(APP, "src", "server");
 const OUT = join(ROOT, ".openbot-build", "session-feed-shared");
 const MIGRATIONS = join(APP, "migrations");
 const ENTRY = join(APP, "scripts", "session-feed-shared-worker.ts");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
-const BASELINE_REF = process.env.SESSION_FEED_SHARED_BASELINE ?? "origin/main";
 const SECOND = 1000;
 const FAR_FUTURE = Date.UTC(2099, 0, 1);
 const HERD = 8;
 
-type Mode = "baseline" | "off" | "on";
+type Mode = "off" | "on";
 type Isolate = "a" | "b";
 
 const LookupAnswerSchema = Schema.Struct({ cached: Schema.Boolean, mark: Schema.NullOr(Schema.Number) });
@@ -63,27 +61,6 @@ function freePort(): Promise<number> {
   });
 }
 
-async function baselineEntry(work: string): Promise<string> {
-  const { stdout } = await run(
-    "git",
-    ["-C", ROOT, "show", `${BASELINE_REF}:apps/auth-api/src/server/session-cache.ts`],
-    {
-      maxBuffer: 16 * 1024 * 1024,
-    },
-  );
-  const module = join(work, "baseline-session-cache.ts");
-  await writeFile(module, stdout.replaceAll('from "./', `from "${SERVER}/`));
-  const probe = await readFile(ENTRY, "utf8");
-  const entry = join(work, "baseline-worker.ts");
-  await writeFile(
-    entry,
-    probe
-      .replace('from "../src/server/session-cache"', `from "${module}"`)
-      .replaceAll('from "./', `from "${join(APP, "scripts")}/`),
-  );
-  return entry;
-}
-
 function workerConfig(name: string, main: string, mode: Mode, peer: string | null) {
   return {
     name,
@@ -116,12 +93,11 @@ async function startStack(mode: Mode): Promise<Stack> {
   await rm(work, { recursive: true, force: true });
   await mkdir(work, { recursive: true });
   const state = join(work, "state");
-  const main = mode === "baseline" ? await baselineEntry(work) : ENTRY;
   const first = join(work, "a.jsonc");
   const second = join(work, "b.jsonc");
   const secondName = `session-feed-shared-${mode}-b`;
-  await writeFile(first, JSON.stringify(workerConfig(`session-feed-shared-${mode}-a`, main, mode, secondName)));
-  await writeFile(second, JSON.stringify(workerConfig(secondName, main, mode, null)));
+  await writeFile(first, JSON.stringify(workerConfig(`session-feed-shared-${mode}-a`, ENTRY, mode, secondName)));
+  await writeFile(second, JSON.stringify(workerConfig(secondName, ENTRY, mode, null)));
   const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_D1_WARNING: "true" };
   await run(WRANGLER, ["d1", "migrations", "apply", "openbot-auth", "--local", "--persist-to", state, "-c", first], {
     cwd: work,
@@ -358,10 +334,9 @@ function total(steps: StepRecord[]): number {
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
-const runs: Record<Mode, StepRecord[]> = { baseline: [], off: [], on: [] };
-for (const mode of ["baseline", "off", "on"] as const) runs[mode] = await scenario(mode);
+const runs: Record<Mode, StepRecord[]> = { off: [], on: [] };
+for (const mode of ["off", "on"] as const) runs[mode] = await scenario(mode);
 
-const baseline = byName(runs.baseline);
 const off = byName(runs.off);
 const on = byName(runs.on);
 const get = (steps: Map<string, StepRecord>, name: string): StepRecord => {
@@ -370,15 +345,6 @@ const get = (steps: Map<string, StepRecord>, name: string): StepRecord => {
   return step;
 };
 
-check(
-  "mode off makes the same feed reads as the baseline in each step",
-  runs.off.every((step) => step.feedCalls === get(baseline, step.name).feedCalls),
-  runs.off.map((step) => [step.name, step.feedCalls, get(baseline, step.name).feedCalls]),
-);
-check(
-  "mode off gives the same answers as the baseline",
-  runs.off.every((step) => JSON.stringify(step.answers) === JSON.stringify(get(baseline, step.name).answers)),
-);
 check(
   "mode off reads the feed once for each concurrent lookup",
   get(off, "herd after poll age").feedCalls > 1,
@@ -413,7 +379,6 @@ check(
 check("mode on makes fewer feed reads than mode off", total(runs.on) < total(runs.off), {
   on: total(runs.on),
   off: total(runs.off),
-  baseline: total(runs.baseline),
 });
 for (const mode of ["off", "on"] as const) {
   const steps = byName(runs[mode]);
@@ -460,8 +425,7 @@ await writeFile(
   `${JSON.stringify(
     {
       passed,
-      baselineRef: BASELINE_REF,
-      feedReads: { baseline: total(runs.baseline), off: total(runs.off), on: total(runs.on) },
+      feedReads: { off: total(runs.off), on: total(runs.on) },
       checks,
       runs,
     },
