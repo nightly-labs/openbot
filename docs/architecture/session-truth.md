@@ -1,7 +1,8 @@
 # Session truth copy
 
 Status: read phase. `SESSION_TRUTH_MODE` is `read` in production and `off` in `env.preview` and
-`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere.
+`env.test`. `SESSION_TRUTH_SOURCE` is `d1` everywhere. `ACTIVITY_TRUTH_MODE` is `off` in
+production and `env.preview`, and `object` in `env.test` (see [Activity truth](#activity-truth)).
 With `SESSION_TRUTH_SOURCE` `d1`, D1 stays the source of truth in every mode. In `read` mode, the
 object can give the answer of the access-token check, and D1 gives every other answer. Step 5.4 of
 the D1 load plan. With `SESSION_TRUTH_SOURCE` `object`, the object is the source of truth for each
@@ -46,6 +47,9 @@ the `ACCOUNT_LIVE` binding. `env.preview` has no binding, so the copy is off the
 | Change guard (`changedAfter`) | `apps/auth-api/src/server/session-cache.ts` |
 | D1 tables `session_truth_outbox`, `session_truth_counters`, `session_truth_progress` | `apps/auth-api/migrations/0092_session_truth_shadow.sql` |
 | E2E | `apps/auth-api/scripts/session-truth-shadow-e2e.ts` (`bun run test:session-truth-shadow`) |
+| Activity truth: mode, D1 copy SQL | `apps/auth-api/src/server/activity-truth.ts` |
+| Activity truth: queue `truth_activity`, RPC `sessionTruthUse`, copy alarm | `apps/auth-api/src/server/session-truth-store.ts`, `apps/auth-api/src/server/account-live-object.ts` |
+| Activity truth E2E | `apps/auth-api/scripts/activity-truth-e2e.ts` (`bun run test:activity-truth`) |
 
 ## Token directory
 
@@ -243,6 +247,78 @@ prune and the support queries read D1 as before. D1 has each write in this step.
   is `missing` in the object and gets 401. The snapshot keeps the open sessions first.
 - The ticket truth (`TICKET_TRUTH_MODE`) and the session start keep their own path.
 
+## Activity truth
+
+Step B4 of the 100x plan. `ACTIVITY_TRUTH_MODE` (`off` default, or `object`) selects where a request
+writes the last use of a session. It needs the `ACCOUNT_LIVE` binding.
+
+### Writes
+
+| Write | `off` | `object` |
+| --- | --- | --- |
+| Web, desktop and phone session check (`d1-auth-repository.ts`: the cached session, the D1 read, the object read) | `auth_sessions.last_used_at` when the D1 value is more than 6 h old | No D1 write. `sessionTruthUse` in `waitUntil` |
+| Remote control plane: session ticket, session start, signed-in session (`remote-control-plane.ts`) | `auth_sessions.last_used_at` on the 6 h step | No D1 write. `sessionTruthUse` in `waitUntil` |
+| Watch ticket (`watch-sessions.ts`) | `watch_sessions.last_used_at` on each ticket | No D1 write. `sessionTruthUse` in `waitUntil` |
+| The 6 h copy of a new object day of B2 (`SESSION_TRUTH_SOURCE` `object`) | `auth_sessions.last_used_at` | No D1 write. The queue copies it |
+
+`hosted_servers.last_active_at` and `mobile_connect_links` do not change.
+
+With `object`, the Worker calls `sessionTruthUse` at most once for each session each UTC day in one
+isolate. The object writes `truth_sessions.used_at` when the day is later than the stored day, and
+adds the session to the queue `truth_activity` (2 rows). A same-day use writes no row. When the
+object has no row for the session, the Worker syncs the user from D1 and calls again. When the call
+fails, the isolate forgets the day, so the next request tries again. The use does not change the
+answer of the request. The check of the session itself follows `SESSION_TRUTH_SOURCE`, so an object
+outage gives the cached answer of at most 60 s, or 503 `session_check_unavailable`, only with the
+object source (see [Session check](#session-check)). The activity path never falls back to a D1
+write.
+
+### Copy to D1
+
+The object alarm copies the queue to D1 at `max(first queued use, last copy) + 5 min`, so each user
+gets at most 1 batch in 5 minutes. A batch has at most 500 rows. Each `UPDATE ... FROM json_each`
+statement has 1 bound parameter and at most 100 sessions, and it writes only a value that is later
+than the D1 value. A failed batch keeps the rows, and the next try uses the outbox backoff
+(exponential with jitter). The copy also runs when the mode is `off`, so a rollback copies the
+queued rows.
+
+### Readers and their bounds
+
+| Reader | Source | Bound |
+| --- | --- | --- |
+| Session check of the object source (idle limit) | `truth_sessions.used_at` | Exact to the day |
+| Session list `/v1/me/sessions`, device list `/v1/mobile-auth/devices` | D1 `last_used_at` | The value of the last copy: at most 5 min plus the alarm delay after the first use of the day. Before the copy it shows the value of an earlier day, never a time after the real last use |
+| D1 idle filter (180 days) in the session reads with `SESSION_TRUTH_SOURCE` `d1` | D1 `last_used_at` | The same. The 180-day limit can end a session at most 1 day early, as with the B2 rule |
+| Mobile connect link idle check, support queries, retention prune | D1 `last_used_at` | The same |
+| `watch_sessions.last_used_at` | D1 | No user-facing reader. The copy keeps it for a rollback |
+
+A session cache hit (10 minutes) records no use, in both modes.
+
+### Rollback
+
+Set `ACTIVITY_TRUTH_MODE` to `off` and deploy. The Worker writes D1 again on the 6 h step, and the
+object alarm copies the rows that are still in the queue. The E2E checks that D1 then has the object
+value and that the session list shows it.
+
+### Cost
+
+From `.openbot-build/activity-truth/report.json`:
+
+| Action | Object rows | D1 `last_used_at` writes |
+| --- | --- | --- |
+| First use of a session on a new UTC day | 2 (+2 for the lazy `CREATE TABLE` of the queue) | 0 |
+| Same-day use | 0 | 0 |
+| Copy of the queue | 1 for each copied row | 1 statement for each 100 rows of a kind |
+| `off`, for comparison | 0 | 1 for each session each 6 h, 1 for each watch ticket |
+
+### Known gaps of activity truth
+
+- The time of the last copy and the backoff are in object memory. When the object is evicted, the
+  next copy can start before the 5-minute gap.
+- A user with more than 500 queued rows gets the other rows in the next batch, 5 minutes later.
+- When the sync for a session that is missing in the object fails, the isolate forgets the day, and
+  the next request tries again. When no request comes, that use is not recorded.
+
 ## Compare
 
 A sampled D1 read compares its result with the object in `waitUntil`:
@@ -339,8 +415,8 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
 
 ## Known gaps
 
-- `updateSessionActivity` in the remote control plane updates `last_used_at` and does not touch the
-  object. The object applies the 180-day idle check with a 2-day slack: a session in the slack is
+- With `ACTIVITY_TRUTH_MODE` `off`, `updateSessionActivity` in the remote control plane updates
+  `last_used_at` and does not touch the object. With `object`, it calls `sessionTruthUse`. The object applies the 180-day idle check with a 2-day slack: a session in the slack is
   `uncertain`, and the read uses D1 for it.
 - A change can be lost for a read when all of these occur: the sync fails, the stale mark also
   fails, the change is older than the 15-minute change list, and the object answers again before the

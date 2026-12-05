@@ -482,6 +482,8 @@ export const messages = {
   "mobile.chat.failure.title": "未得到回答",
   "mobile.chat.failure.fallback": "助手在回答之前就停止了。请重新发送消息再试一次。",
   "mobile.chat.failure.verifyAccount": "验证账号",
+  "mobile.chat.failure.retryOn": "换模型重试…",
+  "mobile.chat.failure.retryFailed": "无法开始重试。",
   "mobile.chat.reply.to": "回复：{text}",
   "mobile.chat.reply.attachment": "附件",
   "mobile.chat.reply.unavailable": "消息不可用",

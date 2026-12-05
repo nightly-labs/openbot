@@ -224,4 +224,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "فشل التقاط الشاشة. أعد المحاولة.",
   "error.agent.terminalNoAgent": "مجلد هذا الوكيل ليس على هذا الكمبيوتر.",
   "error.agent.terminalFailed": "تعذّر تشغيل الطرفية.",
+  "error.agent.retryUnavailable": "لا يمكن إعادة هذه الجولة الآن.",
+  "error.agent.retryModelUnavailable": "هذا النموذج غير متاح لهذا الوكيل الآن.",
 } as const satisfies PartialTranslation<typeof source>;

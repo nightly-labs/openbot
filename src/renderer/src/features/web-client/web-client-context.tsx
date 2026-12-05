@@ -35,6 +35,7 @@ import type {
   SidebarLayoutSnapshot,
   TeamPresenceSnapshot,
   TeamRealtimeEvent,
+  TurnRetryWait,
 } from "@openbot/contracts/ipc";
 import {
   canAdministerServer,
@@ -191,7 +192,10 @@ interface WebWorkspaceState {
   queues: Record<string, QueueSnapshot>;
   approvals: Array<AgentApproval | AgentRuntimeApproval>;
   prompts: Array<Extract<AgentEvent, { type: "prompt" }>>;
-  progress: Record<string, { turnId: string; detail: string; running?: boolean; activity?: string }>;
+  progress: Record<
+    string,
+    { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait }
+  >;
   takeovers: BrowserTakeoverRequest[];
   contextStates: Record<string, AgentContextState>;
   threadContextStates: Record<string, AgentContextState>;
@@ -698,6 +702,7 @@ export function createWebWorkspace(
               detail: cleanAgentMessageText(event.detail),
               ...(event.running ? { running: true } : {}),
               ...(event.activity ? { activity: event.activity } : {}),
+              ...(event.retry ? { retry: event.retry } : {}),
             };
           });
           setStepLines((current) =>

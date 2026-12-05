@@ -474,6 +474,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "De agent is gestopt voordat die kon antwoorden. Verstuur het bericht opnieuw om het nog eens te proberen.",
   "mobile.chat.failure.verifyAccount": "Account verifiëren",
+  "mobile.chat.failure.retryOn": "Opnieuw met…",
+  "mobile.chat.failure.retryFailed": "De nieuwe poging kon niet starten.",
   "mobile.chat.reply.to": "Antwoord op: {text}",
   "mobile.chat.reply.attachment": "Bijlage",
   "mobile.chat.reply.unavailable": "Bericht niet beschikbaar",
