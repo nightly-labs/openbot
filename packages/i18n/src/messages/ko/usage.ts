@@ -19,6 +19,7 @@ export const messages = {
   "usage.column.cost": "비용",
   "usage.column.share": "비율",
   "usage.column.tokens": "토큰",
+  "usage.column.cacheHitRate": "캐시 적중률",
   "usage.column.date": "날짜",
   "usage.column.costUsd": "비용 · USD",
   "usage.column.loads": "로드",
@@ -28,6 +29,7 @@ export const messages = {
   "usage.sessions": { other: "세션 {sessions}개" },
   "usage.costEstimate": "API 기준 추정 · USD",
   "usage.knownTokens": "확인된 토큰(캐시 읽기 제외)",
+  "usage.cacheHitRate.summary": "캐시 적중률 {rate}",
   "usage.missingUsage": "{providers}의 일부 턴에는 토큰 데이터가 없어요. 이 합계에는 포함되지 않아요.",
   "usage.provider.shareOfCost": "확인된 비용의 {share}",
   "usage.provider.shareOfTokens": "확인된 토큰의 {share}",
@@ -40,6 +42,7 @@ export const messages = {
   "usage.viewDailyData": "일별 데이터 보기",
   "usage.totals.title": "합계",
   "usage.totals.tokens": "토큰(캐시 읽기 제외)",
+  "usage.totals.cacheHitRate": "캐시 적중률",
   "usage.totals.processedTokens": "처리된 토큰(캐시 읽기 포함)",
   "usage.totals.cachedInput": "캐시된 입력",
   "usage.totals.uncachedInput": "캐시되지 않은 입력",
@@ -66,6 +69,8 @@ export const messages = {
     "API 기준으로 환산한 토큰 비용(USD)이에요. 구독 요금이 아닌 추정치예요. 도구 및 미디어 요금은 별도라서 계산하지 않아요. 알 수 없는 가격과 불완전한 사용량은 표시하지 않아요. 비율은 확인된 금액만으로 계산하므로, 일부 데이터만 있으면 합계가 실제보다 작게 나올 수 있어요.",
   "usage.about.tokens":
     "토큰 수에는 캐시 읽기가 포함되지 않아요. 한 턴에서 모델이 요청할 때마다 캐시된 대화를 다시 읽기 때문에, 캐시 읽기는 다른 토큰보다 훨씬 많을 수 있어요. 합계에는 캐시된 입력으로 표시돼요.",
+  "usage.about.cacheHitRate":
+    "캐시 적중률은 캐시된 입력을 전체 입력(캐시된 입력, 캐시되지 않은 입력, 캐시 생성)으로 나눈 값입니다.",
   "usage.panel.label": "에이전트 사용량",
   "usage.panel.title": "사용량",
   "usage.panel.allAgents": "모든 에이전트",

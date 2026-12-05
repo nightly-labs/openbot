@@ -541,6 +541,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "Host nie mógł dokończyć tej akcji.",
   "mobile.agent.publish.unsupported": "Ten host nie może publikować agentów ze zdalnego urządzenia.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokeny bez odczytów z pamięci podręcznej",
+  "mobile.agent.usage.cacheHitRate": "{rate} trafień pamięci podręcznej",
   "mobile.agent.usage.estimatedCost": "Szacowany koszt",
   "mobile.agent.usage.noCostEstimate": "Brak szacunku kosztu",
   "mobile.agent.usage.daily": "Dzienne użycie",

@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Koszt",
   "usage.column.share": "Udział",
   "usage.column.tokens": "Tokeny",
+  "usage.column.cacheHitRate": "Współczynnik trafień pamięci podręcznej",
   "usage.column.date": "Data",
   "usage.column.costUsd": "Koszt · USD",
   "usage.column.loads": "Wczytania",
@@ -34,6 +35,7 @@ export const messages = {
   },
   "usage.costEstimate": "Szacunek API · USD",
   "usage.knownTokens": "Znane tokeny bez odczytów z pamięci podręcznej",
+  "usage.cacheHitRate.summary": "{rate} trafień pamięci podręcznej",
   "usage.missingUsage": "Niektóre tury z {providers} nie mają danych o tokenach. Te sumy ich nie obejmują.",
   "usage.provider.shareOfCost": "{share} znanego kosztu",
   "usage.provider.shareOfTokens": "{share} znanych tokenów",
@@ -46,6 +48,7 @@ export const messages = {
   "usage.viewDailyData": "Pokaż dane dzienne",
   "usage.totals.title": "Sumy",
   "usage.totals.tokens": "Tokeny bez odczytów z pamięci podręcznej",
+  "usage.totals.cacheHitRate": "Współczynnik trafień pamięci podręcznej",
   "usage.totals.processedTokens": "Przetworzone tokeny z odczytami z pamięci podręcznej",
   "usage.totals.cachedInput": "Wejście z pamięci podręcznej",
   "usage.totals.uncachedInput": "Wejście spoza pamięci podręcznej",
@@ -72,6 +75,8 @@ export const messages = {
     "Koszt tokenów w USD odpowiadający cenom API. To szacunek, a nie opłata za subskrypcję. Osobne opłaty za narzędzia i multimedia nie są liczone. Nieznane ceny i niepełne użycie pozostają niedostępne. Udziały uwzględniają tylko znane wartości; częściowe dane mogą zaniżać sumy.",
   "usage.about.tokens":
     "Liczby tokenów nie obejmują odczytów z pamięci podręcznej. Każde zapytanie do modelu w turze ponownie odczytuje zapisaną rozmowę, więc odczyty z pamięci podręcznej mogą wielokrotnie przewyższać pozostałe tokeny. Sumy pokazują je jako „Wejście z pamięci podręcznej”.",
+  "usage.about.cacheHitRate":
+    "Współczynnik trafień pamięci podręcznej to wejście z pamięci podręcznej podzielone przez całe wejście: wejście z pamięci podręcznej, wejście spoza pamięci podręcznej i tworzenie pamięci podręcznej.",
   "usage.panel.label": "Użycie agentów",
   "usage.panel.title": "Użycie",
   "usage.panel.allAgents": "Wszyscy agenci",

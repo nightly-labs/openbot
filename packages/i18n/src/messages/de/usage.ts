@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Kosten",
   "usage.column.share": "Anteil",
   "usage.column.tokens": "Tokens",
+  "usage.column.cacheHitRate": "Cache-Trefferquote",
   "usage.column.date": "Datum",
   "usage.column.costUsd": "Kosten · USD",
   "usage.column.loads": "Aufrufe",
@@ -32,6 +33,7 @@ export const messages = {
   },
   "usage.costEstimate": "API-Schätzung · USD",
   "usage.knownTokens": "Bekannte Tokens ohne Cache-Lesevorgänge",
+  "usage.cacheHitRate.summary": "{rate} Cache-Trefferquote",
   "usage.missingUsage": "Einige Durchläufe mit {providers} haben keine Token-Daten. Diese Summen enthalten sie nicht.",
   "usage.provider.shareOfCost": "{share} der bekannten Kosten",
   "usage.provider.shareOfTokens": "{share} der bekannten Tokens",
@@ -44,6 +46,7 @@ export const messages = {
   "usage.viewDailyData": "Tagesdaten anzeigen",
   "usage.totals.title": "Gesamtwerte",
   "usage.totals.tokens": "Tokens ohne Cache-Lesevorgänge",
+  "usage.totals.cacheHitRate": "Cache-Trefferquote",
   "usage.totals.processedTokens": "Verarbeitete Tokens mit Cache-Lesevorgängen",
   "usage.totals.cachedInput": "Eingabe aus dem Cache",
   "usage.totals.uncachedInput": "Eingabe ohne Cache",
@@ -70,6 +73,8 @@ export const messages = {
     "Token-Kosten zum entsprechenden API-Preis in USD. Dies ist eine Schätzung, keine Abonnementgebühr. Separate Werkzeug- und Mediengebühren werden nicht berechnet. Unbekannte Preise und unvollständige Nutzungsdaten bleiben nicht verfügbar. Anteile verwenden nur bekannte Beträge; unvollständige Daten können die Gesamtwerte unterschätzen.",
   "usage.about.tokens":
     "Token-Zahlen enthalten keine Cache-Lesevorgänge. Jede Modellanfrage in einem Durchlauf liest die zwischengespeicherte Unterhaltung erneut, daher können Cache-Lesevorgänge ein Vielfaches der übrigen Tokens sein. Die Gesamtwerte zeigen sie als „Eingabe aus dem Cache“.",
+  "usage.about.cacheHitRate":
+    "Die Cache-Trefferquote ist die Eingabe aus dem Cache geteilt durch die gesamte Eingabe: Eingabe aus dem Cache, Eingabe ohne Cache und Cache-Erstellung.",
   "usage.panel.label": "Agentennutzung",
   "usage.panel.title": "Nutzung",
   "usage.panel.allAgents": "Alle Agenten",

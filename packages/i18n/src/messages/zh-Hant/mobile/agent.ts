@@ -480,6 +480,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "主機無法完成該操作。",
   "mobile.agent.publish.unsupported": "這台主機不支援從遠端裝置發布助手。",
   "mobile.agent.usage.tokensWithoutCacheReads": "不含快取讀取的 token",
+  "mobile.agent.usage.cacheHitRate": "快取命中率 {rate}",
   "mobile.agent.usage.estimatedCost": "預計費用",
   "mobile.agent.usage.noCostEstimate": "無費用估算",
   "mobile.agent.usage.daily": "每日用量",

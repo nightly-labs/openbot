@@ -50,6 +50,11 @@ export interface AnalyticsProviderDay {
 export function analyticsTokens(row: { processedTokens: number; cachedInput?: number | null }): number {
   return Math.max(0, row.processedTokens - (row.cachedInput ?? 0));
 }
+export function analyticsCacheHitRate(row: UsageTokens): number | null {
+  if (row.cachedInput === null || row.uncachedInput === null) return null;
+  const input = row.cachedInput + row.uncachedInput + (row.cacheCreation ?? 0);
+  return input > 0 ? row.cachedInput / input : null;
+}
 export interface AgentAnalytics {
   agentId: string;
   startDate: string;

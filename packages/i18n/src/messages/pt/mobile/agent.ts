@@ -513,6 +513,7 @@ export const messages = {
   "mobile.agent.publish.unsupported":
     "Este computador anfitrião não pode publicar agentes a partir de um dispositivo remoto.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens sem leituras de cache",
+  "mobile.agent.usage.cacheHitRate": "{rate} de acerto do cache",
   "mobile.agent.usage.estimatedCost": "Custo estimado",
   "mobile.agent.usage.noCostEstimate": "Sem estimativa de custo",
   "mobile.agent.usage.daily": "Uso diário",

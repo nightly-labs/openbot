@@ -506,6 +506,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "De host kan deze actie niet voltooien.",
   "mobile.agent.publish.unsupported": "Deze host kan geen agents publiceren vanaf een extern apparaat.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens zonder cache-lezingen",
+  "mobile.agent.usage.cacheHitRate": "{rate} cache-hitrate",
   "mobile.agent.usage.estimatedCost": "Geschatte kosten",
   "mobile.agent.usage.noCostEstimate": "Geen kostenschatting",
   "mobile.agent.usage.daily": "Dagelijks gebruik",

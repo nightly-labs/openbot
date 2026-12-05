@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Maliyet",
   "usage.column.share": "Pay",
   "usage.column.tokens": "Token'lar",
+  "usage.column.cacheHitRate": "Önbellek isabet oranı",
   "usage.column.date": "Tarih",
   "usage.column.costUsd": "Maliyet · USD",
   "usage.column.loads": "Yükleme",
@@ -29,6 +30,7 @@ export const messages = {
   "usage.sessions": { one: "{sessions} oturum", other: "{sessions} oturum" },
   "usage.costEstimate": "API tahmini · USD",
   "usage.knownTokens": "Bilinen token'lar (önbellek okumaları hariç)",
+  "usage.cacheHitRate.summary": "Önbellek isabet oranı {rate}",
   "usage.missingUsage": "{providers} ile yapılan bazı turların token verisi yok. Bu toplamlar onları içermez.",
   "usage.provider.shareOfCost": "Bilinen maliyetin payı: {share}",
   "usage.provider.shareOfTokens": "Bilinen token'ların payı: {share}",
@@ -41,6 +43,7 @@ export const messages = {
   "usage.viewDailyData": "Günlük verileri gör",
   "usage.totals.title": "Toplamlar",
   "usage.totals.tokens": "Önbellek okumaları hariç token'lar",
+  "usage.totals.cacheHitRate": "Önbellek isabet oranı",
   "usage.totals.processedTokens": "İşlenen token'lar (önbellek okumaları dahil)",
   "usage.totals.cachedInput": "Önbelleğe alınan girdi",
   "usage.totals.uncachedInput": "Önbelleğe alınmayan girdi",
@@ -67,6 +70,8 @@ export const messages = {
     "USD cinsinden API eşdeğeri token maliyeti. Bu bir tahmindir, abonelik ücreti değildir. Ayrı araç ve medya ücretleri hesaplanmaz. Bilinmeyen fiyatlar ve eksik kullanımlar kullanılamaz durumda kalır. Paylar yalnızca bilinen miktarları kullanır; kısmi veriler toplamları olduğundan düşük gösterebilir.",
   "usage.about.tokens":
     "Token sayıları önbellek okumalarını içermez. Bir turdaki her model isteği önbellekteki konuşmayı yeniden okur, bu yüzden önbellek okumaları diğer token'ların katları kadar olabilir. Toplamlar bunları “Önbelleğe alınan girdi” olarak gösterir.",
+  "usage.about.cacheHitRate":
+    "Önbellek isabet oranı, önbelleğe alınan girdinin tüm girdiye bölümüdür: önbelleğe alınan girdi, önbelleğe alınmayan girdi ve önbellek oluşturma.",
   "usage.panel.label": "Ajan kullanımı",
   "usage.panel.title": "Kullanım",
   "usage.panel.allAgents": "Tüm ajanlar",
