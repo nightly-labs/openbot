@@ -943,9 +943,12 @@ transport for its events. `messaging-types.ts` is the seam; the core never reads
   left to its `app_mention` event, so the order of the two events does not decide the route.
 - **Quiet answer.** In Slack threads the guidance lets the agent answer only `NO_REPLY` when a
   message needs no answer. In WhatsApp chats it does so when the agent must not answer, for example
-  when its instructions say not to answer a contact. `finalPost` then keeps the reaction and posts
-  nothing, and the adapter's `remove` deletes the status post. An adapter without `remove` edits it
-  to the no-answer text.
+  when its instructions say not to answer a contact. `finalPost` then posts nothing, and the
+  adapter's `remove` deletes the status post. An adapter without `remove` edits it to the no-answer
+  text. The turn keeps its ✅, except on a personal WhatsApp number in another person's chat
+  (`#quietEnd`): there the ✅ would show as the owner's own reaction to a message that got no answer,
+  so `clearsReaction` removes the 👀 and adds no ✅. The owner's "Message yourself" chat and a number
+  only for OpenBot keep the ✅.
 - **Quiet end.** On a personal WhatsApp number, a post in another person's chat shows as the
   owner's own message (`WhatsAppConnect.postsAsOwner`). There OpenBot posts no waiting or
   "Working on it…" post: WhatsApp shows "This message was deleted" for each deleted post, and a

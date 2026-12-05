@@ -12,6 +12,7 @@ const PendingFinal = Schema.Struct({
   text: Schema.String,
   reaction: Schema.NullOr(Schema.Literals(["done", "stopped", "failed"])),
   replacesAnswer: Schema.optional(Schema.Boolean),
+  clearsReaction: Schema.optional(Schema.Boolean),
 });
 export type PendingFinal = typeof PendingFinal.Type;
 
