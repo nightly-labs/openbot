@@ -638,6 +638,7 @@
     "test:billing-d1-split": "bun apps/auth-api/scripts/billing-d1-split-e2e.ts --no-build",
     "test:billing-d1-dual-write": "bun apps/auth-api/scripts/billing-d1-dual-write-e2e.ts --no-build",
     "test:activity-truth": "bun apps/auth-api/scripts/activity-truth-e2e.ts --no-build",
+    "test:billing-object": "bun apps/auth-api/scripts/billing-object-e2e.ts --no-build",
     "test:session-truth-shadow": "bun apps/auth-api/scripts/session-truth-shadow-e2e.ts --no-build",
     "test:owner-transfer-host-list": "bun apps/auth-api/scripts/owner-transfer-host-list-e2e.ts",
     "test:owner-transfer-host-drop": "bun scripts/owner-transfer-host-drop-e2e.ts",

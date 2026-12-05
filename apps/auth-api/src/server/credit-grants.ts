@@ -3,6 +3,7 @@ import { LICENSE_TIERS, licenseMonthlyCredits } from "@openbot/contracts/license
 import { isOneOf } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { type AccountAnalytics, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
+import { billingWalletChanged } from "./billing-copy-notice";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { ledgerTenthsSql } from "./credit-balance-snapshots";
 
@@ -88,6 +89,7 @@ interface LicenseRow {
 
 interface DueGrantRow {
   grant_id: string;
+  user_id: string | null;
 }
 
 interface WelcomeUser {
@@ -269,6 +271,7 @@ export class CreditGrants {
       );
       if (inserted?.meta.changes !== 1) continue;
       issued += 1;
+      billingWalletChanged(license.user_id);
       this.#analytics.track(license.user_id, {
         name: "credit_action",
         action: "granted",
@@ -360,6 +363,7 @@ export class CreditGrants {
     );
     if (!inserted?.results.length) return false;
     rememberWelcomeGranted(this.#database, userId);
+    billingWalletChanged(userId);
     this.#analytics.track(userId, {
       name: "credit_action",
       action: "granted",
@@ -374,7 +378,7 @@ export class CreditGrants {
     const due = yield* billingCall(() =>
       this.#billing
         .prepare(
-          `SELECT g.grant_id FROM credit_grants g
+          `SELECT g.grant_id, g.user_id FROM credit_grants g
             WHERE g.status = 'active' AND g.expires_at <= ?1
               AND NOT EXISTS (
                 SELECT 1 FROM credit_holds h
@@ -390,6 +394,7 @@ export class CreditGrants {
         .all<DueGrantRow>(),
     );
     let expired = 0;
+    const changed: string[] = [];
     for (const row of due.results) {
       const [lost, closed] = yield* billingCall(() =>
         this.#billing.batch<ExpiredGrantRow>([
@@ -431,8 +436,10 @@ export class CreditGrants {
       );
       if (closed?.meta.changes !== 1) continue;
       expired += 1;
+      if (row.user_id !== null) changed.push(row.user_id);
       for (const entry of lost?.results ?? []) this.#trackExpired(yield* this.#withAccount(entry));
     }
+    billingWalletChanged(...changed);
     return expired;
   }).bind(this);
 
