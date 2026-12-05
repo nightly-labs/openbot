@@ -1249,7 +1249,7 @@ the recipient runs a chat turn, `send_message` and the result relay take the mes
 queued and runs as a turn of its own after the running turn (`MailboxStore.joinsRunningTurn`), so
 the turn end always sends the sender the result, a "blocked" note or a "no reply" note. Before, a
 request joined the running turn, and when the recipient read it but sent no `send_message` result,
-the sender got nothing and waited for ever (#24375). A request that a manual Steer
+the sender got nothing and waited forever (#24375). A request that a manual Steer
 (`QueueControls.steer`) takes into a running turn keeps its result separate from the answer to the
 person: the request text tells the recipient to send the result with `send_message`. The turn's answer is for the
 person or another request, so the turn end never relays it for a steered request, and sends no "no

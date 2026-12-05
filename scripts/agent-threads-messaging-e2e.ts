@@ -707,8 +707,8 @@ try {
       await bridge.send(from, ask(word, "What is 9+8?", toAgentInfo.name));
       await waitFor(page, "the request reaches B's queue", () => fromA(word), Boolean, TURN_MS);
       await waitFor(page, "A's own chat is idle after the request", () => bridge.main(from), idle, TURN_MS);
-      details.turnRunsAfterRequest = (await bridge.main(to)).activeTurnId === turnId;
       details.requestStatusWhileTurnRuns = (await fromA(word))?.status ?? null;
+      details.turnRunsAfterRequest = (await bridge.main(to)).activeTurnId === turnId;
       assert.equal(details.turnRunsAfterRequest, true, "B's turn ended before the request was checked.");
       assert.equal(details.requestStatusWhileTurnRuns, "queued", "The request joined B's running turn.");
       const startedRequest = await waitFor(
