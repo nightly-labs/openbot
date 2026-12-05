@@ -1967,6 +1967,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "รวมไฟล์เวิร์กสเปซ",
   "mobile.server.transfer.includeFilesNote":
     "ไฟล์ที่เอเจนต์ของคุณสร้าง และโฟลเดอร์ Shared ปิดเพื่อให้ไฟล์มีขนาดเล็ก ไฟล์จากโทรศัพท์ต้องมีขนาดไม่ถึง 100 MB",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "ไฟล์ที่เอเจนต์ของคุณสร้าง ปิดเพื่อให้ไฟล์มีขนาดเล็ก ไฟล์จากโทรศัพท์ต้องมีขนาดไม่ถึง 100 MB",
+  "mobile.server.transfer.includeShared": "รวมโฟลเดอร์ Shared",
+  "mobile.server.transfer.includeSharedNote": "{size} ไฟล์ที่เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้ใช้ได้",
   "mobile.server.transfer.includeSettings": "รวมการตั้งค่าเซิร์ฟเวอร์",
   "mobile.server.transfer.includeSettingsNote": "เซิร์ฟเวอร์ MCP ผู้ให้บริการโมเดลกำหนดเอง ส่วนของแถบด้านข้าง และโฟลว์งานประจำ",
   "mobile.server.transfer.exportAgents": "เอเจนต์ที่จะส่งออก",

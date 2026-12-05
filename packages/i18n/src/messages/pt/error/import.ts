@@ -64,6 +64,10 @@ export const messages = {
   "error.import.transferEmpty": "O arquivo não contém agentes nem configurações.",
   "error.import.transferTooLarge":
     "Um arquivo de transferência deve ter menos de 2 GB e de 50.000 arquivos. Desative os arquivos do espaço de trabalho ou exporte menos agentes.",
+  "error.import.transferSharedTooLarge":
+    "A pasta Shared é grande demais para um arquivo de transferência. Um arquivo de transferência precisa ter menos de 2 GB e menos de 50.000 arquivos. Desative Pasta Shared ou tire os arquivos grandes da pasta Shared.",
+  "error.import.transferSharedRemoteTooLarge":
+    "A pasta Shared é grande demais para um arquivo de transferência de um servidor conectado. Este arquivo precisa ter menos de 100 MB. Desative Pasta Shared ou tire os arquivos grandes da pasta Shared.",
   "error.import.transferAgentInvalid": "O agente {number} no arquivo é inválido e por isso foi ignorado.",
   "error.import.transferSettingsInvalid":
     "As configurações do app no arquivo são inválidas e por isso não foram importadas.",

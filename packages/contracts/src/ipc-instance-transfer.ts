@@ -33,8 +33,14 @@ export interface InstanceTransferAgent {
   fileBytes: number;
 }
 
+export interface InstanceTransferSharedFolder {
+  fileCount: number;
+  fileBytes: number;
+}
+
 export interface InstanceTransferSummary {
   agents: InstanceTransferAgent[];
+  shared?: InstanceTransferSharedFolder;
 }
 
 export interface ExportInstanceInput {
@@ -44,6 +50,7 @@ export interface ExportInstanceInput {
   includeHistory?: boolean;
   includeChannelMessages?: boolean;
   includeServerPreferences?: boolean;
+  includeShared?: boolean;
 }
 
 export interface InstanceExportResult {
@@ -124,7 +131,7 @@ export function parseExportInstanceInput(value: unknown): ExportInstanceInput {
   if (!isUniqueList(input.agentIds, INPUT_LIMITS.hostAgents, isIdentifier) || input.agentIds.length === 0)
     invalid("agent selection");
   if (!isBoolean(input.includeFiles) || !isBoolean(input.includeSettings)) invalid("export request");
-  for (const key of ["includeHistory", "includeChannelMessages", "includeServerPreferences"] as const)
+  for (const key of ["includeHistory", "includeChannelMessages", "includeServerPreferences", "includeShared"] as const)
     if (input[key] !== undefined && !isBoolean(input[key])) invalid("export request");
   return {
     agentIds: input.agentIds,
@@ -133,6 +140,7 @@ export function parseExportInstanceInput(value: unknown): ExportInstanceInput {
     ...(input.includeHistory ? { includeHistory: true } : {}),
     ...(isBoolean(input.includeChannelMessages) ? { includeChannelMessages: input.includeChannelMessages } : {}),
     ...(input.includeServerPreferences ? { includeServerPreferences: true } : {}),
+    ...(isBoolean(input.includeShared) ? { includeShared: input.includeShared } : {}),
   };
 }
 
@@ -190,7 +198,15 @@ function decodeTransferAgent(value: unknown): InstanceTransferAgent {
 export function decodeInstanceTransferSummary(value: unknown): InstanceTransferSummary {
   const summary = record(value, "transfer summary");
   if (!Array.isArray(summary.agents) || summary.agents.length > INPUT_LIMITS.hostAgents) invalid("transfer summary");
-  return { agents: summary.agents.map(decodeTransferAgent) };
+  if (summary.shared === undefined) return { agents: summary.agents.map(decodeTransferAgent) };
+  const shared = record(summary.shared, "transfer summary");
+  return {
+    agents: summary.agents.map(decodeTransferAgent),
+    shared: {
+      fileCount: count(shared.fileCount, "transfer summary"),
+      fileBytes: count(shared.fileBytes, "transfer summary"),
+    },
+  };
 }
 
 export function decodeInstanceExportResult(value: unknown): InstanceExportResult {
@@ -248,6 +264,7 @@ export function decodeRemoteInstanceTransferSummary(value: unknown): InstanceTra
   if (!Array.isArray(summary.agents)) invalid("transfer summary");
   return decodeInstanceTransferSummary({
     agents: summary.agents.map((agent) => ({ ...record(agent, "transfer agent"), avatarUrl: null })),
+    ...(summary.shared === undefined ? {} : { shared: summary.shared }),
   });
 }
 

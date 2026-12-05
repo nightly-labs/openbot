@@ -945,6 +945,7 @@ export const messages = {
   "settings.transfer.preset.templates": "תבניות",
   "settings.transfer.preset.everything": "הכול",
   "settings.transfer.meter.files": "מתוך {total} בקבצי סביבת עבודה",
+  "settings.transfer.meter.allFiles": "מתוך {total} בקבצים",
   "settings.transfer.part.agents": "סוכנים וההגדרה שלהם",
   "settings.transfer.part.agentsDescription": "{contents}. תמיד בקובץ.",
   "settings.transfer.part.settings": "הגדרות שרת",
@@ -956,6 +957,9 @@ export const messages = {
     "ההודעות של הערוצים שהסוכנים המיוצאים חברים בהם, עם הקבצים שלהן והיסטוריית הריצות של שגרות הערוצים.",
   "settings.transfer.part.files": "קבצי סביבת עבודה",
   "settings.transfer.part.filesDescription": "קבצים שהסוכנים יצרו, ותיקיית Shared.",
+  "settings.transfer.part.agentFilesDescription": "קבצים שהסוכנים יצרו.",
+  "settings.transfer.part.shared": "תיקיית Shared",
+  "settings.transfer.part.sharedDescription": "קבצים שכל הסוכנים בשרת הזה יכולים להשתמש בהם.",
   "settings.transfer.part.preferences": "העדפות שרת",
   "settings.transfer.part.preferencesDescription":
     "שם, לוגו, אזור זמן, אישיות, ברירות מחדל לסוכנים, בחירות מודלים, הגדרות זיכרון ומיומנויות, ורמות ההתראות והפריטים המוצמדים של כל אדם.",

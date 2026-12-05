@@ -1753,6 +1753,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "Dateien der Arbeitsbereiche einschließen",
   "mobile.server.transfer.includeFilesNote":
     "Dateien, die deine Agenten erstellt haben, und der gemeinsame Ordner. Deaktiviere dies für eine kleine Datei. Eine Datei von einem Telefon muss kleiner als 100 MB sein.",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "Dateien, die deine Agenten erstellt haben. Deaktiviere dies für eine kleine Datei. Eine Datei von einem Telefon muss kleiner als 100 MB sein.",
+  "mobile.server.transfer.includeShared": "Gemeinsamen Ordner einschließen",
+  "mobile.server.transfer.includeSharedNote": "{size}. Dateien, die alle Agenten auf diesem Server nutzen können.",
   "mobile.server.transfer.includeSettings": "Servereinstellungen einschließen",
   "mobile.server.transfer.includeSettingsNote":
     "MCP-Server, eigene Modellanbieter, Abschnitte der Seitenleiste und Routinenabläufe.",

@@ -937,6 +937,7 @@ export const messages = {
   "settings.transfer.preset.templates": "Sjablonen",
   "settings.transfer.preset.everything": "Alles",
   "settings.transfer.meter.files": "van {total} aan werkruimtebestanden",
+  "settings.transfer.meter.allFiles": "van {total} aan bestanden",
   "settings.transfer.part.agents": "Agents en hun inrichting",
   "settings.transfer.part.agentsDescription": "{contents}. Altijd in het bestand.",
   "settings.transfer.part.settings": "Serverinstellingen",
@@ -948,6 +949,9 @@ export const messages = {
     "De berichten van de kanalen waarin de geëxporteerde agents zitten, met hun bestanden en de rungeschiedenis van de kanaalroutines.",
   "settings.transfer.part.files": "Werkruimtebestanden",
   "settings.transfer.part.filesDescription": "Bestanden die je agents hebben gemaakt, en de map Shared.",
+  "settings.transfer.part.agentFilesDescription": "Bestanden die je agents hebben gemaakt.",
+  "settings.transfer.part.shared": "Map Shared",
+  "settings.transfer.part.sharedDescription": "Bestanden die alle agents op deze server kunnen gebruiken.",
   "settings.transfer.part.preferences": "Servervoorkeuren",
   "settings.transfer.part.preferencesDescription":
     "Naam, logo, tijdzone, persoonlijkheid, standaarden voor agents, modelkeuzes, instellingen voor herinneringen en vaardigheden, en de meldingsniveaus en vastgezette items van elke persoon.",

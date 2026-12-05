@@ -937,6 +937,7 @@ export const messages = {
   "settings.transfer.preset.templates": "Şablonlar",
   "settings.transfer.preset.everything": "Tümü",
   "settings.transfer.meter.files": "/ {total} (çalışma alanı dosyaları)",
+  "settings.transfer.meter.allFiles": "/ {total} (dosyalar)",
   "settings.transfer.part.agents": "Ajanlar ve kurulumları",
   "settings.transfer.part.agentsDescription": "{contents}. Her zaman dosyada.",
   "settings.transfer.part.settings": "Sunucu ayarları",
@@ -948,6 +949,9 @@ export const messages = {
     "Dışa aktarılan ajanların bulunduğu kanalların mesajları, dosyaları ve kanal rutinlerinin çalıştırma geçmişiyle birlikte.",
   "settings.transfer.part.files": "Çalışma alanı dosyaları",
   "settings.transfer.part.filesDescription": "Ajanlarınızın oluşturduğu dosyalar ve paylaşılan klasör.",
+  "settings.transfer.part.agentFilesDescription": "Ajanlarınızın oluşturduğu dosyalar.",
+  "settings.transfer.part.shared": "Paylaşılan klasör",
+  "settings.transfer.part.sharedDescription": "Bu sunucudaki tüm ajanların kullanabileceği dosyalar.",
   "settings.transfer.part.preferences": "Sunucu tercihleri",
   "settings.transfer.part.preferencesDescription":
     "Ad, logo, saat dilimi, kişilik, ajan varsayılanları, model seçimleri, bellek ve beceri ayarları ile her kişinin bildirim düzeyleri ve sabitlemeleri.",

@@ -51,7 +51,7 @@ export const INSTANCE_TRANSFER_CHUNKS_CODECS: ReadonlyMap<string, OptionalRouteC
     adminRoute(
       fields(
         { agentIds: list(identifier, 500), includeFiles: boolean, includeSettings: boolean },
-        { includeHistory: boolean },
+        { includeHistory: boolean, includeShared: boolean },
       ),
       fields({
         exportId: identifier,

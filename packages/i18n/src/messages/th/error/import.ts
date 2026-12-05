@@ -60,6 +60,10 @@ export const messages = {
   "error.import.transferNewer": "ไฟล์นี้สร้างโดย OpenBot เวอร์ชันใหม่กว่า อัปเดต OpenBot แล้วลองอีกครั้ง",
   "error.import.transferEmpty": "ไฟล์นี้ไม่มีเอเจนต์และไม่มีการตั้งค่า",
   "error.import.transferTooLarge": "ไฟล์ย้ายข้อมูลต้องเล็กกว่า 2 GB และมีไม่ถึง 50,000 ไฟล์ ปิดไฟล์เวิร์กสเปซ หรือส่งออกเอเจนต์ให้น้อยลง",
+  "error.import.transferSharedTooLarge":
+    "โฟลเดอร์ Shared ใหญ่เกินกว่าจะใส่ในไฟล์ย้ายข้อมูล ไฟล์ย้ายข้อมูลต้องมีขนาดไม่ถึง 2 GB และมีไฟล์ไม่ถึง 50,000 ไฟล์ ปิดโฟลเดอร์ Shared หรือย้ายไฟล์ขนาดใหญ่ออกจากโฟลเดอร์ Shared",
+  "error.import.transferSharedRemoteTooLarge":
+    "โฟลเดอร์ Shared ใหญ่เกินกว่าจะใส่ในไฟล์ย้ายข้อมูลจากเซิร์ฟเวอร์ที่เข้าร่วม ไฟล์นี้ต้องมีขนาดไม่ถึง 100 MB ปิดโฟลเดอร์ Shared หรือย้ายไฟล์ขนาดใหญ่ออกจากโฟลเดอร์ Shared",
   "error.import.transferAgentInvalid": "เอเจนต์ที่ {number} ในไฟล์ไม่ถูกต้อง จึงถูกข้าม",
   "error.import.transferSettingsInvalid": "การตั้งค่าแอปในไฟล์ไม่ถูกต้อง จึงไม่ได้นำเข้า",
   "error.import.transferModelMissing":

@@ -50,6 +50,7 @@ export interface InstanceExportOptions {
   includeHistory?: boolean;
   includeChannelMessages?: boolean;
   includeServerPreferences?: boolean;
+  includeShared?: boolean;
 }
 
 export interface InstanceTransferViewProps {
@@ -63,6 +64,7 @@ export interface InstanceTransferViewProps {
   onExport: (options: InstanceExportOptions) => void;
   historyAvailable?: boolean | undefined;
   fullCopyAvailable?: boolean | undefined;
+  sharedAvailable?: boolean | undefined;
   onShowExport?: (() => void) | undefined;
   onExportAgain: () => void;
   importPhase: InstanceImportPhase;
@@ -150,7 +152,7 @@ export function InstanceTransferView(props: InstanceTransferViewProps) {
   );
 }
 
-type ExportPart = "settings" | "history" | "channels" | "files" | "preferences";
+type ExportPart = "settings" | "history" | "channels" | "files" | "shared" | "preferences";
 
 const TEMPLATE_PARTS: ReadonlySet<ExportPart> = new Set(["settings"]);
 
@@ -168,6 +170,7 @@ function ExportScreen(props: InstanceTransferViewProps) {
     ...(props.historyAvailable ? (["history"] as const) : []),
     ...(props.historyAvailable && props.fullCopyAvailable ? (["channels"] as const) : []),
     "files",
+    ...(props.sharedAvailable ? (["shared"] as const) : []),
     ...(props.fullCopyAvailable ? (["preferences"] as const) : []),
   ]);
   const everything = () => available().every(has);
@@ -190,8 +193,11 @@ function ExportScreen(props: InstanceTransferViewProps) {
     else next.delete(part);
     setParts(next);
   };
-  const allFileBytes = () => agents().reduce((total, agent) => total + agent.fileBytes, 0);
-  const fileBytes = () => (has("files") ? selected().reduce((total, agent) => total + agent.fileBytes, 0) : 0);
+  const sharedBytes = () => props.summary?.shared?.fileBytes ?? 0;
+  const includesShared = () => (props.sharedAvailable ? has("shared") : has("files"));
+  const selectedFileBytes = () => selected().reduce((total, agent) => total + agent.fileBytes, 0);
+  const allFileBytes = () => agents().reduce((total, agent) => total + agent.fileBytes, 0) + sharedBytes();
+  const fileBytes = () => (has("files") ? selectedFileBytes() : 0) + (includesShared() ? sharedBytes() : 0);
   const contents = () =>
     [
       t("import.count.agent", { count: selected().length }),
@@ -221,7 +227,16 @@ function ExportScreen(props: InstanceTransferViewProps) {
       case "files":
         return {
           label: t("settings.transfer.part.files"),
-          description: `${format.fileSize(selected().reduce((total, agent) => total + agent.fileBytes, 0))} · ${t("settings.transfer.part.filesDescription")}`,
+          description: `${format.fileSize(selectedFileBytes() + (props.sharedAvailable ? 0 : sharedBytes()))} · ${t(
+            props.sharedAvailable
+              ? "settings.transfer.part.agentFilesDescription"
+              : "settings.transfer.part.filesDescription",
+          )}`,
+        };
+      case "shared":
+        return {
+          label: t("settings.transfer.part.shared"),
+          description: `${format.fileSize(sharedBytes())} · ${t("settings.transfer.part.sharedDescription")}`,
         };
       case "preferences":
         return {
@@ -252,7 +267,9 @@ function ExportScreen(props: InstanceTransferViewProps) {
           <div class="instance-transfer-meter-head">
             <RollingPrice value={fileBytes()} format={format.fileSize} class="instance-transfer-meter-total" />
             <span class="instance-transfer-meter-of">
-              {t("settings.transfer.meter.files", { total: format.fileSize(allFileBytes()) })}
+              {props.summary?.shared
+                ? t("settings.transfer.meter.allFiles", { total: format.fileSize(allFileBytes()) })
+                : t("settings.transfer.meter.files", { total: format.fileSize(allFileBytes()) })}
             </span>
             <SlidingTabs.Root
               class="instance-transfer-presets"
@@ -343,6 +360,7 @@ function ExportScreen(props: InstanceTransferViewProps) {
                   ? { includeChannelMessages: has("channels") }
                   : {}),
                 ...(props.fullCopyAvailable && has("preferences") ? { includeServerPreferences: true } : {}),
+                ...(props.sharedAvailable ? { includeShared: has("shared") } : {}),
               })
             }
           >

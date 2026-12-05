@@ -27,14 +27,17 @@ export const INSTANCE_TRANSFER_FULL_COPY_CODECS: ReadonlyMap<string, OptionalRou
   [
     INSTANCE_TRANSFER_FULL_COPY_ROUTES.exportBegin,
     adminRoute(
-      fields({
-        agentIds: list(identifier, 500),
-        includeFiles: boolean,
-        includeSettings: boolean,
-        includeHistory: boolean,
-        includeChannelMessages: boolean,
-        includeServerPreferences: boolean,
-      }),
+      fields(
+        {
+          agentIds: list(identifier, 500),
+          includeFiles: boolean,
+          includeSettings: boolean,
+          includeHistory: boolean,
+          includeChannelMessages: boolean,
+          includeServerPreferences: boolean,
+        },
+        { includeShared: boolean },
+      ),
       fields({
         exportId: identifier,
         size: count,
