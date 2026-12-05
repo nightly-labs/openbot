@@ -12,7 +12,7 @@ const returnLess = (start: number): string =>
 
 export const BROWSER_VALUE_MORE = (end: number): string => `To read more, ${returnLess(end)}`;
 
-export const BROWSER_STRING_MORE = (end: number): string =>
+const BROWSER_STRING_MORE = (end: number): string =>
   `To read more, return the same string from its character ${end}. When the string was a slice from offset N, the next slice starts at N + ${end}.`;
 
 export const BROWSER_VALUE_TOO_LARGE = `To get it, ${returnLess(0)}`;
@@ -35,7 +35,7 @@ export function cutModelText(text: string, limit: number, more: (end: number) =>
   };
 }
 
-export function jsonStringFit(text: string, limit: number): number {
+function jsonStringFit(text: string, limit: number): number {
   let fits = 1;
   let tooLong = Math.min(text.length, limit) + 1;
   while (tooLong - fits > 1) {
