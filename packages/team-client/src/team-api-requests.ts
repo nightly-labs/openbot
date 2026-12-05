@@ -67,6 +67,7 @@ import {
   type ReorderQueueInput,
   type RespondToApprovalInput,
   type RespondToBrowserTakeoverInput,
+  type RetryTurnInput,
   type Routine,
   type RoutineRunPlace,
   remoteBrowserSecretResponse,
@@ -209,6 +210,24 @@ export const interruptAgentTurn = Effect.fn("TeamClient.interruptAgentTurn")(fun
   turnId: string,
 ): Effect.fn.Return<void, TeamRequestError> {
   return yield* teamCall(() => request("POST", TEAM_API_ROUTES.agent.interrupt(agentId), ignoreResponse, { turnId }));
+});
+
+export const retryAgentTurn = Effect.fn("TeamClient.retryAgentTurn")(function* (
+  request: TeamApiRequest,
+  { agentId, turnId, model }: RetryTurnInput,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    model
+      ? request("POST", TEAM_API_ROUTES.agent.retryTurnOnModel(agentId), ignoreResponse, {
+          turnId,
+          model: {
+            provider: model.provider,
+            model: model.model,
+            ...(model.providerAccountId ? { providerAccountId: model.providerAccountId } : {}),
+          },
+        })
+      : request("POST", TEAM_API_ROUTES.agent.retryTurn(agentId), ignoreResponse, { turnId }),
+  );
 });
 
 export const cancelQueuedMessage = Effect.fn("TeamClient.cancelQueuedMessage")(function* (

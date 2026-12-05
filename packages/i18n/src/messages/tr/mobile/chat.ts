@@ -506,6 +506,8 @@ export const messages = {
   "mobile.chat.failure.title": "Yanıtlanmadı",
   "mobile.chat.failure.fallback": "Ajan yanıt veremeden durdu. Tekrar denemek için mesajı tekrar gönderin.",
   "mobile.chat.failure.verifyAccount": "Hesabı doğrula",
+  "mobile.chat.failure.retryOn": "Şununla dene…",
+  "mobile.chat.failure.retryFailed": "Yeniden deneme başlatılamadı.",
   "mobile.chat.reply.to": "Şuna yanıt: {text}",
   "mobile.chat.reply.attachment": "Ek",
   "mobile.chat.reply.unavailable": "Mesaj kullanılamıyor",

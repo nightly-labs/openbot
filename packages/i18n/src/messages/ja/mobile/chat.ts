@@ -504,6 +504,8 @@ export const messages = {
   "mobile.chat.failure.title": "未回答",
   "mobile.chat.failure.fallback": "エージェントは回答する前に停止しました。もう一度メッセージを送信してください。",
   "mobile.chat.failure.verifyAccount": "アカウントを確認",
+  "mobile.chat.failure.retryOn": "別のモデルで再試行…",
+  "mobile.chat.failure.retryFailed": "再試行を開始できませんでした。",
   "mobile.chat.reply.to": "返信先: {text}",
   "mobile.chat.reply.attachment": "添付ファイル",
   "mobile.chat.reply.unavailable": "メッセージを利用できません",

@@ -616,6 +616,8 @@ export const messages = {
   "mobile.chat.failure.title": "لم تتم الإجابة",
   "mobile.chat.failure.fallback": "توقف الوكيل قبل أن يتمكن من الإجابة. أرسل الرسالة مرة أخرى لإعادة المحاولة.",
   "mobile.chat.failure.verifyAccount": "التحقق من الحساب",
+  "mobile.chat.failure.retryOn": "إعادة المحاولة مع…",
+  "mobile.chat.failure.retryFailed": "تعذّر بدء إعادة المحاولة.",
   "mobile.chat.reply.to": "رد على: {text}",
   "mobile.chat.reply.attachment": "مرفق",
   "mobile.chat.reply.unavailable": "الرسالة غير متاحة",

@@ -481,6 +481,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "โฮสต์ดำเนินการนี้ไม่สำเร็จ",
   "mobile.agent.publish.unsupported": "โฮสต์นี้เผยแพร่เอเจนต์จากอุปกรณ์ระยะไกลไม่ได้",
   "mobile.agent.usage.tokensWithoutCacheReads": "โทเค็นไม่รวมการอ่านแคช",
+  "mobile.agent.usage.cacheHitRate": "อัตราการพบในแคช {rate}",
   "mobile.agent.usage.estimatedCost": "ค่าใช้จ่ายโดยประมาณ",
   "mobile.agent.usage.noCostEstimate": "ไม่มีค่าใช้จ่ายโดยประมาณ",
   "mobile.agent.usage.daily": "การใช้งานรายวัน",

@@ -223,12 +223,17 @@ export class WatchSessions {
       clientPublicKey: session.public_key,
       sessionExpiresAt: session.expires_at,
     });
-    yield* storeCall(() =>
-      database
-        .prepare("UPDATE watch_sessions SET last_used_at = ? WHERE watch_session_id = ? AND revoked_at IS NULL")
-        .bind(now, session.watch_session_id)
-        .run(),
-    );
+    const activity = this.#dependencies.sessionTruth?.activity;
+    if (activity) {
+      activity({ kind: "watch", userId: session.user_id, sessionId: session.watch_session_id, lastUsedAt: null, now });
+    } else {
+      yield* storeCall(() =>
+        database
+          .prepare("UPDATE watch_sessions SET last_used_at = ? WHERE watch_session_id = ? AND revoked_at IS NULL")
+          .bind(now, session.watch_session_id)
+          .run(),
+      );
+    }
     return issued;
   }).bind(this);
 

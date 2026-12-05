@@ -8,6 +8,7 @@ import {
 import { supportedAttachmentExtensions } from "@openbot/contracts/attachment-files";
 import {
   type AccountUsageLimit,
+  type AgentModelChoice,
   type AgentWait,
   type ClientAgentModelOption,
   CUSTOM_PROVIDER_DEFAULT_INPUTS,
@@ -35,7 +36,7 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { sourceText } from "@openbot/i18n/source";
 import { spentUsageWindow } from "@openbot/team-client/plan-limits";
-import { Button, CopyButton, Input, toast } from "@openbot/ui";
+import { Button, buttonVariants, CopyButton, DropdownMenu, Input, toast } from "@openbot/ui";
 import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import { splitServiceName } from "@openbot/ui/components/provider-model-options";
 import { AwaitingReplies } from "@openbot/ui/features/conversation/AwaitingReplies";
@@ -62,11 +63,16 @@ import {
   contextUsageView,
 } from "@openbot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@openbot/ui/features/conversation/OpenWaits";
+import {
+  countOpenRequests,
+  RequestsInbox,
+  type RequestsInboxExit,
+} from "@openbot/ui/features/conversation/requests/RequestsInbox";
 import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
 import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { usesTouchLayout } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, createStore, Loading, lazy, Show, snapshot } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, Loading, lazy, Show, snapshot } from "solid-js";
 import { reportErrorBanner, reportNotification } from "../../error-reports";
 import { deviceSendShortcut, sendShortcutAriaKey, sendShortcutHintKey } from "../../send-shortcut-preference";
 import { readableAgentError } from "../agents/agent-error-text";
@@ -108,6 +114,12 @@ export function ConversationComposer() {
     currentChatErrorLink,
     currentChatErrorDetails,
     currentChatErrorNotice,
+    currentChatErrorRetry,
+    currentRetryModels,
+    currentRetriedTurn,
+    retryingTurn,
+    retryCurrentTurn,
+    dismissRetriedTurn,
     currentDraft,
     dismissCurrentChatErrors,
     installedSkills,
@@ -136,6 +148,10 @@ export function ConversationComposer() {
     reorderPresentedQueue,
     replyTarget,
     setComposerFocusRequest,
+    requestsInboxBody,
+    setRequestsInboxBody,
+    requestsInboxFocusRequest,
+    setRequestsInboxFocusRequest,
     setAttachmentPickerElement,
     setShowComposerActions,
     showComposerActions,
@@ -286,7 +302,70 @@ export function ConversationComposer() {
     return keyError ? props.onManageProviders : undefined;
   };
   const errorBannerHasAction = () =>
-    Boolean(updateOpenCodeKey() || currentChatErrorLink() || currentChatErrorDetails());
+    Boolean(updateOpenCodeKey() || currentChatErrorRetry() || currentChatErrorLink() || currentChatErrorDetails());
+  const retryModelName = (choice: AgentModelChoice) =>
+    findModelOption(props.modelOptions, props.agentStatus.providers, choice.provider, choice.model)?.name ??
+    choice.model;
+  const chatErrorTitle = () => {
+    const retry = currentChatErrorRetry();
+    if (!retry) return currentChatErrorRun() ?? undefined;
+    return t("chat.retry.title", {
+      provider: retry.provider ?? t("chat.activity.retryProviderFallback"),
+      count: retry.offer.attempts,
+    });
+  };
+  const retriedText = () => {
+    const retried = currentRetriedTurn();
+    if (!retried) return null;
+    return retried.model
+      ? t("chat.retry.retriedOn", { model: retryModelName(retried.model) })
+      : t("chat.retry.retried");
+  };
+  const retryActions = (models: readonly AgentModelChoice[]) => (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        loading={retryingTurn()}
+        loadingLabel={t("chat.retry.pending")}
+        onClick={() => void retryCurrentTurn()}
+      >
+        {t("common.retry")}
+      </Button>
+      <Show when={models.length === 1 ? models[0] : undefined}>
+        {(model) => (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            disabled={retryingTurn()}
+            onClick={() => void retryCurrentTurn(model())}
+          >
+            {t("chat.retry.retryOn", { model: retryModelName(model()) })}
+          </Button>
+        )}
+      </Show>
+      <Show when={models.length > 1}>
+        <DropdownMenu.Root placement="top-end">
+          <DropdownMenu.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} disabled={retryingTurn()}>
+            {t("chat.retry.retryOnMenu")}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content>
+              <For each={models}>
+                {(model) => (
+                  <DropdownMenu.Item onSelect={() => void retryCurrentTurn(model)}>
+                    {retryModelName(model)}
+                  </DropdownMenu.Item>
+                )}
+              </For>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </Show>
+    </>
+  );
   const errorInChat = (error: string) => {
     for (let index = props.messages.length - 1; index >= 0; index -= 1) {
       const message = props.messages[index];
@@ -301,6 +380,7 @@ export function ConversationComposer() {
     return false;
   };
   const errorBannerAction = () => {
+    if (currentChatErrorRetry()) return retryActions(currentRetryModels());
     const updateKey = updateOpenCodeKey();
     if (updateKey)
       return (
@@ -536,6 +616,35 @@ export function ConversationComposer() {
       onSend={sendFromButton}
     />
   );
+  const [openRequests, setOpenRequests] = createSignal(0);
+  const [requestsTakeFocus, setRequestsTakeFocus] = createSignal(false);
+  const [requestsArrivalFocus, setRequestsArrivalFocus] = createSignal(0);
+  createEffect(currentChatConversationKey, () => {
+    setRequestsTakeFocus(true);
+  });
+  createEffect(composerHasContent, (content) => {
+    if (content) setRequestsTakeFocus(false);
+  });
+  createEffect(
+    () => requestsTakeFocus() && openRequests() > 0 && !composerHasContent() && !sideThreadOpen() && !usesTouchLayout(),
+    (ready) => {
+      if (!ready) return;
+      const take = () => {
+        if (!focusIsFreeForRequests()) return;
+        setRequestsTakeFocus(false);
+        setRequestsArrivalFocus((current) => current + 1);
+      };
+      const keepComposer = () => setRequestsTakeFocus(false);
+      const frame = requestAnimationFrame(take);
+      document.addEventListener("focusin", take);
+      document.addEventListener("pointerdown", keepComposer, true);
+      return () => {
+        cancelAnimationFrame(frame);
+        document.removeEventListener("focusin", take);
+        document.removeEventListener("pointerdown", keepComposer, true);
+      };
+    },
+  );
   return (
     <Show
       when={!channel?.readOnly()}
@@ -568,6 +677,25 @@ export function ConversationComposer() {
       </Show>
     );
   }
+  function focusRequestsInbox(): boolean {
+    const body = requestsInboxBody();
+    if (!body || countOpenRequests(body) === 0) return false;
+    setRequestsInboxFocusRequest((current) => current + 1);
+    return true;
+  }
+  function focusIsFreeForRequests(): boolean {
+    const active = document.activeElement;
+    return !active || active === document.body || active.closest(".composer-wrap") !== null;
+  }
+  function leaveRequestsInbox(exit: RequestsInboxExit): void {
+    setRequestsTakeFocus(exit === "answered");
+    setComposerFocusRequest((current) => current + 1);
+  }
+  function typeIntoComposer(text: string): void {
+    setRequestsTakeFocus(false);
+    updateCurrentDraft({ text });
+    setComposerFocusRequest((current) => current + 1);
+  }
   function ComposerBody() {
     return (
       <div class={["composer-wrap", { "conversation-covered": sideThreadOpen() }]} inert={sideThreadOpen()}>
@@ -583,6 +711,17 @@ export function ConversationComposer() {
           )}
         </Show>
         <div class="composer-stack">
+          <RequestsInbox
+            agentName={channel ? undefined : props.agent?.name}
+            focusRequest={requestsInboxFocusRequest()}
+            arrivalFocusRequest={requestsArrivalFocus()}
+            onLeave={leaveRequestsInbox}
+            onType={typeIntoComposer}
+            onCountChange={setOpenRequests}
+            bodyRef={(element, attached) =>
+              setRequestsInboxBody((current) => (attached ? element : current === element ? undefined : current))
+            }
+          />
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
               <AwaitingReplies
@@ -854,7 +993,7 @@ export function ConversationComposer() {
             {(message) => (
               <ComposerErrorBanner
                 message={message()}
-                title={currentChatErrorRun() ?? undefined}
+                title={chatErrorTitle()}
                 tone={chatErrorTone()}
                 reference={currentChatErrorReference()}
                 onShown={() => reportErrorBanner(message(), "turn")}
@@ -866,6 +1005,9 @@ export function ConversationComposer() {
                 action={errorBannerAction()}
               />
             )}
+          </ComposerStackCard>
+          <ComposerStackCard when={currentChatError() ? null : retriedText()}>
+            {(text) => <ComposerNotice tone="info" body={text()} onDismiss={dismissRetriedTurn} />}
           </ComposerStackCard>
         </div>
         <div
@@ -935,6 +1077,7 @@ export function ConversationComposer() {
               }}
               onSubmit={submitComposer}
               onSteer={steerOnTab()}
+              onArrowUpWhenEmpty={focusRequestsInbox}
               sendShortcut={deviceSendShortcut(props.platform)}
               dictation={{ text: voiceLiveText(), final: voicePhase() === "transcribing" }}
               onPasteFiles={(files, selection, text) => pasteFiles(files, selection, undefined, text)}

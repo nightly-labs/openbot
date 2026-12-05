@@ -8,10 +8,12 @@ import {
 } from "@openbot/contracts/chat-tag-references";
 import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import {
+  type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
   isCustomProviderHarness,
   type McpSignInRelayPage,
+  type RetryTurnInput,
   relayableSignInLink,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
@@ -465,6 +467,55 @@ export function createConversationViewScope(props: ConversationProps) {
   const currentChatErrorLink = () => currentChatErrorEntry()?.link ?? null;
   const currentChatErrorDetails = () => currentChatErrorEntry()?.details ?? null;
   const currentChatErrorNotice = () => currentChatErrorEntry()?.notice === true;
+  const retryTurnCall = (): ((input: RetryTurnInput) => Promise<void>) | undefined => {
+    if (props.runtime) return props.runtime.retryTurn;
+    const serverId = props.server?.id;
+    return (input) => conversationPort().agent.retryTurn(input, serverId);
+  };
+  const currentChatErrorRetry = () => (retryTurnCall() ? (currentChatErrorEntry()?.retry ?? null) : null);
+  const currentRetryModels = () =>
+    props.retriesOnOtherModel === true ? (currentChatErrorRetry()?.offer.models ?? []) : [];
+  const [retriedTurn, setRetriedTurn] = createSignal<{ key: string; model: AgentModelChoice | null } | null>(null);
+  const currentRetriedTurn = createMemo(() => {
+    const retried = retriedTurn();
+    const target = currentTarget();
+    return retried && target && retried.key === composerDraftKey(target) ? retried : null;
+  });
+  const [retryingTurn, setRetryingTurn] = createSignal(false);
+  async function retryCurrentTurn(model?: AgentModelChoice): Promise<void> {
+    const target = currentTarget();
+    const agentId = props.agent?.id;
+    const retry = currentChatErrorRetry();
+    const call = retryTurnCall();
+    if (!target || !agentId || !retry || !call || retryingTurn()) return;
+    setRetryingTurn(true);
+    try {
+      await call({ agentId, turnId: retry.offer.turnId, ...(model ? { model } : {}) });
+      clearChatErrors(target);
+      setRetriedTurn({ key: composerDraftKey(target), model: model ?? null });
+    } catch (error) {
+      const { t, errorMessage } = currentText();
+      toast.error(errorMessage(error, t("chat.retry.failed")));
+    } finally {
+      setRetryingTurn(false);
+    }
+  }
+  const dismissRetriedTurn = () => setRetriedTurn(null);
+  let retriedTurnRunning = false;
+  createEffect(
+    () => (retriedTurn() ? Boolean(props.activeTurnId) : null),
+    (running) => {
+      if (running === null) {
+        retriedTurnRunning = false;
+        return;
+      }
+      if (running) retriedTurnRunning = true;
+      else if (retriedTurnRunning) {
+        retriedTurnRunning = false;
+        setRetriedTurn(null);
+      }
+    },
+  );
   const attachmentBusy = (target = currentTarget()) =>
     target !== undefined && importingDrafts().has(composerDraftKey(target));
   const uploadFailed = (target = currentTarget()) =>
@@ -1549,6 +1600,8 @@ export function createConversationViewScope(props: ConversationProps) {
   };
   let conversationPanel: HTMLElement | undefined;
   const [browserSurface, setBrowserSurface] = createSignal<HTMLDivElement>();
+  const [requestsInboxBody, setRequestsInboxBody] = createSignal<HTMLDivElement>();
+  const [requestsInboxFocusRequest, setRequestsInboxFocusRequest] = createSignal(0);
   const [browserPaneSurface, setBrowserPaneSurface] = createSignal<HTMLDivElement>();
   const browserWindowShown = () => browserWindowOpen() && props.browserEnabled !== false;
   const shownBrowserSurface = () => {
@@ -2954,6 +3007,12 @@ export function createConversationViewScope(props: ConversationProps) {
     currentChatErrorLink,
     currentChatErrorDetails,
     currentChatErrorNotice,
+    currentChatErrorRetry,
+    currentRetryModels,
+    currentRetriedTurn,
+    retryingTurn,
+    retryCurrentTurn,
+    dismissRetriedTurn,
     currentChatConversationKey,
     dismissCurrentChatErrors,
     dismissAwaitingReplies,
@@ -3131,6 +3190,10 @@ export function createConversationViewScope(props: ConversationProps) {
     setExpandedEmojiMessageId,
     setOpenReactionMessageId,
     setRequiredInteractionElement,
+    requestsInboxBody,
+    setRequestsInboxBody,
+    requestsInboxFocusRequest,
+    setRequestsInboxFocusRequest,
     registerPromptComposerAnswer,
     keepUnsentPromptAnswer,
     keepUnsavedKey,
