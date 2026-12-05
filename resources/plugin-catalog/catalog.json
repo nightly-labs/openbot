@@ -273,6 +273,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "postsyncer",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b4b0979d3ead6ce87efbf6ecc863b926e50293bf5d56a95bd1d2556f6fc7634c"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,
