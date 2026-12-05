@@ -1066,7 +1066,7 @@ export const IPC_ENDPOINTS = {
     getPermissionApp: request<undefined, ComputerUsePermissionApp | null>()("computer-use:get-permission-app"),
     startPermissionAppDrag: request<undefined, void>()("computer-use:start-permission-app-drag"),
     revealPermissionApp: request<undefined, void>()("computer-use:reveal-permission-app"),
-    highlightPlacement: event<ComputerUseHighlightPlacement>()("computer-use:highlight-placement"),
+    highlightPlacement: event<readonly ComputerUseHighlightPlacement[]>()("computer-use:highlight-placement"),
   },
   macAutomation: {
     request: request<readonly MacAutomationTarget[], MacAutomationResult[]>()("mac-automation:request"),

@@ -83,7 +83,7 @@ export interface GitHubConnectorSource {
 export interface McpGatewayOptions {
   servers: McpServerStore;
   credentials: ProviderClientContext;
-  computerUseMcpServer: () => McpServerConfig | null;
+  computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
   agents?: () => ReadonlyArray<{ id: string; name: string }>;
   logger: Logger;
@@ -92,7 +92,7 @@ export interface McpGatewayOptions {
 
 export class McpGateway {
   readonly #servers: McpServerStore;
-  readonly #computerUseMcpServer: () => McpServerConfig | null;
+  readonly #computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   readonly #githubConnector: GitHubConnectorSource | null;
   readonly #toolRuntimes: McpToolRuntimeSource;
   readonly #oauth: McpOAuthAuthority | null;

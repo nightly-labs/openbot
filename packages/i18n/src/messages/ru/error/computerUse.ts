@@ -15,4 +15,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "Каталог сокета управления компьютером {path} открыт для других пользователей.",
   "error.computerUse.socketNotReady": "Он не принял подключение за {seconds} с. {reason}",
+  "error.computerUse.stoppedByUser":
+    "Пользователь остановил управление компьютером для этого агента. Не используйте управление компьютером снова в этом ходе.",
 } as const satisfies PartialTranslation<typeof source>;

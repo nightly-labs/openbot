@@ -232,6 +232,7 @@ import {
   COMPUTER_USE_ACTION_MAX_AGE_MS,
   COMPUTER_USE_CURSOR_MAX_AGE_MS,
   chooseTarget,
+  chooseTargets,
   liveSession,
   pointerOnDesktop,
 } from "./computer-use-target-window";
@@ -567,6 +568,7 @@ import { sizeWorkflowPicture } from "./workflow-picture-size";
 
 const logger = createOpenBotLogger("application-services");
 const SETUP_FILE = "openbot-setup-v2.json";
+const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
 const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
@@ -2165,38 +2167,53 @@ export async function createApplicationServices({
   const computerUseReads = new CuaDriverDaemonClient(() =>
     cuaDriver.mcpServerForProviders() ? cuaDriver.socketPath() : null,
   );
-  let computerUseWindows: unknown = null;
   const computerUseHighlight = new ComputerUseHighlightController({
     createWindow: createComputerUseHighlightWindow,
     loadWindow: loadComputerUseHighlightRenderer,
     place: sendComputerUseHighlightPlacement,
     displays: computerUseDisplays,
     idle: () => service.earliestRunningTurnStartedAt() === null,
-    readPointer: () => {
-      const pointer = cuaDriver.lastPointer(COMPUTER_USE_CURSOR_MAX_AGE_MS);
-      const point = pointer ? pointerOnDesktop(pointer, computerUseWindows) : null;
-      return point ? computerUseDesktopPoint(point) : null;
-    },
-    readTarget: (previous) =>
+    readTargets: (previous) =>
       Effect.gen(function* () {
-        if (!cuaDriver.mcpServerForProviders()) return null;
+        if (!cuaDriver.mcpServerForProviders()) return [];
         const turnStartedAt = service.earliestRunningTurnStartedAt();
-        if (turnStartedAt === null) return null;
+        if (turnStartedAt === null) return [];
+        const sessions = cuaDriver.computerUseSessions();
+        if (sessions.length > 0) {
+          const windows = yield* computerUseReads.listWindows();
+          return chooseTargets({
+            windows,
+            sessions,
+            ownPid: process.pid,
+            ownCoveringWindowIds: computerUseCoveringWindowIds(),
+            previous,
+            toDesktop: computerUseDesktopRect,
+            now: Date.now(),
+          }).map(({ agentId, target, pointer }) => ({
+            id: agentId,
+            target,
+            cursor: pointer ? computerUseDesktopPoint(pointer) : null,
+          }));
+        }
         const session = liveSession(yield* computerUseReads.sessions(), (Date.now() - turnStartedAt) / 1000);
-        if (!session) return null;
+        if (!session) return [];
         const windows = yield* computerUseReads.listWindows();
-        computerUseWindows = windows;
-        const action = cuaDriver.lastAction(COMPUTER_USE_ACTION_MAX_AGE_MS);
-        return chooseTarget({
+        const target = chooseTarget({
           windows,
           session,
-          action,
+          action: cuaDriver.lastAction(COMPUTER_USE_ACTION_MAX_AGE_MS),
           ownPid: process.pid,
           ownCoveringWindowIds: computerUseCoveringWindowIds(),
-          previous,
+          previous: previous.get(SHARED_COMPUTER_USE_HIGHLIGHT_ID) ?? null,
           pointer: cuaDriver.lastPointer(COMPUTER_USE_ACTION_MAX_AGE_MS),
           toDesktop: computerUseDesktopRect,
         });
+        if (!target) return [];
+        const pointer = cuaDriver.lastPointer(COMPUTER_USE_CURSOR_MAX_AGE_MS);
+        const point = pointer ? pointerOnDesktop(pointer, windows) : null;
+        return [
+          { id: SHARED_COMPUTER_USE_HIGHLIGHT_ID, target, cursor: point ? computerUseDesktopPoint(point) : null },
+        ];
       }),
   });
   teardown.push(TEARDOWN_ORDER.computerUseHighlight, "the Computer Use highlight", async () => {
@@ -2462,7 +2479,7 @@ export async function createApplicationServices({
         ...githubConnector.agentEnvironment(inherited, gitConfig),
       }),
     },
-    computerUseMcpServer: () => cuaDriver.mcpServerForProviders(),
+    computerUseMcpServer: (agentId) => cuaDriver.mcpServerForProviders(agentId),
     githubConnector: {
       mcpServer: () => githubConnector.mcpServer(),
       mcpAuthorization: () => githubConnector.mcpAuthorization().pipe(toMcpGatewayFailed),
@@ -2913,7 +2930,10 @@ export async function createApplicationServices({
   );
   service.on("event", (event) => {
     if (event.type === "turn-started") startComputerUseHighlight();
-    if (event.type === "turn-completed" && !event.continues) computerUseDisplayAwake.turnEnded();
+    if (event.type === "turn-completed" && !event.continues) {
+      computerUseDisplayAwake.turnEnded();
+      cuaDriver.agentTurnEnded(event.agentId);
+    }
   });
   if (!setupState.completed || service.enabledMcpServers().length > 0)
     Effect.runFork(providerRuntimes.ensureToolRuntimes());

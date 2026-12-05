@@ -12,4 +12,6 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "Bilgisayar Kullanımı soket dizini {path} başka bir kullanıcıya ait.",
   "error.computerUse.socketDirectoryShared": "Bilgisayar Kullanımı soket dizini {path} diğer kullanıcılara açık.",
   "error.computerUse.socketNotReady": "{seconds} saniye içinde bir bağlantıyı kabul etmedi. {reason}",
+  "error.computerUse.stoppedByUser":
+    "Kullanıcı bu ajan için Bilgisayar Kullanımını durdurdu. Bu turda Bilgisayar Kullanımını yeniden kullanma.",
 } as const satisfies PartialTranslation<typeof source>;

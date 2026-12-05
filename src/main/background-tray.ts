@@ -1,11 +1,13 @@
 import type { AppTranslate } from "@openbot/i18n";
 import { Menu, type MenuItemConstructorOptions, type NativeImage, Tray } from "electron";
+import { type ComputerUseTraySession, computerUseTrayItems, computerUseTrayLabels } from "./computer-use-tray-menu";
 
 export interface BackgroundTray {
   sync: (keepRunningInBackground: boolean) => void;
   relabel: () => void;
   setIcon: (icon: NativeImage) => void;
   setRemoteControl: (memberNames: readonly string[]) => void;
+  setComputerUse: (sessions: readonly ComputerUseTraySession[]) => void;
   setHiddenWhileWorking: (hidden: boolean) => void;
   destroy: () => void;
 }
@@ -17,11 +19,13 @@ export function createBackgroundTray(options: {
   open: () => void;
   quit: () => void;
   stopRemoteControl: () => void;
+  stopComputerUse: (agentId: string) => void;
 }): BackgroundTray {
   let tray: Tray | null = null;
   let icon = options.icon;
   let keepRunningInBackground = false;
   let remoteControl: readonly string[] = [];
+  let computerUse: readonly ComputerUseTraySession[] = [];
   let hiddenWhileWorking = false;
 
   function relabel(): void {
@@ -43,6 +47,7 @@ export function createBackgroundTray(options: {
     tray.setContextMenu(
       Menu.buildFromTemplate([
         ...remoteItems,
+        ...computerUseTrayItems(computerUse, computerUseTrayLabels(options.translate), options.stopComputerUse),
         { label: options.translate("menu.trayOpen"), click: options.open },
         { type: "separator" },
         { label: options.translate("menu.trayQuit"), click: options.quit },
@@ -56,7 +61,7 @@ export function createBackgroundTray(options: {
   }
 
   function update(): void {
-    if (!keepRunningInBackground && !hiddenWhileWorking && remoteControl.length === 0) {
+    if (!keepRunningInBackground && !hiddenWhileWorking && remoteControl.length === 0 && computerUse.length === 0) {
       destroy();
       return;
     }
@@ -79,6 +84,10 @@ export function createBackgroundTray(options: {
     },
     setRemoteControl: (memberNames) => {
       remoteControl = [...memberNames];
+      update();
+    },
+    setComputerUse: (sessions) => {
+      computerUse = [...sessions];
       update();
     },
     setHiddenWhileWorking: (hidden) => {

@@ -11,4 +11,5 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "תיקיית הסוקט {path} של שליטה במחשב שייכת למשתמש אחר.",
   "error.computerUse.socketDirectoryShared": "תיקיית הסוקט {path} של שליטה במחשב פתוחה למשתמשים אחרים.",
   "error.computerUse.socketNotReady": "לא התקבל חיבור תוך {seconds} שניות. {reason}",
+  "error.computerUse.stoppedByUser": "המשתמש עצר את השליטה במחשב עבור הסוכן הזה. אין להשתמש שוב בשליטה במחשב בתור הזה.",
 } as const satisfies PartialTranslation<typeof source>;

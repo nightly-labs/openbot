@@ -12,4 +12,5 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "Computer Use 套接字目錄 {path} 屬於其他使用者。",
   "error.computerUse.socketDirectoryShared": "Computer Use 套接字目錄 {path} 對其他使用者開放。",
   "error.computerUse.socketNotReady": "它在 {seconds} 秒內沒有接受連線。{reason}",
+  "error.computerUse.stoppedByUser": "使用者已停止此助手的 Computer Use。本輪中不要再使用 Computer Use。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -12,4 +12,5 @@ export const messages = {
   "error.computerUse.socketDirectoryOtherOwner": "ไดเรกทอรีซ็อกเก็ตของการควบคุมคอมพิวเตอร์ {path} เป็นของผู้ใช้อื่น",
   "error.computerUse.socketDirectoryShared": "ไดเรกทอรีซ็อกเก็ตของการควบคุมคอมพิวเตอร์ {path} เปิดให้ผู้ใช้อื่นเข้าถึงได้",
   "error.computerUse.socketNotReady": "ไม่ได้รับการเชื่อมต่อภายใน {seconds} วินาที {reason}",
+  "error.computerUse.stoppedByUser": "ผู้ใช้หยุดการควบคุมคอมพิวเตอร์ของเอเจนต์นี้แล้ว อย่าใช้การควบคุมคอมพิวเตอร์อีกในรอบนี้",
 } as const satisfies PartialTranslation<typeof source>;
