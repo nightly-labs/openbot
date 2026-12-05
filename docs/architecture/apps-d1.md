@@ -57,10 +57,14 @@ The catalog and template reads show the creator name and avatar. `APPS_DB` has n
 the reads join `apps_user_profiles`:
 
 - On the main D1, `apps_user_profiles` is a view over `users`.
-- On `APPS_DB`, it is a table with only the creators: the owners of skills, agents and templates.
-- The backfill copies the creators from `users`. Main triggers queue a profile copy when a creator's
-  `name` or `avatar_url` changes, when a user is deleted, and when a skill, agent or template gets an
-  owner.
+- On `APPS_DB`, it is a table of profiles. The backfill copies only the creators: the owners of
+  skills, agents and templates.
+- Main triggers queue a profile copy when a user's `name` or `avatar_url` changes, when a user is
+  deleted, and when a skill, agent or template gets an owner. The rename trigger does not check for
+  a creator, because after the cutover the main D1 does not know the new creators. Thus a user who
+  is not a creator and changes the name or the avatar while the capture is on also gets a row. The
+  row has only `user_id`, `name` and `avatar_url`, and a user delete removes it through the same
+  copy.
 - In `write`, a skill, agent or template publish first copies the profile of the publisher from the
   main D1 to `APPS_DB`. Then a new creator has a profile on `APPS_DB` before the first catalog read.
   The cron copies later renames and avatar changes. A rename can be up to 1 minute late on
