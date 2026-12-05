@@ -108,4 +108,5 @@ export interface EmailServiceOptions {
 export interface EmailService extends EmailOperations {
   start(): void;
   dispose(): Promise<void>;
+  firstAccountId(): string | null;
 }

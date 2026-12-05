@@ -2298,6 +2298,7 @@ export class TeamApiServer {
                             accounts: emailSyncStatusesForClient(
                               event.accounts,
                               connection.capabilities.has(EMAIL_MULTI_MAILBOX_CAPABILITY),
+                              this.#options.email?.firstAccountId?.() ?? null,
                             ),
                           }
                         : event,
