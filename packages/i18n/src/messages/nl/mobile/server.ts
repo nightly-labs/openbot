@@ -1168,6 +1168,10 @@ export const messages = {
     "Plak een API-sleutel van het {provider}-account. De sleutel gaat naar de server. Deze telefoon bewaart hem niet.",
   "mobile.server.providers.codexAccountKeyHint":
     "Plak een OpenAI-API-sleutel. De server bewaart die alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Deze telefoon bewaart de sleutel niet.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Plak een Anthropic-API-sleutel. De server bewaart die alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Deze telefoon bewaart de sleutel niet.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Plak een Gemini-API-sleutel. De server bewaart die alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Deze telefoon bewaart de sleutel niet.",
   "mobile.server.providers.accountKeyChecking": "Sleutel controleren…",
   "mobile.server.providers.accountKeyAddFailed": "Kan het account niet toevoegen. Probeer het opnieuw.",
   "mobile.server.providers.pool": "Accounts bundelen",

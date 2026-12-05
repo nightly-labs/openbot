@@ -46,7 +46,7 @@ export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 export const SPEECH_HOST_THREADS = 4;
 
 export function transcriptionHostThreads(processors = availableParallelism()): number {
-  return Math.min(6, Math.max(4, Math.floor(processors / 2)));
+  return Math.min(processors, 6, Math.max(4, Math.floor(processors / 2)));
 }
 
 export interface VoiceModelFile {

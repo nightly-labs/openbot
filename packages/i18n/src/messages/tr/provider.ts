@@ -194,6 +194,14 @@ export const messages = {
     "Codex anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
   "provider.codexAccountKey.descriptionHost":
     "Codex anahtarı yalnızca bu hesap için ana makineye kaydeder. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.claudeAccountKey.description":
+    "Claude anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude anahtarı yalnızca bu hesap için ana makineye kaydeder. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.geminiAccountKey.description":
+    "Gemini anahtarı yalnızca bu hesap için bu bilgisayara kaydeder. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini anahtarı yalnızca bu hesap için ana makineye kaydeder. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Diğer hesaplarınız değişmez.",
   "provider.cursorKey.title": "Cursor API anahtarı",
   "provider.cursorKey.description":
     "İlkinden sonraki her Cursor hesabı bir API anahtarı kullanır. Cursor panelinde, Integrations bölümünde bir anahtar oluşturun ve buraya yapıştırın. Anahtar bu bilgisayara kaydedilir.",
@@ -237,6 +245,7 @@ export const messages = {
   "provider.account.addWithKey": "API anahtarıyla hesap ekle",
   "provider.account.count": { one: "{count} hesap", other: "{count} hesap" },
   "provider.account.numbered": "Hesap {number}",
+  "provider.account.apiKeyNumbered": "API anahtarı {number}",
   "provider.account.apiKey": "API anahtarı",
   "provider.account.listLabel": "{name} hesapları",
   "provider.account.usedBy": "Kullanan: {agents}",
