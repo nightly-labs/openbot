@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { createAccountAnalytics } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
+import { billingWalletCopy } from "./billing-copy";
 import { billingD1, billingD1Reads } from "./billing-d1";
 import { BillingOss } from "./billing-oss";
 import { creditPurchaseAlertText, purchaseAlertText } from "./billing-purchase";
@@ -41,6 +42,10 @@ export type HostedBillingBindings = HostedServerBindings &
       | "OPENPANEL_CLIENT_SECRET"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
+      | "BILLING_OBJECT_MODE"
+      | "BILLING_OBJECT_COMPARE_SAMPLE"
+      | "TRUTH_COUNTERS"
+      | "TRUTH_COUNTER_SINK"
       | "SESSION_TRUTH_MODE"
       | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
@@ -86,6 +91,7 @@ export function createHostedBilling(
         database: bindings.DB,
         billing: billingD1(bindings),
         billingReads: billingD1Reads(bindings),
+        walletCopy: billingWalletCopy(bindings, options.schedule),
         secretKey,
         webhookSecret: bindings.STRIPE_WEBHOOK_SECRET?.trim() || null,
         licenseTrialEnd: parseLicenseTrialEnd(bindings.LICENSE_TRIAL_END),

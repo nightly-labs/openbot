@@ -39,6 +39,13 @@ import {
   activityTruthMode,
   copyActivity,
 } from "./activity-truth";
+import {
+  type BillingCopyRead,
+  type BillingCopyReadInput,
+  type BillingCopySnapshot,
+  BillingCopyStore,
+  type BillingCopySync,
+} from "./billing-copy-store";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
@@ -173,6 +180,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #remote: RemoteControlPlane | null = null;
   #auth: D1AuthRepository | null = null;
   #truth: SessionTruthStore | null = null;
+  #billingCopy: BillingCopyStore | null = null;
   #signInNoticeAt: number | null | undefined;
   #pruneArmed = false;
   #pruneAt: number | null | undefined;
@@ -521,6 +529,23 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #sessionTruth(): SessionTruthStore {
     this.#truth ??= new SessionTruthStore(this.ctx.storage);
     return this.#truth;
+  }
+
+  billingCopySync(snapshot: BillingCopySnapshot): BillingCopySync {
+    return this.#billingCopyStore().sync(snapshot);
+  }
+
+  billingCopyRead(input: BillingCopyReadInput): BillingCopyRead {
+    return this.#billingCopyStore().read(input);
+  }
+
+  billingCopyStale(at: number): void {
+    this.#billingCopyStore().markStale(at);
+  }
+
+  #billingCopyStore(): BillingCopyStore {
+    this.#billingCopy ??= new BillingCopyStore(this.ctx.storage);
+    return this.#billingCopy;
   }
 
   #closeEndedSessions(snapshot: SessionTruthSnapshot): void {
