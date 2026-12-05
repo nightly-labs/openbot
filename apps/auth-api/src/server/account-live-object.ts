@@ -32,11 +32,20 @@ import {
   accountLiveSignInStateOn,
   accountLiveTicketsOn,
 } from "./account-live";
+import {
+  ACTIVITY_COPY_GAP_MS,
+  ACTIVITY_COPY_ROWS,
+  type ActivityKind,
+  activityTruthMode,
+  copyActivity,
+} from "./activity-truth";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
+import { sessionActivity } from "./session-truth";
 import {
   type SessionTruthAuthRow,
   type SessionTruthCheckInput,
@@ -126,6 +135,11 @@ function accountEnded(
     : ended.some((row) => row.id === account.authSessionId);
 }
 
+function earliest(left: number | null, right: number | null): number | null {
+  if (left === null) return right;
+  return right === null ? left : Math.min(left, right);
+}
+
 function ticketError(id: string, status: number, code: string): AccountLiveTicketReply {
   return { type: "ticket-error", id, status, code };
 }
@@ -161,6 +175,11 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #truth: SessionTruthStore | null = null;
   #signInNoticeAt: number | null | undefined;
   #pruneArmed = false;
+  #pruneAt: number | null | undefined;
+  #copyFailures = 0;
+  #copyRetryAt: number | null = null;
+  #copiedAt: number | null = null;
+  #copying: Promise<void> | null = null;
   readonly #madeAt = Date.now();
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -290,7 +309,14 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   #authRepository(): D1AuthRepository {
-    this.#auth ??= new D1AuthRepository(this.env.DB);
+    this.#auth ??=
+      activityTruthMode(this.env) === "object"
+        ? new D1AuthRepository(this.env.DB, {
+            activity: sessionActivity(this.env, (work) =>
+              this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
+            ),
+          })
+        : new D1AuthRepository(this.env.DB);
     return this.#auth;
   }
 
@@ -396,6 +422,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     return this.#sessionTruth().touch(sessionId, usedAt);
   }
 
+  async sessionTruthUse(kind: ActivityKind, id: string, usedAt: number): Promise<SessionTruthTouch> {
+    const touch = this.#sessionTruth().use(kind, id, usedAt);
+    if (touch === "updated") await this.#armActivityCopy();
+    return touch;
+  }
+
   sessionTruthRead(sessionId: string, now: number): SessionTruthRead {
     return this.#sessionTruth().read(sessionId, now);
   }
@@ -405,8 +437,54 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   override async alarm(): Promise<void> {
-    this.#pruneArmed = this.#sessionTruth().prune(Date.now());
-    if (this.#pruneArmed) await this.ctx.storage.setAlarm(Date.now() + SESSION_TRUTH_PRUNE_EVERY_MS);
+    const copyAt = this.#activityCopyAt();
+    if (copyAt !== null && copyAt <= Date.now()) await this.#copyActivity();
+    const now = Date.now();
+    if (this.#pruneAt === undefined || (this.#pruneAt !== null && this.#pruneAt <= now)) {
+      this.#pruneArmed = this.#sessionTruth().prune(now);
+      this.#pruneAt = this.#pruneArmed ? now + SESSION_TRUTH_PRUNE_EVERY_MS : null;
+    }
+    const next = earliest(this.#activityCopyAt(), this.#pruneAt ?? null);
+    if (next !== null) await this.ctx.storage.setAlarm(next);
+  }
+
+  #activityCopyAt(): number | null {
+    const queuedAt = this.#sessionTruth().activityQueuedAt();
+    if (queuedAt === null) return null;
+    const due = Math.max(queuedAt, this.#copiedAt ?? 0) + ACTIVITY_COPY_GAP_MS;
+    return this.#copyRetryAt === null ? due : Math.max(due, this.#copyRetryAt);
+  }
+
+  async #armActivityCopy(): Promise<void> {
+    const due = this.#activityCopyAt();
+    if (due === null) return;
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > due) await this.ctx.storage.setAlarm(due);
+  }
+
+  #copyActivity(): Promise<void> {
+    if (this.#copying) return this.#copying;
+    const copying = this.#runActivityCopy().finally(() => {
+      this.#copying = null;
+    });
+    this.#copying = copying;
+    return copying;
+  }
+
+  async #runActivityCopy(): Promise<void> {
+    const rows = this.#sessionTruth().activityRows(ACTIVITY_COPY_ROWS);
+    if (rows.length === 0) return;
+    const startedAt = Date.now();
+    if (!(await copyActivity(this.env.DB, rows))) {
+      this.#copyFailures = outboxRetriesSpent(this.#copyFailures) ? 1 : this.#copyFailures + 1;
+      this.#copyRetryAt = outboxRetryAt(Date.now(), this.#copyFailures);
+      console.error("Activity copy failed.");
+      return;
+    }
+    this.#copyFailures = 0;
+    this.#copyRetryAt = null;
+    this.#copiedAt = startedAt;
+    this.#sessionTruth().activityCopied(rows);
   }
 
   async #armPrune(): Promise<void> {

@@ -6,7 +6,7 @@ import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import { sessionDirectoryEntry, sessionTokenOwner } from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
-import type { SessionTruth, SessionTruthValid } from "./session-truth";
+import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
 import type {
   AuthRepository,
   AuthUser,
@@ -92,6 +92,7 @@ const pickSession = Effect.fn("D1AuthRepository.pickSession")(function* <R, E, D
 export interface D1AuthRepositoryOptions {
   sessionCache?: SessionCache;
   sessionTruth?: SessionTruth | null;
+  activity?: SessionActivity | null;
 }
 
 interface ChallengeRow {
@@ -223,10 +224,12 @@ export class D1AuthRepository implements AuthRepository {
   readonly #layer: Layer.Layer<AuthDatabase>;
   readonly #sessionCache: SessionCache | null;
   readonly #sessionTruth: SessionTruth | null;
+  readonly #activity: SessionActivity | null;
   constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
     this.#sessionCache = options.sessionCache ?? null;
     this.#sessionTruth = options.sessionTruth ?? null;
+    this.#activity = options.activity ?? options.sessionTruth?.activity ?? null;
   }
 
   readonly #readSession = Effect.fn("D1AuthRepository.readSession")(function* (
@@ -289,8 +292,12 @@ export class D1AuthRepository implements AuthRepository {
       );
       if (picked.truth) {
         const valid = picked.truth;
-        if (laterUtcDay(valid.usedAt, now)) yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
-        truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+        if (this.#activity) {
+          this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
+        } else {
+          if (laterUtcDay(valid.usedAt, now)) yield* this.#updateSessionActivityEffect(sessionId, valid.usedAt, now);
+          truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+        }
         truth.verifyRead({ sessionId, now, session: valid });
         const session: CachedSession = {
           sessionId,
@@ -309,8 +316,12 @@ export class D1AuthRepository implements AuthRepository {
       this.#sessionTruth?.compareAuth({ locator, now, found: null });
       return null;
     }
-    yield* this.#updateSessionActivityEffect(row.session_id, row.last_used_at, now);
-    this.#sessionTruth?.touched({ userId: row.id, sessionId: row.session_id, lastUsedAt: row.last_used_at, now });
+    if (this.#activity) {
+      this.#activity({ kind: "auth", userId: row.id, sessionId: row.session_id, lastUsedAt: row.last_used_at, now });
+    } else {
+      yield* this.#updateSessionActivityEffect(row.session_id, row.last_used_at, now);
+      this.#sessionTruth?.touched({ userId: row.id, sessionId: row.session_id, lastUsedAt: row.last_used_at, now });
+    }
     this.#sessionTruth?.compareAuth({
       locator,
       now,
@@ -357,7 +368,8 @@ export class D1AuthRepository implements AuthRepository {
     if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
     const valid = answered.success;
     if (!valid) return null;
-    truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
+    if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
+    else truth.touched({ userId, sessionId, lastUsedAt: valid.usedAt, now });
     const session: CachedSession = {
       sessionId,
       user: mapUser(valid.user),
