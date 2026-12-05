@@ -112,6 +112,11 @@ const finish = (turn) => {
     write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
     return;
   }
+  if (turn.toolItem) {
+    const call = { type: "dynamicToolCall", id: "no-update-" + turnId, namespace: "openbot", tool: "routine_no_update", arguments: {}, status: "inProgress" };
+    write({ method: "item/started", params: { threadId, turnId, item: call } });
+    write({ method: "item/completed", params: { threadId, turnId, item: { ...call, status: "completed", success: true, contentItems: [] } } });
+  }
   if (turn.step) {
     const item = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/", status: "completed", aggregatedOutput: "", exitCode: 0 };
     write({ method: "item/completed", params: { threadId, turnId, item } });
@@ -146,7 +151,11 @@ const callNext = (turn) => {
 };
 const decide = (text, model) => {
   const taskReport = /Task report from OpenBot[\\s\\S]*REPORT-SILENT mode:([a-z-]+)/.exec(text);
-  if (taskReport) return { kind: "report", mode: taskReport[1], calls: [], empty: true, reply: "" };
+  if (taskReport) {
+    const mode = taskReport[1];
+    const calls = mode.endsWith("no-update") || mode === "report-no-update-text" ? [{ tool: "routine_no_update", arguments: {} }] : [];
+    return { kind: "report", mode, calls, toolItem: calls.length > 0, empty: mode !== "report-no-update-text", reply: "Still waiting." };
+  }
   const result = /TEAM-RESULT mode:([a-z-]+)/.exec(text);
   if (result) {
     const mode = result[1];
@@ -1365,6 +1374,52 @@ try {
       outcome.rows.some((row) => row.author === "system" && row.text.includes("OpenBot note")),
       `The waiting teammate gets the OpenBot note: ${JSON.stringify(outcome)}`,
     );
+    return outcome;
+  });
+
+  await check("a task report that the agent ends with routine_no_update and no text ends quietly", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-no-update", () =>
+      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-no-update" })),
+    );
+    assert.equal(outcome.turns.length, 1, `The report turn does not run again: ${JSON.stringify(outcome)}`);
+    assert.ok(
+      outcome.completed.status === "completed" && outcome.completed.quiet === true,
+      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
+    return outcome;
+  });
+
+  await check("a task report with text after routine_no_update shows the text", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-no-update-text", () =>
+      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-no-update-text" })),
+    );
+    assert.ok(outcome.completed.quiet !== true, `The report turn is not quiet: ${JSON.stringify(outcome)}`);
+    assert.ok(
+      outcome.rows.some((row) => row.author === "assistant" && row.text === "Still waiting."),
+      `The answer shows in the main chat: ${JSON.stringify(outcome)}`,
+    );
+    return outcome;
+  });
+
+  await check("a task report that a teammate waits for does not end quietly with routine_no_update", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-held-no-update", () =>
+      runCauseEffect(
+        agents.sendMessage({
+          agentId: alpha.id,
+          text: `Ask the lead. ${calls({
+            tool: "send_message",
+            arguments: {
+              recipientAgentIds: [lead.id],
+              text: "ASK-LEAD-TASK mode:report-held-no-update",
+              expectsReply: true,
+            },
+          })}`,
+        }),
+      ),
+    );
+    assert.ok(outcome.completed.quiet !== true, `The report turn is not quiet: ${JSON.stringify(outcome)}`);
     return outcome;
   });
 
