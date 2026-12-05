@@ -86,8 +86,10 @@ loses its hosts: they are no longer in the waiting set, and no outbox row has th
   that is not done at the limit sends all of its hosts to the outbox (`sync.timeout`). A host that
   the round already synced gets one more sync from the retry, which writes no row when the copy is
   current.
-- The runner takes the waiting set again after each outbox write, so a host that is added during
-  the write does not stay in the set without a runner.
+- After the last round, the runner stops before it sends the hosts that still wait to the outbox.
+  A host that is added during that write starts a new runner, so it does not stay in the set
+  without a runner. After the round limit, the runner writes one outbox batch, not one for each
+  new host.
 - A caller that finds a runner older than 30 s starts a new runner and counts `sync.stale-lane`.
   This shows a runner that the platform cancelled.
 
