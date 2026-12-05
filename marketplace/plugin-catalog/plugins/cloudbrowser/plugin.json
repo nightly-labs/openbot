@@ -1,0 +1,59 @@
+{
+  "slug": "cloudbrowser",
+  "name": "Cloudbrowser",
+  "tagline": "Persistent Chrome sessions",
+  "description": "Cloudbrowser lets agents select a running Chrome browser from a workspace, open a Cloudbrowser documentation page, inspect tabs, and take a screenshot. The Chrome browser keeps its own profile. The owner can watch it in Live View. Hosted MCP navigation is limited to cloudbrowser.tv. Connect with an API token that has browsers:read and browsers:operate access.",
+  "category": "automation",
+  "creatorName": "Cloudbrowser",
+  "iconUrl": "https://cloudbrowser.tv/media/stripe-icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-browser-list",
+      "text": "Which Chrome browsers are running in my Cloudbrowser workspace?"
+    },
+    {
+      "id": "prompt-read-cli",
+      "text": "In my selected Cloudbrowser browser, open https://cloudbrowser.tv/docs/cli and tell me the main heading."
+    },
+    {
+      "id": "prompt-list-tabs",
+      "text": "List the open tabs in my selected Cloudbrowser browser."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-cloudbrowser-mcp",
+      "name": "Cloudbrowser",
+      "description": "Select and inspect Chrome browsers in your Cloudbrowser workspace.",
+      "iconUrl": "https://cloudbrowser.tv/media/stripe-icon.png",
+      "server": {
+        "name": "cloudbrowser",
+        "transport": "http",
+        "url": "https://cloudbrowser.tv/mcp",
+        "auth": [
+          {
+            "id": "cloudbrowser-token",
+            "kind": "key",
+            "label": "API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "API token",
+                "header": "Authorization",
+                "prefix": "Bearer ",
+                "hint": "In Cloudbrowser Console, select API Tokens. Create a token with browsers:read and browsers:operate."
+              }
+            ],
+            "docsUrl": "https://cloudbrowser.tv/docs/api-tokens",
+            "docsLabel": "Create an API token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://cloudbrowser.tv/",
+  "privacyPolicyUrl": "https://cloudbrowser.tv/legal/privacy",
+  "termsUrl": "https://cloudbrowser.tv/legal/terms"
+}

@@ -489,6 +489,12 @@
       "detailSha256": "cb6f97d15c5f20d6cfed7fa0605a154fc752e3f4bf029fa570e66e75338072a7"
     },
     {
+      "slug": "cloudbrowser",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "dbfacab8f54eeb2bc959a8620c60637443da5769735d8658f1ffbe5c8faa5684"
+    },
+    {
       "slug": "buffer",
       "version": "1.0.0",
       "featured": false,
