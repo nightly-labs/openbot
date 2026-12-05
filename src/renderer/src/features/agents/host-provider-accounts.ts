@@ -5,9 +5,11 @@ import type {
   ClientAgentSummary,
   HostProviderAccounts,
 } from "@openbot/contracts/ipc";
+import type { ProviderAccountsReload } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { AgentProfile } from "@openbot/ui/data";
 import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { createScopeGuard } from "../../scope-lifetime";
+import { createAccountReloads } from "./host-account-reloads";
 
 export function withHostAccounts(
   status: AgentStatus,
@@ -75,9 +77,11 @@ function newlyConnected(previous: HostProviderAccounts, next: HostProviderAccoun
 
 export interface HostAccountsSource {
   serverId: Accessor<string | undefined>;
-  accounts: (serverId: string) => Promise<HostProviderAccounts>;
+  accounts: (serverId: string, reload: ProviderAccountsReload) => Promise<HostProviderAccounts>;
   usage: (serverId: string) => Promise<AccountUsage>;
   applied?: (host: HostProviderAccounts) => void;
+  hostSignalsChanges: Accessor<boolean>;
+  connection: Accessor<string | undefined>;
 }
 
 export function createHostAccounts(source: HostAccountsSource) {
@@ -86,26 +90,25 @@ export function createHostAccounts(source: HostAccountsSource) {
   const isCurrent = createScopeGuard();
   let generation = 0;
   let usageGeneration = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let scheduledRefresh: Promise<void> | null = null;
-  let changedDuringRefresh = false;
 
-  async function refresh(): Promise<void> {
-    clearTimeout(timer);
+  async function load(reload: ProviderAccountsReload): Promise<boolean> {
     const serverId = untrack(source.serverId);
     const request = ++generation;
     if (!serverId) {
       setHost(null);
       setLimits([]);
-      return;
+      return false;
     }
-    const next = await source.accounts(serverId);
-    if (!isCurrent() || request !== generation) return;
+    const next = await source.accounts(serverId, reload);
+    if (!isCurrent() || request !== generation) return false;
     const previous = untrack(host);
     setHost(next);
     source.applied?.(next);
     if (previous && newlyConnected(previous, next)) void refreshUsage().catch(() => undefined);
+    return true;
   }
+
+  const reloads = createAccountReloads({ load });
 
   async function refreshUsage(): Promise<void> {
     const serverId = untrack(source.serverId);
@@ -116,36 +119,31 @@ export function createHostAccounts(source: HostAccountsSource) {
   }
 
   function schedule(): void {
-    if (!untrack(source.serverId)) return;
-    clearTimeout(timer);
-    timer = setTimeout(refreshAfterRunning, 1_000);
+    if (!untrack(source.serverId) || untrack(source.hostSignalsChanges)) return;
+    reloads.schedule();
   }
 
-  function refreshAfterRunning(): void {
-    if (scheduledRefresh) {
-      changedDuringRefresh = true;
-      return;
-    }
-    const running = refresh().catch(() => undefined);
-    scheduledRefresh = running;
-    void running.then(() => {
-      if (scheduledRefresh !== running) return;
-      scheduledRefresh = null;
-      if (!changedDuringRefresh || !isCurrent()) return;
-      changedDuringRefresh = false;
-      schedule();
-    });
+  function changed(parts: ProviderAccountsReload = "all"): void {
+    if (!untrack(source.serverId) || !untrack(source.hostSignalsChanges)) return;
+    reloads.changed(parts);
   }
+
+  createEffect(
+    () => ({ serverId: source.serverId(), connection: source.connection() }),
+    (next, previous) => {
+      if (!previous || next.serverId !== previous.serverId) return;
+      if (next.connection === undefined || next.connection === previous.connection) return;
+      if (untrack(source.hostSignalsChanges)) reloads.reconnected();
+    },
+  );
 
   createEffect(source.serverId, () => {
-    scheduledRefresh = null;
-    changedDuringRefresh = false;
     setHost(null);
     setLimits([]);
-    void refresh().catch(() => undefined);
+    void reloads.restart().catch(() => undefined);
     void refreshUsage().catch(() => undefined);
   });
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(reloads.stop);
 
-  return { host, limits, refresh, refreshUsage, schedule };
+  return { host, limits, refresh: reloads.refresh, refreshUsage, schedule, changed };
 }

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { AGENT_PROVIDERS, type ConversationMessage } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, type AgentEvent, type ConversationMessage } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -16,6 +16,7 @@ import {
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
+import { providerAccountsEvent } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import {
   AGENTS_SYNC_COLLECTION,
   CONVERSATION_READS_SYNC_COLLECTION,
@@ -27,6 +28,13 @@ import { AGENT_MESSAGES_SYNC_LOG } from "@openbot/contracts/team-protocol/sync-l
 import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { createOpenBotLogger } from "@openbot/logging";
+import {
+  loadProviderAccountParts,
+  type ProviderAccountPartsEntry,
+  type ProviderAccountPartsStore,
+  providerAccountPartLoaders,
+} from "@openbot/team-client/team-admin-requests";
+import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Effect } from "effect";
 import { build } from "esbuild";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -34,15 +42,20 @@ import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client"
 import type { ConversationSearchHandle } from "../src/backend/conversation-search";
 import type { AppServerNotification, AppServerRequest, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { createAccountReloads } from "../src/renderer/src/features/agents/host-account-reloads";
 
 type Scale = "full" | "small";
+
+type AccountReloadMode = "parts" | "poll";
 
 interface Options {
   scale: Scale;
   label: string;
   out: string;
   reseed: boolean;
+  accountReload: AccountReloadMode;
 }
 
 interface Sizes {
@@ -161,6 +174,7 @@ function parseOptions(argv: readonly string[]): Options {
     label: "run",
     out: resolve(process.cwd(), ".openbot-build/host-scale-bench"),
     reseed: false,
+    accountReload: "parts",
   };
   for (const argument of argv) {
     const [flag, value = ""] = argument.split(/=(.*)/s, 2);
@@ -168,7 +182,11 @@ function parseOptions(argv: readonly string[]): Options {
     else if (flag === "--label" && /^[\w.-]+$/.test(value)) options.label = value;
     else if (flag === "--out" && value) options.out = resolve(value);
     else if (flag === "--reseed") options.reseed = true;
-    else throw new Error(`Unknown flag ${argument}. Use --scale=full|small, --label=<name>, --out=<dir> or --reseed.`);
+    else if (flag === "--account-reload" && (value === "parts" || value === "poll")) options.accountReload = value;
+    else
+      throw new Error(
+        `Unknown flag ${argument}. Use --scale=full|small, --label=<name>, --out=<dir>, --reseed or --account-reload=parts|poll.`,
+      );
   }
   return options;
 }
@@ -834,6 +852,65 @@ interface Viewer {
   bytes: number;
   snapshots: number;
   barriers: Map<string, () => void>;
+  accounts: AccountReloader | null;
+}
+
+interface AccountReloader {
+  requests: Map<string, number>;
+  reloads: number;
+  message(type: string, data: string): void;
+  stop(): void;
+}
+
+function accountReloader(port: number, token: string, mode: AccountReloadMode): AccountReloader {
+  const requests = new Map<string, number>();
+  let saved: ProviderAccountPartsEntry | null = null;
+  const store: ProviderAccountPartsStore = {
+    current: () => saved,
+    save: (entry) => {
+      saved = entry;
+    },
+  };
+  const request: TeamApiRequest = async (method, path, decode, body) => {
+    requests.set(path, (requests.get(path) ?? 0) + 1);
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method,
+      headers: { ...HTTP_HEADERS, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}.`);
+    return decode(JSON.parse(text));
+  };
+  const loaders = providerAccountPartLoaders(request, {
+    models: true,
+    pools: true,
+    liveVoice: true,
+    poolStrategy: true,
+  });
+  const reloads = createAccountReloads({
+    load: async (reload) => {
+      reloader.reloads += 1;
+      await Effect.runPromise(loadProviderAccountParts(loaders, reload, store));
+      return true;
+    },
+  });
+  const reloader: AccountReloader = {
+    requests,
+    reloads: 0,
+    message(type, data) {
+      if (mode === "poll" && (type === "status" || type === "bots-changed")) {
+        reloads.schedule();
+        return;
+      }
+      if (mode !== "parts" || type !== "provider-accounts-changed") return;
+      const event = providerAccountsEvent(JSON.parse(data));
+      if (event) reloads.changed(event.parts);
+    },
+    stop: reloads.stop,
+  };
+  void reloads.restart().catch(() => undefined);
+  return reloader;
 }
 
 let barrierCount = 0;
@@ -859,17 +936,34 @@ async function allBarriers(viewers: readonly Viewer[]): Promise<boolean> {
   return results.every(Boolean);
 }
 
-async function openViewer(port: number, token: string, memberId: string, busyAgentId: string): Promise<Viewer> {
+async function openViewer(
+  port: number,
+  token: string,
+  memberId: string,
+  busyAgentId: string,
+  accounts: AccountReloadMode | null,
+): Promise<Viewer> {
   const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
     TEAM_PROTOCOL_V1_WEBSOCKET,
     `openbot-token.${token}`,
   ]);
-  const viewer: Viewer = { socket, token, memberId, messages: 0, bytes: 0, snapshots: 0, barriers: new Map() };
+  const viewer: Viewer = {
+    socket,
+    token,
+    memberId,
+    messages: 0,
+    bytes: 0,
+    snapshots: 0,
+    barriers: new Map(),
+    accounts: accounts ? accountReloader(port, token, accounts) : null,
+  };
   let firstSnapshot: (() => void) | null = null;
   socket.addEventListener("message", (event) => {
     const data = String(event.data);
     viewer.messages += 1;
     viewer.bytes += data.length;
+    const type = /^\{"type":"([^"]+)"/.exec(data)?.[1];
+    if (type) viewer.accounts?.message(type, data);
     if (data.startsWith('{"type":"runtime-snapshot"') || data.includes('"type":"runtime-snapshot"')) {
       viewer.snapshots += 1;
       firstSnapshot?.();
@@ -1094,6 +1188,10 @@ async function measure(meta: SeedMeta): Promise<void> {
 
   const team = new TeamStore(join(paths.userData, TEAM_FILE));
   await runCauseEffect(team.initialize());
+  const providerAccounts = new ProviderAccountsHost({
+    service,
+    browser: { openPrivate: dieUnused, privateTab: () => null, close: dieUnused },
+  });
   const server = new TeamApiServer({
     appVersion: APP_VERSION,
     store: team,
@@ -1102,7 +1200,14 @@ async function measure(meta: SeedMeta): Promise<void> {
     hiddenAgents: service,
     mailbox: stores.mailbox,
     browser: teamBrowser,
+    providerAccounts,
     logger: createOpenBotLogger("host-scale-bench", (line) => hostLines.push(line), "warn"),
+  });
+  providerAccounts.watchChanges(service, () => server.providerAccountsListening());
+  const signalPartCounts: Record<string, number> = {};
+  service.on("event", (event: AgentEvent) => {
+    if (event.type !== "provider-accounts-changed") return;
+    for (const part of event.parts) signalPartCounts[part] = (signalPartCounts[part] ?? 0) + 1;
   });
   const port = await Effect.runPromise(server.start());
   const runningAgents = [...new Set(service.getRuntimeSnapshot().activeTurns.map((turn) => turn.agentId))];
@@ -1111,7 +1216,13 @@ async function measure(meta: SeedMeta): Promise<void> {
     const session = await runCauseEffect(team.login(member.username, member.password));
     const memberId = team.authenticate(session.sessionToken)?.id ?? meta.memberIds[index] ?? "";
     viewers.push(
-      await openViewer(port, session.sessionToken, memberId, runningAgents[index] ?? meta.agentIds[index] ?? ""),
+      await openViewer(
+        port,
+        session.sessionToken,
+        memberId,
+        runningAgents[index] ?? meta.agentIds[index] ?? "",
+        index === 0 ? options.accountReload : null,
+      ),
     );
   }
   progress(`viewers: ${viewers.length} connected`);
@@ -1312,7 +1423,28 @@ async function measure(meta: SeedMeta): Promise<void> {
     }),
   );
 
+  const signalParts = (): Record<string, number> => ({ ...signalPartCounts });
+  const accountRequests = (): Record<string, number> => Object.fromEntries(owner.accounts?.requests ?? []);
+  const accountReloads = () => owner.accounts?.reloads ?? 0;
+  const partsBefore = signalParts();
+  const requestsBefore = accountRequests();
+  const reloadsBefore = accountReloads();
   const mixed = await mixedMinute(service, hub, viewers, port, meta, normalAgents, queuedLanes);
+  const difference = (after: Record<string, number>, before: Record<string, number>) =>
+    Object.fromEntries(Object.entries(after).map(([key, value]) => [key, value - (before[key] ?? 0)]));
+  const mixedAccountRequests = difference(accountRequests(), requestsBefore);
+  const accountReloadReport = {
+    mode: options.accountReload,
+    viewer: "owner",
+    mixedMinute: {
+      signals: difference(signalParts(), partsBefore),
+      reloads: accountReloads() - reloadsBefore,
+      requests: mixedAccountRequests,
+      requestTotal: Object.values(mixedAccountRequests).reduce((sum, value) => sum + value, 0),
+    },
+    run: { signals: signalParts(), reloads: accountReloads(), requests: accountRequests() },
+  };
+  progress(`account reload: ${JSON.stringify(accountReloadReport.mixedMinute)}`);
   progress(`mixed minute: ${mixed.cpuPercentOfCore}% of one core`);
 
   const report = {
@@ -1345,6 +1477,7 @@ async function measure(meta: SeedMeta): Promise<void> {
     results,
     searchLoopLag,
     mixedMinute: mixed,
+    accountReload: accountReloadReport,
     viewers: viewers.map((viewer) => ({ messages: viewer.messages, bytes: viewer.bytes, snapshots: viewer.snapshots })),
     fakeProvider: {
       turnsStarted: hub.started,
@@ -1363,7 +1496,11 @@ async function measure(meta: SeedMeta): Promise<void> {
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   printTable(report.results, mixed, idle);
   progress(`Report: ${reportPath}`);
-  for (const viewer of viewers) viewer.socket.close();
+  for (const viewer of viewers) {
+    viewer.accounts?.stop();
+    viewer.socket.close();
+  }
+  await Effect.runPromise(providerAccounts.close()).catch(() => undefined);
   await Effect.runPromise(server.stop()).catch(() => undefined);
   await runCauseEffect(service.stop()).catch(() => undefined);
   await Effect.runPromise(conversationSearch.close());

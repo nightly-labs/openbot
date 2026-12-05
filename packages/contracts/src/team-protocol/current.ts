@@ -202,6 +202,7 @@ import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "./provider-account-po
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "./provider-account-pool-v1";
 import { PROVIDER_ACCOUNT_RELAY_CAPABILITY } from "./provider-account-relay-v1";
 import { PROVIDER_ACCOUNT_RELAY_V2_CAPABILITY } from "./provider-account-relay-v2";
+import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "./provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "./provider-accounts-v1";
 import { PROVIDER_DEFAULT_CAPABILITY } from "./provider-default-v1";
 import { PROVIDER_DETECTION_CAPABILITY } from "./provider-detection-v1";
@@ -497,6 +498,7 @@ export {
   PROVIDER_ACCOUNT_RELAY_CAPABILITY,
   PROVIDER_ACCOUNT_RELAY_V2_CAPABILITY,
   PROVIDER_ACCOUNTS_CAPABILITY,
+  PROVIDER_ACCOUNTS_EVENTS_CAPABILITY,
   PROVIDER_DEFAULT_CAPABILITY,
   PROVIDER_HOST_SIGN_IN_CAPABILITY,
   PROVIDER_MODEL_SOURCE_CAPABILITY,
@@ -981,6 +983,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ATTACHMENT_THUMBHASH_CAPABILITY, V10],
   [CHANNEL_TASK_WAITS_V2_CAPABILITY, V10],
   [ATTACHMENT_RANGES_CAPABILITY, V10],
+  [PROVIDER_ACCOUNTS_EVENTS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

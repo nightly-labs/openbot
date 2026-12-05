@@ -128,6 +128,7 @@
     "./team-protocol/provider-many-accounts-v1": "./src/team-protocol/provider-many-accounts-v1.ts",
     "./team-protocol/provider-many-accounts-v2": "./src/team-protocol/provider-many-accounts-v2.ts",
     "./team-protocol/provider-accounts-v1": "./src/team-protocol/provider-accounts-v1.ts",
+    "./team-protocol/provider-accounts-events-v1": "./src/team-protocol/provider-accounts-events-v1.ts",
     "./team-protocol/provider-sign-in-relay-v2": "./src/team-protocol/provider-sign-in-relay-v2.ts",
     "./team-protocol/provider-sign-in-relays": "./src/team-protocol/provider-sign-in-relays.ts",
     "./team-protocol/provider-sign-out-v1": "./src/team-protocol/provider-sign-out-v1.ts",
