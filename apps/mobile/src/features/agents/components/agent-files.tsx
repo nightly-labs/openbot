@@ -1,5 +1,6 @@
 import type { StorageCategory, StorageUsage, StoredFileRow } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { withoutMissingFiles } from "@openbot/team-client/stored-files";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Trash2 from "lucide-react-native/icons/trash";
@@ -36,6 +37,7 @@ export function AgentFiles({
   const total = usage.breakdown.reduce((sum, entry) => sum + entry.bytes, 0);
   const { t, format } = useText();
   const chats = [...usage.conversations].sort((left, right) => right.bytes - left.bytes).slice(0, CHAT_ROWS);
+  const files = withoutMissingFiles(usage.files);
   return (
     <>
       <SettingsSection title={t("mobile.agent.files.total", { name: agent.name, size: format.fileSize(total) })}>
@@ -59,7 +61,7 @@ export function AgentFiles({
         </SettingsSection>
       ) : null}
       <SettingsSection title={t("mobile.agent.files.files")}>
-        {usage.files.map((file) => (
+        {files.map((file) => (
           <StoredFile
             key={file.id}
             serverId={agent.serverId}
@@ -68,7 +70,7 @@ export function AgentFiles({
             onChanged={onChanged}
           />
         ))}
-        {!usage.files.length ? (
+        {!files.length ? (
           <SettingsRow>
             <Typography.Paragraph className="text-grouped-secondary">
               {t("mobile.agent.files.empty", { name: agent.name })}
