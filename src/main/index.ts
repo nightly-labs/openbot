@@ -1710,15 +1710,12 @@ if (!hasSingleInstanceLock) {
       });
       service.on("event", (event) => trace.observeAgentEvent(event));
       service.on("event", (event) => forwardAgentEvent("local", event));
+      const refreshesProvidersOnAuthError = serverMode !== null || hostedServer !== null;
       service.on("event", (event) => {
         if (event.type === "agents-changed") Effect.runFork(built.agentTerminals.agentsChanged());
+        else if (refreshesProvidersOnAuthError && event.type === "error" && classifyUserError(event.message) === "auth")
+          Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
       });
-      if (serverMode || hostedServer) {
-        service.on("event", (event) => {
-          if (event.type === "error" && classifyUserError(event.message) === "auth")
-            Effect.runFork(service.refreshProviders({ automatic: true }).pipe(Effect.ignore));
-        });
-      }
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
       const onRoutineEvent = (event: AgentEvent): void => {
         switch (event.type) {
