@@ -284,3 +284,11 @@ export function finishCheckGap(result: FinishCheckResult): string | null {
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
 }
+
+const ROUTINE_ONLY_TOOL_NAME = new RegExp(
+  `(?<![A-Za-z0-9])(?:${ROUTINE_NO_UPDATE_TOOL}|${ROUTINE_REPORT_FAILURE_TOOL})(?![A-Za-z0-9_])`,
+);
+
+export function namesRoutineOnlyTool(gap: string): boolean {
+  return ROUTINE_ONLY_TOOL_NAME.test(gap);
+}
