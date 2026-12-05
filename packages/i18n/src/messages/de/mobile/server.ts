@@ -1233,6 +1233,10 @@ export const messages = {
     "Füge einen API-Schlüssel des {provider}-Kontos ein. Der Schlüssel geht an den Server. Dieses Telefon behält ihn nicht.",
   "mobile.server.providers.codexAccountKeyHint":
     "Füge einen OpenAI-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Füge einen Anthropic-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Anthropic berechnet jede Anfrage über den Schlüssel, nicht über einen Claude-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Füge einen Gemini-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Google berechnet jede Anfrage über den Schlüssel, nicht über einen Google-AI-Plan. Dieses Telefon speichert den Schlüssel nicht.",
   "mobile.server.providers.accountKeyChecking": "Schlüssel wird geprüft…",
   "mobile.server.providers.accountKeyAddFailed": "Das Konto konnte nicht hinzugefügt werden. Versuche es erneut.",
   "mobile.server.providers.pool": "Konten bündeln",

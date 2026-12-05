@@ -186,6 +186,14 @@ export const messages = {
     "Codex bewaart de sleutel op deze computer, alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Je andere accounts veranderen niet.",
   "provider.codexAccountKey.descriptionHost":
     "Codex bewaart de sleutel op de host, alleen voor dit account. OpenAI rekent elk verzoek af op de sleutel, niet op een ChatGPT-abonnement. Je andere accounts veranderen niet.",
+  "provider.claudeAccountKey.description":
+    "Claude bewaart de sleutel op deze computer, alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Je andere accounts veranderen niet.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude bewaart de sleutel op de host, alleen voor dit account. Anthropic rekent elk verzoek af op de sleutel, niet op een Claude-abonnement. Je andere accounts veranderen niet.",
+  "provider.geminiAccountKey.description":
+    "Gemini bewaart de sleutel op deze computer, alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Je andere accounts veranderen niet.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini bewaart de sleutel op de host, alleen voor dit account. Google rekent elk verzoek af op de sleutel, niet op een Google AI-abonnement. Je andere accounts veranderen niet.",
   "provider.cursorKey.title": "Cursor-API-sleutel",
   "provider.cursorKey.description":
     "Elk Cursor-account na het eerste gebruikt een API-sleutel. Maak een sleutel in het Cursor-dashboard, onder Integrations, en plak die hier. De sleutel wordt op deze computer opgeslagen.",
@@ -229,6 +237,7 @@ export const messages = {
   "provider.account.addWithKey": "Account toevoegen met API-sleutel",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "API-sleutel {number}",
   "provider.account.apiKey": "API-sleutel",
   "provider.account.listLabel": "Accounts van {name}",
   "provider.account.usedBy": "Gebruikt door {agents}",
