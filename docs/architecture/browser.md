@@ -384,6 +384,59 @@ accept come from failed scripts in the bench transcripts.
 On the 10 default tasks (3 runs each), all 30 runs were correct before and after. Tool calls went
 from 97 to 84 and input tokens from 1.12M to 0.97M; 23 of 30 runs made no `tool_search`.
 
+### Send only the changes of a repeated snapshot
+
+Each action result and each `snapshot` read sends the page to the model again, and most of the page
+did not change. When the same thread reads the same document of a tab again in the same turn, the
+host sends only the changes since the last snapshot that this reader got
+(`browser-snapshot-delivery.ts`). The host does it at serialization, so the desktop, a joined server,
+the web client and mobile get the same result. The Chrome extension path
+(`client-browser-tools.ts`) does not use it.
+
+A diff snapshot has every field of a full snapshot except `elements`, and has `diff`:
+
+- `since`: the revision of the snapshot that the diff starts from. `unchanged`: the number of
+  elements that the agent has already.
+- `added` and `changed`: element lines in the full-snapshot form. `removed`: refs that are gone.
+- `textChanges`: word changes of the page text. Each item replaces `removed` with `added` after the
+  words in `before` (at most 6 words). When the text diff is not smaller, the snapshot has the full
+  `text`. With neither, the text did not change.
+
+An element keeps its ref while its line does not change. The engine (`BrowserCdpEngine`) accepts a
+ref from each snapshot since the first snapshot of the current document (`referenceFloor`) and
+translates it to the newest revision. So a ref from an earlier diff still works for `click`, `type`
+and `fill_fields`. A navigation or an invalidation starts a new chain, and an old ref gets the usual
+stale error.
+
+The host keeps one delivered state for each tab: the thread, the turn, the revision, the URL, and
+each element line and the page text that it sent. It sends a full snapshot when:
+
+- it has no state for the tab (a new tab, a restart of the host);
+- the thread or the turn is not the same as in the state. A new turn starts full because the
+  provider can compact the context or drop an interrupted turn;
+- the agent passes `full: true` to `snapshot`;
+- the base revision is before the first snapshot of the current document (a navigation or an
+  invalidation), or the URL is not the same;
+- the diff JSON is not smaller than the full JSON.
+
+The text diff is a word-level Myers diff with at most 600 changes. Above that, the snapshot has the
+full text.
+
+`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 32 steps on 4 local pages (a form,
+a catalog of 240 rows, a panel with tabs and a long article) through the real host and engine in
+Electron, with no model. It builds the page that the agent saw from each result, asserts that each
+element the flow acts on came in a received result, that each navigation gives a full snapshot, and
+that the built page is equal to a `full: true` read at the end of each page. It writes
+`.openbot-build/browser-snapshot-diff/<name>.json`. Tokens are UTF-8 bytes / 4, rounded up.
+
+| 2026-12-05 | First snapshot | Repeat median (27 reads) | Repeat total | Flow total |
+| --- | --- | --- | --- | --- |
+| Before | 3,372 B (843 tokens) | 5,108 B (1,277 tokens) | 296,890 B | 345,963 B (86,503 tokens) |
+| After | 3,372 B (843 tokens) | 587 B (147 tokens) | 40,611 B | 89,884 B (22,483 tokens) |
+
+The 5 snapshots after a navigation stay full. The largest repeat read went from 22,359 B to 3,968 B
+(a scroll in the catalog, where only the text window changed).
+
 ### Repair argument forms that agents write
 
 Each refused call costs the agent one turn of about 27k input tokens. Before the decoder of a tool or
