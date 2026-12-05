@@ -5,6 +5,7 @@ import type {
   ClientAgentSummary,
   HostProviderAccounts,
 } from "@openbot/contracts/ipc";
+import type { ProviderAccountsReload } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { AgentProfile } from "@openbot/ui/data";
 import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { createScopeGuard } from "../../scope-lifetime";
@@ -75,11 +76,17 @@ function newlyConnected(previous: HostProviderAccounts, next: HostProviderAccoun
 
 export interface HostAccountsSource {
   serverId: Accessor<string | undefined>;
-  accounts: (serverId: string) => Promise<HostProviderAccounts>;
+  accounts: (serverId: string, reload: ProviderAccountsReload) => Promise<HostProviderAccounts>;
   usage: (serverId: string) => Promise<AccountUsage>;
   applied?: (host: HostProviderAccounts) => void;
   hostSignalsChanges: Accessor<boolean>;
   connection: Accessor<string | undefined>;
+}
+
+function joinedReload(pending: ProviderAccountsReload | null, next: ProviderAccountsReload): ProviderAccountsReload {
+  if (pending === null) return next;
+  if (pending === "all" || next === "all") return "all";
+  return [...new Set([...pending, ...next])];
 }
 
 export function createHostAccounts(source: HostAccountsSource) {
@@ -90,9 +97,9 @@ export function createHostAccounts(source: HostAccountsSource) {
   let usageGeneration = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let scheduledRefresh: Promise<void> | null = null;
-  let changedDuringRefresh = false;
+  let pendingReload: ProviderAccountsReload | null = null;
 
-  async function refresh(): Promise<void> {
+  async function load(reload: ProviderAccountsReload): Promise<void> {
     clearTimeout(timer);
     const serverId = untrack(source.serverId);
     const request = ++generation;
@@ -101,12 +108,17 @@ export function createHostAccounts(source: HostAccountsSource) {
       setLimits([]);
       return;
     }
-    const next = await source.accounts(serverId);
+    const next = await source.accounts(serverId, reload);
     if (!isCurrent() || request !== generation) return;
     const previous = untrack(host);
     setHost(next);
     source.applied?.(next);
     if (previous && newlyConnected(previous, next)) void refreshUsage().catch(() => undefined);
+  }
+
+  function refresh(): Promise<void> {
+    pendingReload = null;
+    return load("all");
   }
 
   async function refreshUsage(): Promise<void> {
@@ -119,6 +131,7 @@ export function createHostAccounts(source: HostAccountsSource) {
 
   function schedule(): void {
     if (untrack(source.hostSignalsChanges)) return;
+    pendingReload = "all";
     refreshLater();
   }
 
@@ -128,22 +141,22 @@ export function createHostAccounts(source: HostAccountsSource) {
     timer = setTimeout(refreshAfterRunning, 1_000);
   }
 
-  function changed(): void {
-    if (untrack(source.serverId) && untrack(source.hostSignalsChanges)) refreshAfterRunning();
+  function changed(parts: ProviderAccountsReload = "all"): void {
+    if (!untrack(source.serverId) || !untrack(source.hostSignalsChanges)) return;
+    pendingReload = joinedReload(pendingReload, parts);
+    refreshAfterRunning();
   }
 
   function refreshAfterRunning(): void {
-    if (scheduledRefresh) {
-      changedDuringRefresh = true;
-      return;
-    }
-    const running = refresh().catch(() => undefined);
+    if (scheduledRefresh || pendingReload === null) return;
+    const reload = pendingReload;
+    pendingReload = null;
+    const running = load(reload).catch(() => undefined);
     scheduledRefresh = running;
     void running.then(() => {
       if (scheduledRefresh !== running) return;
       scheduledRefresh = null;
-      if (!changedDuringRefresh || !isCurrent()) return;
-      changedDuringRefresh = false;
+      if (pendingReload === null || !isCurrent()) return;
       refreshLater();
     });
   }
@@ -153,16 +166,16 @@ export function createHostAccounts(source: HostAccountsSource) {
     (next, previous) => {
       if (!previous || next.serverId !== previous.serverId) return;
       if (next.connection === undefined || next.connection === previous.connection) return;
-      changed();
+      changed("all");
     },
   );
 
   createEffect(source.serverId, () => {
     scheduledRefresh = null;
-    changedDuringRefresh = false;
+    pendingReload = null;
     setHost(null);
     setLimits([]);
-    void refresh().catch(() => undefined);
+    void load("all").catch(() => undefined);
     void refreshUsage().catch(() => undefined);
   });
   onCleanup(() => clearTimeout(timer));

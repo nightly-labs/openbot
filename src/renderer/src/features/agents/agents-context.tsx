@@ -91,7 +91,7 @@ const Agents = createSimpleContext({
         const server = activeServer();
         return server?.state === "online" ? String(server.connectionSequence ?? 0) : undefined;
       },
-      accounts: (serverId) => agentsPort().providerAdmin.accounts(serverId),
+      accounts: (serverId, reload) => agentsPort().providerAdmin.accounts(reload, serverId),
       usage: (serverId) => agentsPort().providerAdmin.accountUsage(serverId),
       applied: (host) => {
         for (const profile of agentList()) {

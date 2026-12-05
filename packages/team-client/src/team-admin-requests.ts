@@ -156,6 +156,7 @@ import {
   type HostMessagingPlatformInput,
   type HostMessagingWorkspaceInput,
   type HostPersonality,
+  type HostProviderAccountModels,
   type HostProviderAccounts,
   type HostReleaseStatus,
   type HostRemoteChatContent,
@@ -290,7 +291,6 @@ import {
   type WhatsAppSenderInput,
   type WhatsAppStatusReactionsList,
   type WhatsAppWorkingMessageList,
-  withHostProviderAccountModels,
 } from "@openbot/contracts/ipc";
 import {
   decodeRecord,
@@ -402,13 +402,20 @@ import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol
 import {
   decodeProviderAccountPoolStrategies,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
-  withProviderAccountPoolStrategies,
+  type ProviderAccountPoolStrategyRow,
 } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import type {
   ProviderAccountRelay,
   ProviderAccountRelayProvider,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
+import {
+  type HostProviderAccountParts,
+  mergeHostProviderAccountParts,
+  type ProviderAccountsPart,
+  type ProviderAccountsReload,
+  providerAccountPartsToLoad,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_ROUTES } from "@openbot/contracts/team-protocol/provider-default-v1";
 import {
@@ -1558,6 +1565,106 @@ export function listProviderAccounts(
   return adminCall(() => request("POST", PROVIDER_ACCOUNTS_ROUTES.list, decodeHostProviderAccounts, {}));
 }
 
+export interface ProviderAccountPartLoaders<E> {
+  accounts: Effect.Effect<HostProviderAccounts, E>;
+  models: Effect.Effect<HostProviderAccountModels | null>;
+  pools: Effect.Effect<NonNullable<HostProviderAccounts["pools"]> | null>;
+  poolStrategies: Effect.Effect<ProviderAccountPoolStrategyRow[] | null>;
+  liveVoice: Effect.Effect<{ accountId: string | null } | null>;
+}
+
+export interface ProviderAccountPartsStore {
+  current(): HostProviderAccountParts | null;
+  save(parts: HostProviderAccountParts): void;
+}
+
+export function loadProviderAccountParts<E>(
+  loaders: ProviderAccountPartLoaders<E>,
+  reload: ProviderAccountsReload,
+  store: ProviderAccountPartsStore,
+): Effect.Effect<HostProviderAccountParts, E> {
+  return Effect.suspend(() => {
+    const previous = store.current();
+    const saved = (parts: HostProviderAccountParts) => {
+      store.save(parts);
+      return parts;
+    };
+    if (previous === null || reload === "all")
+      return Effect.all(
+        {
+          accounts: loaders.accounts,
+          models: loaders.models,
+          pools: loaders.pools,
+          poolStrategies: loaders.poolStrategies,
+          liveVoice: loaders.liveVoice,
+        },
+        { concurrency: "unbounded" },
+      ).pipe(Effect.map(saved));
+    const load = providerAccountPartsToLoad(reload, previous);
+    const part = <A, F>(name: ProviderAccountsPart, effect: Effect.Effect<A, F>) =>
+      load.has(name) ? Effect.map(effect, (value) => ({ value })) : Effect.succeed(null);
+    return Effect.all(
+      {
+        accounts: part("accounts", loaders.accounts),
+        models: part("models", loaders.models),
+        pools: part("pools", loaders.pools),
+        poolStrategies: part("poolStrategies", loaders.poolStrategies),
+        liveVoice: part("liveVoice", loaders.liveVoice),
+      },
+      { concurrency: "unbounded" },
+    ).pipe(
+      Effect.map((loaded) => {
+        const base = store.current() ?? previous;
+        return saved({
+          accounts: loaded.accounts ? loaded.accounts.value : base.accounts,
+          models: loaded.models ? loaded.models.value : base.models,
+          pools: loaded.pools ? loaded.pools.value : base.pools,
+          poolStrategies: loaded.poolStrategies ? loaded.poolStrategies.value : base.poolStrategies,
+          liveVoice: loaded.liveVoice ? loaded.liveVoice.value : base.liveVoice,
+        });
+      }),
+    );
+  });
+}
+
+export interface ProviderAccountsSupport {
+  models: boolean;
+  pools: boolean;
+  liveVoice: boolean;
+  poolStrategy: boolean;
+}
+
+export function providerAccountPartLoaders(
+  request: TeamApiRequest,
+  support: ProviderAccountsSupport,
+): ProviderAccountPartLoaders<TeamAdminRequestError> {
+  return {
+    accounts: listProviderAccounts(request),
+    models: support.models
+      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {})).pipe(
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null),
+    pools: support.pools
+      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {})).pipe(
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null),
+    liveVoice: support.liveVoice
+      ? adminCall(() => request("POST", LIVE_VOICE_ACCOUNT_ROUTES.settings, decodeLiveVoiceAccount, {})).pipe(
+          Effect.map((accountId) => ({ accountId })),
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null),
+    poolStrategies:
+      support.pools && support.poolStrategy
+        ? adminCall(() =>
+            request("POST", PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list, decodeProviderAccountPoolStrategies, {}),
+          ).pipe(Effect.orElseSucceed(() => null))
+        : Effect.succeed(null),
+  };
+}
+
 export function listProviderAccountsWithModels(
   request: TeamApiRequest,
   withModels: boolean,
@@ -1566,40 +1673,14 @@ export function listProviderAccountsWithModels(
   withPoolStrategy = false,
 ): Effect.Effect<HostProviderAccounts, TeamAdminRequestError> {
   if (!withModels && !withPools && !withLiveVoice) return listProviderAccounts(request);
-  return Effect.all(
-    [
-      listProviderAccounts(request),
-      withModels
-        ? adminCall(() =>
-            request("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {}),
-          ).pipe(Effect.orElseSucceed(() => null))
-        : Effect.succeed(null),
-      withPools
-        ? adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {})).pipe(
-            Effect.orElseSucceed(() => null),
-          )
-        : Effect.succeed(null),
-      withLiveVoice
-        ? adminCall(() => request("POST", LIVE_VOICE_ACCOUNT_ROUTES.settings, decodeLiveVoiceAccount, {})).pipe(
-            Effect.map((accountId) => ({ accountId })),
-            Effect.orElseSucceed(() => null),
-          )
-        : Effect.succeed(null),
-      withPools && withPoolStrategy
-        ? adminCall(() =>
-            request("POST", PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list, decodeProviderAccountPoolStrategies, {}),
-          ).pipe(Effect.orElseSucceed(() => null))
-        : Effect.succeed(null),
-    ],
-    { concurrency: "unbounded" },
-  ).pipe(
-    Effect.map(([accounts, models, pools, liveVoice, strategies]) => {
-      const withAccountModels = models ? withHostProviderAccountModels(accounts, models) : accounts;
-      const withPools = pools
-        ? { ...withAccountModels, pools: strategies ? withProviderAccountPoolStrategies(pools, strategies) : pools }
-        : withAccountModels;
-      return liveVoice ? { ...withPools, liveVoiceAccount: liveVoice.accountId } : withPools;
-    }),
+  const loaders = providerAccountPartLoaders(request, {
+    models: withModels,
+    pools: withPools,
+    liveVoice: withLiveVoice,
+    poolStrategy: withPoolStrategy,
+  });
+  return loadProviderAccountParts(loaders, "all", { current: () => null, save: () => {} }).pipe(
+    Effect.map(mergeHostProviderAccountParts),
   );
 }
 

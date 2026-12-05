@@ -8,6 +8,10 @@ import {
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { PROVIDER_ACCOUNT_MODELS_LIMIT } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import {
+  PROVIDER_ACCOUNTS_PARTS,
+  type ProviderAccountsPart,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_MESSAGE_LIMIT } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect, Exit, Option, Semaphore } from "effect";
@@ -42,7 +46,7 @@ export interface AccountChangeSource
   extends Pick<AgentService, "getStatus" | "listAgents" | "liveVoiceAccount" | "providerAccountModelsRevision"> {
   on(event: "event", listener: (event: AgentEvent) => void): unknown;
   off(event: "event", listener: (event: AgentEvent) => void): unknown;
-  providerAccountsChanged(): void;
+  providerAccountsChanged(parts: readonly ProviderAccountsPart[]): void;
 }
 
 type AccountAgent = Pick<AgentSummary, "id" | "providerAccountId">;
@@ -76,16 +80,16 @@ export class ProviderAccountsHost {
     if (this.#stopWatching) return;
     let status = source.getStatus();
     let agents: readonly AccountAgent[] = source.listAgents();
-    const key = () =>
-      accountChangeKey(status, agents, source.providerAccountModelsRevision(), source.liveVoiceAccount());
-    let seen = key();
+    const keys = () =>
+      accountChangeKeys(status, agents, source.providerAccountModelsRevision(), source.liveVoiceAccount());
+    let seen = keys();
     let check: ReturnType<typeof setTimeout> | null = null;
     const compare = () => {
       check = null;
-      const next = key();
-      if (next === seen) return;
+      const next = keys();
+      const parts = PROVIDER_ACCOUNTS_PARTS.filter((part) => next[part] !== seen[part]);
       seen = next;
-      source.providerAccountsChanged();
+      if (parts.length > 0) source.providerAccountsChanged(parts);
     };
     const listener = (event: AgentEvent) => {
       if (event.type === "status") status = event.status;
@@ -211,39 +215,45 @@ export class ProviderAccountsHost {
   }
 }
 
-function accountChangeKey(
+function accountChangeKeys(
   status: AgentStatus,
   agents: readonly AccountAgent[],
   modelsRevision: number,
   liveVoiceAccount: string | null,
-): string {
-  const providers = (status.providers ?? []).flatMap((row) =>
-    row.accounts
-      ? [
-          [
-            row.id,
-            row.accounts.map((account) => [
-              account.id,
-              account.label,
-              account.email,
-              account.state,
-              account.message,
-              account.usesApiKey === true,
-              account.models?.length ?? 0,
-            ]),
-            row.accountPool
-              ? [row.accountPool.leftOut, row.accountPool.inUse, row.accountPool.strategy ?? "fillFirst"]
-              : null,
-          ],
-        ]
-      : [],
-  );
+): Record<ProviderAccountsPart, string> {
+  const rows = (status.providers ?? []).flatMap((row) => (row.accounts ? [{ row, accounts: row.accounts }] : []));
+  const pooled = rows.flatMap(({ row }) => (row.accountPool ? [{ provider: row.id, pool: row.accountPool }] : []));
   const assigned = agents.flatMap((agent) =>
     agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
       ? [agent.id, agent.providerAccountId]
       : [],
   );
-  return JSON.stringify([providers, assigned, modelsRevision, liveVoiceAccount]);
+  return {
+    accounts: JSON.stringify([
+      rows.map(({ row, accounts }) => [
+        row.id,
+        accounts.map((account) => [
+          account.id,
+          account.label,
+          account.email,
+          account.state,
+          account.message,
+          account.usesApiKey === true,
+        ]),
+      ]),
+      assigned,
+    ]),
+    models: JSON.stringify([
+      modelsRevision,
+      rows.map(({ row, accounts }) => [
+        row.id,
+        accounts.flatMap((account) => (account.models?.length ? [[account.id, account.models.length]] : [])),
+      ]),
+    ]),
+    pools: JSON.stringify(pooled.map(({ provider, pool }) => [provider, pool.leftOut, pool.inUse])),
+    poolStrategies: JSON.stringify(pooled.map(({ provider, pool }) => [provider, pool.strategy ?? "fillFirst"])),
+    liveVoice: JSON.stringify(liveVoiceAccount),
+  };
 }
 
 function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {

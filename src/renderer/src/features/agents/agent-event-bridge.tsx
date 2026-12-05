@@ -217,7 +217,7 @@ export function AgentEventBridge() {
         applyStoredAgents(event.agents);
         return;
       case "provider-accounts-changed":
-        hostAccountsChanged();
+        hostAccountsChanged(event.parts);
         return;
       case "sidebar-layout-changed":
         setSidebarLayout(event.layout);

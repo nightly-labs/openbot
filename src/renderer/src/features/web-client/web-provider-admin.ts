@@ -39,7 +39,11 @@ import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
-import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
+import {
+  type HostProviderAccountParts,
+  mergeHostProviderAccountParts,
+  PROVIDER_ACCOUNTS_EVENTS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   decodeDetectedAgents,
@@ -87,10 +91,12 @@ import {
   type HostProviderDefault,
   listCustomAgents,
   listCustomProviders,
-  listProviderAccountsWithModels,
+  loadProviderAccountParts,
+  type ProviderAccountPartsStore,
   type ProviderCodeLoginRoutes,
   type ProviderRuntimeRoutes,
   providerAccountCodeLoginStatus,
+  providerAccountPartLoaders,
   providerAccountSignInStatus,
   providerAccountUsage,
   providerHostSignInStatus,
@@ -181,6 +187,7 @@ function webProviderAdmin(
   liveVoiceAccount: () => boolean,
   providerRelay: (provider: AgentProviderId) => ReturnType<typeof providerSignInRelay>,
 ): ProviderAdminDesktopApi {
+  const accountParts = new Map<string, HostProviderAccountParts>();
   return {
     startCodeLogin: async (provider, serverId) =>
       runTeamEffect(
@@ -265,16 +272,24 @@ function webProviderAdmin(
       runTeamEffect(
         deleteCustomProvider(request(serverId), input, customRoutes()).pipe(Effect.mapError((error) => error.cause)),
       ),
-    accounts: async (serverId) =>
-      runTeamEffect(
-        listProviderAccountsWithModels(
-          request(serverId),
-          accountModels(),
-          accountPools(),
-          liveVoiceAccount(),
-          accountPoolStrategy(),
-        ).pipe(Effect.mapError((error) => error.cause)),
-      ),
+    accounts: async (reload, serverId) => {
+      const loaders = providerAccountPartLoaders(request(serverId), {
+        models: accountModels(),
+        pools: accountPools(),
+        liveVoice: liveVoiceAccount(),
+        poolStrategy: accountPoolStrategy(),
+      });
+      const store: ProviderAccountPartsStore = {
+        current: () => accountParts.get(serverId) ?? null,
+        save: (parts) => accountParts.set(serverId, parts),
+      };
+      return runTeamEffect(
+        loadProviderAccountParts(loaders, reload, store).pipe(
+          Effect.map(mergeHostProviderAccountParts),
+          Effect.mapError((error) => error.cause),
+        ),
+      );
+    },
     accountUsage: async (serverId) =>
       runTeamEffect(providerAccountUsage(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
     startAccountSignIn: async (input, serverId) =>
@@ -478,7 +493,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     serverId: accountsServerId,
     hostSignalsChanges: () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNTS_EVENTS_CAPABILITY),
     connection: () => (options.server()?.state === "online" ? "online" : undefined),
-    accounts: (id) => admin.accounts(id),
+    accounts: (id, reload) => admin.accounts(reload, id),
     usage: (id) => admin.accountUsage(id),
   });
   const status = createMemo(() =>

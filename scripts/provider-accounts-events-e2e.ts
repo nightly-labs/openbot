@@ -19,9 +19,22 @@ import {
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
 import { LIBRARY_FOLDERS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/library-folders-events-v1";
-import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
+import { LIVE_VOICE_ACCOUNT_ROUTES } from "@openbot/contracts/team-protocol/live-voice-account-v1";
+import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
+import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
+import {
+  type HostProviderAccountParts,
+  mergeHostProviderAccountParts,
+  PROVIDER_ACCOUNTS_EVENTS_CAPABILITY,
+  type ProviderAccountsPart,
+  type ProviderAccountsReload,
+  providerAccountsEvent,
+} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import { loadProviderAccountParts, providerAccountPartLoaders } from "@openbot/team-client/team-admin-requests";
+import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -86,7 +99,7 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   unverified: [
     "The provider rows come from a test status over the real AgentService. A real provider CLI does not run, so this check does not show which provider operations change those rows.",
     "The WebRTC transports. They forward the same optional event as the WebSocket that this check drives.",
-    "The renderer refresh. This check stops at the event that the client receives.",
+    "The renderer and web client refresh. This check loads the parts with the shared team-client loader that both use, not through their UI.",
   ],
   steps: [],
 };
@@ -269,7 +282,7 @@ accountsHost.watchChanges(
   {
     on: (name, listener) => testEvents.on(name, listener),
     off: (name, listener) => testEvents.off(name, listener),
-    providerAccountsChanged: () => agents.providerAccountsChanged(),
+    providerAccountsChanged: (parts) => agents.providerAccountsChanged(parts),
     getStatus: () => withTestProviders(agents.getStatus()),
     listAgents: () => agents.listAgents(),
     liveVoiceAccount: () => liveVoice,
@@ -319,6 +332,7 @@ interface EventClient {
   label: string;
   socket: WebSocket;
   counts: Record<string, number>;
+  parts: (ProviderAccountsReload | null)[];
   waitFor(ready: () => boolean, label: string): Promise<void>;
   signals(): number;
 }
@@ -329,10 +343,13 @@ async function openEvents(label: string, token: string, capabilities: string[]):
     `openbot-token.${token}`,
   ]);
   const counts: Record<string, number> = {};
+  const parts: (ProviderAccountsReload | null)[] = [];
   const waiters = new Set<() => void>();
   socket.addEventListener("message", (message) => {
     const value = JSON.parse(String(message.data));
     if (isDynamicRecord(value) && typeof value.type === "string") counts[value.type] = (counts[value.type] ?? 0) + 1;
+    if (isDynamicRecord(value) && value.type === "provider-accounts-changed")
+      parts.push(providerAccountsEvent(value)?.parts ?? null);
     for (const wake of waiters) wake();
   });
   await new Promise<void>((resolveOpen, reject) => {
@@ -345,6 +362,7 @@ async function openEvents(label: string, token: string, capabilities: string[]):
     label,
     socket,
     counts,
+    parts,
     waitFor: (ready, what) =>
       waitFor(ready, `${label}: ${what}`, (wake) => {
         waiters.add(wake);
@@ -379,6 +397,46 @@ async function markAll(clients: readonly EventClient[]): Promise<void> {
 
 function snapshot(clients: readonly EventClient[]) {
   return Object.fromEntries(clients.map((client) => [client.label, { ...client.counts }]));
+}
+
+const PART_ROUTES: Record<ProviderAccountsPart, string> = {
+  accounts: PROVIDER_ACCOUNTS_ROUTES.list,
+  models: PROVIDER_ACCOUNT_MODELS_ROUTES.list,
+  pools: PROVIDER_ACCOUNT_POOL_ROUTES.list,
+  poolStrategies: PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list,
+  liveVoice: LIVE_VOICE_ACCOUNT_ROUTES.settings,
+};
+
+function accountsReader(token: string) {
+  const requested: string[] = [];
+  let saved: HostProviderAccountParts | null = null;
+  const request: TeamApiRequest = async (_method, path, decode, body) => {
+    requested.push(path);
+    const reply = await call(path, body ?? {}, token);
+    if (reply.status !== 200) throw new Error(`${path} returned ${reply.status}.`);
+    return decode(reply.body);
+  };
+  const loaders = providerAccountPartLoaders(request, {
+    models: true,
+    pools: true,
+    liveVoice: true,
+    poolStrategy: true,
+  });
+  const store = {
+    current: () => saved,
+    save: (parts: HostProviderAccountParts) => {
+      saved = parts;
+    },
+  };
+  return async (reload: ProviderAccountsReload) => {
+    const from = requested.length;
+    const parts = await Effect.runPromise(loadProviderAccountParts(loaders, reload, store));
+    return { requests: requested.slice(from).sort(), accounts: mergeHostProviderAccountParts(parts) };
+  };
+}
+
+function lastParts(client: EventClient): ProviderAccountsReload | null {
+  return client.parts.at(-1) ?? null;
 }
 
 let clients: EventClient[] = [];
@@ -432,10 +490,11 @@ try {
     }));
     agents.notifyProviderSettingsChanged();
     await current.waitFor(() => current.signals() === 1, "the signal after an account add");
+    assert.deepEqual(lastParts(current), ["accounts"], "The account add did not name only the accounts part.");
     const list = await call(PROVIDER_ACCOUNTS_ROUTES.list, {}, ownerToken);
     assert.equal(list.status, 200, `The account list returned ${list.status}.`);
     assert.equal(JSON.stringify(list.body).includes(SECOND_ACCOUNT), true, "The list does not show the new account.");
-    return { signals: current.signals(), listStatus: list.status };
+    return { signals: current.signals(), parts: lastParts(current), listStatus: list.status };
   });
 
   await step("a status update and an agent update with no account change send no signal", async () => {
@@ -485,11 +544,21 @@ try {
     await current.waitFor(() => current.signals() === signalsBefore + 1, "the signal after a burst");
     await markAll(clients);
     assert.equal(current.signals(), signalsBefore + 1, "The burst sent more than one signal.");
+    assert.deepEqual(
+      lastParts(current),
+      ["accounts", "pools", "poolStrategies"],
+      "The burst did not name the parts that it changed.",
+    );
     const list = await call(PROVIDER_ACCOUNTS_ROUTES.list, {}, ownerToken);
     const text = JSON.stringify(list.body);
     assert.equal(text.includes(THIRD_ACCOUNT), true, "The list does not show the last change.");
     assert.equal(text.includes("signed-out"), true, "The list does not show the sign-out.");
-    return { changes: 3, signals: current.signals() - signalsBefore, accounts: codexAccounts().length };
+    return {
+      changes: 3,
+      signals: current.signals() - signalsBefore,
+      parts: lastParts(current),
+      accounts: codexAccounts().length,
+    };
   });
 
   await step("a usage limit message and a live voice account change each send a signal", async () => {
@@ -502,10 +571,50 @@ try {
     }));
     agents.notifyProviderSettingsChanged();
     await current.waitFor(() => current.signals() === signalsBefore + 1, "the signal after a usage limit");
+    assert.deepEqual(lastParts(current), ["accounts"], "The usage limit did not name only the accounts part.");
     liveVoice = THIRD_ACCOUNT;
     agents.notifyProviderSettingsChanged();
     await current.waitFor(() => current.signals() === signalsBefore + 2, "the signal after a live voice change");
-    return { signals: current.signals() - signalsBefore };
+    assert.deepEqual(lastParts(current), ["liveVoice"], "The live voice change did not name only its part.");
+    return { signals: current.signals() - signalsBefore, parts: current.parts.slice(-2) };
+  });
+
+  const readAccounts = accountsReader(ownerToken);
+
+  await step("a pool-only change names only the pools part, and the client reloads only the pool list", async () => {
+    const full = await readAccounts("all");
+    assert.deepEqual(full.requests, Object.values(PART_ROUTES).sort(), "The first load did not read all parts.");
+    const signalsBefore = current.signals();
+    changeProvider((row) => ({ ...row, accountPool: { leftOut: [SECOND_ACCOUNT], inUse: THIRD_ACCOUNT } }));
+    agents.notifyProviderSettingsChanged();
+    await current.waitFor(() => current.signals() === signalsBefore + 1, "the signal after a pool change");
+    const parts = lastParts(current);
+    assert.deepEqual(parts, ["pools"], "The pool change did not name only the pools part.");
+    assert.ok(parts, "The client did not decode the signal.");
+    const partial = await readAccounts(parts);
+    assert.deepEqual(partial.requests, [PROVIDER_ACCOUNT_POOL_ROUTES.list], "The client read more than the pool list.");
+    const pool = partial.accounts.pools?.find((row) => row.provider === "codex")?.pool;
+    assert.equal(pool?.inUse, THIRD_ACCOUNT, "The reloaded pool does not show the account in use.");
+    assert.equal(
+      partial.accounts.providers.some((row) => row.accounts.some((account) => account.id === THIRD_ACCOUNT)),
+      true,
+      "The merged accounts lost the parts that the client did not reload.",
+    );
+    assert.equal(partial.accounts.liveVoiceAccount, THIRD_ACCOUNT, "The merged accounts lost the live voice part.");
+    return { parts, fullRequests: full.requests, partialRequests: partial.requests, inUse: pool?.inUse };
+  });
+
+  await step("a signal with an unknown part name makes the client reload all parts", async () => {
+    const event = providerAccountsEvent({ type: "provider-accounts-changed", parts: ["pools", "futurePart"] });
+    assert.equal(event?.parts, "all", "An unknown part name did not become a full reload.");
+    assert.equal(
+      providerAccountsEvent({ type: "provider-accounts-changed", parts: [] }),
+      null,
+      "An empty part list was accepted.",
+    );
+    const reload = await readAccounts(event.parts);
+    assert.deepEqual(reload.requests, Object.values(PART_ROUTES).sort(), "The client did not read all parts.");
+    return { parts: event.parts, requests: reload.requests };
   });
 
   await step("an account removal sends a signal", async () => {
@@ -516,8 +625,9 @@ try {
     }));
     agents.notifyProviderSettingsChanged();
     await current.waitFor(() => current.signals() === signalsBefore + 1, "the signal after a removal");
+    assert.deepEqual(lastParts(current), ["accounts"], "The removal did not name only the accounts part.");
     await markAll(clients);
-    return { signals: current.signals() - signalsBefore };
+    return { signals: current.signals() - signalsBefore, parts: lastParts(current) };
   });
 
   await step("an older client and a member that is not an admin get no signal", async () => {

@@ -1133,7 +1133,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   onCleanup(
     workspace.onHostEvent((event) => {
-      if (event.type === "provider-accounts-changed") providerAdmin.hostAccounts.changed();
+      if (event.type === "provider-accounts-changed") providerAdmin.hostAccounts.changed(event.parts);
     }),
   );
   const providerSettings = providerAdmin.settings;
