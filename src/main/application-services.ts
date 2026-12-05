@@ -1528,6 +1528,7 @@ export async function createApplicationServices({
   let browserProxyStatusChanged = () => {};
   let agentBrowserProfiles: BrowserProfileService | null = null;
   let crmHandle: CrmHandle | null = null;
+  let emailService: EmailService | null = null;
   const agentThreads = new AgentThreadStore(store.database);
   const agentMemoryOn = (agentId: string) => {
     const agent = store.get(agentId);
@@ -2479,6 +2480,7 @@ export async function createApplicationServices({
     agentFolders: () => agentFolders,
     clientBrowser,
     crm: () => crmHandle,
+    email: () => emailService,
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),
     mcpServerOwners: {
@@ -2833,6 +2835,7 @@ export async function createApplicationServices({
       discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
     },
   });
+  emailService = email;
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({

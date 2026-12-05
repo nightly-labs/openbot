@@ -28,6 +28,7 @@ import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
 import { deleteAgentToolSchema } from "./agent/delete-agent-tool";
+import { EMAIL_AGENT_TOOL_DEFINITIONS } from "./agent/email-tools";
 import { HISTORY_TOOL_DEFINITIONS } from "./agent/history-tools";
 import { readImageToolShape } from "./agent/image-reader";
 import {
@@ -286,6 +287,7 @@ export const MARKETPLACE_APP_IDS: readonly string[] = [
 export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   ...CHANNEL_TOOL_DEFINITIONS,
   ...MESSAGING_TOOL_DEFINITIONS,
+  ...EMAIL_AGENT_TOOL_DEFINITIONS,
   ...HISTORY_TOOL_DEFINITIONS,
   ...DATA_TOOL_DEFINITIONS,
   ...LOCAL_SKILL_TOOL_DEFINITIONS,

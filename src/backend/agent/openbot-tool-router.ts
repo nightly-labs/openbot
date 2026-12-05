@@ -65,9 +65,12 @@ import {
   agentPermissionLevel,
   agentPermissionLevels,
   agentQuickAcknowledgementEnabled,
+  type ChannelMail,
   COMPUTER_USE_MCP_SERVER_ID,
   channelAllowsBrowser,
+  channelAllowsMail,
   channelBrowserAgent,
+  channelMailPolicy,
   isMessageReaction,
   isPasswordManagerId,
   isSettingLinkId,
@@ -192,6 +195,7 @@ import {
   visualReplyMessageId,
 } from "./delivery-content";
 import type { DrainScheduler } from "./drain-scheduler";
+import { AgentEmailTools, EMAIL_AGENT_TOOL_NAMES, type EmailAgentPort } from "./email-tools";
 import type { FeedbackWithdrawal } from "./feedback-withdrawal";
 import { HistoryTools, historyCursorThread, isHistoryBrowse, MAIN_CHAT_TASK_ID } from "./history-tools";
 import type { HostedSiteCoordinator } from "./hosted-site-coordinator";
@@ -549,6 +553,7 @@ export interface OpenBotToolRouterOptions {
   browserProfiles?: (() => AgentBrowserProfiles | null) | undefined;
   agentFolders?: (() => AgentFolderGrants | null) | undefined;
   crm?: (() => CrmHandle | null) | undefined;
+  email?: (() => EmailAgentPort | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
@@ -614,6 +619,7 @@ export class OpenBotToolRouter {
   readonly #browserProfiles: () => AgentBrowserProfiles | null;
   readonly #agentFolders: () => AgentFolderGrants | null;
   readonly #crm: () => CrmHandle | null;
+  readonly #emailTools: AgentEmailTools;
   readonly #crmAgentVisibleToMembers: (agentId: string) => boolean;
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
@@ -687,6 +693,7 @@ export class OpenBotToolRouter {
     this.#browserProfiles = options.browserProfiles ?? (() => null);
     this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
+    this.#emailTools = new AgentEmailTools(options.email ?? (() => null));
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
@@ -2072,6 +2079,67 @@ export class OpenBotToolRouter {
       if (!link || link.agentId !== senderAgentId)
         return openBotToolFailure("Messaging tools work only in a turn that answers an external chat message.");
       return yield* this.#messaging.tool(link, params.turnId, params.callId, params.tool, params.arguments);
+    }
+    if (EMAIL_AGENT_TOOL_NAMES.has(params.tool)) {
+      const refusal = this.#emailChannelRefusal(executionThreadId, senderAgentId);
+      if (refusal) return refusal;
+      const agent = this.#requireAgent(senderAgentId);
+      return openBotToolResult(
+        yield* this.#emailTools
+          .handle(params.tool, params.arguments, {
+            agentId: senderAgentId,
+            requestId: String(request.id),
+            threadId: executionThreadId,
+            turnId: params.turnId,
+            workspacePath: agent.workspacePath ?? null,
+            channelMail: this.#channelMailOf(executionThreadId),
+            defaultMailboxId: agent.defaultMailboxId,
+            approve: (reason) =>
+              this.#permissionLevel(agent) === "full"
+                ? Effect.succeed("accept" as const)
+                : this.#attention.awaitToolApproval(
+                    client,
+                    request,
+                    {
+                      requestId: request.id,
+                      agentId: senderAgentId,
+                      threadId: executionThreadId,
+                      turnId: params.turnId,
+                      kind: "permissions",
+                      command: null,
+                      cwd: null,
+                      reason,
+                      grantRoot: null,
+                      permissions: null,
+                    },
+                    { ownerOnly: true },
+                  ),
+            prepareAttachments: (paths) =>
+              Effect.acquireUseRelease(
+                this.#attachments.openSources(senderAgentId, paths, { allowAnyReadablePath: false }),
+                (sources) =>
+                  Effect.map(
+                    this.#mailbox.prepareImportedAttachments(
+                      sources.map((source) => source.path),
+                      [],
+                    ),
+                    (prepared) => prepared.map((attachment) => ({ id: attachment.id, name: attachment.name })),
+                  ),
+                (sources) => Effect.promise(() => Promise.allSettled(sources.map((source) => source.handle.close()))),
+              ),
+          })
+          .pipe(
+            Effect.catch((failure) =>
+              failure instanceof ToolOperationFailed
+                ? Effect.fail(failure)
+                : Effect.fail(
+                    new ToolOperationFailed({
+                      cause: failure instanceof Error ? failure : new Error(String(failure)),
+                    }),
+                  ),
+            ),
+          ),
+      );
     }
     const channelId = this.#channels.store.channelForThread(executionThreadId);
     if (channelId && (params.tool.startsWith("channel_") || params.tool === "send_message")) {
@@ -3465,6 +3533,26 @@ export class OpenBotToolRouter {
         { type: "inputText", text: JSON.stringify({ browserTools: browserToolsPrimer() }) },
       ],
     };
+  }
+
+  #channelMailOf(threadId: string): ChannelMail | null {
+    const channelId = this.#channels.store.channelForThread(threadId);
+    if (!channelId || !this.#channels.store.exists(channelId)) return null;
+    return channelMailPolicy(this.#channels.store.get(channelId));
+  }
+
+  #emailChannelRefusal(threadId: string, agentId: string): DynamicToolResult | null {
+    const channelId = this.#channels.store.channelForThread(threadId);
+    if (!channelId || !this.#channels.store.exists(channelId)) return null;
+    const channel = this.#channels.store.get(channelId);
+    if (channelAllowsMail(channel, agentId)) return null;
+    const mail = channelMailPolicy(channel);
+    const owner = mail.kind === "member" ? mail.agentId : null;
+    const name = owner ? (this.#channels.hooks.agents().find((agent) => agent.id === owner)?.name ?? owner) : null;
+    const text = name
+      ? `In this channel, only ${name} (agentId ${owner}) can use email. Give the email step to that member with channel_assign, and use its result.`
+      : "No member can use email in this channel. Do the work without it, or tell the person that email is off in this channel.";
+    return { success: false, contentItems: [{ type: "inputText", text }] };
   }
 
   #channelBrowserRefusal(threadId: string, agentId: string): DynamicToolResult | null {
