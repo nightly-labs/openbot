@@ -754,13 +754,20 @@ runs one agent turn with the core tools, a subagent and an OpenBot tool through 
 that global and project rules of the user win, in `.openbot-build/opencode-agent-smoke/report.json`.
 
 Grok `agent stdio` ignores `--tools` and `--disallowed-tools`, so only environment and `config.toml`
-switches remove a Grok feature. At each spawn, `grok-client.ts` turns off four features that an
+switches remove a Grok feature. At each spawn, `grok-client.ts` turns off six features that an
 OpenBot agent does not use: feedback (`GROK_FEEDBACK_ENABLED`), workflows (`GROK_WORKFLOWS`), the
-turn summary (`GROK_TURN_SUMMARY`) and the skills of `~/.claude/skills` (`GROK_CLAUDE_SKILLS_ENABLED`).
+turn summary (`GROK_TURN_SUMMARY`), the skills of `~/.claude/skills` (`GROK_CLAUDE_SKILLS_ENABLED`),
+and the Claude Code and Cursor hooks of the user (`GROK_CLAUDE_HOOKS_ENABLED`,
+`GROK_CURSOR_HOOKS_ENABLED`). Each Grok start and each model list opens a short session to read the
+models, and Grok runs the `SessionStart`, `SessionEnd` and `Stop` hooks for it, so a hook that sends
+a desktop alert fired many times with no agent turn (#18258). Grok's own hooks have no such switch.
 An environment value wins over every Grok config layer, so OpenBot sets a switch only when the
 user's environment and the layers below it (`$GROK_HOME/managed_config.toml`, `$GROK_HOME/config.toml`,
 `GROK_CONFIG_PATH` and `GROK_CONFIG`) all leave its key unset. When a layer does not read or parse,
-OpenBot sets no switch. A user can turn each feature back on in `config.toml`. On Grok CLI 1.0.70
+OpenBot sets no switch. A user can turn each feature back on in `config.toml`, for example the
+Claude Code hooks with `hooks = true` under `[compat.claude]`. `bun run test:grok-hooks` checks with
+the real Grok CLI that a model check runs no Claude Code hook, and that the user's `config.toml`
+value wins. On Grok CLI 1.0.70
 and Grok Build Fast, feedback and workflows cost 1,707 prompt tokens in each request, the turn summary
 is one more request of about 1,600 after each turn, and one developer's Claude skills cost 2,811 in
 each request. The image, video, search, subagent and question tools stay: together they cost about
