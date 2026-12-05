@@ -50,7 +50,8 @@ export const messages = {
     "Sunshine ต้องเริ่มใหม่ สิ้นสุดเซสชันเดสก์ท็อประยะไกลที่ใช้งานอยู่ แล้วตรวจสอบอีกครั้ง เซสชันที่ใช้งานอยู่จะไม่ถูกเริ่มใหม่",
   "remoteDesktop.setup.showInFinder": "แสดง Sunshine ใน Finder",
   "remoteDesktop.setup.liveTest": "ทดสอบการเชื่อมต่อจริง",
-  "remoteDesktop.setup.liveTestLocal": "ทดสอบภาพ เมาส์ และคีย์บอร์ดบน Mac เครื่องนี้",
+  "remoteDesktop.setup.liveTestLocal":
+    "ทดสอบภาพบน Mac เครื่องนี้ หากต้องการทดสอบเมาส์และคีย์บอร์ด ให้เปิดการตั้งค่าเดสก์ท็อประยะไกลของ Mac เครื่องนี้บนคอมพิวเตอร์เครื่องอื่น แล้วคลิกทดสอบเดสก์ท็อประยะไกล",
   "remoteDesktop.setup.liveTestRemote":
     "การทดสอบจะเปิดแผงชั่วคราวบนเซิร์ฟเวอร์ ต้องสิ้นสุดเซสชันระยะไกลอื่นก่อน อินพุตจะอยู่ภายในแผงเท่านั้น",
   "remoteDesktop.setup.testSummary": "วิดีโอ: {video} · ภาพ: {picture} · เมาส์: {mouse} · คีย์บอร์ด: {keyboard}",
@@ -64,7 +65,7 @@ export const messages = {
   "remoteDesktop.setup.testRemote": "ทดสอบเดสก์ท็อประยะไกล",
   "remoteDesktop.setup.videoFailed": "การเชื่อมต่อวิดีโอทดสอบล้มเหลว",
   "remoteDesktop.setup.inputInstructions": "คลิกเป้าหมายในแผงทดสอบ แล้วพิมพ์ {code} เมาส์: {mouse} คีย์บอร์ด: {keyboard}",
-  "remoteDesktop.setup.videoOnly": "ทดสอบวิดีโอเท่านั้น การทดสอบเมาส์และคีย์บอร์ดต้องใช้รันไทม์ Sunshine ที่อัปเดตแล้ว",
+  "remoteDesktop.setup.localVideoOnly": "ทดสอบภาพเท่านั้น ทดสอบเมาส์และคีย์บอร์ดจากเครื่องอื่น",
   "remoteDesktop.setup.pictureConfirmed": "ยืนยันภาพแล้ว",
   "remoteDesktop.setup.seeDesktop": "ฉันเห็นเดสก์ท็อปของฉัน",
   "remoteDesktop.setup.seeTestPanel": "ฉันเห็นแผงทดสอบ",

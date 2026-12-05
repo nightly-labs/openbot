@@ -50,7 +50,8 @@ export const messages = {
     "Sunshine צריך הפעלה מחדש. יש לסיים סשנים פעילים של שולחן עבודה מרוחק ואז לבדוק שוב. סשנים פעילים לא יופעלו מחדש.",
   "remoteDesktop.setup.showInFinder": "הצגת Sunshine ב-Finder",
   "remoteDesktop.setup.liveTest": "בדיקת חיבור חיה",
-  "remoteDesktop.setup.liveTestLocal": "בדיקת התמונה, העכבר והמקלדת ב-Mac הזה.",
+  "remoteDesktop.setup.liveTestLocal":
+    "בדיקת התמונה ב-Mac הזה. כדי לבדוק את העכבר והמקלדת, יש לפתוח במחשב אחר את הגדרות שולחן עבודה מרוחק של ה-Mac הזה וללחוץ על בדיקת שולחן עבודה מרוחק.",
   "remoteDesktop.setup.liveTestRemote":
     "הבדיקה פותחת פאנל זמני בשרת. יש לסיים קודם סשנים מרוחקים אחרים. הקלט נשאר בתוך הפאנל.",
   "remoteDesktop.setup.testSummary": "וידאו: {video} · תמונה: {picture} · עכבר: {mouse} · מקלדת: {keyboard}",
@@ -65,7 +66,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "חיבור הווידאו של הבדיקה נכשל.",
   "remoteDesktop.setup.inputInstructions":
     "יש ללחוץ על היעד בפאנל הבדיקה ואז להקליד {code}. עכבר: {mouse}. מקלדת: {keyboard}.",
-  "remoteDesktop.setup.videoOnly": "בדיקת וידאו בלבד. בדיקת עכבר ומקלדת דורשת את סביבת הריצה המעודכנת של Sunshine.",
+  "remoteDesktop.setup.localVideoOnly": "בדיקת תמונה בלבד. את העכבר והמקלדת יש לבדוק ממחשב אחר.",
   "remoteDesktop.setup.pictureConfirmed": "התמונה אושרה",
   "remoteDesktop.setup.seeDesktop": "אני רואה את שולחן העבודה שלי",
   "remoteDesktop.setup.seeTestPanel": "אני רואה את פאנל הבדיקה",

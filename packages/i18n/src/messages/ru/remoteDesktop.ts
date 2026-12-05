@@ -53,7 +53,8 @@ export const messages = {
     "Sunshine нужно перезапустить. Завершите активные сессии удалённого рабочего стола и проверьте снова. Активные сессии перезапущены не будут.",
   "remoteDesktop.setup.showInFinder": "Показать Sunshine в Finder",
   "remoteDesktop.setup.liveTest": "Проверка живого подключения",
-  "remoteDesktop.setup.liveTestLocal": "Проверьте изображение, мышь и клавиатуру на этом Mac.",
+  "remoteDesktop.setup.liveTestLocal":
+    "Проверьте изображение на этом Mac. Чтобы проверить мышь и клавиатуру, откройте на другом компьютере настройки «Рабочий стол» этого Mac и нажмите «Проверить удалённый рабочий стол».",
   "remoteDesktop.setup.liveTestRemote":
     "Проверка открывает временную панель на сервере. Сначала нужно завершить другие удалённые сессии. Ввод остаётся внутри панели.",
   "remoteDesktop.setup.testSummary": "Видео: {video} · Изображение: {picture} · Мышь: {mouse} · Клавиатура: {keyboard}",
@@ -68,8 +69,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "Видеоподключение для проверки не удалось.",
   "remoteDesktop.setup.inputInstructions":
     "Нажмите на цель в тестовой панели, затем введите {code}. Мышь: {mouse}. Клавиатура: {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "Проверка только видео. Для проверки мыши и клавиатуры нужна обновлённая среда Sunshine.",
+  "remoteDesktop.setup.localVideoOnly": "Только изображение. Мышь и клавиатура — с другого ПК.",
   "remoteDesktop.setup.pictureConfirmed": "Изображение подтверждено",
   "remoteDesktop.setup.seeDesktop": "Я вижу свой рабочий стол",
   "remoteDesktop.setup.seeTestPanel": "Я вижу тестовую панель",

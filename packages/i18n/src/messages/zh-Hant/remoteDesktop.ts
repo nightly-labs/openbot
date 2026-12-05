@@ -51,7 +51,8 @@ export const messages = {
     "Sunshine 需要重新啟動。請結束目前遠端桌面會話後重新檢查。活躍會話不會被重新啟動。",
   "remoteDesktop.setup.showInFinder": "在訪達中顯示 Sunshine",
   "remoteDesktop.setup.liveTest": "即時連線測試",
-  "remoteDesktop.setup.liveTestLocal": "在這台 Mac 上測試畫面、滑鼠和鍵盤。",
+  "remoteDesktop.setup.liveTestLocal":
+    "在這台 Mac 上測試畫面。要測試滑鼠和鍵盤，請在另一台電腦上開啟這台 Mac 的「遠端桌面」設定，然後點選「測試遠端桌面」。",
   "remoteDesktop.setup.liveTestRemote":
     "測試會在伺服器上開啟一個臨時面板，其他遠端會話必須先結束。輸入只在面板內生效。",
   "remoteDesktop.setup.testSummary": "影片：{video} · 畫面：{picture} · 滑鼠：{mouse} · 鍵盤：{keyboard}",
@@ -65,7 +66,7 @@ export const messages = {
   "remoteDesktop.setup.testRemote": "測試遠端桌面",
   "remoteDesktop.setup.videoFailed": "測試影片連線失敗。",
   "remoteDesktop.setup.inputInstructions": "點選測試面板中的目標，然後輸入 {code}。滑鼠：{mouse}。鍵盤：{keyboard}。",
-  "remoteDesktop.setup.videoOnly": "僅測試影片。滑鼠和鍵盤測試需要更新後的 Sunshine 執行環境。",
+  "remoteDesktop.setup.localVideoOnly": "僅測試畫面。請在另一台電腦上測試滑鼠和鍵盤。",
   "remoteDesktop.setup.pictureConfirmed": "畫面已確認",
   "remoteDesktop.setup.seeDesktop": "我能看到我的桌面",
   "remoteDesktop.setup.seeTestPanel": "我能看到測試面板",
