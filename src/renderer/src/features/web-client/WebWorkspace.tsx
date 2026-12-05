@@ -4585,7 +4585,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     if (workspace.state.status !== "online") return [];
                     if (agentId === workspace.state.selectedId && workspace.conversation()?.around !== true)
                       void workspace.refresh();
-                    const page = await workspace.runtime.conversation(agentId).catch(() => null);
+                    const page = await workspace.runtime.conversation(agentId, undefined, true).catch(() => null);
                     return page ? absentSentMessageIds(page, messageIds, sentSince) : [];
                   }}
                   onSearchMessages={async (query) => {
