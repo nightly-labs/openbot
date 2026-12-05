@@ -1121,11 +1121,28 @@ export function AgentDock(props: AgentDockProps) {
     },
   );
 
+  const recordingInOpenChat = () => {
+    const voice = props.voice;
+    return voice?.phase === "recording" && voice.seatKey === state.open;
+  };
+
   createEffect(
     () => props.blurRequest,
     (request, previous) => {
-      if (request !== previous && previous !== undefined && !untrack(() => state.pinned))
-        untrack(() => closeChat(false));
+      if (request === previous || previous === undefined) return;
+      untrack(() => {
+        if (!state.pinned && !recordingInOpenChat()) closeChat(false);
+      });
+    },
+  );
+
+  createEffect(
+    () => props.voice?.phase === "recording",
+    (recording, wasRecording) => {
+      if (recording || !wasRecording) return;
+      untrack(() => {
+        if (props.blurRequest !== undefined && !state.pinned && !document.hasFocus()) closeChat(false);
+      });
     },
   );
 
