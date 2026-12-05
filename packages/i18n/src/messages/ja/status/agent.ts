@@ -14,6 +14,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
+  "status.agent.modelSwitchedForSpentKey":
+    "保存された Gemini API キーのクレジットがなくなりました。{model} に切り替えました。このキーは Google のプランの代わりに使われています。キーにクレジットを追加するか、Google のプランを使うために設定でキーを削除してください。その後、もう一度 {previous} を選択してください。",
   "status.agent.modelSwitchedForNoLicense":
     "Google によると、このアカウントでは {previous} を使えません。{model} に切り替えました。もう一度試すには、選択してください。",
   "status.agent.modelReturnedAfterError": "プロバイダーのエラーの後、{model} に戻しました。",

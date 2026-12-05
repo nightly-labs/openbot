@@ -14,6 +14,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Sağlayıcı hatası. {model} modeline geçildi.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
+  "status.agent.modelSwitchedForSpentKey":
+    "Kayıtlı Gemini API anahtarınızda kredi kalmadı. {model} modeline geçildi. Anahtar, Google planınızın yerine kullanılıyor. Anahtara kredi ekleyin ya da Google planınızı kullanmak için Ayarlar'da anahtarı kaldırın. Sonra {previous} modelini yeniden seçin.",
   "status.agent.modelSwitchedForNoLicense":
     "Google, hesabınızın {previous} kullanamayacağını söylüyor. {model} modeline geçildi. Yeniden denemek için seçin.",
   "status.agent.modelReturnedAfterError": "Sağlayıcı hatasından sonra {model} modeline geri dönüldü.",

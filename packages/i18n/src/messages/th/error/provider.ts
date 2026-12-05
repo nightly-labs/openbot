@@ -481,6 +481,8 @@ export const messages = {
   "error.provider.geminiKeyRefused": "Gemini ปฏิเสธ API key ที่บันทึกไว้ แทนที่หรือนำคีย์ออกในการตั้งค่า แล้วเชื่อมต่ออีกครั้ง",
   "error.provider.geminiKeyRateLimited":
     "Gemini ปฏิเสธคำขอเพราะ Gemini API key ที่บันทึกไว้ถึงขีดจำกัดอัตราหรือโควตาแล้ว ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ รอสักครู่หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง หากต้องการใช้แพ็กเกจ Google ให้นำคีย์ออกในการตั้งค่า\n{detail}",
+  "error.provider.geminiKeyCreditsDepleted":
+    "Gemini API key ที่บันทึกไว้ไม่มีเครดิตเหลือ ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เติมเครดิตให้คีย์ใน AI Studio หรือลบคีย์ในการตั้งค่าเพื่อใช้แพ็กเกจ Google ของคุณ\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Gemini API key ที่บันทึกไว้ไม่มีโควตาสำหรับโมเดลนี้ ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เลือกโมเดลอื่น หรือนำคีย์ออกในการตั้งค่าเพื่อใช้แพ็กเกจ Google\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":

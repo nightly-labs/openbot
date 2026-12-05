@@ -14,6 +14,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "Erro do provedor. O modelo mudou para {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ficou sem créditos. Trocado para {model}. Para usá-lo de novo, adicione créditos e depois selecione-o.",
+  "status.agent.modelSwitchedForSpentKey":
+    "Sua chave de API do Gemini salva não tem mais créditos. Mudou para {model}. A chave é usada no lugar do seu plano do Google. Adicione créditos à chave ou remova a chave em Configurações para usar seu plano do Google. Depois selecione {previous} de novo.",
   "status.agent.modelSwitchedForNoLicense":
     "O Google diz que sua conta não pode usar {previous}. Trocado para {model}. Para tentar de novo, selecione-o.",
   "status.agent.modelReturnedAfterError": "Após o erro do provedor, o modelo voltou para {model}.",

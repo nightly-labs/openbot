@@ -24,6 +24,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "ผู้ให้บริการเกิดข้อผิดพลาด สลับไปใช้ {model}",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ไม่มีเครดิตเหลือ สลับไปใช้ {model} หากต้องการใช้อีกครั้ง ให้เติมเครดิตแล้วเลือกโมเดลนั้น",
+  "status.agent.modelSwitchedForSpentKey":
+    "Gemini API key ที่บันทึกไว้ไม่มีเครดิตเหลือ สลับไปใช้ {model} ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เติมเครดิตให้คีย์ หรือลบคีย์ในการตั้งค่าเพื่อใช้แพ็กเกจ Google ของคุณ จากนั้นเลือก {previous} อีกครั้ง",
   "status.agent.modelSwitchedForNoLicense":
     "Google แจ้งว่าบัญชีของคุณใช้ {previous} ไม่ได้ สลับไปใช้ {model} หากต้องการลองอีกครั้ง ให้เลือกโมเดลนั้น",
   "status.agent.modelReturnedAfterError": "สลับกลับไปใช้ {model} หลังจากผู้ให้บริการเกิดข้อผิดพลาด",

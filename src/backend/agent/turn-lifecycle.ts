@@ -103,6 +103,8 @@ import {
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
+  isGeminiCreditsDepleted,
+  isGeminiKeyCreditsDepleted,
   isGeminiLicenseRefusal,
   isImageCountDiagnostic,
   isPlanLimitDiagnostic,
@@ -1676,7 +1678,9 @@ export class TurnLifecycle {
     const { causeCode, provider } = failover.context;
     return {
       resetDelayMs,
-      spent: failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message),
+      spent:
+        (failover.quiet === true && resetDelayMs === null && isBalanceDiagnostic(failover.message)) ||
+        isGeminiKeyCreditsDepleted(provider, failover.message),
       refused: causeCode === "authentication",
       notOffered: causeCode === "model_not_found" && provider === "claude",
       unlicensed: isGeminiLicenseRefusal(provider, failover.message),
@@ -1686,7 +1690,10 @@ export class TurnLifecycle {
 
   #spentWindowReset(agentId: string, model: string | null, failover: HeldProviderError): Effect.Effect<number | null> {
     const { spent, refused, notOffered } = this.#failureFlags(failover);
-    return spent && !refused && !notOffered ? this.#usageLimits.spentWindowReset(agentId, model) : Effect.succeed(null);
+    const keyCreditsDepleted = isGeminiKeyCreditsDepleted(failover.context.provider, failover.message);
+    return spent && !refused && !notOffered && !keyCreditsDepleted
+      ? this.#usageLimits.spentWindowReset(agentId, model)
+      : Effect.succeed(null);
   }
 
   readonly #markFailed = Effect.fn("TurnLifecycle.markFailed")(function* (
@@ -2988,7 +2995,10 @@ export class TurnLifecycle {
       const stoppedAfterWork =
         failedOnProvider && (sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running));
       const spentAfterWork = stoppedAfterWork && failover.context.causeCode === "usage_limit";
-      const failedAfterWork = stoppedAfterWork && CONTINUE_CAUSES.has(failover.context.causeCode);
+      const failedAfterWork =
+        stoppedAfterWork &&
+        (CONTINUE_CAUSES.has(failover.context.causeCode) ||
+          isGeminiCreditsDepleted(failover.context.provider, failover.message));
       const mayContinue = spentAfterWork || failedAfterWork;
       const failingSession =
         running !== undefined &&

@@ -520,6 +520,8 @@ export const messages = defineMessages("error.provider", {
     "Gemini refused the saved API key. Replace or remove the key in Settings, then connect again.",
   "error.provider.geminiKeyRateLimited":
     "Gemini refused the request because your saved Gemini API key reached a rate limit or its quota. The key is used instead of your Google plan. Wait a few minutes or choose another model, then try again. To use your Google plan, remove the key in Settings.\n{detail}",
+  "error.provider.geminiKeyCreditsDepleted":
+    "Your saved Gemini API key has no credits left. The key is used instead of your Google plan. Add credits to the key in AI Studio, or remove the key in Settings to use your Google plan.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Your saved Gemini API key has no quota for this model. The key is used instead of your Google plan. Choose another model, or remove the key in Settings to use your Google plan.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
