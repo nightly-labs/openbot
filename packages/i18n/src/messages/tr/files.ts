@@ -105,7 +105,6 @@ export const messages = {
   "files.action.reveal": "Finder'da göster",
   "files.action.showInChat": "Sohbette göster",
   "files.action.moreActions": "{name} için daha fazla işlem",
-  "files.status.missing": "Bulunamadı",
   "files.status.failed": "Başarısız",
   "files.status.remote": "Sunucuda",
   "files.delete.titleAvailable": "Bu dosya silinsin mi?",

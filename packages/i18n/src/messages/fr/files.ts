@@ -108,7 +108,6 @@ export const messages = {
   "files.action.reveal": "Afficher dans le Finder",
   "files.action.showInChat": "Voir dans la discussion",
   "files.action.moreActions": "Plus d’actions pour {name}",
-  "files.status.missing": "Introuvable",
   "files.status.failed": "Échec",
   "files.status.remote": "Sur le serveur",
   "files.delete.titleAvailable": "Supprimer ce fichier ?",

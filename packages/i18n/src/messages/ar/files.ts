@@ -173,7 +173,6 @@ export const messages = {
   "files.action.reveal": "إظهار في Finder",
   "files.action.showInChat": "إظهار في الدردشة",
   "files.action.moreActions": "إجراءات أخرى لـ {name}",
-  "files.status.missing": "غير موجود",
   "files.status.failed": "فشل",
   "files.status.remote": "على الخادم",
   "files.delete.titleAvailable": "حذف هذا الملف؟",
