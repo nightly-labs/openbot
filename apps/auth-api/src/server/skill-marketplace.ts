@@ -11,6 +11,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result, Schema } from "effect";
 import { unzipSync } from "fflate";
 import { parse as parseYaml } from "yaml";
+import { cachedCatalogAnswer, listCacheKey, marketplaceCache, purgeCatalog } from "./marketplace-cache";
 import {
   decodeMarketplaceCursor,
   encodeMarketplaceCursor,
@@ -79,7 +80,11 @@ interface SkillArchivePreview {
 }
 
 export class SkillMarketplace {
-  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS">) {}
+  private readonly cache: ReturnType<typeof marketplaceCache>;
+
+  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">) {
+    this.cache = marketplaceCache(bindings);
+  }
 
   list(input: {
     query?: string | undefined;
@@ -144,7 +149,9 @@ export class SkillMarketplace {
           nextCursor: rows.length > limit && last ? order.nextCursor(last) : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", listCacheKey(input), read),
+    );
   }
 
   get(skillId: string) {
@@ -166,11 +173,18 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `get:${skillId}`, read),
+    );
   }
 
   getBySlug(slug: string) {
-    return this.approvedIdBySlug(slug).pipe(Effect.flatMap((skillId) => this.get(skillId)));
+    return cachedCatalogAnswer(
+      this.cache,
+      "skills",
+      `slug:${slug}`,
+      this.approvedIdBySlug(slug).pipe(Effect.flatMap((skillId) => this.get(skillId))),
+    );
   }
 
   pageBySlug(slug: string) {
@@ -187,7 +201,9 @@ export class SkillMarketplace {
           cardUrl: row.card_key ? `/v1/skills/${row.id}/card?v=${row.version_id}` : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `page:${slug}`, read),
+    );
   }
 
   summariesByIds(skillIds: readonly string[]) {
@@ -213,7 +229,9 @@ export class SkillMarketplace {
         const found = skillIds.flatMap((id) => rows.get(id) ?? []);
         return yield* marketplaceDecode(() => found.map(publicSummary));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+      cachedCatalogAnswer(this.cache, "skills", `summaries:${JSON.stringify(skillIds)}`, read),
+    );
   }
 
   private approvedIdBySlug(slug: string) {
@@ -286,7 +304,10 @@ export class SkillMarketplace {
             .run(),
         );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   getVersion(skillId: string, versionId: string) {
@@ -329,7 +350,10 @@ export class SkillMarketplace {
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The owned skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   mine(userId: string) {
@@ -525,7 +549,10 @@ export class SkillMarketplace {
         };
         return yield* marketplaceDecode(() => submission(submitted));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   content(skillId: string) {
@@ -673,7 +700,10 @@ export class SkillMarketplace {
           );
         }
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   pending() {
@@ -712,7 +742,10 @@ export class SkillMarketplace {
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   setVerified(skillId: string, verified: boolean) {
@@ -732,7 +765,10 @@ export class SkillMarketplace {
             marketplaceError(new SkillMarketplaceError(404, "skill_not_found", "The skill was not found.")),
           );
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(
+      Effect.provide(MarketplaceStorage.layer(this.bindings)),
+      Effect.ensuring(purgeCatalog(this.cache, "skills")),
+    );
   }
 
   private bundlePreviewEffect(bundleKey: string) {

@@ -225,6 +225,7 @@ export function requestHostedSiteService(): HostedSiteService {
     Date.now,
     bindings.SITE_REPORT_HASH_SECRET,
     bindings.SITE_LOCAL_ORIGIN,
+    bindings.SITE_UPLOAD_BATCH_READS?.trim() === "on",
   );
 }
 

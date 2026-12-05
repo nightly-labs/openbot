@@ -113,7 +113,9 @@
     "TRUTH_LOCAL_CACHE_TTL_S": "30",
     "SIGNAL_ROUTE_CACHE": "off",
     "SIGNAL_ROUTE_CACHE_TTL_S": "30",
-    "EXTENSION_SIGN_IN_LIST_MODE": "off"
+    "EXTENSION_SIGN_IN_LIST_MODE": "off",
+    "CATALOG_CACHE": "off",
+    "SITE_UPLOAD_BATCH_READS": "off"
   },
   "durable_objects": {
     "bindings": [
@@ -294,7 +296,9 @@
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
         "TRUTH_OBJECT_RESTORE": "off",
-        "EXTENSION_SIGN_IN_LIST_MODE": "off"
+        "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "CATALOG_CACHE": "off",
+        "SITE_UPLOAD_BATCH_READS": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -461,7 +465,9 @@
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
         "TRUTH_OBJECT_RESTORE": "on",
-        "EXTENSION_SIGN_IN_LIST_MODE": "off"
+        "EXTENSION_SIGN_IN_LIST_MODE": "off",
+        "CATALOG_CACHE": "off",
+        "SITE_UPLOAD_BATCH_READS": "off"
       },
       "durable_objects": {
         "bindings": [
