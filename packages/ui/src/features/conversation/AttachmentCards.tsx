@@ -134,6 +134,7 @@ export function AttachmentCards(props: {
           )
             void source.load(attachment);
           let card: HTMLDivElement | undefined;
+          const previews = () => canPreviewAttachment(attachment);
           const videoMenu = (): VideoStageMenu => {
             const actions = [
               { label: t("common.download"), onSelect: () => props.onAction(attachment, "download") },
@@ -182,11 +183,13 @@ export function AttachmentCards(props: {
                 variant="ghost"
                 type="button"
                 class="attachment-preview-button"
-                disabled={isMissing(attachment) || !canPreviewAttachment(attachment)}
-                aria-label={t("attachment.preview", { name: attachment.name })}
+                disabled={isMissing(attachment) || (!previews() && downloading(attachment) !== undefined)}
+                aria-label={t(previews() ? "attachment.preview" : "attachment.open", { name: attachment.name })}
                 data-attachment-id={attachment.id}
                 data-cuelume-tap="open"
-                onClick={(event) => props.onPreview(attachment, event.currentTarget)}
+                onClick={(event) =>
+                  previews() ? props.onPreview(attachment, event.currentTarget) : props.onAction(attachment, "open")
+                }
               >
                 <Show
                   when={attachment.previewKind === "image" && imageUrl(attachment) && !isMissing(attachment)}
