@@ -1536,6 +1536,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       mcpProxyFingerprint: (configs) => this.#mcp.proxyFingerprint(configs).pipe(toMcpOperationError),
       mcpProxiedServerIds: (configs) => this.#mcp.proxiedServerIds(configs),
       ...(credentials.agentEnvironment ? { agentEnvironment: credentials.agentEnvironment } : {}),
+      ...(credentials.serverEnvironment?.SSL_CERT_FILE
+        ? { codexCommandCertificates: { SSL_CERT_FILE: credentials.serverEnvironment.SSL_CERT_FILE } }
+        : {}),
       passwordVaultConnected: () => options.passwordVault?.connected() ?? false,
       vaultItems: (agentId) => ({
         available: options.vaultItems?.ready() ?? false,
