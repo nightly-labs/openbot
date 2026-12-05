@@ -188,7 +188,9 @@ export function isPlanLimitDiagnostic(message: string): boolean {
       message,
     ) ||
     /\b(?:session|weekly) (?:usage )?limit\b.{0,80}\b(?:reached|resets?)\b/iu.test(message) ||
-    /\b(?:GoUsageLimitError|Go usage limit exceeded)\b/u.test(message) ||
+    /\b(?:GoUsageLimitError|Go usage limit exceeded|OpenCode Go (?:[\w-]+ ){0,2}usage limit reached)\b/u.test(
+      message,
+    ) ||
     /\busage limit reached for \d+ ?hours?\b/iu.test(message) ||
     /\b(?:daily|weekly|monthly) limit exhausted\b/iu.test(message) ||
     /\bsubscription:free-usage-exhausted\b/u.test(message)
