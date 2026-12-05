@@ -870,6 +870,14 @@ export class AttentionRegistry {
     return kinds;
   }
 
+  hasApprovalForTurn(threadId: string, turnId: string): boolean {
+    return [...this.#approvals.values()].some(
+      (pending) =>
+        (getString(pending.params, "threadId") ?? getString(pending.params, "conversationId")) === threadId &&
+        (getString(pending.params, "turnId") ?? turnId) === turnId,
+    );
+  }
+
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
     return (
       [...this.#prompts.values()].some(
@@ -878,11 +886,7 @@ export class AttentionRegistry {
           getString(pending.params, "threadId") === threadId &&
           getString(pending.params, "turnId") === turnId,
       ) ||
-      [...this.#approvals.values()].some(
-        (pending) =>
-          (getString(pending.params, "threadId") ?? getString(pending.params, "conversationId")) === threadId &&
-          (getString(pending.params, "turnId") ?? turnId) === turnId,
-      ) ||
+      this.hasApprovalForTurn(threadId, turnId) ||
       [...this.#takeovers.values()].some(
         (pending) => !pending.released && pending.params.threadId === threadId && pending.params.turnId === turnId,
       )

@@ -226,6 +226,8 @@ export const messages = {
   "error.agent.screenCaptureDeclined":
     "ユーザーはこの画面キャプチャを許可しませんでした。何もキャプチャされていません。",
   "error.agent.creditMediaDeclined": "ユーザーはこの生成を許可しませんでした。クレジットは使われていません。",
+  "error.agent.creditMediaStopped":
+    "ユーザーがカードに答える前に、OpenBot はこの手順を止めました。クレジットは使われていません。ユーザーが求めたときだけ再試行してください。",
   "error.agent.creditMediaNotSaved": "ファイルは作成されましたが、OpenBot はチャットに保存できませんでした。",
   "error.agent.mcpToolDeclined":
     "ユーザーはこの MCP ツールの呼び出しを許可しませんでした。ツールは実行されていません。",

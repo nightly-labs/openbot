@@ -272,6 +272,7 @@ async function call(
   args: unknown,
   options: {
     approve?: boolean;
+    approvalStopped?: boolean;
     choice?: MediaApprovalChoice;
     unreadable?: string;
     hold?: (wallet: CreditsHoldWallet) => CreditsHoldAnswer;
@@ -303,6 +304,7 @@ async function call(
         Effect.sync(() => {
           approvals.push(reason);
           offers.push(offer);
+          if (options.approvalStopped) return { accepted: false, choice: null, via: null };
           return { accepted: options.approve ?? true, choice: options.choice ?? null, via: "local" as const };
         }),
       hold: (reason, hold) =>
@@ -483,6 +485,21 @@ async function flow() {
     declinedReport,
   );
 
+  const stoppedApproval = await call(
+    "generate_video",
+    { prompt: "Waves", duration: 8, firstFrame: "/tmp/first.png" },
+    { approvalStopped: true },
+  );
+  check(
+    "an approval that closes with no answer tells the agent that OpenBot stopped it, not that the user declined",
+    !stoppedApproval.result.success &&
+      stoppedApproval.error === sourceText("error.agent.creditMediaStopped") &&
+      stoppedApproval.reports[0]?.outcome === "stopped" &&
+      stoppedApproval.submitted === undefined &&
+      stoppedApproval.creditsChanges === 0,
+    { text: stoppedApproval.text, reports: stoppedApproval.reports },
+  );
+
   const video = await call("generate_video", {
     prompt: "Waves",
     duration: 8,
@@ -539,6 +556,21 @@ async function flow() {
       skippedReport.durationSeconds === 8 &&
       skippedReport.cost === 124,
     skippedReport,
+  );
+
+  const stoppedHold = await call(
+    "generate_video",
+    { prompt: "Waves", duration: 8, resolution: "1080p" },
+    { hold: () => ({ action: "skip", stopped: true }) },
+  );
+  check(
+    "a credits hold that closes with no answer tells the agent that OpenBot stopped it, not that the user skipped",
+    !stoppedHold.result.success &&
+      stoppedHold.error === sourceText("error.agent.creditMediaStopped") &&
+      stoppedHold.reports[0]?.outcome === "stopped" &&
+      stoppedHold.reports[0].hold?.answer === "stopped" &&
+      stoppedHold.submitted === undefined,
+    { text: stoppedHold.text, reports: stoppedHold.reports },
   );
 
   const funded = await call(
