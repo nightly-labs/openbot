@@ -141,7 +141,7 @@ export const messages = {
   "conversation.sidePanel.pane.subagent": "Subagent",
   "conversation.sideQuestion.emptyTitle": "Frage zu diesem Chat",
   "conversation.sideQuestion.emptyBody":
-    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat.",
+    "{name} liest diesen Chat, um zu antworten. Nichts von hier gelangt in den Chat. Wenn du den Tab „Nebenfrage“ oder OpenBot schließt, werden diese Fragen und Antworten gelöscht. Um eine Antwort zu behalten, stelle die Frage in einem Thread.",
   "conversation.sideQuestion.messages": "Nachrichten der Nebenfrage",
   "conversation.sideQuestion.placeholder": "Nebenfrage stellen",
   "conversation.sideQuestion.send": "Nebenfrage senden",
