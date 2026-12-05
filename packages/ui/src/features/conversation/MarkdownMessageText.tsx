@@ -23,7 +23,14 @@ import { CodePreview } from "./CodePreview";
 import { useCodePreviewKind } from "./chat-chart-view";
 import type { MessageCodeBlock } from "./DataTable";
 import { MathFormula } from "./MathFormula";
-import { linkTitle, MessageLink, RichMessageText, type RichMessageTextProps, safeBrowserUrl } from "./RichMessageText";
+import {
+  linkTitle,
+  MessageLink,
+  messageLinkUrl,
+  RichMessageText,
+  type RichMessageTextProps,
+  safeBrowserUrl,
+} from "./RichMessageText";
 import {
   sameStreamingTailOffsets,
   streamingTailInside,
@@ -274,6 +281,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       onOpenTag: props.onOpenTag,
       linkFavicons: props.linkFavicons,
       remoteContent: props.remoteContent,
+      mailLinks: props.mailLinks,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -314,6 +322,7 @@ export function MarkdownInlineText(
     onOpenTag: props.onOpenTag,
     linkFavicons: props.linkFavicons,
     remoteContent: props.remoteContent,
+    mailLinks: props.mailLinks,
     fileDirectory: messageFileDirectory(props.body),
   });
   return <MarkdownInline tokens={tokens()} content={contentProps()} />;
@@ -731,7 +740,7 @@ function MarkdownInline(props: {
             if (item.semanticTag) {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
             }
-            const url = safeBrowserUrl(token.href);
+            const url = messageLinkUrl(token.href, props.content.mailLinks);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);
             const linkedAsWritten = linked === written ? undefined : written;
