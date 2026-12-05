@@ -107,8 +107,8 @@ Deploy each change with `--keep-vars`.
 
 ## Tests
 
-`bun run test:signin-d1` (`apps/auth-api/scripts/signin-d1-e2e.ts`) builds the Worker and runs
-local workerd in each mode: `off`, `shadow`, `compare`, `write`, `write` with main reads off, and
+`bun run test:signin-d1` (`apps/auth-api/scripts/signin-d1-e2e.ts`) uses the Worker build of
+`bun run api:build:check` and runs local workerd in each mode: `off`, `shadow`, `compare`, `write`, `write` with main reads off, and
 the rollback to `compare`. A probe module counts statements per database and makes `SIGNIN_DB`
 fail (error, hang, or a create that is applied but answers late). It also runs two Worker versions
 on different modes against one state. The report is `.openbot-build/signin-d1/report.json`.
