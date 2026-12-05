@@ -9,10 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Gestoppte Aufgabe von {name} neu zuweisen",
   "channel.stoppedTask.reassign": "Neu zuweisen",
   "channel.stoppedTask.cancel": "Aufgabe abbrechen",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} haben diese Aufgabe zu oft untereinander weitergegeben. Sie wurde gestoppt, um eine Schleife zu verhindern.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Die Mitglieder haben diese Aufgabe zu oft untereinander weitergegeben. Sie wurde gestoppt, um eine Schleife zu verhindern.",
+  "channel.stoppedTask.assignmentLimit":
+    "Die Agenten haben das automatische Limit für das Verteilen von Arbeit an dieser Aufgabe erreicht. Setze sie fort oder weise sie neu zu.",
   "channel.conversation.noMembers": "Füge in den Kanaleinstellungen Agenten hinzu, um mit der Arbeit zu beginnen.",
   "channel.conversation.waitFull": "Wartet – {name} beginnt, wenn eine laufende Aufgabe endet",
   "channel.conversation.waitPlace": "Wartet – {name} beginnt, wenn ein Platz frei ist. Arbeiten gerade: {working}",

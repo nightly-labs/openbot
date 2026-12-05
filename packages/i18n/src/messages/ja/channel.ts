@@ -9,9 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "{name} の停止したタスクを再割り当てします",
   "channel.stoppedTask.reassign": "再割り当て",
   "channel.stoppedTask.cancel": "タスクを中止",
-  "channel.stoppedTask.assignmentLoop": "{names} がこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "メンバーがこのタスクを何度も受け渡しました。ループを防ぐために停止しました。",
+  "channel.stoppedTask.assignmentLimit":
+    "このタスクで作業を割り当てる自動上限に達しました。続行するか、再割り当てしてください。",
   "channel.conversation.noMembers": "作業を始めるには、チャンネル設定でエージェントを追加してください。",
   "channel.conversation.waitFull": "待機中 - 実行中のタスクが終わると {name} が開始します",
   "channel.conversation.waitPlace": "待機中 - 空きができると {name} が開始します。作業中: {working}",

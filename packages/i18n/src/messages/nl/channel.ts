@@ -9,10 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Gestopte taak van {name} opnieuw toewijzen",
   "channel.stoppedTask.reassign": "Opnieuw toewijzen",
   "channel.stoppedTask.cancel": "Taak annuleren",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "De leden gaven deze taak te vaak aan elkaar door. De taak is gestopt om een lus te voorkomen.",
+  "channel.stoppedTask.assignmentLimit":
+    "De agents hebben de automatische limiet voor het verdelen van werk aan deze taak bereikt. Ga verder of wijs de taak opnieuw toe.",
   "channel.conversation.noMembers": "Voeg agents toe in de kanaalinstellingen om te beginnen.",
   "channel.conversation.waitFull": "Wachten - {name} begint als een lopende taak klaar is",
   "channel.conversation.waitPlace": "Wachten - {name} begint als er een plek vrij is. Nu bezig: {working}",

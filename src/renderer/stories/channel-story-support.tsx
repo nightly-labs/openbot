@@ -86,7 +86,7 @@ export interface ChannelStoryProps {
   messages?: AgentMessage[];
   workers?: ChannelWorker[];
   awaiting?: AwaitingReplyItem[];
-  stopped?: { id: string; ownerAgentId: string; instruction: string; error: string; runAgentIds?: string[] }[];
+  stopped?: { id: string; ownerAgentId: string; instruction: string; error: string }[];
   archived?: boolean;
   activeTurnId?: string | null;
   unreadCount?: number;
