@@ -85,6 +85,10 @@ export const messages = {
     other: "{count} espaces de travail demandent votre attention",
   },
   "connector.slack.attentionDescription": "L’état ci-dessous indique quoi faire.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} espace de travail sans agent",
+    other: "{count} espaces de travail sans agent",
+  },
   "connector.slack.connect": "Connecter Slack",
   "connector.slack.addAgent": "Ajouter un agent",
   "connector.slack.actionFailed": "Slack n’a pas accepté la modification",
@@ -165,6 +169,10 @@ export const messages = {
     other: "{count} serveurs Discord demandent votre attention",
   },
   "connector.discord.attentionDescription": "L’état ci-dessous indique quoi faire.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} serveur Discord sans agent",
+    other: "{count} serveurs Discord sans agent",
+  },
   "connector.discord.connect": "Connecter Discord",
   "connector.discord.addAgent": "Ajouter un agent",
   "connector.discord.actionFailed": "Discord n’a pas accepté la modification",
@@ -265,6 +273,10 @@ export const messages = {
     other: "{count} discussions demandent votre attention",
   },
   "connector.telegram.attentionDescription": "L’état ci-dessous indique quoi faire.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} discussion sans agent",
+    other: "{count} discussions sans agent",
+  },
   "connector.telegram.connect": "Connecter Telegram",
   "connector.telegram.addAgent": "Ajouter un agent",
   "connector.telegram.actionFailed": "Telegram n’a pas accepté la modification",
@@ -350,6 +362,10 @@ export const messages = {
     other: "{count} numéros demandent votre attention",
   },
   "connector.whatsapp.attentionDescription": "L’état ci-dessous indique quoi faire.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} numéro sans agent",
+    other: "{count} numéros sans agent",
+  },
   "connector.whatsapp.connect": "Associer WhatsApp",
   "connector.whatsapp.addAgent": "Ajouter un agent",
   "connector.whatsapp.actionFailed": "WhatsApp n’a pas accepté la modification",

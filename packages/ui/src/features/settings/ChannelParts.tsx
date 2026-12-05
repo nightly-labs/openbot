@@ -12,6 +12,7 @@ import type {
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
+  AlertActions,
   AlertContent,
   AlertDescription,
   AlertIcon,
@@ -73,6 +74,7 @@ export interface ChannelText {
   connect: AppTextKey;
   attentionTitle: `connector.${MessagingPlatform}.attentionTitle`;
   attentionDescription: AppTextKey;
+  noAgentTitle: `connector.${MessagingPlatform}.noAgentTitle`;
   disconnectAllTitle: AppTextKey;
   disconnect: AppTextKey;
   reconnect: AppTextKey;
@@ -103,7 +105,7 @@ export interface ChannelText {
 
 export type ChannelRowKind = "live" | "setup" | "paused" | "attention";
 
-export function channelRowKind(connection: MessagingConnection): ChannelRowKind {
+function channelRowKind(connection: MessagingConnection): ChannelRowKind {
   switch (connection.state) {
     case "connected":
       return "live";
@@ -122,12 +124,26 @@ export interface ChannelState {
   status: IntegrationStatus;
   label: AppTextKey;
   attention: number;
+  missingAgent: number;
 }
 
-export function pausedChannelState(connections: readonly MessagingConnection[]): ChannelState | null {
+function pausedChannelState(connections: readonly MessagingConnection[]): ChannelState | null {
   if (connections.length === 0 || connections.some((connection) => channelRowKind(connection) !== "paused"))
     return null;
-  return { status: "attention", label: "marketplace.app.paused", attention: 0 };
+  return { status: "attention", label: "marketplace.app.paused", attention: 0, missingAgent: 0 };
+}
+
+export function messagingChannelState(
+  connections: readonly MessagingConnection[],
+  missingAgent: number,
+  label: { attention: AppTextKey; connected: AppTextKey },
+): ChannelState {
+  const attention = connections.filter((connection) => channelRowKind(connection) === "attention").length;
+  if (attention > 0 || missingAgent > 0)
+    return { status: "attention", label: label.attention, attention, missingAgent };
+  if (connections.length === 0)
+    return { status: "idle", label: "marketplace.app.notConnected", attention, missingAgent };
+  return pausedChannelState(connections) ?? { status: "connected", label: label.connected, attention, missingAgent };
 }
 
 export function ChannelPage(
@@ -141,7 +157,7 @@ export function ChannelPage(
     loadError?: string | null | undefined;
     onRetry?: (() => void) | undefined;
     onConnect: () => void;
-    headerAction?: JSX.Element;
+    onAddAgent: () => void;
     disconnectAllSummary: string;
     onDisconnectAll: () => void;
     sections: JSX.Element;
@@ -160,7 +176,7 @@ export function ChannelPage(
       subtitle={t(props.text.description)}
       actions={
         <Show when={!props.unknown}>
-          <Show when={!setUp()} fallback={props.headerAction}>
+          <Show when={!setUp()}>
             <Button type="button" size="sm" disabled={props.busy} onClick={props.onConnect}>
               {t(props.text.connect)}
             </Button>
@@ -170,17 +186,35 @@ export function ChannelPage(
       readError={props.loadError}
       onRetry={props.onRetry}
       alert={
-        <Show when={props.state.attention > 0}>
-          <Alert tone="warning" role="alert">
-            <AlertIcon>
-              <TriangleAlert />
-            </AlertIcon>
-            <AlertContent>
-              <AlertTitle>{t(props.text.attentionTitle, { count: props.state.attention })}</AlertTitle>
-              <AlertDescription>{t(props.text.attentionDescription)}</AlertDescription>
-            </AlertContent>
-          </Alert>
-        </Show>
+        <>
+          <Show when={props.state.attention > 0}>
+            <Alert tone="warning" role="alert">
+              <AlertIcon>
+                <TriangleAlert />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>{t(props.text.attentionTitle, { count: props.state.attention })}</AlertTitle>
+                <AlertDescription>{t(props.text.attentionDescription)}</AlertDescription>
+              </AlertContent>
+            </Alert>
+          </Show>
+          <Show when={props.state.missingAgent > 0}>
+            <Alert tone="warning" role="alert">
+              <AlertIcon>
+                <TriangleAlert />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>{t(props.text.noAgentTitle, { count: props.state.missingAgent })}</AlertTitle>
+                <AlertDescription>{t(props.text.orchestratorNoneDescription)}</AlertDescription>
+              </AlertContent>
+              <AlertActions>
+                <Button type="button" size="sm" variant="outline" disabled={props.busy} onClick={props.onAddAgent}>
+                  {t(props.text.addAgent)}
+                </Button>
+              </AlertActions>
+            </Alert>
+          </Show>
+        </>
       }
       tagline={props.tagline}
       intro={props.intro}

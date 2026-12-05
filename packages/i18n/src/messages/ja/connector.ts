@@ -82,6 +82,9 @@ export const messages = {
     other: "{count} 件のワークスペースに対応が必要です",
   },
   "connector.slack.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.slack.noAgentTitle": {
+    other: "{count} 件のワークスペースにエージェントがいません",
+  },
   "connector.slack.connect": "Slack を接続",
   "connector.slack.addAgent": "エージェントを追加",
   "connector.slack.actionFailed": "Slack は変更を受け付けませんでした",
@@ -161,6 +164,9 @@ export const messages = {
     other: "{count} 件の Discord サーバーに対応が必要です",
   },
   "connector.discord.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.discord.noAgentTitle": {
+    other: "{count} 件の Discord サーバーにエージェントがいません",
+  },
   "connector.discord.connect": "Discord を接続",
   "connector.discord.addAgent": "エージェントを追加",
   "connector.discord.actionFailed": "Discord は変更を受け付けませんでした",
@@ -258,6 +264,9 @@ export const messages = {
     other: "{count} 件のチャットに対応が必要です",
   },
   "connector.telegram.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.telegram.noAgentTitle": {
+    other: "{count} 件のチャットにエージェントがいません",
+  },
   "connector.telegram.connect": "Telegram を接続",
   "connector.telegram.addAgent": "エージェントを追加",
   "connector.telegram.actionFailed": "Telegram は変更を受け付けませんでした",
@@ -341,6 +350,9 @@ export const messages = {
     other: "{count} 件の番号に対応が必要です",
   },
   "connector.whatsapp.attentionDescription": "下の状態に、必要な対応が表示されます。",
+  "connector.whatsapp.noAgentTitle": {
+    other: "{count} 件の番号にエージェントがいません",
+  },
   "connector.whatsapp.connect": "WhatsApp をリンク",
   "connector.whatsapp.addAgent": "エージェントを追加",
   "connector.whatsapp.actionFailed": "WhatsApp は変更を受け付けませんでした",
