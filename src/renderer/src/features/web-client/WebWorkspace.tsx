@@ -4465,6 +4465,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   }
                   agentsConnecting={conversationConnecting()}
                   accountUsage={accountUsage()}
+                  usageLimitBackupReady={(agentId) => hostUsageLimits()?.backupReady(agentId) === true}
                   providerRuntimeStatuses={providerSettings()?.providerRuntimeStatuses}
                   customProviders={providerSettings()?.customProviders}
                   onDownloadProvider={providerSettings()?.onDownloadProvider}

@@ -158,6 +158,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     stoppableSubagentTurn,
     backgroundWork,
     usageLimits,
+    usageLimitBackups,
     usageLimitedModels,
     waitedUsageLimits,
     setWaitedUsageLimits,
@@ -532,6 +533,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         agentStatus={panelAgentStatus()}
         agentsConnecting={agentListConnecting() || (remoteLoading() && activeServer()?.state === "online")}
         accountUsage={withHostAccountUsage(auth.accountUsage(), hostAccountLimits())}
+        usageLimitBackupReady={(agentId) => usageLimitBackups()[agentId] === true}
         providerRuntimeStatuses={providerDownloads() ? providerRuntimeStatuses() : undefined}
         customProviders={activeCustomProviders()}
         onUpdateCustomProvider={activeServer()?.kind === "local" ? localEndpoints.updateCustomProvider : undefined}

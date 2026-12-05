@@ -238,6 +238,7 @@ export interface AgentRuntimeSnapshot {
   pendingBrowserTakeovers: BrowserTakeoverRequest[];
   failedTurns: Array<{ agentId: string; turnId: string }>;
   usageLimits?: Array<{ agentId: string; resetsAt: number | null }>;
+  usageLimitBackups?: string[];
   usageLimitedModels?: AgentModelChoice[];
   failedModels?: AgentModelChoice[];
   subagentTurns?: Array<{ agentId: string; turnId: string }>;
@@ -326,6 +327,10 @@ export function isAgentRuntimeSnapshot(value: unknown): value is AgentRuntimeSna
             isIdentifier(limit.agentId) &&
             (limit.resetsAt === null || (isNumber(limit.resetsAt) && Number.isFinite(limit.resetsAt))),
         ))) &&
+    (value.usageLimitBackups === undefined ||
+      (Array.isArray(value.usageLimitBackups) &&
+        value.usageLimitBackups.length <= INPUT_LIMITS.hostAgents &&
+        value.usageLimitBackups.every(isIdentifier))) &&
     (value.usageLimitedModels === undefined ||
       (Array.isArray(value.usageLimitedModels) &&
         value.usageLimitedModels.length <= INPUT_LIMITS.agents &&

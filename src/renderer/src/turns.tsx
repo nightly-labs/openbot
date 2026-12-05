@@ -60,6 +60,7 @@ const Turns = createSimpleContext({
     const [contextStates, setContextStates] = createSignal<Record<string, AgentContextState>>({});
     const [threadContextStates, setThreadContextStates] = createSignal<Record<string, AgentContextState>>({});
     const [usageLimits, setUsageLimits] = createSignal<Record<string, number | null>>({});
+    const [usageLimitBackups, setUsageLimitBackups] = createSignal<Record<string, true>>({});
     const [subagentTurns, setSubagentTurns] = createSignal<Record<string, string>>({});
     const [backgroundWork, setBackgroundWork] = createSignal<Record<string, number>>({});
     const [usageLimitedModels, setUsageLimitedModels] = createSignal<AgentModelChoice[]>([]);
@@ -668,6 +669,8 @@ const Turns = createSimpleContext({
       setThreadContextStates,
       usageLimits,
       setUsageLimits,
+      usageLimitBackups,
+      setUsageLimitBackups,
       subagentTurns,
       setSubagentTurns,
       backgroundWork,

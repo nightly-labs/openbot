@@ -47,6 +47,7 @@ import { AGENT_THREAD_REPLIES_CAPABILITY } from "./agent-thread-replies-v1";
 import { AGENT_THREAD_REQUESTS_CAPABILITY } from "./agent-thread-requests-v1";
 import { AGENT_THREADS_CAPABILITY } from "./agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "./agent-update-v1";
+import { AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY } from "./agent-usage-limit-backups-v1";
 import { AGENT_USAGE_LIMIT_CAPABILITY } from "./agent-usage-limit-v1";
 import { AGENT_VOICES_CAPABILITY } from "./agent-voices-v1";
 import { AGENT_WAITS_CAPABILITY } from "./agent-waits-v1";
@@ -981,6 +982,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ATTACHMENT_THUMBHASH_CAPABILITY, V10],
   [CHANNEL_TASK_WAITS_V2_CAPABILITY, V10],
   [ATTACHMENT_RANGES_CAPABILITY, V10],
+  [AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -802,6 +802,14 @@ the list again; the desktop main process adds the list to the snapshot that it f
 the usage-limit card for that host. Only an owner or admin sees "Next time, switch without asking" on
 the card, because the backup models use `agent-backup-models-v1`.
 
+The optional `agent-usage-limit-backups-v1` capability (protocol 10) adds `usageLimitBackups` to the
+`agent-usage-limit-v1` list: the visible agents that have a ready automatic backup model on another
+provider or another provider account. A backup on the same account shares the spent account window, so
+it does not count. The host sends the list only to a peer that declares the capability. The desktop,
+the web client and the joined desktop hide the "Usage limit reached" banner above the message field for
+these agents, because their next message goes to the backup. Without the field the banner shows as
+before. "Using credits" still shows.
+
 The optional `agent-pending-runtime-v1` capability (protocol 9 only) adds
 `POST /v1/agent-pending-runtime/update` (`agentId`, and one or more of `provider`, `model`,
 `reasoningEffort` and `providerAccountId`, where `default` is the provider's own sign-in). It changes the

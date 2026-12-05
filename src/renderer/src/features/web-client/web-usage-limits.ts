@@ -1,5 +1,6 @@
 import { type AgentModelChoice, sameAgentModelChoice } from "@openbot/contracts/ipc";
 import { guardedDecoder } from "@openbot/contracts/ipc-decoding";
+import { AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-usage-limit-backups-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -7,7 +8,7 @@ import {
   isAgentUsageLimits,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
-import { createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import type { WebWorkspace } from "./web-client-context";
 
 const decodeUsageLimits = guardedDecoder(isAgentUsageLimits, "agent usage limit response");
@@ -56,13 +57,21 @@ export function createWebUsageLimits(options: {
       if (event.type === "runtime-snapshot") refresh();
     }),
   );
-  refresh();
+  const offered = createMemo(() =>
+    [AGENT_USAGE_LIMIT_CAPABILITY, AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY]
+      .map((capability) => workspace.state.capabilities.includes(capability))
+      .join(),
+  );
+  createEffect(offered, refresh);
   return {
     usageLimits: () => Object.fromEntries(limits().usageLimits.map((limit) => [limit.agentId, limit.resetsAt])),
     usageLimited: (choice: AgentModelChoice) =>
       limits().usageLimitedModels.some((limited) => sameAgentModelChoice(limited, choice)),
     providerFailed: (choice: AgentModelChoice) =>
       limits().failedModels.some((failed) => sameAgentModelChoice(failed, choice)),
+    backupReady: (agentId: string) =>
+      workspace.state.capabilities.includes(AGENT_USAGE_LIMIT_BACKUPS_CAPABILITY) &&
+      (limits().usageLimitBackups ?? []).includes(agentId),
     waited,
     wait: (agentId: string, resetsAt: number | null) => setWaited((current) => ({ ...current, [agentId]: resetsAt })),
   };
