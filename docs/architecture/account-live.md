@@ -331,7 +331,8 @@ Changes that delete the copy:
   change, and a profile change.
 - With the mode on, each `#hostChanged` of a whole host (not the `access` scope) also adds
   `account-servers-changed` for each active member. This covers a key handover, a host
-  registration again, a credential revoke, a logo and an owner plan change.
+  registration again and a credential revoke. A logo change, a plan change and a license change
+  already notify each active member, so they do not add this notice a second time.
 
 Revoke rule: a removed member must lose the host in 60 s or less. A removal sends a notice, so the
 next list does not show the host. When the notice does not arrive, the copy is too old after 45 s
@@ -340,7 +341,9 @@ and the next list reads D1.
 Failures: when the call to the object fails (for example, the binding is not there), the route reads
 D1 as before. When the D1 read in the object fails, the route returns the same error and does not
 read D1 again, so an overload does not double the reads. A `RemoteControlPlaneError` keeps its
-status and code.
+status and code. The object marks a failed reply as `overloaded` when its D1 had an overload that a
+retry did not fix. The route then records the overload in its own isolate, so the 500 answer gets
+`Retry-After`.
 
 The response body does not change. The socket `hosts-request` path and the browser route
 `/api/browser/v2/remote/hosts` do not use the copy yet.

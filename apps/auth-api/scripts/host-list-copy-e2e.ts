@@ -202,6 +202,7 @@ interface HostListBody {
 
 interface Listed {
   status: number;
+  retryAfter: string | null;
   text: string;
   body: HostListBody;
 }
@@ -250,7 +251,7 @@ class Probe {
     const text = await response.text();
     if (!response.headers.get("content-type")?.includes("json"))
       throw new Error(`List failed with ${response.status}: ${text.slice(0, 2_000)}`);
-    return { status: response.status, text, body: JSON.parse(text) };
+    return { status: response.status, retryAfter: response.headers.get("retry-after"), text, body: JSON.parse(text) };
   }
 
   async queries(userId: UserId): Promise<Queries> {
@@ -437,6 +438,26 @@ async function onMode(offBody: string): Promise<void> {
       { goneAfter },
     );
     report.silentRevokeGoneAfterMs = goneAfter;
+
+    await probe.mutate({ op: "overload-object", userId: "alice", on: true });
+    const objectReply = await probe.mutate({ op: "object-host-list", user: authUser("alice") });
+    const overloaded = await probe.list("alice");
+    await probe.mutate({ op: "overload-object", userId: "alice", on: false });
+    const recovered = await probe.list("alice");
+    check(
+      "an overloaded D1 in the account object gives a reply marked overloaded",
+      typeof objectReply === "object" &&
+        objectReply !== null &&
+        "overloaded" in objectReply &&
+        objectReply.overloaded === true,
+      objectReply,
+    );
+    check(
+      "an overloaded D1 in the account object gives 500 with Retry-After",
+      overloaded.status === 500 && overloaded.retryAfter !== null,
+      { status: overloaded.status, retryAfter: overloaded.retryAfter },
+    );
+    check("the list answers again after the overload", recovered.status === 200, { status: recovered.status });
   } finally {
     await probe.worker.stop();
   }

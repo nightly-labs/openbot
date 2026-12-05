@@ -2328,7 +2328,7 @@ export class RemoteControlPlane {
           .bind(logoKey, dependencies.now(), hostId)
           .run(),
       );
-      yield* this.#hostChanged(hostId, false);
+      yield* this.#hostChanged(hostId, false, "all", "notified-by-caller");
       yield* this.#hostPictureChanged(hostId);
       return host.logo_key;
     },
@@ -3904,7 +3904,7 @@ export class RemoteControlPlane {
 
   readonly planChanged = Effect.fn("RemoteControlPlane.planChanged")(
     function* (this: RemoteControlPlane, hostId: string): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
-      yield* this.#hostChanged(hostId, false);
+      yield* this.#hostChanged(hostId, false, "all", "notified-by-caller");
       yield* this.#activeMembersChanged(hostId);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5936,10 +5936,14 @@ export class RemoteControlPlane {
         .bind(ownerUserId)
         .all<{ host_id: string }>(),
     );
-    yield* Effect.forEach(owned.results ?? [], (host) => this.#hostChanged(host.host_id, false), {
-      concurrency: "unbounded",
-      discard: true,
-    });
+    yield* Effect.forEach(
+      owned.results ?? [],
+      (host) => this.#hostChanged(host.host_id, false, "all", "notified-by-caller"),
+      {
+        concurrency: "unbounded",
+        discard: true,
+      },
+    );
   });
 
   readonly #hostTruthChanged = Effect.fn("RemoteControlPlane.hostTruthChanged")(function* (
@@ -5986,10 +5990,12 @@ export class RemoteControlPlane {
     hostId: string,
     truth = true,
     scope: HostStateInvalidation = "all",
+    members: "notify" | "notified-by-caller" = "notify",
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
-    if (scope === "all" && dependencies.hostListCopy) yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
+    if (scope === "all" && members === "notify" && dependencies.hostListCopy)
+      yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(

@@ -2,6 +2,7 @@ import { ACCOUNT_BOOKMARK_HEADER, isAccountBookmark, newerAccountBookmark } from
 import { Effect, Schema } from "effect";
 import { type AccountLiveBindings, accountLiveNamespace, hostListCopyOn } from "./account-live";
 import type { AccountLive } from "./account-live-object";
+import { d1OverloadedRecently, rememberD1Overload } from "./observed-d1";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
 import type { AuthUser } from "./types";
 
@@ -11,8 +12,14 @@ export type HostList = Effect.Success<ReturnType<RemoteControlPlane["listHostsWi
 
 export type HostListCopyReply =
   | { readonly kind: "list"; readonly text: string }
-  | { readonly kind: "refused"; readonly status: number; readonly code: string; readonly message: string }
-  | { readonly kind: "failed" };
+  | {
+      readonly kind: "refused";
+      readonly status: number;
+      readonly code: string;
+      readonly message: string;
+      readonly overloaded: boolean;
+    }
+  | { readonly kind: "failed"; readonly overloaded: boolean };
 
 export class HostListCopyFailed extends Schema.TaggedError<HostListCopyFailed>()("HostListCopyFailed", {}) {}
 
@@ -105,10 +112,11 @@ export class HostListCopy {
         };
       return { kind: "list", text };
     } catch (error) {
+      const overloaded = d1OverloadedRecently(Date.now());
       if (error instanceof RemoteControlPlaneError)
-        return { kind: "refused", status: error.status, code: error.code, message: error.message };
+        return { kind: "refused", status: error.status, code: error.code, message: error.message, overloaded };
       console.error("Host list copy read failed.");
-      return { kind: "failed" };
+      return { kind: "failed", overloaded };
     }
   }
 }
@@ -131,6 +139,7 @@ export const copiedHostList = Effect.fn("HostListCopy.list")(function* (
   );
   if (reply === null) return null;
   if (reply.kind === "list") return reply.text;
+  if (reply.overloaded) rememberD1Overload();
   if (reply.kind === "refused") return yield* new RemoteControlPlaneError(reply.status, reply.code, reply.message);
   return yield* new HostListCopyFailed();
 });

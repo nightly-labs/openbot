@@ -18,24 +18,24 @@ class CountedStatement implements D1PreparedStatement {
     return new CountedStatement(this.source.bind(...values), this.sql, this.record);
   }
 
-  first<T>(column?: string): Promise<T | null> {
+  async first<T>(column?: string): Promise<T | null> {
     this.record(this.sql);
     return column === undefined ? this.source.first<T>() : this.source.first<T>(column);
   }
 
-  run<T>(): Promise<D1Result<T>> {
+  async run<T>(): Promise<D1Result<T>> {
     this.record(this.sql);
     return this.source.run<T>();
   }
 
-  all<T>(): Promise<D1Result<T>> {
+  async all<T>(): Promise<D1Result<T>> {
     this.record(this.sql);
     return this.source.all<T>();
   }
 
   raw<T = unknown[]>(options: { columnNames: true }): Promise<[string[], ...T[]]>;
   raw<T = unknown[]>(options?: { columnNames?: false }): Promise<T[]>;
-  raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
+  async raw<T = unknown[]>(options?: { columnNames?: boolean }): Promise<[string[], ...T[]] | T[]> {
     this.record(this.sql);
     return options?.columnNames ? this.source.raw<T>({ columnNames: true }) : this.source.raw<T>();
   }
@@ -102,15 +102,29 @@ function oneLine(sql: string): string {
 
 export class CountedAccountLive extends AccountLive {
   readonly #queries: string[];
+  readonly #database: { overloaded: boolean };
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     const queries: string[] = [];
-    super(ctx, { ...env, DB: new CountedDatabase(env.DB, (sql) => queries.push(oneLine(sql))) });
+    const database = { overloaded: false };
+    super(ctx, {
+      ...env,
+      DB: new CountedDatabase(env.DB, (sql) => {
+        if (database.overloaded) throw new Error("D1_ERROR: Database is overloaded. Requests queued for too long.");
+        queries.push(oneLine(sql));
+      }),
+    });
     this.#queries = queries;
+    this.#database = database;
   }
 
   takeQueries(): string[] {
     return this.#queries.splice(0);
+  }
+
+  overload(on: boolean): void {
+    this.#database.overloaded = on;
+    this.changed(["servers"], null);
   }
 }
 
@@ -134,6 +148,8 @@ function inEnv<T>(next: ProbeBindings, work: () => Promise<T>): Promise<T> {
 
 export type ProbeRequest =
   | { op: "queries"; userId: string }
+  | { op: "overload-object"; userId: string; on: boolean }
+  | { op: "object-host-list"; user: AuthUser }
   | {
       op: "handover-statement";
       handover: Pick<HostKeyHandover, "hostId" | "issuedAt" | "previousPublicKey" | "publicKey">;
@@ -174,6 +190,15 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     const namespace = env.ACCOUNT_LIVE_COUNTED;
     const object = await namespace.get(namespace.idFromName(request.userId)).takeQueries();
     return { ok: true, main: mainQueries.splice(0), object };
+  }
+  if (request.op === "overload-object") {
+    const namespace = env.ACCOUNT_LIVE_COUNTED;
+    await namespace.get(namespace.idFromName(request.userId)).overload(request.on);
+    return { ok: true };
+  }
+  if (request.op === "object-host-list") {
+    const namespace = env.ACCOUNT_LIVE_COUNTED;
+    return { ok: true, value: await namespace.get(namespace.idFromName(request.user.id)).hostList(request.user, null) };
   }
   if (request.op === "handover-statement") return { ok: true, value: hostKeyHandoverStatement(request.handover) };
   if (request.op === "revoke-member-silently") {
