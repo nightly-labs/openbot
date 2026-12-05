@@ -393,7 +393,7 @@ export class AcpConfiguration {
           (candidate) =>
             value.startsWith(`${candidate.value}-`) && isReasoningEffort(value.slice(candidate.value.length + 1)),
         );
-      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotOffered(value, models);
+      if (notListed && !this.options.modelNotOffered) return yield* this.#modelNotInSession(value, models);
       const selected = offered ?? (notListed ? value : undefined);
       if (!selected) continue;
       if (
@@ -436,13 +436,13 @@ export class AcpConfiguration {
           value: selected,
         }),
       ).pipe(
-        Effect.catch((failure) =>
-          failure.cause instanceof RequestError &&
-          ((notListed && this.options.modelNotOffered?.(failure.cause)) ||
-            (category === "model" && this.options.listedModelRefused?.(failure.cause)))
-            ? this.#modelNotOffered(value, models)
-            : Effect.fail(failure),
-        ),
+        Effect.catch((failure) => {
+          if (!(failure.cause instanceof RequestError)) return Effect.fail(failure);
+          if (notListed && this.options.modelNotOffered?.(failure.cause)) return this.#modelNotInSession(value, models);
+          if (category === "model" && this.options.listedModelRefused?.(failure.cause))
+            return this.#modelNotOffered(value, models);
+          return Effect.fail(failure);
+        }),
       );
       const response = processWide
         ? yield* request.pipe(
@@ -473,7 +473,7 @@ export class AcpConfiguration {
         : yield* this.#confirmingSet(thread, option.id, request);
       thread.configOptions = response.configOptions;
       if (notListed && !listsValue(response.configOptions, option.id, selected))
-        return yield* this.#modelNotOffered(value, models);
+        return yield* this.#modelNotInSession(value, models);
       if (category === "model") thread.currentModelId = selected;
     }
   });
@@ -502,15 +502,25 @@ export class AcpConfiguration {
     return this.sessionSettings(thread.configOptions);
   });
 
-  #modelNotOffered(model: string, models: readonly AcpModel[]): Effect.Effect<never, ProviderClientOperationError> {
+  #modelNotOffered(
+    model: string,
+    models: readonly AcpModel[],
+    onlyThisChat = false,
+  ): Effect.Effect<never, ProviderClientOperationError> {
     return Effect.suspend(() => {
       logger.warn("An agent session does not offer the model of the turn.", {
         provider: this.options.provider,
         model,
+        onlyThisChat,
       });
       const name = models.find((candidate) => candidate.id === model)?.name ?? model;
-      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name)));
+      return Effect.fail(providerFailure(new ProviderModelNotOfferedError(this.options.label(), name, onlyThisChat)));
     });
+  }
+
+  #modelNotInSession(model: string, models: readonly AcpModel[]): Effect.Effect<never, ProviderClientOperationError> {
+    const listedForNewChats = models.some((candidate) => candidate.id === model && !candidate.unlisted);
+    return this.#modelNotOffered(model, models, listedForNewChats);
   }
 
   #setModel(

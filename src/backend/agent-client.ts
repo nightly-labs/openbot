@@ -145,8 +145,13 @@ export class ProviderStoppedError extends Error {
 }
 
 export class ProviderModelNotOfferedError extends Error {
-  constructor(providerName: string, model: string) {
-    super(sourceText("error.provider.acpModelNotOffered", { provider: providerName, model }));
+  constructor(providerName: string, model: string, onlyThisChat = false) {
+    super(
+      sourceText(onlyThisChat ? "error.provider.acpModelNotOfferedInChat" : "error.provider.acpModelNotOffered", {
+        provider: providerName,
+        model,
+      }),
+    );
     this.name = "ProviderModelNotOfferedError";
   }
 }
