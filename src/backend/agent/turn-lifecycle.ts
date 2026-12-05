@@ -168,6 +168,7 @@ function modelAtCapacity(error: DynamicRecord | null, details: string | null): b
   return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
 }
 const ENDED_TURN_LIMIT = 256;
+const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
 const REQUEST_SEARCH_TURN_LIMIT = 64;
 
@@ -497,7 +498,7 @@ export class TurnLifecycle {
   readonly #safetyBlockedTurns = new Map<string, AgentProviderId>();
   readonly #sessionFailures = new Map<string, number>();
   readonly #imageLimitedChats = new Map<string, string | null>();
-  readonly #loopRestartChats = new Map<string, Set<string>>();
+  readonly #loopRestartChats = new Map<string, Map<string, number>>();
   readonly #loopRestartTurns = new Set<string>();
   readonly #noUpdateTurns = new Set<string>();
   readonly #heldQuietAnswers = new Map<string, Map<string, HeldQuietAnswer>>();
@@ -1162,18 +1163,32 @@ export class TurnLifecycle {
 
   #loopStopMessage(agentId: string, threadId: string, turnId: string, client: AgentClient): string {
     const provider = agentProviderName(client.provider);
-    const chat = this.#conversation.publicThreadId(agentId, threadId);
-    const chats = this.#loopRestartChats.get(agentId) ?? new Set<string>();
-    if (client.provider !== "codex" || chats.has(chat) || this.#compactionFailures.get(turnId)?.loop)
+    const restartedAt = this.#loopRestartChats.get(agentId)?.get(this.#conversation.publicThreadId(agentId, threadId));
+    if (
+      client.provider !== "codex" ||
+      this.#hooks.listAgents().find((agent) => agent.id === agentId)?.provider !== "codex" ||
+      this.#conversation.isRoutineSession(threadId) ||
+      (restartedAt !== undefined && Date.now() - restartedAt < LOOP_RESTART_WINDOW_MS) ||
+      this.#compactionFailures.get(turnId)?.loop
+    )
       return sourceText("error.agent.compactionLoopStopped", { provider });
-    chats.add(chat);
+    this.#loopRestartTurns.add(turnId);
+    if (this.#loopRestartTurns.size > ENDED_TURN_LIMIT) {
+      const [oldest] = this.#loopRestartTurns;
+      if (oldest !== undefined) this.#loopRestartTurns.delete(oldest);
+    }
+    return sourceText("error.agent.compactionLoopFreshSession", { provider });
+  }
+
+  #markLoopRestart(agentId: string, publicThreadId: string): void {
+    const chats = this.#loopRestartChats.get(agentId) ?? new Map<string, number>();
+    chats.delete(publicThreadId);
+    chats.set(publicThreadId, Date.now());
     if (chats.size > ENDED_TURN_LIMIT) {
-      const [oldest] = chats;
+      const [oldest] = chats.keys();
       if (oldest !== undefined) chats.delete(oldest);
     }
     this.#loopRestartChats.set(agentId, chats);
-    this.#loopRestartTurns.add(turnId);
-    return sourceText("error.agent.compactionLoopFreshSession", { provider });
   }
 
   #stopCompactionLoop(agentId: string, threadId: string, turnId: string, client: AgentClient, message: string): void {
@@ -3253,6 +3268,7 @@ export class TurnLifecycle {
         );
         if (marksFailure) yield* this.#markFailed(agentId, model, failover, windowReset);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
+        if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3295,6 +3311,7 @@ export class TurnLifecycle {
       }
       if (failingSession)
         yield* this.#dropFailingSession(agentId, threadId, running.client.provider, failedTurnImages(deliveries));
+      if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
       if (deliveries.some((delivery) => delivery.delivery.sender.kind === "agent")) {
         dropPlaceholderAnswers(snapshot, turnId, this.#answeredEachTeammateRequest(deliveries));
       }
