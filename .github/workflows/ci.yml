@@ -2104,6 +2104,10 @@ jobs:
         if: steps.order.outputs.deploy == 'true'
         run: bun run api:build
 
+      - name: Check the Worker module size
+        if: steps.order.outputs.deploy == 'true'
+        run: bun scripts/auth-api-server-size.ts
+
       # A deploy replaces every file under /assets/. Open tabs keep loading the files of their build.
       - name: Keep the code files of earlier builds
         if: steps.order.outputs.deploy == 'true'
