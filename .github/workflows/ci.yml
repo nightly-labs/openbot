@@ -421,6 +421,9 @@ jobs:
       - name: Run the Signal ingress on any home E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:signal-ingress-any-home
+      - name: Run the Signal worker spread E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:signal-worker-spread
       - name: Run the Signal home stop webhook gate E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:signal-home-stop-gate
@@ -510,6 +513,7 @@ jobs:
             .openbot-build/account-live-presence-client/
             .openbot-build/signal-handoff/
             .openbot-build/signal-ingress-any-home/
+            .openbot-build/signal-worker-spread/
             .openbot-build/signal-home-stop-gate/
             .openbot-build/signal-ingress-resume/
             .openbot-build/ingress-combined-tickets-e2e/

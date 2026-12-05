@@ -16,15 +16,25 @@ case "$worker" in
     profile=slots
     slot_prefix=remote-api
     ;;
-  extra)
-    profile=extra
-    slot_prefix=remote-api-extra
-    ;;
   *)
-    printf 'SIGNAL_HANDOFF_WORKER must be main or extra.\n' >&2
-    exit 1
+    . "$root/remote/scripts/signal-workers.lib.sh"
+    signal_worker_load "$worker" || {
+      printf 'SIGNAL_HANDOFF_WORKER must be main or a worker ID of SIGNAL_WORKERS.\n' >&2
+      exit 1
+    }
+    project="$SIGNAL_WORKER_PROJECT"
+    profile=worker
+    slot_prefix=remote-api-worker
     ;;
 esac
+
+start_command() {
+  if [ "$worker" = main ]; then
+    printf 'docker compose --profile slots up -d --no-build --no-deps remote-api-blue'
+  else
+    printf 'remote/scripts/signal-worker.sh %s up -d --no-build --no-deps remote-api-worker-blue' "$worker"
+  fi
+}
 
 compose() {
   docker compose -p "$project" -f "$root/remote/compose.yaml" --profile "$profile" "$@"
@@ -88,7 +98,7 @@ if [ -n "$blue" ] && [ -n "$green" ]; then
   fail "Both slots run. A handoff is not complete. Wait, or stop one slot."
 fi
 if [ -z "$blue" ] && [ -z "$green" ]; then
-  fail "No slot runs. Start one slot with: docker compose --profile $profile up -d --no-build --no-deps $slot_prefix-blue"
+  fail "No slot runs. Start one slot with: $(start_command)"
 fi
 if [ -n "$blue" ]; then
   old="$slot_prefix-blue"

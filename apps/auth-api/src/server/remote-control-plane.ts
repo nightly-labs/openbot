@@ -1082,6 +1082,7 @@ export interface RemoteSignalPlan {
   homes: ReadonlyMap<string, string>;
   locations: ReadonlyMap<string, SignalLocation>;
   countries: ReadonlyMap<string, readonly string[]>;
+  spread: ReadonlySet<string>;
 }
 
 interface SignalHostPlace {
@@ -1360,13 +1361,18 @@ const sharedSignalPlan = lastBuilt(
   (
     bindings: Pick<
       WorkerBindings,
-      "REMOTE_SIGNAL_URL" | "REMOTE_SIGNAL_HOMES" | "REMOTE_SIGNAL_HOME_LOCATIONS" | "REMOTE_SIGNAL_HOME_COUNTRIES"
+      | "REMOTE_SIGNAL_URL"
+      | "REMOTE_SIGNAL_HOMES"
+      | "REMOTE_SIGNAL_HOME_LOCATIONS"
+      | "REMOTE_SIGNAL_HOME_COUNTRIES"
+      | "REMOTE_SIGNAL_SPREAD_HOMES"
     >,
   ) => [
     bindings.REMOTE_SIGNAL_URL,
     bindings.REMOTE_SIGNAL_HOMES,
     bindings.REMOTE_SIGNAL_HOME_LOCATIONS,
     bindings.REMOTE_SIGNAL_HOME_COUNTRIES,
+    bindings.REMOTE_SIGNAL_SPREAD_HOMES,
   ],
   remoteSignalPlan,
 );
@@ -1450,6 +1456,7 @@ export class RemoteControlPlane {
       | "REMOTE_SIGNAL_HOMES"
       | "REMOTE_SIGNAL_HOME_LOCATIONS"
       | "REMOTE_SIGNAL_HOME_COUNTRIES"
+      | "REMOTE_SIGNAL_SPREAD_HOMES"
       | "REMOTE_AUTH_WEBHOOK_URL"
       | "REMOTE_AUTH_WEBHOOK_URLS"
       | "REMOTE_AUTH_WEBHOOK_SECRET"
@@ -5372,7 +5379,7 @@ export class RemoteControlPlane {
         return yield* store(preferred);
     }
     const candidates = nearSignalHomes(signal, avoided, place);
-    if (current && candidates.includes(current.id)) return current;
+    if (current && candidates.includes(current.id) && !signal.spread.has(current.id)) return current;
     const chosen = configuredSignalHome(signal, yield* rendezvousSignalHome(host.host_id, candidates));
     if (!chosen || chosen.id === host.signal_home) return chosen;
     if (
@@ -5581,7 +5588,11 @@ function remoteSignalNotConfigured(): RemoteControlPlaneError {
 export function remoteSignalPlan(
   bindings: Pick<
     WorkerBindings,
-    "REMOTE_SIGNAL_URL" | "REMOTE_SIGNAL_HOMES" | "REMOTE_SIGNAL_HOME_LOCATIONS" | "REMOTE_SIGNAL_HOME_COUNTRIES"
+    | "REMOTE_SIGNAL_URL"
+    | "REMOTE_SIGNAL_HOMES"
+    | "REMOTE_SIGNAL_HOME_LOCATIONS"
+    | "REMOTE_SIGNAL_HOME_COUNTRIES"
+    | "REMOTE_SIGNAL_SPREAD_HOMES"
   >,
 ): RemoteSignalPlan | null {
   const entryUrl = bindings.REMOTE_SIGNAL_URL?.trim();
@@ -5601,10 +5612,16 @@ export function remoteSignalPlan(
     if (protocol !== "wss:" && !(permitsWs && protocol === "ws:")) return null;
     homes.set(id, url);
   }
-  if (homes.size === 0) return { entryUrl, homes, locations: new Map(), countries: new Map() };
+  if (homes.size === 0) return { entryUrl, homes, locations: new Map(), countries: new Map(), spread: new Set() };
   const locations = signalHomeLocations(bindings.REMOTE_SIGNAL_HOME_LOCATIONS ?? "", homes);
   const countries = signalHomeCountries(bindings.REMOTE_SIGNAL_HOME_COUNTRIES ?? "", homes);
-  return locations && countries ? { entryUrl, homes, locations, countries } : null;
+  const spread = new Set(
+    (bindings.REMOTE_SIGNAL_SPREAD_HOMES ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => homes.has(id)),
+  );
+  return locations && countries ? { entryUrl, homes, locations, countries, spread } : null;
 }
 
 function signalHomeCountries(

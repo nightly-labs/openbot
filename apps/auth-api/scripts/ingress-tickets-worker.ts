@@ -36,6 +36,9 @@ const ShimBody = Schema.Struct({
   failedSignalUrl: Schema.optional(Schema.String),
   preferredSignalHome: Schema.optional(Schema.String),
   country: Schema.optional(Schema.String),
+  signalHomes: Schema.optional(Schema.String),
+  signalHomeCountries: Schema.optional(Schema.String),
+  signalSpreadHomes: Schema.optional(Schema.String),
 });
 type ShimBody = typeof ShimBody.Type;
 const decodeShimBody = Schema.decodeUnknownSync(Schema.fromJsonString(ShimBody));
@@ -166,6 +169,7 @@ const telegramBotId = process.env.INGRESS_E2E_TELEGRAM_BOT_ID ?? "";
 const signalHomes = {
   REMOTE_SIGNAL_HOMES: process.env.INGRESS_E2E_SIGNAL_HOMES ?? "",
   REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
+  REMOTE_SIGNAL_SPREAD_HOMES: process.env.INGRESS_E2E_SIGNAL_SPREAD_HOMES ?? "",
   SIGNAL_INGRESS_HOME_MODE: process.env.INGRESS_E2E_INGRESS_HOME_MODE ?? "off",
 };
 if (!signalUrl || !telegramBotId)
@@ -173,7 +177,7 @@ if (!signalUrl || !telegramBotId)
 const database = await migratedDatabase();
 const DB = countingD1(database);
 const keys = await signingKeys();
-const planes = {
+const buildPlanes = () => ({
   withTelegram: new RemoteControlPlane({
     DB,
     REMOTE_SIGNAL_URL: signalUrl,
@@ -183,7 +187,8 @@ const planes = {
     ...keys.bindings,
   }),
   withoutTelegram: new RemoteControlPlane({ DB, REMOTE_SIGNAL_URL: signalUrl, ...signalHomes, ...keys.bindings }),
-};
+});
+let planes = buildPlanes();
 
 function errorResponse(error: unknown): Response {
   if (error instanceof RemoteControlPlaneError)
@@ -257,6 +262,13 @@ async function control(path: string, body: ShimBody): Promise<Response> {
     if (body.telegram !== undefined) mode.telegram = body.telegram;
     if (body.failWebhook !== undefined) mode.failWebhook = body.failWebhook;
     return Response.json({ ...mode });
+  }
+  if (path === "/__signal-plan") {
+    if (body.signalHomes !== undefined) signalHomes.REMOTE_SIGNAL_HOMES = body.signalHomes;
+    if (body.signalHomeCountries !== undefined) signalHomes.REMOTE_SIGNAL_HOME_COUNTRIES = body.signalHomeCountries;
+    if (body.signalSpreadHomes !== undefined) signalHomes.REMOTE_SIGNAL_SPREAD_HOMES = body.signalSpreadHomes;
+    planes = buildPlanes();
+    return Response.json({});
   }
   if (path === "/__host" && body.hostId !== undefined && body.machineToken !== undefined) {
     return Response.json(seedHost(database, { hostId: body.hostId, machineToken: body.machineToken, telegramBotId }));
