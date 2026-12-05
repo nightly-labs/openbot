@@ -3451,7 +3451,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             );
       const configDirectory = this.#configDirectory();
       const folderProblem =
-        turn.authenticationFailed &&
+        signInFailed &&
         this.#agentEnvironment?.().CLAUDE_CONFIG_DIR === undefined &&
         turnMessage === sourceText("error.provider.signInExpired", { provider: agentProviderName("claude") })
           ? yield* findClaudeConfigFolderProblem(configDirectory)
@@ -4028,7 +4028,10 @@ function claudeTurnError(
 
 function claudeFolderMessage(problem: ClaudeConfigFolderProblem, directory: string): string {
   const home = homedir();
-  const path = directory.startsWith(`${home}${sep}`) ? `~${directory.slice(home.length)}` : directory;
+  const path =
+    process.platform !== "win32" && directory.startsWith(`${home}${sep}`)
+      ? `~${directory.slice(home.length)}`
+      : directory;
   return sourceText(
     problem === "readOnly" ? "error.provider.claudeFolderReadOnly" : "error.provider.claudeFolderUnavailable",
     { path },
