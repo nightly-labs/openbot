@@ -71,6 +71,8 @@ const REGISTRATION_REFUSALS = {
     error: "invalid_client_metadata",
     error_description: "No dynamic client registration template matched this request.",
   },
+  uxPilot: { error: "invalid_request", error_description: "Invalid redirect URI." },
+  localhostOnly: { error: "invalid_redirect_uri", error_description: "Use localhost for a loopback redirect." },
 } as const;
 type RegistrationRefusal = keyof typeof REGISTRATION_REFUSALS;
 
@@ -170,7 +172,11 @@ async function fakeServer(
         if (methodRequired && asked.token_endpoint_auth_method === undefined)
           return json(response, 400, METHOD_REQUIRED);
         const method = asked.token_endpoint_auth_method ?? "client_secret_basic";
-        if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
+        const asksLink = asked.redirect_uris.some((uri) => uri.startsWith("openbot:"));
+        const asksNumeric = asked.redirect_uris.some((uri) => uri.startsWith("http://127.0.0.1"));
+        const refusedHere =
+          registrationRefused === "uxPilot" ? asksLink : registrationRefused === "localhostOnly" ? asksNumeric : true;
+        if (registrationRefused && refusedHere) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
         if (!authMethods.includes(method))
           return json(response, 400, {
             code: "SC400",
@@ -289,6 +295,7 @@ async function runCase(
     storedClientRedirects = DROPBOX_REDIRECTS,
     storedClientLost = false,
     relayDeepLink,
+    localDeepLink,
     accountRefused = null,
     tokenForbidden = false,
     storedTokens = false,
@@ -304,6 +311,7 @@ async function runCase(
     storedClientRedirects?: string[];
     storedClientLost?: boolean;
     relayDeepLink?: string | null;
+    localDeepLink?: string;
     accountRefused?: AccountRefusal | null;
     tokenForbidden?: boolean;
     storedTokens?: boolean;
@@ -361,9 +369,13 @@ async function runCase(
       server.redirects.push(`page ${new URL(page).searchParams.get("redirect_uri")}`);
       const state = new URL(page).searchParams.get("state");
       assert.ok(state, "the page has a state");
-      setTimeout(() => oauth.receiveAuthorizationCode(state, "e2e-grant"), 50);
+      setTimeout(() => {
+        if (localDeepLink && attempt < attempts - 1) oauth.cancelSignIn(server.url);
+        else oauth.receiveAuthorizationCode(state, "e2e-grant");
+      }, 50);
     },
     redirectUrl: "http://127.0.0.1:28417/mcp-auth",
+    ...(localDeepLink ? { deepLinkRedirectUrl: () => localDeepLink } : {}),
     signInTimeoutMs: 10_000,
   });
   let attempt = 0;
@@ -745,17 +757,63 @@ async function main(): Promise<void> {
     const deepLink = "openbot://mcp-auth";
     const pages = (entry: Case) =>
       entry.redirects.filter((line) => line.startsWith("page ")).map((line) => line.slice("page ".length));
-    const relayed = await runCase("relay-with-deep-link", ["none"], 3, { relayDeepLink: deepLink });
+    const relayed = await runCase("relay-with-deep-link", ["none"], 2, { relayDeepLink: deepLink });
     check(
       relayed,
-      pages(relayed).join(" ") === [loopback, localhost, deepLink].join(" "),
+      pages(relayed).join(" ") === [loopback, deepLink].join(" "),
       `the pages returned to ${pages(relayed).join(", ")}`,
     );
     check(relayed, relayed.redirects.includes(`register ${deepLink}`), "the deep link was not registered");
     check(relayed, relayed.redirects.at(-1) === `token ${deepLink}`, "the token request did not name the link");
-    check(relayed, relayed.attempts[2]?.error === null, `the third sign-in failed: ${relayed.attempts[2]?.error}`);
+    check(relayed, relayed.attempts[1]?.error === null, `the second sign-in failed: ${relayed.attempts[1]?.error}`);
     check(relayed, relayed.signedIn, "no token is stored after the sign-in");
     report.cases.push(relayed);
+    const afterLink = await runCase("relay-after-unanswered-deep-link", ["none"], 4, { relayDeepLink: deepLink });
+    check(
+      afterLink,
+      pages(afterLink).join(" ") === [loopback, deepLink, localhost, loopback].join(" "),
+      `the pages returned to ${pages(afterLink).join(", ")}`,
+    );
+    check(afterLink, afterLink.redirects.at(-1) === `token ${loopback}`, "the token request did not name 127.0.0.1");
+    check(afterLink, afterLink.signedIn, "no token is stored after the sign-in");
+    report.cases.push(afterLink);
+    const linkRefused = await runCase("relay-deep-link-refused", ["none"], 2, {
+      relayDeepLink: deepLink,
+      registrationRefused: "uxPilot",
+    });
+    const registered = linkRefused.redirects.filter((line) => line.startsWith("register "));
+    check(
+      linkRefused,
+      registered.join(" | ") === [`register ${loopback}`, `register ${deepLink}`, `register ${localhost}`].join(" | "),
+      `the registrations asked for ${registered.join(", ")}`,
+    );
+    check(
+      linkRefused,
+      pages(linkRefused).join(" ") === [loopback, localhost].join(" "),
+      `the pages returned to ${pages(linkRefused).join(", ")}`,
+    );
+    check(linkRefused, linkRefused.signedIn, "no token is stored after the sign-in");
+    report.cases.push(linkRefused);
+    const localhostOnly = await runCase("relay-localhost-only-deep-link", ["none"], 3, {
+      relayDeepLink: deepLink,
+      registrationRefused: "localhostOnly",
+    });
+    check(
+      localhostOnly,
+      pages(localhostOnly).join(" ") === [localhost, deepLink, localhost].join(" "),
+      `the pages returned to ${pages(localhostOnly).join(", ")}`,
+    );
+    check(localhostOnly, localhostOnly.signedIn, "no token is stored after the sign-in");
+    report.cases.push(localhostOnly);
+    const localCallback = "http://127.0.0.1:28417/callback";
+    const local = await runCase("local-deep-link-second-try", ["none"], 3, { localDeepLink: deepLink });
+    check(
+      local,
+      pages(local).join(" ") === [localCallback, deepLink, "http://localhost:28417/callback"].join(" "),
+      `the pages returned to ${pages(local).join(", ")}`,
+    );
+    check(local, local.signedIn, "no token is stored after the sign-in");
+    report.cases.push(local);
     const relayedLoopback = await runCase("relay-without-deep-link", ["none"], 3, { relayDeepLink: null });
     check(
       relayedLoopback,
