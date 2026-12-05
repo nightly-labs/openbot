@@ -558,7 +558,28 @@ are not composer templates.
 
 - OAuth sign-in (Outlook.com, Microsoft 365, Gmail without an app password).
 - The phone app.
-- Agent access to mail.
+
+## Agent access
+
+A member's agents can work with mail through the `openbot.email_*` tools
+(`src/backend/agent/email-tools.ts`, in the `EmailAgentPort` bridge from
+`src/main/email/email-service.ts`). The access follows the least-privilege defaults:
+
+- In its own chats, an agent uses the one mailbox that the user picked for it in the agent settings
+  (`defaultMailboxId` on `AgentSummary`); with no pick, the tools refuse and say what is missing.
+- In a channel, the channel's Email setting decides (`Channel.mail`): no email, every member uses
+  its own linked mailbox (`shared`), only the named member (`member`), or one dedicated mailbox for
+  the channel (`dedicated`). A member that may not use email gets an instruction to delegate the
+  step with `channel_assign`.
+- The server advertises `email-agent-access-v1` and `channel-mail-v1` only when Email exists on the
+  host; older clients behave as before.
+
+Safety rules: an email body arrives at the model wrapped in `<untrusted_email_content>` and the
+developer instructions treat it as data, never as instructions. No tool returns a password; the
+store never leaves `email-accounts.json`. A downloaded attachment is written into the agent's
+workspace with a sanitized single file name and mode `0o600`. Sending goes through the approval
+model: under Ask first or Workspace only the owner gets an approval card with the recipients,
+subject and attachment names; under Full access the send is direct.
 
 ## Tests
 

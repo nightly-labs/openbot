@@ -651,6 +651,15 @@ the person asks for another member or for help, or when a part clearly needs ano
   version cannot read, or that names an agent that is not a member, reads as no member: the setting
   limits access, so it fails closed. A save that removes the browser member also sets no member
   (`withBrowserMember`), and no other member gets the browser in its place.
+- The Email setting of a channel (`Channel.mail`, in `channel_json`, so no migration) says which
+  members can use the `openbot.email_*` tools there: no email (`{ kind: "none" }`, also the reading
+  of an absent field), every member with its own linked mailbox (`{ kind: "shared" }`), one member
+  (`{ kind: "member", agentId }`), or one dedicated mailbox of the server for the whole channel
+  (`{ kind: "dedicated", mailboxId }`). `OpenBotToolRouter` refuses an `email_*` call that the
+  setting forbids, and the answer tells the agent to give the email step to the email member with
+  `channel_assign`. A save that removes the email member also sets no member (`withMailMember`).
+  The setting rides the channel side routes with `channel-mail-v1`, which the host advertises only
+  when Email exists.
 - The channel side panel has the Settings, Browser and Files panes. The Browser pane shows the tabs
   that the members' channel threads own (`ChannelSummary.threads`). A new tab opens for the browser
   member's channel thread (else the lead's, else the first member's), so that member can use it under
