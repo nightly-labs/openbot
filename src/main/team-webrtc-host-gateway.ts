@@ -136,7 +136,7 @@ export class TeamWebRtcHostGateway {
   #signalHealthTimer: ReturnType<typeof setInterval> | null = null;
   #signalHealthFailures = 0;
   #signalHealthyUrl: string | null = null;
-  #signalHealthChecking = false;
+  #signalHealthCheck: Fiber.Fiber<void> | null = null;
   #signalMoveTimer: ReturnType<typeof setTimeout> | null = null;
   #signalGoAwayTimer: ReturnType<typeof setTimeout> | null = null;
   #signalLostTimer: ReturnType<typeof setTimeout> | null = null;
@@ -363,6 +363,8 @@ export class TeamWebRtcHostGateway {
   #stopSignalHealthCheck(): void {
     if (this.#signalHealthTimer !== null) clearInterval(this.#signalHealthTimer);
     this.#signalHealthTimer = null;
+    this.#signalHealthCheck?.interruptUnsafe();
+    this.#signalHealthCheck = null;
     this.#signalHealthFailures = 0;
     this.#signalHealthyUrl = null;
   }
@@ -375,7 +377,7 @@ export class TeamWebRtcHostGateway {
       !hostId ||
       !signalUrl ||
       !answers ||
-      this.#signalHealthChecking ||
+      this.#signalHealthCheck ||
       this.#signalEnded ||
       !this.#signalHomed ||
       this.#signalRenewalRefused ||
@@ -385,19 +387,13 @@ export class TeamWebRtcHostGateway {
       this.#signalGoAwayTimer !== null
     )
       return;
-    this.#signalHealthChecking = true;
     const fiber = this.#runtime.runFork(
-      answers(signalUrl).pipe(
-        Effect.map((answered) => this.#noteSignalHealth(hostId, signalUrl, answered)),
-        Effect.ensuring(
-          Effect.sync(() => {
-            this.#signalHealthChecking = false;
-          }),
-        ),
-      ),
+      answers(signalUrl).pipe(Effect.map((answered) => this.#noteSignalHealth(hostId, signalUrl, answered))),
     );
-    this.#operations.add(fiber);
-    fiber.addObserver(() => this.#operations.delete(fiber));
+    this.#signalHealthCheck = fiber;
+    fiber.addObserver(() => {
+      if (this.#signalHealthCheck === fiber) this.#signalHealthCheck = null;
+    });
   };
 
   #noteSignalHealth(hostId: string, signalUrl: string, answered: boolean): void {
