@@ -192,6 +192,7 @@
     "./features/conversation/TalkKeyCaps": "./src/features/conversation/TalkKeyCaps.tsx",
     "./features/conversation/ComposerNotice": "./src/features/conversation/ComposerNotice.tsx",
     "./features/conversation/ComposerStackCard": "./src/features/conversation/ComposerStackCard.tsx",
+    "./features/conversation/requests/RequestsInbox": "./src/features/conversation/requests/RequestsInbox.tsx",
     "./features/conversation/ComposerReplyPreview": "./src/features/conversation/ComposerReplyPreview.tsx",
     "./features/conversation/ContextUsage": "./src/features/conversation/ContextUsage.tsx",
     "./features/conversation/ConversationIcons": "./src/features/conversation/ConversationIcons.tsx",
