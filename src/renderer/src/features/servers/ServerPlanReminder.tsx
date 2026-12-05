@@ -1,5 +1,7 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
+import { BillingCountryPrompt, createBillingCountryGate } from "@openbot/ui/features/billing/BillingCountryPrompt";
+import type { BillingDetailsCalls } from "@openbot/ui/features/billing/BillingDetailsFields";
 import {
   type ServerPlanEnd,
   ServerPlanEndedDialog,
@@ -22,7 +24,21 @@ const reminderTimesSchema = z.record(z.string(), z.number());
 
 type ReminderTimes = z.infer<typeof reminderTimesSchema>;
 
-export async function openServerPlanCheckout(
+const planCountryGate = createBillingCountryGate();
+
+export function ServerPlanCountryPrompt() {
+  return <BillingCountryPrompt gate={planCountryGate} />;
+}
+
+export function openServerPlanCheckout(
+  openCheckout: (serverId: string) => Promise<unknown>,
+  serverId: string,
+  billingDetails: BillingDetailsCalls | undefined,
+): Promise<void> {
+  return planCountryGate.beforePayment(billingDetails, () => startServerPlanCheckout(openCheckout, serverId));
+}
+
+async function startServerPlanCheckout(
   openCheckout: (serverId: string) => Promise<unknown>,
   serverId: string,
 ): Promise<void> {

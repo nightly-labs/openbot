@@ -300,6 +300,9 @@ export const messages = {
   "billing.details.businessMissing": "Podaj nazwę firmy i adres.",
   "billing.details.countryMissing": "Wybierz kraj rozliczenia.",
   "billing.details.saveFailed": "Nie udało się zapisać danych rozliczeniowych",
+  "billing.countryPrompt.title": "Przed płatnością",
+  "billing.countryPrompt.description":
+    "Wybierz kraj rozliczenia. OpenBot potrzebuje go, aby obliczyć VAT od tej płatności.",
   "billing.credits.explainer.title": "Czym są kredyty?",
   "billing.credits.explainer.page": "{page} z {total}",
   "billing.credits.explainer.pages": "Strony",

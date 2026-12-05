@@ -1874,6 +1874,18 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
       status: woken.status,
       code: woken.code,
     });
+    await stripe("POST", `/v1/customers/${account.customer}`, idSchema, { address: "" });
+    if (readLocalRuntimeVars(process.env).BILLING_COUNTRY_REQUIRED !== "false") {
+      const refused = await account.checkout(server.serverId);
+      record(
+        "renew",
+        "renew of an account with no billing country: 409 billing_country_required",
+        refused.status === 409 && refused.code === "billing_country_required",
+        { status: refused.status, code: refused.code },
+      );
+    }
+    const country = await account.request("PUT", "v1/me/billing/details", { country: "PL" });
+    record("renew", "the renew prompt saves the billing country", country.status === 200, { status: country.status });
     const renew = await account.checkout(server.serverId);
     record(
       "renew",
