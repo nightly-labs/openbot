@@ -297,7 +297,7 @@ stored home, so its clients go to the entry with it.
 
 ## Regional Signal machines
 
-Three Leaseweb VPS machines give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
+Four Leaseweb VPS machines give hosts far from Helsinki a nearer Signal and TURN relay. Each is a
 home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 
 | Home | Machine | Address | Names | Place |
@@ -305,8 +305,9 @@ home like `a` and `b`, but it never holds the entry while `a` or `b` answers.
 | `us` | `openbot-signal-us` (Leaseweb VPS 12728289, SFO-12, same reference) | `23.106.44.143` | `signal-us`, `turn-us` | San Jose |
 | `au` | `openbot-signal-au` (Leaseweb VPS 12728295, SYD-12, same reference) | `23.106.243.56` | `signal-au`, `turn-au` | Sydney |
 | `sg` | `openbot-signal-sg` (Leaseweb VPS 12731038, `ap-southeast-1`, same reference) | `172.255.212.149` | `signal-sg`, `turn-sg` | Singapore |
+| `sfo` | `openbot-signal-us-2` (Leaseweb VPS 12737284, SFO-12) | `108.62.160.3` | `signal-sfo`, `turn-sfo` | San Jose |
 
-The AU plan has a 5 TB monthly traffic pack, and the US and SG plans have 30 TB. Only the outgoing
+The AU plan has a 5 TB monthly traffic pack, and the US, SG and SFO plans have 30 TB. Only the outgoing
 traffic counts against it: Leaseweb bills a VPS on its outgoing traffic only, and calculates the
 surcharge at the end of each month
 ([Metering and Billing](https://kb.leaseweb.com/kb/network/network-metering-and-billing/)). The page
@@ -365,7 +366,7 @@ that the hosts of its main process spread over the workers. Set it back to `""` 
 unknown ID is ignored.
 
 Country rule: `REMOTE_SIGNAL_HOME_COUNTRIES` (`CC=id+id`, with `request.cf.country`) replaces the
-distance rule for the hosts in a listed country. Production sets `CN=us`: on 2026-11-18, TCP tests
+distance rule for the hosts in a listed country. Production sets `CN=us+sfo`: on 2026-11-18, TCP tests
 from 12 Chinese networks (China Telecom, Unicom, Mobile, Tencent, Alibaba) reached `us` in about
 200 ms and `au` in about 260 ms, but Helsinki in about 340 ms, with packets sent again in 13 of
 72 tests. The distance rule sent most hosts in China to Helsinki. No port was blocked. `au` is not in
