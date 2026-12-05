@@ -46,6 +46,7 @@ import { ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { PendingSendStatus } from "@openbot/ui/features/conversation/PendingSendStatus";
 import { SubagentDock, SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import { TaskList } from "@openbot/ui/features/conversation/TaskList";
+import { localizeTeammateReply } from "@openbot/ui/features/conversation/teammate-reply-labels";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { UnreadMessagesBanner, UnreadMessagesDivider } from "@openbot/ui/features/conversation/UnreadMessages";
 import { VoicePlayer } from "@openbot/ui/features/conversation/VoicePlayer";
@@ -530,7 +531,7 @@ export function ConversationTimeline() {
               message={{
                 id: current().id,
                 author: "agent",
-                body: current().body,
+                body: localizeTeammateReply(current().body, t),
                 time: current().time,
                 ...(current().createdAt === undefined ? {} : { createdAt: current().createdAt }),
                 kind: "text",

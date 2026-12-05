@@ -664,4 +664,13 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Pokazano bez skryptów i treści zdalnych, bo treści zdalne są wyłączone na tym serwerze.",
   "chat.remoteContent.runPage": "Uruchom stronę",
+  "chat.teammateReply.status": "Status",
+  "chat.teammateReply.result": "Wynik",
+  "chat.teammateReply.evidence": "Dowód",
+  "chat.teammateReply.unblock": "Odblokowanie",
+  "chat.teammateReply.next": "Następny krok",
+  "chat.teammateReply.done": "gotowe",
+  "chat.teammateReply.partial": "częściowo",
+  "chat.teammateReply.blocked": "zablokowane",
+  "chat.teammateReply.paused": "wstrzymane",
 } as const satisfies PartialTranslation<typeof source>;

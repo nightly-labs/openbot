@@ -554,4 +554,13 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "このサーバーではリモートコンテンツがオフのため、スクリプトとリモートコンテンツなしで表示しています。",
   "chat.remoteContent.runPage": "ページを実行",
+  "chat.teammateReply.status": "状態",
+  "chat.teammateReply.result": "結果",
+  "chat.teammateReply.evidence": "根拠",
+  "chat.teammateReply.unblock": "解除方法",
+  "chat.teammateReply.next": "次の手順",
+  "chat.teammateReply.done": "完了",
+  "chat.teammateReply.partial": "一部完了",
+  "chat.teammateReply.blocked": "ブロック中",
+  "chat.teammateReply.paused": "一時停止中",
 } as const satisfies PartialTranslation<typeof source>;
