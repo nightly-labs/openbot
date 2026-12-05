@@ -553,7 +553,9 @@ export class CustomEndpoints {
         else if (this.#unlistedAtLastStart.get(agent.id) === model) twice.add(agent.id);
         else this.#unlistedAtLastStart.set(agent.id, model);
       }
-      return twice.size ? this.moveAgentsOffUnlistedModels(provider, twice, true) : Effect.void;
+      if (twice.size === 0) return Effect.void;
+      for (const agentId of twice) this.#unlistedAtLastStart.delete(agentId);
+      return this.moveAgentsOffUnlistedModels(provider, twice, true);
     });
   }
 
