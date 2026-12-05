@@ -2062,6 +2062,15 @@ export class ProviderRuntime implements ProviderPort {
     return this.#providerAccounts?.listedModels(provider, accountId) ?? [];
   }
 
+  accountReady(provider: AgentProvider, accountId: string): boolean {
+    if (this.#off.has(provider)) return false;
+    const row = this.#status.providers?.find((status) => status.id === provider);
+    if (row?.state !== "available") return false;
+    if (provider === "muse" && this.#accounts.get(provider)?.type === "muse-unverified") return false;
+    const connected = provider === "acp" ? undefined : this.#providerAccounts?.connected(provider, accountId);
+    return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
+  }
+
   hasProviderAccount(provider: AgentProvider, accountId: string): boolean {
     return this.#providerAccounts?.account(provider, accountId) != null;
   }

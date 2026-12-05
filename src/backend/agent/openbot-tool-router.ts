@@ -3904,6 +3904,7 @@ export class OpenBotToolRouter {
               this.#hooks.providerAccounts,
               own,
               statuses,
+              target.backupModels,
             );
       const image =
         avatarPath === undefined

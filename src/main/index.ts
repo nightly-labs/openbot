@@ -2182,7 +2182,7 @@ function reopenMainWindow(): void {
     .catch((error) => logger.error("Unable to open the main window:", toLogValue(error)));
 }
 
-const SHUTDOWN_DEADLINE_MS = 30_000;
+const SHUTDOWN_DEADLINE_MS = serverMode || hostedServer ? 90_000 : 30_000;
 
 function forceExitAfterShutdownDeadline(deadlineMs: number): void {
   setTimeout(() => {

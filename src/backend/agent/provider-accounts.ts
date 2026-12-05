@@ -163,6 +163,14 @@ export class ProviderAccounts {
     return cli && support.supports(cli) ? support : undefined;
   }
 
+  connected(provider: AgentProviderId, accountId: string): boolean | undefined {
+    if (!this.#support(provider)) return undefined;
+    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;
+    const account = this.#store.get(provider, accountId);
+    if (!account || (isKeyAccount(account) && this.#host.defaultUsesApiKey(provider))) return false;
+    return this.#states.get(account.id)?.state === "connected";
+  }
+
   rows(
     provider: AgentProviderId,
     defaultEmail: string | null,
