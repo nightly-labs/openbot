@@ -32,11 +32,19 @@ const otherClaude = join(root, "claude-other-failure");
 await writeFile(sandboxClaude, standInClaude(SANDBOX_ERROR), { mode: 0o755 });
 await writeFile(otherClaude, standInClaude(OTHER_ERROR), { mode: 0o755 });
 
+const failedThreads = new Set<string>();
 const sandboxFailures = new Map<string, () => void>();
-const sandboxFailed = (threadId: string) => new Promise<void>((done) => sandboxFailures.set(threadId, done));
+const sandboxFailed = (threadId: string) =>
+  new Promise<void>((done) => {
+    if (failedThreads.has(threadId)) done();
+    else sandboxFailures.set(threadId, done);
+  });
 const stopTee = teeLogLines(["claude-query"], (line) => {
   if (!line.includes(SANDBOX_LOG)) return;
-  for (const [threadId, done] of sandboxFailures) if (line.includes(threadId)) done();
+  const threadId = /"threadId":"([^"]+)"/.exec(line)?.[1];
+  if (!threadId) return;
+  failedThreads.add(threadId);
+  sandboxFailures.get(threadId)?.();
 });
 const nextTurnOfEventLoop = () => new Promise((done) => setImmediate(done));
 
