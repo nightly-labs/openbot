@@ -374,7 +374,7 @@
       "preview_urls": false,
       "routes": [],
       "triggers": {
-        "crons": ["* * * * *"]
+        "crons": ["*/5 * * * *", "*/1 * * * *"]
       },
       "secrets": {
         "required": [
