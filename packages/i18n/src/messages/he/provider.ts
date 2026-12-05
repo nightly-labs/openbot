@@ -36,6 +36,7 @@ export const messages = {
   "provider.status.off": "כבוי",
   "provider.gemini.hostSignIn":
     "כדי לחבר את Gemini, יש לפתוח את OpenBot במארח ולבחור חיבור בהגדרות השרת > ספקים. התחברות עם Google דורשת דפדפן במארח הזה. התחברות מרחוק אינה נתמכת.",
+  "provider.devin.hostSignIn": "כדי לחבר את Devin, יש לפתוח את OpenBot במחשב השרת ולבחור חיבור בהגדרות השרת > ספקים.",
   "provider.key.free": "חינם",
   "provider.action.connect": "חיבור",
   "provider.action.reconnect": "חיבור מחדש",

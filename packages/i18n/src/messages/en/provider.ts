@@ -32,6 +32,8 @@ export const messages = defineMessages("provider", {
   "provider.status.off": "Off",
   "provider.gemini.hostSignIn":
     "To connect Gemini, open OpenBot on the host and select Connect in Server settings > Providers. Google sign-in needs a browser on that host. Remote sign-in is not supported.",
+  "provider.devin.hostSignIn":
+    "To connect Devin, open OpenBot on the server computer and select Connect in Server settings > Providers.",
 
   "provider.key.free": "Free",
 
