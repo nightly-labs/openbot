@@ -52,7 +52,17 @@ const signInHash = (userId: string) => tokenHash(`sign-in-${userId}`);
 const membershipId = (hostId: string, userId: string) => `${hostId}:${userId}`;
 
 const USERS = ["owner", "a", "b", "c", "d"] as const;
-const HOSTS = ["h-quiet", "h-fast", "h-down", "h-switch", "h-revoke", "h-member", "h-delete"] as const;
+const HOSTS = [
+  "h-quiet",
+  "h-fast",
+  "h-down",
+  "h-switch",
+  "h-revoke",
+  "h-member",
+  "h-delete",
+  "h-fresh",
+  "h-elsewhere",
+] as const;
 
 function seedSql(usedAt: number): string {
   const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
@@ -412,6 +422,72 @@ try {
       once(deleted.endedSessions ?? [], deleteA.sessionId) &&
       once(deleted.endedSessions ?? [], deleteB.sessionId),
     { delete: summary(deleted), endedSessions: deleted.endedSessions },
+  );
+
+  const freshKeep = await start(OBJECT, "a", "h-fresh");
+  const freshGone = await start(OBJECT, "c", "h-fresh");
+  const freshRemoved = await call(OBJECT, {
+    op: "remove-member",
+    hostId: "h-fresh",
+    membershipId: membershipId("h-fresh", "c"),
+  });
+  const removedAt = Date.now();
+  const freshStart = await start(OBJECT, "b", "h-fresh");
+  const syncedTicket = await ticket(OBJECT, "a", freshKeep.sessionId ?? "");
+  const freshState = await objectState(OBJECT, "h-fresh");
+  const sinceRemoval = Date.now() - removedAt;
+  check(
+    "object source: a sync less than 2 seconds after a copy is applied, so a start and a ticket answer at once",
+    freshKeep.ok &&
+      freshGone.ok &&
+      freshRemoved.ok &&
+      freshStart.ok &&
+      syncedTicket.ok &&
+      freshState.staleAt === null &&
+      !freshState.sessions.includes(freshGone.sessionId ?? "") &&
+      freshState.sessions.includes(freshKeep.sessionId ?? ""),
+    {
+      sinceRemovalMs: sinceRemoval,
+      start: summary(freshStart),
+      ticket: summary(syncedTicket),
+      staleAt: freshState.staleAt,
+      objectSessions: freshState.sessions,
+      removedSession: freshGone.sessionId,
+    },
+  );
+
+  const elsewhereWarm = await start(OBJECT, "a", "h-elsewhere");
+  const elsewhereB = await call(OBJECT, {
+    op: "start-elsewhere",
+    userId: "b",
+    hostId: "h-elsewhere",
+    authSessionHash: signInHash("b"),
+  });
+  const elsewhereC = await call(OBJECT, {
+    op: "start-elsewhere",
+    userId: "c",
+    hostId: "h-elsewhere",
+    authSessionHash: signInHash("c"),
+  });
+  const elsewhereRows = await d1Sessions("h-elsewhere");
+  const elsewhereTicket = await ticket(OBJECT, "b", elsewhereB.sessionId ?? "");
+  const elsewhereDown = await ticket({ source: "object", object: "down" }, "c", elsewhereC.sessionId ?? "");
+  const elsewhereStranger = await ticket(OBJECT, "a", elsewhereB.sessionId ?? "");
+  check(
+    "object source: a session that another location started and did not copy gets a ticket, and an object that does not answer gives a retryable 503",
+    elsewhereWarm.ok &&
+      elsewhereB.ok &&
+      elsewhereC.ok &&
+      elsewhereRows.length === 0 &&
+      elsewhereTicket.ok &&
+      unavailable(elsewhereDown) &&
+      !elsewhereStranger.ok,
+    {
+      d1Sessions: elsewhereRows,
+      ticket: summary(elsewhereTicket),
+      objectDown: summary(elsewhereDown),
+      otherUser: summary(elsewhereStranger),
+    },
   );
 } finally {
   await worker.stop();
