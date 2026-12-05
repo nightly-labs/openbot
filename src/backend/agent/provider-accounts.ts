@@ -38,6 +38,7 @@ import { stopProcessTree } from "../windows-process-tree";
 import { usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
+import { signInCodexAccountWithAppServer } from "./codex-account-login";
 import type { ProviderAccountStore, StoredProviderAccount, StoredProviderAccountPool } from "./provider-account-store";
 import { ProviderProcessFailed, waitForSignInProcess, waitForSuccessfulProcess } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -95,6 +96,11 @@ export interface ProviderAccountsHost {
     longStart?: boolean,
   ): Effect.Effect<{ client: AgentClient; account: NonNullable<AccountReadResult["account"]> }, ProviderAccountFailed>;
   stopClient(client: AgentClient): Effect.Effect<void>;
+  loginClient(
+    provider: AgentProviderId,
+    cli: AgentCliInfo,
+    accountEnvironment: Readonly<Record<string, string>>,
+  ): AgentClient;
   agentClient(provider: AgentProviderId, accountId: string): AgentClient | null;
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
@@ -325,6 +331,12 @@ export class ProviderAccounts {
           });
           return yield* login.done;
         }
+        if (onHost && command.pageFromAppServerOn?.includes(process.platform))
+          return yield* signInCodexAccountWithAppServer(
+            () => this.#host.loginClient(provider, cli, this.environment(account)),
+            openExternal,
+            command.timeoutMs,
+          ).pipe(Effect.mapError((error) => signInCause(error) ?? new ProviderAccountFailed({ cause: error.cause })));
         const browser = signInPageByOpenBot(onHost, command) ? yield* captureBrowser(openExternal) : {};
         const target = cliSpawnTarget(cli.executable, command.argv);
         const child = yield* Effect.acquireRelease(
