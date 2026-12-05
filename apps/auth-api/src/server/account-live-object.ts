@@ -50,6 +50,7 @@ import {
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
@@ -66,7 +67,7 @@ import {
   type SessionTruthTouch,
   type SessionTruthWatchRead,
 } from "./session-truth-store";
-import { requireWorkerBindings, type WorkerBindings } from "./types";
+import { type AuthUser, requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
@@ -201,6 +202,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #copiedAt: number | null = null;
   #copying: Promise<void> | null = null;
   readonly #madeAt = Date.now();
+  readonly #hostListCopy = new HostListCopy({
+    read: (user, bookmark) =>
+      withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, bookmark), () =>
+        runApiEffect(this.#remoteControlPlane().listHostsWithTransfers(user)),
+      ).then((listed) => ({ body: listed.value, bookmark: listed.bookmark })),
+  });
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -356,8 +363,13 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     closeSocket(socket, 1011, "");
   }
 
+  hostList(user: AuthUser, bookmark: string | null): Promise<HostListCopyReply> {
+    return this.#hostListCopy.list(user, bookmark, Date.now());
+  }
+
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
     this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
+    if (topics.includes("servers") || topics.includes("profile")) this.#hostListCopy.clear();
     if (!this.#schema) {
       this.ctx.storage.sql.exec(SCHEMA);
       this.#schema = true;
