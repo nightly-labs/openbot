@@ -210,6 +210,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Codex במחשב הזה משתמש בספק מודלים אחר, והספק הזה לא משתמש בהתחברות ל-ChatGPT או במפתח API של OpenAI. סוכני ChatGPT יכולים להשתמש בספק הזה כבר עכשיו. כדי להשתמש בחשבון ChatGPT שלך, יש להחזיר את ספק המודלים של Codex ל-OpenAI.",
   "error.provider.signInExpired": "ההתחברות שלך אל {provider} פגה. יש להתחבר שוב כדי להמשיך.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude לא יכול לחדש את הכניסה שלו כי התיקייה שלו {path} לא זמינה. אם התיקייה נמצאת בכונן שלא מחובר, חבר את הכונן. אם אתה לא משתמש עכשיו בכונן הזה עבור Claude, שנה את שם הקישור כדי ש-Claude יוכל ליצור תיקייה חדשה. לאחר מכן שלח את ההודעה שוב.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude לא יכול לחדש את הכניסה שלו כי הוא לא יכול לכתוב לתיקייה שלו {path}. תן לחשבון המשתמש שלך הרשאת כתיבה לתיקייה הזו, ולאחר מכן שלח את ההודעה שוב.",
   "error.provider.cliActivateFailed": "OpenBot לא הצליח להפעיל את ה-CLI המנוהל.",
   "error.provider.noMainlandChinaSignIn": "ל-{provider} אין התחברות עבור סין היבשתית.",
   "error.provider.cliNewVersionNotStarted": "הגרסה החדשה לא התחילה.",

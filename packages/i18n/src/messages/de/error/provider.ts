@@ -236,6 +236,10 @@ export const messages = {
     "Codex verwendet auf diesem Computer einen anderen Modellanbieter, und dieser Anbieter verwendet keine ChatGPT-Anmeldung und keinen OpenAI-API-Schlüssel. ChatGPT-Agenten können diesen Anbieter jetzt verwenden. Um dein ChatGPT-Konto zu verwenden, stelle den Modellanbieter von Codex wieder auf OpenAI.",
   "error.provider.signInExpired":
     "Deine Anmeldung bei {provider} ist abgelaufen. Melde dich erneut an, um fortzufahren.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude kann seine Anmeldung nicht erneuern, weil sein Ordner {path} nicht verfügbar ist. Wenn dieser Ordner auf einem Laufwerk liegt, das nicht verbunden ist, verbinde das Laufwerk. Wenn du dieses Laufwerk gerade nicht für Claude nutzt, benenne den Link um, damit Claude einen neuen Ordner anlegen kann. Sende deine Nachricht dann erneut.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude kann seine Anmeldung nicht erneuern, weil es nicht in seinen Ordner {path} schreiben kann. Gib deinem Benutzerkonto Schreibzugriff auf diesen Ordner und sende deine Nachricht dann erneut.",
   "error.provider.cliActivateFailed": "OpenBot konnte die verwaltete CLI nicht aktivieren.",
   "error.provider.noMainlandChinaSignIn": "{provider} hat keine Anmeldung für Festlandchina.",
   "error.provider.cliNewVersionNotStarted": "Die neue Version ist nicht gestartet.",

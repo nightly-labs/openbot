@@ -227,6 +227,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Bu bilgisayardaki Codex başka bir model sağlayıcısı kullanıyor ve bu sağlayıcı ChatGPT oturumu veya OpenAI API anahtarı kullanmıyor. ChatGPT ajanları bu sağlayıcıyı şimdi kullanabilir. ChatGPT hesabınızı kullanmak için Codex model sağlayıcısını yeniden OpenAI olarak ayarlayın.",
   "error.provider.signInExpired": "{provider} oturumunuzun süresi doldu. Devam etmek için yeniden oturum açın.",
+  "error.provider.claudeFolderUnavailable":
+    "Claude oturumunu yenileyemiyor, çünkü {path} klasörü kullanılamıyor. Bu klasör bağlı olmayan bir sürücüdeyse sürücüyü bağlayın. Bu sürücüyü şu anda Claude için kullanmıyorsanız, Claude'un yeni bir klasör oluşturabilmesi için bağlantının adını değiştirin. Ardından mesajınızı yeniden gönderin.",
+  "error.provider.claudeFolderReadOnly":
+    "Claude oturumunu yenileyemiyor, çünkü {path} klasörüne yazamıyor. Kullanıcı hesabınıza bu klasöre yazma izni verin, ardından mesajınızı yeniden gönderin.",
   "error.provider.cliActivateFailed": "OpenBot yönetilen CLI'yi etkinleştiremedi.",
   "error.provider.noMainlandChinaSignIn": "{provider} için Çin anakarası oturum açma yok.",
   "error.provider.cliNewVersionNotStarted": "Yeni sürüm başlamadı.",
