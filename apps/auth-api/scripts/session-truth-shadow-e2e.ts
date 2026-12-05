@@ -27,6 +27,8 @@ const cursors = new Map();
 const broken = new Set();
 const unmarkable = new Set();
 const delays = new Map();
+const down = new Set();
+let failChanges = false;
 let depth = 0;
 let patched = false;
 const directFetch = globalThis.fetch;
@@ -46,6 +48,7 @@ function track(value) {
 
 function countStatement(statement) {
   const sql = statements.get(statement) ?? "";
+  if (failChanges && sql.includes("auth_session_changes")) throw new Error("The probe breaks the change list.");
   counts.sql.push(sql.replace(/\\s+/g, " ").slice(0, 600));
   if (/^\\s*(select|with|pragma)\\b/i.test(sql) && !/\\b(insert|update|delete|replace)\\b/i.test(sql)) counts.d1Reads += 1;
   else counts.d1Writes += 1;
@@ -146,6 +149,7 @@ export class ProbeAccountLive extends AccountLive {
   }
 
   sessionTruthSync(snapshot) {
+    if (down.has(this.probeKey)) throw new Error("The probe stops this object.");
     if (broken.has(this.probeKey)) throw new Error("The probe breaks this object.");
     return super.sessionTruthSync(snapshot);
   }
@@ -156,6 +160,7 @@ export class ProbeAccountLive extends AccountLive {
   }
 
   sessionTruthRead(sessionId, now) {
+    if (down.has(this.probeKey)) throw new Error("The probe stops this object.");
     const delay = delays.get(this.probeKey) ?? 0;
     if (delay === 0) return super.sessionTruthRead(sessionId, now);
     return new Promise((done) => setTimeout(() => done(super.sessionTruthRead(sessionId, now)), delay));
@@ -182,6 +187,20 @@ export class ProbeAccountLive extends AccountLive {
     return { tables, sessions, differences, rowsWritten, profile: profiles[0] ?? null };
   }
 
+  sessionTruthWatchRead(tokenHash, now) {
+    if (down.has(this.probeKey)) throw new Error("The probe stops this object.");
+    return super.sessionTruthWatchRead(tokenHash, now);
+  }
+
+  probeAlarm() {
+    return this.alarm();
+  }
+
+  probeDown(on) {
+    if (on) down.add(this.probeKey);
+    else down.delete(this.probeKey);
+  }
+
   probeBreak(on) {
     if (on) broken.add(this.probeKey);
     else broken.delete(this.probeKey);
@@ -202,6 +221,41 @@ export class ProbeAccountLive extends AccountLive {
   }
 }
 
+const CACHE_ORIGIN = "https://openbot.run";
+
+function base64Url(bytes) {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+}
+
+async function entryRequest(key) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("openbot-auth-session-cache:v1:" + key));
+  return new Request(CACHE_ORIGIN + "/__openbot/auth-session/v1/" + base64Url(new Uint8Array(digest)));
+}
+
+async function ageEntry(key, ms) {
+  const cache = await caches.open("auth-sessions");
+  const request = await entryRequest(key);
+  const response = await cache.match(request);
+  if (!response) return false;
+  const entry = await response.json();
+  entry.readAt -= ms;
+  await cache.put(
+    request,
+    new Response(JSON.stringify(entry), {
+      headers: { "Content-Type": "application/json", "Cache-Control": response.headers.get("Cache-Control") ?? "max-age=600" },
+    }),
+  );
+  return true;
+}
+
+async function breakChanges(on) {
+  failChanges = on;
+  const cache = await caches.open("auth-sessions");
+  await cache.delete(new Request(CACHE_ORIGIN + "/__openbot/auth-session-changes/v2"));
+}
+
 function objectOf(env, userId) {
   return env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(userId));
 }
@@ -217,10 +271,21 @@ export default {
       counts = emptyCounts();
       return Response.json(result);
     }
+    if (url.pathname === "${PROBE_PREFIX}/changes") {
+      const body = await request.json();
+      await breakChanges(body.on);
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "${PROBE_PREFIX}/age") {
+      const body = await request.json();
+      return Response.json({ found: await ageEntry(body.key, body.ms) });
+    }
     if (url.pathname === "${PROBE_PREFIX}/object") {
       const body = await request.json();
       const object = objectOf(env, body.userId);
       if (body.op === "break") await object.probeBreak(body.on);
+      if (body.op === "down") await object.probeDown(body.on);
+      if (body.op === "alarm") await object.probeAlarm();
       if (body.op === "unmarkable") await object.probeUnmarkable(body.on);
       if (body.op === "delay") await object.probeDelay(body.ms);
       if (body.op === "inject") await object.probeInject(body.query, body.values);
@@ -245,6 +310,15 @@ export default {
 `;
 
 type Mode = "off" | "shadow" | "compare" | "read";
+type Stage = Mode | "object" | "rollback";
+
+function stageVars(stage: Stage): Record<string, string> {
+  if (stage === "object")
+    return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "object", SESSION_DIRECTORY_FILL: "on" };
+  if (stage === "rollback")
+    return { SESSION_TRUTH_MODE: "read", SESSION_TRUTH_SOURCE: "d1", SESSION_DIRECTORY_FILL: "on" };
+  return { SESSION_TRUTH_MODE: stage, SESSION_TRUTH_SOURCE: "d1", SESSION_DIRECTORY_FILL: "on" };
+}
 
 interface Worker {
   process: ChildProcess;
@@ -252,7 +326,7 @@ interface Worker {
   config: string;
   state: string;
   app: string;
-  mode: Mode;
+  mode: Stage;
   output: () => string;
 }
 
@@ -305,6 +379,7 @@ const decodeRows = Schema.decodeUnknownSync(
   ),
 );
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
+const decodeFound = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Struct({ found: Schema.Boolean })));
 const decodeIds = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ id: Schema.String })));
 const decodeCounters = Schema.decodeUnknownSync(
   Schema.Array(Schema.Struct({ kind: Schema.String, count: Schema.Number })),
@@ -380,12 +455,12 @@ async function testVars(): Promise<Record<string, string>> {
   };
 }
 
-async function prepareConfig(app: string, directory: string, mode: Mode, vars: Record<string, string>) {
+async function prepareConfig(app: string, directory: string, mode: Stage, vars: Record<string, string>) {
   const server = join(app, "dist", "server");
   const built = JSON.parse(await readFile(join(server, "wrangler.json"), "utf8"));
   if (built.main !== "index.js") throw new Error(`Unexpected Worker entry: ${built.main}`);
   const config = join(directory, `worker-${mode}.json`);
-  const allVars = { ...vars, SESSION_TRUTH_MODE: mode };
+  const allVars = { ...vars, ...stageVars(mode) };
   const required: string[] = built.secrets?.required ?? [];
   await writeFile(
     config,
@@ -406,7 +481,7 @@ async function prepareConfig(app: string, directory: string, mode: Mode, vars: R
   return config;
 }
 
-async function startWorker(app: string, config: string, state: string, mode: Mode): Promise<Worker> {
+async function startWorker(app: string, config: string, state: string, mode: Stage): Promise<Worker> {
   const port = await freePort();
   const inspectorPort = await freePort([port]);
   const child = spawn(
@@ -519,7 +594,7 @@ async function objectState(
   worker: Worker,
   userId: string,
   extra: {
-    op?: "break" | "inject" | "unmarkable" | "delay";
+    op?: "break" | "inject" | "unmarkable" | "delay" | "down" | "alarm";
     on?: boolean;
     ms?: number;
     query?: string;
@@ -542,7 +617,7 @@ async function scheduled(worker: Worker, cron: string, time = Date.now()): Promi
 }
 
 async function startEmail(worker: Worker, email: string) {
-  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000");
+  await d1(worker, "UPDATE email_login_challenges SET created_at = created_at - 120000; DELETE FROM auth_rate_limits");
   const response = await request(worker, "/v1/auth/email/start", { method: "POST", json: { email } });
   if (response.status !== 200) throw new Error(`The email sign-in did not start: ${JSON.stringify(response)}`);
   return decodeEmailStarted(response.body);
@@ -648,7 +723,7 @@ interface Check {
 }
 
 interface Action {
-  mode: Mode;
+  mode: Stage;
   action: string;
   objectRowsWritten: number;
   d1Writes: number;
@@ -933,6 +1008,8 @@ async function phaseShadow(worker: Worker, users: Users) {
     query: "UPDATE truth_sessions SET created_at = ?, expires_at = ? WHERE kind = 'auth' AND id = ?",
     values: [now - 40 * DAY_MS, now - 2 * HOUR_MS, expiredId],
   });
+  const expiredDirectory = `SELECT token_hash FROM session_token_directory WHERE token_hash = '${await tokenHashOf(b.value.token)}'`;
+  const directoryBeforePrune = await d1(worker, expiredDirectory);
   const retentionTime = Math.floor(now / HOUR_MS) * HOUR_MS + 35 * 60_000;
   const prune = await measure(worker, "hourly retention prune", [b.value.userId], () =>
     scheduled(worker, FIVE_MINUTE_CRON, retentionTime),
@@ -940,8 +1017,10 @@ async function phaseShadow(worker: Worker, users: Users) {
   const prunedD1 = await d1(worker, `SELECT id FROM auth_sessions WHERE id = '${expiredId}'`);
   const afterPrune = await objectState(worker, b.value.userId);
   check(
-    "expiry prune: the D1 prune removes the expired session from the object",
+    "expiry prune: the D1 prune removes the expired session and its directory row, and the object row",
     prunedD1.length === 0 &&
+      directoryBeforePrune.length === 1 &&
+      (await d1(worker, expiredDirectory)).length === 0 &&
       truthRow(afterMobileRevoke, "auth", expiredId) !== undefined &&
       truthRow(afterPrune, "auth", expiredId) === undefined,
     { action: { ...prune.action }, rows: rowsJson(afterPrune) },
@@ -1293,6 +1372,290 @@ async function phaseRead(worker: Worker, users: Users) {
   );
 }
 
+async function tokenHashOf(token: string): Promise<string> {
+  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))));
+}
+
+async function breakChangeList(worker: Worker, on: boolean): Promise<void> {
+  const response = await fetch(`${worker.origin}${PROBE_PREFIX}/changes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ on }),
+  });
+  if (response.status !== 204) throw new Error(`The change-list probe failed: ${response.status}`);
+}
+
+async function ageCachedAnswer(worker: Worker, key: string, ms: number): Promise<boolean> {
+  const response = await fetch(`${worker.origin}${PROBE_PREFIX}/age`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key, ms }),
+  });
+  return decodeFound(await response.text()).found;
+}
+
+function busy(answer: { status: number; body: Json }): boolean {
+  return answer.status === 503 && JSON.stringify(answer.body).includes("session_check_unavailable");
+}
+
+async function directoryCount(worker: Worker, userId: string): Promise<number> {
+  const [row] = decodeCounters(
+    await d1(
+      worker,
+      `SELECT 'rows' AS kind, COUNT(*) AS count FROM session_token_directory WHERE user_id = '${userId}'`,
+    ),
+  );
+  return row?.count ?? 0;
+}
+
+async function sessionTokenCount(worker: Worker, userId: string): Promise<number> {
+  const [row] = decodeCounters(
+    await d1(
+      worker,
+      `SELECT 'rows' AS kind, (SELECT COUNT(*) FROM auth_sessions WHERE user_id = '${userId}')
+         + (SELECT COUNT(*) FROM watch_sessions WHERE user_id = '${userId}') AS count`,
+    ),
+  );
+  return row?.count ?? 0;
+}
+
+async function phaseObject(start: (stage: Stage, keepCache?: boolean) => Promise<Worker>, users: Users) {
+  const worker = await start("object");
+  await scheduled(worker, MINUTE_CRON);
+  const base = await flushedCounters(worker);
+  const added = (found: Record<string, number>, kind: string) => (found[kind] ?? 0) - (base[kind] ?? 0);
+
+  const earlier = [];
+  for (const token of [users.a.token, users.o.token, users.oMobile, users.p.token]) {
+    earlier.push((await request(worker, "/v1/me", { token })).status);
+  }
+  check(
+    "object: each session from before the switch still answers 200",
+    earlier.every((status) => status === 200),
+    earlier,
+  );
+
+  const signedIn = await measure(worker, "object mode: web sign-in (new user)", [], () =>
+    signIn(worker, "truth-d@example.test"),
+  );
+  const d = signedIn.value;
+  const dHash = await tokenHashOf(d.token);
+  const dDirectory = await d1(
+    worker,
+    `SELECT user_id, kind FROM session_token_directory WHERE token_hash = '${dHash}'`,
+  );
+  const dMe = await request(worker, "/v1/me", { token: d.token });
+  check(
+    "object: a new sign-in writes one directory row, and the object answers the next read",
+    dMe.status === 200 &&
+      dDirectory.length === 1 &&
+      dDirectory[0]?.user_id === d.userId &&
+      dDirectory[0]?.kind === "auth",
+    { status: dMe.status, directory: [...dDirectory] },
+  );
+
+  const dAccess = await accessToken(worker, d.token);
+  const refreshed = await measure(worker, "object mode: access-token read", [d.userId], () =>
+    request(worker, "/v1/me", { token: dAccess }),
+  );
+  check(
+    "object: an access-token read answers 200 and writes no object row and no D1 row",
+    refreshed.value.status === 200 && refreshed.action.objectRowsWritten === 0 && refreshed.action.d1Writes === 0,
+    { status: refreshed.value.status, action: { ...refreshed.action } },
+  );
+
+  const dMobile = await signInMobile(worker, "truth-d@example.test", "Truth iPhone");
+  const dMobileMe = await request(worker, "/v1/me", { token: dMobile });
+  check("object: a mobile sign-in answers 200", dMobileMe.status === 200, dMobileMe.status);
+
+  const d2 = await signIn(worker, "truth-d@example.test");
+  const d2Access = await accessToken(worker, d2.token);
+  const d2Before = [
+    (await request(worker, "/v1/me", { token: d2.token })).status,
+    (await request(worker, "/v1/me", { token: d2Access })).status,
+  ];
+  const signedOut = await request(worker, "/v1/auth/logout", { method: "POST", token: d2.token });
+  const d2After = [
+    (await request(worker, "/v1/me", { token: d2.token })).status,
+    (await request(worker, "/v1/me", { token: d2Access })).status,
+  ];
+  check(
+    "object: after a sign-out, the session token and its access token stop at once",
+    d2Before.every((status) => status === 200) && signedOut.status === 204 && d2After.every((status) => status === 401),
+    { before: d2Before, signOut: signedOut.status, after: d2After },
+  );
+
+  const dMobile2 = await signInMobile(worker, "truth-d@example.test", "Old Truth iPhone");
+  const dMobile2Id = await sessionIdOf(worker, dMobile2);
+  const mobileBefore = (await request(worker, "/v1/me", { token: dMobile2 })).status;
+  const removed = await request(worker, `/v1/mobile-auth/devices/${dMobile2Id}?includeDesktop=true`, {
+    method: "DELETE",
+    token: d.token,
+  });
+  const mobileAfter = (await request(worker, "/v1/me", { token: dMobile2 })).status;
+  check(
+    "object: a session removed from another device stops at once",
+    mobileBefore === 200 && removed.status < 300 && mobileAfter === 401,
+    { before: mobileBefore, remove: removed.status, after: mobileAfter },
+  );
+
+  const d2Id = await sessionIdOf(worker, d2.token);
+  await objectState(worker, d.userId, {
+    op: "inject",
+    query: "UPDATE truth_sessions SET revoked_at = revoked_at - ? WHERE kind = 'auth' AND id = ?",
+    values: [3 * DAY_MS, d2Id],
+  });
+  const beforePrune = await objectState(worker, d.userId);
+  const pruned = await objectState(worker, d.userId, { op: "alarm" });
+  const dLive = await sessionIdOf(worker, d.token);
+  check(
+    "object: the alarm deletes a session that ended more than 2 days ago and keeps the open sessions",
+    truthRow(beforePrune, "auth", d2Id) !== undefined &&
+      truthRow(pruned, "auth", d2Id) === undefined &&
+      truthRow(pruned, "auth", dLive) !== undefined &&
+      (await request(worker, "/v1/me", { token: d.token })).status === 200,
+    { before: rowsJson(beforePrune), after: rowsJson(pruned) },
+  );
+
+  const dKey = await watchKey();
+  const dWatch = await pairWatch(worker, dMobile, dKey);
+  const watchHealthy = await watchTicket(worker, dWatch, dKey);
+  const oldKey = await watchKey();
+  const oldWatch = await pairWatch(worker, dMobile, oldKey);
+  const oldBefore = await watchTicket(worker, oldWatch, oldKey);
+  const unpaired = await request(worker, `/v2/remote/watch/sessions/${oldWatch.watchSessionId}`, {
+    method: "DELETE",
+    token: dMobile,
+  });
+  const oldAfter = await watchTicket(worker, oldWatch, oldKey);
+  check(
+    "object: a paired watch passes the session check, and an unpaired watch stops at once",
+    ![401, 503].includes(watchHealthy.status) &&
+      oldBefore.status === watchHealthy.status &&
+      unpaired.status < 300 &&
+      oldAfter.status === 401,
+    {
+      watch: { status: watchHealthy.status, body: watchHealthy.body },
+      before: oldBefore.status,
+      unpair: unpaired.status,
+      after: oldAfter.status,
+    },
+  );
+
+  const pAccess = await accessToken(worker, users.p.token);
+  await objectState(worker, users.p.userId, { op: "inject", query: "DELETE FROM truth_profile", values: [] });
+  const pRepaired = await request(worker, "/v1/me", { token: pAccess });
+  const pState = await objectState(worker, users.p.userId);
+  check(
+    "object: an object with no profile is filled from D1 and answers 200",
+    pRepaired.status === 200 && pState.profile !== null,
+    { status: pRepaired.status, profile: pState.profile ? { ...pState.profile } : null },
+  );
+
+  const pRows = await directoryCount(worker, users.p.userId);
+  await d1(worker, `DELETE FROM session_token_directory WHERE user_id = '${users.p.userId}'`);
+  const pWithoutDirectory = (await request(worker, "/v1/me", { token: users.p.token })).status;
+  await d1(worker, "DELETE FROM session_truth_progress WHERE name IN ('directory-auth', 'directory-watch')");
+  await scheduled(worker, MINUTE_CRON);
+  const filled = await flushedCounters(worker);
+  const pRefilled = await directoryCount(worker, users.p.userId);
+  const pTokens = await sessionTokenCount(worker, users.p.userId);
+  check(
+    "object: a session with no directory row still answers 200, and the directory walk fills the row again",
+    pWithoutDirectory === 200 &&
+      pRows > 0 &&
+      pRefilled === pTokens &&
+      added(filled, "directory.auth.filled") >= pRows &&
+      added(filled, "directory.auth.walked") >= 1 &&
+      added(filled, "directory.watch.walked") >= 1,
+    { pRows, pWithoutDirectory, pRefilled, pTokens, counters: filled },
+  );
+
+  const healthy = await flushedCounters(worker);
+  check(
+    "object: the object answered the reads, with no failed object call",
+    added(healthy, "object.valid") >= 4 && Object.keys(healthy).every((kind) => !kind.startsWith("object.failed")),
+    healthy,
+  );
+
+  const d3 = await signIn(worker, "truth-d@example.test");
+  const d3Access = await accessToken(worker, d3.token);
+  await rename(worker, d.token, "Truth D");
+  const primed = await request(worker, "/v1/me", { token: d.token });
+  if (primed.status !== 200) throw new Error(`The cached answer was not stored: ${JSON.stringify(primed)}`);
+
+  const outage = await start("object", true);
+  await breakChangeList(outage, true);
+  await objectState(outage, d.userId, { op: "down", on: true });
+  const cachedAnswer = await request(outage, "/v1/me", { token: d.token });
+  const uncached = await request(outage, "/v1/me", { token: d3Access });
+  const watchDown = await watchTicket(outage, dWatch, dKey);
+  const aged = await ageCachedAnswer(outage, `token:${dHash}`, 61_000);
+  const agedAnswer = await request(outage, "/v1/me", { token: d.token });
+  check(
+    "object down: a cached answer that is at most 60 s old answers 200",
+    cachedAnswer.status === 200 && JSON.stringify(cachedAnswer.body).includes("Truth D"),
+    { status: cachedAnswer.status },
+  );
+  check(
+    "object down: with no cached answer, or one older than 60 s, the read gets a retryable 503, never a 401",
+    busy(uncached) && busy(watchDown) && aged && busy(agedAnswer),
+    {
+      uncached: { status: uncached.status, body: uncached.body },
+      watch: { status: watchDown.status, body: watchDown.body },
+      aged,
+      agedAnswer: { status: agedAnswer.status, body: agedAnswer.body },
+    },
+  );
+  await objectState(outage, d.userId, { op: "down", on: false });
+  await breakChangeList(outage, false);
+  const recovered = [
+    (await request(outage, "/v1/me", { token: d.token })).status,
+    (await request(outage, "/v1/me", { token: d3Access })).status,
+    (await request(outage, "/v1/me", { token: dMobile })).status,
+    (await watchTicket(outage, dWatch, dKey)).status,
+  ];
+  const watchStatus = recovered.pop();
+  const afterOutage = await flushedCounters(outage);
+  check(
+    "object down: when the object answers again, each session answers 200; no session was signed out",
+    recovered.every((status) => status === 200) &&
+      watchStatus === watchHealthy.status &&
+      Object.keys(afterOutage).some((kind) => kind.startsWith("object.failed")),
+    { statuses: recovered, watch: watchStatus ?? null, counters: afterOutage },
+  );
+
+  const rollback = await start("rollback");
+  const rolledBack = [
+    (await request(rollback, "/v1/me", { token: d.token })).status,
+    (await request(rollback, "/v1/me", { token: dMobile })).status,
+    (await request(rollback, "/v1/me", { token: users.a.token })).status,
+  ];
+  const rollbackWatch = (await watchTicket(rollback, dWatch, dKey)).status;
+  const endedStayEnded = [
+    (await request(rollback, "/v1/me", { token: d2.token })).status,
+    (await request(rollback, "/v1/me", { token: dMobile2 })).status,
+    (await watchTicket(rollback, oldWatch, oldKey)).status,
+  ];
+  const rollbackLogout = await request(rollback, "/v1/auth/logout", { method: "POST", token: d3.token });
+  const d3AfterRollback = (await request(rollback, "/v1/me", { token: d3.token })).status;
+  check(
+    "rollback: with SESSION_TRUTH_SOURCE d1, the open sessions answer 200 and the ended sessions stay ended",
+    rolledBack.every((status) => status === 200) &&
+      rollbackWatch === watchHealthy.status &&
+      endedStayEnded.every((status) => status === 401) &&
+      rollbackLogout.status === 204 &&
+      d3AfterRollback === 401,
+    {
+      open: rolledBack,
+      watch: rollbackWatch,
+      ended: endedStayEnded,
+      signOut: rollbackLogout.status,
+      afterSignOut: d3AfterRollback,
+    },
+  );
+}
+
 async function main() {
   const build = !process.argv.includes("--no-build");
   await mkdir(OUT, { recursive: true });
@@ -1308,9 +1671,9 @@ async function main() {
   const vars = await testVars();
   let current: Worker | null = null;
   let migrated = false;
-  const start = async (mode: Mode) => {
+  const start = async (mode: Stage, keepCache = false) => {
     if (current) await stopWorker(current);
-    await rm(join(state, "v3", "cache"), { recursive: true, force: true });
+    if (!keepCache) await rm(join(state, "v3", "cache"), { recursive: true, force: true });
     const config = await prepareConfig(app, directory, mode, vars);
     if (!migrated) {
       await run(
@@ -1332,6 +1695,7 @@ async function main() {
     const shadow = await phaseShadow(await start("shadow"), users);
     const compare = await phaseCompare(await start("compare"), users);
     await phaseRead(await start("read"), users);
+    await phaseObject(start, users);
     check(
       "budget: shadow adds no D1 write to sign-in, read and sign-out",
       shadow.shadowSignIn.d1Writes === users.offSignIn.d1Writes &&

@@ -1,6 +1,7 @@
 import { laterUtcDay, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 
 export const SESSION_TRUTH_SETTLE_MS = 60_000;
+const SESSION_TRUTH_PRUNE_AFTER_MS = 2 * 24 * 60 * 60_000;
 const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
 
 export interface SessionTruthAuthRow {
@@ -48,7 +49,7 @@ export interface SessionTruthSnapshot {
 export type SessionTruthTouch = "updated" | "same" | "missing" | "unsynced";
 
 export type SessionTruthRead =
-  | { readonly state: "unsynced" | "stale" | "invalid" | "uncertain" }
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" | "uncertain" }
   | {
       readonly state: "valid";
       readonly syncedAt: number;
@@ -56,6 +57,16 @@ export type SessionTruthRead =
       readonly expiresAt: number;
       readonly usedAt: number;
       readonly mobile: boolean;
+    };
+
+export type SessionTruthWatchRead =
+  | { readonly state: "unsynced" | "stale" | "missing" | "invalid" }
+  | {
+      readonly state: "valid";
+      readonly syncedAt: number;
+      readonly watchSessionId: string;
+      readonly publicKey: string;
+      readonly expiresAt: number;
     };
 
 export interface SessionTruthTicketInput {
@@ -175,6 +186,11 @@ const MARK_STALE = "UPDATE truth_profile SET stale_at = MAX(COALESCE(stale_at, 0
 const DELETE_ALL = "DELETE FROM truth_sessions";
 const AUTH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
   device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND token_hash = ? LIMIT 1`;
+const WATCH_ROW_BY_TOKEN = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
+  device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'watch' AND token_hash = ? LIMIT 1`;
+const PRUNE_ROWS = `DELETE FROM truth_sessions
+WHERE (revoked_at IS NOT NULL AND revoked_at <= ?1) OR expires_at <= ?1`;
+const ROWS_LEFT = "SELECT 1 FROM truth_sessions LIMIT 1";
 const AUTH_USED_AT = "SELECT used_at FROM truth_sessions WHERE kind = 'auth' AND id = ?";
 const UPDATE_USED_AT = "UPDATE truth_sessions SET used_at = ? WHERE kind = 'auth' AND id = ?";
 const COUNT_DIFFERENCE = `INSERT INTO truth_differences(kind, count, last_at) VALUES (?, 1, ?)
@@ -387,8 +403,9 @@ export class SessionTruthStore {
     if (!profile) return { state: "unsynced" };
     if (profile.stale_at !== null) return { state: "stale" };
     const row = this.#storage.sql.exec<TruthRow>(AUTH_ROW, id).toArray()[0];
+    if (!row) return { state: "missing" };
     const state = authState(row, now);
-    if (!row || state !== "valid") return { state: state === "valid" ? "invalid" : state };
+    if (state !== "valid") return { state };
     return {
       state: "valid",
       syncedAt: profile.read_at,
@@ -404,6 +421,34 @@ export class SessionTruthStore {
       usedAt: row.used_at ?? row.created_at,
       mobile: row.device_id !== null,
     };
+  }
+
+  watchRead(tokenHash: string, now: number): SessionTruthWatchRead {
+    if (!this.#sessionsExist()) return { state: "unsynced" };
+    const profile = this.#profile();
+    if (!profile) return { state: "unsynced" };
+    if (profile.stale_at !== null) return { state: "stale" };
+    const row = this.#storage.sql.exec<TruthRow>(WATCH_ROW_BY_TOKEN, tokenHash).toArray()[0];
+    if (!row) return { state: "missing" };
+    const parent =
+      row.parent_hash === null
+        ? undefined
+        : this.#storage.sql.exec<TruthRow>(AUTH_ROW_BY_TOKEN, row.parent_hash).toArray()[0];
+    if (watchState(row, parent, now) !== "valid" || row.public_key === null) return { state: "invalid" };
+    return {
+      state: "valid",
+      syncedAt: profile.read_at,
+      watchSessionId: row.id,
+      publicKey: row.public_key,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  prune(now: number): boolean {
+    if (!this.#sessionsExist()) return false;
+    const ended = now - SESSION_TRUTH_PRUNE_AFTER_MS;
+    this.#storage.sql.exec(PRUNE_ROWS, ended);
+    return this.#storage.sql.exec(ROWS_LEFT).toArray().length > 0;
   }
 
   ticketRead(input: SessionTruthTicketInput, now: number): SessionTruthTicketRead {
