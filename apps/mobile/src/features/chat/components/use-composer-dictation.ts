@@ -5,6 +5,7 @@ import { BackHandler, Keyboard } from "react-native";
 import { Easing, ReduceMotion, type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { speechNative } from "@/features/voice/model/speech-native";
 import type { DictationPhase } from "../model/voice-dictation";
+import { modelCaptureAvailable } from "./use-model-dictation";
 import { useVoiceDictation } from "./use-voice-dictation";
 
 export interface ComposerDictation {
@@ -123,16 +124,21 @@ export function useComposerDictation({
   );
 }
 
+function openDictationSettings(): void {
+  Keyboard.dismiss();
+  if (modelCaptureAvailable()) router.push({ pathname: "/settings/voice-models", params: { kind: "listen" } });
+  else router.push("/settings/voice");
+}
+
 export function useComposerDictationWithSettings(dictation: ComposerDictation): ComposerDictation {
   return useMemo(
     () =>
-      !speechNative && !dictation.available
+      !dictation.available && (!speechNative || modelCaptureAvailable())
         ? {
             ...dictation,
             available: true,
             start: () => {
-              Keyboard.dismiss();
-              router.push("/settings/voice");
+              openDictationSettings();
               return false;
             },
           }
