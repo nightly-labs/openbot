@@ -2192,6 +2192,15 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   failed). After the desktop app changes or removes a member, it writes `members` without a request,
   and the child syncs it and closes the sessions that the directory no longer allows. The sync keeps
   the child's owner row (`passwordOwner`), because the desktop app logs in with its username.
+- **Account requests.** Marketplace installs, Slack and Discord connections, and feedback
+  (`send_feedback`, its similar-issue search, and Withdraw) use the desktop app's session through
+  `LocalServerMarketplace`: the child writes `OPENBOT_LOCAL_SERVER_REQUEST marketplace` and one JSON
+  request to stdout. `LocalServers` sends only the paths in its allow list, and decodes and encodes
+  each POST body again (`parseFeedback` for a report), so the child cannot add fields. A refused or
+  failed request answers with the error text and, for an account service error, its status, code and
+  wait, so a limit or a "not yours" withdrawal keeps its meaning. The desktop app writes
+  `{ "type": "account", "signedIn": … }` when the child is ready and at each account change, so the
+  feedback tool shows its approval card only while the desktop app is signed in (#19151).
 - **Directory.** The account then lists the server. `reconcileWebRtcHosts` leaves out every server
   that `setThisComputerServers` names, so the desktop app keeps its loopback entry. Other computers
   and phones of the account list it as a WebRTC server.
