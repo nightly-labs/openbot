@@ -271,7 +271,7 @@ try {
   } finally {
     await chmod(targetRoot(HELD), 0o755);
   }
-  assert.equal(report.storageHeldFailure, "Could not remove the CLI downloads of Muse.", "the failure names it");
+  assert.equal(report.storageHeldFailure, "Could not remove the CLI downloads of Muse Code.", "the failure names it");
   report.storageOffRemoved = !(await exists(offLater));
   assert.ok(report.storageOffRemoved, "one failure does not stop the others");
   report.storageAfter = await runCauseEffect(manager.removeRemovableRuntimes());

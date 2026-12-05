@@ -1164,7 +1164,7 @@ export const messages = {
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT 使用該金鑰，而不是你的 ChatGPT 方案。OpenAI 按每個請求向該金鑰計費。不顯示方案用量。",
   "mobile.server.providers.codexKeyAlternative": "或使用 OpenAI API 金鑰登入。OpenAI 按每個請求向該金鑰計費。",
-  "mobile.server.providers.museKeyInUse": "Muse 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
+  "mobile.server.providers.museKeyInUse": "Muse Code 使用此金鑰，而不是你的登入。要使用你的登入，請移除該金鑰。",
   "mobile.server.providers.sectionUse": "使用",
   "mobile.server.providers.unused": "沒有助手在使用",
   "mobile.server.providers.usedByCount": { other: "{count} 個助手在使用" },

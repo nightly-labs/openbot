@@ -132,7 +132,7 @@ export const messages = {
     "{name} מפעיל את נקודות הקצה המותאמות שלך. המודלים שלהן נמצאים בכרטיסייה מותאם אישית.",
   "provider.picker.showCustomModels": "הצגת מודלים",
   "provider.picker.museNoModels":
-    "Muse לא שלח מודלים עבור החשבון הזה. ייתכן ש-Muse אינו זמין במדינה שבה הסוכן הזה פועל. בחר מודל מספק אחר.",
+    "Muse Code לא שלח מודלים עבור החשבון הזה. ייתכן ש-Muse Code אינו זמין במדינה שבה הסוכן הזה פועל. בחר מודל מספק אחר.",
   "provider.picker.customEmpty":
     "אפשר להוסיף נקודת קצה תואמת OpenAI — שרת מודלים במחשב הזה, או כל שירות עם כתובת בסיס ומפתח.",
   "provider.picker.customPending":
@@ -173,8 +173,8 @@ export const messages = {
   "provider.effort.xhigh": "גבוה מאוד",
   "provider.effort.max": "מרבי",
   "provider.effort.ultra": "אולטרה",
-  "provider.museKey.title": "מפתח Meta API עבור Muse",
-  "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse.",
+  "provider.museKey.title": "מפתח Meta API עבור Muse Code",
+  "provider.museKey.description": "אפשר לשמור מפתח Meta API במארח, או להתחבר באמצעות ה-CLI של Muse Code.",
   "provider.museKey.label": "מפתח Meta API",
   "provider.geminiKey.title": "מפתח Gemini API",
   "provider.geminiKey.description":
@@ -328,7 +328,8 @@ export const messages = {
   "provider.settings.codexKeyInUse":
     "ChatGPT משתמש במפתח הזה, ולא בתוכנית ChatGPT שלך. OpenAI מחייבת כל בקשה במפתח. השימוש בתוכנית לא מוצג.",
   "provider.settings.codexKeyAlternative": "או להתחבר עם מפתח OpenAI API. OpenAI מחייבת כל בקשה במפתח.",
-  "provider.settings.museKeyInUse": "Muse משתמש במפתח הזה, לא בהתחברות שלך. כדי להשתמש בהתחברות, יש להסיר את המפתח.",
+  "provider.settings.museKeyInUse":
+    "Muse Code משתמש במפתח הזה, לא בהתחברות שלך. כדי להשתמש בהתחברות, יש להסיר את המפתח.",
   "provider.settings.addKey": "הוספת מפתח",
   "provider.settings.changeKey": "החלפת מפתח",
   "provider.settings.runtime": "סביבת ריצה",
