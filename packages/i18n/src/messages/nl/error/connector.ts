@@ -77,6 +77,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "Het verbindingsbestand van 1Password is te groot.",
   "error.connector.bitwardenFailed":
     "Kan Bitwarden niet lezen. Installeer de bw-CLI, log in, ontgrendel deze en maak één map met de naam Shared with OpenBot. Verbind met een nieuwe sessiesleutel.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot vertrouwt het beveiligingscertificaat van je Bitwarden-server niet. Zorg dat deze computer het basiscertificaat ervan vertrouwt. Als je NODE_EXTRA_CA_CERTS voor OpenBot hebt ingesteld, voeg het certificaat dan aan dat bestand toe. Als je het pas vertrouwde nadat OpenBot was gestart, sluit OpenBot dan af en open het opnieuw. Maak daarna opnieuw verbinding.",
+  "error.connector.bitwardenCertificateExpired":
+    "Het beveiligingscertificaat van je Bitwarden-server is verlopen. Vraag de eigenaar van die server om het te vernieuwen en maak daarna opnieuw verbinding.",
   "error.connector.bitwardenCliMissing":
     "OpenBot kan de Bitwarden CLI niet vinden. Installeer bw, controleer dat het in een nieuwe terminal werkt en maak daarna opnieuw verbinding.",
   "error.connector.bitwardenFolderMissing":
@@ -85,6 +89,8 @@ export const messages = {
     "Voer een HTTPS-serveradres, de client_id en client_secret van de API-sleutel en het hoofdwachtwoord in.",
   "error.connector.bitwardenHostFailed":
     "Kan Bitwarden niet openen op deze server. Controleer het serveradres, de API-sleutel en het hoofdwachtwoord, en zorg dat één map de naam Shared with OpenBot heeft. Verbind daarna opnieuw.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot op deze server vertrouwt het beveiligingscertificaat van je Bitwarden-server niet. Zorg dat deze server het basiscertificaat ervan vertrouwt. Als NODE_EXTRA_CA_CERTS voor OpenBot op deze server is ingesteld, voeg het certificaat dan aan dat bestand toe. Als je het pas vertrouwde nadat OpenBot was gestart, start OpenBot op deze server dan opnieuw. Maak daarna opnieuw verbinding.",
   "error.connector.bitwardenHostSignInFailed":
     "Kan niet inloggen bij Bitwarden op deze server. Controleer het serveradres en de API-sleutel en verbind opnieuw.",
   "error.connector.bitwardenHostUnlockFailed":

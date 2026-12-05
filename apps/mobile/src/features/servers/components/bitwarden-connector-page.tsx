@@ -32,7 +32,7 @@ export function BitwardenConnectorPage({
   server: MobileServer;
   query: UseQueryResult<BitwardenConnectorStatus>;
 }) {
-  const { t, errorMessage } = useText();
+  const { t, errorMessage, sourceText } = useText();
   const { connectBitwarden, disconnectBitwarden } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
@@ -79,7 +79,11 @@ export function BitwardenConnectorPage({
         action.error,
         t("mobile.server.connectors.actionFailed", { name: t("mobile.server.connectors.bitwarden.title") }),
       )
-    : (status.error ?? (query.isError ? errorMessage(query.error, t("mobile.server.connectors.readFailed")) : null));
+    : status.error
+      ? sourceText(status.error)
+      : query.isError
+        ? errorMessage(query.error, t("mobile.server.connectors.readFailed"))
+        : null;
 
   return (
     <SettingsContent>

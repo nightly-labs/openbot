@@ -82,6 +82,10 @@ export const messages = defineMessages("error.connector", {
   "error.connector.onePasswordFileTooLarge": "The 1Password connection file is too large.",
   "error.connector.bitwardenFailed":
     "Could not read Bitwarden. Install the bw CLI, sign in, unlock it, and create one folder named Shared with OpenBot. Connect with a new session key.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot does not trust the security certificate of your Bitwarden server. Make sure that this computer trusts its root certificate. If you set NODE_EXTRA_CA_CERTS for OpenBot, add the certificate to that file. If you trusted it after OpenBot started, quit OpenBot and open it again. Then connect again.",
+  "error.connector.bitwardenCertificateExpired":
+    "The security certificate of your Bitwarden server has expired. Ask the owner of that server to renew it, then connect again.",
   "error.connector.bitwardenCliMissing":
     "OpenBot cannot find the Bitwarden CLI. Install bw, make sure that it works in a new terminal, then connect again.",
   "error.connector.bitwardenFolderMissing":
@@ -90,6 +94,8 @@ export const messages = defineMessages("error.connector", {
     "Enter an HTTPS server address, the API key client_id and client_secret, and the master password.",
   "error.connector.bitwardenHostFailed":
     "Could not open Bitwarden on this server. Check the server address, the API key and the master password, and make sure that one folder is named Shared with OpenBot. Then connect again.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot on this server does not trust the security certificate of your Bitwarden server. Make sure that this server trusts its root certificate. If NODE_EXTRA_CA_CERTS is set for OpenBot on this server, add the certificate to that file. If you trusted it after OpenBot started, restart OpenBot on this server. Then connect again.",
   "error.connector.bitwardenHostSignInFailed":
     "Could not sign in to Bitwarden on this server. Check the server address and the API key, then connect again.",
   "error.connector.bitwardenHostUnlockFailed":

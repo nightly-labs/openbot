@@ -16,6 +16,7 @@ import {
   websiteMatchesOrigin,
   websiteUrl,
 } from "../backend/password-vault";
+import { UNTRUSTED_CERTIFICATE_CODES } from "../backend/tls-certificate-errors";
 import { stopWindowsProcessTree } from "../backend/windows-process-tree";
 import type { BitwardenConnectorRecord, BitwardenConnectorStore } from "./bitwarden-connector-store";
 
@@ -88,7 +89,9 @@ function failure(): PasswordVaultError {
 }
 function stepFailure(
   key: "error.connector.bitwardenHostSignInFailed" | "error.connector.bitwardenHostUnlockFailed",
+  error?: PasswordVaultError,
 ): PasswordVaultError {
+  if (error?.cause instanceof BitwardenCertificateError) return error;
   return new PasswordVaultError({ cause: new Error(sourceText(key)) });
 }
 function cliMissing(): PasswordVaultError {
@@ -96,6 +99,30 @@ function cliMissing(): PasswordVaultError {
 }
 
 export class BitwardenKeyIdBackfillError extends Error {}
+
+class BitwardenCertificateError extends Error {
+  constructor(readonly expired: boolean) {
+    super(
+      sourceText(
+        expired ? "error.connector.bitwardenCertificateExpired" : "error.connector.bitwardenCertificateUntrusted",
+      ),
+    );
+  }
+}
+
+const UNTRUSTED_CERTIFICATE_TEXT =
+  /self[- ]signed certificate|unable to get (?:local )?issuer certificate|unable to verify the first certificate|certificate not trusted/i;
+
+function cliFailure(stderr: string): Error {
+  if (stderr.includes("KeyIdBackfillError"))
+    return new BitwardenKeyIdBackfillError(sourceText("error.connector.bitwardenFailed"));
+  const codes = new Set(stderr.match(/\b[A-Z][A-Z0-9_]+\b/g));
+  if (codes.has("CERT_HAS_EXPIRED") || /certificate has expired/i.test(stderr))
+    return new BitwardenCertificateError(true);
+  if ([...codes].some((code) => UNTRUSTED_CERTIFICATE_CODES.has(code)) || UNTRUSTED_CERTIFICATE_TEXT.test(stderr))
+    return new BitwardenCertificateError(false);
+  return new Error(sourceText("error.connector.bitwardenFailed"));
+}
 
 const CLI_TIMEOUT_MS = 30_000;
 
@@ -136,9 +163,7 @@ export const runBitwardenCli: BitwardenCliRunner = (executable, args, extra, sig
         clearTimeout(timer);
         signal.removeEventListener("abort", stop);
         if (!error) resolve(stdout);
-        else if (stderr.includes("KeyIdBackfillError"))
-          reject(new BitwardenKeyIdBackfillError(sourceText("error.connector.bitwardenFailed")));
-        else reject(new Error(sourceText("error.connector.bitwardenFailed")));
+        else reject(cliFailure(stderr));
       },
     );
     const stop = () => Effect.runFork(stopWindowsProcessTree(child).pipe(Effect.ignore));
@@ -504,7 +529,7 @@ export class BitwardenConnectorService implements PasswordVault {
         yield* this.#call(session, ["login", "--apikey"], {
           BW_CLIENTID: record.clientId,
           BW_CLIENTSECRET: record.clientSecret,
-        }).pipe(Effect.mapError(() => stepFailure("error.connector.bitwardenHostSignInFailed")));
+        }).pipe(Effect.mapError((error) => stepFailure("error.connector.bitwardenHostSignInFailed", error)));
       }
       const unlock = this.#call(session, ["unlock", "--passwordenv", "BW_PASSWORD", "--raw"], {
         BW_PASSWORD: record.masterPassword,
@@ -517,7 +542,7 @@ export class BitwardenConnectorService implements PasswordVault {
             return unlock;
           },
         ),
-        Effect.mapError(() => stepFailure("error.connector.bitwardenHostUnlockFailed")),
+        Effect.mapError((error) => stepFailure("error.connector.bitwardenHostUnlockFailed", error)),
       )).trim();
       if (!key) return yield* stepFailure("error.connector.bitwardenHostUnlockFailed");
       registerSecretValue(key);
@@ -554,7 +579,11 @@ export class BitwardenConnectorService implements PasswordVault {
         Effect.suspend(() => {
           if (this.#session !== session) return Effect.void;
           const host = Boolean(this.#host?.store.read());
-          this.#error = host ? hostError(cause) : sourceText("error.connector.bitwardenFailed");
+          this.#error = host
+            ? hostError(cause)
+            : cause instanceof BitwardenCertificateError
+              ? cause.message
+              : sourceText("error.connector.bitwardenFailed");
           return host ? this.#dropSession() : Effect.sync(() => this.#emit());
         }),
       ),
@@ -607,7 +636,9 @@ export class BitwardenConnectorService implements PasswordVault {
           return pending.finally(() => this.#running.delete(pending));
         },
         catch: (error) =>
-          error instanceof BitwardenKeyIdBackfillError ? new PasswordVaultError({ cause: error }) : failure(),
+          error instanceof BitwardenKeyIdBackfillError || error instanceof BitwardenCertificateError
+            ? new PasswordVaultError({ cause: error })
+            : failure(),
       });
       if (this.#session !== session) return yield* failure();
       this.#touch();
@@ -638,6 +669,8 @@ function registerRecord(record: BitwardenConnectorRecord): void {
 }
 
 function hostError(cause: unknown): string {
+  if (cause instanceof BitwardenCertificateError)
+    return cause.expired ? cause.message : sourceText("error.connector.bitwardenHostCertificateUntrusted");
   const named = [
     sourceText("error.connector.bitwardenCliInstallFailed"),
     sourceText("error.connector.bitwardenCliCannotStart"),

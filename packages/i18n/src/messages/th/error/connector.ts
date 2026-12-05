@@ -79,6 +79,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "ไฟล์การเชื่อมต่อ 1Password มีขนาดใหญ่เกินไป",
   "error.connector.bitwardenFailed":
     "อ่าน Bitwarden ไม่ได้ ติดตั้ง bw CLI ลงชื่อเข้าใช้ ปลดล็อก และสร้างโฟลเดอร์หนึ่งโฟลเดอร์ชื่อ Shared with OpenBot เชื่อมต่อด้วยคีย์เซสชันใหม่",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot ไม่เชื่อถือใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden ของคุณ ตรวจสอบว่าคอมพิวเตอร์เครื่องนี้เชื่อถือใบรับรองรากของเซิร์ฟเวอร์นั้น หากคุณตั้งค่า NODE_EXTRA_CA_CERTS ให้ OpenBot ให้เพิ่มใบรับรองลงในไฟล์นั้น หากคุณเชื่อถือใบรับรองหลังจาก OpenBot เริ่มทำงานแล้ว ให้ปิด OpenBot แล้วเปิดอีกครั้ง จากนั้นเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenCertificateExpired":
+    "ใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden ของคุณหมดอายุแล้ว ขอให้เจ้าของเซิร์ฟเวอร์นั้นต่ออายุ แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenCliMissing":
     "OpenBot หา Bitwarden CLI ไม่พบ ติดตั้ง bw ตรวจสอบว่าใช้งานได้ในเทอร์มินัลใหม่ แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenFolderMissing":
@@ -86,6 +90,8 @@ export const messages = {
   "error.connector.bitwardenHostInput": "ป้อนที่อยู่เซิร์ฟเวอร์ HTTPS, client_id และ client_secret ของคีย์ API และรหัสผ่านหลัก",
   "error.connector.bitwardenHostFailed":
     "เปิด Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์ คีย์ API และรหัสผ่านหลัก และตรวจสอบว่ามีโฟลเดอร์หนึ่งชื่อ Shared with OpenBot แล้วเชื่อมต่ออีกครั้ง",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot บนเซิร์ฟเวอร์นี้ไม่เชื่อถือใบรับรองความปลอดภัยของเซิร์ฟเวอร์ Bitwarden ของคุณ ตรวจสอบว่าเซิร์ฟเวอร์นี้เชื่อถือใบรับรองรากของเซิร์ฟเวอร์นั้น หากตั้งค่า NODE_EXTRA_CA_CERTS ให้ OpenBot บนเซิร์ฟเวอร์นี้ไว้ ให้เพิ่มใบรับรองลงในไฟล์นั้น หากคุณเชื่อถือใบรับรองหลังจาก OpenBot เริ่มทำงานแล้ว ให้รีสตาร์ต OpenBot บนเซิร์ฟเวอร์นี้ จากนั้นเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenHostSignInFailed":
     "ลงชื่อเข้าใช้ Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์และคีย์ API แล้วเชื่อมต่ออีกครั้ง",
   "error.connector.bitwardenHostUnlockFailed": "ปลดล็อก Bitwarden บนเซิร์ฟเวอร์นี้ไม่ได้ ตรวจสอบรหัสผ่านหลัก แล้วเชื่อมต่ออีกครั้ง",

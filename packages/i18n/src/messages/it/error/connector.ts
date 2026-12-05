@@ -75,6 +75,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "Il file di connessione a 1Password è troppo grande.",
   "error.connector.bitwardenFailed":
     "Impossibile leggere Bitwarden. Installa la CLI bw, accedi, sbloccala e crea una cartella chiamata Shared with OpenBot. Connetti con una nuova chiave di sessione.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot non considera attendibile il certificato di sicurezza del tuo server Bitwarden. Assicurati che questo computer consideri attendibile il suo certificato radice. Se hai impostato NODE_EXTRA_CA_CERTS per OpenBot, aggiungi il certificato a quel file. Se lo hai reso attendibile dopo l'avvio di OpenBot, chiudi OpenBot e riaprilo. Poi connetti di nuovo.",
+  "error.connector.bitwardenCertificateExpired":
+    "Il certificato di sicurezza del tuo server Bitwarden è scaduto. Chiedi al proprietario di quel server di rinnovarlo, poi connetti di nuovo.",
   "error.connector.bitwardenCliMissing":
     "OpenBot non trova la CLI di Bitwarden. Installa bw, verifica che funzioni in un nuovo terminale, poi connetti di nuovo.",
   "error.connector.bitwardenFolderMissing":
@@ -83,6 +87,8 @@ export const messages = {
     "Inserisci un indirizzo del server HTTPS, client_id e client_secret della chiave API e la password principale.",
   "error.connector.bitwardenHostFailed":
     "Impossibile aprire Bitwarden su questo server. Controlla l’indirizzo del server, la chiave API e la password principale, e verifica che una cartella si chiami Shared with OpenBot. Poi connetti di nuovo.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot su questo server non considera attendibile il certificato di sicurezza del tuo server Bitwarden. Assicurati che questo server consideri attendibile il suo certificato radice. Se NODE_EXTRA_CA_CERTS è impostato per OpenBot su questo server, aggiungi il certificato a quel file. Se lo hai reso attendibile dopo l'avvio di OpenBot, riavvia OpenBot su questo server. Poi connetti di nuovo.",
   "error.connector.bitwardenHostSignInFailed":
     "Impossibile accedere a Bitwarden su questo server. Controlla l’indirizzo del server e la chiave API, poi connetti di nuovo.",
   "error.connector.bitwardenHostUnlockFailed":
