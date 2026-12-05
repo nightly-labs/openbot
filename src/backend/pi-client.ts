@@ -44,7 +44,13 @@ import type { CustomProviderSource } from "./opencode-config";
 import { PendingServerRequests } from "./pending-server-requests";
 import { createPiCustomEndpointExtension, piCustomEndpointSecrets } from "./pi-custom-endpoints";
 import { createPiKeyExtension } from "./pi-key-providers";
-import { createPiMcpExtension, type PiMcpExtension, piMcpServerKeys, piMcpStartFailures } from "./pi-mcp";
+import {
+  createPiMcpExtension,
+  type PiMcpExtension,
+  piBridgeStartFailed,
+  piMcpServerKeys,
+  piMcpStartFailures,
+} from "./pi-mcp";
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
 import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
@@ -195,6 +201,7 @@ interface PiThread {
   extension: PiMcpExtension;
   keyExtension: PiMcpExtension | null;
   deferredMcp: boolean;
+  toolsMissing: boolean;
   turn: PiTurn | null;
   closed: boolean;
   gate: Semaphore.Semaphore;
@@ -354,13 +361,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (this: PiAgentClient, thread: PiThread) {
-    const done = yield* Effect.gen({ self: this }, function* () {
-      if (thread.turn || this.#threads.get(thread.id) !== thread) return;
-      if (thread.configured) this.#released.set(thread.id, thread.params);
-      this.#threads.delete(thread.id);
-      yield* this.#close(thread);
-    }).pipe(thread.gate.withPermitsIfAvailable(1));
+    const done = yield* this.#release(thread).pipe(thread.gate.withPermitsIfAvailable(1));
     if (Option.isNone(done) && !thread.turn && this.#threads.get(thread.id) === thread) this.#armIdle(thread);
+  });
+
+  readonly #release = Effect.fn("PiAgentClient.release")(function* (this: PiAgentClient, thread: PiThread) {
+    if (thread.turn || this.#threads.get(thread.id) !== thread) return;
+    if (thread.configured) this.#released.set(thread.id, thread.params);
+    this.#threads.delete(thread.id);
+    yield* this.#close(thread);
   });
 
   readonly #threadExited = Effect.fn("PiAgentClient.threadExited")(function* (
@@ -478,6 +487,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       case "turn/start":
       case "turn/steer": {
         const id = yield* providerSync(() => requiredString(params, "threadId"));
+        const live = this.#threads.get(id);
+        if (method === "turn/start" && live?.toolsMissing) yield* live.gate.withPermit(this.#release(live));
         const thread = yield* this.#thread(id, params);
         response = yield* thread.gate.withPermit(
           method === "turn/steer" ? this.#steer(thread, params) : this.#prompt(thread, params),
@@ -679,6 +690,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
     const cwd = yield* providerSync(() => requiredString(params, "cwd"));
     let thread: PiThread | null = null;
+    let toolsMissing = false;
     let extension: PiMcpExtension | null = null;
     let keyExtension: PiMcpExtension | null = null;
     const rpc = new PiRpc(this.#redact, this.provider);
@@ -713,8 +725,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const mcpServerKeys = piMcpServerKeys(handoff.servers);
       rpc.on("diagnostic", (text) => this.emit("diagnostic", text, { duringStop: thread?.closed ?? false }));
       rpc.on("record", (record) => {
-        if (record.type === "extension_ui_request" && record.method === "notify")
-          this.#reportMcpStartFailures(mcpServerKeys, getString(record, "message") ?? "");
+        if (record.type === "extension_ui_request" && record.method === "notify") {
+          const message = getString(record, "message") ?? "";
+          this.#reportMcpStartFailures(mcpServerKeys, message);
+          if (piBridgeStartFailed(message, mcp)) {
+            toolsMissing = true;
+            if (thread) thread.toolsMissing = true;
+          }
+        }
         if (thread && !thread.closed) this.#record(thread, record);
         else if (
           record.type === "extension_ui_request" &&
@@ -784,6 +802,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         extension,
         keyExtension,
         deferredMcp: !this.options.profileGeneration && Object.keys(handoff.servers).length > 0,
+        toolsMissing,
         turn: null,
         closed: false,
         gate: Semaphore.makeUnsafe(1),
@@ -1114,14 +1133,21 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     if (!turn || turn.finishing) return;
     turn.lastActivityAt = Date.now();
     if (record.type === "agent_settled") {
-      const failure = turn.stalled ?? turn.failure;
+      const toolless = thread.toolsMissing && !turn.unprompted && !turn.stalled && !turn.failure && !turn.stopped;
+      if (toolless) logger.warn("A Pi turn ran without OpenBot's tools. Pi opens again.", { provider: this.provider });
+      const failure =
+        turn.stalled ??
+        turn.failure ??
+        (toolless
+          ? sourceText("error.provider.acpToolsNotLoaded", { provider: agentProviderName(this.provider) })
+          : null);
       thread.heldRecords ??= [];
       this.#background(
         this.#finish(
           thread,
           turn.stalled || (!turn.stopped && failure) ? "failed" : turn.stopped ? "interrupted" : "completed",
           failure ?? undefined,
-          turn.stalled ? "stalled" : (turn.failureCause ?? undefined),
+          turn.stalled ? "stalled" : toolless ? "unknown" : (turn.failureCause ?? undefined),
         ),
       );
     } else if (record.type === "compaction_start" || record.type === "compaction_end") {
@@ -1257,7 +1283,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const held = thread.heldRecords ?? [];
     thread.heldRecords = null;
     for (const record of held) this.#record(thread, record);
-    if (!thread.turn) this.#background(this.#markIdle(thread));
+    if (!thread.turn) this.#background(thread.toolsMissing ? this.#releaseIdle(thread) : this.#markIdle(thread));
   });
 
   readonly #ui = Effect.fn("PiAgentClient.userInput")(function* (
