@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { accessTokenLifetimeMs, isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
-import { accountLiveStore, withAccountLiveCredits } from "./account-live";
+import { signInListCache, signInNotice, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -168,15 +168,12 @@ export function requestCompanySignIn(): CompanySignInService {
 export function requestExtensionSignIn(): ExtensionSignInService {
   const bindings = requireWorkerBindings(env);
   const allowances = sourceIpAllowances(bindings);
-  const live = accountLiveStore(bindings);
   return new ExtensionSignInService(bindings, {
     issueCode: (userId, input) => requestCompanySignIn().issueBrowserExtensionCode(userId, input),
     allowStartIp: allowances.signIn,
     allowPollIp: allowances.ticket,
-    notify: (userId) =>
-      Effect.sync(() => {
-        if (live) schedule(live.signInRequests(userId));
-      }),
+    notify: signInNotice(bindings, schedule),
+    listCache: signInListCache(bindings, schedule),
   });
 }
 
