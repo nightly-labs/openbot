@@ -10,6 +10,12 @@ import type {
   HostTruthSnapshot,
 } from "./host-truth-object";
 import { sendTruthCounts, type TruthCounterBindings, truthCounterDay, truthCounterStatement } from "./truth-counters";
+import {
+  type TruthAnswerKey,
+  type TruthLocalCache,
+  type TruthLocalCacheBindings,
+  truthLocalCache,
+} from "./truth-local-cache";
 
 type HostTruthMode = "shadow" | "compare" | "read";
 
@@ -37,7 +43,7 @@ const HOST_TRUTH_SYNC_ROUNDS = 3;
 const HOST_TRUTH_SYNC_ROUND_BUDGET_MS = 10_000;
 const HOST_TRUTH_LANE_STALE_MS = 30_000;
 
-export interface HostTruthBindings extends TruthCounterBindings {
+export interface HostTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
   readonly DB: D1Database;
   readonly HOST_STATE?: DurableObjectNamespace<HostState> | undefined;
   readonly HOST_TRUTH_MODE?: string | undefined;
@@ -58,6 +64,7 @@ export interface HostTruthStore {
   sync(hostIds: readonly string[], now: number, inline?: boolean): Effect.Effect<void>;
   compare(hostId: string, place: HostTruthPlace, expected: HostTruthExpected, now: number): Effect.Effect<void>;
   readHost(hostId: string, now: number): Effect.Effect<HostTruthLookup>;
+  forget(hostIds: readonly string[], now: number): Effect.Effect<void>;
 }
 
 interface HostTruthTarget {
@@ -513,24 +520,55 @@ const verifyHost = Effect.fn("HostTruth.verify")(function* (target: HostTruthTar
   yield* compareHost(target, hostId, "host-read", { host: row }, now);
 });
 
+function validLookup(
+  target: HostTruthTarget,
+  sampled: () => boolean,
+  hostId: string,
+  now: number,
+  host: HostTruthHost,
+  count: Effect.Effect<void>,
+): HostTruthLookup {
+  return { host, background: sampled() ? count.pipe(Effect.andThen(verifyHost(target, hostId, now))) : count };
+}
+
 function readHost(
   target: HostTruthTarget,
+  answers: TruthLocalCache | null,
   wait: number,
   sampled: () => boolean,
   hostId: string,
   now: number,
 ): Effect.Effect<HostTruthLookup> {
+  if (!answers) return askHost(target, null, wait, sampled, hostId, now);
+  return answers
+    .lookup<HostTruthHost>(`host:${hostId}`, now)
+    .pipe(
+      Effect.flatMap((host) =>
+        host
+          ? Effect.succeed(validLookup(target, sampled, hostId, now, host, countRead(target, now, ["cache.hit"])))
+          : askHost(target, answers, wait, sampled, hostId, now),
+      ),
+    );
+}
+
+function askHost(
+  target: HostTruthTarget,
+  answers: TruthLocalCache | null,
+  wait: number,
+  sampled: () => boolean,
+  hostId: string,
+  now: number,
+): Effect.Effect<HostTruthLookup> {
+  const missed: readonly string[] = answers ? ["cache.miss"] : [];
   return askTruth(target, hostId, wait).pipe(
     Effect.map((answer): HostTruthLookup => {
       if (answer.state === "valid") {
-        const count = countRead(target, now, ["read.valid"]);
-        return {
-          host: answer.host,
-          background: sampled() ? count.pipe(Effect.andThen(verifyHost(target, hostId, now))) : count,
-        };
+        const count = countRead(target, now, [...missed, "read.valid"]);
+        const stored = answers ? answers.store(`host:${hostId}`, answer.host, now) : Effect.void;
+        return validLookup(target, sampled, hostId, now, answer.host, Effect.all([stored, count], { discard: true }));
       }
       const kind = answer.state === "slow" || answer.state === "failed" ? `read.${answer.state}` : "read.fallback";
-      const count = countRead(target, now, [kind, `read.fallback.${answer.state}`]);
+      const count = countRead(target, now, [...missed, kind, `read.fallback.${answer.state}`]);
       const repair =
         (answer.state === "unsynced" || answer.state === "stale") && claimRepair(hostId, now)
           ? syncAndQueue(target, [hostId], now)
@@ -551,6 +589,7 @@ export function hostTruthStore(
   const sample = positive(bindings.HOST_TRUTH_SAMPLE, DEFAULT_SAMPLE, Number.MAX_SAFE_INTEGER);
   const wait = positive(bindings.HOST_TRUTH_READ_WAIT_MS, DEFAULT_READ_WAIT_MS, MAX_READ_WAIT_MS);
   const sampled = () => mode !== "shadow" && random() * sample < 1;
+  const answers = mode === "read" ? truthLocalCache(bindings) : null;
   return {
     mode,
     sync: (hostIds, now, inline = false) =>
@@ -559,8 +598,15 @@ export function hostTruthStore(
       sampled() ? compareHost(target, hostId, place, expected, now) : Effect.void,
     readHost: (hostId, now) =>
       mode === "read"
-        ? readHost(target, wait, sampled, hostId, now)
+        ? readHost(target, answers, wait, sampled, hostId, now)
         : Effect.succeed({ host: null, background: Effect.void }),
+    forget: (hostIds, now) =>
+      answers
+        ? answers.purge(
+            hostIds.map((hostId): TruthAnswerKey => `host:${hostId}`),
+            now,
+          )
+        : Effect.void,
   };
 }
 
