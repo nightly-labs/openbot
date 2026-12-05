@@ -15,6 +15,14 @@ helper. `CUA_DRIVER_EMBEDDED=1` tells the driver to stay on that path instead of
 as its own application. Anything that launches the daemon another way breaks the attribution, which
 is the reason the earlier Codex helper was replaced.
 
+The daemon gets `CUA_DRIVER_RS_HOME` set to `cua-driver-home` in the OpenBot profile, also when the
+user set it for a driver of their own. Without it, the daemon shares its history, skills, extensions
+and release channel with a Cua Driver that the user installed. A Computer History preview turned on
+there (`computer-history/admission.json`) makes the bundled daemon check that it is that install's
+executable, and it exits with code 1 at each start (#24016). The `mcp` proxies keep their
+environment: a new key in their entry changes the Codex tool fingerprint and replaces each stored
+session once, and a proxy reads the admission file only when no daemon answers.
+
 Startup calls `warmUp()`, which reads the state once and keeps the daemon only when both grants are
 there. A user who granted them keeps the tools after a restart, and a remote request or a scheduled
 task — neither of which opens a window — reaches them too. A user who granted nothing keeps no
