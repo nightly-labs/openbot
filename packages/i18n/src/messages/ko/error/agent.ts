@@ -147,7 +147,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot에 이 에이전트 폴더의 일부 파일을 삭제할 권한이 없어요. 이 에이전트가 실행되는 컴퓨터의 관리자에게 그 파일을 삭제해 달라고 요청한 뒤에 에이전트를 다시 삭제해 주세요.",
   "error.agent.deleteWhenFolderFree":
-    "다른 에이전트의 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나면 OpenBot이 이 에이전트를 삭제해요.",
+    "OpenBot의 다른 작업이 아직 이 에이전트의 폴더를 사용하고 있어요. 그 작업이 끝나면 OpenBot이 이 에이전트를 삭제해요. 그 전에 OpenBot이 종료되거나 다시 시작되면 이 에이전트를 다시 삭제해 주세요.",
   "error.agent.duplicationBusy": "이 에이전트를 이미 복제하는 중이에요.",
   "error.agent.waitBeforeDuplicate": "복제하기 전에 에이전트가 끝나고 대기열이 비워질 때까지 기다려 주세요.",
   "error.agent.saveOtherAgent": "이 저장은 다른 에이전트의 것이에요.",

@@ -154,7 +154,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "O OpenBot não tem permissão para remover alguns arquivos da pasta deste agente. Peça ao administrador do computador em que este agente roda para removê-los e exclua o agente novamente.",
   "error.agent.deleteWhenFolderFree":
-    "O trabalho de outro agente ainda usa a pasta deste agente. O OpenBot exclui este agente quando esse trabalho terminar.",
+    "Outro trabalho no OpenBot ainda usa a pasta deste agente. O OpenBot exclui este agente quando esse trabalho terminar. Se o OpenBot fechar ou reiniciar antes disso, exclua este agente de novo.",
   "error.agent.duplicationBusy": "Este agente já está sendo duplicado.",
   "error.agent.waitBeforeDuplicate": "Aguarde o agente terminar e esvaziar a fila antes de duplicá-lo.",
   "error.agent.saveOtherAgent": "Este registro salvo pertence a outro agente.",

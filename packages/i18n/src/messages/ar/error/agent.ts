@@ -136,7 +136,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "لا يملك OpenBot إذنًا لإزالة بعض الملفات في مجلد هذا الوكيل. اطلب من مسؤول الكمبيوتر الذي يعمل عليه هذا الوكيل إزالتها، ثم احذف الوكيل مرة أخرى.",
   "error.agent.deleteWhenFolderFree":
-    "لا يزال عمل وكيل آخر يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل.",
+    "لا يزال عمل آخر في OpenBot يستخدم مجلد هذا الوكيل. يحذف OpenBot هذا الوكيل عند انتهاء ذلك العمل. إذا أُغلق OpenBot أو أُعيد تشغيله قبل ذلك، فاحذف هذا الوكيل مرة أخرى.",
   "error.agent.duplicationBusy": "يجري تكرار هذا الوكيل بالفعل.",
   "error.agent.waitBeforeDuplicate": "انتظر انتهاء الوكيل وإفراغ قائمة انتظاره قبل تكراره.",
   "error.agent.saveOtherAgent": "عملية الحفظ هذه تخص وكيلًا آخر.",

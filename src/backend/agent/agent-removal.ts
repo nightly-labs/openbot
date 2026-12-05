@@ -153,7 +153,7 @@ export class AgentRemoval {
     return this.#deleteAgent(agentId).pipe(
       Effect.mapError((failure) =>
         isFolderInUse(failure)
-          ? new AgentRemovalFailed({ cause: new AgentFolderInUse(sourceText("error.agent.deleteWhenFolderFree")) })
+          ? new AgentRemovalFailed({ cause: new AgentDeleteScheduled(sourceText("error.agent.deleteWhenFolderFree")) })
           : failure,
       ),
       Effect.onExit((exit) =>
@@ -350,6 +350,10 @@ export class AgentRemovalFailed extends Schema.TaggedError<AgentRemovalFailed>()
 const { sync: removalStep, rewrap: toAgentRemovalFailed } = causeHelpers(AgentRemovalFailed);
 
 class AgentFolderInUse extends Error {}
+
+class AgentDeleteScheduled extends AgentFolderInUse {}
+
+export const isAgentDeleteScheduled = (cause: unknown): boolean => cause instanceof AgentDeleteScheduled;
 
 class AgentFolderLocked extends Error {}
 
