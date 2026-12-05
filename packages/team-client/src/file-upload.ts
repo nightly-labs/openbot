@@ -38,7 +38,7 @@ const CHUNK_BYTES = 60 * 1024;
 const FILE_PART_BYTES = 16 * CHUNK_BYTES;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
-const UPLOAD_IDLE_MS = 60_000;
+const UPLOAD_IDLE_MS = 10 * 60_000;
 
 type PendingUpload = {
   acknowledged: (receivedThrough: number) => void;
