@@ -7021,19 +7021,24 @@ try {
       [summary(compatibility), summary(older)],
     );
     const writes = callsOf("connectProviderAccountKey").length;
-    const added = await call("POST", PROVIDER_ACCOUNT_KEYS_ROUTES.connect, {
-      token: adaToken,
-      json: { provider: "codex", accountId: null, key: ACCOUNT_KEY },
-      ...v10,
-    });
+    const providers = ["codex", "claude", "antigravity"] as const;
+    const added = [];
+    for (const provider of providers)
+      added.push(
+        await call("POST", PROVIDER_ACCOUNT_KEYS_ROUTES.connect, {
+          token: adaToken,
+          json: { provider, accountId: null, key: ACCOUNT_KEY },
+          ...v10,
+        }),
+      );
     check(
-      "an admin adds a Codex account from an API key; the answer holds no key",
-      added.status === 200 &&
-        isDeepStrictEqual(added.body, {}) &&
-        isDeepStrictEqual(callsOf("connectProviderAccountKey").slice(writes), [
-          [{ provider: "codex", accountId: null, keyLength: ACCOUNT_KEY.length }],
-        ]),
-      summary(added),
+      "an admin adds a Codex, a Claude and a Gemini account from an API key; the answers hold no key",
+      added.every((answer) => answer.status === 200 && isDeepStrictEqual(answer.body, {})) &&
+        isDeepStrictEqual(
+          callsOf("connectProviderAccountKey").slice(writes),
+          providers.map((provider) => [{ provider, accountId: null, keyLength: ACCOUNT_KEY.length }]),
+        ),
+      added.map(summary),
     );
   }
 

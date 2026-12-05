@@ -1501,6 +1501,10 @@ export const messages = {
     "الصق مفتاح API لحساب {provider}. يُرسل المفتاح إلى الخادم. لا يحتفظ به هذا الهاتف.",
   "mobile.server.providers.codexAccountKeyHint":
     "الصق مفتاح OpenAI API. يحفظه الخادم لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا يحتفظ هذا الهاتف بالمفتاح.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "الصق مفتاح Anthropic API. يحفظه الخادم لهذا الحساب فقط. تحتسب Anthropic كل طلب على المفتاح، لا على خطة Claude. لا يحتفظ هذا الهاتف بالمفتاح.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "الصق مفتاح Gemini API. يحفظه الخادم لهذا الحساب فقط. تحتسب Google كل طلب على المفتاح، لا على خطة Google AI. لا يحتفظ هذا الهاتف بالمفتاح.",
   "mobile.server.providers.accountKeyChecking": "جارٍ التحقق من المفتاح…",
   "mobile.server.providers.accountKeyAddFailed": "تعذّرت إضافة الحساب. أعد المحاولة.",
   "mobile.server.providers.removeAccount": "إزالة الحساب",

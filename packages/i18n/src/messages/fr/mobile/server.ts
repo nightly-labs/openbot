@@ -1208,6 +1208,10 @@ export const messages = {
     "Collez une clé API du compte {provider}. La clé va au serveur. Ce téléphone ne la garde pas.",
   "mobile.server.providers.codexAccountKeyHint":
     "Collez une clé d’API OpenAI. Le serveur la garde pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Collez une clé d’API Anthropic. Le serveur la garde pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Collez une clé d’API Gemini. Le serveur la garde pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Ce téléphone ne garde pas la clé.",
   "mobile.server.providers.accountKeyChecking": "Vérification de la clé…",
   "mobile.server.providers.accountKeyAddFailed": "Impossible d'ajouter le compte. Réessayez.",
   "mobile.server.providers.pool": "Regrouper les comptes",
