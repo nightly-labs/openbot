@@ -6,7 +6,7 @@ import type {
   WhatsAppLinkState,
   WhatsAppSender,
 } from "@openbot/contracts/ipc";
-import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
+import { cutMessagingName, isWhatsAppPairingRequest, isWhatsAppSender, MESSAGING_LIMITS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { newStoreKey } from "@openbot/whatsapp/auth-store";
 import { isJidGroup } from "@openbot/whatsapp/baileys";
@@ -15,7 +15,7 @@ import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingCredentials, MessagingOperationFailed } from "../messaging-service";
 import type { MessagingStore } from "../messaging-store";
 import type { WhatsAppHistory } from "./whatsapp-archive";
-import { maskedNumber, whatsAppCredentials, whatsAppIdentity } from "./whatsapp-driver";
+import { whatsAppCredentials, whatsAppIdentity, whatsAppWorkspaceName } from "./whatsapp-driver";
 import { userJid } from "./whatsapp-events";
 import type { WhatsAppConnectionHandle, WhatsAppPolicy, WhatsAppRuntime } from "./whatsapp-runtime";
 import { WhatsAppPairingRequests, type WhatsAppSenderRules, whatsAppNumberForms } from "./whatsapp-senders";
@@ -168,8 +168,12 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         ownNumber: this.#ownNumber(record.connectionId),
         workingMessage: this.workingMessage(record.connectionId),
         statusReactions: this.statusReactions(record.connectionId),
-        allowedSenders: this.#store.allowedSenders(record.connectionId).slice(0, MESSAGING_LIMITS.allowedSenders),
-        pendingRequests: this.#requests.list(record.workspaceId),
+        allowedSenders: this.#store
+          .allowedSenders(record.connectionId)
+          .map((sender) => ({ ...sender, name: cutMessagingName(sender.name) }))
+          .filter(isWhatsAppSender)
+          .slice(0, MESSAGING_LIMITS.allowedSenders),
+        pendingRequests: this.#requests.list(record.workspaceId).filter(isWhatsAppPairingRequest),
       }));
   }
 
@@ -320,8 +324,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     link.finishing = true;
     const identity = whatsAppIdentity(link.handle);
     if (!identity) return yield* this.#fail(link, "refused");
-    const name = link.handle.store.creds.me?.name?.trim();
-    const workspaceName = name ? `${name} (${maskedNumber(identity.number)})` : maskedNumber(identity.number);
+    const workspaceName = whatsAppWorkspaceName(link.handle.store.creds.me?.name, identity.number);
     yield* this.#end(link, false);
     yield* Effect.gen({ self: this }, function* () {
       const connectionId = yield* this.#hooks.prepare(identity.number, workspaceName);
