@@ -1373,6 +1373,12 @@ because Chromium reads the zone of its pages only when a renderer starts: the ag
 agent processes and main use it after the next restart (#8935). "Automatic" still shows and uses the
 zone of the computer from before that change.
 
+Each chat message of a person also gets the line "Local time of this message", in the chosen server
+zone, else the zone that the sender's app sent, else the system zone. This line goes to the provider
+only; the saved message text does not change. It is necessary because a provider CLI can name the
+zone from `/etc/localtime` and ignore `TZ`: Codex reports `Etc/UTC` on a UTC host, also when `TZ` is
+set (#24355). A message that starts with `/` gets no line, because the provider reads it as a command.
+
 `host-turn-limits-v1` reads and sets the turn limits of the host (`openbot-host-turn-limits-v1.json`).
 `turnLimit` is the most turns that run at the same time on the host; `null` is automatic: 2, 8 or 16 by
 the memory of a server, no limit on a desktop computer. `automaticTurnLimit` gives that value. A chosen
