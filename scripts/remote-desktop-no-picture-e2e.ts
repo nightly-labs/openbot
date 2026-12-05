@@ -10,7 +10,7 @@ import { chromium } from "playwright-core";
 import { z } from "zod";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { RemoteDesktopRuntimePaths } from "../src/main/remote-desktop-runtime-artifact";
-import { RemoteScreenGateway } from "../src/main/remote-screen-gateway";
+import { RemoteScreenError, RemoteScreenGateway } from "../src/main/remote-screen-gateway";
 import { SunshineMoonlightRuntime } from "../src/main/sunshine-moonlight-runtime";
 
 declare global {
@@ -27,6 +27,7 @@ const browserExecutable = option("browser-executable");
 const MARKER = "sunshine-software-encoder";
 const NO_PICTURE_TEXT = sourceText("error.remote.noPictureSwitchEncoder");
 const TOO_SLOW_TEXT = sourceText("error.remote.streamTooSlowLowerQuality");
+const NO_DISPLAY_TEXT = sourceText("error.remote.windowsNoActiveDisplay");
 const UNUSED_PATHS: RemoteDesktopRuntimePaths = {
   sunshine: "/nonexistent/sunshine",
   moonlightWebServer: "/nonexistent/web-server",
@@ -144,6 +145,63 @@ async function startHost(platform: "win32" | "linux", sessionCount: number) {
   return { runtime, stateDirectory, viewerUrls, close };
 }
 
+async function refuseWithoutActiveDisplay() {
+  const stateDirectory = await mkdtemp(join(tmpdir(), "openbot-no-display-e2e-"));
+  const runtime = createRuntime("win32", stateDirectory);
+  let runtimeStops = 0;
+  const gateway = new RemoteScreenGateway({
+    platform: "win32",
+    unattended: false,
+    runtimePaths: UNUSED_PATHS,
+    runtimeStateDirectory: stateDirectory,
+    getRuntimeCredentials: () => Effect.succeed({ username: "openbot-e2e", password: "openbot-local-e2e-only" }),
+    getDisplays: () => [DISPLAY],
+    getIceServers: () => Effect.succeed([]),
+    createRuntime: () => ({
+      start: () =>
+        Effect.succeed({
+          authHeader: "x-openbot-e2e",
+          baseUrl: "http://127.0.0.1:9",
+          hostId: 1,
+          hostIds: [1, 2, 3, 4],
+          desktopAppId: 1,
+          displays: [DISPLAY],
+          selectedDisplayId: DISPLAY.id,
+        }),
+      selectDisplay: () => Effect.void,
+      stop: () =>
+        Effect.sync(() => {
+          runtimeStops += 1;
+        }),
+      hasActiveDisplay: () => Effect.succeed(false),
+      canSwitchToSoftwareEncoder: () => runtime.canSwitchToSoftwareEncoder(),
+      noPictureReceived: runtime.noPictureReceived,
+    }),
+  });
+  try {
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        gateway.createSession({
+          serverId: "no-display-e2e",
+          memberId: "no-display-e2e-member",
+          teamSessionId: "no-display-e2e-team-session",
+          teamSessionExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+          publicHttpBaseUrl: "http://127.0.0.1:9",
+        }),
+      ),
+    );
+    assert.ok(failure.cause instanceof RemoteScreenError);
+    assert.equal(failure.cause.code, "host_unavailable");
+    assert.equal(failure.cause.message, NO_DISPLAY_TEXT);
+    assert.equal(runtimeStops, 1, "The runtime stops, so the next try starts it again and reads the displays.");
+    assert.equal(await markerUntil(stateDirectory), null);
+    return { code: failure.cause.code, message: failure.cause.message, runtimeStops };
+  } finally {
+    await runCauseEffect(gateway.stop());
+    await rm(stateDirectory, { force: true, recursive: true });
+  }
+}
+
 async function markerUntil(stateDirectory: string): Promise<number | null> {
   return readFile(join(stateDirectory, MARKER), "utf8").then(Number, () => null);
 }
@@ -225,7 +283,10 @@ try {
   }
   assert.equal(await markerUntil(sharedWindowsHost.stateDirectory), null);
 
+  const windowsWithoutDisplay = await refuseWithoutActiveDisplay();
+
   const report = {
+    windowsWithoutDisplay,
     windows: { viewerReport: windowsReport, softwareEncoderUntil: windowsUntil, sunshineEncoder: windowsEncoder },
     windowsAfterExpiry: { sunshineEncoder: expiredEncoder },
     linux: { viewerReport: linuxReport },
