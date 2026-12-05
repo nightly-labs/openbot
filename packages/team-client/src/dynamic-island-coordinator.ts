@@ -32,6 +32,8 @@ type ServerRuntime = DynamicIslandPresentationInput & {
   planSteps: AgentRuntimePlanStep[];
 };
 
+const NO_QUIET_AGENTS: ReadonlySet<string> = new Set();
+
 export class DynamicIslandCoordinator {
   readonly #servers = new Map<string, ServerRuntime>();
   readonly #quietAgentIds = new Map<string, ReadonlySet<string>>();
@@ -362,7 +364,7 @@ export class DynamicIslandCoordinator {
       const runtime = {
         ...stored,
         failedTurns: undismissedFailures(stored),
-        quietAgentIds: this.#quietAgentIds.get(serverId),
+        quietAgentIds: this.#quietAgentIds.get(serverId) ?? NO_QUIET_AGENTS,
       };
       attentionCount += countDynamicIslandAttention(runtime, text);
       return [createDynamicIslandPresentation(runtime, text)];
