@@ -64,9 +64,9 @@ export const messages = {
   "error.import.transferTooLarge":
     "Un fichier de transfert doit faire moins de 2 Go et contenir moins de 50 000 fichiers. Désactivez les fichiers des espaces de travail ou exportez moins d’agents.",
   "error.import.transferSharedTooLarge":
-    "Le dossier partagé est trop volumineux pour un fichier de transfert. Un fichier de transfert doit faire moins de 2 Go et contenir moins de 50 000 fichiers. Désactivez Dossier partagé, ou déplacez les gros fichiers hors du dossier partagé.",
+    "Le dossier partagé est trop volumineux pour un fichier de transfert. Un fichier de transfert doit faire moins de 2 Go et contenir moins de 50 000 fichiers. Excluez le dossier partagé, ou déplacez-en les gros fichiers.",
   "error.import.transferSharedRemoteTooLarge":
-    "Le dossier partagé est trop volumineux pour un fichier de transfert depuis un serveur rejoint. Ce fichier doit faire moins de 100 Mo. Désactivez Dossier partagé, ou déplacez les gros fichiers hors du dossier partagé.",
+    "Le dossier partagé est trop volumineux pour un fichier de transfert depuis un serveur rejoint. Ce fichier doit faire moins de 100 Mo. Excluez le dossier partagé, ou déplacez-en les gros fichiers.",
   "error.import.transferAgentInvalid": "L’agent {number} du fichier n’est pas valide. Il est ignoré.",
   "error.import.transferSettingsInvalid":
     "Les réglages de l’app dans le fichier ne sont pas valides. Ils ne sont pas importés.",

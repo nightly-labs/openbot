@@ -75,9 +75,9 @@ export const messages = {
   "error.import.transferTooLarge":
     "Een overdrachtsbestand moet kleiner zijn dan 2 GB en 50.000 bestanden. Zet werkruimtebestanden uit, of exporteer minder agents.",
   "error.import.transferSharedTooLarge":
-    "De map Shared is te groot voor een overdrachtsbestand. Een overdrachtsbestand moet kleiner zijn dan 2 GB en minder dan 50.000 bestanden bevatten. Zet Map Shared uit, of verplaats grote bestanden uit de map Shared.",
+    "De map Shared is te groot voor een overdrachtsbestand. Een overdrachtsbestand moet kleiner zijn dan 2 GB en minder dan 50.000 bestanden bevatten. Laat de map Shared weg, of verplaats er grote bestanden uit.",
   "error.import.transferSharedRemoteTooLarge":
-    "De map Shared is te groot voor een overdrachtsbestand van een gekoppelde server. Dit bestand moet kleiner zijn dan 100 MB. Zet Map Shared uit, of verplaats grote bestanden uit de map Shared.",
+    "De map Shared is te groot voor een overdrachtsbestand van een gekoppelde server. Dit bestand moet kleiner zijn dan 100 MB. Laat de map Shared weg, of verplaats er grote bestanden uit.",
   "error.import.transferAgentInvalid": "Agent {number} in het bestand is ongeldig, dus deze is overgeslagen.",
   "error.import.transferSettingsInvalid":
     "De app-instellingen in het bestand zijn ongeldig, dus ze zijn niet geïmporteerd.",

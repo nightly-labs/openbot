@@ -121,8 +121,8 @@ export function instanceTransferIpcHandlers({
       lastExport = path;
       return { saved: true, fileName: basename(path), warnings };
     }
-    const { agentIds, includeFiles, includeSettings } = input;
-    const v1 = { agentIds, includeFiles, includeSettings };
+    const { agentIds, includeFiles, includeSettings, includeShared } = input;
+    const v1 = { agentIds, includeFiles, includeSettings, ...(includeShared === undefined ? {} : { includeShared }) };
     const bytes = await runCauseEffect(remoteServers.downloadInstanceTransfer(serverId, v1));
     const part = `${path}.part`;
     try {

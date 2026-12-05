@@ -63,9 +63,9 @@ export const messages = {
   "error.import.transferTooLarge":
     "遷移檔案必須小於 2 GB 且檔案數不超過 50,000。請關閉工作區檔案，或減少匯出的助手數量。",
   "error.import.transferSharedTooLarge":
-    "共享資料夾太大，無法放入遷移檔案。遷移檔案必須小於 2 GB，且少於 50,000 個檔案。請關閉「共享資料夾」，或把大檔案移出共享資料夾。",
+    "共享資料夾太大，無法放入遷移檔案。遷移檔案必須小於 2 GB，且少於 50,000 個檔案。請不要包含共享資料夾，或把大檔案移出共享資料夾。",
   "error.import.transferSharedRemoteTooLarge":
-    "共享資料夾太大，無法放入來自已加入伺服器的遷移檔案。此檔案必須小於 100 MB。請關閉「共享資料夾」，或把大檔案移出共享資料夾。",
+    "共享資料夾太大，無法放入來自已加入伺服器的遷移檔案。此檔案必須小於 100 MB。請不要包含共享資料夾，或把大檔案移出共享資料夾。",
   "error.import.transferAgentInvalid": "檔案中的第 {number} 個助手無效，已跳過。",
   "error.import.transferSettingsInvalid": "檔案中的應用設定無效，因此未匯入。",
   "error.import.transferModelMissing":
