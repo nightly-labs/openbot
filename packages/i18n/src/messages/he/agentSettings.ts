@@ -241,7 +241,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "אחת הוגדרה", two: "שתיים הוגדרו", other: "{count} הוגדרו" },
   "agentSettings.runtime.workspaceNote":
     "סביבת עבודה בלבד מגבילה כתיבה לסביבת העבודה של הסוכן הזה, לתיקייה המשותפת ולתיקיות הזמניות. קריאה ורשת נשארות זמינות.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "פקודה שחייבת לכתוב בחוץ שואלת אותך קודם.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "פקודה שחייבת לכתוב בחוץ, או שצריכה את ה-GPU ב-Mac, שואלת אותך קודם. אם תאשר, רק הפקודה הזו תפעל מחוץ לארגז החול.",
   "agentSettings.runtime.workspaceEnforcedClaude": "עריכת קובץ בחוץ שואלת אותך קודם. פקודה אינה יכולה לכתוב בחוץ.",
   "agentSettings.runtime.workspaceUnlimited":
     "שליטה במחשב והדפדפן של OpenBot אינם מוגבלים; אפשר לכבות את שליטה במחשב בהמשך.",

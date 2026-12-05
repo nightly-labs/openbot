@@ -242,7 +242,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "{count} configurée", other: "{count} configurées" },
   "agentSettings.runtime.workspaceNote":
     "« Espace de travail uniquement » limite les écritures à l’espace de travail de cet agent, au dossier partagé et aux dossiers temporaires. La lecture et le réseau restent disponibles.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Une commande qui doit écrire à l’extérieur vous demande d’abord.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Une commande qui doit écrire à l’extérieur, ou utiliser le GPU sur un Mac, vous demande d’abord. Si vous acceptez, seule cette commande s’exécute hors du bac à sable.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Une modification de fichier à l’extérieur vous demande d’abord. Une commande ne peut pas écrire à l’extérieur.",
   "agentSettings.runtime.workspaceUnlimited":

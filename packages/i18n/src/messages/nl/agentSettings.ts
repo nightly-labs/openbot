@@ -233,7 +233,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "{count} ingesteld", other: "{count} ingesteld" },
   "agentSettings.runtime.workspaceNote":
     "Alleen werkruimte beperkt schrijven tot de werkruimte van deze agent, de gedeelde map en de tijdelijke mappen. Lezen en netwerk blijven beschikbaar.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Een opdracht die buiten moet schrijven, vraagt het je eerst.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Een opdracht die buiten moet schrijven, of op een Mac de GPU nodig heeft, vraagt het je eerst. Als je akkoord gaat, draait alleen die opdracht buiten de sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Een bestandswijziging buiten vraagt het je eerst. Een opdracht kan niet buiten schrijven.",
   "agentSettings.runtime.workspaceUnlimited":

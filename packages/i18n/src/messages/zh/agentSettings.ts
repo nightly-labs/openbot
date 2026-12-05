@@ -224,7 +224,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "已配置 {count} 个", other: "已配置 {count} 个" },
   "agentSettings.runtime.workspaceNote":
     "“仅工作区”只限制写入该助手的工作区、共享文件夹和临时文件夹，读取与网络仍可用。",
-  "agentSettings.runtime.workspaceEnforcedCommand": "需要在外部写入的命令会先询问你。",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "需要在外部写入、或在 Mac 上需要使用 GPU 的命令会先询问你。你同意后，只有这一条命令在沙盒外运行。",
   "agentSettings.runtime.workspaceEnforcedClaude": "在工作区外编辑文件会先询问你；命令无法在外部写入。",
   "agentSettings.runtime.workspaceUnlimited":
     "Computer Use 和 OpenBot 浏览器不受该限制；你可以在下方关闭 Computer Use。",

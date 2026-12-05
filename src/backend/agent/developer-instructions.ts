@@ -576,7 +576,7 @@ export function developerInstructions(
             agent.provider === "claude"
               ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
               : agent.provider === "codex"
-                ? "request approval for that one command and say why; the user decides"
+                ? `request approval for that one command and say why; the user decides${process.platform === "darwin" ? ". On this Mac the sandbox also blocks the GPU and some system services: when a command fails because of that, for example Metal finds no device, request approval to run that one command outside the sandbox" : ""}`
                 : "say so and why; no approval lets you write there, and the user can give you Full access"
           }.`
         : "You have full local computer, filesystem, command, and network access as requested by the user.",

@@ -245,7 +245,8 @@ export const messages = {
   },
   "agentSettings.runtime.workspaceNote":
     "Solo espacio de trabajo limita la escritura al espacio de trabajo de este agente, la carpeta compartida y las carpetas temporales. La lectura y la red siguen disponibles.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Un comando que necesite escribir fuera te pedirá permiso primero.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Un comando que necesite escribir fuera, o usar la GPU en un Mac, te pedirá permiso primero. Si aceptas, solo ese comando se ejecuta fuera del entorno aislado.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Una edición de archivo fuera te pedirá permiso primero. Un comando no puede escribir fuera.",
   "agentSettings.runtime.workspaceUnlimited":

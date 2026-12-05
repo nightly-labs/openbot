@@ -218,7 +218,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { other: "ตั้งค่าแล้ว {count} รายการ" },
   "agentSettings.runtime.workspaceNote":
     "เฉพาะเวิร์กสเปซ จะจำกัดการเขียนไว้ที่เวิร์กสเปซของเอเจนต์นี้ โฟลเดอร์ที่แชร์ และโฟลเดอร์ชั่วคราว การอ่านและเครือข่ายยังใช้ได้",
-  "agentSettings.runtime.workspaceEnforcedCommand": "คำสั่งที่ต้องเขียนภายนอกจะถามคุณก่อน",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "คำสั่งที่ต้องเขียนภายนอก หรือต้องใช้ GPU บน Mac จะถามคุณก่อน หากคุณยอมรับ จะมีเพียงคำสั่งนั้นที่ทำงานนอกแซนด์บ็อกซ์",
   "agentSettings.runtime.workspaceEnforcedClaude": "การแก้ไขไฟล์ภายนอกจะถามคุณก่อน คำสั่งเขียนภายนอกไม่ได้",
   "agentSettings.runtime.workspaceUnlimited": "ควบคุมคอมพิวเตอร์และเบราว์เซอร์ OpenBot ไม่ถูกจำกัด คุณปิดควบคุมคอมพิวเตอร์ได้ด้านล่าง",
   "agentSettings.computerUse.title": "ควบคุมคอมพิวเตอร์",
