@@ -201,13 +201,14 @@ export type AgentDockDisplay =
   | { kind: "window" }
   | { kind: "primary" }
   | { kind: "all" }
-  | { kind: "display"; id: number };
+  | { kind: "display"; id: number; bounds?: AgentDockDisplayBounds | undefined };
 
 export interface AgentDockDisplayInfo {
   id: number;
   label: string;
   primary: boolean;
   internal: boolean;
+  bounds: AgentDockDisplayBounds;
 }
 
 export type AgentDockEdge = "left" | "right";
@@ -232,6 +233,16 @@ export function sameAgentDockDisplayBounds(
   return (
     a !== undefined && b !== undefined && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
   );
+}
+
+export function findAgentDockDisplay<T extends { id: number; bounds: AgentDockDisplayBounds }>(
+  choice: { id: number; bounds?: AgentDockDisplayBounds | undefined },
+  displays: readonly T[],
+): T | undefined {
+  const byId = displays.find((display) => display.id === choice.id);
+  if (byId) return byId;
+  const byBounds = displays.filter((display) => sameAgentDockDisplayBounds(display.bounds, choice.bounds));
+  return byBounds.length === 1 ? byBounds[0] : undefined;
 }
 
 export const AGENT_DOCK_SIZE_LIMITS = { min: 70, max: 140, step: 1, default: 100 } as const;
@@ -490,7 +501,11 @@ function isDisplayId(value: unknown): value is number {
 export function isAgentDockDisplay(value: unknown): value is AgentDockDisplay {
   if (!isDynamicRecord(value)) return false;
   if (value.kind === "window" || value.kind === "primary" || value.kind === "all") return true;
-  return value.kind === "display" && isDisplayId(value.id);
+  return (
+    value.kind === "display" &&
+    isDisplayId(value.id) &&
+    (value.bounds === undefined || isAgentDockDisplayBounds(value.bounds))
+  );
 }
 
 export function isAgentDockDisplayInfoList(value: unknown): value is AgentDockDisplayInfo[] {
@@ -502,7 +517,8 @@ export function isAgentDockDisplayInfoList(value: unknown): value is AgentDockDi
       isDisplayId(display.id) &&
       isBoundedString(display.label, AGENT_DOCK_LIMITS.displayLabel) &&
       isBoolean(display.primary) &&
-      isBoolean(display.internal),
+      isBoolean(display.internal) &&
+      isAgentDockDisplayBounds(display.bounds),
   );
 }
 
