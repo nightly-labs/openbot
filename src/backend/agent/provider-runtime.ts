@@ -3306,17 +3306,14 @@ export class ProviderRuntime implements ProviderPort {
       } = {},
     ) {
       const driver = requireProviderDriver(provider);
+      const context = accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials;
       let transferred = false;
+      if (!this.#clientFactory) yield* driver.prepareStart?.(cli, context) ?? Effect.void;
       return yield* Effect.acquireUseRelease(
         providerStep(() =>
           this.#clientFactory
             ? this.#clientFactory(provider, cli, confinement, accountEnvironment)
-            : driver.createClient(
-                cli,
-                this.#requestTimeoutMs,
-                accountEnvironment ? { ...this.#credentials, accountEnvironment } : this.#credentials,
-                confinement,
-              ),
+            : driver.createClient(cli, this.#requestTimeoutMs, context, confinement),
         ),
         (client) =>
           Effect.gen({ self: this }, function* () {
@@ -3831,6 +3828,7 @@ export class ProviderRuntime implements ProviderPort {
           });
           stage = "initialize";
           stageStartedAt = performance.now();
+          if (!this.#clientFactory) yield* driver.prepareStart?.(resolvedCli, this.#credentials) ?? Effect.void;
           const candidate = yield* providerStep(() =>
             this.#clientFactory
               ? this.#clientFactory(provider, resolvedCli)
