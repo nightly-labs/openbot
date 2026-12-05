@@ -330,6 +330,23 @@ The state volume `openbot-remote_remote-api-state` holds the signed snapshot
 session and host IDs), auth epochs and expiry times. It holds no ticket, token, secret or message,
 and it is not a backup. Do not copy it to another home: a snapshot of another `SIGNAL_ID` is refused.
 
+## 7. Extra workers
+
+A home can have an extra worker: a second Signal process with its own `SIGNAL_ID` and public name,
+profile `extra`, `SIGNAL_ENTRY_ROLE=never`. The account service sees it as one more home. Setup,
+ports and the checks are in [Signal capacity](../../../docs/architecture/signal-capacity.md#extra-workers).
+Each setup step needs the approval of the developer.
+
+In a deploy, an extra worker is one more home. Hand it off after the main worker of the same machine,
+not in the same minute:
+
+```sh
+SIGNAL_HANDOFF_WORKER=extra remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+  remote/scripts/signal-handoff.sh
+```
+
+Read its metrics on health port 9652, or 9653 when `remote-api-extra-green` runs.
+
 ## Report
 
 One table: layout (single or slots) and running slot, running commit before and after (from `/health/live`, or from checksums), image IDs, each secret key status, each regression area,
