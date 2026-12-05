@@ -149,7 +149,7 @@ async function main(): Promise<void> {
     const reset = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
     assert.equal(reset.success, true, text(reset));
 
-    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never" })));
+    const read = parseBrowserToolText(text(await call("snapshot", { tabId: page.tab.id, image: "never", full: true })));
     const boxElement = z
       .object({ elements: z.array(z.object({ ref: z.string(), name: z.string() })) })
       .parse(read)
