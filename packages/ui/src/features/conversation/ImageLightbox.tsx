@@ -347,6 +347,7 @@ export function ImageLightbox(props: {
     (document.activeElement instanceof HTMLElement && document.activeElement !== document.body
       ? document.activeElement
       : undefined);
+  let keyboardInput = opener?.matches(":focus-visible") ?? false;
   const [index, setIndex] = createSignal(untrack(() => Math.max(0, props.opening.index)));
   const [direction, setDirection] = createSignal(0);
   const [closing, setClosing] = createSignal(false);
@@ -373,7 +374,7 @@ export function ImageLightbox(props: {
     (showsCopy(entry) ? copyOf(entry) : copies()?.fullUrl(entry)) ?? entry.previewUrl;
   const images = () => props.opening.images;
   const widestRatio = createMemo(() =>
-    images().reduce((widest, image) => Math.max(widest, rememberedImageRatio(image) ?? 16 / 9), 0),
+    images().reduce((widest, image) => Math.max(widest, galleryRatio(rememberedImageRatio(image) ?? 16 / 9)), 0),
   );
   const current = createMemo(() => images()[Math.min(index(), images().length - 1)]);
   const downloadable = () => {
@@ -857,7 +858,8 @@ export function ImageLightbox(props: {
       window.requestAnimationFrame(() => {
         const activeDialog = document.activeElement?.closest(".ui-dialog-content");
         if (focusTarget?.isConnected && (!activeDialog || activeDialog.contains(focusTarget))) {
-          if (focusTarget.matches(".image-gallery-tile")) focusTarget.setAttribute("data-viewer-return", "");
+          if (!keyboardInput && focusTarget.matches(".image-gallery-tile"))
+            focusTarget.setAttribute("data-viewer-return", "");
           focusTarget.focus({ preventScroll: true });
         }
       });
@@ -880,7 +882,11 @@ export function ImageLightbox(props: {
             if (event.relatedTarget === null && event.target instanceof HTMLButtonElement && event.target.disabled)
               content?.focus({ preventScroll: true });
           }}
+          onWheel={() => {
+            keyboardInput = false;
+          }}
           onPointerDown={(event: PointerEvent) => {
+            keyboardInput = false;
             swiped = false;
             swipeStart =
               event.pointerType === "mouse" || zoomed() || pointers.size > 1
@@ -914,6 +920,7 @@ export function ImageLightbox(props: {
           }}
           onContextMenu={(event: MouseEvent) => event.stopPropagation()}
           onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+            keyboardInput = true;
             if (closing()) return;
             const pan = {
               ArrowLeft: { x: 1, y: 0 },
