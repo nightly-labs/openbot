@@ -55,6 +55,7 @@ interface BrowserScriptOptions {
   runStep: (step: BrowserStep) => Effect.Effect<BrowserStepOutcome>;
   currentUrl: () => string | undefined;
   stepsRunToEnd?: boolean;
+  onSleep?: () => void;
 }
 
 const PRELUDE = `
@@ -515,6 +516,7 @@ export const runBrowserScript = Effect.fn("BrowserScript.run")(function* (option
             continue;
           }
           if (parsed.success.action === "sleep") {
+            options.onSleep?.();
             timers.push({ due: Date.now() + parsed.success.ms, deferred: state.deferred });
             continue;
           }

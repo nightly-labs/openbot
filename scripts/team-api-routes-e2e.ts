@@ -19513,6 +19513,28 @@ try {
       [scriptResult, scriptCommands],
     );
 
+    const sleepFrom = bobSocket.events.length;
+    const sleptScript = runTool([bobId], "run_script", {
+      tabId: chromeTabId,
+      script: "await snapshot();\nawait sleep(10);\nreturn 1;",
+    });
+    const sleptCommands = [
+      await answerCommand(sleepFrom, page('[e5] button "Before"')),
+      await answerCommand(sleepFrom + 1, page('[e6] button "After"')),
+    ];
+    const sleptResult = await sleptScript;
+    check(
+      "a Chrome script that sleeps after its last snapshot reads the page again for the final read",
+      sleptResult.success &&
+        text(sleptResult).includes('[e6] button "After"') &&
+        isDeepStrictEqual(
+          sleptCommands.map((sent) => sent.kind),
+          ["snapshot", "snapshot"],
+        ) &&
+        bobSocket.events.length === sleepFrom + 2,
+      [sleptResult, sleptCommands],
+    );
+
     const lateFrom = bobSocket.events.length;
     const lateScript = runTool([bobId], "run_script", {
       tabId: chromeTabId,

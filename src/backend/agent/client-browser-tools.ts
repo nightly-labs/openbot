@@ -213,6 +213,9 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
     maxSteps: BROWSER_SCRIPT_MAX_STEPS,
     currentUrl: () => url,
     stepsRunToEnd: true,
+    onSleep: () => {
+      latest.read = null;
+    },
     runStep: (step) => {
       const { action, ...fields } = step;
       const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId);
