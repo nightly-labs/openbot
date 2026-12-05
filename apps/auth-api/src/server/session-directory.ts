@@ -3,13 +3,13 @@ import { primaryD1, replicaD1 } from "./observed-d1";
 
 export type SessionTokenKind = "auth" | "watch";
 
-export interface SessionTokenOwner {
+interface SessionTokenOwner {
   readonly userId: string;
   readonly sessionId: string;
   readonly createdAt: number;
 }
 
-export class SessionDirectoryError extends Schema.TaggedError<SessionDirectoryError>()("SessionDirectoryError", {}) {}
+class SessionDirectoryError extends Schema.TaggedError<SessionDirectoryError>()("SessionDirectoryError", {}) {}
 
 const FILL_FROM_SESSION_SQL = {
   auth: `INSERT OR IGNORE INTO session_token_directory(token_hash, user_id, kind, session_id, created_at)
@@ -50,7 +50,7 @@ SELECT token_hash, user_id, 'watch', watch_session_id, created_at FROM watch_ses
 WHERE watch_session_id > ? AND watch_session_id <= ?`,
 } as const;
 
-export interface SessionDirectoryFill {
+interface SessionDirectoryFill {
   readonly cursor: string | null;
   readonly filled: number;
 }

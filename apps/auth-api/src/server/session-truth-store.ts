@@ -1,7 +1,7 @@
 import { laterUtcDay, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 
 export const SESSION_TRUTH_SETTLE_MS = 60_000;
-export const SESSION_TRUTH_PRUNE_AFTER_MS = 2 * 24 * 60 * 60_000;
+const SESSION_TRUTH_PRUNE_AFTER_MS = 2 * 24 * 60 * 60_000;
 const SESSION_TRUTH_IDLE_SLACK_MS = 2 * 24 * 60 * 60_000;
 
 export interface SessionTruthAuthRow {

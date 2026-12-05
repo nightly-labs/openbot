@@ -31,11 +31,11 @@ import {
 
 type SessionTruthMode = "off" | "shadow" | "compare" | "read";
 
-export type SessionTruthSource = "d1" | "object";
+type SessionTruthSource = "d1" | "object";
 
 export type SessionTruthValid = Extract<SessionTruthRead, { readonly state: "valid" }>;
 
-export type SessionTruthWatchValid = Extract<SessionTruthWatchRead, { readonly state: "valid" }>;
+type SessionTruthWatchValid = Extract<SessionTruthWatchRead, { readonly state: "valid" }>;
 
 export interface SessionTruthBindings extends TruthCounterBindings, TruthLocalCacheBindings {
   readonly DB: D1Database;
@@ -102,7 +102,7 @@ export interface SessionTruth {
 const SessionTruthFailure = Schema.Literals(["d1", "object", "timeout"]);
 type SessionTruthFailure = typeof SessionTruthFailure.Type;
 
-export class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("SessionTruthError", {
+class SessionTruthError extends Schema.TaggedError<SessionTruthError>()("SessionTruthError", {
   reason: SessionTruthFailure,
 }) {}
 
@@ -245,7 +245,7 @@ function positiveSetting(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export function sessionTruthSource(
+function sessionTruthSource(
   bindings: Pick<SessionTruthBindings, "SESSION_TRUTH_SOURCE" | "ACCOUNT_LIVE">,
 ): SessionTruthSource {
   return bindings.SESSION_TRUTH_SOURCE?.trim() === "object" && bindings.ACCOUNT_LIVE ? "object" : "d1";
