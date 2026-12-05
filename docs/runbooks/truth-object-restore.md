@@ -122,11 +122,13 @@ The commands use the main D1 `openbot-auth`. Run them through the Dotenvx comman
 AccountLive and the session truth of one user:
 
 ```sql
-UPDATE users SET name = name WHERE id = '<user id>';
+INSERT INTO auth_session_changes (kind, subject_id, changed_at)
+VALUES ('user', '<user id>', unixepoch() * 1000);
 ```
 
-The trigger `auth_session_changes_user_update` (migration 0083) records a change. The `*/1 * * * *`
-cron then syncs the user from D1. After a restore, the `read_at` of the object is older, so the new
+Write the change row directly. An update that keeps the same values adds no row, because the
+trigger `auth_session_changes_user_update` (migration 0083) runs only when a value changes. The
+`*/1 * * * *` cron reads the row and syncs the user from D1. After a restore, the `read_at` of the object is older, so the new
 sync applies.
 
 HostState and the host truth of one host:
