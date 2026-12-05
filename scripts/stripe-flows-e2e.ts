@@ -1885,7 +1885,9 @@ const scenarios: Record<Scenario, (account: Account) => Promise<void>> = {
       );
     }
     const country = await account.request("PUT", "v1/me/billing/details", { country: "PL" });
-    record("renew", "the renew prompt saves the billing country", country.status === 200, { status: country.status });
+    record("renew", "a billing country can be saved for the renewal", country.status === 200, {
+      status: country.status,
+    });
     const renew = await account.checkout(server.serverId);
     record(
       "renew",
