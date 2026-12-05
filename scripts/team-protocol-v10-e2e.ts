@@ -557,7 +557,10 @@ try {
   });
   const fingerprints = { localFingerprint: "host-fingerprint", remoteFingerprint: "client-fingerprint" };
 
-  async function connectWebRtc(peerId: string) {
+  async function connectWebRtc(
+    peerId: string,
+    order: "channels-first" | "sign-in-first" | "sign-in-before-signal" = "channels-first",
+  ) {
     const bridge = new LoopbackBridge();
     const ticket = `ticket-${randomUUID()}`;
     const sessionId = randomUUID();
@@ -587,18 +590,6 @@ try {
       { peerId, hostId: identity.serverId, localApiPort: port },
     );
     peers.push(peer);
-    await Effect.runPromise(
-      peer.incoming({
-        hostId: identity.serverId,
-        connectionId: randomUUID(),
-        sessionId,
-        userId: claims.userId,
-        membershipId: memberId,
-        role: "member",
-        sessionExpiresAt,
-      }),
-    );
-    bridge.emit("connected", peerId, fingerprints);
     const clientNonce = randomBytes(32).toString("base64url");
     const transcript = teamProtocolV2AuthenticationTranscript({
       hostId: identity.serverId,
@@ -609,19 +600,33 @@ try {
       clientFingerprint: fingerprints.remoteFingerprint,
       hostFingerprint: fingerprints.localFingerprint,
     });
-    bridge.emit(
-      "data",
-      peerId,
-      "rpc",
-      encodeTeamProtocolV2Frame({
-        version: 2,
-        type: "auth-init",
-        ticket,
-        clientPublicKey: clientKeys.publicKey,
-        clientNonce,
-        signature: sign(null, Buffer.from(transcript), clientKeys.privateKey).toString("base64url"),
-      }),
-    );
+    const authInit = encodeTeamProtocolV2Frame({
+      version: 2,
+      type: "auth-init",
+      ticket,
+      clientPublicKey: clientKeys.publicKey,
+      clientNonce,
+      signature: sign(null, Buffer.from(transcript), clientKeys.privateKey).toString("base64url"),
+    });
+    const signIn = () => bridge.emit("data", peerId, "rpc", authInit);
+    const signalConnection = () =>
+      Effect.runPromise(
+        peer.incoming({
+          hostId: identity.serverId,
+          connectionId: randomUUID(),
+          sessionId,
+          userId: claims.userId,
+          membershipId: memberId,
+          role: "member",
+          sessionExpiresAt,
+        }),
+      );
+    const openChannels = () => bridge.emit("connected", peerId, fingerprints);
+    if (order === "sign-in-before-signal") signIn();
+    await signalConnection();
+    if (order === "channels-first") openChannels();
+    if (order !== "sign-in-before-signal") signIn();
+    if (order !== "channels-first") openChannels();
     const ready = await bridge.rpcFrom(0, (data) => {
       const frame = authFrame(data);
       return frame?.type === "auth-ready" ? frame : null;
@@ -650,7 +655,12 @@ try {
       );
       return bridge.rpcFrom(from, rpcResponse(requestId));
     }
-    return { call };
+    function signInAgain() {
+      const closed = new Promise<void>((resolveClosed) => bridge.once("disconnected", () => resolveClosed()));
+      signIn();
+      return closed;
+    }
+    return { call, signInAgain };
   }
 
   const web = await connectWebRtc("peer-web");
@@ -700,6 +710,33 @@ try {
     assert.deepEqual(support.capabilities, protocol9List);
     assert.deepEqual(teamWebRtcClientProtocol(support.protocol), { protocol: TEAM_PROTOCOL_V9, update: null });
     return { names: support.capabilities.length };
+  });
+
+  await step("WebRTC: a sign-in frame that arrives before all data channels open waits for them", async () => {
+    const late = await connectWebRtc("peer-late-channels", "sign-in-first");
+    const frame = await late.call("/v1/compatibility", {
+      capabilities: [...teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)],
+    });
+    assert.ok("result" in frame, JSON.stringify(frame));
+    return { signedIn: true };
+  });
+
+  await step("WebRTC: a sign-in frame that arrives before the Signal connection waits for it", async () => {
+    const early = await connectWebRtc("peer-early-sign-in", "sign-in-before-signal");
+    const frame = await early.call("/v1/compatibility", {
+      capabilities: [...teamCapabilitiesForProtocol(TEAM_PROTOCOL_V9)],
+    });
+    assert.ok("result" in frame, JSON.stringify(frame));
+    return { signedIn: true };
+  });
+
+  await step("WebRTC: a second sign-in frame on a signed-in connection closes it at once", async () => {
+    const signedIn = await connectWebRtc("peer-second-sign-in");
+    const startedAt = performance.now();
+    await signedIn.signInAgain();
+    const closedAfterMs = Math.round(performance.now() - startedAt);
+    assert.ok(closedAfterMs < 5_000, `The host closed the connection after ${closedAfterMs} ms.`);
+    return { closedAfterMs };
   });
 
   await step("WebRTC protocol 10: a baseline capability in `absent` is not served to the client", async () => {
