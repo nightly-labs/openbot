@@ -67,6 +67,9 @@ export const messages = {
   "browser.window.openFailed": "تعذّر على OpenBot فتح نافذة المتصفح.",
   "browser.popupBlocked.title": "حُظرت نافذة منبثقة",
   "browser.popupBlocked.dismiss": "تجاهل رسالة النافذة المنبثقة",
+  "browser.googleSignInRefused.title": "رفضت Google تسجيل الدخول هذا",
+  "browser.googleSignInRefused.description":
+    "أوقفت Google محاولة تسجيل الدخول هذه في متصفح OpenBot. سجّل الدخول إلى Google في Chrome الخاص بك، وفعّل «مشاركة علامات تبويب المتصفح» في إضافة OpenBot، ثم أرسل طلبك من الإضافة.",
   "browser.liveView.label": "عرض مباشر للصفحة على الخادم",
   "browser.liveView.connecting": "جارٍ الاتصال بالصفحة على الخادم…",
   "browser.liveView.failed": "تعذّر عرض هذه الصفحة مباشرةً.",

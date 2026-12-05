@@ -54,6 +54,17 @@ export function browserHttpSignInPrompts(
   );
 }
 
+const GOOGLE_SIGN_IN_REFUSAL_PATH = /^\/(?:v\d+\/)?signin\/rejected\/?$/u;
+
+export function isGoogleSignInRefusal(url: string): boolean {
+  const page = URL.parse(url);
+  return (
+    page?.protocol === "https:" &&
+    page.hostname === "accounts.google.com" &&
+    GOOGLE_SIGN_IN_REFUSAL_PATH.test(page.pathname)
+  );
+}
+
 export type BrowserHttpSignInInput = { tabId: string } & ({ username: string; password: string } | { cancel: true });
 
 export interface BrowserElementNote {
