@@ -38,6 +38,7 @@ export interface RichMessageTextProps {
   streamingTailAfter?: number | undefined;
   linkFavicons?: boolean | undefined;
   remoteContent?: boolean | undefined;
+  mailLinks?: boolean | undefined;
 }
 
 const UNAVAILABLE_TAG_LABELS = {
@@ -332,7 +333,7 @@ export function MessageLink(props: {
     >
       <span class="message-link-icon" aria-hidden="true">
         <LinkIcon />
-        <Show when={props.favicon !== false}>
+        <Show when={props.favicon !== false && !isMailLink(props.url)}>
           <img
             src={faviconUrl(props.url)}
             alt=""
@@ -526,6 +527,16 @@ export function safeBrowserUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function messageLinkUrl(value: string, mailLinks: boolean | undefined): string | null {
+  const url = URL.parse(value);
+  if (mailLinks === true && url?.protocol === "mailto:") return url.href;
+  return safeBrowserUrl(value);
+}
+
+function isMailLink(value: string): boolean {
+  return URL.parse(value)?.protocol === "mailto:";
 }
 
 function faviconUrl(value: string): string {

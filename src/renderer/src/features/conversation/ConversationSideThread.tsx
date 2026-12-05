@@ -287,6 +287,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             onSend={(text) => sendSide(current().thread, text)}
             onStop={() => current().thread.onStop()}
             onOpenLink={(url) => void openExternalMessageUrl(url)}
+            mailLinks
             onOpenFile={(kind, agentId, path, asWritten) =>
               fromThread(() => openThreadFile(kind, agentId, path, asWritten))
             }

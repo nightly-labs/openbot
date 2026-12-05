@@ -37,6 +37,7 @@ export interface SideQuestionPanelProps {
   onAsk: (question: string) => void;
   onClosePanel: () => void;
   onOpenLink: (url: string) => void;
+  mailLinks?: boolean | undefined;
   resizer?: JSX.Element;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;
@@ -133,6 +134,7 @@ export function SideQuestionPanel(props: SideQuestionPanelProps) {
                     skills={props.skills}
                     onSelectAgent={() => undefined}
                     onOpenLink={props.onOpenLink}
+                    mailLinks={props.mailLinks}
                     onPreview={() => undefined}
                     onAttachmentAction={() => undefined}
                     macWindowControls={props.macWindowControls}
