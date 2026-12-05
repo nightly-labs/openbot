@@ -50,6 +50,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "Oczekiwanie – {name} zacznie, gdy zwolni się miejsce. Teraz pracują: {working}",
   "mobile.channel.chat.waitFolder": "Oczekiwanie – najpierw {holder} używa folderu {folder}, potem {name}",
   "mobile.channel.chat.waitBrowser": "Oczekiwanie – najpierw {holder} używa przeglądarki, potem {name}",
+  "mobile.channel.chat.waitLimit": "Oczekiwanie – {name} osiągnął limit użycia",
+  "mobile.channel.chat.waitLimitReset": "Oczekiwanie – {name} osiągnął limit użycia do {reset}",
   "mobile.channel.records.connect": "Połącz się z serwerem, aby edytować ten kanał.",
   "mobile.channel.records.loadFailed": "Nie udało się wczytać ustawień kanału.",
   "mobile.channel.records.gone": "Ten element nie jest już dostępny.",
