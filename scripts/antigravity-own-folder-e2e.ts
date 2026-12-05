@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -24,7 +24,8 @@ async function runAll(): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-own-folder-"));
   const report: { passed: boolean; scenarios: Scenario[] } = { passed: false, scenarios: [] };
   try {
-    const scenarios = SCENARIOS.filter((name) => name !== "failed" || process.platform !== "win32");
+    const unreadableFiles = process.platform !== "win32" && process.getuid?.() !== 0;
+    const scenarios = SCENARIOS.filter((name) => name !== "failed" || unreadableFiles);
     for (const name of scenarios) {
       const home = join(root, name);
       await mkdir(home, { recursive: true });
@@ -61,6 +62,7 @@ async function runScenario(name: Scenario): Promise<void> {
 
   if (name === "copy") {
     const shared = await sharedFolder(geminiHome);
+    if (process.platform !== "win32") execFileSync("mkfifo", [join(shared, "conversations", "agent.pipe")]);
     const argvFolder = appDataFlag(signInArgv({ ...process.env }));
     assert.ok(driver.signOut, "Gemini has a sign-out command.");
     const result = {
@@ -74,7 +76,8 @@ async function runScenario(name: Scenario): Promise<void> {
       brain: existsSync(join(own, "brain", "session-1", "task.md")),
       log: existsSync(join(own, "log")),
       crashes: existsSync(join(own, "crashes")),
-      staging: existsSync(`${own}.copying`),
+      pipe: existsSync(join(own, "conversations", "agent.pipe")),
+      staging: (await readdir(geminiHome)).filter((entry) => entry.startsWith("openbot-acp.copying")),
       sharedKept: existsSync(join(shared, "antigravity-oauth-token")) && existsSync(join(shared, "log", "cli.log")),
       sandboxWritable: antigravityStatePaths(process.env).writable.includes(own),
       sandboxProtected: antigravityStatePaths(process.env).protected.includes(join(own, "settings.json")),
@@ -86,7 +89,8 @@ async function runScenario(name: Scenario): Promise<void> {
     assert.ok(result.settings && result.authState, "The sign-in method is copied.");
     assert.ok(result.database && result.wal && result.brain, "The saved Gemini sessions are copied.");
     assert.ok(!result.log && !result.crashes, "Logs and crash reports are not copied.");
-    assert.ok(!result.staging, "No partial copy is left.");
+    assert.ok(!result.pipe, "A pipe or socket in the shared folder is not copied.");
+    assert.deepEqual(result.staging, [], "No partial copy is left.");
     assert.ok(result.sharedKept, "The shared folder stays as it was.");
     assert.ok(result.sandboxWritable && result.sandboxProtected, "The sandbox uses OpenBot's own folder.");
     await writeFile(join(shared, "antigravity-oauth-token"), OTHER_TOKEN);
@@ -144,7 +148,9 @@ async function runScenario(name: Scenario): Promise<void> {
   }
 
   const shared = await sharedFolder(geminiHome);
-  execFileSync("mkfifo", [join(shared, "agent.pipe")]);
+  const unreadable = join(shared, "conversations", "locked.db");
+  await writeFile(unreadable, "locked");
+  await chmod(unreadable, 0o000);
   const result = {
     argvFolder: appDataFlag(signInArgv({ ...process.env })),
     own: existsSync(own),

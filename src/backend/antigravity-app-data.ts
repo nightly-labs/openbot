@@ -1,4 +1,4 @@
-import { constants, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { constants, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -53,7 +53,7 @@ function useOwnAppData(home: string): boolean {
       recursive: true,
       mode: constants.COPYFILE_FICLONE,
       verbatimSymlinks: true,
-      filter: (source) => !UNCOPIED_FOLDERS.has(relative(shared, source).split(sep)[0] ?? ""),
+      filter: (source) => copies(shared, source),
     });
     renameSync(staging, own);
     return true;
@@ -65,6 +65,12 @@ function useOwnAppData(home: string): boolean {
     });
     return false;
   }
+}
+
+function copies(shared: string, source: string): boolean {
+  if (UNCOPIED_FOLDERS.has(relative(shared, source).split(sep)[0] ?? "")) return false;
+  const entry = lstatSync(source);
+  return entry.isFile() || entry.isDirectory() || entry.isSymbolicLink();
 }
 
 function removeAbandonedCopies(home: string): void {
