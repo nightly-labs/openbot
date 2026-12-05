@@ -527,6 +527,19 @@ const markdownImageMessages: RendererAgentMessage[] = [
     time: "10:03",
     kind: "text",
   },
+  {
+    id: "markdown-images-long-text-agent",
+    author: "agent",
+    body: [
+      "I compared the three logos at the sizes that the app uses. The production logo keeps its shape at 16 px in the sidebar and at 1024 px on the store page. The development logo loses the outline below 24 px, so the dock icon looks blurred on a normal screen.",
+      "",
+      `![Small logo](${new URL("../src/assets/openbot-logo-preview.png", import.meta.url).href})`,
+      "",
+      "I suggest that we keep the production logo for all release channels and add a small colored badge for the development build. This keeps one shape that users know, and the badge still shows which build is open.",
+    ].join("\n"),
+    time: "10:04",
+    kind: "text",
+  },
 ];
 
 const longPathReplyMessages: RendererAgentMessage[] = [
