@@ -10,7 +10,7 @@ export interface TruthCounterBindings {
   readonly TRUTH_COUNTER_SINK?: string | undefined;
 }
 
-export const TRUTH_COUNTER_SQL: Readonly<Record<TruthCounterTable, string>> = {
+const TRUTH_COUNTER_SQL: Readonly<Record<TruthCounterTable, string>> = {
   session: `INSERT INTO session_truth_counters(day, kind, count)
 SELECT ?, key, value FROM json_each(?) WHERE true
 ON CONFLICT(day, kind) DO UPDATE SET count = session_truth_counters.count + excluded.count`,

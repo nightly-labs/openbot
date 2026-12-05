@@ -202,7 +202,8 @@ same object (see [host truth counter sink](host-truth-shadow.md#counter-sink)).
   sets a new alarm at the next count that it gets.
 - When the sink call fails or takes more than 5 s, the isolate writes its counts to D1 directly. No
   count is lost because of a sink failure.
-- The sink keeps its counts in memory and writes 0 object rows. When the object restarts (for
+- The sink keeps its counts in memory. Its only object storage write is the alarm: about 1 row
+  write a minute, set by the first count after a flush. When the object restarts (for
   example at a deploy), it loses the counts of at most about 1 minute. The isolate counts of the `d1`
   mode have the same risk.
 - A send has no idempotency key, because the isolate does not send again to the sink. When a sink
