@@ -651,10 +651,8 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "에이전트가 유휴 상태일 때 OpenBot이 다운로드한 업데이트로 다시 시작해요. 서버 멤버의 연결이 잠시 끊겨요.",
   "settings.updates.idleRestart.title": "OpenBot 다시 시작",
-  "settings.updates.idleRestart.relaunchDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 다시 시작돼요. 새 루틴 실행은 그때까지 기다려요.",
-  "settings.updates.idleRestart.updateDescription":
-    "작업 중인 에이전트가 없을 때 OpenBot이 {target}을(를) 설치해요. 새 루틴 실행은 그때까지 기다려요.",
+  "settings.updates.idleRestart.relaunchDescription": "작업 중인 에이전트가 없을 때 OpenBot이 다시 시작돼요.",
+  "settings.updates.idleRestart.updateDescription": "작업 중인 에이전트가 없을 때 OpenBot이 {target}을(를) 설치해요.",
   "settings.updates.idleRestart.relaunch": "유휴 상태일 때 다시 시작",
   "settings.updates.idleRestart.update": "유휴 상태일 때 설치",
   "settings.updates.allowRemote.title": "서버 멤버의 업데이트 허용",
