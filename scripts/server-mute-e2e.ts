@@ -61,6 +61,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: () => undefined,
           };
