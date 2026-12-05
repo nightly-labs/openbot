@@ -18,7 +18,11 @@ import {
 import { readSidebarCollapsed, type SidebarCollapsedByServer, writeSidebarCollapsed } from "./sidebar-sections-storage";
 import { readSidebarTabs, type SidebarTabsByServer, writeSidebarTabs } from "./sidebar-tabs-storage";
 
-export function createSidebarPreferences(options: { scope: () => string; sync?: SidebarPinSync }) {
+export function createSidebarPreferences(options: {
+  scope: () => string;
+  folderPinsSupported: () => boolean;
+  sync?: SidebarPinSync;
+}) {
   let pinsByServer = readSidebarPins();
   const [sidebarPinsByServer, setSidebarPinsByServer] = createSignal<SidebarPinsByServer>(pinsByServer);
   let folderPinsByServer = readSidebarFolderPins();
@@ -32,7 +36,9 @@ export function createSidebarPreferences(options: { scope: () => string; sync?: 
   const localChanges = new Map<string, number>();
 
   const pinnedSidebarItems = createMemo(() => sidebarPinsByServer()[options.scope()] ?? []);
-  const folderPinnedSidebarItems = createMemo(() => sidebarFolderPinsByServer()[options.scope()] ?? []);
+  const folderPinnedSidebarItems = createMemo(() =>
+    options.folderPinsSupported() ? (sidebarFolderPinsByServer()[options.scope()] ?? []) : [],
+  );
   const collapsedSidebarSectionIds = createMemo(() => sidebarCollapsedByServer()[options.scope()] ?? []);
   const sidebarTabIds = createMemo((): readonly string[] | undefined => sidebarTabsByServer()[options.scope()]);
 

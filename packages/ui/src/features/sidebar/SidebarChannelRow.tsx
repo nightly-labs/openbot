@@ -36,7 +36,9 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
   const waitLabel = () => (stateLabel() ? `. ${stateLabel()}` : "");
   const folderPin = () => ({ kind: "channel" as const, id: rowProps.channel.id });
   const folderPinLabel = () =>
-    !rowProps.waiting && chatIsFolderPinned(folderPin()) ? `. ${t("sidebar.pinnedInFolder")}` : "";
+    !rowProps.waiting && !rowProps.channel.archived && chatIsFolderPinned(folderPin())
+      ? `. ${t("sidebar.pinnedInFolder")}`
+      : "";
   const draggable = () => !rowProps.channel.archived && chatsDraggable() && !props.compact && !rowProps.waiting;
   const [menuOpen, setMenuOpen] = createSignal(false);
   const title = () => rowProps.channel.title.trim();
@@ -91,7 +93,7 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
             <span class="agent-row-title">
               <span class="agent-row-name">
                 <strong dir="auto">{rowProps.channel.name}</strong>
-                <Show when={!rowProps.waiting}>
+                <Show when={!rowProps.waiting && !rowProps.channel.archived}>
                   <SidebarFolderPinMark item={folderPin()} />
                 </Show>
               </span>

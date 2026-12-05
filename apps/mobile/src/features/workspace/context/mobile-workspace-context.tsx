@@ -763,7 +763,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   const folderPinsByServer = useMemo(() => {
     const pins: Record<string, readonly SidebarPin[]> = {};
     for (const [serverId, saved] of Object.entries(preferences))
-      if (saved.folderPins?.length) pins[serverId] = saved.folderPins;
+      if (
+        saved.folderPins?.length &&
+        hasCapability(serverCapabilities.current, serverId, SIDEBAR_FOLDER_PINS_CAPABILITY)
+      )
+        pins[serverId] = saved.folderPins;
     return pins;
   }, [preferences]);
   const pinnedWorkflowIds = useMemo(() => {

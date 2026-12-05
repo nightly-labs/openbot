@@ -44,9 +44,7 @@ export function createSidebarDataStore(deps: {
     props.pinnedItems.filter((item) => item.kind === "agent" || item.kind === "channel"),
   );
   const pinnedKeys = createMemo(() => new Set(chatPinnedItems().map(sidebarPinnedItemKey)));
-  const folderPinRank = createMemo(
-    () => new Map((props.folderPinnedItems ?? []).map((item, index) => [sidebarPinnedItemKey(item), index])),
-  );
+  const folderPinKeys = createMemo(() => new Set((props.folderPinnedItems ?? []).map(sidebarPinnedItemKey)));
   const agentById = createMemo(() => new Map(props.agents.map((agent) => [agent.id, agent])));
   const userHiddenAt = createMemo(
     () => new Map((props.userHiddenAgents ?? []).map((entry) => [entry.agentId, entry.hiddenAt])),
@@ -348,19 +346,18 @@ export function createSidebarDataStore(deps: {
     return groups;
   });
 
-  function folderPinIndex(item: SidebarChatItem): number | undefined {
-    return folderPinRank().get(sidebarPinnedItemKey({ kind: item.kind, id: item.id }));
+  function itemIsFolderPinned(item: SidebarChatItem): boolean {
+    return folderPinKeys().has(sidebarPinnedItemKey({ kind: item.kind, id: item.id }));
   }
 
   function folderPinnedFirst(items: SidebarChatItem[]): SidebarChatItem[] {
-    const pinned = items.filter((item) => folderPinIndex(item) !== undefined);
+    const pinned = items.filter(itemIsFolderPinned);
     if (pinned.length === 0) return items;
-    pinned.sort((left, right) => (folderPinIndex(left) ?? 0) - (folderPinIndex(right) ?? 0));
-    return [...pinned, ...items.filter((item) => folderPinIndex(item) === undefined)];
+    return [...pinned, ...items.filter((item) => !itemIsFolderPinned(item))];
   }
 
   function chatIsFolderPinned(ref: SidebarPinnedItem): boolean {
-    return folderPinRank().has(sidebarPinnedItemKey(ref)) && customSectionById().has(assignedSectionId(ref.id));
+    return folderPinKeys().has(sidebarPinnedItemKey(ref)) && customSectionById().has(assignedSectionId(ref.id));
   }
   const folderParents = createMemo(() => sidebarFolderParents(props.layout));
   const foldersWithShownChats = createMemo(() => {

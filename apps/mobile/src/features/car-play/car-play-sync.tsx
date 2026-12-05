@@ -128,6 +128,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
+  const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const activeServerId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const activeServerRef = useRef(activeServerId);
   activeServerRef.current = activeServerId;
@@ -177,7 +178,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
         const current = preferences[serverId];
         return current ? phoneSidebarPins(current) : [];
       },
-      folderPins: (serverId) => preferences[serverId]?.folderPins ?? [],
+      folderPins: (serverId) => folderPinsByServer[serverId] ?? [],
       layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
       paused: false,
       live: liveState.get(),
@@ -215,6 +216,7 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
     agents,
     preferences,
     sidebarByServer,
+    folderPinsByServer,
     liveState,
     actions,
     text,

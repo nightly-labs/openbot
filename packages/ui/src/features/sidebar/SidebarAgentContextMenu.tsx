@@ -65,7 +65,7 @@ export function SidebarAgentContextMenu(menuProps: { agent: AgentProfile; pinned
           </Show>
           <span>{menuProps.pinned ? t("sidebar.unpin") : t("sidebar.pin")}</span>
         </ContextMenu.Item>
-        <Show when={!menuProps.pinned}>
+        <Show when={!menuProps.pinned && !menuProps.userHidden}>
           <SidebarFolderPinItem item={ref()} />
         </Show>
         <Show when={unread() && props.onMarkAgentRead}>

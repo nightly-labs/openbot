@@ -51,13 +51,12 @@ function byRecent<Item extends MobileChatItem>(chats: readonly Item[]): Item[] {
   return [...chats].sort((a, b) => chatActivity(b) - chatActivity(a));
 }
 
-function folderPinnedFirst(chats: MobileSidebarItem[], ranks: ReadonlyMap<string, number>): MobileSidebarItem[] {
-  const rank = (chat: MobileSidebarItem) =>
-    chat.kind === "agent" || chat.kind === "channel" ? ranks.get(sidebarPinKey(chat)) : undefined;
-  const pinned = chats.filter((chat) => rank(chat) !== undefined);
-  if (pinned.length === 0) return chats;
-  pinned.sort((left, right) => (rank(left) ?? 0) - (rank(right) ?? 0));
-  return [...pinned, ...chats.filter((chat) => rank(chat) === undefined)];
+function folderPinnedFirst(chats: MobileSidebarItem[], keys: ReadonlySet<string>): MobileSidebarItem[] {
+  const pinned = (chat: MobileSidebarItem) =>
+    (chat.kind === "agent" || chat.kind === "channel") && keys.has(sidebarPinKey(chat));
+  const first = chats.filter(pinned);
+  if (first.length === 0) return chats;
+  return [...first, ...chats.filter((chat) => !pinned(chat))];
 }
 
 function chatItems(layout: SidebarLayoutSnapshot | null, agents: MobileAgent[], channels: ChannelSummary[]) {
@@ -103,10 +102,10 @@ export function mobileSidebarItems(
     group.push(chat);
     groups.set(sectionId, group);
   }
-  const folderPinRanks = new Map((folderPins ?? []).map((pin, index) => [sidebarPinKey(pin), index]));
-  if (folderPinRanks.size > 0)
+  const folderPinKeys = new Set((folderPins ?? []).map(sidebarPinKey));
+  if (folderPinKeys.size > 0)
     for (const [sectionId, group] of groups)
-      if (names.has(sectionId)) groups.set(sectionId, folderPinnedFirst(group, folderPinRanks));
+      if (names.has(sectionId)) groups.set(sectionId, folderPinnedFirst(group, folderPinKeys));
   const parents = sidebarFolderParents(layout);
   return layout.order.flatMap((id) => {
     const ancestorIds = sidebarFolderAncestors(parents, id);

@@ -29,6 +29,11 @@ const Sidebar = createSimpleContext({
     );
     const preferences = createSidebarPreferences({
       scope: activeServerId,
+      folderPinsSupported: () =>
+        serverSupportsCapability(
+          servers().find((server) => server.id === activeServerId()),
+          SIDEBAR_FOLDER_PINS_CAPABILITY,
+        ),
       sync: {
         supports: (serverId) =>
           serverSupportsCapability(

@@ -32,7 +32,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
   const inWindow = () => props.windowAgentIds?.has(rowProps.agent.id) ?? false;
   const windowLabel = () => (inWindow() ? `. ${t("sidebar.agentMenu.inWindow")}` : "");
   const folderPin = () => ({ kind: "agent" as const, id: rowProps.agent.id });
-  const folderPinned = () => !rowProps.waiting && chatIsFolderPinned(folderPin());
+  const folderPinned = () => !rowProps.waiting && !rowProps.userHidden && chatIsFolderPinned(folderPin());
   const folderPinLabel = () => (folderPinned() ? `. ${t("sidebar.pinnedInFolder")}` : "");
   const paused = () => rowProps.userHidden === true && props.userHiddenAgentsWork !== true;
   const hiddenByUser = () => userHiddenSince(rowProps.agent.id) !== undefined;
@@ -114,7 +114,7 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
                     <AppWindow aria-hidden="true" />
                   </span>
                 </Show>
-                <Show when={!rowProps.waiting}>
+                <Show when={!rowProps.waiting && !rowProps.userHidden}>
                   <SidebarFolderPinMark item={folderPin()} />
                 </Show>
               </span>
