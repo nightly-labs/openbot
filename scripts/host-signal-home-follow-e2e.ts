@@ -195,7 +195,7 @@ async function healthScenario(): Promise<ScenarioTrace> {
   const bridge = new ScriptedBridge();
   const answering = new Map<string, boolean>([
     [SIGNAL_URLS.a, true],
-    [SIGNAL_URLS.b, true],
+    [SIGNAL_URLS.b, false],
   ]);
   const healthChecks: string[] = [];
   const checksOf = (url: string) => healthChecks.filter((checked) => checked === url).length;
@@ -238,9 +238,9 @@ async function healthScenario(): Promise<ScenarioTrace> {
       `requests ${JSON.stringify(account.requests)}, failed checks ${checksOf(SIGNAL_URLS.a) - answeredChecks}, commands ${bridge.commands.join(" | ")}`,
     );
 
-    await until(() => checksOf(SIGNAL_URLS.b) >= 3, "Three health checks of home b");
+    await until(() => checksOf(SIGNAL_URLS.b) >= 5, "Five health checks of home b");
     record(
-      "on the new home that answers, the host asks for no other ticket",
+      "on a new home that never answered a health check, the host does not move again",
       account.requests.length === 1 && gateway.signalHome() === "b",
       `requests ${account.requests.length}, gateway home ${gateway.signalHome()}`,
     );

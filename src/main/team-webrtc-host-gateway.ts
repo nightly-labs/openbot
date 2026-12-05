@@ -135,6 +135,7 @@ export class TeamWebRtcHostGateway {
   #signalHomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
   #signalHealthTimer: ReturnType<typeof setInterval> | null = null;
   #signalHealthFailures = 0;
+  #signalHealthyUrl: string | null = null;
   #signalHealthChecking = false;
   #signalMoveTimer: ReturnType<typeof setTimeout> | null = null;
   #signalGoAwayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -363,6 +364,7 @@ export class TeamWebRtcHostGateway {
     if (this.#signalHealthTimer !== null) clearInterval(this.#signalHealthTimer);
     this.#signalHealthTimer = null;
     this.#signalHealthFailures = 0;
+    this.#signalHealthyUrl = null;
   }
 
   readonly #checkSignalHealth = (): void => {
@@ -402,8 +404,10 @@ export class TeamWebRtcHostGateway {
     if (this.#hostId !== hostId || this.#signalUrl !== signalUrl) return;
     if (answered) {
       this.#signalHealthFailures = 0;
+      this.#signalHealthyUrl = signalUrl;
       return;
     }
+    if (this.#signalHealthyUrl !== signalUrl) return;
     this.#signalHealthFailures += 1;
     if (this.#signalHealthFailures < SIGNAL_HEALTH_FAILURE_LIMIT || this.#connecting || this.#signalRecovery) return;
     this.#signalHealthFailures = 0;
