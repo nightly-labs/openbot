@@ -937,9 +937,10 @@ window.
   address that already finished in this wait is polling, and does not hold the answer. When the top
   frame navigates, it also waits for `DOMContentLoaded`. The limit stays 15 s, and a dialog ends the
   wait at once. A new tab that it cannot attach to waits for `load` as before. `scroll` answers when
-  the position stops, at most 1 s. The cursor moves in 150 ms. A click also waits until 500 ms after
+  the position stops, at most 1 s. The cursor moves in 150 ms, and `click` and `type` do not wait for it; the click ripple shows when
+  the cursor arrives. A click also waits until 500 ms after
   the click starts (3 s on a download link) to see whether a download starts. This wait runs at the
-  same time as the page wait, so a click takes about 0.7 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
+  same time as the page wait, so a click takes about 0.5 s, not 1.2 to 1.4 s. The X agent's chat of each post is kept for its notification (`openbot.x-chats.v1`,
   the newest 20), and becomes the chat to open only when the user clicks that notification.
 - **Approvals.** Before a command, the worker checks the site (origin) of the tab or address. A site
   that is not in `openbot.client-browser.sites.v1` gets a card in the side panel (Allow once / Always
