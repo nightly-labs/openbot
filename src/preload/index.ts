@@ -1839,6 +1839,7 @@ const openbotApi: OpenBotDesktopApi = {
     sendTestEvent: decodeWebhookTestResult,
     listActivity: decodeEventActivity,
     listRoutineRuns: decodeEventRoutineRuns,
+    connectAgain: decodeVoid,
   }),
   storage: bridgeGroup(IPC_ENDPOINTS.storage, {
     getUsage: decodeOptionalStorageUsage,

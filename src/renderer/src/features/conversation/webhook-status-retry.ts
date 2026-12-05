@@ -1,3 +1,4 @@
+import type { EventStatus } from "@openbot/contracts/ipc-events";
 import { createEffect } from "solid-js";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 
@@ -6,7 +7,7 @@ const LONGEST_RETRY_MS = 30_000;
 
 export function createWebhookStatusRetry(
   offlineApi: () => Pick<EventRoutinesApi, "getStatus"> | undefined,
-  onStatus: (connected: boolean) => void,
+  onStatus: (status: EventStatus) => void,
 ): void {
   createEffect(offlineApi, (offline) => {
     if (!offline) return;
@@ -30,7 +31,7 @@ export function createWebhookStatusRetry(
       }
       void api.getStatus().then((status) => {
         if (stopped) return;
-        onStatus(status.connected);
+        onStatus(status);
         readLater();
       }, readLater);
     }

@@ -1,4 +1,4 @@
-import type { ServerSummary } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
 import type {
   AgentWebhookSecret,
   EventActivity,
@@ -47,6 +47,7 @@ export interface RoutineWebhooksApi {
   readonly sendTestEvent?: ((input: EventRoutineRef) => Promise<WebhookTestResult>) | undefined;
   readonly setSecret?: ((input: SetWebhookSecretInput) => Promise<void>) | undefined;
   readonly giveSecretToAgent?: ((input: EventRoutineRef) => Promise<AgentWebhookSecret>) | undefined;
+  readonly connectAgain?: (() => Promise<void>) | undefined;
 }
 
 export interface EventRoutinesApi extends RoutineWebhooksApi {
@@ -87,6 +88,7 @@ export function desktopEventRoutinesApi(
     ...(agentSecret
       ? { giveSecretToAgent: (input: EventRoutineRef) => events.giveSecretToAgent(input, serverId) }
       : {}),
+    ...(serverId === LOCAL_SERVER_ID ? { connectAgain: () => events.connectAgain() } : {}),
     getStatus: () => events.getStatus(serverId),
     listRoutines: (input) => events.listRoutines(input, serverId),
     saveRoutine: (input) => events.saveRoutine(input, serverId),

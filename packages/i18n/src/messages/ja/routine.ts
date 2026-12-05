@@ -278,6 +278,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "ホストがリレーに接続すると表示されます。",
   "routine.webhook.relayOffline":
     "ホストはオフラインです。接続するまで、このエンドポイントへのリクエストは失敗します。",
+  "routine.webhook.hostRemoved":
+    "この OpenBot はアカウントから削除されたため、このエンドポイントは使えなくなりました。もう一度接続して新しいエンドポイントを取得し、送信元に設定してください。",
+  "routine.webhook.connectAgain": "再接続",
+  "routine.webhook.connectAgainFailed": "この OpenBot を再接続できませんでした。もう一度お試しください。",
   "routine.webhook.events": "イベント",
   "routine.webhook.filterEvents": "イベントを絞り込む",
   "routine.webhook.eventsAll": "すべてのイベント",
