@@ -352,6 +352,7 @@ export const messages = {
   "error.provider.antigravityConnectionLost": "Gemini ขาดการเชื่อมต่อกับเอเจนต์และหยุดทำงาน ส่งข้อความเพื่อดำเนินการต่อ",
   "error.provider.grokServiceFailure": "บริการ Grok ไม่ว่างหรือเกิดข้อผิดพลาด ลองอีกครั้งในอีกสักครู่ หรือเลือกโมเดลอื่น",
   "error.provider.grokConnectionFailed": "Grok เชื่อมต่อบริการไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วส่งข้อความอีกครั้ง",
+  "error.provider.grokRefused": "โมเดล Grok ปฏิเสธคำขอนี้ เปลี่ยนคำขอ หรือเลือกโมเดลอื่นให้เอเจนต์นี้ แล้วลองอีกครั้ง\n{detail}",
   "error.provider.antigravityRemoteWindowsSignIn":
     "บนโฮสต์ Windows นั้น Gemini จะเปิดหน้า Google บนโฮสต์เอง เชื่อมต่อ Gemini บนคอมพิวเตอร์โฮสต์",
   "error.provider.cursorArchivePath": "ไฟล์บีบอัดของ Cursor มีไฟล์ที่ไม่คาดคิด",
