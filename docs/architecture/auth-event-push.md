@@ -128,8 +128,9 @@ the mode `on`, an older Signal does not answer `Stored`, so the Worker writes th
 
 ## Known gaps
 
-- The push is in the request. A Signal home that does not answer adds up to 5 s to a session end or
-  a sign-out.
+- The push is in the request. All sends of one push share one 5 s deadline, so a Signal home that
+  does not answer adds up to 5 s to a session end or a sign-out, also for a user with many sessions.
+  A send that the deadline stops gets a D1 row and a retry.
 - With the mode `off`, `#endObjectSession` with the HostState source writes the row after the
   object end, as before. An isolate that stops between the two loses the event.
 - A row in the `host_auth_push` table of an object is deleted after 24 hours when D1 cannot take its

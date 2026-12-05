@@ -62,7 +62,6 @@ export type PushProbeRequest =
   | { op: "end"; object: PushObject; userId: string; sessionId: string; authSessionHash: string }
   | { op: "object"; object: PushObject; hostId: string }
   | { op: "d1-events" }
-  | { op: "d1-session"; sessionId: string }
   | { op: "deliver"; at: number };
 
 export interface PushedEventRow {
@@ -152,12 +151,6 @@ async function run(request: PushProbeRequest, env: ProbeEnv, pushes: string[]) {
         "SELECT payload, attempts, next_attempt_at, pending_targets FROM remote_auth_events ORDER BY created_at, event_id",
       ).all<PushedEventRow>();
       return { ok: true, events: rows.results };
-    }
-    case "d1-session": {
-      const row = await env.DB.prepare("SELECT ended_at FROM remote_sessions WHERE session_id = ?")
-        .bind(request.sessionId)
-        .first<{ ended_at: number | null }>();
-      return { ok: true, endedAt: row?.ended_at ?? null };
     }
     case "deliver":
       await Effect.runPromise(deliverPendingRemoteAuthEvents(bindings, request.at));

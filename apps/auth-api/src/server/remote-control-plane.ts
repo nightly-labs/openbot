@@ -5637,7 +5637,7 @@ export class RemoteControlPlane {
     if (pushed.retryAt !== null) authEventRetries.note(pushed.retryAt);
     if (missed) {
       this.#authEvents().unleased = true;
-      return yield* this.#flushAuthEvents(truthSynced);
+      yield* this.#flushAuthEvents(truthSynced);
     }
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth) return;

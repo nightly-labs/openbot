@@ -136,6 +136,7 @@ export const sendAuthEvent = Effect.fn("AuthEventPush.send")(function* (
   url: string,
   payload: string,
   store: boolean,
+  deadline: AbortSignal = AbortSignal.timeout(AUTH_EVENT_SEND_TIMEOUT_MS),
 ) {
   if (!sender.webhookSecret) return yield* new AuthEventSendError({});
   const timestamp = Math.floor(sender.now / 1_000).toString();
@@ -154,7 +155,7 @@ export const sendAuthEvent = Effect.fn("AuthEventPush.send")(function* (
         method: "POST",
         headers,
         body: payload,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(AUTH_EVENT_SEND_TIMEOUT_MS)]),
+        signal: AbortSignal.any([signal, deadline]),
       }),
     catch: () => new AuthEventSendError({}),
   });
@@ -169,10 +170,13 @@ export const pushAuthEventPayloads = Effect.fn("AuthEventPush.push")(function* (
 ) {
   const webhookUrls = sender.webhookSecret ? sender.webhookUrls : [];
   const sends = payloads.flatMap((payload, index) => webhookUrls.map((url) => ({ index, url, payload })));
+  const deadline = AbortSignal.timeout(AUTH_EVENT_SEND_TIMEOUT_MS);
   const sent = yield* Effect.forEach(
     sends,
     ({ index, url, payload }) =>
-      Effect.result(sendAuthEvent(sender, url, payload, true)).pipe(Effect.map((result) => ({ index, url, result }))),
+      Effect.result(sendAuthEvent(sender, url, payload, true, deadline)).pipe(
+        Effect.map((result) => ({ index, url, result })),
+      ),
     { concurrency: AUTH_EVENT_SEND_CONCURRENCY },
   );
   const retryAt = sender.now + AUTH_EVENT_RETRY_MS;
