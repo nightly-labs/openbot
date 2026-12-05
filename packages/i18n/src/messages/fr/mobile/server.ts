@@ -1129,6 +1129,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot ouvre la page de connexion du fournisseur sur ce téléphone. Si vous devez recopier quelque chose, OpenBot affiche d'abord les étapes.",
   "mobile.server.providers.connectOnComputer": "Connectez ce fournisseur dans OpenBot sur un ordinateur.",
+  "mobile.server.providers.turnOnOnComputer": "Activez ce fournisseur dans OpenBot sur un ordinateur.",
   "mobile.server.providers.signInTo": "Se connecter à {name}",
   "mobile.server.providers.starting": "Démarrage de la connexion sur le serveur…",
   "mobile.server.providers.openPage": "Ouvrir la page de connexion",
@@ -1198,6 +1199,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installé",
   "mobile.server.providers.status.notInstalled": "Non installé",
   "mobile.server.providers.status.checking": "Vérification",
+  "mobile.server.providers.status.off": "Désactivé",
   "mobile.server.providers.addAccountWithCode": "Ajouter un compte par code",
   "mobile.server.providers.addAccountWithKey": "Ajouter un compte par clé d’API",
   "mobile.server.providers.accountSignInWithCode": "Connexion par code",
@@ -1318,6 +1320,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
   "mobile.server.providers.sectionUse": "Utilisation",
+  "mobile.server.providers.useProvider": "Utiliser {name}",
+  "mobile.server.providers.turnOnToUse": "Activez {name} pour l'utiliser.",
   "mobile.server.providers.unused": "Aucun agent ne l’utilise",
   "mobile.server.providers.usedByCount": { one: "1 agent l’utilise", other: "{count} agents l’utilisent" },
   "mobile.server.providers.defaultForNew": "Par défaut pour les nouveaux agents",

@@ -1251,6 +1251,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot จะเปิดหน้าลงชื่อเข้าใช้ของผู้ให้บริการบนโทรศัพท์นี้ หากต้องคัดลอกบางอย่างกลับมา OpenBot จะแสดงขั้นตอนก่อน",
   "mobile.server.providers.connectOnComputer": "เชื่อมต่อผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
+  "mobile.server.providers.turnOnOnComputer": "เปิดผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
   "mobile.server.providers.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mobile.server.providers.starting": "กำลังเริ่มการลงชื่อเข้าใช้บนเซิร์ฟเวอร์…",
   "mobile.server.providers.openPage": "เปิดหน้าลงชื่อเข้าใช้",
@@ -1319,6 +1320,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "ติดตั้งแล้ว",
   "mobile.server.providers.status.notInstalled": "ยังไม่ได้ติดตั้ง",
   "mobile.server.providers.status.checking": "กำลังตรวจสอบ",
+  "mobile.server.providers.status.off": "ปิดอยู่",
   "mobile.server.providers.accounts": "บัญชี",
   "mobile.server.providers.accountsHint":
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ บัญชีใหม่จะลงชื่อเข้าใช้ในหน้าของบัญชีนั้นบนโทรศัพท์นี้",
@@ -1441,6 +1443,8 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",
   "mobile.server.providers.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
   "mobile.server.providers.sectionUse": "การใช้งาน",
+  "mobile.server.providers.useProvider": "ใช้ {name}",
+  "mobile.server.providers.turnOnToUse": "เปิด {name} เพื่อใช้งาน",
   "mobile.server.providers.unused": "ไม่มีเอเจนต์ที่ใช้",
   "mobile.server.providers.usedByCount": { other: "{count} เอเจนต์ใช้อยู่" },
   "mobile.server.providers.defaultForNew": "ค่าเริ่มต้นสำหรับเอเจนต์ใหม่",
