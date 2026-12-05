@@ -358,6 +358,12 @@ uses all homes. The value must be empty or name each home one time; an invalid v
 request fail with `503 remote_not_configured`. The entry failover tries the homes in list order, so
 keep `a` and `b` first.
 
+Spread: `REMOTE_SIGNAL_SPREAD_HOMES` (a comma list of home IDs, empty by default) makes the hosts of
+a listed home take their rendezvous home again at their next ticket, with the same `/health/ready`
+check. Use it after you add [workers](architecture/signal-capacity.md#workers) to a machine, so
+that the hosts of its main process spread over the workers. Set it back to `""` after the move. An
+unknown ID is ignored.
+
 Country rule: `REMOTE_SIGNAL_HOME_COUNTRIES` (`CC=id+id`, with `request.cf.country`) replaces the
 distance rule for the hosts in a listed country. Production sets `CN=us`: on 2026-11-18, TCP tests
 from 12 Chinese networks (China Telecom, Unicom, Mobile, Tencent, Alibaba) reached `us` in about
