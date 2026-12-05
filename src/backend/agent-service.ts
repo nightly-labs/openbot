@@ -4603,9 +4603,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (spentBalance ||
         unlicensed ||
         !(previousChoice !== undefined && this.#usageLimits.isUsageLimitFailure(usageLimitOf(previousChoice))));
+    const keptReturn =
+      previous?.usageLimitReturn?.cause === MODEL_REMOVED_RETURN_CAUSE &&
+      !this.#modelChoiceReady(previous.usageLimitReturn)
+        ? undefined
+        : previous?.usageLimitReturn;
     const returnTo =
       leaving && previous && previousChoice
-        ? (previous.usageLimitReturn ??
+        ? (keptReturn ??
           (spentBalance || unlicensed
             ? null
             : {
@@ -5052,7 +5057,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (
         returnTo?.cause === MODEL_REMOVED_RETURN_CAUSE &&
         returnTo.provider === provider &&
-        this.#modelChoiceReady(returnTo)
+        this.#usageLimitReady(this.#returnTarget(returnTo))
       )
         this.#drain.scheduleDrain(agent.id);
     }
