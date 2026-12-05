@@ -265,6 +265,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_MAILBOX_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -446,6 +447,7 @@ import { canConfineProcesses } from "../backend/process-confinement";
 import { StoredStateFailure } from "../backend/stored-state-effects";
 import type { TeamChatStore } from "../backend/team-chat-store";
 import { agentAccessLevel } from "./agent-access-store";
+import { emailSyncStatusesForClient } from "./email/email-overview-projection";
 import { LifecycleGate } from "./lifecycle-gate";
 import { listenLoopback } from "./listen-loopback";
 import { mcpAccessLevel } from "./mcp-access-store";
@@ -2290,7 +2292,15 @@ export class TeamApiServer {
                       }
                     : event.type === "agent-tasks-changed"
                       ? { ...event, snapshot: agentTasksWireSnapshot(event.snapshot, connection.capabilities) }
-                      : event,
+                      : event.type === "email-sync-changed"
+                        ? {
+                            ...event,
+                            accounts: emailSyncStatusesForClient(
+                              event.accounts,
+                              connection.capabilities.has(EMAIL_MULTI_MAILBOX_CAPABILITY),
+                            ),
+                          }
+                        : event,
                   {
                     agentTaskUiBlocks: connection.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
                     promptMultiSelect: connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -3715,7 +3725,8 @@ export class TeamApiServer {
           capability === EMAIL_FILES_CAPABILITY ||
           capability === EMAIL_TEMPLATES_CAPABILITY ||
           capability === EMAIL_SIGNATURE_CARDS_CAPABILITY ||
-          capability === EMAIL_DOMAIN_RULES_CAPABILITY
+          capability === EMAIL_DOMAIN_RULES_CAPABILITY ||
+          capability === EMAIL_MULTI_MAILBOX_CAPABILITY
         )
           return this.#options.email !== undefined;
         if (capability === WORKFLOWS_GITHUB_CAPABILITY) return this.#options.workflows?.github !== undefined;
