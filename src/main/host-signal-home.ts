@@ -10,6 +10,7 @@ export const SIGNAL_HOME_PREFERENCE_FILE = "openbot-signal-home-v1.json";
 const LATENCY_SAMPLES = 3;
 const LATENCY_TIMEOUT_MS = 3_000;
 const LATENCY_REUSE_MS = 60_000;
+const HEALTH_TIMEOUT_MS = 10_000;
 
 class HostSignalHomeError extends Schema.TaggedError<HostSignalHomeError>()("HostSignalHomeError", {
   cause: Schema.Defect(),
@@ -43,13 +44,13 @@ function decodeSignalHomePreference(parsed: unknown): SignalHomePreference | nul
   return { home: isSignalHomeId(parsed.home) ? parsed.home : null };
 }
 
-const measureOnce = (fetcher: SignalHomeFetch, url: string) =>
+const measureOnce = (fetcher: SignalHomeFetch, url: string, timeoutMs = LATENCY_TIMEOUT_MS) =>
   Effect.tryPromise({
     try: async (signal) => {
       const started = performance.now();
       const response = await fetcher(url, {
         method: "GET",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(LATENCY_TIMEOUT_MS)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
       });
       await response.body?.cancel();
       if (!response.ok) throw new Error(`Signal health answered ${response.status}.`);
@@ -58,11 +59,13 @@ const measureOnce = (fetcher: SignalHomeFetch, url: string) =>
     catch: (cause) => new HostSignalHomeError({ cause }),
   });
 
+const signalHealthUrl = (signalUrl: string) => `${signalHttpOrigin(signalUrl)}/health/ready`;
+
 const measureSignalLatency = Effect.fn("HostSignalHome.measureLatency")(function* (
   fetcher: SignalHomeFetch,
   signalUrl: string,
 ) {
-  const url = `${signalHttpOrigin(signalUrl)}/health/ready`;
+  const url = signalHealthUrl(signalUrl);
   yield* measureOnce(fetcher, url);
   const samples: number[] = [];
   for (let sample = 0; sample < LATENCY_SAMPLES; sample += 1) samples.push(yield* measureOnce(fetcher, url));
@@ -126,6 +129,12 @@ export class HostSignalHomeService {
     const url = listed.find((entry) => entry.id === home)?.url;
     return url !== undefined && (yield* this.#latency(url)) !== null;
   }).bind(this);
+
+  readonly urlAnswers = (signalUrl: string): Effect.Effect<boolean> =>
+    measureOnce(this.#options.fetch, signalHealthUrl(signalUrl), HEALTH_TIMEOUT_MS).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
 
   readonly set = Effect.fn("HostSignalHome.set")(function* (this: HostSignalHomeService, home: string | null) {
     if (home !== null && !(yield* this.#options.listHomes()).some((listed) => listed.id === home))

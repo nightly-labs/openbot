@@ -21,6 +21,8 @@ interface TeamWebRtcHostGatewayOptions extends TeamWebRtcHostPeerOptions {
   privateNetwork?: () => boolean;
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
+  signalUrlAnswers?: (signalUrl: string) => Effect.Effect<boolean>;
+  signalHealthCheckMs?: number;
 }
 
 const logger = createOpenBotLogger("team-webrtc-host");
@@ -30,6 +32,8 @@ const SIGNAL_MOVE_LIMIT_MS = 10 * 60_000;
 const SIGNAL_LOST_REPORT_AFTER_MS = 3 * 60_000;
 const SIGNAL_HOME_RETURN_CHECK_MS = 15 * 60_000;
 const SIGNAL_HOME_FOLLOW_DELAY_MS = 1_000;
+const SIGNAL_HEALTH_CHECK_MS = 60_000;
+const SIGNAL_HEALTH_FAILURE_LIMIT = 3;
 
 class HostSignal extends Context.Service<
   HostSignal,
@@ -129,6 +133,10 @@ export class TeamWebRtcHostGateway {
   #signalHome: string | null = null;
   #signalHomeReturnTimer: ReturnType<typeof setInterval> | null = null;
   #signalHomeFollowTimer: ReturnType<typeof setTimeout> | null = null;
+  #signalHealthTimer: ReturnType<typeof setInterval> | null = null;
+  #signalHealthFailures = 0;
+  #signalHealthyUrl: string | null = null;
+  #signalHealthCheck: Fiber.Fiber<void> | null = null;
   #signalMoveTimer: ReturnType<typeof setTimeout> | null = null;
   #signalGoAwayTimer: ReturnType<typeof setTimeout> | null = null;
   #signalLostTimer: ReturnType<typeof setTimeout> | null = null;
@@ -188,6 +196,7 @@ export class TeamWebRtcHostGateway {
     this.#signalRenewalRefused = false;
     this.#localApiPort = input.localApiPort;
     this.#startSignalHomeReturnCheck();
+    this.#startSignalHealthCheck();
     const connecting = yield* Effect.forkIn(
       this.#provide(HostSignal.use((signal) => signal.connect(input.hostId, input.signalUrl, input.ticket))),
       this.#connectionScope,
@@ -222,6 +231,7 @@ export class TeamWebRtcHostGateway {
       this.#forgetSignalHomeDoubt();
       this.#signalRenewalRefused = false;
       this.#stopSignalHomeReturnCheck();
+      this.#stopSignalHealthCheck();
       this.#cancelSignalHomeFollow();
       this.#cancelSignalMove();
       this.#cancelSignalGoAway();
@@ -341,6 +351,68 @@ export class TeamWebRtcHostGateway {
     fiber.addObserver(() => this.#operations.delete(fiber));
   };
 
+  #startSignalHealthCheck(): void {
+    this.#stopSignalHealthCheck();
+    if (!this.#options.signalUrlAnswers) return;
+    this.#signalHealthTimer = setInterval(
+      this.#checkSignalHealth,
+      this.#options.signalHealthCheckMs ?? SIGNAL_HEALTH_CHECK_MS,
+    );
+  }
+
+  #stopSignalHealthCheck(): void {
+    if (this.#signalHealthTimer !== null) clearInterval(this.#signalHealthTimer);
+    this.#signalHealthTimer = null;
+    this.#signalHealthCheck?.interruptUnsafe();
+    this.#signalHealthCheck = null;
+    this.#signalHealthFailures = 0;
+    this.#signalHealthyUrl = null;
+  }
+
+  readonly #checkSignalHealth = (): void => {
+    const hostId = this.#hostId;
+    const signalUrl = this.#signalUrl;
+    const answers = this.#options.signalUrlAnswers;
+    if (
+      !hostId ||
+      !signalUrl ||
+      !answers ||
+      this.#signalHealthCheck ||
+      this.#signalEnded ||
+      !this.#signalHomed ||
+      this.#signalRenewalRefused ||
+      this.#connecting ||
+      this.#signalRecovery ||
+      this.#signalMoveTimer !== null ||
+      this.#signalGoAwayTimer !== null
+    )
+      return;
+    const fiber = this.#runtime.runFork(
+      answers(signalUrl).pipe(Effect.map((answered) => this.#noteSignalHealth(hostId, signalUrl, answered))),
+    );
+    this.#signalHealthCheck = fiber;
+    fiber.addObserver(() => {
+      if (this.#signalHealthCheck === fiber) this.#signalHealthCheck = null;
+    });
+  };
+
+  #noteSignalHealth(hostId: string, signalUrl: string, answered: boolean): void {
+    if (this.#hostId !== hostId || this.#signalUrl !== signalUrl) return;
+    if (answered) {
+      this.#signalHealthFailures = 0;
+      this.#signalHealthyUrl = signalUrl;
+      return;
+    }
+    if (this.#signalHealthyUrl !== signalUrl) return;
+    this.#signalHealthFailures += 1;
+    if (this.#signalHealthFailures < SIGNAL_HEALTH_FAILURE_LIMIT || this.#connecting || this.#signalRecovery) return;
+    this.#signalHealthFailures = 0;
+    logger.warn(
+      `Host Signal home did not answer ${SIGNAL_HEALTH_FAILURE_LIMIT} health checks; the host asks for a new home.`,
+    );
+    this.#leaveSignalHome(hostId, signalUrl, "failed health checks");
+  }
+
   readonly applyNetworkRoute = Effect.fn("HostGateway.applyNetworkRoute")(function* (this: TeamWebRtcHostGateway) {
     if (this.#hostId) yield* this.#bridge.setPrivateNetwork(this.#hostId, this.#options.privateNetwork?.() ?? false);
   }).bind(this);
@@ -446,6 +518,7 @@ export class TeamWebRtcHostGateway {
   readonly #onSignalReady = (peerId: string): void => {
     if (peerId !== this.#hostId) return;
     this.#signalMoves = 0;
+    this.#signalHealthFailures = 0;
     this.#cancelSignalMove();
     this.#cancelSignalLostReport();
     if (this.#signalHomeUnconfirmed) {
@@ -566,13 +639,17 @@ export class TeamWebRtcHostGateway {
       this.#signalGoAwayTimer = setTimeout(this.#goAway, SIGNAL_HOME_FOLLOW_DELAY_MS);
       return;
     }
+    this.#leaveSignalHome(hostId, drainingSignalUrl, "a drain notice");
+  };
+
+  #leaveSignalHome(hostId: string, signalUrl: string, reason: string): void {
     const fiber = this.#runtime.runFork(
-      this.#recoverSignal(hostId, drainingSignalUrl, false, true).pipe(
+      this.#recoverSignal(hostId, signalUrl, false, true).pipe(
         Effect.catch(({ cause }) =>
           Effect.sync(() => {
             if (this.#hostId !== hostId) return;
             if (this.#noteRenewalRefused(cause)) return;
-            logger.warn("Host Signal move after a drain notice failed; the host keeps its Signal.");
+            logger.warn(`Host Signal move after ${reason} failed; the host keeps its Signal.`);
             this.#doubtSignalHome();
             this.#checkSignalHomeLater();
           }),
@@ -583,7 +660,7 @@ export class TeamWebRtcHostGateway {
     fiber.addObserver(() => {
       if (this.#signalRecovery === fiber) this.#signalRecovery = null;
     });
-  };
+  }
 
   readonly #onError = (peerId: string, code: string, _message: string, terminal = false): void => {
     if (peerId === this.#hostId && (terminal || code !== "permission_denied")) {
