@@ -147,12 +147,15 @@ export interface McpOAuthOptions {
   deepLinkRedirectUrl?: () => string | undefined;
   signInTimeoutMs?: number;
   refreshTimeoutMs?: number;
+  renewalTimeoutMs?: number;
   revocationTimeoutMs?: number;
   logger?: Pick<Logger, "warn">;
   lookup?: AddressLookup;
 }
 
 export const MCP_TOKEN_TIMEOUT_MS = 10_000;
+
+const MCP_TOKEN_RENEWAL_TIMEOUT_MS = 45_000;
 
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
@@ -304,13 +307,13 @@ export class McpOAuth implements McpOAuthAuthority {
 
   readonly #refresh = Effect.fn("McpOAuth.refresh")(function* (this: McpOAuth, key: string) {
     const running = this.#refreshing.get(key);
-    const timeoutMs = this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS;
     if (running) return yield* this.#awaitRefresh(running);
     const controller = new AbortController();
+    const renewalTimeoutMs = this.#options.renewalTimeoutMs ?? MCP_TOKEN_RENEWAL_TIMEOUT_MS;
     const operation = this.#provider(key, null)
       .refresh(this.#fetch(key, controller.signal))
       .pipe(
-        Effect.timeoutOrElse({ duration: timeoutMs, orElse: () => Effect.succeed(KEPT) }),
+        Effect.timeoutOrElse({ duration: renewalTimeoutMs, orElse: () => Effect.succeed(KEPT) }),
         Effect.catch(() => Effect.succeed(KEPT)),
         Effect.ensuring(Effect.sync(() => controller.abort())),
       );
@@ -1222,6 +1225,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       ),
     );
     if (Result.isSuccess(result)) {
+      if (this.#record().tokens?.refresh_token !== refreshToken) return "kept";
       if (typeof client.issuer !== "string")
         yield* mcpCall(() => this.saveClientInformation({ ...client, issuer })).pipe(Effect.catch(() => Effect.void));
       yield* mcpCall(() => this.saveTokens({ ...result.success, issuer }));
