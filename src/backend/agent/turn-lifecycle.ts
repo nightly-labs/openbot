@@ -2501,22 +2501,11 @@ export class TurnLifecycle {
           runningFailure &&
           !passedOver &&
           !this.#limitedTurns.has(errorTurnId) &&
+          context.causeCode !== "empty_answer" &&
           FAILOVER_CAUSES.has(context.causeCode) &&
-          !(
-            context.causeCode === "empty_answer" &&
-            threadId &&
-            this.#compaction.isCompactionTurn(threadId, errorTurnId)
-          ) &&
           this.#hooks.runsOnBackup(agentId, context.model)
-        ) {
-          const failure = { message, context };
-          yield* this.#markFailed(
-            agentId,
-            context.model,
-            failure,
-            yield* this.#spentWindowReset(agentId, context.model, failure),
-          );
-        }
+        )
+          yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (notification.method === "warning" && userErrorMessage(message, "") === "") {
           logger.info("A provider warning has no text to show.", {
             provider: source.provider,
