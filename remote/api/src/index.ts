@@ -883,6 +883,7 @@ function shutdown(): Promise<void> {
     clearInterval(certificateTimer);
     clearInterval(hostHomeTimer);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    processLoad.stop();
     await pendingSnapshotWrite?.catch(() => undefined);
     await handoff.releaseDiscord();
     handoff.close();
