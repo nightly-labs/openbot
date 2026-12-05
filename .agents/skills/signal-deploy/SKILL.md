@@ -239,9 +239,13 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   drain moves the host and client sockets over 90 s and, at the same time, 10 ingress sockets each
   second (`REMOTE_DRAIN_INGRESS_PER_SECOND`). On the entry home, which holds the ingress sockets, the
   drain takes about one tenth of the ingress count in seconds plus 15 s (about 10 min for 5.8k), and
-  at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
+  at most 915 s, or 1035 s when it pauses for a slow new slot. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
   When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
   script prints no token: the status probe runs in the container and reads the token there.
+  Before it starts the new slot, the script measures the host CPU for 5 s. It refuses when the steal
+  is more than 10 % (`SIGNAL_HANDOFF_STEAL_LIMIT`) or the load is more than the core count. Wait and
+  try again; set `SIGNAL_HANDOFF_IGNORE_LOAD=1` only with the user's approval. The drain pauses
+  while the new slot answers slowly, up to 120 s in total.
 
 ## 5. Verify
 
@@ -325,6 +329,23 @@ The state volume `openbot-remote_remote-api-state` holds the signed snapshot
 (`signal-state.json`, HMAC with `REMOTE_SESSION_SECRET`). It holds IDs (ticket, resume token,
 session and host IDs), auth epochs and expiry times. It holds no ticket, token, secret or message,
 and it is not a backup. Do not copy it to another home: a snapshot of another `SIGNAL_ID` is refused.
+
+## 7. Extra workers
+
+A home can have an extra worker: a second Signal process with its own `SIGNAL_ID` and public name,
+profile `extra`, `SIGNAL_ENTRY_ROLE=never`. The account service sees it as one more home. Setup,
+ports and the checks are in [Signal capacity](../../../docs/architecture/signal-capacity.md#extra-workers).
+Each setup step needs the approval of the developer.
+
+In a deploy, an extra worker is one more home. Hand it off after the main worker of the same machine,
+not in the same minute:
+
+```sh
+SIGNAL_HANDOFF_WORKER=extra remote/bin/dotenvx run --overload -f remote/.env.production -fk remote/.env.keys -- \
+  remote/scripts/signal-handoff.sh
+```
+
+Read its metrics on health port 9652, or 9653 when `remote-api-extra-green` runs.
 
 ## Report
 

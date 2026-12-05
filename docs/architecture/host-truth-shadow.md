@@ -107,6 +107,7 @@ With `TRUTH_COUNTER_SINK` `object`, they go to the counter sink instead (see
 | `read.valid` | The copy answered. |
 | `read.fallback`, `read.fallback.<state>` | The copy answered `unsynced`, `stale` or `deleted`, and the check used D1. |
 | `read.slow`, `read.failed` | The object did not answer in time, or failed. The check used D1. |
+| `cache.hit`, `cache.miss` | With `TRUTH_LOCAL_CACHE` `on`: the local answer cache answered, or the read asked the object. See [Local answer cache](#local-answer-cache). |
 | `read.verified`, `read.verify.failed` | A sampled primary read of a `valid` answer. |
 | `mark.set`, `mark.failed` | A stale mark after a failed sync was set, or could not be set. |
 
@@ -134,6 +135,40 @@ writes its read counters once a minute, and these upserts cost more than the rea
 removed. About 1 in 3 reads took more than `HOST_TRUTH_READ_WAIT_MS` (50 ms) and then used D1.
 Production went back to `compare`, which keeps the copy current. Before a new switch to `read`,
 write the read counters less often and find the cause of the slow reads.
+
+## Local answer cache
+
+`TRUTH_LOCAL_CACHE` `on` puts a cache of the Workers Cache API (`truth-answers`) in front of two
+object reads in `read` mode: the session read of `SESSION_TRUTH_MODE` and the host credential read
+of `HOST_TRUTH_MODE`. Production and the test environment use `off`. `TRUTH_LOCAL_CACHE_TTL_S` sets
+the life of an entry (default 30 s, at most 60 s). The 2026-11-28 decision permits a revoke delay of
+at most 60 s.
+
+- The cache keeps only a `valid` answer. It never keeps a refusal, a fallback or a failure.
+- The key is a SHA-256 hash of `session:<id>`, `user:<id>` or `host:<id>`. A key holds no token.
+- A session entry is used only for the same user, before `expiresAt`, inside the idle timeout, and
+  when the change guard of [Session truth read](session-truth.md#read) is false. So a D1 change of
+  the session or the user, from each path and in each location, stops the entry when the change
+  list shows it.
+- A host entry gives the same answer as the object. The Worker still compares the token hash of
+  the request.
+- A revoke purges the entry in the location where it runs: `#sessionsChanged` purges the
+  `session:` key before the response, `sessionTruth.changed()` purges the `user:` key, and
+  `#hostChanged` purges the `host:` key. A purge also writes a purge mark for one TTL, so an object
+  read that started before the revoke cannot store its old answer after it.
+- The object sync comes after the first purge, so a read between the two can still get the old
+  answer from the object. Thus the `user:` and `host:` keys are purged again when the object sync
+  ends, also when it fails.
+- The Cache API is local to one location. Other locations keep the entry until its TTL ends
+  (at most 60 s), inside the 60 s rule. A session entry stops sooner when the change list of that
+  isolate shows the change.
+- A Cache API failure is a miss. The read then asks the object, as with `off`.
+
+Counters (same path as the other read counters): `cache.hit` (the entry answered, with no object
+call) and `cache.miss` (no usable entry, the read asked the object). `off` writes neither.
+
+The session read seldom gets a hit today, because the 10 min session cache in each isolate answers
+first. The host read had no shared cache before. The effect on `read.slow` is not measured yet.
 
 ## Backfill
 
@@ -356,7 +391,10 @@ or session in this location, when it is at most 60 s old. Else it refuses with 5
 the object source.
 
 The cached answers stay in the isolate (up to 10,000) and in the Cache API (`truth-answers`, 60 s).
-`TruthAnswerCache` is the interface, so that the location cache of plan item A4 can replace it.
+The object source does not use the [local answer cache](#local-answer-cache) (`truth-local-cache.ts`).
+That cache is on only with `TRUTH_LOCAL_CACHE` `on`, so the outage fallback would stop when it is
+off. It has no isolate copy, so each object answer would add a Cache API write. Its `host:` key
+already holds another value in `read` mode.
 
 ### Readers of the D1 copy
 

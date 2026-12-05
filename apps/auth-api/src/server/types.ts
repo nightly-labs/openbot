@@ -66,6 +66,7 @@ export interface WorkerBindings {
   STORE_REVIEW_EMAIL?: string;
   STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
+  ACCESS_TOKEN_LIFETIME_MINUTES?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
   B2_WORKER_KEY_ID_EU?: string;
@@ -91,6 +92,7 @@ export interface WorkerBindings {
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_TRUTH_SOURCE?: string;
   HOST_LIVE_MODE?: string;
+  HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
   ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
@@ -105,6 +107,8 @@ export interface WorkerBindings {
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
   TRUTH_COUNTER_SINK?: string;
+  TRUTH_LOCAL_CACHE?: string;
+  TRUTH_LOCAL_CACHE_TTL_S?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
