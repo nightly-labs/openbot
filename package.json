@@ -257,6 +257,7 @@
     "test:browser-fingerprint": "bun scripts/browser-fingerprint-e2e.ts",
     "test:browser-ambiguous-targets": "bun scripts/browser-ambiguous-targets-e2e.ts",
     "test:browser-profile-agents": "bun scripts/browser-profile-agents-e2e.ts",
+    "test:browser-egress-reopen": "bun scripts/browser-egress-reopen-e2e.ts",
     "test:near-wallet-e2e": "bun scripts/near-wallet-e2e.ts",
     "smoke:near-wallet-live": "bun scripts/near-wallet-live-smoke.ts",
     "test:browser-takeover-deadline": "bun scripts/browser-takeover-deadline-e2e.ts",

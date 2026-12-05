@@ -505,6 +505,14 @@ export const messages = {
     "Le site ou le proxy de ce profil de navigateur a fermé la connexion sans réponse, la page ne s’est donc pas ouverte. Si aucun site ne s’ouvre, vérifiez le proxy du profil.",
   "error.backend.browserProxyComputerUnreachable":
     "L’ordinateur de ce profil ne répond pas, la page ne s’est donc pas ouverte.",
+  "error.backend.browserProxyMemberComputerOffline":
+    "L’ordinateur de {name} est hors ligne, la page ne s’est donc pas ouverte. Ouvrez OpenBot sur cet ordinateur. Un propriétaire ou un administrateur peut aussi régler le proxy de ce profil de navigateur sur « Automatique ».",
+  "error.backend.browserProxyComputerOffline":
+    "L’ordinateur de ce profil est hors ligne, la page ne s’est donc pas ouverte. Ouvrez OpenBot sur cet ordinateur. Un propriétaire ou un administrateur peut aussi régler le proxy de ce profil de navigateur sur « Automatique ».",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "L’ordinateur de ce profil ne trouve pas ce site, la page ne s’est donc pas ouverte. Vérifiez l’adresse. Si aucun site ne s’ouvre, vérifiez la connexion internet de cet ordinateur.",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "Ce site ne répond pas à l’ordinateur de ce profil, la page ne s’est donc pas ouverte. Réessayez plus tard. Si aucun site ne s’ouvre, vérifiez la connexion internet de cet ordinateur.",
   "error.backend.browserProxyComputerLocalAddress":
     "L’ordinateur utilisé par ce profil n’ouvre que des sites publics. Il n’ouvre pas les adresses d’un réseau local, donc la page ne s’est pas ouverte.",
   "error.backend.browserCertificateUntrusted":

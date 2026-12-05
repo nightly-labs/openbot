@@ -1,9 +1,8 @@
 import { EventEmitter } from "node:events";
 import { isBrowserEgressTargetHost } from "@openbot/contracts/team-protocol/browser-egress-v1";
 import { Effect } from "effect";
-import { RelayAddressRefused, type RelayExit } from "../backend/browser-profiles/browser-proxy-relay";
-import { BrowserEgressMux, BrowserEgressRefusedError } from "./browser-egress-mux";
-import type { TeamWebRtcBridge } from "./team-webrtc-bridge";
+import { RelayAddressRefused, type RelayExit, RelaySiteRefused } from "../backend/browser-profiles/browser-proxy-relay";
+import { type BrowserEgressBridge, BrowserEgressMux, BrowserEgressRefusedError } from "./browser-egress-mux";
 
 interface BrowserEgressHostEvents {
   changed: [];
@@ -18,11 +17,11 @@ interface EgressPeer {
 }
 
 export class BrowserEgressHost extends EventEmitter<BrowserEgressHostEvents> {
-  readonly #bridge: TeamWebRtcBridge;
+  readonly #bridge: BrowserEgressBridge;
   readonly #peers = new Map<string, EgressPeer>();
   #order = 0;
 
-  constructor(bridge: TeamWebRtcBridge) {
+  constructor(bridge: BrowserEgressBridge) {
     super();
     this.#bridge = bridge;
     bridge.on("egressOpen", this.#onOpen);
@@ -57,9 +56,7 @@ export class BrowserEgressHost extends EventEmitter<BrowserEgressHostEvents> {
       if (!mux) throw new BrowserEgressRefusedError("closed");
       if (!isBrowserEgressTargetHost(target.host)) throw new BrowserEgressRefusedError("address");
       const stream = await mux.open(target.host, target.port, signal).catch((error: unknown) => {
-        throw error instanceof BrowserEgressRefusedError && error.reason === "address"
-          ? new RelayAddressRefused()
-          : error;
+        throw error instanceof BrowserEgressRefusedError ? relayRefusal(error) : error;
       });
       return { stream, early: Buffer.alloc(0) };
     };
@@ -140,4 +137,10 @@ export class BrowserEgressHost extends EventEmitter<BrowserEgressHostEvents> {
     peer.mux = null;
     mux?.close();
   }
+}
+
+function relayRefusal(error: BrowserEgressRefusedError): Error {
+  if (error.reason === "address") return new RelayAddressRefused();
+  if (error.reason === "lookup" || error.reason === "connect") return new RelaySiteRefused(error.reason);
+  return error;
 }

@@ -425,6 +425,14 @@ export const messages = {
   "error.backend.browserProfileProxyOrSiteClosed":
     "网站或此浏览器配置文件的代理没有应答就关闭了连接，因此页面没有打开。如果所有网站都打不开，请检查该配置文件的代理。",
   "error.backend.browserProxyComputerUnreachable": "此配置文件使用的计算机没有响应，因此页面没有打开。",
+  "error.backend.browserProxyMemberComputerOffline":
+    "{name} 的计算机已离线，因此页面没有打开。请在那台计算机上打开 OpenBot。所有者或管理员也可以把此浏览器配置文件的代理改为“自动”。",
+  "error.backend.browserProxyComputerOffline":
+    "此配置文件使用的计算机已离线，因此页面没有打开。请在那台计算机上打开 OpenBot。所有者或管理员也可以把此浏览器配置文件的代理改为“自动”。",
+  "error.backend.browserProxyComputerSiteNotFound":
+    "此配置文件使用的计算机找不到此网站，因此页面没有打开。请检查地址。如果没有任何网站能打开，请检查那台计算机的互联网连接。",
+  "error.backend.browserProxyComputerSiteNoAnswer":
+    "此网站没有响应此配置文件使用的计算机，因此页面没有打开。请稍后再试。如果没有任何网站能打开，请检查那台计算机的互联网连接。",
   "error.backend.browserProxyComputerLocalAddress":
     "此配置文件使用的计算机只打开公共网站。它不打开本地网络上的地址，因此页面没有打开。",
   "error.backend.browserCertificateUntrusted": "此网站的安全证书不受信任，因此页面没有打开。",
