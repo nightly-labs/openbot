@@ -73,6 +73,7 @@ export interface McpServiceSignIn {
 export interface McpGatewayHooks {
   emitError(code: string, error: unknown): void;
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, McpGatewayFailed>;
+  refreshAfterSignIn?(mcpServerIds: readonly string[]): Effect.Effect<void, McpGatewayFailed>;
 }
 
 export interface GitHubConnectorSource {
@@ -460,6 +461,7 @@ export class McpGateway {
     open?: McpSignInOpener,
     deepLinkRedirectUrl?: string,
   ) {
+    const routed = new Set(this.proxiedServerIds(this.#servers.list()));
     const result = yield* this.test(input, {
       interactive: true,
       signInPlace: "here",
@@ -475,7 +477,10 @@ export class McpGateway {
             .filter((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
     if (result.error === null && signedIn.length > 0) {
       for (const config of signedIn) this.#reconnect(config.id);
-      yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");
+      const newlyRouted = this.proxiedServerIds(signedIn).filter((id) => !routed.has(id));
+      yield* this.#hooks.refreshAfterSignIn
+        ? this.#hooks.refreshAfterSignIn(newlyRouted)
+        : this.#hooks.refreshAllAgentRuntimes("after-background-work");
     }
     if (resource !== null) {
       if (result.error === null) this.#signInFailures.delete(resource);
