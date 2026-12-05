@@ -66,7 +66,7 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": {
       if (existsSync(HANG)) return log({ method: "thread/start", hung: true });
-      const id = "thread-" + (++threads);
+      const id = "thread-" + process.pid + "-" + (++threads);
       log({ method: "thread/start", hung: false, threadId: id });
       return write({ id: message.id, result: { thread: { id, turns: [] } } });
     }
@@ -77,7 +77,7 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const turnId = "turn-" + (++turns);
+      const turnId = "turn-" + process.pid + "-" + (++turns);
       log({ method: "turn/start", threadId: params.threadId, turnId });
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
@@ -270,7 +270,7 @@ try {
     "The failure says what to do, with no protocol words",
     Boolean(
       error?.includes("did not open a new chat in time") &&
-        error.includes("Restart") &&
+        error.includes("Send the message again") &&
         !error.includes("thread/start"),
     ),
     String(error),

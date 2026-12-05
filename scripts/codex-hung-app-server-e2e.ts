@@ -25,6 +25,7 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { providerLabel } = await import("../src/backend/agent/thread-items");
 const { CodexAppServerClient } = await import("../src/backend/app-server-client");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
@@ -93,7 +94,10 @@ process.stdin.on("data", (chunk) => {
       const message = JSON.parse(line);
       const current = mode();
       log({ method: message.method ?? null, mode: current });
-      const silent = current === "hung" || (current === "slow" && message.method === "model/list");
+      const silent =
+        current === "hung" ||
+        (current === "slow" && message.method === "model/list") ||
+        (current === "start-hung" && message.method === "thread/start");
       if (message.method && message.id !== undefined && !silent) answer(message);
     }
     newline = buffer.indexOf("\\n");
@@ -119,6 +123,12 @@ interface Report {
     failedDeliveryError: string | null;
     secondTurnPid: number | null;
     nextTurnPid: number | null;
+  };
+  sessionStart?: {
+    stuckPid: number;
+    restartedPid: number;
+    failedDeliveryError: string | null;
+    nextTurnPid: number;
   };
   error?: string;
 }
@@ -284,6 +294,41 @@ try {
     nextTurnPid: turn.pid,
   };
 
+  const stuckPid = restarted.pid;
+  const earlierPids = new Set(protocol().flatMap((line) => (line.start ? [line.pid] : [])));
+  setMode(stuckPid, "start-hung");
+  const newAgent = await runCauseEffect(
+    agents.createAgent({
+      name: "Codex start hang",
+      description: "Checks the recovery from a Codex app-server that does not open a new chat.",
+      avatarSeed: "codex-start-hang",
+      avatarHue: null,
+      initialMessage: "Open a new chat.",
+    }),
+  );
+  const startFailed = await waitFor(
+    "the new chat message to fail",
+    () =>
+      agents
+        .listQueue(newAgent.id)
+        .deliveries.find((delivery) => delivery.status === "failed" && delivery.error !== null),
+    40_000,
+  );
+  const startRestarted = await waitFor("Codex to start again after the stuck chat start", () =>
+    protocol().find((line) => line.start && !earlierPids.has(line.pid)),
+  );
+  await waitFor("the provider to be ready after the stuck chat start", () => agents.getStatus().phase === "ready");
+  await runCauseEffect(agents.sendMessage({ agentId: newAgent.id, text: "Try the new chat again." }));
+  const startTurn = await waitFor("a turn of the new chat", () =>
+    protocol().find((line) => line.pid === startRestarted.pid && line.method === "turn/start"),
+  );
+  report.sessionStart = {
+    stuckPid,
+    restartedPid: startRestarted.pid,
+    failedDeliveryError: startFailed.error,
+    nextTurnPid: startTurn.pid,
+  };
+
   report.passed =
     report.slowProcess.probed &&
     !report.slowProcess.exited &&
@@ -292,7 +337,11 @@ try {
     !report.hungProcess.alive &&
     report.service.failedDeliveryError === null &&
     report.service.secondTurnPid === restarted.pid &&
-    report.service.nextTurnPid === restarted.pid;
+    report.service.nextTurnPid === restarted.pid &&
+    report.sessionStart.failedDeliveryError ===
+      sourceText("error.provider.sessionStartTimedOut", { provider: providerLabel("codex") }) &&
+    report.sessionStart.nextTurnPid === report.sessionStart.restartedPid &&
+    !alive(report.sessionStart.stuckPid);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
