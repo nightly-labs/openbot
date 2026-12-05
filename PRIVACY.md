@@ -2270,8 +2270,10 @@ starts the CLI's `acp` server as a local process. Prompts, attachments, and tool
 and the server sends them to Google. Connect opens Google's sign-in page in your browser. On this
 computer, Sign in saves a Gemini API key instead: OpenBot encrypts it in its existing provider
 credential store, gives it to the server as `GEMINI_API_KEY`, and redacts it from logs. The server
-sends the key to Google. The server keeps its login and session files in `~/.gemini/antigravity-acp`, or in the same folder of
-`$GEMINI_HOME`. OpenBot tells it to keep the Google token in a file there, not in the macOS Keychain. Each Gemini
+sends the key to Google. The server keeps its login and session files in `~/.gemini/openbot-acp`, a folder that other tools do not
+use, or in `antigravity-acp` in `$GEMINI_HOME`. Once, when only the shared folder `~/.gemini/antigravity-acp` exists,
+OpenBot copies it there, without its logs and crash reports; the shared folder stays as it was. OpenBot tells
+the server to keep the Google token in a file there, not in the macOS Keychain. Each Gemini
 account that you add after the first keeps them in a folder of its own in OpenBot's data folder, and gets no saved API key;
 Remove deletes that folder. Once, when an account still has the token file of the earlier Antigravity server
 (`acp_token.json`), OpenBot copies its refresh token into the new token file in the same folder, so you do not
