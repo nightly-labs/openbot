@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Update ook elke server waarbij je bent aangesloten naar deze versie. De verzoekkaart, de kaart om opnieuw te proberen als een Claude-aanbieder bezet is, snellere video's in chats en veel van de onderstaande oplossingen werken op een server alleen als de server deze versie heeft."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Terwijl een Claude-aanbieder bezet is, toont de chat wanneer OpenBot het opnieuw probeert. Als OpenBot stopt met opnieuw proberen, geeft een kaart je de keuze om dezelfde beurt opnieuw te proberen, of opnieuw met een ander model van de agent.",
+          "Het menu in de menubalk of het systeemvak toont elke agent die Computerbesturing gebruikt, met een item dat stopt. Alleen Computerbesturing stopt: de agent, zijn beurt en zijn chat blijven.",
+          "De afbeeldingsviewer heeft een nieuw ontwerp. Veeg opzij op het trackpad om foto's te wisselen, trek omlaag om de viewer te sluiten en dubbelklik op een foto om in te zoomen.",
+          "Het gebruiksrapport toont de hitrate van de promptcache, voor al het gebruik en per model en agent.",
+          "Op Windows heeft Instellingen › Gedrag van de app een schakelaar “Grafische kaart gebruiken”. Zet die uit als het Dynamic Island of het agentdock zwarte vlekken toont, en start OpenBot daarna opnieuw."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Wanneer een agent een vraag stelt, om goedkeuring vraagt of je nodig heeft in zijn browser, staat het verzoek nu op één kaart boven het berichtvak. Druk op 1–9 om een antwoord te kiezen en op Enter om te verzenden.",
+          "Agents klikken, typen en openen pagina's sneller in de OpenBot-browser en in je Chrome. Als een agent dezelfde pagina opnieuw leest, krijgt hij alleen de delen die zijn veranderd, dus hij gebruikt minder tokens.",
+          "Op een aangesloten server begint een video in een chat af te spelen voordat het hele bestand is gedownload.",
+          "Elke agent die tegelijk Computerbesturing gebruikt, krijgt een eigen vensterrand en cursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Wanneer de beurt van een agent mislukt voordat hij een antwoord schrijft, houdt de chat nu een regel bij die uitlegt waarom.",
+          "Een server met veel agents reageert niet meer enkele seconden niet wanneer hij chats opent, chatupdates verstuurt of de volgende beurt kiest. Een lange berichtenzoekopdracht bevriest de app niet meer.",
+          "Een bericht dat je verstuurt terwijl een agent werkt aan een verzoek van een andere agent, wacht nu in de wachtrij en krijgt zijn eigen antwoord.",
+          "Een OpenCode-agent, of een andere agent die via ACP draait, herhaalt niet meer honderden keren dezelfde stap. OpenBot stopt de beurt na 8 identieke stappen.",
+          "Op een aangesloten server blijven bestanden die je aan een bericht koppelt, bijgevoegd wanneer de server opnieuw start.",
+          "Op Windows loopt de muis niet meer achter terwijl een agent een app op je computer gebruikt.",
+          "Een lang Claude-antwoord wordt nu als één volledig antwoord getoond. Eerder kon het midden in een woord in twee delen breken.",
+          "De commando's van een ChatGPT (Codex)-agent vertrouwen de hoofdcertificaten van je computer weer, bijvoorbeeld achter een bedrijfsnetwerk."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

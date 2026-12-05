@@ -117,6 +117,9 @@ All notable changes to OpenBot will be documented here. The project follows
   session ends that it records. This mode is still off.
 - Prepare the credit balance to come from the account object of each user, with a compare mode that
   counts the differences. The mode is off, so the balance still comes from the billing database.
+- The Signal home list in Server settings has a second home in San Jose. The two San Jose homes
+  show as "San Jose 1" and "San Jose 2". New servers near San Jose get one of them, and existing
+  servers keep their home.
 
 ### Fixed
 
@@ -377,8 +380,9 @@ All notable changes to OpenBot will be documented here. The project follows
   last request is done. Before, on a busy server with many agents, each agent or provider update
   started a new request while the last one still ran, so the server got more work and the account
   list did not update.
-- A server now has 90 seconds to stop, and the hosted service waits 120 seconds. Before, a busy
-  server with many agents could pass the 30 second limit, and the next start then checked the full
+- A server now has 90 seconds to stop, and the service of a new hosted server waits 120 seconds.
+  A server that you set up before keeps its service time-out of 60 seconds. Before, a busy server
+  with many agents could pass the 30 second limit, and the next start then checked the full
   database, which can take many minutes.
 - OpenBot now logs a warning when the saved turn limit or agent task limit is not valid. Before, it
   used the default without a message.
