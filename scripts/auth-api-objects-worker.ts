@@ -8,7 +8,9 @@ import type { Unstable_RawConfig } from "wrangler";
 
 const logger = createOpenBotLogger("auth-api-objects-worker");
 
-export const OBJECT_CLASSES = ["HostState", "AccountLive", "ApnsProviderToken"] as const;
+const TRANSFERRED_CLASSES = ["HostState", "AccountLive", "ApnsProviderToken"] as const;
+
+export const OBJECT_CLASSES = [...TRANSFERRED_CLASSES, "TruthCounterSink"] as const;
 
 const OBJECT_REQUIRED_SECRETS = [
   "REMOTE_TICKET_PRIVATE_JWK",
@@ -64,12 +66,13 @@ export function objectsWorkerConfig(built: Unstable_RawConfig, apiRoot: string):
     migrations: [
       {
         tag: TRANSFER_TAG,
-        transferred_classes: OBJECT_CLASSES.map((className) => ({
+        transferred_classes: TRANSFERRED_CLASSES.map((className) => ({
           from: className,
           from_script: mainWorkerName(built),
           to: className,
         })),
       },
+      { tag: "truth-counter-sink-v1", new_sqlite_classes: ["TruthCounterSink"] },
     ],
   };
 }
