@@ -18,10 +18,9 @@ import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
-interface AcpRetryNotice {
+export interface AcpRetryNotice {
   readonly sessionId: string;
-  readonly attempt: number;
-  readonly maxAttempts: number;
+  readonly attempts?: { readonly attempt: number; readonly maxAttempts: number };
   readonly unreachable: boolean;
 }
 
@@ -366,7 +365,7 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   const { attempt, max_retries: maxAttempts } = update;
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempt, maxAttempts, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
 }
 
 const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
@@ -620,6 +619,15 @@ export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   },
 };
 
+const VIBE_TURN_STALL_MS = 15 * 60_000;
+
+function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
+  if (method.replace(/^_/u, "") !== "session/retrying") return null;
+  const { sessionId, category } = params;
+  if (typeof sessionId !== "string" || typeof category !== "string") return null;
+  return { sessionId, unreachable: category === "connection" };
+}
+
 export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error, sessionId) =>
     error.code === -32602 ? isRecord(error.data) && error.data.session_id === sessionId : null,
@@ -628,6 +636,8 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   effortCategories: ["thought_level", "thinking"],
   probeCloseDelayMs: 5_000,
   sessionProcesses: true,
+  retryNotice: vibeRetryNotice,
+  turnStallMs: VIBE_TURN_STALL_MS,
   openToolStallMs: 30 * 60_000,
 };
 
@@ -765,6 +775,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
+  "vibe-acp": { ...CUSTOM_ACP_FLAVOR, retryNotice: vibeRetryNotice, turnStallMs: VIBE_TURN_STALL_MS },
 };
 
 export function customAgentFlavor(command: string): AcpFlavor {
