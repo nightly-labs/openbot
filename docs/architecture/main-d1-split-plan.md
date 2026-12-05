@@ -113,9 +113,15 @@ What breaks:
   limit window is 15 minutes (`RATE_WINDOW_MS` in `auth-service.ts`, `company-sign-in.ts`,
   `extension-sign-in.ts`, `contact-message.ts`). No foreign key.
 
-What breaks: nothing in SQL. The verify path reads the challenge, then runs a conditional
-`UPDATE ... SET consumed_at`, then creates the session in a separate batch
-(`d1-auth-repository.ts:621-657`). No statement joins or batches these tables with another table.
+What breaks: the SCIM deactivation batch. `company-sign-in.ts:666-671` consumes the
+`email_login_challenges` rows of the user in the same batch as the `auth_sessions` revoke, with
+`WHERE email = (SELECT email FROM users WHERE id = ?)`. In `write`, that statement changes only the
+main rows, so a user that SCIM turns off keeps a live code on `SIGNIN_DB` for up to 10 minutes. Fix:
+read the email from the main D1 first, then consume the codes of that email on `SIGNIN_DB` and on the
+main D1 in every mode that has `SIGNIN_DB` rows. The verify path reads the challenge, then runs a
+conditional `UPDATE ... SET consumed_at`, then creates the session in a separate batch
+(`d1-auth-repository.ts:621-657`). No other statement joins or batches these tables with another
+table.
 Excluded on purpose: `company_sign_in_codes` and `server_claims` (each redeem inserts the
 `auth_sessions` row in the same batch, `company-sign-in.ts:535-542`,
 `d1-auth-repository.ts:1562-1572`), and `telegram_link_codes` (owner transfer and host removal
@@ -286,7 +292,9 @@ Rules:
   truth row. The single-use rule stays in one statement.
 - In `write`, the lookup and the rate limit read the main D1 in every request. After 30 minutes in
   `write` (two windows), set `SIGNIN_D1_MAIN_READS: off`: the lookup then reads the main D1 only
-  after a failed `SIGNIN_DB` read. This step removes the main reads.
+  after a failed `SIGNIN_DB` read, or when `SIGNIN_DB` has no row for the code. A fallback write puts
+  the code on the main D1, so a lookup that finds no row on `SIGNIN_DB` must also read the main D1.
+  This step removes the main reads for each code that is on `SIGNIN_DB`.
 - Fallback: when a `SIGNIN_DB` write or read fails, use the main D1. Sign-in stays available while
   `SIGNIN_DB` is down. The rate limit can then allow up to 2 times the limit for one window.
 
@@ -335,7 +343,9 @@ statements per database with a probe module.
 1. A code sent in `compare` and verified in `write`, and the reverse.
 2. Two Workers, one in `compare` and one in `write`, try to consume one code: only one gets a
    session.
-3. `SIGNIN_DB` down in `write`: sign-in works through the main D1.
+3. `SIGNIN_DB` down in `write`: sign-in works through the main D1. Also with
+   `SIGNIN_D1_MAIN_READS: off`: a code written to the main D1 by the fallback is found and verified
+   after `SIGNIN_DB` reads work again.
 4. Rate limit across the switch: the sum of both databases is used.
 5. Statement counts per mode: 0 sign-in statements on the main D1 in `write` with main reads off.
 
@@ -406,17 +416,12 @@ The databases exist since 2026-12-05, all in `EEUR` with read replication `disab
 
 The steps below that are still open keep their approval rule.
 
-1. Create the D1 databases `openbot-apps`, `openbot-apps-test`, `openbot-signin` and
-   `openbot-signin-test`, and add their bindings to `wrangler.jsonc`.
+1. Add the bindings of the new databases to `wrangler.jsonc`.
 2. Merge and apply the additive main migration (capture gate, outbox, triggers, fence, profile
    trigger, `apps_host_changes`).
 3. Each production mode change: `APPS_D1_MODE` `shadow` (starts the backfill), `compare`, `read`,
    `write` (cutover); `SIGNIN_D1_MODE` `shadow`, `compare`, `write`; `SIGNIN_D1_MAIN_READS` `off`.
-4. Decisions:
-   - Accept that the sites of a transferred server follow the new owner up to 1 minute late.
-   - Accept up to 2 times the sign-in rate limit for one window while `SIGNIN_DB` is down.
-   - Step 3 (C4), or more core work instead.
-5. Update the restore runbook (`docs/runbooks/truth-object-restore.md`) and the manual user delete
+4. Update the restore runbook (`docs/runbooks/truth-object-restore.md`) and the manual user delete
    steps for the two new databases before the first `write`.
 
 ## 12. Not confirmed
@@ -430,3 +435,4 @@ The steps below that are still open keep their approval rule.
 | Size of `site_upload_files` | Not measured (no production query allowed) |
 | No other caller joins the C1, C2 or C3 tables | `grep -w` per table in `apps/auth-api/src` and `scripts/`; multi-line SQL built at run time can hide a join |
 | Add-backs of B1, B2 and B4 | Not measured (gap report, section 8) |
+| The SCIM deactivation batch is the only statement that changes C3 rows with a subquery on another table | First `grep -w` missed it; NorbiAI found `company-sign-in.ts:666-671`. Search again for `email_login_challenges` and `auth_rate_limits` before the build |
