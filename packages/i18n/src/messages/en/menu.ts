@@ -19,6 +19,9 @@ export const messages = defineMessages("menu", {
   "menu.closeWorkingBody":
     "If you quit OpenBot, the agents stop. Keep it running to let them finish. To show the window again, open OpenBot.",
   "menu.closeKeepRunning": "Keep Running",
+  "menu.closeChoiceTitle": "Keep OpenBot running after you close the window?",
+  "menu.closeChoiceBody":
+    "Agents, routines and remote access then continue, and the OpenBot icon in the system tray opens the window again. If you quit, they stop until you open OpenBot again. You can change this later in Settings > App behavior.",
   "menu.trayOpen": "Open OpenBot",
   "menu.trayQuit": "Quit OpenBot",
   "menu.trayTooltip": "OpenBot",

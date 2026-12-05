@@ -20,6 +20,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "หากคุณออกจาก OpenBot เอเจนต์จะหยุดทำงาน ให้ OpenBot ทำงานต่อเพื่อให้เอเจนต์ทำงานเสร็จ หากต้องการแสดงหน้าต่างอีกครั้ง ให้เปิด OpenBot",
   "menu.closeKeepRunning": "ให้ทำงานต่อ",
+  "menu.closeChoiceTitle": "ให้ OpenBot ทำงานต่อหลังจากปิดหน้าต่างไหม",
+  "menu.closeChoiceBody":
+    "เอเจนต์ งานประจำ และการเข้าถึงระยะไกลจะทำงานต่อ และไอคอน OpenBot ในถาดระบบจะเปิดหน้าต่างอีกครั้ง ถ้าคุณออก สิ่งเหล่านี้จะหยุดจนกว่าคุณจะเปิด OpenBot อีกครั้ง คุณเปลี่ยนได้ภายหลังใน การตั้งค่า > การทำงานของแอป",
   "menu.trayOpen": "เปิด OpenBot",
   "menu.trayQuit": "ออกจาก OpenBot",
   "menu.trayTooltip": "OpenBot",
