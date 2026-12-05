@@ -69,8 +69,8 @@ stored home; the [home check](signal-restart.md#home-check) then moves each host
 10 times is about 600,000 Signal sockets and 520,000 TURN allocations.
 
 - Signal: at 1.5% of one core for 1k sockets, one process holds about 46,000 sockets at 70%. Use
-  35,000 for each process, so about 18 processes. Put more processes on one machine as extra
-  workers (below), each one its own home.
+  35,000 for each process, so about 18 processes. Put more processes on one machine as workers
+  (below), each one its own home.
 - TURN: at 30,000 allocations for each relay address (75% of the quota), about 18 relay addresses.
   Each address needs its own coturn with its own relay range, or one coturn with more
   `relay-ip` values (not built).
@@ -88,11 +88,13 @@ The network traffic of the TURN relays is the open question: `au` has a 5 TB pac
 it at 1 times. Before 100 times, look at the number of sockets for each host, the share of
 connections that use TURN, and a new home for a host that does not move each host by hand.
 
-## Extra workers
+## Workers
 
-An extra worker is a second Signal process on the same machine with its own `SIGNAL_ID` and its own
-public name. It is a separate home for the account service, so a host and its clients always use the
-same process. Nothing routes messages between two processes.
+A machine runs its main Signal process and up to 24 more Signal processes, the workers. A process
+runs JavaScript on one core, so a machine with 8 cores can run the main process and about 5 workers
+next to nginx and coturn. Each worker has its own `SIGNAL_ID` and its own public name, and the
+account service sees it as one more home. A host and its clients always use the same process.
+Nothing routes messages between two processes.
 
 Rejected designs:
 
@@ -100,49 +102,91 @@ Rejected designs:
   client can be on two processes. The process of the client must then send each message to the
   process of the host. The slots do this only during a handoff.
 - nginx hash on the host ID: the host ID is in the ticket, not in the URL, so nginx cannot read it.
+- One name with the worker in the URL path: released watch, desktop, Telegram and webhook clients
+  make URLs from the host name only.
 
-The extra worker has `SIGNAL_ENTRY_ROLE=never`. With the default `auto`, a process is the entry when
+A worker has `SIGNAL_ENTRY_ROLE=never`. With the default `auto`, a process is the entry when
 `SIGNAL_ENTRY_HOST` resolves to its public address, so a second process on the entry machine would
 start a second Discord gateway. A process with `never` refuses tickets with no `signal` claim, does
 not start the Discord gateway, and does not set Telegram webhooks. It forwards webhooks to the
 entry, and it takes webhooks that other homes forward to it.
 
-| Part | Main worker | Extra worker |
+The host env value `SIGNAL_WORKERS` lists the workers of the machine as `id=name,id=name`. Only add
+to the end of the list: the position `n` (from 1) gives the ports, so a change of order moves a
+running worker to the ports of another one.
+
+| Part | Main process | Worker `n` |
 | --- | --- | --- |
-| Services | `remote-api-blue`, `remote-api-green` (profile `slots`) | `remote-api-extra-blue`, `remote-api-extra-green` (profile `extra`) |
-| Signal port | `REMOTE_SIGNAL_PUBLIC_PORT` (8081, 8091 on `signal2`) | `SIGNAL_EXTRA_PORT` (8101) |
-| Health and peer ports | 9642, 9643 | 9652, 9653 |
-| State volume | `remote-api-state` | `remote-api-extra-state` |
-| Name | `SIGNAL_DOMAIN` | `SIGNAL_EXTRA_DOMAIN` |
-| Handoff | `signal-handoff.sh` | `SIGNAL_HANDOFF_WORKER=extra signal-handoff.sh` |
+| Compose project | `openbot-remote` | `openbot-remote-worker-<id>` |
+| Services | `remote-api-blue`, `remote-api-green` (profile `slots`) | `remote-api-worker-blue`, `remote-api-worker-green` (profile `worker`) |
+| Signal port | `REMOTE_SIGNAL_PUBLIC_PORT` (8081, 8091 on `signal2`) | 8100 + n |
+| Health and peer ports | 9642, 9643 | 9650 + 2n, 9651 + 2n (`SIGNAL_WORKER_HEALTH_PORT_BASE`, default 9650) |
+| State volume | `openbot-remote_remote-api-state` | `openbot-remote-worker-<id>_remote-api-worker-state` |
+| TLS | the `acme` certificate | none: nginx ends TLS and sends plain HTTP to 127.0.0.1 |
+| Start | `docker compose --profile slots up -d` | `remote/scripts/signal-worker.sh <id> up -d --no-build --no-deps remote-api-worker-blue` |
+| Handoff | `signal-handoff.sh` | `SIGNAL_HANDOFF_WORKER=<id> signal-handoff.sh` |
 
-The extra worker uses the coturn and the certificate of the machine. The capacity report reads its
-metrics when `SIGNAL_EXTRA_METRICS_URL` is set (`http://127.0.0.1:9652/metrics,http://127.0.0.1:9653/metrics`)
-and sends `signal_extra_sockets`, `signal_extra_peer_connections`,
-`signal_extra_event_loop_lag_max_ms` and `signal_extra_cpu_core_pct`. Each step below changes a
-production machine or the account service and needs the approval of the developer:
+`remote/scripts/signal-workers.lib.sh` reads `SIGNAL_WORKERS` and refuses a bad ID, a bad name, an
+ID two times, the ID of the main process, and more than 24 workers. The workers use the coturn and
+the certificate of the machine. The capacity report reads the metrics of each worker and sends
+`signal_workers`, `signal_workers_up`, `signal_worker_sockets`, `signal_worker_peer_connections`,
+`signal_worker_cpu_core_pct_max` and `signal_worker_event_loop_lag_max_ms`.
 
-1. Add a DNS A record for the new name to the address of the machine.
-2. Add the name to `ACME_EXTRA_DOMAINS` and restart `acme`. Check that the certificate has the name
+### Add workers to a machine
+
+Each step changes a production machine or the account service and needs the approval of the
+developer. Run the host commands with `remote/bin/dotenvx run --overload -f remote/.env.production
+-fk remote/.env.keys --`, as the [signal-deploy skill](../../.agents/skills/signal-deploy/SKILL.md)
+does.
+
+1. Add a DNS A record for each new name (for example `signal-us2.openbot.run`) to the address of the
+   machine. Do not change `signal.openbot.run`.
+2. Back up the host env and the nginx configuration. Add the names to `ACME_EXTRA_DOMAINS` and
+   recreate `acme`. Check that the certificate has the names
    (`openssl x509 -noout -ext subjectAltName`). It is not confirmed that lego adds a name to a
    certificate that is not near its end.
-3. Back up the host env and the nginx configuration. Set `SIGNAL_EXTRA_ID`, `SIGNAL_EXTRA_PORT` and
-   `SIGNAL_EXTRA_METRICS_URL` in the host env.
-4. Render `remote/nginx/signal-extra-worker.conf.template` with
-   `envsubst '$SIGNAL_DOMAIN $SIGNAL_EXTRA_DOMAIN $SIGNAL_EXTRA_PORT'` to
-   `/etc/nginx/conf.d/openbot-remote.extra.conf`, test it with `nginx -t`, and reload nginx. The
-   template needs the stream on 443 that sends HTTPS to `127.0.0.1:8444` with `proxy_protocol`
-   (`remote/README.md`, "TURN on port 443"). The main server on `127.0.0.1:8444` must be first or
-   have `default_server`, so that an unknown name still goes to the main worker. Check both with
-   `nginx -T`.
-5. Start `remote-api-extra-blue` (`docker compose --profile extra up -d --no-build --no-deps`), and
-   recreate `capacity-report`.
-6. Add the home to `REMOTE_SIGNAL_HOMES`, and to `REMOTE_SIGNAL_HOME_LOCATIONS` with the place of the
-   machine, and deploy the account service.
+3. Add `SIGNAL_WORKERS` to the host env.
+4. Render the nginx server blocks with `remote/scripts/signal-workers-nginx.sh >
+   /etc/nginx/conf.d/openbot-remote.workers.conf`, test with `nginx -t`, and reload nginx. The blocks
+   need the stream on 443 that sends HTTPS to `127.0.0.1:8444` with `proxy_protocol`
+   (`remote/README.md`, "TURN on port 443"). The main server on `127.0.0.1:8444` must be first or have
+   `default_server`, so that an unknown name still goes to the main process. Check both with
+   `nginx -T`. Check `worker_connections` for the new socket count (see
+   [Limits of one home](#limits-of-one-home)).
+5. Start each worker with `signal-worker.sh <id> up -d --no-build --no-deps remote-api-worker-blue`,
+   and recreate `capacity-report`. Check `/health/ready` on each new name.
+6. Account service, in one deploy: add each worker to `REMOTE_SIGNAL_HOMES`
+   (`us2=wss://signal-us2.openbot.run/v1/signal`), its webhook URL to `REMOTE_AUTH_WEBHOOK_URLS`
+   (`https://signal-us2.openbot.run/internal/auth-events`), and the place of the machine to
+   `REMOTE_SIGNAL_HOME_LOCATIONS`. For a worker on `us`, also change the country rule to
+   `CN=us+us2+...`. New hosts then spread over the main process and the workers of the place.
+7. To move the hosts that the main process already has, set `REMOTE_SIGNAL_SPREAD_HOMES` to the home
+   of the main process (for example `us`). Each host of that home then takes its rendezvous home
+   among the near homes at its next ticket, when that home answers `/health/ready` in 2 s. About
+   `1/(workers+1)` of the hosts stay. When the sockets of the processes are about equal, set the
+   value back to `""`: with it on, the main process does not keep a host that the rendezvous hash
+   gives to a worker. When a host asks for a new ticket after a handoff is not confirmed, so the
+   time of the move is not known.
 
-`bun run test:signal-ingress-any-home` checks that an extra worker on the entry machine is never the
-entry, refuses a ticket of the entry, takes webhooks that the entry forwards, and never calls
-Discord. It also checks that the entry refuses a ticket of the extra worker. `bun scripts/signal-capacity-report-smoke.ts` checks the extra worker metrics.
+### Remove a worker
+
+1. Remove the worker from `REMOTE_SIGNAL_HOMES`, `REMOTE_AUTH_WEBHOOK_URLS`,
+   `REMOTE_SIGNAL_HOME_LOCATIONS` and the country rule in one account service deploy. Its hosts move
+   at their next ticket, or 20 seconds after the worker stops.
+2. Stop it with `signal-worker.sh <id> stop -t 1080`. Keep it in `SIGNAL_WORKERS` while a worker
+   after it runs, so that the ports of the others do not change.
+
+### Tests
+
+- `bun run test:signal-worker-spread` runs the real account service placement on a local D1 with
+  three homes in one place. It checks that new hosts spread over the workers, that old hosts stay
+  until `REMOTE_SIGNAL_SPREAD_HOMES` names their home, that no host moves to a worker that does not
+  answer `/health/ready`, and that a second ticket moves no host.
+- `bun run test:signal-ingress-any-home` checks that a worker on the entry machine is never the
+  entry, refuses a ticket of the entry, takes webhooks that the entry forwards, and never calls
+  Discord. It also checks that the entry refuses a ticket of the worker.
+- `bun scripts/signal-capacity-report-smoke.ts` checks the worker metrics of the capacity report
+  and the nginx blocks of `signal-workers-nginx.sh`.
 
 ## Other risks
 
