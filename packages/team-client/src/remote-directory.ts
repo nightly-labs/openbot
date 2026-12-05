@@ -480,6 +480,7 @@ export class RemoteTeamDirectoryClient {
     hostId: string,
     clientPublicKey: string,
     existingSessionId: string | null = null,
+    onStarted?: (sessionId: string) => void,
   ): Effect.Effect<RemoteTeamBootstrap, DirectoryFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<RemoteTeamBootstrap, DirectoryFailure> {
       if (existingSessionId) {
@@ -489,6 +490,7 @@ export class RemoteTeamDirectoryClient {
         if (existing) return existing;
       }
       const started = yield* this.#startSessionWithTicket(hostId, clientPublicKey);
+      onStarted?.(started.sessionId);
       if (started.ticket) {
         return { sessionId: started.sessionId, signalUrl: started.ticket.signalUrl, ticket: started.ticket.ticket };
       }
