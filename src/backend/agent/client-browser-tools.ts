@@ -212,6 +212,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
     timeoutMs: args.timeoutMs ?? BROWSER_SCRIPT_DEFAULT_TIMEOUT_MS,
     maxSteps: BROWSER_SCRIPT_MAX_STEPS,
     currentUrl: () => url,
+    stepsRunToEnd: true,
     runStep: (step) => {
       const { action, ...fields } = step;
       const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId);

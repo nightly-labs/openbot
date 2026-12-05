@@ -54,6 +54,7 @@ interface BrowserScriptOptions {
   maxSteps: number;
   runStep: (step: BrowserStep) => Effect.Effect<BrowserStepOutcome>;
   currentUrl: () => string | undefined;
+  stepsRunToEnd?: boolean;
 }
 
 const PRELUDE = `
@@ -519,7 +520,8 @@ export const runBrowserScript = Effect.fn("BrowserScript.run")(function* (option
           }
           const remaining = deadline - Date.now();
           if (remaining <= 0) return timedOut();
-          const outcome = yield* Effect.result(withTimeout(options.runStep(parsed.success), remaining, "timeout"));
+          const step = options.runStep(parsed.success);
+          const outcome = yield* Effect.result(options.stepsRunToEnd ? step : withTimeout(step, remaining, "timeout"));
           if (Result.isFailure(outcome)) return timedOut();
           switch (outcome.success.status) {
             case "ok":
