@@ -13,6 +13,7 @@ export default defineConfig({
     onConsoleLog(log) {
       if (log.includes("[STRICT_READ_UNTRACKED]")) return false;
     },
+    server: { deps: { inline: ["zod"] } },
     projects: [
       {
         extends: true,
