@@ -834,6 +834,13 @@ export class ProviderRuntime implements ProviderPort {
     return this.#status.phase === "ready";
   }
 
+  startsOnNextRequest(provider: AgentProvider): boolean {
+    if (this.#status.phase !== "blocked" || this.#off.has(provider) || this.#clients.has(provider)) return false;
+    if (!this.#startFailures.has(provider) || this.#startWaitsForUser.has(provider)) return false;
+    if (this.#restartTimers.has(provider)) return false;
+    return this.#status.providers?.find((row) => row.id === provider)?.state === "error";
+  }
+
   signInRequired(provider: AgentProvider): boolean {
     return (
       this.#status.providers?.some((status) => status.id === provider && status.state === "sign-in-required") ?? false

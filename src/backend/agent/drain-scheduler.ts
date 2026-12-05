@@ -504,14 +504,14 @@ export class DrainScheduler {
     const lane = { agentId, taskId };
     if (!this.#mailbox.nextQueued(agentId, taskId)) return null;
     const heldByMachine = !this.#memory.mayDrain(agentId) || this.#slotWaiters.has(laneKey(lane));
-    return this.#heldBy(lane) ?? this.#providerHold(agentId) ?? (heldByMachine ? "machine" : null);
+    return this.#heldBy(lane) ?? this.#providerHold(lane) ?? (heldByMachine ? "machine" : null);
   }
 
-  #providerHold(agentId: string): "providers-not-ready" | "provider-cli-replaced" | "endpoint-reload" | null {
-    if (!this.#providers.isReady()) return "providers-not-ready";
-    if (this.#deliveryProviders(agentId).some((provider) => this.#providers.isReplacingCli(provider)))
+  #providerHold(lane: Lane): "providers-not-ready" | "provider-cli-replaced" | "endpoint-reload" | null {
+    if (!this.#providersReady(lane)) return "providers-not-ready";
+    if (this.#deliveryProviders(lane.agentId).some((provider) => this.#providers.isReplacingCli(provider)))
       return "provider-cli-replaced";
-    if (this.awaitsEndpointReload(agentId)) return "endpoint-reload";
+    if (this.awaitsEndpointReload(lane.agentId)) return "endpoint-reload";
     return null;
   }
 
@@ -605,7 +605,7 @@ export class DrainScheduler {
     const key = laneKey(lane);
     if (this.#hooks.isStopping() || this.#scheduledDrains.has(key)) return false;
     const hold =
-      (!this.#providers.isReady() && "providers-not-ready") ||
+      (!this.#providersReady(lane) && "providers-not-ready") ||
       (this.#drainingLanes.has(key) && "drain-running") ||
       this.#heldBy(lane) ||
       (this.#heldByMachine(lane) && "machine");
@@ -703,7 +703,7 @@ export class DrainScheduler {
     return (
       !this.#hooks.isStopping() &&
       !this.#drainingLanes.has(laneKey(lane)) &&
-      this.#providerHold(lane.agentId) === null &&
+      this.#providerHold(lane) === null &&
       this.#heldBy(lane) === null
     );
   }
@@ -719,7 +719,7 @@ export class DrainScheduler {
     const hold =
       (this.#drainingLanes.has(key) && "drain-running") ||
       this.#heldBy(lane) ||
-      this.#providerHold(agentId) ||
+      this.#providerHold(lane) ||
       (this.#heldByMachine(lane) && "machine");
     if (hold) {
       this.#reportHold(lane, hold);
@@ -1639,6 +1639,27 @@ export class DrainScheduler {
   #waitsForSignIn(delivery: DeliveryContext["delivery"] | undefined): boolean {
     if (!delivery) return true;
     return !(this.#channels?.store.assignmentForDelivery(delivery.id) || this.#messaging?.ownsDelivery(delivery.id));
+  }
+
+  #providersReady(lane: Lane): boolean {
+    if (this.#providers.isReady()) return true;
+    return (
+      this.#onlyRetryableRoutineRunsQueued(lane) &&
+      this.#deliveryProviders(lane.agentId).every((provider) => this.#providers.startsOnNextRequest(provider))
+    );
+  }
+
+  #onlyRetryableRoutineRunsQueued(lane: Lane): boolean {
+    const queued = this.#mailbox.laneQueuedIds(lane.agentId, lane.taskId);
+    return (
+      queued.length > 0 &&
+      queued.every(
+        (id) =>
+          this.#mailbox.getDelivery(id)?.delivery.sender.kind === "routine" &&
+          !this.#channels?.store.assignmentForDelivery(id) &&
+          !this.#messaging?.ownsDelivery(id),
+      )
+    );
   }
 
   #deliveryProviders(agentId: string): AgentProvider[] {
