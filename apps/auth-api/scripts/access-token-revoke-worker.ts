@@ -26,14 +26,12 @@ interface ProbeBindings extends WorkerBindings {
 }
 
 export type RevokeProbeRequest =
-  | { op: "writes"; userId: string }
   | { op: "lifetime"; minutes: string | null }
   | { op: "foreign-revoke"; sessionId: string }
   | { op: "stale-sync"; userId: string; sessionId: string; tokenHash: string };
 
 export interface RevokeProbeResult {
   ok: true;
-  rowsWritten?: number;
   pushRowsWritten?: number;
   lifetimeMs?: number;
 }
@@ -98,10 +96,6 @@ function snapshot(
 }
 
 async function probe(request: RevokeProbeRequest, env: ProbeBindings): Promise<RevokeProbeResult> {
-  if (request.op === "writes") {
-    const stub = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(request.userId));
-    return { ok: true, rowsWritten: await stub.rowsWritten() };
-  }
   if (request.op === "lifetime") {
     return { ok: true, lifetimeMs: accessTokenLifetimeMs(request.minutes ?? undefined) };
   }
