@@ -446,6 +446,8 @@ export const messages = {
     "OpenCode 拒絕了這次請求，但沒有給出原因。長對話或更換模型之後可能出現這種情況。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。如果仍然報錯，請換一個模型或調低推理強度。",
   "error.provider.opencodeInputRefused":
     "模型拒絕了這個聊天的內容，但沒有給出原因。聊天中的檔案（例如 PDF 或圖片）可能導致這種情況。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話。請去掉該檔案後重新發送訊息，或換一個模型。",
+  "error.provider.grokHistoryItemRefused":
+    "模型無法讀取此聊天中較早的一項內容，例如智慧體開啟的 PDF 頁面。OpenBot 已使用聊天記錄開始新的 {provider} 會話。請重試。如果仍然出錯，請選擇其他模型。",
   "error.provider.opencodeCompactionFailed":
     "模型無法總結這段長對話，因此無法在上下文視窗中騰出空間。OpenBot 已帶著聊天記錄開啟新的 OpenCode 會話，請重試。如果仍然報錯，請選擇更強的模型。",
   "error.provider.museMcpStartupFault":
