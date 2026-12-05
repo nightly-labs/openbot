@@ -31,6 +31,7 @@ import {
   type ArchiveFile,
   type ArchiveLimits,
   avatarImage,
+  hasDrivePart,
   MANIFEST_MAX_BYTES,
   readArchiveEffect,
   readEntriesEffect,
@@ -56,6 +57,7 @@ const IMPORT_ARCHIVE: ArchiveLimits = {
   files: AGENT_IMPORT_LIMITS.files,
   expandedTooLarge: sourceText("error.import.tooManyFiles", { limit: AGENT_IMPORT_LIMITS.files }),
   invalid: sourceText("error.import.zipInvalid"),
+  skipDriveLetterPaths: true,
 };
 const REMOTE_IMPORT_FILES = 5_000;
 const REMOTE_IMPORT_ARCHIVE: ArchiveLimits = {
@@ -63,6 +65,7 @@ const REMOTE_IMPORT_ARCHIVE: ArchiveLimits = {
   bytes: { limit: 500 * 1024 * 1024, tooLarge: sourceText("error.import.remoteZipTooLarge") },
   expandedTooLarge: sourceText("error.import.remoteExpandedTooLarge", { limit: REMOTE_IMPORT_FILES }),
   invalid: sourceText("error.import.zipInvalid"),
+  skipDriveLetterPaths: true,
 };
 
 export interface AgentImportAgents {
@@ -416,12 +419,19 @@ export class AgentImportService {
       decodeImportManifest(manifestBytes, this.agents.memoryLimit()),
     );
     if (archive.skipped) warnings.push(sourceText("error.import.foldersSkipped", { number: archive.skipped }));
+    if (archive.driveLetterPathsSkipped)
+      warnings.push(sourceText("error.import.fullPathsSkipped", { count: archive.driveLetterPathsSkipped }));
 
     const avatarPaths = new Set(manifest.agents.flatMap((agent) => (agent.avatar ? [wrapper + agent.avatar] : [])));
     const avatarBytes = yield* readEntriesEffect(archive, avatarPaths, AVATAR_IMAGE_LIMITS.sourceBytes);
     const avatars = new Map<string, AvatarImageInput>();
     const existing = new Set(this.agents.listAgents().map((agent) => agent.name.toLowerCase()));
     for (const agent of manifest.agents) {
+      const fullPathSkills = agent.skills.filter(hasDrivePart).length;
+      if (fullPathSkills) {
+        agent.skills = agent.skills.filter((skill) => !hasDrivePart(skill));
+        warnings.push(sourceText("error.import.fullPathSkillsSkipped", { name: agent.name, count: fullPathSkills }));
+      }
       for (const skill of agent.skills)
         if (!inner.has(`${skill}/SKILL.md`))
           return yield* archiveFailure(

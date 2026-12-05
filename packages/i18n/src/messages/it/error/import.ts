@@ -43,6 +43,17 @@ export const messages = {
   "error.import.entryDamaged": "Il file è danneggiato nell'esportazione.",
   "error.import.foldersSkipped":
     "{number} file nelle cartelle .git e node_modules sono esclusi. Uno strumento può ricrearli.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} file viene escluso perché il suo nome è un percorso completo del computer.",
+    other: "{count} file vengono esclusi perché i loro nomi sono percorsi completi del computer.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} skill viene esclusa perché il nome della sua cartella è un percorso completo del computer.",
+    other:
+      "{name}: {count} skill vengono escluse perché i nomi delle loro cartelle sono percorsi completi del computer.",
+  },
+  "error.import.onlyFullPaths":
+    "Tutti i nomi dei file nell’esportazione sono percorsi completi del computer, quindi non si può importare nulla. Rifai l’esportazione con l’agente di esportazione OpenBot.",
   "error.import.empty": "L'esportazione è vuota.",
   "error.import.remoteZipTooLarge":
     "Per importare in un server a cui ti sei unito, l'esportazione deve essere un file .zip sotto i 100 MB.",

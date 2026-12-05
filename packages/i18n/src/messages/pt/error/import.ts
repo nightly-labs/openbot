@@ -44,6 +44,17 @@ export const messages = {
   "error.import.entryDamaged": "O arquivo está danificado na exportação.",
   "error.import.foldersSkipped":
     "{number} arquivos nas pastas .git e node_modules ficam de fora. Uma ferramenta pode criá-los de novo.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} arquivo foi deixado de fora porque o nome é um caminho completo do computador.",
+    other: "{count} arquivos foram deixados de fora porque os nomes são caminhos completos do computador.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} habilidade foi deixada de fora porque o nome da pasta é um caminho completo do computador.",
+    other:
+      "{name}: {count} habilidades foram deixadas de fora porque os nomes das pastas são caminhos completos do computador.",
+  },
+  "error.import.onlyFullPaths":
+    "Todos os nomes de arquivo da exportação são caminhos completos do computador, então nada pode ser importado. Faça a exportação de novo com o agente de exportação do OpenBot.",
   "error.import.empty": "A exportação está vazia.",
   "error.import.remoteZipTooLarge":
     "Para importar em um servidor ao qual você se conectou, a exportação deve ser um .zip com menos de 100 MB.",
