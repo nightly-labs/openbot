@@ -28,6 +28,10 @@ const ROUTE_NO_HOME = "route-no-home";
 const ROUTE_DEAD_HOME = "route-dead-home";
 const ROUTE_STOPPED_HOME = "route-stopped-home";
 const ROUTE_NOT_HELD = "route-not-held";
+const ROUTE_EXTRA_WORKER = "route-extra-worker";
+const EXTRA_WORKER_ID = "a-2";
+const DISCORD_APPLICATION_ID = "123456789012345678";
+const DISCORD_BOT_TOKEN = `${randomBytes(18).toString("base64url")}.${randomBytes(6).toString("base64url")}.${randomBytes(27).toString("base64url")}`;
 const HELD_ROUTES = [ROUTE_FORWARD, ROUTE_REPLAY, ROUTE_NO_HOME, ROUTE_DEAD_HOME, ROUTE_STOPPED_HOME];
 const FORWARD_KEY_DOMAIN = "openbot-signal-ingress-forward-key-v1";
 const FORWARD_SIGNATURE_DOMAIN = "openbot-signal-ingress-forward-v1";
@@ -154,10 +158,11 @@ async function sign(claims: JWTPayload, audience: string) {
     .sign(privateKey);
 }
 
-function hostTicket() {
+function hostTicket(signal?: string) {
   const now = Math.floor(Date.now() / 1_000);
   return sign(
     {
+      ...(signal ? { signal } : {}),
       jti: randomUUID(),
       sessionId: `session-${randomUUID()}`,
       hostId: HOST_ID,
@@ -209,7 +214,7 @@ function startControlPlane(port: number): Promise<Server> {
   return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
 }
 
-type HomeId = "a" | "b";
+type HomeId = "a" | "b" | typeof EXTRA_WORKER_ID;
 
 interface Home {
   id: HomeId;
@@ -220,10 +225,24 @@ interface Home {
 
 const serviceOutput: string[] = [];
 
+const discordRequests: Record<string, number> = {};
+
+function startDiscordRecorder(label: string, port: number): Promise<Server> {
+  discordRequests[label] = 0;
+  const server = createServer((request, response) => {
+    discordRequests[label] = (discordRequests[label] ?? 0) + 1;
+    request.resume();
+    response.writeHead(503, { "Content-Type": "application/json" });
+    response.end("{}");
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
 function spawnHome(
   id: HomeId,
   publicIpv4: string,
-  ports: { signal: number; health: number; controlPlane: number; turn: number; dns: number },
+  ports: { signal: number; health: number; controlPlane: number; turn: number; dns: number; discord: number },
+  extra: Record<string, string> = {},
 ) {
   const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
     cwd: resolve(ROOT, "remote/api"),
@@ -249,6 +268,10 @@ function spawnHome(
       SIGNAL_ENTRY_TEST_DNS_SERVER: `127.0.0.1:${ports.dns}`,
       SIGNAL_ENTRY_TEST_CHECK_SECONDS: "1",
       SIGNAL_INGRESS_FORWARD_TEST_LOOPBACK: "true",
+      DISCORD_BOT_TOKEN,
+      DISCORD_APPLICATION_ID,
+      DISCORD_TEST_API_ORIGIN: `http://127.0.0.1:${ports.discord}`,
+      ...extra,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -400,13 +423,21 @@ async function post(home: Home, routeId: string, body: string, headers: Record<s
 
 mkdirSync(OUT, { recursive: true });
 
-const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort] = await Promise.all([
+const [aSignal, aHealth, bSignal, bHealth, controlPlanePort, deadPort, extraSignal, extraHealth] = await Promise.all([
   freePort(),
   freePort(),
   freePort(),
   freePort(),
   freePort(),
   freePort(),
+  freePort(),
+  freePort(),
+]);
+const [aDiscordPort, bDiscordPort, extraDiscordPort] = await Promise.all([freePort(), freePort(), freePort()]);
+const discordRecorders = await Promise.all([
+  startDiscordRecorder("a", aDiscordPort),
+  startDiscordRecorder("b", bDiscordPort),
+  startDiscordRecorder(EXTRA_WORKER_ID, extraDiscordPort),
 ]);
 const turnServer = await startTurnServer();
 const dnsServer = await startEntryDns();
@@ -423,6 +454,7 @@ const homeA: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
+    discord: aDiscordPort,
   }),
 };
 const homeB: Home = {
@@ -435,8 +467,28 @@ const homeB: Home = {
     controlPlane: controlPlanePort,
     turn: turnPort,
     dns: dnsPort,
+    discord: bDiscordPort,
   }),
 };
+const extraWorker: Home = {
+  id: EXTRA_WORKER_ID,
+  signalPort: extraSignal,
+  healthPort: extraHealth,
+  child: spawnHome(
+    EXTRA_WORKER_ID,
+    ENTRY_IPV4,
+    {
+      signal: extraSignal,
+      health: extraHealth,
+      controlPlane: controlPlanePort,
+      turn: turnPort,
+      dns: dnsPort,
+      discord: extraDiscordPort,
+    },
+    { SIGNAL_ENTRY_ROLE: "never" },
+  ),
+};
+routeHomes.set(ROUTE_EXTRA_WORKER, { id: EXTRA_WORKER_ID, url: `http://127.0.0.1:${extraSignal}` });
 const homeAAnswer: IngressHomeAnswer = { id: "a", url: `http://127.0.0.1:${aSignal}` };
 routeHomes.set(ROUTE_FORWARD, homeAAnswer);
 routeHomes.set(ROUTE_REPLAY, homeAAnswer);
@@ -445,31 +497,97 @@ routeHomes.set(ROUTE_STOPPED_HOME, homeAAnswer);
 routeHomes.set(ROUTE_NOT_HELD, homeAAnswer);
 
 let host: IngressHost | null = null;
+const extraHosts: IngressHost[] = [];
 
-try {
-  await waitForEntryState(homeA, true);
-  await waitForEntryState(homeB, false);
-  logger.info("Signal a is the entry and Signal b is not.");
-
-  host = openIngressHost(
-    `ws://127.0.0.1:${aSignal}/v1/signal`,
+async function openReadyHost(url: string, routes: string[], signal?: string): Promise<IngressHost> {
+  const opened = openIngressHost(
+    url,
     JSON.stringify({
       type: "hello",
       version: 1,
       peer: "ingress",
-      token: await hostTicket(),
+      token: await hostTicket(signal),
       webhookRoute: await sign(
-        { hid: HOST_ID, routes: HELD_ROUTES.map((id) => ({ id, linkedAt: 1_000 })) },
+        { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: 1_000 })) },
         WEBHOOK_ROUTE_AUDIENCE,
       ),
       webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
     }),
   );
   await Promise.race([
-    host.ready,
+    opened.ready,
     new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
   ]);
+  return opened;
+}
+
+try {
+  await waitForEntryState(homeA, true);
+  await waitForEntryState(homeB, false);
+  logger.info("Signal a is the entry and Signal b is not.");
+
+  host = await openReadyHost(`ws://127.0.0.1:${aSignal}/v1/signal`, HELD_ROUTES);
   const ingress = host;
+
+  await check("An extra worker on the entry machine is never the entry", async () => {
+    await waitForEntryState(extraWorker, false);
+    const text = await metrics(extraWorker);
+    const entryA = metric(await metrics(homeA), 'openbot_remote_signal_entry{signal="a"}');
+    expect(entryA === 1, `a entry ${entryA}`);
+    expect(
+      serviceOutput.some((line) => line.startsWith(`[${EXTRA_WORKER_ID}]`) && line.includes("never the entry")),
+      "The extra worker did not log its role.",
+    );
+    return `DNS names ${ENTRY_IPV4} for both; a entry 1, ${EXTRA_WORKER_ID} entry ${metric(text, `openbot_remote_signal_entry{signal="${EXTRA_WORKER_ID}"}`)}`;
+  });
+
+  await check("A webhook to the entry reaches a host on the extra worker of the same machine", async () => {
+    const target = await openReadyHost(
+      `ws://127.0.0.1:${extraSignal}/v1/signal`,
+      [ROUTE_EXTRA_WORKER],
+      EXTRA_WORKER_ID,
+    );
+    extraHosts.push(target);
+    const before = { a: await forwardCounters(homeA), extra: await forwardCounters(extraWorker) };
+    const body = webhookBody("extra-worker");
+    const deliveryId = "msg_extra_worker";
+    const result = await post(homeA, ROUTE_EXTRA_WORKER, body, standardHeaders(deliveryId, body));
+    expect(result.status === 200, `status ${result.status}`);
+    await until(() => target.deliveries.some((delivery) => delivery.deliveryId === deliveryId), "extra delivery");
+    const delivery = target.deliveries.find((item) => item.deliveryId === deliveryId);
+    expect(delivery?.verified === true, "The signature did not verify on the extra worker host.");
+    const after = { a: await forwardCounters(homeA), extra: await forwardCounters(extraWorker) };
+    expect(after.a.forwarded === before.a.forwarded + 1, `a forwarded ${before.a.forwarded} -> ${after.a.forwarded}`);
+    expect(
+      after.extra.received === before.extra.received + 1,
+      `${EXTRA_WORKER_ID} received ${before.extra.received} -> ${after.extra.received}`,
+    );
+    expect(
+      !ingress.deliveries.some((item) => item.deliveryId === deliveryId),
+      "The host on a got the delivery for the extra worker.",
+    );
+    return `200; a forwarded +1; ${EXTRA_WORKER_ID} received +1; delivered once on ${EXTRA_WORKER_ID}`;
+  });
+
+  await check("A ticket for the extra worker is refused on the entry worker", async () => {
+    const refused = openIngressHost(
+      `ws://127.0.0.1:${aSignal}/v1/signal`,
+      JSON.stringify({ type: "hello", version: 1, peer: "ingress", token: await hostTicket(EXTRA_WORKER_ID) }),
+    );
+    await until(() => refused.socket.readyState === WebSocket.CLOSED, "refused socket closed");
+    expect(!refused.frames.some((frame) => JSON.parse(frame).type === "ready"), "a accepted the ticket of a-2.");
+    return `closed with no ready; frames ${refused.frames.length}`;
+  });
+
+  await check("Only the entry worker calls Discord; the extra worker and the other home never do", async () => {
+    await until(() => (discordRequests.a ?? 0) > 0, "a Discord call from the entry");
+    expect(
+      discordRequests[EXTRA_WORKER_ID] === 0,
+      `${EXTRA_WORKER_ID} Discord calls ${discordRequests[EXTRA_WORKER_ID]}`,
+    );
+    expect(discordRequests.b === 0, `b Discord calls ${discordRequests.b}`);
+    return `a ${discordRequests.a}, b 0, ${EXTRA_WORKER_ID} 0`;
+  });
 
   await check("A webhook to the non-entry home b reaches the host on a, and the signature verifies", async () => {
     const before = { a: await forwardCounters(homeA), b: await forwardCounters(homeB) };
@@ -641,8 +759,11 @@ try {
   record("scenario", false, error instanceof Error ? error.message : String(error));
 } finally {
   host?.socket.close();
+  for (const opened of extraHosts) opened.socket.close();
   homeA.child.kill("SIGTERM");
   homeB.child.kill("SIGTERM");
+  extraWorker.child.kill("SIGTERM");
+  for (const recorder of discordRecorders) recorder.close();
   plane.close();
   turnServer.close();
   dnsServer.close();
@@ -654,7 +775,9 @@ const report = {
   passed,
   checks,
   routeWakes,
+  discordRequests,
   deliveries: host?.deliveries ?? [],
+  extraWorkerDeliveries: extraHosts.flatMap((opened) => opened.deliveries),
   serviceOutput: passed ? [] : serviceOutput.slice(-80),
 };
 writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

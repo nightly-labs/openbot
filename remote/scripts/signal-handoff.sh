@@ -6,12 +6,28 @@ ready_seconds="${SIGNAL_HANDOFF_READY_SECONDS:-120}"
 stop_seconds="${SIGNAL_HANDOFF_STOP_SECONDS:-1080}"
 steal_limit="${SIGNAL_HANDOFF_STEAL_LIMIT:-10}"
 ignore_load="${SIGNAL_HANDOFF_IGNORE_LOAD:-0}"
+worker="${SIGNAL_HANDOFF_WORKER:-main}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 
 status_probe='const token=process.env.REMOTE_HANDOFF_TOKEN||process.env.REMOTE_METRICS_TOKEN||"";const answer=await fetch("http://127.0.0.1:"+process.env.REMOTE_HEALTH_PORT+"/handoff/status",{method:"POST",headers:{"OpenBot-Handoff-Token":token},signal:AbortSignal.timeout(3000)}).catch(()=>null);if(!answer||!answer.ok)process.exit(1);const body=await answer.json();console.log(JSON.stringify({state:body.state,linked:body.linked,sockets:body.sockets,drain:body.drain??null}))'
 
+case "$worker" in
+  main)
+    profile=slots
+    slot_prefix=remote-api
+    ;;
+  extra)
+    profile=extra
+    slot_prefix=remote-api-extra
+    ;;
+  *)
+    printf 'SIGNAL_HANDOFF_WORKER must be main or extra.\n' >&2
+    exit 1
+    ;;
+esac
+
 compose() {
-  docker compose -p "$project" -f "$root/remote/compose.yaml" --profile slots "$@"
+  docker compose -p "$project" -f "$root/remote/compose.yaml" --profile "$profile" "$@"
 }
 
 container() {
@@ -62,24 +78,24 @@ check_host_load() {
   esac
 }
 
-if [ -n "$(container remote-api)" ]; then
+if [ "$worker" = main ] && [ -n "$(container remote-api)" ]; then
   fail "The single remote-api service runs. Move this home to the slots first (signal-deploy skill, step 6)."
 fi
 
-blue="$(container remote-api-blue)"
-green="$(container remote-api-green)"
+blue="$(container "$slot_prefix-blue")"
+green="$(container "$slot_prefix-green")"
 if [ -n "$blue" ] && [ -n "$green" ]; then
   fail "Both slots run. A handoff is not complete. Wait, or stop one slot."
 fi
 if [ -z "$blue" ] && [ -z "$green" ]; then
-  fail "No slot runs. Start one slot with: docker compose --profile slots up -d --no-build --no-deps remote-api-blue"
+  fail "No slot runs. Start one slot with: docker compose --profile $profile up -d --no-build --no-deps $slot_prefix-blue"
 fi
 if [ -n "$blue" ]; then
-  old=remote-api-blue
-  new=remote-api-green
+  old="$slot_prefix-blue"
+  new="$slot_prefix-green"
 else
-  old=remote-api-green
-  new=remote-api-blue
+  old="$slot_prefix-green"
+  new="$slot_prefix-blue"
 fi
 
 before="$(status "$old")" || fail "The running slot $old does not answer the handoff status. Nothing changed."
