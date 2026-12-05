@@ -87,8 +87,9 @@ node_modules/.bin/tsx apps/auth-api/scripts/truth-add-backs-e2e.ts cleanup
 ```
 
 A full run takes about 6 minutes on one worker. Thus it is not in `check:api`. The report is
-`.openbot-build/truth-add-backs/report.json`. The script exits with a non-zero code when an event
-gets an unexpected status or the Worker logs an error.
+`.openbot-build/truth-add-backs/report.json`. The script exits with a non-zero code when a request of
+an event gets a status that is not the expected status. The report also keeps the Worker error logs
+of each profile.
 
 ## Limits
 
