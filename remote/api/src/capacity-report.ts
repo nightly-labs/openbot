@@ -114,6 +114,27 @@ function networkInterval(previous: NetworkSample | null, current: NetworkSample 
 
 const total = (page: string, name: string) => samples(page, name).reduce((sum, sample) => sum + sample.value, 0);
 
+interface CpuSample {
+  seconds: number;
+  at: number;
+}
+
+function processInterval(page: string, previous: CpuSample | null, current: CpuSample | null) {
+  const properties: Record<string, number> = {};
+  if (page.includes("openbot_remote_event_loop_lag_max_milliseconds"))
+    properties.signal_event_loop_lag_max_ms = total(page, "openbot_remote_event_loop_lag_max_milliseconds");
+  if (!previous || !current || current.seconds < previous.seconds || current.at <= previous.at) return properties;
+  const elapsedSeconds = (current.at - previous.at) / 1_000;
+  properties.signal_cpu_core_pct = Math.round((1_000 * (current.seconds - previous.seconds)) / elapsedSeconds) / 10;
+  return properties;
+}
+
+function cpuSample(page: string): CpuSample | null {
+  return page.includes("openbot_remote_process_cpu_seconds_total")
+    ? { seconds: total(page, "openbot_remote_process_cpu_seconds_total"), at: Date.now() }
+    : null;
+}
+
 const request = (url: string, source: CapacityReportError["source"], init: RequestInit = {}) =>
   Effect.tryPromise({
     try: async (signal) => {
@@ -129,6 +150,12 @@ const request = (url: string, source: CapacityReportError["source"], init: Reque
     },
     catch: () => new CapacityReportError({ source }),
   });
+
+interface CapacityBase {
+  webhook: Map<string, number> | null;
+  network: NetworkSample | null;
+  cpu: CpuSample | null;
+}
 
 interface ReporterConfig {
   trackUrl: string;
@@ -166,10 +193,7 @@ function readConfig(environment: Record<string, string | undefined>): ReporterCo
   };
 }
 
-const report = Effect.fn("CapacityReport.report")(function* (
-  config: ReporterConfig,
-  base: { webhook: Map<string, number> | null; network: NetworkSample | null },
-) {
+const report = Effect.fn("CapacityReport.report")(function* (config: ReporterConfig, base: CapacityBase) {
   const [network, turn, signal] = yield* Effect.all(
     [
       readNetwork(config),
@@ -197,6 +221,9 @@ const report = Effect.fn("CapacityReport.report")(function* (
   if (previous) Object.assign(properties, webhookInterval(signal, previous, counters));
   Object.assign(properties, networkInterval(base.network, network));
   if (network) base.network = network;
+  const cpu = cpuSample(signal);
+  Object.assign(properties, processInterval(signal, base.cpu, cpu));
+  base.cpu = cpu;
   for (const type of ALLOCATION_TYPES.values()) properties[`turn_allocations_${type}`] = 0;
   for (const sample of samples(turn, "turn_total_allocations")) {
     const type = ALLOCATION_TYPES.get(sample.type);
@@ -221,10 +248,7 @@ const main = Effect.gen(function* () {
     );
     return;
   }
-  const base: { webhook: Map<string, number> | null; network: NetworkSample | null } = {
-    webhook: null,
-    network: null,
-  };
+  const base: CapacityBase = { webhook: null, network: null, cpu: null };
   yield* Effect.suspend(() => report(config, base)).pipe(
     Effect.catch((error) => Effect.sync(() => console.warn("Capacity report failed.", { source: error.source }))),
     Effect.repeat(Schedule.spaced(config.intervalMilliseconds)),

@@ -1016,6 +1016,7 @@ export function prometheusMetrics(
   turnRelays: TurnRelays,
   entry: SignalEntry,
   ingressForward: IngressForward | null = null,
+  processLines: readonly string[] = [],
 ): string {
   const metrics = signal.metrics();
   const relays = turnRelays.states().filter((relay) => relay.available !== null);
@@ -1099,6 +1100,7 @@ export function prometheusMetrics(
           `openbot_remote_ingress_forwards_received_total{result="refused"} ${ingressForward.metrics.refused}`,
         ]
       : []),
+    ...processLines,
     "",
   ].join("\n");
 }

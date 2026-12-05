@@ -231,6 +231,10 @@ Report the results of steps 1 to 3 and get approval. Then follow "Deployment pro
   at most 915 s. Do not stop it early: each ingress socket that opens again reads D1 on the primary.
   When the new slot does not join, the script stops it, and the old slot keeps all sockets. The
   script prints no token: the status probe runs in the container and reads the token there.
+  Before it starts the new slot, the script measures the host CPU for 5 s. It refuses when the steal
+  is more than 10 % (`SIGNAL_HANDOFF_STEAL_LIMIT`) or the load is more than the core count. Wait and
+  try again; set `SIGNAL_HANDOFF_IGNORE_LOAD=1` only with the user's approval. The drain pauses
+  while the new slot answers slowly, up to 120 s in total.
 
 ## 5. Verify
 
