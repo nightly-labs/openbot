@@ -1781,6 +1781,15 @@ export class TurnLifecycle {
     });
   }
 
+  #mayEndQuiet(agentId: string, threadId: string, turnId: string): boolean {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    const noUpdateCalled = this.#noUpdateTurns.has(turnId);
+    return (
+      this.#quietRoutineTurn(agentId, threadId, deliveries, noUpdateCalled) ||
+      (noUpdateCalled && this.#ownTaskReports(deliveries))
+    );
+  }
+
   #holdsQuietAnswer(
     agentId: string,
     threadId: string,
@@ -1796,12 +1805,7 @@ export class TurnLifecycle {
       (held || fresh) &&
       this.#runningTurns.has(turnId) &&
       mayBecomeNoUpdateAnswer(message.text) &&
-      this.#quietRoutineTurn(
-        agentId,
-        threadId,
-        this.#mailbox.findDeliveriesByTurn(agentId, turnId),
-        this.#noUpdateTurns.has(turnId),
-      );
+      this.#mayEndQuiet(agentId, threadId, turnId);
     if (hold && !held) {
       const index = snapshot.messages.indexOf(message);
       if (index >= 0) snapshot.messages.splice(index, 1);
@@ -2655,6 +2659,7 @@ export class TurnLifecycle {
     const running = this.#runningTurns.get(turnId);
     if (
       this.#continuesQuietTurns(running?.continues, deliveries) ||
+      this.#ownTaskReports(deliveries) ||
       this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     ) {
       this.#noUpdateTurns.add(turnId);
@@ -2691,6 +2696,7 @@ export class TurnLifecycle {
     return (
       this.#continuesQuietTurns(running.continues, deliveries) ||
       this.#quietRoutineTurn(agentId, threadId, deliveries, true) ||
+      this.#ownTaskReports(deliveries) ||
       this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     );
   }
@@ -3279,16 +3285,16 @@ export class TurnLifecycle {
         !this.#conversation.isExecutionThread(snapshot.threadId) &&
         this.#sendsResult(agentId, turnId, delivery, deliveries, answerText);
       const settles = outcome === "completed" && reportedFailure === undefined;
-      const lateResult =
+      const skippedResult =
         settles &&
         noUpdateCalled &&
         writesNoAnswer(snapshot, turnId) &&
-        this.#resultsAfterAnswer(snapshot, turnId, deliveries);
+        (this.#ownTaskReports(deliveries) || this.#resultsAfterAnswer(snapshot, turnId, deliveries));
       const quietTurn =
         settles &&
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
           this.#quietRoutineTurn(agentId, snapshot.threadId, deliveries, noUpdateCalled, resultSent) ||
-          lateResult);
+          skippedResult);
       const silentTaskReport =
         settles && running?.acted === false && writesNoAnswer(snapshot, turnId) && this.#ownTaskReports(deliveries);
       if (silentTaskReport) dropEmptyAttempts(snapshot.messages, turnId);
