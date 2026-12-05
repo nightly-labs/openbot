@@ -2410,7 +2410,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (event.agentId && serverId) {
         const key = composerDraftKey({ agentId: event.agentId, serverId });
         const message = readableAgentError(remoteAgentError(event.message));
-        errorBanners.noteError(key, event.message, message);
+        errorBanners.noteError(key, event.message, message, event.code);
         controller.setConversationErrors((current) => ({ ...current, [key]: message }));
         const details = agentErrorDetails(event.message, message);
         const link = event.link;

@@ -12,6 +12,8 @@ const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.turnStartUnconfirmed",
 ]);
 
+const ERRORS_KEPT_THROUGH_NEXT_TURN: ReadonlySet<string> = new Set(["pending_runtime_switch_failed"]);
+
 export function isRetryNotice(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
 }
@@ -20,14 +22,18 @@ export function createTurnErrorBanners() {
   const retryNotices = new Map<string, string>();
   const errors = new Map<string, string>();
   const errorsBeforeTurn = new Map<string, string>();
+  const keptThroughNextTurn = new Set<string>();
   return {
-    noteError(key: string, message: string, readable: string): void {
+    noteError(key: string, message: string, readable: string, code?: string): void {
       errors.set(key, readable);
       errorsBeforeTurn.delete(key);
+      if (code !== undefined && ERRORS_KEPT_THROUGH_NEXT_TURN.has(code)) keptThroughNextTurn.add(key);
+      else keptThroughNextTurn.delete(key);
       if (isRetryNotice(message)) retryNotices.set(key, readable);
       else retryNotices.delete(key);
     },
     noteTurnStarted(key: string): void {
+      if (keptThroughNextTurn.delete(key)) return;
       const error = errors.get(key);
       if (error !== undefined) errorsBeforeTurn.set(key, error);
     },

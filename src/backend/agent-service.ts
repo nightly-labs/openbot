@@ -5132,7 +5132,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .pipe(
         Effect.catch((failure) =>
           Effect.gen({ self: this }, function* () {
-            this.#emitError("pending_runtime_switch_failed", failure, agentId);
+            this.#emitError(
+              "pending_runtime_switch_failed",
+              failure instanceof AgentLifecycleFailed ? failure.cause : failure,
+              agentId,
+            );
             if (this.#runtimeHandoverBusy(agentId)) return false;
             const agent = this.#store.get(agentId);
             const stalePin =
