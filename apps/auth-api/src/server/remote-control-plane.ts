@@ -76,7 +76,13 @@ import {
 import { sourceText } from "@openbot/i18n/source-english";
 import { Context, Deferred, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
-import { type AccountLiveStore, accountLiveNamespace, accountLiveStore, primaryBookmark } from "./account-live";
+import {
+  type AccountLiveStore,
+  accountLiveNamespace,
+  accountLiveStore,
+  hostListCopyOn,
+  primaryBookmark,
+} from "./account-live";
 import {
   AUTH_EVENT_RETRY_MS,
   AUTH_EVENT_SEND_CONCURRENCY,
@@ -1527,6 +1533,7 @@ class RemoteDependencies extends Context.Service<
     ticketTruth: TicketTruth | null;
     truthSource: HostTruthSourceStore | null;
     authEventPush: boolean;
+    hostListCopy: boolean;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
 
@@ -1665,6 +1672,7 @@ export class RemoteControlPlane {
       ticketTruth: tickets,
       truthSource,
       authEventPush: authEventPushMode(bindings) === "on",
+      hostListCopy: hostListCopyOn(bindings),
     });
   }
 
@@ -5981,6 +5989,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
+    if (scope === "all" && dependencies.hostListCopy) yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(

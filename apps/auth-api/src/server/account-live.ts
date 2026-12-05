@@ -22,6 +22,7 @@ export interface AccountLiveBindings {
   readonly ACCOUNT_LIVE_TICKETS?: string;
   readonly ACCOUNT_LIVE_HOSTS?: string;
   readonly ACCOUNT_LIVE_SIGN_IN_STATE?: string;
+  readonly HOST_LIST_COPY_MODE?: string;
 }
 
 export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
@@ -30,6 +31,10 @@ export function accountLiveTicketsOn(bindings: AccountLiveBindings): boolean {
 
 export function accountLiveHostsOn(bindings: AccountLiveBindings): boolean {
   return bindings.ACCOUNT_LIVE_HOSTS?.trim() === "on";
+}
+
+export function hostListCopyOn(bindings: AccountLiveBindings): boolean {
+  return bindings.HOST_LIST_COPY_MODE?.trim() === "on" && accountLiveNamespace(bindings) !== null;
 }
 
 export function accountLiveSignInStateOn(bindings: AccountLiveBindings): boolean {

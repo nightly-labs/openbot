@@ -1869,7 +1869,7 @@ jobs:
           [ "${#scripts[@]}" -gt 2 ]
           [ "${#scripts[@]}" -eq "${#parts[@]}" ]
           last=$((${#scripts[@]} - 1))
-          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:access-token-revoke]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
+          declare -A weight=([test:smtp-stall]=116 [test:d1-replica-reads-all]=70 [test:access-token-revoke]=70 [test:host-live]=56 [test:host-state-sessions]=42 [test:d1-write-cuts]=40 [test:account-live]=40 [test:host-list-copy]=85 [test:sign-in-code-format]=37 [test:session-idle-expiry]=36 [test:host-state-object]=33 [test:uploaded-content]=31)
           declare -A load=([2]=0 [3]=0 [4]=39)
           mine=()
           while read -r cost name; do
