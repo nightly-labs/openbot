@@ -197,6 +197,14 @@ export const messages = {
     "Codex enregistre la clé sur cet ordinateur pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Vos autres comptes ne changent pas.",
   "provider.codexAccountKey.descriptionHost":
     "Codex enregistre la clé sur l’hôte pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Vos autres comptes ne changent pas.",
+  "provider.claudeAccountKey.description":
+    "Claude enregistre la clé sur cet ordinateur pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Vos autres comptes ne changent pas.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude enregistre la clé sur l’hôte pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Vos autres comptes ne changent pas.",
+  "provider.geminiAccountKey.description":
+    "Gemini enregistre la clé sur cet ordinateur pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Vos autres comptes ne changent pas.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini enregistre la clé sur l’hôte pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Vos autres comptes ne changent pas.",
   "provider.cursorKey.title": "Clé d’API Cursor",
   "provider.cursorKey.description":
     "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous Integrations, puis collez-la ici. La clé est enregistrée sur cet ordinateur.",
@@ -240,6 +248,7 @@ export const messages = {
   "provider.account.addWithKey": "Ajouter un compte par clé d’API",
   "provider.account.count": { one: "{count} compte", other: "{count} comptes" },
   "provider.account.numbered": "Compte {number}",
+  "provider.account.apiKeyNumbered": "Clé API {number}",
   "provider.account.apiKey": "Clé API",
   "provider.account.listLabel": "Comptes {name}",
   "provider.account.usedBy": "Utilisé par {agents}",
