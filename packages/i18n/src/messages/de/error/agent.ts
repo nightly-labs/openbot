@@ -103,6 +103,8 @@ export const messages = {
     "Aufgaben dieses Agenten laufen. Warte, bis sie abgeschlossen sind, oder stoppe sie, bevor du den Anbieter wechselst.",
   "error.agent.waitBeforeClearContext":
     "Warte, bis der aktive Durchlauf und die Warteschlange abgeschlossen sind, bevor du einen neuen Chat beginnst.",
+  "error.agent.stopBeforeClearContext":
+    "Der Agent arbeitet gerade, oder Nachrichten warten in seiner Warteschlange. Stoppe den Agenten und entferne die wartenden Nachrichten, oder warte, bis er fertig ist. Starte dann einen neuen Chat.",
   "error.agent.waitBeforeCompactContext":
     "Warte, bis der aktive Durchlauf und die Warteschlange fertig sind, bevor du den Kontext komprimierst.",
   "error.agent.waitBeforeDeleteHistory":

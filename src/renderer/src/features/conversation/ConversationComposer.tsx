@@ -260,7 +260,9 @@ export function ConversationComposer() {
       ? props.contextState
       : undefined;
   const newChat = () =>
-    props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
+    props.agent && props.onClearAgentContext
+      ? { agent: props.agent, start: props.onClearAgentContext, working: Boolean(props.activeTurnId) }
+      : undefined;
   const newChatMenuItem = () => {
     const action = newChat();
     return action && { ...action, disabled: context()?.compaction?.status === "running" };
