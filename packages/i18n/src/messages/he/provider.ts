@@ -196,6 +196,14 @@ export const messages = {
     "Codex שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
   "provider.codexAccountKey.descriptionHost":
     "Codex שומר את המפתח במארח עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.description":
+    "Claude שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude שומר את המפתח במארח עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.description":
+    "Gemini שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini שומר את המפתח במארח עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
   "provider.cursorKey.title": "מפתח Cursor API",
   "provider.cursorKey.description":
     "כל חשבון Cursor אחרי הראשון משתמש במפתח API. יש ליצור מפתח בלוח הבקרה של Cursor, תחת Integrations, ולהדביק אותו כאן. המפתח נשמר במחשב הזה.",
@@ -238,6 +246,7 @@ export const messages = {
   "provider.account.addWithKey": "הוספת חשבון עם מפתח API",
   "provider.account.count": { one: "חשבון אחד", two: "שני חשבונות", other: "{count} חשבונות" },
   "provider.account.numbered": "חשבון {number}",
+  "provider.account.apiKeyNumbered": "מפתח API {number}",
   "provider.account.apiKey": "מפתח API",
   "provider.account.listLabel": "חשבונות {name}",
   "provider.account.usedBy": "בשימוש של {agents}",

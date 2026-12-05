@@ -187,6 +187,14 @@ export const messages = {
     "Codex 將金鑰儲存在這台電腦上，僅供此帳號使用。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。其他帳號不受影響。",
   "provider.codexAccountKey.descriptionHost":
     "Codex 將金鑰儲存在主機上，僅供此帳號使用。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。其他帳號不受影響。",
+  "provider.claudeAccountKey.description":
+    "Claude 將金鑰儲存在這台電腦上，僅供此帳號使用。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。其他帳號不受影響。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude 將金鑰儲存在主機上，僅供此帳號使用。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。其他帳號不受影響。",
+  "provider.geminiAccountKey.description":
+    "Gemini 將金鑰儲存在這台電腦上，僅供此帳號使用。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。其他帳號不受影響。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini 將金鑰儲存在主機上，僅供此帳號使用。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。其他帳號不受影響。",
   "provider.cursorKey.title": "Cursor API 金鑰",
   "provider.cursorKey.description":
     "第一個之後的每個 Cursor 帳號都使用 API 金鑰。在 Cursor 控制台的 Integrations 中建立金鑰，然後貼上到這裡。金鑰儲存在這台電腦上。",
@@ -230,6 +238,7 @@ export const messages = {
   "provider.account.addWithKey": "用 API 金鑰新增帳號",
   "provider.account.count": { one: "{count} 個帳號", other: "{count} 個帳號" },
   "provider.account.numbered": "帳號 {number}",
+  "provider.account.apiKeyNumbered": "API 金鑰 {number}",
   "provider.account.listLabel": "{name} 的帳號",
   "provider.account.usedBy": "被 {agents} 使用",
   "provider.account.sameEmail": "與 {name} 的電子郵件相同",

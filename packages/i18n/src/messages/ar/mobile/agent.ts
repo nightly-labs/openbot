@@ -343,6 +343,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "المزوّد",
   "mobile.agent.runtime.account": "الحساب",
   "mobile.agent.runtime.accountNumbered": "الحساب {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "مفتاح API {number}",
   "mobile.agent.runtime.accountApiKey": "مفتاح API",
   "mobile.agent.runtime.accountUnsupported": "لا يستطيع هذا المضيف تغيير حساب الوكيل من جهاز بعيد.",
   "mobile.agent.runtime.model": "النموذج",

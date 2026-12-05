@@ -306,6 +306,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "供應商",
   "mobile.agent.runtime.account": "帳號",
   "mobile.agent.runtime.accountNumbered": "帳號 {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "API 金鑰 {number}",
   "mobile.agent.runtime.accountUnsupported": "這台主機不支援從遠端裝置更改助手帳號。",
   "mobile.agent.runtime.model": "模型",
   "mobile.agent.runtime.reasoning": "推理",

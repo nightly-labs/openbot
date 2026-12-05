@@ -1454,6 +1454,10 @@ export const messages = {
     "יש להדביק מפתח API של חשבון {provider}. המפתח נשלח לשרת. הטלפון הזה לא שומר אותו.",
   "mobile.server.providers.codexAccountKeyHint":
     "יש להדביק מפתח OpenAI API. השרת שומר אותו עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. הטלפון הזה לא שומר את המפתח.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "יש להדביק מפתח Anthropic API. השרת שומר אותו עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. הטלפון הזה לא שומר את המפתח.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "יש להדביק מפתח Gemini API. השרת שומר אותו עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. הטלפון הזה לא שומר את המפתח.",
   "mobile.server.providers.accountKeyChecking": "בודק את המפתח…",
   "mobile.server.providers.accountKeyAddFailed": "לא ניתן להוסיף את החשבון. אפשר לנסות שוב.",
   "mobile.server.providers.removeAccount": "הסרת החשבון",
