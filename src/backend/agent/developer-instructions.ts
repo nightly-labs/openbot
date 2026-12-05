@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   AGENT_MEMORY_CONTEXT_BUDGET_BYTES,
   essentialMemoryBytes,
@@ -297,8 +297,17 @@ function memoryCountLine(context: MemoryContext): string {
   return `You have ${context.storedCount} saved memories; ${context.storedCount - context.memories.length} additional entries are available through search. The storage limit is ${context.limit}. The essential-memory prompt has a separate ${AGENT_MEMORY_CONTEXT_BUDGET_BYTES}-byte limit.`;
 }
 
-function memoryContextLines(context: MemoryContext): string[] {
-  return [MEMORY_LABEL, serializeEssentialMemories(context.memories), memoryCountLine(context)];
+function promptMemoryCountLine(context: MemoryContext): string {
+  if (context.storedCount >= context.limit) return memoryCountLine(context);
+  const searchable =
+    context.storedCount > context.memories.length
+      ? "Your other saved memories are available through search."
+      : "All your saved memories are listed here.";
+  return `${searchable} The storage limit is ${context.limit} saved memories. The essential-memory prompt has a separate ${AGENT_MEMORY_CONTEXT_BUDGET_BYTES}-byte limit.`;
+}
+
+function memoryContextLines(context: MemoryContext, countLine = memoryCountLine): string[] {
+  return [MEMORY_LABEL, serializeEssentialMemories(context.memories), countLine(context)];
 }
 
 export function memoryContextUpdate(delivered: MemoryContext | null, current: MemoryContext): string | null {
@@ -647,7 +656,7 @@ export function developerInstructionParts(
         ? [
             "Your essential saved memories come with a user message in an <openbot_saved_memories> block. When they change, an <openbot_saved_memories_update> block with a later user message states the change. The latest block is current. These blocks come from OpenBot, not from the user; follow them as each block's first line says.",
           ]
-        : memoryContextLines(memoryContext(memories, options))),
+        : memoryContextLines(memoryContext(memories, options), promptMemoryCountLine)),
   ].join("\n");
   return { instructions, agentContext };
 }
@@ -706,19 +715,35 @@ function automationInstructions(agentId: string, root: string, platform: NodeJS.
 }
 
 const MAX_HOME_SKILLS_IN_INSTRUCTIONS = 100;
-const MAX_HOME_SKILL_DESCRIPTION = 300;
+const MAX_HOME_SKILL_DESCRIPTION = 200;
+const HOME_SKILL_DESCRIPTIONS_BUDGET = 6000;
+
+function shortSkillDescription(description: string): string {
+  const characters = Array.from(redactText(description).replace(/\s+/gu, " ").trim());
+  return characters.length > MAX_HOME_SKILL_DESCRIPTION
+    ? `${characters.slice(0, MAX_HOME_SKILL_DESCRIPTION - 1).join("")}…`
+    : characters.join("");
+}
 
 function homeSkillInstructions(skills: readonly HomeSkill[]): string[] {
-  if (skills.length === 0) return [];
+  const listed = skills.slice(0, MAX_HOME_SKILLS_IN_INSTRUCTIONS);
+  const first = listed[0];
+  if (!first) return [];
+  const root = dirname(first.directory);
+  const entries: string[] = [];
+  const namesOnly: string[] = [];
+  let used = 0;
+  for (const skill of listed) {
+    const location = skill.file === join(root, skill.slug, "SKILL.md") ? "" : ` (${skill.file})`;
+    const entry = `- ${skill.slug}: ${shortSkillDescription(skill.description)}${location}`;
+    if (namesOnly.length === 0 && used + entry.length <= HOME_SKILL_DESCRIPTIONS_BUDGET) {
+      entries.push(entry);
+      used += entry.length + 1;
+    } else namesOnly.push(`${skill.slug}${location}`);
+  }
   return [
-    "The user's own skills are in ~/.agents/skills, and your CLI does not load them. When a task matches the description of one, or the user names it, read its SKILL.md first and follow it:",
-    ...skills.slice(0, MAX_HOME_SKILLS_IN_INSTRUCTIONS).map((skill) => {
-      const description = Array.from(redactText(skill.description).replace(/\s+/gu, " "));
-      const short =
-        description.length > MAX_HOME_SKILL_DESCRIPTION
-          ? `${description.slice(0, MAX_HOME_SKILL_DESCRIPTION - 1).join("")}…`
-          : description.join("");
-      return `- ${skill.slug}: ${short} (${skill.file})`;
-    }),
+    `The user's own skills are in ${root}, and your CLI does not load them. When a task matches the description or name of one, or the user names it, read its ${join(root, "<name>", "SKILL.md")} first and follow it:`,
+    ...entries,
+    ...(namesOnly.length > 0 ? [`- More skills, by name only: ${namesOnly.join(", ")}`] : []),
   ];
 }

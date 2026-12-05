@@ -363,7 +363,10 @@ export const messages = {
   "provider.settings.compactWindow": "ย่อแชทเมื่อถึง",
   "provider.settings.compactWindowDescription":
     "Claude Code จะสรุปรอบที่เก่ากว่าของแชทเมื่อแชทมีขนาดถึงค่านี้ ค่าต่ำทำให้แต่ละรอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างบริบทเล็กกว่าจะย่อเมื่อถึงขีดจำกัดของตนเอง",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot จะสรุปรอบที่เก่ากว่าของแชทเมื่อแชทมีขนาดถึงค่านี้ ค่าต่ำทำให้แต่ละรอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างบริบทเล็กกว่าจะย่อเมื่อถึงขีดจำกัดของตนเอง",
   "provider.settings.compactWindowDefault": "ค่าเริ่มต้นของ Claude Code",
+  "provider.settings.compactWindowModelLimit": "ขีดจำกัดของโมเดล",
   "provider.settings.compactWindowTokens": "{size} โทเค็น",
   "provider.settings.compactWindowLoadFailed": "โหลดขนาดการย่อบริบทของเซิร์ฟเวอร์นี้ไม่สำเร็จ",
   "provider.settings.environment": "สภาพแวดล้อม",

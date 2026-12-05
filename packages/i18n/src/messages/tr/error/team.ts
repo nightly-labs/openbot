@@ -147,6 +147,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Bu bağlantı istem önbelleği süresini desteklemiyor.",
   "error.team.claudeUserSetupUnsupported": "Bu bağlantı Claude Code kurulumu anahtarını desteklemiyor.",
   "error.team.claudeCompactWindowUnsupported": "Bu bağlantı Claude sıkıştırma boyutunu desteklemiyor.",
+  "error.team.contextCompactionSizesUnsupported": "Bu bağlantı bu sağlayıcının sıkıştırma boyutunu desteklemiyor.",
   "error.team.cacheExpiryCompactionUnsupported": "Bu bağlantı önbelleğin süresi dolmadan sıkıştırmayı desteklemiyor.",
   "error.team.mediaApprovalCreditsUnsupported": "Bu bağlantı kredi onay sınırını desteklemiyor.",
   "error.team.mediaApprovalCreditsInvalid": "0 ile 100.000 arasında tam sayı olarak kredi girin.",

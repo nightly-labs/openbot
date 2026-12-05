@@ -1556,7 +1556,10 @@ export const messages = {
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "يلخّص OpenBot الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
   "mobile.server.providers.compactWindowDefault": "الافتراضي في Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "حد النموذج",
   "mobile.server.providers.compactWindowTokens": "{size} رمز",
   "mobile.server.providers.compactWindowLoadFailed": "تعذّر تحميل حجم الضغط لهذا الخادم.",
   "mobile.server.environment.row": "المتغيرات",

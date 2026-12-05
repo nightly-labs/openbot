@@ -153,6 +153,8 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Esta conexão não oferece suporte à duração do cache de prompts.",
   "error.team.claudeUserSetupUnsupported": "Esta conexão não suporta a opção de configuração do Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Esta conexão não oferece suporte ao tamanho de compactação do Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Esta conexão não oferece suporte ao tamanho de compactação deste provedor.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Esta conexão não oferece suporte à compactação antes de o cache expirar.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexão não oferece suporte ao limite de aprovação de créditos.",

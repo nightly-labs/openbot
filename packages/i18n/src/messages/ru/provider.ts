@@ -346,7 +346,10 @@ export const messages = {
   "provider.settings.compactWindow": "Сжимать чаты при",
   "provider.settings.compactWindowDescription":
     "Claude Code кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
   "provider.settings.compactWindowDefault": "По умолчанию Claude Code",
+  "provider.settings.compactWindowModelLimit": "Лимит модели",
   "provider.settings.compactWindowTokens": "{size} токенов",
   "provider.settings.compactWindowLoadFailed": "Не удалось загрузить размер сжатия этого сервера.",
   "provider.settings.environment": "Окружение",

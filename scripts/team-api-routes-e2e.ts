@@ -301,6 +301,11 @@ import {
   CONTEXT_COMPACT_ROUTES,
   ContextCompactRefusedError,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
+import {
+  CONTEXT_COMPACTION_SIZES_CAPABILITY,
+  CONTEXT_COMPACTION_SIZES_CODECS,
+  CONTEXT_COMPACTION_SIZES_ROUTES,
+} from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
@@ -709,6 +714,10 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "../src/main/claude-user-setup-preference-store";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
+import {
+  contextCompactionSizesControl,
+  createContextCompactionSizesPreferenceStore,
+} from "../src/main/context-compaction-sizes-preference-store";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
@@ -3161,6 +3170,15 @@ const emailService = createEmailService({
   },
   drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
+const claudeCompactWindow = claudeCompactWindowControl(
+  createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
+  () => record("claudeCompactWindowChanged"),
+);
+const contextCompactionSizes = contextCompactionSizesControl(
+  createContextCompactionSizesPreferenceStore(join(root, "context-compaction-sizes.json")),
+  claudeCompactWindow,
+  () => record("contextCompactionSizesChanged"),
+);
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
 let channelHost: TeamApiServer | null = null;
@@ -3498,10 +3516,8 @@ try {
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
       ),
-      claudeCompactWindow: claudeCompactWindowControl(
-        createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
-        () => record("claudeCompactWindowChanged"),
-      ),
+      claudeCompactWindow,
+      contextCompactionSizes,
       mediaApprovalCredits: mediaApprovalCreditsControl(
         createMediaApprovalCreditsPreferenceStore(join(root, "media-approval-credits.json")),
         () => record("mediaApprovalCreditsChanged"),
@@ -12533,7 +12549,7 @@ try {
       "the host advertises claude-compact-window-v1 to protocol 9 only, and an admin reads and sets the size, which the host saves and announces once",
       list(field(compatibility.body, "capabilities")).includes(CLAUDE_COMPACT_WINDOW_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(CLAUDE_COMPACT_WINDOW_CAPABILITY) &&
-        isDeepStrictEqual(before.body, { tokens: null }) &&
+        isDeepStrictEqual(before.body, { tokens: 200_000 }) &&
         isDeepStrictEqual(set.body, { tokens: 400_000 }) &&
         isDeepStrictEqual(again.body, { tokens: 400_000 }) &&
         isDeepStrictEqual(after.body, { tokens: 400_000 }) &&
@@ -12580,6 +12596,91 @@ try {
         callsOf("claudeCompactWindowChanged").length === 2,
       [summary(member), summary(memberRead), summary(noCapability), summary(reset)],
     );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [CONTEXT_COMPACTION_SIZES_CAPABILITY] };
+    const route = CONTEXT_COMPACTION_SIZES_ROUTES;
+    const sizes = (changes: Record<string, number | null>) => ({
+      sizes: ["claude", "codex", "opencode", "antigravity", "pi", "inception", "deepseek", "openrouter"].map(
+        (provider) => ({
+          provider,
+          tokens: provider in changes ? changes[provider] : provider === "claude" ? null : 200_000,
+        }),
+      ),
+    });
+    const newest = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", route.settings, { ...setup, json: {} });
+    const codex = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 300_000 } });
+    const codexAgain = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 300_000 } });
+    const pi = await call("POST", route.update, { ...setup, json: { provider: "pi", tokens: null } });
+    const after = await call("POST", route.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "context-compaction-sizes.json"), "utf8"));
+    check(
+      "the host advertises context-compaction-sizes-v1 to protocol 10 only, shows 200K for each OpenBot provider, and an admin sets a size or the model limit, which the host saves and announces once per change",
+      list(field(newest.body, "capabilities")).includes(CONTEXT_COMPACTION_SIZES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CONTEXT_COMPACTION_SIZES_CAPABILITY) &&
+        isDeepStrictEqual(before.body, sizes({})) &&
+        isDeepStrictEqual(codex.body, sizes({ codex: 300_000 })) &&
+        isDeepStrictEqual(codexAgain.body, sizes({ codex: 300_000 })) &&
+        isDeepStrictEqual(pi.body, sizes({ codex: 300_000, pi: null })) &&
+        isDeepStrictEqual(after.body, sizes({ codex: 300_000, pi: null })) &&
+        CONTEXT_COMPACTION_SIZES_CODECS.get(route.update)?.response(200, pi.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, sizes: { codex: 300_000, pi: null } }) &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [summary(before), summary(codex), summary(pi), summary(after)],
+    );
+    const claude = await call("POST", route.update, { ...setup, json: { provider: "claude", tokens: 400_000 } });
+    const claudeRoute = await call("POST", CLAUDE_COMPACT_WINDOW_ROUTES.settings, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V9,
+      capabilities: [CLAUDE_COMPACT_WINDOW_CAPABILITY],
+      json: {},
+    });
+    check(
+      "a Claude size goes to Claude Code's own setting, which the older claude-compact-window-v1 route also reads",
+      isDeepStrictEqual(claude.body, sizes({ claude: 400_000, codex: 300_000, pi: null })) &&
+        isDeepStrictEqual(claudeRoute.body, { tokens: 400_000 }) &&
+        callsOf("claudeCompactWindowChanged").length === 3 &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [summary(claude), summary(claudeRoute)],
+    );
+    const otherProvider = await call("POST", route.update, { ...setup, json: { provider: "grok", tokens: 300_000 } });
+    const tooSmall = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 50_000 } });
+    const tooLarge = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 2_000_000 } });
+    const member = await call("POST", route.update, {
+      ...setup,
+      token: bobToken,
+      json: { provider: "codex", tokens: null },
+    });
+    const memberRead = await call("POST", route.settings, { ...setup, token: bobToken, json: {} });
+    const noCapability = await call("POST", route.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { provider: "codex", tokens: null },
+    });
+    const unchanged = await call("POST", route.settings, { ...setup, json: {} });
+    check(
+      "the host refuses a provider without the setting, a size out of range, a member (403) and a client without context-compaction-sizes-v1, and keeps the saved sizes",
+      otherProvider.status === 400 &&
+        tooSmall.status === 400 &&
+        tooLarge.status === 400 &&
+        member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.contextCompactionSizesUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, sizes({ claude: 400_000, codex: 300_000, pi: null })) &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [
+        summary(otherProvider),
+        summary(tooSmall),
+        summary(tooLarge),
+        summary(member),
+        summary(memberRead),
+        summary(noCapability),
+      ],
+    );
+    await call("POST", route.update, { ...setup, json: { provider: "claude", tokens: null } });
   }
 
   {

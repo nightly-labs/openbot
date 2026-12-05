@@ -11,6 +11,7 @@ import {
   type AgentMemoryLimit,
   type AgentSummary,
   type BusyMessageMode,
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -236,6 +237,7 @@ function profile(name: string) {
     cacheExpiryCompaction: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
     claudeCompactWindow: number | null;
+    contextCompactionSizes: ContextCompactionSize[];
     machineAlerts: MachineAlertSettings;
     modelVisibility: { provider: string; hidden: string[] }[];
     turnLimits: HostTurnLimitsInput;
@@ -254,6 +256,7 @@ function profile(name: string) {
     cacheExpiryCompaction: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
     claudeCompactWindow: null,
+    contextCompactionSizes: [],
     machineAlerts: DEFAULT_MACHINE_ALERT_SETTINGS,
     modelVisibility: [],
     turnLimits: { turnLimit: null, agentTaskLimit: null },
@@ -320,6 +323,7 @@ function profile(name: string) {
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
       claudeCompactWindow: preference("claudeCompactWindow"),
+      contextCompactionSizes: preference("contextCompactionSizes"),
       machineAlerts: preference("machineAlerts"),
       modelVisibility: preference("modelVisibility"),
       turnLimits: preference("turnLimits"),
@@ -685,6 +689,10 @@ try {
       videoModel: null,
     },
     claudeCompactWindow: 400_000,
+    contextCompactionSizes: [
+      { provider: "codex", tokens: 300_000 },
+      { provider: "pi", tokens: null },
+    ],
     machineAlerts: { diskPercent: 70, memoryPercent: 75, cpuPercent: 80, responsibleMemberId: "member-on-old-server" },
     modelVisibility: [{ provider: "codex", hidden: ["gpt-old-model"] }],
     turnLimits: { turnLimit: "unlimited", agentTaskLimit: 6 },

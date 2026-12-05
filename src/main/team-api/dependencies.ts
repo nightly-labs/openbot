@@ -65,6 +65,7 @@ import type { ChannelFolders } from "../channel-folders";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
+import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { DashboardService } from "../dashboard-service";
@@ -556,6 +557,7 @@ export interface TeamApiAdmin {
   mediaApprovalCredits?: MediaApprovalCreditsControl;
   creditAsks?: Pick<CreditAsksControl, "setMuted" | "mutedFor">;
   claudeCompactWindow?: ClaudeCompactWindowControl;
+  contextCompactionSizes?: Pick<ContextCompactionSizesControl, "get" | "set">;
   providerEnvironment?: Pick<ProviderEnvironmentControl, "get" | "set">;
   providerDetection?: {
     detection: Pick<ProviderDetection, "scanModelServers" | "scanAgents" | "discoverModels">;

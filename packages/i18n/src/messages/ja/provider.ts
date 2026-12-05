@@ -328,7 +328,10 @@ export const messages = {
   "provider.settings.compactWindow": "チャットを圧縮するサイズ",
   "provider.settings.compactWindowDescription":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "provider.settings.compactWindowDefault": "Claude Code の既定",
+  "provider.settings.compactWindowModelLimit": "モデルの上限",
   "provider.settings.compactWindowTokens": "{size} トークン",
   "provider.settings.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "provider.settings.environment": "環境",

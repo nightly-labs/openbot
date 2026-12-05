@@ -1391,7 +1391,10 @@ export const messages = {
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":
     "Claude Code จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
   "mobile.server.providers.compactWindowDefault": "ค่าเริ่มต้นของ Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "ขีดจำกัดของโมเดล",
   "mobile.server.providers.compactWindowTokens": "{size} โทเค็น",
   "mobile.server.providers.compactWindowLoadFailed": "ไม่สามารถโหลดขนาดการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.environment.row": "ตัวแปร",

@@ -356,7 +356,10 @@ export const messages = {
   "provider.settings.compactWindow": "壓縮聊天的大小",
   "provider.settings.compactWindowDescription":
     "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "當聊天達到此大小時，OpenBot 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "provider.settings.compactWindowDefault": "Claude Code 預設",
+  "provider.settings.compactWindowModelLimit": "模型上限",
   "provider.settings.compactWindowTokens": "{size} 個 token",
   "provider.settings.compactWindowLoadFailed": "無法載入該伺服器的壓縮大小。",
   "provider.settings.environment": "環境",
