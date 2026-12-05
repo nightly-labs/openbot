@@ -469,6 +469,8 @@ function accountsReader(token: string) {
       return { arrived: arrived.promise, release: released.resolve };
     },
     load,
+    requestCount: () => requested.length,
+    requestsSince: (from: number) => requested.slice(from).sort(),
     async read(reload: ProviderAccountsReload) {
       const from = requested.length;
       const accounts = await load(reload);
@@ -506,7 +508,7 @@ interface QueueLoad {
   error: string | null;
 }
 
-function reloadQueue(reader: ReturnType<typeof accountsReader>) {
+function reloadQueue(reader: ReturnType<typeof accountsReader>, missingPartCheckDelays: readonly number[] = []) {
   const loads: QueueLoad[] = [];
   const started: ProviderAccountsReload[] = [];
   const waiters = new Set<() => void>();
@@ -529,6 +531,7 @@ function reloadQueue(reader: ReturnType<typeof accountsReader>) {
       }
     },
     delay: (failures) => (failures === 0 ? 20 : 60 * failures),
+    missingPartCheckDelays,
   });
   return {
     reloads,
@@ -775,6 +778,35 @@ try {
     assert.ok(reader.entry()?.parts.models, "The missing part was not loaded.");
     return { fullRequests: full.requests, partialRequests: partial.requests };
   });
+
+  await step(
+    "a failed optional part in a full load is loaded again with no signal, and a check with nothing missing sends no request",
+    async () => {
+      const reader = accountsReader(ownerToken);
+      const queue = reloadQueue(reader, [20, 40]);
+      try {
+        reader.failPaths.add(PROVIDER_ACCOUNT_MODELS_ROUTES.list);
+        await queue.reloads.restart();
+        assert.deepEqual(reader.entry()?.missing, ["models"], "The failed optional part was not marked as missing.");
+        reader.failPaths.clear();
+        const before = reader.requestCount();
+        await queue.waitFor(() => queue.loads.length === 2, "the first missing part check");
+        assert.deepEqual(queue.loads[1], { reload: [], error: null }, "The check did not load only the missing parts.");
+        assert.deepEqual(
+          reader.requestsSince(before),
+          [PROVIDER_ACCOUNT_MODELS_ROUTES.list],
+          "The check did not load the missing part.",
+        );
+        assert.deepEqual(reader.entry()?.missing, [], "The missing part stayed missing after the check.");
+        const afterFirst = reader.requestCount();
+        await queue.waitFor(() => queue.loads.length === 3, "the second missing part check");
+        assert.deepEqual(reader.requestsSince(afterFirst), [], "A check with nothing missing sent a request.");
+        return { loads: queue.loads };
+      } finally {
+        queue.reloads.stop();
+      }
+    },
+  );
 
   await step("a partial reload that ends after a newer full load does not write over it", async () => {
     const reader = accountsReader(ownerToken);

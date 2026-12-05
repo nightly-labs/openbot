@@ -4,6 +4,8 @@ const RELOAD_DEBOUNCE = 1_000;
 const RETRY_DELAY_LIMIT = 30_000;
 const PARTIAL_FAILURES_BEFORE_FULL = 3;
 const RETRIES_BEFORE_IDLE = 6;
+const MISSING_PART_CHECK_DELAYS: readonly number[] = [30_000, 120_000, 600_000];
+const MISSING_PARTS_ONLY: ProviderAccountsReload = [];
 
 function joinedReload(pending: ProviderAccountsReload | null, next: ProviderAccountsReload): ProviderAccountsReload {
   if (pending === null) return next;
@@ -19,9 +21,14 @@ function accountReloadDelay(failures: number): number {
 export interface AccountReloadsOptions {
   load: (reload: ProviderAccountsReload) => Promise<boolean>;
   delay?: (failures: number) => number;
+  missingPartCheckDelays?: readonly number[];
 }
 
-export function createAccountReloads({ load, delay = accountReloadDelay }: AccountReloadsOptions) {
+export function createAccountReloads({
+  load,
+  delay = accountReloadDelay,
+  missingPartCheckDelays = MISSING_PART_CHECK_DELAYS,
+}: AccountReloadsOptions) {
   let session = 0;
   let pending: ProviderAccountsReload | null = null;
   let running: Promise<void> | null = null;
@@ -29,11 +36,26 @@ export function createAccountReloads({ load, delay = accountReloadDelay }: Accou
   let failures = 0;
   let retrying = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let missingPartChecks = 0;
+  let checkTimer: ReturnType<typeof setTimeout> | undefined;
 
   function stopWaiting(): void {
     clearTimeout(timer);
     timer = undefined;
     retrying = false;
+    clearTimeout(checkTimer);
+    checkTimer = undefined;
+  }
+
+  function checkMissingPartsLater(): void {
+    const after = missingPartCheckDelays[missingPartChecks];
+    if (after === undefined) return;
+    checkTimer = setTimeout(() => {
+      checkTimer = undefined;
+      if (running || retrying || pending !== null) return;
+      missingPartChecks += 1;
+      void run(MISSING_PARTS_ONLY, true).catch(() => undefined);
+    }, after);
   }
 
   function wait(after: number): void {
@@ -46,8 +68,9 @@ export function createAccountReloads({ load, delay = accountReloadDelay }: Accou
     }, delay(after));
   }
 
-  function run(reload: ProviderAccountsReload): Promise<void> {
+  function run(reload: ProviderAccountsReload, missingPartCheck = false): Promise<void> {
     stopWaiting();
+    if (!missingPartCheck) missingPartChecks = 0;
     const current = session;
     const wanted = fullLoaded && failures < PARTIAL_FAILURES_BEFORE_FULL ? reload : "all";
     const attempt = load(wanted).then(
@@ -69,8 +92,12 @@ export function createAccountReloads({ load, delay = accountReloadDelay }: Accou
     void settled.then(() => {
       if (running !== settled) return;
       running = null;
-      if (current !== session || pending === null) return;
-      if (failures < RETRIES_BEFORE_IDLE) wait(failures);
+      if (current !== session) return;
+      if (pending !== null) {
+        if (failures < RETRIES_BEFORE_IDLE) wait(failures);
+        return;
+      }
+      if (fullLoaded && failures === 0) checkMissingPartsLater();
     });
     return attempt;
   }
@@ -95,6 +122,7 @@ export function createAccountReloads({ load, delay = accountReloadDelay }: Accou
   function reconnected(): void {
     fullLoaded = false;
     failures = 0;
+    missingPartChecks = 0;
     stopWaiting();
     changed("all");
   }
@@ -119,6 +147,7 @@ export function createAccountReloads({ load, delay = accountReloadDelay }: Accou
     running = null;
     fullLoaded = false;
     failures = 0;
+    missingPartChecks = 0;
   }
 
   return { changed, schedule, reconnected, refresh, restart, stop };

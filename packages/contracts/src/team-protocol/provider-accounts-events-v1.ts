@@ -45,6 +45,7 @@ export function providerAccountsReload(value: unknown): ProviderAccountsReload |
 }
 
 export function isProviderAccountsReload(value: unknown): value is ProviderAccountsReload {
+  if (Array.isArray(value) && value.length === 0) return true;
   const reload = providerAccountsReload(value);
   return (
     reload !== null && (reload === "all" ? value === "all" : Array.isArray(value) && reload.length === value.length)
