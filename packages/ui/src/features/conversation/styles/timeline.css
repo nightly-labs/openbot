@@ -304,6 +304,11 @@
   transition: background-color var(--openbot-duration-hover) var(--openbot-ease-out);
 }
 
+.unread-messages-dismiss-icon {
+  width: 14px;
+  height: 14px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .unread-messages-banner:hover {
     background-color: color-mix(in srgb, var(--openbot-unread-surface) 88%, var(--openbot-unread-text));

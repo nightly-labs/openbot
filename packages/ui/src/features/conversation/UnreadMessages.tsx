@@ -1,5 +1,5 @@
-import { Button } from "@openbot/ui";
-import { untrack } from "solid-js";
+import { Button, X } from "@openbot/ui";
+import { Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { newMessagesLabel, preferredMessageScrollBehavior } from "./MessageNavigation";
 
@@ -7,7 +7,8 @@ export function UnreadMessagesBanner(props: {
   count: number;
   busy?: boolean;
   onJumpToUnread: () => void;
-  onMarkRead: () => void;
+  onMarkRead?: (() => void) | undefined;
+  onDismiss?: (() => void) | undefined;
 }) {
   const { t } = useText();
   const label = () => newMessagesLabel(props.count, t);
@@ -23,17 +24,37 @@ export function UnreadMessagesBanner(props: {
       >
         {label()}
       </Button>
-      <Button
-        variant="ghost"
-        class="unread-messages-mark-read"
-        type="button"
-        disabled={props.busy}
-        onClick={props.onMarkRead}
-      >
-        <span class="unread-messages-mark-read-label">
-          {props.busy ? t("chat.unread.marking") : t("chat.unread.markRead")}
-        </span>
-      </Button>
+      <Show when={props.onMarkRead}>
+        {(onMarkRead) => (
+          <Button
+            variant="ghost"
+            class="unread-messages-mark-read"
+            type="button"
+            disabled={props.busy}
+            onClick={() => onMarkRead()()}
+          >
+            <span class="unread-messages-mark-read-label">
+              {props.busy ? t("chat.unread.marking") : t("chat.unread.markRead")}
+            </span>
+          </Button>
+        )}
+      </Show>
+      <Show when={props.onDismiss}>
+        {(onDismiss) => (
+          <Button
+            variant="ghost"
+            class="unread-messages-mark-read"
+            type="button"
+            aria-label={t("chat.newMessages.dismiss")}
+            data-cuelume-tap="close"
+            onClick={() => onDismiss()()}
+          >
+            <span class="unread-messages-mark-read-label">
+              <X class="unread-messages-dismiss-icon" aria-hidden="true" />
+            </span>
+          </Button>
+        )}
+      </Show>
     </div>
   );
 }
