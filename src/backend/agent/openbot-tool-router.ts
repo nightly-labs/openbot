@@ -367,6 +367,7 @@ export type AgentMessageSteer =
   | "provider-unsupported"
   | "routine-run"
   | "steer-failed"
+  | "provider-change"
   | null;
 
 export interface AgentFeedback {
@@ -4196,10 +4197,15 @@ const STATIC_PAGE_NOTE =
 const RECIPIENT_QUEUES_NOTE =
   "The recipient's While working setting is Queue, so the message waits for its next turn. The user can set it to Steer.";
 
+const PROVIDER_CHANGE_NOTE =
+  "The recipient's provider or model change waits for its next turn, so the message waits for that turn and gets its answer from the new provider or model.";
+
 function sentDelivery(delivery: QueuedMessageReceipt["deliveries"][number], steer: AgentMessageSteer): SentDelivery {
   if (steer === "steered") return { ...delivery, status: "running", position: null, outcome: "steered" };
   if (delivery.status !== "queued") return delivery;
   if (steer === "recipient-queues")
     return { ...delivery, outcome: "queued", queuedBecause: steer, note: RECIPIENT_QUEUES_NOTE };
+  if (steer === "provider-change")
+    return { ...delivery, outcome: "queued", queuedBecause: steer, note: PROVIDER_CHANGE_NOTE };
   return { ...delivery, outcome: "queued", ...(steer ? { queuedBecause: steer } : {}) };
 }
