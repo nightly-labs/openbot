@@ -240,6 +240,8 @@ export const messages = {
     "Der Benutzer hat diese Bildschirmaufnahme nicht erlaubt. Es wurde nichts aufgenommen.",
   "error.agent.creditMediaDeclined":
     "Der Benutzer hat diese Erstellung nicht erlaubt. Es wurden keine Credits verbraucht.",
+  "error.agent.creditMediaStopped":
+    "OpenBot hat diesen Schritt beendet, bevor der Benutzer die Karte beantwortet hat. Es wurden keine Credits verbraucht. Versuche es nur erneut, wenn der Benutzer darum bittet.",
   "error.agent.creditMediaNotSaved": "Die Datei wurde erstellt, aber OpenBot konnte sie nicht im Chat speichern.",
   "error.agent.mcpToolDeclined":
     "Der Benutzer hat diesen MCP-Toolaufruf nicht erlaubt. Das Tool wurde nicht ausgeführt.",

@@ -213,6 +213,8 @@ export const messages = {
     "Снимки экрана не работают в диалогах Slack, Discord или Telegram, потому что их файлы получают другие люди.",
   "error.agent.screenCaptureDeclined": "Пользователь не разрешил этот снимок экрана. Ничего не снято.",
   "error.agent.creditMediaDeclined": "Пользователь не разрешил эту генерацию. Кредиты не списаны.",
+  "error.agent.creditMediaStopped":
+    "OpenBot остановил этот шаг до того, как пользователь ответил на карточку. Кредиты не списаны. Повторяй попытку, только когда пользователь попросит.",
   "error.agent.creditMediaNotSaved": "Файл создан, но OpenBot не смог сохранить его в чате.",
   "error.agent.mcpToolDeclined": "Пользователь не разрешил этот вызов инструмента MCP. Инструмент не был запущен.",
   "error.agent.screenCaptureWindowMissing":
