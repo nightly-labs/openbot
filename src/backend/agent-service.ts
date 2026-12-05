@@ -2221,6 +2221,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             this.#tasks.releaseAfterLostWork(taskId).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
           ),
         taskReporting: (taskId) => this.#tasks.reporting(taskId),
+        taskEndedIncomplete: (taskId) => {
+          const outcome = this.#tasks.taskReport(taskId)?.outcome;
+          return outcome === "failed" || outcome === "interrupted";
+        },
         taskFailed: (taskId, message) => this.#tasks.failed(taskId, this.#mcp.redact(message)),
       },
     });

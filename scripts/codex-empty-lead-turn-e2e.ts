@@ -165,6 +165,7 @@ const decide = (text, model) => {
     const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
+  if (/REPORT-SILENT mode:report-failed/.test(text)) return { kind: "empty", calls: [], empty: true, reply: "" };
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
   if (named) return { kind: "calls", calls: JSON.parse(named[1]), empty: false, reply: "Asked." };
   const question = /TEAM-QUESTION mode:([a-z-]+)/.exec(text);
@@ -230,6 +231,7 @@ process.stdin.on("data", (chunk) => {
       else if (!message.method && waiting.has(message.id)) {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
+        if (turn.kind === "report") appendFileSync(LOG + ".tools", JSON.stringify({ turnId: turn.turnId, result: message.result ?? message.error ?? null }) + "\\n");
         callNext(turn);
       }
     }
@@ -295,6 +297,19 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
     if (value) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => setTimeout(done, 25));
+  }
+}
+
+function toolAnswers(turnId: string): string[] {
+  try {
+    return readFileSync(`${fakeLog}.tools`, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line): { turnId: string; result: unknown } => JSON.parse(line))
+      .filter((entry) => entry.turnId === turnId)
+      .map((entry) => JSON.stringify(entry.result));
+  } catch {
+    return [];
   }
 }
 
@@ -1388,7 +1403,25 @@ try {
     );
     assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
     assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
-    return outcome;
+    const answers = toolAnswers(outcome.completed.turnId);
+    assert.ok(
+      answers.some((answer) => answer.includes("quiet")),
+      `The tool accepts the report: ${answers}`,
+    );
+    return { ...outcome, answers };
+  });
+
+  await check("routine_no_update on the report of a failed task asks for the report", async () => {
+    const outcome = await taskReportTurn(lead.id, "report-failed-no-update", () =>
+      runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "ASK-LEAD-TASK mode:report-failed-no-update" })),
+    );
+    assert.ok(outcome.completed.quiet !== true, `The report turn is not quiet: ${JSON.stringify(outcome)}`);
+    const answers = toolAnswers(outcome.completed.turnId);
+    assert.ok(
+      answers.some((answer) => answer.includes("shown")),
+      `The tool asks for the report: ${answers}`,
+    );
+    return { ...outcome, answers };
   });
 
   await check("a task report with text after routine_no_update shows the text", async () => {
@@ -1420,7 +1453,12 @@ try {
       ),
     );
     assert.ok(outcome.completed.quiet !== true, `The report turn is not quiet: ${JSON.stringify(outcome)}`);
-    return outcome;
+    const answers = toolAnswers(outcome.completed.turnId);
+    assert.ok(
+      answers.some((answer) => answer.includes("Use this tool only")),
+      `The tool refuses: ${answers}`,
+    );
+    return { ...outcome, answers };
   });
 
   report.passed = true;

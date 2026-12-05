@@ -339,6 +339,7 @@ export interface TurnHooks {
   taskOpen(taskId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
+  taskEndedIncomplete(taskId: string): boolean;
   taskFailed(taskId: string, message: string): void;
   conversationTurnEnded(
     agentId: string,
@@ -1260,7 +1261,8 @@ export class TurnLifecycle {
     if (
       deliveries.some(({ planContinuation }) => planContinuation !== undefined) ||
       deliveries.every(({ delivery }) => this.#quietTeammateTurnDelivery(delivery)) ||
-      (this.#noUpdateTurns.has(turnId) && this.#quietRoutineTurn(agentId, threadId, deliveries, true))
+      (this.#noUpdateTurns.has(turnId) &&
+        (this.#quietRoutineTurn(agentId, threadId, deliveries, true) || this.#skippableTaskReports(deliveries)))
     )
       return false;
     const snapshot = this.#conversation.ensureSnapshot(agentId, this.#conversation.publicThreadId(agentId, threadId));
@@ -1403,6 +1405,15 @@ export class TurnLifecycle {
           delivery.sender.agentId === delivery.recipientAgentId &&
           this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
           this.#mailbox.requesterIds(delivery.messageId).length === 0,
+      )
+    );
+  }
+
+  #skippableTaskReports(deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      this.#ownTaskReports(deliveries) &&
+      deliveries.every(
+        ({ senderTaskId }) => senderTaskId !== undefined && !this.#hooks.taskEndedIncomplete(senderTaskId),
       )
     );
   }
@@ -1786,7 +1797,7 @@ export class TurnLifecycle {
     const noUpdateCalled = this.#noUpdateTurns.has(turnId);
     return (
       this.#quietRoutineTurn(agentId, threadId, deliveries, noUpdateCalled) ||
-      (noUpdateCalled && this.#ownTaskReports(deliveries))
+      (noUpdateCalled && this.#skippableTaskReports(deliveries))
     );
   }
 
@@ -2659,7 +2670,7 @@ export class TurnLifecycle {
     const running = this.#runningTurns.get(turnId);
     if (
       this.#continuesQuietTurns(running?.continues, deliveries) ||
-      this.#ownTaskReports(deliveries) ||
+      this.#skippableTaskReports(deliveries) ||
       this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     ) {
       this.#noUpdateTurns.add(turnId);
@@ -2667,6 +2678,7 @@ export class TurnLifecycle {
       this.#armQuietEnd(agentId, turnId);
       return "quiet";
     }
+    if (this.#ownTaskReports(deliveries)) return "shown";
     if (deliveries.length === 0 && running?.unprompted && running.continues.length > 0) return "shown";
     if (
       !deliveries.some(
@@ -2696,7 +2708,7 @@ export class TurnLifecycle {
     return (
       this.#continuesQuietTurns(running.continues, deliveries) ||
       this.#quietRoutineTurn(agentId, threadId, deliveries, true) ||
-      this.#ownTaskReports(deliveries) ||
+      this.#skippableTaskReports(deliveries) ||
       this.#resultsAfterAnswer(this.#threadSnapshot(agentId, threadId), turnId, deliveries)
     );
   }
@@ -3285,16 +3297,15 @@ export class TurnLifecycle {
         !this.#conversation.isExecutionThread(snapshot.threadId) &&
         this.#sendsResult(agentId, turnId, delivery, deliveries, answerText);
       const settles = outcome === "completed" && reportedFailure === undefined;
-      const skippedResult =
-        settles &&
-        noUpdateCalled &&
-        writesNoAnswer(snapshot, turnId) &&
-        (this.#ownTaskReports(deliveries) || this.#resultsAfterAnswer(snapshot, turnId, deliveries));
+      const skippedAnswer = settles && noUpdateCalled && writesNoAnswer(snapshot, turnId);
+      const lateResult = skippedAnswer && this.#resultsAfterAnswer(snapshot, turnId, deliveries);
+      const skippedReport = skippedAnswer && this.#skippableTaskReports(deliveries);
       const quietTurn =
         settles &&
         (this.#continuesQuietTurns(running?.continues, deliveries) ||
           this.#quietRoutineTurn(agentId, snapshot.threadId, deliveries, noUpdateCalled, resultSent) ||
-          skippedResult);
+          lateResult ||
+          skippedReport);
       const silentTaskReport =
         settles && running?.acted === false && writesNoAnswer(snapshot, turnId) && this.#ownTaskReports(deliveries);
       if (silentTaskReport) dropEmptyAttempts(snapshot.messages, turnId);
@@ -3328,6 +3339,7 @@ export class TurnLifecycle {
         reportedFailure === undefined &&
         running !== undefined &&
         !silentTaskReport &&
+        !(quiet && skippedReport) &&
         !channelTurn &&
         !routineSession &&
         (!taskTurn || laneTaskId !== null) &&
