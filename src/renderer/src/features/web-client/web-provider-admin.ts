@@ -39,11 +39,7 @@ import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
-import {
-  type HostProviderAccountParts,
-  mergeHostProviderAccountParts,
-  PROVIDER_ACCOUNTS_EVENTS_CAPABILITY,
-} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
+import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   decodeDetectedAgents,
@@ -92,6 +88,7 @@ import {
   listCustomAgents,
   listCustomProviders,
   loadProviderAccountParts,
+  type ProviderAccountPartsEntry,
   type ProviderAccountPartsStore,
   type ProviderCodeLoginRoutes,
   type ProviderRuntimeRoutes,
@@ -187,7 +184,7 @@ function webProviderAdmin(
   liveVoiceAccount: () => boolean,
   providerRelay: (provider: AgentProviderId) => ReturnType<typeof providerSignInRelay>,
 ): ProviderAdminDesktopApi {
-  const accountParts = new Map<string, HostProviderAccountParts>();
+  const accountParts = new Map<string, ProviderAccountPartsEntry>();
   return {
     startCodeLogin: async (provider, serverId) =>
       runTeamEffect(
@@ -281,13 +278,10 @@ function webProviderAdmin(
       });
       const store: ProviderAccountPartsStore = {
         current: () => accountParts.get(serverId) ?? null,
-        save: (parts) => accountParts.set(serverId, parts),
+        save: (entry) => accountParts.set(serverId, entry),
       };
       return runTeamEffect(
-        loadProviderAccountParts(loaders, reload, store).pipe(
-          Effect.map(mergeHostProviderAccountParts),
-          Effect.mapError((error) => error.cause),
-        ),
+        loadProviderAccountParts(loaders, reload, store).pipe(Effect.mapError((error) => error.cause)),
       );
     },
     accountUsage: async (serverId) =>

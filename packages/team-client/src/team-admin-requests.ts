@@ -414,7 +414,6 @@ import {
   mergeHostProviderAccountParts,
   type ProviderAccountsPart,
   type ProviderAccountsReload,
-  providerAccountPartsToLoad,
 } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { PROVIDER_DEFAULT_ROUTES } from "@openbot/contracts/team-protocol/provider-default-v1";
@@ -466,7 +465,7 @@ import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/what
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { bytesToBase64 } from "./base64";
 import {
   isOnceSchedule,
@@ -1567,42 +1566,165 @@ export function listProviderAccounts(
 
 export interface ProviderAccountPartLoaders<E> {
   accounts: Effect.Effect<HostProviderAccounts, E>;
-  models: Effect.Effect<HostProviderAccountModels | null>;
-  pools: Effect.Effect<NonNullable<HostProviderAccounts["pools"]> | null>;
-  poolStrategies: Effect.Effect<ProviderAccountPoolStrategyRow[] | null>;
-  liveVoice: Effect.Effect<{ accountId: string | null } | null>;
+  models: Effect.Effect<HostProviderAccountModels | null, E>;
+  pools: Effect.Effect<NonNullable<HostProviderAccounts["pools"]> | null, E>;
+  poolStrategies: Effect.Effect<ProviderAccountPoolStrategyRow[] | null, E>;
+  liveVoice: Effect.Effect<{ accountId: string | null } | null, E>;
+}
+
+export interface ProviderAccountPartsEntry {
+  parts: HostProviderAccountParts;
+  loadedAt: Readonly<Record<ProviderAccountsPart, number>>;
+  missing: readonly ProviderAccountsPart[];
 }
 
 export interface ProviderAccountPartsStore {
-  current(): HostProviderAccountParts | null;
-  save(parts: HostProviderAccountParts): void;
+  current(): ProviderAccountPartsEntry | null;
+  save(entry: ProviderAccountPartsEntry): void;
+}
+
+type ProviderAccountPartResults<E> = {
+  [P in ProviderAccountsPart]: Result.Result<HostProviderAccountParts[P], E> | null;
+};
+
+const PROVIDER_ACCOUNT_PARTS_NEVER_LOADED: Readonly<Record<ProviderAccountsPart, number>> = {
+  accounts: 0,
+  models: 0,
+  pools: 0,
+  poolStrategies: 0,
+  liveVoice: 0,
+};
+
+let providerAccountLoadTicket = 0;
+
+function firstProviderAccountEntry(accounts: HostProviderAccounts): ProviderAccountPartsEntry {
+  return {
+    parts: { accounts, models: null, pools: null, poolStrategies: null, liveVoice: null },
+    loadedAt: PROVIDER_ACCOUNT_PARTS_NEVER_LOADED,
+    missing: [],
+  };
+}
+
+function mergeProviderAccountResults<E>(
+  results: ProviderAccountPartResults<E>,
+  base: ProviderAccountPartsEntry,
+  ticket: number,
+  full: boolean,
+): { entry: ProviderAccountPartsEntry; failures: E[] } {
+  const parts: HostProviderAccountParts = { ...base.parts };
+  const loadedAt = { ...base.loadedAt };
+  const missing = new Set(base.missing);
+  const failures: E[] = [];
+  const apply = <A>(
+    name: ProviderAccountsPart,
+    result: Result.Result<A, E> | null,
+    set: (value: A) => void,
+    clear: (() => void) | null,
+  ) => {
+    if (result === null) return;
+    if (Result.isFailure(result) && !(full && clear)) {
+      if (!missing.has(name)) failures.push(result.failure);
+      return;
+    }
+    if (loadedAt[name] > ticket) return;
+    loadedAt[name] = ticket;
+    if (Result.isSuccess(result)) {
+      set(result.success);
+      missing.delete(name);
+    } else {
+      clear?.();
+      missing.add(name);
+    }
+  };
+  apply(
+    "accounts",
+    results.accounts,
+    (value) => {
+      parts.accounts = value;
+    },
+    null,
+  );
+  apply(
+    "models",
+    results.models,
+    (value) => {
+      parts.models = value;
+    },
+    () => {
+      parts.models = null;
+    },
+  );
+  apply(
+    "pools",
+    results.pools,
+    (value) => {
+      parts.pools = value;
+    },
+    () => {
+      parts.pools = null;
+    },
+  );
+  apply(
+    "poolStrategies",
+    results.poolStrategies,
+    (value) => {
+      parts.poolStrategies = value;
+    },
+    () => {
+      parts.poolStrategies = null;
+    },
+  );
+  apply(
+    "liveVoice",
+    results.liveVoice,
+    (value) => {
+      parts.liveVoice = value;
+    },
+    () => {
+      parts.liveVoice = null;
+    },
+  );
+  return { entry: { parts, loadedAt, missing: [...missing] }, failures };
 }
 
 export function loadProviderAccountParts<E>(
   loaders: ProviderAccountPartLoaders<E>,
   reload: ProviderAccountsReload,
   store: ProviderAccountPartsStore,
-): Effect.Effect<HostProviderAccountParts, E> {
+): Effect.Effect<HostProviderAccounts, E> {
   return Effect.suspend(() => {
+    const ticket = ++providerAccountLoadTicket;
     const previous = store.current();
-    const saved = (parts: HostProviderAccountParts) => {
-      store.save(parts);
-      return parts;
+    const finish = (results: ProviderAccountPartResults<E>, base: ProviderAccountPartsEntry, full: boolean) => {
+      const { entry, failures } = mergeProviderAccountResults(results, base, ticket, full);
+      store.save(entry);
+      const [failure] = failures;
+      return failures.length > 0 && failure !== undefined
+        ? Effect.fail(failure)
+        : Effect.succeed(mergeHostProviderAccountParts(entry.parts));
     };
     if (previous === null || reload === "all")
       return Effect.all(
         {
           accounts: loaders.accounts,
-          models: loaders.models,
-          pools: loaders.pools,
-          poolStrategies: loaders.poolStrategies,
-          liveVoice: loaders.liveVoice,
+          models: Effect.result(loaders.models),
+          pools: Effect.result(loaders.pools),
+          poolStrategies: Effect.result(loaders.poolStrategies),
+          liveVoice: Effect.result(loaders.liveVoice),
         },
         { concurrency: "unbounded" },
-      ).pipe(Effect.map(saved));
-    const load = providerAccountPartsToLoad(reload, previous);
-    const part = <A, F>(name: ProviderAccountsPart, effect: Effect.Effect<A, F>) =>
-      load.has(name) ? Effect.map(effect, (value) => ({ value })) : Effect.succeed(null);
+      ).pipe(
+        Effect.flatMap(({ accounts, ...optional }) =>
+          finish(
+            { accounts: Result.succeed(accounts), ...optional },
+            store.current() ?? firstProviderAccountEntry(accounts),
+            true,
+          ),
+        ),
+      );
+    const load = new Set<ProviderAccountsPart>([...reload, ...previous.missing]);
+    const part = <A>(name: ProviderAccountsPart, effect: Effect.Effect<A, E>) =>
+      load.has(name) ? Effect.result(effect) : Effect.succeed(null);
     return Effect.all(
       {
         accounts: part("accounts", loaders.accounts),
@@ -1612,18 +1734,7 @@ export function loadProviderAccountParts<E>(
         liveVoice: part("liveVoice", loaders.liveVoice),
       },
       { concurrency: "unbounded" },
-    ).pipe(
-      Effect.map((loaded) => {
-        const base = store.current() ?? previous;
-        return saved({
-          accounts: loaded.accounts ? loaded.accounts.value : base.accounts,
-          models: loaded.models ? loaded.models.value : base.models,
-          pools: loaded.pools ? loaded.pools.value : base.pools,
-          poolStrategies: loaded.poolStrategies ? loaded.poolStrategies.value : base.poolStrategies,
-          liveVoice: loaded.liveVoice ? loaded.liveVoice.value : base.liveVoice,
-        });
-      }),
-    );
+    ).pipe(Effect.flatMap((results) => finish(results, store.current() ?? previous, false)));
   });
 }
 
@@ -1641,26 +1752,21 @@ export function providerAccountPartLoaders(
   return {
     accounts: listProviderAccounts(request),
     models: support.models
-      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {})).pipe(
-          Effect.orElseSucceed(() => null),
-        )
+      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {}))
       : Effect.succeed(null),
     pools: support.pools
-      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {})).pipe(
-          Effect.orElseSucceed(() => null),
-        )
+      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {}))
       : Effect.succeed(null),
     liveVoice: support.liveVoice
       ? adminCall(() => request("POST", LIVE_VOICE_ACCOUNT_ROUTES.settings, decodeLiveVoiceAccount, {})).pipe(
           Effect.map((accountId) => ({ accountId })),
-          Effect.orElseSucceed(() => null),
         )
       : Effect.succeed(null),
     poolStrategies:
       support.pools && support.poolStrategy
         ? adminCall(() =>
             request("POST", PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES.list, decodeProviderAccountPoolStrategies, {}),
-          ).pipe(Effect.orElseSucceed(() => null))
+          )
         : Effect.succeed(null),
   };
 }
@@ -1679,9 +1785,7 @@ export function listProviderAccountsWithModels(
     liveVoice: withLiveVoice,
     poolStrategy: withPoolStrategy,
   });
-  return loadProviderAccountParts(loaders, "all", { current: () => null, save: () => {} }).pipe(
-    Effect.map(mergeHostProviderAccountParts),
-  );
+  return loadProviderAccountParts(loaders, "all", { current: () => null, save: () => {} });
 }
 
 export function connectProviderAccountKey(

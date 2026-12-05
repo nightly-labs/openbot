@@ -4,7 +4,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentEvent, AgentProviderStatus, AgentStatus } from "@openbot/contracts/ipc";
+import type {
+  AgentEvent,
+  AgentModelOption,
+  AgentProviderStatus,
+  AgentStatus,
+  HostProviderAccounts,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -24,8 +30,6 @@ import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_ROUTES } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import {
-  type HostProviderAccountParts,
-  mergeHostProviderAccountParts,
   PROVIDER_ACCOUNTS_EVENTS_CAPABILITY,
   type ProviderAccountsPart,
   type ProviderAccountsReload,
@@ -33,7 +37,12 @@ import {
 } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
-import { loadProviderAccountParts, providerAccountPartLoaders } from "@openbot/team-client/team-admin-requests";
+import {
+  loadProviderAccountParts,
+  type ProviderAccountPartsEntry,
+  type ProviderAccountPartsStore,
+  providerAccountPartLoaders,
+} from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -46,6 +55,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { createAccountReloads } from "../src/renderer/src/features/agents/host-account-reloads";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-accounts-events-e2e");
 const HOST_VERSION = "0.0.0-e2e";
@@ -99,7 +109,8 @@ const report: { passed: boolean; unverified: string[]; steps: Step[] } = {
   unverified: [
     "The provider rows come from a test status over the real AgentService. A real provider CLI does not run, so this check does not show which provider operations change those rows.",
     "The WebRTC transports. They forward the same optional event as the WebSocket that this check drives.",
-    "The renderer and web client refresh. This check loads the parts with the shared team-client loader that both use, not through their UI.",
+    "The renderer and web client refresh. This check loads the parts with the shared team-client loader and the shared reload queue that both use, not through their UI or a server switch in a running app.",
+    "Two windows that use the same main-process store. The part tickets keep each part in order, but this check uses one reader per store.",
   ],
   steps: [],
 };
@@ -407,13 +418,32 @@ const PART_ROUTES: Record<ProviderAccountsPart, string> = {
   liveVoice: LIVE_VOICE_ACCOUNT_ROUTES.settings,
 };
 
+interface HeldResponse {
+  arrived: Promise<void>;
+  release(): void;
+}
+
+function failureText(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.message || error.name;
+}
+
 function accountsReader(token: string) {
   const requested: string[] = [];
-  let saved: HostProviderAccountParts | null = null;
+  const failPaths = new Set<string>();
+  const holds = new Map<string, { arrived: () => void; released: Promise<void> }>();
+  let saved: ProviderAccountPartsEntry | null = null;
   const request: TeamApiRequest = async (_method, path, decode, body) => {
     requested.push(path);
+    if (failPaths.has(path)) throw new Error(`${path} failed in this check.`);
     const reply = await call(path, body ?? {}, token);
     if (reply.status !== 200) throw new Error(`${path} returned ${reply.status}.`);
+    const hold = holds.get(path);
+    if (hold) {
+      holds.delete(path);
+      hold.arrived();
+      await hold.released;
+    }
     return decode(reply.body);
   };
   const loaders = providerAccountPartLoaders(request, {
@@ -422,17 +452,101 @@ function accountsReader(token: string) {
     liveVoice: true,
     poolStrategy: true,
   });
-  const store = {
+  const store: ProviderAccountPartsStore = {
     current: () => saved,
-    save: (parts: HostProviderAccountParts) => {
-      saved = parts;
+    save: (entry) => {
+      saved = entry;
     },
   };
-  return async (reload: ProviderAccountsReload) => {
-    const from = requested.length;
-    const parts = await Effect.runPromise(loadProviderAccountParts(loaders, reload, store));
-    return { requests: requested.slice(from).sort(), accounts: mergeHostProviderAccountParts(parts) };
+  const load = (reload: ProviderAccountsReload) => Effect.runPromise(loadProviderAccountParts(loaders, reload, store));
+  return {
+    failPaths,
+    entry: () => saved,
+    hold(path: string): HeldResponse {
+      const arrived = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      holds.set(path, { arrived: arrived.resolve, released: released.promise });
+      return { arrived: arrived.promise, release: released.resolve };
+    },
+    load,
+    async read(reload: ProviderAccountsReload) {
+      const from = requested.length;
+      const accounts = await load(reload);
+      return { requests: requested.slice(from).sort(), accounts };
+    },
+    async attempt(reload: ProviderAccountsReload) {
+      const from = requested.length;
+      const error = await load(reload).then(() => null, failureText);
+      return { requests: requested.slice(from).sort(), error };
+    },
   };
+}
+
+function codexPool(accounts: HostProviderAccounts | null | undefined) {
+  return accounts?.pools?.find((row) => row.provider === "codex")?.pool;
+}
+
+function entryPool(entry: ProviderAccountPartsEntry | null) {
+  return entry?.parts.pools?.find((row) => row.provider === "codex")?.pool;
+}
+
+function testModel(id: string): AgentModelOption {
+  return {
+    provider: "codex",
+    id,
+    name: id,
+    description: "",
+    defaultReasoningEffort: "medium",
+    supportedReasoningEfforts: ["medium"],
+  };
+}
+
+interface QueueLoad {
+  reload: ProviderAccountsReload;
+  error: string | null;
+}
+
+function reloadQueue(reader: ReturnType<typeof accountsReader>) {
+  const loads: QueueLoad[] = [];
+  const started: ProviderAccountsReload[] = [];
+  const waiters = new Set<() => void>();
+  const wake = () => {
+    for (const waiter of waiters) waiter();
+  };
+  const reloads = createAccountReloads({
+    load: async (reload) => {
+      started.push(reload);
+      wake();
+      try {
+        await reader.load(reload);
+        loads.push({ reload, error: null });
+        return true;
+      } catch (error) {
+        loads.push({ reload, error: failureText(error) });
+        throw error;
+      } finally {
+        wake();
+      }
+    },
+    delay: (failures) => (failures === 0 ? 20 : 60 * failures),
+  });
+  return {
+    reloads,
+    loads,
+    started,
+    waitFor: (ready: () => boolean, label: string) =>
+      waitFor(ready, label, (waiter) => {
+        waiters.add(waiter);
+        return () => waiters.delete(waiter);
+      }),
+  };
+}
+
+async function changePoolInUse(client: EventClient, inUse: string): Promise<void> {
+  const signalsBefore = client.signals();
+  changeProvider((row) => ({ ...row, accountPool: { leftOut: [SECOND_ACCOUNT], inUse } }));
+  agents.notifyProviderSettingsChanged();
+  await client.waitFor(() => client.signals() === signalsBefore + 1, `the signal after the pool moved to ${inUse}`);
 }
 
 function lastParts(client: EventClient): ProviderAccountsReload | null {
@@ -579,7 +693,7 @@ try {
     return { signals: current.signals() - signalsBefore, parts: current.parts.slice(-2) };
   });
 
-  const readAccounts = accountsReader(ownerToken);
+  const readAccounts = accountsReader(ownerToken).read;
 
   await step("a pool-only change names only the pools part, and the client reloads only the pool list", async () => {
     const full = await readAccounts("all");
@@ -593,7 +707,7 @@ try {
     assert.ok(parts, "The client did not decode the signal.");
     const partial = await readAccounts(parts);
     assert.deepEqual(partial.requests, [PROVIDER_ACCOUNT_POOL_ROUTES.list], "The client read more than the pool list.");
-    const pool = partial.accounts.pools?.find((row) => row.provider === "codex")?.pool;
+    const pool = codexPool(partial.accounts);
     assert.equal(pool?.inUse, THIRD_ACCOUNT, "The reloaded pool does not show the account in use.");
     assert.equal(
       partial.accounts.providers.some((row) => row.accounts.some((account) => account.id === THIRD_ACCOUNT)),
@@ -604,14 +718,154 @@ try {
     return { parts, fullRequests: full.requests, partialRequests: partial.requests, inUse: pool?.inUse };
   });
 
-  await step("a signal with an unknown part name makes the client reload all parts", async () => {
+  await step("a model list change with the same model count names the models part", async () => {
+    const signalsBefore = current.signals();
+    const setModels = (ids: string[]) =>
+      changeProvider((row) => ({
+        ...row,
+        accounts: (row.accounts ?? []).map((account) =>
+          account.id === THIRD_ACCOUNT ? { ...account, models: ids.map(testModel) } : account,
+        ),
+      }));
+    setModels(["model-one", "model-two"]);
+    agents.notifyProviderSettingsChanged();
+    await current.waitFor(() => current.signals() === signalsBefore + 1, "the signal after the models were added");
+    assert.deepEqual(lastParts(current), ["models"], "The new models did not name only the models part.");
+    setModels(["model-one", "model-three"]);
+    agents.notifyProviderSettingsChanged();
+    await current.waitFor(() => current.signals() === signalsBefore + 2, "the signal after a model swap");
+    assert.deepEqual(lastParts(current), ["models"], "A model swap with the same count did not name the models part.");
+    return { signals: current.signals() - signalsBefore, parts: current.parts.slice(-2) };
+  });
+
+  await step("a failed part in a partial reload keeps its last value and fails the reload", async () => {
+    const reader = accountsReader(ownerToken);
+    await reader.read("all");
+    const before = entryPool(reader.entry());
+    assert.equal(before?.inUse, THIRD_ACCOUNT, "The first load did not read the pool.");
+    await changePoolInUse(current, "default");
+    reader.failPaths.add(PROVIDER_ACCOUNT_POOL_ROUTES.list);
+    const failed = await reader.attempt(["pools", "liveVoice"]);
+    assert.ok(failed.error, "A partial reload with a failed part did not fail.");
+    const kept = reader.entry();
+    assert.deepEqual(entryPool(kept), before, "The failed part did not keep its last value.");
+    assert.equal(kept?.parts.liveVoice?.accountId, THIRD_ACCOUNT, "The part that loaded was not saved.");
+    assert.deepEqual(kept?.missing, [], "A failed partial part was marked as missing.");
+    reader.failPaths.clear();
+    const retried = await reader.read(["pools"]);
+    assert.equal(codexPool(retried.accounts)?.inUse, "default", "The next reload did not load the failed part.");
+    return { failedRequests: failed.requests, error: failed.error, keptInUse: before?.inUse };
+  });
+
+  await step("a failed optional part in a full load is empty, and the next partial reload loads it again", async () => {
+    const reader = accountsReader(ownerToken);
+    reader.failPaths.add(PROVIDER_ACCOUNT_MODELS_ROUTES.list);
+    const full = await reader.read("all");
+    assert.equal(reader.entry()?.parts.models, null, "A failed optional part in a full load was not empty.");
+    assert.deepEqual(reader.entry()?.missing, ["models"], "The failed optional part was not marked as missing.");
+    assert.ok(full.accounts.providers.length > 0, "The full load did not return the accounts.");
+    reader.failPaths.clear();
+    const partial = await reader.read(["pools"]);
+    assert.deepEqual(
+      partial.requests,
+      [PROVIDER_ACCOUNT_MODELS_ROUTES.list, PROVIDER_ACCOUNT_POOL_ROUTES.list].sort(),
+      "The partial reload did not load the missing part again.",
+    );
+    assert.deepEqual(reader.entry()?.missing, [], "The missing part stayed missing.");
+    assert.ok(reader.entry()?.parts.models, "The missing part was not loaded.");
+    return { fullRequests: full.requests, partialRequests: partial.requests };
+  });
+
+  await step("a partial reload that ends after a newer full load does not write over it", async () => {
+    const reader = accountsReader(ownerToken);
+    await reader.read("all");
+    const held = reader.hold(PROVIDER_ACCOUNT_POOL_ROUTES.list);
+    const partial = reader.load(["pools"]);
+    await held.arrived;
+    await changePoolInUse(current, THIRD_ACCOUNT);
+    const full = await reader.load("all");
+    assert.equal(codexPool(full)?.inUse, THIRD_ACCOUNT, "The full load did not read the new pool.");
+    held.release();
+    const late = await partial;
+    assert.equal(codexPool(late)?.inUse, THIRD_ACCOUNT, "The late partial reload returned its older pool.");
+    assert.equal(entryPool(reader.entry())?.inUse, THIRD_ACCOUNT, "The late partial reload wrote over the newer pool.");
+    return { fullInUse: codexPool(full)?.inUse, lateInUse: codexPool(late)?.inUse };
+  });
+
+  await step("a signal during the first full load of a server waits, and then loads only its part", async () => {
+    const reader = accountsReader(ownerToken);
+    await reader.read("all");
+    const queue = reloadQueue(reader);
+    try {
+      const held = reader.hold(PROVIDER_ACCOUNTS_ROUTES.list);
+      const restarted = queue.reloads.restart();
+      await held.arrived;
+      queue.reloads.changed(["models"]);
+      assert.deepEqual(queue.started, ["all"], "A signal started a load while the full load ran.");
+      held.release();
+      await restarted;
+      await queue.waitFor(() => queue.loads.length === 2, "the load after the full load");
+      assert.deepEqual(queue.started, ["all", ["models"]], "The signal did not load its part after the full load.");
+      return { started: queue.started };
+    } finally {
+      queue.reloads.stop();
+    }
+  });
+
+  await step("after a failed full load, a partial signal loads all parts", async () => {
+    const reader = accountsReader(ownerToken);
+    await reader.read("all");
+    const queue = reloadQueue(reader);
+    try {
+      reader.failPaths.add(PROVIDER_ACCOUNTS_ROUTES.list);
+      const failed = await queue.reloads.restart().then(() => null, failureText);
+      assert.ok(failed, "The full load did not fail.");
+      reader.failPaths.clear();
+      queue.reloads.changed(["pools"]);
+      await queue.waitFor(() => queue.loads.length === 2, "the load after the failed full load");
+      assert.deepEqual(queue.started, ["all", "all"], "A partial signal merged onto a base from an earlier load.");
+      queue.reloads.changed(["pools"]);
+      await queue.waitFor(() => queue.loads.length === 3, "the partial load after a full load");
+      assert.deepEqual(queue.started.at(-1), ["pools"], "A signal after the full load did not load only its part.");
+      return { started: queue.started, loads: queue.loads };
+    } finally {
+      queue.reloads.stop();
+    }
+  });
+
+  await step("a failed partial reload is tried again with the same parts, with no new signal", async () => {
+    const reader = accountsReader(ownerToken);
+    const queue = reloadQueue(reader);
+    try {
+      await queue.reloads.restart();
+      reader.failPaths.add(PROVIDER_ACCOUNT_POOL_ROUTES.list);
+      queue.reloads.changed(["pools"]);
+      await queue.waitFor(() => queue.loads.length === 2, "the failed partial load");
+      assert.ok(queue.loads[1]?.error, "The partial load did not fail.");
+      reader.failPaths.clear();
+      await queue.waitFor(() => queue.loads.length === 3, "the retry of the failed partial load");
+      assert.deepEqual(queue.loads[2], { reload: ["pools"], error: null }, "The retry did not load the same parts.");
+      return { loads: queue.loads };
+    } finally {
+      queue.reloads.stop();
+    }
+  });
+
+  await step("a signal with an unknown or bad part name makes the client reload all parts", async () => {
     const event = providerAccountsEvent({ type: "provider-accounts-changed", parts: ["pools", "futurePart"] });
     assert.equal(event?.parts, "all", "An unknown part name did not become a full reload.");
-    assert.equal(
-      providerAccountsEvent({ type: "provider-accounts-changed", parts: [] }),
-      null,
-      "An empty part list was accepted.",
-    );
+    for (const parts of [[1], [""], ["pools", null], ["x".repeat(65)]])
+      assert.equal(
+        providerAccountsEvent({ type: "provider-accounts-changed", parts })?.parts,
+        "all",
+        `The part list ${JSON.stringify(parts)} did not become a full reload.`,
+      );
+    for (const parts of [[], "pools", null, Array.from({ length: 33 }, () => "pools")])
+      assert.equal(
+        providerAccountsEvent({ type: "provider-accounts-changed", parts }),
+        null,
+        `The part list ${JSON.stringify(parts)} was accepted.`,
+      );
     const reload = await readAccounts(event.parts);
     assert.deepEqual(reload.requests, Object.values(PART_ROUTES).sort(), "The client did not read all parts.");
     return { parts: event.parts, requests: reload.requests };

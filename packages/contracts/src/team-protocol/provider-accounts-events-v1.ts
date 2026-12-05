@@ -38,8 +38,7 @@ export function providerAccountsReload(value: unknown): ProviderAccountsReload |
   const parts: ProviderAccountsPart[] = [];
   let unknownPart = false;
   for (const part of value) {
-    if (typeof part !== "string" || part.length === 0 || part.length > PART_NAME_LIMIT) return null;
-    if (!isProviderAccountsPart(part)) unknownPart = true;
+    if (typeof part !== "string" || part.length > PART_NAME_LIMIT || !isProviderAccountsPart(part)) unknownPart = true;
     else if (!parts.includes(part)) parts.push(part);
   }
   return unknownPart ? "all" : parts;
@@ -56,13 +55,6 @@ export function providerAccountsEvent(value: unknown): ProviderAccountsEvent | n
   if (!isDynamicRecord(value) || value.type !== "provider-accounts-changed") return null;
   const parts = providerAccountsReload(value.parts);
   return parts === null ? null : { type: "provider-accounts-changed", parts };
-}
-
-export function providerAccountPartsToLoad(
-  reload: ProviderAccountsReload,
-  previous: HostProviderAccountParts | null,
-): ReadonlySet<ProviderAccountsPart> {
-  return new Set(previous === null || reload === "all" ? PROVIDER_ACCOUNTS_PARTS : reload);
 }
 
 export function mergeHostProviderAccountParts(parts: HostProviderAccountParts): HostProviderAccounts {

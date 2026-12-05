@@ -65,9 +65,7 @@ import {
 } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { providerAccountRelay } from "@openbot/contracts/team-protocol/provider-account-relays";
 import {
-  type HostProviderAccountParts,
   isProviderAccountsReload,
-  mergeHostProviderAccountParts,
   type ProviderAccountsReload,
 } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import {
@@ -109,6 +107,7 @@ import { sourceText } from "@openbot/i18n/source";
 import {
   loadProviderAccountParts,
   type ProviderAccountPartLoaders,
+  type ProviderAccountPartsEntry,
   type ProviderAccountPartsStore,
 } from "@openbot/team-client/team-admin-requests";
 import { Cause, Effect, Exit, Fiber } from "effect";
@@ -210,13 +209,11 @@ export function providerAdminIpcHandlers({
   relay,
   signInPages,
 }: ProviderAdminIpcDependencies): Pick<IpcGroupHandlers, "providerAdmin"> {
-  const accountParts = new Map<string, HostProviderAccountParts>();
+  const accountParts = new Map<string, ProviderAccountPartsEntry>();
   function remoteAccountPartLoaders(serverId: string): ProviderAccountPartLoaders<RemoteWorkflowError> {
     const optional = <T>(capabilities: readonly TeamCurrentCapability[], path: string, decoder: ResponseDecoder<T>) =>
       capabilities.every((capability) => remoteServers.supportsCapability(serverId, capability))
-        ? remoteServers
-            .request(serverId, path, decoder, { method: "POST", body: {} })
-            .pipe(Effect.orElseSucceed(() => null))
+        ? remoteServers.request(serverId, path, decoder, { method: "POST", body: {} })
         : Effect.succeed(null);
     return {
       accounts: remoteServers.request(serverId, PROVIDER_ACCOUNTS_ROUTES.list, decodeHostProviderAccountsFromHost, {
@@ -440,13 +437,9 @@ export function providerAdminIpcHandlers({
           requireAccounts(serverId);
           const store: ProviderAccountPartsStore = {
             current: () => accountParts.get(serverId) ?? null,
-            save: (parts) => accountParts.set(serverId, parts),
+            save: (entry) => accountParts.set(serverId, entry),
           };
-          return runCauseEffect(
-            loadProviderAccountParts(remoteAccountPartLoaders(serverId), reload, store).pipe(
-              Effect.map(mergeHostProviderAccountParts),
-            ),
-          );
+          return runCauseEffect(loadProviderAccountParts(remoteAccountPartLoaders(serverId), reload, store));
         },
       }),
       accountUsage: accountsQuery(PROVIDER_ACCOUNTS_ROUTES.usage, decodeHostProviderAccountUsage),

@@ -16,11 +16,7 @@ import {
   teamCapabilitiesForProtocol,
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
-import {
-  type HostProviderAccountParts,
-  type ProviderAccountsReload,
-  providerAccountsEvent,
-} from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
+import { providerAccountsEvent } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import {
   AGENTS_SYNC_COLLECTION,
   CONVERSATION_READS_SYNC_COLLECTION,
@@ -34,6 +30,7 @@ import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { createOpenBotLogger } from "@openbot/logging";
 import {
   loadProviderAccountParts,
+  type ProviderAccountPartsEntry,
   type ProviderAccountPartsStore,
   providerAccountPartLoaders,
 } from "@openbot/team-client/team-admin-requests";
@@ -45,6 +42,7 @@ import type { AppServerNotification, AppServerRequest, ResponseDecoder } from ".
 import { providerSync } from "../src/backend/provider-client-effects";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { createAccountReloads } from "../src/renderer/src/features/agents/host-account-reloads";
 
 type Scale = "full" | "small";
 
@@ -854,19 +852,13 @@ interface AccountReloader {
   stop(): void;
 }
 
-function joinedReload(pending: ProviderAccountsReload | null, next: ProviderAccountsReload): ProviderAccountsReload {
-  if (pending === null) return next;
-  if (pending === "all" || next === "all") return "all";
-  return [...new Set([...pending, ...next])];
-}
-
 function accountReloader(port: number, token: string, mode: AccountReloadMode): AccountReloader {
   const requests = new Map<string, number>();
-  let saved: HostProviderAccountParts | null = null;
+  let saved: ProviderAccountPartsEntry | null = null;
   const store: ProviderAccountPartsStore = {
     current: () => saved,
-    save: (parts) => {
-      saved = parts;
+    save: (entry) => {
+      saved = entry;
     },
   };
   const request: TeamApiRequest = async (method, path, decode, body) => {
@@ -886,45 +878,28 @@ function accountReloader(port: number, token: string, mode: AccountReloadMode): 
     liveVoice: true,
     poolStrategy: true,
   });
-  let running = false;
-  let pending: ProviderAccountsReload | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(run, 1_000);
-  };
+  const reloads = createAccountReloads({
+    load: async (reload) => {
+      reloader.reloads += 1;
+      await Effect.runPromise(loadProviderAccountParts(loaders, reload, store));
+      return true;
+    },
+  });
   const reloader: AccountReloader = {
     requests,
     reloads: 0,
     message(type, data) {
       if (mode === "poll" && (type === "status" || type === "bots-changed")) {
-        pending = "all";
-        later();
+        reloads.schedule();
         return;
       }
       if (mode !== "parts" || type !== "provider-accounts-changed") return;
       const event = providerAccountsEvent(JSON.parse(data));
-      if (!event) return;
-      pending = joinedReload(pending, event.parts);
-      run();
+      if (event) reloads.changed(event.parts);
     },
-    stop: () => clearTimeout(timer),
+    stop: reloads.stop,
   };
-  function run(): void {
-    if (running || pending === null) return;
-    const reload = pending;
-    pending = null;
-    running = true;
-    reloader.reloads += 1;
-    void Effect.runPromise(loadProviderAccountParts(loaders, reload, store))
-      .catch(() => undefined)
-      .finally(() => {
-        running = false;
-        if (pending !== null) later();
-      });
-  }
-  pending = "all";
-  run();
+  void reloads.restart().catch(() => undefined);
   return reloader;
 }
 

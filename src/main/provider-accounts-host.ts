@@ -247,7 +247,9 @@ function accountChangeKeys(
       modelsRevision,
       rows.map(({ row, accounts }) => [
         row.id,
-        accounts.flatMap((account) => (account.models?.length ? [[account.id, account.models.length]] : [])),
+        accounts.flatMap((account) =>
+          account.models?.length ? [[account.id, account.models.map((model) => model.id).join("\n")]] : [],
+        ),
       ]),
     ]),
     pools: JSON.stringify(pooled.map(({ provider, pool }) => [provider, pool.leftOut, pool.inUse])),
