@@ -545,9 +545,11 @@ a resource are read again, so the note stays current.
 usage limit (#24399). Each client makes this note itself, from the agent usage limits that it already
 reads (`agent-usage-limit-v1` on a joined server), with `channelLimitWaits` in
 `@openbot/team-client/channel-limit-waits`: "Waiting - {name} is at its usage limit until {reset}",
-one note for each agent. It takes a queued task whose root task is not stopped and whose known
-dependencies are not open, and the agent of the task (or the lead when the task has no owner). The
-desktop shows the note under the request, or above the composer when the request is not loaded, and
+or the form with no time when the reset time is unknown or past. It takes each queued task whose root
+task is not stopped and whose dependencies are all on the page and completed, and the agent of the
+task (or the lead when the task has no owner). The notes above the composer and on the phone show
+each text one time. The desktop shows the note under the request, or above the composer when the
+request is not loaded, and
 hides it only while the usage-limit card of that agent shows, so the note stays after "Wait for the
 reset", with no ready backup model, and on a joined server. The web client shows it in the same
 place. The phone shows it with the other wait notes above the composer. The host, the Team API and

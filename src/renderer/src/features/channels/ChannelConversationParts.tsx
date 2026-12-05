@@ -75,7 +75,10 @@ function useLimitWaitText() {
   return (wait: ChannelLimitWait): string | null => {
     const name = channels.agents().find((agent) => agent.id === wait.agentId)?.name;
     if (!name) return null;
-    const reset = sidebarUsageResetTime(wait.resetsAt, format);
+    const reset =
+      wait.resetsAt !== null && wait.resetsAt * 1_000 > Date.now()
+        ? sidebarUsageResetTime(wait.resetsAt, format)
+        : null;
     return reset
       ? t("channel.conversation.waitLimitReset", { name, reset })
       : t("channel.conversation.waitLimit", { name });
