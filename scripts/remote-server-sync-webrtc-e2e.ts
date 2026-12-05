@@ -237,6 +237,7 @@ class LoopbackLink {
   readonly client = new ClientLoopbackBridge(this);
   peerId: string | null = null;
   down = false;
+  silent = false;
   dropSyncEvent: ((message: SyncServerMessage) => boolean) | null = null;
   #heldDial: string | null = null;
 
@@ -262,6 +263,7 @@ class LoopbackLink {
   fromClient(hostId: string, channel: Channel, data: string | ArrayBuffer) {
     const peerId = this.peerId;
     if (this.down || hostId !== this.hostId || !peerId) return linkClosed();
+    if (this.silent) return Effect.void;
     const type = channel === "events" ? syncControlType(eventFrame(data)) : null;
     if (type) this.counts.syncControls[type] = (this.counts.syncControls[type] ?? 0) + 1;
     return Effect.sync(() => queueMicrotask(() => this.host.emit("data", peerId, channel, data)));
@@ -863,6 +865,49 @@ try {
       hostAgentCount = 1;
     }
   });
+
+  const serverSummary = () => client.list().find((summary) => summary.id === serverId);
+  const signalSaysHostOffline = () =>
+    loopback.client.emit("error", serverId, "host_unavailable", "The host is offline.", false);
+
+  await step(
+    "Signal reports the host offline while the data channel answers: the server stays online on the same link",
+    async () => {
+      const dialsBefore = loopback.counts.dials;
+      const checksBefore = httpCallCount(hostPort, "GET", TEAM_API_ROUTES.compatibility);
+      signalSaysHostOffline();
+      assert.equal(serverSummary()?.issue ?? null, null, "Signal gave a working server an issue.");
+      await until(client, () =>
+        httpCallCount(hostPort, "GET", TEAM_API_ROUTES.compatibility) > checksBefore ? true : null,
+      );
+      await hostList();
+      const summary = serverSummary();
+      assert.equal(summary?.state, "online", "Signal moved a working server out of online.");
+      assert.equal(summary?.issue ?? null, null, "Signal gave a working server an issue.");
+      assert.ok(transport.isConnected(serverId), "The client dropped a working data channel.");
+      assert.equal(loopback.counts.dials, dialsBefore, "The client connected again with a working data channel.");
+      return { state: summary?.state, dials: loopback.counts.dials - dialsBefore };
+    },
+  );
+
+  await step(
+    "Signal reports the host offline while the data channel is silent: the client drops the link and connects again",
+    async () => {
+      const dialsBefore = loopback.counts.dials;
+      loopback.silent = true;
+      signalSaysHostOffline();
+      assert.equal(serverSummary()?.issue ?? null, null, "Signal gave the server an issue before the link check.");
+      await until(client, () => (transport.isConnected(serverId) ? null : true));
+      loopback.silent = false;
+      await runCauseEffect(client.wake());
+      const summary = await until(client, () => {
+        const value = serverSummary();
+        return transport.isConnected(serverId) && value?.state === "online" && !value.issue ? value : null;
+      });
+      assert.ok(loopback.counts.dials > dialsBefore, "The client did not connect again.");
+      return { state: summary.state, dials: loopback.counts.dials - dialsBefore };
+    },
+  );
 
   report.passed = true;
 } finally {
