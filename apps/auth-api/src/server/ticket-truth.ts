@@ -15,7 +15,7 @@ import {
   truthCounterSink,
 } from "./truth-counters";
 
-export type TicketTruthMode = "compare" | "read";
+type TicketTruthMode = "compare" | "read";
 
 export interface TicketTruthBindings extends TruthCounterBindings {
   readonly DB: D1Database;
@@ -28,7 +28,7 @@ export interface TicketTruthBindings extends TruthCounterBindings {
   readonly TICKET_TRUTH_READ_WAIT_MS?: string | undefined;
 }
 
-export type TicketTruthAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
+type TicketTruthAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
 
 export interface TicketSessionRow {
   session_id: string;
@@ -56,7 +56,7 @@ export interface TicketTruthStart {
   readonly expiresAt: number;
 }
 
-export interface RemoteSessionDirectoryEntry {
+interface RemoteSessionDirectoryEntry {
   readonly hostId: string;
   readonly userId: string;
   readonly authSessionHash: string | null;
@@ -77,7 +77,7 @@ interface TicketStartInput {
   readonly now: number;
 }
 
-export type TicketTruthSchedule = (work: Effect.Effect<void>) => void;
+type TicketTruthSchedule = (work: Effect.Effect<void>) => void;
 
 export interface TicketTruth {
   readonly mode: TicketTruthMode;

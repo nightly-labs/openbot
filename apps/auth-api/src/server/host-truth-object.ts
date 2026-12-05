@@ -65,7 +65,7 @@ export interface HostTruthCopy {
 
 export type HostTruthAnswer = { state: "unsynced" | "stale" | "deleted" } | { state: "valid"; host: HostTruthHost };
 
-export type HostTruthTicketSession = HostTruthSession & {
+type HostTruthTicketSession = HostTruthSession & {
   role: RemoteMemberRole;
   auth_epoch: number;
   signal_home: string | null;
