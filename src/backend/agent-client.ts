@@ -56,6 +56,7 @@ export interface AgentClient {
   readonly canReleaseProcess?: () => boolean;
   readonly runsBackgroundWork?: () => boolean;
   runsTurn?(externalThreadId: string, turnId: string): boolean;
+  blockedThreads?(): ReadonlySet<string>;
   readonly replaceForNextTurn?: (threadIds: readonly string[]) => Effect.Effect<boolean>;
   start(): void;
   stop(): Effect.Effect<void, ProviderClientOperationError>;
