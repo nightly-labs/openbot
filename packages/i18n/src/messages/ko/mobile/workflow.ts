@@ -235,6 +235,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "출력 숨기기",
   "mobile.workflow.run.answerYes": "답: 예",
   "mobile.workflow.run.answerNo": "답: 아니요",
+  "mobile.workflow.run.inputShortened": "입력이 너무 길었습니다. 이 단계는 입력의 일부만 받았습니다.",
   "mobile.workflow.run.approve": "승인",
   "mobile.workflow.run.decline": "거절",
   "mobile.workflow.run.retry": "단계 재시도",

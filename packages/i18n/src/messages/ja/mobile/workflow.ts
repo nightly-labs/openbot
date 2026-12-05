@@ -241,6 +241,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "出力を隠す",
   "mobile.workflow.run.answerYes": "回答: はい",
   "mobile.workflow.run.answerNo": "回答: いいえ",
+  "mobile.workflow.run.inputShortened": "入力が長すぎました。このステップは入力の一部しか受け取っていません。",
   "mobile.workflow.run.approve": "承認",
   "mobile.workflow.run.decline": "却下",
   "mobile.workflow.run.retry": "再実行",

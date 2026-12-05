@@ -271,6 +271,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "إخفاء الإخراج",
   "mobile.workflow.run.answerYes": "الإجابة: نعم",
   "mobile.workflow.run.answerNo": "الإجابة: لا",
+  "mobile.workflow.run.inputShortened": "كان الإدخال طويلاً جداً. لم تحصل هذه الخطوة عليه كاملاً.",
   "mobile.workflow.run.approve": "موافقة",
   "mobile.workflow.run.decline": "رفض",
   "mobile.workflow.run.retry": "إعادة محاولة الخطوة",

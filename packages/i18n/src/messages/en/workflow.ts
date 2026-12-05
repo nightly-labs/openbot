@@ -73,6 +73,7 @@ export const messages = defineMessages("workflow", {
   "workflow.node.place.choose": "Choose channel",
   "workflow.node.result.title": "Result",
   "workflow.node.result.copy": "Copy result",
+  "workflow.node.result.inputShortened": "The input was too long. This step did not get all of it.",
   "workflow.node.result.yes": "Yes",
   "workflow.node.result.no": "No",
   "workflow.node.result.list": "Results",

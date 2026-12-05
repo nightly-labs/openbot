@@ -71,6 +71,7 @@ export const messages = {
   "workflow.node.place.choose": "채널 선택",
   "workflow.node.result.title": "결과",
   "workflow.node.result.copy": "결과 복사",
+  "workflow.node.result.inputShortened": "입력이 너무 길었습니다. 이 단계는 입력의 일부만 받았습니다.",
   "workflow.node.result.yes": "예",
   "workflow.node.result.no": "아니요",
   "workflow.node.result.list": "결과",

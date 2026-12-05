@@ -15,6 +15,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { extractJsonObject, StructuredOutputError } from "../structured-output";
 import { EXTERNAL_EVENT_END, EXTERNAL_EVENT_START } from "../webhook-trigger";
 import { githubObjectKey, githubTriggerRepositories } from "./github-matching";
+import { shortenedText } from "./shortened-input";
 import {
   GITHUB_BODY_LIMIT,
   type WorkflowGitHubChange,
@@ -122,7 +123,7 @@ export function githubOutputPlan(
 export function githubOutputInput(inputs: readonly string[], message: string | null = null): string {
   const events = inputs.map((input) => input.trim()).filter((input) => input.startsWith(EXTERNAL_EVENT_START));
   const text = message ?? inputText(inputs.filter((input) => !input.trim().startsWith(EXTERNAL_EVENT_START)));
-  return [text, ...events].filter(Boolean).join("\n\n").slice(0, INPUT_LIMITS.workflowStepInput);
+  return shortenedText([text, ...events].filter(Boolean).join("\n\n"), INPUT_LIMITS.workflowStepInput);
 }
 
 const FRAME_END = `\n${EXTERNAL_EVENT_END}`;

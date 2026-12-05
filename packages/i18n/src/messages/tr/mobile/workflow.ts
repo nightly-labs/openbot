@@ -239,6 +239,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "Çıktıyı gizle",
   "mobile.workflow.run.answerYes": "Yanıt: evet",
   "mobile.workflow.run.answerNo": "Yanıt: hayır",
+  "mobile.workflow.run.inputShortened": "Girdi çok uzundu. Bu adım girdinin tamamını almadı.",
   "mobile.workflow.run.approve": "Onayla",
   "mobile.workflow.run.decline": "Reddet",
   "mobile.workflow.run.retry": "Adımı yinele",

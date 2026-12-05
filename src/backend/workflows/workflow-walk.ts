@@ -16,6 +16,7 @@ import {
   workflowLoopEdges,
 } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
+import { shortenedParts, shortenedText } from "./shortened-input";
 import { runtimeFields } from "./workflow-graph";
 import { isOpenStep, type StoredWorkflowStep } from "./workflow-run-store";
 
@@ -450,9 +451,13 @@ export function fieldText(node: WorkflowNode, name: string): string {
 
 export function inputText(inputs: readonly string[]): string {
   const parts = inputs.map((input) => input.trim()).filter(Boolean);
-  const text =
-    parts.length <= 1 ? (parts[0] ?? "") : parts.map((part, index) => `Input ${index + 1}:\n\n${part}`).join("\n\n");
-  return text.length > INPUT_LIMITS.workflowStepInput ? text.slice(0, INPUT_LIMITS.workflowStepInput) : text;
+  if (parts.length <= 1) return shortenedText(parts[0] ?? "", INPUT_LIMITS.workflowStepInput);
+  return shortenedParts(
+    parts,
+    INPUT_LIMITS.workflowStepInput,
+    (part, index) => `Input ${index + 1}:\n\n${part}`,
+    "\n\n",
+  );
 }
 
 const AGENT_INPUT_BLOCK = "\n\n--- input ---\n";

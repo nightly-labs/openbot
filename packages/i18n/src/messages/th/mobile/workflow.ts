@@ -227,6 +227,7 @@ export const messages = {
   "mobile.workflow.run.hideOutput": "ซ่อนเอาต์พุต",
   "mobile.workflow.run.answerYes": "คำตอบ: ใช่",
   "mobile.workflow.run.answerNo": "คำตอบ: ไม่ใช่",
+  "mobile.workflow.run.inputShortened": "ข้อมูลนำเข้ายาวเกินไป ขั้นตอนนี้ได้รับไม่ครบ",
   "mobile.workflow.run.approve": "อนุมัติ",
   "mobile.workflow.run.decline": "ปฏิเสธ",
   "mobile.workflow.run.retry": "ลองขั้นตอนอีกครั้ง",

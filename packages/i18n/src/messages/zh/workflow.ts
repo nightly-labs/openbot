@@ -74,6 +74,7 @@ export const messages = {
   "workflow.node.place.choose": "选择频道",
   "workflow.node.result.title": "结果",
   "workflow.node.result.copy": "复制结果",
+  "workflow.node.result.inputShortened": "输入过长。此步骤只收到了部分输入。",
   "workflow.node.result.yes": "是",
   "workflow.node.result.no": "否",
   "workflow.node.result.list": "结果",
