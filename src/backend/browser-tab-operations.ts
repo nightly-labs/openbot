@@ -607,6 +607,25 @@ export const runTabAction = Effect.fn("BrowserTab.action")(
     ),
 );
 
+export function pageStillLoading(tab: BrowserHostTab): boolean {
+  return !tab.contents.isDestroyed() && tab.contents.isLoading();
+}
+
+const settleAfterEvaluation = Effect.fn("BrowserTab.settleAfterEvaluation")(function* (
+  tab: BrowserHostTab,
+  timeoutMs: number,
+  keepQueueBlocked: KeepQueueBlocked,
+) {
+  if (timeoutMs <= 0) return;
+  yield* boundEngineOperation(
+    tab,
+    tab.engine.settle(timeoutMs, "keep"),
+    timeoutMs + OPERATION_DEADLINE_BACKSTOP_MS,
+    "Browser evaluate settle timed out.",
+    keepQueueBlocked,
+  ).pipe(Effect.catch((error) => (isTimeoutError(error.cause) ? Effect.void : Effect.fail(error))));
+});
+
 export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
   (
     tab: BrowserHostTab,
@@ -639,15 +658,12 @@ export const runTabEvaluation = Effect.fn("BrowserTab.evaluate")(
           timeoutMessage,
           keepQueueBlocked,
         );
-        const settleTimeout = yield* browserSync(() => remainingTime(deadline, timeoutMessage));
-        yield* boundEngineOperation(
-          tab,
-          tab.engine.settle(settleTimeout),
-          settleTimeout,
-          timeoutMessage,
-          keepQueueBlocked,
-        );
-        tab.diagnostics.action({ action: "evaluate", outcome: "success" });
+        yield* settleAfterEvaluation(tab, deadline - Date.now(), keepQueueBlocked);
+        tab.diagnostics.action({
+          action: "evaluate",
+          outcome: "success",
+          ...(pageStillLoading(tab) ? { detail: "Evaluation completed; the page still loads." } : {}),
+        });
         return value;
       }).pipe(
         Effect.tapError((error) =>

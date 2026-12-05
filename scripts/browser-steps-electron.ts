@@ -613,6 +613,74 @@ async function main(): Promise<void> {
     assert(names(modal.page).includes("Inside"), "The modal button is missing.");
     recordCases("snapshot-reads-modal");
 
+    phase("evaluate-while-loading");
+    const stillLoading = await readPage("navigate", {
+      tabId: settleTab.id,
+      url: `${origin}/slow-console`,
+      timeoutMs: 1_000,
+    });
+    assert.equal(z.object({ loading: z.literal(true) }).safeParse(stillLoading.raw).success, true);
+    const loadingEvaluateStarted = Date.now();
+    const loadingEvaluate = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: "(window.evaluations = (window.evaluations ?? 0) + 1, document.title)",
+    });
+    const loadingEvaluateMs = Date.now() - loadingEvaluateStarted;
+    measurements.loadingEvaluateMs = loadingEvaluateMs;
+    assert.equal(loadingEvaluate.success, true, `The evaluate on a loading page failed: ${text(loadingEvaluate)}`);
+    assert.equal(JSON.parse(text(loadingEvaluate)), "Console");
+    assert(
+      loadingEvaluate.contentItems.some((item) => item.type === "inputText" && item.text.includes("still loading")),
+      "The evaluate on a loading page did not say that the page still loads.",
+    );
+    assert(loadingEvaluateMs < 8_000, `The evaluate waited for the page: ${loadingEvaluateMs} ms.`);
+    const keptStarted = Date.now();
+    const kept = JSON.parse(
+      text(await call("evaluate", { tabId: settleTab.id, expression: "[window.evaluations, document.readyState]" })),
+    );
+    const keptEvaluateMs = Date.now() - keptStarted;
+    measurements.keptEvaluateMs = keptEvaluateMs;
+    assert.deepEqual(kept, [1, "interactive"], "The evaluate stopped the page load or ran twice.");
+    assert(keptEvaluateMs < 2_500, `A later evaluate waited for the same load again: ${keptEvaluateMs} ms.`);
+    const loadingScript = await runScript({
+      tabId: settleTab.id,
+      finalSnapshot: false,
+      script: `return await evaluate("document.title")`,
+    });
+    assert.equal(
+      loadingScript.outcome.status,
+      "completed",
+      `The script evaluate failed: ${loadingScript.outcome.error}`,
+    );
+    assert.equal(loadingScript.outcome.value, "Console");
+    assert(
+      loadingScript.result.contentItems.some(
+        (item) => item.type === "inputText" && item.text.includes("still loading"),
+      ),
+      "The script on a loading page did not say that the page still loads.",
+    );
+    await readPage("navigate", { tabId: settleTab.id, url: `${origin}/form` });
+    const leaving = await call("evaluate", {
+      tabId: settleTab.id,
+      expression: '(location.href = "/never-commit", document.title)',
+      timeoutMs: 4_000,
+    });
+    assert.equal(leaving.success, true, `An evaluate that starts a stuck navigation failed: ${text(leaving)}`);
+    const afterLeaving = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    assert.equal(afterLeaving.page.url, `${origin}/form`, "The stuck navigation left the page.");
+    assert.equal(
+      z.object({ loading: z.literal(false) }).safeParse(afterLeaving.raw).success,
+      true,
+      "The evaluate kept a navigation that never commits.",
+    );
+    recordCases(
+      "evaluate-returns-value-while-page-loads",
+      "evaluate-keeps-page-loading",
+      "evaluate-waits-once-per-loading-document",
+      "evaluate-stops-uncommitted-navigation",
+      "script-evaluate-while-page-loads",
+    );
+
     phase("site-memories");
     const siteSchema = z.object({
       siteMemories: z.array(z.object({ id: z.string(), site: z.string(), text: z.string() })).optional(),

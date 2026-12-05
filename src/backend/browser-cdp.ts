@@ -97,7 +97,13 @@ import {
   fillFieldsFailure,
   fillPreparedFields,
 } from "./browser-fill-fields";
-import { describeBrowserTarget, stopLoadingAndWait, waitForLoading } from "./browser-navigation";
+import {
+  type CommittedPageAtDeadline,
+  describeBrowserTarget,
+  stopLoadingAndWait,
+  waitForCommit,
+  waitForLoading,
+} from "./browser-navigation";
 import { guardedPress } from "./browser-press-guard";
 import { createFramePacer } from "./browser-screencast-pacing";
 import { probeSettle, SETTLE_BUSY_WAIT_MS, SETTLE_RESERVE_MS, waitForSettle } from "./browser-settle";
@@ -109,6 +115,7 @@ export const SNAPSHOT_NAVIGATED_MESSAGE = "Page navigated during the browser sna
 
 const ACTION_TIMEOUT_MS = 10_000;
 const WAIT_TIMEOUT_MS = 30_000;
+const KEPT_LOAD_WAIT_MS = 3_000;
 const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
@@ -425,6 +432,7 @@ export class BrowserCdpEngine {
   #documentGeneration = 0;
   #settleTimedOutDocument = -1;
   #emptyWaitedDocument = -1;
+  #keptLoadDocument = -1;
   readonly #cardScrub: CardValueScrub;
 
   readonly prepareSecret = Effect.fn("BrowserCdp.prepareSecret")(function* (
@@ -3159,16 +3167,44 @@ export class BrowserCdpEngine {
     );
   });
 
+  readonly #waitForKeptLoad = Effect.fn("BrowserCdp.waitForKeptLoad")(function* (
+    this: BrowserCdpEngine,
+    deadline: number,
+  ): Effect.fn.Return<"loaded" | "kept" | "done", BrowserOperationError> {
+    yield* waitForCommit(this.#contents, Math.max(1, deadline - Date.now()));
+    if (this.#contents.isWaitingForResponse()) {
+      yield* stopLoadingAndWait(this.#contents);
+      return "done";
+    }
+    if (this.#keptLoadDocument === this.#documentGeneration) return "kept";
+    const until = Math.min(deadline, Date.now() + KEPT_LOAD_WAIT_MS);
+    yield* waitForLoading(this.#contents, Math.max(1, until - Date.now()), "keep");
+    if (!this.#contents.isLoading()) return "loaded";
+    if (this.#contents.isWaitingForResponse()) yield* stopLoadingAndWait(this.#contents);
+    else this.#keptLoadDocument = this.#documentGeneration;
+    return "done";
+  });
+
   readonly settle = Effect.fn("BrowserCdp.settle")(function* (
     this: BrowserCdpEngine,
     timeoutMs = ACTION_TIMEOUT_MS,
+    pageAtDeadline: CommittedPageAtDeadline = "stop",
   ): Effect.fn.Return<void, BrowserOperationError> {
     const deadline = Date.now() + timeoutMs;
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         while (true) {
           const navigationGeneration = this.#navigationGeneration;
-          if (this.#contents.isLoading()) yield* waitForLoading(this.#contents, Math.max(1, deadline - Date.now()));
+          let keptLoad = false;
+          if (this.#contents.isLoading()) {
+            if (pageAtDeadline === "stop") {
+              yield* waitForLoading(this.#contents, Math.max(1, deadline - Date.now()), "stop");
+            } else {
+              const load = yield* this.#waitForKeptLoad(deadline);
+              if (load === "done") return;
+              keptLoad = load === "kept";
+            }
+          }
           const quiet = yield* waitForDomQuietAcrossTargets(
             send,
             this.#snapshotTargets(),
@@ -3187,7 +3223,7 @@ export class BrowserCdpEngine {
           const navigating = yield* browserSync(
             () => navigationGeneration !== this.#navigationGeneration && this.#contents.isLoading(),
           );
-          if (Date.now() >= deadline || (quiet && !navigating)) return;
+          if ((keptLoad && !navigating) || Date.now() >= deadline || (quiet && !navigating)) return;
         }
       }),
     );
