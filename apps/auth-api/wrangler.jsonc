@@ -112,6 +112,7 @@
     "TRUTH_LOCAL_CACHE": "off",
     "TRUTH_LOCAL_CACHE_TTL_S": "30",
     "SIGNAL_ROUTE_CACHE": "off",
+    "HOSTED_SERVER_D1_CUTS": "off",
     "SIGNAL_ROUTE_CACHE_TTL_S": "30",
     "EXTENSION_SIGN_IN_LIST_MODE": "off"
   },
@@ -293,6 +294,7 @@
         "TICKET_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
+        "HOSTED_SERVER_D1_CUTS": "off",
         "TRUTH_OBJECT_RESTORE": "off",
         "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },
@@ -460,6 +462,7 @@
         "TICKET_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
         "SIGNAL_ROUTE_CACHE": "off",
+        "HOSTED_SERVER_D1_CUTS": "off",
         "TRUTH_OBJECT_RESTORE": "on",
         "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },

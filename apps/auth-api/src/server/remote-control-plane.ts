@@ -154,6 +154,12 @@ import {
   hostTruthSourceStore,
   type SourceSession,
 } from "./host-truth-source";
+import {
+  type HostedAbsenceCache,
+  hostedAbsenceCache,
+  knownReservationFree,
+  rememberReservationFree,
+} from "./hosted-absence-cache";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
 import { sessionDirectoryEntry } from "./session-directory";
 import { laterUtcDay, PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -1537,6 +1543,7 @@ class RemoteDependencies extends Context.Service<
     signal: RemoteSignalPlan | null;
     ingressHomeMode: SignalIngressHomeMode;
     routeCache: SignalRouteCache | null;
+    hostedAbsence: HostedAbsenceCache | null;
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
@@ -1595,6 +1602,7 @@ export class RemoteControlPlane {
       | "SIGNAL_INGRESS_HOME_MODE"
       | "SIGNAL_ROUTE_CACHE"
       | "SIGNAL_ROUTE_CACHE_TTL_S"
+      | "HOSTED_SERVER_D1_CUTS"
       | "SESSION_TRUTH_MODE"
       | "SESSION_TRUTH_SOURCE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
@@ -1676,6 +1684,7 @@ export class RemoteControlPlane {
       signal: sharedSignalPlan(bindings),
       ingressHomeMode: signalIngressHomeMode(bindings.SIGNAL_INGRESS_HOME_MODE),
       routeCache: signalRouteCache(bindings),
+      hostedAbsence: hostedAbsenceCache(bindings),
       webhookUrls,
       webhookSecret,
       hostState:
@@ -6206,13 +6215,16 @@ export class RemoteControlPlane {
     userId: string,
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
+    const now = dependencies.now();
+    if (yield* knownReservationFree(dependencies.hostedAbsence, hostId, now)) return;
     const reservation = yield* remoteCall(() =>
       dependencies.database
         .prepare("SELECT owner_user_id, desired_state FROM hosted_servers WHERE server_id = ? LIMIT 1")
         .bind(hostId)
         .first<{ owner_user_id: string; desired_state: string }>(),
     );
-    if (reservation && (reservation.owner_user_id !== userId || reservation.desired_state === "deleted")) {
+    if (!reservation) return yield* rememberReservationFree(dependencies.hostedAbsence, hostId, now);
+    if (reservation.owner_user_id !== userId || reservation.desired_state === "deleted") {
       return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
     }
   });

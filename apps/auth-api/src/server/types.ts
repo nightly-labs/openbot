@@ -122,6 +122,7 @@ export interface WorkerBindings {
   TRUTH_LOCAL_CACHE_TTL_S?: string;
   SIGNAL_ROUTE_CACHE?: string;
   SIGNAL_ROUTE_CACHE_TTL_S?: string;
+  HOSTED_SERVER_D1_CUTS?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
