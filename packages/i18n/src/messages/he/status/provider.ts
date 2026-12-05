@@ -37,6 +37,8 @@ export const messages = {
     "Claude ענה במהירות הרגילה. Claude Code לא הצליח להשתמש במצב המהיר בתור הזה.",
   "status.provider.claudeOwnApiKey":
     "Claude Code מוגדר להשתמש במפתח API של Anthropic. Anthropic מחייבת כל בקשה מקרדיט ה-API של המפתח, ולא מתוכנית Claude שלך. כדי להשתמש בתוכנית שלך, הסר את המפתח מההגדרות של Claude Code או ממשתני הסביבה, ואז הפעל מחדש את OpenBot.",
+  "status.provider.claudeEnvToken":
+    "Claude Code משתמש באסימון ההתחברות שבמשתנה הסביבה CLAUDE_CODE_OAUTH_TOKEN. התחברות חדשה ל-Claude ב-OpenBot לא מחליפה את האסימון הזה.",
   "status.provider.accountRemovesAfterTurn":
     "OpenBot מסיר את החשבון הזה כשהתורות הפעילים מסתיימים. אז הסוכנים שלו משתמשים בחשבונות אחרים.",
 } as const satisfies PartialTranslation<typeof source>;

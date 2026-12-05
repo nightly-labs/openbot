@@ -33,5 +33,7 @@ export const messages = {
   "status.provider.claudeFastModeUnavailable": "Claude ตอบด้วยความเร็วมาตรฐาน Claude Code ไม่สามารถใช้โหมดเร็วในรอบนี้",
   "status.provider.claudeOwnApiKey":
     "Claude Code ถูกตั้งค่าให้ใช้ Anthropic API key Anthropic จะเรียกเก็บเงินแต่ละคำขอจากเครดิต API ของคีย์ ไม่ใช่จากแพ็กเกจ Claude ของคุณ หากต้องการใช้แพ็กเกจ ให้นำคีย์ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
+  "status.provider.claudeEnvToken":
+    "Claude Code ใช้โทเค็นลงชื่อเข้าใช้จากตัวแปรสภาพแวดล้อม CLAUDE_CODE_OAUTH_TOKEN การลงชื่อเข้าใช้ Claude ใหม่ใน OpenBot จะไม่แทนที่โทเค็นนี้",
   "status.provider.accountRemovesAfterTurn": "OpenBot จะนำบัญชีนี้ออกเมื่อรอบที่กำลังทำงานสิ้นสุด จากนั้นเอเจนต์ของบัญชีนี้จะใช้บัญชีอื่น",
 } as const satisfies PartialTranslation<typeof source>;

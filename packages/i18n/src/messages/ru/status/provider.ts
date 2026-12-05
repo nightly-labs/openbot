@@ -42,6 +42,8 @@ export const messages = {
     "Claude ответил на стандартной скорости. Claude Code не смог использовать быстрый режим в этом ходе.",
   "status.provider.claudeOwnApiKey":
     "Claude Code настроен на использование ключа API Anthropic. Anthropic списывает каждый запрос с кредита API этого ключа, а не с вашего плана Claude. Чтобы использовать план, удалите ключ из настроек Claude Code или из переменных среды, затем перезапустите OpenBot.",
+  "status.provider.claudeEnvToken":
+    "Claude Code использует токен входа из переменной окружения CLAUDE_CODE_OAUTH_TOKEN. Новый вход в Claude в OpenBot не заменяет этот токен.",
   "status.provider.accountRemovesAfterTurn":
     "OpenBot удалит этот аккаунт, когда закончатся текущие ходы. Затем его агенты будут использовать другие аккаунты.",
 } as const satisfies PartialTranslation<typeof source>;
