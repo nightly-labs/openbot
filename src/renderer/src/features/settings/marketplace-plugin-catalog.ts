@@ -6404,6 +6404,42 @@ const KAJABI: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/kajabi",
 };
 
+const KANDIQ: MarketplacePluginDetail = {
+  id: "plugin-kandiq",
+  slug: "kandiq",
+  name: "Kandiq",
+  tagline: "Resume examples and ATS check",
+  description:
+    "Kandiq lets agents search resume and cover letter examples by job in 13 locales, read an example in full, extract the keywords of a job posting, and check a resume against a posting the way applicant tracking systems read it. It needs no account and no key.",
+  category: "productivity",
+  creatorName: "Kandiq",
+  iconUrl: "https://www.kandiq.ai/apple-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-examples", text: "Find resume examples for a data analyst." },
+    { id: "prompt-keywords", text: "Which keywords matter in this job posting?" },
+    { id: "prompt-check", text: "Check my resume against this job posting." },
+  ],
+  apps: [
+    {
+      id: "app-kandiq-mcp",
+      name: "Kandiq",
+      description:
+        "Resume examples, job posting keywords and a text resume check, over the Kandiq MCP server with no sign-in.",
+      iconUrl: "https://www.kandiq.ai/apple-icon.png",
+      server: { name: "kandiq", transport: "http", url: "https://www.kandiq.ai/api/mcp" },
+    },
+  ],
+  websiteUrl: "https://www.kandiq.ai",
+  privacyPolicyUrl: "https://www.kandiq.ai/en-us/privacy",
+  termsUrl: "https://www.kandiq.ai/en-us/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/kandiq",
+};
+
 const KENSHO: MarketplacePluginDetail = {
   id: "plugin-kensho",
   slug: "kensho",
@@ -11035,6 +11071,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   INVIDEO,
   JOBTREAD,
   KAJABI,
+  KANDIQ,
   KENSHO,
   KIT,
   KLAVIYO,

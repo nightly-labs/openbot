@@ -485,3 +485,21 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Kandiq
+
+The listing connects to Kandiq's own MCP server at `https://www.kandiq.ai/api/mcp`
+(<https://www.kandiq.ai>). It answers `initialize` with no credential, so the user types no key and
+signs in nowhere (checked 2026-12-05). Use the `www` address: `kandiq.ai` redirects there, and some
+clients do not follow a redirect on a `POST`. The server is also published in the official MCP
+Registry as `ai.kandiq/kandiq`.
+
+The five tools are read-only: `search_resume_examples`, `get_resume_example`,
+`extract_job_keywords`, `check_resume` and `open_kandiq`. `check_resume` reads plain text and does
+not store the resume. A browser that opens the same address gets the documentation page.
+
+Troubleshooting:
+
+- `get_resume_example` refuses a URL: it reads only kandiq.ai example and guide pages. Pass a URL
+  from `search_resume_examples`.
+- `check_resume` refuses the input: the resume needs at least 100 characters of text.
