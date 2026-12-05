@@ -51,6 +51,7 @@ import { useChatBackgroundColor } from "@/features/settings/model/chat-backgroun
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
+import { showReplyVoiceMissing } from "@/features/voice/model/reply-voice-missing";
 import { speechNative } from "@/features/voice/model/speech-native";
 import {
   beginVoiceCall,
@@ -805,7 +806,7 @@ export function ChatView({
       return { ...liveVoice(source, voiceName, t), available: true, start: openSettings };
     return {
       ...liveVoice(source, voiceName, t),
-      start: () => (usesGptLive || replyVoiceReady() ? liveStart() : openSettings()),
+      start: () => (usesGptLive || replyVoiceReady() ? liveStart() : showReplyVoiceMissing()),
     };
   }, [
     liveAvailable,

@@ -251,6 +251,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "mobile.chat.liveVoice.speakFailed": "Yanıt sesli okunamadı.",
   "mobile.chat.liveVoice.voiceNotReady": "Ayarlar > Ses bölümünden bir yanıt sesi seç.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "Yanıt sesi hazır değil",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Sesli konuşma başlatmak için Ayarlar > Ses bölümünden ses modelini indirin.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 bu dili okuyamaz. Ayarlar > Ses bölümünden başka bir yanıt sesi seç.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs API anahtarını kabul etmedi.",

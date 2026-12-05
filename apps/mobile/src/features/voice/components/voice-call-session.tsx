@@ -1,7 +1,6 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import type { ConversationMessage, QueueDelivery } from "@openbot/contracts/ipc";
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useCarPlayConnected } from "@/features/car-play/car-play-native";
 import { useChannel } from "@/features/channels/components/use-channels";
@@ -23,6 +22,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import { replyVoiceReady } from "../model/reply-voice";
+import { showReplyVoiceMissing } from "../model/reply-voice-missing";
 import {
   beginVoiceCall,
   closeVoiceCall,
@@ -241,7 +241,7 @@ function GptVoiceCall({ request, online, source }: RunnerProps) {
     onPhoneVoice: () => {
       markGptLiveMissing(serverId);
       if (replyVoiceReady()) beginVoiceCall(request.target, "phone");
-      else router.push("/settings/voice");
+      else showReplyVoiceMissing();
     },
   });
   useCallLifecycle(request, live, source.display);
