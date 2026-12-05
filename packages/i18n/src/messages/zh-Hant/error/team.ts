@@ -213,4 +213,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "媒體審批的選擇無效。",
   "error.team.remoteChatContentUnsupported": "此連線不支援遠端內容設定。請更新伺服器上的 OpenBot。",
   "error.team.remoteChatContentRequired": "遠端內容設定必須為開啟或關閉。",
+  "error.team.turnRetryUnsupported": "此伺服器無法重試一輪。請更新伺服器上的 OpenBot。",
+  "error.team.retryModelInvalid": "重試模型無效。",
 } as const satisfies PartialTranslation<typeof source>;

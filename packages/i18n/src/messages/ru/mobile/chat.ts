@@ -592,6 +592,8 @@ export const messages = {
   "mobile.chat.failure.title": "Нет ответа",
   "mobile.chat.failure.fallback": "Агент остановился, не успев ответить. Отправьте сообщение снова, чтобы повторить.",
   "mobile.chat.failure.verifyAccount": "Подтвердить аккаунт",
+  "mobile.chat.failure.retryOn": "Повторить на…",
+  "mobile.chat.failure.retryFailed": "Не удалось начать повтор.",
   "mobile.chat.reply.to": "Ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Сообщение недоступно",

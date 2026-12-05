@@ -511,6 +511,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "L'agente si è fermato prima di poter rispondere. Invia di nuovo il messaggio per riprovare.",
   "mobile.chat.failure.verifyAccount": "Verifica account",
+  "mobile.chat.failure.retryOn": "Riprova con…",
+  "mobile.chat.failure.retryFailed": "Impossibile avviare il nuovo tentativo.",
   "mobile.chat.reply.to": "In risposta a: {text}",
   "mobile.chat.reply.attachment": "Allegato",
   "mobile.chat.reply.unavailable": "Messaggio non disponibile",

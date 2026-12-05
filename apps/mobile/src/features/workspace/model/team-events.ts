@@ -49,14 +49,18 @@ export function applyBrowserEvent(liveState: LiveWorkspaceStore, serverId: strin
   }
 }
 
-export function applyAgentErrorLink(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
+export function applyAgentError(liveState: LiveWorkspaceStore, serverId: string, event: WorkspaceTeamEvent): void {
   if (event.type !== "error" || !event.agentId) return;
-  const { agentId, message, link } = event;
-  liveState.update("agentErrorLinks", (current) => {
-    const links = current[serverId];
-    if (link) return { ...current, [serverId]: { ...links, [agentId]: { message, link } } };
-    if (!links?.[agentId]) return current;
-    const { [agentId]: _replaced, ...kept } = links;
+  const { agentId, message, link, retry } = event;
+  liveState.update("agentErrors", (current) => {
+    const errors = current[serverId];
+    if (link || retry)
+      return {
+        ...current,
+        [serverId]: { ...errors, [agentId]: { message, ...(link ? { link } : {}), ...(retry ? { retry } : {}) } },
+      };
+    if (!errors?.[agentId]) return current;
+    const { [agentId]: _replaced, ...kept } = errors;
     return { ...current, [serverId]: kept };
   });
 }

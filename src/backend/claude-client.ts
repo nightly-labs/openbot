@@ -28,7 +28,13 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type AgentContextCategoryUsage, agentProviderName, defaultProviderModel } from "@openbot/contracts/ipc";
+import {
+  type AgentContextCategoryUsage,
+  agentProviderName,
+  defaultProviderModel,
+  isTurnRetryWait,
+  type TurnRetryWait,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
@@ -409,6 +415,8 @@ interface ActiveTurn {
   billingFailed: boolean;
   modelNotFound: boolean;
   retrying: boolean;
+  retryStartedAt: number;
+  retryAttempts: number;
   sandboxBlockedWarned: boolean;
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
@@ -673,6 +681,7 @@ interface ClaudeStreamMessage {
   resume_reason?: string;
   attempt?: unknown;
   max_retries?: unknown;
+  retry_delay_ms?: unknown;
   error_status?: unknown;
   no_response?: unknown;
   fast_mode_disabled_reason?: unknown;
@@ -2400,6 +2409,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       billingFailed: false,
       modelNotFound: false,
       retrying: false,
+      retryStartedAt: 0,
+      retryAttempts: 0,
       sandboxBlockedWarned: false,
       unprompted,
       prompt: null,
@@ -2597,10 +2608,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#completeTurn(runtime, "failed", error, true);
   });
 
-  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string): void {
+  #emitTurnProgress(runtime: ThreadRuntime, turn: ActiveTurn, detail: string, retry?: TurnRetryWait): void {
     this.emit("notification", {
       method: "openbot/turn-progress",
-      params: { threadId: runtime.id, turnId: turn.id, detail },
+      params: { threadId: runtime.id, turnId: turn.id, detail, ...(retry ? { retry } : {}) },
     });
   }
 
@@ -2668,7 +2679,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (message.type === "system" && message.subtype === "api_retry") {
       const turn = runtime.activeTurn;
       if (!turn || typeof message.attempt !== "number" || typeof message.max_retries !== "number") return;
+      const now = Date.now();
+      if (!turn.retrying) turn.retryStartedAt = now;
       turn.retrying = true;
+      turn.retryAttempts = message.attempt;
+      const wait: TurnRetryWait = {
+        attempt: message.attempt,
+        maxAttempts: message.max_retries,
+        nextAttemptAt:
+          now + (typeof message.retry_delay_ms === "number" ? Math.max(0, Math.round(message.retry_delay_ms)) : 0),
+        startedAt: turn.retryStartedAt,
+      };
       this.#emitTurnProgress(
         runtime,
         turn,
@@ -2682,6 +2703,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             maxAttempts: message.max_retries,
           },
         ),
+        isTurnRetryWait(wait) ? wait : undefined,
       );
       return;
     }
@@ -3444,6 +3466,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
                       ? { causeCode: "provider_exited" }
                       : {}),
           ...(turn.refusedPrompt ? { contentBlocked: true } : {}),
+          ...(turn.retrying && turn.retryAttempts > 0 ? { retryAttempts: turn.retryAttempts } : {}),
         },
       });
     }
