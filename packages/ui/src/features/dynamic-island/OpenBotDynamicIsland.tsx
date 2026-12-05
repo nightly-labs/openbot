@@ -1482,54 +1482,56 @@ function QuestionContent(props: {
               </ScrollEdges>
             )}
           </Show>
-          <Show keyed when={answerFieldKey()}>
+          <Show keyed when={directAnswerAvailable() || typedAnswerAvailable() ? answerFieldKey() : undefined}>
             {(_questionId) => (
               <ScrollEdges axis="y" class="dynamic-island-surface-question-choices">
-                <Show when={directAnswerAvailable()}>
-                  <ul
-                    class="dynamic-island-surface-question-options"
-                    aria-label={t("island.question.suggestedAnswers")}
-                  >
-                    <For each={currentQuestion()?.options ?? []}>
-                      {(option, index) => (
-                        <li>
-                          <Button
-                            variant="ghost"
-                            aria-label={t("island.question.option", {
-                              label: option.label,
-                              description: option.description,
-                            })}
-                            aria-pressed={
-                              currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
-                            }
-                            data-checked={isPicked(option.label) ? "" : undefined}
-                            onClick={() =>
-                              currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
-                            }
-                          >
-                            <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
-                              {index() + 1}
-                            </span>
-                            <span class="dynamic-island-surface-question-option-copy">
-                              <strong>{option.label}</strong>
-                              <small>{option.description}</small>
-                            </span>
-                          </Button>
-                        </li>
+                <div>
+                  <Show when={directAnswerAvailable()}>
+                    <ul
+                      class="dynamic-island-surface-question-options"
+                      aria-label={t("island.question.suggestedAnswers")}
+                    >
+                      <For each={currentQuestion()?.options ?? []}>
+                        {(option, index) => (
+                          <li>
+                            <Button
+                              variant="ghost"
+                              aria-label={t("island.question.option", {
+                                label: option.label,
+                                description: option.description,
+                              })}
+                              aria-pressed={
+                                currentQuestion()?.multiSelect ? (isPicked(option.label) ? "true" : "false") : undefined
+                              }
+                              data-checked={isPicked(option.label) ? "" : undefined}
+                              onClick={() =>
+                                currentQuestion()?.multiSelect ? togglePick(option.label) : answerWith(option.label)
+                              }
+                            >
+                              <span class="dynamic-island-surface-question-option-index" aria-hidden="true">
+                                {index() + 1}
+                              </span>
+                              <span class="dynamic-island-surface-question-option-copy">
+                                <strong>{option.label}</strong>
+                                <small>{option.description}</small>
+                              </span>
+                            </Button>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                  <Show when={typedAnswerAvailable()}>
+                    <IslandReplyField
+                      label={t(
+                        directAnswerAvailable()
+                          ? "island.reply.answerPlaceholderWithOptions"
+                          : "island.reply.answerPlaceholder",
                       )}
-                    </For>
-                  </ul>
-                </Show>
-                <Show when={typedAnswerAvailable()}>
-                  <IslandReplyField
-                    label={t(
-                      directAnswerAvailable()
-                        ? "island.reply.answerPlaceholderWithOptions"
-                        : "island.reply.answerPlaceholder",
-                    )}
-                    onSend={answerWith}
-                  />
-                </Show>
+                      onSend={answerWith}
+                    />
+                  </Show>
+                </div>
               </ScrollEdges>
             )}
           </Show>
