@@ -754,10 +754,10 @@ active tab changes.
 
 ### Page dialogs
 
-A page `alert` or `confirm` that an agent action opens goes to that agent. An `alert` that the page
-opens by itself in a tab that an agent runs (not a person's tab, a takeover, person control or a
-sign-in) gets OK at once, and its redacted text goes to the agent as a `console` warning in the next
-snapshot. An alert in the 5 s after a person presses the mouse or a key in the tab stays for the
+A page `confirm` that an agent action opens goes to that agent. An `alert` in a tab that an agent runs
+(not a person's tab, a takeover, person control or a sign-in) gets OK at once, also one that the agent's
+own click, key press or upload opens (#22759). Its redacted text goes to the agent as a `console`
+warning in the result of the action that is running, and in the next snapshot. An alert in the 5 s after a person presses the mouse or a key in the tab stays for the
 person: the engine counts that input only while no agent command holds the debugger, because CDP
 input also fires `before-mouse-event`. Electron shows that box on the main window, so it would block the whole app. Every other
 dialog stays in Electron's native box for a person. `runTabAction` watches for a dialog only while
@@ -774,13 +774,15 @@ Electron shows its own box for the same dialog, after the CDP event. After the C
 emits Electron's internal `-cancel-dialogs` on the tab, which aborts the box without its callback. The
 agent gets a dialog only when the engine owns the debugger and Electron has a `-cancel-dialogs`
 listener. Otherwise, for example under an external debugger, the result says that a person must answer.
-For a page's own `alert` with no watch, the engine calls the reply callback of Electron's internal
-`-run-dialog` event with OK, then emits `-cancel-dialogs`, so it needs no debugger.
+For an `alert` that gets OK, the engine calls the reply callback of Electron's internal `-run-dialog`
+event with OK, then emits `-cancel-dialogs`, so it needs no debugger. When `Page` events are on, the
+CDP event comes first: the engine decides there, does not give the alert to a watch, and the
+`-run-dialog` that follows uses that decision.
 `scripts/browser-dialogs-e2e.ts` fails if an Electron upgrade changes these internal events.
 
 | Event | Dialog |
 | --- | --- |
-| Page's own `alert` in an agent tab, with no agent action and no person input in the last 5 s | OK at once. The agent gets the text in its next snapshot. |
+| `alert` in an agent tab, from the page or from an agent action, with no person input in the last 5 s | OK at once. The agent gets the text in the action result or its next snapshot. |
 | Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Native box. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
