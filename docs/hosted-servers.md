@@ -2163,7 +2163,11 @@ runs the `@reboot` jobs of the crontab of `user` again when the export stopped i
 export or the upload fails, `sync` writes `/var/lib/openbot-move-failed` on the old VPS and posts a
 `⚠️ Move failed` alert. It sets `move_requested_at` back only when the customer had asked for the move
 and that file was not there before, so a requested move gets one more try, with a new downtime, and
-then waits for an operator. The file goes with the erase of the VPS after a move that succeeds. The server is offline for the save, the wait for the cron, the
+then waits for an operator. With that file, a server with no use does not move: only a new request
+or an operator who removes the file starts a move again. The file goes with the erase of the VPS
+after a move that succeeds. Each start of OpenBot by `sync` also runs `resume`, so a server whose
+ended-plan archive did not complete, or that was renewed after it, gets `cron`, `atd` and its
+`@reboot` jobs back. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 

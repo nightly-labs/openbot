@@ -192,6 +192,7 @@ const planMoveRowSchema = workRowSchema.extend({
   product: z.string().regex(PRODUCT_PATTERN),
   email: z.string().nullable(),
   move_requested_at: z.number().int().nullable(),
+  move_started_at: z.number().int().nullable(),
 });
 type PlanMoveRow = z.infer<typeof planMoveRowSchema>;
 type UploadedArchive = { objectKey: string; versionId: string; bytes: number };
@@ -759,7 +760,7 @@ class Pool {
            AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
       move: this.#rows(
-        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product, h.move_requested_at,
+        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product, h.move_requested_at, h.move_started_at,
            (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
          FROM hosted_servers h JOIN operator_hosts o ON o.host_id = h.operator_host
          WHERE h.desired_state = 'running' AND h.deletion_scheduled_at IS NULL
@@ -1108,7 +1109,10 @@ class Pool {
       machine,
       state === "stopped"
         ? "systemctl disable --now openbot.service"
-        : "rm -f /run/openbot-pre-stop && systemctl enable --now openbot.service",
+        : `rm -f /run/openbot-pre-stop && systemctl enable --now openbot.service
+if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then
+  bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "cron, atd or the @reboot jobs of the customer did not start again." >&2
+fi`,
     );
     const changes = this.#write(
       `UPDATE hosted_servers SET observed_state = '${state}', updated_at = ${literal(Date.now())}
@@ -1254,10 +1258,16 @@ class Pool {
       );
       return;
     }
+    const failedBefore = this.#moveFailedBefore(machine);
+    if (failedBefore && row.move_requested_at === null && row.move_started_at === null) {
+      logger.warn(
+        `A move of server ${row.server_id} from ${machine.host} failed before, so it does not move when it has no use. Examine it by hand, then remove ${MOVE_FAILED} there or ask the customer for "Move now".`,
+      );
+      return;
+    }
     logger.info(`Move server ${row.server_id} (${row.plan}) from ${machine.host} (${row.product}) to a ${target}.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    const failedBefore = this.#moveFailedBefore(machine);
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
