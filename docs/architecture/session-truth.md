@@ -219,7 +219,7 @@ takes effect in at most 60 s, and the existing auth-event path tells the clients
 
 Run with `SESSION_TRUTH_SOURCE` `d1` and `SESSION_TRUTH_MODE` `read` until:
 
-1. With `SESSION_DIRECTORY_FILL` `on` (it is `off` in production), the `*/1` cron walks
+1. With `SESSION_DIRECTORY_FILL` `on` (production since 2026-12-05), the `*/1` cron walks
    `auth_sessions` and `watch_sessions` in pages of 500 IDs and fills the missing directory rows (`session_truth_progress` names `directory-auth` and `directory-watch`).
    A complete walk counts `directory.<kind>.walked`. A walk with `directory.<kind>.filled` 0 shows
    that the directory is complete. The walk starts again 7 days after its last start.

@@ -18,7 +18,7 @@ import {
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
-import type { SpawnTarget } from "./process-confinement";
+import { codexHomeDirectory, type SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
   type AppServerNotification,
@@ -200,6 +200,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   get running(): boolean {
     return this.#process !== null && this.#process.exitCode === null;
+  }
+
+  homeDirectory(): string {
+    return codexHomeDirectory(codexEnvironment(this.#extraEnv));
   }
 
   start(): void {

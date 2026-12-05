@@ -1417,6 +1417,7 @@ export const messages = defineMessages("mobile.server", {
     "Each agent uses one account. Choose it in the agent's settings. Add an account in OpenBot on a computer.",
   "mobile.server.providers.addAccount": "Add account",
   "mobile.server.providers.addAccountWithCode": "Add account with code",
+  "mobile.server.providers.addAccountWithKey": "Add account with API key",
   "mobile.server.providers.accountGone": "This account is no longer on this server.",
   "mobile.server.providers.accountFailed": "Could not change this account. Try again.",
   "mobile.server.providers.accountName": "Name",
@@ -1429,6 +1430,12 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.accountChangeKey": "Change key",
   "mobile.server.providers.accountKeyHint":
     "Paste an API key of the {provider} account. The key goes to the server. This phone does not keep it.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Paste an OpenAI API key. The server keeps it for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. This phone does not keep the key.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Paste an Anthropic API key. The server keeps it for this account only. Anthropic bills each request to the key, not to a Claude plan. This phone does not keep the key.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Paste a Gemini API key. The server keeps it for this account only. Google bills each request to the key, not to a Google AI plan. This phone does not keep the key.",
   "mobile.server.providers.accountKeyChecking": "Checking the key…",
   "mobile.server.providers.accountKeyAddFailed": "Could not add the account. Try again.",
   "mobile.server.providers.removeAccount": "Remove account",
