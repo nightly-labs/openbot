@@ -354,6 +354,8 @@ export const messages = {
     "OpenBot n’a pas pu lire les informations de connexion de ce serveur. Vérifiez l’adresse du serveur et réessayez.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Le serveur de connexion a envoyé une réponse qu’OpenBot ne peut pas lire. Si le service vous donne une clé d’API ou un jeton, ajoutez-le dans les paramètres de ce serveur, puis testez de nouveau la connexion.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "Ce serveur a envoyé des informations de connexion qu’OpenBot ne peut pas utiliser. Le serveur ne connaît peut-être pas sa propre adresse : dans l’application qui exécute le serveur, définissez son URL, puis reconnectez-vous. Ou, si le service vous donne une clé d’API ou un jeton, ajoutez-le dans En-têtes, puis testez de nouveau la connexion.",
   "error.backend.mcpServerExited":
     "Le serveur s’est arrêté avant de répondre. Exécutez la commande dans un terminal pour voir son erreur.",
   "error.backend.mcpServerExitedWithOutput": "Le serveur s’est arrêté avant de répondre. Il a écrit : {detail}",
