@@ -73,6 +73,7 @@ export interface AgentProviderDescriptor {
   readonly localCodeSignIn: "device" | "paste" | null;
   readonly windowsCodeSignIn?: "paste" | "link";
   readonly accountSignIn?: "key";
+  readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
   readonly signInPageEnd: "callback" | "page";
   readonly mainlandChinaSignInSite?: string;
@@ -101,6 +102,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     pickerOrder: 1,
     localCodeSignIn: "device",
     accountCodeSignIn: "device",
+    accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".agents/skills"],
     homeSkills: "native",
@@ -126,6 +128,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     localCodeSignIn: "paste",
     windowsCodeSignIn: "link",
     accountCodeSignIn: "paste",
+    accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".claude/skills"],
     homeSkills: "plugin",
@@ -197,6 +200,7 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     pickerOrder: 4,
     localCodeSignIn: "paste",
     windowsCodeSignIn: "paste",
+    accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
     homeSkills: "instructions",

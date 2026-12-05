@@ -195,6 +195,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Speichere einen Anthropic-API-Schlüssel auf dem Host. Anthropic berechnet jede Anfrage über das API-Guthaben des Schlüssels, nicht über dein Claude-Abo. Um ihn für einen Agenten zu verwenden, wähle das Konto „API-Schlüssel“ im Modellmenü des Agenten. Wenn Claude nicht angemeldet ist, verwenden alle Agenten den Schlüssel.",
   "provider.claudeKey.label": "Anthropic-API-Schlüssel",
+  "provider.codexAccountKey.description":
+    "Codex speichert den Schlüssel auf diesem Computer nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Deine anderen Konten ändern sich nicht.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex speichert den Schlüssel auf dem Host nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Deine anderen Konten ändern sich nicht.",
+  "provider.claudeAccountKey.description":
+    "Claude speichert den Schlüssel auf diesem Computer nur für dieses Konto. Anthropic berechnet jede Anfrage über den Schlüssel, nicht über einen Claude-Plan. Deine anderen Konten ändern sich nicht.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude speichert den Schlüssel auf dem Host nur für dieses Konto. Anthropic berechnet jede Anfrage über den Schlüssel, nicht über einen Claude-Plan. Deine anderen Konten ändern sich nicht.",
+  "provider.geminiAccountKey.description":
+    "Gemini speichert den Schlüssel auf diesem Computer nur für dieses Konto. Google berechnet jede Anfrage über den Schlüssel, nicht über einen Google-AI-Plan. Deine anderen Konten ändern sich nicht.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini speichert den Schlüssel auf dem Host nur für dieses Konto. Google berechnet jede Anfrage über den Schlüssel, nicht über einen Google-AI-Plan. Deine anderen Konten ändern sich nicht.",
   "provider.cursorKey.title": "Cursor-API-Schlüssel",
   "provider.cursorKey.description":
     "Jedes Cursor-Konto nach dem ersten verwendet einen API-Schlüssel. Erstelle einen Schlüssel im Cursor-Dashboard unter Integrations und füge ihn hier ein. Der Schlüssel wird auf diesem Computer gespeichert.",
@@ -236,8 +248,10 @@ export const messages = {
   "provider.account.add": "Konto hinzufügen",
   "provider.account.addLabel": "Weiteres {name}-Konto hinzufügen",
   "provider.account.addWithCode": "Konto mit Code hinzufügen",
+  "provider.account.addWithKey": "Konto mit API-Schlüssel hinzufügen",
   "provider.account.count": { one: "{count} Konto", other: "{count} Konten" },
   "provider.account.numbered": "Konto {number}",
+  "provider.account.apiKeyNumbered": "API-Schlüssel {number}",
   "provider.account.apiKey": "API-Schlüssel",
   "provider.account.listLabel": "{name}-Konten",
   "provider.account.usedBy": "Verwendet von {agents}",

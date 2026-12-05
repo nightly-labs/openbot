@@ -1199,12 +1199,19 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "Non installé",
   "mobile.server.providers.status.checking": "Vérification",
   "mobile.server.providers.addAccountWithCode": "Ajouter un compte par code",
+  "mobile.server.providers.addAccountWithKey": "Ajouter un compte par clé d’API",
   "mobile.server.providers.accountSignInWithCode": "Connexion par code",
   "mobile.server.providers.accountsKeyHint":
     "Chaque agent utilise un compte. Choisissez-le dans les réglages de l'agent. Un nouveau compte a besoin d'une clé API de ce compte.",
   "mobile.server.providers.accountChangeKey": "Changer la clé",
   "mobile.server.providers.accountKeyHint":
     "Collez une clé API du compte {provider}. La clé va au serveur. Ce téléphone ne la garde pas.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Collez une clé d’API OpenAI. Le serveur la garde pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Collez une clé d’API Anthropic. Le serveur la garde pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Ce téléphone ne garde pas la clé.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Collez une clé d’API Gemini. Le serveur la garde pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Ce téléphone ne garde pas la clé.",
   "mobile.server.providers.accountKeyChecking": "Vérification de la clé…",
   "mobile.server.providers.accountKeyAddFailed": "Impossible d'ajouter le compte. Réessayez.",
   "mobile.server.providers.pool": "Regrouper les comptes",

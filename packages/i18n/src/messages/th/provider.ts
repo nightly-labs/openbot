@@ -184,6 +184,18 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "Codex จะบันทึกคีย์ไว้บนโฮสต์ OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT ของคุณ หากต้องการใช้แพ็กเกจอีกครั้ง ให้ยกเลิกการเชื่อมต่อบัญชีแล้วเชื่อมต่อ ChatGPT",
   "provider.codexKey.label": "คีย์ API ของ OpenAI",
+  "provider.codexAccountKey.description":
+    "Codex จะบันทึกคีย์ไว้บนคอมพิวเตอร์เครื่องนี้สำหรับบัญชีนี้เท่านั้น OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex จะบันทึกคีย์ไว้บนโฮสต์สำหรับบัญชีนี้เท่านั้น OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
+  "provider.claudeAccountKey.description":
+    "Claude จะบันทึกคีย์ไว้บนคอมพิวเตอร์เครื่องนี้สำหรับบัญชีนี้เท่านั้น Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Claude บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude จะบันทึกคีย์ไว้บนโฮสต์สำหรับบัญชีนี้เท่านั้น Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Claude บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
+  "provider.geminiAccountKey.description":
+    "Gemini จะบันทึกคีย์ไว้บนคอมพิวเตอร์เครื่องนี้สำหรับบัญชีนี้เท่านั้น Google จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Google AI บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini จะบันทึกคีย์ไว้บนโฮสต์สำหรับบัญชีนี้เท่านั้น Google จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Google AI บัญชีอื่นของคุณจะไม่เปลี่ยนแปลง",
   "provider.cursorKey.title": "คีย์ API ของ Cursor",
   "provider.cursorKey.description":
     "บัญชี Cursor ทุกบัญชีหลังจากบัญชีแรกจะใช้คีย์ API สร้างคีย์ในแดชบอร์ด Cursor ที่หัวข้อ Integrations แล้ววางที่นี่ คีย์จะบันทึกไว้บนคอมพิวเตอร์เครื่องนี้",
@@ -223,8 +235,10 @@ export const messages = {
   "provider.account.add": "เพิ่มบัญชี",
   "provider.account.addLabel": "เพิ่มบัญชี {name} อีกบัญชี",
   "provider.account.addWithCode": "เพิ่มบัญชีด้วยรหัส",
+  "provider.account.addWithKey": "เพิ่มบัญชีด้วยคีย์ API",
   "provider.account.count": { other: "{count} บัญชี" },
   "provider.account.numbered": "บัญชี {number}",
+  "provider.account.apiKeyNumbered": "คีย์ API {number}",
   "provider.account.apiKey": "คีย์ API",
   "provider.account.listLabel": "บัญชี {name}",
   "provider.account.usedBy": "ใช้โดย {agents}",

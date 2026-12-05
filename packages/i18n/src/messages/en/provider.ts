@@ -194,6 +194,18 @@ export const messages = defineMessages("provider", {
   "provider.codexKey.descriptionHost":
     "Codex saves the key on the host. OpenAI bills each request to the key, not to your ChatGPT plan. To use the plan again, disconnect the account and connect ChatGPT.",
   "provider.codexKey.label": "OpenAI API key",
+  "provider.codexAccountKey.description":
+    "Codex saves the key on this computer for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex saves the key on the host for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.description":
+    "Claude saves the key on this computer for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude saves the key on the host for this account only. Anthropic bills each request to the key, not to a Claude plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.description":
+    "Gemini saves the key on this computer for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini saves the key on the host for this account only. Google bills each request to the key, not to a Google AI plan. Your other accounts do not change.",
   "provider.cursorKey.title": "Cursor API key",
   "provider.cursorKey.description":
     "Each Cursor account after the first uses an API key. Make a key in the Cursor dashboard, under Integrations, and paste it here. The key is saved on this computer.",
@@ -234,8 +246,10 @@ export const messages = defineMessages("provider", {
   "provider.account.add": "Add account",
   "provider.account.addLabel": "Add another {name} account",
   "provider.account.addWithCode": "Add account with code",
+  "provider.account.addWithKey": "Add account with API key",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "API key {number}",
   "provider.account.apiKey": "API key",
   "provider.account.listLabel": "{name} accounts",
   "provider.account.usedBy": "Used by {agents}",

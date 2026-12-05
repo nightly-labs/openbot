@@ -307,6 +307,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "ผู้ให้บริการ",
   "mobile.agent.runtime.account": "บัญชี",
   "mobile.agent.runtime.accountNumbered": "บัญชี {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "คีย์ API {number}",
   "mobile.agent.runtime.accountApiKey": "คีย์ API",
   "mobile.agent.runtime.accountUnsupported": "โฮสต์นี้เปลี่ยนบัญชีของเอเจนต์จากอุปกรณ์ระยะไกลไม่ได้",
   "mobile.agent.runtime.model": "โมเดล",

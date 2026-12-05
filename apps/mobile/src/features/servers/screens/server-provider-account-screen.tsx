@@ -25,10 +25,10 @@ import { Alert } from "react-native";
 import { useProviderAccountName } from "@/features/agents/components/agent-runtime-fields";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import {
-  isProviderKeyAccount,
   type ProviderAdmin,
   providerAccountStateKey,
   providerSignOutOffered,
+  usesAccountKey,
 } from "@/features/servers/model/provider-admin";
 import { useOpenSignIn } from "@/features/servers/model/use-open-sign-in";
 import { useServerProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
@@ -134,7 +134,7 @@ function AccountPage({
   const [label, setLabel] = useState(account.label ?? "");
   const [pending, setPending] = useState<"rename" | "remove" | "reset" | "sign-out" | "pool" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const keyAccount = isProviderKeyAccount(provider, account.id);
+  const keyAccount = usesAccountKey(provider, account);
   const queryScope = useQueryScope();
   const credits = useQuery({
     queryKey: queryKeys.providerUsageResets(queryScope, serverId, provider),

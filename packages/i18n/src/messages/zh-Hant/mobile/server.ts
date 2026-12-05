@@ -1068,10 +1068,17 @@ export const messages = {
   "mobile.server.providers.status.notInstalled": "未安裝",
   "mobile.server.providers.status.checking": "檢查中",
   "mobile.server.providers.addAccountWithCode": "用驗證碼新增帳號",
+  "mobile.server.providers.addAccountWithKey": "用 API 金鑰新增帳號",
   "mobile.server.providers.accountSignInWithCode": "用驗證碼登入",
   "mobile.server.providers.accountsKeyHint": "每個助手使用一個帳號，可在助手設定中選擇。新帳號需要該帳號的 API 金鑰。",
   "mobile.server.providers.accountChangeKey": "更換金鑰",
   "mobile.server.providers.accountKeyHint": "貼上 {provider} 帳號的 API 金鑰。金鑰會發送到伺服器，這台手機不儲存。",
+  "mobile.server.providers.codexAccountKeyHint":
+    "貼上 OpenAI API 金鑰。伺服器僅為此帳號儲存該金鑰。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。這部手機不儲存該金鑰。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "貼上 Anthropic API 金鑰。伺服器僅為此帳號儲存該金鑰。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。這部手機不儲存該金鑰。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "貼上 Gemini API 金鑰。伺服器僅為此帳號儲存該金鑰。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。這部手機不儲存該金鑰。",
   "mobile.server.providers.accountKeyChecking": "正在檢查金鑰…",
   "mobile.server.providers.accountKeyAddFailed": "無法新增帳號，請重試。",
   "mobile.server.providers.pool": "帳號池",

@@ -183,6 +183,18 @@ export const messages = {
   "provider.claudeKey.description":
     'Salve uma chave de API da Anthropic no host. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usá-la em um agente, selecione a conta "Chave de API" no menu de modelos do agente. Quando o Claude não está conectado, todos os agentes usam a chave.',
   "provider.claudeKey.label": "Chave de API da Anthropic",
+  "provider.codexAccountKey.description":
+    "O Codex salva a chave neste computador só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Suas outras contas não mudam.",
+  "provider.codexAccountKey.descriptionHost":
+    "O Codex salva a chave no computador anfitrião só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Suas outras contas não mudam.",
+  "provider.claudeAccountKey.description":
+    "O Claude salva a chave neste computador só para esta conta. A Anthropic cobra cada solicitação na chave, não em um plano do Claude. Suas outras contas não mudam.",
+  "provider.claudeAccountKey.descriptionHost":
+    "O Claude salva a chave no computador anfitrião só para esta conta. A Anthropic cobra cada solicitação na chave, não em um plano do Claude. Suas outras contas não mudam.",
+  "provider.geminiAccountKey.description":
+    "O Gemini salva a chave neste computador só para esta conta. A Google cobra cada solicitação na chave, não em um plano do Google AI. Suas outras contas não mudam.",
+  "provider.geminiAccountKey.descriptionHost":
+    "O Gemini salva a chave no computador anfitrião só para esta conta. A Google cobra cada solicitação na chave, não em um plano do Google AI. Suas outras contas não mudam.",
   "provider.cursorKey.title": "Chave de API do Cursor",
   "provider.cursorKey.description":
     "Cada conta do Cursor depois da primeira usa uma chave de API. Crie uma chave no painel do Cursor, em Integrations, e cole aqui. A chave é salva neste computador.",
@@ -223,8 +235,10 @@ export const messages = {
   "provider.account.add": "Adicionar conta",
   "provider.account.addLabel": "Adicionar outra conta de {name}",
   "provider.account.addWithCode": "Adicionar conta com código",
+  "provider.account.addWithKey": "Adicionar conta com chave de API",
   "provider.account.count": { one: "{count} conta", other: "{count} contas" },
   "provider.account.numbered": "Conta {number}",
+  "provider.account.apiKeyNumbered": "Chave de API {number}",
   "provider.account.apiKey": "Chave de API",
   "provider.account.listLabel": "Contas de {name}",
   "provider.account.usedBy": "Usada por {agents}",

@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type AgentProviderId, poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
@@ -61,6 +63,11 @@ export function ownApiKeyNotice(account: AccountReadResult["account"] | undefine
   return account?.type === CLAUDE_CLI_API_KEY_ACCOUNT_TYPE ? sourceText("status.provider.claudeOwnApiKey") : null;
 }
 
+type ProviderKeyCheck = (
+  key: string,
+  providerVariables: Readonly<Record<string, string>>,
+) => Effect.Effect<boolean, { readonly cause: unknown }>;
+
 interface AccountLogin {
   email: string | null;
   organization: string | null;
@@ -71,6 +78,7 @@ interface AccountState {
   email: string | null;
   organization: string | null;
   message: string | null;
+  usesApiKey: boolean;
   checkedAt: number;
 }
 
@@ -88,6 +96,7 @@ export interface ProviderAccountsHost {
   defaultUsesApiKey(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
+  providerVariables?(provider: AgentProviderId): Readonly<Record<string, string>>;
   readonly launchProcess?: ProcessLaunch | undefined;
   authenticate(
     provider: AgentProviderId,
@@ -151,7 +160,12 @@ export class ProviderAccounts {
     if (isKeyAccountSupport(support))
       return support.keyEnvironment(this.#host.accountKey(account.provider, account.id) ?? "");
     const key = isKeyAccount(account) ? this.#host.apiKey(account.provider) : null;
-    return { [support.homeVariable]: this.#store.home(account), ...(key ? { ANTHROPIC_API_KEY: key } : {}) };
+    const ownKey = this.#ownKey(account);
+    return {
+      [support.homeVariable]: this.#store.home(account),
+      ...(key ? { ANTHROPIC_API_KEY: key } : {}),
+      ...(ownKey && support.keyAccount ? { [support.keyAccount.variable]: ownKey } : {}),
+    };
   }
 
   supported(provider: AgentProviderId): boolean {
@@ -202,6 +216,7 @@ export class ProviderAccounts {
             message: this.#removing.has(removalKey(provider, account.id))
               ? sourceText("status.provider.accountRemovesAfterTurn")
               : (state?.message ?? null),
+            ...(this.#usesKeyLogin(account) ? { usesApiKey: true } : {}),
             ...(models ? { models: structuredClone(models) } : {}),
           };
         }),
@@ -261,7 +276,7 @@ export class ProviderAccounts {
     } else {
       const stored = this.account(provider, accountId);
       if (!stored) return yield* accountFailure(sourceText("error.provider.accountNotFound", { provider: name }));
-      if (isKeyAccount(stored))
+      if (isKeyAccount(stored) || this.#ownKey(stored))
         return yield* accountFailure(sourceText("error.provider.accountUsesKey", { provider: name }));
       account = stored;
     }
@@ -459,7 +474,10 @@ export class ProviderAccounts {
     key: string,
   ) {
     const name = providerLabel(provider);
-    if (!isKeyAccountSupport(this.#support(provider)))
+    const support = this.#support(provider);
+    const keyAccount = isKeyAccountSupport(support) ? undefined : support?.keyAccount;
+    const keySignIn = isKeyAccountSupport(support) || keyAccount ? undefined : support?.keySignIn;
+    if (!isKeyAccountSupport(support) && !keySignIn && !keyAccount)
       return yield* accountFailure(sourceText("error.provider.accountsUnsupported", { provider: name }));
     if (!this.#host.cli(provider))
       return yield* accountFailure(sourceText("error.provider.accountNeedsConnection", { provider: name }));
@@ -476,9 +494,12 @@ export class ProviderAccounts {
           : sourceText("error.provider.accountNotFound", { provider: name }),
       );
     const account = stored;
-    const previous = added ? null : this.#host.accountKey(provider, account.id);
+    const previous = added || keySignIn ? null : this.#host.accountKey(provider, account.id);
+    const previousLogin = keySignIn && !added ? yield* this.#readLogin(account, keySignIn.loginFile) : null;
+    const restoreLogin = (file: string) =>
+      this.#restoreLogin(account, file, previousLogin).pipe(Effect.andThen(this.#startCheck(account)));
     const discard = Effect.gen({ self: this }, function* () {
-      yield* this.#host.saveAccountKey(provider, account.id, null).pipe(Effect.ignore);
+      if (!keySignIn) yield* this.#host.saveAccountKey(provider, account.id, null).pipe(Effect.ignore);
       yield* this.#store.remove(account).pipe(Effect.ignore);
       this.#forget(account.id);
       this.#host.changed();
@@ -489,16 +510,32 @@ export class ProviderAccounts {
       yield* this.#interrupt(account.id);
       yield* this.#host.stopAgentClients(provider, account.id);
     }
-    yield* this.#host
-      .saveAccountKey(provider, account.id, key)
-      .pipe(Effect.tapError(() => (added ? discard : Effect.void)));
     this.#usage.delete(account.id);
     this.#setState(account.id, { state: "connecting", message: null });
+    const saved = keySignIn
+      ? this.#runKeySignIn(account, keySignIn.command, key).pipe(
+          Effect.mapError((error) => accountFailure(this.#message(provider, error))),
+        )
+      : this.#host.saveAccountKey(provider, account.id, key);
+    yield* saved.pipe(
+      Effect.tapError((error) => {
+        if (added) return discard;
+        if (keySignIn && previousLogin !== null) return restoreLogin(keySignIn.loginFile);
+        return Effect.sync(() =>
+          this.#setState(account.id, { state: "error", message: this.#message(provider, error) }),
+        );
+      }),
+    );
     yield* this.#check(account, true).pipe(
       Effect.onExit((exit) => {
         if (Exit.isSuccess(exit)) return Effect.void;
         logger.warn("A provider account did not accept its key.", { provider, added });
         if (added) return discard;
+        if (keySignIn && previousLogin !== null) return restoreLogin(keySignIn.loginFile);
+        if (keySignIn)
+          return Effect.sync(() =>
+            this.#setState(account.id, { state: "error", message: this.#message(provider, Cause.squash(exit.cause)) }),
+          );
         return this.#host
           .saveAccountKey(provider, account.id, previous)
           .pipe(Effect.ignore, Effect.andThen(this.#startCheck(account)));
@@ -606,7 +643,7 @@ export class ProviderAccounts {
       accountId === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? null : this.#store.get("codex", accountId);
     if (accountId !== null && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID && !stored)
       return yield* accountFailure(sourceText("error.provider.accountNotFound", { provider: name }));
-    if (stored && isKeyAccount(stored))
+    if (stored && this.#usesKey(stored))
       return yield* accountFailure(sourceText("error.provider.accountUsesKey", { provider: name }));
     yield* this.#store
       .setLiveVoiceAccount(accountId)
@@ -618,7 +655,7 @@ export class ProviderAccounts {
     if (!this.#support(provider)) return [];
     return this.#store
       .list(provider)
-      .filter((account) => !isKeyAccount(account) && this.#states.get(account.id)?.state === "connected")
+      .filter((account) => !this.#usesKey(account) && this.#states.get(account.id)?.state === "connected")
       .map((account) => account.id);
   }
 
@@ -639,7 +676,7 @@ export class ProviderAccounts {
     yield* this.#interrupt(account.id);
     yield* this.#host.stopAgentClients(provider, account.id);
     yield* this.#signOut(account);
-    if (isKeyAccountSupport(ProviderAccounts.support(provider)))
+    if (isKeyAccountSupport(ProviderAccounts.support(provider)) || homeSupport(provider)?.keyAccount)
       yield* this.#host.saveAccountKey(provider, account.id, null);
     yield* this.#store
       .remove(account)
@@ -702,7 +739,7 @@ export class ProviderAccounts {
 
   foundSignedOut(account: StoredProviderAccount): string | null {
     if (this.#signIns.has(account.id)) return null;
-    const message = signedOutMessage(account.provider);
+    const message = this.#signedOutMessage(account);
     this.#setState(account.id, { state: "signed-out", message });
     return message;
   }
@@ -717,7 +754,7 @@ export class ProviderAccounts {
             const signedOut = error instanceof ProviderSignInError || isSignInError(error);
             this.#setState(account.id, {
               state: signedOut ? "signed-out" : "error",
-              message: signedOut ? signedOutMessage(provider) : this.#message(provider, error),
+              message: signedOut ? this.#signedOutMessage(account) : this.#message(provider, error),
             });
           }),
         ),
@@ -735,7 +772,7 @@ export class ProviderAccounts {
   ) {
     if (!this.#support(provider)) return [];
     const readings = yield* Effect.forEach(
-      this.#store.list(provider).filter((account) => !isKeyAccount(account)),
+      this.#store.list(provider).filter((account) => !this.#usesKey(account)),
       (account) => this.#accountUsage(account, model),
       { concurrency: ACCOUNT_CLI_CONCURRENCY },
     );
@@ -848,10 +885,17 @@ export class ProviderAccounts {
     if (this.#states.get(account.id)?.state !== "connecting")
       this.#setState(account.id, { state: "checking", message: null });
     const support = ProviderAccounts.support(provider);
-    if (isKeyAccountSupport(support) && support.checkKey) {
+    const ownKey = this.#ownKey(account);
+    const checkKey: ProviderKeyCheck | undefined = isKeyAccountSupport(support)
+      ? support.checkKey
+      : ownKey
+        ? support?.keyAccount?.checkKey
+        : undefined;
+    if (checkKey) {
       const name = providerLabel(provider);
       const key = this.#host.accountKey(provider, account.id);
-      const accepted = yield* (key ? support.checkKey(key) : Effect.succeed(false)).pipe(
+      const variables = this.#host.providerVariables?.(provider) ?? {};
+      const accepted = yield* (key ? checkKey(key, variables) : Effect.succeed(false)).pipe(
         Effect.mapError((error) => {
           logger.warn("A provider did not answer a key check.", {
             provider,
@@ -883,11 +927,19 @@ export class ProviderAccounts {
               sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
           }
+          const keySignIn = homeSupport(provider)?.keySignIn;
+          const usesApiKey = ownKey !== null || signedIn.type === keySignIn?.accountType;
+          if (afterSignIn && usesApiKey && keySignIn && !(yield* keySignIn.checkKey(client)))
+            return yield* new ProviderAccountFailed({
+              cause: new ProviderSignInError({
+                message: sourceText("error.provider.accountKeyRefused", { provider: providerLabel(provider) }),
+              }),
+            });
           const reading = this.#host
             .readUsage(client, defaultUsageModel(provider))
             .pipe(Effect.flatMap((usage) => this.#storeUsage(account, client, usage)));
           const limit =
-            agentProviderDescriptor(provider).reportsUsage && !isKeyAccount(account)
+            agentProviderDescriptor(provider).reportsUsage && !isKeyAccount(account) && !usesApiKey
               ? yield* reading.pipe(
                   Effect.catchIf(
                     (error) => afterSignIn || !isSignInError(error),
@@ -903,7 +955,14 @@ export class ProviderAccounts {
                   ),
                 )
               : null;
-          this.#setState(account.id, { state: "connected", email, organization, message: ownApiKeyNotice(signedIn) });
+          if (usesApiKey) this.#usage.delete(account.id);
+          this.#setState(account.id, {
+            state: "connected",
+            email,
+            organization,
+            message: ownApiKeyNotice(signedIn),
+            usesApiKey,
+          });
           if (limit) this.#host.usageChanged(limit);
           const models = yield* this.#host.readModels(client);
           if (models && this.#states.has(account.id)) {
@@ -976,7 +1035,7 @@ export class ProviderAccounts {
   ) {
     const command = homeSupport(account.provider)?.signOut;
     const cli = this.#host.cli(account.provider);
-    if (!command || !cli || isKeyAccount(account)) return;
+    if (!command || !cli || isKeyAccount(account) || this.#ownKey(account)) return;
     yield* this.#runSignOut(account.provider, cli, command, this.environment(account)).pipe(
       Effect.catch((error) =>
         Effect.sync(() =>
@@ -988,6 +1047,97 @@ export class ProviderAccounts {
       ),
     );
   });
+
+  #usesKey(account: StoredProviderAccount): boolean {
+    return isKeyAccount(account) || this.#usesKeyLogin(account);
+  }
+
+  #signedOutMessage(account: StoredProviderAccount): string {
+    return sourceText(
+      isKeyAccountSupport(ProviderAccounts.support(account.provider)) || this.#ownKey(account)
+        ? "error.provider.accountKeySignedOut"
+        : "error.provider.accountSignedOut",
+      { provider: providerLabel(account.provider) },
+    );
+  }
+
+  #ownKey(account: StoredProviderAccount): string | null {
+    return homeSupport(account.provider)?.keyAccount ? this.#host.accountKey(account.provider, account.id) : null;
+  }
+
+  #usesKeyLogin(account: StoredProviderAccount): boolean {
+    if (this.#ownKey(account)) return true;
+    const state = this.#states.get(account.id);
+    if (state?.usesApiKey) return true;
+    if (state?.state === "connected" || state?.state === "connecting") return false;
+    const keySignIn = homeSupport(account.provider)?.keySignIn;
+    return keySignIn?.homeUsesKey(this.#store.home(account)) ?? false;
+  }
+
+  #readLogin(account: StoredProviderAccount, file: string): Effect.Effect<string | null> {
+    return Effect.tryPromise({
+      try: () => readFile(join(this.#store.home(account), file), "utf8"),
+      catch: (cause) => new ProviderAccountFailed({ cause }),
+    }).pipe(Effect.orElseSucceed(() => null));
+  }
+
+  #restoreLogin(account: StoredProviderAccount, file: string, text: string | null): Effect.Effect<void> {
+    if (text === null) return Effect.void;
+    return Effect.tryPromise({
+      try: () => writeFile(join(this.#store.home(account), file), text, { mode: 0o600 }),
+      catch: (cause) => new ProviderAccountFailed({ cause }),
+    }).pipe(
+      Effect.catch(() =>
+        Effect.sync(() =>
+          logger.warn("A provider account did not restore its sign-in.", { provider: account.provider }),
+        ),
+      ),
+    );
+  }
+
+  #runKeySignIn(
+    account: StoredProviderAccount,
+    command: NonNullable<ProviderHomeAccountSupport["keySignIn"]>["command"],
+    key: string,
+  ): Effect.Effect<void, ProviderProcessFailed> {
+    const cli = this.#host.cli(account.provider);
+    if (!cli)
+      return Effect.fail(
+        new ProviderProcessFailed({
+          cause: new Error(
+            sourceText("error.provider.accountNeedsConnection", { provider: providerLabel(account.provider) }),
+          ),
+        }),
+      );
+    const env = {
+      ...process.env,
+      ...cliPathEnvironment(cli),
+      ...command.env(cli),
+      ...this.environment(account),
+      ...this.#host.signInVariables(account.provider),
+    };
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const target = cliSpawnTarget(cli.executable, command.argv);
+        const child = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            spawn(target.command, target.args, {
+              cwd: process.cwd(),
+              env,
+              stdio: ["pipe", "ignore", "ignore"],
+              shell: false,
+              windowsHide: process.platform === "win32",
+              windowsVerbatimArguments: target.windowsVerbatimArguments,
+            }),
+          ),
+          (child) => stopProcessTree(child).pipe(Effect.ignore),
+        );
+        child.stdin?.on("error", () => undefined);
+        child.stdin?.end(`${key}\n`);
+        yield* waitForSuccessfulProcess(child, command.timeoutMs, "Provider key sign-in");
+      }),
+    );
+  }
 
   #runSignOut(
     provider: AgentProviderId,
@@ -1089,6 +1239,7 @@ export class ProviderAccounts {
       email: patch.email !== undefined ? patch.email : (current?.email ?? null),
       organization: patch.organization !== undefined ? patch.organization : (current?.organization ?? null),
       message: patch.message !== undefined ? patch.message : (current?.message ?? null),
+      usesApiKey: patch.usesApiKey ?? current?.usesApiKey ?? false,
       checkedAt: patch.state === "connected" || patch.state === "signed-out" ? Date.now() : (current?.checkedAt ?? 0),
     });
     this.#host.changed();
@@ -1111,15 +1262,6 @@ function isKeyAccount(account: StoredProviderAccount): boolean {
 function homeSupport(provider: AgentProviderId): ProviderHomeAccountSupport | undefined {
   const support = ProviderAccounts.support(provider);
   return isKeyAccountSupport(support) ? undefined : support;
-}
-
-function signedOutMessage(provider: AgentProviderId): string {
-  return sourceText(
-    isKeyAccountSupport(ProviderAccounts.support(provider))
-      ? "error.provider.accountKeySignedOut"
-      : "error.provider.accountSignedOut",
-    { provider: providerLabel(provider) },
-  );
 }
 
 function isSignInError(error: unknown): boolean {

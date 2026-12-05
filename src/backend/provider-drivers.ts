@@ -7,6 +7,7 @@ import {
   type AgentAuthState,
   type AgentModelOption,
   type AgentProviderId,
+  agentProviderDescriptor,
   composedCustomModelId,
   customProviderOfModel,
   DEFAULT_PROMPT_CACHE_TTL,
@@ -38,6 +39,13 @@ import {
 import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
 import type { AcpArgv, AcpExtensionMethod } from "./acp-sign-in";
+import {
+  CODEX_LOGIN_FILE,
+  type CodexApiModel,
+  checkCodexApiKey,
+  codexHomeUsesApiKey,
+  readCodexApiModels,
+} from "./agent/codex-api-models";
 import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
 import type { ImageFitter } from "./agent/image-reader";
 import { readMuseAccount } from "./agent/muse-login";
@@ -156,6 +164,7 @@ import {
 } from "./process-confinement";
 import type { ProcessLaunch } from "./process-launch";
 import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
+import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
 
 interface ProviderCliCommand {
@@ -183,6 +192,7 @@ interface ProviderAccountCodeCommand extends Omit<ProviderCliCommand, "argv"> {
 }
 
 const CLI_LOGIN_TIMEOUT_MS = 10 * 60_000;
+const CODEX_KEY_CHECK_TIMEOUT_MS = 15_000;
 
 const CURSOR_KEY_ACCOUNTS_MIN_VERSION = "2026.10.01";
 
@@ -191,6 +201,20 @@ export interface ProviderHomeAccountSupport {
   readonly signIn: ProviderCliCommand | AcpAuthenticateSignIn;
   readonly codeSignIn?: { readonly flow: "device" | "paste" | "link"; readonly command: ProviderAccountCodeCommand };
   readonly signOut?: ProviderCliCommand;
+  readonly keySignIn?: {
+    readonly command: ProviderCliCommand;
+    readonly accountType: string;
+    readonly loginFile: string;
+    readonly homeUsesKey: (home: string) => boolean;
+    readonly checkKey: (client: AgentClient) => Effect.Effect<boolean>;
+  };
+  readonly keyAccount?: {
+    readonly variable: string;
+    readonly checkKey: (
+      key: string,
+      providerVariables: Readonly<Record<string, string>>,
+    ) => Effect.Effect<boolean, { readonly cause: unknown }>;
+  };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
@@ -278,32 +302,42 @@ function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
 function antigravityKeyOptions(context: ProviderClientContext, agentEnvironment: boolean) {
   const account = context.accountEnvironment;
   const variables = () => context.providerEnvironment?.("antigravity") ?? {};
-  const key = () =>
+  const accountKey = account?.GEMINI_API_KEY || null;
+  const savedKey = () =>
     account || "AGY_LLM_GATEWAY_URL" in variables() || "GEMINI_API_KEY" in variables()
       ? null
       : context.apiKey("antigravity");
+  const key = () => accountKey ?? savedKey();
   return {
     extraEnv: () => {
       importAntigravityToken(antigravityAppDataDir({ ...process.env, ...account }));
-      const saved = key();
+      const saved = savedKey();
       return {
         ...(agentEnvironment ? context.agentEnvironment?.() : {}),
         ...account,
         ...(saved ? { GEMINI_API_KEY: saved } : {}),
         ...variables(),
+        ...(accountKey ? { GEMINI_API_KEY: accountKey } : {}),
       };
     },
     redactValues: () => {
-      const saved = key();
-      return saved ? [saved] : [];
+      const used = key();
+      return used ? [used] : [];
     },
     authenticate: (connection: ClientSideConnection, initialization: InitializeResponse) =>
       key() && initialization.authMethods?.some((method) => method.id === GEMINI_API_KEY_METHOD)
         ? providerCall(() => connection.authenticate({ methodId: GEMINI_API_KEY_METHOD })).pipe(Effect.asVoid)
         : Effect.void,
-    savedKeyRefusedMessage: () => (key() ? sourceText("error.provider.geminiKeyRefused") : null),
+    savedKeyRefusedMessage: () =>
+      accountKey
+        ? sourceText("error.provider.accountKeySignedOut", {
+            provider: agentProviderDescriptor("antigravity").displayName,
+          })
+        : savedKey()
+          ? sourceText("error.provider.geminiKeyRefused")
+          : null,
     savedKeyLimitMessage: (detail: string, error?: unknown) =>
-      key() ? geminiSavedKeyLimitFailure(detail, error) : null,
+      !accountKey && savedKey() ? geminiSavedKeyLimitFailure(detail, error) : null,
     authBlockedMessage: () =>
       antigravitySettingsUnreadable(antigravityAppDataDir({ ...process.env, ...account }))
         ? sourceText(
@@ -518,7 +552,9 @@ function claudeAgentEnvironment(
   context: ProviderClientContext,
 ): (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>> {
   const environment = withAccountEnvironment(context);
+  const accountKey = context.accountEnvironment?.ANTHROPIC_API_KEY;
   return (inherited) => {
+    const ownKey = accountKey && accountKey !== context.apiKey("claude") ? accountKey : null;
     const compactWindow = context.claudeCompactWindow?.() ?? null;
     return {
       ...((context.promptCacheTtl?.() ?? DEFAULT_PROMPT_CACHE_TTL.ttl) === "1h"
@@ -526,9 +562,19 @@ function claudeAgentEnvironment(
         : {}),
       ...(compactWindow === null ? {} : { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactWindow) }),
       ...environment?.(inherited, "count"),
-      ...context.providerEnvironment?.("claude"),
+      ...claudeProviderVariables(context, Boolean(ownKey)),
+      ...(ownKey ? { ANTHROPIC_API_KEY: ownKey } : {}),
     };
   };
+}
+
+function claudeProviderVariables(
+  context: ProviderClientContext,
+  accountUsesKey: boolean,
+): Readonly<Record<string, string>> {
+  const variables = context.providerEnvironment?.("claude") ?? {};
+  if (!accountUsesKey) return variables;
+  return Object.fromEntries(Object.entries(variables).filter(([name]) => name !== "ANTHROPIC_AUTH_TOKEN"));
 }
 
 function claudeUserSetupDirectory(context: ProviderClientContext): () => string | null {
@@ -566,6 +612,7 @@ interface ProviderModelCatalog {
     client: AgentClient,
     timeoutMs: number,
   ): Effect.Effect<{ source: ProviderModelSource | null; startSettings: string | null }, unknown>;
+  keyModels?(client: AgentClient, timeoutMs: number): Effect.Effect<readonly CodexApiModel[], unknown>;
 }
 
 function steeringFields(model: ModelListResponse["data"][number]): Pick<AgentModelOption, "steersTurns"> {
@@ -770,9 +817,22 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         command: { argv: ["login", "--device-auth"], env: () => ({}), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
       },
       signOut: { argv: ["logout"], env: () => ({}), timeoutMs: 30_000 },
+      keySignIn: {
+        command: { argv: ["login", "--with-api-key"], env: () => ({}), timeoutMs: 60_000 },
+        accountType: "apiKey",
+        loginFile: CODEX_LOGIN_FILE,
+        homeUsesKey: codexHomeUsesApiKey,
+        checkKey: (client) => checkCodexApiKey(client, CODEX_KEY_CHECK_TIMEOUT_MS),
+      },
     },
-    signInFiles: () => [join(codexHomeDirectory(), "auth.json")],
-    catalog: { paged: true, modelFields: serviceTierFields, source: readCodexModelSource, relistWhileRunning: true },
+    signInFiles: () => [join(codexHomeDirectory(), CODEX_LOGIN_FILE)],
+    catalog: {
+      paged: true,
+      modelFields: serviceTierFields,
+      source: readCodexModelSource,
+      keyModels: readCodexApiModels,
+      relistWhileRunning: true,
+    },
     resolveCli: resolveCodexCli,
     createClient: (cli, requestTimeoutMs, context) => {
       const { SSL_CERT_FILE: _openBotRoots, ...serverEnvironment } = context.serverEnvironment ?? {};
@@ -810,6 +870,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       signIn: CLAUDE_SIGN_IN,
       codeSignIn: { flow: "paste", command: CLAUDE_CODE_SIGN_IN },
       signOut: { argv: ["auth", "logout"], env: CLAUDE_COMMAND_ENV, timeoutMs: 30_000 },
+      keyAccount: { variable: "ANTHROPIC_API_KEY", checkKey: checkAnthropicApiKey },
     },
     catalog: { modelName: claudeModelName, modelFields: serviceTierFields },
     resolveCli: resolveClaudeCli,
@@ -1037,6 +1098,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       homeVariable: "GEMINI_HOME",
       signIn: ANTIGRAVITY_SIGN_IN,
       codeSignIn: { flow: "paste", command: ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN },
+      keyAccount: { variable: "GEMINI_API_KEY", checkKey: checkGeminiApiKey },
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
       readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
