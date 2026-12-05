@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type ConversationMessage } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -28,8 +28,10 @@ import { syncName } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
+import { build } from "esbuild";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
+import type { ConversationSearchHandle } from "../src/backend/conversation-search";
 import type { AppServerNotification, AppServerRequest, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
@@ -139,6 +141,7 @@ const SIZES: Record<Scale, Sizes> = {
 };
 
 const SEED = 20_261_204;
+const LAG_TICK_MS = 10;
 const RUN_ROOT = `/tmp/openbot-hsb-${createHash("sha256").update(process.cwd()).digest("hex").slice(0, 12)}`;
 const ACCOUNTS_FILE = "openbot-provider-accounts-v1.json";
 const TEAM_FILE = "openbot-team-server-v2.json";
@@ -244,6 +247,7 @@ function gitCommit(): string {
 
 function copyTree(from: string, to: string): void {
   rmSync(to, { recursive: true, force: true });
+  mkdirSync(dirname(to), { recursive: true });
   const result = spawnSync("/bin/cp", ["-cR", from, to]);
   if (result.status !== 0) {
     const fallback = spawnSync("/bin/cp", ["-R", from, to]);
@@ -274,6 +278,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { ProviderAccountStore } = await import("../src/backend/agent/provider-account-store");
 const { AgentThreadStore } = await import("../src/backend/agent-threads/agent-thread-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
+const { createConversationSearch } = await import("../src/backend/conversation-search");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
@@ -543,8 +548,13 @@ function openStores() {
   return { database, store, mailbox, accounts };
 }
 
-function openService(stores: ReturnType<typeof openStores>, hub: FakeHub): Service {
+function openService(
+  stores: ReturnType<typeof openStores>,
+  hub: FakeHub,
+  conversationSearch?: ConversationSearchHandle,
+): Service {
   return new AgentService({
+    ...(conversationSearch ? { conversationSearch } : {}),
     store: stores.store,
     mailbox: stores.mailbox,
     browser: agentBrowser,
@@ -952,6 +962,79 @@ async function scenario(
   }
 }
 
+interface SearchLoopLag {
+  name: string;
+  searches: number;
+  concurrency: number;
+  wallMs: number;
+  searchMs: { median: number; p95: number; max: number };
+  loopLagMs: { median: number; p95: number; max: number; samples: number };
+}
+
+function percentiles(samples: readonly number[]): { median: number; p95: number; max: number } {
+  const sorted = [...samples].sort((left, right) => left - right);
+  const at = (fraction: number) =>
+    Math.round((sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))] ?? 0) * 10) /
+    10;
+  return { median: at(0.5), p95: at(0.95), max: at(1) };
+}
+
+async function searchUnderLoad(
+  name: string,
+  words: readonly string[],
+  searches: number,
+  concurrency: number,
+  search: (query: string) => Promise<unknown> | unknown,
+): Promise<SearchLoopLag> {
+  const lags: number[] = [];
+  const durations: number[] = [];
+  let expectedAt = performance.now() + LAG_TICK_MS;
+  const sampler = setInterval(() => {
+    const now = performance.now();
+    lags.push(Math.max(0, now - expectedAt));
+    expectedAt = now + LAG_TICK_MS;
+  }, LAG_TICK_MS);
+  let nextIndex = 0;
+  const lane = async () => {
+    while (nextIndex < searches) {
+      const index = nextIndex;
+      nextIndex += 1;
+      await tick();
+      const started = performance.now();
+      await search(words[index % words.length] ?? "kalo");
+      durations.push(performance.now() - started);
+    }
+  };
+  const started = performance.now();
+  try {
+    await Promise.all(Array.from({ length: concurrency }, lane));
+    await sleep(LAG_TICK_MS * 2);
+  } finally {
+    clearInterval(sampler);
+  }
+  return {
+    name,
+    searches,
+    concurrency,
+    wallMs: Math.round(performance.now() - started),
+    searchMs: percentiles(durations),
+    loopLagMs: { ...percentiles(lags), samples: lags.length },
+  };
+}
+
+async function buildSearchWorker(): Promise<string> {
+  const outfile = join(runDir, "conversation-search-worker.cjs");
+  await build({
+    entryPoints: [resolve(import.meta.dirname, "../src/backend/database/conversation-search-worker.ts")],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    outfile,
+    logLevel: "silent",
+  });
+  return outfile;
+}
+
 async function timed(operation: () => unknown): Promise<number> {
   const started = performance.now();
   await operation();
@@ -976,13 +1059,19 @@ async function measure(meta: SeedMeta): Promise<void> {
   const commit = gitCommit();
   const results: ScenarioResult[] = [];
   const errors: string[] = [];
+  const indexedSearch = (query: string) =>
+    runCauseEffect(service.searchConversationMessages(query, undefined, undefined, 20));
   const hostLines: string[] = [];
   const hub = new FakeHub();
   const stores = openStores();
   await runCauseEffect(stores.store.initialize());
   await runCauseEffect(stores.mailbox.initialize());
   await runCauseEffect(stores.accounts.load());
-  const service = openService(stores, hub);
+  const searchWorkerPath = await buildSearchWorker();
+  const conversationSearch = await Effect.runPromise(
+    createConversationSearch({ database: stores.database, workerPath: searchWorkerPath }),
+  );
+  const service = openService(stores, hub, conversationSearch);
   const bootStarted = performance.now();
   const bootCpu = process.cpuUsage();
   await runCauseEffect(service.initialize());
@@ -1124,14 +1213,7 @@ async function measure(meta: SeedMeta): Promise<void> {
   );
   results.push(
     await scenario("search-indexed", iterations(20), (index) =>
-      timed(() =>
-        service.searchConversationMessages(
-          meta.searchWords[index % meta.searchWords.length] ?? "kalo",
-          undefined,
-          undefined,
-          20,
-        ),
-      ),
+      timed(() => indexedSearch(meta.searchWords[index % meta.searchWords.length] ?? "kalo")),
     ),
   );
   const side = new OpenBotDatabase(paths.side);
@@ -1142,18 +1224,25 @@ async function measure(meta: SeedMeta): Promise<void> {
      INSERT INTO thread_message_search_state (id, backfilled, after_rowid) VALUES (1, 0, 0)
        ON CONFLICT(id) DO UPDATE SET backfilled = 0, after_rowid = 0;`,
   );
+  const sideSearch = await Effect.runPromise(
+    createConversationSearch({ database: side, workerPath: searchWorkerPath }),
+  );
+  const notIndexedSearch = (query: string) => runCauseEffect(sideSearch.messages({ query, limit: 20 }));
   results.push(
     await scenario("search-not-indexed", iterations(6), (index) =>
-      timed(() =>
-        side.searchConversationMessages(
-          meta.searchWords[index % meta.searchWords.length] ?? "kalo",
-          undefined,
-          undefined,
-          20,
-        ),
-      ),
+      timed(() => notIndexedSearch(meta.searchWords[index % meta.searchWords.length] ?? "kalo")),
     ),
   );
+  const searchLoopLag = [
+    await searchUnderLoad("search-indexed-x4", meta.searchWords, iterations(20), 4, indexedSearch),
+    await searchUnderLoad("search-not-indexed-x4", meta.searchWords, iterations(8), 4, notIndexedSearch),
+  ];
+  for (const lag of searchLoopLag) {
+    progress(
+      `${lag.name}: search median ${lag.searchMs.median} ms, loop lag p95 ${lag.loopLagMs.p95} ms, max ${lag.loopLagMs.max} ms`,
+    );
+  }
+  await Effect.runPromise(sideSearch.close());
   side.close();
 
   const lanes = queuedLanes();
@@ -1254,6 +1343,7 @@ async function measure(meta: SeedMeta): Promise<void> {
     boot,
     idle,
     results,
+    searchLoopLag,
     mixedMinute: mixed,
     viewers: viewers.map((viewer) => ({ messages: viewer.messages, bytes: viewer.bytes, snapshots: viewer.snapshots })),
     fakeProvider: {
@@ -1276,6 +1366,7 @@ async function measure(meta: SeedMeta): Promise<void> {
   for (const viewer of viewers) viewer.socket.close();
   await Effect.runPromise(server.stop()).catch(() => undefined);
   await runCauseEffect(service.stop()).catch(() => undefined);
+  await Effect.runPromise(conversationSearch.close());
   stores.database.close();
   clearTimeout(deadline);
 }
@@ -1375,11 +1466,13 @@ async function mixedMinute(
           service.getStatus();
           return;
         case "search":
-          service.searchConversationMessages(
-            meta.searchWords[index % meta.searchWords.length] ?? "kalo",
-            undefined,
-            undefined,
-            20,
+          await runCauseEffect(
+            service.searchConversationMessages(
+              meta.searchWords[index % meta.searchWords.length] ?? "kalo",
+              undefined,
+              undefined,
+              20,
+            ),
           );
           return;
       }

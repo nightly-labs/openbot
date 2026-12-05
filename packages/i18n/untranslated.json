@@ -4089,6 +4089,21 @@
     "tr",
     "zh"
   ],
+  "mobile.server.remoteDesktop.networkBlocked": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
   "mobile.server.remoteDesktop.notReady": [
     "ar",
     "de",
@@ -4547,21 +4562,6 @@
     "zh"
   ],
   "mobile.server.remoteDesktop.stats.waiting": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
-  "mobile.server.remoteDesktop.networkBlocked": [
     "ar",
     "de",
     "es",
