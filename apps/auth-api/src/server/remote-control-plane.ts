@@ -1511,7 +1511,7 @@ export class RemoteControlPlane {
     const fetcher: RemoteFetch = options.fetch ?? ((input, init) => fetch(input, init));
     const now = options.now ?? Date.now;
     const schedule = options.schedule ?? null;
-    const sessions = schedule ? sessionTruth(bindings, schedule) : null;
+    const sessions = schedule ? sessionTruth(bindings, schedule, now) : null;
     const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
     const tickets =
       options.ticketTruth !== undefined

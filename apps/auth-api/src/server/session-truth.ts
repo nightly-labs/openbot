@@ -560,7 +560,11 @@ function cachedSessionAnswer(
   );
 }
 
-export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTruthSchedule): SessionTruth | null {
+export function sessionTruth(
+  bindings: SessionTruthBindings,
+  schedule: SessionTruthSchedule,
+  clock: () => number = Date.now,
+): SessionTruth | null {
   const namespace = truthNamespace(bindings);
   if (!namespace) return null;
   const mode = sessionTruthMode(bindings);
@@ -636,7 +640,7 @@ export function sessionTruth(bindings: SessionTruthBindings, schedule: SessionTr
       schedule(answers.purge(keys, now));
       schedule(
         syncSessionTruthUsers(bindings, users).pipe(
-          Effect.ensuring(Effect.suspend(() => answers.purge(keys, Date.now()))),
+          Effect.ensuring(Effect.suspend(() => answers.purge(keys, clock()))),
         ),
       );
     },

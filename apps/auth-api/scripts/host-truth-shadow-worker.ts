@@ -211,14 +211,19 @@ async function withSessionTruth<A>(
   env: ProbeEnv,
   bindings: ConstructorParameters<typeof RemoteControlPlane>[0],
   userId: string,
+  clock: number,
   use: (truth: SessionTruth | null) => Promise<A>,
 ) {
   const account = env.ACCOUNT_LIVE.get(env.ACCOUNT_LIVE.idFromName(userId));
   const readsBefore = await account.sessionTruthReads();
   const scheduled: Effect.Effect<void>[] = [];
-  const truth = sessionTruth({ ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "read" }, (work) => {
-    scheduled.push(work);
-  });
+  const truth = sessionTruth(
+    { ...bindings, ACCOUNT_LIVE: env.ACCOUNT_LIVE, SESSION_TRUTH_MODE: "read" },
+    (work) => {
+      scheduled.push(work);
+    },
+    () => clock,
+  );
   const result = await use(truth);
   const objectCalls = (await account.sessionTruthReads()) - readsBefore;
   for (let work = scheduled.shift(); work; work = scheduled.shift()) await Effect.runPromise(work);
@@ -408,7 +413,7 @@ async function run(
       return { ok: true };
     }
     case "session-read": {
-      const { result, objectCalls } = await withSessionTruth(env, bindings, request.userId, (truth) =>
+      const { result, objectCalls } = await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
         Effect.runPromise(
           truth?.read?.({
             userId: request.userId,
@@ -421,7 +426,7 @@ async function run(
       return { ok: true, valid: result !== null, name: result?.user.name ?? null, objectCalls };
     }
     case "session-revoke": {
-      await withSessionTruth(env, bindings, request.userId, (truth) =>
+      await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
         Effect.runPromise(
           new D1AuthRepository(env.DB, { sessionTruth: truth }).revokeSession(request.token, options.clock),
         ),
@@ -429,7 +434,7 @@ async function run(
       return { ok: true };
     }
     case "session-rename": {
-      await withSessionTruth(env, bindings, request.userId, (truth) =>
+      await withSessionTruth(env, bindings, request.userId, options.clock, (truth) =>
         Effect.runPromise(
           new D1AuthRepository(env.DB, { sessionTruth: truth }).updateUserName(
             request.userId,
