@@ -235,6 +235,22 @@ in. All Postiz cloud plans include API access; there is no free plan.
 `schedulePostTool` takes `type` `draft`, `schedule` or `now`; `now` publishes
 immediately.
 
+## Upload-Post
+
+The listing connects to Upload-Post's own MCP server at
+`https://mcp.upload-post.com/mcp` (source: <https://github.com/Upload-Post/upload-post-mcp>,
+docs: <https://docs.upload-post.com/guides/mcp-server-integration>). It answers 401
+with a `Bearer` challenge that names its protected-resource metadata, and its
+authorization server has dynamic client registration with S256, so the user signs
+in through the browser.
+
+The same path also takes the API key from API Keys in Upload-Post as
+`Authorization: ApiKey <key>`, so the listing keeps a key flow as a second way
+in. The Free plan includes API access.
+
+The upload tools publish immediately unless they get a `scheduled_date` or
+`add_to_queue`.
+
 Troubleshooting:
 
 - "Invalid API Key or OAuth token": the key is wrong or was rotated. Copy it
