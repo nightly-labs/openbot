@@ -1505,6 +1505,12 @@ svg[data-icon="arrow-right"]:dir(rtl) {
   line-height: 0.96;
 }
 
+@media (min-width: 960px) {
+  .landing-title {
+    max-width: calc(100% - 160px);
+  }
+}
+
 .landing-hero-logo {
   width: 0.82em;
   height: 0.82em;
