@@ -247,7 +247,7 @@ import {
 } from "./profile-tools";
 import { apiKeyFormSpec, BROWSER_TAKEOVER_BLOCKS_TOOLS, browserUserControlResult, locationFormSpec } from "./prompts";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
-import type { RoutineScheduler } from "./routine-scheduler";
+import type { RoutineScheduler, ToolRequester } from "./routine-scheduler";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
 import {
   captureScreenToolSchema,
@@ -1518,9 +1518,10 @@ export class OpenBotToolRouter {
       sameAs,
     });
     if (!feedback) return openBotToolFailure("title and text must not be empty.");
-    if (!this.#requestedByPerson(senderAgentId, params.turnId, params.threadId))
+    const requester = this.#toolRequester(senderAgentId, params.turnId, params.threadId);
+    if (requester !== "administrator")
       return openBotToolFailure(
-        "Only a person's message, in your OpenBot chat or a thread they opened, can send feedback. Describe the problem in your reply instead. Do not open an OpenBot issue with GitHub tools, gh, or a browser: the repository closes issues that do not use its forms. A person can report it at https://github.com/nightly-labs/openbot/issues/new/choose.",
+        `${requester === "member" ? "A server member who is not an owner or admin sent this request. Only an owner or admin can send feedback." : "Only a person's message, in your OpenBot chat or a thread they opened, can send feedback."} Describe the problem in your reply instead. Do not open an OpenBot issue with GitHub tools, gh, or a browser: the repository closes issues that do not use its forms. A person can report it at https://github.com/nightly-labs/openbot/issues/new/choose.`,
       );
     if (!sender.signedIn()) return form(FEEDBACK_SIGNED_OUT_NEXT);
     const searchKey = `${senderAgentId}\n${params.turnId}`;
@@ -2427,7 +2428,7 @@ export class OpenBotToolRouter {
           : "This run ended with nothing to report. Nothing to report is not a stop condition, so this routine stays on. This is not a failure: do not report one. End your turn now.",
       );
     const routineResult = yield* this.#routines.handleTool(params, senderAgentId, () =>
-      this.#requestedByPerson(senderAgentId, params.turnId, executionThreadId),
+      this.#toolRequester(senderAgentId, params.turnId, executionThreadId),
     );
     const pausedRoutine =
       runPause !== null && routineResult?.success
@@ -3436,6 +3437,11 @@ export class OpenBotToolRouter {
 
   #requestedByAdministrator(agentId: string, turnId: string, threadId: string): boolean {
     return this.#requestedInPersonChat(agentId, turnId, threadId) && this.#requestersCanAdminister(agentId, turnId);
+  }
+
+  #toolRequester(agentId: string, turnId: string, threadId: string): ToolRequester {
+    if (!this.#requestersCanAdminister(agentId, turnId)) return "member";
+    return this.#requestedInPersonChat(agentId, turnId, threadId) ? "administrator" : "other";
   }
 
   #requestersCanAdminister(agentId: string, turnId: string): boolean {

@@ -80,6 +80,8 @@ import {
   webhookToolTrigger,
 } from "./webhook-routine-tool";
 
+export type ToolRequester = "administrator" | "member" | "other";
+
 export interface RoutineMutationOptions {
   recordConversationEvent?: boolean;
   turnId?: string | undefined;
@@ -637,9 +639,9 @@ export class RoutineScheduler implements RoutineDueSource {
   handleTool(
     params: DynamicToolCallParams,
     senderAgentId: string,
-    requestedByPerson: () => boolean,
+    toolRequester: () => ToolRequester,
   ): Effect.Effect<OpenBotToolResponse | null, RoutineOperationFailed> {
-    return this.#handleTool(params, senderAgentId, requestedByPerson).pipe(
+    return this.#handleTool(params, senderAgentId, toolRequester).pipe(
       Effect.catchDefect((cause) => Effect.fail(new RoutineOperationFailed({ cause }))),
       Effect.catch((failure) =>
         failure.cause instanceof RoutineInputError
@@ -671,7 +673,7 @@ export class RoutineScheduler implements RoutineDueSource {
     this: RoutineScheduler,
     params: DynamicToolCallParams,
     senderAgentId: string,
-    requestedByPerson: () => boolean,
+    toolRequester: () => ToolRequester,
   ) {
     if (params.tool === "list_routines") {
       const args = routineToolArguments(params.arguments, ["agentId", "routineId"]);
@@ -761,7 +763,7 @@ export class RoutineScheduler implements RoutineDueSource {
     if (params.tool === CREATE_WEBHOOK_ROUTINE_TOOL) {
       const args = routineToolArguments(params.arguments, CREATE_WEBHOOK_ROUTINE_ARGUMENTS);
       const agentId = this.#toolAgentId(args, senderAgentId);
-      const webhooks = this.#webhookTool(requestedByPerson);
+      const webhooks = this.#webhookTool(toolRequester);
       const active = args.active === undefined ? true : args.active;
       if (!isBoolean(active)) throw new RoutineInputError("active must be a boolean.");
       const timezone = this.turnSenderTimezone(senderAgentId, params.turnId) ?? this.#timezone();
@@ -791,7 +793,7 @@ export class RoutineScheduler implements RoutineDueSource {
     if (params.tool === UPDATE_WEBHOOK_ROUTINE_TOOL) {
       const args = routineToolArguments(params.arguments, UPDATE_WEBHOOK_ROUTINE_ARGUMENTS);
       const agentId = this.#toolAgentId(args, senderAgentId);
-      const webhooks = this.#webhookTool(requestedByPerson);
+      const webhooks = this.#webhookTool(toolRequester);
       const routineId = routineToolString(
         args.routineId,
         "routineId",
@@ -894,7 +896,7 @@ export class RoutineScheduler implements RoutineDueSource {
         "routineId is required.",
       );
       if (this.#requireToolRoutine(agentId, routineId).trigger.kind === "webhook") {
-        yield* this.#webhookTool(requestedByPerson).delete({ agentId, routineId });
+        yield* this.#webhookTool(toolRequester).delete({ agentId, routineId });
       } else {
         yield* this.delete({ agentId, routineId }, agentId === senderAgentId ? { turnId: params.turnId } : {});
       }
@@ -1411,10 +1413,16 @@ export class RoutineScheduler implements RoutineDueSource {
     );
   }
 
-  #webhookTool(requestedByPerson: () => boolean): WebhookRoutineWriter {
+  #webhookTool(toolRequester: () => ToolRequester): WebhookRoutineWriter {
     const webhooks = this.#webhookRoutines?.();
     if (!webhooks) throw new RoutineInputError("This server cannot create webhook routines.");
-    if (!requestedByPerson()) {
+    const requester = toolRequester();
+    if (requester === "member") {
+      throw new RoutineInputError(
+        "A server member who is not an owner or admin sent this request. Only an owner or admin can create, change or delete a webhook routine. Tell the user to ask an owner or admin of the server.",
+      );
+    }
+    if (requester !== "administrator") {
       throw new RoutineInputError(
         "Only a person's message, in your OpenBot chat or a thread they opened, can create, change or delete a webhook routine. Ask the user to request it there.",
       );

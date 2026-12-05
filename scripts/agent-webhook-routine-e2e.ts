@@ -40,6 +40,8 @@ const { VaultService } = await import("../src/main/vault-service");
 const { VaultStore } = await import("../src/main/vault-store");
 
 const RELAY_ORIGIN = "https://signal.example.test";
+const ADMIN = { id: "admin-remote", name: "Robin" };
+const MEMBER = { id: "member-remote", name: "Sam" };
 const CALL_MARK = "WEBHOOK-CALL";
 
 const FAKE_CODEX = `#!/usr/bin/env node
@@ -272,6 +274,8 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   agentApiKeys: apiKeys,
   webhookRoutines: () => agentWebhookRoutineWriter(events),
+  channelRemotePerson: (personId) => personId === ADMIN.id || personId === MEMBER.id,
+  personCanAdminister: (personId) => personId !== MEMBER.id,
 });
 const events = new HostEventsService({
   routines: agents.routineRecords,
@@ -297,9 +301,9 @@ const events = new HostEventsService({
 const agentEvents: AgentEvent[] = [];
 agents.on("event", (event) => agentEvents.push(event));
 
-async function callTool(name: string, agentId: string, args: WebhookToolArgs) {
+async function callTool(name: string, agentId: string, args: WebhookToolArgs, sender?: { id: string; name: string }) {
   const receipt = await runCauseEffect(
-    agents.sendMessage({ agentId, text: `${CALL_MARK} <<ARGS${JSON.stringify(args)}ARGS>>` }),
+    agents.sendMessage({ agentId, text: `${CALL_MARK} <<ARGS${JSON.stringify(args)}ARGS>>` }, sender),
   );
   const deliveryId = receipt.deliveries[0]?.id;
   assert.ok(deliveryId, `${name}: no delivery`);
@@ -436,6 +440,33 @@ try {
     fromRun.result?.success === false &&
       fromRunText.includes("Only a person's message") &&
       !afterRun.some((item) => item.name === "From a run"),
+  );
+
+  const fromMember = await callTool(
+    "joined member",
+    agent.id,
+    { name: "From a member", instruction: "Never." },
+    MEMBER,
+  );
+  const afterMember = await Effect.runPromise(events.listRoutines({ owner }));
+  pass(
+    "A joined member who is not an owner or admin cannot create a webhook routine and is told why",
+    fromMember.entry.result?.success === false &&
+      fromMember.text.includes("not an owner or admin") &&
+      !afterMember.some((item) => item.name === "From a member"),
+  );
+
+  const fromAdmin = await callTool(
+    "joined admin",
+    agent.id,
+    { name: "From an admin", instruction: "Report the event." },
+    ADMIN,
+  );
+  const afterAdmin = await Effect.runPromise(events.listRoutines({ owner }));
+  pass(
+    "A joined admin can create a webhook routine from the agent's chat",
+    fromAdmin.entry.result?.success === true && afterAdmin.some((item) => item.name === "From an admin"),
+    fromAdmin.text,
   );
 
   const { secret } = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
