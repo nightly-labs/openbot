@@ -295,7 +295,7 @@
     "test:antigravity-steer": "bun scripts/antigravity-steer-e2e.ts && bun run test:antigravity-empty-models",
     "test:antigravity-empty-models": "bun scripts/antigravity-empty-models-e2e.ts",
     "test:devin-steer": "bun scripts/devin-steer-e2e.ts",
-    "test:grok-steer": "bun scripts/grok-steer-e2e.ts",
+    "test:grok-steer": "bun scripts/grok-steer-e2e.ts && bun scripts/grok-teammate-order-e2e.ts",
     "test:opencode-steer": "bun scripts/opencode-steer-e2e.ts && bun scripts/opencode-late-steer-e2e.ts",
     "test:opencode-instructions-once": "bun scripts/opencode-instructions-once-e2e.ts",
     "test:custom-agent-steer": "bun scripts/custom-agent-steer-e2e.ts",

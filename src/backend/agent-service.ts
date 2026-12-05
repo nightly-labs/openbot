@@ -7855,6 +7855,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #steerAgentMessage(recipientAgentId: string, deliveryId: string, wait: boolean): Effect.Effect<AgentMessageSteer> {
     const agent = this.#store.get(recipientAgentId);
     if (!agent || !this.#mailbox.joinsRunningTurn(deliveryId)) return Effect.succeed(null);
+    if (this.#teammateOrderWaitsForGrok(agent, deliveryId)) return Effect.succeed(null);
     const taskId = this.#mailbox.taskIdForDelivery(deliveryId);
     const task = taskId === null ? null : this.#runningTask(recipientAgentId, taskId);
     const snapshot = taskId === null ? this.#conversation.snapshotToUpdate(recipientAgentId) : task?.snapshot;
@@ -7866,6 +7867,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     )
       return Effect.succeed(null);
     return this.#steerWhenBusy(agent, task, snapshot, deliveryId, false, wait);
+  }
+
+  #teammateOrderWaitsForGrok(agent: AgentSummary, deliveryId: string): boolean {
+    const delivery = this.#mailbox.getDelivery(deliveryId)?.delivery;
+    return (
+      providerForAgent(agent) === "grok" && delivery?.sender.kind === "agent" && delivery.replyToMessageId === null
+    );
   }
 
   #turnDeliveries(agentId: string, turnId: string, taskId: string | null) {
