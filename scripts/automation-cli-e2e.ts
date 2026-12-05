@@ -11,12 +11,14 @@ import {
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentSettingsRefused } from "../src/backend/agent/agent-settings-refused";
 import { AutomationServer, type UpdatedAgent } from "../src/main/automation-server";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/automation-cli-e2e");
+const SKIPPED_AT_LIMIT = sourceText("status.agent.routineSkippedUsageLimit");
 const CLI = resolve(import.meta.dirname, "../resources/cli/openbot-cli.mjs");
 
 interface Check {
@@ -93,8 +95,19 @@ const options: ConstructorParameters<typeof AutomationServer>[0] = {
   agentDefaults: () => ({ ...DEFAULT_AGENT_DEFAULTS, automationRunsPerHour }),
   listModels: () => models,
   providerStatuses: () => [{ id: "opencode", state: "not-installed", message: null }],
-  listRoutines: () => [],
-  runRoutine: () => Effect.die(new Error("No routine runs in this test.")),
+  listRoutines: (agentId) =>
+    agentId === "agent-ada"
+      ? [
+          { id: "routine-skip", name: "Skip at the limit", active: false },
+          { id: "routine-queue", name: "Queue", active: false },
+        ]
+      : [],
+  runRoutine: (input) =>
+    Effect.succeed(
+      input.routineId === "routine-skip"
+        ? { id: "run-skip", deliveryId: null, status: "cancelled", error: SKIPPED_AT_LIMIT }
+        : { id: "run-queue", deliveryId: "delivery-run-queue", status: "queued", error: null },
+    ),
   sendMessage: (input) => {
     const id = `delivery-${deliveries.size + 1}`;
     const outcome: Outcome =
@@ -211,9 +224,37 @@ async function check(name: string, args: string[], expectCode: number, test: (ru
 }
 const parsed = (run: Run) => JSON.parse(run.stdout);
 
+async function runRoutine(token: string, routineId: string): Promise<{ status: number; body: unknown }> {
+  const url = readFileSync(join(root, "url"), "utf8").trim();
+  const response = await fetch(`${url}/v1/agents/agent-ada/routines/${routineId}/run`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: "{}",
+  });
+  return { status: response.status, body: await response.json() };
+}
+
 try {
   await Effect.runPromise(server.sync());
   const token = readFileSync(join(root, "token"), "utf8").trim();
+
+  const skippedRun = await runRoutine(token, "routine-skip");
+  checks.push({
+    name: "a routine run skipped at the usage limit answers cancelled with the reason",
+    passed:
+      skippedRun.status === 202 &&
+      JSON.stringify(skippedRun.body) ===
+        JSON.stringify({ runId: "run-skip", deliveryId: null, status: "cancelled", reason: SKIPPED_AT_LIMIT }),
+    detail: skippedRun,
+  });
+  const queuedRun = await runRoutine(token, "routine-queue");
+  checks.push({
+    name: "a queued routine run keeps its answer",
+    passed:
+      queuedRun.status === 202 &&
+      JSON.stringify(queuedRun.body) === JSON.stringify({ runId: "run-queue", deliveryId: "delivery-run-queue" }),
+    detail: queuedRun,
+  });
 
   await check("list shows only agents with Local scripts", ["list", "--json"], 0, (run) => {
     const value = parsed(run);

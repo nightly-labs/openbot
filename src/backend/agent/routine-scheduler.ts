@@ -1110,7 +1110,11 @@ export class RoutineScheduler implements RoutineDueSource {
     const record = yield* routineStep(() => this.#routines.getRecord(run.agentId, run.routineId));
     const skipped = yield* routineStep(() => {
       if (record?.limitPolicy !== "skip" || !this.#hooks.usageLimited(run.agentId)) return null;
-      const cancelled = this.#transitionRunWithConversation(run, "cancelled");
+      const cancelled = this.#transitionRunWithConversation(
+        run,
+        "cancelled",
+        sourceText("status.agent.routineSkippedUsageLimit"),
+      );
       this.stateChanged(run.agentId);
       return cancelled;
     });
