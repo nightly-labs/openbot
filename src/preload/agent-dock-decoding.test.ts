@@ -184,6 +184,17 @@ describe("agent dock decoding", () => {
     );
   });
 
+  it("accepts a chosen display with its screen bounds and rejects wrong bounds", () => {
+    const bounds = { x: 1920, y: 0, width: 2560, height: 1440 };
+    const chosen: AgentDockPresentation = { ...PRESENTATION, display: { kind: "display", id: 7, bounds } };
+    expect(decodeAgentDockPresentation(chosen)).toEqual(chosen);
+    for (const wrong of [{ ...bounds, width: 0 }, { ...bounds, x: 0.5 }, { x: 0, y: 0, width: 1 }, null]) {
+      expect(() =>
+        decodeAgentDockPresentation({ ...PRESENTATION, display: { kind: "display", id: 7, bounds: wrong } }),
+      ).toThrow("Invalid agent dock presentation.");
+    }
+  });
+
   it("accepts the thread that an agent chat shows and rejects a thread without a title", () => {
     const [agentChat, ...others] = PRESENTATION.chats;
     if (!agentChat) throw new Error("The presentation has no agent chat.");
@@ -401,12 +412,20 @@ describe("agent dock decoding", () => {
   });
 
   it("accepts the display list and rejects a wrong or long one", () => {
-    const display = { id: 1, label: "Built-in Retina Display", primary: true, internal: true };
+    const display = {
+      id: 1,
+      label: "Built-in Retina Display",
+      primary: true,
+      internal: true,
+      bounds: { x: 0, y: 0, width: 1512, height: 982 },
+    };
     expect(decodeAgentDockDisplays([display])).toEqual([display]);
     expect(decodeAgentDockDisplays([])).toEqual([]);
     const many = Array.from({ length: AGENT_DOCK_LIMITS.displays + 1 }, () => display);
     expect(() => decodeAgentDockDisplays(many)).toThrow("Invalid agent dock display list.");
     expect(() => decodeAgentDockDisplays([{ ...display, id: 1.5 }])).toThrow("Invalid agent dock display list.");
+    const { bounds: _bounds, ...withoutBounds } = display;
+    expect(() => decodeAgentDockDisplays([withoutBounds])).toThrow("Invalid agent dock display list.");
     expect(() =>
       decodeAgentDockDisplays([{ ...display, label: "a".repeat(AGENT_DOCK_LIMITS.displayLabel + 1) }]),
     ).toThrow("Invalid agent dock display list.");
