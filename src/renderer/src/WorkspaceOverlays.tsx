@@ -1054,7 +1054,7 @@ function AppSettings(props: AccountProps) {
   const whatsNew = useWhatsNew();
   const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const { openServerSettings } = useServerSettings();
   const [extensionSignInChanges, setExtensionSignInChanges] = createSignal(0);
   onCleanup(appPort().auth.onExtensionSignInRequestsChanged(() => setExtensionSignInChanges((count) => count + 1)));
@@ -1065,6 +1065,7 @@ function AppSettings(props: AccountProps) {
       agents: sidebarAgentOrder(agentList(), {
         layout: sidebarLayout(),
         pinnedItems: pinnedSidebarItems(),
+        folderPinnedItems: folderPinnedSidebarItems(),
         hiddenAgentIds: userHiddenAgentIds(),
       }),
       hiddenAgentIds: userHiddenAgentIds(),
@@ -1183,11 +1184,12 @@ function AppSettings(props: AccountProps) {
 
 function GlobalMessageSearch() {
   const { agentList, userHiddenAgentIds } = useAgents();
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const agents = createMemo(() =>
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
       pinnedItems: pinnedSidebarItems(),
+      folderPinnedItems: folderPinnedSidebarItems(),
       hiddenAgentIds: userHiddenAgentIds(),
     }),
   );

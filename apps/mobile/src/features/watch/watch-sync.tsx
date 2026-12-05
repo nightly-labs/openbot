@@ -112,6 +112,7 @@ function WatchLinkSync({ servers, serversReady, agents, preferences, capabilitie
           const current = preferences[serverId];
           return current ? phoneSidebarPins(current) : [];
         },
+        folderPins: (serverId) => preferences[serverId]?.folderPins ?? [],
         layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
         paused,
         live: liveState.get(),

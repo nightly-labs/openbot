@@ -45,6 +45,7 @@ import { isReleasedRoutine } from "./route-agent-routines";
 import { visibleConversationReads } from "./route-agents";
 import { visiblePeerChannels } from "./route-channels";
 import { crmCustomerPage } from "./route-crm";
+import { peerSidebarPins } from "./route-sidebar-pins";
 import type { SyncEntries, SyncHostCollection } from "./sync-hub";
 import { visibleWorkflowSummaries } from "./workflow-visibility";
 
@@ -189,7 +190,7 @@ export function teamSyncCollections(sources: TeamSyncSources): SyncHostCollectio
       read(viewer) {
         const pins = sources.sidebarPins();
         if (!pins || !viewer.capabilities.has(SIDEBAR_PINS_CAPABILITY)) return null;
-        const value = pins.snapshot(viewer.member.id, viewer.hiddenAgentIds);
+        const value = peerSidebarPins(pins.snapshot(viewer.member.id, viewer.hiddenAgentIds), viewer.capabilities);
         return snapshotRow(SIDEBAR_PINS_SYNC_COLLECTION, encode(viewer, "POST", SIDEBAR_PINS_ROUTES.read, value));
       },
     },

@@ -140,6 +140,7 @@ function WidgetKitSync({
         const current = preferences[serverId];
         return current ? phoneSidebarPins(current) : [];
       },
+      folderPins: (serverId) => preferences[serverId]?.folderPins ?? [],
       layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
       paused: false,
       live: liveState.get(),

@@ -1,5 +1,8 @@
 import type { ServerSummary, SidebarLayoutAction, SidebarLayoutSnapshot } from "@openbot/contracts/ipc";
-import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { currentText } from "@openbot/ui/text";
 import { createMemo, createSignal } from "solid-js";
 import { createSimpleContext } from "../../simple-context";
@@ -32,9 +35,14 @@ const Sidebar = createSimpleContext({
             servers().find((server) => server.id === serverId),
             SIDEBAR_PINS_CAPABILITY,
           ),
+        supportsFolderPins: (serverId) =>
+          serverSupportsCapability(
+            servers().find((server) => server.id === serverId),
+            SIDEBAR_FOLDER_PINS_CAPABILITY,
+          ),
         read: (serverId) => sidebarPort().agent.getSidebarPins(serverId),
-        set: (serverId, items) => sidebarPort().agent.setSidebarPins({ items }, serverId),
-        seed: (serverId, items) => sidebarPort().agent.seedSidebarPins({ items }, serverId),
+        set: (serverId, pins) => sidebarPort().agent.setSidebarPins(pins, serverId),
+        seed: (serverId, pins) => sidebarPort().agent.seedSidebarPins(pins, serverId),
       },
     });
 
