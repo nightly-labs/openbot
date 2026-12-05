@@ -234,11 +234,11 @@ export async function openSnapshotInTurns(
   const head = Option.flatMap(parsed, decodeHead);
   const lists = Option.flatMap(parsed, decodeLists);
   if (Option.isNone(head) || Option.isNone(lists)) return { ok: false, reason: "format" };
-  const parts = await decodeSnapshotParts(lists.value);
-  if (!parts) return { ok: false, reason: "format" };
   if (head.value.signalId !== signalId) return { ok: false, reason: "signal" };
   if (head.value.writtenAt > now + SNAPSHOT_FUTURE_SKEW_MILLISECONDS) return { ok: false, reason: "future" };
   if (now - head.value.writtenAt > SNAPSHOT_MAXIMUM_AGE_MILLISECONDS) return { ok: false, reason: "old" };
+  const parts = await decodeSnapshotParts(lists.value);
+  if (!parts) return { ok: false, reason: "format" };
   return { ok: true, head: head.value, parts };
 }
 

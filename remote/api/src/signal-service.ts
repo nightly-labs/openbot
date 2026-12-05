@@ -703,11 +703,6 @@ export class SignalService {
     };
   }
 
-  importRefusals(refusals: SignalRefusals): void {
-    this.#raiseRefusals(refusals);
-    this.#settleRefusals();
-  }
-
   *importRefusalSteps(parts: readonly SignalRefusals[]): Generator<void> {
     for (const refusals of parts) {
       this.#raiseRefusals(refusals);
