@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
 import { link, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { usageGroupForModel } from "@openbot/contracts/agent-providers";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
 import { ANTIGRAVITY_TOKEN_FILE } from "./antigravity-token-import";
 import { antigravityReportsUsage, cliSpawnTarget } from "./cli";
+import { isCrossDeviceError } from "./file-errors";
 import {
   type AccountRateLimitGroupResult,
   type AccountRateLimitsReadResult,
@@ -27,6 +28,8 @@ const EARLIEST_RESET_MS = Date.UTC(2000, 0, 1);
 const UNTOUCHED_RESET_TOLERANCE_MS = 60_000;
 const SIGN_IN_PROMPT = "Authentication required";
 const CLI_STATE_FOLDER = "antigravity-cli";
+const TEMP_HOME_PREFIX = "openbot-agy-usage-";
+const TOKEN_DRIVE_HOME_PREFIX = ".openbot-agy-usage-";
 const LINK_ONLY_SSH_CONNECTION = "127.0.0.1 0 127.0.0.1 0";
 const USAGE_ARGS = ["-p", "/usage", "--output-format", "json", "--print-timeout", "20s", "--log-file", devNull];
 const DROPPED_VARIABLE = /^(?:AGY_|ANTIGRAVITY_|GEMINI_|GOOGLE_|GCLOUD_|CLOUDSDK_|SSH_)/u;
@@ -132,19 +135,28 @@ const runUsageCommand = Effect.fn("AntigravityUsage.run")(function* (
 function privateHome(tokenFile: string): Effect.Effect<string, AntigravityUsageFailed> {
   return Effect.tryPromise({
     try: async () => {
-      const home = await mkdtemp(join(tmpdir(), "openbot-agy-usage-"));
       try {
-        const state = join(home, ".gemini", CLI_STATE_FOLDER);
-        await mkdir(state, { recursive: true, mode: 0o700 });
-        await linkTokenFile(tokenFile, join(state, ANTIGRAVITY_TOKEN_FILE));
-        return home;
+        return await linkedHome(join(tmpdir(), TEMP_HOME_PREFIX), tokenFile);
       } catch (error) {
-        await rm(home, { recursive: true, force: true });
-        throw error;
+        if (process.platform !== "win32" || !isCrossDeviceError(error)) throw error;
+        return await linkedHome(join(dirname(tokenFile), TOKEN_DRIVE_HOME_PREFIX), tokenFile);
       }
     },
     catch: (cause) => new AntigravityUsageFailed({ cause }),
   });
+}
+
+async function linkedHome(prefix: string, tokenFile: string): Promise<string> {
+  const home = await mkdtemp(prefix);
+  try {
+    const state = join(home, ".gemini", CLI_STATE_FOLDER);
+    await mkdir(state, { recursive: true, mode: 0o700 });
+    await linkTokenFile(tokenFile, join(state, ANTIGRAVITY_TOKEN_FILE));
+    return home;
+  } catch (error) {
+    await rm(home, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 async function linkTokenFile(tokenFile: string, target: string): Promise<void> {
