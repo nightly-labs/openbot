@@ -931,13 +931,19 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
       return node.getClientRects().length > 0;
     };
     const hides = node => {
-      if (node.hasAttribute('hidden') || node.hasAttribute('inert') || String(node.getAttribute('aria-hidden')).toLowerCase() === 'true') return true;
+      if (node.hasAttribute('hidden') || node.hasAttribute('inert') || (${rule === "strict"} && String(node.getAttribute('aria-hidden')).toLowerCase() === 'true')) return true;
       const style = node.ownerDocument.defaultView?.getComputedStyle(node);
-      return !style || style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || style.opacity === '0';
+      return !style || style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || (${rule === "strict"} && style.opacity === '0');
     };
     const parentOf = node => node.parentElement ?? (node.getRootNode()?.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? node.getRootNode().host : null);
     const ancestorsShown = node => {
       for (let element = parentOf(node); element; element = parentOf(element)) if (hides(element)) return false;
+      return true;
+    };
+    const outsideModal = node => {
+      const modal = node.ownerDocument.querySelector(':modal');
+      if (!modal) return false;
+      for (let element = node; element; element = parentOf(element)) if (element === modal) return false;
       return true;
     };
     const limit = ${Math.max(0, limit)};
@@ -962,7 +968,7 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
     for (const root of seenRoots) {
       for (const input of root.querySelectorAll('input[type=file]')) {
         if (hiddenFileInputs.length >= ${MAX_HIDDEN_FILE_INPUTS}) break;
-        if (input.disabled || !hides(input) || !ancestorsShown(input) || inView.includes(input) || outside.includes(input)) continue;
+        if (input.disabled || !hides(input) || !ancestorsShown(input) || outsideModal(input) || inView.includes(input) || outside.includes(input)) continue;
         hiddenFileInputs.push(input);
       }
     }
