@@ -22,8 +22,9 @@ import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import Check from "lucide-react-native/icons/check";
 import X from "lucide-react-native/icons/x";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { useChatCardSurface } from "@/features/chat/components/chat-bubble-fill";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
@@ -34,18 +35,42 @@ import { promptAnswerLabel } from "@/features/chat/model/question-prompt";
 import { SettingsPicker } from "@/features/settings/components/settings-controls";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { useSecondsUntil } from "@/shared/lib/countdown";
-import { haptics } from "@/shared/lib/haptics";
+import { type HoldTickStrength, haptics } from "@/shared/lib/haptics";
+import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
+import { END_X } from "@/shared/lib/text-direction";
 
 const DEFAULT_HOLD_MS = 800;
+const HOLD_DRAIN_MS = 120;
+const HOLD_DRAIN = Easing.bezier(0.23, 1, 0.32, 1);
+const HOLD_FILL_ORIGIN = END_X === 1 ? "0% 50%" : "100% 50%";
+const HOLD_TICKS = [
+  [0.18, "soft"],
+  [0.36, "soft"],
+  [0.5, "light"],
+  [0.62, "light"],
+  [0.72, "medium"],
+  [0.8, "medium"],
+  [0.87, "rigid"],
+  [0.93, "rigid"],
+] as const satisfies readonly (readonly [number, HoldTickStrength])[];
 const PREVIEW_MAX_HEIGHT = 240;
+
+type ButtonVariant = "primary" | "tertiary" | "ghost" | "danger";
 
 const BUTTON_VARIANT = {
   primary: "primary",
   secondary: "tertiary",
   ghost: "ghost",
   danger: "danger",
-} as const satisfies Record<UiActionStyle, "primary" | "tertiary" | "ghost" | "danger">;
+} as const satisfies Record<UiActionStyle, ButtonVariant>;
+
+const HOLD_FILL_CLASS = {
+  primary: "bg-accent-foreground/22",
+  danger: "bg-danger-foreground/22",
+  tertiary: "bg-default-foreground/22",
+  ghost: "bg-default-foreground/22",
+} as const satisfies Record<ButtonVariant, string>;
 
 function countdownClock(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / 3600);
@@ -470,22 +495,16 @@ export function ChatConfirmPrompt({
                 if (draft !== undefined && opensEditor(action)) return null;
                 const held = isHeld(action);
                 return (
-                  <Button
+                  <HoldActionButton
                     key={action.id}
-                    size="sm"
                     variant={BUTTON_VARIANT[actionStyle(action)]}
-                    className="rounded-full"
+                    holdMs={held ? holdMs : undefined}
                     isDisabled={disabled || blankDraft}
                     accessibilityHint={held && !screenReader ? t("mobile.chat.question.holdHint") : undefined}
-                    delayLongPress={held ? holdMs : undefined}
-                    onLongPress={
-                      held
-                        ? () => {
-                            void haptics.notification("success");
-                            respond(action);
-                          }
-                        : undefined
-                    }
+                    onHeld={() => {
+                      void haptics.notification("success");
+                      respond(action);
+                    }}
                     onPress={() => {
                       if (held && !screenReader) return void haptics.notification("warning");
                       void haptics.selection();
@@ -503,7 +522,7 @@ export function ChatConfirmPrompt({
                               time: countdownClock(secondsLeft),
                             })}
                     </Button.Label>
-                  </Button>
+                  </HoldActionButton>
                 );
               })}
             </View>
@@ -517,6 +536,86 @@ export function ChatConfirmPrompt({
       </View>
       <PromptStatus controller={controller} canSend={canSend} />
     </View>
+  );
+}
+
+function HoldActionButton({
+  variant,
+  holdMs,
+  isDisabled,
+  accessibilityHint,
+  onHeld,
+  onPress,
+  children,
+}: {
+  variant: ButtonVariant;
+  holdMs: number | undefined;
+  isDisabled: boolean;
+  accessibilityHint: string | undefined;
+  onHeld: () => void;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const progress = useSharedValue(0);
+  const ticks = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const reducedMotion = useReducedMotion();
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
+  const held = holdMs !== undefined;
+  const stopTicks = () => {
+    for (const tick of ticks.current) clearTimeout(tick);
+    ticks.current = [];
+  };
+  const drain = () => {
+    stopTicks();
+    progress.value = withTiming(0, { duration: reducedMotion ? 0 : HOLD_DRAIN_MS, easing: HOLD_DRAIN });
+  };
+  useEffect(
+    () => () => {
+      for (const tick of ticks.current) clearTimeout(tick);
+    },
+    [],
+  );
+
+  return (
+    <Button
+      size="sm"
+      variant={variant}
+      className="overflow-hidden rounded-full"
+      isDisabled={isDisabled}
+      accessibilityHint={accessibilityHint}
+      delayLongPress={holdMs}
+      onPressIn={
+        held
+          ? () => {
+              stopTicks();
+              void haptics.holdTick("soft");
+              ticks.current = HOLD_TICKS.map(([at, strength]) =>
+                setTimeout(() => void haptics.holdTick(strength), at * holdMs),
+              );
+              progress.value = withTiming(1, { duration: reducedMotion ? 0 : holdMs, easing: Easing.linear });
+            }
+          : undefined
+      }
+      onPressOut={held ? drain : undefined}
+      onLongPress={
+        held
+          ? () => {
+              drain();
+              onHeld();
+            }
+          : undefined
+      }
+      onPress={onPress}
+    >
+      {held ? (
+        <Animated.View
+          pointerEvents="none"
+          className={`absolute inset-0 ${HOLD_FILL_CLASS[variant]}`}
+          style={[{ transformOrigin: HOLD_FILL_ORIGIN }, fillStyle]}
+        />
+      ) : null}
+      {children}
+    </Button>
   );
 }
 
