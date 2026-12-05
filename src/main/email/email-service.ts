@@ -575,7 +575,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const existing = accounts.list().map((entry) => entry.account);
     if (existing.some((account) => account.address.toLowerCase() === address.toLowerCase()))
       return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
-    if (existing.length >= EMAIL_LIMITS.accounts) return { ok: false, error: "duplicate" } satisfies EmailAccountResult;
+    if (existing.length >= EMAIL_LIMITS.accounts) return { ok: false, error: "limit" } satisfies EmailAccountResult;
     registerSecretValue(input.password, { allowShort: true });
     const candidate: StoredEmailAccount = {
       id: randomUUID(),

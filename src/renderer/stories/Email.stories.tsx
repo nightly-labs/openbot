@@ -10,7 +10,12 @@ import { desktopEmailHost } from "../src/features/email/email-port";
 import { createRemoteChatContent, RemoteChatContentProvider } from "../src/features/servers/remote-chat-content";
 import { PlatformProvider } from "../src/platform";
 import { STORY_MODELS } from "../src/preview/fixtures";
-import { type MockEmailMessage, type MockEmailSeed, mockEmailDemo } from "../src/preview/mock-email";
+import {
+  type MockEmailMessage,
+  type MockEmailSeed,
+  mockEmailDemo,
+  mockEmailTwoAccounts,
+} from "../src/preview/mock-email";
 import { createMockOpenBot } from "./mock-openbot";
 
 const MEMBER_AVATAR = `data:image/svg+xml,${encodeURIComponent(
@@ -51,6 +56,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
           <EmailScreen
             host={desktopEmailHost("local")}
             canManage={() => canManage}
+            multiAccount={() => true}
             templates={() => true}
             canReorder={() => true}
             features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true })}
@@ -79,7 +85,13 @@ function RulesStory(props: { domainRules: boolean }) {
   const domainRules = props.domainRules;
   const model = createEmailController(
     desktopEmailHost("local"),
-    { canManage: () => true, canReorder: () => true, drafts: () => true, templates: () => true },
+    {
+      canManage: () => true,
+      multiAccount: () => true,
+      canReorder: () => true,
+      drafts: () => true,
+      templates: () => true,
+    },
     () => ({ suggest: true, files: true, signatureCards: true, domainRules }),
     "local",
   );
@@ -126,6 +138,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Inbox: Story = { render: () => <EmailStory seed={mockEmailDemo()} /> };
+export const TwoAccounts: Story = { render: () => <EmailStory seed={mockEmailTwoAccounts()} /> };
 export const LongInbox: Story = { render: () => <EmailStory seed={longInboxSeed()} /> };
 function syncSeed(): MockEmailSeed {
   const demo = mockEmailDemo();

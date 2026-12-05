@@ -14,6 +14,7 @@ export const messages = {
   "email.side.moved": "已移动到第 {position} 位，共 {total} 个。",
   "email.accounts.all": "所有账号",
   "email.accounts.label": "邮箱账号，{account}",
+  "email.accounts.add": "添加账号",
   "email.list.resize": "调整会话列表大小",
   "email.list.label": "会话",
   "email.list.empty": "没有邮件",

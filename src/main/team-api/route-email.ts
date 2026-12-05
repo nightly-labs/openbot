@@ -63,6 +63,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   server: 502,
   keywords: 400,
   duplicate: 400,
+  limit: 400,
   missing: 404,
   "too-large": 413,
   "files-gone": 409,

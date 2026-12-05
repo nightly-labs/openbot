@@ -1,26 +1,24 @@
-import type { EmailAccount } from "@openbot/contracts/ipc";
+import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import { buttonVariants, Check, ChevronUp, Dialog, DropdownMenu, IconButton, Mail, Plus, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, Show } from "solid-js";
 import { ConnectAccount } from "./EmailConnect";
+import { emailAccountName } from "./email-model";
 import type { EmailViewState } from "./email-state";
 
 const ALL_ACCOUNTS = "all";
 
-function accountName(account: EmailAccount): string {
-  return account.name.trim() === "" ? account.address : account.name.trim();
-}
-
-// Footer chip that shows the account scope of the mailbox and switches between the existing accounts.
 export function EmailAccountPicker(props: { view: EmailViewState }) {
   const { t } = useText();
   const view = props.view;
   const [adding, setAdding] = createSignal(false);
   const selected = () => view.scopeAccount();
   const value = () => selected()?.id ?? ALL_ACCOUNTS;
+  const canAddAccount = () =>
+    view.model.canManage && view.model.multiAccount && view.accounts().length < EMAIL_LIMITS.accounts;
   const label = () => {
     const account = selected();
-    return account ? accountName(account) : t("email.accounts.all");
+    return account ? emailAccountName(account) : t("email.accounts.all");
   };
   const pick = (next: string) => {
     if (next === ALL_ACCOUNTS) view.setScope(null);
@@ -59,7 +57,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   {(account) => (
                     <DropdownMenu.RadioItem value={account.id}>
                       <span class="email-account-text">
-                        <span class="email-account-name">{accountName(account)}</span>
+                        <span class="email-account-name">{emailAccountName(account)}</span>
                         <span class="email-account-address">{account.address}</span>
                       </span>
                       <Show when={account.id === value()}>
@@ -69,18 +67,18 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   )}
                 </For>
               </DropdownMenu.RadioGroup>
-              <Show when={view.model.canManage}>
+              <Show when={canAddAccount()}>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item onSelect={() => setAdding(true)}>
                   <Plus aria-hidden="true" />
-                  {t("provider.account.add")}
+                  {t("email.accounts.add")}
                 </DropdownMenu.Item>
               </Show>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
-      <Show when={adding() && view.model.canManage}>
+      <Show when={adding() && canAddAccount()}>
         <Dialog.Root
           open
           onOpenChange={(open) => {

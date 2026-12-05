@@ -13,6 +13,7 @@ export const messages = defineMessages("email", {
   "email.side.moved": "Moved to position {position} of {total}.",
   "email.accounts.all": "All accounts",
   "email.accounts.label": "Mailbox account, {account}",
+  "email.accounts.add": "Add account",
   "email.list.resize": "Resize thread list",
   "email.list.label": "Threads",
   "email.list.empty": "No mail",
