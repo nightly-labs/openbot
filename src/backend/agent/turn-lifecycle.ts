@@ -113,7 +113,6 @@ import {
 import type { ProviderRuntime } from "./provider-runtime";
 import {
   answeredRequestId,
-  fromOtherAgent,
   isFillerAnswer,
   isNoResponseRequestedAnswer,
   isNoUpdateAnswer,
@@ -125,6 +124,7 @@ import {
   settleQuietChannelTurn,
   settleQuietRoutineTurn,
   teammateRequest,
+  teammateUpdate,
   writesNoAnswer,
 } from "./routine-quiet-runs";
 import { type SkillLoad, skillLoads, skillLoadTokens } from "./skill-loads";
@@ -3279,7 +3279,7 @@ export class TurnLifecycle {
           turnId,
           this.#answeredEachTeammateRequest(deliveries)
             ? isFillerAnswer
-            : deliveries.every(({ delivery }) => fromOtherAgent(delivery))
+            : deliveries.every(({ delivery }) => teammateUpdate(delivery))
               ? isNoResponseRequestedAnswer
               : () => false,
         );

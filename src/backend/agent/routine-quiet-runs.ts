@@ -94,8 +94,12 @@ export function isNoResponseRequestedAnswer(text: string): boolean {
   return fillerPhrase(text) === NO_RESPONSE_REQUESTED;
 }
 
-export function fromOtherAgent(delivery: QueueDelivery): boolean {
-  return delivery.sender.kind === "agent" && delivery.sender.agentId !== delivery.recipientAgentId;
+export function teammateUpdate(delivery: QueueDelivery): boolean {
+  return (
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId !== delivery.recipientAgentId &&
+    !teammateRequest(delivery)
+  );
 }
 
 export function mayBecomeNoUpdateAnswer(text: string): boolean {
