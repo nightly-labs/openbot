@@ -109,7 +109,8 @@
     "TICKET_TRUTH_SAMPLE": "100",
     "TICKET_TRUTH_READ_WAIT_MS": "50",
     "TRUTH_LOCAL_CACHE": "off",
-    "TRUTH_LOCAL_CACHE_TTL_S": "30"
+    "TRUTH_LOCAL_CACHE_TTL_S": "30",
+    "EXTENSION_SIGN_IN_LIST_MODE": "off"
   },
   "durable_objects": {
     "bindings": [
@@ -287,7 +288,8 @@
         "TRUTH_COUNTER_SINK": "d1",
         "TICKET_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
-        "TRUTH_OBJECT_RESTORE": "off"
+        "TRUTH_OBJECT_RESTORE": "off",
+        "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },
       "durable_objects": { "bindings": [] },
       "migrations": [],
@@ -451,7 +453,8 @@
         "TRUTH_COUNTER_SINK": "object",
         "TICKET_TRUTH_MODE": "off",
         "TRUTH_LOCAL_CACHE": "off",
-        "TRUTH_OBJECT_RESTORE": "on"
+        "TRUTH_OBJECT_RESTORE": "on",
+        "EXTENSION_SIGN_IN_LIST_MODE": "off"
       },
       "durable_objects": {
         "bindings": [

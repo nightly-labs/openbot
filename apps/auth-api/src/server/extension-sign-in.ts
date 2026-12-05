@@ -15,6 +15,7 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
+import type { SignInListCache } from "./account-live";
 import { randomToken, sha256 } from "./crypto";
 import { allowEverySourceIp, SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { WorkerBindings } from "./types";
@@ -170,6 +171,7 @@ export class ExtensionSignInService {
   readonly #allowPollIp: SourceIpAllowance;
   readonly #notify: (userId: string) => Effect.Effect<void>;
   readonly #issueCode: IssueCode;
+  readonly #listCache: SignInListCache | null;
 
   constructor(
     bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS">,
@@ -179,6 +181,7 @@ export class ExtensionSignInService {
       allowStartIp?: SourceIpAllowance;
       allowPollIp?: SourceIpAllowance;
       notify?: (userId: string) => Effect.Effect<void>;
+      listCache?: SignInListCache | null;
     },
   ) {
     this.#database = bindings.DB;
@@ -194,6 +197,7 @@ export class ExtensionSignInService {
     this.#allowPollIp = options.allowPollIp ?? allowEverySourceIp;
     this.#notify = options.notify ?? (() => Effect.void);
     this.#issueCode = options.issueCode;
+    this.#listCache = options.listCache ?? null;
   }
 
   readonly #enforceRateLimit = Effect.fn("ExtensionSignIn.enforceRateLimit")(function* (
@@ -371,6 +375,19 @@ export class ExtensionSignInService {
     userId: string,
   ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const now = this.#now();
+    const cache = this.#listCache;
+    const cached = cache ? yield* cache.read(userId, now) : null;
+    if (cached?.listed) return cached.listed;
+    const listed = yield* this.#readList(userId, now);
+    if (cache && cached) yield* cache.remember(userId, cached.version, listed, now);
+    return listed;
+  });
+
+  readonly #readList = Effect.fn("ExtensionSignIn.readList")(function* (
+    this: ExtensionSignInService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const rows = yield* storeCall(() =>
       this.#database
         .prepare(

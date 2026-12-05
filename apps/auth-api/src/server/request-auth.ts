@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { accessTokenLifetimeMs, isAccessToken } from "./access-tokens";
 import { type AccountAnalytics, createAccountAnalytics } from "./account-analytics";
 import { AccountAttribution } from "./account-attribution";
-import { accountLiveStore, withAccountLiveCredits } from "./account-live";
+import { accountLiveStore, signInListCache, withAccountLiveCredits } from "./account-live";
 import { adminTokenMatches } from "./admin-token";
 import { AgentMarketplace, AgentMarketplaceError } from "./agent-marketplace";
 import { AgentTemplates } from "./agent-templates";
@@ -177,6 +177,7 @@ export function requestExtensionSignIn(): ExtensionSignInService {
       Effect.sync(() => {
         if (live) schedule(live.signInRequests(userId));
       }),
+    listCache: signInListCache(bindings, schedule),
   });
 }
 
