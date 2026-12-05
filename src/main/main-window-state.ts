@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect } from "effect";
-import type { Rectangle } from "electron";
+import type { BrowserWindow, Rectangle, Screen } from "electron";
 import { writeJsonFileAtomically } from "../backend/atomic-json-file";
 import { isMissingFileError } from "../backend/file-errors";
+import { NARROWEST_DESKTOP_LAYOUT_WIDTH } from "./linux-tiling-desktop";
 import { type RemoteWorkflowError, remoteCall, remoteDecode, toRemoteWorkflowError } from "./remote-service-effects";
 
 interface WindowSize {
@@ -188,7 +189,7 @@ export function createMainWindowBoundsRecorder({
   };
 }
 
-export function resolveMainWindowBounds(
+function resolveMainWindowBounds(
   stored: Rectangle | null,
   workAreas: Rectangle[],
   currentWorkArea: Rectangle,
@@ -221,6 +222,94 @@ export function resolveMainWindowBounds(
     width,
     height,
   };
+}
+
+export interface WindowMinimumSize {
+  minWidth: number;
+  minHeight: number;
+}
+
+type MainWindowScreen = Pick<
+  Screen,
+  "getAllDisplays" | "getCursorScreenPoint" | "getDisplayMatching" | "getDisplayNearestPoint"
+>;
+
+type DisplayFittedWindow = Pick<
+  BrowserWindow,
+  | "isDestroyed"
+  | "isFullScreen"
+  | "isMaximized"
+  | "isMinimized"
+  | "getNormalBounds"
+  | "getMinimumSize"
+  | "setMinimumSize"
+  | "setBounds"
+>;
+
+const MAIN_WINDOW_DEFAULT_SIZE = { width: 1200, height: 820 };
+
+function minimumSizeWithinWorkArea(preferred: WindowMinimumSize, workArea: Rectangle): WindowMinimumSize {
+  return {
+    minWidth: Math.min(preferred.minWidth, Math.max(workArea.width, NARROWEST_DESKTOP_LAYOUT_WIDTH)),
+    minHeight: Math.min(preferred.minHeight, workArea.height),
+  };
+}
+
+export function mainWindowPlacement(
+  stored: Rectangle | null,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): { bounds: Rectangle; minimumSize: WindowMinimumSize } {
+  const bounds = resolveMainWindowBounds(
+    stored,
+    displays.getAllDisplays().map((display) => display.workArea),
+    displays.getDisplayNearestPoint(displays.getCursorScreenPoint()).workArea,
+    MAIN_WINDOW_DEFAULT_SIZE,
+    { width: preferredMinimumSize.minWidth, height: preferredMinimumSize.minHeight },
+  );
+  return {
+    bounds,
+    minimumSize: minimumSizeWithinWorkArea(preferredMinimumSize, displays.getDisplayMatching(bounds).workArea),
+  };
+}
+
+function applyMinimumSize(window: DisplayFittedWindow, { minWidth, minHeight }: WindowMinimumSize): void {
+  const [currentWidth, currentHeight] = window.getMinimumSize();
+  if (currentWidth !== minWidth || currentHeight !== minHeight) window.setMinimumSize(minWidth, minHeight);
+}
+
+export function fitMainWindowMinimumSizeWhileMoving(
+  window: DisplayFittedWindow,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): void {
+  if (window.isDestroyed()) return;
+  const bounds = window.getNormalBounds();
+  const fitted = minimumSizeWithinWorkArea(preferredMinimumSize, displays.getDisplayMatching(bounds).workArea);
+  applyMinimumSize(window, {
+    minWidth: Math.min(fitted.minWidth, bounds.width),
+    minHeight: Math.min(fitted.minHeight, bounds.height),
+  });
+}
+
+export function fitMainWindowToDisplay(
+  window: DisplayFittedWindow,
+  displays: MainWindowScreen,
+  preferredMinimumSize: WindowMinimumSize,
+): void {
+  if (window.isDestroyed()) return;
+  const bounds = window.getNormalBounds();
+  const workArea = displays.getDisplayMatching(bounds).workArea;
+  const minimumSize = minimumSizeWithinWorkArea(preferredMinimumSize, workArea);
+  applyMinimumSize(window, minimumSize);
+  if (window.isFullScreen() || window.isMaximized() || window.isMinimized()) return;
+  if (bounds.width <= workArea.width && bounds.height <= workArea.height) return;
+  window.setBounds(
+    resolveMainWindowBounds(bounds, [workArea], workArea, bounds, {
+      width: minimumSize.minWidth,
+      height: minimumSize.minHeight,
+    }),
+  );
 }
 
 function intersectionArea(left: Rectangle, right: Rectangle): number {

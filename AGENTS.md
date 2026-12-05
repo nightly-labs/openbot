@@ -186,6 +186,8 @@ are designed for a computer screen only.
   do not list phone gaps in reports. A narrow desktop window and the compact sidebar stay in scope.
   The narrowest window is the `minWidth` in `src/main/main-window.ts`: 960 px for the main window
   and 380 px for a separate chat window. Design the web client for 960 px and wider too.
+  On a screen with a smaller work area, the main window minimum is the work area, but never
+  narrower than 721 px (`minimumSizeWithinWorkArea` in `src/main/main-window-state.ts`).
   On a tiling Linux desktop (`src/main/linux-tiling-desktop.ts`) the compositor sets the size and
   the windows have no minimum. Below 721 px the main window zooms out, so its layout stays at
   least 721 CSS px wide and keeps the desktop layout.
