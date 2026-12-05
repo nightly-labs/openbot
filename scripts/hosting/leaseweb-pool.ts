@@ -1109,10 +1109,13 @@ class Pool {
       machine,
       state === "stopped"
         ? "systemctl disable --now openbot.service"
-        : `rm -f /run/openbot-pre-stop && systemctl enable --now openbot.service
+        : `rm -f /run/openbot-pre-stop
+started=0
+systemctl enable --now openbot.service || started=$?
 if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then
   bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "cron, atd or the @reboot jobs of the customer did not start again." >&2
-fi`,
+fi
+exit "$started"`,
     );
     const changes = this.#write(
       `UPDATE hosted_servers SET observed_state = '${state}', updated_at = ${literal(Date.now())}
