@@ -71,6 +71,8 @@ const LID_FRIEND_CHAT = "999123@lid";
 const LEAD = "48600100600";
 const OTHER_LEAD = "48600100700";
 const NO_COUNTRY_CODE = "600100800";
+const LOCAL_NUMBER = "0501002003";
+const LOCAL_NUMBER_FIXED = "972501002003";
 const BRAZIL_TYPED = "5531988887777";
 const BRAZIL_ACCOUNT = "553188887777";
 const MEXICO_TYPED = "525512345678";
@@ -802,6 +804,60 @@ try {
         await runCauseEffect(messaging.removeWhatsAppSender(OWNER, FRIEND));
       }
     });
+
+    await step(
+      "local number with a leading 0: Add contact and posts refuse it, also with no lookup (#19488)",
+      async () => {
+        const sales = agents.listAgents().find((agent) => agent.name === "Sales");
+        assert.ok(sales, "No Sales agent.");
+        const localJid = `${LOCAL_NUMBER}@s.whatsapp.net`;
+        const fixedJid = `${LOCAL_NUMBER_FIXED}@s.whatsapp.net`;
+        try {
+          phone.lookupFails = true;
+          for (const typed of [LOCAL_NUMBER, `00${FRIEND}`])
+            await assert.rejects(
+              runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: typed, kind: "contact", name: "Noa" })),
+              /country code/u,
+              `Add contact saved ${typed}.`,
+            );
+          const saved = () => messaging.whatsappOverview().accounts[0]?.allowedSenders.map((sender) => sender.id) ?? [];
+          assert.ok(!saved().includes(LOCAL_NUMBER), "Add contact saved a number with a leading 0.");
+          agents.messaging.store.addAllowedSender(connectionId(agents), {
+            id: LOCAL_NUMBER,
+            kind: "contact",
+            name: "Noa",
+          });
+          const lookupsBefore = phone.lookups.length;
+          const refused = await runCauseEffect(
+            agents.messaging.outboundTool(
+              sales.id,
+              { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
+              "messaging_post",
+              { connection: connectionId(agents), place: localJid, text: "Nobody gets this." },
+              () => Effect.succeed([]),
+            ),
+          );
+          const text = refused.contentItems[0]?.text ?? "";
+          assert.ok(text.includes("OpenBot sent nothing"), `The agent was not told that the post failed: ${text}`);
+          assert.ok(text.includes("country code"), "The agent was not told about the country code.");
+          assert.equal(phone.textsTo(localJid).length, 0, "A post to a number with a leading 0 went out.");
+          assert.equal(phone.lookups.length, lookupsBefore, "OpenBot asked WhatsApp about a number with a leading 0.");
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER));
+          assert.ok(!saved().includes(LOCAL_NUMBER), "The saved contact with a leading 0 could not be removed.");
+          phone.lookupFails = false;
+          await runCauseEffect(
+            messaging.addWhatsAppSender(OWNER, { id: LOCAL_NUMBER_FIXED, kind: "contact", name: "Noa" }),
+          );
+          await postAs(agents, sales.id, fixedJid, "Sent with the country code.");
+          assert.equal(phone.textsTo(fixedJid).length, 1, "A post to the number with its country code did not go out.");
+          return { refusedTyped: 2, refusedPosts: 1, postsAfterFix: 1 };
+        } finally {
+          phone.lookupFails = false;
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER));
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, LOCAL_NUMBER_FIXED));
+        }
+      },
+    );
 
     await step("own chat: the owner's message reaches the orchestrator and gets 👀", async () => {
       const first = message({ chat: OWNER_JID, fromMe: true, text: "What is on my calendar?" });
