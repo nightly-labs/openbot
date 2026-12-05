@@ -309,6 +309,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "ספק",
   "mobile.agent.runtime.account": "חשבון",
   "mobile.agent.runtime.accountNumbered": "חשבון {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "מפתח API {number}",
   "mobile.agent.runtime.accountApiKey": "מפתח API",
   "mobile.agent.runtime.accountUnsupported": "המארח הזה לא יכול לשנות את חשבון הסוכן מהתקן מרוחק.",
   "mobile.agent.runtime.model": "מודל",

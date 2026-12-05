@@ -194,6 +194,14 @@ export const messages = {
     "Codex salva la chiave su questo computer solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
   "provider.codexAccountKey.descriptionHost":
     "Codex salva la chiave sull'host solo per questo account. OpenAI addebita ogni richiesta alla chiave, non a un piano ChatGPT. Gli altri account non cambiano.",
+  "provider.claudeAccountKey.description":
+    "Claude salva la chiave su questo computer solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Gli altri account non cambiano.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude salva la chiave sull'host solo per questo account. Anthropic addebita ogni richiesta alla chiave, non a un piano Claude. Gli altri account non cambiano.",
+  "provider.geminiAccountKey.description":
+    "Gemini salva la chiave su questo computer solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Gli altri account non cambiano.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini salva la chiave sull'host solo per questo account. Google addebita ogni richiesta alla chiave, non a un piano Google AI. Gli altri account non cambiano.",
   "provider.cursorKey.title": "Chiave API di Cursor",
   "provider.cursorKey.description":
     "Ogni account Cursor dopo il primo usa una chiave API. Crea una chiave nella dashboard di Cursor, in Integrations, e incollala qui. La chiave viene salvata su questo computer.",
@@ -238,6 +246,7 @@ export const messages = {
   "provider.account.addWithKey": "Aggiungi account con chiave API",
   "provider.account.count": { one: "{count} account", other: "{count} account" },
   "provider.account.numbered": "Account {number}",
+  "provider.account.apiKeyNumbered": "Chiave API {number}",
   "provider.account.apiKey": "Chiave API",
   "provider.account.listLabel": "Account {name}",
   "provider.account.usedBy": "Usato da {agents}",
