@@ -686,14 +686,14 @@ export function sessionActivity(
     });
     schedule(
       use.pipe(
-        Effect.flatMap((touch) =>
-          (touch === "missing" || touch === "unsynced") && claimRepair(userId, now)
-            ? syncSessionTruthUsers(bindings, [userId]).pipe(
-                Effect.andThen(use),
-                Effect.flatMap((after) => (after === "missing" || after === "unsynced" ? forget : Effect.void)),
-              )
-            : Effect.void,
-        ),
+        Effect.flatMap((touch) => {
+          if (touch !== "missing" && touch !== "unsynced") return Effect.void;
+          if (!claimRepair(userId, now)) return touch === "unsynced" ? forget : Effect.void;
+          return syncSessionTruthUsers(bindings, [userId]).pipe(
+            Effect.andThen(use),
+            Effect.flatMap((after) => (after === "missing" || after === "unsynced" ? forget : Effect.void)),
+          );
+        }),
         Effect.catch(() => forget),
       ),
     );
