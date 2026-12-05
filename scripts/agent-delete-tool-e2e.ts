@@ -14,6 +14,7 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const heldLog = join(root, "held-releases.jsonl");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -29,6 +30,7 @@ const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store
 const { LibraryFoldersStore } = await import("../src/backend/library-folders-store");
 
 const CALL_MARK = "DELETE-CALL";
+const HOLD_MARK = "HOLD-RELEASE";
 const PERSON = { id: "local", name: "Alex" };
 const MEMBER = { id: "member-remote", name: "Sam" };
 const REFUSAL = "Only a person's message";
@@ -40,6 +42,8 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const HELD_LOG = ${JSON.stringify(heldLog)};
+const heldThreads = new Set();
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -68,13 +72,16 @@ const answer = (message) => {
     case "config/batchWrite": return write({ id: message.id, result: {} });
     case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
-    case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
+    case "thread/unsubscribe":
+      if (heldThreads.has(params.threadId)) return appendFileSync(HELD_LOG, JSON.stringify({ threadId: params.threadId, at: Date.now() }) + "\\n");
+      return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
       const turnId = "turn-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      if (text.includes(${JSON.stringify(HOLD_MARK)})) heldThreads.add(params.threadId);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
@@ -265,6 +272,17 @@ async function callFromRoutine(name: string, agentId: string, agentIds: string[]
   return result;
 }
 
+function heldReleases(): { threadId: string; at: number }[] {
+  try {
+    return readFileSync(heldLog, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
 const exists = (agentId: string) => agents.listAgents().some((agent) => agent.id === agentId);
 
 try {
@@ -381,6 +399,23 @@ try {
     !folders.some((folder) => folder.agentId === editorA.id) &&
       folders.some((folder) => folder.id === "folder-k" && folder.agentId === keeper.id),
     JSON.stringify(folders),
+  );
+
+  const held = await profile("Held Release");
+  await runCauseEffect(agents.sendMessage({ agentId: held.id, text: `${HOLD_MARK} Hello.` }, PERSON));
+  await idle(held.id);
+  const deleteStarted = Date.now();
+  await runCauseEffect(agents.deleteAgent(held.id));
+  const deleteMs = Date.now() - deleteStarted;
+  pass(
+    "The provider did not answer the session release of the deleted agent",
+    heldReleases().some((entry) => entry.at >= deleteStarted),
+    JSON.stringify(heldReleases()),
+  );
+  pass(
+    "A delete ends before the provider request limit when the provider does not release the session",
+    !exists(held.id) && deleteMs < 25_000,
+    `${deleteMs} ms`,
   );
 
   report.passed = true;
