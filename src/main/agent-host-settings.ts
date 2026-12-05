@@ -1,6 +1,7 @@
 import {
   type AgentBackupModelSettings,
   type AgentBuiltinMemorySettings,
+  type AgentEmailSettings,
   type AgentFastModel,
   type AgentFastModeSettings,
   type AgentHostSettings,
@@ -19,6 +20,7 @@ import {
   agentSpeed,
   type UpdateAgentBackupModelsInput,
   type UpdateAgentBuiltinMemoryInput,
+  type UpdateAgentEmailInput,
   type UpdateAgentFastModeInput,
   type UpdateAgentHostSettingsInput,
   type UpdateAgentNewChatInput,
@@ -49,6 +51,8 @@ export interface AgentHostSettingsService {
   ): Effect.Effect<AgentBackupModelSettings, AgentHostSettingsFailure>;
   readTaskLimit(agentId: string): AgentTaskLimitSettings;
   updateTaskLimit(input: UpdateAgentTaskLimitInput): Effect.Effect<AgentTaskLimitSettings, AgentHostSettingsFailure>;
+  readEmail(agentId: string): AgentEmailSettings;
+  updateEmail(input: UpdateAgentEmailInput): Effect.Effect<AgentEmailSettings, AgentHostSettingsFailure>;
   readNewChat(agentId: string): AgentNewChatSettings;
   updateNewChat(input: UpdateAgentNewChatInput): Effect.Effect<AgentNewChatSettings, AgentHostSettingsFailure>;
   readPlanCard(agentId: string): AgentPlanCardSettings;
@@ -121,6 +125,18 @@ export function createAgentHostSettings({
     });
     const agent = yield* agents.updateAgent({ agentId, taskLimit: next }).pipe(toAgentHostSettingsFailure);
     return taskLimit(agent);
+  });
+  const email = (agent: AgentSummary): AgentEmailSettings => ({ emailAccountId: agent.emailAccountId ?? null });
+  const updateEmail = Effect.fn("AgentHostSettings.updateEmail")(function* ({
+    agentId,
+    emailAccountId,
+  }: UpdateAgentEmailInput) {
+    yield* Effect.try({
+      try: () => requireAgent(agentId),
+      catch: (cause) => new AgentHostSettingsFailure({ cause }),
+    });
+    const agent = yield* agents.updateAgent({ agentId, emailAccountId }).pipe(toAgentHostSettingsFailure);
+    return email(agent);
   });
   const newChat = (agent: AgentSummary): AgentNewChatSettings => ({
     allowNewChat: agentNewChatAllowed(agent, agentDefaults.get()),
@@ -197,6 +213,8 @@ export function createAgentHostSettings({
     updateBackupModels: (input) => updateBackupModels(input).pipe(Effect.uninterruptible),
     readTaskLimit: (agentId) => taskLimit(requireAgent(agentId)),
     updateTaskLimit: (input) => updateTaskLimit(input).pipe(Effect.uninterruptible),
+    readEmail: (agentId) => email(requireAgent(agentId)),
+    updateEmail: (input) => updateEmail(input).pipe(Effect.uninterruptible),
     readNewChat: (agentId) => newChat(requireAgent(agentId)),
     updateNewChat: (input) => updateNewChat(input).pipe(Effect.uninterruptible),
     readPlanCard: (agentId) => planCard(requireAgent(agentId)),

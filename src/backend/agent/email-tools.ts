@@ -197,7 +197,7 @@ export const runAgentEmailTool = Effect.fn("AgentEmailTools.run")(function* (
     return openBotToolFailure(
       context.allowedAccountId === undefined
         ? "No mailbox is connected. Tell the user to connect one in Email settings."
-        : "The mailbox for this channel is no longer available. Ask a member to choose another mailbox in the channel settings.",
+        : "The selected mailbox is no longer available. Ask the user to choose another mailbox in the settings.",
     );
   const refused = accountFor(input, account);
   if (refused !== null) return refused;

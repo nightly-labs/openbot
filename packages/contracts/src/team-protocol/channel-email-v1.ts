@@ -18,6 +18,14 @@ function emailValue(value: unknown): TeamProtocolV2Json {
       Object.keys(value).length === 2
     )
       return { kind: "account", accountId: value.accountId };
+    if (
+      value.kind === "agent" &&
+      isString(value.agentId) &&
+      value.agentId.length > 0 &&
+      value.agentId.length <= ACCOUNT_ID_LIMIT &&
+      Object.keys(value).length === 2
+    )
+      return { kind: "agent", agentId: value.agentId };
   }
   throw new Error("Invalid channel email setting.");
 }

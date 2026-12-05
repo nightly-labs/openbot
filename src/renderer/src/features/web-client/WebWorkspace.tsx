@@ -22,6 +22,7 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentDefaultsOverview,
+  decodeAgentEmailSettings,
   decodeAgentFastModeSettings,
   decodeAgentHostSettings,
   decodeAgentNewChatSettings,
@@ -47,6 +48,7 @@ import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_EMAIL_ROUTES } from "@openbot/contracts/team-protocol/agent-email-v1";
 import { AGENT_FAST_MODE_ROUTES } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HOST_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v1";
@@ -1284,6 +1286,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               return choice;
             }),
           },
+        }),
+      updateAgentEmail: ({ agentId, emailAccountId }, serverId) =>
+        hostRequest(serverId)("POST", AGENT_EMAIL_ROUTES.update, decodeAgentEmailSettings, {
+          agentId,
+          emailAccountId,
         }),
       getAgentNewChat: (agentId, serverId) =>
         hostRequest(serverId)("POST", AGENT_NEW_CHAT_ROUTES.settings, decodeAgentNewChatSettings, { agentId }),

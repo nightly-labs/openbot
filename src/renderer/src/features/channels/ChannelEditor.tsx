@@ -298,16 +298,28 @@ export function ChannelEditor(props: ChannelEditorProps) {
   const emailValue = () => {
     const email = channel()?.email;
     if (email?.kind === "account") return `account:${email.accountId}`;
+    if (email?.kind === "agent") return `agent:${email.agentId}`;
     return `kind:${email?.kind ?? "off"}`;
   };
   const emailOptions = createMemo(() => {
-    const values = ["kind:off", "kind:default", ...mailboxes().map((account) => `account:${account.id}`)];
+    const values = [
+      "kind:off",
+      "kind:default",
+      ...mailboxes().map((account) => `account:${account.id}`),
+      ...(channel()?.members ?? []).map((member) => `agent:${member.agentId}`),
+    ];
     const current = emailValue();
     return values.includes(current) ? values : [...values, current];
   });
   function emailLabel(value: string): string {
     if (value === "kind:off") return t("channel.settings.emailOff");
     if (value === "kind:default") return t("channel.settings.emailDefault");
+    if (value.startsWith("agent:")) {
+      const agentId = value.slice("agent:".length);
+      return (
+        agentList().find((agent) => agent.id === agentId)?.name ?? t("channel.members.unavailable", { id: agentId })
+      );
+    }
     const accountId = value.slice("account:".length);
     const account = mailboxes().find((entry) => entry.id === accountId);
     return account ? account.name.trim() || account.address : t("channel.settings.emailUnavailable");
@@ -317,7 +329,9 @@ export function ChannelEditor(props: ChannelEditorProps) {
     const email: ChannelEmail =
       value === "kind:off" || value === "kind:default"
         ? { kind: value === "kind:off" ? "off" : "default" }
-        : { kind: "account", accountId: value.slice("account:".length) };
+        : value.startsWith("agent:")
+          ? { kind: "agent", agentId: value.slice("agent:".length) }
+          : { kind: "account", accountId: value.slice("account:".length) };
     void commit((draft) => {
       draft.email = email;
     });

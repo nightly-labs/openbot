@@ -181,6 +181,31 @@ export function parseUpdateAgentBackupModelsInput(value: unknown): UpdateAgentBa
   return { agentId: value.agentId, backupModels: decodeBackupModels(value.backupModels) };
 }
 
+export interface AgentEmailSettings {
+  emailAccountId: string | null;
+}
+
+export interface UpdateAgentEmailInput {
+  agentId: string;
+  emailAccountId: string | null;
+}
+
+export function decodeAgentEmailSettings(value: unknown): AgentEmailSettings {
+  if (!isDynamicRecord(value)) throw new Error("Invalid agent mailbox.");
+  return { emailAccountId: decodeEmailAccountId(value.emailAccountId) };
+}
+
+export function parseUpdateAgentEmailInput(value: unknown): UpdateAgentEmailInput {
+  if (!isDynamicRecord(value) || !isIdentifier(value.agentId)) throw new Error("Invalid agent mailbox.");
+  return { agentId: value.agentId, emailAccountId: decodeEmailAccountId(value.emailAccountId) };
+}
+
+function decodeEmailAccountId(value: unknown): string | null {
+  if (value === null) return null;
+  if (!isIdentifier(value)) throw new Error("Invalid agent mailbox.");
+  return value;
+}
+
 export interface AgentTaskLimitSettings {
   taskLimit: number | null;
 }

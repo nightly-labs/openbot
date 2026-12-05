@@ -51,6 +51,7 @@ import type {
   AgentBackupModelSettings,
   AgentBuiltinMemorySettings,
   AgentDefaultsOverview,
+  AgentEmailSettings,
   AgentFastModeSettings,
   AgentHostSettings,
   AgentNewChatSettings,
@@ -60,6 +61,7 @@ import type {
   UpdateAgentBackupModelsInput,
   UpdateAgentBuiltinMemoryInput,
   UpdateAgentDefaultsInput,
+  UpdateAgentEmailInput,
   UpdateAgentFastModeInput,
   UpdateAgentHostSettingsInput,
   UpdateAgentNewChatInput,
@@ -2093,6 +2095,7 @@ export const IPC_ENDPOINTS = {
     updateAgentBackupModels: scopedRequest<UpdateAgentBackupModelsInput, AgentBackupModelSettings>()(
       "agent:admin:update-backup-models",
     ),
+    updateAgentEmail: scopedRequest<UpdateAgentEmailInput, AgentEmailSettings>()("agent:admin:update-email"),
     getAgentNewChat: scopedRequest<string, AgentNewChatSettings>()("agent:admin:get-new-chat"),
     updateAgentNewChat: scopedRequest<UpdateAgentNewChatInput, AgentNewChatSettings>()("agent:admin:update-new-chat"),
     previewAgentTemplate: scopedRequest<string, AgentTemplatePreview>()("agent:admin:preview-template"),

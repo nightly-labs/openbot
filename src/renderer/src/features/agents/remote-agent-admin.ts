@@ -17,6 +17,7 @@ import type {
 import { AGENT_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-admin-v1";
 import { AGENT_BACKUP_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
+import { AGENT_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-email-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HOST_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
@@ -35,6 +36,7 @@ export type RemoteAgentAdminCalls = Pick<
   | "updateAgentHostSettings"
   | "getAgentBackupModels"
   | "updateAgentBackupModels"
+  | "updateAgentEmail"
   | "getAgentNewChat"
   | "updateAgentNewChat"
   | "getAgentPlanCard"
@@ -342,6 +344,12 @@ export function createRemoteAgentAdmin(
       if (backupKey() === JSON.stringify([server.id, agentId])) backupReadGeneration += 1;
       acceptBackup(JSON.stringify([server.id, agentId]), settings);
     },
+    async updateEmail(agentId: string, emailAccountId: string | null): Promise<void> {
+      const server = target()?.server;
+      if (server?.kind !== "remote" || !serverCanAdminister(server, AGENT_EMAIL_CAPABILITY))
+        throw new Error(currentText().t("agent.error.adminOnly"));
+      await calls().updateAgentEmail({ agentId, emailAccountId }, server.id);
+    },
     allowNewChat: (): boolean | undefined =>
       state.newChatKey !== null && state.newChatKey === newChatKey() ? state.newChat?.allowNewChat : undefined,
     async updateNewChat(agentId: string, allowNewChat: boolean): Promise<void> {
@@ -412,6 +420,7 @@ export async function updateRemoteAgent(
     | "update"
     | "updateHostSettings"
     | "updateBackupModels"
+    | "updateEmail"
     | "updateNewChat"
     | "updatePlanCard"
     | "updateBuiltinMemory"
@@ -426,6 +435,7 @@ export async function updateRemoteAgent(
     allowAutomation,
     busyMessageMode,
     backupModels,
+    emailAccountId,
     allowNewChat,
     quickAcknowledgement,
     memory,
@@ -446,6 +456,7 @@ export async function updateRemoteAgent(
       ...(busyMessageMode === undefined ? {} : { busyMessageMode }),
     });
   if (backupModels !== undefined) await admin.updateBackupModels(agentId, backupModels);
+  if (emailAccountId !== undefined) await admin.updateEmail(agentId, emailAccountId);
   if (allowNewChat !== undefined) await admin.updateNewChat(agentId, allowNewChat);
   if (quickAcknowledgement !== undefined) await admin.updatePlanCard(agentId, quickAcknowledgement);
   if (memory !== undefined) await admin.updateBuiltinMemory(agentId, memory);

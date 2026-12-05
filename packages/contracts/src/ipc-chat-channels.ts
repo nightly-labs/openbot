@@ -65,14 +65,23 @@ export type ChannelBrowser = { kind: "members" } | { kind: "none" } | { kind: "m
 
 export const CHANNEL_BROWSER_MEMBERS: ChannelBrowser = { kind: "members" };
 
-export type ChannelEmail = { kind: "off" } | { kind: "default" } | { kind: "account"; accountId: string };
+export type ChannelEmail =
+  | { kind: "off" }
+  | { kind: "default" }
+  | { kind: "account"; accountId: string }
+  | { kind: "agent"; agentId: string };
 
 export const CHANNEL_EMAIL_OFF: ChannelEmail = { kind: "off" };
 
 export function isChannelEmail(value: unknown): value is ChannelEmail {
   if (!isDynamicRecord(value)) return false;
   if (value.kind === "off" || value.kind === "default") return Object.keys(value).length === 1;
-  return value.kind === "account" && isIdentifier(value.accountId) && Object.keys(value).length === 2;
+  if (value.kind === "account" && isIdentifier(value.accountId) && Object.keys(value).length === 2) return true;
+  return value.kind === "agent" && isIdentifier(value.agentId) && Object.keys(value).length === 2;
+}
+
+function emailIsMember(email: unknown, members: readonly ChannelMember[]): boolean {
+  return !isChannelEmail(email) || email.kind !== "agent" || members.some((member) => member.agentId === email.agentId);
 }
 
 export function channelEmailSetting(channel: Pick<ChannelDraft, "email">): ChannelEmail {
@@ -101,6 +110,12 @@ export function withBrowserMember<T extends ChannelDraft>(channel: T): T {
   if (browser?.kind !== "member" || channel.members.some((member) => member.agentId === browser.agentId))
     return channel;
   return { ...channel, browser: { kind: "none" } };
+}
+
+export function withEmailMember<T extends ChannelDraft>(channel: T): T {
+  const email = channel.email;
+  if (email?.kind !== "agent" || channel.members.some((member) => member.agentId === email.agentId)) return channel;
+  return { ...channel, email: CHANNEL_EMAIL_OFF };
 }
 
 export interface Channel extends ChannelDraft {
@@ -261,7 +276,10 @@ function normalizeSavedChannel(value: unknown): DynamicRecord | undefined {
 
 function readableEmail(channel: DynamicRecord | undefined): DynamicRecord | undefined {
   if (!channel || channel.email === undefined) return channel;
-  return isChannelEmail(channel.email) ? channel : { ...channel, email: CHANNEL_EMAIL_OFF };
+  const members = Array.isArray(channel.members) ? channel.members.filter(isChannelMember) : [];
+  return isChannelEmail(channel.email) && emailIsMember(channel.email, members)
+    ? channel
+    : { ...channel, email: CHANNEL_EMAIL_OFF };
 }
 
 function readableLead(channel: DynamicRecord | undefined): DynamicRecord | undefined {
@@ -298,7 +316,8 @@ export function isChannelDraft(
     (value.leadAgentId === null ||
       (isIdentifier(value.leadAgentId) && value.members.some((member) => member.agentId === value.leadAgentId))) &&
     (value.icon === undefined || value.icon === null || isChannelIcon(value.icon)) &&
-    browserIsMember(value.browser, value.members)
+    browserIsMember(value.browser, value.members) &&
+    emailIsMember(value.email, value.members)
   );
 }
 

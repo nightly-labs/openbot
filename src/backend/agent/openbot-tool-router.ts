@@ -2143,10 +2143,18 @@ export class OpenBotToolRouter {
           .pipe(toToolOperationFailed);
       let allowedAccountId: string | undefined;
       if (channelId !== null) {
-        const policy = channelEmailSetting(this.#channels.store.get(channelId));
+        const channel = this.#channels.store.get(channelId);
+        const policy = channelEmailSetting(channel);
         if (policy.kind === "off")
           return openBotToolFailure("Email is off in this channel. A member can turn it on in the channel settings.");
         if (policy.kind === "account") allowedAccountId = policy.accountId;
+        if (policy.kind === "agent") {
+          if (!channel.members.some((member) => member.agentId === policy.agentId))
+            return openBotToolFailure("The mailbox of the selected agent is no longer available.");
+          allowedAccountId = this.#store.get(policy.agentId)?.emailAccountId;
+        }
+      } else {
+        allowedAccountId = this.#store.get(senderAgentId)?.emailAccountId;
       }
       return yield* runAgentEmailTool(this.#email(), params.arguments, {
         allowedAccountId,

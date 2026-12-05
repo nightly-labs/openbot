@@ -43,6 +43,8 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const CALL_MARK = "EMAIL-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const ACCOUNT_ID = "a1";
+const MAILBOX_ID = "11111111-1111-4111-8111-111111111111";
+const MISSING_MAILBOX_ID = "11111111-1111-4111-8111-111111111112";
 const FOLDER_INBOX = "INBOX";
 const REF = { folderPath: FOLDER_INBOX, uid: 7 };
 const LONG_TEXT = "The report is ready.\n".repeat(1_000);
@@ -222,6 +224,14 @@ const ACCOUNT: EmailAccount = {
   errorCode: null,
 };
 
+const MAILBOX_ACCOUNT: EmailAccount = {
+  ...ACCOUNT,
+  id: MAILBOX_ID,
+  address: "desk@example.com",
+  name: "Desk",
+  hue: 240,
+};
+
 const FOLDERS: EmailFolder[] = [
   {
     accountId: ACCOUNT_ID,
@@ -257,6 +267,8 @@ const FOLDERS: EmailFolder[] = [
     icon: null,
   },
 ];
+
+const MAILBOX_FOLDERS: EmailFolder[] = FOLDERS.map((folder) => ({ ...folder, accountId: MAILBOX_ID }));
 
 const THREAD: EmailThreadSummary = {
   id: "thread-1",
@@ -299,15 +311,18 @@ const email: AgentEmailOperations = {
   settings: () => Effect.succeed({ enabled: true }),
   overview: () =>
     Effect.succeed({
-      accounts: [ACCOUNT],
-      folders: FOLDERS,
+      accounts: [ACCOUNT, MAILBOX_ACCOUNT],
+      folders: [...FOLDERS, ...MAILBOX_FOLDERS],
       tags: [],
       rules: [],
-      sync: [{ accountId: ACCOUNT_ID, loaded: 1, total: 1, retryAt: null }],
+      sync: [
+        { accountId: ACCOUNT_ID, loaded: 1, total: 1, retryAt: null },
+        { accountId: MAILBOX_ID, loaded: 1, total: 1, retryAt: null },
+      ],
     }),
   list: (input) => {
     listed.push(input);
-    return Effect.succeed({ threads: [THREAD], next: null });
+    return Effect.succeed({ threads: [{ ...THREAD, accountId: input.accountId }], next: null });
   },
   thread: (input) => {
     read.push(input);
@@ -550,6 +565,26 @@ try {
   });
   pass("a different mailbox is refused", !refused.success && refused.text.includes("not available"));
 
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: MAILBOX_ID }));
+  const agentMailbox = await call("agent-mailbox", agent.id, { action: "list", folder: "inbox" });
+  pass(
+    "the agent uses its selected mailbox",
+    agentMailbox.success && JSON.parse(agentMailbox.text).accountId === MAILBOX_ID,
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: null }));
+  const agentDefault = await call("agent-default-mailbox", agent.id, { action: "list", folder: "inbox" });
+  pass(
+    "the agent uses the server default when no mailbox is set",
+    agentDefault.success && JSON.parse(agentDefault.text).accountId === ACCOUNT_ID,
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: MISSING_MAILBOX_ID }));
+  const agentMissing = await call("agent-missing-mailbox", agent.id, { action: "list", folder: "inbox" });
+  pass(
+    "a removed agent mailbox is refused",
+    !agentMissing.success && agentMissing.text.includes("no longer available"),
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: null }));
+
   const channelId = randomUUID();
   await runCauseEffect(
     channels().command(
@@ -616,6 +651,36 @@ try {
     folder: "inbox",
   });
   pass("the server default works in the channel", channelDefault.success);
+
+  await saveEmailPolicy(channelId, { kind: "agent", agentId: agent.id });
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: MAILBOX_ID }));
+  const channelAgent = await callChannel("channel-agent", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass(
+    "the channel uses the selected member agent mailbox",
+    channelAgent.success && JSON.parse(channelAgent.text).accountId === MAILBOX_ID,
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: null }));
+  const channelAgentDefault = await callChannel("channel-agent-default", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass(
+    "the channel member agent uses the server default when no mailbox is set",
+    channelAgentDefault.success && JSON.parse(channelAgentDefault.text).accountId === ACCOUNT_ID,
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: MISSING_MAILBOX_ID }));
+  const channelAgentMissing = await callChannel("channel-agent-missing", channelId, agent.id, {
+    action: "list",
+    folder: "inbox",
+  });
+  pass(
+    "a removed channel member agent mailbox is refused",
+    !channelAgentMissing.success && channelAgentMissing.text.includes("no longer available"),
+  );
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: null }));
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {

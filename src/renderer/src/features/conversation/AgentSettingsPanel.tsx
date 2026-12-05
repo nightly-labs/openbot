@@ -37,6 +37,7 @@ import { actionToast } from "../../action-toast";
 import { createSidePanelWidth, readSidePanelWidth, saveSidePanelWidth } from "../../components/side-panel-width";
 import type { SkillCatalogCalls } from "../../skills-port";
 import { agentSkillCalls, skillsPort } from "../../skills-port";
+import { agentsPort } from "../agents/agents-port";
 import type { BrowserProfileCalls } from "../browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "../browser/stores/browser-profiles-store";
 import { type AgentFilesOptions, AgentFilesSettings } from "../files/AgentFilesSettings";
@@ -72,6 +73,7 @@ interface AgentSettingsPanelProps
     | "reveal"
   > {
   remoteClient?: boolean;
+  emailMailboxSupported?: boolean;
   skillCatalog?: SkillCatalogCalls | undefined;
   localHost?: boolean;
   sessionSettingsEditable?: boolean;
@@ -161,6 +163,19 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     files: { open: false },
     instructions: { open: false },
     skills: { count: 0, open: false, reopenAfterMarketplace: false },
+  });
+  const emailMailbox = createMemo(() => {
+    const agent = props.agent;
+    const serverId = props.skillsServerId;
+    if (!agent || !serverId || !props.emailMailboxSupported) return undefined;
+    return {
+      current: agent.emailAccountId ?? null,
+      accounts: async () => {
+        const remote = props.adminCalls?.emailAccounts;
+        return remote ? remote() : (await agentsPort().email.overview(serverId)).accounts;
+      },
+      onChange: (emailAccountId: string | null) => props.onUpdateAgent(agent.id, { emailAccountId }),
+    };
   });
   const browserProfiles = createMemo(() => {
     const calls = props.browserProfileCalls;
@@ -483,6 +498,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       {...props}
       reveal={panelReveal()}
       browserProfiles={browserProfileOptions()}
+      emailMailbox={emailMailbox()}
       notificationLevel={notificationLevelOptions()}
       width={panelWidth()}
       onResize={setPanelWidth}

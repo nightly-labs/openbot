@@ -130,6 +130,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY, AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_EMAIL_CAPABILITY, AGENT_EMAIL_ROUTES } from "@openbot/contracts/team-protocol/agent-email-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -4744,6 +4745,45 @@ try {
         { ...summary(refused), loggedAsFault },
       );
     }
+  }
+
+  {
+    const emailCapabilities = [AGENT_EMAIL_CAPABILITY];
+    const emailAccountId = "11111111-1111-4111-8111-111111111111";
+    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const emailOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const emailUnsupported = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+    });
+    const emailMember = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailSet = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailClear = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId: null },
+      capabilities: emailCapabilities,
+    });
+    check(
+      "the host advertises agent-email-v1 to a protocol 10 peer only, and an admin sets and clears an agent mailbox",
+      list(field(emailCompatibility.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        !list(field(emailOlder.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        errorIs(emailUnsupported, 400, sourceText("error.team.agentSettingsUnsupported")) &&
+        errorIs(emailMember, 403, sourceText("error.team.adminRequired")) &&
+        emailSet.status === 200 &&
+        isDeepStrictEqual(emailSet.body, { emailAccountId }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", emailAccountId }]) &&
+        emailClear.status === 200 &&
+        isDeepStrictEqual(emailClear.body, { emailAccountId: null }),
+      [summary(emailCompatibility), summary(emailSet), summary(emailClear)],
+    );
   }
 
   {

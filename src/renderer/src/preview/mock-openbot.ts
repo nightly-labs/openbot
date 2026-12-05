@@ -2367,6 +2367,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentBackupModels(input.agentId);
       },
+      updateAgentEmail: async (input) => {
+        await api.agent.updateAgent(input);
+        return { emailAccountId: input.emailAccountId };
+      },
       listAgentFolders: async (agentId) => mockAgentFolders(agentId),
       chooseAgentFolder: async ({ agentId, replace }) =>
         addMockAgentFolder(agentId, replace ? `${replace} (found)` : "/mock/Projects/Leads", replace),
@@ -2822,6 +2826,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           busyMessageMode,
           taskLimit,
           providerAccountId,
+          emailAccountId,
           backupModels,
           leaveUsageLimit: _leaveUsageLimit,
           allowAutomation,
@@ -2844,6 +2849,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         }
         if (backupModels === null) delete updated.backupModels;
         else if (backupModels) updated.backupModels = backupModels;
+        if (emailAccountId === null) delete updated.emailAccountId;
+        else if (emailAccountId !== undefined) updated.emailAccountId = emailAccountId;
         if (providerAccountId === null || (updates.provider && !providerAccountId)) delete updated.providerAccountId;
         else if (providerAccountId) updated.providerAccountId = providerAccountId;
         if (busyMessageMode === null) delete updated.busyMessageMode;

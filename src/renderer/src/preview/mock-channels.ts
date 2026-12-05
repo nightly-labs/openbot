@@ -27,6 +27,7 @@ import {
   channelRoutingConversationEventItemType,
   isContextResetMarker,
   withBrowserMember,
+  withEmailMember,
 } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import { sourceText } from "@openbot/i18n/source";
@@ -110,7 +111,7 @@ export function createMockChannels(
           : requireChannel(input.channelId);
       if (input.type === "archive" && (tasks.get(input.channelId) ?? []).some((task) => task.state === "running"))
         throw new Error(sourceText("error.backend.channelArchiveRunning"));
-      channel = withBrowserMember({ ...channel, revision: channel.revision + 1 });
+      channel = withEmailMember(withBrowserMember({ ...channel, revision: channel.revision + 1 }));
       if (input.type === "archive" || input.type === "restore") channel.archived = input.type === "archive";
       const work = tasks.get(channel.id) ?? [];
       if (input.type === "archive")

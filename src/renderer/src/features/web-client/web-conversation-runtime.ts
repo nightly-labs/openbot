@@ -17,6 +17,7 @@ import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
   FEEDBACK_WITHDRAW_CAPABILITY,
@@ -43,9 +44,11 @@ import {
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
+import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { runTeamEffect } from "@openbot/team-client";
+import { decodeRemoteEmailOverview } from "@openbot/team-client/email-decoding";
 import {
   deleteSharedTable,
   installAgentSkill,
@@ -146,6 +149,9 @@ function webHostAdmin(
     () => webhookAgentSecretEnabled?.() === true,
   );
   return {
+    emailAccounts: async () =>
+      (await request()("POST", EMAIL_ROUTES.overview, decodeRemoteEmailOverview, decodeTeamProtocolV2Json({})))
+        .accounts,
     get sessionSettings() {
       if (sessionSettingsEnabled?.() !== true) return undefined;
       return {

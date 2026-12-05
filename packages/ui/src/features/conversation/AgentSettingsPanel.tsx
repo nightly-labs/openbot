@@ -36,6 +36,7 @@ import {
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_BUSY_MESSAGE_MODE,
+  type EmailAccount,
   type ProviderRuntimeStatus,
   type ServerNotificationLevel,
   type UpdateAgentAdminSettingsInput,
@@ -164,6 +165,7 @@ export interface AgentSettingsPanelProps {
   ultrafast?: boolean | undefined;
   onFastModeChange?: ((fastMode: boolean, ultrafast: boolean) => void) | undefined;
   browserProfiles?: AgentBrowserProfileOptions | undefined;
+  emailMailbox?: AgentEmailMailbox | undefined;
   notificationLevel?: AgentNotificationLevelOptions | undefined;
   busyMessageModeEditable?: boolean;
   busyMessageDefaultIsHost?: boolean;
@@ -203,6 +205,12 @@ export interface AgentSettingsPanelProps {
   onStartNewChat?: (() => Promise<void>) | undefined;
   onDeleteHistory?: (() => Promise<void>) | undefined;
   onDeleteAgent?: ((agentId: string) => Promise<void>) | undefined;
+}
+
+export interface AgentEmailMailbox {
+  current: string | null;
+  accounts: () => Promise<readonly EmailAccount[]>;
+  onChange: (accountId: string | null) => Promise<void>;
 }
 
 export interface AgentBrowserProfileOptions {
@@ -274,6 +282,39 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   const { t, errorMessage } = useText();
   const agentDefaults = () => props.agentDefaults ?? DEFAULT_AGENT_DEFAULTS;
   const [newChatOpen, setNewChatOpen] = createSignal(false);
+  const [mailboxes, setMailboxes] = createSignal<readonly EmailAccount[]>([]);
+  const [mailboxChoice, setMailboxChoice] = createSignal<string | null>(null);
+  onSettled(() => {
+    const mailbox = props.emailMailbox;
+    if (mailbox)
+      void mailbox
+        .accounts()
+        .then((accounts) => setMailboxes(accounts))
+        .catch(() => setMailboxes([]));
+  });
+  createEffect(
+    () => props.emailMailbox?.current,
+    () => {
+      setMailboxChoice(null);
+    },
+  );
+  const mailboxValue = () => mailboxChoice() ?? props.emailMailbox?.current ?? "default";
+  const mailboxOptions = () => {
+    const values = ["default", ...mailboxes().map((account) => account.id)];
+    const current = mailboxValue();
+    return values.includes(current) ? values : [...values, current];
+  };
+  function mailboxLabel(value: string): string {
+    if (value === "default") return t("agentSettings.emailMailbox.default");
+    const account = mailboxes().find((entry) => entry.id === value);
+    return account ? account.name.trim() || account.address : t("agentSettings.emailMailbox.unavailable");
+  }
+  function chooseMailbox(value: string | null): void {
+    const mailbox = props.emailMailbox;
+    if (!value || !mailbox || value === mailbox.current) return;
+    setMailboxChoice(value);
+    void mailbox.onChange(value === "default" ? null : value).catch(() => setMailboxChoice(null));
+  }
   const [deleteHistoryOpen, setDeleteHistoryOpen] = createSignal(false);
   const [agentToDelete, setAgentToDelete] = createSignal<AgentProfile | null>(null);
   const [draft, setDraft] = createStore<AgentSettingsDraft>({
@@ -1300,6 +1341,28 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onBlur={saveTitle}
                 />
               </SettingsField>
+              <Show when={props.emailMailbox}>
+                <SettingsField label={t("agentSettings.emailMailbox.title")}>
+                  <Select<string>
+                    options={mailboxOptions()}
+                    value={mailboxValue()}
+                    onChange={chooseMailbox}
+                    itemComponent={(selectProps) => (
+                      <SelectItem item={selectProps.item}>{mailboxLabel(selectProps.item.rawValue)}</SelectItem>
+                    )}
+                  >
+                    <SelectTrigger aria-label={t("agentSettings.emailMailbox.title")}>
+                      <SelectValue<string>>
+                        {(state) => {
+                          const value = state.selectedOption();
+                          return value && mailboxLabel(value);
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent />
+                  </Select>
+                </SettingsField>
+              </Show>
               <SettingsField label={t("agentSettings.description")}>
                 <ResizableTextarea
                   class="settings-instructions-input settings-description-input"

@@ -59,6 +59,8 @@ function channelEmailRule(channel: Pick<ChannelDraft, "email">): string {
   const email = channelEmailSetting(channel);
   if (email.kind === "account")
     return `In this channel, use only the mailbox with accountId ${email.accountId} with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.`;
+  if (email.kind === "agent")
+    return `In this channel, use the mailbox of the member with agentId ${email.agentId} with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.`;
   if (email.kind === "default")
     return "In this channel, use the server default mailbox with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.";
   return "No member can use the mailbox in this channel. Do not call openbot.email here; do the work without it, or tell the person that email is off in this channel.";
