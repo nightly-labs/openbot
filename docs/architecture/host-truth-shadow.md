@@ -3,8 +3,9 @@
 Step 5.3, item 1: the `HostState` object keeps a copy of the host truth (host credential,
 memberships, open remote sessions). D1 stays the truth in every mode. In the modes `shadow` and
 `compare` the object copy is only measured. The mode `read` lets the copy answer host credential
-checks; see [Read mode](#read-mode). Production goes to `read` after 2 full days with 0
-`compare.host.*` rows (2026-12-03 and 2026-12-04), so not before 2026-12-05. `compare.session.*` rows do not stop the switch:
+checks; see [Read mode](#read-mode). Production went to `read` on 2026-12-05 after 2 full days with 0
+`compare.host.*` rows (2026-12-03 and 2026-12-04), and went back to `compare` on the same day: see
+[Read mode result](#read-mode-result-2026-12-05). `compare.session.*` rows do not stop a switch:
 `read` answers host credential checks only, and session checks stay on D1. The rule "HostState is a
 cache" in `apps/auth-api/AGENTS.md` stays as it is: each answer that the copy cannot prove goes to
 D1.
@@ -15,7 +16,7 @@ Code: `apps/auth-api/src/server/host-truth.ts` (Worker side) and
 
 ## Modes
 
-`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"read"` in production and `"off"`
+`HOST_TRUTH_MODE` in `apps/auth-api/wrangler.jsonc`. The value is `"compare"` in production and `"off"`
 in preview and test.
 
 | Mode | Behavior |
@@ -111,6 +112,25 @@ the host lookups were 297k (`HOST_COPY_CREDENTIALS_SQL`) and 159k (`#host`), abo
 average. In `read` most of them become one object call and one replica read, so the primary loses
 about 900 to 1,100 queries a minute at peak. The snapshot reads of the sync (263k) and the session
 ticket checks (484k and 254k) stay.
+
+## Read mode result (2026-12-05)
+
+Measured on the D1 primary, 10 min before (09:20 to 09:30 UTC) and 10 min after (09:44 to 09:54 UTC)
+the switch to `read`. Worker errors stayed 0 and `compare.host.*` stayed 0.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| D1 primary queries a minute | 4,438 | 4,697 |
+| Host credential reads on the primary a minute | about 47 | about 57 |
+| `host_truth_differences` upserts a minute | 0 | about 186 |
+| Share of reads that went to D1 as `read.slow` | none | about 1 in 3 |
+
+The estimate in [Read mode](#read-mode) was too high: the HostState credential copy already answered
+most host credential checks, so only about 47 a minute reached the primary. In `read`, each isolate
+writes its read counters once a minute, and these upserts cost more than the reads that the copy
+removed. About 1 in 3 reads took more than `HOST_TRUTH_READ_WAIT_MS` (50 ms) and then used D1.
+Production went back to `compare`, which keeps the copy current. Before a new switch to `read`,
+write the read counters less often and find the cause of the slow reads.
 
 ## Backfill
 
