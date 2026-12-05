@@ -117,6 +117,37 @@ export function watchChannelsWithinLimit<T extends Pick<WatchChannel, "unread" |
     .slice(0, WATCH_CHANNEL_LIMIT);
 }
 
+type WatchAgentPlace = Pick<WatchAgent, "serverId" | "state" | "pinned" | "unread">;
+
+function watchAgentRank(agent: WatchAgentPlace) {
+  if (agent.pinned) return 0;
+  return agent.unread > 0 ? 1 : 2;
+}
+
+export function watchAgentsWithinLimit<T extends WatchAgentPlace>(agents: readonly T[]): T[] {
+  const kept = new Set(agents.filter((agent) => agent.state === "waiting"));
+  const byServer = new Map<string, T[]>();
+  for (const agent of agents) {
+    if (kept.has(agent)) continue;
+    const queue = byServer.get(agent.serverId) ?? [];
+    queue.push(agent);
+    byServer.set(agent.serverId, queue);
+  }
+  const queues = [...byServer.values()].map((queue) =>
+    [...queue].sort((a, b) => watchAgentRank(a) - watchAgentRank(b)),
+  );
+  let room = Math.max(0, WATCH_AGENT_LIMIT - kept.size);
+  for (let index = 0; room > 0 && queues.some((queue) => index < queue.length); index += 1) {
+    for (const queue of queues) {
+      const agent = queue[index];
+      if (!agent || room === 0) continue;
+      kept.add(agent);
+      room -= 1;
+    }
+  }
+  return agents.filter((agent) => kept.has(agent)).slice(0, WATCH_AGENT_LIMIT);
+}
+
 export interface WatchDirectServer {
   serverId: string;
   hostId: string;
