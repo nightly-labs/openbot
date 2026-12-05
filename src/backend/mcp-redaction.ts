@@ -40,8 +40,16 @@ export function redactMcpModelText(text: string, values: Iterable<string>): stri
   return maskValues(redactPostText(text), values);
 }
 
-export function modelTextHoldBack(values: Iterable<string>): number {
-  return Math.max(longestSpacedSecretLength(), longestSpacedValue(values));
+export interface ModelTextMask {
+  mask(text: string): string;
+  holdBack: number;
+}
+
+export function modelTextMask(values: readonly string[]): ModelTextMask {
+  return {
+    mask: (text) => redactMcpModelText(text, values),
+    holdBack: Math.max(longestSpacedSecretLength(), longestSpacedValue(values)),
+  };
 }
 
 const CONFIG_LITERALS = new Set(["true", "false", "null", "none"]);

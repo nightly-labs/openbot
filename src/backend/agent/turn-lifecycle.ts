@@ -52,6 +52,7 @@ import {
   MESSAGING_LANE,
   type UsageLimitContinuation,
 } from "../mailbox-store";
+import type { ModelTextMask } from "../mcp-redaction";
 import { perfCount } from "../perf-probe-hooks";
 import {
   type AppServerNotification,
@@ -324,8 +325,7 @@ export interface TurnHooks {
   ): Effect.Effect<void, TurnOperationFailed>;
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
-  redactModelText(text: string): string;
-  modelTextHoldBack(): number;
+  modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   awaitsChannelResult(agentId: string, taskId: string | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
@@ -477,10 +477,7 @@ export class TurnLifecycle {
   readonly #observedCompactions = new Map<string, string>();
   readonly #itemTurns = new Map<string, string>();
   readonly #traces = new TurnTraces();
-  readonly #replyMask = new ReplyMask(
-    (text) => this.#hooks.redactModelText(text),
-    () => this.#hooks.modelTextHoldBack(),
-  );
+  readonly #replyMask = new ReplyMask(() => this.#hooks.modelTextMask());
   #scope = Scope.makeUnsafe();
   readonly #turnAssociations = new Map<string, Deferred.Deferred<void, TurnOperationFailed>>();
   readonly #turnErrors = new Map<string, string>();

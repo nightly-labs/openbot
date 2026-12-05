@@ -1,3 +1,5 @@
+import type { ModelTextMask } from "../mcp-redaction";
+
 const SETTLED_DISTANCE = 1024;
 const LONGEST_TAIL = 8192;
 const LONGEST_PEM_BLOCK = 20_000;
@@ -24,27 +26,26 @@ interface MaskedStream extends ReplyOwner {
 }
 
 export class ReplyMask {
-  readonly #mask: (text: string) => string;
-  readonly #holdBack: () => number;
+  readonly #textMask: () => ModelTextMask;
   readonly #streams = new Map<string, MaskedStream>();
 
-  constructor(mask: (text: string) => string, holdBack: () => number) {
-    this.#mask = mask;
-    this.#holdBack = holdBack;
+  constructor(textMask: () => ModelTextMask) {
+    this.#textMask = textMask;
   }
 
   append(owner: ReplyOwner, messageId: string, shown: string, delta: string): string {
     const stream = this.#streams.get(messageId) ?? { ...owner, raw: shown, settledRaw: 0, settledText: "" };
     this.#streams.set(messageId, stream);
     stream.raw += delta;
-    this.#settle(stream);
-    const tail = this.#mask(stream.raw.slice(stream.settledRaw));
-    return stream.settledText + tail.slice(0, lastSpaceEnd(tail, 0, tail.length - this.#holdBack()));
+    const textMask = this.#textMask();
+    settle(stream, textMask.mask);
+    const tail = textMask.mask(stream.raw.slice(stream.settledRaw));
+    return stream.settledText + tail.slice(0, lastSpaceEnd(tail, 0, tail.length - textMask.holdBack));
   }
 
   complete(messageId: string, text: string): string {
     this.#streams.delete(messageId);
-    return this.#mask(text);
+    return this.#textMask().mask(text);
   }
 
   finish(messageId: string): FinishedReply | undefined {
@@ -56,7 +57,7 @@ export class ReplyMask {
       threadId: stream.threadId,
       turnId: stream.turnId,
       messageId,
-      text: stream.settledText + this.#mask(stream.raw.slice(stream.settledRaw)),
+      text: stream.settledText + this.#textMask().mask(stream.raw.slice(stream.settledRaw)),
     };
   }
 
@@ -73,20 +74,17 @@ export class ReplyMask {
   clear(): void {
     this.#streams.clear();
   }
+}
 
-  #settle(stream: MaskedStream): void {
-    const boundary = settledBoundary(stream.raw, stream.settledRaw);
-    if (boundary <= stream.settledRaw) return;
-    const settled = this.#mask(stream.raw.slice(stream.settledRaw, boundary));
-    const forced = stream.raw.length - stream.settledRaw > LONGEST_PEM_BLOCK;
-    if (!forced && !this.#keepsMatches(stream, boundary, settled)) return;
-    stream.settledText += settled;
-    stream.settledRaw = boundary;
-  }
-
-  #keepsMatches(stream: MaskedStream, boundary: number, settled: string): boolean {
-    return settled + this.#mask(stream.raw.slice(boundary)) === this.#mask(stream.raw.slice(stream.settledRaw));
-  }
+function settle(stream: MaskedStream, mask: (text: string) => string): void {
+  const boundary = settledBoundary(stream.raw, stream.settledRaw);
+  if (boundary <= stream.settledRaw) return;
+  const settled = mask(stream.raw.slice(stream.settledRaw, boundary));
+  const forced = stream.raw.length - stream.settledRaw > LONGEST_PEM_BLOCK;
+  const keepsMatches = settled + mask(stream.raw.slice(boundary)) === mask(stream.raw.slice(stream.settledRaw));
+  if (!forced && !keepsMatches) return;
+  stream.settledText += settled;
+  stream.settledRaw = boundary;
 }
 
 function settledBoundary(raw: string, settled: number): number {

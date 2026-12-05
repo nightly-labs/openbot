@@ -1,6 +1,6 @@
 import { replaceSecretValueGroup } from "@openbot/logging";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { modelTextHoldBack, redactMcpModelText } from "../mcp-redaction";
+import { modelTextMask } from "../mcp-redaction";
 import { ReplyMask } from "./reply-mask";
 
 const vaultPassword = "Sl0pe-Harbor-7731";
@@ -44,11 +44,7 @@ describe("ReplyMask", () => {
     replaceSecretValueGroup("reply-mask-test", []);
   });
 
-  const mask = () =>
-    new ReplyMask(
-      (text) => redactMcpModelText(text, [appKey]),
-      () => modelTextHoldBack([appKey]),
-    );
+  const mask = () => new ReplyMask(() => modelTextMask([appKey]));
 
   it("never shows a part of a Vault password that the provider streams in small parts", () => {
     const reply = `The ssh output shows the password ${vaultPassword} in the log.`;
@@ -133,11 +129,7 @@ describe("ReplyMask with saved values that have spaces", () => {
   });
 
   const appValues = [appKey, appPhrase];
-  const mask = () =>
-    new ReplyMask(
-      (text) => redactMcpModelText(text, appValues),
-      () => modelTextHoldBack(appValues),
-    );
+  const mask = () => new ReplyMask(() => modelTextMask(appValues));
 
   it("never shows the first groups of a saved card number", () => {
     const replies = mask();
