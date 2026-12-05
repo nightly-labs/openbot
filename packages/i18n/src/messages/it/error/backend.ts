@@ -327,6 +327,8 @@ export const messages = {
     "Il server di accesso non può registrare OpenBot come app. La causa non è il tuo account. Per connetterti, salva questo server in Marketplace, App, poi aggiungi un’app di accesso.",
   "error.backend.mcpSignInAppNeeded":
     "Il server di accesso non può registrare OpenBot come app. La causa non è il tuo account. Per connetterti, apri questo server in Marketplace, App, fai clic su Prova la connessione, poi aggiungi un’app di accesso.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Questo server GitHub non può usare la connessione GitHub di OpenBot, e GitHub non permette di registrare OpenBot come app. La causa non è il tuo account. Gli agenti ricevono gli strumenti GitHub dalla connessione GitHub in Marketplace, App, GitHub. Connetti GitHub lì se non è connesso, poi rimuovi questo server.",
   "error.backend.mcpSignInAbandonedGeneric": "L'accesso è stato abbandonato.",
   "error.backend.mcpSignInForgotten": "L'accesso MCP è stato dimenticato mentre era in corso.",
   "error.backend.mcpSignInAbandoned": "L'accesso MCP è stato abbandonato.",

@@ -343,6 +343,8 @@ export const messages = {
     "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Speichere zum Verbinden diesen Server unter Marketplace, Apps und füge ihm dann eine Anmelde-App hinzu.",
   "error.backend.mcpSignInAppNeeded":
     "Der Anmeldeserver kann OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Öffne zum Verbinden diesen Server unter Marketplace, Apps, klicke auf Verbindung testen und füge dann eine Anmelde-App hinzu.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Dieser GitHub-Server kann die GitHub-Verbindung von OpenBot nicht nutzen, und GitHub lässt OpenBot nicht als Anwendung registrieren. Dein Konto ist nicht die Ursache. Agenten erhalten GitHub-Werkzeuge über die GitHub-Verbindung unter Marketplace, Apps, GitHub. Verbinde GitHub dort, falls es nicht verbunden ist, und entferne dann diesen Server.",
   "error.backend.mcpSignInAbandonedGeneric": "Die Anmeldung wurde abgebrochen.",
   "error.backend.mcpSignInForgotten": "Die MCP-Anmeldung wurde während ihrer Ausführung verworfen.",
   "error.backend.mcpSignInAbandoned": "Die MCP-Anmeldung wurde abgebrochen.",

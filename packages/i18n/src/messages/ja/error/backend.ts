@@ -330,6 +330,8 @@ export const messages = {
     "サインインサーバーは OpenBot をアプリとして登録できません。原因はお使いのアカウントではありません。接続するには、マーケットプレイス、アプリでこのサーバーを保存してから、サインインアプリを追加してください。",
   "error.backend.mcpSignInAppNeeded":
     "サインインサーバーは OpenBot をアプリとして登録できません。原因はお使いのアカウントではありません。接続するには、マーケットプレイス、アプリでこのサーバーを開き、接続をテストをクリックしてから、サインインアプリを追加してください。",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "この GitHub サーバーは OpenBot の GitHub 接続を使えません。また、GitHub は OpenBot をアプリとして登録させません。原因はお使いのアカウントではありません。エージェントは、マーケットプレイス、アプリ、GitHub の GitHub 接続から GitHub ツールを使います。未接続の場合はそこで GitHub を接続してから、このサーバーを削除してください。",
   "error.backend.mcpSignInAbandonedGeneric": "サインインは中止されました。",
   "error.backend.mcpSignInForgotten": "MCP のサインインは実行中に破棄されました。",
   "error.backend.mcpSignInAbandoned": "MCP のサインインは中止されました。",

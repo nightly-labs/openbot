@@ -276,6 +276,8 @@ export const messages = {
     "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。要連線，請在 市場、應用 中儲存此伺服器，然後為它新增登入應用。",
   "error.backend.mcpSignInAppNeeded":
     "登入伺服器無法將 OpenBot 註冊為應用，這與你的帳號無關。要連線，請在 市場、應用 中開啟此伺服器，點選 測試連線，然後新增登入應用。",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "此 GitHub 伺服器無法使用 OpenBot 的 GitHub 連線，而且 GitHub 不允許將 OpenBot 註冊為應用，這與你的帳號無關。智慧體透過 市場、應用、GitHub 中的 GitHub 連接獲得 GitHub 工具。如果尚未連線，請在那裡連線 GitHub，然後移除此伺服器。",
   "error.backend.mcpSignInAbandonedGeneric": "登入已放棄。",
   "error.backend.mcpSignInForgotten": "MCP 登入在執行過程中被遺忘。",
   "error.backend.mcpSignInAbandoned": "MCP 登入已放棄。",
