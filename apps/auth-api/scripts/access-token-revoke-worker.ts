@@ -10,10 +10,10 @@ import { withRequestAuthEventLeases } from "../src/server/remote-control-plane";
 import { tickSessionTruthMinute } from "../src/server/session-truth";
 import type { SessionTruthSnapshot } from "../src/server/session-truth-store";
 import type { WorkerBindings } from "../src/server/types";
-import type { MeasuredAccountLive } from "./account-live-worker";
 import { shimRouteHandler } from "./file-route-shim";
+import type { MeasuredAccountLive } from "./measured-account-live";
 
-export { MeasuredAccountLive } from "./account-live-worker";
+export { MeasuredAccountLive } from "./measured-account-live";
 
 interface ProbeRoute {
   readonly method: string;

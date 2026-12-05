@@ -422,6 +422,7 @@
         "HOST_TRUTH_MODE": "off",
         "ACCOUNT_LIVE_MODE": "on",
         "ACCOUNT_LIVE_TICKETS": "on",
+        "ACCOUNT_LIVE_HOSTS": "on",
         "SESSION_START_TICKET": "on",
         "BILLING_D1_MODE": "off",
         "BILLING_D1_REPLICA_READS": "off",

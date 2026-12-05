@@ -279,6 +279,7 @@ import {
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { runTeamEffect } from "@openbot/team-client";
+import type { AccountLiveHostList } from "@openbot/team-client/account-live";
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { createRemoteBrowserView, type RemoteBrowserView } from "@openbot/team-client/browser-view";
 import { type ClientSync, type ClientSyncOrder, createClientSync } from "@openbot/team-client/client-sync";
@@ -554,6 +555,7 @@ export interface WebRuntimeEvents {
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
   liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
+  liveHosts?(bookmark: string | null): Promise<AccountLiveHostList | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -666,6 +668,7 @@ export function createWebWorkspaceRuntime(
     verifyHostKeySignature: verifyEd25519Base64Url,
     liveTicket: (sessionId, clientPublicKey) =>
       events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    liveHosts: (bookmark) => events.liveHosts?.(bookmark) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
