@@ -326,6 +326,7 @@ interface IngressHost {
   frames: string[];
   deliveries: Delivery[];
   ready: Promise<void>;
+  closed: Promise<{ code: number; reason: string }>;
 }
 
 function standardSignature(deliveryId: string, timestamp: string, body: string | Uint8Array) {
@@ -341,6 +342,9 @@ function openIngressHost(url: string, hello: string): IngressHost {
   const ready = new Promise<void>((resolveReady) => {
     markReady = resolveReady;
   });
+  const closed = new Promise<{ code: number; reason: string }>((resolveClosed) =>
+    socket.addEventListener("close", (event) => resolveClosed({ code: event.code, reason: event.reason })),
+  );
   socket.addEventListener("open", () => socket.send(hello));
   socket.addEventListener("message", (event) => {
     const text = String(event.data);
@@ -366,7 +370,19 @@ function openIngressHost(url: string, hello: string): IngressHost {
       }),
     );
   });
-  return { socket, frames, deliveries, ready };
+  return { socket, frames, deliveries, ready, closed };
+}
+
+async function refusal(host: IngressHost) {
+  const outcome = await Promise.race([
+    host.closed,
+    host.ready.then(() => ({ code: 0, reason: "ready" })),
+    new Promise<{ code: number; reason: string }>((resolveTimeout) =>
+      setTimeout(() => resolveTimeout({ code: -1, reason: "no close" }), WAIT_MS),
+    ),
+  ]);
+  host.socket.close();
+  return outcome;
 }
 
 function webhookBody(label: string) {
@@ -499,21 +515,22 @@ routeHomes.set(ROUTE_NOT_HELD, homeAAnswer);
 let host: IngressHost | null = null;
 const extraHosts: IngressHost[] = [];
 
+async function ingressHello(routes: string[], signal?: string) {
+  return JSON.stringify({
+    type: "hello",
+    version: 1,
+    peer: "ingress",
+    token: await hostTicket(signal),
+    webhookRoute: await sign(
+      { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: 1_000 })) },
+      WEBHOOK_ROUTE_AUDIENCE,
+    ),
+    webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
+  });
+}
+
 async function openReadyHost(url: string, routes: string[], signal?: string): Promise<IngressHost> {
-  const opened = openIngressHost(
-    url,
-    JSON.stringify({
-      type: "hello",
-      version: 1,
-      peer: "ingress",
-      token: await hostTicket(signal),
-      webhookRoute: await sign(
-        { hid: HOST_ID, routes: routes.map((id) => ({ id, linkedAt: 1_000 })) },
-        WEBHOOK_ROUTE_AUDIENCE,
-      ),
-      webhookFormats: [STANDARD_WEBHOOKS_FORMAT],
-    }),
-  );
+  const opened = openIngressHost(url, await ingressHello(routes, signal));
   await Promise.race([
     opened.ready,
     new Promise((_, reject) => setTimeout(() => reject(new Error("The ingress host got no ready.")), WAIT_MS)),
@@ -572,11 +589,24 @@ try {
   await check("A ticket for the extra worker is refused on the entry worker", async () => {
     const refused = openIngressHost(
       `ws://127.0.0.1:${aSignal}/v1/signal`,
-      JSON.stringify({ type: "hello", version: 1, peer: "ingress", token: await hostTicket(EXTRA_WORKER_ID) }),
+      await ingressHello([ROUTE_EXTRA_WORKER], EXTRA_WORKER_ID),
     );
-    await until(() => refused.socket.readyState === WebSocket.CLOSED, "refused socket closed");
-    expect(!refused.frames.some((frame) => JSON.parse(frame).type === "ready"), "a accepted the ticket of a-2.");
-    return `closed with no ready; frames ${refused.frames.length}`;
+    const closed = await refusal(refused);
+    expect(closed.code > 0, `a accepted the ticket of a-2: ${closed.reason}.`);
+    return `closed ${closed.code} "${closed.reason}"`;
+  });
+
+  await check("A ticket for the entry is refused on the extra worker", async () => {
+    const refused = openIngressHost(
+      `ws://127.0.0.1:${extraSignal}/v1/signal`,
+      await ingressHello([ROUTE_EXTRA_WORKER]),
+    );
+    const closed = await refusal(refused);
+    expect(
+      closed.code === 1013 && closed.reason === "This Signal is not the entry.",
+      `closed ${closed.code} "${closed.reason}"`,
+    );
+    return `closed ${closed.code} "${closed.reason}"`;
   });
 
   await check("Only the entry worker calls Discord; the extra worker and the other home never do", async () => {

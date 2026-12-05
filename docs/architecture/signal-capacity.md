@@ -129,8 +129,12 @@ production machine or the account service and needs the approval of the develope
 3. Back up the host env and the nginx configuration. Set `SIGNAL_EXTRA_ID`, `SIGNAL_EXTRA_PORT` and
    `SIGNAL_EXTRA_METRICS_URL` in the host env.
 4. Render `remote/nginx/signal-extra-worker.conf.template` with
-   `envsubst '$SIGNAL_DOMAIN $SIGNAL_EXTRA_DOMAIN $SIGNAL_EXTRA_PORT'`, test it with `nginx -t`, and
-   reload nginx.
+   `envsubst '$SIGNAL_DOMAIN $SIGNAL_EXTRA_DOMAIN $SIGNAL_EXTRA_PORT'` to
+   `/etc/nginx/conf.d/openbot-remote.extra.conf`, test it with `nginx -t`, and reload nginx. The
+   template needs the stream on 443 that sends HTTPS to `127.0.0.1:8444` with `proxy_protocol`
+   (`remote/README.md`, "TURN on port 443"). The main server on `127.0.0.1:8444` must be first or
+   have `default_server`, so that an unknown name still goes to the main worker. Check both with
+   `nginx -T`.
 5. Start `remote-api-extra-blue` (`docker compose --profile extra up -d --no-build --no-deps`), and
    recreate `capacity-report`.
 6. Add the home to `REMOTE_SIGNAL_HOMES`, and to `REMOTE_SIGNAL_HOME_LOCATIONS` with the place of the
@@ -138,7 +142,7 @@ production machine or the account service and needs the approval of the develope
 
 `bun run test:signal-ingress-any-home` checks that an extra worker on the entry machine is never the
 entry, refuses a ticket of the entry, takes webhooks that the entry forwards, and never calls
-Discord. `bun scripts/signal-capacity-report-smoke.ts` checks the extra worker metrics.
+Discord. It also checks that the entry refuses a ticket of the extra worker. `bun scripts/signal-capacity-report-smoke.ts` checks the extra worker metrics.
 
 ## Other risks
 
