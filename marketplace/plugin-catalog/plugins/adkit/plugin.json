@@ -1,0 +1,39 @@
+{
+  "slug": "adkit",
+  "name": "AdKit",
+  "tagline": "Ads manager for Google, Meta and TikTok",
+  "description": "AdKit lets agents create and manage ad campaigns on Google Ads, Meta Ads (Facebook and Instagram), TikTok Ads, LinkedIn Ads, Reddit Ads, Microsoft Ads and X Ads, in the ad accounts that the user connects in AdKit. Agents can report on spend and results, and look at the ads that competitors run. A change is saved as a draft in AdKit until the user approves it. Each user signs in to their own AdKit account through the browser.",
+  "category": "data-analytics",
+  "creatorName": "AdKit",
+  "iconUrl": "https://adkit.so/favicon.ico",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-spend",
+      "text": "How much did I spend on Google Ads and Meta Ads last week, and what were the results?"
+    },
+    {
+      "id": "prompt-draft-campaign",
+      "text": "Draft a Meta Ads campaign for our new product with a budget of $30 a day."
+    },
+    { "id": "prompt-competitor-ads", "text": "Which ads does our main competitor run on Facebook now?" }
+  ],
+  "apps": [
+    {
+      "id": "app-adkit-mcp",
+      "name": "AdKit",
+      "description": "Ad campaign management and reporting, over AdKit's MCP server with browser sign-in.",
+      "iconUrl": "https://adkit.so/favicon.ico",
+      "server": {
+        "name": "adkit",
+        "transport": "http",
+        "url": "https://mcp.adkit.so",
+        "auth": [{ "id": "adkit-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://adkit.so",
+  "privacyPolicyUrl": "https://adkit.so/legal/privacy",
+  "termsUrl": "https://adkit.so/legal/terms"
+}
