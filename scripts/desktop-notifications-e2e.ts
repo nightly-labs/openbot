@@ -122,6 +122,16 @@ plugin({
         webContents: { getAllWebContents: () => [] },
       },
     }));
+    build.onLoad({ filter: /notification-service-health\.ts$/ }, () => ({
+      loader: "js",
+      contents: [
+        "export const notificationServiceReady = () => true;",
+        "export const notificationServiceBroken = () => false;",
+        "export const whenNotificationServiceUsable = async () => true;",
+        "export const recheckNotificationService = () => undefined;",
+        "export const callNotificationService = (call) => call();",
+      ].join("\n"),
+    }));
   },
 });
 const { RemoteServerManager } = await import("../src/main/remote-server-manager");
