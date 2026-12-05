@@ -310,6 +310,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "คีย์ API",
   "mobile.agent.runtime.accountUnsupported": "โฮสต์นี้เปลี่ยนบัญชีของเอเจนต์จากอุปกรณ์ระยะไกลไม่ได้",
   "mobile.agent.runtime.model": "โมเดล",
+  "mobile.agent.runtime.backupUntilLimitEnds": "โมเดลสำรอง {name} จะกลับไปใช้ {model} เมื่อขีดจำกัดสิ้นสุด",
+  "mobile.agent.runtime.backupAfterError": "โมเดลสำรอง {name} จะกลับไปใช้ {model} 10 นาทีหลังจากข้อผิดพลาดของผู้ให้บริการ",
   "mobile.agent.runtime.reasoning": "การใช้เหตุผล",
   "mobile.agent.runtime.effort.none": "ไม่มี",
   "mobile.agent.runtime.effort.minimal": "น้อยที่สุด",

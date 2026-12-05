@@ -341,6 +341,9 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "Klucz API",
   "mobile.agent.runtime.accountUnsupported": "Ten host nie może zmieniać konta agenta ze zdalnego urządzenia.",
   "mobile.agent.runtime.model": "Model",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Model zapasowy. {name} wraca do modelu {model}, gdy limit się skończy.",
+  "mobile.agent.runtime.backupAfterError":
+    "Model zapasowy. {name} wraca do modelu {model} 10 minut po błędzie dostawcy.",
   "mobile.agent.runtime.reasoning": "Rozumowanie",
   "mobile.agent.runtime.effort.none": "Brak",
   "mobile.agent.runtime.effort.minimal": "Minimalne",

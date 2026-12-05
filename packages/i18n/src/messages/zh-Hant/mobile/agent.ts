@@ -308,6 +308,8 @@ export const messages = {
   "mobile.agent.runtime.accountNumbered": "帳號 {number}",
   "mobile.agent.runtime.accountUnsupported": "這台主機不支援從遠端裝置更改助手帳號。",
   "mobile.agent.runtime.model": "模型",
+  "mobile.agent.runtime.backupUntilLimitEnds": "備用模型。額度重置後，{name} 會回到 {model}。",
+  "mobile.agent.runtime.backupAfterError": "備用模型。供應商錯誤 10 分鐘後，{name} 會回到 {model}。",
   "mobile.agent.runtime.reasoning": "推理",
   "mobile.agent.runtime.effort.none": "無",
   "mobile.agent.runtime.effort.minimal": "最低",

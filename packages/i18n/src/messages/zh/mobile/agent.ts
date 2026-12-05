@@ -306,6 +306,8 @@ export const messages = {
   "mobile.agent.runtime.accountNumbered": "账号 {number}",
   "mobile.agent.runtime.accountUnsupported": "这台主机不支持从远程设备更改助手账号。",
   "mobile.agent.runtime.model": "模型",
+  "mobile.agent.runtime.backupUntilLimitEnds": "备用模型。额度重置后，{name} 会回到 {model}。",
+  "mobile.agent.runtime.backupAfterError": "备用模型。服务商错误 10 分钟后，{name} 会回到 {model}。",
   "mobile.agent.runtime.reasoning": "推理",
   "mobile.agent.runtime.effort.none": "无",
   "mobile.agent.runtime.effort.minimal": "最低",

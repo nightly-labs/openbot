@@ -312,6 +312,9 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.runtime.accountApiKey": "API key",
   "mobile.agent.runtime.accountUnsupported": "This host cannot change the agent account from a remote device.",
   "mobile.agent.runtime.model": "Model",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Backup model. {name} goes back to {model} when the limit ends.",
+  "mobile.agent.runtime.backupAfterError":
+    "Backup model. {name} goes back to {model} 10 minutes after the provider error.",
   "mobile.agent.runtime.reasoning": "Reasoning",
   "mobile.agent.runtime.effort.none": "None",
   "mobile.agent.runtime.effort.minimal": "Minimal",

@@ -161,6 +161,9 @@ export const messages = defineMessages("agentSettings", {
 
   "agentSettings.runtime.model": "Agent model",
   "agentSettings.runtime.modelUnavailable": "Models are available after an agent CLI connects.",
+  "agentSettings.runtime.backupUntilLimitEnds": "Backup model. {name} goes back to {model} when the limit ends.",
+  "agentSettings.runtime.backupAfterError":
+    "Backup model. {name} goes back to {model} 10 minutes after the provider error.",
   "agentSettings.runtime.access": "Access",
   "agentSettings.runtime.accessLabel": "Agent access",
   "agentSettings.runtime.busyMessage": "While working",

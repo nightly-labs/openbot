@@ -159,6 +159,10 @@ export const messages = {
 
   "agentSettings.runtime.model": "エージェントのモデル",
   "agentSettings.runtime.modelUnavailable": "エージェント CLI が接続されると、モデルを選択できます。",
+  "agentSettings.runtime.backupUntilLimitEnds":
+    "バックアップモデルです。上限が解除されると {name} は {model} に戻ります。",
+  "agentSettings.runtime.backupAfterError":
+    "バックアップモデルです。プロバイダーのエラーから 10 分後に {name} は {model} に戻ります。",
   "agentSettings.runtime.access": "アクセス",
   "agentSettings.runtime.accessLabel": "エージェントのアクセス",
   "agentSettings.runtime.busyMessage": "作業中",

@@ -61,6 +61,21 @@ function useAgentBackupModels(props: BackupModelsProps) {
   return { canManage, ...record };
 }
 
+export function useBackupModelReturnNote(props: BackupModelsProps): string | undefined {
+  const { t } = useText();
+  const { canManage, current } = useAgentBackupModels(props);
+  const returnTo = current?.usageLimitReturn;
+  const { agent } = props;
+  if (!canManage || !returnTo || (returnTo.provider === agent.provider && returnTo.model === agent.model))
+    return undefined;
+  return t(
+    returnTo.cause === "provider-error"
+      ? "mobile.agent.runtime.backupAfterError"
+      : "mobile.agent.runtime.backupUntilLimitEnds",
+    { name: agent.name, model: returnTo.model },
+  );
+}
+
 function useBackupModelSummary() {
   const { t } = useText();
   return (value: AgentBackupModels | null) => {

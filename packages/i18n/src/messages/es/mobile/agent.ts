@@ -318,6 +318,9 @@ export const messages = {
   "mobile.agent.runtime.accountUnsupported":
     "Este host no puede cambiar la cuenta del agente desde un dispositivo remoto.",
   "mobile.agent.runtime.model": "Modelo",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Modelo de respaldo. {name} vuelve a {model} cuando termina el límite.",
+  "mobile.agent.runtime.backupAfterError":
+    "Modelo de respaldo. {name} vuelve a {model} 10 minutos después del error del proveedor.",
   "mobile.agent.runtime.reasoning": "Razonamiento",
   "mobile.agent.runtime.effort.none": "Ninguno",
   "mobile.agent.runtime.effort.minimal": "Mínimo",

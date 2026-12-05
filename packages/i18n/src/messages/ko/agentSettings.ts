@@ -156,6 +156,9 @@ export const messages = {
   "agentSettings.avatar.processFailed": "에이전트 아바타를 처리할 수 없어요.",
   "agentSettings.runtime.model": "에이전트 모델",
   "agentSettings.runtime.modelUnavailable": "에이전트 CLI가 연결된 후에 모델을 사용할 수 있어요.",
+  "agentSettings.runtime.backupUntilLimitEnds": "백업 모델이에요. 한도가 끝나면 {name}이(가) {model}(으)로 돌아가요.",
+  "agentSettings.runtime.backupAfterError":
+    "백업 모델이에요. 제공자 오류 후 10분이 지나면 {name}이(가) {model}(으)로 돌아가요.",
   "agentSettings.runtime.access": "접근 권한",
   "agentSettings.runtime.accessLabel": "에이전트 접근 권한",
   "agentSettings.runtime.busyMessage": "작업 중일 때",

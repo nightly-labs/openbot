@@ -162,6 +162,9 @@ export const messages = {
   "agentSettings.avatar.processFailed": "Ajan avatarı işlenemedi.",
   "agentSettings.runtime.model": "Ajan modeli",
   "agentSettings.runtime.modelUnavailable": "Modeller bir ajan CLI'sı bağlandıktan sonra kullanılabilir.",
+  "agentSettings.runtime.backupUntilLimitEnds": "Yedek model. Sınır bittiğinde {name}, {model} modeline geri döner.",
+  "agentSettings.runtime.backupAfterError":
+    "Yedek model. Sağlayıcı hatasından 10 dakika sonra {name}, {model} modeline geri döner.",
   "agentSettings.runtime.access": "Erişim",
   "agentSettings.runtime.accessLabel": "Ajan erişimi",
   "agentSettings.runtime.busyMessage": "Çalışırken",

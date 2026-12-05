@@ -343,6 +343,9 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "API-ключ",
   "mobile.agent.runtime.accountUnsupported": "Этот хост не позволяет менять аккаунт агента с удалённого устройства.",
   "mobile.agent.runtime.model": "Модель",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Резервная модель. Когда лимит закончится, {name} вернётся к {model}.",
+  "mobile.agent.runtime.backupAfterError":
+    "Резервная модель. Через 10 минут после ошибки провайдера {name} вернётся к {model}.",
   "mobile.agent.runtime.reasoning": "Рассуждение",
   "mobile.agent.runtime.effort.none": "Нет",
   "mobile.agent.runtime.effort.minimal": "Минимальное",
