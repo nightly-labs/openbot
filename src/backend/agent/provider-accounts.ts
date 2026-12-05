@@ -774,14 +774,9 @@ export class ProviderAccounts {
   }
 
   #unreadIdleAccountUsage(account: StoredProviderAccount): AccountUsageLimit | null {
-    if (
-      isKeyAccount(account) ||
-      !homeSupport(account.provider)?.usageLeavesSession ||
-      !agentProviderDescriptor(account.provider).reportsUsage
-    )
-      return null;
-    const reading = this.#usage.get(account.id)?.limit ?? null;
-    if (reading && !usageWindowResetSince(reading, 0)) return reading;
+    if (!homeSupport(account.provider)?.usageLeavesSession) return null;
+    const reading = this.#usage.get(account.id)?.limit;
+    if (reading) return usageWindowResetSince(reading, 0) ? null : reading;
     return { id: account.provider, accountId: account.id, primary: null, secondary: null, readFailed: true };
   }
 
