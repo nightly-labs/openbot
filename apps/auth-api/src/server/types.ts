@@ -15,6 +15,8 @@ export interface WorkerBindings {
   DB: D1Database;
   BILLING_DB?: D1Database;
   BILLING_D1_MODE?: string;
+  BILLING_OBJECT_MODE?: string;
+  BILLING_OBJECT_COMPARE_SAMPLE?: string;
   BILLING_D1_COMPARE_SAMPLE?: string;
   BILLING_D1_BACKFILL_ROWS?: string;
   BILLING_D1_REPLICA_READS?: string;
