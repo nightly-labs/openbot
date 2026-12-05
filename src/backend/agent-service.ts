@@ -2222,6 +2222,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ),
         taskReporting: (taskId) => this.#tasks.reporting(taskId),
         taskInstructionTurn: (taskId) => this.#tasks.instructionTurn(taskId),
+        reportInstructionTurn: (reportMessageId) => this.#tasks.reportInstructionTurn(reportMessageId),
         unfinishedStartedTasks: (agentId) => this.#tasks.unfinishedStartedTaskIds(agentId),
         taskFailed: (taskId, message) => this.#tasks.failed(taskId, this.#mcp.redact(message)),
       },

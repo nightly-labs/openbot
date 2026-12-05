@@ -340,6 +340,7 @@ export interface TurnHooks {
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
   taskInstructionTurn(taskId: string): string | null;
+  reportInstructionTurn(reportMessageId: string): string | null;
   unfinishedStartedTasks(agentId: string): readonly string[];
   taskFailed(taskId: string, message: string): void;
   conversationTurnEnded(
@@ -968,7 +969,9 @@ export class TurnLifecycle {
     deliveries: readonly DeliveryContext[],
     withTaskReports = false,
   ): DeliveryContext | null {
-    const instructionTurn = withTaskReports ? (taskId: string) => this.#hooks.taskInstructionTurn(taskId) : undefined;
+    const instructionTurn = withTaskReports
+      ? (reportMessageId: string) => this.#hooks.reportInstructionTurn(reportMessageId)
+      : undefined;
     const origins = deliveries.map((context) =>
       context.delivery.sender.kind === "agent" &&
       (context.delivery.sender.agentId !== agentId || (withTaskReports && isOwnTaskReport(agentId, context)))
@@ -981,12 +984,12 @@ export class TurnLifecycle {
 
   #tasksStillWorkFor(agentId: string, origin: DeliveryContext | null): boolean {
     if (origin === null) return false;
-    const instructionTurn = (taskId: string) => this.#hooks.taskInstructionTurn(taskId);
+    const reportTurn = (reportMessageId: string) => this.#hooks.reportInstructionTurn(reportMessageId);
     return this.#hooks.unfinishedStartedTasks(agentId).some((taskId) => {
-      const turnId = instructionTurn(taskId);
+      const turnId = this.#hooks.taskInstructionTurn(taskId);
       return (
         turnId !== null &&
-        this.#mailbox.userRequestOfTurn(agentId, turnId, instructionTurn)?.delivery.id === origin.delivery.id
+        this.#mailbox.userRequestOfTurn(agentId, turnId, reportTurn)?.delivery.id === origin.delivery.id
       );
     });
   }

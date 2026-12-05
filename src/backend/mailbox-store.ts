@@ -2751,17 +2751,17 @@ export class MailboxStore {
   userRequestOfReply(
     agentId: string,
     messageId: string,
-    taskInstructionTurn?: (taskId: string) => string | null,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
   ): DeliveryContext | null {
     const reply = this.#messageById(messageId);
-    const turnId = reply ? this.#turnBehind(agentId, reply, taskInstructionTurn) : undefined;
-    return turnId ? this.userRequestOfTurn(agentId, turnId, taskInstructionTurn) : null;
+    const turnId = reply ? this.#turnBehind(agentId, reply, reportInstructionTurn) : undefined;
+    return turnId ? this.userRequestOfTurn(agentId, turnId, reportInstructionTurn) : null;
   }
 
   #turnBehind(
     agentId: string,
     message: StoredMessage,
-    taskInstructionTurn?: (taskId: string) => string | null,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
   ): string | undefined {
     if (isAnswer(message)) {
       const request = this.#answeredRequestOf(agentId, message);
@@ -2774,13 +2774,13 @@ export class MailboxStore {
       message.expectsReply !== false
     )
       return undefined;
-    return taskInstructionTurn?.(message.senderTaskId) ?? undefined;
+    return reportInstructionTurn?.(message.id) ?? undefined;
   }
 
   userRequestOfTurn(
     agentId: string,
     firstTurnId: string,
-    taskInstructionTurn?: (taskId: string) => string | null,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
   ): DeliveryContext | null {
     const seen = new Set<string>();
     let turnId: string | undefined = firstTurnId;
@@ -2800,7 +2800,7 @@ export class MailboxStore {
       }
       turnId = started
         .map((delivery) => this.#messageById(delivery.messageId))
-        .map((message) => (message ? this.#turnBehind(agentId, message, taskInstructionTurn) : undefined))
+        .map((message) => (message ? this.#turnBehind(agentId, message, reportInstructionTurn) : undefined))
         .find((behind) => behind !== undefined);
     }
     return null;
