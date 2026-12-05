@@ -10,6 +10,7 @@ Durable Objects. It does not deploy, call or change a Cloudflare Worker or a rem
 node apps/auth-api/scripts/scale-step-load-e2e.ts run
 node apps/auth-api/scripts/scale-step-load-e2e.ts run --set SESSION_TRUTH_SOURCE=object --set HOST_TRUTH_SOURCE=object
 node apps/auth-api/scripts/scale-step-load-e2e.ts run --steps=10,20,40 --step-seconds=15 --users=200
+node apps/auth-api/scripts/scale-step-load-e2e.ts run --replica-primary-share=0.4
 node apps/auth-api/scripts/scale-step-load-e2e.ts cleanup
 ```
 
@@ -22,6 +23,7 @@ gets 503.
 | `--steps=<rps,...>` | `10,20,40` | Request rate of each step. |
 | `--step-seconds=<n>` | `15` | Length of each step. |
 | `--users=<n>` | `200` | Synthetic users. Hosts are users / 5; each user has up to 3 memberships. |
+| `--replica-primary-share=<0..1>` | `0.4` | Part of the `replica` reads that the primary serves in production. See [Replica share](#replica-share). |
 
 The report is `.openbot-build/scale-step-load/report.json`. The exit code is 1 when a projection
 criterion fails, or when the `peak` run or the `candidate` run has an error response or a Worker
@@ -84,6 +86,23 @@ The eight routes are 43.5 % of the production requests. The table is `WEIGHTS` i
 | replica | reads in a `first-unconstrained` session (also the default of a GET without a bookmark) |
 | bookmark | reads in a session that starts from a bookmark (counted in "all roles", shown apart) |
 
+### Replica share
+
+The roles above are the session labels that the code asks for. Production D1 counts a query by the
+instance that served it. In the 2026-12-02 production role data, about 40 % of the reads in a
+`first-unconstrained` session ran on the primary. Local D1 has no replica and marks each query as
+served by the primary (`served_by_primary: true`), so the probe cannot read the instance.
+
+The primary criteria count each `replica` read as `DEFAULT_REPLICA_PRIMARY_SHARE` (0.4, or
+`--replica-primary-share`) of a primary query: `primary + share × replica`. The `peak` profile and
+the `candidate` profile use the same share, so the remainder gets smaller by the share of the peak
+replica reads. The report also gives the primary values with share 0 (session label only) in
+`sessionLabelCriteria`. They do not gate.
+
+So a candidate that moves a primary read into a `first-unconstrained` session saves 0.6 of a
+primary query, not 1. A candidate that removes a replica read saves 0.4 of a primary query.
+Bookmark reads keep their own role: the share is not applied to them.
+
 ### Projection
 
 The production weekday peak is 13,200 req/min, 14,350 main-D1 primary q/min and 23,200 main-D1 q/min
@@ -91,7 +110,8 @@ for all roles.
 
 1. Production rate of route r: `13,200 × tail events(r) / 10,355` per minute.
 2. Covered q/min: the sum over the routes of `rate(r) × queries per request(r)`, plus the D1 queries
-   with no route (inside objects) spread over the covered requests.
+   with no route (inside objects) spread over the covered requests. For the primary values, the
+   queries of a request are `primary + share × replica`.
 3. Remainder: the production peak minus the covered q/min of the `peak` profile. It holds the
    routes that the mix does not send, the crons and the queues.
 4. Projected q/min at 10x: `10 × (covered q/min of the candidate + remainder)`.
@@ -104,9 +124,11 @@ construction. A candidate passes only when it removes enough queries from the co
 
 | Criterion | Limit | Kind |
 | --- | ---: | --- |
-| Main D1 primary q/min at 10x | < 11,500 (50 % of plateau) | pass or fail |
+| Main D1 primary q/min at 10x, with the replica share | < 11,500 (50 % of plateau) | pass or fail |
+| Main D1 primary q/min at 10x, session label only | < 11,500 | info only |
 | Main D1 all roles q/min at 10x | < 22,000 (50 % of plateau) | pass or fail |
-| Billing D1 primary q/min at 10x | < 11,500 | pass or fail |
+| Billing D1 primary q/min at 10x, with the replica share | < 11,500 | pass or fail |
+| Billing D1 primary q/min at 10x, session label only | < 11,500 | info only |
 | Billing D1 all roles q/min at 10x | < 22,000 | pass or fail |
 | Local p99 | < 1 s | regression signal only |
 | Local `overloaded` responses | 0 | regression signal only |
@@ -114,6 +136,31 @@ construction. A candidate passes only when it removes enough queries from the co
 | Worker error logs, each run | 0 | pass or fail: the counts are valid |
 
 ## Result
+
+### Run with the replica share
+
+Local run of 2026-12-05 on `main` at `096fea51fa` with this change, default options (steps 10, 20
+and 40 rps of 15 s, 200 users, share 0.4), 1,050 requests for each profile, 0 error responses, 0
+Worker error logs. The `candidate` profile is the `wrangler.jsonc` vars of that day:
+`SESSION_TRUTH_MODE` `read`, `TICKET_TRUTH_MODE` `compare`, `TRUTH_COUNTER_SINK` `object`,
+`HOST_TRUTH_SAMPLE` `100`, `SESSION_DIRECTORY_FILL` `on`.
+
+| Value | Covered q/min (`peak`) | Covered q/min (`candidate`) | Remainder q/min | Projected q/min at 10x | Limit | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Main D1 primary, share 0.4 | 3,429 | 3,284 | 10,921 | 142,048 | 11,500 | fail |
+| Main D1 primary, session label only | 1,443 | 1,301 | 12,907 | 142,076 | 11,500 | fail (info) |
+| Main D1 all roles | 6,576 | 6,400 | 16,624 | 230,235 | 22,000 | fail |
+| Billing D1 primary, share 0.4 | 279 | 304 | 0 | 3,039 | 11,500 | pass |
+| Billing D1 primary, session label only | 279 | 304 | 0 | 3,039 | 11,500 | pass (info) |
+
+With the share, the covered routes make about 24 % of the main-D1 primary queries at peak (3,429 of
+14,350), not 10 %. The `sessionTicket`, `hosts` and `credits` routes have 1,000, 1,000 and 5,657
+replica reads per 1k requests. The two primary values differ by `10 × 0.4 × (candidate replica −
+peak replica)`. In this run the `candidate` has about 7 fewer replica q/min, so they are almost the same.
+With 0 queries on all eight routes, the remainder at 10x is 109,210 primary q/min, 9.5 times the
+limit.
+
+### Run of #24305
 
 Local run of 2026-12-05 on the branch of #24305, steps 10, 20 and 40 rps of 15 s, 200 users, 1,050
 requests for each profile, 0 error responses, 0 Worker error logs. The `candidate` profile is the
@@ -187,10 +234,10 @@ change before a candidate can pass.
   production. The projection is a low estimate for these routes.
 - Crons and queues do not run. Their queries are in the remainder.
 - The load clients send no D1 bookmark header.
-- The probe counts a query by the session that the code asks for. Production counts a query by the
-  D1 instance that served it, and a part of the replica reads runs on the primary there. So the
-  per-route primary counts here are a low estimate for replica routes. Not confirmed: the size of
-  that part comes from the 2026-12-02 production data only.
+- The probe counts a query by the session that the code asks for. The [replica share](#replica-share)
+  corrects the primary criteria with one fixed share for all routes. Not confirmed: the share of 0.4
+  comes from the 2026-12-02 production role data only, and the real share can change with the
+  load, the region of the client and replica lag. The per-route tables show the session labels.
 - Synthetic billing users have no credit rows and no Stripe customer.
 - The remainder comes from the 2026-12-03 production peak. When you measure a new peak, update
   `WEIGHTS`, `TAIL_EVENTS`, `PRODUCTION_PEAK` and `PEAK_VARS` in the script together.

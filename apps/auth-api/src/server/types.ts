@@ -113,6 +113,7 @@ export interface WorkerBindings {
   SESSION_TRUTH_READ_WAIT_MS?: string;
   ACTIVITY_TRUTH_MODE?: string;
   TICKET_TRUTH_MODE?: string;
+  MEMBERSHIP_TRUTH_MODE?: string;
   TICKET_TRUTH_SAMPLE?: string;
   TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
@@ -122,6 +123,10 @@ export interface WorkerBindings {
   TRUTH_LOCAL_CACHE_TTL_S?: string;
   SIGNAL_ROUTE_CACHE?: string;
   SIGNAL_ROUTE_CACHE_TTL_S?: string;
+  SERVER_WALLET_CACHE?: string;
+  TOKEN_OWNER_READS?: string;
+  CATALOG_CACHE?: string;
+  SITE_UPLOAD_BATCH_READS?: string;
   HOSTED_SERVER_D1_CUTS?: string;
   TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_INGRESS_HOME_MODE?: string;

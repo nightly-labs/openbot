@@ -40,6 +40,7 @@ import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
 import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
 import { availableTenthsSql, overdueGrantTenthsSql, paidTenthsSql } from "./credit-spending";
 import { replicaD1 } from "./observed-d1";
+import { type ServerWalletCache, serverWalletKey } from "./server-wallet-cache";
 import {
   EARLY_START_METADATA,
   isBillingCurrency,
@@ -74,6 +75,7 @@ export interface CreditServiceOptions {
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
+  serverWallets?: ServerWalletCache | null;
   stripe: StripeClient;
   secretKey: string;
   checkoutTax: (customerId: string) => Effect.Effect<CheckoutTax | null, Failure>;
@@ -208,6 +210,7 @@ export class CreditService {
   readonly #billing: D1Database;
   readonly #billingReads: D1Database | null;
   readonly #walletCopy: BillingWalletCopy | null;
+  readonly #serverWallets: ServerWalletCache | null;
   readonly #stripe: StripeClient;
   readonly #secretKey: string;
   readonly #checkoutTax: CreditServiceOptions["checkoutTax"];
@@ -222,6 +225,7 @@ export class CreditService {
     this.#billing = options.billing;
     this.#billingReads = options.billingReads ?? null;
     this.#walletCopy = options.walletCopy ?? null;
+    this.#serverWallets = options.serverWallets ?? null;
     this.#stripe = options.stripe;
     this.#secretKey = options.secretKey;
     this.#checkoutTax = options.checkoutTax;
@@ -244,7 +248,7 @@ export class CreditService {
       personalWalletStatement(displayReads ?? this.#billing, userId, now).first<BillingWallet>(),
     );
     const walletCopy = replicaServers ? this.#walletCopy : null;
-    const [[lockedRows, batchedRows], replicaRows, personalRow] = yield* Effect.all(
+    const [[lockedRows, batchedRows], replicaHosts, personalRow] = yield* Effect.all(
       [
         billingCall(() =>
           this.#database.batch<CreditStateRow>([
@@ -252,14 +256,13 @@ export class CreditService {
             ...(replicaServers ? [] : [serverWalletsStatement(this.#database, userId)]),
           ]),
         ),
-        replicaServers
-          ? billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<CreditStateRow>())
-          : Effect.succeed(null),
+        replicaServers ? this.#replicaServers(userId, now) : Effect.succeed(null),
         walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
       ],
       { concurrency: "unbounded" },
     );
-    const hosts = (replicaRows ?? batchedRows)?.results.flatMap((row) => ("server_id" in row ? [row] : [])) ?? [];
+    const hosts = replicaHosts ?? batchedRows?.results.flatMap((row) => ("server_id" in row ? [row] : [])) ?? [];
+    if (!replicaHosts && this.#serverWallets) yield* this.#serverWallets.replace(serverWalletKey(userId), hosts, now);
     const balances =
       hosts.length === 0
         ? []
@@ -311,6 +314,19 @@ export class CreditService {
     const welcomeTenths = Math.min(balanceTenths, Math.max(0, personal?.welcome_tenths ?? 0));
     if (welcomeTenths > 0) state.welcome = creditsFromTenths(welcomeTenths);
     return state;
+  }).bind(this);
+
+  readonly #replicaServers = Effect.fn("CreditService.replicaServers")(function* (
+    this: CreditService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<ServerRow[], Failure> {
+    const cache = this.#serverWallets;
+    const cached = cache ? yield* cache.lookup<ServerRow[]>(serverWalletKey(userId), now) : null;
+    if (cached) return cached;
+    const rows = yield* billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<ServerRow>());
+    if (cache) yield* cache.store(serverWalletKey(userId), rows.results, now);
+    return rows.results;
   }).bind(this);
 
   activity(userId: string): Effect.Effect<CreditActivity, Failure> {

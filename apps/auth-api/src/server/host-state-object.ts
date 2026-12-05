@@ -40,6 +40,7 @@ import {
   type HostTruthEnded,
   type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthMembershipAnswer,
   type HostTruthPending,
   type HostTruthSessionAnswer,
   type HostTruthSnapshot,
@@ -620,6 +621,10 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   async #drainOnRead(): Promise<void> {
     if (this.truthSource() === "drain") await this.#resetAlarm();
+  }
+
+  readTruthMembership(userId: string): HostTruthMembershipAnswer {
+    return this.#truth.readMembership(userId);
   }
 
   readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
