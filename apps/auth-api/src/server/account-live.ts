@@ -153,14 +153,24 @@ function signInListCacheOn(bindings: AccountLiveBindings): boolean {
   return bindings.EXTENSION_SIGN_IN_LIST_MODE?.trim() === "object";
 }
 
+export interface SignInNotice {
+  readonly started: (userId: string) => Effect.Effect<void>;
+  readonly changed: (userId: string) => Effect.Effect<void>;
+}
+
+export const silentSignInNotice: SignInNotice = { started: () => Effect.void, changed: () => Effect.void };
+
 export function signInNotice(
   bindings: AccountLiveBindings,
   schedule: (work: Effect.Effect<void>) => void,
-): (userId: string) => Effect.Effect<void> {
+): SignInNotice {
   const live = accountLiveStore(bindings);
-  if (!live) return () => Effect.void;
-  if (signInListCacheOn(bindings)) return (userId) => live.signInRequests(userId);
-  return (userId) => Effect.sync(() => schedule(live.signInRequests(userId)));
+  if (!live) return silentSignInNotice;
+  const scheduled = (userId: string) => Effect.sync(() => schedule(live.signInRequests(userId)));
+  return {
+    started: scheduled,
+    changed: signInListCacheOn(bindings) ? (userId) => live.signInRequests(userId) : scheduled,
+  };
 }
 
 export function accountLiveStore(bindings: AccountLiveBindings): AccountLiveStore | null {

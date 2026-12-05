@@ -6,7 +6,7 @@ import type {
   ExtensionSignInStart,
 } from "@openbot/contracts/extension-sign-in";
 import { Cause, Effect, Exit, Option } from "effect";
-import { signInListCache, signInNotice } from "../src/server/account-live";
+import { signInListCache, signInNotice, silentSignInNotice } from "../src/server/account-live";
 import { ExtensionSignInError, ExtensionSignInService } from "../src/server/extension-sign-in";
 import type { WorkerBindings } from "../src/server/types";
 import { MeasuredAccountLive } from "./measured-account-live";
@@ -109,11 +109,10 @@ function service(
   const schedule = (work: Effect.Effect<void>) => {
     scheduled.push(work);
   };
-  const sendNotice = signInNotice(bindings, schedule);
   return new ExtensionSignInService(bindings, {
     issueCode: () => Effect.succeed({ code: "unused" }),
     now: () => Date.now() + clock.offsetMs,
-    notify: (userId) => (notice ? sendNotice(userId) : Effect.void),
+    notify: notice ? signInNotice(bindings, schedule) : silentSignInNotice,
     listCache: signInListCache(bindings, schedule),
   });
 }
