@@ -54,6 +54,8 @@ export interface ChannelsEnvironment {
   taskCancelSupported: () => boolean;
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
+  mailSupported: () => boolean;
+  mailboxes?: () => readonly { id: string; label: string }[] | undefined;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
   foldersMode: () => ChannelFoldersMode | null;
@@ -701,6 +703,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
     taskCancelSupported: () => supported() && env.taskCancelSupported(),
     isolationSupported: () => supported() && env.isolationSupported(),
     browserSupported: () => supported() && env.browserSupported(),
+    mailSupported: () => supported() && env.mailSupported(),
+    mailboxes: env.mailboxes,
     messageDeletionSupported,
     deletesAnyMessage: env.deletesAnyMessage,
     deleteMessage,

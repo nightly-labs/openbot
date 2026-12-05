@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Browser",
   "channel.settings.browserEveryone": "Alle Mitglieder",
   "channel.settings.browserNone": "Niemand",
+  "channel.settings.mail": "E-Mail",
+  "channel.settings.mailNone": "Kein E-Mail",
+  "channel.settings.mailMembers": "Jedes Mitglied nutzt sein eigenes Postfach",
+  "channel.settings.mailMemberAgent": "Nur {name} nutzt sein Postfach",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "Entferntes Postfach",
   "channel.settings.memoryCount": {
     one: "{count} gespeichert",
     other: "{count} gespeichert",

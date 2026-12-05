@@ -36,6 +36,12 @@ export const messages = {
   "channel.settings.browser": "דפדפן",
   "channel.settings.browserEveryone": "כל החברים",
   "channel.settings.browserNone": "אף אחד",
+  "channel.settings.mail": "דואר אלקטרוני",
+  "channel.settings.mailNone": "ללא דואר",
+  "channel.settings.mailMembers": "כל חבר משתמש בתיבת הדואר שלו",
+  "channel.settings.mailMemberAgent": "רק {name} משתמש בתיבת הדואר שלו",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "תיבת דואר שהוסרה",
   "channel.settings.memoryCount": {
     one: "זיכרון אחד שמור",
     two: "שני זיכרונות שמורים",

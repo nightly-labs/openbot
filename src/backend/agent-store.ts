@@ -72,6 +72,7 @@ import {
   type SidebarLayoutSnapshot,
   type UpdateAgentInput,
 } from "@openbot/contracts/ipc";
+import { isIdentifier } from "@openbot/contracts/ipc-bounded-values";
 import { type DynamicRecord, isBoolean, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isGeneratedAgentId, isUuidV4, legacyAgentId } from "@openbot/contracts/validation";
 import { sourceText } from "@openbot/i18n/source";
@@ -99,6 +100,7 @@ type PersistedStoredAgent = Omit<StoredAgent, "avatarUrl" | "provider" | "access
   quickAcknowledgement?: boolean;
   ownBrowserSession?: boolean;
   browserProfileId?: string;
+  defaultMailboxId?: string;
   fastMode?: boolean;
   ultrafast?: boolean;
   busyMessageMode?: BusyMessageMode;
@@ -448,6 +450,7 @@ export class AgentStore {
         record.browserProfileId = source.browserProfileId;
         record.ownBrowserSession = true;
       }
+      if (source.defaultMailboxId !== undefined) record.defaultMailboxId = source.defaultMailboxId;
       record.avatarSeed = source.avatarSeed;
       record.avatarHue = source.avatarHue;
       if (source.avatarColor) record.avatarColor = source.avatarColor;
@@ -706,6 +709,25 @@ export class AgentStore {
     }
   }
 
+  pruneMailboxes(mailboxIds: readonly string[]): number {
+    const keep = new Set(mailboxIds);
+    const removed = new Map<StoredAgent, string>();
+    for (const agent of this.#state.agents) {
+      if (agent.defaultMailboxId !== undefined && !keep.has(agent.defaultMailboxId)) {
+        removed.set(agent, agent.defaultMailboxId);
+        delete agent.defaultMailboxId;
+      }
+    }
+    if (removed.size === 0) return 0;
+    try {
+      this.#persist("agent.updated");
+    } catch (error) {
+      for (const [agent, id] of removed) agent.defaultMailboxId = id;
+      throw error;
+    }
+    return removed.size;
+  }
+
   updateAgent = Effect.fn("AgentStore.updateAgent")(function* (
     this: AgentStore,
     input: UpdateAgentInput & {
@@ -792,6 +814,11 @@ export class AgentStore {
         if (!isBrowserProfileId(input.browserProfileId)) throw new Error("Invalid browser profile.");
         next.browserProfileId = input.browserProfileId;
         next.ownBrowserSession = true;
+      }
+      if (input.defaultMailboxId === null) delete next.defaultMailboxId;
+      else if (input.defaultMailboxId !== undefined) {
+        if (!isIdentifier(input.defaultMailboxId)) throw new Error("Invalid default mailbox.");
+        next.defaultMailboxId = input.defaultMailboxId;
       }
       if (input.fastMode !== undefined) {
         if (!isBoolean(input.fastMode)) throw new Error("Invalid fast mode value.");
@@ -913,6 +940,7 @@ export class AgentStore {
       if (next.pendingRuntime === undefined) delete agent.pendingRuntime;
       if (next.pinnedAccountId === undefined) delete agent.pinnedAccountId;
       if (next.browserProfileId === undefined) delete agent.browserProfileId;
+      if (next.defaultMailboxId === undefined) delete agent.defaultMailboxId;
       if (next.allowAutomation === undefined) delete agent.allowAutomation;
       if (next.allowNewChat === undefined) delete agent.allowNewChat;
       if (next.quickAcknowledgement === undefined) delete agent.quickAcknowledgement;
@@ -936,6 +964,7 @@ export class AgentStore {
         if (previous.pendingRuntime === undefined) delete agent.pendingRuntime;
         if (previous.pinnedAccountId === undefined) delete agent.pinnedAccountId;
         if (previous.browserProfileId === undefined) delete agent.browserProfileId;
+        if (previous.defaultMailboxId === undefined) delete agent.defaultMailboxId;
         if (previous.allowAutomation === undefined) delete agent.allowAutomation;
         if (previous.allowNewChat === undefined) delete agent.allowNewChat;
         if (previous.quickAcknowledgement === undefined) delete agent.quickAcknowledgement;
@@ -1945,6 +1974,7 @@ function isStoredAgent(value: unknown): value is PersistedStoredAgent {
     (record.memory === undefined || record.memory === false) &&
     (record.ownBrowserSession === undefined || isBoolean(record.ownBrowserSession)) &&
     (record.browserProfileId === undefined || isBrowserProfileId(record.browserProfileId)) &&
+    (record.defaultMailboxId === undefined || isIdentifier(record.defaultMailboxId)) &&
     (record.fastMode === undefined || isBoolean(record.fastMode)) &&
     (record.ultrafast === undefined || isBoolean(record.ultrafast)) &&
     (record.busyMessageMode === undefined || isBusyMessageMode(record.busyMessageMode)) &&
@@ -2027,6 +2057,10 @@ function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgen
     value.browserProfileId === undefined || isBrowserProfileId(value.browserProfileId)
       ? value.browserProfileId
       : reset("browserProfileId", undefined);
+  const defaultMailboxId =
+    value.defaultMailboxId === undefined || isIdentifier(value.defaultMailboxId)
+      ? value.defaultMailboxId
+      : reset("defaultMailboxId", undefined);
   const fastMode =
     value.fastMode === undefined || isBoolean(value.fastMode) ? value.fastMode : reset("fastMode", undefined);
   const ultrafast =
@@ -2127,6 +2161,7 @@ function readStoredAgent(value: unknown): ReadStoredAgent | UnreadableStoredAgen
     ...(memory === undefined ? {} : { memory }),
     ...(ownBrowserSession === undefined ? {} : { ownBrowserSession }),
     ...(browserProfileId === undefined ? {} : { browserProfileId }),
+    ...(defaultMailboxId === undefined ? {} : { defaultMailboxId }),
     ...(fastMode === undefined ? {} : { fastMode }),
     ...(ultrafast && fastMode ? { ultrafast } : {}),
     ...(busyMessageMode === undefined ? {} : { busyMessageMode }),

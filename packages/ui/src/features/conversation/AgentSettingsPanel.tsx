@@ -164,6 +164,7 @@ export interface AgentSettingsPanelProps {
   ultrafast?: boolean | undefined;
   onFastModeChange?: ((fastMode: boolean, ultrafast: boolean) => void) | undefined;
   browserProfiles?: AgentBrowserProfileOptions | undefined;
+  defaultMailbox?: AgentDefaultMailboxOptions | undefined;
   notificationLevel?: AgentNotificationLevelOptions | undefined;
   busyMessageModeEditable?: boolean;
   busyMessageDefaultIsHost?: boolean;
@@ -213,6 +214,16 @@ export interface AgentBrowserProfileOptions {
   onManage: (trigger: HTMLElement) => void;
 }
 
+export interface AgentDefaultMailboxOption {
+  id: string;
+  label: string;
+}
+
+export interface AgentDefaultMailboxOptions {
+  mailboxes: readonly AgentDefaultMailboxOption[];
+  onChange: (agentId: string, mailboxId: string | null) => Promise<void>;
+}
+
 export interface AgentNotificationLevelOptions {
   current: ServerNotificationLevel | null;
   serverLevel: ServerNotificationLevel;
@@ -255,6 +266,7 @@ interface AgentSettingsDraft {
   memory: boolean;
   browserProfile: BrowserProfileChoice;
   browserProfileMoved: boolean;
+  defaultMailbox: string | null;
   busyMessage: BusyMessageChoice;
   backupModels: AgentBackupModels | null;
   confirmingPermission: AgentPermissionLevel | null;
@@ -294,6 +306,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     memory: true,
     browserProfile: "shared",
     browserProfileMoved: false,
+    defaultMailbox: untrack(() => props.agent.defaultMailboxId ?? null),
     busyMessage: "default",
     backupModels: null,
     confirmingPermission: null,
@@ -439,6 +452,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
         agent,
         runtimeSettings,
         browserProfile,
+        defaultMailbox: agent.defaultMailboxId ?? null,
         signature: [
           agent.id,
           agent.name,
@@ -451,6 +465,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           String(agentQuickAcknowledgementEnabled(agent, agentDefaults())),
           String(agentMemoryEnabled(agent)),
           browserProfile,
+          agent.defaultMailboxId ?? "",
           agent.busyMessageMode ?? "default",
           JSON.stringify(agent.backupModels ?? null),
           runtimeSettings.provider,
@@ -462,7 +477,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
         ].join("\u0000"),
       };
     },
-    ({ agent, runtimeSettings, browserProfile, signature }) =>
+    ({ agent, runtimeSettings, browserProfile, defaultMailbox, signature }) =>
       untrack(() => {
         if (signature === lastSignature) return;
         const agentChanged = agent.id !== lastAgentId;
@@ -495,6 +510,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
           state.memory = agentMemoryEnabled(agent);
           state.browserProfile = browserProfile;
           if (agentChanged) state.browserProfileMoved = false;
+          state.defaultMailbox = defaultMailbox;
           state.busyMessage = agent.busyMessageMode ?? "default";
           state.backupModels = agent.backupModels ?? null;
           if (agentChanged) state.confirmingPermission = null;
@@ -897,6 +913,16 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   };
 
   const defaultBusyMessageMode = () => props.defaultBusyMessageMode ?? DEFAULT_BUSY_MESSAGE_MODE;
+
+  const defaultMailboxOptions = createMemo(() => {
+    const options = props.defaultMailbox;
+    return options && options.mailboxes.length > 0 ? options : undefined;
+  });
+
+  const defaultMailboxLabel = (options: AgentDefaultMailboxOptions, value: string | null | undefined): string => {
+    if (value === undefined || value === null || value === "none") return t("agentSettings.defaultMailbox.none");
+    return options.mailboxes.find((mailbox) => mailbox.id === value)?.label ?? value;
+  };
   const defaultBusyMessageLabels = () =>
     props.busyMessageDefaultIsHost ? HOST_DEFAULT_BUSY_MESSAGE_LABEL : APP_DEFAULT_BUSY_MESSAGE_LABEL;
   const busyMessageLabel = (choice: BusyMessageChoice) =>
@@ -994,6 +1020,25 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       if (draft.browserProfile === next)
         setDraft((state) => {
           state.browserProfile = previous;
+        });
+    }
+  }
+
+  async function saveDefaultMailbox(options: AgentDefaultMailboxOptions, next: string | null): Promise<void> {
+    const agentId = props.agent.id;
+    const previous = draft.defaultMailbox;
+    setDraft((state) => {
+      state.defaultMailbox = next;
+    });
+    setSaveError(null);
+    try {
+      await options.onChange(agentId, next);
+    } catch (error) {
+      if (disposed || props.agent.id !== agentId) return;
+      setSaveError(errorMessage(error, t("agentSettings.saveFailed")), error);
+      if (draft.defaultMailbox === next)
+        setDraft((state) => {
+          state.defaultMailbox = previous;
         });
     }
   }
@@ -1569,6 +1614,35 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                       onChange={(next) => void saveBrowserProfile(options(), next)}
                       onCreate={options().onCreate}
                     />
+                  )}
+                </Show>
+                <Show when={defaultMailboxOptions()}>
+                  {(options) => (
+                    <Select<string | null>
+                      class="agent-settings-runtime-select"
+                      options={["none", ...options().mailboxes.map((mailbox) => mailbox.id)]}
+                      value={draft.defaultMailbox ?? "none"}
+                      onChange={(next) => {
+                        if (!next) return;
+                        const mailboxId = next === "none" ? null : next;
+                        if (mailboxId === draft.defaultMailbox) return;
+                        void saveDefaultMailbox(options(), mailboxId);
+                      }}
+                      itemComponent={(item) => (
+                        <SelectItem item={item.item}>{defaultMailboxLabel(options(), item.item.rawValue)}</SelectItem>
+                      )}
+                    >
+                      <SelectTrigger
+                        class="agent-settings-runtime-row"
+                        aria-label={t("agentSettings.defaultMailbox.label")}
+                      >
+                        <span class="agent-settings-runtime-label">{t("agentSettings.defaultMailbox.label")}</span>
+                        <SelectValue<string | null>>
+                          {(state) => defaultMailboxLabel(options(), state.selectedOption() ?? "none")}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent />
+                    </Select>
                   )}
                 </Show>
                 <div class="agent-settings-runtime-path">

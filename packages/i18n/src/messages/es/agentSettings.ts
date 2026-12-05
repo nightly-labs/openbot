@@ -274,6 +274,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Gestionar",
   "agentSettings.browserProfile.movedNote":
     "Los inicios de sesión en sitios se quedan en el perfil anterior. El agente debe iniciar sesión de nuevo en esos sitios.",
+  "agentSettings.defaultMailbox.label": "Buzón de correo",
+  "agentSettings.defaultMailbox.none": "Ninguno",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Todo el proceso de {provider} se ejecuta en un entorno aislado, por lo que la escritura fuera falla. Solo disponible en macOS.",
 } as const satisfies PartialTranslation<typeof source>;

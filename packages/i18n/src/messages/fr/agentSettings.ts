@@ -271,6 +271,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Gérer",
   "agentSettings.browserProfile.movedNote":
     "Les connexions aux sites restent dans l’ancien profil. L’agent doit se reconnecter à ces sites.",
+  "agentSettings.defaultMailbox.label": "Boîte mail",
+  "agentSettings.defaultMailbox.none": "Aucune",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Tout le processus {provider} s’exécute dans un bac à sable : une écriture à l’extérieur échoue donc. Disponible sur macOS uniquement.",
 } as const satisfies PartialTranslation<typeof source>;

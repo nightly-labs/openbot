@@ -265,6 +265,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "管理",
   "agentSettings.browserProfile.movedNote":
     "サイトへのサインインは古いプロファイルに残ります。エージェントはこれらのサイトに再度サインインする必要があります。",
+  "agentSettings.defaultMailbox.label": "メールボックス",
+  "agentSettings.defaultMailbox.none": "なし",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "{provider} のプロセス全体がサンドボックス内で実行されるため、外部への書き込みは失敗します。macOS でのみ利用できます。",
 } as const satisfies PartialTranslation<typeof source>;

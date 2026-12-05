@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Браузер",
   "channel.settings.browserEveryone": "Все участники",
   "channel.settings.browserNone": "Никто",
+  "channel.settings.mail": "Эл. почта",
+  "channel.settings.mailNone": "Без почты",
+  "channel.settings.mailMembers": "Каждый участник использует свой почтовый ящик",
+  "channel.settings.mailMemberAgent": "Только {name} использует свой ящик",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "Удалённый ящик",
   "channel.settings.memoryCount": {
     one: "Сохранено: {count}",
     few: "Сохранено: {count}",

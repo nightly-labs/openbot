@@ -39,6 +39,8 @@ import type { SkillCatalogCalls } from "../../skills-port";
 import { agentSkillCalls, skillsPort } from "../../skills-port";
 import type { BrowserProfileCalls } from "../browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "../browser/stores/browser-profiles-store";
+import { createEmailMailboxOptions } from "../email/email-mailbox-options";
+import { desktopEmailHost } from "../email/email-port";
 import { type AgentFilesOptions, AgentFilesSettings } from "../files/AgentFilesSettings";
 import { filesPort } from "../files/files-port";
 import { createStorageUsage } from "../files/storage-usage";
@@ -210,6 +212,18 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       onManage: manage,
     };
   };
+  const defaultMailbox = createEmailMailboxOptions(() => {
+    const serverId = props.skillsServerId;
+    return serverId ? desktopEmailHost(serverId) : undefined;
+  });
+  const defaultMailboxOptions = createMemo(() => {
+    if (defaultMailbox.options().length === 0) return undefined;
+    return {
+      mailboxes: defaultMailbox.options(),
+      onChange: (agentId: string, mailboxId: string | null) =>
+        props.onUpdateAgent(agentId, { defaultMailboxId: mailboxId }),
+    };
+  });
   const memoriesPort = createMemo(() =>
     agentMemoriesPort(props.agent.id, props.agent.name, props.memoryLimit ?? null, props.memoriesApi),
   );
@@ -481,6 +495,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       {...props}
       reveal={panelReveal()}
       browserProfiles={browserProfileOptions()}
+      defaultMailbox={defaultMailboxOptions()}
       notificationLevel={notificationLevelOptions()}
       width={panelWidth()}
       onResize={setPanelWidth}

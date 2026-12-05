@@ -1,5 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon } from "@openbot/contracts/ipc";
+import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon, ChannelMail } from "@openbot/contracts/ipc";
 import {
   Button,
   buttonVariants,
@@ -280,6 +280,53 @@ export function ChannelEditor(props: ChannelEditorProps) {
     });
   }
 
+  const mailboxOptions = createMemo(() => channels.mailboxes?.() ?? [], {
+    equals: (before, after) =>
+      before.length === after.length && before.every((item, index) => item.id === after[index]?.id),
+  });
+  const mailOptions = createMemo(
+    () => [
+      "kind:none",
+      "kind:shared",
+      ...(channel()?.members ?? []).map((member) => `agent:${member.agentId}`),
+      ...mailboxOptions().map((mailbox) => `mailbox:${mailbox.id}`),
+    ],
+    {
+      equals: (before, after) => before.length === after.length && before.every((item, index) => item === after[index]),
+    },
+  );
+  const mailValue = () => {
+    const mail = channel()?.mail;
+    if (mail?.kind === "member") return `agent:${mail.agentId}`;
+    if (mail?.kind === "dedicated") return `mailbox:${mail.mailboxId}`;
+    return `kind:${mail?.kind ?? "none"}`;
+  };
+  function mailLabel(value: string): string {
+    if (value === "kind:none") return t("channel.settings.mailNone");
+    if (value === "kind:shared") return t("channel.settings.mailMembers");
+    if (value.startsWith("agent:")) {
+      const agentId = value.slice("agent:".length);
+      const name = agentList().find((agent) => agent.id === agentId)?.name;
+      return name ? t("channel.settings.mailMemberAgent", { name }) : t("channel.members.unavailable", { id: agentId });
+    }
+    const mailbox = mailboxOptions().find((option) => option.id === value.slice("mailbox:".length));
+    return t("channel.settings.mailDedicated", {
+      mailbox: mailbox?.label ?? t("channel.settings.mailbox.unavailable"),
+    });
+  }
+  function chooseMail(value: string | null): void {
+    if (!value || value === mailValue()) return;
+    const mail: ChannelMail =
+      value === "kind:none" || value === "kind:shared"
+        ? { kind: value === "kind:none" ? "none" : "shared" }
+        : value.startsWith("agent:")
+          ? { kind: "member", agentId: value.slice("agent:".length) }
+          : { kind: "dedicated", mailboxId: value.slice("mailbox:".length) };
+    void commit((draft) => {
+      draft.mail = mail;
+    });
+  }
+
   const pictureChannel = () => (channels.pictureSupported() ? channel() : undefined);
 
   async function selectIcon(icon: ChannelIcon): Promise<void> {
@@ -388,6 +435,29 @@ export function ChannelEditor(props: ChannelEditorProps) {
                 {(state) => {
                   const value = state.selectedOption();
                   return value && browserLabel(value);
+                }}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent />
+          </Select>
+        </SettingsField>
+      </Show>
+      <Show when={channels.mailSupported()}>
+        <SettingsField label={t("channel.settings.mail")}>
+          <Select<string>
+            options={mailOptions()}
+            value={mailValue()}
+            onChange={chooseMail}
+            disabled={channel()?.archived === true}
+            itemComponent={(selectProps) => (
+              <SelectItem item={selectProps.item}>{mailLabel(selectProps.item.rawValue)}</SelectItem>
+            )}
+          >
+            <SelectTrigger aria-label={t("channel.settings.mail")}>
+              <SelectValue<string>>
+                {(state) => {
+                  const value = state.selectedOption();
+                  return value && mailLabel(value);
                 }}
               </SelectValue>
             </SelectTrigger>

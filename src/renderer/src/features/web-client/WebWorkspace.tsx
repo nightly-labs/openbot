@@ -66,6 +66,7 @@ import { TEAM_BROWSER_VIEW_CAPABILITY } from "@openbot/contracts/team-protocol/b
 import { CHANNEL_BROWSER_CAPABILITY } from "@openbot/contracts/team-protocol/channel-browser-v1";
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ISOLATION_CAPABILITY } from "@openbot/contracts/team-protocol/channel-isolation-v1";
+import { CHANNEL_MAIL_CAPABILITY } from "@openbot/contracts/team-protocol/channel-mail-v1";
 import { CHANNEL_PICTURE_CAPABILITY } from "@openbot/contracts/team-protocol/channel-picture-v1";
 import { CHAT_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/chat-history-v1";
 import {
@@ -340,6 +341,7 @@ import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
+import { createEmailMailboxOptions } from "../email/email-mailbox-options";
 import type { FilesPort } from "../files/files-port";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
@@ -1551,6 +1553,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     createMemo(() => (emailServerId() === undefined ? undefined : { ...emailHost })),
   );
   const emailSupported = () => emailAllowed() && emailSwitch.enabled() === true;
+  const webMailboxes = createEmailMailboxOptions(() => (emailSupported() ? emailHost : undefined));
   createEffect(
     () =>
       page() === "email" && workspace.state.status === "online" && (!emailAllowed() || emailSwitch.enabled() === false),
@@ -2304,6 +2307,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
+    mailSupported: () =>
+      workspace.state.capabilities.includes(CHANNEL_MAIL_CAPABILITY) &&
+      emailSupported() &&
+      webMailboxes.options().length > 0,
+    mailboxes: () => webMailboxes.options(),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
     deletesAnyMessage: () => canAdministerServer(workspace.state.host?.role),
     pictureSupported: () => workspace.state.capabilities.includes(CHANNEL_PICTURE_CAPABILITY),

@@ -250,6 +250,8 @@ export const messages = {
     "每個配置都有各自的登入狀態和 Cookie。更改後，助手已開啟的分頁會關閉。",
   "agentSettings.browserProfile.manage": "管理",
   "agentSettings.browserProfile.movedNote": "網站登入狀態保留在舊配置中。助手必須重新登入這些網站。",
+  "agentSettings.defaultMailbox.label": "電子郵件",
+  "agentSettings.defaultMailbox.none": "無",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "整個 {provider} 程序執行在沙盒中，因此工作區外的寫入會失敗。僅在 macOS 上可用。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2811,7 +2811,15 @@ export async function createApplicationServices({
   const email = createEmailService({
     directory: app.getPath("userData"),
     cipher: secretCipher,
-    onChanged: () => service.notifyEmailChanged(),
+    onChanged: () => {
+      service.notifyEmailChanged();
+      void runCauseEffect(
+        email.overview().pipe(
+          Effect.map((overview) => service.pruneMailboxReferences(overview.accounts.map((account) => account.id))),
+          Effect.ignore,
+        ),
+      ).catch((error) => logger.warn("Mailbox references were not pruned.", toLogValue(error)));
+    },
     onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>

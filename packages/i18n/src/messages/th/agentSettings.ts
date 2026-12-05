@@ -242,6 +242,8 @@ export const messages = {
     "แต่ละโปรไฟล์เก็บการลงชื่อเข้าใช้และคุกกี้ของตนเอง การเปลี่ยนจะปิดแท็บที่เอเจนต์เปิดอยู่",
   "agentSettings.browserProfile.manage": "จัดการ",
   "agentSettings.browserProfile.movedNote": "การลงชื่อเข้าใช้เว็บไซต์ยังอยู่ในโปรไฟล์เดิม เอเจนต์ต้องลงชื่อเข้าใช้เว็บไซต์เหล่านี้อีกครั้ง",
+  "agentSettings.defaultMailbox.label": "กล่องจดหมาย",
+  "agentSettings.defaultMailbox.none": "ไม่มี",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "กระบวนการ {provider} ทั้งหมดทำงานในแซนด์บ็อกซ์ การเขียนภายนอกจึงล้มเหลว ใช้ได้บน macOS เท่านั้น",
 } as const satisfies PartialTranslation<typeof source>;

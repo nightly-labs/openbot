@@ -236,6 +236,15 @@ export class ChannelService {
     return this.store.database.commandResult(`channels:${actorId}:${operationId}`) !== undefined;
   }
 
+  pruneMailboxes(mailboxIds: readonly string[]): void {
+    const keep = new Set(mailboxIds);
+    for (const id of this.store.ids()) {
+      const channel = this.store.get(id);
+      if (channel.mail?.kind !== "dedicated" || keep.has(channel.mail.mailboxId)) continue;
+      this.store.update({ ...channel, mail: { kind: "none" } });
+    }
+  }
+
   readonly command = Effect.fn("ChannelService.command")(
     (
       command: ChannelCommand,

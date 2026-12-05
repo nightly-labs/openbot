@@ -262,6 +262,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Beheren",
   "agentSettings.browserProfile.movedNote":
     "Logins bij sites blijven in het oude profiel. De agent moet opnieuw inloggen op deze sites.",
+  "agentSettings.defaultMailbox.label": "E-mailpostvak",
+  "agentSettings.defaultMailbox.none": "Geen",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Het hele proces van {provider} draait in een sandbox, dus schrijven buiten mislukt. Alleen beschikbaar op macOS.",
 } as const satisfies PartialTranslation<typeof source>;

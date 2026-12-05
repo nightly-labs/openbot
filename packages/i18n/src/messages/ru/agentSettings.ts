@@ -312,6 +312,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Настроить",
   "agentSettings.browserProfile.movedNote":
     "Входы на сайты остаются в старом профиле. Агенту нужно снова войти на эти сайты.",
+  "agentSettings.defaultMailbox.label": "Почтовый ящик",
+  "agentSettings.defaultMailbox.none": "Нет",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Весь процесс {provider} работает в песочнице, поэтому запись за пределами рабочего пространства не удастся. Доступно только в macOS.",
 } as const satisfies PartialTranslation<typeof source>;

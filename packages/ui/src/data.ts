@@ -255,6 +255,7 @@ export interface AgentProfile {
   memory?: boolean | undefined;
   ownBrowserSession?: boolean | undefined;
   browserProfileId?: string | undefined;
+  defaultMailboxId?: string | undefined;
   fastMode?: boolean | undefined;
   ultrafast?: boolean | undefined;
   busyMessageMode?: ClientAgentSummary["busyMessageMode"];

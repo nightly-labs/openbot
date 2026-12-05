@@ -261,6 +261,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Yönet",
   "agentSettings.browserProfile.movedNote":
     "Sitelerdeki oturumlar eski profilde kalır. Ajanın bu sitelerde yeniden oturum açması gerekir.",
+  "agentSettings.defaultMailbox.label": "E-posta kutusu",
+  "agentSettings.defaultMailbox.none": "Yok",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "Tüm {provider} süreci bir korumalı alanda (sandbox) çalışır, bu nedenle dışarıya yazma işlemi başarısız olur. Yalnızca macOS'ta kullanılabilir.",
 } as const satisfies PartialTranslation<typeof source>;

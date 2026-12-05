@@ -265,6 +265,8 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.browserProfile.manage": "Manage",
   "agentSettings.browserProfile.movedNote":
     "Site sign-ins stay in the old profile. The agent must sign in to these sites again.",
+  "agentSettings.defaultMailbox.label": "Email mailbox",
+  "agentSettings.defaultMailbox.none": "None",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "The whole {provider} process runs in a sandbox, so a write outside fails. Available on macOS only.",
 });

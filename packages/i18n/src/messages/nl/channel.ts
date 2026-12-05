@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Browser",
   "channel.settings.browserEveryone": "Alle leden",
   "channel.settings.browserNone": "Niemand",
+  "channel.settings.mail": "E-mail",
+  "channel.settings.mailNone": "Geen e-mail",
+  "channel.settings.mailMembers": "Elk lid gebruikt zijn eigen postvak",
+  "channel.settings.mailMemberAgent": "Alleen {name} gebruikt zijn postvak",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "Verwijderd postvak",
   "channel.settings.memoryCount": { one: "{count} opgeslagen", other: "{count} opgeslagen" },
   "channel.settings.newConversation.title": "Nieuw gesprek",
   "channel.settings.newConversation.description":

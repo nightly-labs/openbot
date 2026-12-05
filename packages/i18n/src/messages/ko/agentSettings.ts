@@ -253,6 +253,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "관리",
   "agentSettings.browserProfile.movedNote":
     "사이트 로그인 정보는 이전 프로필에 남아요. 에이전트가 이 사이트에 다시 로그인해야 해요.",
+  "agentSettings.defaultMailbox.label": "메일함",
+  "agentSettings.defaultMailbox.none": "없음",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "{provider} 프로세스 전체가 샌드박스에서 실행되므로 밖에 쓰면 실패해요. macOS에서만 사용할 수 있어요.",
 } as const satisfies PartialTranslation<typeof source>;

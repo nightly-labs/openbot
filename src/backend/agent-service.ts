@@ -3152,6 +3152,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#emit({ type: "email-changed" });
   }
 
+  pruneMailboxReferences(mailboxIds: readonly string[]): void {
+    if (this.#store.pruneMailboxes(mailboxIds) > 0) this.#emit({ type: "agents-changed", agents: this.listAgents() });
+    this.channels.pruneMailboxes(mailboxIds);
+  }
+
   notifyEmailTemplatesChanged(): void {
     this.#emit({ type: "email-templates-changed" });
   }

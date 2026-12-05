@@ -268,6 +268,8 @@ export const messages = {
   "agentSettings.browserProfile.manage": "Gestisci",
   "agentSettings.browserProfile.movedNote":
     "Gli accessi ai siti restano nel profilo precedente. L'agente deve accedere di nuovo a questi siti.",
+  "agentSettings.defaultMailbox.label": "Casella di posta",
+  "agentSettings.defaultMailbox.none": "Nessuna",
   "agentSettings.runtime.workspaceEnforcedProcess":
     "L'intero processo di {provider} gira in una sandbox, quindi una scrittura all'esterno non riesce. Disponibile solo su macOS.",
 } as const satisfies PartialTranslation<typeof source>;

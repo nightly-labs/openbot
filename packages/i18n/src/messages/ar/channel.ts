@@ -36,6 +36,12 @@ export const messages = {
   "channel.settings.browser": "المتصفح",
   "channel.settings.browserEveryone": "كل الأعضاء",
   "channel.settings.browserNone": "لا أحد",
+  "channel.settings.mail": "البريد الإلكتروني",
+  "channel.settings.mailNone": "بدون بريد إلكتروني",
+  "channel.settings.mailMembers": "كل عضو يستخدم صندوق بريده الخاص",
+  "channel.settings.mailMemberAgent": "{name} فقط يستخدم صندوق بريده",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "صندوق بريد محذوف",
   "channel.settings.memoryCount": {
     zero: "لا شيء محفوظ",
     one: "عنصر واحد محفوظ",

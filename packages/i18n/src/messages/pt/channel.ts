@@ -39,6 +39,12 @@ export const messages = {
   "channel.settings.browser": "Navegador",
   "channel.settings.browserEveryone": "Todos os membros",
   "channel.settings.browserNone": "Ninguém",
+  "channel.settings.mail": "Email",
+  "channel.settings.mailNone": "Sem email",
+  "channel.settings.mailMembers": "Cada membro usa a própria caixa de email",
+  "channel.settings.mailMemberAgent": "Só {name} usa a sua caixa de email",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "Caixa de email removida",
   "channel.settings.memoryCount": { one: "{count} salva", other: "{count} salvas" },
   "channel.settings.newConversation.title": "Nova conversa",
   "channel.settings.newConversation.description":

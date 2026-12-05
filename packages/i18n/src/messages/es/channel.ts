@@ -38,6 +38,12 @@ export const messages = {
   "channel.settings.browser": "Navegador",
   "channel.settings.browserEveryone": "Todos los miembros",
   "channel.settings.browserNone": "Nadie",
+  "channel.settings.mail": "Correo",
+  "channel.settings.mailNone": "Sin correo",
+  "channel.settings.mailMembers": "Cada miembro usa su propio buzón",
+  "channel.settings.mailMemberAgent": "Solo {name} usa su buzón",
+  "channel.settings.mailDedicated": "{mailbox}",
+  "channel.settings.mailbox.unavailable": "Buzón eliminado",
   "channel.settings.memoryCount": {
     one: "{count} guardado",
     other: "{count} guardados",
