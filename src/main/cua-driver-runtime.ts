@@ -234,8 +234,12 @@ export class CuaDriverRuntime {
     return this.#tap.stopAgent(agentId);
   }
 
-  agentTurnEnded(agentId: string): void {
-    this.#tap.turnEnded(agentId);
+  agentTurnStarted(agentId: string, threadId: string): void {
+    this.#tap.turnStarted(agentId, threadId);
+  }
+
+  agentTurnEnded(agentId: string, threadId: string): void {
+    this.#tap.turnEnded(agentId, threadId);
   }
 
   #agentTapAddress(agentId: string): string | null {

@@ -7,15 +7,18 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import * as targetWindow from "../src/main/computer-use-target-window";
+import { computerUseTrayItems } from "../src/main/computer-use-tray-menu";
 import { CuaDriverDaemonClient } from "../src/main/cua-driver-daemon-client";
 import { CuaDriverRuntime } from "../src/main/cua-driver-runtime";
 
-const PHASE = process.argv[2] === "after" ? "after" : "before";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/computer-use-stop");
 const DRIVER = resolve(import.meta.dirname, `../build/cua-driver/${process.platform}/${process.arch}/cua-driver`);
 const WAIT_LIMIT_MS = 15_000;
 const WATCH_AFTER_STOP_MS = 2_000;
 const MANY_SESSIONS = 100;
+const CALLS_AFTER_OTHER_TURN_ENDS = 5;
+const MAIN_THREAD = "thread-main";
+const TASK_THREAD = "thread-task";
 
 interface CallRecord {
   tool: string;
@@ -23,28 +26,6 @@ interface CallRecord {
   end: number;
   ok: boolean;
   text: string;
-}
-
-interface StopReport {
-  path: "tray" | "chat";
-  userActions: string[];
-  userActionCount: number;
-  stopsTheWholeTurn: boolean;
-  keepsAgentAndThread: boolean;
-  perAgentComputerUseStop?: boolean;
-  refusedMs: number | null;
-  driverSessionEndedMs: number | null;
-  stoppedAgentCallsThatReachedTheDriver: number;
-  stoppedAgentRefusedCalls?: number;
-  refusalText?: string;
-  driverSessionsAfterWatch: number;
-  watchedMs: number;
-  otherAgentOkCallsAfterStop: number;
-  otherAgentFailedCallsAfterStop: number;
-  trayAfterStop?: string[];
-  sessionChangeEvents?: number[];
-  resumesWhenTheTurnEnds?: boolean;
-  note?: string;
 }
 
 interface DrivenAgent {
@@ -83,10 +64,9 @@ function answerText(result: unknown): string {
 
 async function startAgent(
   runtime: CuaDriverRuntime,
-  perAgent: boolean,
   spec: Omit<DrivenAgent, "client" | "calls" | "running" | "loop">,
 ): Promise<DrivenAgent> {
-  const config = perAgent ? runtime.mcpServerConfig(spec.id) : runtime.mcpServerConfig();
+  const config = runtime.mcpServerConfig(spec.id);
   if (!config) throw new Error("The driver gave no MCP configuration.");
   const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" };
   for (const entry of config.env) env[entry.key] = entry.value;
@@ -155,17 +135,6 @@ function manySessionsCase() {
     },
   }));
   const windows = syntheticWindows(placed);
-  const beforeSession = targetWindow.liveSession({
-    sessions: placed.map((_, index) => ({ client_kind: "mcp", state: "active", idle_seconds: index % 30 })),
-  });
-  const beforeTarget = targetWindow.chooseTarget({
-    windows,
-    session: beforeSession,
-    action: { tool: "list_windows", pid: placed[0]?.pid ?? null, windowId: placed[0]?.window.id ?? null, at: now },
-    ownPid: process.pid,
-    previous: null,
-  });
-  if (!("chooseTargets" in targetWindow)) return { sessions: MANY_SESSIONS, outlines: beforeTarget ? 1 : 0 };
   const sessions = placed.map(({ pid, window }, index) => ({
     agentId: `agent-${index}`,
     lastCallAt: now - index * 10,
@@ -199,34 +168,31 @@ async function main(): Promise<void> {
   const agents: DrivenAgent[] = [];
   try {
     await Effect.runPromise(runtime.start());
-    const perAgent = "stopAgentComputerUse" in runtime;
-    const trayMenu = await import("../src/main/computer-use-tray-menu").catch(() => null);
     const sessionChanges: number[] = [];
-    if (perAgent) runtime.onComputerUseSessionsChanged((sessions) => sessionChanges.push(sessions.length));
+    runtime.onComputerUseSessionsChanged((sessions) => sessionChanges.push(sessions.length));
     const names = new Map([
       ["agent-a", "Agent A"],
       ["agent-b", "Agent B"],
     ]);
-    const trayLabels = (): string[] => {
-      if (!perAgent || !trayMenu) return [];
-      const sessions = runtime
+    const traySessions = () =>
+      runtime
         .computerUseSessions()
         .map((session) => ({ agentId: session.agentId, name: names.get(session.agentId) ?? session.agentId }));
-      return trayMenu
-        .computerUseTrayItems(sessions, TRAY_LABELS, () => undefined)
-        .flatMap((item) => (item.label === undefined ? [] : [item.label]));
-    };
+    const trayLabels = (): string[] =>
+      computerUseTrayItems(traySessions(), TRAY_LABELS, () => undefined).flatMap((item) =>
+        item.label === undefined ? [] : [item.label],
+      );
     const trayBeforeStart = trayLabels();
 
     agents.push(
-      await startAgent(runtime, perAgent, {
+      await startAgent(runtime, {
         id: "agent-a",
         name: "Agent A",
         pid: 41_001,
         pointer: { x: 200, y: 200 },
         window: { id: 11, bounds: { x: 0, y: 0, width: 800, height: 600 } },
       }),
-      await startAgent(runtime, perAgent, {
+      await startAgent(runtime, {
         id: "agent-b",
         name: "Agent B",
         pid: 42_002,
@@ -241,72 +207,76 @@ async function main(): Promise<void> {
       "both agents use the driver",
     );
     const driverSessionsWhileBothWork = activeDriverSessions(await Effect.runPromise(reads.sessions()));
-    const windows = syntheticWindows(agents);
-    const now = Date.now();
-    let outlines: number;
-    let cursors: number;
-    if ("chooseTargets" in targetWindow && perAgent) {
-      const targets = targetWindow.chooseTargets({
-        windows,
-        sessions: runtime.computerUseSessions(),
-        ownPid: process.pid,
-        previous: new Map(),
-        now,
-      });
-      outlines = targets.length;
-      cursors = targets.filter((target) => target.pointer !== null).length;
-    } else {
-      const session = targetWindow.liveSession(await Effect.runPromise(reads.sessions()));
-      const target = targetWindow.chooseTarget({
-        windows,
-        session,
-        action: runtime.lastAction(targetWindow.COMPUTER_USE_ACTION_MAX_AGE_MS),
-        ownPid: process.pid,
-        previous: null,
-        pointer: runtime.lastPointer(targetWindow.COMPUTER_USE_ACTION_MAX_AGE_MS),
-      });
-      outlines = target ? 1 : 0;
-      cursors = target && runtime.lastPointer(targetWindow.COMPUTER_USE_CURSOR_MAX_AGE_MS) ? 1 : 0;
-    }
+    const targets = targetWindow.chooseTargets({
+      windows: syntheticWindows(agents),
+      sessions: runtime.computerUseSessions(),
+      ownPid: process.pid,
+      previous: new Map(),
+      now: Date.now(),
+    });
     const trayWhileBothWork = trayLabels();
 
-    const stopStarted = performance.now();
-    let stop: StopReport;
-    if (perAgent && trayMenu) {
-      const sessions = runtime.computerUseSessions().map((session) => ({
-        agentId: session.agentId,
-        name: names.get(session.agentId) ?? session.agentId,
-      }));
-      const stopItem = trayMenu
-        .computerUseTrayItems(sessions, TRAY_LABELS, (agentId) => Effect.runFork(runtime.stopAgentComputerUse(agentId)))
-        .find((item) => item.type !== "separator" && item.agentId === agentA.id && item.click !== undefined);
-      if (!stopItem || stopItem.type === "separator" || !stopItem.click)
-        throw new Error("The tray has no stop item for Agent A.");
-      const clickedAt = performance.now();
-      stopItem.click();
-      const refused = await until(
-        () => probes(agentA).find((call) => call.start >= clickedAt && !call.ok),
-        "Agent A gets a refusal",
-      );
-      await until(
-        async () => activeDriverSessions(await Effect.runPromise(reads.sessions())) === 1,
-        "the driver ends Agent A's session",
-      );
-      const sessionEndedMs = performance.now() - clickedAt;
-      const trayAfterStop = trayLabels();
-      await pause(WATCH_AFTER_STOP_MS);
-      const watched = performance.now();
-      const afterStop = (agent: DrivenAgent) =>
-        probes(agent).filter((call) => call.start >= clickedAt && call.start < watched);
-      const driverSessionsAfterWatch = activeDriverSessions(await Effect.runPromise(reads.sessions()));
-      runtime.agentTurnEnded(agentA.id);
-      const allowedAt = performance.now();
-      const resumed = await until(
-        () => probes(agentA).find((call) => call.start >= allowedAt && call.ok),
-        "Agent A works again after its turn ends",
-      );
-      stop = {
-        path: "tray",
+    const idleStopAt = performance.now();
+    await Effect.runPromise(runtime.stopAgentComputerUse(agentB.id));
+    await until(
+      () => probes(agentB).filter((call) => call.start >= idleStopAt).length >= CALLS_AFTER_OTHER_TURN_ENDS,
+      "Agent B calls after a stop with no running turn",
+    );
+    const idleStopCalls = probes(agentB).filter((call) => call.start >= idleStopAt);
+
+    runtime.agentTurnStarted(agentA.id, MAIN_THREAD);
+    runtime.agentTurnStarted(agentA.id, TASK_THREAD);
+    const stopItem = computerUseTrayItems(traySessions(), TRAY_LABELS, (agentId) =>
+      Effect.runFork(runtime.stopAgentComputerUse(agentId)),
+    ).find((item) => item.type !== "separator" && item.agentId === agentA.id && item.click !== undefined);
+    if (!stopItem || stopItem.type === "separator" || !stopItem.click)
+      throw new Error("The tray has no stop item for Agent A.");
+    const clickedAt = performance.now();
+    stopItem.click();
+    const refused = await until(
+      () => probes(agentA).find((call) => call.start >= clickedAt && !call.ok),
+      "Agent A gets a refusal",
+    );
+    await until(
+      async () => activeDriverSessions(await Effect.runPromise(reads.sessions())) === 1,
+      "the driver ends Agent A's session",
+    );
+    const sessionEndedMs = performance.now() - clickedAt;
+    const trayAfterStop = trayLabels();
+    await pause(WATCH_AFTER_STOP_MS);
+    const watched = performance.now();
+    const afterStop = (agent: DrivenAgent) =>
+      probes(agent).filter((call) => call.start >= clickedAt && call.start < watched);
+    const driverSessionsAfterWatch = activeDriverSessions(await Effect.runPromise(reads.sessions()));
+
+    runtime.agentTurnEnded(agentA.id, TASK_THREAD);
+    const otherTurnEndedAt = performance.now();
+    await until(
+      () => probes(agentA).filter((call) => call.start >= otherTurnEndedAt).length >= CALLS_AFTER_OTHER_TURN_ENDS,
+      "Agent A calls after its other turn ends",
+    );
+    const afterOtherTurn = probes(agentA).filter((call) => call.start >= otherTurnEndedAt);
+
+    runtime.agentTurnEnded(agentA.id, MAIN_THREAD);
+    const allowedAt = performance.now();
+    const resumed = await until(
+      () => probes(agentA).find((call) => call.start >= allowedAt && call.ok),
+      "Agent A works again after its stopped turn ends",
+    );
+
+    const report = {
+      createdAt: new Date().toISOString(),
+      platform: `${process.platform}-${process.arch}`,
+      driver: DRIVER.replace(resolve(import.meta.dirname, ".."), "."),
+      concurrentAgents: agents.length,
+      driverSessionsWhileBothWork,
+      highlight: {
+        outlines: targets.length,
+        cursors: targets.filter((target) => target.pointer !== null).length,
+        manySessions: manySessionsCase(),
+      },
+      tray: { beforeStart: trayBeforeStart, whileBothWork: trayWhileBothWork, afterStop: trayAfterStop },
+      stop: {
         userActions: ["open the tray or menu bar menu", "choose Stop <agent name> under Computer Use"],
         userActionCount: 2,
         stopsTheWholeTurn: false,
@@ -320,44 +290,19 @@ async function main(): Promise<void> {
         watchedMs: Math.round(watched - clickedAt),
         otherAgentOkCallsAfterStop: afterStop(agentB).filter((call) => call.ok).length,
         otherAgentFailedCallsAfterStop: afterStop(agentB).filter((call) => !call.ok).length,
-        trayAfterStop,
         sessionChangeEvents: sessionChanges,
-        resumesWhenTheTurnEnds: Boolean(resumed),
-      };
-    } else {
-      await pause(WATCH_AFTER_STOP_MS);
-      const watched = performance.now();
-      const afterStop = (agent: DrivenAgent) =>
-        probes(agent).filter((call) => call.start >= stopStarted && call.start < watched);
-      stop = {
-        path: "chat",
-        userActions: ["open the OpenBot window", "open the agent's chat", "press Stop"],
-        userActionCount: 3,
-        stopsTheWholeTurn: true,
-        keepsAgentAndThread: true,
-        perAgentComputerUseStop: false,
-        refusedMs: null,
-        driverSessionEndedMs: null,
-        stoppedAgentCallsThatReachedTheDriver: afterStop(agentA).filter((call) => call.ok).length,
-        driverSessionsAfterWatch: activeDriverSessions(await Effect.runPromise(reads.sessions())),
-        watchedMs: Math.round(watched - stopStarted),
-        otherAgentOkCallsAfterStop: afterStop(agentB).filter((call) => call.ok).length,
-        otherAgentFailedCallsAfterStop: afterStop(agentB).filter((call) => !call.ok).length,
-        note: "No main-process action stops one agent's Computer Use. The chat Stop interrupts the whole turn and needs a model; it was not driven.",
-      };
-    }
-
-    const report = {
-      phase: PHASE,
-      createdAt: new Date().toISOString(),
-      platform: `${process.platform}-${process.arch}`,
-      driver: DRIVER.replace(resolve(import.meta.dirname, ".."), "."),
-      perAgentTap: perAgent,
-      concurrentAgents: agents.length,
-      driverSessionsWhileBothWork,
-      highlight: { outlines, cursors, manySessions: manySessionsCase() },
-      tray: { beforeStart: trayBeforeStart, whileBothWork: trayWhileBothWork },
-      stop,
+        resumesWhenTheStoppedTurnEnds: Boolean(resumed),
+      },
+      concurrentTurn: {
+        callsAfterOtherTurnEnded: afterOtherTurn.length,
+        okCallsAfterOtherTurnEnded: afterOtherTurn.filter((call) => call.ok).length,
+        staysStopped: afterOtherTurn.every((call) => !call.ok),
+      },
+      stopWithNoRunningTurn: {
+        calls: idleStopCalls.length,
+        refusedCalls: idleStopCalls.filter((call) => !call.ok).length,
+        doesNothing: idleStopCalls.every((call) => call.ok),
+      },
       calls: Object.fromEntries(
         agents.map((agent) => [
           agent.name,
@@ -376,9 +321,16 @@ async function main(): Promise<void> {
         ]),
       ),
     };
-    const file = join(OUT, `${PHASE}.json`);
+    const file = join(OUT, "report.json");
     writeFileSync(file, `${JSON.stringify(report, null, 2)}\n`);
     process.stdout.write(`${JSON.stringify(report, null, 2)}\nWrote ${file}\n`);
+    const failures = [
+      report.stop.stoppedAgentCallsThatReachedTheDriver > 0 && "a stopped call reached the driver",
+      !report.concurrentTurn.staysStopped && "another turn of the agent ended the stop",
+      !report.stopWithNoRunningTurn.doesNothing && "a stop with no running turn refused calls",
+      report.stop.otherAgentFailedCallsAfterStop > 0 && "the other agent failed after the stop",
+    ].filter((failure): failure is string => typeof failure === "string");
+    if (failures.length > 0) throw new Error(`Computer Use stop E2E failed: ${failures.join("; ")}`);
   } finally {
     for (const agent of agents) agent.running = false;
     await Promise.all(agents.map((agent) => agent.loop.catch(() => undefined)));

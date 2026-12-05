@@ -2927,10 +2927,13 @@ export async function createApplicationServices({
     ),
   );
   service.on("event", (event) => {
-    if (event.type === "turn-started") startComputerUseHighlight();
+    if (event.type === "turn-started") {
+      cuaDriver.agentTurnStarted(event.agentId, event.threadId);
+      startComputerUseHighlight();
+    }
     if (event.type === "turn-completed" && !event.continues) {
       computerUseDisplayAwake.turnEnded();
-      cuaDriver.agentTurnEnded(event.agentId);
+      cuaDriver.agentTurnEnded(event.agentId, event.threadId);
     }
   });
   if (!setupState.completed || service.enabledMcpServers().length > 0)

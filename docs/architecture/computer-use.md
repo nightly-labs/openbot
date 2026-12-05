@@ -146,7 +146,11 @@ The tap sends `session_end` for the agent's driver sessions on a separate connec
 proxy's sockets open: when the tap closes them, the proxy stops and the provider gets
 "Not connected". Each later tool call of that agent gets a local refusal
 (`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
-reads the refusal and continues without Computer Use. When the turn ends, the stop ends. At the
+reads the refusal and continues without Computer Use. The tap follows the agent's running threads
+from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
+time of the stop, and ends when the last of them completes without a continuation. Another thread
+of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
+so a late menu click cannot refuse the next turn. When the stop ends, at the
 agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
 connection, which revives the session, and drops that answer. A `session_begin` from another
 connection does not revive it.

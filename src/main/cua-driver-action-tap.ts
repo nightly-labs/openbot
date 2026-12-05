@@ -19,7 +19,7 @@ const SLOW_CALL_MS = 5_000;
 
 const MAX_SCREENSHOT_WINDOWS = 32;
 
-export const COMPUTER_USE_SESSION_IDLE_MS = 60_000;
+const COMPUTER_USE_SESSION_IDLE_MS = 60_000;
 
 const SESSION_END_TIMEOUT_MS = 2_000;
 
@@ -67,7 +67,11 @@ interface AgentTap {
   action: ObservedAction | null;
   pointer: ObservedPointer | null;
   lastCallAt: number | null;
-  stopped: boolean;
+  stoppedThreadIds: Set<string>;
+}
+
+function isStopped(agent: AgentTap | null): boolean {
+  return agent !== null && agent.stoppedThreadIds.size > 0;
 }
 
 const NOTHING: ObservedRequest = { tool: null, list: false, action: null, pointer: null, sessionId: null };
@@ -541,6 +545,7 @@ export class CuaDriverActionTap {
   #removeStaleAgentAddress = false;
   readonly #agents = new Map<string, AgentTap>();
   readonly #knownAgentIds = new Set<string>();
+  readonly #runningThreadIds = new Map<string, Set<string>>();
   readonly #sessionListeners = new Set<(sessions: readonly ComputerUseAgentSession[]) => void>();
   #announcedSessions = "";
   #sessionExpiry: ReturnType<typeof setTimeout> | null = null;
@@ -602,7 +607,8 @@ export class CuaDriverActionTap {
     const now = this.#now();
     const sessions: ComputerUseAgentSession[] = [];
     for (const agent of this.#agents.values()) {
-      if (agent.stopped || agent.lastCallAt === null || now - agent.lastCallAt > COMPUTER_USE_SESSION_IDLE_MS) continue;
+      if (isStopped(agent) || agent.lastCallAt === null || now - agent.lastCallAt > COMPUTER_USE_SESSION_IDLE_MS)
+        continue;
       sessions.push({
         agentId: agent.agentId,
         lastCallAt: agent.lastCallAt,
@@ -616,8 +622,9 @@ export class CuaDriverActionTap {
   stopAgent = Effect.fn("CuaDriverActionTap.stopAgent")(function* (this: CuaDriverActionTap, agentId: string) {
     const agent = this.#agents.get(agentId);
     const upstream = this.#upstream;
-    if (!agent) return;
-    agent.stopped = true;
+    const runningThreadIds = this.#runningThreadIds.get(agentId);
+    if (!agent || !runningThreadIds || runningThreadIds.size === 0) return;
+    for (const threadId of runningThreadIds) agent.stoppedThreadIds.add(threadId);
     const sessionIds = [...agent.sessionIds];
     agent.sessionIds.clear();
     for (const sessionId of sessionIds) agent.endedSessionIds.add(sessionId);
@@ -626,14 +633,27 @@ export class CuaDriverActionTap {
     yield* this.#endDriverSessions(upstream, sessionIds);
   });
 
-  turnEnded(agentId: string): void {
+  turnStarted(agentId: string, threadId: string): void {
+    const running = this.#runningThreadIds.get(agentId) ?? new Set<string>();
+    running.add(threadId);
+    this.#runningThreadIds.set(agentId, running);
+  }
+
+  turnEnded(agentId: string, threadId: string): void {
+    const running = this.#runningThreadIds.get(agentId);
+    running?.delete(threadId);
+    if (running?.size === 0) this.#runningThreadIds.delete(agentId);
     const agent = this.#agents.get(agentId);
     if (!agent) return;
-    agent.stopped = false;
-    for (const sessionId of agent.endedSessionIds) agent.reviveSessionIds.add(sessionId);
-    agent.endedSessionIds.clear();
-    this.#forgetActivity(agent);
-    this.#announceSessions();
+    const endsStop = agent.stoppedThreadIds.delete(threadId) && agent.stoppedThreadIds.size === 0;
+    if (endsStop) {
+      for (const sessionId of agent.endedSessionIds) agent.reviveSessionIds.add(sessionId);
+      agent.endedSessionIds.clear();
+    }
+    if (endsStop || (!isStopped(agent) && !running?.size)) {
+      this.#forgetActivity(agent);
+      this.#announceSessions();
+    }
   }
 
   #endDriverSessions(upstream: string | null, sessionIds: readonly string[]): Effect.Effect<void> {
@@ -753,7 +773,7 @@ export class CuaDriverActionTap {
       action: null,
       pointer: null,
       lastCallAt: null,
-      stopped: false,
+      stoppedThreadIds: new Set(),
     };
     server.on("error", (error) =>
       this.#logger.warn("Computer Use tap did not listen for an agent", { error: toLogValue(error) }),
@@ -846,7 +866,7 @@ export class CuaDriverActionTap {
         } else {
           const at = this.#now();
           const request = readRequest(line, at, (windowId) => this.#screenshotWidth(windowId));
-          if (agent?.stopped && request.tool !== null) {
+          if (isStopped(agent) && request.tool !== null) {
             answers.reply(stoppedAnswer());
           } else {
             const revive = agent && request.tool !== null ? reviveLine(agent, request.sessionId) : null;
@@ -872,7 +892,7 @@ export class CuaDriverActionTap {
         newline = pending.indexOf("\n");
       }
       if (pending.length > MAX_REQUEST_LINE_BYTES) {
-        if (agent?.stopped) {
+        if (isStopped(agent)) {
           end();
           return;
         }
