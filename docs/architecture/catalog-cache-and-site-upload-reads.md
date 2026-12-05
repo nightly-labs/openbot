@@ -39,8 +39,11 @@ the install fails with `error.skill.bundleMismatch`.
 - Each catalog write of this Worker purges its catalog (`skills:write` or `agents:write`), also
   when the write fails: submit, review, feature, verify, card, and creator avatar. Each cached
   answer of that catalog checks this key.
-- A purge writes a purge mark for one TTL, so a read that started before the write cannot store its
-  old answer after it.
+- A purge writes a purge mark that blocks each answer whose read started before the write or in
+  the 30 s after it, and that stays for 30 s plus one TTL. A public catalog read has no bookmark and
+  can go to a D1 replica that does not have the write yet. The 30 s margin keeps such an old answer
+  out of the cache. A read in the margin asks D1 and is not stored. It is not confirmed that D1
+  replica lag always stays below 30 s.
 - A skill write does not purge the agent catalog, and an agent write does not purge the skill
   catalog.
 - The Cache API is local to one location. Other locations keep the old entry until its TTL ends.
@@ -48,7 +51,7 @@ the install fails with `error.skill.bundleMismatch`.
 
 ### Worst stale time
 
-- In the location of the write: none.
+- In the location of the write: the replica lag, as with `off`, while the lag stays below 30 s.
 - In other locations: 60 s.
 - These changes do not purge, so they can be 60 s old in all locations: the install count, the
   name and avatar of the creator when the user changes them in the account, and the rows that a

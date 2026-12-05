@@ -142,8 +142,8 @@ function seedId(result: ProbeResult, name: keyof SeedIds): string {
 }
 
 async function seed(probe: Probe) {
-  const skill = await probe(CATALOG_ON, { op: "seed-skill", name: "Catalog probe" });
-  const agent = await probe(CATALOG_ON, { op: "seed-agent", name: "Probe" });
+  const skill = await probe(CATALOG_OFF, { op: "seed-skill", name: "Catalog probe" });
+  const agent = await probe(CATALOG_OFF, { op: "seed-agent", name: "Probe" });
   if (!skill.ok || !agent.ok) throw new Error(`Seed failed: ${JSON.stringify({ skill, agent })}`);
   return {
     skillId: seedId(skill, "skillId"),
@@ -216,6 +216,7 @@ async function catalogUserAnswersStayLive(probe: Probe) {
 }
 
 async function catalogWritesPurge(probe: Probe, ids: Awaited<ReturnType<typeof seed>>) {
+  await probe(CATALOG_ON, { op: "agents-list" });
   const before = await probe(CATALOG_ON, { op: "skills-list" });
   const verify = await probe(CATALOG_ON, { op: "skills-verify", skillId: ids.skillId, verified: true });
   const after = await probe(CATALOG_ON, { op: "skills-list" });
@@ -227,6 +228,18 @@ async function catalogWritesPurge(probe: Probe, ids: Awaited<ReturnType<typeof s
       skillVerified(after, ids.skillId) === true,
     { before: skillVerified(before, ids.skillId), after: skillVerified(after, ids.skillId), d1: sqlOf(after.d1) },
   );
+
+  const settling = await probe(CATALOG_ON, { op: "skills-list" });
+  check(
+    "catalog on: for 30 s after a write, a list read is not stored, so a lagging replica cannot keep old rows for the TTL",
+    settling.ok && reads(settling).length > 0,
+    { d1: sqlOf(settling.d1) },
+  );
+
+  const agentsKept = await probe(CATALOG_ON, { op: "agents-list" });
+  check("catalog on: a skill write does not purge the agent list", agentsKept.ok && agentsKept.d1.length === 0, {
+    d1: sqlOf(agentsKept.d1),
+  });
 
   const agentsBefore = await probe(CATALOG_ON, { op: "agents-list" });
   const feature = await probe(CATALOG_ON, { op: "agents-feature", agentId: ids.agentId, featured: true });
@@ -243,13 +256,6 @@ async function catalogWritesPurge(probe: Probe, ids: Awaited<ReturnType<typeof s
       d1: sqlOf(agentsAfter.d1),
     },
   );
-
-  await probe(CATALOG_ON, { op: "agents-list" });
-  await probe(CATALOG_ON, { op: "skills-verify", skillId: ids.skillId, verified: false });
-  const agentsKept = await probe(CATALOG_ON, { op: "agents-list" });
-  check("catalog on: a skill write does not purge the agent list", agentsKept.ok && agentsKept.d1.length === 0, {
-    d1: sqlOf(agentsKept.d1),
-  });
 }
 
 const upload = (uploadId: string, file: typeof INDEX): ProbeRequest => ({

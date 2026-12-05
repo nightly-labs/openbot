@@ -12,6 +12,7 @@ interface MarketplaceCacheBindings {
 type MarketplaceCache = LocalAnswerCache<MarketplaceCacheKey> | null;
 
 const CATALOG_TTL_S = "60";
+const CATALOG_REPLICA_LAG_MARGIN_S = 30;
 
 export function marketplaceCache(bindings: MarketplaceCacheBindings): MarketplaceCache {
   return localAnswerCache<MarketplaceCacheKey>({
@@ -19,6 +20,7 @@ export function marketplaceCache(bindings: MarketplaceCacheBindings): Marketplac
     ttl: CATALOG_TTL_S,
     cacheName: "marketplace-catalog",
     namespace: "marketplace-catalog",
+    purgeSettleS: CATALOG_REPLICA_LAG_MARGIN_S,
   });
 }
 
