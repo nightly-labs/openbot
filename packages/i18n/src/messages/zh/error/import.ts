@@ -61,6 +61,10 @@ export const messages = {
   "error.import.transferEmpty": "该文件既没有助手也没有设置。",
   "error.import.transferTooLarge":
     "迁移文件必须小于 2 GB 且文件数不超过 50,000。请关闭工作区文件，或减少导出的助手数量。",
+  "error.import.transferSharedTooLarge":
+    "共享文件夹太大，无法放入迁移文件。迁移文件必须小于 2 GB，且少于 50,000 个文件。请不要包含共享文件夹，或把大文件移出共享文件夹。",
+  "error.import.transferSharedRemoteTooLarge":
+    "共享文件夹太大，无法放入来自已加入服务器的迁移文件。此文件必须小于 100 MB。请不要包含共享文件夹，或把大文件移出共享文件夹。",
   "error.import.transferAgentInvalid": "文件中的第 {number} 个助手无效，已跳过。",
   "error.import.transferSettingsInvalid": "文件中的应用设置无效，因此未导入。",
   "error.import.transferModelMissing":

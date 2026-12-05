@@ -69,6 +69,10 @@ export const messages = {
   "error.import.transferEmpty": "파일에 에이전트도 설정도 없어요.",
   "error.import.transferTooLarge":
     "이전 파일은 2 GB 이하, 파일 50,000개 이하여야 해요. 워크스페이스 파일을 끄거나 에이전트를 더 적게 내보내 주세요.",
+  "error.import.transferSharedTooLarge":
+    "공유 폴더가 너무 커서 전송 파일에 넣을 수 없어요. 전송 파일은 2GB 미만, 50,000개 파일 미만이어야 해요. 공유 폴더를 빼거나 큰 파일을 공유 폴더 밖으로 옮겨 주세요.",
+  "error.import.transferSharedRemoteTooLarge":
+    "공유 폴더가 너무 커서 참여한 서버의 전송 파일에 넣을 수 없어요. 이 파일은 100MB 미만이어야 해요. 공유 폴더를 빼거나 큰 파일을 공유 폴더 밖으로 옮겨 주세요.",
   "error.import.transferAgentInvalid": "파일의 에이전트 {number}이(가) 올바르지 않아서 건너뛰었어요.",
   "error.import.transferSettingsInvalid": "파일의 앱 설정이 올바르지 않아서 가져오지 않았어요.",
   "error.import.transferModelMissing":

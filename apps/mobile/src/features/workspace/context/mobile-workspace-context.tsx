@@ -83,7 +83,10 @@ import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-pro
 import { HOST_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-v1";
 import { HOST_VOICE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/host-voice-model-v1";
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
-import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import {
+  INSTANCE_TRANSFER_CAPABILITY,
+  INSTANCE_TRANSFER_SHARED_CAPABILITY,
+} from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { ANDROID_LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-android-v1";
 import { LIVE_ACTIVITY_PUSH_CAPABILITY } from "@openbot/contracts/team-protocol/live-activity-push-v1";
 import { LIVE_VOICE_EVENT } from "@openbot/contracts/team-protocol/live-voice-v1";
@@ -3382,6 +3385,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           servers.some((server) => server.id === serverId && online(server)) &&
           hasCapability(capabilities, serverId, AGENT_IMPORT_CAPABILITY),
         canTransferServer: (serverId) => administers(serverId, INSTANCE_TRANSFER_CAPABILITY),
+        canTransferShared: (serverId) => administers(serverId, INSTANCE_TRANSFER_SHARED_CAPABILITY),
         canManageVaultApiKeys: (serverId) => administers(serverId, VAULT_V2_CAPABILITY),
         canManageVaultTwoStep: (serverId) => administers(serverId, VAULT_V3_CAPABILITY),
         canManageBrowserProfiles: (serverId) => administers(serverId, BROWSER_PROFILES_CAPABILITY),

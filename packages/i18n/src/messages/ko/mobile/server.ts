@@ -1642,6 +1642,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "워크스페이스 파일 포함",
   "mobile.server.transfer.includeFilesNote":
     "에이전트가 만든 파일과 공유 폴더예요. 파일 크기를 줄이려면 꺼 주세요. 휴대폰에서 보내는 파일은 100MB 미만이어야 해요.",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "에이전트가 만든 파일이에요. 파일 크기를 줄이려면 꺼 주세요. 휴대폰에서 보내는 파일은 100MB 미만이어야 해요.",
+  "mobile.server.transfer.includeShared": "공유 폴더 포함",
+  "mobile.server.transfer.includeSharedNote": "{size}. 이 서버의 모든 에이전트가 쓸 수 있는 파일이에요.",
   "mobile.server.transfer.includeSettings": "서버 설정 포함",
   "mobile.server.transfer.includeSettingsNote": "MCP 서버, 사용자 지정 모델 제공자, 사이드바 섹션, 루틴 흐름이에요.",
   "mobile.server.transfer.exportAgents": "내보낼 에이전트",

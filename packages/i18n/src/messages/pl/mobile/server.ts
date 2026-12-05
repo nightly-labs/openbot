@@ -1888,6 +1888,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "Uwzględnij pliki obszaru roboczego",
   "mobile.server.transfer.includeFilesNote":
     "Pliki utworzone przez twoich agentów i folder współdzielony. Wyłącz, aby plik był mały. Plik z telefonu musi mieć mniej niż 100 MB.",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "Pliki utworzone przez twoich agentów. Wyłącz, aby plik był mały. Plik z telefonu musi mieć mniej niż 100 MB.",
+  "mobile.server.transfer.includeShared": "Uwzględnij folder współdzielony",
+  "mobile.server.transfer.includeSharedNote": "{size}. Pliki, których mogą używać wszyscy agenci na tym serwerze.",
   "mobile.server.transfer.includeSettings": "Uwzględnij ustawienia serwera",
   "mobile.server.transfer.includeSettingsNote":
     "Serwery MCP, własni dostawcy modeli, sekcje paska bocznego i przepływy rutyn.",

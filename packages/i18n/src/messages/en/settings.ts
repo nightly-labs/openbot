@@ -973,6 +973,7 @@ export const messages = defineMessages("settings", {
   "settings.transfer.preset.templates": "Templates",
   "settings.transfer.preset.everything": "Everything",
   "settings.transfer.meter.files": "of {total} in workspace files",
+  "settings.transfer.meter.allFiles": "of {total} in files",
   "settings.transfer.part.agents": "Agents and their setup",
   "settings.transfer.part.agentsDescription": "{contents}. Always in the file.",
   "settings.transfer.part.settings": "Server settings",
@@ -984,6 +985,9 @@ export const messages = defineMessages("settings", {
     "The messages of the channels that the exported agents are in, with their files and the run history of the channel routines.",
   "settings.transfer.part.files": "Workspace files",
   "settings.transfer.part.filesDescription": "Files your agents made, and the Shared folder.",
+  "settings.transfer.part.agentFilesDescription": "Files your agents made.",
+  "settings.transfer.part.shared": "Shared folder",
+  "settings.transfer.part.sharedDescription": "Files that all agents on this server can use.",
   "settings.transfer.part.preferences": "Server preferences",
   "settings.transfer.part.preferencesDescription":
     "Name, logo, time zone, personality, agent defaults, model choices, memory and skill settings, and the notification levels and pins of each person.",

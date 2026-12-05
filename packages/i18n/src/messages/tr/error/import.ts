@@ -60,6 +60,10 @@ export const messages = {
   "error.import.transferEmpty": "Dosyada hiç ajan ve ayar yok.",
   "error.import.transferTooLarge":
     "Bir aktarım dosyası 2 GB'tan ve 50.000 dosyadan küçük olmalıdır. Çalışma alanı dosyalarını kapatın veya daha az ajan dışa aktarın.",
+  "error.import.transferSharedTooLarge":
+    "Paylaşılan klasör bir aktarım dosyası için çok büyük. Bir aktarım dosyası 2 GB'tan küçük olmalı ve 50.000'den az dosya içermelidir. Paylaşılan klasörü dışarıda bırakın veya büyük dosyaları ondan taşıyın.",
+  "error.import.transferSharedRemoteTooLarge":
+    "Paylaşılan klasör, katıldığınız bir sunucudan gelen aktarım dosyası için çok büyük. Bu dosya 100 MB'tan küçük olmalıdır. Paylaşılan klasörü dışarıda bırakın veya büyük dosyaları ondan taşıyın.",
   "error.import.transferAgentInvalid": "Dosyadaki {number}. ajan geçersiz, bu yüzden atlanıyor.",
   "error.import.transferSettingsInvalid": "Dosyadaki uygulama ayarları geçersiz, bu yüzden içe aktarılmıyor.",
   "error.import.transferModelMissing":

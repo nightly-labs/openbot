@@ -62,6 +62,10 @@ export const messages = {
   "error.import.transferEmpty": "Plik nie zawiera agentów ani ustawień.",
   "error.import.transferTooLarge":
     "Plik przeniesienia musi mieć mniej niż 2 GB i 50 000 plików. Wyłącz pliki obszaru roboczego albo wyeksportuj mniej agentów.",
+  "error.import.transferSharedTooLarge":
+    "Folder współdzielony jest za duży na plik przeniesienia. Plik przeniesienia musi mieć mniej niż 2 GB i mniej niż 50 000 plików. Pomiń folder współdzielony albo przenieś z niego duże pliki.",
+  "error.import.transferSharedRemoteTooLarge":
+    "Folder współdzielony jest za duży na plik przeniesienia z dołączonego serwera. Ten plik musi mieć mniej niż 100 MB. Pomiń folder współdzielony albo przenieś z niego duże pliki.",
   "error.import.transferAgentInvalid": "Agent nr {number} w pliku jest nieprawidłowy, więc zostaje pominięty.",
   "error.import.transferSettingsInvalid":
     "Ustawienia aplikacji w pliku są nieprawidłowe, więc nie zostaną zaimportowane.",

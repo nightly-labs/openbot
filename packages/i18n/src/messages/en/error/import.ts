@@ -69,6 +69,10 @@ export const messages = defineMessages("error.import", {
   "error.import.transferEmpty": "The file contains no agents and no settings.",
   "error.import.transferTooLarge":
     "A transfer file must be under 2 GB and 50,000 files. Turn off workspace files, or export fewer agents.",
+  "error.import.transferSharedTooLarge":
+    "The Shared folder is too large for a transfer file. A transfer file must be under 2 GB and 50,000 files. Leave out the Shared folder, or move large files out of it.",
+  "error.import.transferSharedRemoteTooLarge":
+    "The Shared folder is too large for a transfer file from a joined server. This file must be under 100 MB. Leave out the Shared folder, or move large files out of it.",
   "error.import.transferAgentInvalid": "Agent {number} in the file is invalid, so it is skipped.",
   "error.import.transferSettingsInvalid": "The app settings in the file are invalid, so they are not imported.",
   "error.import.transferModelMissing":

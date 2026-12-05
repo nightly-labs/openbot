@@ -168,6 +168,10 @@ const REMOTE_ARCHIVE: ArchiveLimits = {
   expandedTooLarge: sourceText("error.import.transferRemoteTooLarge"),
   invalid: sourceText("error.import.transferNotFile"),
 };
+const sharedTooLarge = (limits: ArchiveLimits) =>
+  sourceText(
+    limits === REMOTE_ARCHIVE ? "error.import.transferSharedRemoteTooLarge" : "error.import.transferSharedTooLarge",
+  );
 const logger = createOpenBotLogger("instance-transfer");
 const LOCAL_OWNER = "local";
 
@@ -360,7 +364,12 @@ export class InstanceTransferService {
         fileBytes: files.reduce((total, file) => total + file.size, 0),
       });
     }
-    return { agents };
+    const shared = yield* walk(this.options.sharedRoot, isSharedData).pipe(Effect.orElseSucceed(() => null));
+    if (!shared) return { agents };
+    return {
+      agents,
+      shared: { fileCount: shared.length, fileBytes: shared.reduce((total, file) => total + file.size, 0) },
+    };
   }).bind(this);
 
   readonly exportTo = Effect.fn("InstanceTransfer.export")(function* (
@@ -575,11 +584,14 @@ export class InstanceTransferService {
     }
 
     let shared: typeof SHARED_FOLDER | null = null;
-    if (input.includeFiles) {
+    let sharedFileCount = 0;
+    let sharedBytes = 0;
+    if (input.includeShared ?? input.includeFiles) {
       const sharedFiles = yield* walk(this.options.sharedRoot, isSharedData);
       if (sharedFiles.length > 0) shared = SHARED_FOLDER;
+      sharedFileCount = sharedFiles.length;
       for (const file of sharedFiles) {
-        bytes += file.size;
+        sharedBytes += file.size;
         entries.push({
           name: `${SHARED_FOLDER}/${file.name}`,
           read: () => readFile(file.path),
@@ -595,11 +607,18 @@ export class InstanceTransferService {
             warnings,
           )
         : { skills: [], bytes: 0 };
-    bytes += sharedSkills.bytes;
+    bytes += sharedBytes + sharedSkills.bytes;
     const serverIdentity = input.includeServerPreferences ? yield* this.#exportServerIdentity(entries) : {};
     bytes += serverIdentity.bytes ?? 0;
-    if (entries.length + 1 > limits.files || bytes > (limits.bytes?.limit ?? Number.POSITIVE_INFINITY))
-      return yield* archiveFailure(new Error(limits.expandedTooLarge));
+    const byteLimit = limits.bytes?.limit ?? Number.POSITIVE_INFINITY;
+    if (entries.length + 1 > limits.files || bytes > byteLimit) {
+      const fitsWithoutShared =
+        input.includeShared !== undefined &&
+        sharedFileCount > 0 &&
+        entries.length - sharedFileCount + 1 <= limits.files &&
+        bytes - sharedBytes <= byteLimit;
+      return yield* archiveFailure(new Error(fitsWithoutShared ? sharedTooLarge(limits) : limits.expandedTooLarge));
+    }
 
     const manifest: TransferManifestFile = {
       format: INSTANCE_TRANSFER_FORMAT,

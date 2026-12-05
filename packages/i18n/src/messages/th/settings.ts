@@ -934,6 +934,7 @@ export const messages = {
   "settings.transfer.preset.templates": "เทมเพลต",
   "settings.transfer.preset.everything": "ทั้งหมด",
   "settings.transfer.meter.files": "จาก {total} ในไฟล์เวิร์กสเปซ",
+  "settings.transfer.meter.allFiles": "จาก {total} ในไฟล์",
   "settings.transfer.part.agents": "เอเจนต์และการตั้งค่าของเอเจนต์",
   "settings.transfer.part.agentsDescription": "{contents} อยู่ในไฟล์เสมอ",
   "settings.transfer.part.settings": "การตั้งค่าเซิร์ฟเวอร์",
@@ -944,6 +945,9 @@ export const messages = {
   "settings.transfer.part.channelsDescription": "ข้อความของช่องที่เอเจนต์ที่ส่งออกอยู่ พร้อมไฟล์และประวัติการเรียกใช้งานประจำของช่อง",
   "settings.transfer.part.files": "ไฟล์เวิร์กสเปซ",
   "settings.transfer.part.filesDescription": "ไฟล์ที่เอเจนต์สร้าง และโฟลเดอร์ Shared",
+  "settings.transfer.part.agentFilesDescription": "ไฟล์ที่เอเจนต์สร้าง",
+  "settings.transfer.part.shared": "โฟลเดอร์ Shared",
+  "settings.transfer.part.sharedDescription": "ไฟล์ที่เอเจนต์ทุกตัวบนเซิร์ฟเวอร์นี้ใช้ได้",
   "settings.transfer.part.preferences": "ค่ากำหนดของเซิร์ฟเวอร์",
   "settings.transfer.part.preferencesDescription":
     "ชื่อ โลโก้ เขตเวลา บุคลิก ค่าเริ่มต้นของเอเจนต์ ตัวเลือกโมเดล การตั้งค่าความจำและสกิล รวมถึงระดับการแจ้งเตือนและรายการปักหมุดของแต่ละคน",

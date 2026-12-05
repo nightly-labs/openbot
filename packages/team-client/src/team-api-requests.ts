@@ -585,6 +585,7 @@ export const downloadInstanceTransfer = Effect.fn("TeamClient.downloadInstanceTr
       agentIds: input.agentIds,
       includeFiles: input.includeFiles,
       includeSettings: input.includeSettings,
+      ...(input.includeShared === undefined ? {} : { includeShared: input.includeShared }),
     }),
   );
 });
@@ -630,6 +631,7 @@ export function fullCopyExportBody(input: ExportInstanceInput) {
     includeHistory,
     includeChannelMessages: input.includeChannelMessages ?? includeHistory,
     includeServerPreferences: input.includeServerPreferences === true,
+    ...(input.includeShared === undefined ? {} : { includeShared: input.includeShared }),
   };
 }
 

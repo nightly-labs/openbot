@@ -102,7 +102,10 @@ import { HOST_VOICE_MODEL_ROUTES } from "@openbot/contracts/team-protocol/host-v
 import { HOSTED_SITES_CAPABILITY } from "@openbot/contracts/team-protocol/hosted-sites-v1";
 import { INSTANCE_TRANSFER_CHUNKS_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-chunks-v1";
 import { INSTANCE_TRANSFER_FULL_COPY_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
-import { INSTANCE_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/instance-transfer-v1";
+import {
+  INSTANCE_TRANSFER_CAPABILITY,
+  INSTANCE_TRANSFER_SHARED_CAPABILITY,
+} from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -1887,6 +1890,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           calls: instanceTransferCalls,
           history: instanceTransferFullCopy(),
           fullCopy: instanceTransferFullCopy(),
+          shared: workspace.state.capabilities.includes(INSTANCE_TRANSFER_SHARED_CAPABILITY),
         }
       : undefined;
   const memberUpdateAccess = () => !serverRoleCanAdminister(server());

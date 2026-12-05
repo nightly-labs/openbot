@@ -968,6 +968,7 @@ export const messages = {
   "settings.transfer.preset.templates": "Szablony",
   "settings.transfer.preset.everything": "Wszystko",
   "settings.transfer.meter.files": "z {total} w plikach obszaru roboczego",
+  "settings.transfer.meter.allFiles": "z {total} w plikach",
   "settings.transfer.part.agents": "Agenci i ich konfiguracja",
   "settings.transfer.part.agentsDescription": "{contents}. Zawsze w pliku.",
   "settings.transfer.part.settings": "Ustawienia serwera",
@@ -979,6 +980,9 @@ export const messages = {
     "Wiadomości z kanałów, w których są eksportowani agenci, wraz z ich plikami i historią uruchomień rutyn kanałów.",
   "settings.transfer.part.files": "Pliki obszaru roboczego",
   "settings.transfer.part.filesDescription": "Pliki utworzone przez twoich agentów i folder współdzielony.",
+  "settings.transfer.part.agentFilesDescription": "Pliki utworzone przez twoich agentów.",
+  "settings.transfer.part.shared": "Folder współdzielony",
+  "settings.transfer.part.sharedDescription": "Pliki, których mogą używać wszyscy agenci na tym serwerze.",
   "settings.transfer.part.preferences": "Preferencje serwera",
   "settings.transfer.part.preferencesDescription":
     "Nazwa, logo, strefa czasowa, osobowość, domyślne ustawienia agentów, wybór modeli, ustawienia wspomnień i umiejętności oraz poziomy powiadomień i przypięte elementy każdej osoby.",

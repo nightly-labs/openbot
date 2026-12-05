@@ -1684,6 +1684,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "ワークスペースのファイルを含める",
   "mobile.server.transfer.includeFilesNote":
     "エージェントが作成したファイルと共有フォルダーです。ファイルを小さくするにはオフにします。スマートフォンからのファイルは 100 MB 未満である必要があります。",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "エージェントが作成したファイルです。ファイルを小さくするにはオフにします。スマートフォンからのファイルは 100 MB 未満である必要があります。",
+  "mobile.server.transfer.includeShared": "共有フォルダーを含める",
+  "mobile.server.transfer.includeSharedNote": "{size}。このサーバーのすべてのエージェントが使えるファイルです。",
   "mobile.server.transfer.includeSettings": "サーバー設定を含める",
   "mobile.server.transfer.includeSettingsNote":
     "MCP サーバー、カスタムプロバイダー、サイドバーのセクション、ルーティンフローです。",

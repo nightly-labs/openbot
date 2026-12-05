@@ -15,6 +15,7 @@ export interface ServerTransferOptions {
   onSignIn?: ((provider: AgentProviderId) => void) | undefined;
   history?: boolean;
   fullCopy?: boolean;
+  shared?: boolean;
   calls?: ServerTransferCalls;
   copy?: ServerCopyOptions | undefined;
 }
@@ -39,6 +40,7 @@ export function ServerTransferPanel(props: ServerTransferOptions & { serverId: s
         onExport={(options) => store.exportFile(options)}
         historyAvailable={props.history}
         fullCopyAvailable={props.fullCopy}
+        sharedAvailable={props.shared}
         onShowExport={store.showExport}
         onExportAgain={() => store.exportAgain()}
         importPhase={store.state.importPhase}

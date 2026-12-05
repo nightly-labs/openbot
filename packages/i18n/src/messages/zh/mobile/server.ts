@@ -1547,6 +1547,10 @@ export const messages = {
   "mobile.server.transfer.includeFiles": "包含工作区文件",
   "mobile.server.transfer.includeFilesNote":
     "助手生成的文件以及共享文件夹。关闭可得到更小的文件。从手机导出的文件必须小于 100 MB。",
+  "mobile.server.transfer.includeAgentFilesNote":
+    "助手生成的文件。关闭可得到更小的文件。从手机导出的文件必须小于 100 MB。",
+  "mobile.server.transfer.includeShared": "包含共享文件夹",
+  "mobile.server.transfer.includeSharedNote": "{size}。此服务器上所有助手都能使用的文件。",
   "mobile.server.transfer.includeSettings": "包含服务器设置",
   "mobile.server.transfer.includeSettingsNote": "MCP 服务器、自定义模型服务商、侧边栏分组和自动化任务流程。",
   "mobile.server.transfer.exportAgents": "要导出的助手",
