@@ -241,7 +241,10 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider} には中国本土向けのログインがありません。",
   "error.provider.cliNewVersionNotStarted": "新しいバージョンが起動しませんでした。",
   "error.provider.cliBusyReconnect": "{provider} CLI はターンを処理中です。終わるまで待ってから再接続してください。",
-  "error.provider.cliBusySignOut": "{provider} CLI はターンを処理中です。終わるまで待ってから切断してください。",
+  "error.provider.signOutBusyAgents":
+    "次のエージェントがまだ {provider} を使っています: {agents}。作業を停止するか終わるまで待ってから切断してください。エージェントは自分が使っているプロバイダーを切断できません。",
+  "error.provider.signOutBusyBackground":
+    "OpenBot はまだバックグラウンド作業で {provider} を使っています。少し待ってから切断してください。",
   "error.provider.opencodeCredentialsRejected":
     "モデルプロバイダーが API キーを拒否しました。設定で OpenCode のキーを修正するか、`opencode auth login` でプロバイダーのキーを修正してください。その後、もう一度お試しいただくか、別のモデルを選択してください。\n{detail}",
   "error.provider.opencodeAuthRequired":
