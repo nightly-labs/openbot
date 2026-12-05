@@ -56,9 +56,24 @@ export function providerAccountName(
   return (
     account?.label ||
     (sharesEmail ? null : account?.email) ||
-    (account && (account.usesApiKey || isApiKeyAccount(account.id)) ? t("provider.account.apiKey") : null) ||
+    (account && usesKey(account) ? keyAccountName(t, accounts, account) : null) ||
     t("provider.account.numbered", { number: index + 1 })
   );
+}
+
+function usesKey(account: Pick<ProviderAccountStatus, "id" | "usesApiKey">): boolean {
+  return Boolean(account.usesApiKey) || isApiKeyAccount(account.id);
+}
+
+function keyAccountName(
+  t: AppTranslate,
+  accounts: readonly Pick<ProviderAccountStatus, "id" | "usesApiKey">[],
+  account: Pick<ProviderAccountStatus, "id" | "usesApiKey">,
+): string {
+  const keyAccounts = accounts.filter(usesKey);
+  return keyAccounts.length > 1
+    ? t("provider.account.apiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+    : t("provider.account.apiKey");
 }
 
 export function earlierAccountWithSameEmail<Account extends Pick<ProviderAccountStatus, "id" | "email">>(

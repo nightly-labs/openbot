@@ -195,6 +195,14 @@ export const messages = {
     "Codex はこのアカウント専用としてキーをこのコンピュータに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
   "provider.codexAccountKey.descriptionHost":
     "Codex はこのアカウント専用としてキーをホストに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.description":
+    "Claude はこのアカウント専用としてキーをこのコンピュータに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude はこのアカウント専用としてキーをホストに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.description":
+    "Gemini はこのアカウント専用としてキーをこのコンピュータに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini はこのアカウント専用としてキーをホストに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
   "provider.cursorKey.title": "Cursor API キー",
   "provider.cursorKey.description":
     "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの Integrations でキーを作成し、ここに貼り付けてください。キーはこのコンピューターに保存されます。",
@@ -238,6 +246,7 @@ export const messages = {
   "provider.account.addWithKey": "API キーでアカウントを追加",
   "provider.account.count": { other: "アカウント {count} 件" },
   "provider.account.numbered": "アカウント {number}",
+  "provider.account.apiKeyNumbered": "APIキー {number}",
   "provider.account.apiKey": "APIキー",
   "provider.account.listLabel": "{name} のアカウント",
   "provider.account.usedBy": "{agents} が使用中",

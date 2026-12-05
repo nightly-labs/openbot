@@ -1339,6 +1339,10 @@ export const messages = {
   "mobile.server.providers.accountKeyHint": "วางคีย์ API ของบัญชี {provider} คีย์จะส่งไปยังเซิร์ฟเวอร์ โทรศัพท์นี้ไม่เก็บไว้",
   "mobile.server.providers.codexAccountKeyHint":
     "วางคีย์ API ของ OpenAI เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "วางคีย์ API ของ Anthropic เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Claude โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "วางคีย์ API ของ Gemini เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Google จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Google AI โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
   "mobile.server.providers.accountKeyChecking": "กำลังตรวจสอบคีย์…",
   "mobile.server.providers.accountKeyAddFailed": "ไม่สามารถเพิ่มบัญชีได้ ลองอีกครั้ง",
   "mobile.server.providers.removeAccount": "นำบัญชีออก",
