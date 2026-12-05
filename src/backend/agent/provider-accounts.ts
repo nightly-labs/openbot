@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type AgentProviderId, poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
@@ -203,7 +205,7 @@ export class ProviderAccounts {
             message: this.#removing.has(removalKey(provider, account.id))
               ? sourceText("status.provider.accountRemovesAfterTurn")
               : (state?.message ?? null),
-            ...(state?.usesApiKey ? { usesApiKey: true } : {}),
+            ...(this.#usesKeyLogin(account) ? { usesApiKey: true } : {}),
             ...(models ? { models: structuredClone(models) } : {}),
           };
         }),
@@ -481,6 +483,9 @@ export class ProviderAccounts {
       );
     const account = stored;
     const previous = added || keySignIn ? null : this.#host.accountKey(provider, account.id);
+    const previousLogin = keySignIn && !added ? yield* this.#readLogin(account, keySignIn.loginFile) : null;
+    const restoreLogin = (file: string) =>
+      this.#restoreLogin(account, file, previousLogin).pipe(Effect.andThen(this.#startCheck(account)));
     const discard = Effect.gen({ self: this }, function* () {
       if (!keySignIn) yield* this.#host.saveAccountKey(provider, account.id, null).pipe(Effect.ignore);
       yield* this.#store.remove(account).pipe(Effect.ignore);
@@ -501,17 +506,20 @@ export class ProviderAccounts {
         )
       : this.#host.saveAccountKey(provider, account.id, key);
     yield* saved.pipe(
-      Effect.tapError((error) =>
-        added
-          ? discard
-          : Effect.sync(() => this.#setState(account.id, { state: "error", message: this.#message(provider, error) })),
-      ),
+      Effect.tapError((error) => {
+        if (added) return discard;
+        if (keySignIn && previousLogin !== null) return restoreLogin(keySignIn.loginFile);
+        return Effect.sync(() =>
+          this.#setState(account.id, { state: "error", message: this.#message(provider, error) }),
+        );
+      }),
     );
     yield* this.#check(account, true).pipe(
       Effect.onExit((exit) => {
         if (Exit.isSuccess(exit)) return Effect.void;
         logger.warn("A provider account did not accept its key.", { provider, added });
         if (added) return discard;
+        if (keySignIn && previousLogin !== null) return restoreLogin(keySignIn.loginFile);
         if (keySignIn)
           return Effect.sync(() =>
             this.#setState(account.id, { state: "error", message: this.#message(provider, Cause.squash(exit.cause)) }),
@@ -623,7 +631,7 @@ export class ProviderAccounts {
       accountId === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? null : this.#store.get("codex", accountId);
     if (accountId !== null && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID && !stored)
       return yield* accountFailure(sourceText("error.provider.accountNotFound", { provider: name }));
-    if (stored && isKeyAccount(stored))
+    if (stored && this.#usesKey(stored))
       return yield* accountFailure(sourceText("error.provider.accountUsesKey", { provider: name }));
     yield* this.#store
       .setLiveVoiceAccount(accountId)
@@ -900,7 +908,14 @@ export class ProviderAccounts {
               sourceText("error.provider.accountAlreadyAdded", { provider: providerLabel(provider) }),
             );
           }
-          const usesApiKey = signedIn.type === homeSupport(provider)?.keySignIn?.accountType;
+          const keySignIn = homeSupport(provider)?.keySignIn;
+          const usesApiKey = signedIn.type === keySignIn?.accountType;
+          if (afterSignIn && usesApiKey && keySignIn && !(yield* keySignIn.checkKey(client)))
+            return yield* new ProviderAccountFailed({
+              cause: new ProviderSignInError({
+                message: sourceText("error.provider.accountKeyRefused", { provider: providerLabel(provider) }),
+              }),
+            });
           const reading = this.#host
             .readUsage(client, defaultUsageModel(provider))
             .pipe(Effect.flatMap((usage) => this.#storeUsage(account, client, usage)));
@@ -1015,7 +1030,36 @@ export class ProviderAccounts {
   });
 
   #usesKey(account: StoredProviderAccount): boolean {
-    return isKeyAccount(account) || this.#states.get(account.id)?.usesApiKey === true;
+    return isKeyAccount(account) || this.#usesKeyLogin(account);
+  }
+
+  #usesKeyLogin(account: StoredProviderAccount): boolean {
+    const state = this.#states.get(account.id);
+    if (state?.usesApiKey) return true;
+    if (state?.state === "connected" || state?.state === "connecting") return false;
+    const keySignIn = homeSupport(account.provider)?.keySignIn;
+    return keySignIn?.homeUsesKey(this.#store.home(account)) ?? false;
+  }
+
+  #readLogin(account: StoredProviderAccount, file: string): Effect.Effect<string | null> {
+    return Effect.tryPromise({
+      try: () => readFile(join(this.#store.home(account), file), "utf8"),
+      catch: (cause) => new ProviderAccountFailed({ cause }),
+    }).pipe(Effect.orElseSucceed(() => null));
+  }
+
+  #restoreLogin(account: StoredProviderAccount, file: string, text: string | null): Effect.Effect<void> {
+    if (text === null) return Effect.void;
+    return Effect.tryPromise({
+      try: () => writeFile(join(this.#store.home(account), file), text, { mode: 0o600 }),
+      catch: (cause) => new ProviderAccountFailed({ cause }),
+    }).pipe(
+      Effect.catch(() =>
+        Effect.sync(() =>
+          logger.warn("A provider account did not restore its sign-in.", { provider: account.provider }),
+        ),
+      ),
+    );
   }
 
   #runKeySignIn(
@@ -1024,7 +1068,14 @@ export class ProviderAccounts {
     key: string,
   ): Effect.Effect<void, ProviderProcessFailed> {
     const cli = this.#host.cli(account.provider);
-    if (!cli) return Effect.fail(new ProviderProcessFailed({ cause: new Error("The provider CLI is missing.") }));
+    if (!cli)
+      return Effect.fail(
+        new ProviderProcessFailed({
+          cause: new Error(
+            sourceText("error.provider.accountNeedsConnection", { provider: providerLabel(account.provider) }),
+          ),
+        }),
+      );
     const env = {
       ...process.env,
       ...cliPathEnvironment(cli),

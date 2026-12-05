@@ -1,7 +1,7 @@
 ### Added
 
 - Add a Codex account with an OpenAI API key: open Settings > Providers > Codex, then "Add account
-  with API key". Each key is a separate account in the list, next to your ChatGPT accounts. Before,
+  with API key". Each key is a separate account in the list, next to your ChatGPT accounts. OpenBot does not add a key that OpenAI refuses. Before,
   Codex had one API key for all accounts. On a joined server, the server must also be on the new
   version.
 

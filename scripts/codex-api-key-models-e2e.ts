@@ -18,7 +18,10 @@ const API_MODELS = [
   "gpt-4o-realtime-preview",
   "tts-1",
   "dall-e-3",
+  "chatgpt-4o-latest",
+  "gpt-5-chat-latest",
 ];
+const WRONG_KEY = "sk-openbot-e2e-wrong-key-9876543210";
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-api-key-models-"));
 const home = join(root, "home");
 const codexHome = join(home, ".codex");
@@ -53,6 +56,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { BUILT_IN_PROVIDER_DRIVERS, NO_PROVIDER_CREDENTIALS } = await import("../src/backend/provider-drivers");
+const { checkCodexApiKey, codexHomeUsesApiKey } = await import("../src/backend/agent/codex-api-models");
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -123,7 +127,8 @@ interface Report {
     selectable: Record<string, boolean>;
     filteredOut: string[];
   };
-  chatgpt?: { models: string[]; requests: number };
+  keyCheck?: { rightKey: boolean; wrongKey: boolean; homeUsesKey: boolean };
+  chatgpt?: { models: string[]; requests: number; homeUsesKey: boolean };
   error?: string;
 }
 
@@ -192,10 +197,22 @@ try {
     filteredOut: API_MODELS.filter((id) => !listed.some((model) => model.id === id)),
   };
 
+  const client = providers.clientFor("codex");
+  if (!client) throw new Error("Codex has no client.");
+  const rightKey = await runCauseEffect(checkCodexApiKey(client, 5_000));
+  const homeUsesKey = codexHomeUsesApiKey(codexHome);
+  writeFileSync(authPath, JSON.stringify({ auth_mode: "apikey", OPENAI_API_KEY: WRONG_KEY }));
+  const wrongKey = await runCauseEffect(checkCodexApiKey(client, 5_000));
+  report.keyCheck = { rightKey, wrongKey, homeUsesKey };
+
   writeFileSync(authPath, JSON.stringify({ auth_mode: "chatgpt", tokens: { refresh_token: "rt-1" } }));
   const before = requests.length;
   await runCauseEffect(providers.refreshModels());
-  report.chatgpt = { models: codexModels().map((model) => model.id), requests: requests.length - before };
+  report.chatgpt = {
+    models: codexModels().map((model) => model.id),
+    requests: requests.length - before,
+    homeUsesKey: codexHomeUsesApiKey(codexHome),
+  };
 
   const ids = report.apiKey.models.map((model) => model.id);
   const gpt41 = report.apiKey.models.find((model) => model.id === "gpt-4.1");
@@ -215,7 +232,13 @@ try {
       "gpt-4o-realtime-preview",
       "tts-1",
       "dall-e-3",
+      "chatgpt-4o-latest",
+      "gpt-5-chat-latest",
     ].every((id) => report.apiKey?.filteredOut.includes(id)) &&
+    report.keyCheck.rightKey &&
+    !report.keyCheck.wrongKey &&
+    report.keyCheck.homeUsesKey &&
+    !report.chatgpt.homeUsesKey &&
     report.chatgpt.requests === 0 &&
     report.chatgpt.models.length === 1 &&
     report.chatgpt.models[0] === "gpt-5.5";
@@ -226,8 +249,9 @@ try {
   server.close();
   mkdirSync(OUT, { recursive: true });
   const text = `${JSON.stringify(report, null, 2)}\n`;
-  writeFileSync(join(OUT, "report.json"), text.replaceAll(API_KEY, "[key]"));
+  const masked = text.replaceAll(API_KEY, "[key]").replaceAll(WRONG_KEY, "[key]");
+  writeFileSync(join(OUT, "report.json"), masked);
   await rm(root, { recursive: true, force: true });
-  process.stdout.write(text.replaceAll(API_KEY, "[key]"));
+  process.stdout.write(masked);
   if (!report.passed) process.exitCode = 1;
 }

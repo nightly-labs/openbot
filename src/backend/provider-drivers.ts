@@ -38,7 +38,13 @@ import {
 import { OPENCODE_ACP_FLAVOR } from "./acp-flavor-opencode";
 import { acpSessionSteers, steerAcpSession } from "./acp-session-steering";
 import type { AcpArgv, AcpExtensionMethod } from "./acp-sign-in";
-import { type CodexApiModel, readCodexApiModels } from "./agent/codex-api-models";
+import {
+  CODEX_LOGIN_FILE,
+  type CodexApiModel,
+  checkCodexApiKey,
+  codexHomeUsesApiKey,
+  readCodexApiModels,
+} from "./agent/codex-api-models";
 import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
 import type { ImageFitter } from "./agent/image-reader";
 import { readMuseAccount } from "./agent/muse-login";
@@ -184,6 +190,7 @@ interface ProviderAccountCodeCommand extends Omit<ProviderCliCommand, "argv"> {
 }
 
 const CLI_LOGIN_TIMEOUT_MS = 10 * 60_000;
+const CODEX_KEY_CHECK_TIMEOUT_MS = 15_000;
 
 const CURSOR_KEY_ACCOUNTS_MIN_VERSION = "2026.10.01";
 
@@ -192,7 +199,13 @@ export interface ProviderHomeAccountSupport {
   readonly signIn: ProviderCliCommand | AcpAuthenticateSignIn;
   readonly codeSignIn?: { readonly flow: "device" | "paste" | "link"; readonly command: ProviderAccountCodeCommand };
   readonly signOut?: ProviderCliCommand;
-  readonly keySignIn?: { readonly command: ProviderCliCommand; readonly accountType: string };
+  readonly keySignIn?: {
+    readonly command: ProviderCliCommand;
+    readonly accountType: string;
+    readonly loginFile: string;
+    readonly homeUsesKey: (home: string) => boolean;
+    readonly checkKey: (client: AgentClient) => Effect.Effect<boolean>;
+  };
   supports?(cli: AgentCliInfo): boolean;
   readonly usageLeavesSession?: boolean;
   readonly readOwnEmail?: () => Effect.Effect<string | null>;
@@ -776,9 +789,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       keySignIn: {
         command: { argv: ["login", "--with-api-key"], env: () => ({}), timeoutMs: 60_000 },
         accountType: "apiKey",
+        loginFile: CODEX_LOGIN_FILE,
+        homeUsesKey: codexHomeUsesApiKey,
+        checkKey: (client) => checkCodexApiKey(client, CODEX_KEY_CHECK_TIMEOUT_MS),
       },
     },
-    signInFiles: () => [join(codexHomeDirectory(), "auth.json")],
+    signInFiles: () => [join(codexHomeDirectory(), CODEX_LOGIN_FILE)],
     catalog: {
       paged: true,
       modelFields: serviceTierFields,

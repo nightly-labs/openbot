@@ -1,7 +1,7 @@
 ### Added
 
 - Add a Codex account with an OpenAI API key from the server provider settings. Each key is a
-  separate account in the list. The server must also be on the new version.
+  separate account in the list. OpenBot does not add a key that OpenAI refuses. The server must also be on the new version.
 
 ### Fixed
 

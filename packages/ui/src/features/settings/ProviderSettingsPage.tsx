@@ -845,7 +845,12 @@ function AccountsSection(props: SectionProps) {
   };
   const adding = () => accounts().some((account) => account.state === "connecting" && account.email == null);
   const pool = () => (props.accountActions?.setPool ? props.option.accountPool : undefined);
-  const planAccounts = () => accounts().filter((account) => !isApiKeyAccount(account.id, props.option.id));
+  const planAccounts = () =>
+    accounts().filter(
+      (account) =>
+        !isApiKeyAccount(account.id, props.option.id) &&
+        (account.id === DEFAULT_PROVIDER_ACCOUNT_ID || !account.usesApiKey),
+    );
   const poolOffered = () =>
     Boolean(props.accountActions?.setPool) &&
     (Boolean(pool()) || (poolsProviderAccounts(props.option.id) && planAccounts().length > 1));
