@@ -67,7 +67,7 @@ import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
 import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
 import type { BrowserUploadTarget } from "./browser-uploads";
-import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
+import { CONTEXT_COMPACTION_THRESHOLD, type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { HANDOFF_START } from "./delivery-content";
 import type { DeltaBuffer } from "./delta-buffer";
@@ -170,6 +170,11 @@ function modelAtCapacity(error: DynamicRecord | null, details: string | null): b
 const ENDED_TURN_LIMIT = 256;
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
 const REQUEST_SEARCH_TURN_LIMIT = 64;
+
+function autoCompactShare(limitTokens: number | null, windowTokens: number): number {
+  if (limitTokens === null) return CONTEXT_COMPACTION_THRESHOLD;
+  return Math.min(CONTEXT_COMPACTION_THRESHOLD, limitTokens / windowTokens);
+}
 
 function keepNewest(turns: Set<string>, turnId: string): void {
   turns.add(turnId);
@@ -2159,7 +2164,9 @@ export class TurnLifecycle {
             last.totalTokens,
             usage.modelContextWindow,
             source.contextCompaction === "native" || source.compactsItself?.(threadId) === true,
-            compactsOnRequest(source.contextCompaction) ? 0.8 : null,
+            compactsOnRequest(source.contextCompaction)
+              ? autoCompactShare(source.autoCompactTokenLimit?.(threadId) ?? null, usage.modelContextWindow)
+              : null,
             usage.estimated === true,
             isAgentContextCategories(usage.categories) ? usage.categories : undefined,
           );

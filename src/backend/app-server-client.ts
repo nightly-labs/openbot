@@ -104,6 +104,29 @@ const THREAD_WORK_METHODS: ReadonlySet<string> = new Set([
   "turn/steer",
 ]);
 
+const CONFIG_READ_TIMEOUT_MS = 5_000;
+
+interface AutoCompactLimit {
+  tokens: number | null;
+}
+
+function startedThreadId(method: string, params: unknown, result: unknown): string | null {
+  if (isRecord(params) && params.ephemeral === true) return null;
+  if (method === "thread/start") {
+    const thread = isRecord(result) ? result.thread : undefined;
+    return isRecord(thread) && isString(thread.id) ? thread.id : null;
+  }
+  if (method === "thread/resume" && isRecord(params) && isString(params.threadId)) return params.threadId;
+  return null;
+}
+
+function totalAutoCompactLimit(config: unknown): number | null {
+  const scope = getString(config, "model_auto_compact_token_limit_scope");
+  if (scope !== null && scope !== "total") return null;
+  const limit = isRecord(config) ? config.model_auto_compact_token_limit : undefined;
+  return isNumber(limit) && Number.isFinite(limit) && limit > 0 ? limit : null;
+}
+
 function inputText(content: unknown): string {
   if (!Array.isArray(content)) return "";
   return content
@@ -166,6 +189,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
+  readonly #autoCompactLimits = new Map<string, AutoCompactLimit>();
   #linuxSandboxFailure: Fiber.Fiber<string | null | undefined> | null = null;
   #process: StreamedProcess | null = null;
   #ending: Fiber.Fiber<void> | null = null;
@@ -510,6 +534,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         resolve: (value) => {
           answered = true;
           this.#trackTurnContext(method, params, value);
+          this.#readAutoCompactLimit(method, params, value);
           if (steer) this.#acceptSteer(steer);
           resume(
             Effect.try({
@@ -669,8 +694,33 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       )
         this.#checkLinuxSandbox(params.threadId, turn.id, params.cwd);
     } else if (method === "thread/resume") this.#turnContext.set(params.threadId, params, true);
-    else if (method === "thread/archive" || method === "thread/delete") this.#turnContext.forget(params.threadId);
+    else if (method === "thread/archive" || method === "thread/delete") {
+      this.#turnContext.forget(params.threadId);
+      this.#autoCompactLimits.delete(params.threadId);
+    } else if (method === "thread/unsubscribe") this.#autoCompactLimits.delete(params.threadId);
     else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
+  }
+
+  autoCompactTokenLimit(externalThreadId: string): number | null {
+    return this.#autoCompactLimits.get(externalThreadId)?.tokens ?? null;
+  }
+
+  #readAutoCompactLimit(method: string, params: unknown, result: unknown): void {
+    const threadId = startedThreadId(method, params, result);
+    if (threadId === null) return;
+    const limit: AutoCompactLimit = { tokens: null };
+    this.#autoCompactLimits.set(threadId, limit);
+    const cwd = isRecord(params) && isString(params.cwd) ? params.cwd : null;
+    const quietTimeoutMs = Math.min(CONFIG_READ_TIMEOUT_MS, this.#requestTimeoutMs - 1);
+    Effect.runFork(
+      this.request("config/read", { includeLayers: false, cwd }, decodeRecordResponse, quietTimeoutMs).pipe(
+        Effect.map((response) => {
+          limit.tokens = totalAutoCompactLimit(getRecord(response, "config"));
+          return limit.tokens;
+        }),
+        Effect.catch(() => Effect.void),
+      ),
+    );
   }
 
   #observeTurnContext(method: string, params: unknown): void {
@@ -1041,6 +1091,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #forgetTurns(): void {
+    this.#autoCompactLimits.clear();
     for (const watch of this.#stopWatches.values()) clearTimeout(watch.timer);
     this.#stopWatches.clear();
     this.#liveTurns.clear();
