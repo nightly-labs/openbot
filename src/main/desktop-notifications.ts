@@ -114,7 +114,13 @@ export function forgetRetainedNotifications(): boolean {
 export function closeRetainedNotification(notification: Notification): void {
   retained.delete(notification);
   if (waitingForService.delete(notification) || notificationServiceBroken()) return;
-  callNotificationService(() => notification.close());
+  if (notificationServiceReady()) {
+    callNotificationService(() => notification.close());
+    return;
+  }
+  void whenNotificationServiceUsable().then((usable) => {
+    if (usable) callNotificationService(() => notification.close());
+  });
 }
 
 export type NotificationChat = { agentId: string } | { channelId: string };

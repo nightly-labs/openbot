@@ -82,14 +82,17 @@ export function notificationServiceBroken(): boolean {
 export function whenNotificationServiceUsable(): Promise<boolean> {
   if (stopped) return Promise.resolve(false);
   if (state !== "unknown" && fresh()) return Promise.resolve(state === "usable");
-  pendingCheck ??= Effect.runPromise(askService()).then((answer) => {
-    if (answer === "broken" && state !== "broken")
-      logger.warn("Desktop notifications are skipped: the system notification service does not answer.");
-    state = answer;
-    checkedAt = Date.now();
-    pendingCheck = null;
-    return answer === "usable";
-  });
+  pendingCheck ??= Effect.runPromise(askService())
+    .catch(() => "broken" as const)
+    .then((answer) => {
+      const newlyBroken = answer === "broken" && state !== "broken";
+      state = answer;
+      checkedAt = Date.now();
+      pendingCheck = null;
+      if (newlyBroken)
+        logger.warn("Desktop notifications are skipped: the system notification service does not answer.");
+      return answer === "usable";
+    });
   return pendingCheck;
 }
 

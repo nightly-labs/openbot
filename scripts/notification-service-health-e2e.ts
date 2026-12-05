@@ -197,6 +197,22 @@ try {
     return { usable: true };
   });
 
+  await step("A close after the service stopped answering does not call the blocking close", async () => {
+    useBus(onDemandBus);
+    assert.equal(await whenNotificationServiceUsable(), true);
+    const notification = new Notification({ title: "OpenBot", body: "read later" });
+    showRetainedNotification(notification);
+    const record = records.at(-1);
+    assert.equal(record?.shown, true);
+    useBus(deadBus);
+    closeRetainedNotification(notification);
+    assert.equal(await whenNotificationServiceUsable(), false);
+    assert.equal(record?.closed, false, "OpenBot called the blocking close on a service that does not answer.");
+    const maxLoopDelayMs = Math.round(loopDelay.max / 1e6);
+    assert.ok(maxLoopDelayMs < ALLOWED_LOOP_DELAY_MS, `The main loop stopped for ${maxLoopDelayMs} ms.`);
+    return { maxLoopDelayMs };
+  });
+
   await step("Without gdbus and dbus-send, notifications work as before", async () => {
     const path = process.env.PATH;
     process.env.PATH = join(work, "no-tools");
