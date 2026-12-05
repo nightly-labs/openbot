@@ -58,7 +58,8 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
 };
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
-const IDLE_STOP_LIMIT_MS = 90_000;
+const TRANSCRIPTION_IDLE_STOP_LIMIT_MS = 330_000;
+const SPEECH_IDLE_STOP_LIMIT_MS = 90_000;
 
 const CLIPS: readonly { name: string; text: string }[] = [
   { name: "short", text: "Open the settings." },
@@ -293,10 +294,10 @@ function speechResponse(message: unknown): VoiceSpeechResponse {
   return { id: message.id, pcm: Uint8Array.from(bytes), sampleRate };
 }
 
-function exitAfterReply(exit: Promise<void>): Promise<number> {
+function exitAfterReply(exit: Promise<void>, limitMs: number): Promise<number> {
   const repliedAt = Date.now();
   return new Promise<number>((resolveStop, reject) => {
-    const timer = setTimeout(() => reject(new Error("The idle host did not stop.")), IDLE_STOP_LIMIT_MS);
+    const timer = setTimeout(() => reject(new Error("The idle host did not stop.")), limitMs);
     void exit.then(() => {
       clearTimeout(timer);
       resolveStop(Date.now() - repliedAt);
@@ -374,11 +375,11 @@ async function checkIdleStop(modelId: LocalVoiceModelId, temporary: string, clip
     );
     const { text } = await Effect.runPromise(transcriptionService.transcribe(wav(clip)));
     if (!exits.transcription) throw new Error("The transcription service started no host.");
-    const checks = [exitAfterReply(exits.transcription)];
+    const checks = [exitAfterReply(exits.transcription, TRANSCRIPTION_IDLE_STOP_LIMIT_MS)];
     if (speech) {
       const audio = await Effect.runPromise(speechService.speak({ text: SPEECH_TEXT, language: "en" }));
       if (!exits.speech || audio.pcm.byteLength === 0) throw new Error("The speech service read nothing aloud.");
-      checks.push(exitAfterReply(exits.speech));
+      checks.push(exitAfterReply(exits.speech, SPEECH_IDLE_STOP_LIMIT_MS));
     }
     const [transcriptionStopMs, speechStopMs] = await Promise.all(checks);
     return { transcribedText: text, transcriptionStopMs, speechStopMs: speechStopMs ?? null };
