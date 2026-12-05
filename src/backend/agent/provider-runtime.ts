@@ -4860,9 +4860,9 @@ export class ProviderRuntime implements ProviderPort {
     return readCodexRoutesToOpenai(client, providerCheckTimeoutMs(5_000)).pipe(
       Effect.tap((routesToOpenai) =>
         Effect.sync(() => {
-          const changed = this.#codexRoutesToOpenai.get(client) !== routesToOpenai;
+          const routedOutside = this.#codexRoutesOutsideOpenai();
           this.#codexRoutesToOpenai.set(client, routesToOpenai);
-          if (changed && this.#clients.get("codex") === client) this.#setStatus({});
+          if (this.#codexRoutesOutsideOpenai() !== routedOutside) this.#setStatus({});
         }),
       ),
       Effect.catch(() =>
