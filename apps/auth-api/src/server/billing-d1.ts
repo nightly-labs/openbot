@@ -13,7 +13,7 @@ function isBillingD1Mode(mode: string | undefined): mode is BillingD1Mode {
 }
 
 export type BillingD1ModeBindings = Partial<
-  Pick<WorkerBindings, "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_COMPARE_SAMPLE">
+  Pick<WorkerBindings, "BILLING_DB" | "BILLING_D1_MODE" | "BILLING_D1_COMPARE_SAMPLE" | "BILLING_D1_REPLICA_READS">
 >;
 
 let deferWork: (work: Promise<void>) => void = () => undefined;
@@ -76,5 +76,9 @@ export function billingD1(bindings: Pick<WorkerBindings, "DB"> & BillingD1ModeBi
 
 export function billingD1Reads(bindings: Pick<WorkerBindings, "DB"> & BillingD1ModeBindings): D1Database | null {
   if (billingD1Mode(bindings) !== "read" || !bindings.BILLING_DB) return null;
-  return billingD1ReadsDatabase(bindings.BILLING_DB, billingD1(bindings));
+  return billingD1ReadsDatabase(
+    bindings.BILLING_DB,
+    billingD1(bindings),
+    bindings.BILLING_D1_REPLICA_READS?.trim() === "on",
+  );
 }
