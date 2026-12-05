@@ -348,6 +348,7 @@ export interface TurnHooks {
   ): Effect.Effect<void>;
   turnStopped(agentId: string, taskId: string | null, turnId: string): boolean;
   hasOpenWait(agentId: string, deliveryIds: readonly string[]): boolean;
+  wakesOnlyClosedWaits(deliveryIds: readonly string[]): boolean;
   closeRoutineSession(externalThreadId: string, archive?: boolean): Effect.Effect<void>;
   routineAnswered(agentId: string, deliveryId: string, answer: string): Effect.Effect<void>;
   attachAnswerFiles(
@@ -1298,6 +1299,15 @@ export class TurnLifecycle {
         turnId,
         provider: source.provider,
       });
+      return false;
+    }
+    if (this.#hooks.wakesOnlyClosedWaits(deliveries.map(({ delivery }) => delivery.id))) {
+      logger.info("A turn for a wake of a closed wait ended quietly.", {
+        agentId,
+        turnId,
+        provider: source.provider,
+      });
+      dropEmptyAttempts(messages, turnId);
       return false;
     }
     const teammateResults = deliveries.every(({ delivery }) => teammateReply(delivery));
