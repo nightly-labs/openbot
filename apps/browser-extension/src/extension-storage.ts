@@ -13,7 +13,7 @@ const OPEN_CHAT_KEY = "openbot.open-chat.v1";
 const X_CHATS_KEY = "openbot.x-chats.v1";
 const X_CHATS_KEPT = 20;
 const HOST_LIST_KEY = "openbot.host-list.v1";
-export const HOST_LIST_TTL_MS = 15 * 60_000;
+const HOST_LIST_TTL_MS = 15 * 60_000;
 
 let area: chrome.storage.StorageArea | null = null;
 
