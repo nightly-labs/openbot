@@ -1305,6 +1305,12 @@
       "detailSha256": "f98860339a343edc924de23e2e12605ee3ebbc047586ce87859c99bdedf5e1b6"
     },
     {
+      "slug": "siena-society",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1f4ddae17430ba06759fa51664fb99845f38dbeff51ae1d54bf22ff016f0104f"
+    },
+    {
       "slug": "smartlead",
       "version": "1.0.0",
       "featured": false,

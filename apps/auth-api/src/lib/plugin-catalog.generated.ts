@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "d2b4b0c0d2cb803d1b403e9feb321a714d46aa87021a2b58113d6721d310e920",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1321,6 +1321,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "f98860339a343edc924de23e2e12605ee3ebbc047586ce87859c99bdedf5e1b6",
+    },
+    {
+      slug: "siena-society",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1f4ddae17430ba06759fa51664fb99845f38dbeff51ae1d54bf22ff016f0104f",
     },
     {
       slug: "smartlead",
@@ -9476,6 +9482,36 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.servicem8.com",
     privacyPolicyUrl: "https://www.servicem8.com/privacy-policy",
     termsUrl: "https://www.servicem8.com/terms-of-service",
+    skills: [],
+  },
+  "siena-society": {
+    slug: "siena-society",
+    name: "Siena Society",
+    tagline: "Find a Thursday dinner with strangers in London",
+    description:
+      "Make new friends in London over dinner. Most guests come alone, so Siena matches a small group of people picked to get on, books the restaurant and sends you the address. You just walk in. In the chat you can see which Thursdays are open, read how a dinner works, and get the link to book your seat. A seat is £9.99, and you pay the restaurant for your own food and drinks. You book and pay on sienasociety.com. Siena runs in London, for people aged 18 and over.",
+    category: "other",
+    creatorName: "Siena Society",
+    iconUrl: "https://sienasociety.com/images/siena-s-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-open", text: "Which Siena dinners can I book in London?" },
+      { id: "prompt-next", text: "Tell me about the next Siena dinner in London." },
+      { id: "prompt-how", text: "How does a Siena dinner work?" },
+    ],
+    apps: [
+      {
+        id: "app-siena-society-mcp",
+        name: "Siena Society",
+        description:
+          "Upcoming Siena dinners, how they work and the booking link, over Siena's MCP server. Seven read-only tools work with no sign-in. Your own bookings need a browser sign-in.",
+        iconUrl: "https://sienasociety.com/images/siena-s-512.png",
+        server: { name: "siena-society", transport: "http", url: "https://sienasociety.com/mcp" },
+      },
+    ],
+    websiteUrl: "https://sienasociety.com/?ref=openbot",
+    privacyPolicyUrl: "https://sienasociety.com/privacy",
+    termsUrl: "https://sienasociety.com/terms",
     skills: [],
   },
   smartlead: {
