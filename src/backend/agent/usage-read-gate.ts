@@ -11,6 +11,10 @@ export class UsageReadGate {
   #generation = 0;
   readonly #lock = Semaphore.makeUnsafe(1);
 
+  get readAt(): number {
+    return this.#readAt;
+  }
+
   run<A, E, R>(options: {
     read: Effect.Effect<A, E, R>;
     kept: () => A;
