@@ -145,7 +145,7 @@ export class WatchSessions {
     if (expiresAt === undefined) {
       return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
     }
-    this.#dependencies.sessionTruth?.changed([input.userId]);
+    this.#dependencies.sessionTruth?.changed([input.userId], now);
     const created: CreatedWatchSession = { watchSessionId, token, expiresAt };
     return created;
   }).bind(this);
@@ -169,15 +169,16 @@ export class WatchSessions {
       return yield* new RemoteControlPlaneError(404, "watch_session_not_found", "The watch session was not found.");
     }
     if (owned.revoked_at !== null) return;
+    const revokedAt = now();
     yield* storeCall(() =>
       database
         .prepare(
           "UPDATE watch_sessions SET revoked_at = ? WHERE watch_session_id = ? AND user_id = ? AND revoked_at IS NULL",
         )
-        .bind(now(), watchSessionId, userId)
+        .bind(revokedAt, watchSessionId, userId)
         .run(),
     );
-    this.#dependencies.sessionTruth?.changed([userId]);
+    this.#dependencies.sessionTruth?.changed([userId], revokedAt);
   }).bind(this);
 
   readonly issueTicket = Effect.fn("WatchSessions.issueTicket")(function* (
