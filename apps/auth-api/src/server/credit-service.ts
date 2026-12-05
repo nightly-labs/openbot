@@ -696,11 +696,12 @@ export class CreditService {
         detail: { currency, amount },
       });
     }
-    billingWalletChanged(target.serverId === null ? target.userId : null);
+    const serverWallet = isDynamicRecord(entry) && typeof entry.server_id === "string";
+    billingWalletChanged(serverWallet ? null : target.userId);
     this.#analytics.track(target.userId, {
       name: "credit_action",
       action: "purchased",
-      wallet: isDynamicRecord(entry) && typeof entry.server_id === "string" ? "server" : "personal",
+      wallet: serverWallet ? "server" : "personal",
       credits: target.credits,
       ...(isBillingCurrency(currency) ? { currency, amount } : {}),
     });
@@ -712,7 +713,7 @@ export class CreditService {
       credits: target.credits,
       currency,
       amount,
-      wallet: isDynamicRecord(entry) && typeof entry.server_id === "string" ? "server" : "personal",
+      wallet: serverWallet ? "server" : "personal",
       serverId: target.serverId,
     });
   }).bind(this);
