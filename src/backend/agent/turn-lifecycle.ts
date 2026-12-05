@@ -2994,13 +2994,8 @@ export class TurnLifecycle {
       const imageLimitChat = this.#imageLimitChat(agentId, threadId, turnId);
       const imageLimitRepeated =
         imageLimitChat !== null && this.#imageLimitedChats.get(imageLimitChat.key) === imageLimitChat.model;
-      const cancelledImageFailure =
+      const knownRefusal =
         running !== undefined && status === "failed" && reportedError !== undefined
-          ? this.#cancelledImageRequest(agentId, turnId, running.client.provider, reportedError)
-          : null;
-      const refusedFailure =
-        cancelledImageFailure ??
-        (running !== undefined && status === "failed" && reportedError !== undefined
           ? refusedSessionFailure(
               running.client.provider,
               reportedError,
@@ -3010,7 +3005,12 @@ export class TurnLifecycle {
               },
               imageLimitRepeated,
             )
-          : null);
+          : null;
+      const cancelledImageFailure =
+        knownRefusal === null && running !== undefined && status === "failed" && reportedError !== undefined
+          ? this.#cancelledImageRequest(agentId, turnId, running.client.provider, reportedError)
+          : null;
+      const refusedFailure = knownRefusal ?? cancelledImageFailure;
       const refused = running !== undefined && refusedFailure !== null;
       const blockedProvider = this.#safetyBlockedTurns.get(turnId);
       this.#safetyBlockedTurns.delete(turnId);
