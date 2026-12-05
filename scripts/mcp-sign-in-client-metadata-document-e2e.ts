@@ -347,6 +347,7 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
         approve: () => Effect.succeed(true),
         keysFromPerson: () => Effect.succeed(true),
         requestSignIn: (row) => Effect.sync(() => void agentCards.push(row.id)),
+        startedBeforeSignIn: () => false,
         added: () => Effect.void,
         removed: () => Effect.void,
       }),
