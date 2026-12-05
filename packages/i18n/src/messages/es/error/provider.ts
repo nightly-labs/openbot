@@ -235,7 +235,7 @@ export const messages = {
     "Codex en este ordenador usa otro proveedor de modelos, y ese proveedor no usa un inicio de sesión de ChatGPT ni una clave de API de OpenAI. Los agentes de ChatGPT ya pueden usar ese proveedor. Para usar tu cuenta de ChatGPT, vuelve a poner OpenAI como proveedor de modelos de Codex.",
   "error.provider.signInExpired": "Tu sesión de {provider} caducó. Vuelve a iniciar sesión para continuar.",
   "error.provider.claudeFolderUnavailable":
-    "Claude no puede renovar su inicio de sesión porque su carpeta {path} no está disponible. Si esta carpeta está en una unidad que no está conectada, conecta la unidad. Si ahora no usas esa unidad para Claude, cambia el nombre del enlace para que Claude pueda crear una carpeta nueva. Después, envía tu mensaje de nuevo.",
+    "Claude no puede renovar su inicio de sesión porque su carpeta {path} no está disponible. Conecta la unidad con esta carpeta o cambia el nombre del enlace para que Claude pueda crear una carpeta nueva. Después, inténtalo de nuevo.",
   "error.provider.claudeFolderReadOnly":
     "Claude no puede renovar su inicio de sesión porque no puede escribir en su carpeta {path}. Da a tu cuenta de usuario permiso de escritura en esta carpeta y envía tu mensaje de nuevo.",
   "error.provider.cliActivateFailed": "OpenBot no pudo activar la CLI gestionada.",

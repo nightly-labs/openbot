@@ -228,7 +228,7 @@ export const messages = {
     "Codex op deze computer gebruikt een andere modelaanbieder, en die aanbieder gebruikt geen ChatGPT-aanmelding of OpenAI-API-sleutel. ChatGPT-agents kunnen die aanbieder nu gebruiken. Zet de modelaanbieder van Codex terug op OpenAI om je ChatGPT-account te gebruiken.",
   "error.provider.signInExpired": "Je inlog bij {provider} is verlopen. Log opnieuw in om door te gaan.",
   "error.provider.claudeFolderUnavailable":
-    "Claude kan zijn aanmelding niet vernieuwen omdat zijn map {path} niet beschikbaar is. Staat deze map op een schijf die niet is aangesloten, sluit de schijf dan aan. Gebruik je die schijf nu niet voor Claude, geef de koppeling dan een andere naam zodat Claude een nieuwe map kan maken. Stuur je bericht daarna opnieuw.",
+    "Claude kan zijn aanmelding niet vernieuwen omdat zijn map {path} niet beschikbaar is. Sluit de schijf met deze map aan, of geef de koppeling een andere naam zodat Claude een nieuwe map kan maken. Probeer het daarna opnieuw.",
   "error.provider.claudeFolderReadOnly":
     "Claude kan zijn aanmelding niet vernieuwen omdat het niet in zijn map {path} kan schrijven. Geef je gebruikersaccount schrijftoegang tot deze map en stuur je bericht daarna opnieuw.",
   "error.provider.cliActivateFailed": "OpenBot kon de beheerde CLI niet activeren.",

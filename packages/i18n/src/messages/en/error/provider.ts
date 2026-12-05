@@ -220,7 +220,7 @@ export const messages = defineMessages("error.provider", {
     "Codex on this computer uses a different model provider, and that provider does not use a ChatGPT sign-in or an OpenAI API key. ChatGPT agents can use that provider now. To use your ChatGPT account, set the Codex model provider back to OpenAI.",
   "error.provider.signInExpired": "Your {provider} sign-in expired. Sign in again to continue.",
   "error.provider.claudeFolderUnavailable":
-    "Claude cannot renew its sign-in because its folder {path} is not available. If this folder is on a drive that is not connected, connect the drive. If you do not use that drive for Claude now, rename the link, so that Claude can make a new folder. Then send your message again.",
+    "Claude cannot renew its sign-in because its folder {path} is not available. Connect the drive that holds this folder, or rename the link so that Claude can make a new folder. Then try again.",
   "error.provider.claudeFolderReadOnly":
     "Claude cannot renew its sign-in because it cannot write to its folder {path}. Give your user account write access to this folder, then send your message again.",
   "error.provider.cliActivateFailed": "OpenBot could not activate the managed CLI.",
