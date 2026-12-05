@@ -122,9 +122,17 @@ import {
 } from "./host-truth";
 import type { HostTruthExpected, HostTruthHost } from "./host-truth-object";
 import { clientReplicaD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
-import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
+import { laterUtcDay, PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
 import { type SessionTruth, sessionTruth } from "./session-truth";
 import { CHECKOUT_LIFETIME_SECONDS } from "./stripe-client";
+import {
+  pickTruth,
+  startDifferences,
+  type TicketTruth,
+  type TicketTruthStart,
+  ticketDifferences,
+  ticketTruth,
+} from "./ticket-truth";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const TICKET_TTL_SECONDS = 180;
@@ -907,7 +915,7 @@ function signedInSessionSql(account: SignedInAccount): string {
   const match = "authSessionHash" in account ? "a.token_hash = ?" : "a.id = ? AND a.user_id = ?";
   return `SELECT a.user_id AS account_user_id, a.last_used_at AS account_last_used_at, a.token_hash AS account_token_hash,
          t.session_id, t.expires_at, t.ended_at, t.membership_id, t.host_id, t.user_id, t.role, t.status,
-         t.auth_epoch, t.signal_home
+         t.auth_epoch, t.signal_home, t.auth_session_hash AS session_auth_hash
        FROM auth_sessions a
        JOIN users u ON u.id = a.user_id
        LEFT JOIN (
@@ -933,18 +941,50 @@ function signedInAccountValues(account: SignedInAccount): string[] {
 
 export type SignedInAccount = { authSessionHash: string } | { authSessionId: string; userId: string };
 
-type SignedInSessionRow = { account_user_id: string; account_last_used_at: number; account_token_hash: string } & (
-  | RemoteSessionRow
-  | { [Column in keyof RemoteSessionRow]: null }
-);
+type SignedInSessionRow = {
+  account_user_id: string;
+  account_last_used_at: number;
+  account_token_hash: string;
+  session_auth_hash: string | null;
+} & (RemoteSessionRow | { [Column in keyof RemoteSessionRow]: null });
 
 export interface SignedInSession {
   userId: string;
   session: RemoteSessionRow | null;
 }
 
+function signedInAccountOf(account: SignedInAccount): SignedInAccount {
+  return "authSessionHash" in account
+    ? { authSessionHash: account.authSessionHash }
+    : { authSessionId: account.authSessionId, userId: account.userId };
+}
+
+function signedInTicketRow(row: SignedInSessionRow | null, now: number): RemoteSessionRow | null {
+  const session = row ? signedInSession(row).session : null;
+  return remoteSessionActive(session, now) ? session : null;
+}
+
+function rememberSignedInSession(tickets: TicketTruth, row: SignedInSessionRow | null): void {
+  if (!row || row.session_id === null) return;
+  tickets.remember(row.session_id, {
+    hostId: row.host_id,
+    userId: row.user_id,
+    authSessionHash: row.session_auth_hash,
+  });
+}
+
+function countTicketKinds(tickets: TicketTruth, place: string, kinds: readonly string[], now: number): void {
+  for (const kind of kinds) tickets.count(`${place}.${kind}`, now);
+}
+
 function signedInSession(row: SignedInSessionRow): SignedInSession {
-  const { account_user_id: userId, account_last_used_at: _, account_token_hash: _hash, ...session } = row;
+  const {
+    account_user_id: userId,
+    account_last_used_at: _,
+    account_token_hash: _hash,
+    session_auth_hash: _sessionHash,
+    ...session
+  } = row;
   return { userId, session: session.session_id === null ? null : session };
 }
 
@@ -1384,6 +1424,7 @@ class RemoteDependencies extends Context.Service<
     accountLive: AccountLiveStore | null;
     sessionTruth: SessionTruth | null;
     hostTruth: HostTruthStore | null;
+    ticketTruth: TicketTruth | null;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
 
@@ -1428,6 +1469,11 @@ export class RemoteControlPlane {
       | "SESSION_TRUTH_MODE"
       | "SESSION_TRUTH_COMPARE_SAMPLE"
       | "SESSION_TRUTH_SWEEP_USERS"
+      | "TICKET_TRUTH_MODE"
+      | "TICKET_TRUTH_SAMPLE"
+      | "TICKET_TRUTH_READ_WAIT_MS"
+      | "TRUTH_COUNTERS"
+      | "TRUTH_COUNTER_SINK"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1436,6 +1482,7 @@ export class RemoteControlPlane {
       hostCredentials?: HostCredentialCache;
       hostState?: HostStateStore | null;
       hostTruth?: HostTruthStore | null;
+      ticketTruth?: TicketTruth | null;
     } = {},
   ) {
     if (!bindings.REMOTE_TICKET_PRIVATE_JWK || !bindings.REMOTE_TICKET_PUBLIC_JWKS || !bindings.REMOTE_TICKET_KEY_ID) {
@@ -1462,6 +1509,18 @@ export class RemoteControlPlane {
     const fetcher: RemoteFetch = options.fetch ?? ((input, init) => fetch(input, init));
     const now = options.now ?? Date.now;
     const schedule = options.schedule ?? null;
+    const sessions = schedule ? sessionTruth(bindings, schedule) : null;
+    const hostTruth = options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth;
+    const tickets =
+      options.ticketTruth !== undefined
+        ? options.ticketTruth
+        : schedule && hostTruth && sessions
+          ? ticketTruth(bindings, {
+              schedule,
+              repairHost: (hostId) => schedule(Effect.suspend(() => hostTruth.sync([hostId], now(), false))),
+              repairUser: (userId) => sessions.changed([userId]),
+            })
+          : null;
     this.#layer = Layer.succeed(RemoteDependencies, {
       database: this.#database,
       signer: this.#signer,
@@ -1480,8 +1539,9 @@ export class RemoteControlPlane {
           ? hostStateStore(bindings.HOST_STATE, bindings.HOST_STATE_MODE)
           : options.hostState,
       accountLive: accountLiveStore(bindings),
-      sessionTruth: schedule ? sessionTruth(bindings, schedule) : null,
-      hostTruth: options.hostTruth === undefined ? hostTruthStore(bindings) : options.hostTruth,
+      sessionTruth: sessions,
+      hostTruth,
+      ticketTruth: tickets,
     });
   }
 
@@ -3072,18 +3132,48 @@ export class RemoteControlPlane {
             .bind(now, authSessionHash, authSessionHash, userId, now, hostId, userId)
             .first<StartSessionMembershipRow>(),
         );
+      const tickets = dependencies.ticketTruth;
+      const started = (sessionId: string, expiresAt: number) => {
+        tickets?.remember(sessionId, { hostId, userId, authSessionHash });
+        return { sessionId, hostId, expiresAt };
+      };
+      const truthInput = { userId, hostId, authSessionHash, roles: START_SESSION_ROLES, now };
+      const compareStart = (expected: TicketTruthStart | "new" | null) => {
+        if (tickets?.mode !== "compare" || !tickets.sampled() || !dependencies.schedule) return;
+        dependencies.schedule(
+          tickets.start(truthInput).pipe(
+            Effect.tap((found) =>
+              Effect.sync(() => countTicketKinds(tickets, "start.compare", startDifferences(expected, found), now)),
+            ),
+            Effect.asVoid,
+          ),
+        );
+      };
       const replica =
         clientReplicaD1(dependencies.database) ??
         (dependencies.hostTruth?.mode === "compare"
           ? null
           : observedD1Session(dependencies.database, "first-unconstrained"));
-      const copied = replica ? activeStartSession(yield* readMembership(replica)) : null;
-      if (copied) return { sessionId: copied.sessionId, hostId, expiresAt: copied.expiresAt };
-      const row = yield* readMembership(dependencies.database);
+      const readD1 = Effect.gen(function* () {
+        const copied = replica ? activeStartSession(yield* readMembership(replica)) : null;
+        if (copied) return { copied, row: null };
+        return { copied: null, row: yield* readMembership(dependencies.database) };
+      });
+      const d1 =
+        tickets?.mode === "read"
+          ? yield* pickTruth(tickets.start(truthInput), readD1, tickets.waitMs, () => tickets.count("start.slow", now))
+          : { truth: null, row: yield* readD1 };
+      if (d1.truth) return started(d1.truth.sessionId, d1.truth.expiresAt);
+      if (d1.row.copied) {
+        compareStart(d1.row.copied);
+        return started(d1.row.copied.sessionId, d1.row.copied.expiresAt);
+      }
+      const row = d1.row.row;
       yield* this.#compareHostTruth(hostId, "start-session", startSessionTruth(userId, row));
+      const current = activeStartSession(row);
+      compareStart(current ?? (row && START_SESSION_ROLES.includes(row.role) ? "new" : null));
       const membership = yield* remoteValidate(() => this.#assertRole(row, START_SESSION_ROLES));
-      const current = activeStartSession(membership);
-      if (current) return { sessionId: current.sessionId, hostId, expiresAt: current.expiresAt };
+      if (current) return started(current.sessionId, current.expiresAt);
       const sessionId = crypto.randomUUID();
       const expiresAt = PERSISTENT_SESSION_EXPIRES_AT;
       const [, insert] = yield* remoteCall(() =>
@@ -3118,7 +3208,7 @@ export class RemoteControlPlane {
       );
       if (insert?.meta.changes === 1) {
         yield* this.#hostTruthChanged([hostId]);
-        return { sessionId, hostId, expiresAt };
+        return started(sessionId, expiresAt);
       }
       const active = yield* remoteCall(() =>
         dependencies.database
@@ -3137,7 +3227,7 @@ export class RemoteControlPlane {
       );
       if (!active)
         return yield* new RemoteControlPlaneError(401, "auth_session_revoked", "The account session has ended.");
-      return { sessionId: active.session_id, hostId, expiresAt: active.expires_at };
+      return started(active.session_id, active.expires_at);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -3226,7 +3316,7 @@ export class RemoteControlPlane {
         ]),
       );
       const endedHosts = new Set((ended?.results ?? []).map((row) => row.host_id));
-      yield* this.#hostTruthChanged([...endedHosts]);
+      yield* this.#hostTruthChanged([...endedHosts], true);
       yield* Effect.forEach(endedHosts, (hostId) => this.#hostChanged(hostId, false, "access"), {
         concurrency: "unbounded",
         discard: true,
@@ -3476,11 +3566,67 @@ export class RemoteControlPlane {
             .bind(input.sessionId, input.boundToAuthSession ? 1 : 0, now, ...signedInAccountValues(input), now)
             .first<SignedInSessionRow>(),
         );
-      const replicaRow = yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database));
-      const row =
-        replicaRow && remoteSessionSettled(signedInSession(replicaRow).session, now)
+      const select = Effect.gen(function* () {
+        const replicaRow = yield* read(clientReplicaD1(dependencies.database) ?? replicaD1(dependencies.database));
+        return replicaRow && remoteSessionSettled(signedInSession(replicaRow).session, now)
           ? replicaRow
           : yield* read(primaryD1(dependencies.database));
+      });
+      const tickets = dependencies.ticketTruth;
+      const truthInput = {
+        account: signedInAccountOf(input),
+        sessionId: input.sessionId,
+        bound: input.boundToAuthSession,
+        now,
+      };
+      let row: SignedInSessionRow | null;
+      if (tickets?.mode === "read") {
+        const picked = yield* pickTruth(tickets.session(truthInput), select, tickets.waitMs, () =>
+          tickets.count("ticket.slow", now),
+        );
+        if (picked.truth) {
+          const found = picked.truth;
+          if (laterUtcDay(found.callerUsedAt, now)) {
+            yield* updateSessionActivity(dependencies.database, found.callerHash, found.callerUsedAt, now).pipe(
+              Effect.mapError(() => new RemoteOperationError({})),
+            );
+          }
+          dependencies.sessionTruth?.touched({
+            userId: found.userId,
+            sessionId: found.callerId,
+            lastUsedAt: found.callerUsedAt,
+            now,
+          });
+          if (tickets.sampled() && dependencies.schedule) {
+            dependencies.schedule(
+              read(primaryD1(dependencies.database)).pipe(
+                Effect.map((verified) => ticketDifferences(signedInTicketRow(verified, now), found)),
+                Effect.tap((kinds) => Effect.sync(() => countTicketKinds(tickets, "ticket.verify", kinds, now))),
+                Effect.asVoid,
+                Effect.catch(() => Effect.sync(() => tickets.count("ticket.verify.failed", now))),
+              ),
+            );
+          }
+          return { userId: found.userId, session: found.session };
+        }
+        row = picked.row;
+      } else {
+        row = yield* select;
+      }
+      if (tickets) {
+        rememberSignedInSession(tickets, row);
+        if (tickets.mode === "compare" && tickets.sampled() && dependencies.schedule) {
+          const expected = signedInTicketRow(row, now);
+          dependencies.schedule(
+            tickets.session(truthInput).pipe(
+              Effect.tap((found) =>
+                Effect.sync(() => countTicketKinds(tickets, "ticket.compare", ticketDifferences(expected, found), now)),
+              ),
+              Effect.asVoid,
+            ),
+          );
+        }
+      }
       if (!row) return null;
       yield* updateSessionActivity(dependencies.database, row.account_token_hash, row.account_last_used_at, now).pipe(
         Effect.mapError(() => new RemoteOperationError({})),
@@ -5131,7 +5277,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     const hostTruth = dependencies.hostTruth;
     if (!hostTruth || hostIds.length === 0) return;
-    const inline = revoking && hostTruth.mode === "read";
+    const inline = revoking && (hostTruth.mode === "read" || dependencies.ticketTruth?.mode === "read");
     const sync = Effect.suspend(() => hostTruth.sync(hostIds, dependencies.now(), inline));
     if (inline || !dependencies.schedule) return yield* sync;
     dependencies.schedule(sync);

@@ -116,8 +116,9 @@ run only stores the cursor.
 ## Read
 
 In `read` mode, `authenticateSessionId` (the access-token bearer check) uses the object when the
-session cache has the change list. The session-token check, the session ticket and every other read
-stay on D1.
+session cache has the change list. The session-token check and every other read stay on D1. The
+session ticket and the session start use the object only through `TICKET_TRUTH_MODE`; see
+[Ticket truth](host-truth-shadow.md#ticket-truth).
 
 1. The Worker calls `sessionTruthRead(sessionId, now)` on the object of the user in the token.
 2. When no answer comes in `SESSION_TRUTH_READ_WAIT_MS`, the Worker also starts the D1 read and
@@ -234,6 +235,9 @@ Rows written in the E2E (`.openbot-build/session-truth-shadow/report.json`):
 - A change can be lost for a read when all of these occur: the sync fails, the stale mark also
   fails, the change is older than the 15-minute change list, and the object answers again before the
   outbox try. The `diff.read.*` counters show it.
-- The session ticket has no host ID in the token, so it stays on D1.
+- The session ticket has no host ID in the request. With `TICKET_TRUTH_MODE` `read`, a session
+  directory (session ID to host ID, user ID and sign-in hash) gives the host. The object method
+  `sessionTruthTicket` answers for the caller and for the sign-in that owns the remote session. It
+  writes no row. See [Ticket truth](host-truth-shadow.md#ticket-truth).
 - The triggers of migrations 0018, 0077 and 0083 and the `auth_session_changes` poll stay. They go
   with the switch after 14 days.

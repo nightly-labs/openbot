@@ -375,6 +375,7 @@ export default {
     const count: D1Count = { rowsRead: 0 };
     const database = countedDatabase(env.DB, calls, count, false);
     const scheduled: Effect.Effect<void, RemoteFailure>[] = [];
+    const counters = counterNamespace(env, body.options.counterSink);
     const bindings = {
       DB: database,
       REMOTE_TICKET_PRIVATE_JWK: env.REMOTE_TICKET_PRIVATE_JWK,
@@ -388,7 +389,7 @@ export default {
       HOST_TRUTH_SWEEP: body.options.sweep ?? "50",
       HOST_TRUTH_READ_WAIT_MS: body.options.readWaitMs ?? "1000",
       TRUTH_COUNTER_SINK: body.options.counterSink ? "object" : "d1",
-      TRUTH_COUNTERS: counterNamespace(env, body.options.counterSink),
+      ...(counters ? { TRUTH_COUNTERS: counters } : {}),
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => body.options.clock,
