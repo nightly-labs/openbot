@@ -3256,7 +3256,11 @@ export async function createApplicationServices({
   );
   const instanceTransfer = new InstanceTransferService({
     agents: service,
-    skills: { library: () => skills.requireLocalLibrary(), installLocal: (input) => skills.installLocal(input) },
+    skills: {
+      library: () => skills.requireLocalLibrary(),
+      installLocal: (input) => skills.installLocal(input),
+      restoreInstalled: (input) => skills.restoreInstalled(input),
+    },
     sharedRoot: store.sharedRoot,
     channelActor: () => host.channelActor(),
     webhookRoutines: {

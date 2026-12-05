@@ -30,6 +30,7 @@ interface Report {
   sourceLock?: Array<{ slug: string; folders: number }>;
   importedLock?: Array<{ slug: string; folders: number }>;
   skillFiles?: { source: number; imported: number };
+  importedSkills?: Array<{ skillId: string; slug: string; origin: string | undefined; state: string }>;
   reason?: string;
 }
 const report: Report = { status: "running" };
@@ -217,7 +218,11 @@ try {
   };
   const transfer = new InstanceTransferService({
     agents: transferAgents,
-    skills: { library: () => library, installLocal: (input) => skills.installLocal(input) },
+    skills: {
+      library: () => library,
+      installLocal: (input) => skills.installLocal(input),
+      restoreInstalled: (input) => skills.restoreInstalled(input),
+    },
     channelActor: () => ({ id: "local", name: "You" }),
     settings: {
       mcpServers: () => [],
@@ -268,6 +273,17 @@ try {
   const importedTree = await skillTree(copy.workspacePath);
   report.skillFiles = { source: Object.keys(sourceTree).length, imported: Object.keys(importedTree).length };
   assert.deepEqual(importedTree, sourceTree, "The imported agent has the same skill folders and files.");
+  report.importedSkills = (await run(skills.listInstalled(copy.id)))
+    .filter((skill) => skill.slug === "kit" || skill.slug === "notes")
+    .map(({ skillId, slug, origin, state }) => ({ skillId, slug, origin, state }));
+  const kit = report.importedSkills.find((skill) => skill.slug === "kit");
+  const notes = report.importedSkills.find((skill) => skill.slug === "notes");
+  assert.deepEqual(
+    kit,
+    { skillId: detail.id, slug: "kit", origin: "marketplace", state: "installed" },
+    "The Marketplace pack keeps its source and version.",
+  );
+  assert.equal(notes?.origin, "local", "A skill made on the old computer stays local.");
   report.status = "pass";
 } catch (error) {
   report.status = "fail";

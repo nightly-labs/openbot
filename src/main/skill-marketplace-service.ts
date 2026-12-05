@@ -51,6 +51,7 @@ import {
   inspectSkillMarkdown,
   isRuntimeCacheFile,
   isRuntimeCacheFolder,
+  isUnsafeArchivePath,
   normalizedFiles,
   readSkillArchive,
 } from "./skill-package";
@@ -77,6 +78,7 @@ interface LockEntry {
   description?: string;
   folders?: string[];
 }
+export type TransferableLockEntry = Omit<LockEntry, "receiptId" | "enabled">;
 interface SkillsLock {
   version: 1;
   skills: Record<string, LockEntry>;
@@ -774,6 +776,46 @@ export class SkillMarketplaceService {
     });
   }
 
+  restoreInstalled(input: {
+    agentId: string;
+    slug: string;
+    source: unknown;
+    files: ReadonlyArray<readonly [string, Uint8Array]>;
+  }): Effect.Effect<boolean, SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<boolean, SkillMarketplaceFailure> {
+      const entry = restoredLockEntry(input.source, input.slug);
+      if (!entry) return false;
+      const agent = yield* skillSync(() => this.requireAgent(input.agentId));
+      const folders = skillFolders(entry.slug, Object.fromEntries(input.files), entry.folders ?? []);
+      if ((entry.folders ?? []).some((folder) => !folders.has(folder))) return false;
+      for (const folder of folders.keys()) yield* assertSkillPaths(agent.workspacePath, folder);
+      const restored = yield* this.serialize(
+        agent.id,
+        Effect.gen(function* () {
+          const lock = yield* readLock(agent.workspacePath);
+          const taken = Object.values(lock.skills).some(
+            (other) => other.skillId === entry.skillId || entryFolders(other).some((folder) => folders.has(folder)),
+          );
+          if (taken || Object.keys(lock.skills).length >= INPUT_LIMITS.agentSkills) return false;
+          yield* replaceTargets(
+            [...folders].flatMap(([folder, files]) =>
+              targetDirectories(agent.workspacePath, folder).map((target) => ({
+                target,
+                files,
+                executable: new Set<string>(),
+              })),
+            ),
+          );
+          lock.skills[entry.skillId] = entry;
+          yield* writeLock(agent.workspacePath, lock);
+          return true;
+        }),
+      );
+      if (restored) yield* this.refreshAgentRuntime(agent.id).pipe(toSkillMarketplaceFailure);
+      return restored;
+    });
+  }
+
   private absoluteUrl(value: string | null): string | null {
     return value ? this.auth.resolveApiUrl(value) : null;
   }
@@ -1198,6 +1240,39 @@ export const readPackFolders = Effect.fn("SkillMarketplace.readPackFolders")(fun
     ),
   );
 });
+export const readSkillSources = Effect.fn("SkillMarketplace.readSkillSources")(function* (workspace: string) {
+  const lock = yield* readLock(workspace);
+  return new Map(
+    Object.values(lock.skills).flatMap(
+      ({ receiptId, enabled, ...entry }): Array<[string, TransferableLockEntry]> =>
+        enabled === false || entry.skillId.startsWith("local-skill-") ? [] : [[entry.slug, entry]],
+    ),
+  );
+});
+function restoredLockEntry(source: unknown, slug: string): LockEntry | null {
+  const entry = isDynamicRecord(source) ? { ...source, receiptId: randomUUID() } : null;
+  if (
+    !isLockEntry(entry) ||
+    entry.slug !== slug ||
+    !SKILL_FOLDER_PATTERN.test(entry.slug) ||
+    entry.skillId.startsWith("local-skill-") ||
+    entryFolders(entry).some((folder) => MANAGED_SKILL_SLUGS.has(folder)) ||
+    Object.keys(entry.files).some(isUnsafeArchivePath)
+  )
+    return null;
+  return {
+    skillId: entry.skillId,
+    ...(entry.versionId ? { versionId: entry.versionId } : {}),
+    slug: entry.slug,
+    name: entry.name,
+    version: entry.version,
+    bundleSha256: entry.bundleSha256,
+    receiptId: entry.receiptId,
+    files: entry.files,
+    ...(entry.description ? { description: entry.description } : {}),
+    ...(entry.folders ? { folders: entry.folders } : {}),
+  };
+}
 const writeLock = Effect.fn("SkillMarketplace.writeLock")((workspace: string, lock: SkillsLock) =>
   writeFileAtomically(lockPath(workspace), `${JSON.stringify(lock, null, 2)}\n`, { createDirectory: true }).pipe(
     toSkillMarketplaceFailure,
