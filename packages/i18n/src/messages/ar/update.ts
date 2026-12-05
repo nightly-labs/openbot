@@ -39,7 +39,6 @@ export const messages = {
   "update.scheduled.cancelFailed": "تعذّر إلغاء التحديث.",
   "update.idleRestart.relaunchTitle": "يعيد OpenBot التشغيل عندما يكون الوكلاء في وضع الخمول",
   "update.idleRestart.updateTitle": "يثبّت OpenBot التحديث عندما يكون الوكلاء في وضع الخمول",
-  "update.idleRestart.description": "تنتظر تشغيلات المهام الدورية الجديدة حتى إعادة التشغيل.",
   "update.idleRestart.waitingFor": "في انتظار {reasons}.",
   "update.idleRestart.cancel": "إلغاء إعادة التشغيل",
   "update.idleRestart.openSettings": "فتح إعدادات التحديث",

@@ -42,7 +42,6 @@ export const messages = {
 
   "update.idleRestart.relaunchTitle": "Ajanlar boştayken OpenBot yeniden başlatılır",
   "update.idleRestart.updateTitle": "Ajanlar boştayken OpenBot güncellemeyi yükler",
-  "update.idleRestart.description": "Yeni rutin çalıştırmaları yeniden başlatmaya kadar bekler.",
   "update.idleRestart.waitingFor": "{reasons} bekleniyor.",
   "update.idleRestart.cancel": "Yeniden başlatmayı iptal et",
   "update.idleRestart.openSettings": "Güncelleme ayarları",

@@ -664,9 +664,9 @@ export const messages = {
     "エージェントがアイドル状態のときに、OpenBot はダウンロード済みのアップデートで再起動します。サーバーのメンバーは短時間切断されます。",
   "settings.updates.idleRestart.title": "OpenBot を再起動",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot は、作業中のエージェントがいなくなったときに再起動します。新しいルーティンの実行はそれまで待機します。",
+    "OpenBot は、作業中のエージェントがいなくなったときに再起動します。",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot は、作業中のエージェントがいなくなったときに {target} をインストールします。新しいルーティンの実行はそれまで待機します。",
+    "OpenBot は、作業中のエージェントがいなくなったときに {target} をインストールします。",
   "settings.updates.idleRestart.relaunch": "アイドル時に再起動",
   "settings.updates.idleRestart.update": "アイドル時にインストール",
   "settings.updates.allowRemote.title": "サーバーのメンバーからのアップデートを許可する",

@@ -39,7 +39,6 @@ export const messages = {
   "update.scheduled.cancelFailed": "Kan de update niet annuleren.",
   "update.idleRestart.relaunchTitle": "OpenBot herstart wanneer de agents niets doen",
   "update.idleRestart.updateTitle": "OpenBot installeert de update wanneer de agents niets doen",
-  "update.idleRestart.description": "Nieuwe routineruns wachten tot de herstart.",
   "update.idleRestart.waitingFor": "Wachten op {reasons}.",
   "update.idleRestart.cancel": "Herstart annuleren",
   "update.idleRestart.openSettings": "Update-instellingen openen",

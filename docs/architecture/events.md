@@ -128,8 +128,9 @@ ignored or a duplicate. After a failure it keeps the file, because the run row c
 at startup, and in the background after it writes a new file, at most once each hour. The folder is
 not in the cache list of storage settings, because a queued run still needs its file.
 `bun run test:webhook-event-file` checks this. Runs use the existing agent and channel queues, provider
-limits, and approval controls. While a restart waits for idle agents (`holdRoutines`), the host
-answers 503 and writes no receipt, so the sender retries after the restart.
+limits, and approval controls. While a restart when idle waits, routines run as usual. From the
+moment the restart starts (`holdRoutines`), the host answers 503 and writes no receipt, so the
+sender retries after the restart.
 
 ### Analytics
 

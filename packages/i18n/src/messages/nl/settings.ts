@@ -666,10 +666,8 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "OpenBot start opnieuw met een gedownloade update wanneer de agents inactief zijn. Leden van je servers worden kort losgekoppeld.",
   "settings.updates.idleRestart.title": "OpenBot opnieuw starten",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot start opnieuw wanneer geen agent werkt. Nieuwe routineruns wachten tot dan.",
-  "settings.updates.idleRestart.updateDescription":
-    "OpenBot installeert {target} wanneer geen agent werkt. Nieuwe routineruns wachten tot dan.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot start opnieuw wanneer geen agent werkt.",
+  "settings.updates.idleRestart.updateDescription": "OpenBot installeert {target} wanneer geen agent werkt.",
   "settings.updates.idleRestart.relaunch": "Herstart bij inactiviteit",
   "settings.updates.idleRestart.update": "Installeer bij inactiviteit",
   "settings.updates.allowRemote.title": "Sta updates van serverleden toe",

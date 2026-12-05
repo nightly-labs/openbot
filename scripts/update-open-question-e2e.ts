@@ -70,6 +70,7 @@ interface Report {
     routinesHeldWhileOnlyACardWaits?: boolean;
     relaunchesWhileOpen?: number;
     routinesHeldAtRelaunch?: boolean;
+    routineHolds?: number;
     relaunchesAfterAnswer?: number;
   };
   installRequest?: {
@@ -442,6 +443,7 @@ try {
   turn = "turn-4";
   await askUntilTheCardDetaches();
   let routinesHeld = false;
+  let routineHolds = 0;
   let relaunches = 0;
   let routinesHeldAtRelaunch = false;
   let idleChecks = 0;
@@ -453,6 +455,7 @@ try {
     },
     holdRoutines: () => {
       routinesHeld = true;
+      routineHolds += 1;
     },
     releaseRoutines: () => {
       routinesHeld = false;
@@ -478,7 +481,9 @@ try {
   await until("the restart after the answer", () => relaunches === 1);
   report.idleRestart.relaunchesAfterAnswer = relaunches;
   report.idleRestart.routinesHeldAtRelaunch = routinesHeldAtRelaunch;
-  assert.equal(routinesHeldAtRelaunch, true, "Routines were not held again before the restart.");
+  assert.equal(routinesHeldAtRelaunch, true, "Routines were not held before the restart.");
+  report.idleRestart.routineHolds = routineHolds;
+  assert.equal(routineHolds, 1, "Routines were held while the restart waited for idle agents.");
   idleRestart.dispose();
 
   report.installRequest = {};

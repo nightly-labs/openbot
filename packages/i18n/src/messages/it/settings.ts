@@ -671,10 +671,8 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "OpenBot si riavvia con un aggiornamento scaricato quando gli agenti sono inattivi. I membri dei tuoi server vengono disconnessi per un breve periodo.",
   "settings.updates.idleRestart.title": "Riavvia OpenBot",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot si riavvia quando nessun agente sta lavorando. Le nuove esecuzioni delle routine attendono fino ad allora.",
-  "settings.updates.idleRestart.updateDescription":
-    "OpenBot installa {target} quando nessun agente sta lavorando. Le nuove esecuzioni delle routine attendono fino ad allora.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot si riavvia quando nessun agente sta lavorando.",
+  "settings.updates.idleRestart.updateDescription": "OpenBot installa {target} quando nessun agente sta lavorando.",
   "settings.updates.idleRestart.relaunch": "Riavvia quando inattivo",
   "settings.updates.idleRestart.update": "Installa quando inattivo",
   "settings.updates.allowRemote.title": "Consenti aggiornamenti dai membri del server",

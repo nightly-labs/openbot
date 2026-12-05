@@ -41,7 +41,6 @@ export const messages = {
   "update.scheduled.cancelFailed": "La mise à jour n’a pas pu être annulée.",
   "update.idleRestart.relaunchTitle": "OpenBot redémarre quand les agents sont inactifs",
   "update.idleRestart.updateTitle": "OpenBot installe la mise à jour quand les agents sont inactifs",
-  "update.idleRestart.description": "Les nouvelles exécutions de routines attendent le redémarrage.",
   "update.idleRestart.waitingFor": "En attente de {reasons}.",
   "update.idleRestart.cancel": "Annuler le redémarrage",
   "update.idleRestart.openSettings": "Réglages de mise à jour",

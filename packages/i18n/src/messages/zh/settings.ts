@@ -621,9 +621,8 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "助手空闲时，OpenBot 会重启并应用已下载的更新。你的服务器成员会短暂断开连接。",
   "settings.updates.idleRestart.title": "重启 OpenBot",
-  "settings.updates.idleRestart.relaunchDescription": "助手空闲时 OpenBot 会重启。新的自动化任务会等到那时再运行。",
-  "settings.updates.idleRestart.updateDescription":
-    "助手空闲时 OpenBot 会安装 {target}。新的自动化任务会等到那时再运行。",
+  "settings.updates.idleRestart.relaunchDescription": "助手空闲时 OpenBot 会重启。",
+  "settings.updates.idleRestart.updateDescription": "助手空闲时 OpenBot 会安装 {target}。",
   "settings.updates.idleRestart.relaunch": "空闲时重启",
   "settings.updates.idleRestart.update": "空闲时安装",
   "settings.updates.allowRemote.title": "允许服务器成员触发更新",
