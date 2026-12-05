@@ -1,12 +1,13 @@
 const MARKER_ROOM = 96;
+const MARKER_END = " characters were removed here because the text was too long.]";
 const SHORTENED_MARKER = /\[\d[\d,]* characters were removed here because the text was too long\.\]/u;
 
 function removedMarker(removed: number): string {
-  return `[${removed.toLocaleString("en-US")} characters were removed here because the text was too long.]`;
+  return `[${removed.toLocaleString("en-US")}${MARKER_END}`;
 }
 
 export function isShortenedInput(text: string): boolean {
-  return SHORTENED_MARKER.test(text);
+  return text.includes(MARKER_END) && SHORTENED_MARKER.test(text);
 }
 
 function cutAt(text: string, length: number): number {
@@ -17,8 +18,8 @@ function cutAt(text: string, length: number): number {
 
 function keptPart(text: string, kept: number): string {
   if (kept >= text.length) return text;
-  const end = cutAt(text, kept);
-  return `${text.slice(0, end).trimEnd()}\n\n${removedMarker(text.length - end)}`;
+  const start = text.slice(0, cutAt(text, kept)).trimEnd();
+  return `${start}\n\n${removedMarker(text.length - start.length)}`;
 }
 
 function fairShares(lengths: readonly number[], budget: number): number[] {
@@ -35,6 +36,20 @@ function fairShares(lengths: readonly number[], budget: number): number[] {
   return shares;
 }
 
+function sharesWithMarkers(lengths: readonly number[], budget: number): number[] {
+  let markers = 0;
+  for (;;) {
+    const shares = fairShares(lengths, budget - markers * MARKER_ROOM);
+    const cut = shares.filter((share, index) => share < (lengths[index] ?? 0)).length;
+    if (cut <= markers) return shares;
+    markers = cut;
+  }
+}
+
+export function shortenedText(text: string, limit: number): string {
+  return text.length <= limit ? text : keptPart(text, Math.max(0, limit - MARKER_ROOM));
+}
+
 export function shortenedParts(
   parts: readonly string[],
   limit: number,
@@ -43,15 +58,10 @@ export function shortenedParts(
 ): string {
   const whole = parts.map(frame).join(separator);
   if (whole.length <= limit) return whole;
-  const overhead = whole.length - parts.reduce((sum, part) => sum + part.length, 0);
-  const shares = fairShares(
-    parts.map((part) => part.length),
-    limit - overhead - parts.length * MARKER_ROOM,
-  );
-  const text = parts.map((part, index) => frame(keptPart(part, shares[index] ?? 0), index)).join(separator);
-  return text.length <= limit ? text : text.slice(0, cutAt(text, limit));
-}
-
-export function shortenedText(text: string, limit: number): string {
-  return shortenedParts([text], limit, (part) => part, "");
+  const lengths = parts.map((part) => part.length);
+  const overhead = whole.length - lengths.reduce((sum, length) => sum + length, 0);
+  const shares = sharesWithMarkers(lengths, limit - overhead);
+  const tooSmall = shares.some((share, index) => share < (lengths[index] ?? 0) && share < MARKER_ROOM);
+  if (tooSmall) return shortenedText(whole, limit);
+  return parts.map((part, index) => frame(keptPart(part, shares[index] ?? 0), index)).join(separator);
 }
