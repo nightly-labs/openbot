@@ -12,6 +12,9 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-steer-e2
 const TURN_TIMEOUT_MS = 60_000;
 const COMMAND_ANSWER = "The build finished: 42 files.";
 const TEST_ANSWER = "The tests passed: 7 of 7.";
+const QUIET_LIMIT_PASSED_MS = 31 * 60_000;
+const HOLD_POLL_TIMEOUT_MS = 90_000;
+const OWN_CHAT = { wakeAfterCommands: true };
 
 interface LogEntry {
   event: string;
@@ -48,6 +51,7 @@ interface Report {
   heldWork?: { status: string | null; releasable: boolean | undefined; closedSessions: number; daemonRuns: boolean };
   reloadNote?: { afterIdleStop: boolean; secondPrompt: boolean; heldSession: boolean };
   commandWake?: { agentReplies: CommandWake; silentAgent: CommandWake; chained: CommandWake };
+  quietCommand?: { endedReleased: boolean; runningHeld: boolean };
   failure?: string;
 }
 
@@ -88,7 +92,13 @@ interface RunningTurn {
   done: Promise<Finished>;
 }
 
-async function startTurn(client: AgentClient, thread: string, log: string, text: string): Promise<RunningTurn> {
+async function startTurn(
+  client: AgentClient,
+  thread: string,
+  log: string,
+  text: string,
+  options: Readonly<Record<string, boolean>> = {},
+): Promise<RunningTurn> {
   let reply = "";
   let started = 0;
   let usage = 0;
@@ -114,7 +124,7 @@ async function startTurn(client: AgentClient, thread: string, log: string, text:
   const response = await runCauseEffect(
     client.request(
       "turn/start",
-      { threadId: thread, input: [{ type: "text", text, text_elements: [] }] },
+      { threadId: thread, input: [{ type: "text", text, text_elements: [] }], ...options },
       (value) => value,
     ),
   );
@@ -392,6 +402,38 @@ try {
     [1, 1, 0],
     "A reply that starts a new background command must wait for it and show each answer once.",
   );
+
+  const downloadEnded = join(root, "download-ended");
+  const running = await open("quiet-download", {});
+  const ended = await open("ended-download", { FAKE_DOWNLOAD_RELEASE: downloadEnded });
+  running.client.start();
+  ended.client.start();
+  const runningThread = await startThread(running.client, { cwd: root });
+  assert.equal(
+    (await (await startTurn(running.client, runningThread, running.log, "download", OWN_CHAT)).done).status,
+    "completed",
+  );
+  const endedThread = await startThread(ended.client, { cwd: root });
+  assert.equal(
+    (await (await startTurn(ended.client, endedThread, ended.log, "download", OWN_CHAT)).done).status,
+    "completed",
+  );
+  await writeFile(downloadEnded, "");
+  await waitForEntry(ended.log, (entry) => entry.event === "download-ended");
+  const realNow = Date.now;
+  const pollDeadline = realNow() + HOLD_POLL_TIMEOUT_MS;
+  Date.now = () => realNow() + QUIET_LIMIT_PASSED_MS;
+  try {
+    while (ended.client.canReleaseProcess?.() !== true) {
+      if (realNow() > pollDeadline) throw new Error("The hold of an ended command did not end after the quiet limit.");
+      await new Promise((settle) => setTimeout(settle, 250));
+    }
+  } finally {
+    Date.now = realNow;
+  }
+  if (running.client.releaseIdleThreads) await runCauseEffect(running.client.releaseIdleThreads());
+  report.quietCommand = { endedReleased: true, runningHeld: running.client.canReleaseProcess?.() === false };
+  assert.ok(report.quietCommand.runningHeld, "A quiet command that still runs must keep its session after 30 minutes.");
 
   report.passed = true;
 } catch (error) {

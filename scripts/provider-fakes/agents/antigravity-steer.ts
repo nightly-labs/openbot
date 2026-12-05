@@ -5,6 +5,8 @@ import { type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../a
 const MODELS = { availableModels: [{ modelId: "gemini-fake", name: "Gemini Fake" }], currentModelId: "gemini-fake" };
 const open = new Map<string, AcpRequest>();
 const waiting = new Set<string>();
+const sessionCwds = new Map<string, string>();
+const STARTED_AT = new Date().toISOString();
 let sessions = 0;
 let replies = 0;
 let lastPeer: AcpPeer | undefined;
@@ -18,7 +20,10 @@ function promptText(request: AcpRequest): string {
 }
 
 function afterFirstUpdateRelease(): Promise<void> {
-  const release = process.env.FAKE_FIRST_UPDATE_RELEASE;
+  return afterRelease(process.env.FAKE_FIRST_UPDATE_RELEASE);
+}
+
+function afterRelease(release: string | undefined): Promise<void> {
   if (!release) return Promise.resolve();
   return new Promise((released) => {
     const watcher = watch(dirname(release), () => {
@@ -52,8 +57,16 @@ serveFakeAcpAgent(
       }),
     "session/new": (request, peer) => {
       sessions += 1;
-      peer.reply(request, { sessionId: `agy-${process.pid}-${sessions}`, models: MODELS });
+      const sessionId = `agy-${process.pid}-${sessions}`;
+      sessionCwds.set(sessionId, request.params.cwd ?? "");
+      peer.reply(request, { sessionId, models: MODELS });
     },
+    "session/list": (request, peer) =>
+      peer.reply(request, {
+        sessions: [...sessionCwds]
+          .filter(([, cwd]) => cwd === request.params.cwd)
+          .map(([sessionId, cwd]) => ({ sessionId, cwd, updatedAt: STARTED_AT })),
+      }),
     "session/resume": (request, peer) => peer.reply(request, { models: MODELS }),
     "session/prompt": (request, peer) => {
       const sessionId = request.params.sessionId ?? "";
@@ -149,6 +162,28 @@ serveFakeAcpAgent(
         });
         peer.say(sessionId, "The dev server runs.");
         answer(peer, request);
+        return;
+      }
+      if (text === "download") {
+        peer.update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: "tool-download",
+          title: "curl -o model.bin",
+          kind: "execute",
+          status: "in_progress",
+          rawInput: { CommandLine: "curl -o model.bin https://example.com/model.bin", IsDaemon: false },
+        });
+        peer.say(sessionId, "The download runs.");
+        answer(peer, request);
+        void afterRelease(process.env.FAKE_DOWNLOAD_RELEASE).then(() => {
+          if (!process.env.FAKE_DOWNLOAD_RELEASE) return;
+          peer.update(sessionId, {
+            sessionUpdate: "tool_call_update",
+            toolCallId: "tool-download",
+            status: "completed",
+          });
+          logEntry({ event: "download-ended", sessionId });
+        });
         return;
       }
       if (text === "slow start") {

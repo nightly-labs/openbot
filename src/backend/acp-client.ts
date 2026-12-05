@@ -431,7 +431,7 @@ interface AcpThread {
   backgroundSkipUntil: number;
   promptUnconfirmed: boolean;
   backgroundReplay: Deferred.Deferred<void> | null;
-  workHold: { since: number; changedAt: number } | null;
+  workHold: { since: number; changedAt: number; commands: Map<string, number> } | null;
   wakesAfterCommands: boolean;
   showsCommandWait: boolean;
   leftOutMcpServers: Map<McpServer, string>;
@@ -1721,7 +1721,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<AcpConnection, ProviderClientOperationError> {
     const transport: AcpConnection = this.#newTransport(() => {
       const thread = owner();
-      if (thread?.transport === transport) thread.needsResume = true;
+      if (thread?.transport !== transport) return;
+      thread.needsResume = true;
+      thread.workHold?.commands.clear();
     });
     this.#openingSessionProcesses.add(transport);
     const startTimeout = this.#startTimeout(
@@ -3693,6 +3695,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const thread = this.#threads.get(notification.sessionId);
     if (!thread) return;
     const update = notification.update;
+    if (update.sessionUpdate === "tool_call_update" && (update.status === "completed" || update.status === "failed"))
+      thread.workHold?.commands.delete(update.toolCallId);
     const active = thread.activeTurn;
     if (active && this.#confirmsPrompt(thread, update)) active.promptConfirmed = true;
     if (active && !this.#flavor.modelRetryUpdate?.(update)) {
@@ -4952,6 +4956,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       status === "completed" &&
       !turn.stopped &&
       [...turn.toolItems.values()].some((item) => item.status === "in_progress");
+    const heldCommands = workRuns ? this.#backgroundCommands(turn).split("\n").filter(Boolean) : [];
+    if (turn.stopped) thread.workHold?.commands.clear();
     const commands = thread.wakesAfterCommands && status === "completed" ? this.#backgroundCommands(turn) : "";
     const commandWake = commands !== "" && !(turn.wake && commands === this.#selfWakes.get(thread)?.commands);
     const earlierCommands = (this.#selfWakes.get(thread)?.commands ?? "").split("\n").filter(Boolean);
@@ -5055,20 +5061,24 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const keptWakes = Math.max(0, (kept?.left ?? 0) - endedCommandWake);
     const left = status === "completed" && !turn.stopped ? keptWakes + selfWakes : 0;
     if (left > 0) {
-      const until = selfWakes > 0 ? Date.now() + ACP_BACKGROUND_WATCH_MS : (kept?.until ?? 0);
-      const wake = { left, until, commands: commandWake ? commands : kept ? stillRunning : "" };
+      const wakeCommands = commandWake ? commands : kept ? stillRunning : "";
+      const wakeWindowMs = wakeCommands ? ACP_WORK_HOLD_MAX_MS : ACP_BACKGROUND_WATCH_MS;
+      const until = selfWakes > 0 ? Date.now() + wakeWindowMs : (kept?.until ?? 0);
+      const wake = { left, until, commands: wakeCommands };
       this.#selfWakes.set(thread, wake);
       this.#showCommandWait(thread, wake.commands !== "");
       Effect.runFork(this.#watchSelfWake(thread, wake).pipe(Effect.forkIn(this.#scope)));
     } else this.#selfWakes.delete(thread);
-    if (workRuns || selfWakes > 0) this.#holdForWork(thread);
+    if (workRuns || selfWakes > 0) this.#holdForWork(thread, heldCommands);
     yield* this.#threads.markIdle(thread);
   }, Effect.uninterruptible);
 
-  #holdForWork(thread: AcpThread): void {
+  #holdForWork(thread: AcpThread, commands: readonly string[]): void {
     const watching = thread.workHold !== null;
     const now = Date.now();
-    thread.workHold = { since: now, changedAt: now };
+    const running = new Map(thread.workHold?.commands);
+    for (const id of commands) if (!running.has(id)) running.set(id, now);
+    thread.workHold = { since: now, changedAt: now, commands: running };
     if (!watching) Effect.runFork(this.#watchHeldWork(thread).pipe(Effect.forkIn(this.#scope)));
   }
 
@@ -5090,12 +5100,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
       }
       const now = Date.now();
-      if (now - hold.changedAt < ACP_BACKGROUND_WATCH_MS && now - hold.since < ACP_WORK_HOLD_MAX_MS) continue;
+      const working = now - hold.changedAt < ACP_BACKGROUND_WATCH_MS || this.#commandRuns(hold, now);
+      if (working && now - hold.since < ACP_WORK_HOLD_MAX_MS) continue;
       thread.workHold = null;
       if (!thread.activeTurn) yield* this.#threads.markIdle(thread);
       return;
     }
   });
+
+  #commandRuns(hold: NonNullable<AcpThread["workHold"]>, now: number): boolean {
+    for (const startedAt of hold.commands.values()) if (now - startedAt < ACP_WORK_HOLD_MAX_MS) return true;
+    return false;
+  }
 
   #selfWakesStarted(turn: AcpTurn): number {
     const tools = this.#flavor.selfWakeTools;
