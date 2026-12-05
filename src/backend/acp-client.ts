@@ -1097,11 +1097,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
     const turn = thread.activeTurn;
-    if (turn && !turn.completing && !turn.stopped) {
+    const turnOpen = turn !== null && !turn.completing && !turn.stopped;
+    if (turnOpen) {
       turn.lastActivityAt = Date.now();
       if (status === "running") turn.compacting = true;
       else delete turn.compacting;
-    }
+    } else if (status === "running") return;
     if (status === "completed") this.#contextCompacted(thread);
     else this.emit("notification", { method: "openbot/context-compaction", params: { threadId: thread.id, status } });
   }
