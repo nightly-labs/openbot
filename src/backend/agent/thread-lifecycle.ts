@@ -204,6 +204,7 @@ export interface ThreadLifecycleOptions {
   mcpProxyFingerprint?: (configs: readonly McpServerConfig[]) => Effect.Effect<string | null, McpOperationError>;
   mcpProxiedServerIds?: (configs: readonly McpServerConfig[]) => readonly string[];
   agentEnvironment?: (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>;
+  codexCommandCertificates?: () => Readonly<{ SSL_CERT_FILE?: string }>;
   passwordVaultConnected?: () => boolean;
   vaultItems?: (agentId: string) => VaultContents;
   serverHost?: boolean;
@@ -239,6 +240,7 @@ export class ThreadLifecycle {
   ) => Effect.Effect<string | null, McpOperationError>;
   readonly #mcpProxiedServerIds: (configs: readonly McpServerConfig[]) => readonly string[];
   readonly #agentEnvironment: () => Readonly<Record<string, string>>;
+  readonly #codexCommandCertificates: () => Readonly<{ SSL_CERT_FILE?: string }>;
   readonly #passwordVaultConnected: () => boolean;
   readonly #vaultItems: (agentId: string) => VaultContents;
   readonly #serverHost: boolean;
@@ -285,6 +287,7 @@ export class ThreadLifecycle {
     this.#mcpProxyFingerprint = options.mcpProxyFingerprint ?? (() => Effect.succeed(null));
     this.#mcpProxiedServerIds = options.mcpProxiedServerIds ?? (() => []);
     this.#agentEnvironment = options.agentEnvironment ?? (() => ({}));
+    this.#codexCommandCertificates = options.codexCommandCertificates ?? (() => ({}));
     this.#passwordVaultConnected = options.passwordVaultConnected ?? (() => false);
     this.#vaultItems = options.vaultItems ?? (() => ({ available: false, cards: false, contacts: false }));
     this.#serverHost = options.serverHost ?? false;
@@ -992,7 +995,10 @@ export class ThreadLifecycle {
           toThreadOperationFailed,
         )),
         ...Object.fromEntries(
-          Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
+          Object.entries({ ...this.#codexCommandCertificates(), ...environment }).map(([name, value]) => [
+            `shell_environment_policy.set.${name}`,
+            value,
+          ]),
         ),
       },
     };
