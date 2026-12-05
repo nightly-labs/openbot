@@ -301,6 +301,17 @@ const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {
   SseError: "provider_internal_error",
 };
 
+const OPENCODE_PLAN_LIMITS: ReadonlySet<string> = new Set(["provider.go-limit", "provider.budget-limit"]);
+
+function isOpenCodePlanLimit(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    isRecord(error.data) &&
+    typeof error.data.errorName === "string" &&
+    OPENCODE_PLAN_LIMITS.has(error.data.errorName)
+  );
+}
+
 function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null): CauseCode | null {
   if (!(error instanceof RequestError)) return null;
   if (isKeylessEndpointRefusal(error, endpoint)) return "authentication";
@@ -361,6 +372,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     return openCodeRequestFailure(error, detail, redact, log, endpoint);
   },
   failureCause: (error, _answer, endpoint) => openCodeFailureCause(error, endpoint),
+  planLimit: isOpenCodePlanLimit,
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
