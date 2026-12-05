@@ -1,6 +1,6 @@
 import type { AppTranslate } from "@openbot/i18n";
 
-export const COMPUTER_USE_TRAY_LIMIT = 10;
+const COMPUTER_USE_TRAY_LIMIT = 10;
 
 export interface ComputerUseTraySession {
   agentId: string;
