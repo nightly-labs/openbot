@@ -48,6 +48,9 @@ export const messages = {
     "OpenBot no sabe si el pago se envió. No vuelvas a pagar. El propietario puede consultar el historial de la cartera.",
   "error.connector.nearPaymentFailed": "El pago falló: {detail}",
   "error.connector.nearPaymentUnknown": "Este pago ya no espera una respuesta.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} a {recipient} ya está pagado. No lo pagues de nuevo.",
+  "error.connector.nearRepeatOpen":
+    "Un pago de {amount} {symbol} a {recipient} aún no ha terminado. No lo pagues de nuevo. El propietario puede revisar el historial de la billetera.",
   "error.connector.nearRuleFull": "Una regla de pago puede tener como máximo {limit} destinatarios.",
   "error.connector.nearRulesFull": "La cartera puede tener como máximo {limit} reglas de pago.",
   "error.connector.onePasswordCliMissing":

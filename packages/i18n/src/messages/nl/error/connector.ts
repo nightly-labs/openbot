@@ -48,6 +48,9 @@ export const messages = {
     "OpenBot weet niet of de betaling is verzonden. Betaal niet opnieuw. De eigenaar kan de geschiedenis van de wallet controleren.",
   "error.connector.nearPaymentFailed": "De betaling is mislukt: {detail}",
   "error.connector.nearPaymentUnknown": "Deze betaling wacht niet meer op een antwoord.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} aan {recipient} is al betaald. Betaal het niet opnieuw.",
+  "error.connector.nearRepeatOpen":
+    "Een betaling van {amount} {symbol} aan {recipient} is nog niet klaar. Betaal het niet opnieuw. De eigenaar kan de walletgeschiedenis bekijken.",
   "error.connector.nearRuleFull": "Een betaalregel kan maximaal {limit} ontvangers hebben.",
   "error.connector.nearRulesFull": "De wallet kan maximaal {limit} betaalregels hebben.",
   "error.connector.onePasswordCliMissing":
