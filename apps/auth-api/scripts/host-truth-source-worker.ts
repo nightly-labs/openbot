@@ -11,19 +11,25 @@ export { MeasuredAccountLive };
 
 const SOURCE_KEY = "probe:truth-source";
 const FAST_OUTBOX_GAP_MS = 1_000;
+const ELSEWHERE_EXPIRES_AT = 4_102_444_800_000;
 
 export interface ProbeObjectState {
   pending: HostTruthPending;
   alarmAt: number | null;
   rowsWritten: number;
+  staleAt: number | null;
+  sessions: string[];
 }
 
 export class SourceHostState extends MeasuredHostState {
   async probeState(): Promise<ProbeObjectState> {
+    const truth = this.truthCopy();
     return {
       pending: this.pendingTruth(),
       alarmAt: await this.ctx.storage.getAlarm(),
       rowsWritten: this.rowsWritten(),
+      staleAt: truth.stale_at,
+      sessions: truth.sessions.map((session) => session.session_id),
     };
   }
 }
@@ -75,6 +81,7 @@ interface ProbeEnv {
 
 export type ProbeRequest =
   | { op: "start"; userId: string; hostId: string; authSessionHash: string }
+  | { op: "start-elsewhere"; userId: string; hostId: string; authSessionHash: string }
   | { op: "ticket"; sessionId: string; authSessionHash: string }
   | { op: "end"; userId: string; sessionId: string; authSessionHash: string }
   | { op: "host"; hostId: string; token: string }
@@ -134,6 +141,20 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
     case "start": {
       const result = await outcome(plane.startSession(request.userId, request.hostId, request.authSessionHash));
       return result.ok ? { ok: true, sessionId: result.value.sessionId } : result;
+    }
+    case "start-elsewhere": {
+      const started = await stub(request.hostId).startTruthSession({
+        host_id: request.hostId,
+        session_id: crypto.randomUUID(),
+        user_id: request.userId,
+        auth_session_hash: request.authSessionHash,
+        expires_at: ELSEWHERE_EXPIRES_AT,
+        roles: ["owner", "admin", "member"],
+        now: Date.now(),
+      });
+      return started.state === "valid"
+        ? { ok: true, sessionId: started.session_id }
+        : { ok: false, code: started.state };
     }
     case "ticket": {
       const signedIn = await outcome(
