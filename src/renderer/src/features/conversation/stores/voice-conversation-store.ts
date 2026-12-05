@@ -634,7 +634,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       await current.heldCheck;
       if (current.chunks.length === 0) throw new Error(currentText().t("composer.voice.noSpeechRecorded"));
       recording = new Blob(current.chunks, { type: mimeType });
-      text = await transcribe(recording);
+      text = await transcribe(recording, pushToTalk);
     } catch (error) {
       if (own !== generation || disposed) return;
       analytics.track("voice_turn", {
@@ -735,14 +735,14 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         .catch(() => {});
   }
 
-  async function transcribe(recording: Blob): Promise<string> {
+  async function transcribe(recording: Blob, allSegments = false): Promise<string> {
     const result = streamed
-      ? await transcribeStreamed(recording)
+      ? await transcribeStreamed(recording, allSegments)
       : await deps.voice.transcribe({ audio: await recordingToWav(recording) });
     return result.text.trim();
   }
 
-  async function transcribeStreamed(recording: Blob): Promise<{ text: string }> {
+  async function transcribeStreamed(recording: Blob, allSegments: boolean): Promise<{ text: string }> {
     const pcm = encodePcm16(await recordingToSamples(recording));
     const { streamId } = await deps.voice.startStream();
     try {
@@ -755,7 +755,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       void deps.voice.cancelStream({ streamId }).catch(() => {});
       throw error;
     }
-    return deps.voice.finishStream({ streamId });
+    return deps.voice.finishStream({ streamId, allSegments });
   }
 
   function stopCapture(current: Turn): void {

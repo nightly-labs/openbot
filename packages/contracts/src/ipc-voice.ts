@@ -342,6 +342,10 @@ export interface VoiceStream {
   streamId: string;
 }
 
+export interface VoiceStreamFinish extends VoiceStream {
+  allSegments?: boolean;
+}
+
 export interface VoiceStreamAudio extends VoiceStream {
   pcm: Uint8Array;
 }
