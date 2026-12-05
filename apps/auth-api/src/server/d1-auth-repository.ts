@@ -2,8 +2,11 @@ import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import { Context, Duration, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import {
-  endBoundRemoteSessionsStatement,
-  endedRemoteSessions,
+  boundRemoteSessions,
+  type EndedRemoteSession,
+  endRemoteSessionsStatement,
+  missedRemoteSessionEndsStatement,
+  openRemoteSessionsStatement,
   type RemoteSessionEndPush,
   type RevokeBatchRow,
 } from "./auth-event-push";
@@ -258,11 +261,22 @@ export class D1AuthRepository implements AuthRepository {
     now: number,
   ): Effect.fn.Return<readonly RevokeBatchRow[], AuthStoreError, AuthDatabase> {
     const database = yield* AuthDatabase;
-    const [ended, revoked] = yield* storeCall(() =>
-      database.batch<RevokeBatchRow>([endBoundRemoteSessionsStatement(database, now, revoking, binds), revoke]),
+    const scope = boundRemoteSessions(revoking, binds);
+    const open = yield* storeCall(() =>
+      openRemoteSessionsStatement(replicaD1(database), scope).all<EndedRemoteSession>(),
     );
-    yield* push.ended(endedRemoteSessions(ended?.results ?? []), now);
-    return revoked?.results ?? [];
+    const sessions = open.results ?? [];
+    const pushed = yield* push.push(database, sessions, now);
+    const results = yield* storeCall(() =>
+      database.batch<RevokeBatchRow>([
+        ...pushed.kept,
+        missedRemoteSessionEndsStatement(database, scope, sessions, now),
+        endRemoteSessionsStatement(database, scope, now),
+        revoke,
+      ]),
+    );
+    yield* pushed.committed((results.at(-3)?.meta.changes ?? 0) > 0);
+    return results.at(-1)?.results ?? [];
   });
 
   readonly #readSession = Effect.fn("D1AuthRepository.readSession")(function* (

@@ -8,24 +8,55 @@ and the outbox sends it to each Signal home (see
 [Auth event catch-up](signal-restart.md#auth-event-catch-up)). These rows are about 574 D1 primary
 writes each minute.
 
-With the mode `on`, the Worker sends these events to each Signal home directly, after the D1 commit.
-It writes a `remote_auth_events` row only when a Signal home did not store the event.
+With the mode `on`, the Worker sends these events to each Signal home directly, before the D1
+commit. It writes a `remote_auth_events` row only when a Signal home did not store the event, in the
+same batch as the commit. For the HostState source, the HostState object sends the event.
 
 ## Events that the push sends
 
 | Writer | Event | Mode `on` |
 | --- | --- | --- |
-| `RemoteControlPlane.endSession` (D1 source) | `remote-session-ended` | The `UPDATE` runs alone, then the push. |
-| `#endObjectSession` (HostState source) | `remote-session-ended` | The push replaces the row insert. |
-| `endUserSessions` | `remote-session-ended` for each open session | `UPDATE ... RETURNING`, then one push. |
-| `endAccountSession` | `remote-session-ended` for each bound session | The sessions end before the revoke, so the trigger finds none. |
+| `RemoteControlPlane.endSession` (D1 source) | `remote-session-ended` | The push, then one batch: the fallback rows and the `UPDATE`. |
+| `#endObjectSession` (HostState source) | `remote-session-ended` | The object queues the event in the end commit and sends it from its alarm. |
+| `endUserSessions` | `remote-session-ended` for each open session | A replica read of the open sessions, the push, then one batch. |
+| `endAccountSession` | `remote-session-ended` for each bound session | as above; the sessions end before the revoke, so the trigger finds none. |
 | `D1AuthRepository.revokeSession` (sign-out) | as above | as above |
 | `revokeMobileSession`, `revokeAccountSession`, `revokeMobileAuthDevice` | as above | as above |
 
-A revoke in the repository first ends the open remote sessions of the sign-in
-(`endBoundRemoteSessionsStatement`, the same rule as the trigger of migration 0018) in the same
-batch as the revoke. The trigger then finds no open session and inserts no row. The Worker sends
-the returned sessions after the batch (`remoteSessionEndPush`, with `ctx.waitUntil`).
+### Push before the commit
+
+The D1 writers (`#endPushedSessions` in `remote-control-plane.ts`, `#revokeEndingRemoteSessions` in
+`d1-auth-repository.ts`) do these steps:
+
+1. Read the open sessions in scope from a replica (`openRemoteSessionsStatement`).
+2. Send each event to each Signal home and wait for the answers (`pushAuthEventPayloads`). This
+   step writes nothing.
+3. Run one atomic batch: the fallback rows for the homes that did not store the event, a guard
+   `INSERT ... SELECT` (`missedRemoteSessionEndsStatement`), the `UPDATE` that ends the sessions
+   (`endRemoteSessionsStatement`), and the revoke, if there is one.
+4. After the commit: note the retry time. When the guard inserted rows, deliver them at once. Then
+   sync the host truth.
+
+The guard inserts a row for each open session in scope that the replica read did not see (a replica
+that is behind). The `UPDATE` then ends that session too, so the 0018 trigger finds no open session.
+On the normal path the guard inserts no row.
+
+A request that stops after step 2 and before the commit leaves Signal with the end, and D1 with a
+valid session. This is fail closed: Signal refuses the session, the request fails, and the client
+retries. The retry sends the event again (no effect) and commits. An end that D1 has and Signal does
+not have cannot occur.
+
+### HostState source
+
+The HostState object checks the actor, so the Worker cannot send the event before the end. With the
+mode `on`, `endTruthSession` writes the end and a row in its `host_auth_push` table in the same
+commit, sets the alarm and answers `pushed: true`. The Worker then sends nothing. The alarm sends
+the queued events with the same rules as the Worker, writes the fallback rows to D1 and deletes the
+queued rows. When the D1 write fails, the rows stay and the alarm tries again with the outbox
+backoff. A queued row older than 24 hours is deleted and logged ("Host auth events were dropped
+after one day."); the catch-up keeps rows for 24 hours too.
+
+An object of an older release answers with no `pushed` flag, so the Worker sends the event as before.
 
 These writers stay on the D1 outbox in both modes. They are rare:
 
@@ -56,7 +87,9 @@ The Worker decides for each event and each Signal home, from that answer:
 The existing outbox delivers a pending row as before. The retry does not ask to store, because the
 row stays for the catch-up.
 
-The host truth sync of the ended hosts runs after the row write, also when the write fails.
+The host truth sync of the ended hosts runs after the commit. The Worker writes the fallback rows
+in the commit batch. A retry from the outbox (`pushRemoteAuthEvents`) writes them in its own batch,
+and the host truth sync runs also when that write fails.
 
 ## Signal journal
 
@@ -95,14 +128,15 @@ the mode `on`, an older Signal does not answer `Stored`, so the Worker writes th
 
 ## Known gaps
 
-- An isolate that stops after the D1 commit and before the push loses the event. The session is
-  ended in D1, so each later check with the account service refuses it. A home that trusts the
-  session from a snapshot can still let it resume until the next check. `#endObjectSession` with
-  the HostState source already has this gap with the mode `off`.
-- When the push fails and the fallback D1 write also fails, the failed home does not get the event.
-  The Worker logs "Pushed auth events could not be kept in D1."
-- The Worker sends the push for the HostState source. The HostState object does not send it.
-- The E2E has no HostState object, so it does not run `#endObjectSession`.
+- The push is in the request. All sends of one push share one 5 s deadline, so a Signal home that
+  does not answer adds up to 5 s to a session end or a sign-out, also for a user with many sessions.
+  A send that the deadline stops gets a D1 row and a retry.
+- With the mode `off`, `#endObjectSession` with the HostState source writes the row after the
+  object end, as before. An isolate that stops between the two loses the event.
+- A row in the `host_auth_push` table of an object is deleted after 24 hours when D1 cannot take its
+  fallback rows for that long.
+- While a Worker of an older release runs with an object of this release, both send the event. A
+  duplicate has no effect.
 - A Signal home that a later change adds to `REMOTE_AUTH_WEBHOOK_URLS` does not get the earlier
   pushed events. It has no session from before.
 
@@ -122,4 +156,12 @@ temporary triggers. The report is in `.openbot-build/auth-event-push/report.json
   catch-up returns.
 - A failed home: one pending row for each event with only that home as target. The outbox then
   delivers it.
+- A D1 batch that fails after the push: the end and the revoke fail, D1 keeps the sessions valid,
+  and Signal already refuses the session. A retry commits with no row.
+- A replica that misses the open sessions: the guard writes one row for each, and the delivery
+  sends them.
+- The HostState source, in workerd (`auth-event-push-object-worker.ts`, started by
+  `auth-event-push-object-host.ts` in a Node process): the object sends the end from its alarm and
+  the Worker sends nothing; an object that stops (`ctx.abort`) after the end commit still sends it;
+  a home that is down gets one pending D1 row, and the delivery sends it later.
 - Mode `off`: the rows are written and delivered as before, and Signal journals nothing.

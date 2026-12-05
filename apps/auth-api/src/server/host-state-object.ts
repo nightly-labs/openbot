@@ -11,6 +11,7 @@ import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect, Option, Schema, Semaphore } from "effect";
 import { runApiEffect } from "./effect-runtime";
+import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
 import { sameHash } from "./host-credential-cache";
 import {
   announceHostPresence,
@@ -133,7 +134,7 @@ const LISTING_KEY = "v1:listing";
 const BOOKMARK_KEY = "v1:bookmark";
 const SESSION_KEY_PREFIX = "v1:session:";
 
-const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
+const TABLES = `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${["host_copy", "host_presence", HOST_AUTH_PUSH_TABLE, ...HOST_TRUTH_TABLES].map((name) => `'${name}'`).join(", ")})`;
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS host_state (slot INTEGER PRIMARY KEY CHECK (slot = 1), generation INTEGER NOT NULL)",
@@ -198,6 +199,11 @@ function hostLiveSocket(socket: WebSocket): HostLiveSocket | null {
   return Option.getOrNull(decodeHostLiveSocket(socket.deserializeAttachment()));
 }
 
+function earliest(left: number | null, right: number | null): number | null {
+  if (left === null) return right;
+  return right === null ? left : Math.min(left, right);
+}
+
 function closeSocket(socket: WebSocket, code: number): void {
   try {
     socket.close(code, "");
@@ -224,6 +230,7 @@ export class HostState extends DurableObject<WorkerBindings> {
   #pushesWaiting = 0;
   readonly #pushPermits = Semaphore.makeUnsafe(HOST_LIVE_PUSH_CONCURRENCY);
   readonly #truth: HostTruthTables;
+  readonly #authPush: HostAuthPush;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -239,6 +246,7 @@ export class HostState extends DurableObject<WorkerBindings> {
     const [presence] = this.#presenceSchema ? ctx.storage.sql.exec<{ offline_at: number }>(OFFLINE_AT).toArray() : [];
     this.#offlineAt = presence?.offline_at ?? null;
     this.#truth = new HostTruthTables(ctx.storage, tables);
+    this.#authPush = new HostAuthPush(ctx.storage.sql, tables);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
   }
 
@@ -370,7 +378,10 @@ export class HostState extends DurableObject<WorkerBindings> {
     const now = Date.now();
     const outboxDueAt = this.#outboxDueAt();
     const outboxDue = outboxDueAt !== null && outboxDueAt <= now;
-    const presenceDue = this.#presenceDue(now, outboxDue);
+    const authPushAt = this.#authPush.dueAt();
+    const authPushDue = authPushAt !== null && authPushAt <= now;
+    const presenceDue = this.#presenceDue(now, outboxDue || authPushDue);
+    if (authPushDue) await this.#authPush.flush(this.env, now, this.authEventFetch());
     if (outboxDue) await this.#flushOutbox(false);
     if (presenceDue) await this.#presenceAlarm();
     await this.#resetAlarm();
@@ -381,17 +392,17 @@ export class HostState extends DurableObject<WorkerBindings> {
     return this.#openHostSockets() > 0 || this.#offlineAt !== null ? null : undefined;
   }
 
-  #presenceDue(now: number, outboxDue: boolean): boolean {
+  #presenceDue(now: number, otherDue: boolean): boolean {
     const presenceAt = this.#presenceAt();
     if (presenceAt !== undefined) return presenceAt !== null && presenceAt <= now;
-    if (!outboxDue) return true;
+    if (!otherDue) return true;
     this.#presenceDueAt = now + HOST_LIVE_OFFLINE_DELAY_MS;
     return false;
   }
 
   async #resetAlarm(): Promise<void> {
     const current = await this.ctx.storage.getAlarm();
-    const due = this.#outboxDueAt();
+    const due = earliest(this.#outboxDueAt(), this.#authPush.dueAt());
     const presenceAt = this.#presenceAt();
     const known = presenceAt === undefined ? HostState.#possiblePresenceAlarm(current) : presenceAt;
     const next = known === null ? due : due === null ? known : Math.min(due, known);
@@ -427,6 +438,10 @@ export class HostState extends DurableObject<WorkerBindings> {
     if (this.#openHostSockets(socket) > 0 || this.#offlineAt !== null) return;
     this.#presenceDueAt = Date.now() + HOST_LIVE_OFFLINE_DELAY_MS;
     await this.#resetAlarm();
+  }
+
+  protected authEventFetch(): (input: string | URL | Request, init?: RequestInit) => Promise<Response> {
+    return (input, init) => fetch(input, init);
   }
 
   protected truthSource(): HostTruthSource {
@@ -635,8 +650,11 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   async endTruthSession(input: HostTruthEndInput): Promise<HostTruthEnded> {
     const ended = this.#truth.end(input);
-    if (ended.state === "ended") await this.#resetAlarm();
-    return ended;
+    if (ended.state !== "ended") return ended;
+    const pushed = hostAuthPushOn(this.env);
+    if (pushed) this.#authPush.queue(input.host_id, input.session_id, input.now);
+    await this.#resetAlarm();
+    return pushed ? { ...ended, pushed } : ended;
   }
 
   pendingTruth(): HostTruthPending {
