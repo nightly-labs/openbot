@@ -7,6 +7,7 @@ import {
   chatMathStart,
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
+import { htmlBlockMarkdown } from "@openbot/contracts/html-block-markdown";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
@@ -189,6 +190,19 @@ class LexerCache<T> {
 const lexerCache = new LexerCache<TokensList>();
 const inlineLexerCache = new LexerCache<Token[]>();
 
+function shownBlocks(tokens: readonly Token[]): Token[] {
+  return tokens.filter((token) => token.type !== "space").slice(0, EXCERPT_BLOCK_LIMIT);
+}
+
+function convertedHtmlBlocks(token: Token): Token[] | undefined {
+  const converted = token.type === "html" ? htmlBlockMarkdown(token.raw) : undefined;
+  return converted === undefined ? undefined : lexBlockTokens(converted, true);
+}
+
+function excerptBlocks(tokens: readonly Token[]): Token[] {
+  return shownBlocks(shownBlocks(tokens).flatMap((token) => convertedHtmlBlocks(token) ?? [token]));
+}
+
 function lexBlockTokens(body: string, cache: boolean): TokensList {
   if (!cache) return markdown.lexer(body);
   const cached = lexerCache.get(body);
@@ -250,8 +264,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   const shownTokens = createMemo((): TokensList => {
     const all = tokens();
     if (props.excerpt !== true) return all;
-    const blocks = all.filter((token) => token.type !== "space").slice(0, EXCERPT_BLOCK_LIMIT);
-    return Object.assign(blocks, { links: all.links });
+    return Object.assign(excerptBlocks(all), { links: all.links });
   });
   const fileDirectory = createMemo(() => (props.document === true ? null : messageFileDirectory(props.body)), {
     equals: (previous, next) => previous?.path === next?.path && previous?.kind === next?.kind,
@@ -475,12 +488,16 @@ function MarkdownBlock(props: {
     }
     case "hr":
       return <hr />;
-    case "html":
-      return (
-        <span class="message-markdown-raw-html" dir="ltr">
-          {token.raw}
-        </span>
-      );
+    case "html": {
+      const blocks = props.streaming === true ? undefined : convertedHtmlBlocks(token);
+      if (blocks === undefined)
+        return (
+          <span class="message-markdown-raw-html" dir="ltr">
+            {token.raw}
+          </span>
+        );
+      return <MarkdownBlocks tokens={blocks} content={props.content} />;
+    }
     case "text": {
       if (!tokenIs(token, "text")) return token.raw;
       return token.tokens ? (
