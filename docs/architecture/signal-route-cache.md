@@ -13,7 +13,7 @@ Code: `apps/auth-api/src/server/signal-route-cache.ts` and `remote-control-plane
 | Key | Value | Read by |
 | --- | --- | --- |
 | `route:slack:<appId>:<teamId>`, `route:discord:<guildId>`, `route:telegram:<botId>:<chatId>`, `route:webhook:<routeId>` | the host ID, or none | `routeHost` |
-| `signal-home:<hostId>` | the stored `signal_home` | `#storeSignalHome`, `issueHostTicket`, `issueIngressTickets` |
+| `signal-home:<hostId>` | the stored `signal_home` | `issueIngressTickets` |
 | `ingress-home:<hostId>` | the stored `ingress_signal_home` | `ingressHome`, `issueIngressTickets` |
 
 The key is a SHA-256 hash. A key holds no token. The cache also keeps an empty answer, so a lookup
