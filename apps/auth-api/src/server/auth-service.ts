@@ -12,7 +12,13 @@ import {
   validateProfileName,
 } from "@openbot/contracts/validation";
 import { Context, Effect, Layer, Result, Schema } from "effect";
-import { type AccessTokenCheck, checkAccessToken, type IssuedAccessToken, issueAccessToken } from "./access-tokens";
+import {
+  type AccessTokenCheck,
+  checkAccessToken,
+  DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
+  type IssuedAccessToken,
+  issueAccessToken,
+} from "./access-tokens";
 import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
 import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
@@ -65,6 +71,7 @@ interface AuthServiceOptions {
   referrals?: Referrals;
   usesCompanySignIn?: (email: string) => Effect.Effect<boolean, AuthOperationError>;
   accessTokenSecret?: string | undefined;
+  accessTokenLifetimeMs?: number;
   sourceIpAllowances?: Pick<SourceIpAllowances, "signIn" | "ticket">;
 }
 
@@ -102,6 +109,7 @@ class AuthDependencies extends Context.Service<
     referrals: Referrals | null;
     usesCompanySignIn: (email: string) => Effect.Effect<boolean, AuthOperationError>;
     accessTokenSecret: string | null;
+    accessTokenLifetimeMs: number;
     sourceIpAllowances: Pick<SourceIpAllowances, "signIn" | "ticket">;
   }
 >()("@openbot/auth-api/AuthDependencies") {}
@@ -158,6 +166,7 @@ export class AuthService {
       referrals: options.referrals ?? null,
       usesCompanySignIn: options.usesCompanySignIn ?? (() => Effect.succeed(false)),
       accessTokenSecret: options.accessTokenSecret || null,
+      accessTokenLifetimeMs: options.accessTokenLifetimeMs ?? DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
       sourceIpAllowances: options.sourceIpAllowances ?? { signIn: allowEverySourceIp, ticket: allowEverySourceIp },
     });
     this.#issuesAccessTokens = Boolean(options.accessTokenSecret);
@@ -494,6 +503,7 @@ export class AuthService {
         dependencies.accessTokenSecret,
         { sessionId: session.sessionId, userId: session.user.id, expiresAt: session.expiresAt },
         now,
+        dependencies.accessTokenLifetimeMs,
       ).pipe(Effect.mapError(() => new AuthOperationError({ message: "Account operation failed." })));
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
