@@ -609,6 +609,7 @@
     "test:host-state-object": "node apps/auth-api/scripts/host-state-object-e2e.ts",
     "test:host-truth-shadow": "node apps/auth-api/scripts/host-truth-shadow-e2e.ts",
     "test:ticket-truth": "node apps/auth-api/scripts/ticket-truth-e2e.ts",
+    "test:signal-route-cache": "node apps/auth-api/scripts/signal-route-cache-e2e.ts",
     "test:host-truth-source": "node apps/auth-api/scripts/host-truth-source-e2e.ts",
     "test:worker-isolate-reuse": "bun apps/auth-api/scripts/worker-isolate-reuse-e2e.ts",
     "test:host-state-sessions": "node apps/auth-api/scripts/host-state-sessions-e2e.ts",
