@@ -35,7 +35,9 @@ export const MCP_PROVIDER_FAILURE_TEXT = {
 } as const;
 
 function isMcpRateLimitDiagnostic(message: string): boolean {
-  return /\b(?:HTTP|status(?:\s+code)?)\W{0,3}429\b|\btoo many requests\b|\brate[- ]limit(?:ed)?\b/i.test(message);
+  return /\b(?:HTTP|status(?:\s+code)?)\W{0,3}429\b|\btoo many requests\b|\brate[- ]?limits? (?:exceeded|reached)\b|\brate[- ]?limited\b/i.test(
+    message,
+  );
 }
 
 function isMcpTimeoutDiagnostic(message: string): boolean {
