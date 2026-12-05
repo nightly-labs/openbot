@@ -1593,6 +1593,7 @@ export function createConversationViewScope(props: ConversationProps) {
   }
   function followConversationBottom(element: HTMLDivElement): void {
     element.scrollTop = latestScrollTop(element);
+    messageVirtualizer.noteOpeningScrollWrite();
   }
   function glideConversationBottom(element: HTMLDivElement): void {
     if (answerStartFrame !== undefined) return;
