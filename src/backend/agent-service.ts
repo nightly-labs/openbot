@@ -154,6 +154,7 @@ import {
   type BusyMessageMode,
   browserElementNotes,
   browserHttpSignInPrompts,
+  COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
   type CreditsHold,
@@ -565,7 +566,7 @@ export interface AgentServiceOptions {
   ) => Effect.Effect<void, AgentRemovalFailed>;
   tables?: AgentTables | null;
   developmentDefaults?: boolean;
-  computerUseMcpServer?: () => McpServerConfig | null;
+  computerUseMcpServer?: (agentId?: string) => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
   passwordVault?: PasswordVault | null;
   vaultItems?: VaultItems | null;
@@ -671,6 +672,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #mediaCatalog: WorkflowMediaCatalogCache;
   readonly #creditMedia: CreditMediaWorkflows | null;
   readonly #mcpAgentAccess: AgentServiceOptions["mcpAgentAccess"];
+  readonly #computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   readonly #usageReportWorkerPath: string | null;
   readonly #conversationSearch: ConversationSearchHandle;
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
@@ -762,6 +764,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       approvalAutomation,
     } = options;
     this.#developmentDefaults = developmentDefaults;
+    this.#computerUseMcpServer = computerUseMcpServer;
     this.#busyMessageMode = busyMessageMode;
     this.#defaultTaskLimit = () => hostTurnLimits?.agentTaskLimit() ?? AGENT_TASK_LIMIT_DEFAULT;
     this.#localSkillTools = localSkillTools;
@@ -3104,9 +3107,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #mcpServersFor(configs: readonly McpServerConfig[], agentId: string | null | undefined): McpServerConfig[] {
     const allows = this.#mcpAgentAccess;
-    if (agentId === undefined || !allows) return [...configs];
+    const own = typeof agentId === "string" ? configs.map((config) => this.#agentOwnConfig(config, agentId)) : configs;
+    if (agentId === undefined || !allows) return [...own];
     const saved = new Set(this.#mcp.list().map((server) => server.id));
-    return configs.filter((config) => !saved.has(config.id) || allows(config.id, agentId));
+    return own.filter((config) => !saved.has(config.id) || allows(config.id, agentId));
+  }
+
+  #agentOwnConfig(config: McpServerConfig, agentId: string): McpServerConfig {
+    if (config.id !== COMPUTER_USE_MCP_SERVER_ID) return config;
+    return this.#computerUseMcpServer(agentId) ?? config;
   }
 
   setComputerUseCapability(state: CapabilityState): void {
