@@ -864,13 +864,14 @@ async function startObjectProbe(webhookUrls: readonly string[], authSessionHash:
         bindings: [
           { name: "HOST_STATE", class_name: "PushHostState" },
           { name: "CRASHING_HOST_STATE", class_name: "CrashingHostState" },
+          { name: "QUIET_HOST_STATE", class_name: "QuietHostState" },
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
         ],
       },
       migrations: [
         {
           tag: "auth-event-push-object-v1",
-          new_sqlite_classes: ["PushHostState", "CrashingHostState", "MeasuredAccountLive"],
+          new_sqlite_classes: ["PushHostState", "CrashingHostState", "QuietHostState", "MeasuredAccountLive"],
         },
       ],
       vars: {
@@ -952,7 +953,19 @@ async function objectSourcePushesFromTheObject(signal: SignalProcess) {
     const eventRows = async (sessionId: string) =>
       ((await probe({ op: "d1-events" })).events ?? []).filter((row) => row.payload.includes(sessionId));
 
+    const rowsOfOneEnd = async (object: PushObject, sessionId: string) => {
+      const before = (await objectState(object)).rowsWritten;
+      await end(object, sessionId);
+      await waitFor(
+        async () => (await objectState(object)).queued === 0,
+        `the ${object} object empties its push queue`,
+      );
+      return (await objectState(object)).rowsWritten - before;
+    };
+    const quietRows = await rowsOfOneEnd("quiet", await start("quiet"));
+
     const capable = await start("object");
+    const rowsBeforeEnd = (await objectState("object")).rowsWritten;
     const host = await hello(signal.port, "host", await signalTicket("host", `session-host-${randomUUID()}`));
     const client = await hello(signal.port, "client", await signalTicket("owner", capable));
     const endedCapable = await end("object", capable);
@@ -993,6 +1006,16 @@ async function objectSourcePushesFromTheObject(signal: SignalProcess) {
     refused?.socket?.close();
     client.socket?.close();
     host.socket?.close();
+    const pushRows = {
+      off: quietRows,
+      firstOn: capableState.rowsWritten - rowsBeforeEnd,
+      laterOn: await rowsOfOneEnd("object", await start("object")),
+    };
+    check(
+      "with the mode on, the first end of an object writes 4 more rows (lazy table 2, queue row 1, sent delete 1) and a later end 2 more",
+      pushRows.firstOn - pushRows.off === 4 && pushRows.laterOn - pushRows.off === 2,
+      pushRows,
+    );
 
     const crashed = await start("crashing");
     const endedCrashed = await end("crashing", crashed);
@@ -1055,6 +1078,7 @@ async function objectSourcePushesFromTheObject(signal: SignalProcess) {
     );
     return {
       capable: { d1Rows: capableResult.d1Rows, objectRowsWritten: capableState.rowsWritten },
+      pushRows,
       crash: crashResult.reply,
       downPendingRows: pending.length,
     };

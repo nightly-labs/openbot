@@ -42,12 +42,19 @@ export class CrashingHostState extends PushHostState {
   }
 }
 
-export type PushObject = "object" | "crashing";
+export class QuietHostState extends PushHostState {
+  constructor(ctx: DurableObjectState, env: ConstructorParameters<typeof PushHostState>[1]) {
+    super(ctx, { ...env, AUTH_EVENT_PUSH: "off" });
+  }
+}
+
+export type PushObject = "object" | "crashing" | "quiet";
 
 interface ProbeEnv {
   DB: D1Database;
   HOST_STATE: DurableObjectNamespace<PushHostState>;
   CRASHING_HOST_STATE: DurableObjectNamespace<CrashingHostState>;
+  QUIET_HOST_STATE: DurableObjectNamespace<QuietHostState>;
   ACCOUNT_LIVE: DurableObjectNamespace<MeasuredAccountLive>;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
@@ -83,7 +90,8 @@ async function outcome<A>(operation: Effect.Effect<A, RemoteFailure | object>) {
 }
 
 function namespace(env: ProbeEnv, object: PushObject): DurableObjectNamespace<PushHostState> {
-  return object === "crashing" ? env.CRASHING_HOST_STATE : env.HOST_STATE;
+  if (object === "crashing") return env.CRASHING_HOST_STATE;
+  return object === "quiet" ? env.QUIET_HOST_STATE : env.HOST_STATE;
 }
 
 function planeBindings(env: ProbeEnv, object: PushObject) {
@@ -104,7 +112,7 @@ function planeBindings(env: ProbeEnv, object: PushObject) {
     TICKET_TRUTH_MODE: "read",
     TICKET_TRUTH_SAMPLE: "1000000",
     TICKET_TRUTH_READ_WAIT_MS: "2000",
-    AUTH_EVENT_PUSH: env.AUTH_EVENT_PUSH,
+    AUTH_EVENT_PUSH: object === "quiet" ? "off" : env.AUTH_EVENT_PUSH,
     REMOTE_AUTH_WEBHOOK_URLS: env.REMOTE_AUTH_WEBHOOK_URLS,
     REMOTE_AUTH_WEBHOOK_SECRET: env.REMOTE_AUTH_WEBHOOK_SECRET,
   };
