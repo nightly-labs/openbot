@@ -40,8 +40,14 @@ const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : "list_agents";
 const HELD_HOST_ARGUMENTS = HELD_TAKEOVER
   ? { name: "openbot_browser.request_takeover", arguments: { tabId: "tab-1", reason: "sign-in-blocked" } }
   : {};
-const heldHostToolCalls: Array<{ signal: AbortSignal; answer: (result: unknown) => void }> = [];
+const heldHostToolCalls: Array<{
+  signal: AbortSignal;
+  threadId: unknown;
+  turnId: unknown;
+  answer: (result: unknown) => void;
+}> = [];
 let approvalCardOpen = false;
+const approvalChecks: Array<{ threadId: string; turnId: string }> = [];
 
 function recordHeldTool(notification: AppServerNotification): void {
   const params = notification.params;
@@ -215,7 +221,10 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
       undefined,
       undefined,
       undefined,
-      () => approvalCardOpen,
+      (threadId, turnId) => {
+        approvalChecks.push({ threadId, turnId });
+        return approvalCardOpen;
+      },
     );
     this.readHistory = this.#real.readHistory;
     this.#real.on("notification", (notification) => {
@@ -225,8 +234,11 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
     this.#real.on("request", (request) => {
       if (isHeldHostToolCall(request) && request.signal) {
         approvalCardOpen = HELD_APPROVAL;
+        const params = typeof request.params === "object" && request.params !== null ? request.params : {};
         heldHostToolCalls.push({
           signal: request.signal,
+          threadId: "threadId" in params ? params.threadId : null,
+          turnId: "turnId" in params ? params.turnId : null,
           answer: (result) => {
             approvalCardOpen = false;
             this.#real.respond(request.id, result);
@@ -407,6 +419,12 @@ try {
       false,
       HELD_TAKEOVER ? "The steer keeps the sign-in card open." : "The steer keeps the approval card open.",
     );
+    if (HELD_APPROVAL)
+      assert.deepEqual(
+        approvalChecks.at(-1),
+        { threadId: heldHostToolCalls[0]?.threadId, turnId: heldHostToolCalls[0]?.turnId },
+        "The steer asks about the approval of the thread and turn that hold the tool call.",
+      );
     heldHostToolCalls[0]?.answer({
       success: true,
       contentItems: [{ type: "inputText", text: JSON.stringify({ status: "completed" }) }],
