@@ -82,6 +82,10 @@ export function notificationServiceReady(): boolean {
   return !stopped && state === "usable" && fresh();
 }
 
+export function notificationServiceUsable(): boolean {
+  return !stopped && state === "usable";
+}
+
 export function notificationServiceBroken(): boolean {
   return stopped || state === "broken";
 }
