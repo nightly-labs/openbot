@@ -11,7 +11,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { currentText } from "@openbot/ui/text";
-import { type Accessor, createEffect, createSignal, createStore, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, createStore, onCleanup, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { toAgentProfile } from "../../app-message-projection";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
@@ -74,10 +74,16 @@ interface StorageUsageState {
 }
 
 const USAGE_CACHE_LIMIT = 16;
-const usageCache = new Map<string, StorageUsage>();
+const usageCache = new Map<string, { serverId: string; usage: StorageUsage }>();
+const storageChangeListeners = new Set<(serverId: string) => void>();
 
 export function clearStorageUsageCache(): void {
   usageCache.clear();
+}
+
+function announceStorageChange(serverId: string, changedBy: (serverId: string) => void): void {
+  for (const [key, entry] of usageCache) if (entry.serverId === serverId) usageCache.delete(key);
+  for (const listener of storageChangeListeners) if (listener !== changedBy) listener(serverId);
 }
 
 export interface StorageFileHandlers {
@@ -123,7 +129,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
       if (key) {
         if (usage) {
           usageCache.delete(key);
-          usageCache.set(key, usage);
+          usageCache.set(key, { serverId: current.serverId, usage });
           while (usageCache.size > USAGE_CACHE_LIMIT) {
             const oldest = usageCache.keys().next().value;
             if (oldest === undefined) break;
@@ -148,10 +154,16 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     }
   }
 
+  const reloadAfterChange = (serverId: string) => {
+    if (target()?.serverId === serverId) void refresh();
+  };
+  storageChangeListeners.add(reloadAfterChange);
+  onCleanup(() => storageChangeListeners.delete(reloadAfterChange));
+
   createEffect(
     () => targetKey(target()),
     (key) => {
-      const cached = key ? usageCache.get(key) : undefined;
+      const cached = key ? usageCache.get(key)?.usage : undefined;
       setState((draft) => {
         draft.usage = cached ?? null;
         draft.loaded = cached !== undefined;
@@ -166,6 +178,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
     try {
       await calls().storage.clear({ category }, current.serverId);
     } finally {
+      announceStorageChange(current.serverId, reloadAfterChange);
       await refresh(true);
     }
   }
@@ -181,6 +194,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
       try {
         await calls().storage.deleteFile({ fileId: file.id }, current.serverId);
       } finally {
+        announceStorageChange(current.serverId, reloadAfterChange);
         await refresh(true);
       }
       return;
@@ -220,6 +234,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
   }
 
   async function deleteFiles(files: readonly StoredFileRow[], onProgress?: (done: number) => void): Promise<number> {
+    const current = target();
     try {
       return await eachFile(
         files,
@@ -227,6 +242,7 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
         onProgress,
       );
     } finally {
+      if (current) announceStorageChange(current.serverId, reloadAfterChange);
       await refresh(true);
     }
   }
