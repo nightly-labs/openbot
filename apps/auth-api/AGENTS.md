@@ -102,7 +102,8 @@ starts in about 50 ms. A deploy of the main Worker does not close the live socke
 
 - **Worker size.** Keep the main Worker modules at or under 57,000,000 bytes. Above about 60 MB, the
   objects failed with `exceededMemory` and the version showed `startup_time_ms` 0.
-  `scripts/deploy-auth-api.ts` checks the limit, but the CI deploy job does not run that script.
+  `scripts/auth-api-server-size.ts` checks the limit after each build: in `api:build:check` on a pull
+  request, in the CI deploy job, and in `scripts/deploy-auth-api.ts`.
 - **Deploy and rollback.** CI deploys first and verifies after, and it does not roll back. To roll
   back, read `wrangler deployments list` and run `wrangler rollback <version>` after approval. Each
   later push to `main` deploys again, so merge the fix before that.
