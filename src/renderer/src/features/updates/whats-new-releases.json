@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Update each joined server to this version too. The request card, the retry card for a busy Claude provider, faster videos in chats, and many fixes below work on a server only when the server has this version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "While a Claude provider is busy, the chat shows when OpenBot tries again. When OpenBot stops trying, a card lets you retry the same turn, or retry it on another model of the agent.",
+          "The tray or menu bar menu shows each agent that uses Computer Use, with an item that stops it. Only Computer Use stops: the agent, its turn and its chat stay.",
+          "The image viewer has a new design. Swipe sideways on the trackpad to change photos, pull down to close the viewer, and double-click a photo to zoom in.",
+          "The usage report shows the prompt cache hit rate, for all usage and for each model and agent.",
+          "On Windows, Settings › App behavior has a \"Use the graphics card\" switch. Turn it off when the Dynamic Island or the agent dock shows black spots, then restart OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "When an agent asks a question, asks for approval or needs you in its browser, the request now shows in one card above the message box. Press 1–9 to choose an answer and Enter to send.",
+          "Agents click, type and open pages faster in the OpenBot browser and in your Chrome. When an agent reads the same page again, it gets only the parts that changed, so it uses fewer tokens.",
+          "On a joined server, a video in a chat starts to play before the full file downloads.",
+          "Each agent that uses Computer Use at the same time gets its own window rim and cursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "When an agent's turn fails before it writes a reply, the chat now keeps a row that tells why.",
+          "A server with many agents no longer stops responding for some seconds when it opens chats, sends chat updates or chooses the next turn. A long message search no longer stops the app.",
+          "A message that you send while an agent works on a request from another agent now waits in the queue and gets its own reply.",
+          "An OpenCode agent, or another agent that runs over ACP, no longer repeats the same step hundreds of times. OpenBot stops the turn after 8 identical steps.",
+          "On a joined server, files that you attach to a message stay attached when the server restarts.",
+          "On Windows, the mouse no longer lags while an agent uses an app on your computer.",
+          "A long Claude reply now shows as one complete reply. Before, it could break into two parts in the middle of a word.",
+          "The commands of a ChatGPT (Codex) agent trust the root certificates of your computer again, for example behind a company network."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [
