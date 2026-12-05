@@ -329,7 +329,7 @@ export function ConversationThread() {
             onSend={(text) => {
               const key = threadComposer.openDraftKey();
               return key && threadQueue.editOf(current().threads.open?.id)
-                ? threadComposer.importsEnded(key).then(() => threadQueue.save(key))
+                ? threadComposer.uploadsReady(key).then((ready) => ready && threadQueue.save(key))
                 : threadComposer.send(current().threads, text);
             }}
             onStop={() => current().threads.onStop()}
