@@ -57,10 +57,32 @@ const GRAPH: WorkflowGraph = {
   strokes: [],
 };
 
+const BRANCH: WorkflowGraph = {
+  nodes: [
+    { id: "topic", kind: "prompt", at: { x: 0, y: 0 }, fields: { text: "A new invoice" } },
+    { id: "gate", kind: "condition", at: { x: 300, y: 0 }, fields: { rule: "Stop now?" } },
+    { id: "notes", kind: "prompt", at: { x: 300, y: 300 }, fields: { text: "Send the picture" } },
+    { id: "stop", kind: "output", at: { x: 600, y: 0 }, fields: { target: "notify" } },
+    { id: "send", kind: "output", at: { x: 600, y: 300 }, fields: { target: "notify" } },
+    { id: "merge", kind: "output", at: { x: 600, y: 600 }, fields: { target: "notify" } },
+  ],
+  edges: [
+    { id: "topic>gate", from: "topic", to: "gate", type: "text" },
+    { id: "gate.yes>stop", from: "gate", to: "stop", type: "text", branch: "yes" },
+    { id: "gate.no>send", from: "gate", to: "send", type: "text", branch: "no" },
+    { id: "notes>send", from: "notes", to: "send", type: "text" },
+    { id: "gate.yes>merge", from: "gate", to: "merge", type: "text", branch: "yes" },
+    { id: "gate.no>merge", from: "gate", to: "merge", type: "text", branch: "no" },
+    { id: "notes>merge", from: "notes", to: "merge", type: "text" },
+  ],
+  strokes: [],
+};
+
 const directory = await mkdtemp(join(tmpdir(), "openbot-workflow-join-"));
 let database = new OpenBotDatabase(directory);
 let service: WorkflowsHandle | null = null;
 let generations = 0;
+let conditionReply = "yes";
 
 async function open() {
   database = new OpenBotDatabase(directory);
@@ -76,6 +98,7 @@ async function open() {
       sendHandoff: () => Effect.fail({ cause: new Error("No agent step runs in this test.") }),
       stopDelivery: () => Effect.void,
       generateText: (request) => {
+        if (request.prompt.startsWith("You judge one condition")) return Effect.succeed(conditionReply);
         if (request.prompt.includes("Count the jobs")) {
           report.joinPrompts.push(request.prompt);
           return Effect.succeed("Counted");
@@ -227,6 +250,31 @@ try {
     "no branch runs again after the restart",
     generations === 2 && report.joinPrompts.length === 2 && report.outputs.at(-1) === ALL_ANSWERS,
     { generations, prompts: report.joinPrompts.length, outputs: report.outputs },
+  );
+
+  const branched = await runCauseEffect(workflows.create({ title: "Branch with a prompt" }));
+  const branchSaved = await runCauseEffect(
+    workflows.saveGraph({ workflowId: branched.summary.id, baseRevision: branched.revision, graph: BRANCH }),
+  );
+  check("a branch graph with prompt inputs saves", branchSaved.ok, branchSaved);
+  const branchStatus = async (requestId: string) => {
+    const started = (await runCauseEffect(workflows.startRun({ workflowId: branched.summary.id, requestId }))).run;
+    check(`the ${conditionReply} branch run ends as done`, (await ended(workflows, started.id)) === "done");
+    const done = (await runCauseEffect(workflows.run(started.id))).steps;
+    return new Map(done.map((each) => [each.nodeId, each.status]));
+  };
+  const onYes = await branchStatus("branch-yes");
+  check(
+    "a prompt input does not start a step after the branch that the condition did not take",
+    onYes.get("send") === "skipped" && onYes.get("stop") === "done" && onYes.get("merge") === "done",
+    Object.fromEntries(onYes),
+  );
+  conditionReply = "no";
+  const onNo = await branchStatus("branch-no");
+  check(
+    "the step with a prompt input runs after the branch that the condition took",
+    onNo.get("send") === "done" && onNo.get("stop") === "skipped" && onNo.get("merge") === "done",
+    Object.fromEntries(onNo),
   );
 
   report.passed = true;
