@@ -194,10 +194,39 @@ function mcpSignInPage(params: unknown): { url: string; address: string } | null
   };
 }
 
+function mcpSignInPageOptions(): AgentPromptQuestion["options"] {
+  return [
+    { label: MCP_SIGN_IN_PAGE_DONE, description: sourceText("status.agent.mcpSignInPageDoneDetail") },
+    { label: MCP_SIGN_IN_PAGE_DECLINE, description: sourceText("status.agent.mcpSignInPageDeclineDetail") },
+  ];
+}
+
+function codexAppName(params: unknown): string | null {
+  const authFailure = getRecord(getRecord(getRecord(params, "_meta"), "_codex_apps"), "connector_auth_failure");
+  return getString(authFailure, "connector_name")?.trim() || null;
+}
+
+function markdownLiteral(text: string): string {
+  return text.replace(/[!-/:-@[-`{-~]/g, "\\$&");
+}
+
+function codexAppSignInPageQuestion(params: unknown, page: { url: string }): AgentPromptQuestion | null {
+  const app = codexAppName(params);
+  if (!app || new URL(page.url).hostname !== CHATGPT_HOST) return null;
+  return {
+    id: MCP_ELICITATION_DECISION_QUESTION_ID,
+    header: app.slice(0, INPUT_LIMITS.promptHeader),
+    question: sourceText("status.agent.mcpAppSignInPage", { name: markdownLiteral(app), url: page.url }),
+    isSecret: false,
+    options: mcpSignInPageOptions(),
+  };
+}
+
 function mcpSignInPageQuestion(params: unknown, serverName: string | null): AgentPromptQuestion | null {
   const page = mcpSignInPage(params);
   const name = serverName?.trim();
-  if (!page || !name || name === CODEX_APPS_MCP_SERVER_NAME) return null;
+  if (!page || !name) return null;
+  if (name === CODEX_APPS_MCP_SERVER_NAME) return codexAppSignInPageQuestion(params, page);
   const subject = name === COMPUTER_USE_MCP_SERVER_NAME ? "Computer Use" : name;
   const message = getString(params, "message")?.trim();
   return {
@@ -206,10 +235,7 @@ function mcpSignInPageQuestion(params: unknown, serverName: string | null): Agen
     question: sourceText("status.agent.mcpSignInPage", { name: subject, ...page }),
     ...(message ? { detail: message.slice(0, INPUT_LIMITS.promptQuestion) } : {}),
     isSecret: false,
-    options: [
-      { label: MCP_SIGN_IN_PAGE_DONE, description: sourceText("status.agent.mcpSignInPageDoneDetail") },
-      { label: MCP_SIGN_IN_PAGE_DECLINE, description: sourceText("status.agent.mcpSignInPageDeclineDetail") },
-    ],
+    options: mcpSignInPageOptions(),
   };
 }
 
@@ -238,16 +264,20 @@ export function mcpElicitationQuestions(params: unknown): AgentPromptQuestion[] 
 }
 
 const CODEX_APPS_MCP_SERVER_NAME = "codex_apps";
+const CHATGPT_HOST = "chatgpt.com";
+
+export function codexAppReconnectText(params: unknown): string | null {
+  const app = codexAppName(params);
+  return elicitationServerName(params) === CODEX_APPS_MCP_SERVER_NAME && getString(params, "mode") === "url" && app
+    ? sourceText("error.backend.mcpAppReconnect", { name: app })
+    : null;
+}
 
 export function declinedMcpElicitationText(params: unknown): string {
   const serverName = elicitationServerName(params);
   const signIn = getString(params, "mode") === "url";
   if (serverName === CODEX_APPS_MCP_SERVER_NAME) {
-    const authFailure = getRecord(getRecord(getRecord(params, "_meta"), "_codex_apps"), "connector_auth_failure");
-    const app = getString(authFailure, "connector_name")?.trim();
-    return signIn && app
-      ? sourceText("error.backend.mcpAppReconnect", { name: app })
-      : sourceText("error.backend.mcpRequestDeclined");
+    return codexAppReconnectText(params) ?? sourceText("error.backend.mcpRequestDeclined");
   }
   if (!serverName) return sourceText("error.backend.mcpRequestDeclined");
   return sourceText(signIn ? "error.backend.mcpServerSignInPage" : "error.backend.mcpServerRequestDeclined", {
