@@ -55,3 +55,30 @@ of the browser that asks.
 D1 tables `extension_sign_in_requests` (migration 0099; poll token as a hash) and
 `extension_sign_in_snoozes`. The daily retention task deletes requests one day after they expire and
 snoozes when their time ends. `PRIVACY.md` lists the stored fields.
+
+## List cache
+
+At the 2026-12-04 peak, the list query made about 482 D1 primary queries a minute. Old desktop
+clients read the list every 5 s at a window focus, and they stay in the support window, so the cut is
+on the server. The Worker setting `EXTENSION_SIGN_IN_LIST_MODE` selects it (`off` in production and
+in each env).
+
+- `off`: each list reads D1.
+- `object` (needs `ACCOUNT_LIVE_MODE` `on`): the list asks the `AccountLive` object of the user
+  first. The object keeps the last D1 list in memory for 60 s, and removes the requests and the snooze
+  whose time ended before it answers. A miss reads the D1 primary, not a replica, because a replica can
+lag behind the notice that cleared the list. It gives the list back to the object with the
+  version that the object gave at the start of the read. Each sign-in notice (create, approve, deny,
+  snooze, unsnooze) adds 1 to the version and clears the list, so the object does not keep a list that
+  D1 read before a notice. In this mode approve, deny, snooze and unsnooze wait for the notice (at
+  most 1 s) before they answer, so the list that the desktop reads right after its own change does
+  not get the old list. `start` does not wait: the route has no sign-in, and a wait only for an email
+  with an account would tell which emails have an account.
+  The object writes 0 SQLite rows for the cache.
+- The notice is not critical state: when it does not reach the object, the old list stays for at
+  most 60 s, then D1 gives the correct list. When the object fails or is slow (1 s), the Worker
+  reads D1. A new object instance starts with no list.
+- `bun run test:extension-sign-in-list` (`apps/auth-api/scripts/extension-sign-in-list-e2e.ts`) checks
+  both modes on a local Worker: the D1 query count of each list, create, approve, deny, expiry,
+  snooze, a lost notice, a stale read, and 0 object rows.
+- Not confirmed: the query cut in production, until the setting is `object` there.
