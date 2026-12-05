@@ -1,7 +1,23 @@
 .talk-key-recorder {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--openbot-space-1);
+}
+
+.talk-key-recorder-controls {
+  display: flex;
   align-items: center;
   gap: var(--openbot-space-1);
+}
+
+.talk-key-recorder-note {
+  max-width: 280px;
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+  text-align: end;
 }
 
 .talk-key-recorder-button {
