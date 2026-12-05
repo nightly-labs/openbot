@@ -80,8 +80,9 @@ most 3 minutes before the reads go back to the main D1). The write response itse
 
 `BILLING_D1_REPLICA_READS` (`off` in production, `env.test` and `env.preview`; `on` enables it)
 sends the display reads to a D1 session of `BILLING_DB` (`first-unconstrained`), so the read
-replicas of `openbot-billing` can answer them. When it is `off`, the display reads go to the
-`BILLING_DB` primary. The readiness rules above apply in both cases. When a session read fails, the
+replicas of `openbot-billing` can answer them. A replica can be some seconds older than the
+`BILLING_DB` primary, and the readiness state comes from the primary. When it is `off`, the display
+reads go to the `BILLING_DB` primary. The readiness rules above apply in both cases. When a session read fails, the
 main D1 answers and the cached state is cleared.
 
 `withSession` on the display read handle returns a session with two parts: writes and all other
