@@ -150,9 +150,8 @@ const ServerSelection = createSimpleContext({
     async function openNotifiedAgent(event: NotificationOpenedEvent): Promise<void> {
       const onServer = servers().find((server) => server.active)?.id === event.serverId;
       const waitingTabId = onServer && !event.channelId ? waitingBrowserTabOf(event) : undefined;
-      if (waitingTabId) {
-        if (selectAgent(event.agentId, MAIN_THREAD_ID))
-          setBrowserTakeoverPageRequest({ agentId: event.agentId, tabId: waitingTabId });
+      if (waitingTabId && selectAgent(event.agentId, MAIN_THREAD_ID)) {
+        setBrowserTakeoverPageRequest({ agentId: event.agentId, tabId: waitingTabId });
         return;
       }
       if (!onServer && !(await selectServer(event.serverId, false))) return;
