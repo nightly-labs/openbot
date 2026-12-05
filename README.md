@@ -81,6 +81,8 @@ entry the `openbot://` handler with `xdg-mime` (the `x-scheme-handler/openbot` l
 This lets an `openbot://` link - an invitation, or a plugin listing - open the app and gives the
 launcher an icon that stays after the app exits. Delete the two files and the `mimeapps.list` line
 to undo it.
+A Nix install writes no entry, because the entry of its package starts OpenBot and opens the links.
+OpenBot also deletes the entry that version 0.85.0 wrote there for a program in `/nix/store`.
 
 #### Theme palette files
 
