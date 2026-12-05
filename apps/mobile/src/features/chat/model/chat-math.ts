@@ -1,4 +1,4 @@
-import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
+import { decodeHtmlEntities } from "@openbot/contracts/html-entities";
 
 export interface MathElement {
   tag: string;

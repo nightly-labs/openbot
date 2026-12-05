@@ -8,6 +8,8 @@ import {
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
+import { htmlBlockMarkdown } from "@openbot/contracts/html-block-markdown";
+import { decodeHtmlEntities } from "@openbot/contracts/html-entities";
 import { isWordStarEmphasis, markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import * as Linking from "expo-linking";
@@ -41,7 +43,6 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
-import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -62,6 +63,7 @@ import {
 import type { BubbleTone } from "../model/bubble-tone";
 import { closedChatChart, withChatChartTables } from "../model/chat-chart-table";
 import {
+  parseChatMarkdownDocument,
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
   parseStreamingChatMarkdown,
@@ -1120,6 +1122,12 @@ const MarkdownBlock = memo(function MarkdownBlock({
   }
   if (tokenIs(token, "table")) return <MarkdownTable token={token} presentation={presentation} />;
   if (token.type === "hr") return <View className="h-px bg-separator" />;
+  const converted =
+    token.type === "html" && !presentation.streaming && !presentation.animateTail
+      ? htmlBlockMarkdown(token.raw)
+      : undefined;
+  if (converted !== undefined)
+    return <MarkdownBlocks tokens={parseChatMarkdownDocument(converted)} presentation={presentation} inList={inList} />;
   return (
     <Text
       selectable={presentation.selectable}
