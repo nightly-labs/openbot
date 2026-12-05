@@ -383,20 +383,22 @@ TURN relay.
 
 ## Reset OpenBot
 
-Quit OpenBot before moving data. To reset application state and the shared browser profile while
-keeping agent workspaces, move this folder somewhere safe:
+Quit OpenBot and back up the folders you plan to move. Find the default folders for your desktop:
 
-```text
-~/Library/Application Support/OpenBot
-```
+| System | Application data | Workspace files |
+| --- | --- | --- |
+| Windows | `%APPDATA%\OpenBot` | `%USERPROFILE%\OpenBot` |
+| macOS | `~/Library/Application Support/OpenBot` | `~/OpenBot` |
+| Linux | `~/.config/OpenBot` | `~/OpenBot` |
 
-To also reset agent workspaces, managed transfers, and downloads, move this folder as well:
+On Linux, if you set `XDG_CONFIG_HOME`, the application data folder is `$XDG_CONFIG_HOME/OpenBot`.
+If you started OpenBot with `--user-data-dir`, use the application data folder you specified.
 
-```text
-~/OpenBot
-```
+To reset application state, move the application data folder somewhere safe. It contains your chat
+history and browser profile. Leave the workspace folder in place to keep your files.
 
-OpenBot creates fresh folders on the next launch. Review and back up their contents first. Do not
+To also reset agent workspaces, shared files, managed transfers, and downloads, move the workspace
+folder somewhere safe too. OpenBot creates fresh folders on the next launch. Do not
 remove `~/.codex` or `~/.claude` unless you intentionally want to manage CLI login and history.
 
 ## Uninstall
