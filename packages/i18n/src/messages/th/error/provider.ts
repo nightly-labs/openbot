@@ -204,7 +204,9 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider} ไม่มีการลงชื่อเข้าใช้สำหรับจีนแผ่นดินใหญ่",
   "error.provider.cliNewVersionNotStarted": "เวอร์ชันใหม่เริ่มทำงานไม่ได้",
   "error.provider.cliBusyReconnect": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วเชื่อมต่ออีกครั้ง",
-  "error.provider.cliBusySignOut": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วยกเลิกการเชื่อมต่อ",
+  "error.provider.signOutBusyAgents":
+    "เอเจนต์เหล่านี้ยังใช้ {provider} อยู่: {agents} หยุดงานของเอเจนต์ หรือรอให้งานเสร็จ แล้วยกเลิกการเชื่อมต่อ เอเจนต์ยกเลิกการเชื่อมต่อผู้ให้บริการที่ตัวเองใช้อยู่ไม่ได้",
+  "error.provider.signOutBusyBackground": "OpenBot ยังใช้ {provider} สำหรับงานเบื้องหลังอยู่ รอสักครู่ แล้วยกเลิกการเชื่อมต่อ",
   "error.provider.opencodeCredentialsRejected":
     "ผู้ให้บริการโมเดลปฏิเสธ API key แก้ไขคีย์ OpenCode ในการตั้งค่า หรือคีย์ของผู้ให้บริการด้วย `opencode auth login` จากนั้นลองอีกครั้งหรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.opencodeAuthRequired":

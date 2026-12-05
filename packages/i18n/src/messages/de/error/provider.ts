@@ -241,8 +241,10 @@ export const messages = {
   "error.provider.cliNewVersionNotStarted": "Die neue Version ist nicht gestartet.",
   "error.provider.cliBusyReconnect":
     "Die CLI von {provider} bearbeitet einen Durchlauf. Warte auf den Abschluss und verbinde sie dann erneut.",
-  "error.provider.cliBusySignOut":
-    "Die {provider}-CLI arbeitet an einem Zug. Warte, bis er fertig ist, und trenne dann.",
+  "error.provider.signOutBusyAgents":
+    "Diese Agenten nutzen {provider} noch: {agents}. Stoppe ihre Arbeit oder warte, bis sie endet, und trenne dann. Ein Agent kann den Anbieter, den er nutzt, nicht trennen.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot nutzt {provider} noch für Arbeit im Hintergrund. Warte kurz und trenne dann.",
   "error.provider.opencodeCredentialsRejected":
     "Der Modellanbieter hat den API-Schlüssel abgelehnt. Korrigiere den OpenCode-Schlüssel in den Einstellungen oder den Anbieterschlüssel mit `opencode auth login`. Versuche es dann erneut oder wähle ein anderes Modell.\n{detail}",
   "error.provider.opencodeAuthRequired":

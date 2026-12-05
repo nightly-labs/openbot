@@ -234,8 +234,10 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider} não tem login para a China continental.",
   "error.provider.cliNewVersionNotStarted": "A nova versão não foi iniciada.",
   "error.provider.cliBusyReconnect": "A CLI de {provider} está executando um turno. Aguarde o término e reconecte.",
-  "error.provider.cliBusySignOut":
-    "A CLI do {provider} está processando um turno. Aguarde terminar e depois desconecte.",
+  "error.provider.signOutBusyAgents":
+    "Estes agentes ainda usam o {provider}: {agents}. Pare o trabalho deles ou aguarde terminar e depois desconecte. Um agente não pode desconectar o provedor que usa.",
+  "error.provider.signOutBusyBackground":
+    "O OpenBot ainda usa o {provider} para um trabalho em segundo plano. Aguarde um momento e depois desconecte.",
   "error.provider.opencodeCredentialsRejected":
     "O provedor do modelo recusou a chave de API. Corrija a chave do OpenCode em Configurações, ou a chave do provedor com `opencode auth login`. Depois, tente novamente ou escolha outro modelo.\n{detail}",
   "error.provider.opencodeAuthRequired":
