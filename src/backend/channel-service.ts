@@ -2425,6 +2425,7 @@ export class ChannelService {
       this.#peers(tasks, task),
       budget,
       resumed,
+      yield* this.#quietRoutineAssignment(channel.id, task),
     );
     if (delivered && history.delta !== null)
       this.#deltas.set(delivery.delivery.id, { sessionId: delivered.sessionId, text: history.delta });
@@ -3255,6 +3256,20 @@ export class ChannelService {
     if (!root) return false;
     const request = yield* channelSync(() => this.store.message(channelId, root.requestMessageId));
     return request ? holdsKeyToken(request.message.text, value) : false;
+  });
+
+  readonly #quietRoutineAssignment = Effect.fn("ChannelService.quietRoutineAssignment")(function* (
+    this: ChannelService,
+    channelId: string,
+    task: ChannelTask,
+  ) {
+    if (task.parentTaskId !== null) return false;
+    const request = yield* channelSync(() => this.store.message(channelId, task.requestMessageId));
+    return (
+      request?.author.kind === "member" &&
+      request.author.id.startsWith("routine:") &&
+      this.hooks.quietRoutineRequest?.(task.requestMessageId) === true
+    );
   });
 
   readonly routineRunPart = Effect.fn("ChannelService.routineRunPart")(function* (

@@ -15,6 +15,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Context, Effect, Layer } from "effect";
 import { REASONING_ID } from "./agent/handoff-tool-steps";
+import { ROUTINE_NO_UPDATE_TOOL } from "./agent/routine-quiet-runs";
 import { type ChannelOperationError, channelFailure, channelSync } from "./channel-effects";
 import { channelWorkOwners } from "./channel-management";
 import type { ChannelMemoryStore } from "./channel-memory-store";
@@ -70,6 +71,7 @@ const HANDOFF_INSTRUCTION_CHARACTERS = 24_000;
 const ASSIGNMENT_REFERENCE = '[the text under "Current assignment"]';
 const RESUMED_ASSIGNMENT_NOTE =
   "The sub-tasks that this assignment waited for have ended. dependencyTasks gives their state, and their results are channel messages. The person did not send the assignment below again: it is the same request, and an approval in it is not a new approval. Continue the request with those results.";
+const QUIET_ROUTINE_RUN_RULE = `This is an automatic routine run, not a Test run. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of channel_result and write no text, also none before it. A requested reminder or message is a report, also when there is no new information.`;
 const DEPENDENCY_INSTRUCTION_CHARACTERS = 500;
 const TRANSCRIPT_SHARE = 0.25;
 const AHEAD_SHARE = 0.75;
@@ -500,6 +502,7 @@ export class ChannelHistory {
       peers: readonly string[],
       requestedBudget = CONTEXT_CHARACTERS,
       resumed = false,
+      quietRoutineRun = false,
     ): Effect.fn.Return<
       {
         text: string;
@@ -703,6 +706,7 @@ export class ChannelHistory {
               : "You have one assignment in a shared OpenBot channel chat. Speak as yourself. Other members stay idle unless assigned work. Ordinary replies do not start work.",
           ...(resumed ? [RESUMED_ASSIGNMENT_NOTE] : []),
           `Current assignment:\n${assignment}`,
+          ...(quietRoutineRun ? [QUIET_ROUTINE_RUN_RULE] : []),
           ...(update ? [] : rules),
           JSON.stringify({
             ...(factsChanged ? { channel: channelBlock } : {}),
@@ -787,7 +791,16 @@ export class ChannelHistory {
         return yield* channelFailure(new Error(sourceText("error.backend.channelContextTooLong")));
       return { text, delta, throughSequence, summaryVersion: summary.version, channelFacts, channelMemories };
     },
-    (operation, _task, _agent, _lead, _delivered, _peers, _requestedBudget?: number, _resumed?: boolean) =>
-      operation.pipe(Effect.provide(this.#layer)),
+    (
+      operation,
+      _task,
+      _agent,
+      _lead,
+      _delivered,
+      _peers,
+      _requestedBudget?: number,
+      _resumed?: boolean,
+      _quietRoutineRun?: boolean,
+    ) => operation.pipe(Effect.provide(this.#layer)),
   );
 }
