@@ -2567,7 +2567,8 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now),
         ]),
       );
-      if ((accepted[0]?.meta.changes ?? 0) > 0) yield* this.#hostChanged(invite.host_id);
+      if ((accepted[0]?.meta.changes ?? 0) > 0)
+        yield* this.#hostChanged(invite.host_id, true, "all", "notified-by-caller");
       if ((accepted[0]?.meta.changes ?? 0) !== 1 || (accepted[1]?.meta.changes ?? 0) !== 1) {
         const concurrent = yield* remoteCall(() =>
           dependencies.database
@@ -2650,7 +2651,7 @@ export class RemoteControlPlane {
         ]),
       );
       if ((joined[0]?.meta.changes ?? 0) === 1) {
-        yield* this.#hostChanged(hostId);
+        yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");
         yield* this.#flushAuthEvents();
         return "joined";
       }
@@ -2814,7 +2815,7 @@ export class RemoteControlPlane {
           this.#authEventStatement({ type: "account-servers-changed", userId: membership.user_id }, now, applied),
         ]),
       );
-      yield* this.#hostChanged(input.hostId);
+      yield* this.#hostChanged(input.hostId, true, "all", "notified-by-caller");
       yield* this.#flushAuthEvents([input.hostId]);
       if ((changed[0]?.meta.changes ?? 0) === 1) return;
       const current = yield* remoteCall(() =>

@@ -332,7 +332,9 @@ Changes that delete the copy:
 - With the mode on, each `#hostChanged` of a whole host (not the `access` scope) also adds
   `account-servers-changed` for each active member. This covers a key handover, a host
   registration again and a credential revoke. A logo change, a plan change and a license change
-  already notify each active member, so they do not add this notice a second time.
+  already notify each active member, so they do not add this notice a second time. An invitation
+  accept, a join by company sign-in and a membership change notify only the member whose list
+  changes, so they do not notify each member of the host.
 
 Revoke rule: a removed member must lose the host in 60 s or less. A removal sends a notice, so the
 next list does not show the host. When the notice does not arrive, the copy is too old after 45 s
