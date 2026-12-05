@@ -477,6 +477,7 @@ interface ThreadRuntime {
 
 interface ClaudeMcpRecovery {
   servers: ReadonlySet<string>;
+  httpServers: ReadonlySet<string>;
   retries: Map<string, { at: number; delay: number }>;
   running: boolean;
   primed: boolean;
@@ -505,6 +506,8 @@ const CLAUDE_MCP_RECONNECT_TIMEOUT_MS = 10_000;
 const CLAUDE_MCP_FIRST_RECONNECT_DELAY_MS = 1_000;
 
 const CLAUDE_MCP_LAST_RECONNECT_DELAY_MS = 4_000;
+
+const CLAUDE_MCP_EMPTY_RECONNECTS = 2;
 
 const CLAUDE_COMPACT_COMMAND = "/compact";
 
@@ -2126,7 +2129,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       verifyingDrop: drop !== null,
       mcpRecovery:
         handoff && Object.keys(handoff.servers).length > 0
-          ? { servers: new Set(Object.keys(handoff.servers)), retries: new Map(), running: false, primed: false }
+          ? {
+              servers: new Set(Object.keys(handoff.servers)),
+              httpServers: httpClaudeMcpServers(handoff.servers),
+              retries: new Map(),
+              running: false,
+              primed: false,
+            }
           : null,
     };
     runtime.consume = yield* Effect.forkIn(this.#consume(runtime), this.#scope, { startImmediately: true });
@@ -2139,43 +2148,53 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#threads.add(runtime);
     if (config.persistSession) this.#takenPrompts.set(threadId, runtime.promptIds);
     yield* Effect.forkIn(this.#watchStall(runtime), this.#scope);
-    if (handoff && !resume && !config.persistSession)
-      yield* this.#settleMcpStartup(runtime, new Set(Object.keys(handoff.servers)));
+    if (handoff && !resume && !config.persistSession) yield* this.#settleMcpStartup(runtime, handoff.servers);
   });
 
   readonly #settleMcpStartup = Effect.fnUntraced(function* (
     this: ClaudeAgentClient,
     runtime: ThreadRuntime,
-    names: ReadonlySet<string>,
+    servers: Record<string, ClaudeMcpServer>,
   ) {
     const query = runtime.query;
+    const names = new Set(Object.keys(servers));
+    const httpServers = httpClaudeMcpServers(servers);
     if (names.size === 0 || !query.mcpServerStatus || !query.reconnectMcpServer) return;
     const deadline = Date.now() + CLAUDE_MCP_START_WAIT_MS;
     let delay = CLAUDE_MCP_FIRST_RECONNECT_DELAY_MS;
     let nextReconnectAt = 0;
     let reconnected = false;
+    let emptyReconnects = 0;
     while (this.#threads.get(runtime.id) === runtime) {
       const read = yield* providerCall(() => query.mcpServerStatus?.() ?? null).pipe(
         Effect.timeoutOption(CLAUDE_MCP_STATUS_TIMEOUT_MS),
         Effect.orElseSucceed(() => null),
       );
       if (read === null || (Option.isSome(read) && !Array.isArray(read.value))) return;
-      const startup = Option.isSome(read) ? claudeMcpStartup(read.value, names) : null;
-      if (startup && startup.pending === 0 && startup.failed.length === 0) {
-        if (reconnected) queryLogger.info("Claude connected its MCP servers again before an unattended run.");
+      const startup = Option.isSome(read) ? claudeMcpStartup(read.value, names, httpServers) : null;
+      const empty = startup && emptyReconnects < CLAUDE_MCP_EMPTY_RECONNECTS ? startup.empty : [];
+      const lost = startup ? [...startup.failed, ...empty] : [];
+      if (startup && startup.pending === 0 && lost.length === 0) {
+        if (startup.empty.length > 0)
+          queryLogger.warn("An unattended Claude run starts without the tools of some MCP servers.", {
+            empty: startup.empty.length,
+          });
+        else if (reconnected) queryLogger.info("Claude connected its MCP servers again before an unattended run.");
         return;
       }
       if (Date.now() >= deadline) {
         queryLogger.warn("An unattended Claude run starts without some MCP servers.", {
           failed: startup?.failed.length ?? null,
           pending: startup?.pending ?? null,
+          empty: startup?.empty.length ?? null,
         });
         return;
       }
-      if (startup && startup.failed.length > 0 && Date.now() >= nextReconnectAt) {
+      if (lost.length > 0 && Date.now() >= nextReconnectAt) {
         reconnected = true;
+        if (empty.length > 0) emptyReconnects += 1;
         yield* Effect.forEach(
-          startup.failed,
+          lost,
           (name) =>
             providerCall(() => query.reconnectMcpServer?.(name) ?? Promise.resolve()).pipe(
               Effect.timeout(Math.max(0, Math.min(CLAUDE_MCP_RECONNECT_TIMEOUT_MS, deadline - Date.now()))),
@@ -2232,9 +2251,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       return;
     }
     recovery.running = true;
-    const reconnect = (name: string) =>
+    const reconnect = ({ name, empty }: ClaudeMcpDrop) =>
       providerCall(() => query.reconnectMcpServer?.(name)).pipe(
-        Effect.tap(() => Effect.sync(() => recovery.retries.delete(name))),
+        Effect.tap(() =>
+          Effect.sync(() => {
+            if (!empty) recovery.retries.delete(name);
+          }),
+        ),
         Effect.catch((failure) =>
           Effect.sync(() =>
             queryLogger.warn("Claude could not connect again to an MCP server that it lost.", {
@@ -2247,17 +2270,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
     const attempt = providerCall(() => query.mcpServerStatus?.() ?? null).pipe(
       Effect.map((rows) => droppedClaudeMcpServers(rows, recovery, Date.now())),
-      Effect.tap((names) =>
-        names.length > 0
+      Effect.tap((drops) =>
+        drops.length > 0
           ? Effect.sync(() =>
               queryLogger.info("Claude connects again to MCP servers that it lost.", {
                 threadId: runtime.id,
-                servers: names,
+                servers: drops.map(({ name }) => name),
               }),
             )
           : Effect.void,
       ),
-      Effect.flatMap((names) => Effect.forEach(names, reconnect, { concurrency: "unbounded", discard: true })),
+      Effect.flatMap((drops) => Effect.forEach(drops, reconnect, { concurrency: "unbounded", discard: true })),
       Effect.ignore,
       Effect.timeoutOrElse({ duration: CLAUDE_MCP_RECOVERY_DEADLINE, orElse: () => Effect.void }),
       Effect.ensuring(
@@ -4504,18 +4527,40 @@ function isOtherTurnResult(message: ClaudeStreamMessage, messageIds: ReadonlySet
   );
 }
 
-function claudeMcpStartup(rows: unknown, names: ReadonlySet<string>): { pending: number; failed: string[] } | null {
+function claudeMcpStartup(
+  rows: unknown,
+  names: ReadonlySet<string>,
+  httpServers: ReadonlySet<string>,
+): { pending: number; failed: string[]; empty: string[] } | null {
   if (!Array.isArray(rows)) return null;
   let pending = 0;
   const failed: string[] = [];
+  const empty: string[] = [];
   for (const row of rows) {
     const name = getString(row, "name");
     if (!name || !names.has(name)) continue;
     const status = getString(row, "status");
     if (status === "pending") pending += 1;
     if (status === "failed" && !isMcpSignInDiagnostic(getString(row, "error") ?? "")) failed.push(name);
+    if (listsNoClaudeMcpTools(row, httpServers)) empty.push(name);
   }
-  return { pending, failed };
+  return { pending, failed, empty };
+}
+
+function httpClaudeMcpServers(servers: Record<string, ClaudeMcpServer>): ReadonlySet<string> {
+  return new Set(Object.keys(servers).filter((name) => servers[name]?.type === "http"));
+}
+
+function listsNoClaudeMcpTools(row: unknown, httpServers: ReadonlySet<string>): boolean {
+  const name = getString(row, "name");
+  const tools = isRecord(row) ? row.tools : undefined;
+  return (
+    name !== null &&
+    httpServers.has(name) &&
+    getString(row, "status") === "connected" &&
+    Array.isArray(tools) &&
+    tools.length === 0
+  );
 }
 
 function failedClaudeMcpServers(servers: unknown): string[] {
@@ -4526,19 +4571,25 @@ function failedClaudeMcpServers(servers: unknown): string[] {
   });
 }
 
-function droppedClaudeMcpServers(rows: unknown, recovery: ClaudeMcpRecovery, now: number): string[] {
+interface ClaudeMcpDrop {
+  name: string;
+  empty: boolean;
+}
+
+function droppedClaudeMcpServers(rows: unknown, recovery: ClaudeMcpRecovery, now: number): ClaudeMcpDrop[] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row) => {
     const name = getString(row, "name");
     if (!name || !recovery.servers.has(name)) return [];
     const status = getString(row, "status");
-    if (status === "connected") recovery.retries.delete(name);
-    if (status !== "failed" && status !== "needs-auth") return [];
+    const empty = listsNoClaudeMcpTools(row, recovery.httpServers);
+    if (status === "connected" && !empty) recovery.retries.delete(name);
+    if (status !== "failed" && status !== "needs-auth" && !empty) return [];
     const retry = recovery.retries.get(name);
     if (retry && now < retry.at) return [];
     const delay = retry ? Math.min(retry.delay * 2, CLAUDE_MCP_RETRY_MS.max) : CLAUDE_MCP_RETRY_MS.first;
     recovery.retries.set(name, { at: now + delay, delay });
-    return [name];
+    return [{ name, empty }];
   });
 }
 
