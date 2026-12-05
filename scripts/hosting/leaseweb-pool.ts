@@ -1302,12 +1302,18 @@ fi`,
           "move_started_at",
         );
       } catch (error) {
-        this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
+        let restarted = true;
+        try {
+          this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
+        } catch (undoError) {
+          restarted = false;
+          logger.error(`OpenBot did not start again on ${machine.host} after the failed move.`, toLogValue(undoError));
+        }
         await this.#alert(
           [
             `⚠️ **Move failed** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
             row.server_id.slice(0, 8),
-            `${machine.host} runs it again`,
+            restarted ? `${machine.host} runs it again` : `OpenBot did not start again on ${machine.host}`,
             row.move_requested_at !== null && !failedBefore
               ? "the next moves or sync tries one more time"
               : "examine it by hand",
