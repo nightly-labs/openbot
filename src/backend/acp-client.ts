@@ -43,6 +43,7 @@ import {
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
 import {
+  type AcpCompactionNotice,
   type AcpConnectionFailure,
   type AcpCustomEndpoint,
   type AcpFlavor,
@@ -185,6 +186,8 @@ const ACP_PROMPT_MEDIA_BASE64_BYTES = 24 * 1024 * 1024;
 const ACP_PROMPT_IMAGE_FIT_BYTES = 1024 * 1024;
 
 const ACP_TURN_STALL_MS = 5 * 60_000;
+
+const ACP_COMPACTION_STALL_MS = 60 * 60_000;
 
 const ACP_MODEL_RETRY_GRACE = 1.2;
 
@@ -362,6 +365,7 @@ interface AcpTurn {
   answered: boolean;
   answer: Deferred.Deferred<void>;
   retrying?: "agent" | "model";
+  compacting?: true;
   waitingOnUser: number;
   userAnswered: Deferred.Deferred<void> | null;
   openbotToolCalls: number;
@@ -1077,12 +1081,30 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       markAnswered(thread.activeTurn);
       thread.activeTurn.showedPlanOrCompaction = true;
     }
+    this.#contextCompacted(thread, compactionId);
+  }
+
+  #contextCompacted(thread: AcpThread, compactionId?: string): void {
     thread.instructionsSent = null;
     this.#turnContext.noteCompaction(thread.id);
     this.emit("notification", {
       method: "openbot/context-compaction",
       params: { threadId: thread.id, status: "completed", ...(compactionId ? { compactionId } : {}) },
     });
+  }
+
+  #agentCompaction({ sessionId, status }: AcpCompactionNotice): void {
+    const thread = this.#threads.get(sessionId);
+    if (!thread) return;
+    const turn = thread.activeTurn;
+    const turnOpen = turn !== null && !turn.completing && !turn.stopped;
+    if (turnOpen) {
+      turn.lastActivityAt = Date.now();
+      if (status === "running") turn.compacting = true;
+      else delete turn.compacting;
+    } else if (status === "running") return;
+    if (status === "completed") this.#contextCompacted(thread);
+    else this.emit("notification", { method: "openbot/context-compaction", params: { threadId: thread.id, status } });
   }
 
   releaseIdleThreads(): Effect.Effect<void, ProviderClientOperationError> {
@@ -4468,6 +4490,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #silenceLimit(turn: AcpTurn, limit: number): number {
     if (turn.waitingOnUser > 0) return Number.POSITIVE_INFINITY;
+    if (turn.compacting) return Math.max(limit, ACP_COMPACTION_STALL_MS);
     if (turn.toolItems.size === 0) return limit;
     if (turn.openbotToolCalls > 0 || this.#flavor.openToolStallMs === undefined) return Number.POSITIVE_INFINITY;
     return Math.max(limit, this.#flavor.openToolStallMs);
@@ -4825,6 +4848,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #extNotification(method: string, params: DynamicRecord): void {
+    const compaction = this.#flavor.compactionNotice?.(method, params);
+    if (compaction) {
+      this.#agentCompaction(compaction);
+      return;
+    }
     const retry = this.#flavor.retryNotice?.(method, params);
     if (retry) {
       const thread = this.#threads.get(retry.sessionId);
