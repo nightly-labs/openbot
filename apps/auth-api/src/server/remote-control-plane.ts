@@ -98,6 +98,7 @@ import { CUSTOM_SERVER_OFFER_COLUMNS, type CustomServerOfferRow, customServerPay
 import { updateSessionActivity } from "./d1-auth-repository";
 import type { GitHubInstallationTokensError, GitHubRepositoryRoute } from "./github-installation-tokens";
 import { type HostCredentialCache, isolateHostCredentials, sameHash } from "./host-credential-cache";
+import { type HostLiveCloser, hostLiveCloser } from "./host-live";
 import {
   HOST_STATE_RECHECK_MS,
   HOST_STATE_SIGN_IN_RECHECK_MS,
@@ -1421,6 +1422,7 @@ class RemoteDependencies extends Context.Service<
     webhookUrls: readonly string[];
     webhookSecret: string | null;
     hostState: HostStateStore | null;
+    hostLive: HostLiveCloser | null;
     accountLive: AccountLiveStore | null;
     sessionTruth: SessionTruth | null;
     hostTruth: HostTruthStore | null;
@@ -1463,6 +1465,8 @@ export class RemoteControlPlane {
       | "HOST_TRUTH_SAMPLE"
       | "HOST_TRUTH_SWEEP"
       | "HOST_TRUTH_READ_WAIT_MS"
+      | "HOST_LIVE_MODE"
+      | "HOST_LIVE_PUSH"
       | "ACCOUNT_LIVE"
       | "ACCOUNT_LIVE_MODE"
       | "SIGNAL_INGRESS_HOME_MODE"
@@ -1538,6 +1542,7 @@ export class RemoteControlPlane {
         options.hostState === undefined
           ? hostStateStore(bindings.HOST_STATE, bindings.HOST_STATE_MODE)
           : options.hostState,
+      hostLive: hostLiveCloser(bindings),
       accountLive: accountLiveStore(bindings),
       sessionTruth: sessions,
       hostTruth,
@@ -1713,6 +1718,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, machineTokenHash);
       if ([hostWrite, ...events].some((result) => (result?.meta.changes ?? 0) !== 1)) {
         return yield* new RemoteControlPlaneError(403, "host_owner_mismatch", "This host belongs to another account.");
       }
@@ -1759,6 +1765,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -3896,6 +3903,7 @@ export class RemoteControlPlane {
       );
       this.#hostCredentials.forget(hostId);
       yield* this.#hostChanged(hostId);
+      yield* this.#closeHostSockets(hostId, null);
       yield* this.#flushAuthEvents([hostId]);
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -5295,6 +5303,14 @@ export class RemoteControlPlane {
     const comparison = Effect.suspend(() => hostTruth.compare(hostId, place, expected, dependencies.now()));
     if (!dependencies.schedule) return yield* comparison;
     dependencies.schedule(comparison);
+  });
+
+  readonly #closeHostSockets = Effect.fn("RemoteControlPlane.closeHostSockets")(function* (
+    hostId: string,
+    keepCredential: string | null,
+  ): Effect.fn.Return<void, never, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    if (dependencies.hostLive) yield* dependencies.hostLive.close(hostId, keepCredential);
   });
 
   readonly #hostChanged = Effect.fn("RemoteControlPlane.hostChanged")(function* (

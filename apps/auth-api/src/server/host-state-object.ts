@@ -1,15 +1,34 @@
 import { DurableObject } from "cloudflare:workers";
 import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
-import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG } from "@openbot/contracts/account-live";
+import {
+  ACCOUNT_LIVE_PING,
+  ACCOUNT_LIVE_PONG,
+  decodeHostLiveActivityRequest,
+  encodeHostLiveActivityResult,
+  HOST_LIVE_CREDENTIAL_CLOSE_CODE,
+} from "@openbot/contracts/account-live";
+import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
-import { Option, Schema } from "effect";
+import { Effect, Option, Schema, Semaphore } from "effect";
 import { runApiEffect } from "./effect-runtime";
+import { sameHash } from "./host-credential-cache";
 import {
   announceHostPresence,
+  HOST_LIVE_CREDENTIAL_HEADER,
   HOST_LIVE_HOST_HEADER,
   HOST_LIVE_OFFLINE_DELAY_MS,
   HOST_LIVE_SOCKETS_PER_HOST,
 } from "./host-live";
+import {
+  HOST_LIVE_PUSH_CONCURRENCY,
+  HOST_LIVE_PUSH_STATE,
+  HOST_LIVE_PUSH_UNAVAILABLE,
+  HOST_LIVE_PUSH_WAITING_LIMIT,
+  type HostLiveCredentialCheck,
+  type HostLivePushOutcome,
+  relayHostLiveActivity,
+} from "./host-live-push";
+import { hostCopyFresh } from "./host-state";
 import {
   HOST_TRUTH_TABLES,
   type HostTruthAnswer,
@@ -22,6 +41,7 @@ import {
   type HostTruthStartAnswer,
   HostTruthTables,
 } from "./host-truth-object";
+import { primaryD1, replicaD1 } from "./observed-d1";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -142,11 +162,20 @@ function storedBookmark(value: string): string | null {
 interface HostLiveSocket {
   connectedAt: number;
   hostId: string;
+  credential?: string;
 }
 
 const decodeHostLiveSocket = Schema.decodeUnknownOption(
-  Schema.Struct({ connectedAt: Schema.Number, hostId: Schema.String }),
+  Schema.Struct({ connectedAt: Schema.Number, hostId: Schema.String, credential: Schema.optionalKey(Schema.String) }),
 );
+
+const HOST_LIVE_CREDENTIAL_RECHECK_MS = 30_000;
+const HOST_CREDENTIAL = "SELECT machine_token_hash FROM remote_hosts WHERE host_id = ? LIMIT 1";
+
+interface CheckedCredential {
+  hash: string;
+  checkedAt: number;
+}
 
 function hostLiveSocket(socket: WebSocket): HostLiveSocket | null {
   return Option.getOrNull(decodeHostLiveSocket(socket.deserializeAttachment()));
@@ -170,6 +199,9 @@ export class HostState extends DurableObject<WorkerBindings> {
   #offlineAt: number | null;
   #hostId: string | null = null;
   #announcing: Promise<void> = Promise.resolve();
+  #checkedCredential: CheckedCredential | null = null;
+  #pushesWaiting = 0;
+  readonly #pushPermits = Semaphore.makeUnsafe(HOST_LIVE_PUSH_CONCURRENCY);
   readonly #truth: HostTruthTables;
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
@@ -193,18 +225,113 @@ export class HostState extends DurableObject<WorkerBindings> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
     const hostId = request.headers.get(HOST_LIVE_HOST_HEADER);
     if (!hostId) return new Response(null, { status: 400 });
+    const credential = request.headers.get(HOST_LIVE_CREDENTIAL_HEADER);
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ connectedAt: Date.now(), hostId } satisfies HostLiveSocket);
+    server.serializeAttachment({
+      connectedAt: Date.now(),
+      hostId,
+      ...(credential ? { credential } : {}),
+    } satisfies HostLiveSocket);
     this.#hostId = hostId;
     this.#closeOldestHostSockets();
+    if (credential) server.send(HOST_LIVE_PUSH_STATE);
     if (this.#offlineAt !== null) this.#markOnline(hostId);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  override webSocketMessage(): void {}
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    const request = decodeHostLiveActivityRequest(message);
+    if (!request) return;
+    const attached = hostLiveSocket(socket);
+    const credential = attached?.credential;
+    if (!attached || !credential) return;
+    const outcome = await this.#queuedPush(attached.hostId, credential, request.push);
+    try {
+      socket.send(encodeHostLiveActivityResult({ id: request.id, ...outcome }));
+    } catch {}
+    if (outcome.status === 401) this.#closeCredentialSockets((other) => other === credential);
+  }
+
+  closeHostSockets(keepCredential: string | null): number {
+    this.#checkedCredential = null;
+    return this.#closeCredentialSockets(
+      (credential) => keepCredential === null || credential === undefined || !sameHash(credential, keepCredential),
+    );
+  }
+
+  #queuedPush(hostId: string, credential: string, body: DynamicRecord): Promise<HostLivePushOutcome> {
+    if (this.#pushesWaiting >= HOST_LIVE_PUSH_WAITING_LIMIT) return Promise.resolve(HOST_LIVE_PUSH_UNAVAILABLE);
+    this.#pushesWaiting += 1;
+    const relay = relayHostLiveActivity(this.env, hostId, body, this.#credentialCheck(hostId, credential));
+    return runApiEffect(
+      this.#pushPermits.withPermit(relay).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#pushesWaiting -= 1;
+          }),
+        ),
+      ),
+    );
+  }
+
+  #closeCredentialSockets(matches: (credential: string | undefined) => boolean): number {
+    let closed = 0;
+    for (const socket of this.ctx.getWebSockets()) {
+      const attached = hostLiveSocket(socket);
+      if (!attached || !matches(attached.credential)) continue;
+      closeSocket(socket, HOST_LIVE_CREDENTIAL_CLOSE_CODE);
+      closed += 1;
+    }
+    return closed;
+  }
+
+  #credentialCheck(hostId: string, credential: string): Effect.Effect<HostLiveCredentialCheck> {
+    return Effect.suspend(() => {
+      const now = Date.now();
+      const checked = this.#checkedCredential;
+      if (
+        checked &&
+        now >= checked.checkedAt &&
+        now - checked.checkedAt < HOST_LIVE_CREDENTIAL_RECHECK_MS &&
+        sameHash(checked.hash, credential)
+      )
+        return Effect.succeed<HostLiveCredentialCheck>("valid");
+      const copy = this.#schema && !this.#invalidationFailed ? this.read({ credential: true }).credential : null;
+      if (
+        hostCopyFresh(copy, now) &&
+        copy.value.machine_token_hash &&
+        sameHash(copy.value.machine_token_hash, credential)
+      )
+        return Effect.sync(() => this.#credentialChecked(credential, now));
+      return this.#storedCredential(hostId, credential).pipe(
+        Effect.map((stored) => (stored === "valid" ? this.#credentialChecked(credential, now) : stored)),
+      );
+    });
+  }
+
+  #credentialChecked(credential: string, checkedAt: number): HostLiveCredentialCheck {
+    this.#checkedCredential = { hash: credential, checkedAt };
+    return "valid";
+  }
+
+  #storedCredential(hostId: string, credential: string): Effect.Effect<HostLiveCredentialCheck> {
+    const read = (database: D1Database) =>
+      Effect.tryPromise(() =>
+        database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
+      ).pipe(Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)));
+    return read(replicaD1(this.env.DB)).pipe(
+      Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
+      Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
+      Effect.catch(() =>
+        Effect.sync(() => console.error("Host live credential check failed.")).pipe(
+          Effect.as<HostLiveCredentialCheck>("unknown"),
+        ),
+      ),
+    );
+  }
 
   override async webSocketClose(socket: WebSocket, code: number): Promise<void> {
     closeSocket(socket, code === 1005 || code === 1006 ? 1000 : code);

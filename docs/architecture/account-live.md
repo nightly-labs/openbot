@@ -237,7 +237,8 @@ its next connect.
 
 Known gaps:
 
-- A revoked host credential keeps its open socket until the socket closes.
+- While `HOST_LIVE_PUSH` is not `on`, a revoked host credential keeps its open socket until the
+  socket closes. With it `on`, see [Live Activity pushes](#live-activity-pushes).
 - When a deploy restarts the object in the 3 s window, the object can miss an `offline`. No false
   `offline` is the better failure.
 - A host with more than 1000 active members tells only the first 1000.
@@ -253,7 +254,8 @@ Known gaps:
 and the released decoder in the local Worker, and writes `.openbot-build/host-live/report.json`.
 It checks: mode off gives 404; no token, a bad token and a session token give 401; `offline` arrives
 in less than 5 s (about 3.0 s); a reconnect in less than 3 s sends nothing; the row counts above; a
-socket without the cap and a user who is not a member get nothing; the old client keeps its version.
+socket without the cap and a user who is not a member get nothing; the old client keeps its version. It
+also checks the Live Activity pushes (see [Live Activity pushes](#live-activity-pushes)).
 
 ### Host client
 
@@ -319,3 +321,86 @@ server, and the shared recovery and router directly. It writes
 `.openbot-build/account-live-presence-client/report.json`. It checks the cap, an older `at`, offline
 and the slow retry, `online` in about 1 s, an unknown host, `offline` while Signal is connected, and
 no host list. It does not drive the web or mobile UI. CI runs it in the Signal E2E job.
+
+## Live Activity pushes
+
+The host sends its Live Activity pushes over the host socket of [Host presence](#host-presence), not
+as one `POST /v2/remote/hosts/<id>/live-activity` each. That route was 6.4% of all account Worker
+requests (about 990,000 a day), and 98% of it came from hosts. Cloudflare bills an incoming
+WebSocket message to a Durable Object at 1/20 of a request.
+
+Switch:
+
+- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs `HOST_LIVE_MODE` `on` and the
+  `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
+- To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
+  `apps/auth-api/wrangler.jsonc`. The change applies to the sockets that open after the deploy. A
+  deploy closes all sockets, so all hosts get it in 0.5 s to 2.5 s.
+- To roll back, remove the setting. New sockets get no hello, and the hosts send HTTP again. A
+  socket that opened while it was `on` keeps the feature until it closes, and its pushes still get
+  the full checks below.
+
+Wire, in `packages/contracts/src/account-live.ts`:
+
+- When the setting is `on`, the route gives the SHA-256 of the machine credential (base64url) to the
+  object in `x-openbot-live-credential`. The route removes this header from the client request
+  first. The object keeps the hash in the socket attachment and sends the hello
+  `{"type":"state","features":["live-activity"]}`. The object never sees the credential itself.
+- The host sends `{"type":"live-activity","id",...push}`. The push fields are the same as the HTTP
+  body. `id` has 1 to 64 characters.
+- The object replies `{"type":"live-activity-result","id","status","code"}` with the HTTP outcomes:
+
+| Status | Code | Cause | Host |
+| --- | --- | --- | --- |
+| 204 | `null` | APNs took the push | sent |
+| 410 | `live_activity_gone` | APNs says the token is gone | gone |
+| 400 | `invalid_live_activity` | the push fields are not valid | error, no HTTP |
+| 400 | `live_activity_rejected` | APNs rejected the push | error, no HTTP |
+| 429 | `rate_limited` | the per-host limit of `LIVE_ACTIVITY_RATE_LIMITER` | error, no HTTP |
+| 401 | `host_unauthorized` | the credential changed | HTTP |
+| 503 | `live_activity_unavailable` | APNs, D1, the rate limiter or the queue failed | HTTP |
+
+- A released host never sends the message, and a released Worker never sends the hello, so both
+  directions in the support window keep HTTP. The host socket is not the Team API, so there is no
+  team capability.
+
+Host client (`sendLiveActivityWithFallback` in `src/main/host-live-connection.ts`):
+
+- It sends over the socket only when the socket is open and its hello has `live-activity`.
+- It uses HTTP when there is no socket, no feature, no reply in 8 s, or the socket closes before the
+  reply, and for each status that the table does not mark "no HTTP".
+- A reply that comes after the 8 s limit is dropped. The HTTP push that follows can then show the
+  same update twice. Both carry the same `timestamp`, so the phone shows the same state.
+
+Limits and checks in `HostState`:
+
+- At most 6 APNs requests at the same time for each host. At most 64 pushes wait; more get 503.
+- A push writes 0 rows. The object checks the credential hash before each push: from memory for
+  30 s after a good check, then from the fresh local copy of the host row, then from the D1
+  replica, then from the primary.
+- The rate limit key is `host:<id>`, the same key as HTTP, so both paths share one budget.
+
+Revoke:
+
+- `registerHost` (a new credential), `revokeHostCredential` and `deleteHost` call
+  `HostState.closeHostSockets` after the change. It closes each host socket with another credential
+  with code 4003 (`HOST_LIVE_CREDENTIAL_CLOSE_CODE`), with a 1 s limit and no retry.
+- When this call fails, the next push checks the credential again in at most 30 s plus the replica
+  lag. A push with a bad credential gets 401, and the object closes the sockets of that credential
+  with 4003. So a revoke takes effect in less than 60 s.
+- The call happens only while `HOST_LIVE_PUSH` is `on`. After a rollback, the sockets that have the
+  feature still check each push.
+
+Cost: a push is one WebSocket message (1/20 of a request) in place of one Worker request. The
+object stays awake while APNs answers, so it adds duration. A credential check reads D1 at most
+once each 30 s for each host. The objects Worker bundle is 1,004,853 bytes (limit 3,000,000).
+
+Follow-ups: the Android relay (`/v2/remote/hosts/<id>/notification`) still uses HTTP. It needs a
+session check and FCM in the object, so it is not in this change.
+
+`bun run test:host-live` checks: no hello and no APNs call while off; the hello while on; 204, 410,
+400 rejected, 503 and 400 invalid; at most 6 APNs requests at the same time; 0 rows written; 429;
+401 and the 4003 close after a credential change; `closeHostSockets` keeps the new credential and
+closes the others; a revoke closes all. `bun run test:host-live-client` checks: HTTP with no hello;
+204 sent; 410 gone; 429 and 400 with no HTTP; 401 and 503 with HTTP; HTTP after a reply timeout;
+HTTP at once after a close.
