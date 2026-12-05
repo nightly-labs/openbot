@@ -190,8 +190,17 @@ class LexerCache<T> {
 const lexerCache = new LexerCache<TokensList>();
 const inlineLexerCache = new LexerCache<Token[]>();
 
-function excerptBlocks(tokens: readonly Token[]): Token[] {
+function shownBlocks(tokens: readonly Token[]): Token[] {
   return tokens.filter((token) => token.type !== "space").slice(0, EXCERPT_BLOCK_LIMIT);
+}
+
+function convertedHtmlBlocks(token: Token): Token[] | undefined {
+  const converted = token.type === "html" ? htmlBlockMarkdown(token.raw) : undefined;
+  return converted === undefined ? undefined : lexBlockTokens(converted, true);
+}
+
+function excerptBlocks(tokens: readonly Token[]): Token[] {
+  return shownBlocks(shownBlocks(tokens).flatMap((token) => convertedHtmlBlocks(token) ?? [token]));
 }
 
 function lexBlockTokens(body: string, cache: boolean): TokensList {
@@ -480,21 +489,14 @@ function MarkdownBlock(props: {
     case "hr":
       return <hr />;
     case "html": {
-      const converted = props.streaming === true ? undefined : htmlBlockMarkdown(token.raw);
-      if (converted === undefined)
+      const blocks = props.streaming === true ? undefined : convertedHtmlBlocks(token);
+      if (blocks === undefined)
         return (
           <span class="message-markdown-raw-html" dir="ltr">
             {token.raw}
           </span>
         );
-      const blocks = lexBlockTokens(converted, true);
-      return (
-        <MarkdownBlocks
-          tokens={props.content.excerpt ? excerptBlocks(blocks) : blocks}
-          linkDefinitions={JSON.stringify(blocks.links)}
-          content={props.content}
-        />
-      );
+      return <MarkdownBlocks tokens={blocks} content={props.content} />;
     }
     case "text": {
       if (!tokenIs(token, "text")) return token.raw;

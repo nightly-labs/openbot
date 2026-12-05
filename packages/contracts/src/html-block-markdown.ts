@@ -20,6 +20,8 @@ const ATTRIBUTE = /([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`
 const WEB_HREF = /^https?:\/\/[^\s<>"\\]+$/iu;
 const HTML_SPACE = /[ \t\n\r\f]+/gu;
 const MARKDOWN_PUNCTUATION = /[\\`*_[\]<>#|~$&]/gu;
+const EDGE_PUNCTUATION = /^([.,:;!?'"“”‘’…–—-]*)([\s\S]*?)([.,:;!?'"“”‘’…–—-]*)$/u;
+const MAX_DEPTH = 32;
 
 function elementFrom(tag: string, attributes: string): HtmlElement | undefined {
   const element: HtmlElement = { tag, children: [] };
@@ -68,6 +70,7 @@ function parseHtml(source: string): HtmlElement | undefined {
     if (!element || !acceptsChild(parent, tag)) return undefined;
     parent.children.push(element);
     if (!selfClosing && !VOID_TAGS.has(tag)) open.push(element);
+    if (open.length > MAX_DEPTH) return undefined;
   }
   return open.length === 1 ? root : undefined;
 }
@@ -95,31 +98,36 @@ function codeSpan(element: HtmlElement): string {
 }
 
 function wrapped(inner: string, mark: string): string {
-  const core = inner.trim();
-  if (!core) return inner;
   const start = inner.slice(0, inner.length - inner.trimStart().length);
   const end = inner.slice(inner.trimEnd().length);
-  return `${start}${mark}${core}${mark}${end}`;
+  const [, before = "", core = "", after = ""] = EDGE_PUNCTUATION.exec(inner.trim()) ?? [];
+  if (!core) return inner;
+  return `${start}${before}${mark}${core}${mark}${after}${end}`;
 }
 
-function inlineMarkdown(nodes: readonly HtmlNode[]): string {
-  return nodes.map((node) => (typeof node === "string" ? escapedText(node) : inlineElement(node))).join("");
+function inlineMarkdown(nodes: readonly HtmlNode[], marks: ReadonlySet<string> = new Set()): string {
+  return nodes.map((node) => (typeof node === "string" ? escapedText(node) : inlineElement(node, marks))).join("");
 }
 
-function inlineElement(element: HtmlElement): string {
-  const inner = () => inlineMarkdown(element.children);
+function marked(element: HtmlElement, mark: string, marks: ReadonlySet<string>): string {
+  if (marks.has(mark)) return inlineMarkdown(element.children, marks);
+  return wrapped(inlineMarkdown(element.children, new Set([...marks, mark])), mark);
+}
+
+function inlineElement(element: HtmlElement, marks: ReadonlySet<string>): string {
+  const inner = () => inlineMarkdown(element.children, marks);
   switch (element.tag) {
     case "br":
       return "\n";
     case "b":
     case "strong":
-      return wrapped(inner(), "**");
+      return marked(element, "**", marks);
     case "i":
     case "em":
-      return wrapped(inner(), "*");
+      return marked(element, "*", marks);
     case "s":
     case "del":
-      return wrapped(inner(), "~~");
+      return marked(element, "~~", marks);
     case "code":
       return codeSpan(element);
     case "a": {
@@ -140,8 +148,9 @@ function paragraph(markdown: string): string {
   return markdown
     .split("\n")
     .map((line) => escapedLineStart(line.trim()))
-    .filter(Boolean)
-    .join("\n");
+    .join("\n")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim();
 }
 
 function codeBlock(element: HtmlElement): string {
