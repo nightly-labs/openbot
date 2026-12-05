@@ -71,6 +71,8 @@ export function createHostCreationPreference(
   const setting = createHostDefaultProvider(source);
   return () => {
     const current = setting();
-    return current?.preferredProvider ? current : undefined;
+    return current?.preferredProvider
+      ? { preferredProvider: current.preferredProvider, preferredModel: current.preferredModel }
+      : undefined;
   };
 }

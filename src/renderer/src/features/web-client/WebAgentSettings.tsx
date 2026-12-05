@@ -10,7 +10,7 @@ import {
   FirstAgentSetup,
 } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createStore, onSettled } from "solid-js";
+import { createEffect, createStore, onSettled, untrack } from "solid-js";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
 interface AgentFormState {
@@ -74,13 +74,19 @@ export function WebAgentSettings(props: {
     }
   }
 
-  function showCatalog(models: ClientAgentModelOption[], status: AgentStatus): void {
+  function showCatalog(
+    models: ClientAgentModelOption[],
+    status: AgentStatus,
+    preference: CreationPreference | null,
+  ): void {
     setState((draft) => {
       draft.models = models;
       draft.status = status;
-      preselectModel(draft, props.preference ?? null);
+      preselectModel(draft, preference);
     });
   }
+
+  const untrackedPreference = () => untrack(() => props.preference ?? null);
 
   createEffect(
     () => ({
@@ -94,11 +100,11 @@ export function WebAgentSettings(props: {
   );
 
   createEffect(
-    () => ({ models: props.liveModels, status: props.liveStatus }),
-    ({ models, status }) => {
+    () => ({ models: props.liveModels, status: props.liveStatus, preference: untrackedPreference() }),
+    ({ models, status, preference }) => {
       if (!supportsModelSelection() || !models?.length || status?.phase !== "ready") return;
       modelRequestGeneration += 1;
-      showCatalog(models, status);
+      showCatalog(models, status, preference);
     },
   );
 
@@ -124,7 +130,7 @@ export function WebAgentSettings(props: {
       try {
         const [models, status] = await Promise.all([props.runtime.models(), props.runtime.status()]);
         if (disposed || requestGeneration !== modelRequestGeneration) return;
-        showCatalog(models, status);
+        showCatalog(models, status, untrackedPreference());
       } catch {
         if (disposed || requestGeneration !== modelRequestGeneration) return;
         setState((draft) => {
