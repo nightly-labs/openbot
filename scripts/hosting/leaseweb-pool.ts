@@ -405,6 +405,10 @@ function customPlanChange(args: string[], option: (name: string) => string | und
 
 const SANDBOX_SSH = `ssh -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \\
   -o UserKnownHostsFile="$d/known-hosts" -o ConnectTimeout=20 -o ServerAliveInterval=15`;
+const DIRECT_MOVE = "/root/openbot-move-direct";
+const DIRECT_SSH = `ssh -i ${DIRECT_MOVE}/key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+  -o UserKnownHostsFile=${DIRECT_MOVE}/known-hosts -o ConnectTimeout=20 -o ServerAliveInterval=15`;
+const DIRECT_MOVE_SPARE_BYTES = 4_000_000_000;
 
 function movableFolder(folder: string) {
   return (
@@ -1268,11 +1272,15 @@ exit "$started"`,
       );
       return;
     }
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
+    if (!this.#moveArchive(server)) {
+      await this.#moveDirect(row, machine, target, failedBefore);
+      return;
+    }
     logger.info(`Move server ${row.server_id} (${row.plan}) from ${machine.host} (${row.product}) to a ${target}.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
     const host = literal(row.operator_host, HOST_ID_PATTERN);
-    const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
     const marked = this.#write(
       `UPDATE hosted_servers SET move_started_at = COALESCE(move_started_at, ${literal(started)}),
@@ -1305,23 +1313,7 @@ exit "$started"`,
           "move_started_at",
         );
       } catch (error) {
-        let restarted = true;
-        try {
-          this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
-        } catch (undoError) {
-          restarted = false;
-          logger.error(`OpenBot did not start again on ${machine.host} after the failed move.`, toLogValue(undoError));
-        }
-        await this.#alert(
-          [
-            `⚠️ **Move failed** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
-            row.server_id.slice(0, 8),
-            restarted ? `${machine.host} runs it again` : `OpenBot did not start again on ${machine.host}`,
-            row.move_requested_at !== null && !failedBefore
-              ? "the next moves or sync tries one more time"
-              : "examine it by hand",
-          ].join(" · "),
-        );
+        await this.#failMove(row, machine, host, server, failedBefore);
         throw error;
       }
     }
@@ -1368,6 +1360,284 @@ exit "$started"`,
         elapsedText(Date.now() - started),
       ].join(" · "),
     );
+  }
+
+  async #failMove(
+    row: PlanMoveRow,
+    machine: Vps,
+    host: string,
+    server: string,
+    failedBefore: boolean,
+    notes: string[] = [],
+  ) {
+    let restarted = true;
+    try {
+      this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
+    } catch (undoError) {
+      restarted = false;
+      logger.error(`OpenBot did not start again on ${machine.host} after the failed move.`, toLogValue(undoError));
+    }
+    await this.#alert(
+      [
+        `⚠️ **Move failed** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
+        row.server_id.slice(0, 8),
+        restarted ? `${machine.host} runs it again` : `OpenBot did not start again on ${machine.host}`,
+        row.move_requested_at !== null && !failedBefore
+          ? "the next moves or sync tries one more time"
+          : "examine it by hand",
+        ...notes,
+      ].join(" · "),
+    );
+  }
+
+  async #moveDirect(row: PlanMoveRow, machine: Vps, product: string, failedBefore: boolean) {
+    const candidates = this.#moveCandidates(product, row.currency).filter((id) => this.#isReady(id));
+    logger.info(
+      `Move server ${row.server_id} (${row.plan}) from ${machine.host} (${row.product}) directly to a ready ${product} (${candidates.join(", ")}).`,
+    );
+    if (!this.#apply) return;
+    const started = Date.now();
+    const eraseKeys = await this.#eraseKeys(machine);
+    const host = literal(row.operator_host, HOST_ID_PATTERN);
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
+    const source = this.#machineState(machine);
+    if (source?.user !== "user" || !source.data || !VERSION_PATTERN.test(source.version)) {
+      throw new Error(`${machine.host} did not give the OpenBot version and the user of server ${row.server_id}.`);
+    }
+    const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
+    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
+    const reserved = await this.#reserveTarget(candidates, product, source, serverBytes);
+    if (!reserved) {
+      logger.warn(`No ready ${product} can take server ${row.server_id} now. It moves at a later run.`);
+      return;
+    }
+    const { target, hostKey } = reserved;
+    const targetHost = literal(target.host, HOST_ID_PATTERN);
+    try {
+      this.#directKey(machine, target, hostKey);
+    } catch (error) {
+      this.#forgetDirectKey(machine);
+      await this.#offerAgain(target);
+      throw error;
+    }
+    const downtime = Date.now();
+    const marked = this.#write(
+      `UPDATE hosted_servers SET move_started_at = COALESCE(move_started_at, ${literal(downtime)}),
+         move_requested_at = NULL, observed_state = 'stopping', updated_at = ${literal(downtime)}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'`,
+    );
+    if (marked !== 1) {
+      this.#forgetDirectKey(machine);
+      await this.#offerAgain(target);
+      logger.warn(`Server ${row.server_id} changed. Run sync again.`);
+      return;
+    }
+    try {
+      this.#remote(
+        machine,
+        `set -o pipefail
+touch /run/openbot-pre-stop && systemctl stop openbot.service
+bash ${MACHINE_HOSTING}/move-from-boat.sh export - | ${DIRECT_SSH} "root@${target.address}"`,
+      );
+      this.#forgetDirectKey(machine);
+      this.#remote(
+        target,
+        `sed -i '/ openbot-move$/d' /root/.ssh/authorized_keys
+bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
+      );
+    } catch (error) {
+      this.#forgetDirectKey(machine);
+      await this.#discardImport(target);
+      await this.#failMove(row, machine, host, server, failedBefore);
+      throw error;
+    }
+    this.#write(
+      `UPDATE operator_hosts SET assign_token_hash = NULL, seen_at = NULL, prepare_requested_at = NULL WHERE host_id = ${host}`,
+    );
+    const switched = this.#write(
+      `UPDATE hosted_servers SET operator_host = ${targetHost}, observed_state = 'starting', updated_at = ${literal(Date.now())}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running' AND move_started_at IS NOT NULL`,
+    );
+    if (switched !== 1) {
+      await this.#discardImport(target);
+      this.#undoMove(machine, host, server, row.move_requested_at);
+      logger.warn(`Server ${row.server_id} changed during its move. It stays on ${machine.host}.`);
+      return;
+    }
+    try {
+      this.#remote(target, `bash ${MACHINE_HOSTING}/move-from-boat.sh start && rm -f ${MACHINE_ARCHIVE}`);
+      let active = "";
+      for (let attempt = 0; attempt < 30 && active !== "active"; attempt += 1) {
+        if (attempt > 0) await delay(2_000);
+        active = this.#remote(target, "systemctl is-active openbot.service || true", { capture: true }).trim();
+      }
+      if (active !== "active") throw new Error(`openbot.service is ${active} on ${target.host} after 60 s.`);
+    } catch (error) {
+      this.#write(
+        `UPDATE hosted_servers SET operator_host = ${host}, observed_state = 'stopping', updated_at = ${literal(Date.now())}
+         WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at IS NOT NULL`,
+      );
+      try {
+        this.#remote(target, "systemctl disable --now openbot.service");
+      } catch (stopError) {
+        logger.error(`OpenBot did not stop on ${target.host}. Stop it by hand.`, toLogValue(stopError));
+      }
+      await this.#failMove(row, machine, host, server, failedBefore, [
+        `${target.host} has a copy of the server · run prepare --reinstall for it`,
+      ]);
+      throw error;
+    }
+    const now = Date.now();
+    this.#write(
+      `UPDATE hosted_servers SET observed_state = 'running', move_started_at = NULL, restore_failures = 0,
+         provider_event_at = ${literal(now)}, updated_at = ${literal(now)}
+       WHERE server_id = ${server} AND operator_host = ${targetHost} AND observed_state = 'starting'
+         AND desired_state = 'running'`,
+    );
+    const report = moveReport(
+      this.#remote(target, `cat ${MOVE_REPORT} 2>/dev/null || true`, { capture: true, quiet: true }),
+    );
+    this.#remote(target, `if [ -f ${MOVE_REPORT} ]; then mv -f ${MOVE_REPORT} ${MOVE_REPORT}.checked; fi`);
+    const problems = moveProblems(report);
+    const account = row.email === null ? "unknown account" : alertCode(row.email);
+    const offline = `offline ${elapsedText(now - downtime)}`;
+    if (problems.length > 0) {
+      logger.warn(
+        `Server ${row.server_id} runs on ${target.host}, but its move is not complete: ${problems.join("; ")}. ` +
+          `${machine.host} keeps the old copy. Examine both, then run prepare --reinstall for ${machine.host}.`,
+      );
+      await this.#alert(
+        [
+          `⚠️ **Move check** · ${row.plan} server · ${account}`,
+          `${row.server_id.slice(0, 8)} on ${target.host}`,
+          ...problems,
+          `${machine.host} keeps the old copy`,
+          offline,
+        ].join(" · "),
+      );
+      return;
+    }
+    try {
+      await this.#setReference(machine, POOL_REFERENCE);
+      await this.#erase(machine, eraseKeys);
+    } catch (error) {
+      throw new Error(
+        `Server ${row.server_id} runs on ${target.host}, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        { cause: error },
+      );
+    }
+    logger.info(`Server ${row.server_id} runs on ${target.host}. ${machine.host} is free.`);
+    this.#handToWorker(machine);
+    await this.#alert(
+      [
+        `🚚 **Moved** · ${row.plan} server · ${account}`,
+        `${row.server_id.slice(0, 8)} · ${gigabytes(serverBytes)} copied directly`,
+        `${row.product} → ${product} (${target.host})`,
+        ...moveFacts(report),
+        offline,
+        `${machine.host} free`,
+        elapsedText(Date.now() - started),
+      ].join(" · "),
+    );
+  }
+
+  async #reserveTarget(candidates: readonly string[], product: string, source: MachineState, bytes: number) {
+    for (const id of candidates) {
+      let target: Vps;
+      try {
+        target = await this.#freeMachine(id, product);
+        if (!target.address) throw new Error(`${id} has no public IPv4 address.`);
+        this.#withdrawOffer(id);
+      } catch (error) {
+        logger.warn(`${id} is not usable for the move.`, toLogValue(error));
+        continue;
+      }
+      try {
+        this.#remote(target, "bash -s", {
+          input: `${hostingCopy()}\nbash ${MACHINE_HOSTING}/move-from-boat.sh withdraw\n`,
+        });
+        let state = this.#machineState(target);
+        if (state?.user === "user" && !state.data && isOlder(state.version, source.version)) {
+          this.#remote(target, `bash ${MACHINE_HOSTING}/move-from-boat.sh update`);
+          state = this.#machineState(target);
+        }
+        if (state?.user !== "user" || state.data || state.enabled === "enabled") {
+          throw new Error(`${id} is not a prepared machine with no data and with OpenBot disabled.`);
+        }
+        if (state.ids !== source.ids) throw new Error(`${id} has the user IDs ${state.ids}, not ${source.ids}.`);
+        if (isOlder(state.version, source.version)) {
+          throw new Error(`${id} has OpenBot ${state.version}, older than ${source.version} of the server.`);
+        }
+        if (!/^ssh-ed25519 [A-Za-z0-9+/]+=*$/u.test(state.hostKey)) throw new Error(`${id} has no ed25519 host key.`);
+        const free = Number(
+          this.#remote(target, "df -B1 --output=avail /root /home | tail -n +2 | sort -n | head -n 1", {
+            capture: true,
+          }).trim(),
+        );
+        const needed = 2 * bytes + DIRECT_MOVE_SPARE_BYTES;
+        if (!Number.isSafeInteger(free) || free < needed) {
+          throw new Error(`${id} has ${gigabytes(free)} free, and the move needs ${gigabytes(needed)}.`);
+        }
+        return { target, hostKey: state.hostKey };
+      } catch (error) {
+        logger.warn(`${id} cannot take the server. It is offered again.`, toLogValue(error));
+        await this.#offerAgain(target);
+      }
+    }
+    return null;
+  }
+
+  #directKey(source: Vps, target: Vps, hostKey: string) {
+    const key = this.#remote(
+      source,
+      `set -euo pipefail
+d=${DIRECT_MOVE}
+rm -rf "$d"
+install -d -m 0700 "$d"
+printf '%s %s\\n' '${target.address}' '${hostKey}' >"$d/known-hosts"
+ssh-keygen -q -t ed25519 -N '' -C openbot-move -f "$d/key" </dev/null
+cat "$d/key.pub"`,
+      { capture: true },
+    ).trim();
+    if (!/^ssh-ed25519 [A-Za-z0-9+/]+=* openbot-move$/u.test(key))
+      throw new Error(`${source.host} made no key for the move.`);
+    this.#remote(
+      target,
+      `rm -f ${MACHINE_ARCHIVE}
+install -d -m 0700 /root/.ssh && touch /root/.ssh/authorized_keys && sed -i '/ openbot-move$/d' /root/.ssh/authorized_keys && cat >>/root/.ssh/authorized_keys`,
+      { input: `restrict,command="umask 077; cat >${MACHINE_ARCHIVE}" ${key}\n` },
+    );
+    this.#remote(source, `${DIRECT_SSH} "root@${target.address}" </dev/null`);
+  }
+
+  #forgetDirectKey(source: Vps) {
+    try {
+      this.#remote(source, `rm -rf ${DIRECT_MOVE}`, { quiet: true });
+    } catch {
+      logger.warn(`Remove ${DIRECT_MOVE} on ${source.host} by hand.`);
+    }
+  }
+
+  async #discardImport(target: Vps) {
+    try {
+      this.#remote(target, `bash ${MACHINE_HOSTING}/move-from-boat.sh discard "$(hostname)" 2>/dev/null || true`, {
+        quiet: true,
+      });
+    } catch (error) {
+      logger.warn(`${target.host} did not remove the copy of the move.`, toLogValue(error));
+    }
+    await this.#offerAgain(target);
+  }
+
+  async #offerAgain(target: Vps) {
+    try {
+      this.#remote(target, `sed -i '/ openbot-move$/d' /root/.ssh/authorized_keys; rm -f ${MACHINE_ARCHIVE}`, {
+        quiet: true,
+      });
+      await this.#offer(target);
+    } catch (error) {
+      logger.warn(`${target.host} is not offered again. Run prepare for it.`, toLogValue(error));
+    }
   }
 
   #ranSince(machine: Vps, since: number): boolean {

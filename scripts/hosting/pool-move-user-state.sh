@@ -73,7 +73,9 @@ probe() {
   echo "boots $(wc -l <"$HOME_DIR/pool-move-e2e-boot.log" 2>/dev/null || echo 0)"
   echo "crontab $(crontab -u user -l 2>/dev/null | grep -c '^@reboot .*pool-move-e2e-boot' || true)"
   echo "loop $(pgrep -u user -f pool-move-e2e-flush | wc -l)"
-  echo "report $([ -f /var/lib/openbot-move-report ] && tr '\n' ';' </var/lib/openbot-move-report || echo -)"
+  local report=/var/lib/openbot-move-report
+  [ -f "$report" ] || report=$report.checked
+  echo "report $([ -f "$report" ] && tr '\n' ';' <"$report" || echo -)"
 }
 
 [ "$(id -u)" -eq 0 ] || {
