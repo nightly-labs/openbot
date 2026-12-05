@@ -2742,7 +2742,7 @@ export class TurnLifecycle {
     }
     const repeated = armed !== undefined;
     const quietFor = repeated ? 0 : QUIET_END_MS;
-    const calledAt = Date.now();
+    let calledAt = Date.now();
     const check = () => {
       this.#quietEndTimers.delete(turnId);
       const running = this.#runningTurns.get(turnId);
@@ -2753,6 +2753,11 @@ export class TurnLifecycle {
         this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId)
       )
         return;
+      if (this.#stopKillsBackgroundWork(client, threadId)) {
+        calledAt = Date.now();
+        wait(QUIET_END_MS);
+        return;
+      }
       const silentFor = Date.now() - Math.max(calledAt, running.lastEventAt);
       if (running.openTools.size > 0 || this.#attention.hasAttentionForTurn(threadId, turnId)) {
         wait(repeated ? QUIET_REPEAT_POLL_MS : QUIET_END_MS);
@@ -2780,6 +2785,10 @@ export class TurnLifecycle {
       this.#quietEndTimers.set(turnId, timer);
     };
     wait(quietFor);
+  }
+
+  #stopKillsBackgroundWork(client: AgentClient, threadId: string): boolean {
+    return client.provider === "claude" && this.#waitingThreads.get(threadId)?.client === client;
   }
 
   #clearQuietEnd(turnId: string): void {
