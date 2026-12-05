@@ -4342,11 +4342,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     const returning = move === "return";
     const failingOver = move === "provider-error";
-    const handedOverThreads = (previous: AgentSummary) => [
-      ...(previous.threadId ? [previous.threadId] : []),
-      ...this.#tasks.threadIdsForAgent(previous.id),
-      ...this.channels.store.contextThreadsForAgent(previous.id),
-    ];
     const idleRefusal = (previous: AgentSummary) => {
       const hasPendingWork =
         move === null && this.#usageLimits.mayDrain(input.agentId)
@@ -4496,6 +4491,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) =>
       model && !model.supportedReasoningEfforts.includes(effort) ? model.defaultReasoningEffort : effort;
+    const waitsForBackgroundWork =
+      queueable && previous !== undefined && handoverNeeded
+        ? yield* this.#handoverWaitsForBackgroundWork(previous)
+        : false;
     if (
       queueable &&
       !providerBound &&
@@ -4503,7 +4502,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       requestedProvider &&
       runtimeFields &&
       handoverNeeded &&
-      idleRefusal(previous)
+      (idleRefusal(previous) || waitsForBackgroundWork)
     ) {
       yield* this.#providers.ensureProvider(requestedProvider);
       if (input.provider || input.model)
@@ -4542,7 +4541,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (handoverNeeded && requestedProvider && previous) {
       yield* this.#providers.ensureProvider(requestedProvider);
       const sessions = yield* lifecycleStep("read provider sessions", () =>
-        handedOverThreads(previous).flatMap((threadId) => this.#store.database.listProviderSessions(threadId)),
+        this.#handedOverThreads(previous).flatMap((threadId) => this.#store.database.listProviderSessions(threadId)),
       );
       for (const session of sessions.filter((one) => one.state === "active")) {
         const steps = yield* this.#threads.readWorkSteps(session);
@@ -4626,7 +4625,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const activeSession = this.#store.activeProviderSession(agent.id);
     const providerChanged = handoverNeeded;
     if (previous && providerChanged) {
-      for (const threadId of handedOverThreads(previous)) this.#store.database.deactivateProviderSessions(threadId);
+      for (const threadId of this.#handedOverThreads(previous)) yield* this.#threads.endHandedOverContext(threadId);
       for (const [session, steps] of captures) yield* this.#threads.saveWorkSteps(session, steps);
     } else if (activeSession && (input.model || input.reasoningEffort)) {
       this.#store.database.updateProviderSessionConfig(
@@ -5046,9 +5045,25 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
+  #runsBackgroundWork(agentId: string): boolean {
+    return this.#turn.backgroundWork(new Set([agentId])).length > 0;
+  }
+
+  #handedOverThreads(agent: AgentSummary): string[] {
+    return [
+      ...(agent.threadId ? [agent.threadId] : []),
+      ...this.#tasks.threadIdsForAgent(agent.id),
+      ...this.channels.store.contextThreadsForAgent(agent.id),
+    ];
+  }
+
+  #handoverWaitsForBackgroundWork(agent: AgentSummary): Effect.Effect<boolean> {
+    return this.#threads.runsBackgroundWorkIn(this.#handedOverThreads(agent));
+  }
+
   #pendingRuntimeDue(agentId: string): boolean {
     const agent = this.#store.get(agentId);
-    return Boolean(agent?.pendingRuntime) && !this.#runtimeHandoverBusy(agentId);
+    return Boolean(agent?.pendingRuntime) && !this.#runtimeHandoverBusy(agentId) && !this.#runsBackgroundWork(agentId);
   }
 
   #startPendingRuntime(agentId: string): boolean {
@@ -5073,7 +5088,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.gen({ self: this }, function* () {
           const agent = this.#store.get(agentId);
           const pending = agent?.pendingRuntime;
-          if (!pending || this.#runtimeHandoverBusy(agentId) || this.#removal.deleting().has(agentId)) return false;
+          if (
+            !agent ||
+            !pending ||
+            this.#runtimeHandoverBusy(agentId) ||
+            this.#removal.deleting().has(agentId) ||
+            (yield* this.#handoverWaitsForBackgroundWork(agent))
+          )
+            return false;
           yield* this.#applyAgentUpdate(
             {
               agentId,
@@ -5122,6 +5144,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           if (!move) return false;
           if (move.move === "pool" && (yield* this.#poolMoveWaits(agentId))) {
             logger.info("A pool move waits: the agent's Claude session still runs background work.", { agentId });
+            return false;
+          }
+          const agent = this.#store.get(agentId);
+          if (
+            move.move === "return" &&
+            agent &&
+            this.#usageLimits.mayDrain(agentId) &&
+            (yield* this.#handoverWaitsForBackgroundWork(agent))
+          ) {
+            logger.info("A return to the agent's own model waits: a session still runs background work.", { agentId });
             return false;
           }
           yield* this.#applyAgentUpdate(move.input, undefined, move.move);
