@@ -292,6 +292,7 @@ export class MessagingThreads {
     { deliveryIds: readonly string[]; origin: MessagingOrigin | null; followUp: boolean; teammateRequest: boolean }
   >();
   readonly #lastOrigins = new Map<string, MessagingOrigin>();
+  readonly #stoppedOrigins = new Map<string, Set<string>>();
   readonly #stopsBeforeStart = new Set<string>();
   readonly #finishedTurns = new Set<string>();
   readonly #progress = new Map<string, { id: string; texts: Set<string> }>();
@@ -819,9 +820,12 @@ export class MessagingThreads {
         const running = active[0];
         let origin = running ? this.#mailbox.messagingOrigin(running.delivery.id) : null;
         let followUp = running?.delivery.sender.kind === "agent";
-        if (origin) this.#lastOrigins.set(link.linkId, origin);
-        else if (!running && event.origin === "unknown" && !this.#hooks.ownChat(event.threadId)) {
-          origin = this.#lastOrigins.get(link.linkId) ?? null;
+        if (origin) {
+          this.#lastOrigins.set(link.linkId, origin);
+          if (!this.#wasStopped(origin)) this.#stoppedOrigins.delete(link.linkId);
+        } else if (!running && event.origin === "unknown" && !this.#hooks.ownChat(event.threadId)) {
+          const last = this.#lastOrigins.get(link.linkId);
+          origin = last && !this.#wasStopped(last) ? last : null;
           followUp = origin !== null;
         }
         const deliveryIds = active.map((context) => context.delivery.id);
@@ -1001,6 +1005,7 @@ export class MessagingThreads {
   ): Effect.fn.Return<boolean, MessagingThreadFailed> {
     const link = this.store.link(linkId);
     if (!link) return false;
+    this.#markStopped(linkId, authorId);
     let stopped = false;
     for (const context of this.#mailbox.unresolvedMessagingDeliveries(linkId)) {
       const origin = this.#mailbox.messagingOrigin(context.delivery.id);
@@ -1031,6 +1036,26 @@ export class MessagingThreads {
     return stopped;
   });
 
+  #markStopped(linkId: string, authorId: string): void {
+    const origins = [
+      ...this.#mailbox
+        .unresolvedMessagingDeliveries(linkId)
+        .filter(({ delivery }) => delivery.status !== "running" || delivery.turnId)
+        .map((context) => this.#mailbox.messagingOrigin(context.delivery.id)),
+      ...[...this.#turnOrigins.values()].filter((turn) => turn.deliveryIds.length === 0).map((turn) => turn.origin),
+    ];
+    for (const origin of origins)
+      if (origin?.linkId === linkId && origin.authorId === authorId) {
+        const stopped = this.#stoppedOrigins.get(linkId) ?? new Set<string>();
+        stopped.add(origin.platformMessageId);
+        this.#stoppedOrigins.set(linkId, stopped);
+      }
+  }
+
+  #wasStopped(origin: MessagingOrigin): boolean {
+    return this.#stoppedOrigins.get(origin.linkId)?.has(origin.platformMessageId) === true;
+  }
+
   teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
     return this.#mailbox
       .pendingMessagingReturns(linkId, platformMessageId)
@@ -1046,7 +1071,10 @@ export class MessagingThreads {
   ): Effect.fn.Return<string[], MessagingThreadFailed> {
     for (const threadId of this.store.threadIdsForAgent(agentId))
       yield* this.#hooks.forgetThread(threadId).pipe(toMessagingThreadFailed);
-    for (const link of this.store.links(agentId)) this.#lastOrigins.delete(link.linkId);
+    for (const link of this.store.links(agentId)) {
+      this.#lastOrigins.delete(link.linkId);
+      this.#stoppedOrigins.delete(link.linkId);
+    }
     return yield* threadsStep(() => this.store.deleteForAgent(agentId));
   });
 
