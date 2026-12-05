@@ -407,6 +407,41 @@ try {
     listedAll.text,
   );
 
+  const beforeCustom = JSON.stringify(storedAgent(worker.id));
+  const customById = await callTool("custom provider id as provider", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    provider: ENDPOINT.id,
+    model: `${ENDPOINT.id}/chat-model`,
+  });
+  const customByName = await callTool("custom provider name as provider", coordinator.id, "update_agents", {
+    agentIds: [worker.id],
+    provider: ENDPOINT.name,
+  });
+  const customBackup = await callTool("custom provider id as backup provider", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    backupModels: { automatic: false, order: [{ provider: ENDPOINT.id, model: `${ENDPOINT.id}/chat-model` }] },
+  });
+  const customList = await callTool("custom provider id as list filter", coordinator.id, "list_models", {
+    provider: ENDPOINT.id,
+  });
+  const unknownProvider = await callTool("unknown provider", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    provider: "nowhere",
+  });
+  const customRuns = `The custom provider ${ENDPOINT.id} runs on ${ENDPOINT.harness}: pass provider "${ENDPOINT.harness}"`;
+  const customHint = `${customRuns} and a model id from its customProviders row in list_models, which starts with "${ENDPOINT.id}/".`;
+  const customCalls = [customById, customByName, customBackup, customList, unknownProvider];
+  const saysInError = (call: { text: string }, words: string) => call.text.includes(JSON.stringify(words).slice(1, -1));
+  pass(
+    "A custom provider id or name as provider is still refused, and the refusal names the provider that runs it",
+    customCalls.every((call) => !call.success && call.text.includes("provider: Invalid option")) &&
+      [customById, customByName, customBackup].every((call) => saysInError(call, customHint)) &&
+      saysInError(customList, `${customRuns} to see its models in customProviders.`) &&
+      !unknownProvider.text.includes("custom provider") &&
+      JSON.stringify(storedAgent(worker.id)) === beforeCustom,
+    customCalls.map((call) => call.text).join("\n"),
+  );
+
   const updated = await callTool("set account and backups", coordinator.id, "update_profile", {
     agentId: worker.id,
     providerAccountId: second.id,
