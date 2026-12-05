@@ -13,6 +13,16 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createStore, onSettled } from "solid-js";
 import type { WebWorkspaceRuntime } from "./web-runtime";
 
+interface AgentFormState {
+  draft: FirstAgentDraft;
+  models: ClientAgentModelOption[];
+  status: AgentStatus | null;
+  busy: boolean;
+  error: string | null;
+  uncertain: boolean;
+  modelTouched: boolean;
+}
+
 export function WebAgentSettings(props: {
   runtime: WebWorkspaceRuntime;
   capabilities: string[];
@@ -30,15 +40,7 @@ export function WebAgentSettings(props: {
   onSaved: (agentId: string) => Promise<void>;
 }) {
   const { t } = useText();
-  const [state, setState] = createStore<{
-    draft: FirstAgentDraft;
-    models: ClientAgentModelOption[];
-    status: AgentStatus | null;
-    busy: boolean;
-    error: string | null;
-    uncertain: boolean;
-    modelTouched: boolean;
-  }>({
+  const [state, setState] = createStore<AgentFormState>({
     draft: props.initialDraft ?? createFirstAgentDraft(),
     models: [],
     status: null,
@@ -59,22 +61,37 @@ export function WebAgentSettings(props: {
     };
   });
 
+  function preselectModel(draft: AgentFormState, preference: CreationPreference | null): void {
+    const selected = draft.models.find(
+      (model) => model.provider === draft.draft.provider && model.id === draft.draft.model,
+    );
+    if (draft.modelTouched && selected) return;
+    const resolved = resolveCreationModel(preference, draft.models, draft.status);
+    if (resolved) {
+      draft.draft.provider = resolved.provider;
+      draft.draft.model = resolved.model;
+      draft.draft.reasoningEffort = resolved.reasoningEffort;
+    }
+  }
+
   function showCatalog(models: ClientAgentModelOption[], status: AgentStatus): void {
     setState((draft) => {
       draft.models = models;
       draft.status = status;
-      const selected = models.find(
-        (model) => model.provider === draft.draft.provider && model.id === draft.draft.model,
-      );
-      if (draft.modelTouched && selected) return;
-      const resolved = resolveCreationModel(props.preference ?? null, models, status);
-      if (resolved) {
-        draft.draft.provider = resolved.provider;
-        draft.draft.model = resolved.model;
-        draft.draft.reasoningEffort = resolved.reasoningEffort;
-      }
+      preselectModel(draft, props.preference ?? null);
     });
   }
+
+  createEffect(
+    () => ({
+      preferredProvider: props.preference?.preferredProvider ?? null,
+      preferredModel: props.preference?.preferredModel ?? null,
+    }),
+    (preference) => {
+      if (state.status === null || state.models.length === 0) return;
+      setState((draft) => preselectModel(draft, preference));
+    },
+  );
 
   createEffect(
     () => ({ models: props.liveModels, status: props.liveStatus }),

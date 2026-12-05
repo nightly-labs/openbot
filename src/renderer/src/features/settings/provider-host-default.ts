@@ -64,3 +64,13 @@ export function createHostDefaultProvider(
   };
   return () => (source() && value() ? setting : undefined);
 }
+
+export function createHostCreationPreference(
+  source: () => HostDefaultProviderSource | undefined,
+): () => HostDefaultProvider | undefined {
+  const setting = createHostDefaultProvider(source);
+  return () => {
+    const current = setting();
+    return current?.preferredProvider ? current : undefined;
+  };
+}
