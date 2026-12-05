@@ -39,7 +39,7 @@ export function routeCacheKey(route: IngressRoute): SignalRouteCacheKey {
   return `route:webhook:${route.routeId}`;
 }
 
-export const hostRoutesKey = (hostId: string): SignalRouteCacheKey => `host-routes:${hostId}`;
+const hostRoutesKey = (hostId: string): SignalRouteCacheKey => `host-routes:${hostId}`;
 export const signalHomeKey = (hostId: string): SignalRouteCacheKey => `signal-home:${hostId}`;
 export const ingressHomeKey = (hostId: string): SignalRouteCacheKey => `ingress-home:${hostId}`;
 
