@@ -557,6 +557,8 @@ export const messages = {
   "error.provider.acpSettingsConflict": "OpenBot 應用設定時，{provider} 更改了此對話。請重試。",
   "error.provider.acpSessionStale": "{provider} 無法載入此對話的最新版本。請重新發送你的訊息。",
   "error.provider.acpModelNotOffered": "{provider} 目前不提供 {model}。請為此智慧體選擇其他模型，然後重試。",
+  "error.provider.acpModelNotOfferedInChat":
+    "{provider} 無法在此對話中使用 {model}。請開始新對話以使用 {model}，或選擇其他模型。",
   "error.provider.piStopped": "Pi 未執行。請連線 Pi 後重試。",
   "error.provider.piStartTimeout": "{provider} 啟動時間過長。請重新啟動 {provider} 後重試。",
   "error.provider.piSessionMissing": "該電腦上沒有可用的 Pi 會話檔案。",
