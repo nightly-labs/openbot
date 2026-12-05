@@ -39,6 +39,7 @@ export interface LocalAnswerCacheOptions {
   readonly ttl: string | undefined;
   readonly cacheName: string;
   readonly namespace: string;
+  readonly purgeSettleS?: number;
 }
 
 function ttlSeconds(value: string | undefined): number {
@@ -46,9 +47,9 @@ function ttlSeconds(value: string | undefined): number {
   return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, MAX_TTL_S) : DEFAULT_TTL_S;
 }
 
-function cacheResponse(value: unknown, ttl: number): Response {
+function cacheResponse(value: unknown, maxAgeS: number): Response {
   return new Response(JSON.stringify(value), {
-    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` },
+    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAgeS}` },
   });
 }
 
@@ -60,6 +61,8 @@ export function localAnswerCache<K extends string>(options: LocalAnswerCacheOpti
   if (options.mode?.trim() !== "on" || typeof caches === "undefined") return null;
   const ttl = ttlSeconds(options.ttl);
   const ttlMs = ttl * 1000;
+  const purgeSettleS = options.purgeSettleS ?? 0;
+  const purgeSettleMs = purgeSettleS * 1000;
   const entryPath = `/__openbot/${options.namespace}/v1/`;
   const digestPrefix = `openbot-${options.namespace}:v1:`;
 
@@ -82,12 +85,12 @@ export function localAnswerCache<K extends string>(options: LocalAnswerCacheOpti
       return yield* Effect.tryPromise(() => response.json<T>());
     }).pipe(Effect.orElseSucceed(() => null));
 
-  const writeStored = (kind: "answer" | "purge", key: K, value: unknown): Effect.Effect<void> =>
+  const writeStored = (kind: "answer" | "purge", key: K, value: unknown, maxAgeS = ttl): Effect.Effect<void> =>
     Effect.gen(function* () {
       const cache = yield* openCache();
       if (!cache) return;
       const request = yield* entryRequest(kind, key);
-      yield* Effect.tryPromise(() => cache.put(request, cacheResponse(value, ttl)));
+      yield* Effect.tryPromise(() => cache.put(request, cacheResponse(value, maxAgeS)));
     }).pipe(Effect.orElseSucceed(() => undefined));
 
   const deleteStored = (key: K): Effect.Effect<void> =>
@@ -106,8 +109,13 @@ export function localAnswerCache<K extends string>(options: LocalAnswerCacheOpti
     return purges.some((purge) => purgedSince(purge, entry.cachedAt, now)) ? null : entry.value;
   };
 
-  const writePurge = (key: K, purgedAt: number, now: number) =>
-    writeStored("purge", key, { purgedAt, cachedUntil: now + ttlMs } satisfies StoredPurge);
+  const writePurge = (key: K, purgedAt: number, now: number, settleS = 0) =>
+    writeStored(
+      "purge",
+      key,
+      { purgedAt, cachedUntil: now + settleS * 1000 + ttlMs } satisfies StoredPurge,
+      ttl + settleS,
+    );
 
   return {
     lookup: <T>(key: K, now: number, purgedBy: PurgedBy<K, T> = []) =>
@@ -138,7 +146,10 @@ export function localAnswerCache<K extends string>(options: LocalAnswerCacheOpti
       Effect.forEach(
         keys,
         (key) =>
-          Effect.all([deleteStored(key), writePurge(key, now, now)], { concurrency: "unbounded", discard: true }),
+          Effect.all([deleteStored(key), writePurge(key, now + purgeSettleMs, now, purgeSettleS)], {
+            concurrency: "unbounded",
+            discard: true,
+          }),
         { concurrency: "unbounded", discard: true },
       ),
   };

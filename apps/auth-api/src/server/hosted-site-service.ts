@@ -69,6 +69,16 @@ export const SUPERSEDE_ACTIVE_DEPLOYMENTS_SQL = `UPDATE site_deployments SET sta
              )`;
 const CLEANUP_RUNTIME_BUDGET_MS = 20_000;
 
+interface UploadTargetRow extends DeploymentRow {
+  uploaded_size: number | null;
+  uploaded_mime_type: string | null;
+}
+
+interface UploadTarget {
+  deployment: DeploymentRow;
+  uploaded: { size: number; mime_type: string } | null;
+}
+
 export class HostedSiteService {
   constructor(
     private readonly database: D1Database,
@@ -76,6 +86,7 @@ export class HostedSiteService {
     private readonly now: () => number = Date.now,
     private readonly reportHashSecret?: string,
     private readonly localSiteOrigin?: string,
+    private readonly batchUploadReads = false,
   ) {}
 
   readonly list = Effect.fn("HostedSites.list")(
@@ -348,7 +359,8 @@ export class HostedSiteService {
     function* (userId: string, uploadId: string, path: string, request: Request) {
       const { database, bucket } = yield* HostedSiteStorage;
 
-      const deployment = yield* this.requireDeploymentEffect(userId, uploadId);
+      const target = this.batchUploadReads ? yield* this.uploadTargetEffect(userId, uploadId, path) : null;
+      const deployment = target?.deployment ?? (yield* this.requireDeploymentEffect(userId, uploadId));
       if (deployment.status !== "uploading" || deployment.upload_expires_at <= this.now()) {
         return yield* new HostedSiteInputError(409, "upload_expired", "This upload session has expired.");
       }
@@ -369,12 +381,14 @@ export class HostedSiteService {
       const uploadBody = request.body;
       if (!uploadBody) return yield* new HostedSiteInputError(400, "missing_file", "The file body is missing.");
       const key = assetKey(deployment.site_id, deployment.id, file.path);
-      const uploaded = yield* siteCall(() =>
-        database
-          .prepare("SELECT size, mime_type FROM site_upload_files WHERE deployment_id = ? AND path = ?")
-          .bind(deployment.id, file.path)
-          .first<{ size: number; mime_type: string }>(),
-      );
+      const uploaded = target
+        ? target.uploaded
+        : yield* siteCall(() =>
+            database
+              .prepare("SELECT size, mime_type FROM site_upload_files WHERE deployment_id = ? AND path = ?")
+              .bind(deployment.id, file.path)
+              .first<{ size: number; mime_type: string }>(),
+          );
       if (uploaded?.size === file.size && uploaded.mime_type === file.mimeType) {
         const stored = yield* siteCall(() => bucket.head(key));
         if (stored?.size === file.size && stored.httpMetadata?.contentType === file.mimeType) return;
@@ -468,6 +482,7 @@ export class HostedSiteService {
           yield* siteCall(() => bucket.delete(key));
           return yield* new HostedSiteInputError(400, "size_mismatch", "The uploaded file size is invalid.");
         }
+        if (this.batchUploadReads && (yield* this.recordUploadedFileEffect(userId, deployment.id, file))) return;
         const storedDeployment = yield* this.requireDeploymentEffect(userId, deployment.id);
         if (storedDeployment.status !== "uploading" || storedDeployment.upload_expires_at <= this.now()) {
           if (storedDeployment.status !== "activating" && storedDeployment.status !== "active") {
@@ -1394,6 +1409,67 @@ export class HostedSiteService {
         return yield* new HostedSiteInputError(409, "site_not_found", "The site was not found.");
       }
       return site;
+    },
+  );
+
+  private readonly uploadTargetEffect = Effect.fn("HostedSites.uploadTarget")(
+    { self: this },
+    function* (
+      userId: string,
+      deploymentId: string,
+      path: string,
+    ): Effect.fn.Return<UploadTarget, HostedSiteFailure, HostedSiteStorage> {
+      const { database } = yield* HostedSiteStorage;
+
+      const row = yield* siteCall(() =>
+        database
+          .prepare(
+            `SELECT d.*, f.size AS uploaded_size, f.mime_type AS uploaded_mime_type
+         FROM site_deployments d
+         LEFT JOIN site_upload_files f ON f.deployment_id = d.id AND f.path = ?
+         WHERE d.id = ? AND d.user_id = ?`,
+          )
+          .bind(path, deploymentId, userId)
+          .first<UploadTargetRow>(),
+      );
+      if (!row) return yield* new HostedSiteInputError(409, "upload_not_found", "The upload was not found.");
+      const { uploaded_size, uploaded_mime_type, ...deployment } = row;
+      return {
+        deployment,
+        uploaded:
+          uploaded_size === null || uploaded_mime_type === null
+            ? null
+            : { size: uploaded_size, mime_type: uploaded_mime_type },
+      };
+    },
+  );
+
+  private readonly recordUploadedFileEffect = Effect.fn("HostedSites.recordUploadedFile")(
+    { self: this },
+    function* (
+      userId: string,
+      deploymentId: string,
+      file: { path: string; size: number; mimeType: string },
+    ): Effect.fn.Return<boolean, HostedSiteFailure, HostedSiteStorage> {
+      const { database } = yield* HostedSiteStorage;
+
+      const now = this.now();
+      const result = yield* siteCall(() =>
+        database
+          .prepare(
+            `INSERT INTO site_upload_files(deployment_id, path, size, mime_type, uploaded_at)
+         SELECT ?, ?, ?, ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM site_deployments
+           WHERE id = ? AND user_id = ? AND status = 'uploading' AND upload_expires_at > ?
+         )
+         ON CONFLICT(deployment_id, path) DO UPDATE SET
+           size = excluded.size, mime_type = excluded.mime_type, uploaded_at = excluded.uploaded_at`,
+          )
+          .bind(deploymentId, file.path, file.size, file.mimeType, now, deploymentId, userId, now)
+          .run(),
+      );
+      return result.meta.changes === 1;
     },
   );
 
