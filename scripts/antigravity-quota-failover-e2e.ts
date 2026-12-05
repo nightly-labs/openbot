@@ -42,7 +42,13 @@ if (process.argv[2] === "--version") {
 }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify(entry) + NL);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
-const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-flash"];
+const MODELS = ["gemini-quota-a", "gemini-quota-b", "gemini-quota-c", "gemini-quota-d", "gemini-quota-e", "gemini-spent", "gemini-rate", "gemini-rate-b", "gemini-net", "gemini-gone", "gemini-gone-b", "gemini-gone-c", "gemini-gone-d", "gemini-license", "gemini-license-long", "gemini-credits-a", "gemini-credits-b", "gemini-lost", "gemini-reset", "gemini-locked-a", "gemini-locked-b", "gemini-parallel", "gemini-asker", "gemini-reply-a", "gemini-reply-b", "gemini-reply-c", "gemini-reply-q", "gemini-lead-rate", "gemini-lead-capacity", "gemini-lead-quota", "gemini-lead-credits", "gemini-flash"];
+const LEAD_FAILURES = {
+  "gemini-lead-rate": "\u26A0 Agent execution error: request failed with code 429",
+  "gemini-lead-capacity": "\u26A0 Agent execution error: agent executor error: Error 429, Message: No capacity available for model gemini-lead-capacity on the server, Status: RESOURCE_EXHAUSTED, Details: [map[reason:MODEL_CAPACITY_EXHAUSTED]]",
+  "gemini-lead-quota": "\u26A0 Usage Limit Reached" + NL + NL + "You have reached your current quota for this period.",
+  "gemini-lead-credits": "\u26A0 Your AI credits balance is too low to continue.",
+};
 const servers = new Map();
 const models = { availableModels: MODELS.map((modelId) => ({ modelId, name: modelId })) };
 const current = new Map();
@@ -82,6 +88,11 @@ function handle(message) {
     const reset = model === "gemini-reset" && text.includes("RESET-NOW");
     const locked = model.startsWith("gemini-locked-") && text.includes("LOCK-NOW");
     log({ model, quota: quota || credits || reset || locked, rate: rate || net || gone || license || licenseLong || lost, text });
+    const leadFailure = text.includes("LEAD-NOW") ? LEAD_FAILURES[model] : undefined;
+    if (leadFailure) {
+      update(params.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: NL + leadFailure } });
+      return write({ id: message.id, result: { stopReason: "end_turn" } });
+    }
     if (licenseLong)
       return write({ id: message.id, error: { code: -32603, message: "Internal error: " + JSON.stringify({ request: "x".repeat(260), error: { code: 403, message: "You do not have a valid license of this product.", status: "PERMISSION_DENIED" } }) } });
     if (lost || reset) {
@@ -754,6 +765,122 @@ try {
   assert.equal(channelCase.status, "completed", `${channelCase.name}: the next channel task completes`);
   assert.equal(channelCase.model, BACKUP, `${channelCase.name}: the agent is on the backup model`);
   channelCase.passed = true;
+
+  for (const [model, kept] of [
+    ["gemini-lead-rate", true],
+    ["gemini-lead-capacity", true],
+    ["gemini-lead-quota", true],
+    ["gemini-lead-credits", false],
+  ] as const) {
+    const leadCase: CaseReport = {
+      name: `channel lead routing stopped by ${model}`,
+      status: "",
+      model: undefined,
+      prompts: [],
+      errors: 0,
+      passed: false,
+    };
+    report.cases.push(leadCase);
+    const createOn = async (name: string, onModel: string, seed: string) => {
+      const created = await runCauseEffect(
+        agents.createAgent({
+          name,
+          description: "Checks a Gemini error in a channel.",
+          avatarSeed: seed,
+          avatarHue: null,
+          provider: "antigravity",
+          model: onModel,
+          initialMessage: "Hello.",
+        }),
+      );
+      await waitFor(`${name}: the first turn`, () => idle(created.id));
+      return created;
+    };
+    const lead = await createOn(leadCase.name, model, model);
+    const helper = await createOn(`${leadCase.name} helper`, BACKUP, `${model}-helper`);
+    await runCauseEffect(
+      agents.updateAgent({
+        agentId: lead.id,
+        backupModels: { automatic: true, order: [{ provider: "antigravity", model: BACKUP }] },
+      }),
+    );
+    const leadChannelId = randomUUID();
+    await runCauseEffect(
+      agents.channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId: leadChannelId,
+          draft: {
+            name: model,
+            title: "",
+            instructions: "Finish the assigned work.",
+            members: [{ agentId: lead.id }, { agentId: helper.id }],
+            leadAgentId: lead.id,
+          },
+        },
+        actor,
+      ),
+    );
+    const leadBefore = prompts().length;
+    await runCauseEffect(
+      agents.channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId: leadChannelId,
+          text: "LEAD-NOW write one short line.",
+          recipientAgentId: null,
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const routed = await waitFor(`${leadCase.name}: the request to end`, () =>
+      agents.channels.store
+        .tasks(leadChannelId)
+        .find((item) => item.parentTaskId === null && ["completed", "failed", "paused"].includes(item.state)),
+    );
+    const moved = store.list().find((candidate) => candidate.id === lead.id);
+    leadCase.status = routed.state;
+    leadCase.model = moved?.model;
+    leadCase.prompts = prompts()
+      .slice(leadBefore)
+      .map((prompt) => ({
+        model: prompt.model,
+        quota: prompt.quota,
+        rate: prompt.rate,
+        continuation: prompt.text.includes(CONTINUATION),
+        workSteps: prompt.text.includes("Read notes.txt"),
+      }));
+    const spentNote = sourceText("status.agent.modelSwitchedForSpentBalance", {
+      previous: modelName(model),
+      model: modelName(BACKUP),
+    });
+    const leadNotes = (await runCauseEffect(agents.readConversation(lead.id))).messages
+      .filter((message) => message.itemType?.startsWith("model-switch:"))
+      .map((message) => message.text);
+    assert.equal(routed.state, "completed", `${leadCase.name}: the request completes`);
+    assert.equal(leadCase.model, BACKUP, `${leadCase.name}: the lead is on the backup model`);
+    assert.equal(leadNotes.length, 1, `${leadCase.name}: one switch note shows`);
+    if (kept) {
+      assert.equal(
+        moved?.usageLimitReturn?.model,
+        model,
+        `${leadCase.name}: a temporary Gemini limit keeps the lead's model to go back to.`,
+      );
+      assert.notEqual(leadNotes[0], spentNote, `${leadCase.name}: the note does not say that the credits are spent.`);
+    } else {
+      assert.equal(
+        moved?.usageLimitReturn ?? null,
+        null,
+        `${leadCase.name}: a spent credit balance keeps the lead off its model.`,
+      );
+      assert.equal(leadNotes[0], spentNote, `${leadCase.name}: the note says that the credits are spent.`);
+    }
+    leadCase.passed = true;
+  }
 
   const asker = await runCauseEffect(
     agents.createAgent({
