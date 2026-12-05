@@ -8,6 +8,7 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { mailLinkAddress } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
 import { Dynamic } from "@solidjs/web";
@@ -23,14 +24,7 @@ import { CodePreview } from "./CodePreview";
 import { useCodePreviewKind } from "./chat-chart-view";
 import type { MessageCodeBlock } from "./DataTable";
 import { MathFormula } from "./MathFormula";
-import {
-  linkTitle,
-  MessageLink,
-  mailLinkUrl,
-  RichMessageText,
-  type RichMessageTextProps,
-  safeBrowserUrl,
-} from "./RichMessageText";
+import { linkTitle, MessageLink, RichMessageText, type RichMessageTextProps, safeBrowserUrl } from "./RichMessageText";
 import {
   sameStreamingTailOffsets,
   streamingTailInside,
@@ -743,7 +737,7 @@ function MarkdownInline(props: {
             }
             const url =
               props.content.mailLinks === true && /mailto:/iu.test(token.raw)
-                ? mailLinkUrl(token.href)
+                ? mailLinkAddress(token.href)
                 : safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);

@@ -1,5 +1,5 @@
 import { type ChatTagKind, chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { type AttachmentSummary, mailLinkAddress } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { AppWindow, Blocks, Button, Puzzle, Split, TextQuote } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
@@ -528,17 +528,8 @@ export function safeBrowserUrl(value: string): string | null {
   }
 }
 
-export function mailLinkUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === "mailto:" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
 function isMailLink(value: string): boolean {
-  return mailLinkUrl(value) !== null;
+  return mailLinkAddress(value) !== null;
 }
 
 function faviconUrl(value: string): string {
