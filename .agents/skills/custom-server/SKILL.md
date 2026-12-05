@@ -32,7 +32,7 @@ they do. This skill adds the rules for an agent.
    [The plan of a custom server](../../../docs/hosted-servers.md#the-plan-of-a-custom-server). To
    set, change or remove the plan later, use [custom-server-plan](../custom-server-plan/SKILL.md).
    When the developer does not know the VPS ID, run `leaseweb-pool.ts free`: it lists each VPS with no
-   reference on the five accounts.
+   reference on the six accounts.
 2. Run the command without `--apply`. Show the plan: the reference, the hostname, the server
    name and the offer. Do not show the email in a message that other people can read.
 3. After approval, run it with `--apply`, and write the output to
