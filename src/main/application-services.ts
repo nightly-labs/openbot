@@ -3431,7 +3431,6 @@ export async function createApplicationServices({
       false,
   );
   const providerAccountsHost = new ProviderAccountsHost({ service, browser });
-  providerAccountsHost.watchChanges(service);
   const signInRelayHost = new SignInRelayHost({
     mcp: mcpHostSignIns,
     providers: providerSignIns,
@@ -3954,6 +3953,7 @@ export async function createApplicationServices({
       }),
   });
   teardown.push(TEARDOWN_ORDER.host, "the local host", () => runCauseEffect(host.shutdown()));
+  providerAccountsHost.watchChanges(service, () => host.providerAccountsListening());
   const hostLive = ManagedRuntime.make(
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),

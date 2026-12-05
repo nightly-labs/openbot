@@ -1067,6 +1067,16 @@ export class TeamApiServer {
     return this.#eventClients.size;
   }
 
+  providerAccountsListening(): boolean {
+    for (const connection of this.#eventClients.values())
+      if (
+        connection.capabilities.has(PROVIDER_ACCOUNTS_EVENTS_CAPABILITY) &&
+        canAdministerServer(this.#connectionMember(connection).role)
+      )
+        return true;
+    return false;
+  }
+
   lastClientUseAt(): number | null {
     return this.#lastClientUseAt;
   }

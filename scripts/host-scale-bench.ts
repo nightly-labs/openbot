@@ -32,6 +32,7 @@ import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { AppServerNotification, AppServerRequest, ResponseDecoder } from "../src/backend/protocol";
 import { providerSync } from "../src/backend/provider-client-effects";
+import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
 
 type Scale = "full" | "small";
@@ -1005,6 +1006,10 @@ async function measure(meta: SeedMeta): Promise<void> {
 
   const team = new TeamStore(join(paths.userData, TEAM_FILE));
   await runCauseEffect(team.initialize());
+  const providerAccounts = new ProviderAccountsHost({
+    service,
+    browser: { openPrivate: dieUnused, privateTab: () => null, close: dieUnused },
+  });
   const server = new TeamApiServer({
     appVersion: APP_VERSION,
     store: team,
@@ -1013,8 +1018,10 @@ async function measure(meta: SeedMeta): Promise<void> {
     hiddenAgents: service,
     mailbox: stores.mailbox,
     browser: teamBrowser,
+    providerAccounts,
     logger: createOpenBotLogger("host-scale-bench", (line) => hostLines.push(line), "warn"),
   });
+  providerAccounts.watchChanges(service, () => server.providerAccountsListening());
   const port = await Effect.runPromise(server.start());
   const runningAgents = [...new Set(service.getRuntimeSnapshot().activeTurns.map((turn) => turn.agentId))];
   const viewers: Viewer[] = [];
@@ -1274,6 +1281,7 @@ async function measure(meta: SeedMeta): Promise<void> {
   printTable(report.results, mixed, idle);
   progress(`Report: ${reportPath}`);
   for (const viewer of viewers) viewer.socket.close();
+  await Effect.runPromise(providerAccounts.close()).catch(() => undefined);
   await Effect.runPromise(server.stop()).catch(() => undefined);
   await runCauseEffect(service.stop()).catch(() => undefined);
   stores.database.close();

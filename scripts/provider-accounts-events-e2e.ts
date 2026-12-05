@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentProviderStatus, AgentStatus } from "@openbot/contracts/ipc";
+import type { AgentEvent, AgentProviderStatus, AgentStatus } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -190,8 +191,13 @@ const codex: AgentProviderStatus = {
 };
 let providerRows: AgentProviderStatus[] = [codex];
 let liveVoice: string | null = null;
-let accountReads = 0;
-const accountReadWaiters = new Set<() => void>();
+let accountChecks = 0;
+const accountCheckWaiters = new Set<() => void>();
+const listeningAnswers: boolean[] = [];
+
+function withTestProviders(status: AgentStatus): AgentStatus {
+  return { ...status, providers: providerRows };
+}
 
 function changeProvider(change: (row: AgentProviderStatus) => AgentProviderStatus): void {
   providerRows = providerRows.map((row) => (row.id === "codex" ? change(row) : row));
@@ -201,13 +207,13 @@ function codexAccounts(): NonNullable<AgentProviderStatus["accounts"]> {
   return providerRows.find((row) => row.id === "codex")?.accounts ?? [];
 }
 
-function waitForAccountRead(after: number, label: string): Promise<void> {
+function waitForAccountCheck(after: number, label: string): Promise<void> {
   return waitFor(
-    () => accountReads > after,
+    () => accountChecks > after,
     label,
     (wake) => {
-      accountReadWaiters.add(wake);
-      return () => accountReadWaiters.delete(wake);
+      accountCheckWaiters.add(wake);
+      return () => accountCheckWaiters.delete(wake);
     },
   );
 }
@@ -228,13 +234,7 @@ await runCauseEffect(team.configure("E2E Host", OWNER.username, OWNER.password))
 const agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
 const accountsHost = new ProviderAccountsHost({
   service: {
-    getStatus: (): AgentStatus => {
-      accountReads += 1;
-      queueMicrotask(() => {
-        for (const wake of accountReadWaiters) wake();
-      });
-      return { ...agents.getStatus(), providers: providerRows };
-    },
+    getStatus: (): AgentStatus => withTestProviders(agents.getStatus()),
     listAgents: () => agents.listAgents(),
     liveVoiceAccount: () => liveVoice,
     getProviderAccountUsage: unused,
@@ -252,7 +252,6 @@ const accountsHost = new ProviderAccountsHost({
   },
   browser: { openPrivate: unused, privateTab: notUsed, close: unused },
 });
-accountsHost.watchChanges(agents);
 const server = new TeamApiServer({
   store: team,
   agents,
@@ -262,6 +261,32 @@ const server = new TeamApiServer({
   appVersion: HOST_VERSION,
   providerAccounts: accountsHost,
 });
+const testEvents = new EventEmitter();
+agents.on("event", (event: AgentEvent) =>
+  testEvents.emit("event", event.type === "status" ? { ...event, status: withTestProviders(event.status) } : event),
+);
+accountsHost.watchChanges(
+  {
+    on: (name, listener) => testEvents.on(name, listener),
+    off: (name, listener) => testEvents.off(name, listener),
+    providerAccountsChanged: () => agents.providerAccountsChanged(),
+    getStatus: () => withTestProviders(agents.getStatus()),
+    listAgents: () => agents.listAgents(),
+    liveVoiceAccount: () => liveVoice,
+    providerAccountModelsRevision: () => {
+      accountChecks += 1;
+      queueMicrotask(() => {
+        for (const wake of accountCheckWaiters) wake();
+      });
+      return agents.providerAccountModelsRevision();
+    },
+  },
+  () => {
+    const listening = server.providerAccountsListening();
+    listeningAnswers.push(listening);
+    return listening;
+  },
+);
 const port = await Effect.runPromise(server.start());
 
 const CURRENT = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
@@ -365,9 +390,23 @@ try {
     await call(TEAM_API_ROUTES.join.server, { inviteToken: invite.token, ...MEMBER }),
     "Member join",
   );
-  const current = await openEvents("admin-current", ownerToken, [PROVIDER_ACCOUNTS_EVENTS_CAPABILITY]);
   const older = await openEvents("admin-older", ownerToken, []);
   const member = await openEvents("member-current", memberToken, [PROVIDER_ACCOUNTS_EVENTS_CAPABILITY]);
+  clients = [older, member];
+
+  await step("with no admin client that declares the capability, the host does no account check", async () => {
+    const answersBefore = listeningAnswers.length;
+    const checksBefore = accountChecks;
+    const statusBefore = older.counts.status ?? 0;
+    agents.notifyProviderSettingsChanged();
+    await older.waitFor(() => (older.counts.status ?? 0) > statusBefore, "the status event");
+    const answers = listeningAnswers.slice(answersBefore);
+    assert.ok(answers.length > 0, "The watcher did not ask whether a client listens.");
+    assert.equal(answers.includes(true), false, "The host found a listener without an admin client that declares it.");
+    return { answers, checks: accountChecks - checksBefore };
+  });
+
+  const current = await openEvents("admin-current", ownerToken, [PROVIDER_ACCOUNTS_EVENTS_CAPABILITY]);
   clients = [current, older, member];
 
   await step("the host advertises provider-accounts-events-v1", async () => {
@@ -403,13 +442,13 @@ try {
     const signalsBefore = current.signals();
     const statusBefore = current.counts.status ?? 0;
     const agentsBefore = agentEvents(current);
-    let reads = accountReads;
+    let checks = accountChecks;
     changeProvider((row) => ({ ...row, version: "1.0.1", message: "Unrelated provider message", lastError: "x" }));
     agents.notifyProviderSettingsChanged();
-    await waitForAccountRead(reads, "the check after a status update");
-    reads = accountReads;
+    await waitForAccountCheck(checks, "the check after a status update");
+    checks = accountChecks;
     agents.notifyAgentsChanged();
-    await waitForAccountRead(reads, "the check after an agent update");
+    await waitForAccountCheck(checks, "the check after an agent update");
     await current.waitFor(
       () => (current.counts.status ?? 0) > statusBefore && agentEvents(current) > agentsBefore,
       "the unrelated status and agent events",

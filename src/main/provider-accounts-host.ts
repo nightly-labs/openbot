@@ -38,6 +38,15 @@ export interface ProviderAccountsHostDependencies {
   browser: Pick<BrowserHost, "openPrivate" | "privateTab" | "close">;
 }
 
+export interface AccountChangeSource
+  extends Pick<AgentService, "getStatus" | "listAgents" | "liveVoiceAccount" | "providerAccountModelsRevision"> {
+  on(event: "event", listener: (event: AgentEvent) => void): unknown;
+  off(event: "event", listener: (event: AgentEvent) => void): unknown;
+  providerAccountsChanged(): void;
+}
+
+type AccountAgent = Pick<AgentSummary, "id" | "providerAccountId">;
+
 const ACCOUNT_CHANGE_CHECK_DELAY_MS = 250;
 
 export class ProviderAccountsHost {
@@ -63,39 +72,35 @@ export class ProviderAccountsHost {
     return accountPools(this.#dependencies.service.getStatus());
   }
 
-  watchChanges(service: Pick<AgentService, "providerAccountsChanged" | "on" | "off">): void {
+  watchChanges(source: AccountChangeSource, listening: () => boolean): void {
     if (this.#stopWatching) return;
-    let seen = this.#changeKey();
+    let status = source.getStatus();
+    let agents: readonly AccountAgent[] = source.listAgents();
+    const key = () =>
+      accountChangeKey(status, agents, source.providerAccountModelsRevision(), source.liveVoiceAccount());
+    let seen = key();
     let check: ReturnType<typeof setTimeout> | null = null;
     const compare = () => {
       check = null;
-      const next = this.#changeKey();
+      const next = key();
       if (next === seen) return;
       seen = next;
-      service.providerAccountsChanged();
+      source.providerAccountsChanged();
     };
     const listener = (event: AgentEvent) => {
-      if (check || (event.type !== "status" && event.type !== "agents-changed")) return;
+      if (event.type === "status") status = event.status;
+      else if (event.type === "agents-changed") agents = event.agents;
+      else return;
+      if (check || !listening()) return;
       check = setTimeout(compare, ACCOUNT_CHANGE_CHECK_DELAY_MS);
       check.unref?.();
     };
-    service.on("event", listener);
+    source.on("event", listener);
     this.#stopWatching = () => {
-      service.off("event", listener);
+      source.off("event", listener);
       if (check) clearTimeout(check);
       check = null;
     };
-  }
-
-  #changeKey(): string {
-    const status = this.#dependencies.service.getStatus();
-    return JSON.stringify([
-      accountList(status, this.#dependencies.service.listAgents()),
-      accountModels(status),
-      accountPools(status),
-      accountPoolStrategies(status),
-      this.liveVoiceAccount(),
-    ]);
   }
 
   setPool(provider: AgentProviderId, enabled: boolean, leftOut: readonly string[]) {
@@ -204,6 +209,41 @@ export class ProviderAccountsHost {
       this.#stopWatching = null;
     }).pipe(Effect.andThen(this.#pages.close()));
   }
+}
+
+function accountChangeKey(
+  status: AgentStatus,
+  agents: readonly AccountAgent[],
+  modelsRevision: number,
+  liveVoiceAccount: string | null,
+): string {
+  const providers = (status.providers ?? []).flatMap((row) =>
+    row.accounts
+      ? [
+          [
+            row.id,
+            row.accounts.map((account) => [
+              account.id,
+              account.label,
+              account.email,
+              account.state,
+              account.message,
+              account.usesApiKey === true,
+              account.models?.length ?? 0,
+            ]),
+            row.accountPool
+              ? [row.accountPool.leftOut, row.accountPool.inUse, row.accountPool.strategy ?? "fillFirst"]
+              : null,
+          ],
+        ]
+      : [],
+  );
+  const assigned = agents.flatMap((agent) =>
+    agent.providerAccountId && agent.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID
+      ? [agent.id, agent.providerAccountId]
+      : [],
+  );
+  return JSON.stringify([providers, assigned, modelsRevision, liveVoiceAccount]);
 }
 
 function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
