@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Custo",
   "usage.column.share": "Participação",
   "usage.column.tokens": "Tokens",
+  "usage.column.cacheHitRate": "Taxa de acerto do cache",
   "usage.column.date": "Data",
   "usage.column.costUsd": "Custo · USD",
   "usage.column.loads": "Carregamentos",
@@ -29,6 +30,7 @@ export const messages = {
   "usage.sessions": { one: "{sessions} sessão", other: "{sessions} sessões" },
   "usage.costEstimate": "Estimativa de API · USD",
   "usage.knownTokens": "Tokens conhecidos sem leituras de cache",
+  "usage.cacheHitRate.summary": "{rate} de acerto do cache",
   "usage.missingUsage": "Alguns turnos com {providers} não têm dados de tokens. Estes totais não os incluem.",
   "usage.provider.shareOfCost": "{share} do custo conhecido",
   "usage.provider.shareOfTokens": "{share} dos tokens conhecidos",
@@ -41,6 +43,7 @@ export const messages = {
   "usage.viewDailyData": "Ver dados diários",
   "usage.totals.title": "Totais",
   "usage.totals.tokens": "Tokens sem leituras de cache",
+  "usage.totals.cacheHitRate": "Taxa de acerto do cache",
   "usage.totals.processedTokens": "Tokens processados com leituras de cache",
   "usage.totals.cachedInput": "Entrada em cache",
   "usage.totals.uncachedInput": "Entrada sem cache",
@@ -67,6 +70,8 @@ export const messages = {
     "Custo de tokens equivalente ao da API em USD. Esta é uma estimativa, não uma cobrança de assinatura. Taxas separadas de ferramentas e mídia não são calculadas. Preços desconhecidos e uso incompleto ficam indisponíveis. As participações usam apenas valores conhecidos; dados parciais podem subestimar os totais.",
   "usage.about.tokens":
     "As contagens de tokens não incluem leituras de cache. Cada solicitação ao modelo em um turno lê de novo a conversa em cache, então as leituras de cache podem ser muitas vezes maiores que os outros tokens. Os totais as mostram como Entrada em cache.",
+  "usage.about.cacheHitRate":
+    "A taxa de acerto do cache é a entrada em cache dividida por toda a entrada: entrada em cache, entrada sem cache e criação de cache.",
   "usage.panel.label": "Uso dos agentes",
   "usage.panel.title": "Uso",
   "usage.panel.allAgents": "Todos os agentes",
