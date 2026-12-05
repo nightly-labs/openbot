@@ -236,6 +236,7 @@ cache_exclusions() {
   [ -d "$USER_HOME/.cache" ] && [ ! -L "$USER_HOME/.cache" ] || return 0
   echo "--no-wildcards"
   while IFS= read -r -d '' name; do
+    [[ $name != *$'\n'* ]] || continue
     case $name in rclone*) continue ;; esac
     echo "--exclude=./${USER_HOME#/}/.cache/$name"
   done < <(find "$USER_HOME/.cache" -mindepth 1 -maxdepth 1 -printf '%f\0')
@@ -243,10 +244,19 @@ cache_exclusions() {
 }
 
 home_mounts() {
-  local target fstype
-  findmnt -rn -o TARGET,FSTYPE | while read -r target fstype; do
+  local target fstype options uid top
+  uid=$(id -u "$SERVICE_USER")
+  findmnt -rn -o TARGET,FSTYPE,OPTIONS | while read -r target fstype options; do
     target=$(printf '%b' "$target")
-    case $target in "$USER_HOME"/* | "$KEYRING_HOME"/* | /tmp/* | /var/tmp/*) ;; *) continue ;; esac
+    case $target in
+      "$USER_HOME"/* | "$KEYRING_HOME"/*) ;;
+      /tmp/* | /var/tmp/*)
+        top=${target%/"${target#/*/*/}"}
+        [[ $target == /var/tmp/* ]] && top=${target%/"${target#/*/*/*/}"}
+        [[ ,$options, == *,user_id=$uid,* ]] || [ "$(stat -c %u -- "$top" 2>/dev/null)" = "$uid" ] || continue
+        ;;
+      *) continue ;;
+    esac
     case $fstype in
       fuse | fuse.* | nfs | nfs4 | cifs | smb3 | ceph | glusterfs) echo "remote $fstype $target" ;;
       *) echo "local $fstype $target" ;;
@@ -257,7 +267,7 @@ home_mounts() {
 local_mounts() {
   home_mounts | while read -r kind fstype target; do
     case $target in /tmp/* | /var/tmp/*) continue ;; esac
-    [ "$kind" = local ] && echo "$target ($fstype)"
+    [ "$kind" = local ] && echo "$target $fstype"
   done
   return 0
 }
@@ -280,12 +290,22 @@ user_programs() {
   done
 }
 
+on_boat() {
+  [ -e /var/lib/ascii-lazy ] || [ -d /opt/ascii ]
+}
+
 stop_programs() {
-  [ ! -d /var/lib/ascii-lazy ] || return 0
-  local pids waited=0 kind fstype target
+  ! on_boat || return 0
+  local pids waited=0 kind fstype target service
+  for service in cron atd; do
+    if systemctl is-active --quiet "$service"; then
+      echo "service=$service" >>"$STOPPED_PROGRAMS"
+      systemctl stop "$service"
+    fi
+  done
   mapfile -t pids < <(user_programs)
   if [ "${#pids[@]}" -gt 0 ]; then
-    touch "$STOPPED_PROGRAMS"
+    echo programs >>"$STOPPED_PROGRAMS"
     echo "Stopping ${#pids[@]} programs of $SERVICE_USER that run outside OpenBot." >&2
     kill -TERM "${pids[@]}" 2>/dev/null || true
     while [ -n "$(user_programs)" ] && [ "$waited" -lt "$STOP_SECONDS" ]; do
@@ -302,8 +322,8 @@ stop_programs() {
   fi
   while read -r kind fstype target; do
     [ "$kind" = remote ] || continue
-    touch "$STOPPED_PROGRAMS"
-    umount --lazy -- "$target" ||
+    echo programs >>"$STOPPED_PROGRAMS"
+    umount --lazy -- "$target" 2>/dev/null || ! mountpoint -q -- "$target" ||
       fail "The $fstype mount $target was not unmounted. OpenBot stays stopped. Nothing was archived."
     echo "Unmounted $target ($fstype). Its data is not on this machine." >&2
   done < <(home_mounts)
@@ -655,9 +675,6 @@ export_data() {
   [ "$waited" -eq 0 ] || find "$USER_HOME" -xdev -printf '' 2>/dev/null || true
   version=$(installed_version)
   [ -n "$version" ] || fail "The version of the installed OpenBot is not known."
-  local mounts
-  mounts=$(local_mounts | paste -sd, - | sed 's/,/, /g')
-  [ -z "$mounts" ] || fail "These mounts hold data that the move does not copy: $mounts. Nothing was archived."
 
   touch /run/openbot-pre-stop
   systemctl stop openbot-pre-stop-restart.timer 2>/dev/null || true
@@ -688,6 +705,7 @@ export_data() {
   commands=$(added_commands "$trees")
   commands+=$'\n'$(package_commands "$trees" "$commands")
   notes+=$(not_moved)
+  notes+=$'\n'$(local_mounts | sed 's/$/: a mount with local data/')
   local excluded=("${EXCLUDED[@]}") option
   while IFS= read -r option; do
     [ -n "$option" ] && excluded+=("$option")
@@ -1110,9 +1128,15 @@ resume() {
   [ "$#" -eq 0 ] || fail "usage: $0 resume"
   [ -e "$STOPPED_PROGRAMS" ] || return 0
   systemctl is-active --quiet openbot.service || fail "OpenBot does not run. Start it, then run this again."
-  run_reboot_jobs
+  local service
+  while read -r service; do
+    systemctl start "$service" || echo "$service did not start again." >&2
+  done < <(sed -n 's/^service=\(cron\|atd\)$/\1/p' "$STOPPED_PROGRAMS" | sort -u)
+  if grep -qx programs "$STOPPED_PROGRAMS"; then
+    run_reboot_jobs
+    echo "Started $REBOOT_STARTED @reboot jobs of the crontab of $SERVICE_USER again. $REBOOT_FAILED did not start."
+  fi
   rm -f "$STOPPED_PROGRAMS"
-  echo "Started $REBOOT_STARTED @reboot jobs of the crontab of $SERVICE_USER again. $REBOOT_FAILED did not start."
 }
 
 discard() {

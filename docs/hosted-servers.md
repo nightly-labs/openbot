@@ -2106,9 +2106,12 @@ SMB) does not stop the move: its data is on another computer. Then:
 
 1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
-   `move-from-boat.sh export` then sends SIGTERM to the other programs of `user` (such as the programs that
-   cron started), waits 30 seconds, kills the programs that still run, and unmounts the FUSE and network
-   mounts in the home. A FUSE mount without `allow_other` is closed to root, so the archive stopped on it
+   `move-from-boat.sh export` then stops `cron` and `atd`, so that they start no program during the
+   archive, sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
+   30 seconds, kills the programs that still run, and unmounts the FUSE and network mounts in the home and
+   in the `/tmp` entries of `user`. On boat (`/var/lib/ascii-lazy` or `/opt/ascii`) it stops nothing. A
+   mount with local data that the check before the downtime did not see (for an ended plan or a move
+   from boat) is not copied, and the manifest names it (`skipped=`). A FUSE mount without `allow_other` is closed to root, so the archive stopped on it
    before (2026-12-04, a customer with an rclone mount of a Mac). The export counts the files of the
    archive in the manifest (`members=`), with the hash of the crontab (`crontab=`).
 2. It uploads the archive as for an ended plan. The archive row has `plan_ended_at = move_started_at`, so
@@ -2155,8 +2158,9 @@ A restore report sets the count to 0. `bun run test:hosted-pool-restore` checks 
 
 When a step before 3 fails, `sync` clears `move_started_at`, sets `move_requested_at` back when the
 customer had asked for the move, starts OpenBot again on the old VPS, runs `move-from-boat.sh resume`,
-which starts the `@reboot` jobs of the crontab of `user` again when the export stopped its programs, and
-deletes an archive that it stored. The server is offline for the save, the wait for the cron, the
+which starts `cron` and `atd` again and runs the `@reboot` jobs of the crontab of `user` again when the
+export stopped its programs, and deletes an archive that it stored. A move that fails after the downtime
+started gets the request back, so the next `moves` or `sync` tries it again with a new downtime. The server is offline for the save, the wait for the cron, the
 download and the start. `sync` does not start OpenBot on a server with `move_started_at`, so a move that
 stopped half way stays offline until the next `sync` continues it.
 
@@ -2177,9 +2181,13 @@ when the job ends), because the restore is the first boot of the server on the n
 `/var/lib/openbot-move-report`: the files in the manifest and the files that the import extracted, the
 restored and listed `/tmp` entries, the crontab hash before and after, and the started and failed
 `@reboot` jobs. When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
-report on the new VPS, post a `✅ Move checked` or a `⚠️ Move check` alert with what differs, and then
-delete the archive. A move report needs the scripts of this change on the new VPS: run `prepare` on the
-ready machines first.
+report on the new VPS and post a `✅ Move checked` or a `⚠️ Move check` alert with what differs. They
+delete the archive only when nothing differs; else it stays until 14 days after the move, and `sync`
+deletes it then. They rename the report to `/var/lib/openbot-move-report.checked`, so the alert comes
+one time. A new VPS with no report (scripts from before this change) gets a `⚠️ Move check` too. `sync`
+does not delete the archive of a move before this check. A move report needs the scripts of this change
+on the new VPS: run `prepare` on the ready machines first. An `@reboot` line with `%` runs as written:
+the restore does not change `%` to a new line as cron does.
 
 `moves --server=<server ID>` moves one server only, for example when the operator moves the server of
 one customer by hand.

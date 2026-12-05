@@ -794,7 +794,9 @@ class Pool {
       `SELECT a.object_key, a.version_id, a.server_id FROM hosted_server_archives a
        LEFT JOIN hosted_servers h ON h.server_id = a.server_id
        WHERE a.deleted_at IS NULL AND ((a.delete_after <= ${literal(Date.now())} AND h.desired_state != 'running')
-         OR a.restored_at IS NOT NULL OR h.server_id IS NULL OR h.desired_state = 'deleted')
+         OR (a.restored_at IS NOT NULL AND NOT (a.plan_ended_at IS NOT h.plan_ended_at AND h.desired_state = 'running'
+           AND a.delete_after > ${literal(Date.now())}))
+         OR h.server_id IS NULL OR h.desired_state = 'deleted')
        ORDER BY a.delete_after`,
       storedArchiveSchema,
     );
@@ -1444,8 +1446,18 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
     if (!this.#apply) return;
     const machine = await this.#machine(row.operator_host);
     const report = moveReport(
-      this.#remote(machine, `cat ${MOVE_REPORT} 2>/dev/null || true`, { capture: true, quiet: true }),
+      this.#remote(
+        machine,
+        `if [ -f ${MOVE_REPORT} ]; then cat ${MOVE_REPORT}; elif [ -e ${MOVE_REPORT}.checked ]; then echo checked=yes; fi`,
+        { capture: true, quiet: true },
+      ),
     );
+    if (report.has("checked")) {
+      logger.info(
+        `The move of server ${row.server_id} was checked before. Its archive stays until ${ARCHIVE_KEPT_MS / DAY_MS} days after the move.`,
+      );
+      return;
+    }
     const problems = moveProblems(report);
     const facts = moveFacts(report);
     if (problems.length > 0) {
@@ -1457,14 +1469,20 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
       [
         `${problems.length > 0 ? "⚠️ **Move check**" : "✅ **Move checked**"} · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
         `${row.server_id.slice(0, 8)} on ${machine.host}`,
-        ...(problems.length > 0 ? problems : facts),
+        ...(problems.length > 0 ? [...problems, "archive kept"] : facts),
       ].join(" · "),
     );
-    await this.#deleteStoredArchive({
-      object_key: row.object_key,
-      version_id: row.version_id,
-      server_id: row.server_id,
-    });
+    if (problems.length === 0) {
+      await this.#deleteStoredArchive({
+        object_key: row.object_key,
+        version_id: row.version_id,
+        server_id: row.server_id,
+      });
+    }
+    this.#remote(
+      machine,
+      `if [ -f ${MOVE_REPORT} ]; then mv -f ${MOVE_REPORT} ${MOVE_REPORT}.checked; else touch ${MOVE_REPORT}.checked; fi`,
+    );
   }
 
   async #uploadArchive(
