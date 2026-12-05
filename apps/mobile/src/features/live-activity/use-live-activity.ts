@@ -34,6 +34,7 @@ import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useLiveActivitiesPreference } from "@/features/settings/model/live-activities";
 import {
   effectiveServerNotificationSetting,
+  mutedAgentIds,
   useSyncedNotificationLevels,
 } from "@/features/settings/model/notification-levels";
 import {
@@ -551,6 +552,19 @@ export function useLiveActivity({
       }),
     [publish],
   );
+
+  useEffect(() => {
+    if (!live) return;
+    const apply = () => {
+      const synced = useSyncedNotificationLevels.getState().servers;
+      for (const serverId of serverIds) live.coordinator.setQuietAgentIds(serverId, mutedAgentIds(synced[serverId]));
+      publish();
+    };
+    apply();
+    return useSyncedNotificationLevels.subscribe((state, previous) => {
+      if (state.servers !== previous.servers) apply();
+    });
+  }, [live, serverIds, publish]);
 
   useEffect(() => {
     let muteEnd: ReturnType<typeof setTimeout> | null = null;
