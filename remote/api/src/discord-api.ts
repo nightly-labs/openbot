@@ -18,7 +18,7 @@ import {
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { Effect, Schema } from "effect";
 import { z } from "zod";
-import { type DiscordState, discordAuthorName, messageBody } from "./discord-events";
+import { type DiscordState, discordAuthorName, mentionsOpenBot, messageBody } from "./discord-events";
 
 const snowflakeSchema = z.string().regex(/^[0-9]{1,20}$/u);
 const contentSchema = z.string().min(1).max(DISCORD_MESSAGE_TEXT_LIMIT);
@@ -284,6 +284,11 @@ const historySchema = z
       timestamp: z.string(),
       author: userSchema,
       member: z.object({ nick: z.string().nullish() }).optional(),
+      mentions: z
+        .array(z.object({ id: z.string() }))
+        .optional()
+        .catch(undefined),
+      mention_roles: z.array(z.string()).optional().catch(undefined),
       message_reference: z
         .object({ type: z.number().int().optional(), message_id: snowflakeSchema.optional() })
         .optional(),
@@ -423,6 +428,8 @@ export function makeDiscordApi(transport: DiscordTransport, state: DiscordState)
                 authorId: message.author.id,
                 authorName: discordAuthorName(message),
                 authorIsBot: message.author.bot === true,
+                mentionsOpenBot:
+                  message.author.bot !== true && mentionsOpenBot(message, botUserId ?? state.applicationId, botRoleId),
                 replyToId: body.forwarded ? null : (message.message_reference?.message_id ?? null),
                 sentAt: message.timestamp,
                 ...body,

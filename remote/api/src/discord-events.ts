@@ -111,16 +111,24 @@ function stripBotMention(content: string, botUserId: string | null, botRoleId: s
   return mentions.reduce((text, mention) => text.split(mention).join(""), content).trim();
 }
 
+export function mentionsOpenBot(
+  message: { mentions?: { id: string }[] | undefined; mention_roles?: string[] | undefined },
+  botUserId: string | null,
+  botRoleId: string | null,
+): boolean {
+  return (
+    (botUserId !== null && (message.mentions ?? []).some((user) => user.id === botUserId)) ||
+    (botRoleId !== null && (message.mention_roles ?? []).includes(botRoleId))
+  );
+}
+
 function normalizeGuildMessage(
   message: DiscordMessageData,
   botUserId: string,
   botRoleId: string | null,
 ): DiscordInboundMessage | null {
   if (!message.guild_id || message.author.bot === true || message.webhook_id) return null;
-  const mentioned =
-    message.mentions.some((user) => user.id === botUserId) ||
-    (botRoleId !== null && (message.mention_roles ?? []).includes(botRoleId));
-  if (!mentioned) return null;
+  if (!mentionsOpenBot(message, botUserId, botRoleId)) return null;
   const reference = message.message_reference;
   let replyTo: DiscordInboundMessage["replyTo"] = null;
   const repliedId = message.referenced_message?.id ?? reference?.message_id;
