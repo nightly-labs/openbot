@@ -131,21 +131,54 @@ await scenario("C A copy with a newer saved revision than the lock installs", as
   return { before, revise, after };
 });
 
-await scenario("D An edit that no revision has still refuses, and the user's replace installs", async (context) => {
-  await writeCopies(context, "SKILL.md", skillMarkdown("First.", "An edit that is not saved."));
+await scenario("D A save keeps an edit that no revision has as its own revision", async (context) => {
+  const edited = skillMarkdown("First.", "An edit that is not saved.");
+  await writeCopies(context, "SKILL.md", edited);
   await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("First.", "Revision 2."));
   const revise = await reviseFrom(context, 1, "source");
-  assert.ok(revise?.includes(REFUSED), "The edit stops the install.");
-  const retry = await failure(context.tools.install({ agentId: AGENT_ID, skillId: context.skillId, revision: 2 }));
-  assert.equal(retry, REFUSED);
-  const replace = await failure(
-    context.service.install({ agentId: AGENT_ID, skillId: context.skillId, replaceModified: true }),
-  );
-  assert.equal(replace, null);
+  assert.equal(revise, null);
   const after = await installedState(context);
-  assert.equal(after, "installed@2");
-  return { revise, retry, replace, after };
+  assert.equal(after, "installed@3");
+  const kept = (await Effect.runPromise(context.library.get(context.skillId, 2))).instructions;
+  assert.equal(kept, "An edit that is not saved.");
+  const installed = await readFile(join(context.workspace, ".agents/skills", context.slug, "SKILL.md"), "utf8");
+  assert.ok(installed.includes("Revision 2."), "The installed copy is the new revision.");
+  return { revise, after, kept };
 });
+
+await scenario("D2 Different edits in the two copies are each kept", async (context) => {
+  const skillFile = (folder: string) => join(context.workspace, folder, context.slug, "SKILL.md");
+  await writeFile(skillFile(".agents/skills"), skillMarkdown("First.", "The first edit."));
+  await writeFile(skillFile(".claude/skills"), skillMarkdown("First.", "The second edit."));
+  await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("First.", "Revision 2."));
+  const revise = await reviseFrom(context, 1, "source");
+  assert.equal(revise, null);
+  const after = await installedState(context);
+  assert.equal(after, "installed@4");
+  const first = (await Effect.runPromise(context.library.get(context.skillId, 2))).instructions;
+  const second = (await Effect.runPromise(context.library.get(context.skillId, 3))).instructions;
+  assert.deepEqual([first, second], ["The first edit.", "The second edit."]);
+  return { revise, after, first, second };
+});
+
+await scenario(
+  "D3 An install of a saved revision over an unsaved edit still refuses, and the user's replace installs",
+  async (context) => {
+    await mkdir(join(context.workspace, "other"), { recursive: true });
+    await writeFile(join(context.workspace, "other/SKILL.md"), skillMarkdown("First.", "Revision 2."));
+    await Effect.runPromise(context.library.revise(AGENT_ID, context.skillId, 1, "other"));
+    await writeCopies(context, "SKILL.md", skillMarkdown("First.", "An edit that is not saved."));
+    const retry = await failure(context.tools.install({ agentId: AGENT_ID, skillId: context.skillId, revision: 2 }));
+    assert.equal(retry, REFUSED);
+    const replace = await failure(
+      context.service.install({ agentId: AGENT_ID, skillId: context.skillId, replaceModified: true }),
+    );
+    assert.equal(replace, null);
+    const after = await installedState(context);
+    assert.equal(after, "installed@2");
+    return { retry, replace, after };
+  },
+);
 
 await scenario("E A folder that a save leaves out still refuses", async (context) => {
   const folder = join(context.workspace, ".agents/skills", context.slug, "node_modules");
@@ -154,15 +187,21 @@ await scenario("E A folder that a save leaves out still refuses", async (context
   await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("First.", "Revision 2."));
   const revise = await reviseFrom(context, 1, "source");
   assert.ok(revise?.includes(REFUSED), "The extra folder stops the install.");
-  return { revise };
+  const revisions = (await Effect.runPromise(context.library.revisions(context.skillId))).join(",");
+  assert.equal(revisions, "1,2");
+  return { revise, revisions };
 });
 
-await scenario("F A quoted frontmatter with another unsaved edit still refuses", async (context) => {
+await scenario("F A quoted frontmatter with another unsaved edit keeps the edit", async (context) => {
   await writeCopies(context, "SKILL.md", skillMarkdown("Use when: the user asks.", "An edit that is not saved."));
   await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("Use when: the user asks.", "Revision 1."));
   const revise = await reviseFrom(context, 1, "source");
-  assert.ok(revise?.includes(REFUSED), "The edit stops the install.");
-  return { revise };
+  assert.equal(revise, null);
+  const after = await installedState(context);
+  assert.equal(after, "installed@3");
+  const kept = (await Effect.runPromise(context.library.get(context.skillId, 2))).instructions;
+  assert.equal(kept, "An edit that is not saved.");
+  return { revise, after, kept };
 });
 
 await scenario("G Copies at the new revision and at another saved revision install", async (context) => {
@@ -223,14 +262,18 @@ await scenario("I Python cache files that an older save kept do not block the ne
   return { install, before, revise, after };
 });
 
-await scenario("J An edit next to Python cache folders still refuses", async (context) => {
+await scenario("J An edit next to Python cache folders is kept", async (context) => {
   for (const folder of [".agents/skills", ".claude/skills"])
     await writePythonCaches(join(context.workspace, folder, context.slug), "bytecode");
   await writeCopies(context, "notes.md", "An edit that is not saved.\n");
   await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("First.", "Revision 2."));
   const revise = await reviseFrom(context, 1, "source");
-  assert.ok(revise?.includes(REFUSED), "The edit stops the install.");
-  return { revise };
+  assert.equal(revise, null);
+  const after = await installedState(context);
+  assert.equal(after, "installed@3");
+  const kept = (await Effect.runPromise(context.library.get(context.skillId, 2))).files.join(",");
+  assert.equal(kept, "SKILL.md,notes.md");
+  return { revise, after, kept };
 });
 
 await scenario("K An empty runtime folder in an installed copy is not a local change", async (context) => {
@@ -246,7 +289,7 @@ await scenario("K An empty runtime folder in an installed copy is not a local ch
   return { before, revise, after };
 });
 
-await scenario("L A file inside a runtime folder still refuses", async (context) => {
+await scenario("L A file inside a runtime folder is kept", async (context) => {
   const folder = join(context.workspace, ".agents/skills", context.slug, ".claude/.cc-writes");
   await mkdir(folder, { recursive: true });
   await writeFile(join(folder, "notes.md"), "An edit that is not saved.\n");
@@ -254,8 +297,12 @@ await scenario("L A file inside a runtime folder still refuses", async (context)
   assert.equal(before, "modified@1");
   await writeFile(join(context.workspace, "source/SKILL.md"), skillMarkdown("First.", "Revision 2."));
   const revise = await reviseFrom(context, 1, "source");
-  assert.ok(revise?.includes(REFUSED), "The file stops the install.");
-  return { before, revise };
+  assert.equal(revise, null);
+  const after = await installedState(context);
+  assert.equal(after, "installed@3");
+  const kept = (await Effect.runPromise(context.library.get(context.skillId, 2))).files.join(",");
+  assert.equal(kept, ".claude/.cc-writes/notes.md,SKILL.md");
+  return { before, revise, after, kept };
 });
 
 async function replaceWithOwnCopy(context: Context, text: string): Promise<string> {
