@@ -217,6 +217,13 @@ async function statusCuts(probe: Probe) {
     onRepeat.status === 404 && onRepeat.d1.length === 0,
     summary(onRepeat),
   );
+  const refusedOff = await probe(OFF, status(OWNER, "hs-other"));
+  const refusedOn = await probe(ON, status(OWNER, "hs-other"));
+  check(
+    "on: a user who is not a member makes no more primary reads than off",
+    refusedOn.status === 404 && primaryReads(refusedOn).length === primaryReads(refusedOff).length,
+    { off: summary(refusedOff), on: summary(refusedOn) },
+  );
   for (const options of [OFF, ON]) {
     const found = await probe(options, status(OWNER, "hs-sleep"));
     check(

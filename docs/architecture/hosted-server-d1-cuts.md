@@ -14,7 +14,7 @@ Code: `apps/auth-api/src/server/hosted-absence-cache.ts`, `hosted-server-service
 | Path | `off` | `on` |
 | --- | --- | --- |
 | `routeState` (Signal route wake) | replica read of the row; a primary read when the replica shows `ended` | the same, then a known `not_hosted` answer is kept for 60 s |
-| `GET` status | the handler reads the full row; a 404 reruns the whole handler (auth reads and full row) on the primary | one read with the membership check; an empty answer is confirmed by a primary key-only probe; a confirmed absence is kept for 60 s |
+| `GET` status | the handler reads the full row; a 404 reruns the whole handler (auth reads and full row) on the primary | one read with the membership check; an empty answer is confirmed by a primary key-only probe; a confirmed absence is kept for 60 s; a user who is not a member gets 404 from the primary recheck with one primary read, as in `off` |
 | `registerHost` reservation check | a primary read of `hosted_servers` for each register | a confirmed free host ID is kept for 60 s |
 
 ## Entries

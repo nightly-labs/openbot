@@ -77,7 +77,14 @@ import {
   type StoredArchive,
 } from "./hosted-archive-restore";
 import { createHostedPoolAlert, type HostedPoolAlert } from "./hosted-pool-alert";
-import { clientBookmarkD1, observedD1Session, primaryD1, replicaD1, replicaShowsClientWrites } from "./observed-d1";
+import {
+  clientBookmarkD1,
+  observedD1Session,
+  primaryD1,
+  replicaD1,
+  replicaShowsClientWrites,
+  requestRechecksOnPrimary,
+} from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
 import { sessionDirectoryEntry } from "./session-directory";
 import { PERSISTENT_SESSION_EXPIRES_AT } from "./session-policy";
@@ -3220,7 +3227,10 @@ export class HostedServerService {
         .first<HostedServerRow & { member: number }>(),
     );
     if (row) {
-      if (row.desired_state !== "deleted") return row.member ? row : null;
+      if (row.desired_state !== "deleted") {
+        if (row.member) return row;
+        return requestRechecksOnPrimary(dependencies.database) ? yield* notFound() : null;
+      }
       yield* rememberAbsent(dependencies.absence, serverId, now);
       return yield* notFound();
     }
