@@ -19,7 +19,7 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
-import { USER_LANGUAGE_LINE } from "./developer-instructions";
+import { localTimeNote, USER_LANGUAGE_LINE } from "./developer-instructions";
 import type { LiveVoiceRelayed } from "./live-voice";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
@@ -357,7 +357,17 @@ function escapeRegExp(value: string): string {
 }
 
 export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
-  const date = new Date(scheduledFor);
+  return localTimeLine("run", scheduledFor, timeZone);
+}
+
+export function messageLocalTimeNote(delivery: QueueDelivery, timeZone: string): string | null {
+  if (delivery.sender.kind !== "user" || delivery.text.trimStart().startsWith("/")) return null;
+  const [line] = localTimeLine("message", delivery.createdAt, timeZone);
+  return line ? localTimeNote(line) : null;
+}
+
+function localTimeLine(subject: "run" | "message", at: string, timeZone: string | undefined): string[] {
+  const date = new Date(at);
   if (!timeZone || Number.isNaN(date.getTime())) return [];
   let parts: Intl.DateTimeFormatPart[];
   try {
@@ -378,7 +388,7 @@ export function routineLocalTime(scheduledFor: string, timeZone: string | undefi
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
   const local = `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
   return [
-    `Local time of this run: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
+    `Local time of this ${subject}: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
   ];
 }
 

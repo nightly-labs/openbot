@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
+import { isTurnContextBlock } from "../src/backend/agent/developer-instructions";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { getString, isRecord } from "../src/backend/protocol";
 
@@ -152,7 +153,10 @@ function turnStarts(): TurnStart[] {
     if (!isRecord(entry) || getString(entry, "method") !== "turn/start" || !isRecord(entry.params)) return [];
     const threadId = getString(entry.params, "threadId");
     const input = Array.isArray(entry.params.input) ? entry.params.input : [];
-    const text = input.flatMap((item) => (isRecord(item) && getString(item, "text")) || []).join("\n");
+    const text = input
+      .flatMap((item) => (isRecord(item) && getString(item, "text")) || [])
+      .filter((part) => !isTurnContextBlock(part))
+      .join("\n");
     return threadId ? [{ threadId, text }] : [];
   });
 }

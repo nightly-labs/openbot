@@ -690,7 +690,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
     if (sendInstructions) this.#turnContext.resend(thread.id);
     const first = input[0];
     const command = first?.type === "text" && first.text?.startsWith("/") === true;
-    this.#turnContext.noteStop(thread.id, params);
+    this.#turnContext.noteTurn(thread.id, params);
     if (!compact)
       input.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
     if (sendInstructions) {

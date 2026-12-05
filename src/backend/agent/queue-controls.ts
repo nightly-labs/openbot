@@ -19,7 +19,7 @@ import { type MailboxStore, QUEUE_EDIT_HOLD_MS } from "../mailbox-store";
 import { decodeRecordResponse } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { CustomEndpoints } from "./custom-endpoints";
-import { agentNamesById, deliveryPromptInput, type TagReferenceSource } from "./delivery-content";
+import { agentNamesById, deliveryPromptInput, messageLocalTimeNote, type TagReferenceSource } from "./delivery-content";
 import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
@@ -295,6 +295,9 @@ export class QueueControls {
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
     this.#mailboxSync.emitQueue(agent.id);
     const note = steerNoteFor(providerForAgent(agent), context.delivery.sender, context.delivery.text);
+    const localTime = PROVIDERS_THAT_FRAME_STEERS.has(providerForAgent(agent))
+      ? null
+      : messageLocalTimeNote(context.delivery, this.#routines.userTimezoneForDelivery(input.deliveryId));
     const routineRun =
       context.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(input.deliveryId) : null;
     const turnDeliveries = this.#mailbox
@@ -321,6 +324,7 @@ export class QueueControls {
             : {}),
           input: [
             ...(note ? [{ type: "text" as const, text: note }] : []),
+            ...(localTime ? [{ type: "text" as const, text: localTime }] : []),
             ...deliveryPromptInput(context, {
               agentNames: agentNamesById(this.#store.list()),
               snapshot,

@@ -392,6 +392,12 @@ const OPENBOT_STOP_REASONS: Record<OpenBotStop, string> = {
   agent: "the agent that sent you the request stopped that work",
 };
 
+const LOCAL_TIME_START = "<openbot_local_time>";
+
+export function localTimeNote(line: string): string {
+  return [LOCAL_TIME_START, line, "</openbot_local_time>"].join("\n");
+}
+
 export function openBotStopNote(stop: OpenBotStop): string {
   return [
     OPENBOT_STOP_START,
@@ -415,12 +421,13 @@ export function isTurnContextBlock(text: string): boolean {
     BACKGROUND_WAKE_START,
     SESSION_RELOAD_START,
     OPENBOT_STOP_START,
+    LOCAL_TIME_START,
   ].some((start) => text.startsWith(`${start}\n`));
 }
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop|openbot_local_time)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
