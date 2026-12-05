@@ -114,6 +114,6 @@ export const messages = {
   "prompt.creditsHold.dontAskMember":
     "エージェントはあなたにだけクレジットを求めなくなります。ほかのメンバーには引き続き届きます。",
   "prompt.creditsHold.mutedServer": "このサーバーのエージェントはクレジットを求めません",
-  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバー設定で「{setting}」をオンにしてください。",
+  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバーの設定で「{setting}」をオンにしてください。",
   "prompt.creditsHold.mutedMember": "エージェントはあなたにクレジットを求めません",
 } as const satisfies PartialTranslation<typeof source>;
