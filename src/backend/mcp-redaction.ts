@@ -2,6 +2,8 @@ import type { McpServerConfig } from "@openbot/contracts/ipc";
 import {
   isSecretName,
   type LogValue,
+  longestSpacedSecretLength,
+  longestSpacedValue,
   redactPostText,
   redactText,
   registerSecretValue,
@@ -36,6 +38,10 @@ export function redactMcpRecord(record: unknown, values: Iterable<string>): LogV
 
 export function redactMcpModelText(text: string, values: Iterable<string>): string {
   return maskValues(redactPostText(text), values);
+}
+
+export function modelTextHoldBack(values: Iterable<string>): number {
+  return Math.max(longestSpacedSecretLength(), longestSpacedValue(values));
 }
 
 const CONFIG_LITERALS = new Set(["true", "false", "null", "none"]);

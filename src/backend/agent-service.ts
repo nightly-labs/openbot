@@ -2177,6 +2177,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         listAgents: () => this.listAgents(),
         redactMcp: (text) => this.#mcp.redact(text),
         redactModelText: (text) => this.#mcp.redactModelText(text),
+        modelTextHoldBack: () => this.#mcp.modelTextHoldBack(),
         ...(options.finishCheck === true
           ? { checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input) }
           : {}),

@@ -325,6 +325,7 @@ export interface TurnHooks {
   listAgents(): AgentSummary[];
   redactMcp(text: string): string;
   redactModelText(text: string): string;
+  modelTextHoldBack(): number;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   awaitsChannelResult(agentId: string, taskId: string | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
@@ -476,7 +477,10 @@ export class TurnLifecycle {
   readonly #observedCompactions = new Map<string, string>();
   readonly #itemTurns = new Map<string, string>();
   readonly #traces = new TurnTraces();
-  readonly #replyMask = new ReplyMask((text) => this.#hooks.redactModelText(text));
+  readonly #replyMask = new ReplyMask(
+    (text) => this.#hooks.redactModelText(text),
+    () => this.#hooks.modelTextHoldBack(),
+  );
   #scope = Scope.makeUnsafe();
   readonly #turnAssociations = new Map<string, Deferred.Deferred<void, TurnOperationFailed>>();
   readonly #turnErrors = new Map<string, string>();

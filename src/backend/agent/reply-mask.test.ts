@@ -1,11 +1,14 @@
 import { replaceSecretValueGroup } from "@openbot/logging";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { redactMcpModelText } from "../mcp-redaction";
+import { modelTextHoldBack, redactMcpModelText } from "../mcp-redaction";
 import { ReplyMask } from "./reply-mask";
 
 const vaultPassword = "Sl0pe-Harbor-7731";
 const shortPassword = "mint";
 const appKey = "app-env-value-4410";
+const cardNumber = "4111 1111 1111 1111";
+const appPhrase = "blue river quiet stone";
+const after = "and then many more words in the reply ";
 const owner = { agentId: "agent-1", threadId: "thread-1", turnId: "turn-1" };
 
 function stream(mask: ReplyMask, deltas: readonly string[]): { shown: string; steps: string[] } {
@@ -41,7 +44,11 @@ describe("ReplyMask", () => {
     replaceSecretValueGroup("reply-mask-test", []);
   });
 
-  const mask = () => new ReplyMask((text) => redactMcpModelText(text, [appKey]));
+  const mask = () =>
+    new ReplyMask(
+      (text) => redactMcpModelText(text, [appKey]),
+      () => modelTextHoldBack([appKey]),
+    );
 
   it("never shows a part of a Vault password that the provider streams in small parts", () => {
     const reply = `The ssh output shows the password ${vaultPassword} in the log.`;
@@ -113,5 +120,45 @@ describe("ReplyMask", () => {
     replies.append(owner, "message-1", "", "old text that the update replaces ");
     const updated = replies.complete("message-1", "New text ");
     expect(replies.append(owner, "message-1", updated, `with ${vaultPassword} `)).toBe("New text with [redacted] ");
+  });
+});
+
+describe("ReplyMask with saved values that have spaces", () => {
+  beforeAll(() => {
+    replaceSecretValueGroup("reply-mask-spaced-test", [{ values: [cardNumber] }]);
+  });
+
+  afterAll(() => {
+    replaceSecretValueGroup("reply-mask-spaced-test", []);
+  });
+
+  const appValues = [appKey, appPhrase];
+  const mask = () =>
+    new ReplyMask(
+      (text) => redactMcpModelText(text, appValues),
+      () => modelTextHoldBack(appValues),
+    );
+
+  it("never shows the first groups of a saved card number", () => {
+    const replies = mask();
+    const { shown, steps } = stream(replies, chunks(`Card ${cardNumber} is saved, ${after}`, 2));
+    expect(steps.some((step) => step.includes("4111"))).toBe(false);
+    expect(shown.startsWith("Card [redacted] is saved, ")).toBe(true);
+    expect(replies.finish("message-1")?.text).toBe(`Card [redacted] is saved, ${after}`);
+  });
+
+  it("never shows the first words of an app value with spaces", () => {
+    const replies = mask();
+    const { steps } = stream(replies, chunks(`Phrase ${appPhrase} ok ${after}`, 3));
+    expect(steps.some((step) => step.includes("blue river"))).toBe(false);
+    expect(replies.finish("message-1")?.text).toBe(`Phrase ••• ok ${after}`);
+  });
+
+  it("masks a card number that a long reply divides at the settled part", () => {
+    const filler = "word ".repeat(300);
+    const replies = mask();
+    const { steps } = stream(replies, chunks(`${filler}${cardNumber} ${"tail ".repeat(400)}`, 1));
+    expect(steps.some((step) => step.includes("4111"))).toBe(false);
+    expect(replies.finish("message-1")?.text).toBe(`${filler}[redacted] ${"tail ".repeat(400)}`);
   });
 });

@@ -46,7 +46,7 @@ import {
   mcpFingerprintValues,
   NO_MCP_TOOL_RUNTIMES,
 } from "../mcp-provider-shapes";
-import { mcpSecretValues, redactMcpModelText, redactMcpValues } from "../mcp-redaction";
+import { mcpSecretValues, modelTextHoldBack, redactMcpModelText, redactMcpValues } from "../mcp-redaction";
 import { McpServerError, type McpServerStore } from "../mcp-server-store";
 import type { ProviderClientContext } from "../provider-drivers";
 import { providerLabel } from "./thread-items";
@@ -691,6 +691,10 @@ export class McpGateway {
 
   redactModelText(text: string): string {
     return redactMcpModelText(text, this.#secretValues());
+  }
+
+  modelTextHoldBack(): number {
+    return modelTextHoldBack(this.#secretValues());
   }
 
   #secretValues(): string[] {

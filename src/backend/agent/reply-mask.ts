@@ -25,23 +25,21 @@ interface MaskedStream extends ReplyOwner {
 
 export class ReplyMask {
   readonly #mask: (text: string) => string;
+  readonly #holdBack: () => number;
   readonly #streams = new Map<string, MaskedStream>();
 
-  constructor(mask: (text: string) => string) {
+  constructor(mask: (text: string) => string, holdBack: () => number) {
     this.#mask = mask;
+    this.#holdBack = holdBack;
   }
 
   append(owner: ReplyOwner, messageId: string, shown: string, delta: string): string {
     const stream = this.#streams.get(messageId) ?? { ...owner, raw: shown, settledRaw: 0, settledText: "" };
     this.#streams.set(messageId, stream);
     stream.raw += delta;
-    const boundary = settledBoundary(stream.raw, stream.settledRaw);
-    if (boundary > stream.settledRaw) {
-      stream.settledText += this.#mask(stream.raw.slice(stream.settledRaw, boundary));
-      stream.settledRaw = boundary;
-    }
-    const shownEnd = lastSpaceEnd(stream.raw, stream.settledRaw, stream.raw.length);
-    return stream.settledText + this.#mask(stream.raw.slice(stream.settledRaw, shownEnd));
+    this.#settle(stream);
+    const tail = this.#mask(stream.raw.slice(stream.settledRaw));
+    return stream.settledText + tail.slice(0, lastSpaceEnd(tail, 0, tail.length - this.#holdBack()));
   }
 
   complete(messageId: string, text: string): string {
@@ -74,6 +72,20 @@ export class ReplyMask {
 
   clear(): void {
     this.#streams.clear();
+  }
+
+  #settle(stream: MaskedStream): void {
+    const boundary = settledBoundary(stream.raw, stream.settledRaw);
+    if (boundary <= stream.settledRaw) return;
+    const settled = this.#mask(stream.raw.slice(stream.settledRaw, boundary));
+    const forced = stream.raw.length - stream.settledRaw > LONGEST_PEM_BLOCK;
+    if (!forced && !this.#keepsMatches(stream, boundary, settled)) return;
+    stream.settledText += settled;
+    stream.settledRaw = boundary;
+  }
+
+  #keepsMatches(stream: MaskedStream, boundary: number, settled: string): boolean {
+    return settled + this.#mask(stream.raw.slice(boundary)) === this.#mask(stream.raw.slice(stream.settledRaw));
   }
 }
 
