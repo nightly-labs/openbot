@@ -60,8 +60,9 @@ export function withClientTabs(
     const chromes = browser?.tabs(memberId) ?? [];
     return chromes.map(({ chrome, tabs }) => tabs.map((tab) => sharedTab(memberId, chrome, tab)));
   });
-  if (!shared.length) return result;
-  const text = JSON.stringify({ chromeTabs: shared.flat(), note: NOTE });
+  const note = shared.length ? NOTE : requesters.length ? notSharedText(browser, requesters) : null;
+  if (!note) return result;
+  const text = JSON.stringify({ chromeTabs: shared.flat(), note });
   return { ...result, contentItems: [...result.contentItems, { type: "inputText", text }] };
 }
 
@@ -71,14 +72,24 @@ const PERSON_TYPES_SECRETS =
   "On a Chrome tab, the person types passwords and other secrets. Ask the person to type it in that tab, then go on.";
 const NOT_SHARED =
   "No Chrome tabs are shared in this turn. Use the OpenBot browser: call open without browser. Do not ask the person to install or set up anything for Chrome.";
+const SHARING_STOPPED =
+  'The person sent this message from their own Chrome, but its tabs are not shared now: "Share browser tabs" is off in the OpenBot extension, or the extension lost its connection to OpenBot. Do not try Chrome again in this turn, and do not move the work to the OpenBot browser without asking. Tell the person to open the OpenBot side panel in Chrome, check that "Share browser tabs" is on in its settings, and send the message again.';
+const MANY_REQUESTERS =
+  "Chrome tabs are not available in this turn, because it answers messages from more than one person. Use the OpenBot browser: call open without browser. To use their own Chrome, a person sends the request alone from the OpenBot side panel in Chrome.";
 
 function onlyRequester(requesters: readonly string[]): readonly string[] {
   return requesters.length === 1 ? requesters : [];
 }
 
+function notSharedText(browser: ClientBrowser | null, requesters: readonly string[]): string {
+  const [requester] = onlyRequester(requesters);
+  if (requester === undefined) return requesters.length ? MANY_REQUESTERS : NOT_SHARED;
+  return browser?.tabs(requester) ? FAILURES["not-found"] : SHARING_STOPPED;
+}
+
 const FAILURES: Record<ClientBrowserFailureCode, string> = {
   denied: "The person denied this action in Chrome. Do not try it again in another way; tell the person.",
-  "not-shared": NOT_SHARED,
+  "not-shared": SHARING_STOPPED,
   "not-found": "The tab is not shared now. Call list_tabs.",
   timeout:
     "The OpenBot extension in Chrome sent no answer in time. Call list_tabs and try once more; if it fails again, tell the person.",
@@ -190,7 +201,7 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
     chrome = chromeKey;
     tabId = rest.join(":");
   }
-  if (!browser || !memberId) return failure(NOT_SHARED);
+  if (!browser || !memberId) return failure(notSharedText(browser, requesters));
   const command = clientCommand(tool, args, tabId);
   if (isString(command)) return failure(command);
   const member = memberId;
