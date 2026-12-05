@@ -444,24 +444,28 @@ const Conversation = createSimpleContext({
       applyPendingConversations();
       const replies = runtimeRepliesToCheck;
       runtimeRepliesToCheck = [];
-      for (const reply of replies) readMissingMessages(reply.agentId, [reply.id], runtimeReplyReads);
+      for (const reply of replies) void readMissingMessages(reply.agentId, [reply.id], runtimeReplyReads);
     }
 
-    function readMissingSentMessages(agentId: string, messageIds: readonly string[]): void {
-      readMissingMessages(agentId, messageIds, sentMessageReads);
+    function readMissingSentMessages(agentId: string, messageIds: readonly string[]): Promise<readonly string[]> {
+      return readMissingMessages(agentId, messageIds, sentMessageReads);
     }
 
-    function readMissingMessages(agentId: string, messageIds: readonly string[], reads: MissingMessageReads): void {
+    function readMissingMessages(
+      agentId: string,
+      messageIds: readonly string[],
+      reads: MissingMessageReads,
+    ): Promise<readonly string[]> {
       const conversation = conversations[agentId];
-      if (conversation?.loaded !== true || conversation.windowMode === "around") return;
+      if (conversation?.loaded !== true || conversation.windowMode === "around") return Promise.resolve([]);
       const loadedIds = new Set(conversation.messages.map((message) => message.id));
       const missing = messageIds.filter((messageId) => !loadedIds.has(messageId));
-      if (missing.length === 0) return;
+      if (missing.length === 0) return Promise.resolve([]);
       const key = missing.join("\n");
       const tried = reads.get(agentId);
       const attempts = tried?.messageId === key ? tried.attempts : 0;
-      if (tried?.reading || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return;
-      readLatestPageFor(agentId, missing, attempts, reads);
+      if (tried?.reading || attempts >= RUNTIME_REPLY_READ_ATTEMPTS) return Promise.resolve([]);
+      return readLatestPageFor(agentId, missing, attempts, reads);
     }
 
     function readLatestPageFor(
@@ -469,10 +473,10 @@ const Conversation = createSimpleContext({
       messageIds: readonly string[],
       attempts: number,
       reads: MissingMessageReads,
-    ): void {
+    ): Promise<readonly string[]> {
       const messageId = messageIds.join("\n");
       const server = activeServer();
-      if (server?.kind === "remote" && server.state !== "online") return;
+      if (server?.kind === "remote" && server.state !== "online") return Promise.resolve([]);
       const serverId = activeServerId();
       const request = conversationPageRequests.get(agentId) ?? 0;
       reads.set(agentId, { messageId, attempts, reading: true });
@@ -480,7 +484,7 @@ const Conversation = createSimpleContext({
         if (reads.get(agentId)?.messageId !== messageId) return;
         reads.set(agentId, { messageId, attempts: failed ? attempts + 1 : attempts, reading: false });
       };
-      void conversationPort()
+      return conversationPort()
         .agent.readConversationPage(
           { agentId, anchor: { type: "latest" }, limit: latestPageSize(agentId, server?.kind === "remote") },
           serverId,
@@ -488,15 +492,18 @@ const Conversation = createSimpleContext({
         .then((page) => {
           if (!scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) {
             finish(false);
-            return;
+            return [];
           }
-          const applied =
-            page.messages.some((message) => messageIds.includes(message.id)) &&
-            applyConversationPage(page, "latest", "latest");
+          const pageIds = new Set(page.messages.map((message) => message.id));
+          const applied = messageIds.some((id) => pageIds.has(id)) && applyConversationPage(page, "latest", "latest");
           if (applied && agentId !== activeAgentId()) pruneInactiveAgentHistory(agentId);
           finish(!applied);
+          return messageIds.filter((id) => !pageIds.has(id));
         })
-        .catch(() => finish(true));
+        .catch(() => {
+          finish(true);
+          return [];
+        });
     }
 
     function applyConversationReads(reads: Record<string, ConversationReadState>): void {

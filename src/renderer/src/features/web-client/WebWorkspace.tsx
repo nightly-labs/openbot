@@ -4580,13 +4580,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onLoadOlder={() => void workspace.older()}
                   discontinuous={workspace.conversation()?.around === true}
                   onLoadLatest={workspace.loadLatest}
-                  onSentMessageMissing={(agentId) => {
-                    if (
+                  onSentMessageMissing={async (agentId, messageIds) => {
+                    const readable = () =>
                       workspace.state.status === "online" &&
                       agentId === workspace.state.selectedId &&
-                      workspace.conversation()?.around !== true
-                    )
-                      void workspace.refresh();
+                      workspace.conversation()?.around !== true;
+                    if (!readable()) return [];
+                    await workspace.refresh();
+                    const conversation = workspace.conversation();
+                    if (!readable() || !conversation?.page || conversation.error) return [];
+                    const loadedIds = new Set(conversation.page.messages.map((message) => message.id));
+                    return messageIds.filter((messageId) => !loadedIds.has(messageId));
                   }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;

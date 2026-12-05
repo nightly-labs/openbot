@@ -176,11 +176,26 @@ export function createPendingSendStore() {
     return send;
   }
 
+  function unconfirmAbsent(target: ConversationTarget, absentIds: ReadonlySet<string>): void {
+    const key = composerDraftKey(target);
+    const absent = (queues.get(key) ?? []).filter(
+      (send) => send.state === "sent" && send.messageId !== null && absentIds.has(send.messageId),
+    );
+    if (absent.length === 0) return;
+    for (const send of absent) {
+      send.state = "failed";
+      send.retrySafe = false;
+      send.unconfirmed = true;
+      send.starting = false;
+    }
+    publish(key);
+  }
+
   function settle(target: ConversationTarget, drawnIds: ReadonlySet<string>): void {
     const key = composerDraftKey(target);
     const queue = queues.get(key) ?? [];
     const drawn = (send: PendingSend) =>
-      send.state === "sent" && send.messageId !== null && drawnIds.has(send.messageId);
+      (send.state === "sent" || send.unconfirmed) && send.messageId !== null && drawnIds.has(send.messageId);
     if (!queue.some(drawn)) return;
     queues.set(
       key,
@@ -206,6 +221,7 @@ export function createPendingSendStore() {
     retry,
     confirm,
     remove,
+    unconfirmAbsent,
     settle,
   };
 }
