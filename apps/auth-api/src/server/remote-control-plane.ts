@@ -5310,7 +5310,6 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, never, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
-    else if (dependencies.hostTruth) yield* dependencies.hostTruth.forget([hostId], dependencies.now());
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(
