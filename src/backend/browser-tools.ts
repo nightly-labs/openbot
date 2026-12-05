@@ -229,8 +229,8 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "snapshot",
     description:
-      'Read the current semantic page and obtain element refs. Refs stay valid until a navigation or the next snapshot. An adaptive image is returned separately when useful. The output is bounded: text in the viewport comes first, and truncated is true when text or elements were left out. Scroll, or wait for text, to read more. Each element is a line: ref, role, "name", then <tag>, value=, description= and states when present. diagnostics and actions list only new entries, without successful requests and plain successful actions.',
-    shape: { tabId, image },
+      'Read the current semantic page and obtain element refs. An adaptive image is returned separately when useful. The output is bounded: text in the viewport comes first, and truncated is true when text or elements were left out. Scroll, or wait for text, to read more. Each element is a line: ref, role, "name", then <tag>, value=, description= and states when present. diagnostics and actions list only new entries, without successful requests and plain successful actions. When you read the same page again in this turn, this and every other tool that returns a snapshot can send only the changes since the last snapshot you got: then it has diff instead of elements. diff.added and diff.changed are new element lines, diff.removed lists refs that are gone, and the other elements stay as you got them, with the same refs. Each item of diff.textChanges replaces removed with added right after the words in before. When text is present, it is the full page text; when there is neither text nor diff.textChanges, the text did not change. A ref stays valid until a navigation or until it is removed or changed. After a navigation you get a full snapshot. Pass full: true for a full snapshot.',
+    shape: { tabId, image, full: z.boolean().optional() },
   }),
   browserTool({
     name: "submit_secret",

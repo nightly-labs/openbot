@@ -417,6 +417,7 @@ export class BrowserCdpEngine {
   #viewPress: PointerPoint | null = null;
   #targets = new Map<string, TargetRecord>();
   #lastSnapshot: BrowserSnapshot | null = null;
+  #referenceFloor = 0;
   #environment: BrowserEnvironment | null = null;
   #location: BrowserLocation | null = null;
   #locationApplied = false;
@@ -1104,6 +1105,7 @@ export class BrowserCdpEngine {
         boundSerializedSnapshot(snapshot);
         const retainedRefs = new Set(snapshot.elements.map((element) => element.ref));
         this.#targets = new Map([...parsed.targets].filter(([ref]) => retainedRefs.has(ref)));
+        if (!this.#lastSnapshot) this.#referenceFloor = context.revision;
         this.#lastSnapshot = snapshot;
         const emptyPage =
           parsed.elements.length === 0 &&
@@ -1325,8 +1327,7 @@ export class BrowserCdpEngine {
     progress: BrowserFillFieldsProgress,
     checkPolicy: () => void,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    if (!this.#lastSnapshot || this.#lastSnapshot.revision !== revision)
-      return yield* fillFieldsFailure("stale_snapshot");
+    if (!this.#inReferenceChain(revision)) return yield* fillFieldsFailure("stale_snapshot");
     const generation = this.#navigationGeneration;
     const origin = yield* browserSync(() => new URL(this.#contents.getURL()).origin);
     yield* this.#leaseEffect(
@@ -1369,7 +1370,7 @@ export class BrowserCdpEngine {
             for (const [index, field] of fields.entries()) {
               progress.failedIndex = index;
               yield* checkDocument();
-              const record = this.#targets.get(field.ref);
+              const record = this.#targets.get(this.#currentReference(field.ref));
               if (!record || record.targetId) return yield* fillFieldsFailure("invalid_target");
               const target: BrowserTarget = { kind: "ref", ref: field.ref, revision };
               const resolved = yield* this.#resolveElementEffect(send, target, deadline).pipe(
@@ -2169,6 +2170,22 @@ export class BrowserCdpEngine {
 
   hasUploadDocuments(): boolean {
     return this.#uploadDocumentIds.size > 0;
+  }
+
+  get referenceFloor(): number | null {
+    return this.#lastSnapshot ? this.#referenceFloor : null;
+  }
+
+  #inReferenceChain(revision: number): boolean {
+    const last = this.#lastSnapshot;
+    return last !== null && revision >= this.#referenceFloor && revision <= last.revision;
+  }
+
+  #currentReference(ref: string): string {
+    const separator = ref.indexOf(":");
+    const last = this.#lastSnapshot;
+    if (separator < 0 || !last || !this.#inReferenceChain(Number(ref.slice(0, separator)))) return ref;
+    return `${last.revision}${ref.slice(separator)}`;
   }
 
   invalidateReferences(): void {
@@ -3287,10 +3304,10 @@ export class BrowserCdpEngine {
       return { x: target.x, y: target.y };
     }
     if (target.kind === "ref") {
-      if (!this.#lastSnapshot || target.revision !== this.#lastSnapshot.revision) {
+      if (!this.#inReferenceChain(target.revision)) {
         return yield* browserFailure(new Error("Stale browser reference. Take a fresh snapshot before acting."));
       }
-      const record = this.#targets.get(target.ref);
+      const record = this.#targets.get(this.#currentReference(target.ref));
       const sessionId = record?.targetId ? this.#targetSessions.get(record.targetId)?.sessionId : undefined;
       if (!record || (record.targetId && sessionId === undefined))
         return yield* browserFailure(new Error("Element reference is no longer available. Take a fresh snapshot."));

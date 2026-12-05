@@ -7,7 +7,6 @@ import type {
   AgentBrowserProfile,
   BrowserBounds,
   BrowserControlState,
-  BrowserElement,
   BrowserElementNote,
   BrowserElementNotesChange,
   BrowserEnvironment,
@@ -144,6 +143,7 @@ import {
   isGlobalSearchShortcut,
   isToggleDevToolsShortcut,
 } from "./browser-shortcuts";
+import { type DeliveredSnapshotPayload, deliverSnapshot, fullSnapshotPayload } from "./browser-snapshot-delivery";
 import {
   agentBrowserSessionKey,
   type BrowserTabOwner,
@@ -2724,7 +2724,7 @@ export class BrowserHost {
             yield* waitForLoading(contents, OPEN_REDIRECT_WAIT_MS).pipe(Effect.ignore);
           read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
         }
-        if (Result.isSuccess(read)) return snapshotTextResult(read.success);
+        if (Result.isSuccess(read)) return snapshotTextResult(this.#snapshotReader(params), read.success);
         const error = read.failure.cause;
         return textResult({
           tab,
@@ -2789,13 +2789,18 @@ export class BrowserHost {
             return { result, imageUrl };
           }),
         );
-        return this.#snapshotResult(capture.result, mode, capture.imageUrl);
+        return this.#snapshotResult(
+          this.#snapshotReader(params, args.full === true),
+          capture.result,
+          mode,
+          capture.imageUrl,
+        );
       }),
     navigate: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
-        return snapshotTextResult(yield* this.#navigate(tabId, args, readActionSnapshot));
+        return snapshotTextResult(this.#snapshotReader(params), yield* this.#navigate(tabId, args, readActionSnapshot));
       }),
     click: (call, params, hooks) => this.#runInputTool(call, params, hooks),
     type: (call, params, hooks) => this.#runInputTool(call, params, hooks),
@@ -2807,7 +2812,7 @@ export class BrowserHost {
           this.#requireToolTab(params, args.tabId),
         );
         return {
-          ...snapshotTextResult(result),
+          ...snapshotTextResult(this.#snapshotReader(params), result),
           success: result.status === "completed",
         };
       }),
@@ -2825,13 +2830,13 @@ export class BrowserHost {
         const card = vault?.secret(args.cardId) ?? null;
         if (!vault || !card)
           return yield* browserFailure(new Error("No saved card has this id. Call list_vault_items."));
-        const first = yield* this.#fillCard(args, card, vault);
+        const first = yield* this.#fillCard(args, card, vault, this.#snapshotReader(params));
         if (first.status === "filled") return first.result;
         if (!(yield* vault.approve(args.cardId, first.page, first.frames)))
           return yield* browserFailure(
             new Error("The owner did not approve this card fill. Ask the user, or use request_takeover."),
           );
-        const second = yield* this.#fillCard(args, card, vault);
+        const second = yield* this.#fillCard(args, card, vault, this.#snapshotReader(params));
         if (second.status === "filled") return second.result;
         return yield* browserFailure(new Error("The card page changed during the approval. Take a fresh snapshot."));
       }),
@@ -2840,6 +2845,7 @@ export class BrowserHost {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
         return snapshotTextResult(
+          this.#snapshotReader(params),
           yield* this.#waitFor(tabId, args, (tab, keepQueueBlocked, timeoutMs, timeoutMessage) =>
             readTabSnapshot(tab, tab.revision + 1, keepQueueBlocked, timeoutMs, timeoutMessage).pipe(
               Effect.map((read) => read.snapshot),
@@ -2864,6 +2870,7 @@ export class BrowserHost {
         const tabId = args.tabId;
         yield* browserSync(() => this.#requireToolTab(params, tabId));
         return snapshotTextResult(
+          this.#snapshotReader(params),
           yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
             Effect.gen({ self: this }, function* () {
               const environment = yield* browserSync(() =>
@@ -2916,7 +2923,10 @@ export class BrowserHost {
     act: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
         yield* browserSync(() => this.#requireToolTab(params, args.tabId));
-        return snapshotTextResult(yield* this.act(args.tabId, args.revision, args.action));
+        return snapshotTextResult(
+          this.#snapshotReader(params),
+          yield* this.act(args.tabId, args.revision, args.action),
+        );
       }),
     screenshot: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
@@ -2973,7 +2983,7 @@ export class BrowserHost {
         }
         const tab = snapshot || (result.status === "completed" && !snapshotError) ? undefined : this.#tabs.get(tabId);
         return {
-          ...snapshotTextResult({
+          ...snapshotTextResult(this.#snapshotReader(params), {
             tabId,
             ...result,
             ...boundedScriptValue(result.value),
@@ -3198,6 +3208,7 @@ export class BrowserHost {
     args: BrowserToolArguments<"fill_card">,
     card: VaultCardSecret,
     vault: BrowserCardVault,
+    deliver: SnapshotDeliver,
   ) {
     const tab = yield* this.#requireTab(args.tabId);
     if (tab.secret) return yield* browserFailure(new Error(sourceText("error.backend.authActive")));
@@ -3254,7 +3265,7 @@ export class BrowserHost {
     if (outcome.approval) return { status: "approval" as const, ...outcome.approval };
     return {
       status: "filled" as const,
-      result: snapshotTextResult({
+      result: snapshotTextResult(deliver, {
         filled: result.filled,
         ...(result.unconfirmed.length > 0 ? { unconfirmed: result.unconfirmed } : {}),
         snapshot,
@@ -3282,7 +3293,7 @@ export class BrowserHost {
         call.tool === "upload_files" ? hooks.onUploadOperationStarted : undefined,
       );
     return call.args.snapshot
-      ? snapshotTextResult(yield* run(readActionSnapshot))
+      ? snapshotTextResult(this.#snapshotReader(params), yield* run(readActionSnapshot))
       : textResult(yield* run(readActionStatus));
   });
 
@@ -4567,8 +4578,24 @@ export class BrowserHost {
     }).pipe(Effect.catch(() => Effect.void));
   });
 
-  #snapshotResult(result: SnapshotReadResult, mode: BrowserImageMode, imageUrl: string | null): DynamicToolResult {
-    if (!imageUrl) return snapshotTextResult(result.snapshot);
+  #snapshotReader(params: DynamicToolCallParams, full = false): SnapshotDeliver {
+    const reader = { threadId: params.threadId, turnId: params.turnId, full };
+    return (snapshot) => {
+      const tab = this.#tabs.get(snapshot.tabId);
+      if (!tab) return fullSnapshotPayload(snapshot);
+      const { payload, delivered } = deliverSnapshot(snapshot, tab.delivered, reader, tab.engine.referenceFloor);
+      tab.delivered = delivered;
+      return payload;
+    };
+  }
+
+  #snapshotResult(
+    deliver: SnapshotDeliver,
+    result: SnapshotReadResult,
+    mode: BrowserImageMode,
+    imageUrl: string | null,
+  ): DynamicToolResult {
+    if (!imageUrl) return snapshotTextResult(deliver, result.snapshot);
     result.snapshot.image = {
       included: true,
       reason: mode === "always" ? "requested" : result.imageReason,
@@ -4578,7 +4605,7 @@ export class BrowserHost {
     return {
       success: true,
       contentItems: [
-        { type: "inputText", text: snapshotJson(result.snapshot) },
+        { type: "inputText", text: snapshotJson(deliver, result.snapshot) },
         { type: "inputImage", imageUrl },
       ],
     };
@@ -5426,49 +5453,26 @@ type SnapshotToolPayload =
       snapshot?: BrowserSnapshot;
     });
 
-function snapshotTextResult(value: SnapshotToolPayload): DynamicToolResult {
+type SnapshotDeliver = (snapshot: BrowserSnapshot) => DeliveredSnapshotPayload;
+
+function snapshotTextResult(deliver: SnapshotDeliver, value: SnapshotToolPayload): DynamicToolResult {
   return {
     success: true,
-    contentItems: [{ type: "inputText", text: snapshotJson(value) }],
+    contentItems: [{ type: "inputText", text: snapshotJson(deliver, value) }],
   };
 }
 
-function snapshotJson(value: SnapshotToolPayload): string {
-  if ("elements" in value) return JSON.stringify(withElementLines(value));
-  if ("snapshot" in value) return JSON.stringify({ ...value, snapshot: withElementLines(value.snapshot) });
+function snapshotJson(deliver: SnapshotDeliver, value: SnapshotToolPayload): string {
+  if ("elements" in value) return JSON.stringify(deliver(value));
+  if ("snapshot" in value) return JSON.stringify({ ...value, snapshot: deliveredSnapshot(deliver, value.snapshot) });
   return JSON.stringify(value);
 }
 
-function withElementLines(snapshot: BrowserSnapshot | ClosedTabResult | DialogTabResult | null | undefined) {
-  return snapshot && "elements" in snapshot ? { ...snapshot, elements: snapshot.elements.map(elementLine) } : snapshot;
-}
-
-const ROLE_TAGS: Readonly<Record<string, readonly string[]>> = {
-  button: ["button"],
-  link: ["a"],
-  textbox: ["input", "textarea"],
-  searchbox: ["input"],
-  combobox: ["input"],
-  checkbox: ["input"],
-  radio: ["input"],
-  slider: ["input"],
-  spinbutton: ["input"],
-  option: ["option"],
-  img: ["img"],
-};
-
-function elementLine(element: BrowserElement): string {
-  const tokens = [element.ref];
-  if (element.role) tokens.push(element.role);
-  tokens.push(JSON.stringify(element.name));
-  if (!element.role || !ROLE_TAGS[element.role]?.includes(element.tag)) tokens.push(`<${element.tag}>`);
-  if (element.value !== null) tokens.push(`value=${JSON.stringify(element.value)}`);
-  if (element.description) tokens.push(`description=${JSON.stringify(element.description)}`);
-  tokens.push(...element.states);
-  const { bounds, frame } = element;
-  if (bounds) tokens.push(`bounds=${bounds.x},${bounds.y},${bounds.width},${bounds.height}`);
-  if (frame) tokens.push(`frame=${frame.id}`, `frameUrl=${JSON.stringify(frame.url)}`);
-  return tokens.join(" ");
+function deliveredSnapshot(
+  deliver: SnapshotDeliver,
+  snapshot: BrowserSnapshot | ClosedTabResult | DialogTabResult | null | undefined,
+) {
+  return snapshot && "elements" in snapshot ? deliver(snapshot) : snapshot;
 }
 
 function uniqueDownloadPath(root: string, name: string, reserved: Set<string>): string {
