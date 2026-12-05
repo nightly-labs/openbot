@@ -73,6 +73,7 @@ interface LogEntry {
 interface Refusal {
   attempt: number;
   error: string;
+  secondsAfterStop: number;
   processRunningAfter: boolean;
 }
 
@@ -200,8 +201,10 @@ try {
   report.stuckPid = hang.pid;
   await runCauseEffect(agentClient.request("turn/interrupt", { threadId }, (value) => value));
   report.stoppedStatus = await stopped;
+  const stoppedAt = Date.now();
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    if (attempt === 4) await new Promise((resolveWait) => setTimeout(resolveWait, stoppedAt + 41_000 - Date.now()));
     const busyBefore = (await readLog()).filter((entry) => entry.event === "busy").length;
     const error = await startTurn(agentClient, threadId, model, "Hello again.").then(
       () => "turn started",
@@ -212,8 +215,13 @@ try {
       async () => ((await readLog()).filter((entry) => entry.event === "busy").length > busyBefore ? true : null),
       10_000,
     );
-    if (attempt === 3) await waitFor("Stuck process end", () => (running(hang.pid) ? null : true), 10_000);
-    report.refusals.push({ attempt, error, processRunningAfter: running(hang.pid) });
+    if (attempt === 4) await waitFor("Stuck process end", () => (running(hang.pid) ? null : true), 10_000);
+    report.refusals.push({
+      attempt,
+      error,
+      secondsAfterStop: Math.round((Date.now() - stoppedAt) / 1000),
+      processRunningAfter: running(hang.pid),
+    });
   }
   report.stuckProcessEnded = !running(hang.pid);
 
@@ -242,10 +250,11 @@ try {
   report.passed =
     report.errors.length === 0 &&
     report.stoppedStatus === "interrupted" &&
-    report.refusals.length === 3 &&
+    report.refusals.length === 4 &&
     report.refusals.every((refusal) => refusal.error !== "turn started") &&
     report.refusals[0]?.processRunningAfter === true &&
     report.refusals[1]?.processRunningAfter === true &&
+    report.refusals[2]?.processRunningAfter === true &&
     report.stuckProcessEnded &&
     report.exitMessage === "hermes did not finish a stopped turn, so OpenBot ended its process." &&
     report.recoveryTurnStatus === "completed" &&
