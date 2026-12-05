@@ -2307,8 +2307,11 @@ export const ChatMessageList = memo(function ChatMessageList({
     motion.onScrollBeginDrag,
     motion.onScrollEndDrag,
   );
-  const onStartReached = useCallback(() => loadOlderPage(() => startReached.current()), [startReached, loadOlderPage]);
   const { listRef: startListRef } = motion;
+  const onStartReached = useCallback(
+    () => loadOlderPage(() => Boolean(startListRef.current?.getState().isNearStart) && startReached.current()),
+    [startListRef, startReached, loadOlderPage],
+  );
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
   }, [historyVisible, online, startListRef, startReached]);
