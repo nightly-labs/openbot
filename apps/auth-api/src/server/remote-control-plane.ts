@@ -3094,6 +3094,20 @@ export class RemoteControlPlane {
           this.#authEpochEventStatement(hostId, now, user.id, applied),
           this.#authEventStatement({ type: "account-servers-changed", userId: fromUserId }, now, applied),
           this.#authEventStatement({ type: "account-servers-changed", userId: user.id }, now, applied),
+          ...(dependencies.hostListCopy
+            ? [
+                dependencies.database
+                  .prepare(
+                    `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+                     SELECT lower(hex(randomblob(16))),
+                            json_object('type', 'account-servers-changed', 'userId', user_id),
+                            ?, 0, ?
+                       FROM remote_memberships
+                      WHERE host_id = ? AND status = 'active' AND user_id NOT IN (?, ?) AND ${applied.sql}`,
+                  )
+                  .bind(now, now, hostId, fromUserId, user.id, ...applied.binds),
+              ]
+            : []),
         ]),
       );
       yield* this.#hostChanged(hostId, true, "all", "notified-by-caller");

@@ -188,6 +188,7 @@ interface ListedHost {
   role: string;
   devicePublicKey: string | null;
   keyHandovers: unknown[];
+  authEpoch: number;
 }
 
 interface IncomingTransfer {
@@ -391,6 +392,7 @@ async function onMode(offBody: string): Promise<void> {
     const offeredAgain = await probe.list("bob");
     const accepted = offeredAgain.body.pendingIncomingTransfers.find((entry) => entry.hostId === HOST_A);
     await probe.list("alice");
+    const otherMemberBefore = await probe.list("carol");
     await probe.mutate({ op: "accept-owner-transfer", user: authUser("bob"), transferId: accepted?.transferId ?? "" });
     const newOwner = await probe.list("bob");
     const formerOwner = await probe.list("alice");
@@ -400,6 +402,12 @@ async function onMode(offBody: string): Promise<void> {
         newOwner.body.pendingIncomingTransfers.length === 0 &&
         host(formerOwner, HOST_A)?.role !== "owner",
       { newOwner: host(newOwner, HOST_A), formerOwner: host(formerOwner, HOST_A) },
+    );
+    const otherMemberAfter = await probe.list("carol");
+    check(
+      "an accepted owner transfer shows the new auth epoch in the next list of another member",
+      (host(otherMemberAfter, HOST_A)?.authEpoch ?? 0) > (host(otherMemberBefore, HOST_A)?.authEpoch ?? 0),
+      { before: host(otherMemberBefore, HOST_A)?.authEpoch, after: host(otherMemberAfter, HOST_A)?.authEpoch },
     );
 
     const carolBefore = await probe.list("carol");
