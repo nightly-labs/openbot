@@ -17,6 +17,7 @@ interface TeamWebRtcBridgeEvents {
   accountProfileChanged: [peerId: string];
   accountServersChanged: [peerId: string];
   signalReady: [peerId: string];
+  remoteCandidates: [peerId: string, candidates: number];
   signalOpen: [peerId: string];
   hostWaiting: [peerId: string, homeWatch: boolean];
   signalHeld: [peerId: string, retryInMs: number];
@@ -96,6 +97,7 @@ const bridgeMessageSchema = z
     retryInMs: z.number().nonnegative().optional(),
     withinMs: z.number().int().nonnegative().optional(),
     capabilities: z.array(z.string()).optional(),
+    candidates: z.number().int().nonnegative().optional(),
   })
   .loose();
 type BridgeMessage = z.infer<typeof bridgeMessageSchema>;
@@ -477,6 +479,8 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
     } else if (message.type === "account-profile-changed") this.emit("accountProfileChanged", message.peerId);
     else if (message.type === "account-servers-changed") this.emit("accountServersChanged", message.peerId);
     else if (message.type === "signal-ready") this.emit("signalReady", message.peerId);
+    else if (message.type === "remote-candidates" && message.candidates !== undefined)
+      this.emit("remoteCandidates", message.peerId, message.candidates);
     else if (message.type === "signal-open") this.emit("signalOpen", message.peerId);
     else if (message.type === "host-waiting")
       this.emit("hostWaiting", message.peerId, message.capabilities?.includes(SIGNAL_HOME_WATCH_CAPABILITY) === true);

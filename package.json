@@ -498,6 +498,7 @@
     "test:signal-cross-home": "bun scripts/signal-cross-home-e2e.ts",
     "test:signal-host-home-check": "bun scripts/signal-host-home-check-e2e.ts",
     "test:client-home-watch": "bun scripts/client-home-watch-e2e.ts",
+    "test:remote-connect-timeout-text": "bun scripts/remote-connect-timeout-text-e2e.ts",
     "test:web-hidden-host-peers": "bun scripts/web-hidden-host-peers-e2e.ts",
     "test:remote-peer-signal-home": "bun scripts/remote-peer-signal-home-e2e.ts",
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
