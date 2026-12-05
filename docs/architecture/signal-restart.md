@@ -137,6 +137,15 @@ not returned: no Signal saw it, and the outbox delivers it later.
 
 An account service with no route answers 404. Signal then takes the safe path below.
 
+### Auth event journal
+
+With `AUTH_EVENT_PUSH` `on`, the account service sends a session end directly and writes no D1 row
+for a Signal home that stored it. A Signal with a state directory appends each event that asks to be
+stored (`OpenBot-Auth-Event-Store: 1`) to `<REMOTE_STATE_DIR>/auth-events/` before it applies it,
+and answers `OpenBot-Auth-Event-Stored: 1`. At a restore, it reads the journal from the snapshot
+time minus 120 s before the catch-up. A crash restart that cannot read the journal takes the safe
+path. See [Auth event push](auth-event-push.md).
+
 ## Safety rules
 
 A home never accepts a revoked session or a used ticket because of a handoff or a restart.
@@ -366,3 +375,5 @@ Watch these on the health port of each slot. The counters start at 0 in a new pr
   new connections.
 - The script and the slots compose layout were not run on a real home before the first migration.
 - An old account service with no catch-up route makes each crash restart take the safe path.
+- A home with no state directory does not store pushed auth events. The account service then writes
+  the D1 row for it, as before.
