@@ -4,10 +4,7 @@ import { Button, buttonVariants, DropdownMenu } from "@openbot/ui";
 import { For, Show } from "solid-js";
 import { useText } from "../../text";
 
-type StoppedTask = Pick<ChannelTask, "id" | "ownerAgentId" | "error"> &
-  Partial<Pick<ChannelTask, "instruction">> & {
-    runAgentIds?: readonly string[];
-  };
+type StoppedTask = Pick<ChannelTask, "id" | "ownerAgentId" | "error"> & Partial<Pick<ChannelTask, "instruction">>;
 
 export function ChannelStoppedTasks(props: {
   tasks: StoppedTask[];
@@ -16,13 +13,10 @@ export function ChannelStoppedTasks(props: {
   onResume: (taskId: string, recipientAgentId: string | null) => Promise<boolean>;
   onCancel?: ((taskId: string) => Promise<boolean>) | undefined;
 }) {
-  const { t, format, sourceText } = useText();
+  const { t, sourceText } = useText();
   const reason = (task: StoppedTask) => {
-    if (task.error !== CHANNEL_ASSIGNMENT_LIMIT_ERROR) return task.error ? sourceText(task.error) : null;
-    const names = (task.runAgentIds ?? []).map((agentId) => props.name(agentId));
-    return names.length > 1
-      ? t("channel.stoppedTask.assignmentLoop", { names: format.list(names) })
-      : t("channel.stoppedTask.assignmentLoopMembers");
+    if (task.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR) return t("channel.stoppedTask.assignmentLimit");
+    return task.error ? sourceText(task.error) : null;
   };
   return (
     <Show when={props.tasks.length}>

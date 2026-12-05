@@ -8,10 +8,8 @@ export const messages = defineMessages("channel", {
   "channel.stoppedTask.reassignLabel": "Reassign the stopped task of {name}",
   "channel.stoppedTask.reassign": "Reassign",
   "channel.stoppedTask.cancel": "Cancel task",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} passed this task between them too many times. It stopped to prevent a loop.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "The members passed this task between them too many times. It stopped to prevent a loop.",
+  "channel.stoppedTask.assignmentLimit":
+    "The agents reached the automatic limit for handing out work on this task. Continue or reassign it.",
   "channel.conversation.noMembers": "Add agents in channel settings to start work.",
   "channel.conversation.waitFull": "Waiting - {name} starts when a running task ends",
   "channel.conversation.waitPlace": "Waiting - {name} starts when a place is free. Working now: {working}",

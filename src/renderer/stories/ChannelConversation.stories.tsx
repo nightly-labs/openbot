@@ -112,15 +112,7 @@ const stoppedTask = (agentId: string, long = false) => ({
       : agentId === research.id
         ? "Compare the three pricing pages and list what each one leaves out"
         : "Draft the pricing section for the launch post",
-  ...(long
-    ? {
-        error: CHANNEL_ASSIGNMENT_LIMIT_ERROR,
-        runAgentIds: [
-          agentId,
-          ...[chief.id, sales.id, research.id].filter((id) => id !== agentId).slice(0, agentId === chief.id ? 1 : 2),
-        ],
-      }
-    : { error: "The agent could not complete this task." }),
+  error: long ? CHANNEL_ASSIGNMENT_LIMIT_ERROR : "The agent could not complete this task.",
 });
 
 const longHistory = (length: number): AgentMessage[] =>
