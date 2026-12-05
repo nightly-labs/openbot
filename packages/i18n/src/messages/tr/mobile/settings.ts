@@ -597,6 +597,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "Çevrimdışı",
   "mobile.settings.voice.gptLive.status.update": "Bilgisayarında daha yeni bir OpenBot gerekiyor",
   "mobile.settings.voice.gptLive.status.signIn": "ChatGPT ile Codex'te oturum açın",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "Kullanılamıyor: Codex farklı bir model sunucusu kullanıyor",
   "mobile.settings.voice.server.title": "Ses sunucusu",
   "mobile.settings.voice.server.footer":
     "Masaüstündeki gibi Speaches veya Kokoro-FastAPI gibi OpenAI /v1/audio yollarına sahip kendi sunucunuz. OpenBot kayıtlarınızı ve yanıt metnini yalnızca onun adresine gönderir; telefonun bu adrese, örneğin aynı ağda, erişebilmesi gerekir.",

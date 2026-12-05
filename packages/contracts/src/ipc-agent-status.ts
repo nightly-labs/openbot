@@ -38,6 +38,7 @@ export interface AgentProviderStatus {
   restartPending?: boolean;
   endpointsPending?: boolean;
   apiKeyInUse?: boolean;
+  routesOutsideOpenai?: boolean;
   lastError?: string | null;
   lastErrorAt?: number;
   accounts?: ProviderAccountStatus[];
@@ -169,6 +170,7 @@ function isAgentProviderStatus(value: unknown): value is AgentProviderStatus {
     (value.restartPending === undefined || typeof value.restartPending === "boolean") &&
     (value.endpointsPending === undefined || typeof value.endpointsPending === "boolean") &&
     (value.apiKeyInUse === undefined || typeof value.apiKeyInUse === "boolean") &&
+    (value.routesOutsideOpenai === undefined || typeof value.routesOutsideOpenai === "boolean") &&
     (value.lastError === undefined || isNullableBoundedString(value.lastError, INPUT_LIMITS.messageText)) &&
     (value.lastErrorAt === undefined || isFiniteNumber(value.lastErrorAt)) &&
     (value.accounts === undefined ||

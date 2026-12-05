@@ -858,6 +858,8 @@ export const messages = {
   "settings.shortcuts.reset": "Herstellen",
   "settings.shortcuts.resetAll": "Alles herstellen",
   "settings.voice.live.signIn": "Meld je met je ChatGPT-account aan bij Codex om live spraak te gebruiken.",
+  "settings.voice.live.otherModelServer":
+    "Live spraak werkt niet als Codex een andere modelserver gebruikt. Spraakgesprekken gebruiken dan dicteren en lezen de antwoorden voor.",
   "settings.voice.live.account": "Account",
   "settings.voice.live.accountAutomatic": "Automatisch",
   "settings.voice.live.accountDescription":

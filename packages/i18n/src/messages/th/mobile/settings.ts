@@ -667,6 +667,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "ออฟไลน์",
   "mobile.settings.voice.gptLive.status.update": "ต้องใช้ OpenBot เวอร์ชันใหม่กว่าบนคอมพิวเตอร์",
   "mobile.settings.voice.gptLive.status.signIn": "ลงชื่อเข้าใช้ Codex ด้วย ChatGPT",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "ไม่พร้อมใช้งาน: Codex ใช้เซิร์ฟเวอร์โมเดลอื่น",
   "mobile.settings.voice.server.title": "เซิร์ฟเวอร์เสียง",
   "mobile.settings.voice.server.footer":
     "เซิร์ฟเวอร์ของคุณเองที่มีเส้นทาง OpenAI /v1/audio เช่น Speaches หรือ Kokoro-FastAPI เช่นเดียวกับบนเดสก์ท็อป OpenBot ส่งเสียงที่บันทึกและข้อความคำตอบไปยังที่อยู่นั้นเท่านั้น และโทรศัพท์ต้องเข้าถึงได้ เช่น อยู่ในเครือข่ายเดียวกัน",

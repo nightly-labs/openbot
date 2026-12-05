@@ -889,6 +889,8 @@ export const messages = {
   "settings.shortcuts.reset": "Przywróć",
   "settings.shortcuts.resetAll": "Przywróć wszystkie",
   "settings.voice.live.signIn": "Zaloguj się do Codex kontem ChatGPT, aby używać głosu na żywo.",
+  "settings.voice.live.otherModelServer":
+    "Głos na żywo nie działa, gdy Codex używa innego serwera modeli. Rozmowy głosowe używają dyktowania i czytają odpowiedzi na głos.",
   "settings.voice.live.account": "Konto",
   "settings.voice.live.accountAutomatic": "Automatycznie",
   "settings.voice.live.accountDescription":

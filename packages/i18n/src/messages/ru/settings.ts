@@ -886,6 +886,8 @@ export const messages = {
   "settings.shortcuts.reset": "Сбросить",
   "settings.shortcuts.resetAll": "Сбросить все",
   "settings.voice.live.signIn": "Войдите в Codex с аккаунтом ChatGPT, чтобы использовать живой голос.",
+  "settings.voice.live.otherModelServer":
+    "Живой голос не работает, когда Codex использует другой сервер моделей. Голосовые разговоры используют диктовку и зачитывают ответы вслух.",
   "settings.voice.live.account": "Аккаунт",
   "settings.voice.live.accountAutomatic": "Автоматически",
   "settings.voice.live.accountDescription":

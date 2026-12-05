@@ -564,6 +564,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "離線",
   "mobile.settings.voice.gptLive.status.update": "其電腦上需要更新版本的 OpenBot",
   "mobile.settings.voice.gptLive.status.signIn": "使用 ChatGPT 登入 Codex",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "不可用：Codex 使用其他模型伺服器",
   "mobile.settings.voice.server.title": "語音伺服器",
   "mobile.settings.voice.server.footer":
     "與桌面版一樣，這是你自己的、帶有 OpenAI /v1/audio 路由的伺服器，例如 Speaches 或 Kokoro-FastAPI。OpenBot 只會把你的錄音和回覆文字傳送到它的地址，手機必須能訪問該地址，例如在同一網路中。",

@@ -833,6 +833,8 @@ export const messages = {
   "settings.shortcuts.reset": "รีเซ็ต",
   "settings.shortcuts.resetAll": "รีเซ็ตทั้งหมด",
   "settings.voice.live.signIn": "ลงชื่อเข้าใช้ Codex ด้วยบัญชี ChatGPT ของคุณเพื่อใช้เสียงสด",
+  "settings.voice.live.otherModelServer":
+    "เสียงสดใช้ไม่ได้เมื่อ Codex ใช้เซิร์ฟเวอร์โมเดลอื่น การสนทนาด้วยเสียงจะใช้การพิมพ์ด้วยเสียงและอ่านคำตอบออกเสียง",
   "settings.voice.live.account": "บัญชี",
   "settings.voice.live.accountAutomatic": "อัตโนมัติ",
   "settings.voice.live.accountDescription": "บัญชี ChatGPT ที่เสียงสดใช้ เลือกบัญชีที่แพ็กเกจรวมเสียงไว้",
