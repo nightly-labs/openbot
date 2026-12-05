@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "f39cc62008f675b5d342d4ba5aa6887f95536408598c04cf0731e3ac8b1415b6",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -277,6 +277,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "postonce",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "48e8fd1d1fb32658c61bec04a650d22b397618fcf4c30ff57cd3591450a883fa",
     },
     {
       slug: "trypost",
@@ -3336,6 +3342,62 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  postonce: {
+    slug: "postonce",
+    name: "PostOnce",
+    tagline: "Crosspost and autopost to every network",
+    description:
+      "PostOnce lets agents crosspost and autopost: one request publishes a native post to Instagram, TikTok, YouTube, LinkedIn, X, Facebook Pages, Threads, Bluesky and Pinterest through each network's official API, and autopost workflows repost every new video from one account to the others. Agents can also upload images and video, write a different caption for each network, manage drafts and scheduled posts, and read views, likes and comments for each post. Sign in to your PostOnce account through the browser, or paste an API key from Preferences › API keys in PostOnce. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "PostOnce",
+    iconUrl: "https://postonce.to/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-accounts", text: "Which social media accounts are connected to PostOnce?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      {
+        id: "prompt-draft",
+        text: "Crosspost this video to TikTok, Instagram and YouTube, but save it as a draft first.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-postonce-mcp",
+        name: "PostOnce",
+        description:
+          "Crosspost, autopost workflows, drafts, media and analytics, over PostOnce's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://postonce.to/favicon.ico",
+        server: {
+          name: "postonce",
+          transport: "http",
+          url: "https://postonce.to/mcp",
+          auth: [
+            { id: "postonce-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "postonce-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "PostOnce › Preferences › API keys",
+                },
+              ],
+              docsUrl: "https://docs.postonce.to/getting-started/authentication",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://postonce.to",
+    privacyPolicyUrl: "https://postonce.to/privacy-policy",
+    termsUrl: "https://postonce.to/tos",
     skills: [],
   },
   trypost: {
