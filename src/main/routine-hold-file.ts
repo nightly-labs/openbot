@@ -6,13 +6,14 @@ import { ROUTINE_HOLD_RESTART_LIMIT_MS, type RoutineHoldWindow } from "../backen
 export const ROUTINE_HOLD_FILE = "routine-hold.json";
 
 export function writeRoutineHold(path: string, window: RoutineHoldWindow): void {
+  const restart = window.restart === true || readRoutineHold(path)?.restart === true;
   writeFileSync(
     path,
     JSON.stringify({
       version: 1,
       since: window.since.toISOString(),
       until: window.until.toISOString(),
-      ...(window.restart ? { restart: true } : {}),
+      ...(restart ? { restart: true } : {}),
     }),
   );
 }

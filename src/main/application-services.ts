@@ -473,13 +473,7 @@ import { RequiredUpdate } from "./required-update";
 import { ResourceMonitor } from "./resource-monitor";
 import { StatementTimings } from "./resource-summary";
 import { RoutineFeedServer } from "./routine-feed-server";
-import {
-  clearRoutineHold,
-  holdRoutinesOverRestart,
-  ROUTINE_HOLD_FILE,
-  takeRoutineHold,
-  writeRoutineHold,
-} from "./routine-hold-file";
+import { clearRoutineHold, ROUTINE_HOLD_FILE, takeRoutineHold, writeRoutineHold } from "./routine-hold-file";
 import type { UncleanExitProperties } from "./run-marker";
 import { ScreenCapturer } from "./screen-capture";
 import type { SecretStorageCipher } from "./secret-storage-cipher";
@@ -794,7 +788,6 @@ export interface ApplicationServices {
   hostUpdateCoordinator: HostUpdateCoordinator;
   requestedUpdate: RequestedUpdate;
   idleRestart: IdleRestart;
-  holdRoutinesOverUpdateRestart: () => void;
   requiredUpdate: RequiredUpdate | null;
   setupFile: string;
   analyticsPreferences: AnalyticsPreferenceService;
@@ -4817,13 +4810,6 @@ export async function createApplicationServices({
     log: (message) => logger.info(message),
   });
   teardown.push(TEARDOWN_ORDER.idleRestart, "the restart when idle", () => idleRestart.dispose());
-  const holdRoutinesOverUpdateRestart = () => {
-    try {
-      holdRoutinesOverRestart(routineHoldFile, new Date());
-    } catch (error) {
-      logger.warn("The routine hold could not be saved.", toLogValue(error));
-    }
-  };
   const requiredUpdate =
     app.isPackaged && !localServerChild
       ? new RequiredUpdate({
@@ -5055,7 +5041,6 @@ export async function createApplicationServices({
     hostUpdateCoordinator,
     requestedUpdate: remoteUpdate,
     idleRestart,
-    holdRoutinesOverUpdateRestart,
     requiredUpdate,
     describeRestartReadiness,
     describeStuckSetupRestartWork,
