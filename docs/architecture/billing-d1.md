@@ -76,6 +76,24 @@ changes the answer: the E2E shows the same balance and activity from both databa
 A display read can be older than the newest write by the time to the next copy run (1 minute, at
 most 3 minutes before the reads go back to the main D1). The write response itself is never old.
 
+### Replica reads
+
+`BILLING_D1_REPLICA_READS` (`off` in production, `env.test` and `env.preview`; `on` enables it)
+sends the display reads to a D1 session of `BILLING_DB` (`first-unconstrained`), so the read
+replicas of `openbot-billing` can answer them. When it is `off`, the display reads go to the
+`BILLING_DB` primary. The readiness rules above apply in both cases. When a session read fails, the
+main D1 answers and the cached state is cleared.
+
+`withSession` on the display read handle returns a session with two parts: writes and all other
+statements go to a main D1 session, and read-only statements go to a `BILLING_DB` session. A
+bookmark is only for the main D1: the main session gets it, and the `BILLING_DB` session starts
+`first-unconstrained` (or `first-primary` when the caller asks for it). `getBookmark()` returns the
+bookmark of the main session, never a `BILLING_DB` bookmark. When the value is `off`, `withSession`
+returns the main D1 session. No caller uses `withSession` on this handle today.
+
+Turn it on only after the read stage has 2 clean days: set `"BILLING_D1_REPLICA_READS": "on"` in
+the top-level `vars` and deploy. Rollback: set it to `off` and deploy. No data moves.
+
 ## Checks before a stage change
 
 `bun run api:billing-d1:check` runs only read-only `SELECT` statements (the script refuses any other
