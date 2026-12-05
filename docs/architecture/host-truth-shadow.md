@@ -269,9 +269,11 @@ In `read`, 1 in `TICKET_TRUTH_SAMPLE` object answers is checked against the D1 p
 background (`ticket.verify.<kind>`). Other kinds: `ticket.valid`, `start.valid`,
 `<route>.fallback.<reason>` and `<route>.slow`.
 
-The counters stay in the isolate and go to `host_truth_differences` as one upsert after 5 min, or
-with the `*/1` cron. The 1-minute upsert of the host truth read counters cost more than it saved
-(see [Read mode result](#read-mode-result-2026-12-05)).
+The counters stay in the isolate and go to `host_truth_differences` through `sendTruthCounts`, the
+same path as the host truth read counters. With `TRUTH_COUNTER_SINK` `d1`, the isolate writes one
+upsert after 5 min, or with the `*/1` cron. The 1-minute upsert of the host truth read counters cost
+more than it saved (see [Read mode result](#read-mode-result-2026-12-05)). With `object`, the isolate
+sends them to the counter sink after 60 s, and goes to D1 directly when the sink fails.
 
 Object rows written: 0 for each ticket and start read. The E2E measures this.
 
