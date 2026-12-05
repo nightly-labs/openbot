@@ -28,6 +28,7 @@ import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show, untrack } from "solid-js";
+import { EmailAccountPicker } from "./EmailAccountPicker";
 import { FolderMark, MenuMark, MoreMenu, SideMenu, SideRow, TagMark } from "./EmailParts";
 import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
@@ -669,6 +670,7 @@ export function EmailSide(props: {
           </Show>
         </span>
       </div>
+      <EmailAccountPicker view={view} />
       <Show when={rulesOpen()}>
         <EmailRulesDialog view={view} onClose={() => setRulesOpen(false)} />
       </Show>

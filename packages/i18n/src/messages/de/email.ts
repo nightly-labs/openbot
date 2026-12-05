@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "Nach oben",
   "email.side.moveDown": "Nach unten",
   "email.side.moved": "An Position {position} von {total} verschoben.",
+  "email.accounts.all": "Alle Konten",
+  "email.accounts.label": "Postfachkonto, {account}",
   "email.list.resize": "Größe der Verlaufsliste ändern",
   "email.list.label": "Verläufe",
   "email.list.empty": "Keine E-Mails",

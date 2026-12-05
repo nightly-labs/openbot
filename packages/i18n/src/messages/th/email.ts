@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "ย้ายขึ้น",
   "email.side.moveDown": "ย้ายลง",
   "email.side.moved": "ย้ายไปที่ตำแหน่ง {position} จาก {total} แล้ว",
+  "email.accounts.all": "บัญชีทั้งหมด",
+  "email.accounts.label": "บัญชีกล่องจดหมาย {account}",
   "email.list.resize": "ปรับขนาดรายการเธรด",
   "email.list.label": "เธรด",
   "email.list.empty": "ไม่มีอีเมล",

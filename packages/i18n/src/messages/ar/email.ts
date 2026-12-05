@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "نقل لأعلى",
   "email.side.moveDown": "نقل لأسفل",
   "email.side.moved": "نُقل إلى الموضع {position} من {total}.",
+  "email.accounts.all": "كل الحسابات",
+  "email.accounts.label": "حساب صندوق البريد، {account}",
   "email.list.resize": "تغيير حجم قائمة السلاسل",
   "email.list.label": "السلاسل",
   "email.list.empty": "لا يوجد بريد",

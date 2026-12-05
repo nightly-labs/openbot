@@ -12,6 +12,8 @@ export const messages = {
   "email.side.moveUp": "Omhoog",
   "email.side.moveDown": "Omlaag",
   "email.side.moved": "Verplaatst naar positie {position} van {total}.",
+  "email.accounts.all": "Alle accounts",
+  "email.accounts.label": "Mailboxaccount, {account}",
   "email.list.resize": "Formaat van gesprekslijst wijzigen",
   "email.list.label": "Gesprekken",
   "email.list.empty": "Geen e-mail",
