@@ -31,6 +31,10 @@ serveFakeAcpAgent(
                 { modelId: "fast", name: "Fast" },
                 { modelId: "deep", name: "Deep" },
                 { modelId: '["deep","v2"]', name: "Deep v2" },
+                ...Array.from({ length: Number(process.env.FAKE_EXTRA_MODELS ?? 0) }, (_, index) => ({
+                  modelId: `v${index + 1}`,
+                  name: `Version ${index + 1}`,
+                })),
               ],
               currentModelId: "fast",
             },

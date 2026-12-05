@@ -1,3 +1,4 @@
+import { customAgentIdOfModel } from "@openbot/contracts/agent-providers";
 import type {
   AgentBackupModelChoice,
   AgentBackupModels,
@@ -244,6 +245,23 @@ function shortList(own: AgentModelOption[], pinned: ReadonlySet<string>): AgentM
   });
 }
 
+function withOneModelOfEachCustomAgent(
+  own: readonly AgentModelOption[],
+  pinned: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const shownAgents = new Set(
+    own.filter((model) => pinned.has(model.id)).map((model) => customAgentIdOfModel(model.id)),
+  );
+  const result = new Set(pinned);
+  for (const model of own) {
+    const agentId = customAgentIdOfModel(model.id);
+    if (agentId === null || shownAgents.has(agentId)) continue;
+    shownAgents.add(agentId);
+    result.add(model.id);
+  }
+  return result;
+}
+
 function matchesQuery(model: AgentModelOption, words: readonly string[]): boolean {
   const text = `${model.id} ${model.name}`.toLowerCase();
   return words.every((word) => text.includes(word));
@@ -285,7 +303,8 @@ export function listModelsPayload(
         listed = candidates.slice(0, resultRoom);
         resultRoom -= listed.length;
       } else {
-        listed = shortList(own, new Set([fallback.id, ...inUse]));
+        const pinned = new Set([fallback.id, ...inUse]);
+        listed = shortList(own, id === "acp" ? withOneModelOfEachCustomAgent(own, pinned) : pinned);
       }
       const omitted = candidates.length - listed.length;
       const rows = accounts(id);
