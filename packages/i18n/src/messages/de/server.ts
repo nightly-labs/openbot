@@ -820,4 +820,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Externe Inhalte in Chats laden",
   "server.settings.remoteChatContentDescription":
     "Bilder, Website-Symbole, Diagramme und Seiten in Chats zeigen, die Inhalte von anderen Websites laden. Wenn das aus ist, werden diese Inhalte erst nach einem Klick geladen, sodass andere Websites nicht erfahren, wann ein Chat geöffnet wird. Das gilt für alle auf diesem Server.",
+  "server.settings.channelsCard": "Kanäle",
+  "server.settings.crossChannelRead": "Andere Kanäle lesen",
+  "server.settings.crossChannelReadDescription":
+    "Erlaubt Agenten, Nachrichten, Anweisungen, Anhänge und geteilte Erinnerungen anderer Kanäle zu lesen. Externe Chats bleiben gesperrt und isolierte Kanäle behalten ihre Erinnerungen privat.",
+  "server.settings.crossChannelReadLoadFailed": "Die Einstellung zum Lesen von Kanälen konnte nicht geladen werden.",
 } as const satisfies PartialTranslation<typeof source>;

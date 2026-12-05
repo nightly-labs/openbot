@@ -71,6 +71,7 @@ import { CONTEXT_RESET_CODECS } from "./context-reset-v1";
 import { CONVERSATION_FILE_SEARCH_CODECS } from "./conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CODECS } from "./conversation-unread-from-v1";
 import { CRM_CODECS } from "./crm-v1";
+import { CROSS_CHANNEL_READ_CODECS } from "./cross-channel-read-v1";
 import { CUSTOM_AGENTS_CODECS } from "./custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_CODECS } from "./custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CODECS } from "./custom-provider-harness-choice-v1";
@@ -249,6 +250,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MEMORY_REVIEW_CODECS,
   ...SKILL_LEARNING_CODECS,
   ...BROWSING_MEMORY_CODECS,
+  ...CROSS_CHANNEL_READ_CODECS,
   ...REMOTE_CHAT_CONTENT_CODECS,
   ...PROMPT_CACHE_TTL_CODECS,
   ...MODEL_STEERING_CODECS,

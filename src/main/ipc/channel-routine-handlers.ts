@@ -15,6 +15,7 @@ import {
 } from "@openbot/team-client/routines-once";
 import type { AgentService } from "../../backend/agent-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { HostService } from "../host-service";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import {
@@ -31,11 +32,13 @@ import { scopedHandler } from "./scoped-handler";
 
 interface ChannelRoutineIpcDependencies {
   service: AgentService;
+  host: Pick<HostService, "channelActor">;
   remoteServers: RemoteServerManager;
 }
 
 export function channelRoutineIpcHandlers({
   service,
+  host,
   remoteServers,
 }: ChannelRoutineIpcDependencies): Pick<IpcGroupHandlers, "channelRoutines"> {
   return {
@@ -54,7 +57,7 @@ export function channelRoutineIpcHandlers({
           ),
       }),
       createChannelRoutine: scopedHandler(parseCreateChannelRoutine, {
-        local: (parsed) => service.createChannelRoutine(parsed),
+        local: (parsed) => service.createChannelRoutine(parsed, host.channelActor().id),
         remote: (parsed, serverId) => {
           if (isOnceSchedule(parsed.schedule)) {
             requireReleasedScheduleOn(
@@ -72,7 +75,7 @@ export function channelRoutineIpcHandlers({
         },
       }),
       updateChannelRoutine: scopedHandler(parseUpdateChannelRoutine, {
-        local: (parsed) => service.updateChannelRoutine(parsed),
+        local: (parsed) => service.updateChannelRoutine(parsed, host.channelActor().id),
         remote: (parsed, serverId) => {
           if (remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY))
             return updateChannelRoutineOnce(remoteOnceSend(remoteServers, serverId), parsed);
@@ -96,7 +99,7 @@ export function channelRoutineIpcHandlers({
           ),
       }),
       testChannelRoutine: scopedHandler(parseTestChannelRoutine, {
-        local: (parsed) => runCauseEffect(service.testChannelRoutine(parsed)),
+        local: (parsed) => runCauseEffect(service.testChannelRoutine(parsed, host.channelActor().id)),
         remote: (parsed, serverId) =>
           runCauseEffect(
             remoteServers.request(serverId, CHANNEL_ROUTES.routineTest, decodeChannelRoutineRun, {

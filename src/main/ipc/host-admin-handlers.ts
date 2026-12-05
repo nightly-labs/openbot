@@ -28,6 +28,7 @@ import {
   type HostVoiceModelChange,
   hostAgentMemoryLimit,
   hostBrowsingMemory,
+  hostCrossChannelRead,
   hostMemoryReview,
   hostRemoteChatContent,
   hostSkillLearning,
@@ -85,6 +86,10 @@ import {
   CLAUDE_USER_SETUP_ROUTES,
   decodeClaudeUserSetupResponse,
 } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
+import {
+  CROSS_CHANNEL_READ_CAPABILITY,
+  CROSS_CHANNEL_READ_ROUTES,
+} from "@openbot/contracts/team-protocol/cross-channel-read-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { HOST_ADMIN_CAPABILITY, HOST_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/host-admin-v1";
 import {
@@ -166,6 +171,7 @@ import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preferenc
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeCompactWindowControl } from "../claude-compact-window-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
+import type { CrossChannelReadPreferenceStore } from "../cross-channel-read-preference-store";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
@@ -178,7 +184,12 @@ import type { ModelVisibility } from "../model-visibility";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { RemoteChatContentPreferenceStore } from "../remote-chat-content-preference-store";
-import { acceptEmpty, decodeHostReleaseStatusFromHost, type ResponseDecoder } from "../remote-host-decoding";
+import {
+  acceptEmpty,
+  decodeHostCrossChannelReadFromHost,
+  decodeHostReleaseStatusFromHost,
+  type ResponseDecoder,
+} from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import { predatesRemoteChatContent } from "../remote-server-summaries";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -222,6 +233,7 @@ interface HostAdminIpcDependencies {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  crossChannelRead: CrossChannelReadPreferenceStore;
   remoteChatContent: RemoteChatContentPreferenceStore;
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
@@ -255,6 +267,7 @@ export function hostAdminIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  crossChannelRead,
   remoteChatContent,
   machineAlerts,
   promptCacheTtl,
@@ -349,6 +362,14 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, BROWSING_MEMORY_CAPABILITY))
       throw new Error(sourceText("error.team.browsingMemoryUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostBrowsingMemory, { method: "POST", body }));
+  }
+
+  function remoteCrossChannelRead(serverId: string, route: string, body: { enabled?: boolean }) {
+    if (!remoteServers.supportsCapability(serverId, CROSS_CHANNEL_READ_CAPABILITY))
+      throw new Error(sourceText("error.team.crossChannelReadUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostCrossChannelReadFromHost, { method: "POST", body }),
+    );
   }
   function remoteMachineAlerts(serverId: string, route: string, body: MachineAlertSettings | Record<string, never>) {
     if (!remoteServers.supportsCapability(serverId, MACHINE_RESOURCES_CAPABILITY))
@@ -641,6 +662,14 @@ export function hostAdminIpcHandlers({
         local: async (enabled) => hostBrowsingMemory(await runCauseEffect(browsingMemory.set({ enabled }))),
         remote: (enabled, serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.update, { enabled }),
       }),
+      getCrossChannelRead: scopedQueryHandler({
+        local: () => hostCrossChannelRead(crossChannelRead.get()),
+        remote: (serverId) => remoteCrossChannelRead(serverId, CROSS_CHANNEL_READ_ROUTES.settings, {}),
+      }),
+      setCrossChannelRead: scopedHandler(parseCrossChannelReadEnabled, {
+        local: async (enabled) => hostCrossChannelRead(await runCauseEffect(crossChannelRead.set({ enabled }))),
+        remote: (enabled, serverId) => remoteCrossChannelRead(serverId, CROSS_CHANNEL_READ_ROUTES.update, { enabled }),
+      }),
       getRemoteChatContent: scopedQueryHandler({
         local: () => hostRemoteChatContent(remoteChatContent.get()),
         remote: (serverId) => remoteChatContentRequest(serverId, REMOTE_CHAT_CONTENT_ROUTES.settings, {}),
@@ -856,6 +885,11 @@ function parseEarlyAccessEnabled(value: unknown): boolean {
 
 function parseBrowsingMemoryEnabled(value: unknown): boolean {
   if (typeof value !== "boolean") throw new Error("Browsing memory setting is required.");
+  return value;
+}
+
+function parseCrossChannelReadEnabled(value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error("Cross-channel read setting is required.");
   return value;
 }
 

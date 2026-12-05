@@ -215,6 +215,19 @@ export function useGlobalSearchSources(open: () => boolean) {
             run: () => openServerSettings(server.id, globalSearchOpener(), "memory"),
           });
         }
+        if (
+          serverCanAdminister(server, "cross-channel-read-v1") &&
+          (server.kind === "local" || server.state === "online")
+        ) {
+          list.push({
+            id: "server:cross-channel-read",
+            label: t("server.settings.crossChannelRead"),
+            detail: server.name,
+            group: "settings",
+            icon: BookMarked,
+            run: () => openServerSettings(server.id, globalSearchOpener(), "memory"),
+          });
+        }
         if (serverHasAgentDefaults(server)) {
           list.push({
             id: "server:agents",

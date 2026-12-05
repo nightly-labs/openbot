@@ -58,12 +58,36 @@ function replyReferences(
 export function channelPageFromSync(
   rows: readonly ChannelMessage[],
   meta: ChannelPageMeta,
-  window: { readonly olderCursor: string | null },
+  window: { readonly olderCursor: string | null; readonly syncResetVersion?: number },
 ): ChannelPage | null {
   const start = meta.olderCursor;
   const logStart = window.olderCursor === null ? null : Number(window.olderCursor);
   if (start === null ? logStart !== null : logStart !== null && logStart > start) return null;
   if (rows.some((item) => item.sequence > meta.throughSequence)) return null;
   const messages = start === null ? [...rows] : rows.filter((item) => item.sequence >= start);
-  return { ...meta, messages };
+  return {
+    ...meta,
+    messages,
+    ...(window.syncResetVersion ? { syncResetVersion: window.syncResetVersion } : {}),
+  };
+}
+
+export interface ChannelPageMerge {
+  messages: ChannelMessage[];
+  takeFetchedCursor: boolean;
+}
+
+export function mergeChannelPage(loaded: ChannelPage, fetched: ChannelPage, replaceLoaded = false): ChannelPageMerge {
+  if (
+    replaceLoaded ||
+    (fetched.syncResetVersion !== undefined && loaded.syncResetVersion !== fetched.syncResetVersion) ||
+    fetched.olderCursor === null
+  )
+    return { messages: fetched.messages, takeFetchedCursor: true };
+  const first = fetched.messages[0]?.sequence ?? 0;
+  const older = loaded.messages.filter((message) => message.sequence < first);
+  const last = older.at(-1);
+  return last && last.sequence + 1 >= first
+    ? { messages: [...older, ...fetched.messages], takeFetchedCursor: false }
+    : { messages: fetched.messages, takeFetchedCursor: true };
 }

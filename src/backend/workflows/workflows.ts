@@ -78,6 +78,7 @@ import {
 import { isNoUpdateAnswer } from "../agent/routine-quiet-runs";
 import type { AgentProvider } from "../agent-client";
 import { coalescedPasses } from "../coalesced-passes";
+import type { TaskRequestOrigin } from "../mailbox-store";
 import type {
   MessagingDiscordMention,
   MessagingDiscordSend,
@@ -313,6 +314,7 @@ export interface WorkflowsDependencies {
     text: string;
     sourcePaths: readonly string[];
     idempotencyKey: string;
+    taskRequestOrigin: TaskRequestOrigin;
   }): Effect.Effect<string, { readonly cause: unknown }>;
   filePath?: (attachmentId: string) => Effect.Effect<string | null, { readonly cause: unknown }>;
   stopDelivery(agentId: string, deliveryId: string): Effect.Effect<void, { readonly cause: unknown }>;
@@ -391,6 +393,12 @@ type WorkflowGitHubResult = { kind: "saved" } | { kind: "unwatched" };
 interface WorkflowRunScope {
   workflowId: string;
   agentIds: string[];
+}
+
+function workflowRequestOrigin(source: WorkflowRunSource | undefined): TaskRequestOrigin {
+  return source === "discord" || source === "telegram" || source === "slack"
+    ? "external-chat"
+    : "unverified-channel-return";
 }
 
 export function workflowNoticeEvent(event: AgentEvent): boolean {
@@ -535,6 +543,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               text: agentHandoffText(step.input, sourcePaths.length),
               sourcePaths,
               idempotencyKey: `workflow-step:${step.id}`,
+              taskRequestOrigin: workflowRequestOrigin(run?.source),
             })
             .pipe(Effect.exit);
           if (Exit.isSuccess(sent)) {
@@ -568,6 +577,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               text,
               sourcePaths: [],
               idempotencyKey: `workflow-step:${step.id}:answer`,
+              taskRequestOrigin: workflowRequestOrigin(run?.source),
             })
             .pipe(Effect.option);
           if (Option.isNone(sent)) return "failed" as const;

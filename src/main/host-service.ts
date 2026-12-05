@@ -2151,6 +2151,11 @@ export class HostService extends EventEmitter<HostEvents> {
     return member !== null && !member.disabled && canAdministerServer(member.role);
   }
 
+  channelRemotePersonActive(personId: string): boolean {
+    const member = this.#options.store.getMember(personId);
+    return member !== null && !member.disabled;
+  }
+
   channelPersonIsRemote(personId: string): boolean {
     if (personId === SIGNED_OUT_CHANNEL_MEMBER_ID || personId === this.#findCurrentMemberId()) return false;
     if (this.#options.passwordOwner === true && personId === this.#options.store.getOwnerMemberId()) return false;

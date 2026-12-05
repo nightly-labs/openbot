@@ -35,7 +35,7 @@ import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
 import type { AgentWaits } from "../agent-waits/agent-waits";
 import { causeHelpers } from "../effect-boundary";
-import type { MailboxStore } from "../mailbox-store";
+import type { MailboxStore, TaskRequestOrigin } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import { recordRestartActivity } from "../restart-activity";
 import type {
@@ -1062,6 +1062,7 @@ export class RoutineScheduler implements RoutineDueSource {
       text: string;
       sourcePaths?: readonly string[];
       idempotencyKey: string;
+      taskRequestOrigin?: TaskRequestOrigin;
     },
   ) {
     const agent = yield* routineStep(() => {
@@ -1086,6 +1087,7 @@ export class RoutineScheduler implements RoutineDueSource {
         sourcePaths: [...(input.sourcePaths ?? [])],
         replyToMessageId: null,
         idempotencyKey: input.idempotencyKey,
+        taskRequestOrigin: input.taskRequestOrigin,
       })
       .pipe(Effect.mapError((failure) => new RoutineOperationFailed({ cause: failure.cause })));
     const deliveryId = receipt.deliveries[0]?.id;

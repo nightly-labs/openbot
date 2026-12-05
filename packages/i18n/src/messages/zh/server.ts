@@ -816,4 +816,9 @@ export const messages = {
   "server.settings.remoteChatContent": "在聊天中加载远程内容",
   "server.settings.remoteChatContentDescription":
     "在聊天中显示会从其他网站加载内容的图片、网站图标、图表和页面。关闭时，这些内容只有在点击后才会加载，因此其他网站不会知道聊天何时被打开。此设置适用于此服务器上的所有人。",
+  "server.settings.channelsCard": "频道",
+  "server.settings.crossChannelRead": "读取其他频道",
+  "server.settings.crossChannelReadDescription":
+    "允许智能体读取其他频道的消息、说明、附件和共享记忆。外部聊天仍被阻止，已隔离频道的记忆保持私密。",
+  "server.settings.crossChannelReadLoadFailed": "无法加载频道读取设置。",
 } as const satisfies PartialTranslation<typeof source>;

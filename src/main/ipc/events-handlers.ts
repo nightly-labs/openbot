@@ -57,6 +57,7 @@ import {
   parseSaveEventRoutine,
   parseSetWebhookSecret,
 } from "../host-events-inputs";
+import type { HostService } from "../host-service";
 import { acceptEmpty, type ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
@@ -88,10 +89,15 @@ interface EventsRemoteServers {
 
 interface EventsIpcDependencies {
   events: HostEventsApi;
+  host: Pick<HostService, "channelActor">;
   remoteServers: EventsRemoteServers;
 }
 
-export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependencies): Pick<IpcGroupHandlers, "events"> {
+export function eventsIpcHandlers({
+  events,
+  host,
+  remoteServers,
+}: EventsIpcDependencies): Pick<IpcGroupHandlers, "events"> {
   function remote<T>(serverId: string, path: string, decoder: (value: unknown) => T, body: unknown = {}): Promise<T> {
     if (!remoteServers.supportsCapability(serverId, EVENTS_CAPABILITY))
       throw new Error(sourceText("error.backend.eventsUnavailable"));
@@ -153,7 +159,10 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
         },
       }),
       saveRoutine: scopedHandler(parseSaveEventRoutine, {
-        local: (input) => runCauseEffect(events.saveRoutine(input)),
+        local: (input) =>
+          runCauseEffect(
+            events.saveRoutine(input, input.owner.kind === "channel" ? host.channelActor().id : undefined),
+          ),
         remote: async (input, serverId) => {
           const send = onceSend(serverId);
           if (send) {
@@ -190,7 +199,10 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
         remote: (input, serverId) => remote(serverId, EVENTS_ROUTES.deleteRoutine, acceptEmpty, input),
       }),
       testRoutine: scopedHandler(parseEventRoutineRef, {
-        local: (input) => runCauseEffect(events.testRoutine(input)),
+        local: (input) =>
+          runCauseEffect(
+            events.testRoutine(input, input.owner.kind === "channel" ? host.channelActor().id : undefined),
+          ),
         remote: (input, serverId) => remote(serverId, EVENTS_ROUTES.testRoutine, acceptEmpty, input),
       }),
       rotateSecret: scopedHandler(parseEventRoutineRef, {
@@ -214,7 +226,10 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
         },
       }),
       sendTestEvent: scopedHandler(parseEventRoutineRef, {
-        local: (input) => runCauseEffect(events.sendTestEvent(input)),
+        local: (input) =>
+          runCauseEffect(
+            events.sendTestEvent(input, input.owner.kind === "channel" ? host.channelActor().id : undefined),
+          ),
         remote: (input, serverId) => {
           if (!remoteServers.supportsCapability(serverId, WEBHOOK_TESTS_CAPABILITY))
             throw new Error(sourceText("error.backend.eventsUnavailable"));

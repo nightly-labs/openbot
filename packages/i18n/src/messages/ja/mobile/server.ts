@@ -19,7 +19,7 @@ export const messages = {
   "mobile.server.drawer.moveDown": "下へ移動",
   "mobile.server.drawer.orderHint": "OpenBot は先頭のサーバーで開きます。順序はこのデバイスに保存されます。",
   "mobile.server.drawer.title": "サーバー",
-  "mobile.server.drawer.serverSettings": "サーバー設定",
+  "mobile.server.drawer.serverSettings": "サーバーの設定",
   "mobile.server.drawer.serverListHint": "サーバーの一覧を表示または非表示にします",
   "mobile.server.drawer.kindMembers": "{kind} · {members}",
   "mobile.server.drawer.memberCount": { other: "メンバー {count} 人" },
@@ -325,7 +325,7 @@ export const messages = {
   "mobile.server.members.revokeTitle": "招待を取り消しますか？",
   "mobile.server.members.revokeBody": "この招待は使用できなくなります。",
   "mobile.server.members.revoke": "取り消す",
-  "mobile.server.route.settings": "サーバー設定",
+  "mobile.server.route.settings": "サーバーの設定",
   "mobile.server.route.invite": "ユーザーを招待",
   "mobile.server.route.member": "メンバー",
   "mobile.server.route.timezone": "タイムゾーン",
@@ -847,7 +847,7 @@ export const messages = {
   "mobile.server.connectors.slack.helpSecretStorage":
     "OpenBot は {host} に保存されたトークンを読み取れません。ワークスペースを切断してから、もう一度接続してください。",
   "mobile.server.connectors.slack.helpRelay":
-    "{host} の OpenBot は Slack のイベントを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
+    "{host} の OpenBot は Slack のイベントを受信できません。{host} でサインインし、サーバーの設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "mobile.server.connectors.slack.helpNotLinked":
     "このワークスペースは {host} にリンクされていません。リンクするには「再接続」をタップしてください。",
   "mobile.server.connectors.slack.orchestratorTitle": "Slack Orchestrator",
@@ -887,7 +887,7 @@ export const messages = {
   "mobile.server.connectors.discord.helpSecretStorage":
     "OpenBot は {host} に保存されたトークンを読み取れません。Discord サーバーを切断してから、もう一度接続してください。",
   "mobile.server.connectors.discord.helpRelay":
-    "{host} の OpenBot は Discord のイベントを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
+    "{host} の OpenBot は Discord のイベントを受信できません。{host} でサインインし、サーバーの設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "mobile.server.connectors.discord.helpNotLinked":
     "この Discord サーバーは {host} にリンクされていません。リンクするには「再接続」をタップしてください。",
   "mobile.server.connectors.discord.orchestratorTitle": "Discord Orchestrator",
@@ -918,7 +918,7 @@ export const messages = {
   "mobile.server.connectors.telegram.helpRemoved":
     "ボットが削除されたか、グループがスーパーグループになりました。「別のチャットをリンク」でもう一度リンクしてください。",
   "mobile.server.connectors.telegram.helpRelay":
-    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
+    "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバーの設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "mobile.server.connectors.telegram.helpError":
     "OpenBot はこのチャットに接続できません。再接続するか、チャットを切断してください。",
   "mobile.server.connectors.telegram.helpNotLinked":
@@ -1688,7 +1688,7 @@ export const messages = {
   "mobile.server.transfer.saved": "エクスポートの準備ができました",
   "mobile.server.transfer.savedStep1": "ファイルを新しいサーバーのコンピューターにコピーします",
   "mobile.server.transfer.savedStep1Note": "AirDrop、クラウドフォルダー、または USB ドライブを使います。",
-  "mobile.server.transfer.savedStep2": "新しいサーバーで「サーバー設定 › 移行」を開きます",
+  "mobile.server.transfer.savedStep2": "新しいサーバーで「サーバーの設定 › 移行」を開きます",
   "mobile.server.transfer.savedStep2Note":
     "「このサーバーにインポート」を選び、ファイルを選択します。何かが変わる前に、ファイルの内容を確認できます。",
   "mobile.server.transfer.shareAgain": "ファイルをもう一度共有",
@@ -1716,7 +1716,7 @@ export const messages = {
   "mobile.server.transfer.next": "インポートしたエージェントには、このサーバーの承認ルールが適用されます。",
   "mobile.server.transfer.signIn": "もう一度サインイン",
   "mobile.server.transfer.signInNote":
-    "これらのプロバイダーは別のサーバーではサインインしていましたが、ここではサインインしていません。「サーバー設定 › プロバイダー」でサインインしてください。",
+    "これらのプロバイダーは別のサーバーではサインインしていましたが、ここではサインインしていません。「サーバーの設定 › プロバイダー」でサインインしてください。",
   "mobile.server.transfer.notImported": "インポートされなかった項目",
   "mobile.server.transfer.warnings": "確認事項",
   "mobile.server.transfer.copy": "別のサーバーにコピー",
@@ -1774,4 +1774,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "後でもう一度お試しください。",
   "mobile.server.providers.updateAll": "すべて更新",
   "mobile.server.providers.updateAllFailed": "一部の更新を開始できませんでした。もう一度お試しください。",
+  "mobile.server.settings.crossChannelRead": "他チャンネルの読み取り",
+  "mobile.server.settings.crossChannelReadDescription":
+    "エージェントが他のチャンネルのメッセージ、指示、添付ファイル、共有メモリを読み取れるようにします。外部チャットは引き続き拒否され、隔離されたチャンネルのメモリは非公開のままです。",
+  "mobile.server.settings.crossChannelReadLoadFailed": "チャンネル読み取り設定を読み込めませんでした。",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "ここでチャンネル読み取りを変更するには、このサーバーの OpenBot を更新してください。",
 } as const satisfies PartialTranslation<typeof source>;

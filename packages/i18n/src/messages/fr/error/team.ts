@@ -166,6 +166,7 @@ export const messages = {
     "L’apprentissage des compétences n’est pas pris en charge par cette connexion.",
   "error.team.browsingMemoryUnsupported":
     "Cette connexion ne prend pas en charge l'apprentissage à partir de la navigation.",
+  "error.team.crossChannelReadUnsupported": "Cette connexion ne prend pas en charge la lecture entre canaux.",
   "error.team.promptCacheTtlUnsupported": "Cette connexion ne prend pas en charge la durée du cache de prompt.",
   "error.team.claudeUserSetupUnsupported":
     "Cette connexion ne prend pas en charge l’option de configuration Claude Code.",

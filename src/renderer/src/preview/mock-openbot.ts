@@ -84,6 +84,7 @@ import {
   type ConversationReadState,
   type ConversationSnapshot,
   type ConversationTurnTrace,
+  type CrossChannelReadPreference,
   type CustomAgentSummary,
   type CustomProviderSummary,
   channelFolderCoverage,
@@ -101,6 +102,7 @@ import {
   DEFAULT_CACHE_EXPIRY_COMPACTION,
   DEFAULT_CLAUDE_COMPACT_WINDOW,
   DEFAULT_CLAUDE_USER_SETUP,
+  DEFAULT_CROSS_CHANNEL_READ_PREFERENCE,
   DEFAULT_CUSTOM_PROVIDER_HARNESS,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
@@ -130,6 +132,7 @@ import {
   type HostStatus,
   hostAgentMemoryLimit,
   hostBrowsingMemory,
+  hostCrossChannelRead,
   hostMemoryReview,
   hostRemoteChatContent,
   hostSkillLearning,
@@ -530,6 +533,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
+  let crossChannelRead: CrossChannelReadPreference = { ...DEFAULT_CROSS_CHANNEL_READ_PREFERENCE };
   let remoteChatContent: RemoteChatContentPreference = { ...DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE };
   const remoteChatContentListeners = new Set<(change: RemoteChatContentChange) => void>();
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
@@ -3809,6 +3813,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowsingMemory: async (enabled) => {
         browsingMemory = { enabled };
         return hostBrowsingMemory(browsingMemory);
+      },
+      getCrossChannelRead: async () => hostCrossChannelRead(crossChannelRead),
+      setCrossChannelRead: async (enabled) => {
+        crossChannelRead = { enabled };
+        return hostCrossChannelRead(crossChannelRead);
       },
       getRemoteChatContent: async () => hostRemoteChatContent(remoteChatContent),
       setRemoteChatContent: async (enabled, serverId) => {

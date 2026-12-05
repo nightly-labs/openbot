@@ -792,4 +792,9 @@ export const messages = {
   "server.settings.remoteChatContent": "チャットでリモートコンテンツを読み込む",
   "server.settings.remoteChatContentDescription":
     "チャットで、別のサイトからコンテンツを読み込む画像、サイトアイコン、図、ページを表示します。オフのときは、クリックした後にだけ読み込むため、ほかのサイトはチャットが開かれたことを知りません。このサーバーの全員に適用されます。",
+  "server.settings.channelsCard": "チャンネル",
+  "server.settings.crossChannelRead": "他チャンネルの読み取り",
+  "server.settings.crossChannelReadDescription":
+    "エージェントが他のチャンネルのメッセージ、指示、添付ファイル、共有メモリを読み取れるようにします。外部チャットは引き続き拒否され、隔離されたチャンネルのメモリは非公開のままです。",
+  "server.settings.crossChannelReadLoadFailed": "チャンネル読み取り設定を読み込めませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

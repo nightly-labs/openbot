@@ -810,4 +810,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Charger le contenu distant dans les discussions",
   "server.settings.remoteChatContentDescription":
     "Afficher dans les discussions les images, icônes de sites, diagrammes et pages qui chargent du contenu d'autres sites. Si cette option est désactivée, ce contenu ne se charge qu'après un clic, et les autres sites ne savent donc pas quand une discussion s'ouvre. Cela s'applique à tous sur ce serveur.",
+  "server.settings.channelsCard": "Canaux",
+  "server.settings.crossChannelRead": "Lire les autres canaux",
+  "server.settings.crossChannelReadDescription":
+    "Autorise les agents à lire les messages, instructions, pièces jointes et souvenirs partagés des autres canaux. Les discussions externes restent bloquées et les canaux isolés gardent leurs souvenirs privés.",
+  "server.settings.crossChannelReadLoadFailed": "Impossible de charger le réglage de lecture des canaux.",
 } as const satisfies PartialTranslation<typeof source>;

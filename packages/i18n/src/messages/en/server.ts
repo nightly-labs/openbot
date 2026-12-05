@@ -911,4 +911,9 @@ export const messages = defineMessages("server", {
   "server.settings.remoteChatContent": "Load remote content in chats",
   "server.settings.remoteChatContentDescription":
     "Show pictures, site icons, diagrams and pages that load content from other web sites in chats. When this is off, this content loads only after a click, so other web sites do not learn when a chat opens. This applies to everyone on this server.",
+  "server.settings.channelsCard": "Channels",
+  "server.settings.crossChannelRead": "Read other channels",
+  "server.settings.crossChannelReadDescription":
+    "Allow agents to read messages, instructions, attachments, and shared memories of other channels. External chats stay blocked, and isolated channels keep their memories private.",
+  "server.settings.crossChannelReadLoadFailed": "Could not load the channel reading setting.",
 });

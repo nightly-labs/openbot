@@ -868,4 +868,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Wczytuj treści zdalne w czatach",
   "server.settings.remoteChatContentDescription":
     "Pokazuj w czatach obrazy, ikony witryn, diagramy i strony, które wczytują treści z innych witryn. Gdy to jest wyłączone, te treści wczytują się dopiero po kliknięciu, więc inne witryny nie wiedzą, kiedy otwiera się czat. Dotyczy to wszystkich na tym serwerze.",
+  "server.settings.channelsCard": "Kanały",
+  "server.settings.crossChannelRead": "Czytanie innych kanałów",
+  "server.settings.crossChannelReadDescription":
+    "Pozwala agentom czytać wiadomości, instrukcje, załączniki i wspólne wspomnienia innych kanałów. Zewnętrzne czaty pozostają zablokowane, a odizolowane kanały zachowują prywatne wspomnienia.",
+  "server.settings.crossChannelReadLoadFailed": "Nie udało się wczytać ustawienia czytania kanałów.",
 } as const satisfies PartialTranslation<typeof source>;

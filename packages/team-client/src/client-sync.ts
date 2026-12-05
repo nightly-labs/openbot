@@ -130,6 +130,7 @@ export interface ClientSync {
   routinesFor(path: string): Routine[] | null;
   conversationPage(agentId: string): Promise<ConversationPage | null>;
   channelPage(channelId: string): Promise<ChannelPage | null>;
+  channelResetVersion(channelId: string): number | undefined;
   workflows(): Promise<WorkflowSummary[] | null>;
   crmCustomers(): Promise<CrmCustomer[] | null>;
   dispose(): void;
@@ -323,17 +324,30 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     changed: () => void,
   ): WatchedLog<Entity> {
     const handle = client.log(spec, param, { limit });
-    let baseline: { rows: readonly SyncLogEntry<Entity>[]; references: ReadonlyMap<string, Entity> } | null = null;
+    const isChannelLog = spec.name === CHANNEL_MESSAGES_SYNC_LOG.name;
+    let notifiedResetVersion = 0;
+    let baseline: {
+      rows: readonly SyncLogEntry<Entity>[];
+      references: ReadonlyMap<string, Entity>;
+      resetVersion: number;
+    } | null = null;
     const stop = handle.subscribe(() => {
-      if (handle.status() !== "synced") return;
-      const next = { rows: handle.rows(), references: handle.references() };
-      const before = baseline;
-      baseline = next;
-      if (!before) {
-        markRemoteSync(`sync:${spec.name}`);
+      const resetVersion = isChannelLog ? handle.resetVersion() : 0;
+      const reset = resetVersion !== notifiedResetVersion;
+      notifiedResetVersion = resetVersion;
+      if (handle.status() !== "synced") {
+        if (reset) changed();
         return;
       }
-      if (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0) changed();
+      const next = { rows: handle.rows(), references: handle.references(), resetVersion };
+      const before = baseline;
+      baseline = next;
+      if (!before) markRemoteSync(`sync:${spec.name}`);
+      if (
+        resetVersion !== (before?.resetVersion ?? 0) ||
+        (before && (!sameRows(before.rows, next.rows) || changedKeys(before.references, next.references).length > 0))
+      )
+        changed();
     });
     return { handle, stop };
   }
@@ -479,10 +493,10 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const page = channelPageFromSync(
       log.rows().map((row) => row.entity),
       meta,
-      { olderCursor: log.olderCursor() },
+      { olderCursor: log.olderCursor(), syncResetVersion: log.resetVersion() },
     );
     if (page) scope.lastPage = page;
-    return scope.lastPage;
+    return scope.lastPage && (scope.lastPage.syncResetVersion ?? 0) === log.resetVersion() ? scope.lastPage : null;
   }
 
   focus(options.focusedAgentId);
@@ -495,6 +509,10 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     resubscribe: () => client.resubscribe(),
     focus,
     focusChannel,
+    channelResetVersion: (channelId) => {
+      const version = channelScope?.channelId === channelId ? channelScope.messages.handle.resetVersion() : 0;
+      return version || undefined;
+    },
     wrote(method, path) {
       const scope = writeScope(method, path);
       if (scope) writes[scope] += 1;

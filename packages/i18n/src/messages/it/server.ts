@@ -802,4 +802,9 @@ export const messages = {
   "server.settings.remoteChatContent": "Carica contenuti remoti nelle chat",
   "server.settings.remoteChatContentDescription":
     "Mostra nelle chat immagini, icone dei siti, diagrammi e pagine che caricano contenuti da altri siti. Se è disattivato, questi contenuti si caricano solo dopo un clic, così gli altri siti non sanno quando si apre una chat. Vale per tutti su questo server.",
+  "server.settings.channelsCard": "Canali",
+  "server.settings.crossChannelRead": "Leggi altri canali",
+  "server.settings.crossChannelReadDescription":
+    "Consente agli agenti di leggere messaggi, istruzioni, allegati e ricordi condivisi di altri canali. Le chat esterne restano bloccate e i canali isolati mantengono privati i propri ricordi.",
+  "server.settings.crossChannelReadLoadFailed": "Impossibile caricare l’impostazione di lettura dei canali.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -141,6 +141,7 @@ import {
   CHANNEL_TASK_WAITS_V2_CAPABILITY,
   COMPUTER_ACTIVITY_CAPABILITY,
   CONNECTORS_CAPABILITY,
+  CROSS_CHANNEL_READ_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
   encodeTeamCapabilitiesV10,
@@ -535,7 +536,12 @@ import { routeBrowserProxies } from "./team-api/route-browser-proxies";
 import { routeBrowsingMemory } from "./team-api/route-browsing-memory";
 import { routeCacheExpiryCompaction } from "./team-api/route-cache-expiry-compaction";
 import { routeChannelFolders } from "./team-api/route-channel-folders";
-import { routeChannels, visiblePeerChannels } from "./team-api/route-channels";
+import {
+  channelAttachmentVisible,
+  channelMessageVisibility,
+  routeChannels,
+  visiblePeerChannels,
+} from "./team-api/route-channels";
 import { chatColorsOf, routeChatColors, visibleChatColors } from "./team-api/route-chat-colors";
 import { routeChannelCompactAvailability, routeChatHistory } from "./team-api/route-chat-history";
 import { routeClaudeCompactWindow } from "./team-api/route-claude-compact-window";
@@ -548,6 +554,7 @@ import { routeContextReset } from "./team-api/route-context-reset";
 import { routeConversationFiles } from "./team-api/route-conversation-files";
 import { routeConversationUnreadFrom } from "./team-api/route-conversation-unread-from";
 import { routeCrm } from "./team-api/route-crm";
+import { routeCrossChannelRead } from "./team-api/route-cross-channel-read";
 import { routeCustomAgents } from "./team-api/route-custom-agents";
 import { dashboardAgentShown, routeDashboard } from "./team-api/route-dashboard";
 import { routeDirect } from "./team-api/route-direct";
@@ -726,12 +733,19 @@ interface TeamProtocolIssue {
   };
 }
 
+interface AgentVisibilityMemo {
+  readonly hiddenByViewer: Map<string, ReadonlySet<string>>;
+  readonly agents: readonly AgentSummary[];
+  knownAgentIds?: ReadonlySet<string>;
+}
+
 export class TeamApiServer {
   readonly #options: Omit<TeamApiOptions, "sidebarLayout"> & { sidebarLayout: TeamApiSidebarLayout };
   readonly #rateLimits = new Map<string, RateEntry>();
   readonly #eventClients = new Map<Ws.WebSocket, EventClientState>();
   readonly #syncLogSources: TeamSyncLogSources = {
     agents: () => this.#options.agents,
+    knownChannelAgentIds: () => this.#syncKnownChannelAgentIds(),
     channels: () => this.#options.channels,
     database: () => this.#options.channels?.store.database,
     response: (viewer, method, path, value) => this.#syncLogResponse(viewer, method, path, value),
@@ -741,6 +755,7 @@ export class TeamApiServer {
       collections: teamSyncCollections({
         agents: () => this.#options.agents,
         agentsReady: () => this.#syncAgentsReady(),
+        knownChannelAgentIds: () => this.#syncKnownChannelAgentIds(),
         channels: () => this.#options.channels,
         hiddenAgents: () => this.#options.hiddenAgents,
         sidebarPins: () => this.#options.sidebarPins,
@@ -821,7 +836,8 @@ export class TeamApiServer {
   readonly #workflowPresence: WorkflowPresenceRelay<EventClientState | "local">;
   readonly #reportedUnrepresentableAgents = new Set<string>();
   readonly #representableAgents = new Map<string, Map<string, { json: string; representable: boolean }>>();
-  #hiddenAgentIdsMemo: Map<string, ReadonlySet<string>> | null = null;
+  #agentVisibilityMemo: AgentVisibilityMemo | null = null;
+  #syncChannelAgentIds: ReadonlySet<string> | null = null;
   #nextRateLimitSweepAt = 0;
   readonly #attachmentSizes: AttachmentSizeLookup;
   readonly #attachmentThumbhashes: AttachmentThumbhashLookup;
@@ -860,7 +876,18 @@ export class TeamApiServer {
       serverAppearance: () => store.getIdentity()?.appearance ?? null,
       agents,
       layout: () => this.#options.sidebarLayout.getSnapshot(),
-      listChannels: (memberId) => this.#options.channels?.store.list(memberId) ?? [],
+      listChannels: (memberId) => {
+        const channels = this.#options.channels;
+        if (!channels) return [];
+        const member = store.getMember(memberId) ?? { id: memberId, role: null };
+        const hidden = this.hiddenAgentIds(TEAM_PROTOCOL_V10, new Set(TEAM_CURRENT_CAPABILITIES), memberId);
+        const visible = channelMessageVisibility(
+          () => new Set(agents.listAgents().map(({ id }) => id)),
+          hidden,
+          member.role,
+        );
+        return channels.store.list(memberId, false, visible);
+      },
       pins: (memberId, hidden) => this.#options.sidebarPins?.snapshot(memberId, hidden).items ?? [],
       hiddenAgentIds: (member) =>
         new Set([
@@ -886,6 +913,8 @@ export class TeamApiServer {
 
   readonly #start = Effect.fn("TeamApiServer.start")(function* (this: TeamApiServer) {
     if (this.#server && this.#port) return this.#port;
+    this.#agentVisibilityMemo = null;
+    this.#syncChannelAgentIds = null;
     if (this.#legacyConversationScope.state._tag === "Closed") this.#legacyConversationScope = Scope.makeUnsafe();
     const server = createServer((request, response) => void this.#handle(request, response));
     this.#server = server;
@@ -990,6 +1019,8 @@ export class TeamApiServer {
     this.#heartbeat = null;
     if (this.#agentListener) this.#options.agents.off("event", this.#agentListener);
     this.#agentListener = null;
+    this.#agentVisibilityMemo = null;
+    this.#syncChannelAgentIds = null;
     if (this.#sidebarLayoutListener) this.#options.sidebarLayout.off("changed", this.#sidebarLayoutListener);
     this.#sidebarLayoutListener = null;
     this.#stopAgentAccessListener?.();
@@ -1714,6 +1745,7 @@ export class TeamApiServer {
       if ((await routeMemoryReview(context, this.#options.admin)) === "handled") return;
       if ((await routeSkillLearning(context, this.#options.admin)) === "handled") return;
       if ((await routeBrowsingMemory(context, this.#options.admin)) === "handled") return;
+      if ((await routeCrossChannelRead(context, this.#options.admin)) === "handled") return;
       if ((await routeRemoteChatContent(context, this.#options.admin)) === "handled") return;
       if ((await routePromptCacheTtl(context, this.#options.admin)) === "handled") return;
       if ((await routeClaudeUserSetup(context, this.#options.admin)) === "handled") return;
@@ -1910,6 +1942,15 @@ export class TeamApiServer {
     return routeFiles(context, {
       agents: this.#options.agents,
       mailbox: this.#options.mailbox,
+      canReadChannelAttachment: (attachmentId, origin) =>
+        channelAttachmentVisible(
+          this.#options.channels,
+          attachmentId,
+          origin,
+          () => new Set(this.#options.agents.listAgents().map(({ id }) => id)),
+          this.hiddenAgentIds(context.protocol, context.capabilities, context.member),
+          context.member.role,
+        ),
       attachmentPreviews: this.#options.attachmentPreviews,
     });
   }
@@ -2171,7 +2212,8 @@ export class TeamApiServer {
     memberId?: string,
     agentList?: readonly AgentSummary[],
   ): void {
-    this.#hiddenAgentIdsMemo = null;
+    this.#agentVisibilityMemo = null;
+    if (broadcast.type === "agents-changed") this.#syncChannelAgentIds = null;
     this.#signalSync(broadcast);
     this.#signalSyncLog(broadcast);
     type EncodedPayload = { value: string | null; bytes: number };
@@ -3218,20 +3260,33 @@ export class TeamApiServer {
       String(protocol),
       [...capabilities].sort().join(","),
     ].join("\n");
-    const memo = this.#dispatchHiddenAgentIdsMemo();
-    const known = memo.get(key);
+    const memo = this.#dispatchAgentVisibilityMemo();
+    const known = memo.hiddenByViewer.get(key);
     if (known) return new Set(known);
-    const hidden = this.#hiddenAgentIdsOf(this.#options.agents.listAgents(), protocol, capabilities, resolved);
-    memo.set(key, new Set(hidden));
+    const hidden = this.#hiddenAgentIdsOf(memo.agents, protocol, capabilities, resolved);
+    memo.hiddenByViewer.set(key, new Set(hidden));
     return hidden;
   }
 
-  #dispatchHiddenAgentIdsMemo(): Map<string, ReadonlySet<string>> {
-    if (this.#hiddenAgentIdsMemo) return this.#hiddenAgentIdsMemo;
-    const memo = new Map<string, ReadonlySet<string>>();
-    this.#hiddenAgentIdsMemo = memo;
+  #syncKnownChannelAgentIds(): ReadonlySet<string> {
+    const memo = this.#dispatchAgentVisibilityMemo();
+    if (memo.knownAgentIds) return memo.knownAgentIds;
+    const known = this.#syncChannelAgentIds;
+    const ids =
+      known !== null && known.size === memo.agents.length && memo.agents.every(({ id }) => known.has(id))
+        ? known
+        : new Set(memo.agents.map(({ id }) => id));
+    this.#syncChannelAgentIds = ids;
+    memo.knownAgentIds = ids;
+    return ids;
+  }
+
+  #dispatchAgentVisibilityMemo(): AgentVisibilityMemo {
+    if (this.#agentVisibilityMemo) return this.#agentVisibilityMemo;
+    const memo: AgentVisibilityMemo = { hiddenByViewer: new Map(), agents: this.#options.agents.listAgents() };
+    this.#agentVisibilityMemo = memo;
     queueMicrotask(() => {
-      if (this.#hiddenAgentIdsMemo === memo) this.#hiddenAgentIdsMemo = null;
+      if (this.#agentVisibilityMemo === memo) this.#agentVisibilityMemo = null;
     });
     return memo;
   }
@@ -3695,6 +3750,7 @@ export class TeamApiServer {
         if (capability === MEMORY_REVIEW_CAPABILITY) return this.#options.admin?.memoryReview !== undefined;
         if (capability === SKILL_LEARNING_CAPABILITY) return this.#options.admin?.skillLearning !== undefined;
         if (capability === BROWSING_MEMORY_CAPABILITY) return this.#options.admin?.browsingMemory !== undefined;
+        if (capability === CROSS_CHANNEL_READ_CAPABILITY) return this.#options.admin?.crossChannelRead !== undefined;
         if (capability === REMOTE_CHAT_CONTENT_CAPABILITY) return this.#options.admin?.remoteChatContent !== undefined;
         if (capability === PROMPT_CACHE_TTL_CAPABILITY || capability === PROMPT_CACHE_TTL_PI_CAPABILITY)
           return this.#options.admin?.promptCacheTtl !== undefined;

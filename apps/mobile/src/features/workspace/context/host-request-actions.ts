@@ -142,6 +142,7 @@ import {
   decodeConversationFileSearchResponse,
 } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import { CROSS_CHANNEL_READ_CAPABILITY } from "@openbot/contracts/team-protocol/cross-channel-read-v1";
 import {
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
   TEAM_ANY_FILE_ATTACHMENTS_CAPABILITY,
@@ -283,6 +284,7 @@ import {
   getHostAgentMemoryLimit,
   getHostAuditLog,
   getHostBrowsingMemory,
+  getHostCrossChannelRead,
   getHostMcpAccess,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
@@ -357,6 +359,7 @@ import {
   setHostAgentMemoryLimit,
   setHostBrowserProfileProxy,
   setHostBrowsingMemory,
+  setHostCrossChannelRead,
   setHostMcpAccess,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
@@ -607,6 +610,8 @@ type HostRequestActions = Pick<
   | "setSkillLearning"
   | "loadBrowsingMemory"
   | "setBrowsingMemory"
+  | "loadCrossChannelRead"
+  | "setCrossChannelRead"
   | "loadRemoteChatContent"
   | "setRemoteChatContent"
   | "loadServerPersonality"
@@ -939,6 +944,8 @@ export function createHostRequestActions({
     capabilityApi(serverId, SKILL_LEARNING_CAPABILITY, "mobile.server.settings.learningUnsupported");
   const browsingMemoryAdmin = (serverId: string) =>
     capabilityApi(serverId, BROWSING_MEMORY_CAPABILITY, "mobile.server.settings.learningUnsupported");
+  const crossChannelReadAdmin = (serverId: string) =>
+    capabilityApi(serverId, CROSS_CHANNEL_READ_CAPABILITY, "mobile.server.settings.crossChannelReadUnsupported");
   const remoteChatContentApi = (serverId: string) =>
     capabilityApi(serverId, REMOTE_CHAT_CONTENT_CAPABILITY, "mobile.server.settings.learningUnsupported");
   const personalityApi = (serverId: string) =>
@@ -1041,6 +1048,9 @@ export function createHostRequestActions({
     loadBrowsingMemory: async (serverId) => runTeamRequest(getHostBrowsingMemory(browsingMemoryAdmin(serverId))),
     setBrowsingMemory: async (enabled, serverId) =>
       runTeamRequest(setHostBrowsingMemory(browsingMemoryAdmin(serverId), enabled)),
+    loadCrossChannelRead: async (serverId) => runTeamRequest(getHostCrossChannelRead(crossChannelReadAdmin(serverId))),
+    setCrossChannelRead: async (enabled, serverId) =>
+      runTeamRequest(setHostCrossChannelRead(crossChannelReadAdmin(serverId), enabled)),
     loadRemoteChatContent: async (serverId) => runTeamRequest(getHostRemoteChatContent(remoteChatContentApi(serverId))),
     setRemoteChatContent: async (enabled, serverId) =>
       runTeamRequest(setHostRemoteChatContent(remoteChatContentApi(serverId), enabled)),

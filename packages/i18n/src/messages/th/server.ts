@@ -859,4 +859,9 @@ export const messages = {
   "server.settings.remoteChatContent": "โหลดเนื้อหาระยะไกลในแชท",
   "server.settings.remoteChatContentDescription":
     "แสดงรูปภาพ ไอคอนเว็บไซต์ ไดอะแกรม และหน้าที่โหลดเนื้อหาจากเว็บไซต์อื่นในแชท เมื่อปิด เนื้อหานี้จะโหลดหลังจากคลิกเท่านั้น เว็บไซต์อื่นจึงไม่รู้ว่าแชทเปิดเมื่อใด การตั้งค่านี้มีผลกับทุกคนบนเซิร์ฟเวอร์นี้",
+  "server.settings.channelsCard": "แชนเนล",
+  "server.settings.crossChannelRead": "อ่านแชนเนลอื่น",
+  "server.settings.crossChannelReadDescription":
+    "อนุญาตให้เอเจนต์อ่านข้อความ คำสั่ง ไฟล์แนบ และความจำที่แชร์ของแชนเนลอื่นได้ แชตภายนอกยังคงถูกบล็อก และแชนเนลที่แยกไว้จะเก็บความจำไว้เป็นส่วนตัว",
+  "server.settings.crossChannelReadLoadFailed": "ไม่สามารถโหลดการตั้งค่าการอ่านแชนเนลได้",
 } as const satisfies PartialTranslation<typeof source>;

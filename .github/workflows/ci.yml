@@ -936,6 +936,14 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:agent-channel-create
 
+      - name: Run the cross-channel read E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:cross-channel-read
+
+      - name: Run the channel page reset E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:channel-page-reset
+
       - name: Run the Library folders agent tool E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:library-folders
@@ -1320,6 +1328,8 @@ jobs:
             .openbot-build/agent-webhook-routine-e2e/
             .openbot-build/agent-channel-manage-e2e/
             .openbot-build/agent-channel-create-e2e/
+            .openbot-build/cross-channel-read-e2e/
+            .openbot-build/channel-page-reset-e2e/
             .openbot-build/library-folders-e2e/
             .openbot-build/workflow-folders-e2e/
             .openbot-build/agent-workflow-gate-e2e/

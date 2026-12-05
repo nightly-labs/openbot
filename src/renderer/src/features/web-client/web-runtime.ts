@@ -428,6 +428,7 @@ export interface WebWorkspaceRuntime {
     onPictures?(listener: () => void): () => void;
     onListChanged?(listener: () => void): () => void;
     focusSync?(channelId: string | null): void;
+    syncResetVersion?(channelId: string): number | undefined;
   };
   currentMemberId?: () => Promise<string>;
   respondToTakeover(input: RespondToBrowserTakeoverInput): Promise<void>;
@@ -1112,6 +1113,10 @@ export function createWebWorkspaceRuntime(
     if (input.beforeSequence !== undefined || syncChannelFocus !== input.channelId) return null;
     return syncedRead((state) => state.channelPage(input.channelId));
   }
+  function channelSyncResetVersion(channelId: string): number | undefined {
+    if (syncChannelFocus !== channelId) return undefined;
+    return syncedRead((state) => state.channelResetVersion(channelId) ?? null) ?? undefined;
+  }
   const channelPictures = new Map<string, ChannelPicture>();
   const pictureListeners = new Set<() => void>();
   let pictureReads = 0;
@@ -1490,6 +1495,7 @@ export function createWebWorkspaceRuntime(
         syncChannelFocus = channelId;
         sync?.state.focusChannel(channelId);
       },
+      syncResetVersion: channelSyncResetVersion,
       onPictures(listener) {
         pictureListeners.add(listener);
         return () => {
@@ -1497,9 +1503,13 @@ export function createWebWorkspaceRuntime(
         };
       },
       async readChannel(input) {
-        const page = (await syncedChannelPage(input)) ?? (await channels.readChannel(input));
+        const syncedPage = await syncedChannelPage(input);
+        const syncResetVersion =
+          !syncedPage && input.beforeSequence === undefined ? channelSyncResetVersion(input.channelId) : undefined;
+        const page = syncedPage ?? (await channels.readChannel(input));
         return {
           ...page,
+          ...(syncResetVersion === undefined ? {} : { syncResetVersion }),
           channel: await withChannelPicture(page.channel),
           messages: page.messages.map((entry) => {
             const attachments = entry.message.attachments;

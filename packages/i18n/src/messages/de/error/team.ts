@@ -155,6 +155,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "Diese Verbindung unterstützt die Erinnerungsprüfung nicht.",
   "error.team.skillLearningUnsupported": "„Fähigkeiten lernen“ wird von dieser Verbindung nicht unterstützt.",
   "error.team.browsingMemoryUnsupported": "Lernen aus dem Browsen wird von dieser Verbindung nicht unterstützt.",
+  "error.team.crossChannelReadUnsupported": "Diese Verbindung unterstützt das Lesen anderer Kanäle nicht.",
   "error.team.promptCacheTtlUnsupported": "Diese Verbindung unterstützt die Prompt-Cache-Dauer nicht.",
   "error.team.claudeUserSetupUnsupported":
     "Diese Verbindung unterstützt den Schalter für die Claude-Code-Einrichtung nicht.",

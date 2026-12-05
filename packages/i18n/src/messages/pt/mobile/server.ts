@@ -1819,4 +1819,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Tente novamente mais tarde.",
   "mobile.server.providers.updateAll": "Atualizar tudo",
   "mobile.server.providers.updateAllFailed": "Algumas atualizações não começaram. Tente novamente.",
+  "mobile.server.settings.crossChannelRead": "Ler outros canais",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Permite que agentes leiam mensagens, instruções, anexos e memórias compartilhadas de outros canais. Chats externos continuam bloqueados e canais isolados mantêm suas memórias privadas.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Não foi possível carregar a configuração de leitura de canais.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Atualize o OpenBot neste servidor para alterar a leitura de canais aqui.",
 } as const satisfies PartialTranslation<typeof source>;

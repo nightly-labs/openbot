@@ -1729,4 +1729,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "나중에 다시 시도해 주세요.",
   "mobile.server.providers.updateAll": "모두 업데이트",
   "mobile.server.providers.updateAllFailed": "일부 업데이트를 시작하지 못했습니다. 다시 시도하세요.",
+  "mobile.server.settings.crossChannelRead": "다른 채널 읽기",
+  "mobile.server.settings.crossChannelReadDescription":
+    "에이전트가 다른 채널의 메시지, 지침, 첨부 파일, 공유 메모리를 읽을 수 있게 합니다. 외부 채팅은 계속 차단되며, 격리된 채널의 메모리는 비공개로 유지됩니다.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "채널 읽기 설정을 불러오지 못했습니다.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "여기에서 채널 읽기를 변경하려면 이 서버의 OpenBot을 업데이트하세요.",
 } as const satisfies PartialTranslation<typeof source>;
