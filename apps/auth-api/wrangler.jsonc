@@ -86,7 +86,7 @@
     "HOST_TRUTH_READ_WAIT_MS": "50",
     "ACCOUNT_LIVE_MODE": "on",
     "ACCOUNT_LIVE_TICKETS": "on",
-    "HOST_LIST_COPY_MODE": "off",
+    "HOST_LIST_COPY_MODE": "on",
     "SESSION_START_TICKET": "off",
     "HOST_LIVE_MODE": "on",
     "BILLING_D1_MODE": "read",
