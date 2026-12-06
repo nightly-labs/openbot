@@ -179,7 +179,7 @@ import {
   requiredString,
   toProviderClientOperationError,
 } from "./provider-client-effects";
-import type { ReadProviderHistory } from "./provider-history";
+import type { ProviderHistoryConsumer, ProviderHistoryRequest, ReadProviderHistory } from "./provider-history";
 import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
 
 const execFileAsync = promisify(execFile);
@@ -437,9 +437,12 @@ interface ActiveTurn {
 const ClaudeTurnDrop = Schema.Struct({ resumeSessionAt: Schema.String, resumeDropsTurn: Schema.String });
 type ClaudeTurnDrop = typeof ClaudeTurnDrop.Type;
 const decodeTurnDrop = Schema.decodeUnknownOption(Schema.fromJsonString(ClaudeTurnDrop));
+const ClaudeSessionChain = Schema.Struct({ sessions: Schema.Array(Schema.String) });
+const decodeSessionChain = Schema.decodeUnknownOption(Schema.fromJsonString(ClaudeSessionChain));
 
 interface ThreadRuntime {
   id: string;
+  sessionId: string;
   firstPartyApi: boolean;
   customApiHost: string | null;
   usageCounterId: string;
@@ -836,6 +839,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #stateDirectory: string | undefined;
   readonly #historyOptions: ClaudeHistoryOptions;
   readonly #turnDrops = new Map<string, ClaudeTurnDrop>();
+  readonly #sessionChains = new Map<string, readonly string[]>();
   readonly #agentEnvironment: ((inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>) | undefined;
   readonly #fallbackApiKey: (() => string | null) | undefined;
   readonly #userSetup: () => boolean;
@@ -912,9 +916,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         : { projectDirectoryName: historyEnvironment.CLAUDE_CODE_PROJECT_DIR_NAME }),
       ...(resolvedHistoryIndexDirectory === undefined ? {} : { indexDirectory: resolvedHistoryIndexDirectory }),
     };
-    this.readHistory = readSessionMessages
+    const readSession = readSessionMessages
       ? claudeHistoryFromMessages(readSessionMessages)
       : claudeHistoryReader(historyOptions);
+    this.readHistory = (request, consume) => this.#readSessionChain(request, consume, readSession);
     this.#historyOptions = historyOptions;
   }
 
@@ -1092,7 +1097,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       message: { role: "user", content: lostBackgroundWorkNote(lost.tasks) },
       parent_tool_use_id: null,
       uuid: turnId,
-      session_id: threadId,
+      session_id: runtime.sessionId,
     };
     turn.prompt = { requestedId: null, message, retries: 0 };
     turn.messageIds.add(turnId);
@@ -1755,7 +1760,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     yield* this.#threads.releaseNow(runtime);
     if (runtime.consume) yield* Fiber.await(runtime.consume);
     const anchor = yield* claudeTranscriptParent(
-      threadId,
+      runtime.sessionId,
       runtime.config.cwd,
       refused.promptUuid,
       this.#historyOptions,
@@ -1772,6 +1777,73 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         ),
       );
     this.#turnContext.resend(threadId);
+  });
+
+  #sessionChainFile(threadId: string): string | null {
+    return this.#stateDirectory ? join(this.#stateDirectory, "claude-sessions", `${threadId}.json`) : null;
+  }
+
+  readonly #readSessions = Effect.fn("ClaudeAgentClient.readSessions")(function* (
+    this: ClaudeAgentClient,
+    threadId: string,
+  ) {
+    const known = this.#sessionChains.get(threadId);
+    const file = this.#sessionChainFile(threadId);
+    if (known || !file) return known ?? [];
+    const sessions = yield* providerCall(async () =>
+      Option.match(decodeSessionChain(await readFile(file, "utf8")), {
+        onNone: () => [],
+        onSome: (chain) => chain.sessions.filter((sessionId) => isUuid(sessionId) && sessionId !== threadId),
+      }),
+    ).pipe(Effect.catch(() => Effect.succeed([])));
+    this.#sessionChains.set(threadId, sessions);
+    return sessions;
+  });
+
+  readonly #followSession = Effect.fn("ClaudeAgentClient.followSession")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    sessionId: string,
+  ) {
+    runtime.sessionId = sessionId;
+    const earlier = yield* this.#readSessions(runtime.id);
+    const sessions = [sessionId, ...earlier.filter((known) => known !== sessionId)].filter((id) => id !== runtime.id);
+    this.#sessionChains.set(runtime.id, sessions);
+    yield* this.#forgetTurnDrop(runtime.id);
+    const file = this.#sessionChainFile(runtime.id);
+    if (!file || !runtime.config.persistSession) return;
+    yield* providerCall(async () => {
+      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+      await writeFile(file, JSON.stringify({ sessions }), { mode: 0o600 });
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() =>
+          queryLogger.warn("OpenBot could not save the new Claude session of a cleared chat.", {
+            error: redactText(String(error)),
+          }),
+        ),
+      ),
+    );
+  });
+
+  readonly #readSessionChain = Effect.fn("ClaudeAgentClient.readSessionChain")(function* (
+    this: ClaudeAgentClient,
+    request: ProviderHistoryRequest,
+    consume: ProviderHistoryConsumer,
+    readSession: ReadProviderHistory,
+  ) {
+    let reading = true;
+    const keepReading: ProviderHistoryConsumer = (fragment) =>
+      consume(fragment).pipe(
+        Effect.map((more) => {
+          reading = more;
+          return more;
+        }),
+      );
+    for (const sessionId of [...(yield* this.#readSessions(request.threadId)), request.threadId]) {
+      if (!reading) return;
+      yield* readSession({ ...request, threadId: sessionId }, keepReading);
+    }
   });
 
   #turnDropFile(threadId: string): string | null {
@@ -1832,6 +1904,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (resume && this.#missingSessions.has(threadId))
       return yield* providerFailure(new MissingClaudeSessionError(threadId));
+    const sessionId = resume ? ((yield* this.#readSessions(threadId))[0] ?? threadId) : threadId;
     this.#decideApiKey();
     const input = new AsyncMessageQueue();
     const appliedEffort = this.#resolveEffort(config.model, config.effort);
@@ -2041,7 +2114,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           ...this.#claudeProcessSpawner(stderr),
           ...(config.model ? { model: this.#sdkModel(config.model) } : {}),
           ...(appliedEffort ? { effort: appliedEffort } : {}),
-          ...(resume ? { resume: threadId, ...drop } : { sessionId: threadId, title: CLAUDE_SESSION_TITLE }),
+          ...(resume ? { resume: sessionId, ...drop } : { sessionId: threadId, title: CLAUDE_SESSION_TITLE }),
           systemPrompt: config.profileGeneration
             ? config.developerInstructions
             : { type: "preset", preset: "claude_code", append: config.developerInstructions },
@@ -2093,6 +2166,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     ).pipe(Effect.onError(() => removeQueryFiles));
     const runtime: ThreadRuntime = {
       id: threadId,
+      sessionId,
       firstPartyApi,
       customApiHost,
       usageCounterId: randomUUID(),
@@ -2342,7 +2416,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       },
       parent_tool_use_id: null,
       uuid: turnId,
-      session_id: threadId,
+      session_id: runtime.sessionId,
     };
     turn.prompt = { requestedId: requestedTurnId ?? null, message, retries: 0 };
     turn.messageIds.add(turnId);
@@ -2368,7 +2442,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       message: { role: "user", content: CLAUDE_COMPACT_COMMAND },
       parent_tool_use_id: null,
       uuid: turnId,
-      session_id: threadId,
+      session_id: runtime.sessionId,
     });
     yield* this.#forgetTurnDrop(threadId);
     return { turn: { id: turnId, status: "inProgress" } };
@@ -2510,7 +2584,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       message: { role: "user", content: readInputText(params) },
       parent_tool_use_id: null,
       uuid: messageId,
-      session_id: threadId,
+      session_id: runtime.sessionId,
       ...(stopsRunningTools ? { priority: "now" as const } : {}),
     });
     return { turnId: runtime.activeTurn.id };
@@ -2657,6 +2731,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (cacheTtl !== null) this.#cacheTtls.set(runtime.id, cacheTtl);
     }
     if (message.type === "system" && message.subtype === "init") yield* this.#reportFailedMcpServers(runtime, message);
+    if (
+      message.type === "system" &&
+      message.subtype === "init" &&
+      !message.parent_tool_use_id &&
+      isString(message.session_id) &&
+      isUuid(message.session_id) &&
+      message.session_id !== runtime.sessionId
+    )
+      yield* this.#followSession(runtime, message.session_id);
     if (message.type === "system" && message.subtype === "status") {
       const status =
         message.status === "compacting"
@@ -3517,7 +3600,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     }
     const readSessionMessages = this.#readSessionMessages;
     if (!readSessionMessages) return { thread: { id: threadId, turns: [] } };
-    const messages = yield* providerCall(() => readSessionMessages(threadId, cwd ? { dir: cwd } : undefined));
+    const sessions = [threadId, ...[...(yield* this.#readSessions(threadId))].reverse()];
+    const messages = (yield* Effect.forEach(sessions, (sessionId) =>
+      providerCall(() => readSessionMessages(sessionId, cwd ? { dir: cwd } : undefined)),
+    )).flat();
     const turns: NonNullable<ThreadResponse["thread"]["turns"]> = [];
     let current: (typeof turns)[number] | null = null;
     let currentThinking: ThreadItem | null = null;
