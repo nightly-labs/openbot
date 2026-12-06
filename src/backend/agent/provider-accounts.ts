@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { type AgentProviderId, poolsProviderAccounts } from "@openbot/contracts/agent-providers";
+import {
+  type AgentProviderId,
+  accountUsageHasReading,
+  poolsProviderAccounts,
+} from "@openbot/contracts/agent-providers";
 import {
   type AccountUsage,
   type AccountUsageLimit,
@@ -1006,7 +1010,7 @@ export class ProviderAccounts {
   ): Effect.Effect<AccountUsageLimit | null> {
     return Effect.sync(() => {
       const first = usage.limits[0];
-      if (!first || (!first.primary && !first.secondary)) return null;
+      if (!first || !accountUsageHasReading(first)) return null;
       const limit = { ...first, id: account.provider, accountId: account.id };
       this.#usage.set(account.id, { limit, resetCredits: this.#host.resetCredits(client) });
       this.#usageGate(account.id).succeeded();

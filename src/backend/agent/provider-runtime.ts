@@ -28,6 +28,7 @@ import type {
 import {
   AGENT_PROVIDERS,
   accountUsageCoversModel,
+  accountUsageHasReading,
   agentProviderDescriptor,
   COMPUTER_USE_MCP_SERVER_ID,
   CUSTOM_AGENT_DEFAULT_MODEL,
@@ -1163,11 +1164,11 @@ export class ProviderRuntime implements ProviderPort {
               usage = yield* this.#refreshUsage(client, defaultUsageModel(provider), false).pipe(deadline);
               const first = usage.limits[0];
               const last = this.#lastUsage.get(provider);
-              if (last && !first?.primary && !first?.secondary && !usageWindowHasReset(last)) return last;
+              if (last && !(first && accountUsageHasReading(first)) && !usageWindowHasReset(last)) return last;
             }
           }
           const limit = usage.limits[0];
-          if (!limit || (!limit.primary && !limit.secondary)) {
+          if (!limit || !accountUsageHasReading(limit)) {
             this.#usageUnreported.add(provider);
             this.#usageReadFailed.delete(provider);
             return null;
@@ -1475,7 +1476,7 @@ export class ProviderRuntime implements ProviderPort {
 
   #keepUsage(provider: AgentProvider, usage: AccountUsage): void {
     const limit = usage.limits[0];
-    if (!limit || (!limit.primary && !limit.secondary)) return;
+    if (!limit || !accountUsageHasReading(limit)) return;
     this.#usageUnreported.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, { ...limit, id: provider });

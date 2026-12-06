@@ -309,13 +309,18 @@ function usageWindow(bucket: UsageBucket, requestedAt: number): UsageWindow | nu
 
 function antigravityRateLimits(groups: readonly QuotaGroup[], model: string | null): AccountRateLimitsReadResult {
   const shown = groups.filter((group) => group.primary || group.secondary);
-  const group = model
-    ? usageGroupForModel(shown, model)
-    : (shown.find((entry) => entry.models.includes("gemini")) ?? shown[0]);
-  if (!group) return NO_USAGE;
+  const group = model ? usageGroupForModel(shown, model) : geminiGroup(shown);
+  if (shown.length === 0 || (model && !group)) return NO_USAGE;
   return {
-    rateLimits: { limitId: "antigravity", primary: group.primary, secondary: group.secondary },
+    rateLimits: { limitId: "antigravity", primary: group?.primary ?? null, secondary: group?.secondary ?? null },
     rateLimitsByLimitId: null,
     groups: shown.map((entry) => ({ ...entry, models: [...entry.models] })),
   };
+}
+
+function geminiGroup(groups: readonly QuotaGroup[]): QuotaGroup | undefined {
+  return (
+    groups.find((group) => group.models.includes("gemini")) ??
+    groups.find((group) => group.models.some((model) => model.startsWith("gemini")))
+  );
 }
