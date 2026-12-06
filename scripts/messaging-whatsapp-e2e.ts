@@ -2199,6 +2199,15 @@ try {
           everyGroup,
         );
         assert.ok(mention?.type === "message" && mention.message.mentioned === true, "A mention was not marked.");
+        const otherOpenBot = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: sourceText("status.messaging.busy"),
+          }),
+          everyGroup,
+        );
+        assert.equal(otherOpenBot, null, "A post of another OpenBot number in an every-message group started work.");
         return { approved: true, groupChatter: chatter.message.text };
       },
     );

@@ -172,7 +172,7 @@ export async function whatsAppInbound(
       };
   }
 
-  const addressed = !isGroup || namesMe || everyMessage;
+  const addressed = !isGroup || namesMe || (everyMessage && !isOtherOpenBotPost(text));
   const remembered = {
     id,
     chatJid,

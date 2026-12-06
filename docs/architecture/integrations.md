@@ -615,7 +615,7 @@ only. A client merges the list into the released overview (`withWhatsAppReadOnly
 mode only while the host has the capability. Only protocol 10 peers get it.
 
 An allowed group can also be set to “Every message”, in the `every_message` column of
-`projection_messaging_allowed_senders` (migration 75). Read only wins: setting a group read only
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
 clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
 such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
 (`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
