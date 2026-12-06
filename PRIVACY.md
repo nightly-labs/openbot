@@ -1019,9 +1019,11 @@ the mail client shows images. The image address is the same in every message and
 recipient.
 
 When the SMTP provider surely did not send a message, for example because its hourly sending limit
-is spent, Cloudflare Email Service sends the same message instead. It then receives the same
-recipient address and message content as the SMTP provider. OpenBot does not use it after an
-unconfirmed SMTP send, so you do not get the same message twice.
+is spent, Cloudflare Email Service sends the same message instead. When you ask for a new sign-in
+code less than 10 minutes after the last one, Cloudflare Email Service sends the new code first, and
+the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
+recipient address and message content as the SMTP provider. OpenBot does not use the other service
+after an unconfirmed send, so you do not get the same message twice.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
