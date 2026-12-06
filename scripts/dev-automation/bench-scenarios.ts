@@ -8,8 +8,9 @@ import type { Browser, Page } from "playwright-core";
 import { NO_SCALE, parseSeedScale, type SeedScale } from "../seed-dev-scale";
 import { type FakeCodexCorpus, writeFakeCodex } from "./bench-fake-codex";
 import type { BenchApp } from "./bench-launch";
-import type { MetricValues } from "./bench-stats";
+import { cpuMetrics, type MetricValues } from "./bench-stats";
 import type { InspectorClient } from "./inspector-client";
+import { readProcessTree } from "./resource-sampler";
 
 export const SECOND = 1_000;
 export const MINUTE = 60 * SECOND;
@@ -1019,6 +1020,21 @@ function toolChat({ size, messages, steps, tools = TOOL_CHAT_STEPS, outputLines 
   };
 }
 
+async function measureProcessCpu(
+  context: ScenarioContext,
+  prefix: string,
+  work: () => Promise<unknown>,
+): Promise<MetricValues> {
+  const before = await readProcessTree(context.app.pid);
+  const started = Date.now();
+  await work();
+  const after = await readProcessTree(context.app.pid);
+  const used = cpuMetrics(before, after, Date.now() - started);
+  return Object.fromEntries(Object.entries(used).map(([key, value]) => [`${prefix}.${key}`, value]));
+}
+
+const SCROLL_CPU_WHEEL_STEPS = 100;
+
 const SIDEBAR_LIST = ".agent-list";
 const SIDEBAR_FILTER_BUTTON = ".sidebar-filter-button";
 const SIDEBAR_FILTER_ROUNDS = 5;
@@ -1253,6 +1269,23 @@ export const SCENARIOS: Scenario[] = [
       await context.wait(5 * SECOND);
     },
     snapshots: true,
+  },
+  {
+    id: "s19-scroll-cpu",
+    description: `Open a 400-message chat and scroll it ${SCROLL_CPU_WHEEL_STEPS} wheel steps up and down; CPU of each process kind while it scrolls`,
+    seed: scaled("agents:2,messages:400"),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(5 * SECOND);
+      let lag: MetricValues = {};
+      const cpu = await measureProcessCpu(context, "scroll", async () => {
+        lag = await measureWindowLag(context, "scroll", () =>
+          wheelOver(context, CHAT_SCROLL, () => true, SCROLL_CPU_WHEEL_STEPS),
+        );
+      });
+      context.record({ ...lag, ...cpu });
+      await context.wait(5 * SECOND);
+    },
   },
   toolChat({ size: "small", messages: 60, steps: false }),
   toolChat({ size: "small", messages: 60, steps: true }),
