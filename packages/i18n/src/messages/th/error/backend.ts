@@ -316,6 +316,8 @@ export const messages = {
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เปิด {name} ใน มาร์เก็ตเพลส, แอป แล้วเลือก “ทดสอบการเชื่อมต่อ” เพื่อดูสาเหตุ",
   "error.backend.mcpServerFailedInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เครื่องมือของเซิร์ฟเวอร์จึงใช้ไม่ได้ใน {provider} {provider} เริ่มเซิร์ฟเวอร์เอง การทดสอบการเชื่อมต่อใน OpenBot จึงอาจผ่าน เริ่มแชทใหม่เพื่อลองอีกครั้ง",
+  "error.backend.mcpServerRateLimitedInProvider":
+    "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ได้รับคำขอมากเกินไป รอสักครู่ แล้วเริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerTimedOutInProvider":
     "{provider} ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะเซิร์ฟเวอร์ไม่ตอบภายในเวลาที่กำหนด เริ่มแชทใหม่เพื่อลองอีกครั้ง",
   "error.backend.mcpServerUnavailableInProvider":

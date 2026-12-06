@@ -15,10 +15,11 @@ export function isMcpSessionClosingDiagnostic(message: string): boolean {
   return /\bsession is closing \(process scope already reclaimed\)/u.test(message);
 }
 
-export type McpProviderFailureKind = "sign_in" | "timeout" | "unavailable" | "unreachable" | "failed";
+export type McpProviderFailureKind = "sign_in" | "rate_limit" | "timeout" | "unavailable" | "unreachable" | "failed";
 
 export function mcpProviderFailureKind(message: string): McpProviderFailureKind {
   if (isMcpSignInDiagnostic(message)) return "sign_in";
+  if (isMcpRateLimitDiagnostic(message)) return "rate_limit";
   if (isMcpTimeoutDiagnostic(message)) return "timeout";
   if (isMcpUnavailableDiagnostic(message)) return "unavailable";
   return isMcpUnreachableDiagnostic(message) ? "unreachable" : "failed";
@@ -26,11 +27,18 @@ export function mcpProviderFailureKind(message: string): McpProviderFailureKind 
 
 export const MCP_PROVIDER_FAILURE_TEXT = {
   sign_in: "error.backend.mcpServerSignInForProvider",
+  rate_limit: "error.backend.mcpServerRateLimitedInProvider",
   timeout: "error.backend.mcpServerTimedOutInProvider",
   unavailable: "error.backend.mcpServerUnavailableInProvider",
   unreachable: "error.backend.mcpServerUnreachableInProvider",
   failed: "error.backend.mcpServerFailedInProvider",
 } as const;
+
+function isMcpRateLimitDiagnostic(message: string): boolean {
+  return /\b(?:HTTP|status(?:\s+code)?)\W{0,3}429\b|\btoo many requests\b|\brate[- ]?limits? (?:exceeded|reached)\b|\brate[- ]?limited\b/i.test(
+    message,
+  );
+}
 
 function isMcpTimeoutDiagnostic(message: string): boolean {
   return /\btimed out\b|\bdeadline has elapsed\b/i.test(message);
