@@ -1026,6 +1026,15 @@ export const ChatComposer = memo(function ChatComposer({
                           nativeEvent.selection.start === nativeEvent.selection.end ? nativeEvent.selection.end : -1,
                         )
                       }
+                      onPressIn={() => {
+                        const input = inputRef.current;
+                        // iOS shows no keyboard when a field that is already first responder is tapped.
+                        // Release the stuck focus so the same tap brings the keyboard back.
+                        if (isIOS && keyboardFieldUsable.current && input?.isFocused() && !Keyboard.isVisible()) {
+                          input.blur();
+                          requestAnimationFrame(() => inputRef.current?.focus());
+                        }
+                      }}
                       onFocus={() => {
                         sendGate.focus();
                         setFocused(true);
