@@ -580,6 +580,8 @@ export class ProviderRuntime implements ProviderPort {
         ),
       activate: (provider, client, cli, account, activateOptions) =>
         this.#activateProviderClient(provider, client, cli, account, activateOptions).pipe(toCliLoginFailed),
+      usesSavedSignInAfterFailedLogin: (provider) =>
+        requireProviderDriver(provider).usesSavedSignInAfterFailedLogin === true && !this.#clients.has(provider),
       setConnecting: (provider) => this.#setProviderConnectionState(provider, "connecting", true),
       clearConnectionState: (provider) => this.#clearProviderConnectionState(provider),
       setFailure: (provider, error, version) => this.#setProviderConnectionFailure(provider, error, version),
