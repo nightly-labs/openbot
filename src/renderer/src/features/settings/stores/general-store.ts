@@ -20,6 +20,7 @@ interface GeneralStoreProps {
   openCodeKeyStatus?: () => ProviderApiKeyStatus | undefined;
   claudeKeyStatus?: () => ProviderApiKeyStatus | undefined;
   codexKeyStatus?: () => ProviderApiKeyStatus | undefined;
+  museKeyStatus?: () => ProviderApiKeyStatus | undefined;
   providerHostName?: string | undefined;
   offProviders?: readonly AgentProviderId[] | undefined;
   providerUsers?: Partial<Record<AgentProviderId, readonly string[]>> | undefined;
@@ -61,11 +62,13 @@ export function createSettingsGeneralStore(props: GeneralStoreProps) {
               ? ("saved" as const)
               : provider === "codex" && props.providerHostName
                 ? props.codexKeyStatus?.()
-                : (provider === "codex" || provider === "muse") && !props.providerHostName
-                  ? agent?.apiKeyInUse
-                    ? ("saved" as const)
-                    : ("missing" as const)
-                  : undefined;
+                : provider === "muse" && props.providerHostName
+                  ? props.museKeyStatus?.()
+                  : (provider === "codex" || provider === "muse") && !props.providerHostName
+                    ? agent?.apiKeyInUse
+                      ? ("saved" as const)
+                      : ("missing" as const)
+                    : undefined;
       return {
         id: provider,
         name: agentProviderName(provider),
