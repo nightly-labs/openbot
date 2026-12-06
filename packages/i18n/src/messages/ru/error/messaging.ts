@@ -21,6 +21,7 @@ export const messages = {
     "OpenBot не может установить защищённое соединение со своим сервисом с этого компьютера. Причиной может быть защитная программа, которая проверяет HTTPS-трафик, или неверные дата и время на этом компьютере. Проверьте их и повторите попытку.",
   "error.messaging.telegramServiceUnavailable": "OpenBot сейчас не может подключить Telegram. Повторите попытку позже.",
   "error.messaging.whatsappNotConnected": "Этот номер WhatsApp не подключён.",
+  "error.messaging.wechatNotConnected": "Этот бот WeChat не подключён.",
   "error.messaging.whatsappUnsupported": "Этот компьютер не может подключиться к WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Номер WhatsApp может разрешить не более 200 контактов и групп.",
   "error.messaging.whatsappNumberNotFound":

@@ -23,6 +23,8 @@ import type {
   SidebarLayoutSnapshot,
   SidebarSection,
   StartWhatsAppLinkInput,
+  WeChatLinkState,
+  WeChatOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
   WhatsAppSender,
@@ -33,6 +35,7 @@ import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-ap
 import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protocol/telegram-route";
 import { SLACK_ORCHESTRATOR_AVATAR } from "@openbot/contracts/slack-app";
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
+import { WECHAT_ORCHESTRATOR_AVATAR } from "@openbot/contracts/wechat-app";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactPostText, redactText } from "@openbot/logging";
@@ -96,6 +99,8 @@ import { SlackApiError, SlackWebApi } from "./slack/slack-web-api";
 import { type TelegramAppPort, telegramLinkUrl } from "./telegram/telegram-connect";
 import { telegramOrchestratorMemories, telegramOrchestratorProfile } from "./telegram/telegram-orchestrator";
 import { parseTelegramUpdate, telegramLink, telegramMigration, telegramRemoval } from "./telegram/telegram-updates";
+import { WeChatConnect } from "./wechat/wechat-connect";
+import { weChatOrchestratorMemories, weChatOrchestratorProfile } from "./wechat/wechat-orchestrator";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-archive";
 import { WhatsAppConnect } from "./whatsapp/whatsapp-connect";
 import { whatsAppOrchestratorMemories, whatsAppOrchestratorProfile } from "./whatsapp/whatsapp-orchestrator";
@@ -216,6 +221,7 @@ export class MessagingService {
   readonly #telegramApp: TelegramAppPort | null;
   readonly #whatsapp: WhatsAppConnect | null;
   readonly #whatsappRuntime: WhatsAppRuntime | null;
+  readonly #wechat: WeChatConnect;
   readonly #sidebar: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent"> | null;
   #started = false;
   #connectionsStarted = false;
@@ -247,6 +253,11 @@ export class MessagingService {
           },
         })
       : null;
+    this.#wechat = new WeChatConnect({
+      prepare: (workspaceId, workspaceName) => this.#prepareWeChat(workspaceId, workspaceName),
+      finish: (connectionId, values) => this.#finishWeChat(connectionId, values),
+      dispatch: (operation) => this.#dispatch(operation),
+    });
     this.#sidebar = options.sidebar ?? null;
     this.#status = new MessagingStatusPosts(options.statusPath ?? null);
     this.#posts = this.#status.posts;
@@ -325,6 +336,7 @@ export class MessagingService {
     this.#ingress?.handle(null);
     this.#endTelegramLinkLease();
     if (this.#whatsapp) yield* this.#whatsapp.cancelLink();
+    yield* this.#wechat.cancelLink();
     for (const timer of this.#settleTimers.values()) clearTimeout(timer);
     this.#settleTimers.clear();
     yield* Effect.forEach(
@@ -364,6 +376,68 @@ export class MessagingService {
   whatsappOverview(): WhatsAppOverview {
     return { ...this.#overview("whatsapp"), accounts: this.#whatsapp?.accounts() ?? [] };
   }
+
+  wechatOverview(): WeChatOverview {
+    return this.#overview("wechat");
+  }
+
+  wechatLinkState(): WeChatLinkState {
+    return this.#wechat.linkState();
+  }
+
+  readonly startWeChatLink = Effect.fn("MessagingService.startWeChatLink")(function* (this: MessagingService) {
+    return yield* this.#wechat.startLink();
+  }).bind(this);
+
+  readonly cancelWeChatLink = Effect.fn("MessagingService.cancelWeChatLink")(function* (this: MessagingService) {
+    yield* this.#wechat.cancelLink();
+  }).bind(this);
+
+  readonly disconnectWeChatAccount = Effect.fn("MessagingService.disconnectWeChatAccount")(function* (
+    this: MessagingService,
+    workspaceId: string,
+  ) {
+    const record = yield* messagingStep(() => this.#requireConnection("wechat", workspaceId));
+    const orphan = yield* this.#orphanedOrchestrator(record);
+    const values = this.#credentials.get(record.connectionId);
+    yield* this.#stopConnection(record.connectionId);
+    yield* messagingStep(() => this.#threads.history.forget(record.connectionId));
+    this.#drivers.get("wechat")?.forgetConnection?.(values ?? { wechatBotId: record.workspaceId });
+    yield* this.#credentials.clear(record.connectionId);
+    yield* messagingStep(() =>
+      this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
+    );
+    if (orphan) yield* this.#deleteOrchestrator(orphan);
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #prepareWeChat = Effect.fn("MessagingService.prepareWeChat")(function* (
+    this: MessagingService,
+    workspaceId: string,
+    workspaceName: string,
+  ) {
+    const record = yield* messagingStep(() =>
+      this.#threads.store.ensureConnection("wechat", workspaceId, workspaceName),
+    );
+    yield* this.#stopConnection(record.connectionId);
+    return record.connectionId;
+  });
+
+  readonly #finishWeChat = Effect.fn("MessagingService.finishWeChat")(function* (
+    this: MessagingService,
+    connectionId: string,
+    values: Record<string, string>,
+  ) {
+    yield* this.#credentials.set(connectionId, values);
+    const record = this.#threads.store.connection(connectionId);
+    if (!record) return;
+    this.#threads.store.updateConnection(connectionId, {
+      enabled: true,
+      lastErrorCode: null,
+      orchestratorAgentId: this.#orchestrator(record) ?? this.#platformOrchestrator("wechat"),
+    });
+    const updated = this.#threads.store.connection(connectionId);
+    if (updated) yield* this.#startConnection(updated);
+  }, Effect.uninterruptible);
 
   whatsappLinkState(): WhatsAppLinkState {
     return this.#whatsapp?.linkState() ?? { status: "idle", qr: null, code: null, workspaceId: null, error: null };
@@ -871,9 +945,16 @@ export class MessagingService {
     return yield* this.#orchestratorLock.withPermit(this.#addSharedOrchestrator("whatsapp", input));
   }, Effect.uninterruptible).bind(this);
 
+  readonly addWeChatOrchestrator = Effect.fn("MessagingService.addWeChatOrchestrator")(function* (
+    this: MessagingService,
+    input: AddTelegramOrchestratorInput,
+  ) {
+    return yield* this.#addSharedOrchestrator("wechat", input);
+  }, Effect.uninterruptible).bind(this);
+
   readonly #addSharedOrchestrator = Effect.fn("MessagingService.addSharedOrchestrator")(function* (
     this: MessagingService,
-    platform: "telegram" | "whatsapp",
+    platform: "telegram" | "whatsapp" | "wechat",
     input: AddTelegramOrchestratorInput,
   ) {
     const records = this.#threads.store.connections().filter((record) => record.platform === platform);
@@ -881,7 +962,11 @@ export class MessagingService {
       return yield* new MessagingOperationFailed({
         cause: new Error(
           sourceText(
-            platform === "telegram" ? "error.messaging.telegramNotConnected" : "error.messaging.whatsappNotConnected",
+            platform === "telegram"
+              ? "error.messaging.telegramNotConnected"
+              : platform === "whatsapp"
+                ? "error.messaging.whatsappNotConnected"
+                : "error.messaging.wechatNotConnected",
           ),
         ),
       });
@@ -890,18 +975,34 @@ export class MessagingService {
       this.#assignSharedOrchestrator(platform, current);
       return { agentId: current, sectionId: null };
     }
-    const telegram = platform === "telegram";
+    const profile =
+      platform === "telegram"
+        ? telegramOrchestratorProfile()
+        : platform === "whatsapp"
+          ? whatsAppOrchestratorProfile()
+          : weChatOrchestratorProfile();
+    const avatar =
+      platform === "telegram"
+        ? TELEGRAM_ORCHESTRATOR_AVATAR
+        : platform === "whatsapp"
+          ? WHATSAPP_ORCHESTRATOR_AVATAR
+          : WECHAT_ORCHESTRATOR_AVATAR;
     const agent = yield* this.#agents
       .createAgentProfile({
-        ...(telegram ? telegramOrchestratorProfile() : whatsAppOrchestratorProfile()),
-        ...(telegram ? TELEGRAM_ORCHESTRATOR_AVATAR : WHATSAPP_ORCHESTRATOR_AVATAR),
+        ...profile,
+        ...avatar,
         ...(input.provider ? { provider: input.provider } : {}),
         ...(input.model ? { model: input.model } : {}),
         ...(input.reasoningEffort ? { reasoningEffort: input.reasoningEffort } : {}),
         startOnRunnableProvider: true,
       })
       .pipe(toMessagingOperationFailed);
-    const memories = telegram ? telegramOrchestratorMemories() : whatsAppOrchestratorMemories();
+    const memories =
+      platform === "telegram"
+        ? telegramOrchestratorMemories()
+        : platform === "whatsapp"
+          ? whatsAppOrchestratorMemories()
+          : weChatOrchestratorMemories();
     for (const text of memories) this.#agents.createMemory({ agentId: agent.id, text });
     this.#assignSharedOrchestrator(platform, agent.id);
     const sectionId = yield* this.#placeInIntegrations(agent.id).pipe(
@@ -1106,7 +1207,7 @@ export class MessagingService {
         this.#threads.store.updateConnection(record.connectionId, { orchestratorAgentId: agentId });
   }
 
-  #assignSharedOrchestrator(platform: "telegram" | "whatsapp", agentId: string): void {
+  #assignSharedOrchestrator(platform: "telegram" | "whatsapp" | "wechat", agentId: string): void {
     for (const record of this.#threads.store.connections())
       if (record.platform === platform && record.orchestratorAgentId !== agentId)
         this.#threads.store.updateConnection(record.connectionId, { orchestratorAgentId: agentId });
@@ -1466,7 +1567,9 @@ export class MessagingService {
             ? "status.messaging.telegramNoAgent"
             : live.record.platform === "whatsapp"
               ? "status.messaging.whatsappNoAgent"
-              : "status.messaging.noAgent";
+              : live.record.platform === "wechat"
+                ? "status.messaging.wechatNoAgent"
+                : "status.messaging.noAgent";
       yield* adapter.post(message.target, { text: sourceText(noAgent) }).pipe(toMessagingOperationFailed);
       return;
     }
@@ -2443,7 +2546,9 @@ export class MessagingService {
               ? "error.messaging.telegramNotConnected"
               : platform === "whatsapp"
                 ? "error.messaging.whatsappNotConnected"
-                : "error.messaging.notConnected",
+                : platform === "wechat"
+                  ? "error.messaging.wechatNotConnected"
+                  : "error.messaging.notConnected",
         ),
       );
     return record;

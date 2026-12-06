@@ -120,6 +120,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Wzmianki i wiadomości bezpośrednie na Discordzie",
   "marketplace.app.telegramTagline": "Grupy i czaty prywatne w Telegramie",
   "marketplace.app.whatsappTagline": "Własny czat i dozwolone osoby w WhatsApp",
+  "marketplace.app.wechatTagline": "Bezpośrednie czaty przez logowanie kodem QR WeChat",
   "marketplace.app.bitwardenTagline": "Loguj się do witryn danymi logowania z udostępnionego folderu",
   "marketplace.app.protonPassTagline": "Loguj się do witryn danymi logowania z udostępnionego sejfu",
   "marketplace.xApp.title": "X",

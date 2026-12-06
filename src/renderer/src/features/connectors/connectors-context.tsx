@@ -26,6 +26,7 @@ import { hostMessagingApi } from "./host-messaging-port";
 import { localMessagingApi, type MessagingApi, type MessagingConnectorOptions } from "./messaging-connector";
 import { hostOnePasswordConnectorPort } from "./onepassword-connector-port";
 import { hostPasswordManagerPort } from "./password-manager-port";
+import { wechatPort } from "./wechat-connector";
 import { hostWhatsAppPort, whatsappPort } from "./whatsapp-connector";
 
 const context = createSimpleContext({
@@ -74,7 +75,13 @@ const context = createSimpleContext({
       },
     };
     const computer = createConnectorSet(
-      { github: githubConnectorPort, ...LOCAL_CONNECTOR_TRANSPORTS, messaging, whatsapp: whatsappPort },
+      {
+        github: githubConnectorPort,
+        ...LOCAL_CONNECTOR_TRANSPORTS,
+        messaging,
+        whatsapp: whatsappPort,
+        wechat: wechatPort,
+      },
       {
         agents: agentList,
         models,

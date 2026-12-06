@@ -23,6 +23,7 @@ export const messages = {
   "error.messaging.telegramServiceUnavailable":
     "OpenBot ne peut pas connecter Telegram pour le moment. Réessayez plus tard.",
   "error.messaging.whatsappNotConnected": "Ce numéro WhatsApp n’est pas connecté.",
+  "error.messaging.wechatNotConnected": "Ce bot WeChat n'est pas connecté.",
   "error.messaging.whatsappUnsupported": "Cet ordinateur ne peut pas se connecter à WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Un numéro WhatsApp peut autoriser jusqu’à 200 contacts et groupes.",
   "error.messaging.whatsappNumberNotFound":

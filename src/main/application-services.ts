@@ -114,6 +114,7 @@ import { MessagingOperationFailed, MessagingService } from "../backend/messaging
 import { SlackConnectFailed, toSlackConnectFailed } from "../backend/messaging/slack/slack-connect";
 import { slackDriver } from "../backend/messaging/slack/slack-driver";
 import { telegramDriver } from "../backend/messaging/telegram/telegram-driver";
+import { weChatDriver } from "../backend/messaging/wechat/wechat-driver";
 import { whatsAppDriver } from "../backend/messaging/whatsapp/whatsapp-driver";
 import { WhatsAppRuntime } from "../backend/messaging/whatsapp/whatsapp-runtime";
 import { OpenBotDatabase } from "../backend/openbot-database";
@@ -1000,6 +1001,7 @@ async function createMessagingServices({
       discordDriver({ ingress: signalIngress }),
       telegramDriver({ ingress: signalIngress, history: service.messaging.history }),
       whatsAppDriver({ runtime: whatsapp }),
+      weChatDriver(),
     ],
     downloadsRoot: join(app.getPath("userData"), "messaging-downloads"),
     statusPath: join(app.getPath("userData"), "openbot-messaging-status-v1.json"),

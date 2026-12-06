@@ -22,6 +22,7 @@ export const messages = {
     "OpenBot לא יכול ליצור חיבור מאובטח לשירות שלו מהמחשב הזה. תוכנת אבטחה שסורקת תעבורת HTTPS, או תאריך ושעה שגויים במחשב הזה, יכולים לגרום לכך. בדקו אותם ונסו שוב.",
   "error.messaging.telegramServiceUnavailable": "OpenBot אינו יכול לחבר את Telegram כרגע. אפשר לנסות שוב מאוחר יותר.",
   "error.messaging.whatsappNotConnected": "מספר ה-WhatsApp הזה אינו מחובר.",
+  "error.messaging.wechatNotConnected": "בוט WeChat זה אינו מחובר.",
   "error.messaging.whatsappUnsupported": "המחשב הזה אינו יכול להתחבר ל-WhatsApp.",
   "error.messaging.whatsappTooManySenders": "מספר WhatsApp יכול לאשר עד 200 אנשי קשר וקבוצות.",
   "error.messaging.whatsappNumberNotFound":

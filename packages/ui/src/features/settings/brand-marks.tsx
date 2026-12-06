@@ -6,6 +6,7 @@ import {
   SLACK_MARK_PATH,
   STRIPE_MARK_PATH,
   TELEGRAM_MARK_PATH,
+  WECHAT_MARK_PATH,
   WHATSAPP_MARK_PATH,
 } from "@openbot/brand/connector-mark-shape";
 import type { JSX } from "@solidjs/web";
@@ -46,6 +47,14 @@ export function WhatsAppMark(props: { class?: string | undefined }) {
   return (
     <svg class={props.class} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d={WHATSAPP_MARK_PATH} />
+    </svg>
+  );
+}
+
+export function WeChatMark(props: { class?: string | undefined }) {
+  return (
+    <svg class={props.class} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={WECHAT_MARK_PATH} />
     </svg>
   );
 }
@@ -119,6 +128,14 @@ export function WhatsAppTile() {
   return (
     <BrandTile background="#25D366">
       <path d={WHATSAPP_MARK_PATH} fill="#FFFFFF" />
+    </BrandTile>
+  );
+}
+
+export function WeChatTile() {
+  return (
+    <BrandTile background="#07C160">
+      <path d={WECHAT_MARK_PATH} fill="#FFFFFF" />
     </BrandTile>
   );
 }

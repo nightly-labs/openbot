@@ -75,4 +75,8 @@ export const messages = defineMessages("status.messaging", {
     "WhatsApp did not accept all of this answer, so the person got only a part of it.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "Answers in WhatsApp and asks the team",
+  "status.messaging.wechatNoAgent":
+    "No agent is assigned to WeChat yet. Open Marketplace, then Apps, then WeChat to add the WeChat Orchestrator.",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "Answers in WeChat and asks the team",
 });

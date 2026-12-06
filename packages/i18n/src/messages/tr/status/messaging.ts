@@ -78,4 +78,7 @@ export const messages = {
     "WhatsApp bu yanıtın tamamını kabul etmedi, bu yüzden kişi yalnızca bir kısmını aldı.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Düzenleyicisi",
   "status.messaging.whatsappOrchestratorTitle": "WhatsApp'ta yanıt verir ve ekibe sorar",
+  "status.messaging.wechatNoAgent": "WeChat için henüz bir ajan atanmadı.",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "WeChat'te yanıtlar ve ekibe danışır",
 } as const satisfies PartialTranslation<typeof source>;

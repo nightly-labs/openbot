@@ -276,6 +276,7 @@ export const PLATFORM_NAMES: Record<MessagingPlatform, string> = {
   discord: "Discord",
   telegram: "Telegram",
   whatsapp: "WhatsApp",
+  wechat: "WeChat",
 };
 
 export class MessagingThreads {

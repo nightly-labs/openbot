@@ -21,6 +21,7 @@ export const messages = {
     "OpenBot nie może nawiązać bezpiecznego połączenia ze swoją usługą z tego komputera. Przyczyną może być oprogramowanie zabezpieczające, które skanuje ruch HTTPS, albo błędna data i godzina na tym komputerze. Sprawdź je i spróbuj ponownie.",
   "error.messaging.telegramServiceUnavailable": "OpenBot nie może teraz połączyć Telegrama. Spróbuj ponownie później.",
   "error.messaging.whatsappNotConnected": "Ten numer WhatsApp nie jest połączony.",
+  "error.messaging.wechatNotConnected": "Ten bot WeChat nie jest połączony.",
   "error.messaging.whatsappUnsupported": "Ten komputer nie może połączyć się z WhatsApp.",
   "error.messaging.whatsappTooManySenders": "Numer WhatsApp może dopuścić maksymalnie 200 kontaktów i grup.",
   "error.messaging.whatsappNumberNotFound":

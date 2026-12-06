@@ -20,6 +20,7 @@ export const messages = defineMessages("error.messaging", {
     "OpenBot cannot make a secure connection to its service from this computer. Security software that scans HTTPS traffic, or a wrong date and time on this computer, can cause this. Check them, and try again.",
   "error.messaging.telegramServiceUnavailable": "OpenBot cannot connect Telegram now. Try again later.",
   "error.messaging.whatsappNotConnected": "This WhatsApp number is not connected.",
+  "error.messaging.wechatNotConnected": "This WeChat bot is not connected.",
   "error.messaging.whatsappUnsupported": "This computer cannot connect to WhatsApp.",
   "error.messaging.whatsappTooManySenders": "A WhatsApp number can allow up to 200 contacts and groups.",
   "error.messaging.whatsappNumberNotFound":

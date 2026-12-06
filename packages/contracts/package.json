@@ -100,6 +100,7 @@
     "./web-near-signature": "./src/web-near-signature.ts",
     "./telegram-app": "./src/telegram-app.ts",
     "./whatsapp-app": "./src/whatsapp-app.ts",
+    "./wechat-app": "./src/wechat-app.ts",
     "./team-api-routes": "./src/team-api-routes.ts",
     "./two-step-code": "./src/two-step-code.ts",
     "./ui-blocks": "./src/ui-blocks.ts",

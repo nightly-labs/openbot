@@ -4,7 +4,7 @@ import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bo
 import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
 import { TELEGRAM_ROUTE_CHATS_LIMIT } from "./signal-protocol/telegram-route";
 
-export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp"] as const;
+export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp", "wechat"] as const;
 export type MessagingPlatform = (typeof MESSAGING_PLATFORMS)[number];
 export const CONNECTOR_MESSAGING_PLATFORMS = ["slack", "discord", "telegram"] as const;
 export type ConnectorMessagingPlatform = (typeof CONNECTOR_MESSAGING_PLATFORMS)[number];
@@ -354,6 +354,30 @@ export interface WhatsAppReadOnlyList {
 }
 
 export type AddWhatsAppOrchestratorInput = Omit<AddMessagingOrchestratorInput, "workspaceId">;
+
+export type WeChatOverview = MessagingOverview;
+
+export interface WeChatLinkState {
+  status: "idle" | "waiting" | "scanned" | "linked" | "failed";
+  qr: string | null;
+  workspaceId: string | null;
+  error: "timeout" | "refused" | "unavailable" | null;
+}
+
+export type AddWeChatOrchestratorInput = Omit<AddMessagingOrchestratorInput, "workspaceId">;
+
+const WECHAT_LINK_STATUSES = ["idle", "waiting", "scanned", "linked", "failed"] as const;
+const WECHAT_LINK_ERRORS = ["timeout", "refused", "unavailable"] as const;
+
+export function isWeChatLinkState(value: unknown): value is WeChatLinkState {
+  return (
+    isDynamicRecord(value) &&
+    isOneOf(WECHAT_LINK_STATUSES, value.status) &&
+    isNullableBoundedString(value.qr, 1_024) &&
+    (value.workspaceId === null || isBoundedString(value.workspaceId, 128)) &&
+    (value.error === null || isOneOf(WECHAT_LINK_ERRORS, value.error))
+  );
+}
 
 const WHATSAPP_NUMBER = /^[0-9]{5,20}$/u;
 const WHATSAPP_GROUP = /^[0-9-]{5,64}@g\.us$/u;

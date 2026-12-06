@@ -308,6 +308,7 @@
     "./features/settings/SlackIntegrationPanel": "./src/features/settings/SlackIntegrationPanel.tsx",
     "./features/settings/TelegramIntegrationPanel": "./src/features/settings/TelegramIntegrationPanel.tsx",
     "./features/settings/WhatsAppIntegrationPanel": "./src/features/settings/WhatsAppIntegrationPanel.tsx",
+    "./features/settings/WeChatIntegrationPanel": "./src/features/settings/WeChatIntegrationPanel.tsx",
     "./features/settings/AppearanceSelect": "./src/features/settings/AppearanceSelect.tsx",
     "./features/settings/FontSelect": "./src/features/settings/FontSelect.tsx",
     "./features/settings/LanguageSelect": "./src/features/settings/LanguageSelect.tsx",

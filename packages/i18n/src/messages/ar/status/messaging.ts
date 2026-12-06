@@ -72,4 +72,7 @@ export const messages = {
   "status.messaging.whatsappPartlyDelivered": "لم يقبل واتساب هذه الإجابة كاملة، لذلك استلم الشخص جزءًا منها فقط.",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "يجيب في WhatsApp ويسأل الفريق",
+  "status.messaging.wechatNoAgent": "لم يتم تعيين وكيل لـ WeChat بعد.",
+  "status.messaging.wechatOrchestratorName": "منسّق WeChat",
+  "status.messaging.wechatOrchestratorTitle": "يجيب في WeChat وينسّق مع الفريق",
 } as const satisfies PartialTranslation<typeof source>;

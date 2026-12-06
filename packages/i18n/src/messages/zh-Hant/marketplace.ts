@@ -100,6 +100,7 @@ export const messages = {
   "marketplace.app.discordTagline": "Discord 中的提及和私信",
   "marketplace.app.telegramTagline": "Telegram 中的群組和私訊",
   "marketplace.app.whatsappTagline": "WhatsApp 中你自己的聊天和你允許的人",
+  "marketplace.app.wechatTagline": "透過微信掃碼登入進行直接對話",
   "marketplace.app.bitwardenTagline": "用共享資料夾中的登入資訊登入網站",
   "marketplace.app.protonPassTagline": "用共享保管庫中的登入資訊登入網站",
   "marketplace.xApp.title": "X",

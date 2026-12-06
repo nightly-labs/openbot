@@ -21,6 +21,7 @@ export const messages = {
     "لا يستطيع OpenBot إنشاء اتصال آمن بخدمته من هذا الكمبيوتر. قد يسبب ذلك برنامج أمان يفحص حركة HTTPS، أو تاريخ ووقت غير صحيحين على هذا الكمبيوتر. تحقق منهما، ثم حاول مرة أخرى.",
   "error.messaging.telegramServiceUnavailable": "لا يمكن لـ OpenBot ربط Telegram الآن. أعد المحاولة لاحقًا.",
   "error.messaging.whatsappNotConnected": "رقم WhatsApp هذا غير متصل.",
+  "error.messaging.wechatNotConnected": "هذا البوت في WeChat غير متصل.",
   "error.messaging.whatsappUnsupported": "لا يمكن لهذا الحاسوب الاتصال بـ WhatsApp.",
   "error.messaging.whatsappTooManySenders": "يمكن لرقم WhatsApp أن يسمح بما يصل إلى 200 من جهات الاتصال والمجموعات.",
   "error.messaging.whatsappNumberNotFound": "لا يوجد حساب واتساب لهذا الرقم. اكتبه مع رمز الدولة، مثل +44 7700 900123.",

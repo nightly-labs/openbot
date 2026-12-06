@@ -342,7 +342,16 @@ interface DesktopAnalyticsEvents {
     failure_code?: string;
   };
   connector_action: {
-    connector: "slack" | "discord" | "telegram" | "whatsapp" | "github" | "onepassword" | "bitwarden" | "protonpass";
+    connector:
+      | "slack"
+      | "discord"
+      | "telegram"
+      | "whatsapp"
+      | "wechat"
+      | "github"
+      | "onepassword"
+      | "bitwarden"
+      | "protonpass";
     action: "connect_started" | "connected" | "disconnected" | "enabled" | "disabled";
     result: AnalyticsResult;
     failure_code?: string;
@@ -709,7 +718,7 @@ const PROPERTY_ENUMS: Readonly<Record<string, readonly string[]>> = {
   outcome: ["completed", "cancelled"],
   step: ["existing", "choose", "plan", "computer", "language"],
   path: ["free", "plan", "existing"],
-  connector: ["slack", "discord", "telegram", "whatsapp", "github", "onepassword", "bitwarden", "protonpass"],
+  connector: ["slack", "discord", "telegram", "whatsapp", "wechat", "github", "onepassword", "bitwarden", "protonpass"],
   permission: ["screen-recording", "accessibility"],
   method: ["browser", "code", "api_key"],
   destination: ["discord", "feedback", "report-problem", "guides", "changelog", "credits-explainer", "credit-prices"],

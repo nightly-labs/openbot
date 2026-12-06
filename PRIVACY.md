@@ -2107,6 +2107,22 @@ Anyone whom the owner allowed can give the agents work. The agents run on the ho
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps
 the message until the server connects again.
 
+## WeChat connections
+
+A WeChat bot session links directly from the computer that runs the agents to Tencent Weixin iLink
+(`https://ilinkai.weixin.qq.com`, or another `*.weixin.qq.com` host that iLink returns during QR
+confirmation). No OpenBot account service or Signal relay takes part. OpenBot keeps the saved API
+base URL and every request that carries the bot token on those Tencent iLink hosts, and it does not
+follow HTTP redirects. To link, the user scans a QR code that OpenBot shows in Marketplace › Apps ›
+WeChat and confirms on their phone.
+
+- **Stored on the host.** The bot token, API base URL, and bot identifier are kept in the operating
+  system's encrypted secret storage on this computer. Disconnecting removes the saved bot token and
+  clears the in-memory conversation context.
+- **Given to the WeChat Orchestrator.** Incoming WeChat text messages go first to the WeChat
+  Orchestrator agent, which answers directly or delegates to another teammate.
+- **Sent to WeChat.** Only the agents' redacted text answers are sent back to the linked WeChat session.
+
 ## Email accounts
 
 The Email page connects to standard IMAP and SMTP mail accounts, such as Private Email, Gmail with an

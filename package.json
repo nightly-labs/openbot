@@ -570,6 +570,8 @@
     "test:messaging-discord-embeds": "bun scripts/messaging-discord-embeds-e2e.ts",
     "test:messaging-place-history": "bun scripts/messaging-place-history-e2e.ts && bun scripts/messaging-telegram-sent-history-e2e.ts",
     "test:messaging-telegram-mentions": "bun scripts/messaging-telegram-mentions-e2e.ts",
+    "test:messaging-wechat": "bun scripts/messaging-wechat-e2e.ts",
+    "test:wechat-link-lifecycle": "bun scripts/wechat-link-lifecycle-e2e.ts",
     "test:messaging-slack-ping-reply": "bun scripts/messaging-slack-ping-reply-e2e.ts",
     "test:turn-input": "bun scripts/turn-input-e2e.ts",
     "test:analytics-redaction": "bun scripts/analytics-redaction-e2e.ts",

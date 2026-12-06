@@ -3,7 +3,7 @@ import { Bot, ChevronDown, DropdownMenu, Hash, Input } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { For, Show, untrack } from "solid-js";
 import { useText } from "../../text";
-import { DiscordMark, SlackMark, TelegramMark, WhatsAppMark } from "../settings/brand-marks";
+import { DiscordMark, SlackMark, TelegramMark, WeChatMark, WhatsAppMark } from "../settings/brand-marks";
 import { createPickerFades, type PickerGroup, PickerHeading, PickerMenu, PickerRow } from "./WorkflowPicker";
 import { useBoard, type WfnFieldValue } from "./workflow-board";
 import { asString, type Choice, placeKey, useField, usePlace } from "./workflow-node-parts";
@@ -271,6 +271,7 @@ const PLATFORM_MARKS: Record<MessagingPlatform, (props: { class?: string }) => J
   discord: DiscordMark,
   telegram: TelegramMark,
   whatsapp: WhatsAppMark,
+  wechat: WeChatMark,
 };
 
 const channelKey = (channelId: string) => JSON.stringify([channelId]);

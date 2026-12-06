@@ -134,6 +134,7 @@ export const messages = {
   "marketplace.app.discordTagline": "الإشارات والرسائل المباشرة في Discord",
   "marketplace.app.telegramTagline": "المجموعات والدردشات المباشرة في Telegram",
   "marketplace.app.whatsappTagline": "دردشتك الخاصة والأشخاص الذين تسمح لهم في WhatsApp",
+  "marketplace.app.wechatTagline": "محادثات مباشرة عبر مسح رمز QR في WeChat",
   "marketplace.app.bitwardenTagline": "سجّل الدخول إلى المواقع ببيانات دخول من مجلد مشترك",
   "marketplace.app.protonPassTagline": "سجّل الدخول إلى المواقع ببيانات دخول من خزنة مشتركة",
   "marketplace.xApp.title": "X",

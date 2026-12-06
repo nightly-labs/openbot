@@ -71,4 +71,7 @@ export const messages = {
   "status.messaging.whatsappPartlyDelivered": "WhatsApp ไม่ยอมรับคำตอบนี้ทั้งหมด ผู้รับจึงได้รับเพียงบางส่วน",
   "status.messaging.whatsappOrchestratorName": "WhatsApp Orchestrator",
   "status.messaging.whatsappOrchestratorTitle": "ตอบใน WhatsApp และส่งงานให้ทีม",
+  "status.messaging.wechatNoAgent": "ยังไม่มีเอเจนต์ที่ตอบใน WeChat เปิด มาร์เก็ตเพลส > แอป > WeChat แล้วเพิ่ม WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorName": "WeChat Orchestrator",
+  "status.messaging.wechatOrchestratorTitle": "ตอบใน WeChat และส่งงานให้ทีม",
 } as const satisfies PartialTranslation<typeof source>;

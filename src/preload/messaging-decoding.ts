@@ -7,11 +7,13 @@ import {
   isDiscordRoleList,
   isMessagingOverview,
   isTelegramOverview,
+  isWeChatLinkState,
   isWhatsAppGroupList,
   isWhatsAppLinkState,
   isWhatsAppOverview,
   type MessagingOverview,
   type TelegramOverview,
+  type WeChatLinkState,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -54,5 +56,10 @@ export function decodeWhatsAppLinkStateReply(value: unknown): WhatsAppLinkState 
 
 export function decodeWhatsAppGroupsReply(value: unknown): WhatsAppGroupList {
   if (!isWhatsAppGroupList(value)) throw new Error("Invalid WhatsApp groups response.");
+  return value;
+}
+
+export function decodeWeChatLinkStateReply(value: unknown): WeChatLinkState {
+  if (!isWeChatLinkState(value)) throw new Error("Invalid WeChat link response.");
   return value;
 }
