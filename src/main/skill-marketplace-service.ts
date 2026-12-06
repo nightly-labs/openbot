@@ -1164,26 +1164,29 @@ const changedCopiesToKeep = Effect.fn("SkillMarketplace.changedCopiesToKeep")(fu
 ): Effect.fn.Return<Map<string, string>, SkillMarketplaceFailure> {
   const kept = new Map<string, string>();
   for (const [folder, files] of skillFolders(entry.slug, entry.files, entry.folders ?? [])) {
-    const copies: string[] = [];
-    const changed: string[] = [];
-    for (const target of targetDirectories(workspace, folder)) {
-      if (!(yield* pathExists(target))) continue;
-      copies.push(target);
-      if ((yield* skillCopyState(target, files)) === "modified") changed.push(target);
+    const copies: Array<{ target: string; state: "installed" | "modified" | "missing-files" }> = [];
+    for (const target of targetDirectories(workspace, folder))
+      if (yield* pathExists(target)) copies.push({ target, state: yield* skillCopyState(target, files) });
+    const [primary, fallback] = copies;
+    if (!primary || !fallback || copies.some((copy) => copy.state === "missing-files"))
+      return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.disableNeedsRepair")) });
+    const [keep = primary, other] = copies.filter((copy) => copy.state === "modified");
+    const content = yield* readSkillFiles(keep.target);
+    if (!other) {
+      kept.set(folder, keep.target);
+      continue;
     }
-    const [keep = copies[0], other] = changed;
-    if (!keep) continue;
-    const content = yield* readSkillFiles(keep);
-    if (other && !sameSkillFiles(content, yield* readSkillFiles(other)))
+    const otherContent = yield* readSkillFiles(other.target);
+    if (!sameSkillContent(content, otherContent))
       return yield* new SkillMarketplaceFailure({
         cause: new Error(sourceText("error.skill.disableDifferentChanges")),
       });
-    kept.set(folder, keep);
+    kept.set(folder, otherContent.executable.size > content.executable.size ? other.target : keep.target);
   }
   return kept;
 });
 
-function sameSkillFiles(left: SkillFolderContent, right: SkillFolderContent): boolean {
+function sameSkillContent(left: SkillFolderContent, right: SkillFolderContent): boolean {
   const names = (content: SkillFolderContent) =>
     Object.keys(content.files)
       .filter((name) => basename(name) !== FINDER_METADATA_FILE)
@@ -1193,12 +1196,7 @@ function sameSkillFiles(left: SkillFolderContent, right: SkillFolderContent): bo
   return leftNames.every((name) => {
     const leftBytes = left.files[name];
     const rightBytes = right.files[name];
-    return (
-      leftBytes !== undefined &&
-      rightBytes !== undefined &&
-      Buffer.compare(leftBytes, rightBytes) === 0 &&
-      left.executable.has(name) === right.executable.has(name)
-    );
+    return leftBytes !== undefined && rightBytes !== undefined && Buffer.compare(leftBytes, rightBytes) === 0;
   });
 }
 
