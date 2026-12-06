@@ -50,6 +50,8 @@ export const messages = {
   "extension.chat.empty": "ถาม {name} ได้ทุกเรื่อง",
   "extension.chat.loadFailed": "ไม่สามารถโหลดแชทนี้ได้",
   "extension.chat.sendFailed": "ส่งข้อความไม่สำเร็จ",
+  "extension.chat.queued": "อยู่ในคิว",
+  "extension.chat.sendNowFailed": "ส่งข้อความตอนนี้ไม่สำเร็จ เอเจนต์จะได้รับเมื่อทำงานเสร็จ",
   "extension.chat.dictation.start": "พูดเพื่อพิมพ์ข้อความ",
   "extension.chat.dictation.stop": "หยุดการพูดเพื่อพิมพ์",
   "extension.chat.dictation.transcribing": "เซิร์ฟเวอร์กำลังแปลงเสียงเป็นข้อความ…",

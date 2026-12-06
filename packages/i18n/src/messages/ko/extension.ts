@@ -3,6 +3,8 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.home.settings": "설정",
+  "extension.chat.queued": "대기 중",
+  "extension.chat.sendNowFailed": "지금은 메시지를 보내지 못했어요. 에이전트가 작업을 마치면 받아요.",
   "extension.browser.shareTabs": "브라우저 탭 공유",
   "extension.browser.shareTabsDescription":
     "에이전트가 쿼리 매개변수 없이 열린 탭 제목과 페이지 주소를 보고, 탭을 사용하기 전에 확인을 요청해요.",

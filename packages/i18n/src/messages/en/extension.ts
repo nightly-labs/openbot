@@ -50,6 +50,8 @@ export const messages = defineMessages("extension", {
   "extension.chat.empty": "Ask {name} anything.",
   "extension.chat.loadFailed": "Could not load this chat.",
   "extension.chat.sendFailed": "The message was not sent.",
+  "extension.chat.queued": "Queued",
+  "extension.chat.sendNowFailed": "The message could not be sent now. The agent gets it when it finishes.",
   "extension.chat.dictation.start": "Dictate message",
   "extension.chat.dictation.stop": "Stop dictation",
   "extension.chat.dictation.transcribing": "The server is writing the text…",

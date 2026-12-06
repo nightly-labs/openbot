@@ -3,6 +3,8 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.home.settings": "Ayarlar",
+  "extension.chat.queued": "Kuyrukta",
+  "extension.chat.sendNowFailed": "Mesaj şu anda gönderilemedi. Ajan işini bitirince alacak.",
   "extension.browser.shareTabs": "Tarayıcı sekmelerini paylaş",
   "extension.browser.shareTabsDescription":
     "Ajanların açık sekme başlıklarını ve sorgu parametreleri olmadan sayfa adreslerini görmesine ve sekme kullanmadan önce sormasına izin verir.",
