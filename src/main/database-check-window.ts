@@ -1,7 +1,8 @@
 import type { AppTranslate, TranslatedLocale } from "@openbot/i18n";
 import { localeDirection } from "@openbot/i18n";
 import { Effect } from "effect";
-import { app, BrowserWindow, nativeTheme, session } from "electron";
+import { BrowserWindow, nativeTheme } from "electron";
+import { escapeHtml, lockedDataPagePreferences } from "./locked-data-page";
 
 const PARTITION = "openbot-database-check";
 const SHOW_DELAY_MS = 1_000;
@@ -37,12 +38,6 @@ function openDatabaseCheckWindow(options: DatabaseCheckWindowOptions): () => voi
 }
 
 function createWindow(options: DatabaseCheckWindowOptions): BrowserWindow {
-  const checkSession = session.fromPartition(PARTITION);
-  checkSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  checkSession.setPermissionCheckHandler(() => false);
-  checkSession.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !details.url.startsWith("data:") }),
-  );
   const window = new BrowserWindow({
     width: 440,
     height: 220,
@@ -57,15 +52,7 @@ function createWindow(options: DatabaseCheckWindowOptions): BrowserWindow {
     icon: options.iconPath,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1c1e" : "#ffffff",
     autoHideMenuBar: true,
-    webPreferences: {
-      session: checkSession,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: lockedDataPagePreferences(PARTITION),
   });
   window.setMenuBarVisibility(false);
   const contents = window.webContents;
@@ -82,15 +69,6 @@ function createWindow(options: DatabaseCheckWindowOptions): BrowserWindow {
     .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(databaseCheckPage(options))}`)
     .catch(() => undefined);
   return window;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 function databaseCheckPage({ locale, translate }: DatabaseCheckWindowOptions): string {
