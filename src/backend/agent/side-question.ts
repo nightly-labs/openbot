@@ -40,7 +40,7 @@ function chatMessage(message: ConversationMessage): boolean {
 export function chatTranscript(
   agent: Pick<AgentSummary, "name">,
   messages: readonly ConversationMessage[],
-  budget = CHAT_CHARACTERS,
+  { budget = CHAT_CHARACTERS, routineSender }: { budget?: number; routineSender?: string } = {},
 ) {
   const entries: { from: string; text: string }[] = [];
   let characters = 0;
@@ -50,7 +50,9 @@ export function chatTranscript(
     characters += text.length;
     const from =
       message.author === "user"
-        ? (message.senderMember?.name ?? "User")
+        ? routineSender && message.source === "routine"
+          ? routineSender
+          : (message.senderMember?.name ?? "User")
         : message.senderAgentId
           ? "Another agent"
           : agent.name;
