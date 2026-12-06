@@ -17,7 +17,7 @@ const handoff = {
   resources: z
     .array(z.string())
     .describe(
-      "Use browser when the task uses the shared browser, and workspace:<absolute path> for each folder it changes. Tasks that declare the same resource run one after the other. Omit it, or use none, when the task needs neither.",
+      "Use browser for the shared browser, and workspace:<absolute path> for each folder it changes. Tasks that declare the same resource run one after the other. Omit it, or use none, when the task needs neither.",
     )
     .optional(),
   dependencies: z.array(z.string()).optional(),
@@ -29,8 +29,9 @@ const PERSON_ONLY =
 export const CHANNEL_TOOL_DEFINITIONS: readonly { name: string; description: string; shape: z.ZodRawShape }[] = [
   {
     name: "channel_history",
-    description: "Read earlier shared channel messages. This never starts another agent.",
+    description: "Read shared history, files and memories without starting other agents.",
     shape: {
+      channelId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
       beforeSequence: z.number().int().min(0).optional(),
       attachmentId: z.string().optional(),
       messageId: z.string().optional(),

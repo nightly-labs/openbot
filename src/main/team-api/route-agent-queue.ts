@@ -145,11 +145,14 @@ export async function routeAgentQueue(
     if (action === "retry-turn/model" && !isAgentModelChoice(model))
       throw new HttpError(400, sourceText("error.team.retryModelInvalid"));
     await runCauseEffect(
-      agents.retryTurn({
-        agentId,
-        turnId: stringField(body, "turnId"),
-        ...(isAgentModelChoice(model) ? { model } : {}),
-      } satisfies RetryTurnInput),
+      agents.retryTurn(
+        {
+          agentId,
+          turnId: stringField(body, "turnId"),
+          ...(isAgentModelChoice(model) ? { model } : {}),
+        } satisfies RetryTurnInput,
+        member.id,
+      ),
     );
     return empty(204);
   }

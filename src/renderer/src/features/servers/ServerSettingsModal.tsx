@@ -84,6 +84,7 @@ import { createServerAuditSection, type ServerAuditOptions } from "./ServerAudit
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
 import { ServerCrmSetting } from "./ServerCrmSetting";
+import type { ServerCrossChannelReadOptions } from "./ServerCrossChannelReadSetting";
 import { ServerDesktopPanel } from "./ServerDesktopPanel";
 import { ServerEmailSetting } from "./ServerEmailSetting";
 import { createServerGeneralSection } from "./ServerGeneralSection";
@@ -159,6 +160,7 @@ export interface ServerSettingsModalProps {
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
+  crossChannelRead?: ServerCrossChannelReadOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
   compactionSizes?: HostContextCompactionSizesOptions | undefined;
@@ -262,6 +264,7 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.settings.memoryReview",
     "server.settings.skillLearning",
     "server.settings.browsingMemory",
+    "server.settings.crossChannelRead",
   ],
   members: [
     "server.settings.publish",

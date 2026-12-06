@@ -66,6 +66,7 @@ import type { ClaudeCompactWindowControl } from "../claude-compact-window-prefer
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
 import type { ClientBrowserHub } from "../client-browser-hub";
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
+import type { CrossChannelReadPreferenceStore } from "../cross-channel-read-preference-store";
 import type { CustomAgentChanges } from "../custom-agent-changes";
 import type { PeerCustomProviderChanges } from "../custom-provider-changes";
 import type { DashboardService } from "../dashboard-service";
@@ -553,6 +554,7 @@ export interface TeamApiAdmin {
   memoryReview?: MemoryReviewPreferenceStore;
   skillLearning?: SkillLearningPreferenceStore;
   browsingMemory?: BrowsingMemoryPreferenceStore;
+  crossChannelRead?: CrossChannelReadPreferenceStore;
   remoteChatContent?: RemoteChatContentPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;

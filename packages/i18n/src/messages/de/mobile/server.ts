@@ -1867,4 +1867,11 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Versuche es später erneut.",
   "mobile.server.providers.updateAll": "Alle aktualisieren",
   "mobile.server.providers.updateAllFailed": "Einige Updates wurden nicht gestartet. Versuche es erneut.",
+  "mobile.server.settings.crossChannelRead": "Andere Kanäle lesen",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Erlaubt Agenten, Nachrichten, Anweisungen, Anhänge und geteilte Erinnerungen anderer Kanäle zu lesen. Externe Chats bleiben gesperrt und isolierte Kanäle behalten ihre Erinnerungen privat.",
+  "mobile.server.settings.crossChannelReadLoadFailed":
+    "Die Einstellung zum Lesen von Kanälen konnte nicht geladen werden.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Aktualisiere OpenBot auf diesem Server, um das Lesen von Kanälen hier zu ändern.",
 } as const satisfies PartialTranslation<typeof source>;

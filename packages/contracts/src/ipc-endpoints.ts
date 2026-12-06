@@ -104,6 +104,7 @@ import type {
   DeleteAgentMemoryInput,
   HostAgentMemoryLimit,
   HostBrowsingMemory,
+  HostCrossChannelRead,
   HostMemoryReview,
   SetAgentMemoryInclusionInput,
   UpdateAgentMemoryInput,
@@ -1383,6 +1384,10 @@ export const IPC_ENDPOINTS = {
     setSkillLearning: scopedRequest<string, HostSkillLearning, "required">()("host-admin:set-skill-learning"),
     getBrowsingMemory: scopedQuery<HostBrowsingMemory, "required">()("host-admin:get-browsing-memory"),
     setBrowsingMemory: scopedRequest<boolean, HostBrowsingMemory, "required">()("host-admin:set-browsing-memory"),
+    getCrossChannelRead: scopedQuery<HostCrossChannelRead, "required">()("host-admin:get-cross-channel-read"),
+    setCrossChannelRead: scopedRequest<boolean, HostCrossChannelRead, "required">()(
+      "host-admin:set-cross-channel-read",
+    ),
     getRemoteChatContent: scopedQuery<HostRemoteChatContent, "required">()("host-admin:get-remote-chat-content"),
     setRemoteChatContent: scopedRequest<boolean, HostRemoteChatContent, "required">()(
       "host-admin:set-remote-chat-content",

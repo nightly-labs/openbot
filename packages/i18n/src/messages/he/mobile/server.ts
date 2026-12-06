@@ -2228,4 +2228,9 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "אפשר לנסות שוב מאוחר יותר.",
   "mobile.server.providers.updateAll": "עדכון הכול",
   "mobile.server.providers.updateAllFailed": "חלק מהעדכונים לא התחילו. נסו שוב.",
+  "mobile.server.settings.crossChannelRead": "קריאת ערוצים אחרים",
+  "mobile.server.settings.crossChannelReadDescription":
+    "מאפשר לסוכנים לקרוא הודעות, הוראות, קבצים מצורפים וזיכרונות משותפים של ערוצים אחרים. צ'אטים חיצוניים נשארים חסומים, וערוצים מבודדים שומרים על הזיכרונות שלהם פרטיים.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "לא ניתן היה לטעון את הגדרת קריאת הערוצים.",
+  "mobile.server.settings.crossChannelReadUnsupported": "עדכנו את OpenBot בשרת הזה כדי לשנות כאן את קריאת הערוצים.",
 } as const satisfies PartialTranslation<typeof source>;

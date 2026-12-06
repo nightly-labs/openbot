@@ -80,6 +80,7 @@ import type {
   HostAnalytics,
   HostAnalyticsInput,
   HostBrowsingMemory,
+  HostCrossChannelRead,
   HostedSiteList,
   HostGitHubConnectorStatus,
   HostMemoryReview,
@@ -505,6 +506,9 @@ export interface MobileWorkspaceContextValue {
   canManageBrowsingMemory: (serverId: string) => boolean;
   loadBrowsingMemory: (serverId: string) => Promise<HostBrowsingMemory>;
   setBrowsingMemory: (enabled: boolean, serverId: string) => Promise<HostBrowsingMemory>;
+  canManageCrossChannelRead: (serverId: string) => boolean;
+  loadCrossChannelRead: (serverId: string) => Promise<HostCrossChannelRead>;
+  setCrossChannelRead: (enabled: boolean, serverId: string) => Promise<HostCrossChannelRead>;
   canManageRemoteChatContent: (serverId: string) => boolean;
   servesRemoteChatContent: (serverId: string) => boolean;
   predatesRemoteChatContent: (serverId: string) => boolean;
@@ -986,6 +990,7 @@ type ServerCheckKey =
   | "canManageMemoryReview"
   | "canManageSkillLearning"
   | "canManageBrowsingMemory"
+  | "canManageCrossChannelRead"
   | "canManageRemoteChatContent"
   | "servesRemoteChatContent"
   | "predatesRemoteChatContent"

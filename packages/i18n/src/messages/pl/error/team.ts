@@ -144,6 +144,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "To połączenie nie obsługuje przeglądu wspomnień.",
   "error.team.skillLearningUnsupported": "To połączenie nie obsługuje uczenia się umiejętności.",
   "error.team.browsingMemoryUnsupported": "To połączenie nie obsługuje nauki z przeglądania.",
+  "error.team.crossChannelReadUnsupported": "To połączenie nie obsługuje czytania innych kanałów.",
   "error.team.promptCacheTtlUnsupported": "To połączenie nie obsługuje czasu pamięci podręcznej promptów.",
   "error.team.claudeUserSetupUnsupported": "To połączenie nie obsługuje przełącznika konfiguracji Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "To połączenie nie obsługuje rozmiaru kompaktowania Claude.",

@@ -26,7 +26,7 @@ import type { TeamApiLibraryFolders, TeamApiStorage } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, requireVisibleBodyAgent } from "./request-helpers";
-import { hiddenAuthor, requireVisibleChannel } from "./route-channels";
+import { channelMessageVisibility, requireVisibleChannel } from "./route-channels";
 
 export async function routeStorage(
   context: TeamApiRequestContext,
@@ -47,13 +47,13 @@ export async function routeStorage(
     requireVisibleChannel(channels, channelId, canAdministerServer(member.role) ? new Set() : hiddenAgentIds);
     try {
       const usage = await runCauseEffect(storage.usage(body));
+      const visible = channelMessageVisibility(agentIds, hiddenAgentIds, member.role);
+      const messageIds = new Set(usage.files.flatMap(({ messageId }) => (messageId ? [messageId] : [])));
       const hiddenMessages = new Set(
-        hiddenAgentIds.size === 0
-          ? []
-          : channels.store
-              .messages(channelId)
-              .filter((message) => hiddenAuthor(message, hiddenAgentIds))
-              .map((message) => message.id),
+        channels.store
+          .messagesById(channelId, [...messageIds])
+          .filter((message) => !visible(message))
+          .map(({ id }) => id),
       );
       const files = usage.files.filter(
         (file) =>

@@ -148,6 +148,7 @@ import {
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
   getHostContextCompactionSizes,
+  getHostCrossChannelRead,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
   getHostModelVisibility,
@@ -169,6 +170,7 @@ import {
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
   setHostContextCompactionSize,
+  setHostCrossChannelRead,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
   setHostModelVisibility,
@@ -359,6 +361,7 @@ import type { HostAgentLimitCalls } from "../servers/ServerAgentLimitSetting";
 import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
+import type { HostCrossChannelReadCalls } from "../servers/ServerCrossChannelReadSetting";
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
 import type { HostMemoryReviewCalls } from "../servers/ServerMemoryReviewSetting";
 import type { OwnerTransferCalls } from "../servers/ServerOwnerTransferSection";
@@ -2062,6 +2065,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setHostBrowsingMemory(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
       ),
   };
+  const hostCrossChannelReadCalls: HostCrossChannelReadCalls = {
+    getCrossChannelRead: async (serverId) =>
+      runTeamEffect(getHostCrossChannelRead(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
+    setCrossChannelRead: async (enabled, serverId) =>
+      runTeamEffect(
+        setHostCrossChannelRead(hostRequest(serverId), enabled).pipe(Effect.mapError((error) => error.cause)),
+      ),
+  };
   const hostPromptCacheTtlCalls: HostPromptCacheTtlCalls = {
     getPromptCacheTtl: async (serverId) =>
       runTeamEffect(getHostPromptCacheTtl(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
@@ -2324,6 +2335,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (hostId) writeChannelSelection(props.accountId, hostId, channelId);
     },
     remote: () => true,
+    prepareChannelHistory: (channelId) => workspace.runtime.channels?.prepareHistory?.(channelId) ?? Promise.resolve(),
     supported: channelsSupported,
     deletionSupported: () => canAdministerServer(workspace.state.host?.role),
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
@@ -2357,7 +2369,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   });
   onCleanup(
     workspace.onHostEvent((event) => {
-      if (event.type === "channels-changed") void channels.changed(event.channelId);
+      if (event.type === "channels-changed")
+        void channels.changed(event.channelId, workspace.runtime.channels?.syncResetVersion?.(event.channelId));
       else if (event.type === "runtime-snapshot") void channels.resync();
     }),
   );
@@ -4135,6 +4148,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         memoryReview={{ calls: hostMemoryReviewCalls }}
                         skillLearning={{ calls: hostSkillLearningCalls }}
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
+                        crossChannelRead={{ calls: hostCrossChannelReadCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
                         compactionSizes={{ calls: hostContextCompactionSizesCalls }}

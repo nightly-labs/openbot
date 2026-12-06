@@ -8,12 +8,12 @@ import {
   mergeChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
+import { mergeChannelPage, restoreChannelHistoryWindow } from "@openbot/team-client/sync-pages";
 import type { AgentProfile } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore, flush, onSettled, reconcile, snapshot, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
-import { mergeChannelPage } from "./channel-page-merge";
 
 function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
   target.olderCursor = source.olderCursor;
@@ -40,6 +40,18 @@ interface ChannelsState {
   collapsed: boolean;
 }
 
+interface OlderHistoryRestore {
+  channelId: string;
+  account: string;
+  epoch: number;
+  historySpan: number;
+  resetVersion: number | undefined;
+  canRetry: boolean;
+  retryAtRevision: number | null;
+}
+
+type KeptChannelPage = { page: ChannelPage } | { historySpan: number; resetVersion: number };
+
 export interface ChannelsEnvironment {
   port: () => ChannelsPort;
   agents: () => AgentProfile[];
@@ -47,6 +59,7 @@ export interface ChannelsEnvironment {
   readSelection: (scope: string) => string | null;
   writeSelection: (channelId: string | null) => void;
   remote: () => boolean;
+  prepareChannelHistory?: (channelId: string) => Promise<void>;
   supported: () => boolean;
   deletionSupported: () => boolean;
   messageDeletionSupported: () => boolean;
@@ -125,7 +138,12 @@ export function createChannelsController(env: ChannelsEnvironment) {
   let failedCommand: ChannelCommand | null = null;
   const readThrough = new Map<string, number>();
   let visitRead: string | null = null;
-  const keptPages = new Map<string, ChannelPage>();
+  const keptPages = new Map<string, KeptChannelPage>();
+  const channelResetVersions = new Map<string, number>();
+  let reopenWindow: { channelId: string; historySpan: number } | null = null;
+  let olderHistoryRestore: OlderHistoryRestore | null = null;
+  let verifiedOlderBoundary: number | undefined;
+  let historyEpoch = 0;
   let replaceLoadedPage = false;
   let prefetchEpoch = 0;
   const prefetching = new Map<string, number>();
@@ -133,10 +151,34 @@ export function createChannelsController(env: ChannelsEnvironment) {
   function announce(channelId: string | null): void {
     for (const listener of changeListeners) listener(channelId);
   }
-  function keepPage(page: ChannelPage | null): void {
-    if (!page) return;
-    keptPages.delete(page.channel.id);
-    keptPages.set(page.channel.id, snapshot(page));
+  function keepPage(page: ChannelPage | null, channelId = page?.channel.id ?? null): void {
+    if (!channelId) return;
+    const displayed = page?.channel.id === channelId ? page : null;
+    let kept: KeptChannelPage;
+    if (env.prepareChannelHistory) {
+      const pending =
+        olderHistoryRestore?.channelId === channelId
+          ? olderHistoryRestore.historySpan
+          : reopenWindow?.channelId === channelId
+            ? reopenWindow.historySpan
+            : undefined;
+      if (!displayed && pending === undefined) return;
+      const through = displayed?.throughSequence ?? 0;
+      const oldest = displayed?.olderCursor ?? displayed?.messages[0]?.sequence ?? through;
+      const resetVersion = channelResetVersions.get(channelId) ?? displayed?.syncResetVersion ?? 0;
+      const previous = keptPages.get(channelId);
+      const saved =
+        previous && "historySpan" in previous && previous.resetVersion === resetVersion ? previous.historySpan : 0;
+      kept = {
+        historySpan: Math.max(through - oldest, pending ?? 0, saved),
+        resetVersion,
+      };
+    } else {
+      if (!displayed) return;
+      kept = { page: snapshot(displayed) };
+    }
+    keptPages.delete(channelId);
+    keptPages.set(channelId, kept);
     for (const id of keptPages.keys()) {
       if (keptPages.size <= KEPT_PAGES) break;
       keptPages.delete(id);
@@ -260,12 +302,21 @@ export function createChannelsController(env: ChannelsEnvironment) {
     const id = ++refreshId;
     const account = env.scopeKey();
     const selected = selectedOverride === undefined ? state.selectedId : selectedOverride;
+    const opening = reopenWindow?.channelId === selected ? reopenWindow : null;
+    const epoch = historyEpoch;
+    const resetVersion = selected === null ? 0 : (channelResetVersions.get(selected) ?? 0);
+    const isCurrent = () =>
+      !disposed && account === env.scopeKey() && id === refreshId && selected === state.selectedId;
     if (selected && withPage && state.page?.channel.id !== selected)
       setState((state) => {
         state.loading = true;
         if (!failedCommand) Object.assign(state, { error: null, errorReference: null });
       });
     try {
+      if (opening && withPage) {
+        await env.prepareChannelHistory?.(opening.channelId);
+        if (!isCurrent() || epoch !== historyEpoch) return;
+      }
       const known = selected !== null && state.listed && state.channels.some((channel) => channel.id === selected);
       const listing = withList || !known ? env.port().agent.listChannels() : null;
       const pageRead = selected !== null && withPage ? env.port().agent.readChannel({ channelId: selected }) : null;
@@ -274,7 +325,10 @@ export function createChannelsController(env: ChannelsEnvironment) {
       const selectedExists =
         selected !== null && (channels ?? state.channels).some((channel) => channel.id === selected);
       const page = selectedExists && pageRead ? await pageRead : null;
-      if (disposed || account !== env.scopeKey() || id !== refreshId || selected !== state.selectedId) return;
+      if (!isCurrent()) return;
+      const announcedReset = selected === null ? 0 : (channelResetVersions.get(selected) ?? 0);
+      if (withPage && selectedExists && announcedReset > Math.max(resetVersion, page?.syncResetVersion ?? 0)) return;
+      if (opening && epoch !== historyEpoch) return;
       if (channels) env.onList?.(channels, account);
       let closed: number[] = [];
       const readNow = selected !== null && selected === visitRead && env.canMarkRead();
@@ -300,10 +354,12 @@ export function createChannelsController(env: ChannelsEnvironment) {
           if (failedCommand?.channelId === selected) failedCommand = null;
         }
         if (page && state.page?.channel.id === page.channel.id) {
-          const merged =
-            (replaceLoadedPage && state.page.channel.revision !== page.channel.revision) || page.olderCursor === null
-              ? { messages: page.messages, takeFetchedCursor: true }
-              : mergeChannelPage(state.page.messages, page.messages);
+          const merged = mergeChannelPage(
+            state.page,
+            page,
+            replaceLoadedPage && state.page.channel.revision !== page.channel.revision,
+            verifiedOlderBoundary,
+          );
           const kept = merged.messages.slice(0, merged.messages.length - page.messages.length);
           const held = snapshot(state.page.tasks);
           const tasks = mergeChannelTasks(page.tasks, held, kept);
@@ -311,14 +367,37 @@ export function createChannelsController(env: ChannelsEnvironment) {
           reconcile(merged.messages, "id")(state.page.messages);
           reconcile(tasks, "id")(state.page.tasks);
           Object.assign(state.page, { channel: page.channel, throughSequence: page.throughSequence });
+          if (page.syncResetVersion !== undefined) state.page.syncResetVersion = page.syncResetVersion;
           if (page.waits === undefined) delete state.page.waits;
           else state.page.waits = page.waits;
-          if (merged.takeFetchedCursor) takeOlderWindow(state.page, page);
+          if (merged.takeFetchedCursor) {
+            verifiedOlderBoundary = undefined;
+            takeOlderWindow(state.page, page);
+          }
         } else if (withPage || !selectedExists) state.page = page;
         if (withPage || !selectedExists) state.loading = false;
         if (!failedCommand && withPage) state.error = null;
       });
       if (page) replaceLoadedPage = false;
+      if (page && opening) {
+        reopenWindow = null;
+        const restore: OlderHistoryRestore = {
+          channelId: opening.channelId,
+          account,
+          epoch,
+          historySpan: opening.historySpan,
+          resetVersion: page.syncResetVersion,
+          canRetry: true,
+          retryAtRevision: null,
+        };
+        olderHistoryRestore = restore;
+        flush();
+        void restoreOlderHistory(page, restore);
+      } else if (page && olderHistoryRestore && olderHistoryRestore.retryAtRevision !== null) {
+        const restore = olderHistoryRestore;
+        flush();
+        retryOlderHistory(restore);
+      }
       if (selected && closed.length) void loadClosedTasks(selected, closed, account);
       if (selected && !selectedExists) env.writeSelection(null);
       if (selected && page && env.canMarkRead()) visitRead = selected;
@@ -327,7 +406,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
         void markRead(selected, page.throughSequence, id, account);
       }
     } catch (error) {
-      if (!disposed && account === env.scopeKey() && id === refreshId)
+      if (isCurrent() && (!opening || epoch === historyEpoch))
         setState((state) => {
           Object.assign(state, {
             ...failure(error, "channel.error.load"),
@@ -336,18 +415,87 @@ export function createChannelsController(env: ChannelsEnvironment) {
         });
     }
   }
+  function currentHistoryPage(restore: OlderHistoryRestore): ChannelPage | null {
+    const page = state.page;
+    return !disposed &&
+      olderHistoryRestore === restore &&
+      restore.account === env.scopeKey() &&
+      restore.epoch === historyEpoch &&
+      state.selectedId === restore.channelId &&
+      page?.channel.id === restore.channelId &&
+      page.syncResetVersion === restore.resetVersion
+      ? page
+      : null;
+  }
+  function retryOlderHistory(restore: OlderHistoryRestore): boolean {
+    const current = currentHistoryPage(restore);
+    if (!current || restore.retryAtRevision === null || current.channel.revision < restore.retryAtRevision)
+      return false;
+    restore.retryAtRevision = null;
+    void restoreOlderHistory(snapshot(current), restore);
+    return true;
+  }
+  async function restoreOlderHistory(latest: ChannelPage, restore: OlderHistoryRestore) {
+    if (!currentHistoryPage(restore)) return;
+    const { channelId, historySpan } = restore;
+    const revision = latest.channel.revision;
+    const boundary = latest.olderCursor;
+    const oldestLoaded = Math.max(0, latest.throughSequence - historySpan);
+    if (boundary === null || boundary <= oldestLoaded) {
+      olderHistoryRestore = null;
+      return;
+    }
+    let observedRevision = revision;
+    const matchesWindow = (page: ChannelPage | null) =>
+      page?.channel.revision === revision && page.olderCursor === boundary;
+    const restored = await restoreChannelHistoryWindow(
+      latest,
+      oldestLoaded,
+      async (beforeSequence) => {
+        const older = await env.port().agent.readChannel({ channelId, beforeSequence });
+        if (older.channel.id === channelId) observedRevision = Math.max(observedRevision, older.channel.revision);
+        return older;
+      },
+      () => matchesWindow(currentHistoryPage(restore)),
+    ).catch(() => null);
+    const current = currentHistoryPage(restore);
+    if (!current) return;
+    const nextRevision = Math.max(current.channel.revision, observedRevision);
+    if (restore.canRetry && nextRevision > revision) {
+      restore.canRetry = false;
+      restore.retryAtRevision = nextRevision;
+      if (!retryOlderHistory(restore)) void refreshAfter(false);
+      return;
+    }
+    olderHistoryRestore = null;
+    if (!restored || restored.olderCursor === boundary || !matchesWindow(current)) return;
+    setState((state) => {
+      const page = state.page;
+      if (!page) return;
+      const older = restored.messages.filter((message) => message.sequence < boundary);
+      reconcile([...older, ...page.messages], "id")(page.messages);
+      reconcile(mergeChannelTasks(snapshot(page.tasks), restored.tasks, older), "id")(page.tasks);
+      takeOlderWindow(page, restored);
+      verifiedOlderBoundary = boundary;
+    });
+  }
   async function open(channelId: string) {
     if (!supported()) return;
     env.beforeOpen();
     env.writeSelection(channelId);
-    keepPage(state.page);
+    keepPage(state.page, state.selectedId);
     visitRead = null;
     const kept = keptPages.get(channelId) ?? null;
     keptPages.delete(channelId);
-    replaceLoadedPage = kept !== null;
+    historyEpoch += 1;
+    olderHistoryRestore = null;
+    reopenWindow = kept && "historySpan" in kept ? { channelId, historySpan: kept.historySpan } : null;
+    verifiedOlderBoundary = undefined;
+    const restored = kept && "page" in kept ? kept.page : null;
+    replaceLoadedPage = restored !== null;
     flush(() =>
       setState((state) => {
-        Object.assign(state, { selectedId: channelId, page: kept, editing: null, loading: kept === null });
+        Object.assign(state, { selectedId: channelId, page: restored, editing: null, loading: restored === null });
         if (!failedCommand) Object.assign(state, { error: null, errorReference: null });
       }),
     );
@@ -492,6 +640,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
     });
   }
   async function loadClosedTasks(channelId: string, sequences: readonly number[], account: string) {
+    const resetVersion = state.page?.syncResetVersion;
+    const epoch = historyEpoch;
     let covered = Number.POSITIVE_INFINITY;
     for (const sequence of sequences) {
       if (sequence >= covered) continue;
@@ -499,7 +649,15 @@ export function createChannelsController(env: ChannelsEnvironment) {
         .port()
         .agent.readChannel({ channelId, beforeSequence: sequence + 1 })
         .catch(() => null);
-      if (!fetched || disposed || account !== env.scopeKey() || state.page?.channel.id !== channelId) return;
+      if (
+        !fetched ||
+        disposed ||
+        historyEpoch !== epoch ||
+        account !== env.scopeKey() ||
+        state.page?.channel.id !== channelId ||
+        state.page.syncResetVersion !== resetVersion
+      )
+        return;
       covered = fetched.messages[0]?.sequence ?? sequence;
       setState((state) => {
         const page = state.page;
@@ -511,14 +669,17 @@ export function createChannelsController(env: ChannelsEnvironment) {
   async function loadOlder() {
     const channelId = state.selectedId;
     const beforeSequence = state.page?.olderCursor;
+    const resetVersion = state.page?.syncResetVersion;
+    const epoch = historyEpoch;
     const account = env.scopeKey();
     if (!channelId || !beforeSequence) return;
+    olderHistoryRestore = null;
     try {
       const older = await env.port().agent.readChannel({ channelId, beforeSequence });
-      if (!disposed && account === env.scopeKey() && state.selectedId === channelId)
+      if (!disposed && historyEpoch === epoch && account === env.scopeKey() && state.selectedId === channelId)
         setState((state) => {
           const page = state.page;
-          if (!page || page.olderCursor !== beforeSequence) return;
+          if (!page || page.olderCursor !== beforeSequence || page.syncResetVersion !== resetVersion) return;
           const ids = new Set(page.messages.map((item) => item.id));
           const added = older.messages.filter((item) => !ids.has(item.id));
           const tasks = mergeChannelTasks(snapshot(page.tasks), older.tasks, added);
@@ -527,7 +688,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
           takeOlderWindow(page, older);
         });
     } catch (error) {
-      if (!disposed && account === env.scopeKey() && state.selectedId === channelId)
+      if (!disposed && historyEpoch === epoch && account === env.scopeKey() && state.selectedId === channelId)
         setState((state) => {
           Object.assign(state, failure(error, "channel.error.loadOlder"));
         });
@@ -539,8 +700,13 @@ export function createChannelsController(env: ChannelsEnvironment) {
       if (next.scope !== previous?.scope) {
         const selected = next.supported ? env.readSelection(next.scope) : null;
         refreshId += 1;
+        historyEpoch += 1;
+        reopenWindow = null;
+        olderHistoryRestore = null;
+        verifiedOlderBoundary = undefined;
         readThrough.clear();
         keptPages.clear();
+        channelResetVersions.clear();
         replaceLoadedPage = false;
         prefetchEpoch += 1;
         prefetching.clear();
@@ -781,7 +947,26 @@ export function createChannelsController(env: ChannelsEnvironment) {
       });
       actionToast.error(message, { report: { operation: "other", source: "action", cause_code: "unknown" } });
     },
-    changed: (channelId: string) => {
+    changed: (channelId: string, resetVersion?: number) => {
+      if (resetVersion !== undefined && resetVersion > (channelResetVersions.get(channelId) ?? 0)) {
+        channelResetVersions.set(channelId, resetVersion);
+        const kept = keptPages.get(channelId);
+        if (kept && ("page" in kept ? (kept.page.syncResetVersion ?? 0) : kept.resetVersion) < resetVersion)
+          keptPages.delete(channelId);
+        prefetchEpoch += 1;
+        if (channelId === state.selectedId) {
+          historyEpoch += 1;
+          reopenWindow = null;
+          olderHistoryRestore = null;
+          verifiedOlderBoundary = undefined;
+        }
+        setState((state) => {
+          if (state.page?.channel.id === channelId && (state.page.syncResetVersion ?? 0) < resetVersion) {
+            state.page = null;
+            state.loading = true;
+          }
+        });
+      }
       announce(channelId);
       return refresh(undefined, channelId === state.selectedId);
     },
@@ -802,7 +987,11 @@ export function createChannelsController(env: ChannelsEnvironment) {
     loadOlder,
     close: () => {
       env.writeSelection(null);
-      if (state.page?.channel.id === state.selectedId) keepPage(state.page);
+      keepPage(state.page, state.selectedId);
+      historyEpoch += 1;
+      reopenWindow = null;
+      olderHistoryRestore = null;
+      verifiedOlderBoundary = undefined;
       setState((state) => {
         Object.assign(state, { selectedId: null, page: null, editing: null, loading: false });
       });

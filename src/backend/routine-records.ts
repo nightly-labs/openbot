@@ -90,11 +90,11 @@ export class RoutineRecords {
         });
   }
 
-  test(owner: EventRoutineOwner, routineId: string): Effect.Effect<void, RoutineRecordFailed> {
+  test(owner: EventRoutineOwner, routineId: string, requesterId?: string): Effect.Effect<void, RoutineRecordFailed> {
     const run: Effect.Effect<unknown, { readonly cause: unknown }> =
       owner.kind === "agent"
         ? this.#options.agentRoutines.test({ agentId: owner.id, routineId }, { webhook: true })
-        : this.#options.channelRoutines.test({ channelId: owner.id, routineId }, { webhook: true });
+        : this.#options.channelRoutines.test({ channelId: owner.id, routineId }, { webhook: true }, requesterId);
     return Effect.mapError(Effect.asVoid(run), failed("test"));
   }
 

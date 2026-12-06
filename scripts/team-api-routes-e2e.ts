@@ -315,6 +315,10 @@ import {
   CONVERSATION_UNREAD_FROM_ROUTE,
 } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import {
+  CROSS_CHANNEL_READ_CAPABILITY,
+  CROSS_CHANNEL_READ_ROUTES,
+} from "@openbot/contracts/team-protocol/cross-channel-read-v1";
+import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
@@ -734,6 +738,7 @@ import {
   contextCompactionSizesControl,
   createContextCompactionSizesPreferenceStore,
 } from "../src/main/context-compaction-sizes-preference-store";
+import { CrossChannelReadPreferenceStore } from "../src/main/cross-channel-read-preference-store";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
@@ -1693,7 +1698,7 @@ const fakeAgents: TeamApiAgents = {
     return Effect.void;
   },
   interrupt: (agentId, turnId) => Effect.sync(() => record("interrupt", agentId, turnId)),
-  retryTurn: (input) => Effect.sync(() => record("retryTurn", input)),
+  retryTurn: (input, requesterId) => Effect.sync(() => record("retryTurn", input, requesterId)),
   prepareImportedAttachments: (paths, data) =>
     Effect.sync(() => {
       record("prepareImportedAttachments", paths, data);
@@ -3123,6 +3128,8 @@ const skillLearningFile = join(root, "skill-learning.json");
 const skillLearning = new SkillLearningPreferenceStore(skillLearningFile);
 const browsingMemoryFile = join(root, "browsing-memory.json");
 const browsingMemory = new BrowsingMemoryPreferenceStore(browsingMemoryFile);
+const crossChannelReadFile = join(root, "cross-channel-read.json");
+const crossChannelRead = new CrossChannelReadPreferenceStore(crossChannelReadFile);
 const remoteChatContentFile = join(root, "remote-chat-content.json");
 const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContentFile);
 const agentLevelsFile = join(root, "agent-notification-levels.json");
@@ -3446,6 +3453,7 @@ try {
       memoryReview,
       skillLearning,
       browsingMemory,
+      crossChannelRead,
       remoteChatContent,
       hostKey: {
         rotate: () =>
@@ -10477,6 +10485,87 @@ try {
   }
 
   {
+    const route = CROSS_CHANNEL_READ_ROUTES;
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [CROSS_CHANNEL_READ_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "The host advertises cross-channel-read-v1 only on protocol 10.",
+      list(field(compatibility.body, "capabilities")).includes(CROSS_CHANNEL_READ_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CROSS_CHANNEL_READ_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+
+    await runCauseEffect(crossChannelRead.load());
+    const admin = { token: adaToken, ...v10 };
+    const initial = await call("GET", route.settings, admin);
+    const initialPost = await call("POST", route.settings, { ...admin, json: {} });
+    check(
+      "An admin reads the default. Cross-channel reads are off.",
+      initial.status === 200 &&
+        isDeepStrictEqual(initial.body, { enabled: false }) &&
+        initialPost.status === 200 &&
+        isDeepStrictEqual(initialPost.body, initial.body),
+      [summary(initial), summary(initialPost)],
+    );
+
+    const member = { token: bobToken, ...v10 };
+    const deniedRead = await call("GET", route.settings, member);
+    const deniedPost = await call("POST", route.settings, { ...member, json: {} });
+    const deniedUpdate = await call("POST", route.update, { ...member, json: { enabled: true } });
+    const adminRequired = sourceText("error.team.adminRequired");
+    check(
+      "A member gets 403 when they try to read or change the setting.",
+      [deniedRead, deniedPost, deniedUpdate].every((reply) => errorIs(reply, 403, adminRequired)),
+      [summary(deniedRead), summary(deniedPost), summary(deniedUpdate)],
+    );
+
+    const withoutCapability = { ...admin, capabilities: [] };
+    const unsupportedRead = await call("GET", route.settings, withoutCapability);
+    const unsupportedUpdate = await call("POST", route.update, { ...withoutCapability, json: { enabled: true } });
+    const legacyRead = await call("GET", route.settings, { ...admin, protocol: TEAM_PROTOCOL_V9 });
+    const unsupported = sourceText("error.team.crossChannelReadUnsupported");
+    const invalid = await call("POST", route.update, { ...admin, json: { enabled: "true" } });
+    check(
+      "An admin needs the capability and a boolean value. The host saves no rejected change.",
+      errorIs(unsupportedRead, 400, unsupported) &&
+        errorIs(unsupportedUpdate, 400, unsupported) &&
+        errorIs(legacyRead, 400, unsupported) &&
+        invalid.status === 400 &&
+        !crossChannelRead.get().enabled &&
+        !existsSync(crossChannelReadFile),
+      [summary(unsupportedRead), summary(unsupportedUpdate), summary(legacyRead), summary(invalid)],
+    );
+
+    const enabled = await call("POST", route.update, { ...admin, json: { enabled: true } });
+    const current = await call("GET", route.settings, admin);
+    const reloaded = new CrossChannelReadPreferenceStore(crossChannelReadFile);
+    await runCauseEffect(reloaded.load());
+    check(
+      "An admin turns cross-channel reads on. The host saves the new value.",
+      enabled.status === 200 &&
+        isDeepStrictEqual(enabled.body, { enabled: true }) &&
+        current.status === 200 &&
+        isDeepStrictEqual(current.body, enabled.body) &&
+        reloaded.get().enabled,
+      [summary(enabled), summary(current)],
+    );
+
+    const disabled = await call("POST", route.update, { ...admin, json: { enabled: false } });
+    const restored = await call("GET", route.settings, admin);
+    await runCauseEffect(reloaded.load());
+    check(
+      "An admin turns cross-channel reads off again.",
+      disabled.status === 200 &&
+        isDeepStrictEqual(disabled.body, { enabled: false }) &&
+        restored.status === 200 &&
+        isDeepStrictEqual(restored.body, disabled.body) &&
+        !reloaded.get().enabled,
+      [summary(disabled), summary(restored)],
+    );
+  }
+
+  {
     const capabilities = [REMOTE_CHAT_CONTENT_CAPABILITY];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
@@ -13363,6 +13452,7 @@ try {
   }
 
   {
+    const restartChannelId = "channel-task-restart";
     channelService = new ChannelService(
       database,
       new MailboxStore(join(root, "channel-mailbox"), join(root, "channel-shared"), database),
@@ -13372,7 +13462,7 @@ try {
         generate: () => Effect.die(new Error("No model runs in this test.")),
         schedule: () => {},
         interrupt: () => Effect.void,
-        busy: () => false,
+        busy: (_agentId, channelId) => channelId === restartChannelId,
         changed: () => {},
         error: (error) => {
           throw error;
@@ -13380,6 +13470,7 @@ try {
       },
     );
     const pictures = channelService;
+    await Effect.runPromise(pictures.mailbox.initialize());
     pictures.store.update(
       pictures.store.create("channel-pictures", {
         name: "pictures",
@@ -13394,9 +13485,10 @@ try {
       store,
       agents: fakeAgents,
       agentAccess,
-      mailbox,
+      mailbox: pictures.mailbox,
       browser,
       channels: pictures,
+      attachmentPreviews: { file: () => Effect.succeed({ path: picturePreviewPath, mimeType: "image/jpeg" }) },
       now: () => clock,
       logger: createOpenBotLogger("team-api-e2e-channels", (line) => logged.push(line)),
     });
@@ -13825,6 +13917,169 @@ try {
         pageMessageIds(cappedChannelPage)[0],
         pageMessageIds(cappedChannelPage).length,
       ],
+    );
+
+    const handoffChannel = pictures.store.create("channel-handoff-visibility", {
+      name: "Handoff visibility",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+      leadAgentId: "agent-ada",
+    });
+    pictures.store.update(handoffChannel);
+    const handoffText = "@Oscar Review the private handoff fixture.";
+    const handoffImage = join(root, "channel-handoff-image.png");
+    writeFileSync(handoffImage, png);
+    await Effect.runPromise(
+      pictures.handoff({
+        operationId: "handoff-visibility",
+        channelId: handoffChannel.id,
+        senderAgentId: "agent-ada",
+        text: handoffText,
+        recipientAgentIds: ["agent-ada"],
+        sourcePaths: [handoffImage],
+      }),
+    );
+    const handoff = pictures.store.messages(handoffChannel.id).find(({ message }) => message.text === handoffText);
+    const handoffAttachment = handoff?.message.attachments?.[0];
+    assert.ok(handoff && handoffAttachment);
+    const member = { ...use, token: bobToken };
+    const previousLevels = accessLevels;
+    accessLevels = { revision: previousLevels.revision + 1, everyone: { "agent-oc": "none" }, roles: [] };
+    const memberHandoffPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...member,
+      json: { channelId: handoffChannel.id },
+    });
+    const ownerHandoffPage = await call("POST", CHANNEL_ROUTES.read, {
+      ...use,
+      json: { channelId: handoffChannel.id },
+    });
+    const memberHandoffList = await call("GET", CHANNEL_ROUTES.list, member);
+    const ownerHandoffList = await call("GET", CHANNEL_ROUTES.list, use);
+    const handoffPreview = (reply: Reply) =>
+      field(
+        list(reply.body).find((row) => field(row, "id") === handoffChannel.id),
+        "lastMessage",
+      );
+    check(
+      "a channel page and preview hide the handoff and its task text when any recipient is hidden",
+      isDeepStrictEqual(handoff.handoffRecipientAgentIds, ["agent-ada", "agent-oc"]) &&
+        memberHandoffPage.status === 200 &&
+        !pageMessageIds(memberHandoffPage).includes(handoff.id) &&
+        !memberHandoffPage.text.includes(handoffText) &&
+        memberHandoffList.status === 200 &&
+        handoffPreview(memberHandoffList) === null &&
+        ownerHandoffPage.status === 200 &&
+        pageMessageIds(ownerHandoffPage).includes(handoff.id) &&
+        field(handoffPreview(ownerHandoffList), "text") === handoffText,
+      [summary(memberHandoffPage), summary(ownerHandoffPage), handoffPreview(memberHandoffList)],
+    );
+    const filePath = TEAM_API_ROUTES.attachment(handoffAttachment.id);
+    const previewPath = TEAM_API_ROUTES.attachmentPreview(handoffAttachment.id);
+    const memberFile = await call("GET", filePath, member);
+    const memberPreview = await call("GET", previewPath, member);
+    const ownerFile = await call("GET", filePath, use);
+    const ownerPreview = await call("GET", previewPath, use);
+    check(
+      "the file and its preview follow the visibility of the handoff",
+      errorIs(memberFile, 404, sourceText("error.team.attachmentNotFound")) &&
+        errorIs(memberPreview, 404, sourceText("error.team.attachmentNotFound")) &&
+        ownerFile.status === 200 &&
+        ownerFile.headers.get("content-length") === String(png.length) &&
+        ownerPreview.status === 200 &&
+        ownerPreview.text === picturePreviewBytes,
+      [memberFile.status, memberPreview.status, ownerFile.status, ownerPreview.status],
+    );
+
+    const importedPicture = await Effect.runPromise(
+      pictures.mailbox.stageGeneratedCopy({
+        sourcePath: handoffImage,
+        name: "imported-picture.png",
+        mimeType: "image/png",
+        ownerAgentId: "agent-ada",
+        ownerThreadId: pictures.store.context(handoffChannel.id, "agent-ada").threadId,
+      }),
+    );
+    const importedHandoffId = "handoff-with-unresolved-imported-recipient";
+    const importedHandoff = alert(importedHandoffId, { kind: "member", id: "agent:agent-ada", name: "Ada" });
+    pictures.mailbox.persistGeneratedAttachmentsWith([importedPicture.id], "attachment.history-imported", () =>
+      pictures.store.update(pictures.store.get(handoffChannel.id), {
+        messages: [
+          {
+            ...importedHandoff,
+            channelId: handoffChannel.id,
+            handoffRecipientAgentIds: null,
+            message: { ...importedHandoff.message, attachments: [importedPicture] },
+          },
+        ],
+      }),
+    );
+    accessLevels = { ...previousLevels, revision: accessLevels.revision + 1 };
+    const memberOriginal = await call("GET", filePath, member);
+    const memberImported = await call("GET", TEAM_API_ROUTES.attachment(importedPicture.id), member);
+    const ownerImported = await call("GET", TEAM_API_ROUTES.attachmentPreview(importedPicture.id), use);
+    check(
+      "restoring both recipients restores the original file but not a copy with an unresolved recipient",
+      memberOriginal.status === 200 &&
+        errorIs(memberImported, 404, sourceText("error.team.attachmentNotFound")) &&
+        ownerImported.status === 200 &&
+        ownerImported.text === picturePreviewBytes,
+      [memberOriginal.status, memberImported.status, ownerImported.status],
+    );
+
+    const ownerId = store.getOwnerMemberId();
+    assert.ok(ownerId);
+    const restartChannel = pictures.store.create(restartChannelId, {
+      name: "Task restart",
+      title: "",
+      instructions: "",
+      members: [{ agentId: "agent-ada" }, { agentId: "agent-oc" }],
+      leadAgentId: "agent-ada",
+    });
+    const restartTasks = ["resume", "reassign"].map((type): ChannelTask => {
+      const requestMessageId = `restart-request-${type}`;
+      return {
+        ...pageTask(`restart-task-${type}`, requestMessageId, "paused"),
+        channelId: restartChannelId,
+        requestHistoryIds: [requestMessageId],
+      };
+    });
+    pictures.store.update(restartChannel, {
+      tasks: restartTasks,
+      messages: restartTasks.map((task) => ({
+        ...alert(task.requestMessageId, { kind: "member", id: ownerId, name: "Owner" }),
+        channelId: restartChannelId,
+        taskId: task.id,
+      })),
+    });
+    const restart = (type: "resume" | "reassign") =>
+      call("POST", CHANNEL_ROUTES.command, {
+        ...member,
+        json: {
+          operationId: `member-${type}`,
+          type,
+          channelId: restartChannelId,
+          taskId: `restart-task-${type}`,
+          recipientAgentId: type === "reassign" ? "agent-oc" : null,
+        },
+      });
+    const resumed = await restart("resume");
+    const reassigned = await restart("reassign");
+    const restarted = pictures.store.tasks(restartChannelId);
+    const requesterLists = restarted.map((task) => pictures.taskHistoryRequesterIds(task, restarted));
+    const restartedPage = await call("POST", CHANNEL_ROUTES.read, { ...use, json: { channelId: restartChannelId } });
+    check(
+      "resume and reassign record the authenticated member alongside the original owner without exposing internal metadata",
+      resumed.status === 200 &&
+        reassigned.status === 200 &&
+        restarted.length === 2 &&
+        restarted.every((task) => task.state === "queued") &&
+        restarted.find((task) => task.id === "restart-task-reassign")?.ownerAgentId === "agent-oc" &&
+        requesterLists.every((requesters) => isDeepStrictEqual(requesters, [ownerId, bobId])) &&
+        restartedPage.status === 200 &&
+        list(field(restartedPage.body, "tasks")).length === 2 &&
+        !restartedPage.text.includes("restartRequesterIds"),
+      [summary(resumed), summary(reassigned), requesterLists, summary(restartedPage)],
     );
   }
 
@@ -17031,8 +17286,8 @@ try {
         retryOther.status === 204 &&
         retryBadModel.status === 400 &&
         isDeepStrictEqual(callsOf("retryTurn"), [
-          [{ agentId: "agent-ada", turnId: "turn-3" }],
-          [{ agentId: "agent-ada", turnId: "turn-3", model: otherModel }],
+          [{ agentId: "agent-ada", turnId: "turn-3" }, bobId],
+          [{ agentId: "agent-ada", turnId: "turn-3", model: otherModel }, adaId],
         ]),
       [summary(retrySame), summary(retryGone), summary(retryOther), summary(retryBadModel)],
     );

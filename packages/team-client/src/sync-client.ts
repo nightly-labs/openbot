@@ -44,6 +44,7 @@ export interface SyncLog<Entity> extends SyncHandle {
   get(key: string): SyncLogEntry<Entity> | undefined;
   hasOlder(): boolean;
   olderCursor(): string | null;
+  resetVersion(): number;
   references(): ReadonlyMap<string, Entity>;
   loadOlder(limit?: number): Promise<void>;
   mutate<Result>(mutation: SyncLogMutation<Entity, Result>): Promise<Result>;
@@ -82,6 +83,7 @@ interface PendingBarrier {
 
 const DEFAULT_BARRIER_TIMEOUT_MS = 10_000;
 const DEFAULT_LOG_LIMIT = 50;
+let lastLogResetVersion = 0;
 
 function compareEntries(left: SyncLogEntry<unknown>, right: SyncLogEntry<unknown>): number {
   if (left.order !== right.order) return left.order < right.order ? -1 : 1;
@@ -328,6 +330,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
     let broken = false;
     let cursor: string | null = null;
     let olderCursor: string | null = null;
+    let resetVersion = 0;
     let complete = false;
     let awaitingReset = false;
     let loading: Promise<void> | null = null;
@@ -395,6 +398,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       status = "unavailable";
       base.clear();
       references.clear();
+      resetVersion = ++lastLogResetVersion;
       cursor = null;
       dropPages();
       sendQuietly({ type: "sync-unsubscribe", collection: name });
@@ -427,6 +431,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
       get: view,
       hasOlder: () => status === "synced" && olderCursor !== null && !complete,
       olderCursor: () => olderCursor,
+      resetVersion: () => resetVersion,
       references: referenceView,
       loadOlder,
       subscribe: (listener) => listeners.add(listener),
@@ -485,6 +490,11 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
           return;
         }
         if (message.reset) {
+          if (!message.synced) {
+            status = "syncing";
+            cursor = null;
+          }
+          resetVersion = ++lastLogResetVersion;
           base.clear();
           references.clear();
           dropPages();
@@ -512,6 +522,7 @@ export function createSyncClient(options: SyncClientOptions): SyncClient {
         status = "unavailable";
         base.clear();
         references.clear();
+        resetVersion = ++lastLogResetVersion;
         cursor = null;
         dropPages();
         changed();

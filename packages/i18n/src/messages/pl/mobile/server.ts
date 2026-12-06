@@ -2018,4 +2018,10 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "Spróbuj ponownie później.",
   "mobile.server.providers.updateAll": "Aktualizuj wszystkie",
   "mobile.server.providers.updateAllFailed": "Niektóre aktualizacje się nie rozpoczęły. Spróbuj ponownie.",
+  "mobile.server.settings.crossChannelRead": "Czytanie innych kanałów",
+  "mobile.server.settings.crossChannelReadDescription":
+    "Pozwala agentom czytać wiadomości, instrukcje, załączniki i wspólne wspomnienia innych kanałów. Zewnętrzne czaty pozostają zablokowane, a odizolowane kanały zachowują prywatne wspomnienia.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "Nie udało się wczytać ustawienia czytania kanałów.",
+  "mobile.server.settings.crossChannelReadUnsupported":
+    "Zaktualizuj OpenBot na tym serwerze, aby zmienić tu czytanie kanałów.",
 } as const satisfies PartialTranslation<typeof source>;

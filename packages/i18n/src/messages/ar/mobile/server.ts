@@ -2391,4 +2391,9 @@ export const messages = {
   "mobile.server.ownerTransfer.tryAgain": "حاول مرة أخرى لاحقًا.",
   "mobile.server.providers.updateAll": "تحديث الكل",
   "mobile.server.providers.updateAllFailed": "لم تبدأ بعض التحديثات. حاول مرة أخرى.",
+  "mobile.server.settings.crossChannelRead": "قراءة القنوات الأخرى",
+  "mobile.server.settings.crossChannelReadDescription":
+    "اسمح للوكلاء بقراءة الرسائل والتعليمات والمرفقات والذكريات المشتركة للقنوات الأخرى. تبقى الدردشات الخارجية محجوبة، وتحتفظ القنوات المعزولة بذكرياتها خاصة.",
+  "mobile.server.settings.crossChannelReadLoadFailed": "تعذّر تحميل إعداد قراءة القنوات.",
+  "mobile.server.settings.crossChannelReadUnsupported": "حدّث OpenBot على هذا الخادم لتغيير قراءة القنوات من هنا.",
 } as const satisfies PartialTranslation<typeof source>;

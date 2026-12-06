@@ -31,8 +31,15 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { sourceText } from "@openbot/i18n/source";
-import type { ChannelService } from "../../backend/channel-service";
+import { messageFiles } from "../../backend/agent-history-transfer";
+import { seesChannel } from "../../backend/channel-management";
+import {
+  type ChannelService,
+  channelMessageAgentsVisible,
+  channelTasksWithVisibleRequests,
+} from "../../backend/channel-service";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { AttachmentChannelOrigin } from "../../backend/mailbox-store";
 import {
   parseCreateChannelMemory,
   parseCreateChannelRoutine,
@@ -58,6 +65,7 @@ import {
 
 export type ChannelSettingsAgents = Pick<
   TeamApiAgents,
+  | "listAgents"
   | "listChannelMemories"
   | "createChannelMemory"
   | "updateChannelMemory"
@@ -99,8 +107,15 @@ export async function routeChannels(
     throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
   const channelHiddenAgentIds: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
   if (image) return routeChannelImage(context, channels, channelHiddenAgentIds);
-  if (list) return json(200, visiblePeerChannels(channels, member, hiddenAgentIds));
-  if (read) {
+  if (list || read) {
+    const canSeeAgent = channelAgentVisibility(
+      () => new Set(agents.listAgents().map(({ id }) => id)),
+      hiddenAgentIds,
+      member.role,
+    );
+    const restricted = !canAdministerServer(member.role) || hiddenAgentIds.size > 0;
+    const messageVisible = (entry: ChannelMessage) => channelMessageAgentsVisible(entry, canSeeAgent, restricted);
+    if (list) return json(200, visiblePeerChannels(channels, member, hiddenAgentIds, messageVisible));
     const input = parseChannelRead(channelRequest(url.pathname, await readJson(request)));
     requireVisibleChannel(channels, input.channelId, channelHiddenAgentIds);
     return json(
@@ -109,6 +124,9 @@ export async function routeChannels(
         capabilities,
         hiddenAgentIds,
         channelHiddenAgentIds,
+        messageVisible,
+        canSeeAgent,
+        restricted,
         memberId: member.id,
       }),
     );
@@ -149,10 +167,14 @@ export function channelReadPage(
     capabilities: ReadonlySet<string>;
     hiddenAgentIds: ReadonlySet<string>;
     channelHiddenAgentIds: ReadonlySet<string>;
+    messageVisible: (entry: ChannelMessage) => boolean;
+    canSeeAgent: (agentId: string) => boolean;
+    restricted: boolean;
     memberId?: string;
   },
 ) {
-  const { capabilities, hiddenAgentIds, channelHiddenAgentIds, memberId } = viewer;
+  const { capabilities, hiddenAgentIds, channelHiddenAgentIds, messageVisible, canSeeAgent, restricted, memberId } =
+    viewer;
   const seenSubtasks = capabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY);
   const taskWaits = capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY) && beforeSequence === undefined;
   const settingLinks = capabilities.has(SETTING_LINK_MARKERS_CAPABILITY);
@@ -162,10 +184,22 @@ export function channelReadPage(
       ? firstChannelPageLimit(channels.store.messagesAfterRead(channelId, memberId, DEFAULT_CHANNEL_PAGE_LIMIT))
       : DEFAULT_CHANNEL_PAGE_LIMIT;
   const newest = channels.store.pageWithoutExtent(channelId, beforeSequence, initialLimit);
+  const initiallyShown = newest.messages.filter((item) => shownChannelMessage(item, messageVisible, settingLinks));
+  const pageCandidates = pageTasksOnly ? channelPageTasks(newest.tasks, initiallyShown) : newest.tasks;
+  const candidates = restricted
+    ? channelTasksWithVisibleRequests(
+        channels.store,
+        channelId,
+        pageCandidates,
+        messageVisible,
+        canSeeAgent,
+        newest.tasks,
+      )
+    : pageCandidates;
   const tasks =
     seenSubtasks && beforeSequence === undefined
-      ? channels.store.withSeenDependencies(channelId, newest.tasks)
-      : newest.tasks;
+      ? channels.store.withSeenDependencies(channelId, candidates)
+      : candidates;
   const waits = taskWaits
     ? visibleWaits(
         channels,
@@ -183,7 +217,10 @@ export function channelReadPage(
     const messages = newest.messages.slice(-limit);
     const hasOlder = newest.olderCursor !== null || newest.messages.length > limit;
     const olderCursor = hasOlder ? (messages[0]?.sequence ?? null) : null;
-    const shown = messages.filter((item) => shownChannelMessage(item, hiddenAgentIds, settingLinks));
+    const shown =
+      limit === initialLimit
+        ? initiallyShown
+        : messages.filter((item) => shownChannelMessage(item, messageVisible, settingLinks));
     const base = {
       ...newest,
       tasks: pageTasksOnly ? channelPageTasks(tasks, shown) : tasks,
@@ -220,17 +257,16 @@ export function visiblePeerChannels(
   channels: Pick<ChannelService, "store">,
   member: { id: string; role: TeamRole | null },
   hiddenAgentIds: ReadonlySet<string>,
+  messageVisible?: (entry: ChannelMessage) => boolean,
 ) {
   const channelHiddenAgentIds: ReadonlySet<string> = canAdministerServer(member.role) ? new Set() : hiddenAgentIds;
   return channels.store
-    .list(member.id)
+    .list(member.id, false, messageVisible)
     .filter((channel) => seesChannel(channel.members, channelHiddenAgentIds))
     .map(peerChannel);
 }
 
-export function seesChannel(members: readonly { agentId: string }[], hiddenAgentIds: ReadonlySet<string>): boolean {
-  return members.length === 0 || members.some((item) => !hiddenAgentIds.has(item.agentId));
-}
+export { seesChannel };
 
 function visibleWaits(
   channels: Pick<ChannelService, "store">,
@@ -272,16 +308,60 @@ export function channelVisible(
   return seesChannel(channels.store.get(channelId).members, hiddenAgentIds);
 }
 
-export function hiddenAuthor(message: ChannelMessage, hiddenAgentIds: ReadonlySet<string>): boolean {
-  return message.author.kind === "agent" && hiddenAgentIds.has(message.author.id);
+export function channelAttachmentVisible(
+  channels: Pick<ChannelService, "store"> | undefined,
+  attachmentId: string,
+  origin: AttachmentChannelOrigin,
+  agentIds: () => ReadonlySet<string>,
+  hiddenAgentIds: ReadonlySet<string>,
+  role: TeamRole | null,
+): boolean {
+  if (!channels) return "threadId" in origin;
+  const { store } = channels;
+  const channelId = "channelId" in origin ? origin.channelId : store.channelForThread(origin.threadId);
+  if (!channelId) return true;
+  if (!canAdministerServer(role) && !channelVisible(channels, channelId, hiddenAgentIds)) return false;
+  const visible = channelMessageVisibility(agentIds, hiddenAgentIds, role);
+  const referencesFile = (entry: ChannelMessage) =>
+    visible(entry) && messageFiles(entry.message).some(({ id }) => id === attachmentId);
+  if ("messageId" in origin) {
+    const entry = store.message(channelId, origin.messageId);
+    return entry !== null && referencesFile(entry);
+  }
+  return store.messagesMentioning(channelId, 0, [attachmentId]).some(referencesFile);
+}
+
+export function channelAgentVisibility(
+  agentIds: () => ReadonlySet<string>,
+  hiddenAgentIds: ReadonlySet<string>,
+  role: TeamRole | null,
+): (agentId: string) => boolean {
+  const admin = canAdministerServer(role);
+  let known: ReadonlySet<string> | undefined;
+  return (id) => {
+    if (hiddenAgentIds.has(id)) return false;
+    if (admin) return true;
+    known ??= agentIds();
+    return known.has(id);
+  };
+}
+
+export function channelMessageVisibility(
+  agentIds: () => ReadonlySet<string>,
+  hiddenAgentIds: ReadonlySet<string>,
+  role: TeamRole | null,
+): (entry: ChannelMessage) => boolean {
+  const canSeeAgent = channelAgentVisibility(agentIds, hiddenAgentIds, role);
+  const restricted = !canAdministerServer(role) || hiddenAgentIds.size > 0;
+  return (entry) => channelMessageAgentsVisible(entry, canSeeAgent, restricted);
 }
 
 export function shownChannelMessage(
   item: ChannelMessage,
-  hiddenAgentIds: ReadonlySet<string>,
+  messageVisible: (entry: ChannelMessage) => boolean,
   settingLinks: boolean,
 ): boolean {
-  return !hiddenAuthor(item, hiddenAgentIds) && (settingLinks || settingLinkEvent(item.message) === null);
+  return messageVisible(item) && (settingLinks || settingLinkEvent(item.message) === null);
 }
 
 function keepHiddenMembers(
@@ -344,7 +424,7 @@ async function routeChannelSettings(
   channels: ChannelService,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
-  const { url, request, json, empty } = context;
+  const { url, request, json, empty, member } = context;
   const body = await readJson(request);
   requireVisibleChannel(channels, channelId(body), hiddenAgentIds);
   switch (url.pathname) {
@@ -370,7 +450,7 @@ async function routeChannelSettings(
     case CHANNEL_ROUTES.routineCreate: {
       const input = parseCreateChannelRoutine(body);
       requireReleasedSchedule(input.schedule);
-      return json(201, agents.createChannelRoutine(input));
+      return json(201, agents.createChannelRoutine(input, member.id));
     }
     case CHANNEL_ROUTES.routineUpdate: {
       const input = parseUpdateChannelRoutine(body);
@@ -379,13 +459,13 @@ async function routeChannelSettings(
         .listChannelRoutines(input.channelId)
         .some((routine) => routine.id === input.routineId && !isReleasedRoutineSchedule(routine.trigger.schedule));
       if (hidden) throw new HttpError(404, sourceText("error.backend.routineGone"));
-      return json(200, agents.updateChannelRoutine(input));
+      return json(200, agents.updateChannelRoutine(input, member.id));
     }
     case CHANNEL_ROUTES.routineDelete:
       agents.deleteChannelRoutine(parseDeleteChannelRoutine(body));
       return empty(204);
     case CHANNEL_ROUTES.routineTest:
-      return json(201, await runCauseEffect(agents.testChannelRoutine(parseTestChannelRoutine(body))));
+      return json(201, await runCauseEffect(agents.testChannelRoutine(parseTestChannelRoutine(body), member.id)));
     default:
       return json(200, agents.listChannelRoutineRuns(parseListChannelRoutineRuns(body)));
   }

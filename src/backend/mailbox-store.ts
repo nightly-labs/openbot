@@ -66,6 +66,7 @@ const MAX_ATTACHMENTS = INPUT_LIMITS.attachments;
 const FAILED_REQUEST_REASON_LIMIT = 2_000;
 const FAILED_REQUEST_KEY_PREFIX = "failed-request:";
 export const AUTO_RESULT_KEY_PREFIX = "auto-result:";
+export const CHANNEL_REQUEST_RETURN_KEY_PREFIX = "channel-request-result:";
 const RESTARTED_RESULT_KEY_PREFIX = "restarted-result:";
 const RESTARTED_TURN_KEY_PREFIX = "restarted-turn:";
 const WELCOME_PENDING_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
@@ -85,7 +86,12 @@ export interface TeammateRequestSender {
   requesterIds: readonly string[];
   messagingReturn?: MessagingOrigin;
   senderTaskId?: string;
+  taskRequestOrigin?: TaskRequestOrigin;
 }
+
+export type TaskRequestOrigin = "external-chat" | "unverified-channel-return";
+
+export type AttachmentChannelOrigin = { channelId: string; messageId: string } | { threadId: string };
 
 interface StoredMessage {
   channelId?: string | undefined;
@@ -93,6 +99,7 @@ interface StoredMessage {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  taskRequestOrigin?: TaskRequestOrigin;
   heldRequestIds?: string[];
   id: string;
   sender:
@@ -130,6 +137,14 @@ interface PlanContinuationMarker {
   queued?: true;
 }
 
+interface RetryProvenance {
+  turnIds: string[];
+  steeredAtByTurn?: Record<string, string | null>;
+  requesterIds: string[];
+  externalChat: boolean;
+  unverifiedRequester: boolean;
+}
+
 interface StoredDelivery {
   editId?: string | undefined;
   finishedEditOutcomes?: Record<string, StoredFinishedEdit> | undefined;
@@ -145,6 +160,7 @@ interface StoredDelivery {
   steerFallback?: QueueSteerFallback;
   resumeAfterUsageLimit?: UsageLimitContinuation;
   planContinuation?: PlanContinuationMarker;
+  retryProvenance?: RetryProvenance;
 }
 
 export interface MessagingReturnRequest {
@@ -188,6 +204,18 @@ interface IdempotencyMark {
   source: StoredState["idempotency"];
   revision: number;
 }
+
+interface MessageSources {
+  mark: IdempotencyMark;
+  turnIds: Map<string, string | undefined>;
+  requesterSensitiveMessages: Set<string>;
+  channelReturns: Set<string>;
+}
+
+type RequestSource =
+  | { taskId: string }
+  | { messageId: string }
+  | { agentId: string; turnId: string; taskId?: string; includeFinished?: true };
 
 interface KeptIndex<Item, Index> {
   source: readonly Item[];
@@ -262,6 +290,7 @@ interface EnqueueInput {
   messagingReturn?: MessagingOrigin;
   taskId?: string;
   senderTaskId?: string;
+  taskRequestOrigin?: TaskRequestOrigin | undefined;
   heldRequestIds?: readonly string[];
   sender: StoredMessage["sender"];
   senderMember?: ConversationMessageSender;
@@ -370,12 +399,13 @@ export class MailboxStore {
   #keptAnsweredKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptExecutionMessageIds: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptMessagesById: KeptIndex<StoredMessage, Map<string, StoredMessage>> | undefined;
+  #keptMessagesByTask: KeptIndex<StoredMessage, Map<string, StoredMessage[]>> | undefined;
   #keptDeliveriesByRecipient: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
   #keptDeliveriesById: KeptIndex<StoredDelivery, Map<string, StoredDelivery>> | undefined;
   #keptDeliveriesByMessage: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
   #keptOpenDeliveries: OpenDeliveryIndex | undefined;
   #idempotencyRevision = 0;
-  #keptTurnIds: { mark: IdempotencyMark; turnIds: Map<string, string | undefined> } | undefined;
+  #keptMessageSources: MessageSources | undefined;
   #initialized = false;
   readonly #changes = {
     messageIds: new Set<string>(),
@@ -811,19 +841,23 @@ export class MailboxStore {
       }
       const committedByDraftId = new Map(drafts.map((draft, index) => [draft.id, attachments[index]] as const));
       const messaging = input.messaging ?? this.#answerReturn(input, recipients);
+      const inheritedOrigin = input.taskId ? this.taskRequestOrigin(input.taskId) : undefined;
+      const taskRequestOrigin =
+        inheritedOrigin === "external-chat" ? inheritedOrigin : (input.taskRequestOrigin ?? inheritedOrigin);
       const message: StoredMessage = {
         ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
         ...(messaging ? { messaging } : {}),
         ...(input.messagingReturn ? { messagingReturn: input.messagingReturn } : {}),
         ...(input.taskId ? { taskId: input.taskId } : {}),
         ...(input.senderTaskId ? { senderTaskId: input.senderTaskId } : {}),
+        ...(taskRequestOrigin ? { taskRequestOrigin } : {}),
         ...((input.taskId || input.senderTaskId) && input.heldRequestIds?.length
           ? { heldRequestIds: [...input.heldRequestIds] }
           : {}),
         id: messageId,
         sender: storedSender(input.sender),
         ...(input.sender.kind === "user" && input.senderMember ? { senderMember: input.senderMember } : {}),
-        ...(input.sender.kind === "agent" && input.requesterIds?.length
+        ...(input.sender.kind === "agent" && input.requesterIds !== undefined
           ? { requesterIds: [...input.requesterIds] }
           : {}),
         text: rewriteAttachmentReferences(text, (reference) => {
@@ -1170,6 +1204,21 @@ export class MailboxStore {
     return id ? this.#messagesById().get(id) : undefined;
   }
 
+  #messagesForTask(taskId: string): readonly StoredMessage[] {
+    this.#keptMessagesByTask = extendKeptIndex(
+      this.#keptMessagesByTask,
+      this.#state.messages,
+      () => new Map(),
+      (index, message) => {
+        if (!message.taskId) return;
+        const messages = index.get(message.taskId);
+        if (messages) messages.push(message);
+        else index.set(message.taskId, [message]);
+      },
+    );
+    return this.#keptMessagesByTask.index.get(taskId) ?? [];
+  }
+
   #deliveryById(id: string): StoredDelivery | undefined {
     this.#keptDeliveriesById = extendKeptIndex(
       this.#keptDeliveriesById,
@@ -1420,12 +1469,38 @@ export class MailboxStore {
     );
   }
 
-  taskRequesterIds(taskId: string): string[] {
+  taskRequesterIds(taskId: string, remotePerson?: (personId: string) => boolean): string[] {
+    return this.#requesterIds({ taskId }, remotePerson);
+  }
+
+  turnRequesterIds(
+    agentId: string,
+    turnId: string,
+    taskId: string | null,
+    remotePerson?: (personId: string) => boolean,
+  ) {
+    return this.#requesterIds({ agentId, turnId, ...(taskId ? { taskId } : {}) }, remotePerson);
+  }
+
+  #requesterIds(start: RequestSource, remotePerson?: (personId: string) => boolean): string[] {
     const ids = new Set<string>();
-    for (const message of this.#state.messages)
-      if (message.taskId === taskId && message.sender.kind === "agent")
-        for (const id of message.requesterIds ?? []) ids.add(id);
+    for (const { message } of this.#requestLineage(start, (retry) => {
+      for (const id of retry.requesterIds) ids.add(id);
+    }))
+      this.#collectRequesters(ids, message, remotePerson);
     return [...ids];
+  }
+
+  #collectRequesters(ids: Set<string>, message: StoredMessage, remotePerson?: (personId: string) => boolean): void {
+    if (message.sender.kind === "agent") {
+      for (const id of message.requesterIds ?? []) ids.add(id);
+    } else if (message.senderMember && remotePerson?.(message.senderMember.id)) {
+      ids.add(message.senderMember.id);
+    }
+  }
+
+  taskRequestOrigin(taskId: string): TaskRequestOrigin | undefined {
+    return this.#requestOrigin({ taskId });
   }
 
   openTeammateRequestIds(agentId: string, turnId: string): string[] {
@@ -2196,14 +2271,22 @@ export class MailboxStore {
   }, Effect.uninterruptible).bind(this);
 
   #sourceTurnIds(): ReadonlyMap<string, string | undefined> {
+    return this.#messageSources().turnIds;
+  }
+
+  #messageSources(): MessageSources {
     const mark = this.#idempotencyMark();
-    if (this.#keptTurnIds && sameIdempotencyMark(this.#keptTurnIds.mark, mark)) return this.#keptTurnIds.turnIds;
-    const turnIds = new Map<string, string | undefined>();
-    for (const [key, messageId] of Object.entries(this.#state.idempotency)) {
-      if (!turnIds.has(messageId)) turnIds.set(messageId, sourceTurnIdOfKey(key));
-    }
-    this.#keptTurnIds = { mark, turnIds };
-    return turnIds;
+    const kept = this.#keptMessageSources;
+    if (kept && sameIdempotencyMark(kept.mark, mark)) return kept;
+    const sources: MessageSources = {
+      mark,
+      turnIds: new Map(),
+      requesterSensitiveMessages: new Set(),
+      channelReturns: new Set(),
+    };
+    for (const [key, messageId] of Object.entries(this.#state.idempotency)) addMessageSource(sources, key, messageId);
+    this.#keptMessageSources = sources;
+    return sources;
   }
 
   #idempotencyMark(): IdempotencyMark {
@@ -2217,8 +2300,8 @@ export class MailboxStore {
   }
 
   #rememberIdempotencyKey(key: string, messageId: string): void {
-    const kept = this.#keptTurnIds;
-    const extendsKeptTurnIds =
+    const kept = this.#keptMessageSources;
+    const extendsKeptSources =
       kept !== undefined &&
       sameIdempotencyMark(kept.mark, this.#idempotencyMark()) &&
       !Object.hasOwn(this.#state.idempotency, key);
@@ -2226,9 +2309,9 @@ export class MailboxStore {
     this.#changes.idempotencyDeletes.delete(key);
     this.#changes.idempotencyUpserts.set(key, messageId);
     this.#idempotencyChanged();
-    if (!extendsKeptTurnIds) return;
-    if (!kept.turnIds.has(messageId)) kept.turnIds.set(messageId, sourceTurnIdOfKey(key));
-    this.#keptTurnIds = { mark: this.#idempotencyMark(), turnIds: kept.turnIds };
+    if (!extendsKeptSources) return;
+    addMessageSource(kept, key, messageId);
+    kept.mark = this.#idempotencyMark();
   }
 
   #forgetIdempotencyKeysOf(messageIds: ReadonlySet<string>): void {
@@ -2595,44 +2678,183 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
-    const sourceTurnIds = this.#sourceTurnIds();
+    let externalChat = false;
+    for (const { message } of this.#requestLineage({ agentId, turnId }, (retry) => {
+      externalChat ||= retry.externalChat;
+    }))
+      if (this.#hasExternalChatOrigin(message)) return true;
+    return externalChat;
+  }
+
+  turnHasUnverifiedRequester(agentId: string, turnId: string): boolean {
+    let unverified = false;
+    for (const { message, hasSource } of this.#requestLineage({ agentId, turnId }, (retry) => {
+      unverified ||= retry.unverifiedRequester;
+    }))
+      if (this.#hasUnverifiedRequester(message, hasSource)) return true;
+    return unverified;
+  }
+
+  turnRequestOrigin(agentId: string, turnId: string, taskId: string | null = null): TaskRequestOrigin | undefined {
+    return this.#requestOrigin({ agentId, turnId, ...(taskId ? { taskId } : {}) });
+  }
+
+  #requestOrigin(start: RequestSource): TaskRequestOrigin | undefined {
+    let unverified = false;
+    let externalChat = false;
+    for (const { message, hasSource } of this.#requestLineage(start, (retry) => {
+      unverified ||= retry.unverifiedRequester;
+      externalChat ||= retry.externalChat;
+    })) {
+      if (externalChat || this.#hasExternalChatOrigin(message)) return "external-chat";
+      unverified ||= this.#hasUnverifiedRequester(message, hasSource);
+    }
+    return externalChat ? "external-chat" : unverified ? "unverified-channel-return" : undefined;
+  }
+
+  #hasExternalChatOrigin(message: StoredMessage): boolean {
+    return Boolean(message.messaging || message.messagingReturn || message.taskRequestOrigin === "external-chat");
+  }
+
+  #hasUnverifiedRequester(message: StoredMessage, hasSource: boolean): boolean {
+    if (message.taskRequestOrigin === "unverified-channel-return" || message.sender.kind === "routine") return true;
+    if (message.sender.kind !== "agent") return false;
+    const sources = this.#messageSources();
+    if (
+      message.replyToMessageId &&
+      !sources.channelReturns.has(message.id) &&
+      !this.#messageById(message.replyToMessageId)
+    )
+      return true;
+    return message.requesterIds === undefined && (!hasSource || sources.requesterSensitiveMessages.has(message.id));
+  }
+
+  *#requestLineage(
+    start: RequestSource,
+    onRetry: (retry: RetryProvenance) => void,
+  ): Generator<{ message: StoredMessage; hasSource: boolean }> {
     const messages = this.#messagesById();
-    const seen = new Set<string>();
-    const serves = (agent: string, turn: string, activeOnly: boolean): boolean => {
-      const key = `${agent}:${turn}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return this.#state.deliveries.some((delivery) => {
-        if (delivery.recipientAgentId !== agent) return false;
-        if (activeOnly) {
-          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running"))
-            return false;
-        } else if (
-          delivery.turnId !== turn &&
-          delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turn) !== true &&
-          delivery.planContinuation?.turnIds.includes(turn) !== true
-        )
-          return false;
-        const message = messages.get(delivery.messageId);
-        if (!message) return false;
-        if (message.messaging || message.messagingReturn) return true;
-        const sourceTurn = sourceTurnIds.get(message.id);
-        return (
-          message.sender.kind === "agent" &&
-          sourceTurn !== undefined &&
-          serves(message.sender.agentId, sourceTurn, false)
-        );
-      });
+    const turnSources = new Map<string, StoredDelivery[]>();
+    const taskSources = new Map<string, readonly StoredMessage[]>();
+    const seenMessages = new Set<string>();
+    const pending: string[] = [];
+    const addMessage = (id: string) => {
+      if (seenMessages.has(id)) return;
+      seenMessages.add(id);
+      pending.push(id);
     };
-    return serves(agentId, turnId, true);
+    const addDelivery = (delivery: StoredDelivery) => {
+      if (delivery.retryProvenance) onRetry(delivery.retryProvenance);
+      addMessage(delivery.messageId);
+    };
+    const taskMessages = (taskId: string | undefined): readonly StoredMessage[] => {
+      if (taskId === undefined) return [];
+      const saved = taskSources.get(taskId);
+      if (saved) return saved;
+      const found = this.#messagesForTask(taskId);
+      taskSources.set(taskId, found);
+      for (const message of found) {
+        addMessage(message.id);
+        for (const delivery of this.#deliveriesOfMessage(message.id)) addDelivery(delivery);
+      }
+      return found;
+    };
+    const turnDeliveries = (agent: string, turn: string): readonly StoredDelivery[] => {
+      const key = `${agent}:${turn}`;
+      const saved = turnSources.get(key);
+      if (saved) return saved;
+      const found = this.#deliveriesFor(agent).filter(
+        (delivery) =>
+          delivery.turnId === turn ||
+          delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turn) === true ||
+          delivery.planContinuation?.turnIds.includes(turn) === true ||
+          delivery.retryProvenance?.turnIds.includes(turn) === true,
+      );
+      turnSources.set(key, found);
+      for (const delivery of found) addDelivery(delivery);
+      return found;
+    };
+    if ("messageId" in start) addMessage(start.messageId);
+    if ("taskId" in start) taskMessages(start.taskId);
+    if ("agentId" in start) {
+      const inputs = start.includeFinished
+        ? turnDeliveries(start.agentId, start.turnId)
+        : this.#activeTurnDeliveries(start.agentId, start.turnId);
+      for (const delivery of this.#withUsageLimitRequesters(start.agentId, inputs)) addDelivery(delivery);
+    }
+    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+      const message = messages.get(id);
+      if (!message) continue;
+      taskMessages(message.taskId);
+      const isEarlierInput = (input: StoredMessage | undefined) =>
+        input !== undefined &&
+        input.id !== message.id &&
+        input.channelId === undefined &&
+        input.createdAt <= message.createdAt;
+      const senderTask = taskMessages(message.senderTaskId);
+      let hasSource = message.requesterIds !== undefined || senderTask.some(isEarlierInput);
+      for (const heldId of message.heldRequestIds ?? []) {
+        addMessage(heldId);
+        hasSource ||= isEarlierInput(messages.get(heldId));
+      }
+      if (message.sender.kind === "agent") {
+        const { turnIds, channelReturns } = this.#messageSources();
+        if (message.replyToMessageId && !channelReturns.has(id)) {
+          addMessage(message.replyToMessageId);
+          const request = messages.get(message.replyToMessageId);
+          hasSource ||= isEarlierInput(request) && this.#answersTeammateRequest(message, request);
+        }
+        const sourceTurn = turnIds.get(id);
+        if (sourceTurn !== undefined) {
+          const inputs = turnDeliveries(message.sender.agentId, sourceTurn);
+          hasSource ||= inputs.some((delivery) => {
+            const retry = delivery.retryProvenance;
+            const steeredAt = retry?.turnIds.includes(sourceTurn)
+              ? retry.steeredAtByTurn?.[sourceTurn]
+              : (delivery.steeredAt ?? null);
+            return (
+              (steeredAt === null || (steeredAt !== undefined && steeredAt < message.createdAt)) &&
+              isEarlierInput(messages.get(delivery.messageId))
+            );
+          });
+        }
+      }
+      yield { message, hasSource };
+    }
+  }
+
+  #answersTeammateRequest(answer: StoredMessage, request: StoredMessage | undefined): boolean {
+    if (answer.sender.kind !== "agent" || request?.sender.kind !== "agent") return false;
+    const senderId = answer.sender.agentId;
+    const requesterId = request.sender.agentId;
+    const replies = this.#deliveriesOfMessage(answer.id);
+    return (
+      replies.length === 1 &&
+      replies[0]?.recipientAgentId === requesterId &&
+      this.#deliveriesOfMessage(request.id).some(({ recipientAgentId }) => recipientAgentId === senderId)
+    );
+  }
+
+  #activeTurnDeliveries(agentId: string, turnId: string): StoredDelivery[] {
+    return this.#openDeliveriesOf(agentId).filter(
+      (delivery) => delivery.turnId === turnId && (delivery.status === "starting" || delivery.status === "running"),
+    );
+  }
+
+  #withUsageLimitRequesters(agentId: string, inputs: readonly StoredDelivery[]): readonly StoredDelivery[] {
+    const priorTurnIds = new Set(
+      inputs.flatMap(({ resumeAfterUsageLimit }) => resumeAfterUsageLimit?.previousTurnIds ?? []),
+    );
+    if (!priorTurnIds.size) return inputs;
+    return inputs.concat(
+      this.#deliveriesFor(agentId).filter(
+        ({ status, turnId }) => status === "completed" && turnId !== null && priorTurnIds.has(turnId),
+      ),
+    );
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
-    return this.#contexts(
-      this.#openDeliveriesOf(agentId).filter(
-        (delivery) => delivery.turnId === turnId && (delivery.status === "starting" || delivery.status === "running"),
-      ),
-    );
+    return this.#contexts(this.#activeTurnDeliveries(agentId, turnId));
   }
 
   failedDeliveriesOfTurn(agentId: string, turnId: string): DeliveryContext[] {
@@ -2987,9 +3209,11 @@ export class MailboxStore {
       return null;
     const answerTaskId = this.answerTaskId(teammateId, request.id, [requesterId]);
     const taskId = answerTaskId && taskOpen(answerTaskId) ? answerTaskId : undefined;
+    const taskRequestOrigin = this.#requestOrigin({ messageId: request.id });
     yield* this.enqueue({
       sender: { kind: "agent", agentId: teammateId },
-      ...(request.requesterIds ? { requesterIds: request.requesterIds } : {}),
+      requesterIds: this.#requesterIds({ messageId: request.id }, () => true),
+      ...(taskRequestOrigin ? { taskRequestOrigin } : {}),
       recipientAgentIds: [requesterId],
       text: [
         "Status: blocked",
@@ -3724,11 +3948,57 @@ export class MailboxStore {
     }
   }, Effect.uninterruptible).bind(this);
 
-  requeueFailed = Effect.fn("MailboxStore.requeueFailed")(function* (
+  requeueFailedTurn = Effect.fn("MailboxStore.requeueFailedTurn")(function* (
     this: MailboxStore,
-    deliveryId: string,
-  ): Effect.fn.Return<void, StoredStateFailure> {
-    yield* this.#updateDeliveryEffect(deliveryId, ["failed"], { status: "queued", turnId: null, error: null });
+    agentId: string,
+    turnId: string,
+    requesterId: string | null,
+    remotePerson?: (personId: string) => boolean,
+  ): Effect.fn.Return<string[], StoredStateFailure> {
+    try {
+      const failed = this.#deliveriesFor(agentId).filter(
+        (delivery) => delivery.status === "failed" && delivery.turnId === turnId,
+      );
+      if (failed.length === 0) return [];
+      const requesters = new Set<string>(requesterId === null ? [] : [requesterId]);
+      let externalChat = false;
+      let unverifiedRequester = false;
+      for (const { message, hasSource } of this.#requestLineage({ agentId, turnId, includeFinished: true }, (retry) => {
+        for (const id of retry.requesterIds) requesters.add(id);
+        externalChat ||= retry.externalChat;
+        unverifiedRequester ||= retry.unverifiedRequester;
+      })) {
+        this.#collectRequesters(requesters, message, remotePerson);
+        externalChat ||= this.#hasExternalChatOrigin(message);
+        unverifiedRequester ||= this.#hasUnverifiedRequester(message, hasSource);
+      }
+      const snapshots = failed.map((delivery) => [delivery, structuredClone(delivery)] as const);
+      const changes = this.#snapshotChanges();
+      for (const delivery of failed) {
+        delivery.retryProvenance = {
+          turnIds: [...new Set([...(delivery.retryProvenance?.turnIds ?? []), turnId])],
+          steeredAtByTurn: { ...delivery.retryProvenance?.steeredAtByTurn, [turnId]: delivery.steeredAt ?? null },
+          requesterIds: [...requesters],
+          externalChat,
+          unverifiedRequester,
+        };
+        delivery.status = "queued";
+        delivery.turnId = null;
+        delivery.error = null;
+        delete delivery.steeredAt;
+        this.#changes.deliveryIds.add(delivery.id);
+      }
+      try {
+        this.#persist("delivery.updated");
+      } catch (error) {
+        for (const [delivery, previous] of snapshots) restoreObject(delivery, previous);
+        this.#restoreChanges(changes);
+        throw error;
+      }
+      return failed.map(({ id }) => id);
+    } catch (cause) {
+      return yield* new StoredStateFailure({ cause });
+    }
   }, Effect.uninterruptible).bind(this);
 
   requeueRefused = Effect.fn("MailboxStore.requeueRefused")(function* (
@@ -3931,6 +4201,7 @@ export class MailboxStore {
   resolveAttachment = Effect.fn("MailboxStore.resolveAttachment")(function* (
     this: MailboxStore,
     id: string,
+    canReadChannel?: (origin: AttachmentChannelOrigin) => boolean,
   ): Effect.fn.Return<{ path: string; mimeType: string; name: string } | null, StoredStateFailure> {
     try {
       const draft = this.#state.drafts.find((candidate) => candidate.id === id);
@@ -3940,20 +4211,30 @@ export class MailboxStore {
           .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
       for (const message of this.#state.messages) {
         const attachment = messageFiles(message).find((candidate) => candidate.id === id);
-        if (attachment)
+        if (attachment) {
+          if (
+            message.channelId &&
+            canReadChannel &&
+            !canReadChannel({ channelId: message.channelId, messageId: message.id })
+          )
+            return null;
           return attachment.deletedAt
             ? null
             : yield* this.#files
                 .resolveTransfer(attachment)
                 .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+        }
       }
       const generated = this.#state.generatedAttachments.find((candidate) => candidate.id === id);
-      if (generated)
+      if (generated) {
+        if (generated.ownerThreadId && canReadChannel && !canReadChannel({ threadId: generated.ownerThreadId }))
+          return null;
         return generated.deletedAt
           ? null
           : yield* this.#files
               .resolveTransfer(generated)
               .pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+      }
       return null;
     } catch (cause) {
       return yield* new StoredStateFailure({ cause });
@@ -4345,6 +4626,7 @@ export class MailboxStore {
       steerFallback,
       resumeAfterUsageLimit: _resumeAfterUsageLimit,
       planContinuation: _planContinuation,
+      retryProvenance: _retryProvenance,
       ...publicDelivery
     } = delivery;
     if (waitsForPlanContinuation(delivery)) {
@@ -4921,9 +5203,19 @@ function sameIdempotencyMark(left: IdempotencyMark, right: IdempotencyMark): boo
   return left.source === right.source && left.revision === right.revision;
 }
 
-function sourceTurnIdOfKey(key: string): string | undefined {
+function addMessageSource(sources: MessageSources, key: string, messageId: string): void {
+  if (key.startsWith(CHANNEL_REQUEST_RETURN_KEY_PREFIX)) sources.channelReturns.add(messageId);
+  if (
+    key.startsWith(CHANNEL_REQUEST_RETURN_KEY_PREFIX) ||
+    key.startsWith("start-task:") ||
+    key.startsWith("message-task:") ||
+    key.startsWith("task-report:") ||
+    key.startsWith("task-release:")
+  )
+    sources.requesterSensitiveMessages.add(messageId);
+  if (sources.turnIds.has(messageId)) return;
   const parts = key.split(":");
-  return parts.length >= 3 ? parts.at(-2) : undefined;
+  sources.turnIds.set(messageId, parts.length >= 3 ? parts.at(-2) : undefined);
 }
 
 function isTaskRequest(message: StoredMessage): message is TaskRequestMessage {
@@ -4942,6 +5234,9 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.messagingReturn === undefined || isMessagingOrigin(value.messagingReturn)) &&
     (value.taskId === undefined || isString(value.taskId)) &&
     (value.senderTaskId === undefined || isString(value.senderTaskId)) &&
+    (value.taskRequestOrigin === undefined ||
+      value.taskRequestOrigin === "external-chat" ||
+      value.taskRequestOrigin === "unverified-channel-return") &&
     (value.heldRequestIds === undefined ||
       (Array.isArray(value.heldRequestIds) && value.heldRequestIds.every(isString))) &&
     isString(value.id) &&
@@ -4998,7 +5293,20 @@ function isStoredDelivery(value: unknown): value is StoredDelivery {
       (isRecord(value.planContinuation) &&
         Array.isArray(value.planContinuation.turnIds) &&
         value.planContinuation.turnIds.every(isString) &&
-        (value.planContinuation.queued === undefined || value.planContinuation.queued === true)))
+        (value.planContinuation.queued === undefined || value.planContinuation.queued === true))) &&
+    (value.retryProvenance === undefined ||
+      (isRecord(value.retryProvenance) &&
+        Array.isArray(value.retryProvenance.turnIds) &&
+        value.retryProvenance.turnIds.every(isString) &&
+        (value.retryProvenance.steeredAtByTurn === undefined ||
+          (isRecord(value.retryProvenance.steeredAtByTurn) &&
+            Object.values(value.retryProvenance.steeredAtByTurn).every(
+              (at) => at === null || (isString(at) && Number.isFinite(Date.parse(at))),
+            ))) &&
+        Array.isArray(value.retryProvenance.requesterIds) &&
+        value.retryProvenance.requesterIds.every(isString) &&
+        typeof value.retryProvenance.externalChat === "boolean" &&
+        typeof value.retryProvenance.unverifiedRequester === "boolean"))
   );
 }
 

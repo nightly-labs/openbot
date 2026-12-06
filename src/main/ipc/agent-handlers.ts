@@ -756,19 +756,18 @@ export function agentIpcHandlers({
       }),
       readChannel: scopedHandler(parseChannelRead, {
         local: (input) => service.channels.page(input.channelId, input.beforeSequence),
-        remote: (input, serverId) =>
-          runCauseEffect(
-            syncedOrRequest(
-              input.beforeSequence === undefined
-                ? remoteServers.sync.latestChannelPage(serverId, input.channelId)
-                : null,
-              () =>
-                remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, {
-                  method: "POST",
-                  body: input,
-                }),
-            ),
-          ),
+        remote: async (input, serverId) => {
+          const latest = input.beforeSequence === undefined;
+          const synced = latest ? remoteServers.sync.latestChannelPage(serverId, input.channelId) : null;
+          if (synced) return synced;
+          const syncResetVersion = latest
+            ? remoteServers.sync.channelResetVersion(serverId, input.channelId)
+            : undefined;
+          const page = await runCauseEffect(
+            remoteServers.request(serverId, CHANNEL_ROUTES.read, decodeChannelPage, { method: "POST", body: input }),
+          );
+          return syncResetVersion === undefined ? page : { ...page, syncResetVersion };
+        },
       }),
       channelCommand: scopedHandler(parseChannelCommand, {
         local: (input) => {

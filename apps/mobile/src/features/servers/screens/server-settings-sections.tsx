@@ -30,6 +30,7 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { hostedServerCalls } from "@/features/servers/api/hosted-servers";
 import {
   ServerBrowsingMemoryRow,
+  ServerCrossChannelReadRow,
   ServerMediaApprovalCreditsRow,
   ServerMemoryLimitRow,
   ServerMemoryReviewRow,
@@ -335,6 +336,7 @@ function permitsAgentSettings(checks: ServerChecks, serverId: string): boolean {
     checks.canManageMemoryReview(serverId) ||
     checks.canManageSkillLearning(serverId) ||
     checks.canManageBrowsingMemory(serverId) ||
+    checks.canManageCrossChannelRead(serverId) ||
     checks.canManageRemoteChatContent(serverId) ||
     checks.canManageMediaApprovalCredits(serverId) ||
     checks.canManageServerVoiceModel(serverId)
@@ -434,6 +436,7 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
   const memoryReview = useServerFlag(serverId, "canManageMemoryReview");
   const skillLearning = useServerFlag(serverId, "canManageSkillLearning");
   const browsingMemory = useServerFlag(serverId, "canManageBrowsingMemory");
+  const crossChannelRead = useServerFlag(serverId, "canManageCrossChannelRead");
   const remoteChatContent = useServerFlag(serverId, "canManageRemoteChatContent");
   const mediaApprovalCredits = useServerFlag(serverId, "canManageMediaApprovalCredits");
   const voiceModel = useServerFlag(serverId, "canManageServerVoiceModel");
@@ -446,6 +449,7 @@ export function ServerAgentsSection({ serverId }: { serverId: string }) {
       {memoryReview ? <ServerMemoryReviewRow serverId={serverId} /> : null}
       {skillLearning ? <ServerSkillLearningRow serverId={serverId} /> : null}
       {browsingMemory ? <ServerBrowsingMemoryRow serverId={serverId} /> : null}
+      {crossChannelRead ? <ServerCrossChannelReadRow serverId={serverId} /> : null}
       {remoteChatContent ? <ServerRemoteChatContentRow serverId={serverId} /> : null}
       {mediaApprovalCredits ? <ServerMediaApprovalCreditsRow serverId={serverId} /> : null}
       {voiceModel ? <ServerVoiceModelRow serverId={serverId} /> : null}
