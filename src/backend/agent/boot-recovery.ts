@@ -31,6 +31,7 @@ import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
 import { isCodexMissingRollout, isCodexRolloutPending, providerForAgent } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
+import { noteStoppedSubagents } from "./turn-context";
 
 type UnresolvedDelivery = DeliveryContext["delivery"];
 
@@ -443,6 +444,7 @@ export class BootRecovery {
       if (!agent.threadId) continue;
       const turnId = this.#store.database.readConversationRuntime(agent.id, agent.threadId).activeTurnId;
       const staleTurns = (runningTurns.get(agent.threadId) ?? []).filter((candidate) => candidate !== turnId);
+      const stoppedBackground: string[] = [];
       const changedMessages = this.#store.database
         .readConversationRecoveryMessages(agent.id, agent.threadId, turnId)
         .flatMap((message) => {
@@ -461,6 +463,8 @@ export class BootRecovery {
             changed.status = "interrupted";
             markIncompleteMediaGeneration(changed, "interrupted");
           }
+          for (const subagent of changed.subagents ?? [])
+            if (subagent.background && subagent.status === "running") stoppedBackground.push(subagent.title);
           const stopped = stopRunningSubagents(changed.subagents, new Date().toISOString(), { background: true });
           return stopped ||
             paymentLost ||
@@ -469,6 +473,11 @@ export class BootRecovery {
             ? [changed]
             : [];
         });
+      const session =
+        stoppedBackground.length > 0
+          ? this.#store.database.activeProviderSession(agent.threadId, agent.provider)
+          : null;
+      if (session) noteStoppedSubagents(session.externalSessionId, stoppedBackground);
       const changed = turnId !== null || changedMessages.length > 0 || staleTurns.length > 0;
       if (!changed) continue;
       const revision = this.#store.database.persistConversationChanges({

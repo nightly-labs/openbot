@@ -1,5 +1,6 @@
 import { AGENT_INSTRUCTION_FILE_NAMES } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import { redactText } from "@openbot/logging";
 import {
   COMPACTION_LANGUAGE_REMINDER,
   type InstructionsFileText,
@@ -11,7 +12,31 @@ import {
   type SectionTeammates,
   savedLoginsUpdate,
   sectionTeammatesUpdate,
+  stoppedSubagentsNote,
 } from "./developer-instructions";
+
+const STOPPED_SUBAGENT_THREADS_LIMIT = 200;
+const STOPPED_SUBAGENTS_PER_THREAD = 10;
+const STOPPED_SUBAGENT_TITLE_LENGTH = 120;
+const stoppedSubagents = new Map<string, readonly string[]>();
+
+export function noteStoppedSubagents(threadId: string, titles: readonly string[]): void {
+  if (titles.length === 0) return;
+  const known = stoppedSubagents.get(threadId) ?? [];
+  const added = titles.map(
+    (title) => redactText(title).replace(/\s+/g, " ").trim().slice(0, STOPPED_SUBAGENT_TITLE_LENGTH) || "subagent",
+  );
+  stoppedSubagents.delete(threadId);
+  stoppedSubagents.set(threadId, [...known, ...added].slice(-STOPPED_SUBAGENTS_PER_THREAD));
+  for (const oldest of stoppedSubagents.keys()) {
+    if (stoppedSubagents.size <= STOPPED_SUBAGENT_THREADS_LIMIT) break;
+    stoppedSubagents.delete(oldest);
+  }
+}
+
+export function forgetStoppedSubagents(threadId: string): void {
+  stoppedSubagents.delete(threadId);
+}
 
 export class TurnContext {
   readonly #memories = new Map<string, { current: MemoryContext; delivered: MemoryContext | null }>();
@@ -29,6 +54,7 @@ export class TurnContext {
   readonly #stopNotes = new Map<string, string>();
   readonly #compacted = new Set<string>();
   readonly #reminded = new Set<string>();
+  readonly #sentStoppedSubagents = new Map<string, readonly string[]>();
 
   set(threadId: string, params: unknown, resume: boolean): void {
     if (isDynamicRecord(params) && params.turnStyleReminder === true) this.#styleReminders.add(threadId);
@@ -70,6 +96,12 @@ export class TurnContext {
   take(threadId: string, command = false): string[] {
     const stopNote = command ? undefined : this.#stopNotes.get(threadId);
     if (stopNote !== undefined) this.#stopNotes.delete(threadId);
+    const stopped = command ? undefined : stoppedSubagents.get(threadId);
+    if (!command) {
+      stoppedSubagents.delete(threadId);
+      if (stopped) this.#sentStoppedSubagents.set(threadId, stopped);
+      else this.#sentStoppedSubagents.delete(threadId);
+    }
     const memory = this.#memories.get(threadId);
     const teammates = this.#teammates.get(threadId);
     const file = this.#instructionsFiles.get(threadId);
@@ -78,6 +110,7 @@ export class TurnContext {
       ? []
       : [
           stopNote ?? null,
+          stopped ? stoppedSubagentsNote(stopped) : null,
           memory ? memoryContextUpdate(memory.delivered, memory.current) : null,
           this.#memoryOff.has(threadId) ? MEMORY_OFF_UPDATE : null,
           teammates ? sectionTeammatesUpdate(teammates.delivered, teammates.current) : null,
@@ -110,6 +143,12 @@ export class TurnContext {
     if (this.#reminded.delete(threadId)) this.#compacted.add(threadId);
   }
 
+  keepUnsentStoppedSubagents(threadId: string): void {
+    const sent = this.#sentStoppedSubagents.get(threadId);
+    this.#sentStoppedSubagents.delete(threadId);
+    if (sent) noteStoppedSubagents(threadId, sent);
+  }
+
   noteCompaction(threadId: string): void {
     this.resend(threadId);
     this.#compacted.add(threadId);
@@ -125,6 +164,7 @@ export class TurnContext {
     this.#stopNotes.delete(threadId);
     this.#compacted.delete(threadId);
     this.#reminded.delete(threadId);
+    this.#sentStoppedSubagents.delete(threadId);
   }
 }
 

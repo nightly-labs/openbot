@@ -375,6 +375,18 @@ export const SESSION_RELOAD_NOTE = [
   "</openbot_session_reload>",
 ].join("\n");
 
+const STOPPED_SUBAGENTS_START = "<openbot_subagents_stopped>";
+
+export function stoppedSubagentsNote(titles: readonly string[]): string {
+  return [
+    STOPPED_SUBAGENTS_START,
+    "OpenBot note, not a message from the user. Your provider process stopped or your session closed, for example for an app update, a restart or a long idle time. These background subagents of yours stopped before they finished, and they will not report back:",
+    ...titles.map((title) => `- ${title}`),
+    "Start again only the work that you still need, and tell the user in one line. The user did not stop this work.",
+    "</openbot_subagents_stopped>",
+  ].join("\n");
+}
+
 const OPENBOT_STOP_START = "<openbot_stop>";
 
 export type OpenBotStop = "stalled" | "toolLoop" | "compaction" | "capacity" | "quiet" | "agent";
@@ -414,6 +426,7 @@ export function isTurnContextBlock(text: string): boolean {
     STEER_NOTE_START,
     BACKGROUND_WAKE_START,
     SESSION_RELOAD_START,
+    STOPPED_SUBAGENTS_START,
     OPENBOT_STOP_START,
   ].some((start) => text.startsWith(`${start}\n`));
 }

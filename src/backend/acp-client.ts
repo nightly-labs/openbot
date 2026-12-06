@@ -92,7 +92,7 @@ import {
   withChannelTools,
   withCompactDiscoveryTools,
 } from "./agent/tool-catalog";
-import { TurnContext } from "./agent/turn-context";
+import { forgetStoppedSubagents, noteStoppedSubagents, TurnContext } from "./agent/turn-context";
 import {
   AgentProcessExitError,
   type AgentProvider,
@@ -426,6 +426,7 @@ interface AcpThread {
   agentId: string | null;
   idleRelease: ReturnType<typeof setTimeout> | null;
   idleSince: number;
+  userStopped: boolean;
   restore: AcpSessionRestore;
   shownIds: Set<string>;
   shownTail: ShownTail;
@@ -1180,6 +1181,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       yield* this.#threads.close(thread).pipe(toProviderClientOperationError);
     }
     idleStoppedSessions.delete(sessionId);
+    forgetStoppedSubagents(sessionId);
   });
 
   #forgetMissingSession(sessionId: string): void {
@@ -1187,10 +1189,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#turnContext.forget(sessionId);
     stoppedSessionPrompts.delete(this.#stoppedPromptsKey(sessionId));
     idleStoppedSessions.delete(sessionId);
+    forgetStoppedSubagents(sessionId);
     const thread = this.#threads.get(sessionId);
     if (!thread) return;
     this.#threads.detach(thread);
     this.#stopThreadSubagents(thread.id);
+    forgetStoppedSubagents(sessionId);
     thread.mcp.close();
     Effect.runFork(thread.relays);
     if (thread.transport) Effect.runFork(thread.transport.stop(Effect.void).pipe(Effect.ignore));
@@ -1545,6 +1549,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (!turn || (requestedTurnId !== null && requestedTurnId !== turn.id))
           return yield* providerSync(() => decoder(notRunning));
         turn.stopped = true;
+        thread.userStopped = true;
         turn.stop.abort();
         endAnswerWait(turn);
         releaseUserWait(turn);
@@ -2245,6 +2250,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               agentId,
               idleRelease: null,
               idleSince: 0,
+              userStopped: false,
               restore: { cwd, ...directories, mcpServers, ...meta },
               shownIds: new Set(),
               shownTail: EMPTY_SHOWN_TAIL,
@@ -2768,6 +2774,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#turnContext.noteStop(thread.id, params);
     blocks.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
     if (!command && idleStoppedSessions.delete(thread.id)) blocks.unshift({ type: "text", text: SESSION_RELOAD_NOTE });
+    if (!command) thread.userStopped = false;
     if (sendInstructions) {
       blocks.unshift({
         type: "text",
@@ -2986,6 +2993,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         !turn.stopped
       )
         sent = yield* this.#sendAfterStaleSession(thread, turn, params, send);
+      if (Result.isFailure(sent)) this.#turnContext.keepUnsentStoppedSubagents(thread.id);
       let response = providerResult(sent);
       if (!thread.transport) this.#promptAnswered = true;
       while (providerResult(yield* Effect.result(this.#leaveOutFailedMcpServer(thread, turn, response, params))))
@@ -4902,6 +4910,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (thread && thread.backgroundUntil > 0)
       thread.backgroundUntil = Math.max(thread.backgroundUntil, Date.now() + ACP_BACKGROUND_WATCH_MS);
+    const running = thread && !thread.userStopped ? this.#runningBackgroundSubagents(thread) : [];
     this.#emitSubagents(
       foldOpenCodeChildUpdate(
         this.#subagents,
@@ -4911,6 +4920,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         new Date().toISOString(),
       ),
     );
+    if (thread)
+      noteStoppedSubagents(
+        thread.id,
+        running.filter((subagent) => subagent.status === "stopped").map((subagent) => subagent.title),
+      );
   }
 
   #emitSubagents(change: SubagentChange | null): void {
@@ -4924,7 +4938,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
+  #noteStoppedBackgroundSubagents(turnIds?: ReadonlySet<string>): void {
+    const stopped = new Map<string, string[]>();
+    for (const [turnId, threadId] of this.#subagentThreads) {
+      if (turnIds && !turnIds.has(turnId)) continue;
+      for (const subagent of this.#subagents.turns.get(turnId)?.subagents ?? [])
+        if (subagent.background && subagent.status === "running")
+          stopped.set(threadId, [...(stopped.get(threadId) ?? []), subagent.title]);
+    }
+    for (const [threadId, titles] of stopped) noteStoppedSubagents(threadId, titles);
+  }
+
   #stopSubagents(): void {
+    this.#noteStoppedBackgroundSubagents();
     for (const change of stopSubagents(this.#subagents, new Date().toISOString())) this.#emitSubagents(change);
     this.#openCodeLaunches.clear();
   }
@@ -4933,6 +4959,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const turnIds = new Set<string>();
     for (const [turnId, owner] of this.#subagentThreads) if (owner === threadId) turnIds.add(turnId);
     if (turnIds.size === 0) return;
+    this.#noteStoppedBackgroundSubagents(turnIds);
     for (const change of stopSubagents(this.#subagents, new Date().toISOString(), turnIds)) this.#emitSubagents(change);
     for (const turnId of turnIds) if (!this.#subagents.turns.has(turnId)) this.#subagentThreads.delete(turnId);
   }
