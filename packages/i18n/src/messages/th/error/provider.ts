@@ -165,6 +165,7 @@ export const messages = {
   "error.provider.cliTimedOutRefresh":
     "{provider} ไม่ตอบกลับภายในเวลาที่กำหนด คอมพิวเตอร์อาจทำงานหนักอยู่ รีเฟรชผู้ให้บริการเพื่อลองอีกครั้ง",
   "error.provider.stoppedBeforeStart": "{provider} หยุดก่อนข้อความนี้จะเริ่ม ส่งข้อความอีกครั้ง",
+  "error.provider.acpNotReadyBeforeStart": "{provider} ยังไม่พร้อม ข้อความนี้จึงไม่ได้เริ่ม รอสักครู่ แล้วส่งข้อความอีกครั้ง",
   "error.provider.sessionStartTimedOut":
     "{provider} ไม่ได้เปิดแชทใหม่ภายในเวลาที่กำหนด ข้อความนี้จึงไม่ได้เริ่ม บนคอมพิวเตอร์ที่รัน OpenBot ให้เปิด “ผู้ให้บริการ” เลือก {provider} แล้วคลิก “รีสตาร์ต” จากนั้นลองอีกครั้ง",
   "error.provider.sessionResumeTimedOut":
