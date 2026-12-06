@@ -64,6 +64,9 @@ export const messages = {
   "browser.window.openFailed": "OpenBot 無法開啟瀏覽器視窗。",
   "browser.popupBlocked.title": "彈出視窗被攔截",
   "browser.popupBlocked.dismiss": "關閉彈出視窗提示",
+  "browser.googleSignInRefused.title": "Google 拒絕了此次登入",
+  "browser.googleSignInRefused.description":
+    "Google 停止了這次在 OpenBot 瀏覽器中的登入。請在你自己的 Chrome 中登入 Google，在 OpenBot 擴充功能中開啟「共享瀏覽器分頁」，然後從擴充功能傳送你的請求。",
   "browser.liveView.label": "伺服器上頁面的即時檢視",
   "browser.liveView.connecting": "正在連線伺服器上的頁面…",
   "browser.liveView.failed": "無法即時顯示該頁面。",
