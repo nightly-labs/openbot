@@ -239,6 +239,8 @@ export const messages = {
     "Dostawca modelu „{provider}” odrzucił żądanie. OpenCode ma klucz do tego dostawcy, więc przyczyną może być Twoja sieć: niektórzy dostawcy blokują VPN, serwery proxy lub niektóre kraje. Wyłącz VPN albo użyj innej sieci, a potem spróbuj ponownie. Jeśli błąd się powtarza, klucz może być nieprawidłowy: uruchom `opencode auth login` w terminalu i wpisz klucz ponownie.",
   "error.provider.opencodeProviderKeyRefused":
     "Dostawca modelu „{provider}” odrzucił klucz API, który OpenCode ma dla niego zapisany. Uruchom `opencode auth login` w terminalu i wpisz prawidłowy klucz tego dostawcy. Potem spróbuj ponownie.",
+  "error.provider.opencodeProviderKeyOutdated":
+    "Dostawca modeli „{provider}” odrzucił klucz, który ma dla niego OpenCode pobrany przez OpenBot. Ten klucz to stara kopia. Twój zainstalowany OpenCode ma nowszy klucz dla tego dostawcy. Jeśli ustawienia OpenCode pokazują „Użyj zainstalowanej”, wybierz tę opcję. Potem spróbuj ponownie.",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode odrzucił ten darmowy model. Niektóre darmowe modele nie są dostępne w każdym kraju. Wybierz inny model z etykietą Darmowy albo wklej klucz OpenCode Go w ustawieniach OpenCode i wybierz model OpenCode Go.",
   "error.provider.customEndpointKeyRefused":

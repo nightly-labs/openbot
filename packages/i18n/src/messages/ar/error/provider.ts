@@ -224,6 +224,8 @@ export const messages = {
     'رفض مزوّد النموذج "{provider}" الطلب. لدى OpenCode مفتاح لهذا المزوّد، لذا قد تكون الشبكة هي السبب: بعض المزوّدين يحظرون شبكات VPN أو الوكلاء أو بعض الدول. أوقف VPN أو استخدم شبكة أخرى، ثم أعد المحاولة. إذا استمر الخطأ، فقد يكون المفتاح غير صحيح: شغّل `opencode auth login` في نافذة طرفية وأدخل المفتاح مرة أخرى.',
   "error.provider.opencodeProviderKeyRefused":
     'رفض مزوّد النموذج "{provider}" مفتاح API الذي يملكه OpenCode له. شغّل `opencode auth login` في نافذة طرفية وأدخل المفتاح الصحيح لهذا المزوّد. ثم أعد المحاولة.',
+  "error.provider.opencodeProviderKeyOutdated":
+    'رفض مزوّد النماذج "{provider}" المفتاح الذي يملكه OpenCode الذي نزّله OpenBot لهذا المزوّد. هذا المفتاح نسخة قديمة. يملك OpenCode المثبّت لديك مفتاحًا أحدث لهذا المزوّد. إذا ظهر "استخدم الإصدار المثبّت" في إعدادات OpenCode، فاختره. ثم حاول مرة أخرى.',
   "error.provider.opencodeFreeModelRefused":
     "رفض OpenCode هذا النموذج المجاني. بعض النماذج المجانية غير متاحة في كل البلدان. اختر نموذجًا آخر يحمل التسمية Free، أو الصق مفتاح OpenCode Go في إعدادات OpenCode واختر نموذج OpenCode Go.",
   "error.provider.customEndpointKeyRefused":

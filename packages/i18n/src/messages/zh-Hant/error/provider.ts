@@ -209,6 +209,8 @@ export const messages = {
     "模型供應商「{provider}」拒絕了請求。OpenCode 已有該供應商的金鑰，因此原因可能是你的網路：部分供應商會遮蔽 VPN、代理或部分國家和地區。請關閉 VPN 或換用其他網路，然後重試。如果錯誤仍然出現，金鑰可能不正確：在終端中執行 `opencode auth login` 並重新輸入金鑰。",
   "error.provider.opencodeProviderKeyRefused":
     "模型供應商「{provider}」拒絕了 OpenCode 為其儲存的 API 金鑰。請在終端中執行 `opencode auth login`，並輸入該供應商的正確金鑰。然後重試。",
+  "error.provider.opencodeProviderKeyOutdated":
+    "模型供應商「{provider}」拒絕了 OpenBot 下載的 OpenCode 為其儲存的金鑰。該金鑰是舊副本。你安裝的 OpenCode 有該供應商的較新金鑰。如果 OpenCode 設定中顯示「使用已安裝的版本」，請選擇它。然後重試。",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode 拒絕了這個免費模型。部分免費模型並非在所有國家/地區都可用。請選擇其他帶「免費」標籤的模型，或在 OpenCode 設定中貼上 OpenCode Go 金鑰並選擇 OpenCode Go 模型。",
   "error.provider.customEndpointKeyRefused":
