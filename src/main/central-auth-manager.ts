@@ -3081,7 +3081,7 @@ function isMissingRoute(error: unknown): boolean {
   );
 }
 
-class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
+export class AuthApiError extends Schema.TaggedError<AuthApiError>()("AuthApiError", {
   status: Schema.Number,
   code: Schema.String,
   message: Schema.String,
