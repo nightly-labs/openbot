@@ -677,6 +677,8 @@ type WindowLag = { p99: number; max: number };
 const STREAM_DELTA_MS = 25;
 const STREAM_DELTAS = 1_200;
 const LONG_STREAM_DELTAS = 6_000;
+const BACKGROUND_STEP_AGENTS = 5;
+const BACKGROUND_STEP_COMMANDS = 200;
 const MARKDOWN_SWITCH_AGENTS = 4;
 const MARKDOWN_SWITCH_DELTAS = 1_500;
 const SWITCH_LONG_TASKS_START = `(() => {
@@ -709,7 +711,7 @@ interface FakeStreamPlan {
   deltas: number;
   corpus?: FakeCodexCorpus;
   reasoning?: boolean;
-  commands?: boolean;
+  commands?: boolean | number;
   windowLag?: boolean;
   before?: (context: ScenarioContext, agents: string[]) => Promise<void>;
   during?: (context: ScenarioContext, agents: string[], streaming: () => boolean) => Promise<MetricValues>;
@@ -1019,6 +1021,15 @@ export const SCENARIOS: Scenario[] = [
     commands: true,
   }),
   fakeStream({
+    id: "s17-steps-background",
+    description: `${BACKGROUND_STEP_AGENTS} agents run ${BACKGROUND_STEP_COMMANDS} commands each while the tool-heavy chat of another agent is open`,
+    agents: BACKGROUND_STEP_AGENTS,
+    seed: scaled(`agents:${BACKGROUND_STEP_AGENTS + 1},messages:300,tools:20`),
+    deltas: STREAM_DELTAS,
+    commands: BACKGROUND_STEP_COMMANDS,
+    before: (context) => openAgent(context, scaleAgent(BACKGROUND_STEP_AGENTS + 1)),
+  }),
+  fakeStream({
     id: "s16-switch-md",
     description: `${MARKDOWN_SWITCH_AGENTS} agents stream ${MARKDOWN_SWITCH_DELTAS} Markdown deltas each, then ${SWITCH_COUNT} chat switches; probes cover the switches only`,
     agents: MARKDOWN_SWITCH_AGENTS,
@@ -1111,6 +1122,16 @@ export const SCENARIOS: Scenario[] = [
     seed: scaled("agents:50,messages:2000,channels:5,channelMessages:1000"),
     act: idle(MINUTE),
     snapshots: true,
+  },
+  {
+    id: "s2-idle-long-chat",
+    description: "Open a 2,000-message chat, then idle 2 min with the window visible",
+    seed: scaled("agents:10,messages:2000"),
+    act: async (context) => {
+      await openAgent(context, scaleAgent(1));
+      await context.wait(10 * SECOND);
+      await context.wait(2 * MINUTE);
+    },
   },
   {
     id: "s4-long-chat",
