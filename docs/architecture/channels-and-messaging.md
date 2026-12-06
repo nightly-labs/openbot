@@ -541,6 +541,22 @@ wait without names, as before. The host leaves out the names of agents that the 
 When the active assignments of a channel change, the other channels with a queued task that reserves
 a resource are read again, so the note stays current.
 
+`taskWaits` leaves out a task that waits because its owner, or the lead that must route it, is at a
+usage limit (#24399). Each client makes this note itself, from the agent usage limits that it already
+reads (`agent-usage-limit-v1` on a joined server), with `channelLimitWaits` in
+`@openbot/team-client/channel-limit-waits`: "Waiting - {name} is at its usage limit until {reset}",
+or the form with no time when the reset time is unknown or past. It takes each queued task whose root
+task is not stopped and whose dependencies are all on the page and completed, and the agent of the
+task (or the lead when the task has no owner). The notes above the composer and on the phone show
+each text one time. The desktop shows the note under the request, or above the composer when the
+request is not loaded, and
+hides it only while the usage-limit card of that agent shows, so the note stays after "Wait for the
+reset", with no ready backup model, and on a joined server. The web client shows it in the same
+place. The phone shows it with the other wait notes above the composer. The host, the Team API and
+the wait type do not change, so a host without `agent-usage-limit-v1` shows no note, as before. The
+runtime snapshot lists the agents that wait for a limit; while an agent moves to a ready backup model,
+the note can show for a moment.
+
 A channel turn can use `ask_ui`, the plan card (`acknowledge_request`) and `html_render`. The
 question, the card and the visual reply are copied into the channel, so each member who reads the
 channel sees them and can answer. Screen capture in a channel turn always asks, also with Full

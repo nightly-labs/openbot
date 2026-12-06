@@ -19,6 +19,8 @@ export const messages = {
   "channel.conversation.waitFolder": "في الانتظار - يستخدم {holder} المجلد {folder} قبل {name}",
   "channel.conversation.waitBrowser": "في الانتظار - يستخدم {holder} المتصفح قبل {name}",
   "channel.conversation.waitHere": "في الانتظار - ينهي {name} مهمة أخرى أولًا",
+  "channel.conversation.waitLimit": "في الانتظار - وصل {name} إلى حد الاستخدام",
+  "channel.conversation.waitLimitReset": "في الانتظار - وصل {name} إلى حد الاستخدام حتى {reset}",
   "channel.conversation.askSomeoneElse": "اسأل عضوًا آخر",
   "channel.conversation.archivedNotice": "قناة محذوفة. معاينة فقط.",
   "channel.composer.label": "رسالة إلى القناة",

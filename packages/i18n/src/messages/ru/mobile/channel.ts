@@ -51,6 +51,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "Ожидание — {name} начнёт, когда освободится место. Сейчас работают: {working}",
   "mobile.channel.chat.waitFolder": "Ожидание — сначала папку {folder} использует {holder}, затем {name}",
   "mobile.channel.chat.waitBrowser": "Ожидание — сначала браузер использует {holder}, затем {name}",
+  "mobile.channel.chat.waitLimit": "Ожидание — {name} достиг лимита использования",
+  "mobile.channel.chat.waitLimitReset": "Ожидание — {name} достиг лимита использования до {reset}",
   "mobile.channel.records.connect": "Подключитесь к серверу, чтобы изменять этот канал.",
   "mobile.channel.records.loadFailed": "Не удалось загрузить настройки канала.",
   "mobile.channel.records.gone": "Этот элемент больше недоступен.",

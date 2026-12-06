@@ -47,6 +47,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "Wartet – {name} beginnt, wenn ein Platz frei ist. Arbeiten gerade: {working}",
   "mobile.channel.chat.waitFolder": "Wartet – {holder} nutzt den Ordner {folder} vor {name}",
   "mobile.channel.chat.waitBrowser": "Wartet – {holder} nutzt den Browser vor {name}",
+  "mobile.channel.chat.waitLimit": "Wartet – {name} hat sein Nutzungslimit erreicht",
+  "mobile.channel.chat.waitLimitReset": "Wartet – {name} hat sein Nutzungslimit bis {reset} erreicht",
   "mobile.channel.records.connect": "Verbinde dich mit dem Server, um diesen Kanal zu bearbeiten.",
   "mobile.channel.records.loadFailed": "Die Kanaleinstellungen konnten nicht geladen werden.",
   "mobile.channel.records.gone": "Dieses Element ist nicht mehr verfügbar.",

@@ -46,6 +46,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "等待中 - 有空位後 {name} 將開始。正在工作：{working}",
   "mobile.channel.chat.waitFolder": "等待中 - {holder} 先於 {name} 使用資料夾 {folder}",
   "mobile.channel.chat.waitBrowser": "等待中 - {holder} 先於 {name} 使用瀏覽器",
+  "mobile.channel.chat.waitLimit": "等待中 - {name} 已達到使用額度",
+  "mobile.channel.chat.waitLimitReset": "等待中 - {name} 已達到使用額度，{reset} 恢復",
   "mobile.channel.records.connect": "連線到伺服器後才能編輯該頻道。",
   "mobile.channel.records.loadFailed": "無法載入頻道設定。",
   "mobile.channel.records.gone": "該項目已不可用。",

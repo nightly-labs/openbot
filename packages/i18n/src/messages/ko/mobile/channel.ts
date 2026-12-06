@@ -45,6 +45,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "대기 중 - 자리가 나면 {name}이(가) 시작해요. 작업 중: {working}",
   "mobile.channel.chat.waitFolder": "대기 중 - {holder}이(가) {name}보다 먼저 {folder} 폴더를 사용해요",
   "mobile.channel.chat.waitBrowser": "대기 중 - {holder}이(가) {name}보다 먼저 브라우저를 사용해요",
+  "mobile.channel.chat.waitLimit": "대기 중 - {name}이(가) 사용 한도에 도달했어요",
+  "mobile.channel.chat.waitLimitReset": "대기 중 - {name}이(가) {reset}까지 사용 한도에 도달했어요",
   "mobile.channel.records.connect": "이 채널을 편집하려면 서버에 연결해 주세요.",
   "mobile.channel.records.loadFailed": "채널 설정을 불러올 수 없어요.",
   "mobile.channel.records.gone": "이 항목은 더 이상 사용할 수 없어요.",

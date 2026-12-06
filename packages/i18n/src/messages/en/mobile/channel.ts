@@ -44,6 +44,8 @@ export const messages = defineMessages("mobile.channel", {
   "mobile.channel.chat.waitPlace": "Waiting - {name} starts when a place is free. Working now: {working}",
   "mobile.channel.chat.waitFolder": "Waiting - {holder} uses the folder {folder} before {name}",
   "mobile.channel.chat.waitBrowser": "Waiting - {holder} uses the browser before {name}",
+  "mobile.channel.chat.waitLimit": "Waiting - {name} is at its usage limit",
+  "mobile.channel.chat.waitLimitReset": "Waiting - {name} is at its usage limit until {reset}",
   "mobile.channel.records.connect": "Connect to the server to edit this channel.",
   "mobile.channel.records.loadFailed": "Could not load channel settings.",
   "mobile.channel.records.gone": "This item is no longer available.",

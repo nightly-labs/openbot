@@ -45,6 +45,8 @@ export const messages = {
   "mobile.channel.chat.waitPlace": "กำลังรอ - {name} จะเริ่มเมื่อมีที่ว่าง กำลังทำงาน: {working}",
   "mobile.channel.chat.waitFolder": "กำลังรอ - {holder} ใช้โฟลเดอร์ {folder} ก่อน {name}",
   "mobile.channel.chat.waitBrowser": "กำลังรอ - {holder} ใช้เบราว์เซอร์ก่อน {name}",
+  "mobile.channel.chat.waitLimit": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้ว",
+  "mobile.channel.chat.waitLimitReset": "กำลังรอ - {name} ถึงขีดจำกัดการใช้งานแล้วจนถึง {reset}",
   "mobile.channel.records.connect": "เชื่อมต่อกับเซิร์ฟเวอร์เพื่อแก้ไขช่องนี้",
   "mobile.channel.records.loadFailed": "โหลดการตั้งค่าช่องไม่สำเร็จ",
   "mobile.channel.records.gone": "รายการนี้ไม่มีให้ใช้แล้ว",

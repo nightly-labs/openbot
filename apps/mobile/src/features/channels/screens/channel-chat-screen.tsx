@@ -1,7 +1,10 @@
 import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
+import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
+import { useQuery } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { ChatView } from "@/features/chat/components/chat-view";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
@@ -10,15 +13,20 @@ import { projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
 import { type TurnStepsSummary, unansweredChannelTurnSummaries } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
+import { PLAN_LIMIT_RESET_FORMAT, planLimitResetDate } from "@/features/servers/model/plan-limits";
 import { useChatPullPreference } from "@/features/settings/model/chat-swipe";
 import {
   useApprovalRequests,
   useBrowserRequests,
   useThreadWaits,
 } from "@/features/workspace/components/use-live-workspace";
-import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceReader,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgentActivity, MobileAgentWaitReason } from "@/features/workspace/model/agent-activity";
 import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
+import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { useText } from "@/shared/lib/text";
 import { useChannel } from "../components/use-channels";
@@ -61,6 +69,22 @@ function ChannelChat({
   const online = server?.state === "online";
   const archived = Boolean(channel?.archived);
   const serverAgents = useMemo(() => agents.filter((agent) => agent.serverId === serverId), [agents, serverId]);
+  const workspace = useMobileWorkspaceReader();
+  const queryScope = useQueryScope();
+  const canReadUsageLimits = useMobileWorkspaceSelector((current) => current.canReadAgentUsageLimits(serverId));
+  const readsUsageLimits =
+    online && !archived && canReadUsageLimits && (page?.tasks.some((task) => task.state === "queued") ?? false);
+  const usageLimits = useQuery({
+    queryKey: queryKeys.agentUsageLimits(queryScope, serverId),
+    queryFn: () => workspace().loadAgentUsageLimits(serverId),
+    enabled: readsUsageLimits,
+    retry: false,
+  });
+  const limitWaits = useMemo(() => {
+    if (!readsUsageLimits || !page || !usageLimits.data) return [];
+    const limits = new Map(usageLimits.data.usageLimits.map((limit) => [limit.agentId, limit.resetsAt]));
+    return channelLimitWaits(page, limits);
+  }, [readsUsageLimits, page, usageLimits.data]);
   const members = useMemo(
     () => serverAgents.filter((agent) => channel?.members.some((member) => member.agentId === agent.id)),
     [serverAgents, channel?.members],
@@ -187,8 +211,18 @@ function ChannelChat({
       const name = agentName(wait.agentId);
       return name ? [note(wait, name)] : [];
     });
-    return [...new Set(notes)];
-  }, [archived, online, page?.waits, serverAgents, t, format]);
+    const limitNotes = limitWaits.flatMap((wait) => {
+      const name = agentName(wait.agentId);
+      if (!name) return [];
+      const reset = planLimitResetDate(wait);
+      return [
+        reset && reset.getTime() > Date.now()
+          ? t("mobile.channel.chat.waitLimitReset", { name, reset: format.date(reset, PLAN_LIMIT_RESET_FORMAT) })
+          : t("mobile.channel.chat.waitLimit", { name }),
+      ];
+    });
+    return [...new Set([...notes, ...limitNotes])];
+  }, [archived, online, page?.waits, limitWaits, serverAgents, t, format]);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
