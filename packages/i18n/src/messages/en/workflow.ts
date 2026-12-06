@@ -283,6 +283,8 @@ export const messages = defineMessages("workflow", {
   "workflow.check.title": "Check",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "Fields: {names}",
+  "workflow.check.noFields": "Add Answer fields to the step before this one. Then check their values here.",
+  "workflow.check.offer": "Check exact values",
   "workflow.names.title": "Fields from earlier steps",
   "workflow.names.insert": "Insert field",
   "workflow.names.source": "{step} · {detail}",

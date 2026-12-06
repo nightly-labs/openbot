@@ -322,6 +322,8 @@ export const messages = {
   "workflow.check.title": "الفحص",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "الحقول: {names}",
+  "workflow.check.noFields": "أضف حقول الإجابة إلى الخطوة التي قبل هذه الخطوة. ثم تحقق من قيمها هنا.",
+  "workflow.check.offer": "تحقق من القيم الدقيقة",
   "workflow.names.title": "حقول من الخطوات السابقة",
   "workflow.names.insert": "إدراج حقل",
   "workflow.names.source": "{step} · {detail}",

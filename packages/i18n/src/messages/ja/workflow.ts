@@ -282,6 +282,8 @@ export const messages = {
   "workflow.check.title": "チェック",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "フィールド: {names}",
+  "workflow.check.noFields": "前のステップに回答フィールドを追加してください。その後、ここで値をチェックできます。",
+  "workflow.check.offer": "正確な値をチェック",
   "workflow.names.title": "前のステップのフィールド",
   "workflow.names.insert": "フィールドを挿入",
   "workflow.names.source": "{step} · {detail}",

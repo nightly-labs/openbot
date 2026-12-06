@@ -3824,6 +3824,10 @@ fieldset.wfn-picker-group {
   overflow-wrap: anywhere;
 }
 
+.wfn-check-offer {
+  justify-self: start;
+}
+
 .wfn-alert[data-tone="danger"] {
   background: var(--openbot-danger-soft);
   color: var(--openbot-danger-text);

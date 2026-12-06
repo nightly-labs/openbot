@@ -282,6 +282,8 @@ export const messages = {
   "workflow.check.title": "검사",
   "workflow.check.placeholder": "priority = high and count > 2",
   "workflow.check.fields": "필드: {names}",
+  "workflow.check.noFields": "이전 단계에 답변 필드를 추가하세요. 그런 다음 여기에서 값을 확인하세요.",
+  "workflow.check.offer": "정확한 값 확인",
   "workflow.names.title": "이전 단계의 필드",
   "workflow.names.insert": "필드 삽입",
   "workflow.names.source": "{step} · {detail}",
