@@ -6284,6 +6284,47 @@ const INTERCOM: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/intercom",
 };
 
+const INTERVALS_ICU: MarketplacePluginDetail = {
+  id: "plugin-intervals-icu",
+  slug: "intervals-icu",
+  name: "Intervals.icu",
+  tagline: "Training, fitness, and workout planning",
+  description:
+    "Intervals.icu lets agents read the user's activities, intervals, fitness and form, wellness, zones, and planned workouts. Agents can also add, move, and delete calendar entries, log wellness, and change sport settings; the connector confirms only some of these changes, such as races and sport settings, and leaves the others to the agent. The official connector is in beta for Intervals.icu Supporters, and each user signs in to their own Intervals.icu account through the browser.",
+  category: "other",
+  creatorName: "Intervals.icu",
+  iconUrl: "https://www.intervals.icu/favicon.ico",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-last-ride", text: "Summarize my last ride: intervals, power, and how hard it was." },
+    { id: "prompt-form", text: "How have my fitness, fatigue, and form changed over the last six weeks?" },
+    { id: "prompt-next-week", text: "Show me my planned workouts for next week without changing anything." },
+  ],
+  apps: [
+    {
+      id: "app-intervals-icu-mcp",
+      name: "Intervals.icu",
+      description:
+        "Activities, fitness, wellness, and calendar, over the official Intervals MCP Connector with browser sign-in.",
+      iconUrl: "https://www.intervals.icu/favicon.ico",
+      server: {
+        name: "intervals-icu",
+        transport: "http",
+        url: "https://mcp.intervals.icu/mcp",
+        auth: [{ id: "intervals-icu-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.intervals.icu/connector/",
+  privacyPolicyUrl: "https://www.intervals.icu/privacy-policy/",
+  termsUrl: "https://www.intervals.icu/terms-of-service/",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/intervals-icu",
+};
+
 const INVIDEO: MarketplacePluginDetail = {
   id: "plugin-invideo",
   slug: "invideo",
@@ -11032,6 +11073,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   INCIDENTIO,
   INSTANTLY,
   INTERCOM,
+  INTERVALS_ICU,
   INVIDEO,
   JOBTREAD,
   KAJABI,
