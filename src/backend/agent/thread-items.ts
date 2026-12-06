@@ -227,7 +227,7 @@ function reachedSessionTurnLimit(message: string): boolean {
   return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
 }
 
-function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
+export function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
   return provider === "claude" && /^Prompt is too long\b/.test(message);
 }
 
