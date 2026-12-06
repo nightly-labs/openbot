@@ -46,6 +46,7 @@
     "resend",
     "omnisend",
     "postiz",
+    "postonce",
     "trypost",
     "bulkpublish",
     "composio",
