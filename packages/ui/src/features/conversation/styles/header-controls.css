@@ -122,6 +122,16 @@
   height: 12px;
 }
 
+.conversation-model-switching svg {
+  animation: ui-spin 720ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conversation-model-switching svg {
+    animation: none;
+  }
+}
+
 .provider-model-picker {
   position: relative;
   min-width: 0;

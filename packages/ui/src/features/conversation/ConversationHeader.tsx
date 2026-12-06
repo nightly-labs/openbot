@@ -1,4 +1,4 @@
-import { Badge, Button, Clock3, Lock } from "@openbot/ui";
+import { Badge, Button, Clock3, LoaderCircle, Lock } from "@openbot/ui";
 import { ProviderModelPicker } from "@openbot/ui/components/ProviderModelPicker";
 import type { AgentProfile } from "@openbot/ui/data";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
@@ -16,6 +16,7 @@ export interface ConversationHeaderProps {
   title?: JSX.Element | undefined;
   modelPicker: ComponentProps<typeof ProviderModelPicker>;
   pendingModel?: ConversationHeaderPendingModel | undefined;
+  switchingModel?: boolean | undefined;
   onSettingsIntent: () => void;
   onOpenSettings: () => void;
   onOpenChat?: (() => void) | undefined;
@@ -156,6 +157,12 @@ export function ConversationHeader(props: ConversationHeaderProps) {
         {props.threads}
       </div>
       <div class="conversation-header-actions no-drag">
+        <Show when={props.agent && props.switchingModel}>
+          <Badge variant="info-light" class="conversation-model-pending conversation-model-switching" role="status">
+            <LoaderCircle aria-hidden="true" />
+            {t("conversation.header.modelSwitching")}
+          </Badge>
+        </Show>
         <Show when={props.agent && props.pendingModel}>
           {(change) => {
             const detail = () => t("conversation.header.modelNextTurnDetail", change());
