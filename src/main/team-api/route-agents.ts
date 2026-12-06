@@ -44,6 +44,7 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../../backen
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseSidebarLayoutAction } from "../ipc/agent-inputs";
 import type { ModelVisibility } from "../model-visibility";
+import { VaultInputError } from "../vault-inputs";
 import type {
   TeamApiAgents,
   TeamApiDashboard,
@@ -444,6 +445,7 @@ function inactiveAsConflict(error: unknown): never {
 
 function refusedPromptAnswer(error: unknown): never {
   if (error instanceof ForbiddenAttentionAnswer) throw new HttpError(403, error.message);
+  if (error instanceof VaultInputError) throw new HttpError(400, error.message);
   return inactiveAsConflict(error);
 }
 
