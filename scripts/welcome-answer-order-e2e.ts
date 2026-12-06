@@ -376,7 +376,7 @@ try {
       (await quickLive()).messages.some((message) => message.author === "assistant" && message.text === "Extra.") &&
       !(await quickLive()).activeTurnId,
   );
-  const quickShown = (messages: readonly { text: string; itemType?: string }[]) =>
+  const quickShown = (messages: readonly { text: string; itemType?: string | undefined }[]) =>
     messages.filter((message) => message.itemType !== AGENT_WELCOME_ITEM_TYPE).map((message) => message.text);
   const quickStored = database.readConversationPage(quick.id, quickThreadId, { type: "latest" }, 100).messages;
   const skipped = {
