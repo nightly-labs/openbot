@@ -43,6 +43,7 @@ export interface FinishCheckInput {
   request: readonly string[];
   requestFromUser?: boolean;
   replies?: readonly string[];
+  reports?: readonly string[];
   later?: readonly FinishCheckChatLine[];
   context: readonly FinishCheckChatLine[];
   steps: readonly FinishCheckStep[];
@@ -184,10 +185,19 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "</teammate-replies>",
         ]
       : []),
+    ...(input.reports && input.reports.length > 0
+      ? [
+          "",
+          "The agent started tasks for parts of this request. Their reports started the agent's last turn. They are evidence of the work, not a new request:",
+          "<task-reports>",
+          ...input.reports.slice(-EARLIER_ANSWERS).map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
+          "</task-reports>",
+        ]
+      : []),
     ...(input.later && input.later.length > 0
       ? [
           "",
-          "The chat after the request and before the teammate replies, oldest first. A later user message can change or stop the request:",
+          `The chat after the request and before the ${input.replies?.length ? "teammate replies" : "task reports"}, oldest first. A later user message can change or stop the request:`,
           "<later-chat>",
           ...input.later.map((message) => `${message.author}: ${clip(oneLine(message.text), CONTEXT_CHARACTERS)}`),
           "</later-chat>",
@@ -243,7 +253,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.awaitsTeammate
       ? [
           "",
-          "The agent sent requests to teammate agents, and they still work on them. OpenBot gives each reply to the agent automatically, and the reply starts a new turn of the agent.",
+          "The agent sent requests to teammate agents or started tasks, and they still work on them. OpenBot gives each reply and each task report to the agent automatically, and it starts a new turn of the agent.",
         ]
       : []),
     "",
@@ -254,7 +264,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     '- "blocked": the agent tried the other ways that it has, and it cannot go on for a reason that the user must fix. One failed step with no other try is "continue", not "blocked".',
     ...(input.awaitsTeammate
       ? [
-          '- "waiting": the parts that are not done need the replies of these teammates first. Do not choose "continue" only to make the agent check again or say again that it waits.',
+          '- "waiting": the parts that are not done need the replies of these teammates or the reports of these tasks first. Do not choose "continue" only to make the agent check again or say again that it waits.',
         ]
       : []),
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',

@@ -2776,29 +2776,60 @@ export class MailboxStore {
     return reply !== undefined && isAnswer(reply) && this.#answeredRequestOf(agentId, reply) !== undefined;
   }
 
-  userRequestOfReply(agentId: string, messageId: string): DeliveryContext | null {
-    const sourceTurnIds = this.#sourceTurnIds();
+  userRequestOfReply(
+    agentId: string,
+    messageId: string,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
+  ): DeliveryContext | null {
+    const reply = this.#messageById(messageId);
+    const turnId = reply ? this.#turnBehind(agentId, reply, reportInstructionTurn) : undefined;
+    return turnId ? this.userRequestOfTurn(agentId, turnId, reportInstructionTurn) : null;
+  }
+
+  #turnBehind(
+    agentId: string,
+    message: StoredMessage,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
+  ): string | undefined {
+    if (isAnswer(message)) {
+      const request = this.#answeredRequestOf(agentId, message);
+      return request ? this.#sourceTurnIds().get(request.id) : undefined;
+    }
+    if (
+      !message.senderTaskId ||
+      message.sender.kind !== "agent" ||
+      message.sender.agentId !== agentId ||
+      message.expectsReply !== false
+    )
+      return undefined;
+    return reportInstructionTurn?.(message.id) ?? undefined;
+  }
+
+  userRequestOfTurn(
+    agentId: string,
+    firstTurnId: string,
+    reportInstructionTurn?: (reportMessageId: string) => string | null,
+  ): DeliveryContext | null {
     const seen = new Set<string>();
-    let reply = this.#messageById(messageId);
-    while (reply && isAnswer(reply) && !seen.has(reply.id)) {
-      seen.add(reply.id);
-      const request = this.#answeredRequestOf(agentId, reply);
-      const turnId = request ? sourceTurnIds.get(request.id) : undefined;
-      if (!turnId) return null;
+    let turnId: string | undefined = firstTurnId;
+    while (turnId && !seen.has(turnId)) {
+      seen.add(turnId);
+      const current: string = turnId;
       const started = this.#deliveriesFor(agentId).filter(
         (delivery) =>
-          delivery.turnId === turnId ||
-          delivery.planContinuation?.turnIds.includes(turnId) === true ||
-          delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turnId) === true,
+          delivery.turnId === current ||
+          delivery.planContinuation?.turnIds.includes(current) === true ||
+          delivery.resumeAfterUsageLimit?.previousTurnIds.includes(current) === true,
       );
       const fromUser = started.find((delivery) => this.#messageById(delivery.messageId)?.sender.kind === "user");
       if (fromUser) {
         const context = this.#context(fromUser);
         return context.channelId === undefined ? context : null;
       }
-      reply = started
+      turnId = started
         .map((delivery) => this.#messageById(delivery.messageId))
-        .find((message) => message !== undefined && isAnswer(message) && this.#answeredRequestOf(agentId, message));
+        .map((message) => (message ? this.#turnBehind(agentId, message, reportInstructionTurn) : undefined))
+        .find((behind) => behind !== undefined);
     }
     return null;
   }

@@ -346,6 +346,9 @@ export interface TurnHooks {
   taskOpen(taskId: string): boolean;
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
+  taskInstructionTurn(taskId: string): string | null;
+  reportInstructionTurn(reportMessageId: string): string | null;
+  unfinishedStartedTasks(agentId: string): readonly string[];
   taskFailed(taskId: string, message: string): void;
   conversationTurnEnded(
     agentId: string,
@@ -1004,14 +1007,34 @@ export class TurnLifecycle {
     return waitsForUser(answer) ? "only" : "allowed";
   }
 
-  #userRequestOfReplies(agentId: string, deliveries: readonly DeliveryContext[]): DeliveryContext | null {
-    const origins = deliveries.map(({ delivery }) =>
-      delivery.sender.kind === "agent" && delivery.sender.agentId !== agentId
-        ? this.#mailbox.userRequestOfReply(agentId, delivery.messageId)
+  #userRequestOfReplies(
+    agentId: string,
+    deliveries: readonly DeliveryContext[],
+    withTaskReports = false,
+  ): DeliveryContext | null {
+    const instructionTurn = withTaskReports
+      ? (reportMessageId: string) => this.#hooks.reportInstructionTurn(reportMessageId)
+      : undefined;
+    const origins = deliveries.map((context) =>
+      context.delivery.sender.kind === "agent" &&
+      (context.delivery.sender.agentId !== agentId || (withTaskReports && isOwnTaskReport(agentId, context)))
+        ? this.#mailbox.userRequestOfReply(agentId, context.delivery.messageId, instructionTurn)
         : null,
     );
     const first = origins[0] ?? null;
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+  }
+
+  #tasksStillWorkFor(agentId: string, origin: DeliveryContext | null): boolean {
+    if (origin === null) return false;
+    const reportTurn = (reportMessageId: string) => this.#hooks.reportInstructionTurn(reportMessageId);
+    return this.#hooks.unfinishedStartedTasks(agentId).some((taskId) => {
+      const turnId = this.#hooks.taskInstructionTurn(taskId);
+      return (
+        turnId !== null &&
+        this.#mailbox.userRequestOfTurn(agentId, turnId, reportTurn)?.delivery.id === origin.delivery.id
+      );
+    });
   }
 
   #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
@@ -1071,7 +1094,8 @@ export class TurnLifecycle {
       message.delivery && this.#mailbox.getDelivery(message.delivery.id)?.delivery.sender.kind === "routine"
         ? ROUTINE_RUN_AUTHOR
         : message.author;
-    const replies = linked ? texts(deliveries) : [];
+    const replies = linked ? texts(deliveries.filter((context) => !isOwnTaskReport(agentId, context))) : [];
+    const reports = linked ? texts(deliveries.filter((context) => isOwnTaskReport(agentId, context))) : [];
     const indexOf = (contexts: readonly DeliveryContext[]) => {
       const ids = new Set(contexts.map(({ delivery }) => delivery.id));
       return snapshot.messages.findIndex((message) => message.delivery !== undefined && ids.has(message.delivery.id));
@@ -1111,6 +1135,7 @@ export class TurnLifecycle {
       request,
       ...(requestFromUser ? { requestFromUser } : {}),
       ...(replies.length > 0 ? { replies } : {}),
+      ...(reports.length > 0 ? { reports } : {}),
       ...(later.length > 0 ? { later } : {}),
       context,
       steps: steps.map((step) => {
@@ -3420,14 +3445,15 @@ export class TurnLifecycle {
             ))))
           ? "no"
           : planMode;
+      const origin = continueMode === "no" ? null : this.#userRequestOfReplies(agentId, deliveries, true);
       const awaitsEarlierRequest =
         continueMode !== "no" &&
         (this.#mailbox.awaitsTeammate(agentId, laneTaskId, null) ||
           this.#teammateWorksInBackground(agentId, laneTaskId) ||
-          this.#hooks.awaitsChannelResult(agentId, laneTaskId));
+          this.#hooks.awaitsChannelResult(agentId, laneTaskId) ||
+          this.#tasksStillWorkFor(agentId, origin));
       const turnPlan = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
-      const origin = continueMode === "no" ? null : this.#userRequestOfReplies(agentId, deliveries);
       const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
       const turnShowsResult =
         latestAssistant !== undefined ||
@@ -4960,6 +4986,15 @@ function endedTaskReportNote(reason: string | null, fallback: string): string {
     "Evidence: none",
     "Unblock: The teammate's chat has the task result. Send the request again if you still need the answer.",
   ].join("\n");
+}
+
+function isOwnTaskReport(agentId: string, { delivery, senderTaskId, channelId }: DeliveryContext): boolean {
+  return (
+    senderTaskId !== undefined &&
+    channelId === undefined &&
+    delivery.sender.kind === "agent" &&
+    delivery.sender.agentId === agentId
+  );
 }
 
 function startedTaskReports(params: unknown): Map<string, string[]> {
