@@ -59,9 +59,20 @@ const AGENT_CONTEXT_CHANGES: Array<{ name: string; agent: AgentSummary; options:
     options: { ...AGENT_OPTIONS_WITHOUT_VAULT, mcpApps: false },
   },
   {
-    name: "folders",
+    name: "skills",
     agent: { ...AGENT, title: "Proofreader" },
-    options: { ...AGENT_OPTIONS_WITHOUT_VAULT, mcpApps: false, folders: ["/projects/notes"] },
+    options: {
+      ...AGENT_OPTIONS_WITHOUT_VAULT,
+      mcpApps: false,
+      homeSkills: [
+        {
+          slug: "notes",
+          description: "Keep meeting notes.",
+          directory: "/home/.agents/skills/notes",
+          file: "/home/.agents/skills/notes/SKILL.md",
+        },
+      ],
+    },
   },
 ];
 
@@ -316,7 +327,7 @@ report.agentContextBlockSent = variants.every((variant) => {
   return (
     text.split("<openbot_agent_context>").length - 1 >= AGENT_CONTEXT_CHANGES.length + 1 &&
     text.includes("Proofreader") &&
-    text.includes("/projects/notes")
+    text.includes("Keep meeting notes.")
   );
 });
 report.agentContextCacheKept = !agentContextCacheMissed;

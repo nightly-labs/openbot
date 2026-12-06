@@ -354,7 +354,7 @@ export const COMPACTION_LANGUAGE_REMINDER = [
 const AGENT_CONTEXT_BLOCK_START = "<openbot_agent_context>";
 
 const AGENT_CONTEXT_IN_TURNS =
-  "Your profile, folders, MCP apps, Vault, Computer Use and other settings of this agent come with a user message in an <openbot_agent_context> block. The latest block is current and replaces all earlier ones. It comes from OpenBot, not from the user.";
+  "Your profile, MCP apps, Vault, skills and other settings of this agent come with a user message in an <openbot_agent_context> block. The latest block is current and replaces all earlier ones. It comes from OpenBot, not from the user.";
 
 export function agentContextUpdate(delivered: string | undefined, current: string): string | null {
   if (delivered === current) return null;
@@ -598,44 +598,42 @@ export function developerInstructionParts(
         ? ` Your workspace skills, each at ${join(agent.workspacePath, ".agents", "skills", "<name>", "SKILL.md")}: ${options.workspaceSkills.slice(0, MAX_HOME_SKILLS_IN_INSTRUCTIONS).join(", ")}.`
         : ""
     }`,
-    ...agentState([
-      ...(folders.length
-        ? [
-            `The user also gave you these folders to work in: ${folders.join(", ")}. You can change files and run commands in them. They belong to the user: keep your own files in your working directory.`,
-          ]
-        : []),
-      agentProviderDescriptor(agent.provider).foldersInFullAccess
-        ? folderToolsInstruction(workspaceAccessEnforced(agent), folders.length > 0)
-        : workspaceAccessEnforced(agent)
-          ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? "the folders the user gave you, " : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories, ${
-              agent.provider === "claude"
-                ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
-                : agent.provider === "codex"
-                  ? "request approval for that one command and say why; the user decides"
-                  : "say so and why; no approval lets you write there, and the user can give you Full access"
-            }.`
-          : "You have full local computer, filesystem, command, and network access as requested by the user.",
-      ...(excluded.length
-        ? [
-            `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
-          ]
-        : []),
-    ]),
+    ...(folders.length
+      ? [
+          `The user also gave you these folders to work in: ${folders.join(", ")}. You can change files and run commands in them. They belong to the user: keep your own files in your working directory.`,
+        ]
+      : []),
+    agentProviderDescriptor(agent.provider).foldersInFullAccess
+      ? folderToolsInstruction(workspaceAccessEnforced(agent), folders.length > 0)
+      : workspaceAccessEnforced(agent)
+        ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? "the folders the user gave you, " : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories, ${
+            agent.provider === "claude"
+              ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
+              : agent.provider === "codex"
+                ? "request approval for that one command and say why; the user decides"
+                : "say so and why; no approval lets you write there, and the user can give you Full access"
+          }.`
+        : "You have full local computer, filesystem, command, and network access as requested by the user.",
+    ...(excluded.length
+      ? [
+          `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
+        ]
+      : []),
     "Your files, commands, browser, and Computer Use run on the one computer that runs this OpenBot. The user can chat from another computer or a phone, but you cannot reach that device, and the chat is the same on every device, so never tell the user to open it on another device. For work on another computer, say that an agent on that computer's OpenBot can do it.",
     ...(options.sideThread
       ? [
           "This conversation is a side thread. Your other threads can work in the same working directory at the same time and change the same files. Read a file again just before you change it. Do not run git commands that change the branch, the index, or the history, such as checkout, switch, reset, stash, rebase, or commit, unless the user asks for it in this thread.",
         ]
       : []),
+    ...agentState(homeSkillInstructions(options.homeSkills ?? [])),
+    agentComputerUseEnabled(agent) && options.computerUseNotReady
+      ? computerUseNotReadyRule(options.serverHost === true)
+      : agentComputerUseEnabled(agent)
+        ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your one cursor at each point that you click or scroll in another app." : options.computerUseOnWayland ? " On this desktop, no agent cursor shows where you act: when the user asks to see it, say so in one plain sentence." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(platform, options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${platform === "win32" ? WINDOWS_MENU_RULE + WINDOWS_ELEVATED_APP_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}${agent.provider === "antigravity" && options.deferredMcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) ? ` When a ${COMPUTER_USE_MCP_SERVER_NAME} tool, such as list_windows or click, is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call, such as {"name":"${COMPUTER_USE_MCP_SERVER_NAME}.list_windows","arguments":{}}; its schema is in <appDataDir>/mcp/${COMPUTER_USE_MCP_SERVER_NAME}/<tool>.json.` : ""}`
+        : options.computerUseInOwnChat
+          ? "This conversation runs next to your own chat, and only your own chat uses Computer Use. Here, do not control desktop applications outside the embedded browser or use another desktop-control plugin; when the task needs one, say so, so that the user can continue that step in your own chat."
+          : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
     ...agentState([
-      ...homeSkillInstructions(options.homeSkills ?? []),
-      agentComputerUseEnabled(agent) && options.computerUseNotReady
-        ? computerUseNotReadyRule(options.serverHost === true)
-        : agentComputerUseEnabled(agent)
-          ? `Use ${COMPUTER_USE_MCP_SERVER_NAME} for every GUI task outside the embedded browser, never ${agent.provider === "claude" ? "" : "Codex Computer Use, the Sky computer use service, or "}another desktop-control plugin: they show no OpenBot cursor and can fight this one for the pointer.${options.agentCursorDrawn ? " OpenBot draws your one cursor at each point that you click or scroll in another app." : options.computerUseOnWayland ? " On this desktop, no agent cursor shows where you act: when the user asks to see it, say so in one plain sentence." : ""}${options.computerUseOnWayland ? " On this Wayland desktop, video recording can be unavailable: when start_recording with record_video true answers video_active false and does not ask you to install ffmpeg, call stop_recording and do not try video again; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot record video on this desktop, and offer screenshots instead." : ""}${options.computerUseInputRefused ? " On this desktop, OpenBot cannot send keys or clicks to other apps. Where a window offers an accessibility action, such as set_value on a text field, use it. When typing, a key or a click is refused, do not retry it and do not change its delivery mode; tell the user in one plain sentence, without the driver's reason, that OpenBot cannot type or click in apps on this desktop, and say that you can still read windows and take screenshots." : inputRefusalRules(platform, options.computerUseOnWayland === true, options.computerUseForegroundInput === true)}${platform === "win32" ? WINDOWS_MENU_RULE + WINDOWS_ELEVATED_APP_RULE : ""} After each action, read its structuredContent, or its JSON copy at the end of the result text: refused or suspected_noop means that the action did not happen, so do not report it as done; unverifiable means read the window again and report what you saw; a delivery.mode of foreground took the screen from the user. browser_consent_required means that OpenBot cannot use the user's own browser profiles: do not call browser_prepare; say so in one plain sentence and continue in openbot_browser, with request_takeover for a sign-in. Select a window by its title and size, never the first match: most windows are small empty helpers. Pixel coordinates apply only to the main display; on another display, use the element token, or the element_index with the window_id and snapshot_id of the same read. Take the shortest path and do not repeat reads; use query or include_screenshot false when you only need an element. Read ${COMPUTER_USE_GUIDE_URI} before the first GUI action of a conversation.${agent.provider === "pi" || isKeyOnlyProvider(agent.provider) ? ` ${piComputerUseGuideStep()}` : ""}${agent.provider === "antigravity" && options.deferredMcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) ? ` When a ${COMPUTER_USE_MCP_SERVER_NAME} tool, such as list_windows or click, is not in your tool list, or a call says that it is not enabled, run it with openbot.tool_call, such as {"name":"${COMPUTER_USE_MCP_SERVER_NAME}.list_windows","arguments":{}}; its schema is in <appDataDir>/mcp/${COMPUTER_USE_MCP_SERVER_NAME}/<tool>.json.` : ""}`
-          : options.computerUseInOwnChat
-            ? "This conversation runs next to your own chat, and only your own chat uses Computer Use. Here, do not control desktop applications outside the embedded browser or use another desktop-control plugin; when the task needs one, say so, so that the user can continue that step in your own chat."
-            : "The user turned Computer Use off for you. Do not control desktop applications outside the embedded browser or use a desktop-control plugin. Delegate such work to a teammate with Computer Use on (openbot.read_agent shows it); when none has it, say that the user can turn it on in your settings.",
       ...(agentAutomationAllowed(agent, agentDefaults)
         ? [automationInstructions(agent.id, automationRoot, platform)]
         : []),
