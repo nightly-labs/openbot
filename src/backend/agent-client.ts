@@ -115,6 +115,8 @@ export class RequestTimeoutError extends Error {
   }
 }
 
+export class SessionStartStuckError extends Error {}
+
 export class ProviderTurnActiveError extends Error {
   constructor(readonly providerName: string) {
     super(`${providerName} is in a turn that it started itself.`);
