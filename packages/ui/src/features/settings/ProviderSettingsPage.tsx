@@ -656,9 +656,7 @@ function ProviderPage(props: PageProps) {
           )}
         </Show>
       </Show>
-      <Show when={!runtimeMissing()}>
-        <UseSection {...props} row={row} />
-      </Show>
+      <UseSection {...props} row={row} />
       <DeleteSection {...props} row={row} />
     </>
   );
