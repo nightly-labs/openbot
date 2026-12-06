@@ -9,10 +9,8 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "Переназначить остановленную задачу {name}",
   "channel.stoppedTask.reassign": "Переназначить",
   "channel.stoppedTask.cancel": "Отменить задачу",
-  "channel.stoppedTask.assignmentLoop":
-    "{names} передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "Участники передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
+  "channel.stoppedTask.assignmentLimit":
+    "Агенты достигли автоматического лимита на распределение работы в этой задаче. Продолжите её или переназначьте.",
   "channel.conversation.noMembers": "Добавьте агентов в настройках канала, чтобы начать работу.",
   "channel.conversation.waitFull": "Ожидание — {name} начнёт, когда завершится одна из текущих задач",
   "channel.conversation.waitPlace": "Ожидание — {name} начнёт, когда освободится место. Сейчас работают: {working}",

@@ -9,10 +9,7 @@ export const messages = {
   "channel.stoppedTask.reassignLabel": "إعادة إسناد المهمة المتوقفة لـ {name}",
   "channel.stoppedTask.reassign": "إعادة الإسناد",
   "channel.stoppedTask.cancel": "إلغاء المهمة",
-  "channel.stoppedTask.assignmentLoop":
-    "تبادل {names} هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
-  "channel.stoppedTask.assignmentLoopMembers":
-    "تبادل الأعضاء هذه المهمة فيما بينهم مرات كثيرة جدًا. توقفت لمنع تكرارها بلا نهاية.",
+  "channel.stoppedTask.assignmentLimit": "بلغ الوكلاء الحد التلقائي لتوزيع العمل في هذه المهمة. تابعها أو أعد إسنادها.",
   "channel.conversation.noMembers": "أضف وكلاء في إعدادات القناة لبدء العمل.",
   "channel.conversation.waitFull": "في الانتظار - يبدأ {name} عند انتهاء مهمة قيد التشغيل",
   "channel.conversation.waitPlace": "في الانتظار - يبدأ {name} عندما يتوفر مكان. يعمل الآن: {working}",
