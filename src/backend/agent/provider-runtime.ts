@@ -168,6 +168,7 @@ const SLOW_WAKE_IDLE_RELEASE_MS = 30 * 60_000;
 const SLOW_WAKE_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex", "devin"]);
 const PROVIDER_UNASSIGNED_RELEASE_MS = 60_000;
 const PROVIDER_IDLE_CHECK_MS = 60_000;
+const USAGE_UNREPORTED_RECHECK_MS = 60 * 60_000;
 
 function assignedProviderIdleReleaseMs(provider: AgentProvider): number {
   return SLOW_WAKE_PROVIDERS.has(provider) ? SLOW_WAKE_IDLE_RELEASE_MS : PROVIDER_IDLE_RELEASE_MS;
@@ -431,7 +432,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #ownResetCredits = new Map<AgentProvider, number | null>();
   readonly #creditsAvailable = new WeakMap<AgentClient, boolean>();
   readonly #codexRoutesToOpenai = new WeakMap<AgentClient, boolean>();
-  readonly #usageUnreported = new Set<AgentProvider>();
+  readonly #usageUnreported = new Map<AgentProvider, number>();
   readonly #usageReadFailed = new Set<AgentProvider>();
   readonly #usageForgets = new Map<AgentProvider, number>();
   readonly #checkedSignedInEmails = new WeakMap<AgentClient, string>();
@@ -1158,7 +1159,7 @@ export class ProviderRuntime implements ProviderPort {
           }
           const limit = usage.limits[0];
           if (!limit || (!limit.primary && !limit.secondary)) {
-            this.#usageUnreported.add(provider);
+            this.#usageUnreported.set(provider, Date.now());
             this.#usageReadFailed.delete(provider);
             return null;
           }
@@ -1250,7 +1251,7 @@ export class ProviderRuntime implements ProviderPort {
     const codexType = provider === "codex" ? this.#accounts.get(provider)?.type : undefined;
     return this.#released.has(provider) &&
       !this.#clients.has(provider) &&
-      !this.#usageUnreported.has(provider) &&
+      !this.#usageUnreportedRecently(provider) &&
       agentProviderDescriptor(provider).reportsUsage &&
       codexType !== "apiKey" &&
       codexType !== CODEX_MODEL_PROVIDER_ACCOUNT_TYPE &&
@@ -1259,6 +1260,11 @@ export class ProviderRuntime implements ProviderPort {
       !accounts.usageLeavesSession
       ? cli
       : undefined;
+  }
+
+  #usageUnreportedRecently(provider: AgentProvider): boolean {
+    const markedAt = this.#usageUnreported.get(provider);
+    return markedAt !== undefined && Date.now() - markedAt < USAGE_UNREPORTED_RECHECK_MS;
   }
 
   #pacedReleasedUsage<E, R>(
@@ -4774,7 +4780,7 @@ export class ProviderRuntime implements ProviderPort {
       if (this.#clients.get(client.provider) === client) {
         this.#lastUsage.delete(client.provider);
         this.#ownResetCredits.delete(client.provider);
-        this.#usageUnreported.add(client.provider);
+        this.#usageUnreported.set(client.provider, Date.now());
       }
       return { limits: [] } satisfies AccountUsage;
     }
