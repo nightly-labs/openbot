@@ -184,6 +184,8 @@ export const messages = {
   "error.agent.screenCaptureShared": "在 Slack、Discord、Telegram 對話中無法使用截圖，因為其他人也會收到這些檔案。",
   "error.agent.screenCaptureDeclined": "使用者未允許本次截圖，沒有擷取任何內容。",
   "error.agent.creditMediaDeclined": "使用者未允許此次生成。未花費任何點數。",
+  "error.agent.creditMediaStopped":
+    "在使用者回應卡片之前，OpenBot 停止了此步驟。未花費任何點數。只有在使用者要求時才再試一次。",
   "error.agent.creditMediaNotSaved": "檔案已生成，但 OpenBot 無法將其儲存到聊天中。",
   "error.agent.mcpServerDeclined": "使用者未允許這次 MCP 伺服器更改，未做任何更改。",
   "error.agent.mcpToolDeclined": "使用者未允許這次 MCP 工具呼叫，工具沒有執行。",

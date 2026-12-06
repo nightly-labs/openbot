@@ -226,6 +226,8 @@ export const messages = {
   "error.agent.screenCaptureDeclined": "De gebruiker heeft deze schermopname niet toegestaan. Er is niets opgenomen.",
   "error.agent.creditMediaDeclined":
     "De gebruiker heeft deze generatie niet toegestaan. Er zijn geen credits gebruikt.",
+  "error.agent.creditMediaStopped":
+    "OpenBot heeft deze stap gestopt voordat de gebruiker de kaart beantwoordde. Er zijn geen credits gebruikt. Probeer het alleen opnieuw als de gebruiker erom vraagt.",
   "error.agent.creditMediaNotSaved": "Het bestand is gemaakt, maar OpenBot kon het niet in de chat opslaan.",
   "error.agent.mcpServerDeclined":
     "De gebruiker heeft deze wijziging van de MCP-server niet toegestaan. Er is niets gewijzigd.",

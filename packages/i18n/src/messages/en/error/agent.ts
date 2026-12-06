@@ -208,6 +208,8 @@ export const messages = defineMessages("error.agent", {
     "Screen capture does not work in a Slack, Discord or Telegram conversation, because other people get its files.",
   "error.agent.screenCaptureDeclined": "The user did not allow this screen capture. Nothing was captured.",
   "error.agent.creditMediaDeclined": "The user did not allow this generation. No credits were spent.",
+  "error.agent.creditMediaStopped":
+    "OpenBot stopped this step before the user answered the card. No credits were spent. Try again only when the user asks for it.",
   "error.agent.creditMediaNotSaved": "The file was made, but OpenBot could not save it in the chat.",
   "error.agent.mcpServerDeclined": "The user did not allow this MCP server change. Nothing changed.",
   "error.agent.mcpToolDeclined": "The user did not allow this MCP tool call. The tool did not run.",

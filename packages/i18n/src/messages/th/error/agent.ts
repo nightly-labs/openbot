@@ -181,6 +181,7 @@ export const messages = {
   "error.agent.screenCaptureShared": "การจับภาพหน้าจอใช้ไม่ได้ในบทสนทนา Slack, Discord หรือ Telegram เพราะคนอื่นจะได้รับไฟล์ภาพ",
   "error.agent.screenCaptureDeclined": "ผู้ใช้ไม่อนุญาตการจับภาพหน้าจอนี้ ไม่มีการจับภาพใด ๆ",
   "error.agent.creditMediaDeclined": "ผู้ใช้ไม่อนุญาตการสร้างนี้ ไม่มีการใช้เครดิต",
+  "error.agent.creditMediaStopped": "OpenBot หยุดขั้นตอนนี้ก่อนที่ผู้ใช้จะตอบการ์ด ไม่มีการใช้เครดิต ลองอีกครั้งเฉพาะเมื่อผู้ใช้ขอ",
   "error.agent.creditMediaNotSaved": "สร้างไฟล์แล้ว แต่ OpenBot บันทึกไฟล์ในแชทไม่สำเร็จ",
   "error.agent.mcpServerDeclined": "ผู้ใช้ไม่อนุญาตการเปลี่ยนเซิร์ฟเวอร์ MCP นี้ ไม่มีสิ่งใดเปลี่ยนแปลง",
   "error.agent.mcpToolDeclined": "ผู้ใช้ไม่อนุญาตการเรียกเครื่องมือ MCP นี้ เครื่องมือไม่ได้ทำงาน",
