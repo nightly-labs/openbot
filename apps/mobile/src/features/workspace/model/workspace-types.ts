@@ -161,6 +161,7 @@ import type {
   SetNotificationDefaultsInput,
   SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
@@ -607,6 +608,7 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppWorkingMessage: (input: SetWhatsAppWorkingMessageInput, serverId: string) => Promise<void>;
   setWhatsAppStatusReactions: (input: SetWhatsAppStatusReactionsInput, serverId: string) => Promise<void>;
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
+  setWhatsAppGroupEveryMessage: (input: SetWhatsAppGroupEveryMessageInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
   canReadServerRelease: (serverId: string) => boolean;
   canSetServerEarlyAccess: (serverId: string) => boolean;

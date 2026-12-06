@@ -952,6 +952,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.makeReadOnly": "設為只讀",
   "mobile.server.connectors.whatsapp.allowWork": "允許分配工作",
   "mobile.server.connectors.whatsapp.readOnlyDetail": "只讀：智慧體可以讀取此聊天，OpenBot 從不在其中發訊息。",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · 每條訊息",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "回覆每條訊息",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "僅回覆提及",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "每條訊息：智慧體讀取此群組中的每條訊息，只在訊息是給它的時候回覆。",
   "mobile.server.connectors.whatsapp.addContact": "新增聯絡人",
   "mobile.server.connectors.whatsapp.addGroup": "新增群組",
   "mobile.server.connectors.whatsapp.contactTitle": "新增聯絡人",
