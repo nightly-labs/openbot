@@ -471,4 +471,4 @@ try {
   await rm(root, { recursive: true, force: true }).catch(() => undefined);
 }
 
-if (!report.passed) process.exitCode = 1;
+process.exit(report.passed ? 0 : 1);
