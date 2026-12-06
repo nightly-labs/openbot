@@ -8,7 +8,7 @@ import type { ComponentType } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { ChatBackdropLayer, useChatBackdropBase } from "@/features/chat/components/chat-backdrop-layer";
-import { readableOn } from "@/features/onboarding/model/onboarding-colors";
+import { bubbleTextOn } from "@/features/onboarding/model/onboarding-colors";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
 import {
@@ -89,7 +89,7 @@ export function AppearancePreview() {
           <DetailRow icon={Repeat} label={t("mobile.settings.appearance.preview.routines")} color={muted} />
         ) : null}
         <View className="max-w-[80%] self-end rounded-2xl px-3 py-2" style={{ backgroundColor: bubble }}>
-          <Typography type="body-sm" style={{ color: readableOn(bubble) }}>
+          <Typography type="body-sm" style={{ color: bubbleTextOn(bubble) }}>
             {t("mobile.settings.appearance.backdrop.previewQuestion")}
           </Typography>
         </View>

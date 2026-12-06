@@ -1,3 +1,5 @@
+import { solidBubbleTakesDarkText } from "@openbot/brand/bubble-text";
+
 const DARK_TEXT = "#141414";
 const LIGHT_TEXT = "#ffffff";
 
@@ -12,4 +14,8 @@ export function readableOn(fill: string) {
   const againstWhite = 1.05 / (luminance + 0.05);
   const againstDark = (luminance + 0.05) / 0.0556;
   return againstDark > againstWhite ? DARK_TEXT : LIGHT_TEXT;
+}
+
+export function bubbleTextOn(fill: string) {
+  return solidBubbleTakesDarkText(fill) ? DARK_TEXT : LIGHT_TEXT;
 }

@@ -1,3 +1,4 @@
+import { solidBubbleTakesDarkText } from "@openbot/brand/bubble-text";
 import type { AttachmentSummary, AvatarColor, ConversationReaction, InstalledSkill } from "@openbot/contracts/ipc";
 import {
   Bubble,
@@ -21,7 +22,6 @@ import { chatBubbleColor, useBackdropBubbles } from "./BackdropBubbles";
 import type { ImageCopies } from "./ImageLightbox";
 import type { MessageImageFile } from "./MarkdownMessageText";
 import { conversationBubbleVariant, MessageBody } from "./MessageRendering";
-import { solidBubbleTakesDarkText } from "./own-bubble";
 
 export interface ChatMessageAuthor {
   kind: "you" | "agent" | "member";
