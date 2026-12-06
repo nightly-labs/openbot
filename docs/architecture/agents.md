@@ -194,6 +194,35 @@ not put the marker in the preview either. The provider history import
 routine delivery started, it skips each answer that is only the marker, and when every answer is
 the marker it skips the turn's thinking too, so a later import does not bring a quiet turn back.
 
+## Routine check scripts
+
+A scheduled run of an agent routine can start with a check script, as Hermes cron jobs do
+(`cron/scheduler_prompt.py`). A routine that usually finds nothing new still pays for a full turn with
+the whole prompt prefix. The routine's
+`checkScript` (migration 75, column `check_script` of `projection_agent_routines`; channel routines do
+not have it) is a file name with no folder part (`isRoutineCheckScriptName`). It is never a command
+line. `runRoutineCheckScript` (`src/backend/agent/routine-check-script.ts`) resolves it in the agent's
+`scripts` folder, follows symbolic links, and refuses a file outside that folder. It runs the file with
+`execFile` and no shell, in the workspace, with a 60 second limit, 64 KB of output, and a small
+environment: `PATH`, `HOME`, `LANG` and a few others, with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and
+`OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
+provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
+non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
+`succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
+than 0, a time-out, a missing file, or an agent that cannot be confined wakes the agent as before.
+Manual, Test, script and webhook runs never run the check script. OpenBot does not put the script output
+in the prompt.
+
+Only the agent sets the script, with the `checkScript` argument of `create_routine` and
+`update_routine` (null or an empty value removes it). The routine settings IPC accepts only the removal,
+so a person cannot make the host run a file from the desktop or a joined client. Owners and admins see
+the script in the routine editor and can remove it, on this computer and on a joined host with the
+optional `routine-check-scripts-v1` capability (`packages/contracts/src/team-protocol/routine-check-scripts-v1.ts`,
+host route `routeRoutineCheckScripts` in `src/main/team-api/route-routine-check-scripts.ts`). The
+released routine routes and the once routes do not carry the field, so the remote adapters merge the
+scripts from the capability's list route and send a removal to its remove route. Instance transfer
+keeps the script name.
+
 ## Routine sessions
 
 An agent routine runs in the agent's own chat, unless its `runIn` is `thread` (migration 57; existing

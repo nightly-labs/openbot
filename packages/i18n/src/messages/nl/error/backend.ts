@@ -173,6 +173,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "De geheugenbewerking is mislukt. Probeer het opnieuw.",
   "error.backend.memoryGone": "Deze herinnering bestaat niet meer.",
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
+  "error.backend.routineCheckScriptInvalid":
+    "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",

@@ -160,6 +160,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "메모리 작업에 실패했어요. 다시 시도해 주세요.",
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
+  "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",

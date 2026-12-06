@@ -295,6 +295,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Wenn der Server zur geplanten Zeit aus war",
   "mobile.agent.record.missedPolicy.skip": "Diese Ausführung überspringen",
   "mobile.agent.record.missedPolicy.runOnce": "Einmal ausführen, wenn der Server wieder läuft",
+  "mobile.agent.record.checkScript": "Prüfskript",
+  "mobile.agent.record.checkScript.help":
+    "Vor jedem geplanten Lauf führt OpenBot dieses Skript aus dem Skriptordner des Agenten aus. Findet das Skript nichts Neues, endet der Lauf ohne das Modell.",
+  "mobile.agent.record.checkScript.remove": "Skript entfernen",
+  "mobile.agent.record.checkScript.removeFailed": "Das Prüfskript wurde nicht entfernt. Versuche es erneut.",
   "mobile.agent.record.resultDestination": "Antworten senden an",
   "mobile.agent.record.resultDestination.none": "Nur dieser Chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (aus)",

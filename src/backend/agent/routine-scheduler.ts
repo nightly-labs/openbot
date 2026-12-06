@@ -64,6 +64,8 @@ import {
   routineListInstruction,
   routineToolAgentId,
   routineToolArguments,
+  routineToolCheckScript,
+  routineToolCreatedCheckScript,
   routineToolPolicies,
   routineToolRunPlace,
   routineToolSchedule,
@@ -106,6 +108,7 @@ export interface RoutineHooks {
   waitThread(agentId: string, taskId: string): { taskId: string; threadId: string } | null;
   queueHold(agentId: string, taskId: string | null): string | null;
   routineDeleted(agentId: string, routineId: string): Effect.Effect<void>;
+  checkScriptSkips(run: RoutineRun, checkScript: string): Effect.Effect<boolean>;
 }
 
 const logger = createOpenBotLogger("routine-scheduler");
@@ -721,6 +724,7 @@ export class RoutineScheduler implements RoutineDueSource {
         "limitPolicy",
         "missedPolicy",
         "runIn",
+        "checkScript",
       ]);
       const agentId = this.#toolAgentId(args, senderAgentId);
       const active = args.active === undefined ? true : args.active;
@@ -752,6 +756,7 @@ export class RoutineScheduler implements RoutineDueSource {
           schedule: routineToolSchedule(args.schedule),
           ...routineToolPolicies(args),
           ...routineToolRunPlace(args),
+          ...routineToolCreatedCheckScript(args),
         },
         this.#toolMutationOptions(agentId, senderAgentId, params),
       );
@@ -847,8 +852,13 @@ export class RoutineScheduler implements RoutineDueSource {
         "limitPolicy",
         "missedPolicy",
         "runIn",
+        "checkScript",
       ]);
-      const policies = { ...routineToolPolicies(args), ...routineToolRunPlace(args) };
+      const policies = {
+        ...routineToolPolicies(args),
+        ...routineToolRunPlace(args),
+        ...routineToolCheckScript(args),
+      };
       const input: UpdateRoutineInput = {
         agentId: this.#toolAgentId(args, senderAgentId),
         routineId: routineToolString(args.routineId, "routineId", INPUT_LIMITS.identifier, "routineId is required."),
@@ -1115,6 +1125,15 @@ export class RoutineScheduler implements RoutineDueSource {
       return cancelled;
     });
     if (skipped) return skipped;
+    if (
+      record?.checkScript &&
+      run.kind === "scheduled" &&
+      (yield* this.#hooks.checkScriptSkips(run, record.checkScript))
+    ) {
+      const quiet = yield* routineStep(() => this.#routines.updateRunStatus(run.id, "succeeded", null));
+      this.stateChanged(run.agentId);
+      return quiet;
+    }
     recordRestartActivity();
     const validateRecipient = yield* routineStep(() => this.#mailbox.prepareDelivery([run.agentId]));
     const agent = yield* this.#store.getOrCreate(run.agentId).pipe(toRoutineOperationFailed);

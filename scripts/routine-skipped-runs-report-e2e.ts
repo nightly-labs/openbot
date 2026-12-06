@@ -112,6 +112,7 @@ async function openFixture(): Promise<Fixture> {
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,
+      checkScriptSkips: () => Effect.succeed(false),
     },
   });
   return {

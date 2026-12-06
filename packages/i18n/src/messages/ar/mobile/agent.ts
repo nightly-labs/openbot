@@ -316,6 +316,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "إذا كان الخادم متوقفًا في الوقت المجدول",
   "mobile.agent.record.missedPolicy.skip": "تخطي هذا التشغيل",
   "mobile.agent.record.missedPolicy.runOnce": "التشغيل مرة واحدة عند عودة الخادم",
+  "mobile.agent.record.checkScript": "نص الفحص",
+  "mobile.agent.record.checkScript.help":
+    "قبل كل تشغيل مجدول، يشغّل OpenBot هذا النص من مجلد السكربتات الخاص بالوكيل. إذا لم يجد النص شيئًا جديدًا، ينتهي التشغيل دون النموذج.",
+  "mobile.agent.record.checkScript.remove": "إزالة النص",
+  "mobile.agent.record.checkScript.removeFailed": "لم تتم إزالة نص الفحص. أعد المحاولة.",
   "mobile.agent.record.resultDestination": "إرسال الإجابات إلى",
   "mobile.agent.record.resultDestination.none": "هذه الدردشة فقط",
   "mobile.agent.record.resultDestination.unavailable": "{place} (متوقف)",

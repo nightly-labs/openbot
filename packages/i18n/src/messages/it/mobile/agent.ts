@@ -287,6 +287,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Se il server era spento all'ora pianificata",
   "mobile.agent.record.missedPolicy.skip": "Salta questa esecuzione",
   "mobile.agent.record.missedPolicy.runOnce": "Esegui una volta al ritorno del server",
+  "mobile.agent.record.checkScript": "Script di controllo",
+  "mobile.agent.record.checkScript.help":
+    "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "mobile.agent.record.checkScript.remove": "Rimuovi script",
+  "mobile.agent.record.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "mobile.agent.record.resultDestination": "Invia le risposte a",
   "mobile.agent.record.resultDestination.none": "Solo questa chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (disattivato)",

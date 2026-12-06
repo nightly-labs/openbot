@@ -313,6 +313,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Если сервер был выключен в запланированное время",
   "mobile.agent.record.missedPolicy.skip": "Пропустить запуск",
   "mobile.agent.record.missedPolicy.runOnce": "Запустить один раз, когда сервер вернётся",
+  "mobile.agent.record.checkScript": "Скрипт проверки",
+  "mobile.agent.record.checkScript.help":
+    "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "mobile.agent.record.checkScript.remove": "Удалить скрипт",
+  "mobile.agent.record.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "mobile.agent.record.resultDestination": "Отправлять ответы в",
   "mobile.agent.record.resultDestination.none": "Только этот чат",
   "mobile.agent.record.resultDestination.unavailable": "{place} (выключено)",

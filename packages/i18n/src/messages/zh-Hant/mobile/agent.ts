@@ -279,6 +279,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "如果計劃時間伺服器處於關閉狀態",
   "mobile.agent.record.missedPolicy.skip": "跳過這次執行",
   "mobile.agent.record.missedPolicy.runOnce": "伺服器恢復後執行一次",
+  "mobile.agent.record.checkScript": "檢查指令碼",
+  "mobile.agent.record.checkScript.help":
+    "每次計劃執行前，OpenBot 會執行智慧體 scripts 資料夾中的此指令碼。如果指令碼沒有發現新內容，本次執行將在不使用模型的情況下結束。",
+  "mobile.agent.record.checkScript.remove": "移除指令碼",
+  "mobile.agent.record.checkScript.removeFailed": "未能移除檢查指令碼，請重試。",
   "mobile.agent.record.resultDestination": "回答傳送到",
   "mobile.agent.record.resultDestination.none": "僅該對話",
   "mobile.agent.record.resultDestination.unavailable": "{place}（已斷開）",

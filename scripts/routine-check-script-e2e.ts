@@ -1,0 +1,461 @@
+import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { AgentAccess, Routine, RoutineRun } from "@openbot/contracts/ipc";
+import { redactText } from "@openbot/logging";
+import { Effect } from "effect";
+import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
+import { ROUTINE_CHECK_SCRIPT_FOLDER, runRoutineCheckScript } from "../src/backend/agent/routine-check-script";
+import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
+import { AgentRoutineStore } from "../src/backend/agent-routine-store";
+import { AgentStore } from "../src/backend/agent-store";
+import { AgentWaitStore } from "../src/backend/agent-waits/agent-wait-store";
+import { AgentWaits } from "../src/backend/agent-waits/agent-waits";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { MailboxStore } from "../src/backend/mailbox-store";
+import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { canConfineProcesses } from "../src/backend/process-confinement";
+import { RoutineTimer } from "../src/backend/routine-timer";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const OUT = join(ROOT, ".openbot-build", "routine-check-script-e2e");
+const HOST_SECRET_NAME = "OPENBOT_CHECK_SCRIPT_E2E_HOST_SECRET";
+const SKIP_LINE = '{"wakeAgent": false}';
+
+interface Fixture {
+  root: string;
+  store: AgentStore;
+  scheduler: RoutineScheduler;
+  runs: AgentRoutineStore;
+  agentId: string;
+  workspacePath: string;
+  readonly scriptRuns: number;
+  errors: string[];
+  close(): void;
+}
+
+interface CaseDetails {
+  outcome: "skipped" | "woke";
+  runStatus: string;
+  scriptRuns: number;
+  note?: string;
+}
+
+interface CaseResult {
+  name: string;
+  passed: boolean;
+  details?: CaseDetails;
+  error?: string;
+}
+
+const ownedRoots: string[] = [];
+const cases: CaseResult[] = [];
+
+async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
+  const root = await mkdtemp(join(tmpdir(), "openbot-routine-check-script-"));
+  ownedRoots.push(root);
+  const database = new OpenBotDatabase(join(root, "state"));
+  const store = new AgentStore(join(root, "state"), join(root, "home"), database);
+  const mailbox = new MailboxStore(join(root, "state"), store.sharedRoot, database);
+  await runCauseEffect(store.initialize());
+  await runCauseEffect(mailbox.initialize());
+  const created = await runCauseEffect(
+    store.createAgent({
+      name: "Check script fixture",
+      description: "Synthetic routine fixture",
+      avatarSeed: "routine-check-script",
+      avatarHue: null,
+    }),
+  );
+  const agent = await runCauseEffect(store.updateAgent({ agentId: created.id, access }));
+  const errors: string[] = [];
+  const conversation = new ConversationRuntime(
+    store,
+    () => {},
+    () => store.list(),
+  );
+  const timer = new RoutineTimer(
+    () => [],
+    () => false,
+    (code) => errors.push(code),
+  );
+  const waits = new AgentWaits({
+    store: new AgentWaitStore({ database }),
+    mailbox,
+    hooks: {
+      emit: () => {},
+      ownsRoutine: () => true,
+      hasRoutine: () => true,
+      requireKnownAgent: () => {},
+      isSideThread: () => false,
+    },
+  });
+  const counter = { scriptRuns: 0 };
+  const scheduler = new RoutineScheduler({
+    store,
+    mailbox,
+    conversation,
+    timer,
+    waits,
+    timezone: () => "UTC",
+    hooks: {
+      emit: () => {},
+      emitError: (code) => errors.push(code),
+      emitQueue: () => {},
+      scheduleDrain: () => {},
+      interrupt: () => Effect.void,
+      awaitDrain: () => undefined,
+      syncMailboxMessages: () => {},
+      listAgents: () => store.list(),
+      excludedAgents: () => new Set(),
+      isRunning: () => false,
+      usageLimited: () => false,
+      routineThread: () => null,
+      waitThread: () => null,
+      queueHold: () => null,
+      routineDeleted: () => Effect.void,
+      checkScriptSkips: (run, checkScript) => {
+        const owner = store.list().find((candidate) => candidate.id === run.agentId);
+        if (!owner) return Effect.succeed(false);
+        counter.scriptRuns += 1;
+        return runRoutineCheckScript({
+          agent: owner,
+          sharedRoot: store.sharedRoot,
+          checkScript,
+          routineId: run.routineId,
+          scheduledFor: run.scheduledFor,
+        }).pipe(Effect.map((outcome) => outcome === "skip"));
+      },
+    },
+  });
+  return {
+    root,
+    store,
+    scheduler,
+    runs: new AgentRoutineStore(database),
+    agentId: agent.id,
+    workspacePath: agent.workspacePath,
+    get scriptRuns() {
+      return counter.scriptRuns;
+    },
+    errors,
+    close() {
+      timer.dispose();
+      conversation.dispose();
+      database.close();
+    },
+  };
+}
+
+async function writeScript(folder: string, name: string, body: string): Promise<string> {
+  await mkdir(folder, { recursive: true });
+  const path = join(folder, name);
+  await writeFile(path, `#!/bin/sh\n${body}\n`);
+  await chmod(path, 0o755);
+  return path;
+}
+
+function scriptsFolder(fixture: Fixture): string {
+  return join(fixture.workspacePath, ROUTINE_CHECK_SCRIPT_FOLDER);
+}
+
+function everyFiveMinutes(fixture: Fixture, checkScript?: string): Routine {
+  return fixture.scheduler.create(
+    {
+      agentId: fixture.agentId,
+      name: "Watch the release feed",
+      instruction: "Report new releases. Report nothing when the feed did not change.",
+      active: true,
+      timezone: "UTC",
+      schedule: { kind: "custom", expression: "*/5 * * * *" },
+      limitPolicy: "wait",
+      ...(checkScript === undefined ? {} : { checkScript }),
+    },
+    { recordConversationEvent: false },
+  );
+}
+
+function latestRun(fixture: Fixture, routine: Routine): RoutineRun {
+  const [run] = fixture.runs.listRuns(fixture.agentId, routine.id, 1, false);
+  assert.ok(run, "The routine has a run.");
+  return run;
+}
+
+function details(fixture: Fixture, run: RoutineRun, note?: string): CaseDetails {
+  return {
+    outcome: run.deliveryId === null ? "skipped" : "woke",
+    runStatus: run.status,
+    scriptRuns: fixture.scriptRuns,
+    ...(note === undefined ? {} : { note }),
+  };
+}
+
+function currentRoutine(fixture: Fixture, routineId: string): Routine {
+  const routine = fixture.scheduler.list(fixture.agentId).find((candidate) => candidate.id === routineId);
+  assert.ok(routine, "The routine exists.");
+  return routine;
+}
+
+async function scheduledRun(fixture: Fixture, routine: Routine): Promise<RoutineRun> {
+  const current = currentRoutine(fixture, routine.id);
+  await runCauseEffect(fixture.scheduler.processDue(new Date(current.trigger.nextRunAt)));
+  return latestRun(fixture, current);
+}
+
+function assertSkipped(run: RoutineRun): void {
+  assert.equal(run.deliveryId, null, "A skipped run sends nothing to the agent.");
+  assert.equal(run.status, "succeeded", "A skipped run ends as succeeded.");
+}
+
+function assertWoke(run: RoutineRun): void {
+  assert.ok(run.deliveryId, "The agent gets the routine task.");
+  assert.notEqual(run.status, "succeeded", "The run waits for the agent.");
+}
+
+async function skipWhenNothingIsNew(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(
+      scriptsFolder(fixture),
+      "feed-check.sh",
+      [
+        'echo "checked the feed"',
+        `[ -n "$OPENBOT_ROUTINE_ID" ] && [ -n "$OPENBOT_ROUTINE_SCHEDULED_FOR" ] || exit 3`,
+        `[ "$OPENBOT_AGENT_ID" = "${fixture.agentId}" ] || exit 4`,
+        `[ -z "$${HOST_SECRET_NAME}" ] || exit 5`,
+        `[ "$PWD" = "$(cd "${fixture.workspacePath}" && pwd -P)" ] || [ "$PWD" = "${fixture.workspacePath}" ] || exit 6`,
+        `echo '${SKIP_LINE}'`,
+      ].join("\n"),
+    );
+    const routine = everyFiveMinutes(fixture, "feed-check.sh");
+    assert.equal(routine.checkScript, "feed-check.sh", "The routine keeps the check script.");
+    const run = await scheduledRun(fixture, routine);
+    assertSkipped(run);
+    assert.equal(fixture.scriptRuns, 1);
+    const next = currentRoutine(fixture, routine.id);
+    assert.ok(next.trigger.nextRunAt > routine.trigger.nextRunAt, "The next run is planned.");
+    assert.deepEqual(fixture.errors, []);
+    return details(fixture, run, "The script got the routine values and not the host secret.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function wakeOnOtherOutput(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(
+      scriptsFolder(fixture),
+      "feed-check.sh",
+      [`echo '${SKIP_LINE}'`, `echo '{"wakeAgent": true, "newItems": 2}'`].join("\n"),
+    );
+    const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "feed-check.sh"));
+    assertWoke(run);
+    return details(fixture, run, "Only the last output line counts.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function wakeOnFailure(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(scriptsFolder(fixture), "feed-check.sh", [`echo '${SKIP_LINE}'`, "exit 1"].join("\n"));
+    const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "feed-check.sh"));
+    assertWoke(run);
+    return details(fixture, run, "A script that exits with an error wakes the agent.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function wakeOnMissingScript(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "not-there.sh"));
+    assertWoke(run);
+    return details(fixture, run);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function wakeOnLinkOutOfFolder(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const outside = await writeScript(join(fixture.root, "outside"), "skip.sh", `echo '${SKIP_LINE}'`);
+    await mkdir(scriptsFolder(fixture), { recursive: true });
+    await symlink(outside, join(scriptsFolder(fixture), "feed-check.sh"));
+    const run = await scheduledRun(fixture, everyFiveMinutes(fixture, "feed-check.sh"));
+    assertWoke(run);
+    return details(fixture, run, "A link to a file outside the scripts folder does not run.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function refusePathNames(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    for (const name of ["../skip.sh", "nested/skip.sh", "/bin/true", "sh -c true", ".."]) {
+      assert.throws(
+        () => everyFiveMinutes(fixture, name),
+        `The routine refuses the check script name ${JSON.stringify(name)}.`,
+      );
+    }
+    const routine = everyFiveMinutes(fixture);
+    const result = await runCauseEffect(
+      fixture.scheduler.handleTool(
+        {
+          threadId: "check-script-thread",
+          turnId: "check-script-turn",
+          callId: "check-script-call",
+          namespace: null,
+          tool: "update_routine",
+          arguments: { routineId: routine.id, checkScript: "../skip.sh" },
+        },
+        fixture.agentId,
+        () => false,
+      ),
+    );
+    assert.ok(result && JSON.stringify(result).includes("scripts"), "The agent tool refuses a path.");
+    assert.equal(fixture.scheduler.getRecord(fixture.agentId, routine.id)?.checkScript, undefined);
+    return { outcome: "woke", runStatus: "none", scriptRuns: fixture.scriptRuns };
+  } finally {
+    fixture.close();
+  }
+}
+
+async function agentToolSetsAndRemoves(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(scriptsFolder(fixture), "feed-check.sh", `echo '${SKIP_LINE}'`);
+    const routine = everyFiveMinutes(fixture);
+    const update = (checkScript: string | null) =>
+      runCauseEffect(
+        fixture.scheduler.handleTool(
+          {
+            threadId: "check-script-thread",
+            turnId: "check-script-turn",
+            callId: "check-script-call",
+            namespace: null,
+            tool: "update_routine",
+            arguments: { routineId: routine.id, checkScript },
+          },
+          fixture.agentId,
+          () => false,
+        ),
+      );
+    await update("feed-check.sh");
+    assert.equal(fixture.scheduler.getRecord(fixture.agentId, routine.id)?.checkScript, "feed-check.sh");
+    const skipped = await scheduledRun(fixture, routine);
+    assertSkipped(skipped);
+    await update(null);
+    assert.equal(
+      fixture.scheduler.getRecord(fixture.agentId, routine.id)?.checkScript,
+      undefined,
+      "A null value removes the check script.",
+    );
+    const woke = await scheduledRun(fixture, routine);
+    assertWoke(woke);
+    assert.equal(fixture.scriptRuns, 1, "The removed script does not run.");
+    return details(fixture, woke, "update_routine sets and removes the script.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function testRunAlwaysWakes(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(scriptsFolder(fixture), "feed-check.sh", `echo '${SKIP_LINE}'`);
+    const routine = everyFiveMinutes(fixture, "feed-check.sh");
+    await runCauseEffect(fixture.scheduler.test({ agentId: fixture.agentId, routineId: routine.id }));
+    const run = latestRun(fixture, routine);
+    assertWoke(run);
+    assert.equal(fixture.scriptRuns, 0, "A test run does not run the check script.");
+    return details(fixture, run);
+  } finally {
+    fixture.close();
+  }
+}
+
+async function workspaceOnlyAgent(): Promise<CaseDetails> {
+  const fixture = await openFixture("workspace");
+  try {
+    const excludedFolder = join(fixture.workspacePath, "private");
+    await mkdir(excludedFolder, { recursive: true });
+    await runCauseEffect(fixture.store.updateAgent({ agentId: fixture.agentId, excludedFolders: [excludedFolder] }));
+    const excludedFile = join(excludedFolder, "excluded-write.txt");
+    await writeScript(
+      scriptsFolder(fixture),
+      "write-excluded.sh",
+      [`touch '${excludedFile}' || exit 1`, `echo '${SKIP_LINE}'`].join("\n"),
+    );
+    await writeScript(
+      scriptsFolder(fixture),
+      "write-inside.sh",
+      [`touch '${join(fixture.workspacePath, "inside-write.txt")}' || exit 1`, `echo '${SKIP_LINE}'`].join("\n"),
+    );
+    const excludedRun = await scheduledRun(fixture, everyFiveMinutes(fixture, "write-excluded.sh"));
+    assertWoke(excludedRun);
+    await assert.rejects(stat(excludedFile), "The confined script cannot write in an excluded folder.");
+    const insideRun = await scheduledRun(fixture, everyFiveMinutes(fixture, "write-inside.sh"));
+    if (canConfineProcesses()) {
+      assertSkipped(insideRun);
+      await stat(join(fixture.workspacePath, "inside-write.txt"));
+      return details(fixture, insideRun, "Confined: the script writes in the workspace only.");
+    }
+    assertWoke(insideRun);
+    return details(fixture, insideRun, "This platform cannot confine the script, so the agent wakes.");
+  } finally {
+    fixture.close();
+  }
+}
+
+function safe(value: string): string {
+  let result = redactText(value);
+  for (const root of [...ownedRoots, ROOT, homedir()]) result = result.replaceAll(root, "[private-root]");
+  return result;
+}
+
+async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<void> {
+  const row: CaseResult = { name, passed: false };
+  cases.push(row);
+  try {
+    row.details = await work();
+    row.passed = true;
+  } catch (error) {
+    row.error = safe(error instanceof Error ? (error.stack ?? error.message) : String(error)).slice(0, 8192);
+  }
+  process.stdout.write(`${row.passed ? "PASS" : "FAIL"} ${name}${row.error ? `: ${row.error}` : ""}\n`);
+}
+
+const CASES: [string, () => Promise<CaseDetails>][] = [
+  ["a script that finds nothing new skips the model", skipWhenNothingIsNew],
+  ["other output wakes the agent", wakeOnOtherOutput],
+  ["a failed script wakes the agent", wakeOnFailure],
+  ["a missing script wakes the agent", wakeOnMissingScript],
+  ["a link out of the scripts folder wakes the agent", wakeOnLinkOutOfFolder],
+  ["path names are refused", refusePathNames],
+  ["the agent tool sets and removes the script", agentToolSetsAndRemoves],
+  ["a test run always wakes the agent", testRunAlwaysWakes],
+  ["a workspace-only agent's script is confined", workspaceOnlyAgent],
+];
+
+process.env[HOST_SECRET_NAME] = "host-only-value";
+try {
+  for (const [name, work] of CASES) await runCase(name, work);
+} finally {
+  delete process.env[HOST_SECRET_NAME];
+  for (const root of ownedRoots) await rm(root, { recursive: true, force: true });
+  const passed = cases.length === CASES.length && cases.every((row) => row.passed);
+  await mkdir(OUT, { recursive: true });
+  await writeFile(
+    join(OUT, "report.json"),
+    `${safe(JSON.stringify({ passed, platform: process.platform, cases }, null, 2))}\n`,
+  );
+  process.stdout.write(`${passed ? "PASS" : "FAIL"}: report in ${join(OUT, "report.json")}\n`);
+  if (!passed) process.exitCode = 1;
+}
