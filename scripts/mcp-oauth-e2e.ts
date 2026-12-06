@@ -44,6 +44,10 @@ import { NO_PROVIDER_CREDENTIALS } from "../src/backend/provider-drivers";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/mcp-oauth-e2e");
 const REDIRECT_URL = "http://127.0.0.1:28417/mcp-auth";
 const DEADLINE_MS = 10_000;
+const MB = 1024 * 1024;
+const PROXY_MAX_BODY_MB = 64;
+const RESOURCE_MAX_BODY_MB = 48;
+const heldCalls: { open: () => void; gate: Promise<void> } = { open: () => {}, gate: Promise.resolve() };
 
 type TokenMode = "rotate" | "invalid_grant" | "invalid_client" | "unsupported_grant_type" | "server_error" | "drop";
 
@@ -550,6 +554,7 @@ async function startResourceServer(authorizationServer: string) {
     let transport = typeof sessionId === "string" ? sessions.get(sessionId) : undefined;
     if (!transport) {
       const created = new StreamableHTTPServerTransport({
+        maxRequestBodySize: RESOURCE_MAX_BODY_MB * MB,
         sessionIdGenerator: randomUUID,
         onsessioninitialized: (id) => {
           sessions.set(id, created);
@@ -602,9 +607,17 @@ function mcpServer() {
     tools: [
       { name: "echo", inputSchema: { type: "object", properties: { text: { type: "string" } } } },
       { name: "notify", inputSchema: { type: "object" } },
+      { name: "hold", inputSchema: { type: "object", properties: { text: { type: "string" } } } },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+    if (request.params.name === "hold") {
+      const progressToken = request.params._meta?.progressToken;
+      if (progressToken !== undefined)
+        await extra.sendNotification({ method: "notifications/progress", params: { progressToken, progress: 1 } });
+      await heldCalls.gate;
+      return { content: [{ type: "text", text: String(request.params.arguments?.text ?? "").length.toString() }] };
+    }
     if (request.params.name === "notify") {
       await server.sendToolListChanged();
       return { content: [{ type: "text", text: "sent" }] };
@@ -651,6 +664,37 @@ function rawPost(url: string, headers: Record<string, string>): Promise<number> 
     request.on("error", reject);
     request.end(INITIALIZE);
   });
+}
+
+function largePost(
+  url: string,
+  bearer: string,
+  body: { head: string; fill: number; tail: string },
+  declareLength: boolean,
+) {
+  const length = Buffer.byteLength(body.head) + body.fill + Buffer.byteLength(body.tail);
+  const request = httpRequest(url, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      authorization: `Bearer ${bearer}`,
+      ...(declareLength ? { "content-length": String(length) } : {}),
+    },
+  });
+  const answer = new Promise<{ status: number; text: string }>((done, reject) => {
+    request.on("response", (response) => {
+      const parts: Buffer[] = [];
+      response.on("data", (part: Buffer) => parts.push(part));
+      response.on("end", () => done({ status: response.statusCode ?? 0, text: Buffer.concat(parts).toString("utf8") }));
+    });
+    request.on("error", reject);
+  });
+  const write = (data: string | Buffer) =>
+    new Promise<void>((done, reject) => request.write(data, (error) => (error ? reject(error) : done())));
+  const sent = write(body.head).then(() => write(Buffer.alloc(body.fill - 1, "a")));
+  const finish = () => sent.then(() => void request.end(`a${body.tail}`));
+  return { sent, answer, finish };
 }
 
 function textOf(result: Awaited<ReturnType<Client["callTool"]>>): string {
@@ -950,6 +994,99 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       recoveredAfterRenewal: true,
     };
 
+    const postsUpstream = () => resource.hits.filter((hit) => hit.path === "/mcp" && hit.method === "POST").length;
+    const callError = (text: string) =>
+      client.callTool({ name: "echo", arguments: { text } }).then(
+        () => null,
+        (error: unknown) => error,
+      );
+    staleToken();
+    auth.reset();
+    const reportedSize = "a".repeat(45 * MB);
+    const echoed = textOf(await client.callTool({ name: "echo", arguments: { text: reportedSize } }));
+    assert.equal(echoed.length, reportedSize.length, "A request larger than 4 MB did not come through the proxy.");
+    assert.equal(auth.hits.filter((hit) => hit.path === "/token").length, 1, "The large request did not renew.");
+    const serverRefusal = await callError("a".repeat(56 * MB));
+    assert.ok(serverRefusal instanceof Error, "The server's own size refusal did not reach the client.");
+    assert.ok(serverRefusal.message.includes("Payload Too Large"), serverRefusal.message);
+    const postsBeforeTooLarge = postsUpstream();
+    const tooLargeText = sourceText("error.backend.mcpOAuthRequestTooLarge", { limit: PROXY_MAX_BODY_MB });
+    const tooLarge = await callError("a".repeat((PROXY_MAX_BODY_MB + 6) * MB));
+    assert.ok(tooLarge instanceof McpError, "The proxy's size refusal was not a JSON-RPC error.");
+    assert.equal(tooLarge.code, -32000);
+    assert.ok(tooLarge.message.includes(tooLargeText), tooLarge.message);
+    const leading = {
+      head: '{"jsonrpc":"2.0","id":"upload-1","method":"tools/call","params":{"arguments":{"text":"',
+      tail: '"}}}',
+    };
+    const chunked = largePost(
+      directRoute.url,
+      directRoute.bearer,
+      { ...leading, fill: (PROXY_MAX_BODY_MB + 6) * MB },
+      false,
+    );
+    await chunked.finish();
+    const chunkedAnswer = await chunked.answer;
+    assert.equal(chunkedAnswer.status, 200);
+    assert.deepEqual(JSON.parse(chunkedAnswer.text), {
+      jsonrpc: "2.0",
+      id: "upload-1",
+      error: { code: -32000, message: tooLargeText },
+    });
+    assert.equal(postsUpstream(), postsBeforeTooLarge, "A request over the proxy limit reached the server.");
+    const fullFill = PROXY_MAX_BODY_MB * MB - Buffer.byteLength(leading.head) - Buffer.byteLength(leading.tail);
+    const held = [largePost(directRoute.url, directRoute.bearer, { ...leading, fill: fullFill }, true)];
+    await Promise.all(held.map((post) => post.sent));
+    const small = largePost(
+      directRoute.url,
+      directRoute.bearer,
+      { head: '{"jsonrpc":"2.0","id":"small-1","method":"ping","params":{"x":"', fill: 1, tail: '"}}' },
+      true,
+    );
+    await small.finish();
+    const smallAnswer = await small.answer;
+    const crowded = largePost(directRoute.url, directRoute.bearer, { ...leading, fill: 20 * MB }, true);
+    await crowded.finish();
+    const crowdedAnswer = await crowded.answer;
+    assert.equal(crowdedAnswer.status, 200);
+    assert.deepEqual(JSON.parse(crowdedAnswer.text).error, {
+      code: -32000,
+      message: sourceText("error.backend.mcpOAuthProxyBusy"),
+    });
+    for (const post of held) await post.finish();
+    await Promise.all(held.map((post) => post.answer));
+    assert.ok(!smallAnswer.text.includes(sourceText("error.backend.mcpOAuthProxyBusy")), smallAnswer.text);
+    const afterRelease = "a".repeat(20 * MB);
+    const released = textOf(await client.callTool({ name: "echo", arguments: { text: afterRelease } }));
+    assert.equal(released.length, afterRelease.length, "The proxy kept the space of finished requests.");
+    heldCalls.gate = new Promise<void>((open) => {
+      heldCalls.open = open;
+    });
+    let holding: ReturnType<Client["callTool"]> | undefined;
+    await new Promise<void>((streaming) => {
+      holding = client.callTool({ name: "hold", arguments: { text: "a".repeat(44 * MB) } }, undefined, {
+        onprogress: () => streaming(),
+      });
+    });
+    const whileHeld = "a".repeat(44 * MB);
+    const passedWhileHeld = textOf(await client.callTool({ name: "echo", arguments: { text: whileHeld } }));
+    assert.equal(passedWhileHeld.length, whileHeld.length, "Open answers kept the space of bodies already sent.");
+    heldCalls.open();
+    assert.ok(holding);
+    assert.equal(textOf(await holding), String(44 * MB));
+    const largeRequests = {
+      reportedUploadMb: 45,
+      renewedAndSentAgain: true,
+      serverRefusalPassedThrough: true,
+      proxyLimitMb: PROXY_MAX_BODY_MB,
+      refusalCode: tooLarge.code,
+      leadingIdChunkedRefusal: "upload-1",
+      busyRefusal: true,
+      smallRequestWhileFull: "not refused",
+      spaceReleased: true,
+      spaceFreeWhileAnswerStreams: true,
+    };
+
     const beforeUnusable = records.get(direct.url);
     assert.ok(beforeUnusable?.tokens);
     const { client: _client, ...withoutClient } = beforeUnusable;
@@ -1043,6 +1180,7 @@ async function proxyCases(auth: Awaited<ReturnType<typeof startAuthorizationServ
       midSessionRefresh,
       accountRefresh,
       refusedWithSignIn,
+      largeRequests,
       unusableSignInEnded,
       signedOut,
       expiredWithoutRefresh,
