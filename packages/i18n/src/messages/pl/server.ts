@@ -517,6 +517,8 @@ export const messages = {
   "server.settings.removeTitle": "Usuń serwer",
   "server.settings.removeDescription":
     "Usuń ten serwer z usługi kont dla wszystkich członków. Użyj tej opcji, gdy jego komputer nie jest już dostępny.",
+  "server.settings.deleteDescription":
+    "Trwale skasuj ten serwer razem z jego agentami, rozmowami i plikami. Potwierdzisz to w następnym kroku.",
   "server.settings.removeConfirmTitle": "Usunąć: {name}?",
   "server.settings.removeConfirmDescription":
     "Serwer zostanie usunięty z usługi kont dla wszystkich członków, a zdalny dostęp się zakończy. Pliki i czaty na jego komputerze pozostaną nienaruszone. Aby użyć go ponownie, zarejestruj go z tamtego komputera.",

@@ -502,6 +502,8 @@ export const messages = {
   "server.settings.removeTitle": "Supprimer le serveur",
   "server.settings.removeDescription":
     "Supprimez ce serveur du service de comptes pour tous les membres. Utilisez cette action quand son ordinateur n’est plus disponible.",
+  "server.settings.deleteDescription":
+    "Supprimez définitivement ce serveur avec ses agents, conversations et fichiers. Vous confirmez à l’étape suivante.",
   "server.settings.removeConfirmTitle": "Supprimer {name} ?",
   "server.settings.removeConfirmDescription":
     "Le serveur est supprimé du service de comptes pour tous les membres et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, enregistrez-le depuis cet ordinateur.",

@@ -498,6 +498,8 @@ export const messages = {
   "server.settings.removeTitle": "서버 제거",
   "server.settings.removeDescription":
     "모든 멤버에 대해 계정 서비스에서 이 서버를 제거해요. 서버의 컴퓨터를 더 이상 사용할 수 없을 때 사용하세요.",
+  "server.settings.deleteDescription":
+    "이 서버를 에이전트, 대화, 파일과 함께 영구적으로 삭제해요. 다음 단계에서 확인해요.",
   "server.settings.removeConfirmTitle": "{name}을(를) 제거할까요?",
   "server.settings.removeConfirmDescription":
     "모든 멤버에 대해 계정 서비스에서 서버가 제거되고 원격 접근이 종료돼요. 서버 컴퓨터의 파일과 채팅은 그대로 남아요. 다시 사용하려면 해당 컴퓨터에서 등록하세요.",
