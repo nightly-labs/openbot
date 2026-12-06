@@ -1,8 +1,8 @@
 # Hosted server D1 cuts
 
 `HOSTED_SERVER_D1_CUTS` `on` removes D1 queries of the hosted server service in the account Worker.
-Production, the test environment and the top-level `vars` use `off`. With `off`, the queries are the
-same as before. The cache uses the [local answer cache](host-truth-shadow.md#local-answer-cache)
+Production (the top-level `vars`) uses `on` from 2026-12-06. `env.preview` and `env.test` use `off`. With `off`, the
+queries are the same as before. The cache uses the [local answer cache](host-truth-shadow.md#local-answer-cache)
 helper (`truth-local-cache.ts`), named `hosted-absence`.
 
 Code: `apps/auth-api/src/server/hosted-absence-cache.ts`, `hosted-server-service.ts` and
