@@ -933,7 +933,7 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(
     () => ({
       target: currentTarget(),
-      sent: currentPendingSends().some((send) => send.state === "sent"),
+      sent: currentPendingSends().some((send) => send.state === "sent" || (send.unconfirmed && send.messageId)),
       drawnIds: drawnHostIds(),
     }),
     ({ target, sent, drawnIds }) => {
@@ -959,14 +959,37 @@ export function createConversationViewScope(props: ConversationProps) {
     ({ missing, agentId, readMissing }) => {
       if (!missing || !agentId || !readMissing) return;
       const messageIds = missing.split("\n");
+      const sentSince = Math.min(
+        ...untrack(currentPendingSends)
+          .filter((send) => send.messageId !== null && messageIds.includes(send.messageId))
+          .map((send) => Date.parse(send.createdAt)),
+      );
+      let stopped = false;
+      const lastDelay = SENT_MESSAGE_CHECK_DELAYS_MS.at(-1);
       const timers = SENT_MESSAGE_CHECK_DELAYS_MS.map((delay) =>
-        window.setTimeout(() => readMissing(agentId, messageIds), delay),
+        window.setTimeout(() => {
+          const read = readMissing(agentId, messageIds, sentSince).catch(() => []);
+          if (delay !== lastDelay) return;
+          void read.then((absentIds) => {
+            if (!stopped) unconfirmAbsentSends(agentId, absentIds);
+          });
+        }, delay),
       );
       return () => {
+        stopped = true;
         for (const timer of timers) window.clearTimeout(timer);
       };
     },
   );
+  function unconfirmAbsentSends(agentId: string, absentIds: readonly string[]): void {
+    const target = currentTarget();
+    if (!target || target.agentId !== agentId || absentIds.length === 0) return;
+    const known = new Set([
+      ...props.messages.map((message) => message.id),
+      ...(props.queue?.deliveries ?? []).map((delivery) => delivery.id),
+    ]);
+    pendingSends.unconfirmAbsent(target, new Set(absentIds.filter((messageId) => !known.has(messageId))));
+  }
   const ownSendTimes = createMemo<ReadonlyMap<string, number>>((previous = new Map()) => {
     const sent = currentPendingSends().flatMap((send) => {
       const messageId = sentMessageId(send);

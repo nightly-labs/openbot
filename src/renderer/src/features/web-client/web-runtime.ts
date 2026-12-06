@@ -443,7 +443,7 @@ export interface WebWorkspaceRuntime {
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
   listAgents(): Promise<ClientAgentSummary[]>;
-  conversation(agentId: string, before?: string): Promise<ConversationPage>;
+  conversation(agentId: string, before?: string, fromHost?: boolean): Promise<ConversationPage>;
   conversationAround?: (agentId: string, messageId: string, limit?: number) => Promise<ConversationPage>;
   markRead(agentId: string, throughMessageId: string | null): Promise<ConversationReadState>;
   markUnreadFrom(agentId: string, fromMessageId: string): Promise<ConversationReadState>;
@@ -1612,8 +1612,8 @@ export function createWebWorkspaceRuntime(
     async listAgents() {
       return syncedRead((state) => state.agents()) ?? readAgents();
     },
-    async conversation(id, before) {
-      const synced = before ? null : await syncedRead((state) => state.conversationPage(id));
+    async conversation(id, before, fromHost) {
+      const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));
       if (synced) return synced;
       if (!capabilities.includes("conversation-pagination")) {
         return decodeWebConversationSnapshot(await request("GET", TEAM_API_ROUTES.agent.conversation(id)));
