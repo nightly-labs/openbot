@@ -63,6 +63,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "การเชื่อมต่อนี้ไม่รองรับบทสนทนาใหม่หรือการบีบอัดในช่อง",
   "error.team.channelPictureUnsupported": "การเชื่อมต่อนี้ไม่รองรับรูปภาพของช่อง",
   "error.team.channelDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบช่อง",
+  "error.team.routineCheckScriptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสคริปต์ตรวจสอบของงานประจำ",
   "error.team.historyDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบประวัติ",
   "error.team.channelTaskCancelUnsupported": "การเชื่อมต่อนี้ไม่รองรับการยกเลิกงานในช่อง",
   "error.team.membersCannotDeleteChannels": "สมาชิกไม่สามารถลบช่อง",

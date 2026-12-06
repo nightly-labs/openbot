@@ -175,6 +175,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Falló la operación de memoria. Inténtalo de nuevo.",
   "error.backend.memoryGone": "Este recuerdo ya no existe.",
   "error.backend.routineGone": "Esta rutina ya no existe.",
+  "error.backend.routineCheckScriptInvalid":
+    "El script de comprobación debe ser el nombre de un archivo de la carpeta de scripts del agente.",
   "error.backend.routineRunGone": "Esta ejecución de la rutina ya no existe.",
   "error.backend.routineRunFailedNoReason":
     "La ejecución se detuvo con un error, pero no llegó ningún motivo. Abre la ejecución para ver qué hizo el agente.",

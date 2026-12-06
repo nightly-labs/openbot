@@ -24,6 +24,7 @@ import {
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-v1";
 import { NEAR_WALLET_CAPABILITY } from "@openbot/contracts/team-protocol/near-wallet-v1";
+import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -226,6 +227,7 @@ export function createWebConversationRuntime(
   const routineRequest = adminRequest ? sharedRoutineReads(adminRequest, onHostEvent) : undefined;
   const routinesOnceEnabled = () => hasCapability?.(ROUTINES_ONCE_CAPABILITY) === true;
   const routinePauseReasonsEnabled = () => hasCapability?.(ROUTINE_PAUSE_REASONS_CAPABILITY) === true;
+  const routineCheckScriptsEnabled = () => canAdminister?.(ROUTINE_CHECK_SCRIPTS_CAPABILITY) === true;
   const webLiveVoice = useWebLiveVoice();
   const listeners = new Set<(event: AttachmentImportEvent) => void>();
   const downloadListeners = new Set<(progress: AttachmentDownloadProgress) => void>();
@@ -602,6 +604,7 @@ export function createWebConversationRuntime(
             () => routineRunPlaceEnabled?.() === true,
             routinesOnceEnabled,
             routinePauseReasonsEnabled,
+            routineCheckScriptsEnabled,
           ),
           onEvent: (listener) =>
             onHostEvent?.((event) => {

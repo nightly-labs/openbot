@@ -282,6 +282,11 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.missedPolicy": "If the server was off at the scheduled time",
   "mobile.agent.record.missedPolicy.skip": "Skip this run",
   "mobile.agent.record.missedPolicy.runOnce": "Run once when the server is back",
+  "mobile.agent.record.checkScript": "Check script",
+  "mobile.agent.record.checkScript.help":
+    "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "mobile.agent.record.checkScript.remove": "Remove script",
+  "mobile.agent.record.checkScript.removeFailed": "The check script was not removed. Try again.",
   "mobile.agent.record.resultDestination": "Send answers to",
   "mobile.agent.record.resultDestination.none": "Only this chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (off)",

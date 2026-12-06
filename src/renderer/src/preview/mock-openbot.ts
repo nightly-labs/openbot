@@ -1293,6 +1293,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     limitPolicy?: Routine["limitPolicy"];
     missedPolicy?: Routine["missedPolicy"];
     runIn?: Routine["runIn"];
+    checkScript?: Routine["checkScript"];
   }): Routine {
     const now = new Date().toISOString();
     const routineId = crypto.randomUUID();
@@ -1306,6 +1307,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       limitPolicy: input.limitPolicy ?? "wait",
       missedPolicy: input.missedPolicy ?? "skip",
       runIn: input.runIn ?? "chat",
+      ...(input.checkScript ? { checkScript: input.checkScript } : {}),
       trigger: {
         id: crypto.randomUUID(),
         routineId,
@@ -2990,8 +2992,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateRoutine: async (input) => {
         const current = routines.get(input.agentId)?.find((routine) => routine.id === input.routineId);
         if (!current) throw new Error("Routine not found");
+        const { checkScript: savedCheckScript, ...kept } = current;
         const updated: Routine = {
-          ...current,
+          ...kept,
+          ...(input.checkScript === null || savedCheckScript === undefined ? {} : { checkScript: savedCheckScript }),
           ...(input.name === undefined ? {} : { name: input.name.trim() }),
           ...(input.instruction === undefined ? {} : { instruction: input.instruction.trim() }),
           ...(input.active === undefined ? {} : { active: input.active }),
