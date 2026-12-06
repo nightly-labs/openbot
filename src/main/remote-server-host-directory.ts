@@ -183,6 +183,7 @@ export function reconcileWebRtcHosts(input: WebRtcHostReconciliationInput): WebR
         logoVersion: host.logoKey,
         ...(host.appearance === undefined ? {} : { appearance: host.appearance }),
         role: host.role,
+        memberId: host.membershipId,
         ...(host.memberLimit === undefined ? {} : { memberLimit: host.memberLimit }),
         ...(host.licenseRaisesMemberLimit === undefined
           ? {}
