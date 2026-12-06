@@ -485,3 +485,22 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Plainmail
+
+The listing connects to Plainmail's own MCP server at `https://app.plainmail.dev/api/mcp/mcp`
+(<https://plainmail.dev>). It answers 401 with a `Bearer` challenge. The protected-resource
+metadata names `https://app.plainmail.dev/api/auth`, which has dynamic client registration with
+S256 and the `code` response type, so the user signs in through the browser and types no key
+(checked 2026-12-05). The scopes are `mail:read`, `mail:send`, `manage` and `offline_access`.
+
+The agent adds a domain with `add_domain` and gets the DNS records. Mailboxes can be created only
+after the domain's `_plainmail-verify` TXT record is in DNS; `check_domain` returns a
+`retryAfterSeconds` to wait between checks. Adding and verifying a domain is free. `create_mailbox`
+needs an active subscription.
+
+Troubleshooting:
+
+- `create_mailbox` fails with `SUBSCRIPTION_INACTIVE`: the account has no active plan. Open the
+  subscribe link in the error, subscribe, and ask the agent to try again.
+- A domain stays pending: the DNS records are not live yet. DNS usually takes 5 to 30 minutes.
