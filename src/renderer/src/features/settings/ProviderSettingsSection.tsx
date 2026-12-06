@@ -596,7 +596,8 @@ export function HostProviderSettingsPanel(
       return props.agentStatus?.providers?.find((provider) => provider.id === "codex")?.state;
     },
     get museState() {
-      return props.agentStatus?.providers?.find((provider) => provider.id === "muse")?.state;
+      const muse = props.agentStatus?.providers?.find((provider) => provider.id === "muse");
+      return muse ? `${muse.state}:${muse.connectionState ?? ""}` : undefined;
     },
   });
   const store = createSettingsGeneralStore({
