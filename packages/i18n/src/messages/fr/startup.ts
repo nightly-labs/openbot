@@ -45,5 +45,5 @@ export const messages = {
   "startup.recoveryActionFailed": "OpenBot n’a pas pu effectuer cette action.",
   "startup.databaseCheckTitle": "Vérification de la base de données",
   "startup.databaseCheckBody":
-    "OpenBot ne s’est pas fermé correctement la dernière fois. Il vérifie donc vos données avant de s’ouvrir. Avec une base de données volumineuse, cela peut prendre quelques minutes.",
+    "OpenBot vérifie vos données avant de s’ouvrir. Avec une base de données volumineuse, cela peut prendre quelques minutes.",
 } as const satisfies PartialTranslation<typeof source>;

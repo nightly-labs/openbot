@@ -210,9 +210,9 @@ when a server is idle or boat stops a sandbox; and `error` and `deleted`. The Wo
    it stopped the main thread for 77 seconds to about 4 minutes. A clean close removes
    `openbot.db-wal`. Thus OpenBot runs the check at a start only when that file is there (a crash,
    a kill, or a save while OpenBot ran) or when a migration ran. After a stop that did not close the
-   file, the check runs in a separate database host process, so the main thread stays free. When that
-   process cannot start or run the check, the main thread runs it as before. The check after a
-   migration still runs on the main thread.
+   file, and after a migration, the check runs in a separate database host process, so the main
+   thread stays free. When that process cannot start or run the check, a worker thread of the main
+   process runs it. Only when the worker thread also cannot run it does the main thread run it.
 6. **Start after a failure.** A client that cannot reach the host first calls
    `GET /v2/hosting/servers/:id/status` (owner or member; 404 for a host that is not a hosted
    server). It returns `{serverId, state, error, sleeping}` and writes nothing, so it does not count
@@ -812,9 +812,9 @@ and its restart policy starts it again. The watchdog does nothing:
 
 - before the first change of the file in this run;
 - until the start finishes: `openbot-start-attempts-v1.json` in the same folder has
-  `"attempt":null` only after the migrations, the services and the renderer load. Migrations and the
-  database `quick_check` run on the main thread and can take longer than 10 minutes on a large
-  database;
+  `"attempt":null` only after the migrations, the services and the renderer load. Migrations run on
+  the main thread, and the database `quick_check` runs off it; together they can take longer than
+  10 minutes on a large database;
 - while the run marker does not have `"state":"running"`. Quitting and the server safe mode stop the
   heartbeat, and the safe mode stays alive to keep the host reachable;
 - when the folder of the file has less than 1 MB free, because main ignores a failed write;

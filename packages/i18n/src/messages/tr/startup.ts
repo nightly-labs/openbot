@@ -45,5 +45,5 @@ export const messages = {
   "startup.recoveryActionFailed": "OpenBot bu işlemi yapamadı.",
   "startup.databaseCheckTitle": "Veritabanı denetleniyor",
   "startup.databaseCheckBody":
-    "OpenBot geçen sefer düzgün kapanmadı, bu yüzden açılmadan önce verilerinizi denetliyor. Büyük bir veritabanında bu birkaç dakika sürebilir.",
+    "OpenBot açılmadan önce verilerinizi denetliyor. Büyük bir veritabanında bu birkaç dakika sürebilir.",
 } as const satisfies PartialTranslation<typeof source>;

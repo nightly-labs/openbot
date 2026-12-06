@@ -193,7 +193,12 @@ import { applyServerTimezone, SERVER_TIMEZONE_PREFERENCE_FILE } from "./server-t
 import { configureContentSecurityPolicy, configureRendererPermissions } from "./session-configuration";
 import { OWNER_PIN_KEY } from "./sidebar-pin-store";
 import { singleInstanceExitMessage, singleInstanceOwnerPid } from "./single-instance-owner";
-import { StartAttempts, takeForcedRendererStop, takeForcedStartFailure } from "./start-attempts";
+import {
+  StartAttempts,
+  takeForcedRendererStop,
+  takeForcedShutdownHang,
+  takeForcedStartFailure,
+} from "./start-attempts";
 import { compatiblePreviousRelease, readDatabaseSchemaVersion } from "./start-recovery-release";
 import { openStartRecoveryWindow, type StartRecovery } from "./start-recovery-window";
 import {
@@ -300,6 +305,7 @@ const localServerChildEnvironment = takeLocalServerChildEnvironment(process.env,
 const localServerChild = serverMode || hostedServer ? null : localServerChildEnvironment;
 const forcedStartFailure = takeForcedStartFailure(process.env, app.isPackaged);
 const forcedRendererStop = takeForcedRendererStop(process.env, app.isPackaged);
+const forcedShutdownHang = takeForcedShutdownHang(process.env, app.isPackaged);
 const serverStartGuard =
   serverMode !== null || hostedServer !== null || takeServerStartGuardTest(process.env, app.isPackaged);
 const localServerControl = localServerChild
@@ -2259,6 +2265,7 @@ function prepareForShutdown(deadlineMs = SHUTDOWN_DEADLINE_MS): Promise<void> {
       services?.dynamicIsland.destroy();
       services?.agentDock.destroy();
       macHapticFeedback.destroy();
+      if (forcedShutdownHang) await new Promise<never>(() => {});
       await teardown.runAll();
       if (serverSafeMode) await Effect.runPromise(serverSafeMode.stop);
       runMarker?.clean();
