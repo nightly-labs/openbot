@@ -339,6 +339,10 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     optionalMissedPolicy(value.missedPolicy),
     optionalRunPlace(value.runIn),
   );
+  if (value.checkScript !== undefined) {
+    if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
+    parsed.checkScript = null;
+  }
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
 }

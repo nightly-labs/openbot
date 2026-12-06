@@ -138,6 +138,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "การดำเนินการกับความจำล้มเหลว ลองอีกครั้ง",
   "error.backend.memoryGone": "ความจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineGone": "งานประจำนี้ไม่มีอยู่แล้ว",
+  "error.backend.routineCheckScriptInvalid": "สคริปต์ตรวจสอบต้องเป็นชื่อไฟล์ในโฟลเดอร์สคริปต์ของเอเจนต์",
   "error.backend.routineRunGone": "การรันงานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineRunFailedNoReason": "การรันหยุดพร้อมข้อผิดพลาด แต่ไม่มีเหตุผลแจ้งมา เปิดการรันเพื่อดูว่าเอเจนต์ทำอะไรไปบ้าง",
   "error.backend.turnNotStarted": "ผู้ให้บริการไม่ได้เริ่มรอบนี้",

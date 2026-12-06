@@ -64,6 +64,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "此連線不支援在頻道中開始新對話或壓縮。",
   "error.team.channelPictureUnsupported": "目前連線不支援頻道圖片。",
   "error.team.channelDeleteUnsupported": "目前連線不支援刪除頻道。",
+  "error.team.routineCheckScriptsUnsupported": "此連線不支援自動化任務的檢查指令碼。",
   "error.team.historyDeleteUnsupported": "目前連線不支援刪除歷史記錄。",
   "error.team.channelTaskCancelUnsupported": "目前連線不支援取消頻道任務。",
   "error.team.membersCannotDeleteChannels": "成員不能刪除頻道。",
