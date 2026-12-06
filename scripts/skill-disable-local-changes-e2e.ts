@@ -173,6 +173,37 @@ await scenario("F A changed copy with a symbolic link refuses and stays", async 
   return { disable, state };
 });
 
+await scenario("G A copy with a missing file next to a changed copy refuses and keeps both", async (context) => {
+  const edited = skillMarkdown("Edited by Claude.");
+  await writeFile(copyPath(context, CLAUDE_COPY), edited);
+  await rm(copyPath(context, AGENTS_COPY));
+  const disable = await setEnabled(context, false);
+  assert.equal(disable, sourceText("error.skill.disableNeedsRepair"));
+  const state = await skillState(context);
+  assert.equal(state, "on:modified");
+  assert.equal(await readCopy(context, CLAUDE_COPY), edited);
+  return { disable, state };
+});
+
+await scenario(
+  "H The same change with an executable file in one copy turns off and keeps the mode",
+  async (context) => {
+    const edited = skillMarkdown("Edited in both copies.");
+    for (const copy of [AGENTS_COPY, CLAUDE_COPY]) {
+      await writeFile(copyPath(context, copy), edited);
+      await writeFile(copyPath(context, copy, "run.sh"), "#!/bin/sh\necho run\n");
+    }
+    await chmod(copyPath(context, CLAUDE_COPY, "run.sh"), 0o755);
+    const result = await roundTrip(context);
+    assert.equal(result.on, "on:modified");
+    for (const copy of [AGENTS_COPY, CLAUDE_COPY]) {
+      assert.equal(await readCopy(context, copy), edited);
+      assert.ok((await stat(copyPath(context, copy, "run.sh"))).mode & 0o100, "The script stays executable.");
+    }
+    return { ...result, executable: "kept" };
+  },
+);
+
 await mkdir(".openbot-build", { recursive: true });
 await writeFile(".openbot-build/skill-disable-local-changes-e2e.json", `${JSON.stringify(report, null, 2)}\n`);
 if (report.some((entry) => !entry.passed)) process.exitCode = 1;
