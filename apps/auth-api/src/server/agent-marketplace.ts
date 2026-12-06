@@ -74,9 +74,14 @@ export class AgentMarketplaceError extends Schema.TaggedError<AgentMarketplaceEr
 
 export class AgentMarketplace {
   private readonly cache: ReturnType<typeof marketplaceCache>;
+  private readonly catalogBindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">;
 
-  constructor(private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">) {
+  constructor(
+    private readonly bindings: Pick<WorkerBindings, "DB" | "SKILLS" | "CATALOG_CACHE">,
+    catalog: D1Database | null = null,
+  ) {
     this.cache = marketplaceCache(bindings);
+    this.catalogBindings = catalog ? { ...bindings, DB: catalog } : bindings;
   }
 
   list(input: MarketplaceAgentQuery = {}) {
@@ -126,7 +131,7 @@ export class AgentMarketplace {
               versions.skills_json, versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents
        JOIN marketplace_agent_versions versions ON ${clauses.join(" AND ")}
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        ORDER BY ${order} LIMIT ?`,
           )
             .bind(...values, limit + 1)
@@ -147,7 +152,7 @@ export class AgentMarketplace {
               : null,
         };
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
       cachedCatalogAnswer(this.cache, "agents", listCacheKey(input), read),
     );
   }
@@ -162,7 +167,7 @@ export class AgentMarketplace {
           );
         return yield* marketplaceDecode(() => publicDetail(row));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
       cachedCatalogAnswer(this.cache, "agents", `get:${agentId}`, read),
     );
   }
@@ -179,7 +184,7 @@ export class AgentMarketplace {
           );
         return yield* marketplaceDecode((): MarketplaceAgentDetail => ({ ...publicDetail(pending), pending: true }));
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)), (read) =>
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)), (read) =>
       cachedCatalogAnswer(this.cache, "agents", `listing:${agentId}`, read),
     );
   }
@@ -191,12 +196,12 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ?",
+            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
-            .run(),
+            .all(),
         );
-        if (!result.meta.changes)
+        if (!result.results.length)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The owned agent was not found.")),
           );
@@ -220,7 +225,7 @@ export class AgentMarketplace {
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions
        JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        WHERE agents.owner_user_id = ? ORDER BY versions.created_at DESC`,
           )
             .bind(userId)
@@ -431,7 +436,7 @@ export class AgentMarketplace {
           );
         return object;
       }),
-    )().pipe(Effect.provide(MarketplaceStorage.layer(this.bindings)));
+    )().pipe(Effect.provide(MarketplaceStorage.layer(this.catalogBindings)));
   }
 
   setCard(versionId: string, card: Uint8Array) {
@@ -482,12 +487,12 @@ export class AgentMarketplace {
           );
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO marketplace_agent_install_receipts(receipt_id, agent_id, user_id, created_at) VALUES (?, ?, ?, ?) RETURNING 1 AS changed",
           )
             .bind(receiptId, agentId, userId, Date.now())
-            .run(),
+            .all(),
         );
-        if (result.meta.changes === 1)
+        if (result.results.length === 1)
           yield* marketplaceCall(() =>
             bindings.DB.prepare("UPDATE marketplace_agents SET installs = installs + 1 WHERE id = ?")
               .bind(agentId)
@@ -509,7 +514,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.status, versions.rejection_note, versions.created_at,
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id WHERE versions.status = 'pending' ORDER BY versions.created_at`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE versions.status = 'pending' ORDER BY versions.created_at`,
           ).all<AgentRow>(),
         );
         return yield* marketplaceDecode(() => (result.results ?? []).map(submission));
@@ -571,12 +576,12 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET featured = ?, updated_at = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_agents SET featured = ?, updated_at = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(featured ? 1 : 0, Date.now(), agentId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The agent was not found.")),
           );
@@ -594,12 +599,12 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL",
+            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, agentId)
-            .run(),
+            .all(),
         );
-        if (result.meta.changes !== 1)
+        if (result.results.length !== 1)
           return yield* Effect.fail(
             marketplaceError(new AgentMarketplaceError(404, "agent_not_found", "The agent was not found.")),
           );
@@ -650,7 +655,7 @@ export class AgentMarketplace {
               versions.avatar_seed, versions.avatar_hue, versions.avatar_key, versions.card_key, versions.skills_json,
               versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents JOIN marketplace_agent_versions versions ON versions.id = agents.approved_version_id
-       JOIN users ON users.id = agents.owner_user_id WHERE agents.id = ?`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE agents.id = ?`,
           )
             .bind(agentId)
             .first<AgentRow>(),
@@ -672,7 +677,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agents agents
        JOIN marketplace_agent_versions versions ON versions.agent_id = agents.id AND versions.status = 'pending'
-       JOIN users ON users.id = agents.owner_user_id
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
        WHERE agents.id = ? AND agents.approved_version_id IS NULL
        ORDER BY versions.created_at DESC, versions.id DESC LIMIT 1`,
           )
@@ -695,7 +700,7 @@ export class AgentMarketplace {
               versions.routines_json, versions.status, versions.rejection_note, versions.created_at,
               agents.installs, agents.featured, agents.updated_at, versions.category, agents.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_agent_versions versions JOIN marketplace_agents agents ON agents.id = versions.agent_id
-       JOIN users ON users.id = agents.owner_user_id WHERE versions.id = ?`,
+       JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id WHERE versions.id = ?`,
           )
             .bind(versionId)
             .first<AgentRow>(),
