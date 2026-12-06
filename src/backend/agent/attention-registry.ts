@@ -2906,6 +2906,11 @@ export class AttentionRegistry {
             : `the field targets are not code fields. ${codeFields}`,
         namedCard("field-kind"),
       );
+    if (pending.secret.confirmation && !loginId)
+      return skip(
+        "new-password",
+        "the form sets a new password with a confirmation field, so the user types the new password. Use a loginId only when the user asks to use that saved password on this form.",
+      );
     const fits = (login: VaultLogin) => kind === "password" || login.hasOneTimePassword;
     const found = yield* Effect.result(
       Effect.gen(function* () {

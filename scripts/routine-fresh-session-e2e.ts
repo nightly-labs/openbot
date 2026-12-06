@@ -271,6 +271,7 @@ const browser: AgentBrowserHost = {
         agentScriptedOrigin: false,
         agentScriptTabs: [],
         vaultFillable: true,
+        confirmation: false,
         withCode,
         submit: (value, vault, code) =>
           Effect.sync(() => {
