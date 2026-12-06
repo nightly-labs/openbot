@@ -1985,6 +1985,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run the truth add-back cuts E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        run: bun run test:truth-add-back-cuts
+      - name: Upload the truth add-back cuts report
+        if: ${{ (!cancelled()) && (matrix.shard == 4 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: truth-add-back-cuts-report
+          path: .openbot-build/truth-add-back-cuts/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Run the billing D1 dual write E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 1 || matrix.shard == 0) }}
         run: bun run test:billing-d1-dual-write
