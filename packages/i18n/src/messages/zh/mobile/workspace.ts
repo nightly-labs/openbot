@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "离线",
   "mobile.workspace.status.error": "连接错误",
   "mobile.workspace.status.reconnecting": "正在重新连接",
+  "mobile.workspace.status.unreachable": "无法连接服务器",
+  "mobile.workspace.status.unreachableHint": "请检查服务器是否已开机并联网。",
   "mobile.workspace.status.attempt": "第 {attempt}/{limit} 次尝试",
   "mobile.workspace.status.attemptPrefix": "尝试 ",
   "mobile.workspace.status.retryIn": "{seconds} 秒后重试",

@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "לא מקוון",
   "mobile.workspace.status.error": "שגיאת חיבור",
   "mobile.workspace.status.reconnecting": "מתחבר מחדש",
+  "mobile.workspace.status.unreachable": "השרת לא זמין",
+  "mobile.workspace.status.unreachableHint": "כדאי לבדוק שהשרת פועל ומחובר.",
   "mobile.workspace.status.attempt": "ניסיון {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "ניסיון ",
   "mobile.workspace.status.retryIn": "ניסיון חוזר בעוד {seconds} שניות",

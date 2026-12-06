@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "Desconectado",
   "mobile.workspace.status.error": "Error de conexión",
   "mobile.workspace.status.reconnecting": "Reconectando",
+  "mobile.workspace.status.unreachable": "Servidor no disponible",
+  "mobile.workspace.status.unreachableHint": "Comprueba que el servidor esté encendido y conectado.",
   "mobile.workspace.status.attempt": "Intento {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Intento ",
   "mobile.workspace.status.retryIn": "Reintento en {seconds} segundos",

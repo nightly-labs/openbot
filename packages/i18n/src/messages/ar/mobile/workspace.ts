@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "غير متصل بالشبكة",
   "mobile.workspace.status.error": "خطأ في الاتصال",
   "mobile.workspace.status.reconnecting": "جارٍ إعادة الاتصال",
+  "mobile.workspace.status.unreachable": "تعذّر الوصول إلى الخادم",
+  "mobile.workspace.status.unreachableHint": "تحقّق من أن الخادم يعمل ومتصل.",
   "mobile.workspace.status.attempt": "المحاولة {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "المحاولة ",
   "mobile.workspace.status.retryIn": "إعادة المحاولة خلال {seconds} ثانية",

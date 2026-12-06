@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "Çevrim dışı",
   "mobile.workspace.status.error": "Bağlantı hatası",
   "mobile.workspace.status.reconnecting": "Yeniden bağlanıyor",
+  "mobile.workspace.status.unreachable": "Sunucuya ulaşılamıyor",
+  "mobile.workspace.status.unreachableHint": "Sunucunun açık ve bağlı olduğunu kontrol edin.",
   "mobile.workspace.status.attempt": "Deneme {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Deneme ",
   "mobile.workspace.status.retryIn": "{seconds} saniye içinde tekrar dene",
