@@ -25,6 +25,8 @@ export const messages = {
     "لم يسمح المضيف لـ OpenBot بتسجيل شاشته. امنح إذن تسجيل الشاشة على المضيف، ثم أعد المحاولة.",
   "error.remote.windowsSessionDisconnected":
     "جلسة Windows على المضيف غير متصلة، لذلك لا توجد شاشة لمشاركتها. سجّل الدخول إلى Windows على شاشة المضيف، ثم أعد المحاولة.",
+  "error.remote.windowsNoActiveDisplay":
+    "لا توجد شاشة قيد التشغيل على المضيف، لذلك لا توجد صورة لمشاركتها. شغّل شاشة أو تلفازًا على المضيف أو صِلها به، ثم أعد المحاولة.",
   "error.remote.windowsCaptureDenied":
     "لا يسمح Windows على المضيف لـ OpenBot بتسجيل شاشته. افتح قفل Windows على شاشة المضيف وأغلق أي طلب إذن من المسؤول، ثم أعد المحاولة. إذا استمرت المشكلة، فأعد تشغيل المضيف.",
   "error.remote.macScreenLocked":

@@ -26,6 +26,8 @@ export const messages = {
     "Der Host hat OpenBot keine Bildschirmaufnahme erlaubt. Erlaube die Bildschirmaufnahme auf dem Host und versuche es erneut.",
   "error.remote.windowsSessionDisconnected":
     "Die Windows-Sitzung auf dem Host ist getrennt und hat keinen Bildschirm zum Teilen. Melde dich am Bildschirm des Hosts bei Windows an und versuche es erneut.",
+  "error.remote.windowsNoActiveDisplay":
+    "Am Host ist kein Bildschirm eingeschaltet, daher gibt es kein Bild zum Teilen. Schalte am Host einen Monitor oder Fernseher ein oder schließe einen an und versuche es erneut.",
   "error.remote.windowsCaptureDenied":
     "Windows auf dem Host lässt OpenBot den Bildschirm nicht aufzeichnen. Entsperre Windows am Bildschirm des Hosts, schließe alle Administrator-Abfragen und versuche es erneut. Wenn das Problem bleibt, starte den Host neu.",
   "error.remote.macScreenLocked":

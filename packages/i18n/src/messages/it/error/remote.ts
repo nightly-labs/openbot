@@ -25,6 +25,8 @@ export const messages = {
     "L'host non ha consentito a OpenBot di registrare lo schermo. Concedi la registrazione dello schermo sull'host, poi riprova.",
   "error.remote.windowsSessionDisconnected":
     "La sessione Windows dell'host è disconnessa, quindi non c'è uno schermo da condividere. Accedi a Windows dallo schermo dell'host, poi riprova.",
+  "error.remote.windowsNoActiveDisplay":
+    "L'host non ha nessuno schermo acceso, quindi non c'è un'immagine da condividere. Accendi o collega un monitor o un televisore all'host, poi riprova.",
   "error.remote.windowsCaptureDenied":
     "Windows sull'host non consente a OpenBot di registrare lo schermo. Sblocca Windows dallo schermo dell'host, chiudi eventuali richieste di amministratore, poi riprova. Se il problema continua, riavvia l'host.",
   "error.remote.macScreenLocked":

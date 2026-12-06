@@ -23,6 +23,7 @@ export const messages = {
   "error.remote.screenRecordingDenied": "โฮสต์ยังไม่อนุญาตให้ OpenBot บันทึกหน้าจอ ให้สิทธิ์การบันทึกหน้าจอบนโฮสต์ แล้วลองอีกครั้ง",
   "error.remote.windowsSessionDisconnected":
     "เซสชัน Windows บนโฮสต์ถูกตัดการเชื่อมต่อ จึงไม่มีหน้าจอให้แชร์ ลงชื่อเข้าใช้ Windows ที่หน้าจอของโฮสต์ แล้วลองอีกครั้ง",
+  "error.remote.windowsNoActiveDisplay": "โฮสต์ไม่มีหน้าจอที่เปิดอยู่ จึงไม่มีภาพให้แชร์ เปิดหรือเชื่อมต่อจอภาพหรือทีวีที่โฮสต์ แล้วลองอีกครั้ง",
   "error.remote.windowsCaptureDenied":
     "Windows บนโฮสต์ไม่อนุญาตให้ OpenBot บันทึกหน้าจอ ปลดล็อก Windows ที่หน้าจอของโฮสต์และปิดข้อความขอสิทธิ์ผู้ดูแลระบบ แล้วลองอีกครั้ง หากยังเกิดขึ้น ให้รีสตาร์ตโฮสต์",
   "error.remote.macScreenLocked": "Mac ถูกล็อกอยู่ จึงแชร์หน้าจอไม่ได้ ปลดล็อก Mac ที่หน้าจอ แล้วลองอีกครั้ง",

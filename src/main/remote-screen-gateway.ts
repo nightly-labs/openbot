@@ -108,6 +108,7 @@ export interface RemoteScreenRuntime {
   screenCaptureDenied?(): boolean;
   windowsCaptureDenied?(): boolean;
   canSwitchToSoftwareEncoder?(): boolean;
+  hasActiveDisplay?: SunshineMoonlightRuntime["hasActiveDisplay"];
   noPictureReceived?: SunshineMoonlightRuntime["noPictureReceived"];
   checkSetup?: SunshineMoonlightRuntime["checkSetup"];
   test?: SunshineMoonlightRuntime["test"];
@@ -603,6 +604,11 @@ export class RemoteScreenGateway {
       });
     }
     this.#reportScreenRecordingDenied(false);
+    if (!(yield* this.#runtime?.hasActiveDisplay?.() ?? Effect.succeed(true))) {
+      return yield* new RemoteWorkflowError({
+        cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.windowsNoActiveDisplay")),
+      });
+    }
     const id = randomUUID();
     const usedStreamerSlots = new Set([...this.#sessions.values()].map((session) => session.streamerSlot));
     const streamerSlot = [1, 2, 3, 4].find((slot) => !usedStreamerSlots.has(slot));
