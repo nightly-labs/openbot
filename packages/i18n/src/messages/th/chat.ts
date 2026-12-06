@@ -473,7 +473,7 @@ export const messages = {
   "chat.send.failed": "ส่งไม่สำเร็จ",
   "chat.send.unconfirmed": "ยังไม่ได้รับการยืนยัน ตรวจสอบแชทก่อนส่งอีกครั้ง",
   "chat.send.edit": "แก้ไข",
-  "chat.send.dismiss": "ปิด",
+  "chat.send.dismiss": "ย้ายไปที่ช่องข้อความ",
   "chat.send.waitingForFailed": "รอข้อความที่ส่งไม่สำเร็จ",
   "chat.history.olderFailed": "โหลดข้อความเก่าไม่สำเร็จ",
   "chat.messageUnavailable": "ข้อความนี้ไม่พร้อมใช้งานแล้ว",

@@ -480,7 +480,7 @@ export const messages = {
   "chat.send.failed": "未送信",
   "chat.send.unconfirmed": "未確認です。もう一度送信する前にチャットを確認してください。",
   "chat.send.edit": "編集",
-  "chat.send.dismiss": "閉じる",
+  "chat.send.dismiss": "メッセージ欄に戻す",
   "chat.send.waitingForFailed": "送信されなかったメッセージを待っています",
   "chat.history.olderFailed": "以前のメッセージを読み込めませんでした。",
   "chat.messageUnavailable": "このメッセージはもう利用できません。",
