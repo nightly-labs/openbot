@@ -7114,9 +7114,15 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     category: "productivity",
     creatorName: "RPA Sandbox contributors",
     version: "1.0.0",
-    prompts: [{ id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." }],
+    prompts: [
+      { id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." },
+      {
+        id: "prompt-demonstrate",
+        text: "I will demonstrate the workflow. Call rpa_record_start with open_browser=true on my configured desktop and leave the controls to me.",
+      },
+    ],
     websiteUrl:
-      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/84c62bac03a27cfaf64be846d2eba8e65e10bad2/docs/integrations/openbot/README.md",
+      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/627b5fd501a08fa37fc478e817add716c3ac73e4/docs/integrations/openbot/README.md",
     privacyPolicyUrl: null,
     termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
     featured: false,

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "2d345d8b3ab3da85fbe7506252910b425e07de5917c90802ebe236ddcfa9457d",
+  catalogSha256: "b0b68278043503b2dff8a2b0b3c8b2f57924c4df6ee94b3bca58214bff4f5e90",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1266,7 +1266,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "rpa-sandbox",
       version: "1.0.0",
       featured: false,
-      detailSha256: "9ae45c9396660c372d3b56ae74a7de8cdb177c642b1255a657bb1be84aeafadf",
+      detailSha256: "a2774f1141b71d75dfb957ae2e43ed257f61ffb872d90433ab68ff03ed70fab3",
     },
     {
       slug: "runpod",
@@ -9148,7 +9148,13 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     iconUrl:
       "https://raw.githubusercontent.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/main/integrations/rpa-mcp/media/icon.png",
     version: "1.0.0",
-    prompts: [{ id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." }],
+    prompts: [
+      { id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." },
+      {
+        id: "prompt-demonstrate",
+        text: "I will demonstrate the workflow. Call rpa_record_start with open_browser=true on my configured desktop and leave the controls to me.",
+      },
+    ],
     apps: [
       {
         id: "app-rpa-sandbox",
@@ -9160,7 +9166,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       },
     ],
     websiteUrl:
-      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/84c62bac03a27cfaf64be846d2eba8e65e10bad2/docs/integrations/openbot/README.md",
+      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/627b5fd501a08fa37fc478e817add716c3ac73e4/docs/integrations/openbot/README.md",
     privacyPolicyUrl: null,
     termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
     skills: [],
