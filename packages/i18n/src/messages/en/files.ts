@@ -104,7 +104,6 @@ export const messages = defineMessages("files", {
   "files.action.reveal": "Show in Finder",
   "files.action.showInChat": "Show in chat",
   "files.action.moreActions": "More actions for {name}",
-  "files.status.missing": "Not found",
   "files.status.failed": "Failed",
   "files.status.remote": "On server",
   "files.delete.titleAvailable": "Delete this file?",

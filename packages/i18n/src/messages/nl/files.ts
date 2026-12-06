@@ -108,7 +108,6 @@ export const messages = {
   "files.action.reveal": "Toon in Finder",
   "files.action.showInChat": "Toon in chat",
   "files.action.moreActions": "Meer acties voor {name}",
-  "files.status.missing": "Niet gevonden",
   "files.status.failed": "Mislukt",
   "files.status.remote": "Op server",
   "files.delete.titleAvailable": "Dit bestand verwijderen?",

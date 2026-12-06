@@ -96,7 +96,6 @@ export const messages = {
   "files.action.reveal": "แสดงใน Finder",
   "files.action.showInChat": "แสดงในแชท",
   "files.action.moreActions": "การดำเนินการเพิ่มเติมสำหรับ {name}",
-  "files.status.missing": "ไม่พบ",
   "files.status.failed": "ล้มเหลว",
   "files.status.remote": "บนเซิร์ฟเวอร์",
   "files.delete.titleAvailable": "ลบไฟล์นี้ไหม",

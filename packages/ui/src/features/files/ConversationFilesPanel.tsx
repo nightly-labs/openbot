@@ -6,7 +6,7 @@ import { onSettled, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { AgentPicker, type AgentPickerAgent } from "../agents/AgentPicker";
 import { FileList } from "./FileList";
-import { fileCountLabel, type StoredFileAction, type StoredFileRow } from "./files-view";
+import { fileCountLabel, type StoredFileAction, type StoredFileRow, withoutMissingFiles } from "./files-view";
 
 export interface ConversationFilesPanelProps {
   conversationTitle: string;
@@ -82,7 +82,7 @@ export function ConversationFilesPanel(props: ConversationFilesPanelProps) {
         <Show when={!props.loading}>
           <span class="conversation-files-summary">
             {t("files.conversation.summary", {
-              files: fileCountLabel(props.files.length, t),
+              files: fileCountLabel(withoutMissingFiles(props.files).length, t),
               size: format.fileSize(props.chatBytes),
             })}
           </span>

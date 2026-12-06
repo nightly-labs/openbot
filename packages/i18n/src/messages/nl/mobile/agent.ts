@@ -82,18 +82,13 @@ export const messages = {
     "Bestanden die je naar {name} stuurt en bestanden die deze agent maakt, verschijnen hier.",
   "mobile.agent.files.truncated": "De host toont alleen de grootste bestanden.",
   "mobile.agent.files.fromAgent": "Van agent",
-  "mobile.agent.files.missing": "Ontbreekt",
-  "mobile.agent.files.removeTitle": "Dit bestand weghalen?",
   "mobile.agent.files.deleteTitle": "Dit bestand verwijderen?",
-  "mobile.agent.files.removeBody":
-    "“{name}” wordt uit de lijst gehaald. Het bericht waarmee het is verstuurd, blijft in de chat.",
   "mobile.agent.files.deleteBody":
     "“{name}” wordt van de schijf verwijderd. De berichten die het tonen, blijven in de chat zonder het bestand.",
   "mobile.agent.files.keep": "Behouden",
   "mobile.agent.files.deleteFailed": "Kan bestand niet verwijderen",
   "mobile.agent.files.deleteFailedBody": "OpenBot kan dit bestand niet verwijderen.",
   "mobile.agent.files.downloading": "Downloaden…",
-  "mobile.agent.files.removeNamed": "{name} weghalen",
   "mobile.agent.files.deleteNamed": "{name} verwijderen",
   "mobile.agent.photo.openFailed": "Kan deze foto niet openen. Probeer het opnieuw.",
   "mobile.agent.photo.change": "Foto wijzigen",

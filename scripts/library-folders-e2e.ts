@@ -150,6 +150,7 @@ const report: {
   calls: { name: string; turnId: string; success: boolean | null; text: string }[];
   checks: { name: string; passed: boolean }[];
   storedFolders: { path: string; files: number }[];
+  missingFileCounts?: Record<"before" | "after", { agent: number; chats: number }>;
   passed: boolean;
   error?: string;
 } = { calls: [], checks: [], storedFolders: [], passed: false };
@@ -1153,6 +1154,28 @@ try {
     "With no store list_library_folders is a failed result",
     unavailableList?.success === false && unavailableList.text.includes("not available"),
     unavailableList?.text,
+  );
+
+  const soloFileId = unavailableResult?.attachments[0]?.id ?? "";
+  const soloStored = bare.mailbox.listStoredFiles().find((file) => file.attachment.id === soloFileId);
+  const soloUsage = () => runCauseEffect(bare.storage.usage({ scope: "agent", agentId: solo.id, force: true }));
+  const fileCounts = (usage: Awaited<ReturnType<typeof soloUsage>>) => ({
+    agent: usage.agents.reduce((sum, row) => sum + row.fileCount, 0),
+    chats: usage.conversations.reduce((sum, row) => sum + row.fileCount, 0),
+  });
+  const beforeRemoval = await soloUsage();
+  if (soloStored) await rm(soloStored.path);
+  const afterRemoval = await soloUsage();
+  const countsBefore = fileCounts(beforeRemoval);
+  const countsAfter = fileCounts(afterRemoval);
+  report.missingFileCounts = { before: countsBefore, after: countsAfter };
+  pass(
+    "A chat file deleted from the disk keeps its record as missing and leaves the agent and chat file counts",
+    soloStored !== undefined &&
+      afterRemoval.files.find((file) => file.id === soloFileId)?.status === "missing" &&
+      countsBefore.agent - countsAfter.agent === 1 &&
+      countsBefore.chats - countsAfter.chats === 1,
+    JSON.stringify(report.missingFileCounts),
   );
 
   report.passed = true;
