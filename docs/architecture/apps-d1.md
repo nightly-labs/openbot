@@ -114,7 +114,11 @@ mode are applied.
 ## Rollback from write
 
 Set `APPS_D1_MODE` to `read`, not `off`. The next cron run copies the reverse outbox back to the
-main D1, closes `APPS_DB`, checks the tables, sets the truth to `main` and opens the main D1. Run
+main D1. When the outbox is empty, it waits until 60.5 seconds after it got its lease, and copies the
+outbox again. Then it closes `APPS_DB`, checks the tables, sets the truth to `main` and opens the
+main D1. The wait is necessary because, after a complete cutover, an isolate in `write` keeps the
+truth for up to 60 seconds (in all other phases, for up to 2 seconds). See the billing
+[Requests](billing-d1.md#requests) section: apps uses the same split engine. Run
 the check script and wait for `truth: main` and `same: true`. Then set `off` if you want.
 
 Do not set `off` while the truth is `apps`. In `off`, requests use the main D1 directly, but the main
