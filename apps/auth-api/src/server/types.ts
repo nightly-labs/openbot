@@ -105,10 +105,8 @@ export interface WorkerBindings {
   HOST_TRUTH_SWEEP?: string;
   HOST_TRUTH_READ_WAIT_MS?: string;
   HOST_TRUTH_SOURCE?: string;
-  HOST_LIVE_MODE?: string;
   HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
-  ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
   ACCOUNT_LIVE_HOSTS?: string;
   HOST_LIST_COPY_MODE?: string;
@@ -143,7 +141,6 @@ export interface WorkerBindings {
   TRUTH_ADD_BACK_CUTS?: string;
   SESSION_FEED_SHARED?: string;
   TRUTH_OBJECT_RESTORE?: string;
-  SIGNAL_INGRESS_HOME_MODE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;

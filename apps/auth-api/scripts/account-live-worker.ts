@@ -177,7 +177,7 @@ export default {
     }
     if (url.pathname === "/v2/remote/hosts/" && request.method === "GET") return hostList.fetch(request, env);
     const mode = request.headers.get("x-probe-live");
-    if (mode === "off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE_MODE: "off" });
+    if (mode === "unbound") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: undefined });
     if (mode === "tickets-off")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TICKETS_OFF });
     if (mode === "hosts-off") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_HOSTS_OFF });

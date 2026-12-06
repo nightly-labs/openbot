@@ -117,8 +117,10 @@ export default {
     if (url.pathname === ACCOUNT_LIVE_PATH) return accountLiveResponse(request, env);
     const hostId = hostLiveHostId(url.pathname);
     if (hostId === null) return new Response(null, { status: 404 });
-    const mode = request.headers.get("x-probe-live") === "off" ? "off" : (env.HOST_LIVE_MODE ?? "off");
-    const objects = hostObjects(env, request.headers.get("x-probe-push") === "on");
-    return hostLiveResponse(request, hostId, { ...env, HOST_LIVE_MODE: mode, HOST_STATE: objects });
+    const objects =
+      request.headers.get("x-probe-live") === "unbound"
+        ? undefined
+        : hostObjects(env, request.headers.get("x-probe-push") === "on");
+    return hostLiveResponse(request, hostId, { ...env, HOST_STATE: objects });
   },
 };
