@@ -433,7 +433,7 @@ export function isTurnContextBlock(text: string): boolean {
 
 export function withoutTurnContext(text: string): string {
   return text.replace(
-    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
+    /^(?:<(openbot_saved_memories|openbot_saved_memories_update|openbot_section_teammates|openbot_agent_instructions|openbot_saved_logins|openbot_turn_style|openbot_reply_language|openbot_steer|openbot_background_wake|openbot_session_reload|openbot_subagents_stopped|openbot_stop)>\n[\s\S]*?\n<\/\1>\n*)+/u,
     "",
   );
 }
