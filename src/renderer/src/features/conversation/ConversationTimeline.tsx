@@ -238,6 +238,8 @@ export function ConversationTimeline() {
     keepUnsavedKey,
     showScrollToLatest,
     unreadDividerVisible,
+    unreadJumpCount,
+    dismissUnreadJump,
     updateScrollFade,
     updateUnreadDividerVisibility,
     setAgentActivitySlotElement,
@@ -872,12 +874,13 @@ export function ConversationTimeline() {
         />
       </Show>
 
-      <Show when={props.unreadCount > 0 && !unreadDividerVisible() && !sideThreadOpen()}>
+      <Show when={(props.unreadCount > 0 || unreadJumpCount() > 0) && !unreadDividerVisible() && !sideThreadOpen()}>
         <UnreadMessagesBanner
-          count={props.unreadCount}
+          count={props.unreadCount > 0 ? props.unreadCount : unreadJumpCount()}
           busy={markingRead()}
           onJumpToUnread={jumpToUnreadMessages}
-          onMarkRead={() => void markUnreadMessages()}
+          onMarkRead={props.unreadCount > 0 ? () => void markUnreadMessages() : undefined}
+          onDismiss={props.unreadCount > 0 ? undefined : dismissUnreadJump}
         />
       </Show>
 

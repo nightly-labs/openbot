@@ -1000,7 +1000,6 @@ export function createConversationViewScope(props: ConversationProps) {
     sticky: {
       getStickToLatest: () => stickToLatest,
       setStickToLatest,
-      getCurrentUnreadCount: () => currentUnreadCount,
       followLatest: (element) => glideConversationBottom(element),
       followReaderScroll: (element) => followReaderScroll(element),
     },
@@ -1026,6 +1025,10 @@ export function createConversationViewScope(props: ConversationProps) {
     markUnreadMessages,
     jumpToUnreadMessages,
     jumpToLatestMessage,
+    unreadJumpCount,
+    noteMissedUnreadBoundary,
+    dismissUnreadJump,
+    resetUnreadJump,
   } = scroll;
   const replyJump = createReplyJumpStore({
     props,
@@ -1584,7 +1587,6 @@ export function createConversationViewScope(props: ConversationProps) {
   let readerDragging = false;
   let readerIntent: { up: boolean; at: number } | undefined;
   let lastTouchY: number | undefined;
-  let currentUnreadCount = 0;
   let unreadOpening: {
     identity: string | undefined;
     pending: boolean;
@@ -2230,7 +2232,6 @@ export function createConversationViewScope(props: ConversationProps) {
       };
     },
     ({ agentId, serverId, unreadCount, loaded }) => {
-      currentUnreadCount = unreadCount;
       const conversationIdentity = `${serverId}:${agentId ?? ""}`;
       if (conversationIdentity !== lastConversationIdentity) {
         if (lastConversationIdentity !== undefined) closeChatSearch(false);
@@ -2337,6 +2338,7 @@ export function createConversationViewScope(props: ConversationProps) {
     ({ identity, loaded, boundaryId, boundaryIndex }) => {
       if (identity !== unreadOpening.identity) {
         unreadOpening = { identity, pending: true, boundaryId: undefined, holding: false, settled: false };
+        resetUnreadJump();
       }
       if (boundaryId !== unreadOpening.boundaryId) unreadOpening.holding = false;
       if (!unreadOpening.pending || !loaded) return;
@@ -2345,7 +2347,10 @@ export function createConversationViewScope(props: ConversationProps) {
         unreadOpening.pending = false;
         return;
       }
-      if (boundaryIndex === undefined) return;
+      if (boundaryIndex === undefined) {
+        noteMissedUnreadBoundary();
+        return;
+      }
       unreadOpening.pending = false;
       unreadOpening.holding = true;
       stickToLatest = false;
@@ -3223,6 +3228,8 @@ export function createConversationViewScope(props: ConversationProps) {
     composerAnswersPrompt,
     submitting,
     unreadDividerVisible,
+    unreadJumpCount,
+    dismissUnreadJump,
     unreferencedDraftAttachments,
     rowDraftAttachments,
     currentPastePreviews,
