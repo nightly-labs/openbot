@@ -110,7 +110,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "助手壓縮上下文時連線中斷，因此任務已停止。請檢查網路連線，並確認 {provider} 設定中「變數」下的 {variable} 是模型服務的 API 地址（通常以 /v1 結尾）。然後傳送一條訊息。",
   "error.agent.compactionLoopStopped":
-    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請關閉此智慧體不需要的 MCP 伺服器或電腦操控，然後傳送一條訊息。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
+    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。請選擇上下文視窗更大的模型。如果你或智慧體更改過 {provider} 的壓縮時機，請撤銷該更改。",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} 反覆壓縮上下文，但每次壓縮後仍然太滿，無法繼續，因此 OpenBot 停止了這一輪。你的下一條訊息會在此對話中開啟新的 {provider} 會話。智慧體可能會忘記之前工作的部分細節，請重複重要的內容。",
   "error.agent.compactionRepeatStopped":
     "由於某個檔案或工具結果放不進模型的上下文視窗，{provider} 在一個回合中不得不反覆縮短此聊天。OpenBot 已停止此回合。請讓智慧體讀取檔案中較小的一部分，或選擇上下文視窗更大的模型。",
   "error.agent.selectedGone": "所選的助手已不存在。",
