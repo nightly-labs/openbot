@@ -31,6 +31,7 @@ import {
   speechReading,
   stopSpeech,
   type UpcomingReading,
+  untilSpeechStopsPlaying,
   type VoiceRecordingSummary,
 } from "./speech-playback";
 import { speechPort } from "./speech-port";
@@ -84,6 +85,7 @@ const drops = new Map<string, number>();
 let readings: Promise<void> = Promise.resolve();
 let readingsGeneration = 0;
 const waitingReadings: UpcomingReading[] = [];
+let waitingForSpeech: SpeechSource | undefined;
 const readUpdates = new Map<string, { turnId: string; ids: Set<string> }>();
 
 type AgentSpeechVoiceLookup = (serverId: string, agentId: string) => SpeechVoice | undefined;
@@ -116,7 +118,12 @@ function readAfterReadings(
     waitingReadings.push(waiting);
     if (waitingReadings.length === 1) setUpcomingReading(waiting);
   }
-  return afterReadings(() => {
+  return afterReadings(async () => {
+    const generation = readingsGeneration;
+    waitingForSpeech = source;
+    await untilSpeechStopsPlaying();
+    if (waitingForSpeech === source) waitingForSpeech = undefined;
+    if (generation !== readingsGeneration) return;
     const index = waiting ? waitingReadings.indexOf(waiting) : -1;
     if (index >= 0) waitingReadings.splice(index, 1);
     const read = speak(markdown, source, fallback, trigger, waiting);
@@ -132,6 +139,11 @@ function forgetWaitingReadings(): void {
 
 function isSpoken(agent: SpeechAgent): boolean {
   return spoken?.serverId === agent.serverId && spoken.agentId === agent.agentId;
+}
+
+function stopReplyOf(agent: SpeechAgent): void {
+  if (isSpoken(agent)) stopSpokenReply();
+  else if (waitingForSpeech && agentKey(waitingForSpeech) === agentKey(agent)) skipWaitingReadings();
 }
 
 export function noteDictatedMessage(
@@ -234,7 +246,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   dictated.delete(key);
   followed.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
-  if (isSpoken(agent)) stopSpokenReply();
+  stopReplyOf(agent);
 }
 
 function skipWaitingReadings(): void {
@@ -308,7 +320,7 @@ export function readDictatedReplies(
       else if (event.origin === "user") followed.delete(key);
     }
     if (event.origin === "routine" || event.origin === "agent" || event.origin === "unknown") return;
-    if (isSpoken(agent) && isMainThread(event.agentId, event.threadId)) stopSpokenReply();
+    if (isMainThread(event.agentId, event.threadId)) stopReplyOf(agent);
     const message = dictated.get(key);
     if (!message || message.turnId) return;
     if (Date.now() - message.dictatedAt > DICTATION_LIFETIME_MS) {
