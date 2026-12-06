@@ -117,7 +117,11 @@ export function LibraryDangerZone(props: { model: MarketplaceModel; skill: Libra
   );
 }
 
-export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: string }) {
+export function UnusedLibrarySkills(props: {
+  model: MarketplaceModel;
+  query: string;
+  onOpen: (skillId: string) => void;
+}) {
   const { t, format } = useText();
   const [state, setState] = createStore<{ picked: string[]; asking: boolean }>({ picked: [], asking: false });
   const unused = createMemo(() =>
@@ -197,6 +201,13 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
               <For each={unused()} keyed={(skill) => skill.id}>
                 {(skill) => (
                   <li class="marketplace-app-row marketplace-skill-row">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="marketplace-app-row-hit"
+                      aria-label={t("marketplace.open", { name: skill().name })}
+                      onClick={() => props.onOpen(skill().id)}
+                    />
                     <SkillMark skill={NO_ICON} size="md" />
                     <span class="marketplace-app-row-copy">
                       <span class="marketplace-skill-name">
