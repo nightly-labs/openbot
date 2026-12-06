@@ -7,6 +7,7 @@ export const messages = {
   "skill.detailsDescription": "{name} 상세 정보",
   "skill.assignedDescription": "{name}에 할당된 스킬",
   "skill.addFromMarketplace": "마켓플레이스에서 추가",
+  "skill.showLocal": "로컬 스킬 보기",
   "skill.limitReached":
     "이 에이전트는 스킬 {limit}개 한도에 도달했어요. 다른 스킬을 추가하려면 먼저 하나를 제거해 주세요.",
   "skill.managedOnHost": "이 에이전트의 스킬은 호스트에서 관리해요.",

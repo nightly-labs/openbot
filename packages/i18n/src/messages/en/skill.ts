@@ -6,6 +6,7 @@ export const messages = defineMessages("skill", {
   "skill.detailsDescription": "{name} details",
   "skill.assignedDescription": "Assigned skills for {name}",
   "skill.addFromMarketplace": "Add from marketplace",
+  "skill.showLocal": "Show local skills",
   "skill.limitReached":
     "This agent has reached the limit of {limit} skills. Remove a skill before you add another one.",
   "skill.managedOnHost": "Skills for this agent are managed on the host.",
