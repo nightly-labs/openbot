@@ -214,7 +214,7 @@ Manual, Test, script and webhook runs never run the check script. OpenBot does n
 in the prompt. The due pass does not wait for a script: `RoutineScheduler` gives the run to the
 `forkRun` hook, which `AgentService` forks into its scope, so a slow script does not delay other
 routines, and stop interrupts the script. While the script runs, the routine counts as live, so the next
-occurrence does not overlap it. A run that stop interrupts stays queued and runs again at the next start.
+occurrence does not overlap it. A run that stop interrupts stays queued and runs again at the next start. When the script ends, a run that a person stopped stays cancelled, and a run whose agent is gone or is being deleted ends as cancelled with no delivery.
 
 Only the agent sets the script, with the `checkScript` argument of `create_routine` and
 `update_routine` (null or an empty value removes it). The tools refuse a script on another agent's

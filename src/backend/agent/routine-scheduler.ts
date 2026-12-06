@@ -199,6 +199,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return !this.#deletionAgents.has(agentId) && !this.#hooks.excludedAgents().has(agentId);
   }
 
+  #agentStaysAfterCheckScript(agentId: string): boolean {
+    return this.mayDrain(agentId) && this.#hooks.listAgents().some((agent) => agent.id === agentId);
+  }
+
   runsTooFarApartForLongCache(agentId: string, now = Date.now()): boolean {
     return !this.#routines
       .list(agentId)
@@ -1138,23 +1142,25 @@ export class RoutineScheduler implements RoutineDueSource {
       return cancelled;
     });
     if (skipped) return skipped;
-    if (
-      record?.checkScript &&
-      run.kind === "scheduled" &&
-      (yield* this.#hooks.checkScriptSkips(run, record.checkScript).pipe(Effect.interruptible))
-    ) {
-      const quiet = yield* routineStep(() => {
-        if (!this.#routines.activeRuns(run.agentId, run.routineId).some((entry) => entry.id === run.id))
+    if (record?.checkScript && run.kind === "scheduled") {
+      const skips = yield* this.#hooks.checkScriptSkips(run, record.checkScript).pipe(Effect.interruptible);
+      const settled = yield* routineStep(() => {
+        const active = this.#routines.activeRuns(run.agentId, run.routineId).some((entry) => entry.id === run.id);
+        if (!active)
           return (
             this.#routines.listRuns(run.agentId, run.routineId).find((entry) => entry.id === run.id) ?? {
               ...run,
               status: "cancelled" as const,
             }
           );
-        return this.#routines.updateRunStatus(run.id, "succeeded", null);
+        if (!this.#agentStaysAfterCheckScript(run.agentId))
+          return this.#routines.updateRunStatus(run.id, "cancelled", null);
+        return skips ? this.#routines.updateRunStatus(run.id, "succeeded", null) : null;
       });
-      this.stateChanged(run.agentId);
-      return quiet;
+      if (settled) {
+        this.stateChanged(run.agentId);
+        return settled;
+      }
     }
     recordRestartActivity();
     const validateRecipient = yield* routineStep(() => this.#mailbox.prepareDelivery([run.agentId]));

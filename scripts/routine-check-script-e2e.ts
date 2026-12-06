@@ -33,6 +33,7 @@ interface Fixture {
   workspacePath: string;
   readonly scriptRuns: number;
   errors: string[];
+  deletingAgents: Set<string>;
   settleForkedRuns(): Promise<void>;
   close(): void;
 }
@@ -94,6 +95,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
     },
   });
   const counter = { scriptRuns: 0 };
+  const deletingAgents = new Set<string>();
   const forkedRuns: Promise<void>[] = [];
   const scheduler = new RoutineScheduler({
     store,
@@ -111,7 +113,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       awaitDrain: () => undefined,
       syncMailboxMessages: () => {},
       listAgents: () => store.list(),
-      excludedAgents: () => new Set(),
+      excludedAgents: () => deletingAgents,
       isRunning: () => false,
       usageLimited: () => false,
       routineThread: () => null,
@@ -146,6 +148,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       return counter.scriptRuns;
     },
     errors,
+    deletingAgents,
     async settleForkedRuns() {
       await Promise.all(forkedRuns.splice(0));
     },
@@ -486,6 +489,32 @@ async function stopWhileScriptRuns(): Promise<CaseDetails> {
   }
 }
 
+async function deleteWhileScriptRuns(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const gate = join(fixture.root, "check-may-finish");
+    await writeScript(
+      scriptsFolder(fixture),
+      "slow-wake.sh",
+      [`while [ ! -f '${gate}' ]; do sleep 0.05; done`, "echo 'new items'"].join("\n"),
+    );
+    const routine = everyFiveMinutes(fixture, "slow-wake.sh");
+    await runCauseEffect(fixture.scheduler.processDue(new Date(routine.trigger.nextRunAt)));
+    assert.equal(latestRun(fixture, routine).status, "queued", "The run waits while its script runs.");
+    fixture.deletingAgents.add(fixture.agentId);
+    await writeFile(gate, "");
+    await fixture.settleForkedRuns();
+    const run = latestRun(fixture, routine);
+    assert.equal(run.status, "cancelled", "A run whose agent is being deleted ends as cancelled.");
+    assert.equal(run.deliveryId, null, "A run whose agent is being deleted sends nothing.");
+    assert.equal(fixture.store.list().length, 1, "The run makes no new agent.");
+    assert.deepEqual(fixture.errors, []);
+    return details(fixture, run, "The agent was being deleted when its script ended; the run did not wake it.");
+  } finally {
+    fixture.close();
+  }
+}
+
 async function testRunAlwaysWakes(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -563,6 +592,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["another agent cannot set a check script", otherAgentCannotSetScript],
   ["a slow script does not hold other routines", slowScriptDoesNotHoldOtherRoutines],
   ["a stop while the script runs keeps the run cancelled", stopWhileScriptRuns],
+  ["a deletion while the script runs does not wake the agent", deleteWhileScriptRuns],
   ["a test run always wakes the agent", testRunAlwaysWakes],
   ["a workspace-only agent's script is confined", workspaceOnlyAgent],
 ];
