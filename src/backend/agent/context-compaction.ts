@@ -874,7 +874,11 @@ export class ContextCompaction {
     if (next && compaction) {
       const beforeTokens = compaction.beforeTokens ?? compactedTokens ?? undefined;
       const windowTokens = this.#display.get(threadId)?.usage?.windowTokens ?? null;
-      this.#finishReport(threadId, { ...compaction, status: "completed", beforeTokens }, windowTokens);
+      this.#finishReport(
+        threadId,
+        { ...compaction, status: "completed", ...(beforeTokens === undefined ? {} : { beforeTokens }) },
+        windowTokens,
+      );
       const { id, startedAt, expectedMs } = compaction;
       this.#display.set(next, {
         usage: null,

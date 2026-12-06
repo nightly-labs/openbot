@@ -100,19 +100,20 @@ export const routineRunPlaceZodSchema = z
   .describe("chat (default) or the routine's own thread. Use thread only when the user asks.");
 
 const ROUTINE_CHECK_SCRIPT_RULE =
-  "File name of an executable in the scripts folder of the agent's workspace. Before each scheduled run, OpenBot runs it with the agent's access. When its last output line is {\"wakeAgent\": false}, the run ends with no turn. Use it for checks that usually find nothing new. Set it only on your own routines.";
+  'Executable in your workspace scripts folder. It runs before each scheduled run; a last output line {"wakeAgent": false} skips the turn. Own routines only.';
 
-export const routineCheckScriptZodSchema = z
+const routineCheckScriptNameZodSchema = z
   .string()
   .min(1)
   .max(ROUTINE_CHECK_SCRIPT_NAME_LIMIT)
-  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*$/u)
-  .describe(ROUTINE_CHECK_SCRIPT_RULE);
+  .regex(/^[A-Za-z0-9_][A-Za-z0-9._-]*$/u);
 
-export const routineCheckScriptUpdateZodSchema = routineCheckScriptZodSchema
+export const routineCheckScriptZodSchema = routineCheckScriptNameZodSchema.describe(ROUTINE_CHECK_SCRIPT_RULE);
+
+export const routineCheckScriptUpdateZodSchema = routineCheckScriptNameZodSchema
   .or(z.literal(""))
   .nullable()
-  .describe(`${ROUTINE_CHECK_SCRIPT_RULE} null removes it.`);
+  .describe("checkScript of create_routine. null removes it.");
 
 export const webhookEventTypeZodSchema = z
   .string()
