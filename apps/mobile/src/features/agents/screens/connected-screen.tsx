@@ -407,6 +407,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
   const pinnedChannelIds = useMobileWorkspaceSelector((current) => current.pinnedChannelIds);
+  const folderPins = useMobileWorkspaceSelector((current) => current.folderPinsByServer[current.activeServer.id]);
   const hiddenChannelIds = useMobileWorkspaceSelector((current) => current.hiddenChannelIds);
   const serverDirectoryError = useMobileWorkspaceSelector((current) => current.serverDirectoryError);
   const serverDirectoryState = useMobileWorkspaceSelector((current) => current.serverDirectoryState);
@@ -563,6 +564,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         recent: chatOrder === "recent",
         unreadFirst: chatOrder === "unread-first" ? unread : null,
         aside,
+        folderPins,
       }),
     ];
   }, [
@@ -572,6 +574,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     agentIdsOutOfList,
     openChannels,
     pinnedChannelIds,
+    folderPins,
     chatOrder,
     unreadChatIds,
     t,

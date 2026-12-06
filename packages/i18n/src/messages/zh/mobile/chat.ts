@@ -243,6 +243,8 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "服务器未连接。重新连接后，对话会继续。",
   "mobile.chat.liveVoice.speakFailed": "无法朗读回复。",
   "mobile.chat.liveVoice.voiceNotReady": "请在“设置 > 语音”中选择回复语音。",
+  "mobile.chat.liveVoice.voiceMissingTitle": "回复语音尚未就绪",
+  "mobile.chat.liveVoice.voiceModelMissing": "要开始语音对话，请在“设置 > 语音”中下载语音模型。",
   "mobile.chat.liveVoice.languageUnsupported": "Supertonic 3 无法朗读这种语言。请在“设置 > 语音”中选择其他回复语音。",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs 不接受此 API 密钥。",
   "mobile.chat.liveVoice.elevenLabsPermission": "ElevenLabs 密钥缺少权限。请在“设置 > 语音”中检查。",

@@ -58,7 +58,8 @@ after 29 s, the upgrade at once after that, and the socket closed 41 ms after th
 The 60 s bound of the session cache comes from its change list (`session-cache.ts`). An isolate
 reads the list again after 30 s, and reads it from the D1 primary when its last primary read is
 60 s old or older. A replica read uses the bookmark of the last primary read, so it is never older
-than that read.
+than that read. With `SESSION_FEED_SHARED` `on`, one isolate in a location reads the list for all
+of them, with the same bound. See [Shared session change feed](session-feed-shared.md).
 
 ## Switch
 

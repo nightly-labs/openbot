@@ -12,7 +12,7 @@ const PROBE_WORKER = join(APP, "scripts", "extension-sign-in-list-worker.ts");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "extension-sign-in-list");
-const USERS = ["legacy", "alice", "bob", "carol"] as const;
+const USERS = ["legacy", "alice", "bob", "carol", "dave", "erin"] as const;
 const FRESH_MS = 60_000;
 const BEFORE_EXPIRY_MS = 20_000;
 const AFTER_EXPIRY_MS = 10_000;
@@ -110,8 +110,8 @@ async function probe(request: ListProbeRequest): Promise<ListProbeResult> {
   return result;
 }
 
-async function list(mode: ListMode, userId: string, offsetMs = 0) {
-  const result = await probe({ op: "list", mode, userId, offsetMs });
+async function list(mode: ListMode, userId: string, offsetMs = 0, bookmark: string | null = null) {
+  const result = await probe({ op: "list", mode, userId, offsetMs, bookmark });
   const value = result.listed;
   return { queries: result.queries, ids: value?.requests.map((request) => request.id) ?? [], value, result };
 }
@@ -128,7 +128,11 @@ async function start(mode: ListMode, userId: string, notice = true) {
   });
   const started = result.started;
   if (!started) throw new Error(`start failed: ${result.error ?? "no value"}`);
-  return started;
+  return { ...started, bookmark: result.bookmark };
+}
+
+function reads(result: ListProbeResult, primary: number, replica: number): boolean {
+  return result.primary === primary && result.replica === replica;
 }
 
 async function newestId(userId: string): Promise<string> {
@@ -145,6 +149,7 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
 try {
   const legacyEmpty = await list("off", "legacy");
   check("off: an empty list reads D1 once", legacyEmpty.queries === 1 && legacyEmpty.ids.length === 0, legacyEmpty);
+  check("off: the list read goes to a replica", reads(legacyEmpty.result, 0, 1), legacyEmpty.result);
   const legacyAgain = await list("off", "legacy");
   check("off: each empty list reads D1 again", legacyAgain.queries === 1 && legacyAgain.ids.length === 0, legacyAgain);
   await start("off", "legacy");
@@ -166,6 +171,7 @@ try {
 
   const cold = await list("object", "alice");
   check("on: the first list reads D1 once", cold.queries === 1 && cold.ids.length === 0, cold);
+  check("on without the list cut: a miss reads the primary", reads(cold.result, 1, 0), cold.result);
   const warm = [await list("object", "alice"), await list("object", "alice"), await list("object", "alice")];
   check(
     "on: an empty list then reads D1 0 times",
@@ -289,10 +295,114 @@ try {
     repaired,
   );
 
+  const replicaCold = await list("replica", "dave");
+  check(
+    "list cut: a first list (object miss) makes 0 primary reads and 1 replica read",
+    reads(replicaCold.result, 0, 1) && replicaCold.ids.length === 0,
+    replicaCold,
+  );
+  const replicaWarm = await list("replica", "dave");
+  check("list cut: the next list reads D1 0 times", replicaWarm.queries === 0, replicaWarm);
+  const daveApproved = await start("replica", "dave");
+  check("list cut: a create gives a D1 bookmark", daveApproved.bookmark !== null, daveApproved);
+  const daveApprovedId = await newestId("dave");
+  const daveShown = await list("replica", "dave");
+  check(
+    "list cut: a request created just before shows at once, with 0 primary reads",
+    sameIds(daveShown.ids, [daveApprovedId]) && reads(daveShown.result, 0, 1),
+    daveShown,
+  );
+  check(
+    "list cut: the miss read starts at the bookmark of the create",
+    daveShown.result.sessions.length === 1 && daveShown.result.sessions[0] === daveApproved.bookmark,
+    { create: daveApproved.bookmark, sessions: daveShown.result.sessions },
+  );
+  const daveShownAgain = await list("replica", "dave");
+  check(
+    "list cut: the pending list then reads D1 0 times",
+    daveShownAgain.queries === 0 && sameIds(daveShownAgain.ids, [daveApprovedId]),
+    daveShownAgain,
+  );
+  const daveAnswer = await probe({
+    op: "answer",
+    mode: "replica",
+    offsetMs: 0,
+    userId: "dave",
+    id: daveApprovedId,
+    number: daveApproved.number,
+  });
+  check("list cut: approve succeeds", daveAnswer.answered?.status === "approved", daveAnswer);
+  check(
+    "list cut: the list right after approve has no request and makes 0 primary reads",
+    daveAnswer.listedAfter?.requests.length === 0 &&
+      daveAnswer.listedAfterReads?.primary === 0 &&
+      daveAnswer.listedAfterReads.replica === 1,
+    daveAnswer,
+  );
+  const daveAfterApprove = await list("replica", "dave");
+  check(
+    "list cut: approve removes the request with 0 D1 reads",
+    daveAfterApprove.ids.length === 0 && daveAfterApprove.queries === 0,
+    daveAfterApprove,
+  );
+  await start("replica", "dave");
+  const daveDeniedId = await newestId("dave");
+  const daveBeforeDeny = await list("replica", "dave");
+  check(
+    "list cut: a second request shows at once with 0 primary reads",
+    sameIds(daveBeforeDeny.ids, [daveDeniedId]) && daveBeforeDeny.result.primary === 0,
+    daveBeforeDeny,
+  );
+  const daveDeny = await probe({
+    op: "deny",
+    mode: "replica",
+    offsetMs: 0,
+    userId: "dave",
+    id: daveDeniedId,
+    snooze: null,
+  });
+  check(
+    "list cut: the list right after deny has no request",
+    daveDeny.listedAfter?.requests.length === 0 && daveDeny.listedAfterReads?.primary === 0,
+    daveDeny,
+  );
+  const daveExpiring = await start("replica", "dave");
+  const daveExpiringId = await newestId("dave");
+  const daveNearExpiry = await list("replica", "dave", daveExpiring.expiresAt - Date.now() - BEFORE_EXPIRY_MS);
+  check(
+    "list cut: a request near its expiry still shows, with 0 primary reads",
+    sameIds(daveNearExpiry.ids, [daveExpiringId]) && reads(daveNearExpiry.result, 0, 1),
+    daveNearExpiry,
+  );
+  const davePastExpiryMs = daveExpiring.expiresAt - Date.now() + AFTER_EXPIRY_MS;
+  const davePastExpiry = await list("replica", "dave", davePastExpiryMs);
+  check(
+    "list cut: expiry removes the request with 0 D1 reads",
+    davePastExpiry.queries === 0 && davePastExpiry.ids.length === 0,
+    davePastExpiry,
+  );
+  const daveLongAfter = await list("replica", "dave", davePastExpiryMs + FRESH_MS);
+  check(
+    "list cut: after the cache time the list reads a replica, not the primary",
+    reads(daveLongAfter.result, 0, 1) && daveLongAfter.ids.length === 0,
+    daveLongAfter,
+  );
+
+  const erinStarted = await start("replica", "erin", false);
+  const erinId = await newestId("erin");
+  const erinShown = await list("replica", "erin", 0, erinStarted.bookmark);
+  check(
+    "list cut: with no object bookmark the miss read starts at the client bookmark",
+    sameIds(erinShown.ids, [erinId]) &&
+      reads(erinShown.result, 0, 1) &&
+      erinShown.result.sessions[0] === erinStarted.bookmark,
+    erinShown,
+  );
+
   const stale = await probe({ op: "stale-remember", userId: "legacy" });
   check("on: a list read before a notice is not kept", stale.remembered === false, stale);
 
-  for (const userId of ["alice", "bob", "carol"]) {
+  for (const userId of ["alice", "bob", "carol", "dave", "erin"]) {
     const writes = await probe({ op: "writes", userId });
     check(`on: the list cache writes 0 object rows for ${userId}`, writes.rowsWritten === 0, writes);
   }

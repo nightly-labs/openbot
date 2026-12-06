@@ -1,8 +1,10 @@
 import { agentNotificationLevelMap } from "@openbot/contracts/ipc";
+import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { type Href, Link, router } from "expo-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { useUniwind } from "uniwind";
+import { useChatFolderPin } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
 import { useChatSectionMenu } from "@/features/agents/components/use-chat-section-menu";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -30,6 +32,12 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
   const isPinned = useMobileWorkspaceSelector(({ pinnedAgentIds }) => pinnedAgentIds.includes(agent.id));
   const canPin = useMobileWorkspaceSelector(({ pinnedAgentIds, pinnedChannelIds }) =>
     canToggleChatPin(pinnedAgentIds, pinnedChannelIds, agent.id),
+  );
+  const { folderPinShown, folderPinned, toggleFolderPin } = useChatFolderPin(
+    agent.serverId,
+    "agent",
+    agent.id,
+    isPinned,
   );
   const isUnread = useAgentUnread(agent.id);
   const levels = useSyncedNotificationLevels((state) => state.servers[agent.serverId]);
@@ -115,6 +123,9 @@ function useAgentMenuActions(agent: MobileAgent, sectionMenuMounted = true) {
     isPinned,
     isUnread,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canMute,
     isMuted,
     sectionMenu,
@@ -135,6 +146,9 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
     isPinned,
     isUnread,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canMute,
     isMuted,
     sectionMenu,
@@ -155,6 +169,11 @@ function useAgentContextMenu(agent: MobileAgent, dormant: boolean) {
       <Link.MenuAction icon={isPinned ? "pin.slash" : "pin"} isOn={isPinned} onPress={handlePin} disabled={!canPin}>
         {t(isPinned ? "mobile.agent.pin.unpin" : "mobile.agent.pin.pin")}
       </Link.MenuAction>
+      {folderPinShown ? (
+        <Link.MenuAction icon={folderPinned ? "pin.slash" : "pin"} onPress={toggleFolderPin}>
+          {t(folderPinned ? "mobile.agent.pin.unpinFromFolder" : "mobile.agent.pin.pinInFolder")}
+        </Link.MenuAction>
+      ) : null}
       {canMute ? (
         <Link.MenuAction icon={isMuted ? "bell" : "bell.slash"} onPress={handleMute}>
           {t(isMuted ? "mobile.agent.menu.unmute" : "mobile.agent.menu.mute")}
@@ -211,6 +230,14 @@ export function AgentContextMenuLink({
 
 export function AgentAndroidMenu({ agent, onClose }: { agent: MobileAgent; onClose: () => void }) {
   return <AndroidRowMenu>{(size) => <OpenAgentMenu agent={agent} size={size} onClose={onClose} />}</AndroidRowMenu>;
+}
+
+export function folderPinAction(folderPinned: boolean, t: MobileTranslate): MenuAction {
+  return {
+    id: "folder-pin",
+    title: t(folderPinned ? "mobile.agent.pin.unpinFromFolder" : "mobile.agent.pin.pinInFolder"),
+    image: folderPinned ? "pin.slash" : "pin",
+  };
 }
 
 export function AndroidRowMenu({ children }: { children: (size: { width: number; height: number }) => ReactNode }) {
@@ -270,6 +297,9 @@ function OpenAgentMenu({
     isPinned,
     isUnread,
     canPin,
+    folderPinShown,
+    folderPinned,
+    toggleFolderPin,
     canMute,
     isMuted,
     sectionMenu,
@@ -299,6 +329,7 @@ function OpenAgentMenu({
       image: isPinned ? "pin.slash" : "pin",
       attributes: { disabled: !canPin },
     },
+    ...(folderPinShown ? [folderPinAction(folderPinned, t)] : []),
     ...(canMute ? [muteAction] : []),
     { id: "hide", title: t("mobile.agent.menu.hide"), image: "eye.slash" },
     ...sectionMenu.androidActions,
@@ -317,6 +348,7 @@ function OpenAgentMenu({
   const handlers: Record<string, () => void> = {
     read: handleRead,
     pin: handlePin,
+    "folder-pin": toggleFolderPin,
     mute: handleMute,
     hide: handleHide,
     info: handleInfo,
