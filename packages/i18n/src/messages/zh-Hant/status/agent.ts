@@ -14,9 +14,9 @@ export const messages = {
   "status.agent.modelSwitchedForError": "供應商出錯，已切換到 {model}。",
   "status.agent.modelSwitchedForErrorReason": "供應商出錯，已切換到 {model}：{reason}",
   "status.agent.providerFailureNetwork": "OpenBot 無法連線到供應商。",
-  "status.agent.providerFailureTimeout": "供應商沒有及時回應。",
+  "status.agent.providerFailureTimeout": "供應商沒有及時響應。",
   "status.agent.providerFailureRateLimit": "供應商收到的請求過多。",
-  "status.agent.providerFailureService": "供應商的服務無法使用。",
+  "status.agent.providerFailureService": "供應商的服務不可用。",
   "status.agent.providerFailureAuth": "供應商不接受登入。",
   "status.agent.providerFailurePermission": "供應商拒絕了請求。",
   "status.agent.modelSwitchedForSpentBalance":
