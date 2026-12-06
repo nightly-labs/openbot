@@ -50,6 +50,7 @@ import {
   CardValueScrub,
   collectBoundedSnapshot,
   collectFocus,
+  collectionElements,
   controlIdentity,
   cssObjectMatch,
   describeTargetCandidates,
@@ -114,6 +115,9 @@ const WAIT_TIMEOUT_MS = 30_000;
 const BROWSER_LOCATION_DEFAULT_ACCURACY = 50;
 const PAGE_ANSWER_WAIT_MS = 2_000;
 const PAGE_ANSWER_RETRY_MS = 100;
+const MAX_CONTROL_LABELS = 4;
+const INTERACTIVE_CONTENT_SELECTOR =
+  'a[href], area[href], button, details, embed, iframe, input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [contenteditable=""], [contenteditable="true" i], [tabindex]:not([tabindex^="-"]), [role="link" i], [role="button" i], [role="checkbox" i], [role="radio" i], [role="switch" i], [role="menuitem" i], [role="tab" i], [role="option" i], [role="combobox" i], [role="textbox" i]';
 const MAX_RESULT_BYTES = 64 * 1024;
 const DOCUMENT_ID_PROPERTY = "__openbot_browser_document_id__";
 const MAX_SNAPSHOT_FRAMES = 12;
@@ -1194,7 +1198,7 @@ export class BrowserCdpEngine {
         for (let attempt = 1; ; attempt += 1) {
           yield* browserSync(() => assertBeforeDeadline(deadline));
           const point = element
-            ? yield* this.#elementPointEffect(send, element, true, resolved.sessionId)
+            ? yield* this.#elementPointEffect(send, element, true, resolved.sessionId, true, button === "left")
             : { x: resolved.x, y: resolved.y };
           const { sessionId, ...coordinates } = point;
           yield* browserSync(() => assertBeforeDeadline(deadline));
@@ -1804,7 +1808,14 @@ export class BrowserCdpEngine {
         if (state.checked !== checked) {
           yield* browserSync(() => assertBeforeDeadline(deadline));
           onDispatch?.();
-          const point = yield* this.#elementPointEffect(send, resolved.backendNodeId, true, resolved.sessionId);
+          const point = yield* this.#elementPointEffect(
+            send,
+            resolved.backendNodeId,
+            true,
+            resolved.sessionId,
+            true,
+            true,
+          );
           const { sessionId, ...coordinates } = point;
           yield* send(
             "Input.dispatchMouseEvent",
@@ -3739,7 +3750,18 @@ export class BrowserCdpEngine {
     hitTest: boolean,
     sessionId?: string,
     scrollIntoView = true,
+    viaLabels = false,
+    labelFor?: number,
   ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined }, BrowserOperationError> {
+    if (viaLabels) {
+      return yield* this.#elementPointEffect(send, backendNodeId, hitTest, sessionId, scrollIntoView).pipe(
+        Effect.catch((error) =>
+          this.#labelPointEffect(send, backendNodeId, sessionId, scrollIntoView).pipe(
+            Effect.flatMap((point) => (point ? Effect.succeed(point) : Effect.fail(error))),
+          ),
+        ),
+      );
+    }
     if (scrollIntoView) yield* send("DOM.scrollIntoViewIfNeeded", { backendNodeId }, sessionId);
     const box = yield* send("DOM.getBoxModel", { backendNodeId }, sessionId);
     const model = recordValue(box.model);
@@ -3783,7 +3805,10 @@ export class BrowserCdpEngine {
         sessionId,
       );
       const hitId = numberValue(hit.backendNodeId);
-      if (hitId && (yield* hitActivatesTarget(send, hitId, backendNodeId, sessionId))) {
+      if (
+        hitId &&
+        (yield* hitActivatesTarget(send, hitId, labelFor ?? backendNodeId, sessionId, labelFor !== undefined))
+      ) {
         return { ...point, ...session };
       }
       blockerId ||= hitId;
@@ -3797,6 +3822,78 @@ export class BrowserCdpEngine {
         `Target is covered by ${name} (backendNodeId ${blockerId}). Dismiss the covering layer or choose a visible point.`,
       ),
     );
+  });
+
+  readonly #labelPointEffect = Effect.fn("BrowserCdp.labelPoint")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    backendNodeId: number,
+    sessionId?: string,
+    scrollIntoView = true,
+  ): Effect.fn.Return<{ x: number; y: number; sessionId?: string | undefined } | undefined, BrowserOperationError> {
+    const labelIds = yield* this.#controlLabelIdsEffect(send, backendNodeId, sessionId).pipe(
+      Effect.catch(() => Effect.succeed([])),
+    );
+    for (const labelId of labelIds) {
+      const labelPoint = yield* this.#elementPointEffect(
+        send,
+        labelId,
+        true,
+        sessionId,
+        scrollIntoView,
+        false,
+        backendNodeId,
+      ).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      if (labelPoint) return labelPoint;
+    }
+    return undefined;
+  });
+
+  readonly #controlLabelIdsEffect = Effect.fn("BrowserCdp.controlLabelIds")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    backendNodeId: number,
+    sessionId?: string,
+  ): Effect.fn.Return<number[], BrowserOperationError> {
+    const executionContextId = yield* automationContextId(send, sessionId);
+    const resolved = yield* send("DOM.resolveNode", { backendNodeId, executionContextId }, sessionId);
+    const objectId = stringValue(recordValue(resolved.object)?.objectId);
+    if (!objectId) return [];
+    return yield* Effect.gen(function* () {
+      const collection = yield* send(
+        "Runtime.callFunctionOn",
+        {
+          objectId,
+          functionDeclaration: `function(limit) {
+            const checkable = this.localName === 'input' && (this.type === 'checkbox' || this.type === 'radio');
+            return checkable && !this.matches(':disabled') ? Array.from(this.labels ?? []).slice(0, limit) : [];
+          }`,
+          arguments: [{ value: MAX_CONTROL_LABELS }],
+          returnByValue: false,
+        },
+        sessionId,
+      );
+      const labels = yield* collectionElements(
+        send,
+        stringValue(recordValue(collection.result)?.objectId),
+        sessionId,
+        MAX_CONTROL_LABELS,
+      );
+      const ids = yield* Effect.forEach(labels, (label) =>
+        send("DOM.describeNode", { objectId: label, depth: 0 }, sessionId).pipe(
+          Effect.map((described) => numberValue(recordValue(described.node)?.backendNodeId)),
+        ),
+      ).pipe(
+        Effect.ensuring(
+          Effect.forEach(
+            labels,
+            (label) => send("Runtime.releaseObject", { objectId: label }, sessionId).pipe(Effect.ignore),
+            { discard: true },
+          ),
+        ),
+      );
+      return ids.filter((id) => id > 0);
+    }).pipe(Effect.ensuring(send("Runtime.releaseObject", { objectId }, sessionId).pipe(Effect.ignore)));
   });
 
   readonly #elementClipEffect = Effect.fn("BrowserCdp.elementClip")(function* (
@@ -4162,6 +4259,7 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
   candidate: number,
   target: number,
   sessionId?: string,
+  viaOwnLabel = false,
 ) {
   if (candidate === target) return true;
   const executionContextId = yield* automationContextId(send, sessionId);
@@ -4177,15 +4275,16 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
       "Runtime.callFunctionOn",
       {
         objectId: objectIds[0],
-        functionDeclaration: `function(candidate) {
+        functionDeclaration: `function(candidate, viaOwnLabel, interactive) {
           const start = candidate instanceof CSSPseudoElement ? candidate.element : candidate;
           for (let node = start; node; node = node.assignedSlot || node.parentNode || node.host) {
             if (node === this) return true;
             if (node.localName === 'label' && node.control === this) return true;
+            if (viaOwnLabel && (node.localName === 'label' || (node.nodeType === Node.ELEMENT_NODE && node.matches(interactive)))) return false;
           }
           return false;
         }`,
-        arguments: [{ objectId: objectIds[1] }],
+        arguments: [{ objectId: objectIds[1] }, { value: viaOwnLabel }, { value: INTERACTIVE_CONTENT_SELECTOR }],
         returnByValue: true,
       },
       sessionId,
