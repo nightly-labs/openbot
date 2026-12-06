@@ -198,6 +198,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   readonly #signInListEpoch = crypto.randomUUID();
   #signInListChanges = 0;
   #signInListed: { readonly at: number; readonly listed: ExtensionSignInRequests } | null = null;
+  #signInListBookmark: string | null = null;
   #pruneArmed = false;
   #pruneAt: number | null | undefined;
   #copyFailures = 0;
@@ -418,9 +419,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
-  signInRequests(): number {
+  signInRequests(bookmark: string | null = null): number {
     this.#signInListChanges += 1;
     this.#signInListed = null;
+    this.#signInListBookmark = newerAccountBookmark(this.#signInListBookmark, bookmark);
     if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
@@ -435,7 +437,11 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   signInList(now: number): SignInListRead {
     const cached = this.#signInListed;
     const fresh = cached !== null && now >= cached.at && now - cached.at < SIGN_IN_LIST_FRESH_MS;
-    return { version: this.#signInListVersion(), listed: fresh ? currentSignInList(cached.listed, now) : null };
+    return {
+      version: this.#signInListVersion(),
+      listed: fresh ? currentSignInList(cached.listed, now) : null,
+      bookmark: this.#signInListBookmark,
+    };
   }
 
   signInListed(version: string, listed: ExtensionSignInRequests, now: number): boolean {

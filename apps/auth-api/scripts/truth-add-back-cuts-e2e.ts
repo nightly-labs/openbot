@@ -58,7 +58,7 @@ const HOSTS = [
 
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,members";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,list,members";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 

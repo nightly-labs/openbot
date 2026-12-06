@@ -1,4 +1,13 @@
-export type TruthAddBackCut = "ticket" | "flush" | "notices" | "start" | "owner" | "batch" | "activity" | "members";
+export type TruthAddBackCut =
+  | "ticket"
+  | "flush"
+  | "notices"
+  | "start"
+  | "owner"
+  | "batch"
+  | "activity"
+  | "list"
+  | "members";
 
 const CUTS: readonly TruthAddBackCut[] = [
   "ticket",
@@ -8,6 +17,7 @@ const CUTS: readonly TruthAddBackCut[] = [
   "owner",
   "batch",
   "activity",
+  "list",
   "members",
 ];
 
