@@ -189,6 +189,29 @@ export const Markdown: Story = {
   render: (storyArgs) => <MessageBodySurface args={storyArgs} width="460px" />,
 };
 
+export const HtmlBlocks: Story = {
+  args: {
+    message: {
+      ...message,
+      id: "message-html-blocks",
+      body: [
+        "Here is the work item description:",
+        "",
+        '<div style="font-family:Segoe UI"><h3>Acceptance criteria</h3><p>Fix the <b>login</b> page &amp; <i>signup</i>.</p><ul><li>Show &lt;script&gt; as text</li><li>Open the <a href="https://dev.azure.com/example/_workitems/edit/7">work item</a></li></ul></div>',
+        "",
+        '<div class="card"><p>Styled sample</p></div>',
+        "",
+        '<img src="https://example.com/diagram.png">',
+        "",
+        "<div><script>alert(1)</script></div>",
+      ].join("\n"),
+      status: undefined,
+      attachments: [],
+    },
+  },
+  render: (storyArgs) => <MessageBodySurface args={storyArgs} width="460px" />,
+};
+
 export const WorkspaceFileLinks: Story = {
   args: {
     message: {
