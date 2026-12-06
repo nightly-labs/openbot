@@ -3439,6 +3439,8 @@ try {
               if (!target) throw new Error("Agent not found.");
               if (input.backupModels === null) delete target.backupModels;
               else if (input.backupModels) target.backupModels = input.backupModels;
+              if (input.emailAccountId === null) delete target.emailAccountId;
+              else if (input.emailAccountId !== undefined) target.emailAccountId = input.emailAccountId;
               if (input.taskLimit === null) delete target.taskLimit;
               else if (input.taskLimit !== undefined) target.taskLimit = input.taskLimit;
               if (input.allowNewChat === null) delete target.allowNewChat;
@@ -4748,45 +4750,6 @@ try {
   }
 
   {
-    const emailCapabilities = [AGENT_EMAIL_CAPABILITY];
-    const emailAccountId = "11111111-1111-4111-8111-111111111111";
-    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
-    const emailOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
-    const emailUnsupported = await call("POST", AGENT_EMAIL_ROUTES.update, {
-      token: adaToken,
-      json: { agentId: "agent-ada", emailAccountId },
-    });
-    const emailMember = await call("POST", AGENT_EMAIL_ROUTES.update, {
-      token: bobToken,
-      json: { agentId: "agent-ada", emailAccountId },
-      capabilities: emailCapabilities,
-    });
-    const emailSet = await call("POST", AGENT_EMAIL_ROUTES.update, {
-      token: adaToken,
-      json: { agentId: "agent-ada", emailAccountId },
-      capabilities: emailCapabilities,
-    });
-    const emailClear = await call("POST", AGENT_EMAIL_ROUTES.update, {
-      token: adaToken,
-      json: { agentId: "agent-ada", emailAccountId: null },
-      capabilities: emailCapabilities,
-    });
-    check(
-      "the host advertises agent-email-v1 to a protocol 10 peer only, and an admin sets and clears an agent mailbox",
-      list(field(emailCompatibility.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
-        !list(field(emailOlder.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
-        errorIs(emailUnsupported, 400, sourceText("error.team.agentSettingsUnsupported")) &&
-        errorIs(emailMember, 403, sourceText("error.team.adminRequired")) &&
-        emailSet.status === 200 &&
-        isDeepStrictEqual(emailSet.body, { emailAccountId }) &&
-        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", emailAccountId }]) &&
-        emailClear.status === 200 &&
-        isDeepStrictEqual(emailClear.body, { emailAccountId: null }),
-      [summary(emailCompatibility), summary(emailSet), summary(emailClear)],
-    );
-  }
-
-  {
     const backupCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_BACKUP_MODELS_CAPABILITY];
     const backupModels = {
       automatic: true,
@@ -4953,6 +4916,46 @@ try {
         isDeepStrictEqual(adminClear.body, { backupModels: null, usageLimitReturn: null }) &&
         errorIs(missing, 404, sourceText("error.team.agentNotFound")),
       [summary(adminClear), summary(missing)],
+    );
+  }
+
+  {
+    const emailCapabilities = [AGENT_EMAIL_CAPABILITY];
+    const emailAccountId = "11111111-1111-4111-8111-111111111111";
+    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const emailOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const emailUnsupported = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+    });
+    const emailMember = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailSet = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailClear = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId: null },
+      capabilities: emailCapabilities,
+    });
+    check(
+      "the host advertises agent-email-v1 to a protocol 10 peer only, and an admin sets and clears an agent mailbox",
+      list(field(emailCompatibility.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        !list(field(emailOlder.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        errorIs(emailUnsupported, 400, sourceText("error.team.agentSettingsUnsupported")) &&
+        errorIs(emailMember, 403, sourceText("error.team.adminRequired")) &&
+        emailSet.status === 200 &&
+        isDeepStrictEqual(emailSet.body, { emailAccountId }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-2), [{ agentId: "agent-ada", emailAccountId }]) &&
+        emailClear.status === 200 &&
+        isDeepStrictEqual(emailClear.body, { emailAccountId: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", emailAccountId: null }]),
+      [summary(emailCompatibility), summary(emailSet), summary(emailClear)],
     );
   }
 
