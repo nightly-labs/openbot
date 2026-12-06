@@ -28,7 +28,7 @@ export interface UsageSample {
   reportedCost?: number | null;
   occurredAt?: string;
   lastRequestInputTokens?: number | null;
-  smallestRequestInputTokens?: number | null;
+  requestTokens?: readonly UsageTokens[] | null;
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
@@ -179,7 +179,7 @@ export class AgentUsage {
             sample.model,
             delta,
             sample.lastRequestInputTokens ?? null,
-            sample.smallestRequestInputTokens ?? null,
+            sample.requestTokens ?? null,
             occurredAt,
           );
         db.prepare("INSERT INTO agent_usage_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
