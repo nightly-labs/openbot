@@ -88,7 +88,7 @@ measurement, not in this repository (not confirmed here).
 "Per event" is the extra primary-equivalent queries for one event: primary queries plus 0.4 times
 the replica-labeled reads. "Copies" are the queries of the object copy that the event causes. Each
 row gives today q/min before and after the cuts `ticket` and `flush`. 10x is 10 times the today
-value. The effect of the other five cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
+value. The effect of the other six cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
 
 | Switch | Event | Per event | Alarm before | Alarm after | Event before | Event after | Method | Not confirmed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
@@ -122,6 +122,8 @@ The other cuts change these rows:
 - `notices` removes the 6 statements of the `HOST_LIST_COPY_MODE=on` row when Signal stores the
   notice. 1 primary read of the active members stays (69 today).
 - `batch` moves the alarm copy of 512 a minute to `HostCopySink` windows: 97 today, 117 at 10x.
+- `list` makes the extension list miss read a replica, so the `EXTENSION_SIGN_IN_LIST_MODE=object`
+  row goes from 79 to 0.
 
 ## Cuts that were checked and not made
 
@@ -135,7 +137,7 @@ The other cuts change these rows:
 - **HostState resync.** A member change or session end makes HostState read its members again
   (0.85 per change, about 585 at 10x). A resync from its own rows can keep a revoked member that
   the object did not see. Not changed.
-- **Member list from HostState and extension list miss.** See [Gap to the target](#gap-to-the-target).
+- **Member list from HostState.** See [Gap to the target](#gap-to-the-target).
   Not changed in this step.
 - **B2 directory read on each check.** A longer colo cache of the owner is not a risk to
   revocation, because AccountLive still checks the sign-in. The owner entry already lives 7 days, so
