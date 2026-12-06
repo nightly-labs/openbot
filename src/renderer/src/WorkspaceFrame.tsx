@@ -10,7 +10,7 @@ import { LEFT_PANEL_COMPACT } from "./layout-constants";
 import { usePlatform } from "./platform";
 import { WorkspaceLeftPanelResizer } from "./WorkspaceLeftPanelResizer";
 
-export type TopRowControls = { history: boolean; toggle: boolean; update: boolean };
+type TopRowControls = { history: boolean; toggle: boolean; update: boolean };
 
 const flag = (shown: boolean) => (shown ? "" : undefined);
 
