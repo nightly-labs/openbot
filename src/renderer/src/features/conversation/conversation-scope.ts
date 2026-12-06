@@ -1507,8 +1507,7 @@ export function createConversationViewScope(props: ConversationProps) {
     sendCardReplyNow,
     sendCardFile,
     retryPendingSend,
-    editPendingSend,
-    dismissPendingSend,
+    restorePendingSend,
   } = actions;
   createEffect(
     () => {
@@ -3113,8 +3112,7 @@ export function createConversationViewScope(props: ConversationProps) {
     pendingSendFor,
     pendingSendsHeldByFailed,
     retryPendingSend,
-    editPendingSend,
-    dismissPendingSend,
+    restorePendingSend,
     presentedQueueDeliveries,
     openFileFromThread,
     previewAttachment,

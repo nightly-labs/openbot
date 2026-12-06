@@ -46,6 +46,15 @@ export function appendDraftText(draft: ComposerDraft, text: string): ComposerDra
   return trimmed ? appendDraftLine(draft, trimmed) : draft;
 }
 
+export function appendRestoredDraft(draft: ComposerDraft, restored: ComposerDraft): ComposerDraft {
+  const kept = new Set(draft.attachments.map((attachment) => attachment.id));
+  return {
+    text: draft.text.trim() ? appendDraftText(draft, restored.text).text : restored.text,
+    attachments: [...draft.attachments, ...restored.attachments.filter((attachment) => !kept.has(attachment.id))],
+    replyToMessageId: draft.replyToMessageId ?? restored.replyToMessageId,
+  };
+}
+
 function appendDraftLine(draft: ComposerDraft, line: string): ComposerDraft {
   return { ...draft, text: draft.text ? `${draft.text}\n${line}` : line };
 }

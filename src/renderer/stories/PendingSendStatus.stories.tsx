@@ -22,7 +22,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Failed: Story = {};
 
-export const FailedWithDraft: Story = { args: { canEdit: false } };
+export const FailedWhileEditingQueuedMessage: Story = { args: { canEdit: false } };
 
 export const Unconfirmed: Story = { args: { retrySafe: false, error: null } };
 

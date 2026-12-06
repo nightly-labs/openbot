@@ -598,7 +598,7 @@ export const messages = {
   "chat.send.failed": "Nie wysłano",
   "chat.send.unconfirmed": "Niepotwierdzone. Sprawdź czat, zanim wyślesz ponownie.",
   "chat.send.edit": "Edytuj",
-  "chat.send.dismiss": "Odrzuć",
+  "chat.send.dismiss": "Przenieś do pola wiadomości",
   "chat.send.waitingForFailed": "Czeka na niewysłaną wiadomość",
   "chat.history.olderFailed": "Nie udało się wczytać starszych wiadomości.",
   "chat.messageUnavailable": "Ta wiadomość nie jest już dostępna.",
