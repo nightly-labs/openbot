@@ -126,6 +126,7 @@ export const messages = {
     "Агенты на этом сервере не могут использовать кредиты. Попросите владельца или администратора сервера включить это.",
   "prompt.creditsHold.dontAsk": "Больше не спрашивать",
   "prompt.creditsHold.skip": "Пропустить",
+  "prompt.creditsHold.move": "Перенести {amount} из моих кредитов",
   "prompt.creditsHold.turnOn": "Включить",
   "prompt.creditsHold.dontAskServer": "Агенты на этом сервере больше не просят кредиты ни у кого из участников.",
   "prompt.creditsHold.dontAskMember":

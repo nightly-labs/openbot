@@ -645,6 +645,7 @@ export class CreditMediaTools {
     const [models, balance] = yield* Effect.all([media.models(), media.balance()], { concurrency: "unbounded" });
     return openBotToolResult({
       balance: balance?.available ?? null,
+      ...(balance ? { wallet: balance.wallet } : {}),
       ...(balance?.welcome ? { freeCredits: balance.welcome } : {}),
       agentsCanUseCredits: this.#options.agentsAllowed(),
       askAboveCredits: this.#options.approvalCredits(),

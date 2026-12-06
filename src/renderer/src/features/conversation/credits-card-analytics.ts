@@ -39,6 +39,8 @@ function trackedCreditsHold(hold: CreditsHoldControls, serverKind: () => Credits
       });
       hold.buy();
     },
+    move: (credits) =>
+      trackedStep({ card: "hold", action: "move", server_kind: serverKind() }, () => hold.move(credits)),
     respond: (approval, action) =>
       trackedStep(
         { card: "hold", action, server_kind: serverKind() },

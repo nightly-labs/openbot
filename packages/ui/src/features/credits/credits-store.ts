@@ -245,6 +245,7 @@ export interface CreditsMenu {
   localServerId?: string | null | undefined;
   onOpen: (serverId: string | null) => void;
   onRefresh: () => void;
+  onMove: (request: CreditTransferRequest) => Promise<void>;
 }
 
 export function createCreditsSummary(

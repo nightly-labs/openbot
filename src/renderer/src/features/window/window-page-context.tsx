@@ -196,6 +196,7 @@ const context = createSimpleContext({
         localServerId: hostStatus().serverId,
         onOpen: openCredits,
         onRefresh: credits.refresh,
+        onMove: async (request) => credits.adopt(await appPort().credits.transfer(request)),
       }),
       openCredits,
       closeCredits,

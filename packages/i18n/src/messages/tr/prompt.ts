@@ -116,6 +116,7 @@ export const messages = {
     "Bu sunucudaki ajanlar kredi kullanamaz. Sunucunun bir sahibinden veya yöneticisinden bunu açmasını isteyin.",
   "prompt.creditsHold.dontAsk": "Bir daha sorma",
   "prompt.creditsHold.skip": "Atla",
+  "prompt.creditsHold.move": "Kredilerimden {amount} taşı",
   "prompt.creditsHold.turnOn": "Aç",
   "prompt.creditsHold.dontAskServer": "Bu sunucudaki ajanlar artık hiçbir üyeden kredi istemez.",
   "prompt.creditsHold.dontAskMember":

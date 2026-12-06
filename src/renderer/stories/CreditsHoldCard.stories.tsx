@@ -30,7 +30,7 @@ const BALANCE: CreditsHold = {
   canEnable: true,
 };
 
-function controls(hold: CreditsHold): MediaApprovalControls {
+function controls(hold: CreditsHold, movable: number | null = null): MediaApprovalControls {
   return {
     read: fn(async () => ({ media: null, hold })),
     allow: fn(async () => false),
@@ -38,6 +38,8 @@ function controls(hold: CreditsHold): MediaApprovalControls {
       agent: () => AGENT,
       balance: () => hold.balance,
       buy: fn(),
+      movable: () => movable,
+      move: fn(async () => undefined),
       respond: fn(async (_approval: AgentApproval, action: CreditsHoldAction) => (action === "continue" ? hold : null)),
       unmute: fn(async () => undefined),
     },
@@ -67,6 +69,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Balance: Story = {};
+export const MoveFromPersonal: Story = {
+  args: { media: controls(BALANCE, 4.7) },
+};
 export const ManyImages: Story = {
   args: { media: controls({ ...BALANCE, images: 3, cost: 21.3 }) },
 };

@@ -20,6 +20,8 @@ export interface CreditsHoldControls {
   agent: (agentId: string) => CreditsHoldAgent | undefined;
   balance: () => number | null | undefined;
   buy: () => void;
+  movable: (cost: number) => number | null;
+  move: (credits: number) => Promise<void>;
   respond: (approval: AgentApproval, action: CreditsHoldAction) => Promise<CreditsHold | null>;
   unmute: () => Promise<void>;
 }
@@ -53,6 +55,11 @@ function CostLine(props: { hold: CreditsHold }) {
     return t("prompt.creditsHold.imagesCost", { count: images, ...marks });
   };
   return <WithAmounts text={text()} cost={props.hold.cost} balance={props.hold.balance ?? 0} />;
+}
+
+function MoveLabel(props: { credits: number }) {
+  const { t } = useText();
+  return <WithAmounts text={t("prompt.creditsHold.move", { amount: COST_MARK })} cost={props.credits} balance={0} />;
 }
 
 export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsHold; controls: CreditsHoldControls }) {
@@ -112,6 +119,22 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   );
 
   const serverWide = () => hold().canEnable;
+  const [moving, setMoving] = createSignal(false);
+  const movable = () => (hold().reason === "balance" ? props.controls.movable(hold().cost) : null);
+
+  const move = async (credits: number) => {
+    if (moving() || phase() !== "held") return;
+    setMoving(true);
+    try {
+      await props.controls.move(credits);
+    } catch (error) {
+      toast.error(errorMessage(error, t("billing.credits.moveFailed")), {
+        report: { operation: "other", source: "action", cause_code: classifyFailure(error) },
+      });
+    } finally {
+      setMoving(false);
+    }
+  };
 
   const answer = async (action: "skip" | "mute") => {
     if (phase() !== "held") return;
@@ -192,6 +215,18 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
           </Button>
           <Show when={hold().reason === "balance"}>
             <CreditsBuyButton size="sm" label={t("app.rail.creditsBuy")} onBuy={() => props.controls.buy()} />
+          </Show>
+          <Show when={movable()}>
+            {(credits) => (
+              <Button
+                size="sm"
+                type="button"
+                disabled={moving() || phase() !== "held"}
+                onClick={() => void move(credits())}
+              >
+                <MoveLabel credits={credits()} />
+              </Button>
+            )}
           </Show>
           <Show when={hold().reason === "agentsOff" && hold().canEnable}>
             <Button size="sm" type="button" disabled={phase() !== "held"} onClick={() => thankThen("enable")}>

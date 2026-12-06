@@ -117,6 +117,7 @@ export const messages = {
     "Les agents de ce serveur ne peuvent pas utiliser de crédits. Demandez à un propriétaire ou à un administrateur du serveur de l'activer.",
   "prompt.creditsHold.dontAsk": "Ne plus demander",
   "prompt.creditsHold.skip": "Ignorer",
+  "prompt.creditsHold.move": "Transférer {amount} de mes crédits",
   "prompt.creditsHold.turnOn": "Activer",
   "prompt.creditsHold.dontAskServer": "Les agents de ce serveur ne demandent plus de crédits à aucun membre.",
   "prompt.creditsHold.dontAskMember":

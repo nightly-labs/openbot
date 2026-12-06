@@ -1,6 +1,7 @@
+import { creditCharge, creditTenths } from "@openbot/contracts/credits";
 import type { AgentApproval, CreditsHold, CreditsHoldAction } from "@openbot/contracts/ipc";
 import type { CreditsHoldAgent, CreditsHoldControls } from "@openbot/ui/features/conversation/CreditsHoldCard";
-import type { CreditsMenu } from "@openbot/ui/features/credits/credits-store";
+import { type CreditsMenu, creditsServer, movablePersonalCredits } from "@openbot/ui/features/credits/credits-store";
 import { adoptCreditAsksMuted, adoptMediaApprovalCredits } from "../servers/media-approval-credits-store";
 
 interface CreditsHoldSource {
@@ -22,6 +23,25 @@ export function creditsHoldControls(source: CreditsHoldSource): CreditsHoldContr
       return state.servers.find((wallet) => wallet.serverId === walletId)?.balance ?? state.balance;
     },
     buy: () => source.credits().onOpen(source.walletId()),
+    movable: (cost) => {
+      const state = source.credits().state;
+      const wallet = state?.available ? creditsServer(state, source.walletId()) : null;
+      if (wallet?.role !== "owner") return null;
+      const missing = creditCharge(cost - wallet.balance);
+      if (missing <= 0 || creditTenths(movablePersonalCredits(state)) < creditTenths(missing)) return null;
+      return missing;
+    },
+    move: async (credits) => {
+      const menu = source.credits();
+      const serverId = source.walletId();
+      if (serverId === null) return;
+      try {
+        await menu.onMove({ serverId, direction: "to_server", credits });
+      } catch (error) {
+        menu.onRefresh();
+        throw error;
+      }
+    },
     respond: async (approval, action) => {
       const hold = await source.respond(approval, action);
       const serverId = source.serverId();

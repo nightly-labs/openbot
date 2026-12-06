@@ -115,6 +115,7 @@ export const messages = defineMessages("prompt", {
     "Agents on this server cannot use credits. Ask an owner or admin of the server to turn it on.",
   "prompt.creditsHold.dontAsk": "Don't ask again",
   "prompt.creditsHold.skip": "Skip",
+  "prompt.creditsHold.move": "Move {amount} from my credits",
   "prompt.creditsHold.turnOn": "Turn on",
   "prompt.creditsHold.dontAskServer": "Agents on this server stop asking all members for credits.",
   "prompt.creditsHold.dontAskMember":

@@ -115,6 +115,7 @@ export const messages = {
     "このサーバーのエージェントはクレジットを使えません。サーバーのオーナーまたは管理者にオンにしてもらってください。",
   "prompt.creditsHold.dontAsk": "今後は確認しない",
   "prompt.creditsHold.skip": "スキップ",
+  "prompt.creditsHold.move": "自分のクレジットから {amount} を移動",
   "prompt.creditsHold.turnOn": "オンにする",
   "prompt.creditsHold.dontAskServer": "このサーバーのエージェントは、すべてのメンバーにクレジットを求めなくなります。",
   "prompt.creditsHold.dontAskMember":
