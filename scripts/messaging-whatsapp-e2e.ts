@@ -1796,6 +1796,21 @@ try {
         assert.ok(prompt.includes("NO_REPLY"), "The prompt does not let the agent stay quiet.");
         const toGroup = phone.sent.slice(from).filter((sent) => sent.jid === GROUP);
         assert.deepEqual(toGroup, [], "OpenBot reacted or posted in the group before an answer.");
+        const stopChatter = message({
+          chat: GROUP,
+          participant: "48600100901@s.whatsapp.net",
+          text: "stop",
+          pushName: "Ewa",
+        });
+        phone.current().receive([stopChatter]);
+        await until(() => received(agents, GROUP, stopChatter.key.id ?? ""), "the unmentioned stop message");
+        assert.ok(
+          received(agents, GROUP, first.key.id ?? "") &&
+            mailbox
+              .unresolvedMessagingDeliveries(link.linkId)
+              .some((context) => mailbox.messagingOrigin(context.delivery.id)?.platformMessageId === first.key.id),
+          "An unmentioned stop in the group cancelled the author's request.",
+        );
 
         await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, true));
         assert.equal(group()?.everyMessage, false, "A read-only group still answers every message.");
@@ -2101,7 +2116,7 @@ try {
     });
 
     await step(
-      "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons",
+      "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons; in an every-message group only a quoted answer counts",
       async () => {
         const chats = new WhatsAppChatState();
         chats.rememberMenu("MENU1", {
@@ -2140,7 +2155,51 @@ try {
         );
         const plain = await whatsAppInbound(message({ chat: `${STRANGER}@s.whatsapp.net`, text: "1" }), context);
         assert.equal(plain, null, "A stranger's 1 counted on a personal number.");
-        return { approved: true };
+        chats.rememberMenu("GROUPMENU", {
+          chatJid: GROUP,
+          threadKey: "dm",
+          buttons: [
+            { action: "accept", label: "Approve", token: "g-accept" },
+            { action: "decline", label: "Deny", token: "g-decline" },
+          ],
+        });
+        const everyGroup = {
+          ...context,
+          rules: { ...context.rules, groups: new Set([GROUP]), everyMessage: new Set([GROUP]) },
+          isOwnPost: (messageId: string) => messageId === "GROUPMENU",
+        };
+        const chatter = await whatsAppInbound(
+          message({ chat: GROUP, participant: `${FRIEND}@s.whatsapp.net`, text: "yes" }),
+          everyGroup,
+        );
+        assert.equal(chatter?.type, "message", "An unquoted yes in an every-message group answered the menu.");
+        assert.ok(chatter?.type === "message");
+        assert.equal(chatter.message.mentioned, undefined, "Group chatter counted as a mention.");
+        const answer = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: "1",
+            quotedId: "GROUPMENU",
+            quotedParticipant: OWNER_JID,
+          }),
+          everyGroup,
+        );
+        assert.ok(
+          answer?.type === "action" && answer.action.type === "approval" && answer.action.token === "g-accept",
+          "A quoted 1 in an every-message group did not answer the menu.",
+        );
+        const mention = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: `@${OWNER} what time is it?`,
+            mentions: [OWNER_JID],
+          }),
+          everyGroup,
+        );
+        assert.ok(mention?.type === "message" && mention.message.mentioned === true, "A mention was not marked.");
+        return { approved: true, groupChatter: chatter.message.text };
       },
     );
 

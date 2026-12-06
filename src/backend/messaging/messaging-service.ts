@@ -1362,7 +1362,10 @@ export class MessagingService {
       const oldest = this.#recent.values().next().value;
       if (oldest !== undefined) this.#recent.delete(oldest);
     }
-    if (existing && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
+    const chatter =
+      !message.mentioned &&
+      this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
+    if (existing && !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
       if (yield* this.#threads.stop(existing.linkId, message.authorId).pipe(toMessagingOperationFailed)) {
         yield* this.#react(live, message.target, message.platformMessageId, "stopped", true);
         return;
