@@ -294,7 +294,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Faça uma pergunta à parte",
   "mobile.chat.sideQuestion.send": "Enviar pergunta à parte",
   "mobile.chat.sideQuestion.emptyTitle": "Pergunte sobre este chat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} lê este chat para responder. Nada daqui volta para o chat.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} lê este chat para responder. Nada daqui volta para o chat. Estas perguntas e respostas ficam só enquanto o app está em execução.",
   "mobile.chat.sideQuestion.error": "O agente não respondeu. Sua pergunta voltou para a caixa abaixo.",
   "mobile.chat.sideQuestion.delete": "Excluir pergunta à parte",
   "mobile.chat.sideQuestion.deleteTitle": "Excluir esta pergunta à parte?",

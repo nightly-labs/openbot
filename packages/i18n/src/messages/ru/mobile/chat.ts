@@ -358,7 +358,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Задайте побочный вопрос",
   "mobile.chat.sideQuestion.send": "Отправить побочный вопрос",
   "mobile.chat.sideQuestion.emptyTitle": "Спросите об этом чате",
-  "mobile.chat.sideQuestion.emptyBody": "{name} читает этот чат, чтобы ответить. Ничего отсюда не попадает в чат.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} читает этот чат, чтобы ответить. Ничего отсюда не попадает в чат. Эти вопросы и ответы хранятся, только пока приложение работает.",
   "mobile.chat.sideQuestion.error": "Агент не ответил. Ваш вопрос снова в поле ниже.",
   "mobile.chat.sideQuestion.delete": "Удалить побочный вопрос",
   "mobile.chat.sideQuestion.deleteTitle": "Удалить этот побочный вопрос?",

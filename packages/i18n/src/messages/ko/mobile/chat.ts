@@ -291,7 +291,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "곁다리 질문 보내기",
   "mobile.chat.sideQuestion.emptyTitle": "이 채팅에 대해 물어보세요",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name}이(가) 이 채팅을 읽고 답해요. 여기서 나눈 내용은 채팅에 반영되지 않아요.",
+    "{name}이(가) 이 채팅을 읽고 답해요. 여기서 나눈 내용은 채팅에 반영되지 않아요. 이 질문과 답변은 앱이 실행되는 동안에만 남아 있어요.",
   "mobile.chat.sideQuestion.error": "에이전트가 답하지 않았어요. 질문을 아래 입력란에 되돌려 놓았어요.",
   "mobile.chat.sideQuestion.delete": "곁다리 질문 삭제",
   "mobile.chat.sideQuestion.deleteTitle": "이 곁다리 질문을 삭제할까요?",

@@ -361,7 +361,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "Zadaj pytanie poboczne",
   "mobile.chat.sideQuestion.send": "Wyślij pytanie poboczne",
   "mobile.chat.sideQuestion.emptyTitle": "Zapytaj o ten czat",
-  "mobile.chat.sideQuestion.emptyBody": "{name} czyta ten czat, aby odpowiedzieć. Nic stąd nie trafia do czatu.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "{name} czyta ten czat, aby odpowiedzieć. Nic stąd nie trafia do czatu. Te pytania i odpowiedzi zostają tylko, dopóki aplikacja działa.",
   "mobile.chat.sideQuestion.error": "Agent nie odpowiedział. Twoje pytanie wróciło do pola poniżej.",
   "mobile.chat.sideQuestion.delete": "Usuń pytanie poboczne",
   "mobile.chat.sideQuestion.deleteTitle": "Usunąć to pytanie poboczne?",

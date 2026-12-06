@@ -294,7 +294,7 @@ export const messages = {
   "mobile.chat.sideQuestion.send": "Yan soruyu gönder",
   "mobile.chat.sideQuestion.emptyTitle": "Bu sohbet hakkında sor",
   "mobile.chat.sideQuestion.emptyBody":
-    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez.",
+    "{name} yanıt vermek için bu sohbeti okur. Buradaki hiçbir şey sohbete eklenmez. Bu sorular ve yanıtlar yalnızca uygulama çalışırken kalır.",
   "mobile.chat.sideQuestion.error": "Ajan yanıt vermedi. Sorduğun soru aşağıdaki kutuya geri kondu.",
   "mobile.chat.sideQuestion.delete": "Yan soruyu sil",
   "mobile.chat.sideQuestion.deleteTitle": "Bu yan soru silinsin mi?",

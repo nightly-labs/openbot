@@ -375,7 +375,8 @@ export const messages = {
   "mobile.chat.sideQuestion.placeholder": "اطرح سؤالًا جانبيًا",
   "mobile.chat.sideQuestion.send": "طرح سؤال جانبي",
   "mobile.chat.sideQuestion.emptyTitle": "اسأل عن هذه الدردشة",
-  "mobile.chat.sideQuestion.emptyBody": "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها.",
+  "mobile.chat.sideQuestion.emptyBody":
+    "يقرأ {name} هذه الدردشة للإجابة. لا يعود أي شيء هنا إليها. تبقى هذه الأسئلة والإجابات فقط ما دام التطبيق يعمل.",
   "mobile.chat.sideQuestion.error": "لم يردّ الوكيل. سؤالك عاد إلى المربع أدناه.",
   "mobile.chat.sideQuestion.delete": "حذف السؤال الجانبي",
   "mobile.chat.sideQuestion.deleteTitle": "حذف هذا السؤال الجانبي؟",

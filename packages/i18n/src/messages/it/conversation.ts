@@ -139,7 +139,8 @@ export const messages = {
   "conversation.sidePanel.pane.voice": "Voce",
   "conversation.sidePanel.pane.subagent": "Subagente",
   "conversation.sideQuestion.emptyTitle": "Chiedi su questa chat",
-  "conversation.sideQuestion.emptyBody": "{name} legge questa chat per rispondere. Niente di qui finisce nella chat.",
+  "conversation.sideQuestion.emptyBody":
+    "{name} legge questa chat per rispondere. Niente di qui finisce nella chat. Chiudere la scheda «Domanda a parte» o OpenBot elimina queste domande e risposte. Per tenere una risposta, fai la domanda in un thread.",
   "conversation.sideQuestion.messages": "Messaggi della domanda a parte",
   "conversation.sideQuestion.placeholder": "Fai una domanda a parte",
   "conversation.sideQuestion.send": "Invia domanda a parte",
