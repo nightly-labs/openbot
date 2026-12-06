@@ -19,10 +19,15 @@ export const SIDEBAR_WAIT_HINT = {
   takeover: "sidebar.waiting.hint.takeover",
 } as const satisfies Record<SidebarWaitReason, AppTextKey>;
 
-export function sidebarAgentStateLabel(state: SidebarAgentState, t: AppTranslate, format: AppFormat): string {
+export function sidebarAgentStateLabel(
+  state: SidebarAgentState,
+  t: AppTranslate,
+  format: AppFormat,
+  sourceText: (text: string) => string,
+): string {
   if (state.kind === "waiting") {
     const title = t(SIDEBAR_WAIT_TITLE[state.reason]);
-    return state.detail ? t("sidebar.state.waitingDetail", { state: title, detail: state.detail }) : title;
+    return state.detail ? t("sidebar.state.waitingDetail", { state: title, detail: sourceText(state.detail) }) : title;
   }
   if (state.kind === "limited") {
     const reset = sidebarUsageResetTime(state.resetsAt, format);

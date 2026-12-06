@@ -675,6 +675,10 @@ export function workflowAnswerProblemText(problem: WorkflowAnswerProblem): strin
   }
 }
 
+export function workflowLiteralTemplateText(problem: { field: string; name: string }): string {
+  return `${problem.field} uses {{${problem.name}}}, but no connected step before it gives that field in its answer. No step before it declares answer fields, so the step runs and gets {{${problem.name}}} as literal text. To fill it, add ${problem.name} to the answer of a step that connects before it.`;
+}
+
 function specProblemText(problem: WorkflowAnswerSpecProblem): string {
   switch (problem.code) {
     case "name":

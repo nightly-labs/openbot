@@ -19,6 +19,7 @@ import { TEAM_PROTOCOL_CAPABILITY_LIMITS } from "@openbot/contracts/team-protoco
 import { readTeamClientKind, TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import {
   AGENT_ERROR_LINK_CAPABILITY,
+  AGENT_TURN_RETRY_CAPABILITY,
   BROWSER_SIGN_IN_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
   CHANNEL_BROWSER_CAPABILITY,
@@ -26,6 +27,7 @@ import {
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_WAITS_CAPABILITY,
+  CHANNEL_TASK_WAITS_V2_CAPABILITY,
   encodeTeamCapabilitiesV10,
   expandTeamCapabilitiesV10,
   isAgentProfileRoute,
@@ -427,7 +429,13 @@ export class TeamWebRtcHostPeer {
     if (authFrame?.type === "auth-init") {
       this.#dispatch(
         this.#handleAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+          Effect.catchCause((cause) =>
+            this.#closeAfterFailure(
+              peerId,
+              cause,
+              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
+            ),
+          ),
         ),
       );
       return;
@@ -435,7 +443,13 @@ export class TeamWebRtcHostPeer {
     if (authFrame?.type === "auth-complete") {
       this.#dispatch(
         this.#completeAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) => this.#rejectAuthentication(peerId, authFrame.type, cause)),
+          Effect.catchCause((cause) =>
+            this.#closeAfterFailure(
+              peerId,
+              cause,
+              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
+            ),
+          ),
         ),
       );
       return;
@@ -455,10 +469,20 @@ export class TeamWebRtcHostPeer {
       return;
     }
     if (channel === "rpc")
-      this.#dispatch(this.#handleRpc(data).pipe(Effect.catchCause(() => this.#failProtocol(peerId))));
+      this.#dispatch(this.#handleRpc(data).pipe(Effect.catchCause((cause) => this.#failFrame(peerId, channel, cause))));
     else if (channel === "events")
-      this.#dispatch(this.#handleEventControl(data).pipe(Effect.catchCause(() => this.#failProtocol(peerId))));
+      this.#dispatch(
+        this.#handleEventControl(data).pipe(Effect.catchCause((cause) => this.#failFrame(peerId, channel, cause))),
+      );
   };
+
+  #failFrame(peerId: string, channel: "rpc" | "events", cause: Cause.Cause<RemoteWorkflowError>) {
+    return this.#closeAfterFailure(
+      peerId,
+      cause,
+      (reason) => `A remote client frame on the ${channel} channel failed (${reason}).`,
+    );
+  }
 
   readonly #onDisconnected = (peerId: string): void => {
     if (peerId === this.#peerId) {
@@ -885,6 +909,7 @@ export class TeamWebRtcHostPeer {
             channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
             channelSeenSubtasks: peerCapabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
+            channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
             mcpManyServers: peerCapabilities.has(MCP_MANY_SERVERS_CAPABILITY),
             providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
             providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
@@ -958,6 +983,7 @@ export class TeamWebRtcHostPeer {
           sync ??
           optionalTeamEvent(event, {
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
+            promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
           });
         frame = encodeTeamProtocolV2Frame(
           channel
@@ -993,6 +1019,7 @@ export class TeamWebRtcHostPeer {
                 queueHoldSignIn: this.#peerCapabilities.has(QUEUE_HOLD_SIGN_IN_CAPABILITY),
                 queueWelcome: this.#peerCapabilities.has(QUEUE_WELCOME_CAPABILITY),
                 errorLink: this.#peerCapabilities.has(AGENT_ERROR_LINK_CAPABILITY),
+                turnRetry: this.#peerCapabilities.has(AGENT_TURN_RETRY_CAPABILITY),
                 uiBlocks: this.#peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
                 subagents: this.#peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
                 promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
@@ -1069,7 +1096,13 @@ export class TeamWebRtcHostPeer {
     data: string,
   ): Effect.fn.Return<void, RemoteWorkflowError, HostPeerTransport> {
     if (this.#sessionPreparation) yield* Deferred.await(this.#sessionPreparation);
-    const frame = yield* remoteDecode(() => decodeTeamProtocolV2EventFrame(data));
+    const frame = yield* remoteDecode(() => {
+      try {
+        return decodeTeamProtocolV2EventFrame(data);
+      } catch (cause) {
+        throw new Error("The client sent an invalid events frame.", { cause });
+      }
+    });
     if (!this.#eventsSocket && this.#localSessionToken) this.#connectLocalEvents(this.#localSessionToken);
     if (frame.type === "event-control") {
       const control = frame.control;
@@ -1124,18 +1157,16 @@ export class TeamWebRtcHostPeer {
     if (this.#eventSender === sessionId) this.#eventSender = null;
   });
 
-  readonly #rejectAuthentication = Effect.fn("TeamHostPeer.rejectAuthentication")(function* (
+  readonly #closeAfterFailure = Effect.fn("TeamHostPeer.closeAfterFailure")(function* (
     this: TeamWebRtcHostPeer,
     peerId: string,
-    step: TeamProtocolV2AuthFrame["type"],
     cause: Cause.Cause<RemoteWorkflowError>,
+    describe: (reason: string) => string,
   ) {
     if (peerId !== this.#peerId) return;
     if (!Cause.hasInterruptsOnly(cause))
       yield* reportOriginalFailure(cause, (failure) =>
-        logger.warn(
-          `A remote client did not pass the ${step} sign-in step (${authenticationFailureReason(failure)}). The server closed the connection.`,
-        ),
+        logger.warn(`${describe(authenticationFailureReason(failure))} The server closed the connection.`),
       );
     yield* this.#failProtocol(peerId);
   });

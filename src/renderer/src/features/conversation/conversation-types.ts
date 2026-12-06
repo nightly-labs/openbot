@@ -28,6 +28,7 @@ import type {
   RoutineFields,
   ServerSummary,
   TeamPresenceSnapshot,
+  TurnRetryWait,
   UpdateAgentAdminSettingsInput,
   UpdateAgentInput,
   UpdateCustomProviderInput,
@@ -96,6 +97,7 @@ export interface ConversationChannelSource {
   HeaderTitle: (props: { onOpenSettings: () => void }) => JSX.Element;
   SettingsPane: (props: ConversationChannelSettingsPaneProps) => JSX.Element;
   AboveComposer: () => JSX.Element;
+  MessageStatus?: ((props: { messageId: string }) => JSX.Element) | undefined;
   EmptyState: () => JSX.Element;
 }
 
@@ -159,6 +161,7 @@ export interface ConversationProps {
   activityDetail?: string | undefined;
   activityRunning?: boolean | undefined;
   activityKind?: string | undefined;
+  activityRetry?: TurnRetryWait | undefined;
   backgroundWorkSince?: ((taskId: string | null) => number | undefined) | undefined;
   turnStepLines?: TurnStepLines | undefined;
   skillsMarketplaceOpen?: boolean | undefined;
@@ -212,12 +215,14 @@ export interface ConversationProps {
   onMarkUnread?: ((messageId: string) => Promise<void>) | undefined;
   onDeleteMessage?: ((messageId: string) => Promise<void>) | undefined;
   canDeleteMessage?: ((message: AgentMessage) => boolean) | undefined;
+  retriesOnOtherModel?: boolean | undefined;
   messagePins?: ConversationMessagePins | undefined;
   sendToChannel?:
     | { channels: { id: string; name: string }[]; onSend: (channelId: string, text: string) => void }
     | undefined;
   onLoadOlder?: (() => void) | undefined;
   onLoadLatest?: (() => Promise<void>) | undefined;
+  onSentMessageMissing?: ((agentId: string, messageIds: readonly string[]) => void) | undefined;
   onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
   onOpenSearchMessage?: ((messageId: string) => Promise<void>) | undefined;

@@ -305,7 +305,7 @@ export function ServerWhatsAppLinkScreen() {
           ? "mobile.server.connectors.whatsapp.kindPersonalDescription"
           : "mobile.server.connectors.whatsapp.kindDedicatedDescription",
       )}
-      trailing={ownNumber === own ? <Check size={18} color={accent} strokeWidth={2} /> : null}
+      trailing={ownNumber === own ? <Check size={18} color={accent} /> : null}
       onPress={() => setOwnNumber(own)}
     >
       <Typography.Paragraph>

@@ -1,14 +1,11 @@
 import {
-  WORKFLOW_GROUP_FIELDS,
   WORKFLOW_MEDIA_CATALOG_V1_ASPECTS,
-  WORKFLOW_STEP_NAME_FIELD,
   type WorkflowDetail,
   type WorkflowGraph,
   type WorkflowMediaCatalog,
   type WorkflowRunDetail,
   type WorkflowRunPage,
   type WorkflowStep,
-  workflowNeedsAdmin,
 } from "@openbot/contracts/ipc";
 import {
   WORKFLOWS_CREDIT_MEDIA_UNAVAILABLE_CAPABILITY,
@@ -65,6 +62,7 @@ import {
   WORKFLOWS_ROUTES,
 } from "@openbot/contracts/team-protocol/workflows-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { workflowChangeNeedsAdmin } from "../../backend/workflows/workflow-access";
 import {
   parseCreateWorkflow,
   parseDecideWorkflowStep,
@@ -128,33 +126,6 @@ function parse<A>(decode: (value: unknown) => A, body: unknown): A {
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid workflow request.");
   }
-}
-
-function placeOutputs(graph: WorkflowGraph): Map<string, string> {
-  const places = new Map<string, string>();
-  for (const node of graph.nodes) {
-    if (node.kind !== "output" || node.fields.target !== "channel") continue;
-    places.set(node.id, JSON.stringify([node.fields.connectionId ?? null, node.fields.placeId ?? null]));
-  }
-  return places;
-}
-
-const DISPLAY_FIELD_KEYS: ReadonlySet<string> = new Set([
-  ...Object.values(WORKFLOW_GROUP_FIELDS),
-  WORKFLOW_STEP_NAME_FIELD,
-]);
-
-function adminNodes(graph: WorkflowGraph): Map<string, string> {
-  const nodes = new Map<string, string>();
-  for (const node of graph.nodes) {
-    if (!workflowNeedsAdmin(node)) continue;
-    const fields = Object.keys(node.fields)
-      .filter((key) => !DISPLAY_FIELD_KEYS.has(key))
-      .sort()
-      .map((key) => [key, node.fields[key] ?? null]);
-    nodes.set(node.id, JSON.stringify([node.kind, fields]));
-  }
-  return nodes;
 }
 
 function clip(text: string | null): string | null {
@@ -259,10 +230,7 @@ export async function routeWorkflows(
   const requireChange = (before: WorkflowGraph, after: WorkflowGraph) => {
     requireUsable(before, "manage");
     requireUsable(after, "manage");
-    const old = placeOutputs(before);
-    for (const [nodeId, place] of placeOutputs(after)) if (old.get(nodeId) !== place) requireAdmin(member);
-    const oldAdmin = adminNodes(before);
-    for (const [nodeId, settings] of adminNodes(after)) if (oldAdmin.get(nodeId) !== settings) requireAdmin(member);
+    if (workflowChangeNeedsAdmin(before, after)) requireAdmin(member);
   };
   const usableRunOf = async (ref: { runId: string } | { stepId: string }) => {
     const missing = () =>

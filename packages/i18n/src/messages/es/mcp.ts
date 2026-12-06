@@ -36,6 +36,8 @@ export const messages = {
     one: "Conectado · {count} herramienta",
     other: "Conectado · {count} herramientas",
   },
+  "mcp.test.noTools":
+    "Conectado, pero el servidor no ofrece herramientas. Revisa qué herramientas están activadas en la configuración del servicio y vuelve a probar.",
   "mcp.status.testing": "Probando…",
   "mcp.status.failed": "Error",
   "mcp.status.enabled": "Activado",
@@ -99,7 +101,7 @@ export const messages = {
   "mcp.panel.value": "Valor",
   "mcp.panel.testTitle": "Prueba",
   "mcp.panel.testDescription":
-    "Se conecta una vez con estos ajustes e informa de las herramientas que ofrece. No se guarda ni conserva nada.",
+    "Se conecta una vez con estos ajustes e informa de las herramientas que ofrece. No guarda los ajustes del servidor.",
   "mcp.panel.testConnection": "Probar conexión",
   "mcp.panel.notTested": "Aún sin probar.",
   "mcp.panel.signIn": "Iniciar sesión",
@@ -107,6 +109,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Cancelar",
   "mcp.panel.useAddress": "Usar esta dirección",
   "mcp.panel.signInTo": "Iniciar sesión en {name}",
+  "mcp.panel.noSignInNeeded": "{name} no necesita iniciar sesión. Ya funciona.",
   "mcp.panel.signInWaiting": {
     one: "Completa el inicio de sesión en tu navegador. OpenBot deja de esperar después de {count} minuto.",
     other: "Completa el inicio de sesión en tu navegador. OpenBot deja de esperar después de {count} minutos.",

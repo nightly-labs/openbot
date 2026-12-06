@@ -17,7 +17,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { finished } from "node:stream/promises";
 import { promisify } from "node:util";
 import {
@@ -623,8 +623,12 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       if (!isCatalogNpxApp(config)) return null;
       return bunx ? { command: bunx, args: ["--bun"] } : "pending";
     };
-    if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand };
-    return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand };
+    const managedCommand = managedBunCommand(join(this.#runtimeRoot("bun"), target), {
+      [runtimeSpec("bun", target, this.#lock).executableName]: executable,
+      [bunxExecutableName(target)]: bunx,
+    });
+    if (!(executable && bunx)) return { ...NO_MCP_TOOL_RUNTIMES, catalogCommand, managedCommand };
+    return { binDirectories: [dirname(executable)], commandAliases: { npx: bunx }, catalogCommand, managedCommand };
   }
 
   setCatalogNpxApps(isCatalogNpxApp: (config: McpServerConfig) => boolean): void {
@@ -1276,7 +1280,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           schedule: Schedule.exponential("1 second"),
           while: ({ cause }) => !this.#stopping && isTransientRequestError(cause),
         }),
-        Effect.mapError((failure) => (isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure)),
+        Effect.mapError(unreachableWhenTransient),
       );
       if (expectedSha256 !== null && createHash("sha256").update(value).digest("hex") !== expectedSha256) {
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.metadataIntegrity")) });
@@ -1329,7 +1333,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           },
         }),
       ).pipe(
-        Effect.mapError(({ cause }) => requestFailure(spec.url, cause)),
+        Effect.mapError(({ cause }) =>
+          isTransientRequestError(cause)
+            ? unreachableFailure(requestFailure(spec.url, cause))
+            : requestFailure(spec.url, cause),
+        ),
         failWhenStalled,
       );
     });
@@ -1581,6 +1589,20 @@ export function runtimeTarget(platform: NodeJS.Platform, architecture: string): 
 
 function runtimeSpec(runtime: ManagedRuntimeId, target: RuntimeTarget, lock: AgentRuntimeLock): RuntimeSpec {
   return providerRuntimeDescriptor(runtime).spec(target, lock);
+}
+
+function managedBunCommand(
+  targetRoot: string,
+  current: Readonly<Record<string, string | null>>,
+): NonNullable<McpToolRuntimes["managedCommand"]> {
+  return (command) => {
+    const inside = relative(targetRoot, command);
+    if (isAbsolute(inside)) return null;
+    const [version, bin, name, ...rest] = inside.split(sep);
+    if (rest.length > 0 || !version || version.startsWith(".") || bin !== "bin" || !name) return null;
+    if (!Object.hasOwn(current, name)) return null;
+    return current[name] ?? "pending";
+  };
 }
 
 const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime")(function* (
@@ -1939,7 +1961,10 @@ const streamResponse = Effect.fn("ProviderRuntime.streamResponse")(function* (
         let received = offset;
         while (true) {
           if (signal.aborted) return yield* new ProviderRuntimeFailure({ cause: abortError() });
-          const chunk = yield* runtimeIO(() => reader.read()).pipe(failWhenStalled);
+          const chunk = yield* runtimeIO(() => reader.read()).pipe(
+            Effect.mapError(unreachableWhenTransient),
+            failWhenStalled,
+          );
           if (chunk.done) break;
           yield* Effect.callback<void, ProviderRuntimeFailure>((resume) => {
             writer.write(chunk.value, (error) =>
@@ -2086,6 +2111,10 @@ function isTransientRequestError(error: unknown): boolean {
 
 function smallFileTimeout(): DOMException {
   return new DOMException("The operation was aborted due to timeout", "TimeoutError");
+}
+
+function unreachableWhenTransient(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
+  return isTransientRequestError(failure.cause) ? unreachableFailure(failure) : failure;
 }
 
 function unreachableFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {

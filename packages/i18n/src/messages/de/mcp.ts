@@ -36,6 +36,8 @@ export const messages = {
     one: "Verbunden · {count} Werkzeug",
     other: "Verbunden · {count} Werkzeuge",
   },
+  "mcp.test.noTools":
+    "Verbunden, aber der Server bietet keine Werkzeuge an. Prüfe in den Einstellungen des Dienstes, welche Werkzeuge aktiviert sind, und teste dann erneut.",
   "mcp.status.testing": "Wird getestet…",
   "mcp.status.failed": "Fehlgeschlagen",
   "mcp.status.enabled": "Aktiviert",
@@ -99,7 +101,7 @@ export const messages = {
   "mcp.panel.value": "Wert",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Verbindet sich einmal mit diesen Einstellungen und meldet die verfügbaren Werkzeuge. Nichts wird gespeichert oder aufbewahrt.",
+    "Verbindet sich einmal mit diesen Einstellungen und meldet die verfügbaren Werkzeuge. Die Servereinstellungen werden nicht gespeichert.",
   "mcp.panel.testConnection": "Verbindung testen",
   "mcp.panel.notTested": "Noch nicht getestet.",
   "mcp.panel.signIn": "Anmelden",
@@ -107,6 +109,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Anmeldung abbrechen",
   "mcp.panel.useAddress": "Diese Adresse nutzen",
   "mcp.panel.signInTo": "Bei {name} anmelden",
+  "mcp.panel.noSignInNeeded": "{name} braucht keine Anmeldung. Es funktioniert bereits.",
   "mcp.panel.signInWaiting": {
     one: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minute.",
     other: "Schließe die Anmeldung im Browser ab. OpenBot wartet höchstens {count} Minuten.",

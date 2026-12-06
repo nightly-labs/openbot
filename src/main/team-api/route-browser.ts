@@ -1,12 +1,19 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type BrowserControlState,
+  browserElementNotes,
   browserHttpSignInPrompts,
   canAdministerServer,
   type TeamRole,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import {
+  BROWSER_ELEMENT_NOTES_CAPABILITY,
+  BROWSER_ELEMENT_NOTES_ROUTES,
+  decodeBrowserElementNotesChange,
+  decodeBrowserElementNotesTakeRequest,
+} from "@openbot/contracts/team-protocol/browser-element-notes-v1";
 import {
   BROWSER_HTTP_SIGN_IN_CAPABILITY,
   BROWSER_HTTP_SIGN_IN_ROUTES,
@@ -249,6 +256,33 @@ export async function routeBrowser(
       await runCauseEffect(browser.answerHttpSignIn(answer));
     }
     return json(200, { tabs: browserHttpSignInPrompts(browser.listTabs().filter((tab) => !hidden(tab.id))) });
+  }
+
+  if (method === "POST" && Object.values(BROWSER_ELEMENT_NOTES_ROUTES).some((path) => path === url.pathname)) {
+    if (!capabilities.has(BROWSER_ELEMENT_NOTES_CAPABILITY))
+      throw new HttpError(400, sourceText("error.backend.browserElementNotesUnavailable"));
+    const body = await readJson(request);
+    if (url.pathname === BROWSER_ELEMENT_NOTES_ROUTES.take) {
+      const id = tabId(body);
+      let take: ReturnType<typeof decodeBrowserElementNotesTakeRequest>;
+      try {
+        take = decodeBrowserElementNotesTakeRequest({ ...body, tabId: id });
+      } catch {
+        throw new HttpError(400, "Invalid browser element notes request.");
+      }
+      return json(200, { notes: await runCauseEffect(browser.takeElementNotes(take.tabId)) });
+    }
+    if (url.pathname === BROWSER_ELEMENT_NOTES_ROUTES.change) {
+      const id = tabId(body);
+      let change: ReturnType<typeof decodeBrowserElementNotesChange>;
+      try {
+        change = decodeBrowserElementNotesChange({ ...body, tabId: id });
+      } catch {
+        throw new HttpError(400, "Invalid browser element notes request.");
+      }
+      await runCauseEffect(browser.changeElementNotes(change));
+    }
+    return json(200, { tabs: browserElementNotes(browser.listTabs().filter((tab) => !hidden(tab.id))) });
   }
 
   if (method === "POST" && url.pathname === BROWSER_SIGN_IN_ROUTES.import) {

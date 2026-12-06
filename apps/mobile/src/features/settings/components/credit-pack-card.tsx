@@ -20,20 +20,12 @@ import {
   Text as SkiaText,
   vec,
 } from "@shopify/react-native-skia";
-import { Button, Spinner, Typography } from "heroui-native";
+import { Typography } from "heroui-native";
 import Film from "lucide-react-native/icons/film";
 import ImageIcon from "lucide-react-native/icons/image";
 import { useEffect, useMemo, useState } from "react";
-import { type LayoutChangeEvent, Pressable, View } from "react-native";
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import { type LayoutChangeEvent, View } from "react-native";
+import Animated, { FadeInDown, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { type CreditPackPalette, formatMinorMoney, withAlpha } from "@/features/settings/model/credit-pack-look";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { useText } from "@/shared/lib/text";
@@ -55,7 +47,6 @@ const ESTIMATE_ICON = 13;
 const PANEL_INSET = 8;
 const ENTER_STAGGER_MS = 60;
 const PULSE_MS = 1400;
-const PRESSED_SCALE = 0.96;
 
 export interface CreditPackFonts {
   number: SkFont | null;
@@ -237,12 +228,8 @@ export function CreditPackCard({
   width,
   order,
   popular,
-  offers,
-  pending,
-  disabled,
   estimates,
   fonts,
-  onBuy,
 }: {
   stop: CreditStop;
   currency: BillingCurrency;
@@ -250,17 +237,11 @@ export function CreditPackCard({
   width: number;
   order: number;
   popular: boolean;
-  offers: boolean;
-  pending: boolean;
-  disabled: boolean;
   estimates: readonly CreditEstimate[];
   fonts: CreditPackFonts;
-  onBuy: (stop: CreditStop) => void;
 }) {
   const { t, format } = useText();
   const reduced = useReducedMotion();
-  const scale = useSharedValue(1);
-  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const [height, setHeight] = useState(Math.round(width * TILE_RATIO));
   const measure = (event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.height);
@@ -270,10 +251,6 @@ export function CreditPackCard({
   const regular = formatMinorMoney(format, creditRegularPrice(stop, currency), currency);
   const amount = format.number(stop.credits);
   const label = t("mobile.settings.credits.amount", { count: stop.credits, amount });
-  const press = (pressed: boolean) => {
-    if (reduced) return;
-    scale.value = withSpring(pressed ? PRESSED_SCALE : 1, { damping: 18, stiffness: 320 });
-  };
   const tile = (
     <View style={{ width, minHeight: Math.round(width * TILE_RATIO) }} onLayout={measure}>
       <TileArt
@@ -356,44 +333,10 @@ export function CreditPackCard({
       entering={reduced ? undefined : FadeInDown.delay(order * ENTER_STAGGER_MS).duration(380)}
       className="gap-2.5"
       style={{ width }}
-      accessible={!offers}
-      accessibilityLabel={offers ? undefined : t("mobile.settings.offers.packLabel", { credits: label, price })}
+      accessible
+      accessibilityLabel={t("mobile.settings.offers.packLabel", { credits: label, price })}
     >
-      {offers ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            pending
-              ? t("mobile.settings.offers.opening")
-              : t("mobile.settings.offers.buyCredits", { credits: label, price })
-          }
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPressIn={() => press(true)}
-          onPressOut={() => press(false)}
-          onPress={() => onBuy(stop)}
-        >
-          <Animated.View style={pressStyle}>{tile}</Animated.View>
-        </Pressable>
-      ) : (
-        tile
-      )}
-      {offers ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Button
-            size="sm"
-            variant={popular ? "primary" : "secondary"}
-            isDisabled={disabled}
-            accessibilityLabel={t("mobile.settings.offers.buyCredits", { credits: label, price })}
-            onPress={() => onBuy(stop)}
-          >
-            {pending ? <Spinner size="sm" /> : null}
-            <Button.Label className="font-sans font-semibold">
-              {pending ? t("mobile.settings.offers.opening") : t("mobile.settings.offers.pay", { price })}
-            </Button.Label>
-          </Button>
-        </View>
-      ) : null}
+      {tile}
     </Animated.View>
   );
 }
@@ -418,7 +361,7 @@ function PackEstimate({
   const Icon = model.kind === "image" ? ImageIcon : Film;
   return (
     <View accessible accessibilityLabel={label} className="flex-row items-center gap-1.5">
-      <Icon size={ESTIMATE_ICON} color={withAlpha(palette.light, 0.8)} strokeWidth={2.2} />
+      <Icon size={ESTIMATE_ICON} color={withAlpha(palette.light, 0.8)} />
       <Typography type="body-xs" weight="bold" style={{ color: palette.light, fontVariant: ["tabular-nums"] }}>
         {params.amount}
       </Typography>

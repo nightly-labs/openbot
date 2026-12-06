@@ -96,6 +96,7 @@ export function createTeamProtocolV8Event(
     queueHoldSignIn?: boolean;
     queueWelcome?: boolean;
     errorLink?: boolean;
+    turnRetry?: boolean;
   } = {},
 ): TeamProtocolV2EventFrame {
   const decoded = decodeTeamProtocolV8BaseCurrentEvent(value);

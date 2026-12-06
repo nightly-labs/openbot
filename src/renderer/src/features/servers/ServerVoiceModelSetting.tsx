@@ -10,13 +10,13 @@ import { ItemDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
 import {
-  MODEL_DESCRIPTION,
   type ModelChoice,
   type ModelDownload,
   ModelDownloadToasts,
   type ModelFile,
   VoiceModelRow,
 } from "../settings/VoiceModelRow";
+import { listenModel } from "../settings/voice-model-catalog";
 
 export type HostVoiceModelCalls = Pick<HostAdminDesktopApi, "getVoiceModel" | "changeVoiceModel">;
 
@@ -73,12 +73,11 @@ export function ServerVoiceModelSetting(
     return isLocalVoiceModelId(modelId) ? modelId : null;
   };
   const localModels = createMemo(() =>
-    VOICE_MODELS.flatMap((model) =>
-      model.kind === "local" &&
-      (!model.retired || model.id === selected() || (status(model.id)?.phase ?? "missing") !== "missing")
-        ? [model]
-        : [],
-    ),
+    VOICE_MODELS.flatMap((model) => {
+      if (model.kind !== "local") return [];
+      const current = status(model.id);
+      return current && (!model.retired || model.id === selected() || current.phase !== "missing") ? [model] : [];
+    }),
   );
   const choices = createMemo((): ModelChoice<LocalVoiceModelId>[] =>
     localModels().map((model) => ({ id: model.id, name: model.name, place: "local" })),
@@ -86,7 +85,7 @@ export function ServerVoiceModelSetting(
   const chosenModel = () => localModels().find((model) => model.id === selected());
   const note = () => {
     const model = chosenModel();
-    return model ? t(MODEL_DESCRIPTION[model.id]) : undefined;
+    return model ? t(listenModel(model).description) : undefined;
   };
   const file = (): ModelFile | null => {
     const model = chosenModel();

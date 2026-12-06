@@ -45,7 +45,7 @@
     > .app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame)
     > .sidebar:not(.sidebar-compact)
     .sidebar-topbar {
-    padding-inline-start: var(--openbot-space-6);
+    padding-inline-start: max(var(--openbot-space-6), calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
   .app-window > .window-rail:not([hidden]) ~ .app-frame-edge {
@@ -73,16 +73,14 @@
   .app-window
     > .window-rail:not([hidden])
     ~ .app-frame-edge.app-frame-platform-darwin:not(.app-frame-with-server-rail, .web-app-frame) {
-    --top-row-controls-start: var(--openbot-space-6);
+    --top-row-controls-start: max(var(--openbot-space-6), calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
-  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-history-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-top-row-history] {
     --top-row-history-width: calc(2 * (var(--openbot-control-sm) + 3px));
   }
 
-  .app-window
-    > .window-rail:not([hidden])
-    ~ .app-frame-edge[data-window-page-kind="agents"]:has(> .sidebar .sidebar-toggle-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-window-page-kind="agents"][data-top-row-toggle] {
     --top-row-toggle-width: calc(var(--openbot-control-sm) + 3px);
   }
 
@@ -94,7 +92,7 @@
     display: none;
   }
 
-  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-update-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-top-row-update] {
     --top-row-update-width: calc(var(--openbot-control-sm) + 3px);
   }
 
@@ -1090,12 +1088,6 @@
   height: var(--openbot-icon-sm);
 }
 
-.settings-page-search > svg,
-.settings-page-footer svg,
-.settings-page-nav-group .settings-modal-nav-item svg {
-  stroke-width: var(--openbot-icon-stroke-lg);
-}
-
 .settings-page-result-title {
   overflow: hidden;
   padding-inline-start: calc(var(--openbot-icon-sm) + var(--openbot-space-2));
@@ -1191,16 +1183,16 @@
   }
 }
 
-.app-window > .app-frame.app-frame-chat-window {
+.app-window > .app-frame:is(.app-frame-chat-window, .app-frame-email-window, .app-frame-dashboard-window) {
   grid-template-columns: 0 0 minmax(0, 1fr);
 }
 
-.app-frame-chat-window > .left-panel-resizer {
+:is(.app-frame-chat-window, .app-frame-email-window, .app-frame-dashboard-window) > .left-panel-resizer {
   display: none;
 }
 
 .app-frame-chat-window.app-frame-platform-darwin .conversation-header {
-  padding-inline-start: 76px;
+  padding-inline-start: calc(76px * var(--window-buttons-scale, 1));
 }
 
 .quit-shortcut-backdrop {

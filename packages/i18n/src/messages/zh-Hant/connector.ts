@@ -413,6 +413,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "{name} 的權限",
   "connector.whatsapp.senderReplies": "可以分配工作",
   "connector.whatsapp.senderReadOnly": "只讀",
+  "connector.whatsapp.senderMentions": "僅提及",
+  "connector.whatsapp.senderEveryMessage": "每條訊息",
   "connector.whatsapp.addContact": "新增聯絡人",
   "connector.whatsapp.addGroup": "新增群組",
   "connector.whatsapp.contactTitle": "新增聯絡人",
