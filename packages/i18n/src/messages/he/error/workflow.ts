@@ -50,6 +50,7 @@ export const messages = {
   "error.workflow.requestRefusedReason": 'יש לבחור מודל אחר. הספק לא קיבל את השלב הזה: "{reason}"',
   "error.workflow.providerRefused": 'יש לבחור מודל אחר, או להריץ את השלב שוב. הספק אמר: "{reason}"',
   "error.workflow.modelBusy": "בקשה אחרת למודל רצה כעת. יש להריץ את השלב שוב בעוד רגע.",
+  "error.workflow.modelNotOnAccount": "לאף חשבון {provider} מחובר אין את המודל {model}. בחר מודל אחר לשלב הזה.",
   "error.workflow.mediaFailed": "המודל לא הצליח ליצור את התמונה או את הווידאו. יש להריץ את השלב שוב.",
   "error.workflow.mediaNotMade": "המודל לא יצר את התמונה או את הווידאו. תשובתו: {answer}",
   "error.workflow.pictureMissing": "התמונה כבר לא בשרת. יש לשלוח אותה שוב.",

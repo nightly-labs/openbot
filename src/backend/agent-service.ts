@@ -651,7 +651,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #profileClients = new ProfileClients();
   readonly #warmGenerations = new WarmGenerations({
     ownerFor: (provider) => this.#providers.currentClient(provider),
-    createClient: (provider) => this.#providers.createProfileClient(provider),
+    createClient: (provider, accountId) => this.#providers.createProfileClient(provider, accountId),
     profileClients: this.#profileClients,
   });
   #scope = Scope.makeUnsafe();
@@ -3425,15 +3425,63 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : starting);
     yield* this.#providers.ensureProvider(provider);
     const models = this.#endpoints.available();
-    const model =
-      (input.model === null
+    const wanted = input.model;
+    const named =
+      wanted === null
         ? undefined
-        : models.find((candidate) => candidate.provider === provider && candidate.id === input.model)) ??
-      (input.light === true && input.model === null ? lightModel(provider, models) : null) ??
+        : models.find((candidate) => candidate.provider === provider && candidate.id === wanted);
+    const accounts = wanted === null || named ? [] : this.#workflowAccounts(provider);
+    const accountId =
+      wanted === null
+        ? undefined
+        : accounts.find((id) => this.#usageLimitReady({ provider, model: wanted, providerAccountId: id }));
+    const routed =
+      wanted === null || accountId === undefined
+        ? undefined
+        : this.#providers.accountModels(provider, accountId).find((option) => option.id === wanted);
+    if (
+      wanted !== null &&
+      !named &&
+      !routed &&
+      input.light !== true &&
+      this.#noAccountLists(provider, accounts, wanted)
+    )
+      return yield* new ProfileGenerationFailed({
+        cause: new Error(
+          sourceText("error.workflow.modelNotOnAccount", { provider: providerLabel(provider), model: wanted }),
+        ),
+      });
+    const model =
+      named ??
+      routed ??
+      (input.light === true && wanted === null ? lightModel(provider, models) : null) ??
       startingModel(provider, models, this.#preference());
     if (!model) return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.provider.noModel")) });
-    return { provider, model };
+    return { provider, model, ...(routed && accountId !== undefined ? { accountId } : {}) };
   }).bind(this);
+
+  #workflowAccounts(provider: AgentProvider): string[] {
+    const leftOut = this.#providers.accountPool(provider)?.leftOut ?? [];
+    return (this.getStatus().providers?.find((row) => row.id === provider)?.accounts ?? [])
+      .map((row) => row.id)
+      .filter(
+        (id) =>
+          id !== DEFAULT_PROVIDER_ACCOUNT_ID &&
+          !(provider === "claude" && id === CLAUDE_API_KEY_ACCOUNT_ID) &&
+          !leftOut.includes(id) &&
+          !this.#providers.accountRemoving(provider, id),
+      );
+  }
+
+  #noAccountLists(provider: AgentProvider, accounts: readonly string[], model: string): boolean {
+    return (
+      accounts.length > 0 &&
+      accounts.every((id) => {
+        const listed = this.#providers.listedAccountModels(provider, id);
+        return listed !== null && !listed.some((option) => option.id === model);
+      })
+    );
+  }
 
   readonly chooseWorkflowModel = Effect.fn("AgentService.chooseWorkflowModel")(
     function* (this: AgentService, input: WorkflowModelInput) {
@@ -3459,7 +3507,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const failed = (message: string) => new ProfileGenerationFailed({ cause: new Error(message) });
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
       if (this.#profileClients.busy()) return yield* failed(sourceText("error.workflow.modelBusy"));
-      const { provider, model } = yield* this.#workflowModel(input);
+      const { provider, model, accountId } = yield* this.#workflowModel(input);
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
       if (this.#profileClients.busy()) return yield* failed(sourceText("error.workflow.modelBusy"));
       return yield* this.#warmGenerations
@@ -3470,6 +3518,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           workflowUsageObserver(this.#store.database.usage, provider, model.id),
           input.images,
           input.outputSchema ?? null,
+          accountId,
         )
         .pipe(
           Effect.tapError((failure) =>
