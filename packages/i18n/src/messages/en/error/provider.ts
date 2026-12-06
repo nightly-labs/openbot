@@ -617,6 +617,10 @@ export const messages = defineMessages("error.provider", {
     "{provider} could not load the latest version of this chat. Send your message again.",
   "error.provider.acpModelNotOffered":
     "{provider} does not offer {model} now. Choose another model for this agent, then try again.",
+  "error.provider.acpModelNotFound":
+    "{provider} could not find the model {model}. Choose another model for this agent, then send your message again.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} could not find this agent's model. Choose another model for this agent, then send your message again.\n{detail}",
   "error.provider.piStopped": "Pi is not running. Connect Pi and try again.",
   "error.provider.piStartTimeout": "{provider} took too long to start. Restart {provider} to try again.",
   "error.provider.piSessionMissing": "The Pi session file is not available on this computer.",

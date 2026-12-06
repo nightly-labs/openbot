@@ -660,6 +660,10 @@ export const messages = {
     "{provider} はこのチャットの最新の状態を読み込めませんでした。もう一度メッセージを送信してください。",
   "error.provider.acpModelNotOffered":
     "{provider} は現在 {model} を提供していません。このエージェントに別のモデルを選んでから、もう一度お試しください。",
+  "error.provider.acpModelNotFound":
+    "{provider} でモデル {model} が見つかりませんでした。このエージェントに別のモデルを選んでから、メッセージをもう一度送信してください。\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} でこのエージェントのモデルが見つかりませんでした。このエージェントに別のモデルを選んでから、メッセージをもう一度送信してください。\n{detail}",
   "error.provider.piStopped": "Pi が実行されていません。Pi を接続してもう一度お試しください。",
   "error.provider.piStartTimeout":
     "{provider} の起動に時間がかかりすぎました。{provider} を再起動してもう一度お試しください。",
