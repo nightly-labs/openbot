@@ -5258,7 +5258,7 @@ export class RemoteControlPlane {
     if (truth?.mode === "read" && dependencies.addBackCuts.has("members") && pushesServerNotices(dependencies)) {
       const now = dependencies.now();
       const members = yield* truth.members(hostId, now);
-      if (members.state === "unavailable") return yield* hostTruthUnavailable();
+      if (members.state === "unavailable") return;
       return yield* this.#sendServersChanged(members.userIds, members.bookmark, now);
     }
     yield* this.#serversChanged(

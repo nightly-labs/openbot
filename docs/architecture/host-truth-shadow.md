@@ -537,9 +537,9 @@ cut names separated by commas:
   host inline before it asks (see [Purge rules](#purge-rules)), so the bookmark is at or after the
   write, and AccountLive reads a replica that is at least that new. On `unsynced` or `stale` the
   Worker syncs the host from the D1 primary inline and asks again. When the object still does not
-  answer, the Worker does not read D1 and uses no cache: the notice is not sent, and a plan change
-  gets the retryable 503 `host_truth_unavailable` with `Retry-After: 5`. A register, rename or picture
-  change succeeds without the notice, as when the D1 member read fails today. The counters are
+  answer, the Worker does not read D1 and uses no cache: the notice is not sent. A register, rename,
+  picture change or plan change succeeds without the notice, as when the D1 member read fails today.
+  A plan change does not fail: the billing sync that calls it does not retry the host. The counters are
   `membership.members.object` and `membership.members.unavailable`. Deploy the objects Worker with
   `readTruthMembers` before the cut is on: an old objects Worker fails the call, so no notice is
   sent.
@@ -564,8 +564,8 @@ retry. For the other cuts, the script checks:
   and a revoked sign-in stay refused after a colo hit.
 - `members`: a register reads no active member list from D1, each active member gets the notice
   and a removed member does not. Without `MEMBERSHIP_TRUTH_MODE` `read`, the register keeps the D1
-  read. With HostState down, a register sends no notice and reads no member list from D1, and a plan
-  change gets the 503. With the cut off, both read the members from D1.
+  read. With HostState down, a register and a plan change succeed, send no notice and read no member
+  list from D1. With the cut off, both read the members from D1.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.

@@ -726,18 +726,16 @@ async function runSide(side: SideName): Promise<SideResult> {
     };
     check(
       side === "cuts"
-        ? "members cut: with HostState down, a register sends no notice and reads no member list from D1, and a plan change gets the retryable 503"
+        ? "members cut: with HostState down, a register and a plan change succeed, send no notice and read no member list from D1"
         : "members cut off: with HostState down, a register and a plan change read the members from D1",
       false,
       side === "cuts"
         ? registeredDown.ok &&
             downResult.register.reads.length === 0 &&
             downResult.register.notices.length === 0 &&
-            !planDown.ok &&
-            planDown.status === 503 &&
-            planDown.code === "host_truth_unavailable" &&
-            planDown.retryAfter !== null &&
-            downResult.plan.reads.length === 0
+            planDown.ok &&
+            downResult.plan.reads.length === 0 &&
+            serverNoticeUsers(planDown).length === 0
         : registeredDown.ok &&
             planDown.ok &&
             downResult.register.reads.length === 1 &&
