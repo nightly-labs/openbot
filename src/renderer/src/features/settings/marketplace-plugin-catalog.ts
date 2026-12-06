@@ -8768,7 +8768,7 @@ const RPA_SANDBOX: MarketplacePluginDetail = {
     },
   ],
   websiteUrl:
-    "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/627b5fd501a08fa37fc478e817add716c3ac73e4/docs/integrations/openbot/README.md",
+    "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/acf927b5915586405852ed49d589e1ed18c88565/docs/integrations/openbot/README.md",
   privacyPolicyUrl: null,
   termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
   skills: [],

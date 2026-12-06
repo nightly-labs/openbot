@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "b0b68278043503b2dff8a2b0b3c8b2f57924c4df6ee94b3bca58214bff4f5e90",
+  catalogSha256: "e5d0ed93102abed191553cabee1307a84e5ec4ea1c4e5bd4334e3b19067acab7",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1266,7 +1266,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "rpa-sandbox",
       version: "1.0.0",
       featured: false,
-      detailSha256: "a2774f1141b71d75dfb957ae2e43ed257f61ffb872d90433ab68ff03ed70fab3",
+      detailSha256: "bbfad49dccafc1347f39d5b5f601f06bf25888ced38ba26751690cf51db1223e",
     },
     {
       slug: "runpod",
@@ -9166,7 +9166,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       },
     ],
     websiteUrl:
-      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/627b5fd501a08fa37fc478e817add716c3ac73e4/docs/integrations/openbot/README.md",
+      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/acf927b5915586405852ed49d589e1ed18c88565/docs/integrations/openbot/README.md",
     privacyPolicyUrl: null,
     termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
     skills: [],
