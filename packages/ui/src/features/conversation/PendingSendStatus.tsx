@@ -45,7 +45,13 @@ export function PendingSendStatus(props: PendingSendStatusProps): JSX.Element {
         >
           <Pencil aria-hidden="true" />
         </IconButton>
-        <IconButton variant="ghost" size="icon-xs" label={t("chat.send.dismiss")} onClick={() => props.onDismiss()}>
+        <IconButton
+          variant="ghost"
+          size="icon-xs"
+          label={t("chat.send.dismiss")}
+          disabled={!props.canEdit}
+          onClick={() => props.onDismiss()}
+        >
           <X aria-hidden="true" />
         </IconButton>
       </Show>
