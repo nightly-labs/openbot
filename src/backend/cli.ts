@@ -782,6 +782,10 @@ export function codexTakesDynamicSubagentTools(version: string): boolean {
   return isMinimumVersion(version, [0, 162, 0]);
 }
 
+export function codexTakesMcpToolListChanged(version: string): boolean {
+  return isMinimumVersion(version, [0, 164, 0]);
+}
+
 export function antigravityTakesStateFolders(version: string): boolean {
   return isMinimumVersion(version, [1, 5, 3]);
 }
