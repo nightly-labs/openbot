@@ -875,9 +875,18 @@ export class ChannelService {
             revision: item.revision + 1,
             state: "queued",
             error: null,
+            assignmentCount: chatResumedAssignmentCount(item),
             ownerAgentId: (index === 0 ? recipients[0] : undefined) ?? item.ownerAgentId,
           }),
         );
+        const resumedParents = [
+          ...new Map(
+            continued
+              .flatMap((item) => resumedStoppedBranch(allTasks, item))
+              .filter((item) => !continued.some((entry) => entry.id === item.id))
+              .map((item) => [item.id, item]),
+          ).values(),
+        ];
         const task = resumed[0] ?? this.newTask(current.id, id, text, recipients[0] ?? repliedMember ?? null);
         const others = [
           ...resumed.slice(1),
@@ -888,7 +897,10 @@ export class ChannelService {
         if (committed) message.message.attachments = committed.attachments;
         const affected = continued.flatMap((item) => descendants(allTasks, item.id));
         const stopped = affected
-          .filter((item) => !continued.some((entry) => entry.id === item.id))
+          .filter(
+            (item) =>
+              !continued.some((entry) => entry.id === item.id) && !resumedParents.some((entry) => entry.id === item.id),
+          )
           .map(
             (item): ChannelTask => ({
               ...item,
@@ -912,7 +924,7 @@ export class ChannelService {
                   .map((entry) => ({ ...entry, superseded: true })),
                 message,
               ],
-              tasks: [...stopped, task, ...others],
+              tasks: [...stopped, ...resumedParents, task, ...others],
             },
             operationId,
           ),
@@ -1573,10 +1585,8 @@ export class ChannelService {
                   yield* Effect.result(channelSync(() => this.store.message(channelId, task.requestMessageId))),
                 )
               : null;
-            const affected = descendants(
-              channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId)))),
-              existing.id,
-            );
+            const channelTasks = channelResult(yield* Effect.result(channelSync(() => this.store.tasks(channelId))));
+            const affected = descendants(channelTasks, existing.id);
             channelResult(
               yield* Effect.result(
                 channelSync(() =>
@@ -1592,6 +1602,7 @@ export class ChannelService {
                             error: "The parent request changed.",
                           }),
                         ),
+                      ...resumedStoppedBranch(channelTasks, existing),
                       { ...task, state: "cancelled" },
                       {
                         ...existing,
@@ -1602,6 +1613,7 @@ export class ChannelService {
                         state: "queued",
                         revision: existing.revision + 1,
                         error: null,
+                        assignmentCount: chatResumedAssignmentCount(existing),
                       },
                     ],
                     messages: [
@@ -4181,6 +4193,42 @@ function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state:
   )
     return [];
   return [{ ...parent, state: "queued", revision: parent.revision + 1 }];
+}
+
+function chatResumedAssignmentCount(task: ChannelTask): number {
+  return task.id === task.rootTaskId && task.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR ? 0 : task.assignmentCount;
+}
+
+function resumedStoppedBranch(tasks: ChannelTask[], task: ChannelTask): ChannelTask[] {
+  const parentOf = (item: ChannelTask) =>
+    item.parentTaskId ? tasks.find((other) => other.id === item.parentTaskId) : undefined;
+  const ancestors: ChannelTask[] = [];
+  for (let above = parentOf(task); above; above = parentOf(above)) ancestors.push(above);
+  const root = ancestors.at(-1);
+  const own = new Set(descendants(tasks, task.id).map((item) => item.id));
+  const stoppedByLimit =
+    root?.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR
+      ? tasks.filter(
+          (item) =>
+            item.rootTaskId === root.id &&
+            item.state === "paused" &&
+            item.error === CHANNEL_ASSIGNMENT_LIMIT_ERROR &&
+            !own.has(item.id),
+        )
+      : [];
+  const stopped = [
+    ...ancestors.filter((item) => item.state === "paused" || item.state === "failed"),
+    ...stoppedByLimit,
+  ];
+  return [...new Map(stopped.map((item) => [item.id, item])).values()].map(
+    (item): ChannelTask => ({
+      ...item,
+      state: "queued",
+      error: null,
+      revision: item.revision + 1,
+      assignmentCount: chatResumedAssignmentCount(item),
+    }),
+  );
 }
 
 function lateResultId(assignment: ChannelAssignment, turnId: string): string {
