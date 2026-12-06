@@ -308,8 +308,15 @@ interface AcpStep {
 
 type AcpTextKind = "thought" | "commentary";
 
+interface AcpInstructionsAttempt {
+  readonly text: string;
+  readonly previous: string | null;
+  readonly prompts: number;
+}
+
 interface AcpTurn {
   id: string;
+  acpInstructionsAttempt?: AcpInstructionsAttempt | null;
   startedAt: number;
   itemId: string;
   thoughtItemId: string;
@@ -470,7 +477,7 @@ const ACP_SESSION_IDLE_RELEASE_MS = 5 * 60_000;
 
 export const ACP_SESSION_PROCESS_START_TIMEOUT_MS = 180_000;
 
-const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 10;
+const ACP_INSTRUCTIONS_REFRESH_PROMPTS = 60;
 
 const SLASH_COMMAND = /^\/[^\s/]+(?:\s|$)/u;
 
@@ -2756,14 +2763,21 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const turnId = getString(params, "clientTurnId") ?? getString(params, "clientUserMessageId") ?? randomUUID();
     const blocks = yield* promptBlocksEffect(params, this.#promptMedia);
     yield* providerSync(() => this.#requireServedModel(thread));
-    thread.promptsSinceInstructions += 1;
     const first = blocks[0];
     const command = first?.type === "text" && SLASH_COMMAND.test(first.text);
+    if (!command) thread.promptsSinceInstructions += 1;
     const sendInstructions =
       !command &&
       thread.developerInstructions &&
       (thread.instructionsSent !== thread.developerInstructions ||
-        (thread.contextUsed === null && thread.promptsSinceInstructions > ACP_INSTRUCTIONS_REFRESH_PROMPTS));
+        (thread.contextUsed === null && thread.promptsSinceInstructions >= ACP_INSTRUCTIONS_REFRESH_PROMPTS));
+    const instructionsAttempt: AcpInstructionsAttempt | null = sendInstructions
+      ? {
+          text: thread.developerInstructions,
+          previous: thread.instructionsSent,
+          prompts: thread.promptsSinceInstructions,
+        }
+      : null;
     if (sendInstructions) this.#turnContext.resend(thread.id);
     this.#turnContext.noteStop(thread.id, params);
     blocks.unshift(...this.#turnContext.take(thread.id, command).map((text) => ({ type: "text" as const, text })));
@@ -2774,13 +2788,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         text: `<openbot-developer-instructions>\n${thread.developerInstructions}\n</openbot-developer-instructions>`,
       });
       thread.instructionsSent = thread.developerInstructions;
-      thread.promptsSinceInstructions = 1;
+      thread.promptsSinceInstructions = 0;
     }
     thread.wakesAfterCommands = isRecord(params) && params.wakeAfterCommands === true;
     const turn = this.#beginTurn(thread, turnId, {
       unprompted: false,
       answerOptional: isRecord(params) && params.answerOptional === true,
     });
+    turn.acpInstructionsAttempt = instructionsAttempt;
     turn.task = yield* Effect.forkIn(this.#consumePrompt(thread, turn, blocks, params), this.#scope, {
       startImmediately: true,
     });
@@ -4968,6 +4983,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (this.#promptMayBeLost(thread, turn, status, error)) {
       thread.instructionsSent = null;
       this.#turnContext.resend(thread.id);
+    } else if (
+      status !== "completed" &&
+      turn.acpInstructionsAttempt &&
+      thread.instructionsSent === turn.acpInstructionsAttempt.text
+    ) {
+      thread.instructionsSent = turn.acpInstructionsAttempt.previous;
+      thread.promptsSinceInstructions = turn.acpInstructionsAttempt.prompts;
     }
     thread.promptUnconfirmed = status !== "completed" && !turn.unprompted && !turn.promptConfirmed;
     if (status !== "completed") thread.backgroundSkipUntil = Date.now() + ACP_STOPPED_OUTPUT_MS;
