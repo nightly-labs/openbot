@@ -48,6 +48,8 @@ const REFUSED_MODEL_SWITCH =
 const REFUSED_REQUEST =
   'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"This model requires Responses for tool calls; this account only supports Chat Completions"}}';
 const defaultClaudeConfig = join(home, ".claude");
+const ORGANIZATION_REFUSED =
+  "Your organization has disabled Claude subscription access for Claude Code \u00b7 Use an Anthropic API key instead, or ask your admin to enable access";
 const MODEL_NOT_OFFERED = `There's an issue with the selected model (${PRIMARY}). It may not exist or you may not have access to it.`;
 
 process.env.HOME = home;
@@ -229,6 +231,13 @@ const turn = (message) => {
       content: [{ type: "text", text: refused }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
       parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
     result({ is_error: true, result: refused });
+    return;
+  }
+  if (input.includes("org-refused") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
+    write({ type: "assistant", error: "oauth_org_not_allowed", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "text", text: ${JSON.stringify(ORGANIZATION_REFUSED)} }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    result({ is_error: true, result: ${JSON.stringify(ORGANIZATION_REFUSED)} });
     return;
   }
   if (input.includes("model-not-offered") && model === ${JSON.stringify(PRIMARY)}) {
@@ -2214,6 +2223,70 @@ try {
       .slice(next)
       .map((turn) => turn.model);
     assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused sign-in again.");
+    await restart();
+    return { models: ran.map((turn) => turn.model), shown, nextModels };
+  });
+
+  await check("an organization that refuses Claude access moves to a backup on another account", async () => {
+    const accounts = new ProviderAccountStore(
+      join(userData, "openbot-provider-accounts-v1.json"),
+      join(root, "provider-accounts"),
+    );
+    await runCauseEffect(accounts.load());
+    const other = await runCauseEffect(accounts.create("claude"));
+    assert.ok(other, "The other Claude account exists.");
+    await restart(accounts);
+    await waitFor("the other Claude account to connect", () =>
+      service
+        .getStatus()
+        .providers?.find((row) => row.id === "claude")
+        ?.accounts?.some((candidate) => candidate.id === other.id && candidate.state === "connected"),
+    );
+    const agent = await create("OrganizationRefused");
+    await waitFor("the first turn of OrganizationRefused to end", () =>
+      service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: agent.id,
+        backupModels: {
+          automatic: true,
+          order: [
+            { provider: "claude", model: BACKUP },
+            { provider: "claude", model: BACKUP, providerAccountId: other.id },
+          ],
+        },
+      }),
+    );
+    failing([]);
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "org-refused work");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The refused account fails once, the backup on the same account is skipped, and the other account answers.",
+    );
+    assert.notEqual(ran[1]?.config, defaultClaudeConfig, "The backup runs on the other account.");
+    const moved = agentOf(agent.id);
+    assert.equal(moved.model, BACKUP, "The organization refusal moved the agent to its backup.");
+    assert.equal(moved.providerAccountId, other.id, "The agent is on the other account.");
+    const shown = errorsFor(agent.id, since).map((event) => (event.type === "error" ? event.message : ""));
+    assert.equal(shown.length, 1, "The user sees why the agent left its model.");
+    assert.ok(
+      shown[0]?.includes("Your organization has disabled Claude subscription access"),
+      "Claude's reason shows.",
+    );
+
+    const next = turns().length;
+    const again = await send(agent.id, "org-refused again");
+    assert.equal(again.status, "completed", `The next message completes: ${again.error}`);
+    const nextModels = turns()
+      .slice(next)
+      .map((turn) => turn.model);
+    assert.deepEqual(nextModels, [BACKUP], "The next message does not try the refused account again.");
     await restart();
     return { models: ran.map((turn) => turn.model), shown, nextModels };
   });
