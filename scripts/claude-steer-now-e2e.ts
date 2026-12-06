@@ -14,15 +14,19 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
-const HELD_TAKEOVER = process.argv.includes("--held=takeover");
+const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? "tool";
+if (!["tool", "takeover", "thinking", "reply"].includes(HELD)) throw new Error(`Unknown --held=${HELD}.`);
+const HELD_TAKEOVER = HELD === "takeover";
+const HELD_STREAM = HELD === "thinking" || HELD === "reply";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-steer-now-e2e");
-const REPORT = join(OUT, HELD_TAKEOVER ? "report-takeover.json" : "report.json");
+const REPORT = join(OUT, HELD === "tool" ? "report.json" : `report-${HELD}.json`);
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-steer-now-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const claudeConfig = join(home, ".claude");
 const projectsDir = join(claudeConfig, "projects", "stand-in");
 const holdMarker = join(root, "holding");
+const releaseMarker = join(root, "release");
 const priorityLog = join(root, "priorities.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
@@ -107,6 +111,30 @@ const finish = (message, text) => {
 };
 let held = null;
 let waiting = null;
+let stage = null;
+const holdStream = (message) => {
+  save({ type: "user", uuid: message.uuid, message: message.message });
+  write(frame({ type: "stream_event", uuid: randomUUID(), user_message_uuid: message.uuid, user_message_uuids: [message.uuid],
+    event: { type: "message_start", message: { id: "msg_" + message.uuid, type: "message", role: "assistant", content: [] } } }));
+  stage = ${JSON.stringify(HELD)};
+  write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_start", index: 0,
+    content_block: stage === "thinking" ? { type: "thinking", thinking: "" } : { type: "text", text: "" } } }));
+  write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_delta", index: 0,
+    delta: stage === "thinking" ? { type: "thinking_delta", thinking: "Planning the work." }
+      : { type: "text_delta", text: ${JSON.stringify(WORKING_TEXT)} } } }));
+  held = message;
+  fs.writeFileSync(${JSON.stringify(holdMarker)}, message.uuid);
+};
+setInterval(() => {
+  if (stage !== "reply" || !fs.existsSync(${JSON.stringify(releaseMarker)})) return;
+  stage = "tool-input";
+  write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_stop", index: 0 } }));
+  assistant(held, [{ type: "text", text: ${JSON.stringify(WORKING_TEXT)} }], null);
+  write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_start", index: 1,
+    content_block: { type: "tool_use", id: ${JSON.stringify(HELD_TOOL_ID)}, name: "Bash", input: {} } } }));
+  write(frame({ type: "stream_event", uuid: randomUUID(), event: { type: "content_block_delta", index: 1,
+    delta: { type: "input_json_delta", partial_json: "{\\"command\\": \\"sleep" } } }));
+}, 25).unref();
 const finishHeld = () => {
   const done = held;
   const next = waiting;
@@ -119,7 +147,16 @@ const finishHeld = () => {
     terminal_reason: "completed", user_message_uuids: [done.uuid, next.uuid] });
 };
 const turn = (message) => {
-  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null }) + "\\n");
+  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null, stage }) + "\\n");
+  if (held && stage && message.priority === "now") {
+    const stopped = held;
+    held = null;
+    stage = null;
+    result(stopped, { subtype: "success", is_error: false, result: "", terminal_reason: "aborted_streaming" });
+    begin(message, ${JSON.stringify(STEERED_ANSWER)});
+    finish(message, ${JSON.stringify(STEERED_ANSWER)});
+    return;
+  }
   if (held && message.priority === "now") {
     const stopped = held;
     held = null;
@@ -132,6 +169,7 @@ const turn = (message) => {
     waiting = message;
     return;
   }
+  if (${JSON.stringify(HELD_STREAM)} && JSON.stringify(message.message).includes("steer-now")) return holdStream(message);
   if (JSON.stringify(message.message).includes("steer-now")) {
     begin(message, ${JSON.stringify(WORKING_TEXT)});
     assistant(message, [{ type: "text", text: ${JSON.stringify(WORKING_TEXT)} },
@@ -263,7 +301,7 @@ interface TurnRow {
 
 const report: {
   steerDeliveryId?: string;
-  priorities?: Array<{ uuid: string; priority: string | null }>;
+  priorities?: Array<{ uuid: string; priority: string | null; stage: string | null }>;
   turns?: TurnRow[];
   deliveries?: Array<{ id: string; status: string }>;
   shown?: string[];
@@ -363,12 +401,21 @@ try {
   await waitFor("the stand-in to hold its tool call", () => existsSync(holdMarker));
   const threadId = service.store.list().find((item) => item.id === agent.id)?.threadId;
   assert.ok(threadId, "The agent has a chat thread.");
-  await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
-  await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
+  if (!HELD_STREAM) {
+    await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
+    await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
+  }
   const receipt = await runCauseEffect(service.agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
   const steerDeliveryId = receipt.deliveries[0]?.id;
   assert.ok(steerDeliveryId, "The steered message has a delivery.");
   report.steerDeliveryId = steerDeliveryId;
+  if (HELD === "reply") {
+    await waitFor(
+      "the steer to reach the Claude client",
+      () => service.deliveries(agent.id).find((delivery) => delivery.id === steerDeliveryId)?.status === "running",
+    );
+    writeFileSync(releaseMarker, "");
+  }
   if (HELD_TAKEOVER) {
     await waitFor("the steer to reach Claude", () => readFileSync(priorityLog, "utf8").trim().split("\n").length === 2);
     assert.equal(heldHostToolCalls[0]?.signal.aborted, false, "The steer keeps the sign-in card open.");
@@ -395,8 +442,16 @@ try {
   assert.equal(
     report.priorities[1]?.priority,
     HELD_TAKEOVER ? null : "now",
-    HELD_TAKEOVER ? "The steer waits for the sign-in card." : "The steer stops the running tool call.",
+    HELD_TAKEOVER ? "The steer waits for the sign-in card." : "The steer stops the running tool call or model step.",
   );
+  if (HELD === "thinking")
+    assert.equal(report.priorities[1]?.stage, "thinking", "The steer reaches Claude while it thinks.");
+  if (HELD === "reply")
+    assert.equal(
+      report.priorities[1]?.stage,
+      "tool-input",
+      "The steer waits for the visible reply and reaches Claude when it starts a tool call.",
+    );
   assert.ok(
     report.turns.every((turn) => turn.status === "completed"),
     "No OpenBot turn ends as interrupted when Claude stops its tools for a steer.",
@@ -407,27 +462,34 @@ try {
   );
   assert.deepEqual(
     report.shown,
-    [WORKING_TEXT, STEERED_MESSAGE, STEERED_ANSWER],
+    HELD === "thinking"
+      ? [STEERED_MESSAGE, STEERED_ANSWER]
+      : HELD === "reply"
+        ? [STEERED_MESSAGE, WORKING_TEXT, STEERED_ANSWER]
+        : [WORKING_TEXT, STEERED_MESSAGE, STEERED_ANSWER],
     "The chat shows the steered message and then its answer.",
   );
-  assert.deepEqual(
-    report.heldToolEvents.map((event) => event.method),
-    ["item/started", "item/completed"],
-    "The stopped tool call starts and then ends.",
-  );
-  assert.equal(
-    report.heldToolEvents[1]?.turnId,
-    report.heldToolEvents[0]?.turnId,
-    "The stopped tool call ends in the turn that started it.",
-  );
-  assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
-  assert.equal(
-    report.heldHostToolCallAborted,
-    !HELD_TAKEOVER,
-    HELD_TAKEOVER
-      ? "The sign-in card stays until the person answers it."
-      : "The host stops the tool call that Claude dropped, so its approval card goes away.",
-  );
+  if (HELD_STREAM) assert.deepEqual(report.heldToolEvents, [], "Claude starts no tool call before the steer.");
+  else {
+    assert.deepEqual(
+      report.heldToolEvents.map((event) => event.method),
+      ["item/started", "item/completed"],
+      "The stopped tool call starts and then ends.",
+    );
+    assert.equal(
+      report.heldToolEvents[1]?.turnId,
+      report.heldToolEvents[0]?.turnId,
+      "The stopped tool call ends in the turn that started it.",
+    );
+    assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
+    assert.equal(
+      report.heldHostToolCallAborted,
+      !HELD_TAKEOVER,
+      HELD_TAKEOVER
+        ? "The sign-in card stays until the person answers it."
+        : "The host stops the tool call that Claude dropped, so its approval card goes away.",
+    );
+  }
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
