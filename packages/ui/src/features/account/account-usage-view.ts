@@ -235,7 +235,7 @@ export function accountUsageRowLabel(
 ): string {
   const { t } = text;
   if (!row.reportsUsage) return t("account.usage.row.notReported", { name: row.name });
-  if (row.remainingPercent === null)
+  if (row.remainingPercent === null && row.windows.length === 0)
     return t(loading ? "account.usage.row.loading" : "account.usage.row.unavailable", { name: row.name });
   const parts = [row.name];
   for (const window of row.windows) {
