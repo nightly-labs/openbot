@@ -6,13 +6,14 @@ import type {
   AgentSummary,
   AgentWait,
   ConversationMessage,
+  ConversationMessageSender,
   ConversationPlanStep,
   ConversationSnapshot,
   QueueDelivery,
   RoutineRun,
   WorkflowRunSource,
 } from "@openbot/contracts/ipc";
-import { ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
+import { isEmailAddress, ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
@@ -121,6 +122,7 @@ export interface DeliveryPromptSources {
   answeredRoutine?: AnsweredRoutine | null;
   liveVoice?: LiveVoiceRelayed | null;
   fromChrome?: boolean;
+  sender?: ConversationMessageSender | undefined;
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
@@ -604,6 +606,14 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     const note = taggedAgentsNote(delivery.text, delivery.recipientAgentId, agentNames);
     if (note) text += `\n\n${note}`;
   }
+  if (
+    delivery.sender.kind === "user" &&
+    sources.sender &&
+    sources.executionText === undefined &&
+    !sources.externalChat
+  ) {
+    text = `This message is from ${personLabel(sources.sender)}.\n${text}`;
+  }
   const skillSuggestion = pendingSkillSuggestionNote(
     delivery,
     snapshot.messages,
@@ -857,7 +867,14 @@ export function renderHandoffMessage(
   const senderName = message.senderAgentId ? agentNames.get(message.senderAgentId) : undefined;
   const sender = message.senderAgentId
     ? ` agent:${senderName ? `${senderName} (${message.senderAgentId})` : message.senderAgentId}`
-    : "";
+    : message.author === "user" && message.senderMember
+      ? ` ${personLabel(message.senderMember)}`
+      : "";
   const body = displayMessageReferences(message.text, message.attachments ?? [], agentNames);
   return [`[${message.createdAt}] ${message.author}${sender}:`, body, attachmentMetadata].filter(Boolean).join("\n");
+}
+
+function personLabel(sender: ConversationMessageSender): string {
+  const name = redactSecrets(sender.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim());
+  return !name || isEmailAddress(name) ? `member ${sender.id}` : `${JSON.stringify(name)} (member ${sender.id})`;
 }
