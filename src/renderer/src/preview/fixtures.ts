@@ -684,7 +684,7 @@ export const STORY_BROWSER_TABS: BrowserTab[] = [
     environment: {
       viewport: { mode: "custom", width: 390, height: 844, deviceScaleFactor: 3, preset: "mobile" },
       colorScheme: "dark",
-      reducedMotion: "system",
+      reducedMotion: false,
     },
     recording: true,
     diagnosticErrorCount: 2,

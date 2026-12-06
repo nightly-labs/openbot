@@ -1611,6 +1611,9 @@ async function main(): Promise<void> {
     if (!motionOverride.success || (await readMotion()) !== "false:true") {
       throw new Error(`V2 environment did not emulate no motion preference: ${toolError(motionOverride)}`);
     }
+    if (browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.environment?.reducedMotion !== false) {
+      throw new Error("V2 tab list changed the released boolean reducedMotion value.");
+    }
     const motionReset = await callBrowserTool(browser, "set_environment", { tabId: v2Tab.id, reducedMotion: "system" });
     if (!motionReset.success || (await readMotion()) !== baselineMotion) {
       throw new Error(`V2 environment did not return motion to the system setting: ${toolError(motionReset)}`);
