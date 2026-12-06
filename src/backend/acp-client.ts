@@ -335,6 +335,7 @@ interface AcpTurn {
   replyFailure: AcpEventReply | null;
   eventRetries: number;
   textToolCallAt: number | null;
+  answerMarkerTail: string;
   answerPaused: boolean;
   answerOptional: boolean;
   messages: ThreadItem[];
@@ -2867,6 +2868,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       replyFailure: null,
       eventRetries: 0,
       textToolCallAt: null,
+      answerMarkerTail: "",
       answerPaused: false,
       answerOptional,
       messages: [],
@@ -3558,6 +3560,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.text = "";
     turn.sdkFailureAt = null;
     turn.textToolCallAt = null;
+    turn.answerMarkerTail = "";
     turn.receivedOutput = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
@@ -4055,8 +4058,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (turn.stallCancel) turn.stallCancel = "answered";
       }
       if (text.trim() && !held) turn.attemptText = true;
-      if (this.#flavor.streamAnswerBeforePromptReturns && text && !held) {
-        if (!turn.text || released)
+      const unshownText = turn.answerMarkerTail;
+      const delta =
+        this.#flavor.streamAnswerBeforePromptReturns && text && !held
+          ? this.#shownAnswerDelta(turn, released + text)
+          : "";
+      if (delta) {
+        if (turn.text.length === unshownText.length || released)
           this.emit("notification", {
             method: "item/started",
             params: {
@@ -4067,7 +4075,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           });
         this.emit("notification", {
           method: "item/agentMessage/delta",
-          params: { threadId: thread.id, turnId: turn.id, itemId: turn.itemId, delta: released + text },
+          params: { threadId: thread.id, turnId: turn.id, itemId: turn.itemId, delta },
         });
       }
       turn.text += text;
@@ -4157,8 +4165,28 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     });
   }
 
+  #shownAnswerDelta(turn: AcpTurn, delta: string): string {
+    const markers = this.#flavor.trailingAnswerMarkers;
+    if (!markers) return delta;
+    const pending = turn.answerMarkerTail + delta;
+    const shownEnd = possibleMarkerStart(pending, markers);
+    turn.answerMarkerTail = pending.slice(shownEnd);
+    return pending.slice(0, shownEnd);
+  }
+
+  #withoutAnswerMarkers(text: string): string {
+    const markers = this.#flavor.trailingAnswerMarkers;
+    if (!markers) return text;
+    const answer = withoutTrailingMarkers(text, markers);
+    return answer.trim() ? answer : text;
+  }
+
   #holdReply(turn: AcpTurn): void {
-    const item = { id: turn.itemId, type: "agentMessage", text: turn.text } satisfies ThreadItem;
+    const item = {
+      id: turn.itemId,
+      type: "agentMessage",
+      text: this.#withoutAnswerMarkers(turn.text),
+    } satisfies ThreadItem;
     turn.messages.push(item);
     turn.heldReplies.push(item);
     this.#endMessage(turn);
@@ -4269,6 +4297,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
     }
     if (!turn.text) return;
+    turn.text = this.#withoutAnswerMarkers(turn.text);
     const item = {
       id: turn.itemId,
       type: "agentMessage",
@@ -4286,6 +4315,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.text = "";
     turn.sdkFailureAt = null;
     turn.textToolCallAt = null;
+    turn.answerMarkerTail = "";
     turn.answerPaused = false;
     turn.textMessageId = null;
     turn.textMessageStart = 0;
@@ -6058,4 +6088,20 @@ function isAuthenticationError(error: unknown): boolean {
   if (error instanceof RequestError && error.code === -32000) return true;
   const text = failureText(error);
   return classifyUserError(text) === "auth" || /\bAPI key not valid\b|\bAPI_KEY_INVALID\b/u.test(text);
+}
+
+function possibleMarkerStart(text: string, markers: readonly string[]): number {
+  const start = text.lastIndexOf("<");
+  if (start < 0) return text.length;
+  const tail = text.slice(start);
+  const possible = markers.some(
+    (marker) => marker.startsWith(tail) || (tail.startsWith(marker) && !tail.slice(marker.length).trim()),
+  );
+  return possible ? start : text.length;
+}
+
+function withoutTrailingMarkers(text: string, markers: readonly string[]): string {
+  const trimmed = text.trimEnd();
+  const marker = markers.find((candidate) => trimmed.endsWith(candidate));
+  return marker ? withoutTrailingMarkers(trimmed.slice(0, -marker.length).trimEnd(), markers) : text;
 }
