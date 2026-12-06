@@ -91,6 +91,8 @@ export const messages = {
   "marketplace.app.reconnect": "เชื่อมต่อใหม่",
   "marketplace.app.connectNamed": "เชื่อมต่อ {name}",
   "marketplace.app.reconnectNamed": "เชื่อมต่อ {name} ใหม่",
+  "marketplace.app.addAgent": "เพิ่มเอเจนต์",
+  "marketplace.app.addAgentNamed": "เพิ่มเอเจนต์สำหรับ {name}",
   "marketplace.app.connected": "เชื่อมต่อแล้ว",
   "marketplace.app.attention": "ต้องตรวจสอบ",
   "marketplace.app.partialTitle": "{name} ยังไม่สมบูรณ์",

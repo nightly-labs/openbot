@@ -1,6 +1,6 @@
 import type { McpServerConfig } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
-import { connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
+import { connectorNeedsAgent, connectorSummary } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-catalog";
 import { isConnectorId } from "@openbot/ui/features/connectors/connectors";
 import {
@@ -57,6 +57,7 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
     if (entry.access === "loading") return "busy";
     if (entry.access !== "available") return "unavailable";
     if (entry.controller.busy()) return "busy";
+    if (connectorNeedsAgent(entry.controller.detail)) return "agent";
     const { status } = connectorSummary(entry.controller.detail, t);
     if (status === "connected") return "connected";
     if (status === "connecting") return "busy";
