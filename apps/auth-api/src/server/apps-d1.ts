@@ -151,6 +151,19 @@ function hostChangeStatements(apps: D1Database, change: HostChangeRow): D1Prepar
   ];
 }
 
+const hostRegisteredAgain = Effect.fn("AppsD1.hostRegisteredAgain")(function* (
+  main: D1Database,
+  change: HostChangeRow,
+) {
+  const row = yield* appsCall("host-change-apply", () =>
+    main
+      .prepare("SELECT 1 FROM remote_hosts WHERE host_id = ? AND owner_user_id = ? AND machine_token_hash IS NOT NULL")
+      .bind(change.host_id, change.from_user_id)
+      .first(),
+  );
+  return row !== null;
+});
+
 export const applyAppsHostChanges = Effect.fn("AppsD1.applyHostChanges")(function* (bindings: AppsD1Bindings) {
   const main = primaryD1(bindings.DB);
   const changes = yield* appsCall("host-changes", () =>
@@ -175,7 +188,11 @@ export const applyAppsHostChanges = Effect.fn("AppsD1.applyHostChanges")(functio
         .all(),
     );
     if (claimed.results.length !== 1) return { applied, pending: true };
-    const done = yield* appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, change))).pipe(
+    const registeredAgain = change.kind === "remove" && (yield* hostRegisteredAgain(main, change));
+    const apply = registeredAgain
+      ? Effect.void
+      : appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, change)));
+    const done = yield* apply.pipe(
       Effect.andThen(
         appsCall("host-change-apply", () =>
           main.prepare("DELETE FROM apps_host_changes WHERE change_id = ?").bind(change.change_id).run(),
