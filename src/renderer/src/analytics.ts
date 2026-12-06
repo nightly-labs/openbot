@@ -878,6 +878,12 @@ class DesktopAnalytics {
   }
 
   configure(appInfo: AppInfo): boolean {
+    // Local-only fork: renderer analytics stays off unless the user set the
+    // explicit opt-in that main passes through appInfo.analyticsCaptureUrl.
+    const localOnly = !appInfo.analyticsCaptureUrl;
+    this.#disabled = localOnly;
+    this.#pending = [];
+    if (localOnly) return false;
     configureDesktopReports(appInfo, this.#trackingEnabled, this.#identity);
     if (this.#client) return true;
     if (!shouldEnableDesktopAnalytics(appInfo, this.#productionBuild)) {

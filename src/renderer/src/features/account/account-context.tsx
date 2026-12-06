@@ -41,7 +41,18 @@ function authFailureCode(value: string | undefined): string {
 const Auth = createSimpleContext({
   name: "Auth",
   init: () => {
-    const [centralAuth, setCentralAuth] = createSignal<CentralAuthState>({ status: "loading" });
+    // Local-only fork: the main process reports a synthetic local account, so
+    // the workspace opens with no sign-in screen and no hosted API calls.
+    const [centralAuth, setCentralAuth] = createSignal<CentralAuthState>({
+      status: "signed_in",
+      user: {
+        id: "local",
+        email: "local@localhost",
+        name: "Local user",
+        avatarUrl: null,
+        analyticsEnabled: false,
+      },
+    });
     const [authSuccessVisible, setAuthSuccessVisible] = createSignal(false);
     const [accountUsageState, setAccountUsageState] = createStore<{
       targetKey: string | null;

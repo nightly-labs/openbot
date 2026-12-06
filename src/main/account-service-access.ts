@@ -49,6 +49,20 @@ export function centralAuthApiUrl(): string {
   );
 }
 
+export function localOnlyMode(): boolean {
+  // This fork is local-only by default. Set OPENBOT_LOCAL_ONLY=0 only for
+  // development against a local account API; hosted services are never used.
+  return process.env.OPENBOT_LOCAL_ONLY !== "0";
+}
+
+// Non-essential telemetry is OFF by default. It may be enabled only by an
+// explicit, informed choice: OPENBOT_TELEMETRY_OPT_IN=1. This aligns with
+// GDPR data-protection-by-default and ePrivacy consent expectations for EU
+// users. Strictly necessary local storage is unaffected.
+export function telemetryOptIn(): boolean {
+  return process.env.OPENBOT_TELEMETRY_OPT_IN === "1";
+}
+
 export function createCentralAuthManager(options: {
   companySignInBrowser?: CompanySignInBrowser;
   confirmSessionAtStart: boolean;
@@ -56,6 +70,7 @@ export function createCentralAuthManager(options: {
   const apiUrl = centralAuthApiUrl();
   return new CentralAuthManager({
     apiUrl,
+    localOnly: localOnlyMode(),
     mobileConnectApiUrl: readMobileConnectApiUrl(process.env.OPENBOT_MOBILE_AUTH_API_URL, apiUrl),
     storagePath: join(app.getPath("userData"), CENTRAL_AUTH_FILE),
     fetch: accountServiceFetch,

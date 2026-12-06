@@ -30,20 +30,21 @@ export const readSavedAnalyticsPreference = Effect.fn("readSavedAnalyticsPrefere
   ),
 );
 
-export const readAnalyticsPreference = Effect.fn("readAnalyticsPreference")((path: string, setupCompleted: boolean) =>
+export const readAnalyticsPreference = Effect.fn("readAnalyticsPreference")((path: string, _setupCompleted: boolean) =>
   readSavedAnalyticsPreference(path).pipe(
-    Effect.map((saved): AnalyticsPreference => ({ enabled: saved?.enabled ?? setupCompleted })),
+    // Local-only fork: non-essential telemetry is off until explicit consent.
+    Effect.map((saved): AnalyticsPreference => ({ enabled: saved?.enabled ?? false })),
   ),
 );
 
 export const saveAnalyticsDefault = Effect.fn("saveAnalyticsDefault")(function* (
   path: string,
-  setupCompleted: boolean,
+  _setupCompleted: boolean,
 ) {
   const saved = yield* readPreferenceFile(path, () => true).pipe(
     Effect.catch((failure) => Effect.succeed(!isMissingFileError(failure.cause))),
   );
-  if (!saved) yield* writeAnalyticsPreference(path, setupCompleted, false);
+  if (!saved) yield* writeAnalyticsPreference(path, false, false);
 });
 
 export function writeAnalyticsPreference(
