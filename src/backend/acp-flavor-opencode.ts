@@ -115,9 +115,10 @@ const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is 
 
 function isOpenCodeStorageFailure(error: unknown): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
+  const data = isRecord(error.data) ? error.data : {};
+  if (data.errorName !== undefined && data.errorName !== "unknown") return false;
   if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
-  const details = isRecord(error.data) ? error.data.details : undefined;
-  return typeof details === "string" && OPENCODE_STORAGE_FAILURE.test(details);
+  return typeof data.details === "string" && OPENCODE_STORAGE_FAILURE.test(data.details);
 }
 
 function isOpenCodeEventTooLarge(error: unknown): boolean {
