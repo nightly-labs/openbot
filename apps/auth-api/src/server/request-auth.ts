@@ -83,6 +83,7 @@ import {
 import { SessionCache } from "./session-cache";
 import { sessionStartTicketOn } from "./session-start-ticket";
 import { sessionTruth } from "./session-truth";
+import { signinStore } from "./signin-d1";
 import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
 import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
@@ -132,6 +133,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
   const analytics = accountAnalytics(bindings);
   return new AuthService({
     repository: new D1AuthRepository(bindings.DB, {
+      signin: signinStore(bindings),
       sessionCache: new SessionCache(bindings.DB, bindings.SESSION_FEED_SHARED),
       sessionTruth: sessionTruth(bindings, schedule),
       remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
@@ -619,7 +621,7 @@ export const enforceInvitePreviewRateLimit = Effect.fn("RemoteInvites.enforcePre
 export function requestContactMessageServices(): ContactMessageServices {
   const bindings = requireWorkerBindings(env);
   return {
-    repository: new D1AuthRepository(bindings.DB),
+    repository: new D1AuthRepository(bindings.DB, { signin: signinStore(bindings) }),
     now: () => Date.now(),
     allowSourceIp: sourceIpAllowances(bindings).contact,
     delivery: () => createContactMessageDelivery(bindings, accountAnalytics(bindings)),

@@ -57,6 +57,7 @@ import {
   tickSessionTruthSweep,
 } from "./session-truth";
 import { checkSignalEntry, SIGNAL_ENTRY_CRON, type SignalEntryBindings } from "./signal-entry-failover";
+import { flushSigninD1Counts, pruneSigninD1, type SigninD1Settings } from "./signin-d1";
 import { flushTicketTruthCounts } from "./ticket-truth";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
 import type { WorkerBindings } from "./types";
@@ -223,7 +224,8 @@ export function createWorkerHandler(
             | "APPS_D1_BACKFILL_ROWS"
           > &
             SignalEntryBindings
-        >,
+        > &
+        SigninD1Settings,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
       if (controller.cron === SIGNAL_ENTRY_CRON) {
@@ -232,6 +234,7 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
+          runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
           runApiEffect(
             Effect.exit(
               applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
@@ -264,6 +267,9 @@ export function createWorkerHandler(
         }
         yield* pruneExpiredRateLimits(bindings.DB, now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Rate limit retention failed."))),
+        );
+        yield* pruneSigninD1(bindings, now, pruneExpiredRateLimits).pipe(
+          Effect.catch(() => Effect.sync(() => console.warn("Sign-in D1 retention failed."))),
         );
         if (isAuthRetentionRun(now)) {
           return yield* prune(

@@ -1092,6 +1092,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot がこのスマートフォンでプロバイダーのサインインページを開きます。何かをコピーして戻す必要がある場合は、先に手順を表示します。",
   "mobile.server.providers.connectOnComputer": "コンピューターの OpenBot でこのプロバイダーを接続してください。",
+  "mobile.server.providers.turnOnOnComputer": "コンピューターの OpenBot でこのプロバイダーをオンにしてください。",
   "mobile.server.providers.signInTo": "{name} にサインイン",
   "mobile.server.providers.starting": "サーバーでサインインを開始しています…",
   "mobile.server.providers.openPage": "サインインページを開く",
@@ -1160,6 +1161,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "インストール済み",
   "mobile.server.providers.status.notInstalled": "未インストール",
   "mobile.server.providers.status.checking": "確認中",
+  "mobile.server.providers.status.off": "オフ",
   "mobile.server.providers.addAccountWithCode": "コードでアカウントを追加",
   "mobile.server.providers.addAccountWithKey": "API キーでアカウントを追加",
   "mobile.server.providers.accountSignInWithCode": "コードでログイン",
@@ -1277,6 +1279,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse はサインインではなく、このキーを使います。サインインを使うには、キーを削除してください。",
   "mobile.server.providers.sectionUse": "使用",
+  "mobile.server.providers.useProvider": "{name} を使う",
+  "mobile.server.providers.turnOnToUse": "{name} を使うにはオンにしてください。",
   "mobile.server.providers.unused": "使用しているエージェントはありません",
   "mobile.server.providers.usedByCount": { other: "{count} 個のエージェントが使用中" },
   "mobile.server.providers.defaultForNew": "新しいエージェントの既定",

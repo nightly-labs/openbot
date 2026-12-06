@@ -574,7 +574,11 @@ import {
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
-import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+  SIDEBAR_PINS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
@@ -767,6 +771,7 @@ import type {
 } from "../src/main/team-api/dependencies";
 import { isPeerHiddenProvider } from "../src/main/team-api/provider-visibility";
 import { WEBRTC_FRAME_BODY_BUDGET } from "../src/main/team-api/request-helpers";
+import { peerSidebarPins } from "../src/main/team-api/route-sidebar-pins";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
 import { VaultService } from "../src/main/vault-service";
@@ -3842,8 +3847,8 @@ try {
     },
     sidebarPins: {
       snapshot: (memberId, hiddenIds) => sidebarPinStore.snapshot(memberId, hiddenIds),
-      set: (memberId, items, hiddenIds) => sidebarPinStore.set(memberId, items, hiddenIds),
-      seed: (memberId, items, hiddenIds) => sidebarPinStore.seed(memberId, items, hiddenIds),
+      set: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.set(memberId, items, hiddenIds, folderItems),
+      seed: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.seed(memberId, items, hiddenIds, folderItems),
       subscribe: (listener) => sidebarPinStore.subscribe(listener),
     },
     agentNotificationLevels: {
@@ -11622,7 +11627,7 @@ try {
       "the host keeps the pins after a restart",
       pinKeys.length === 1 &&
         isDeepStrictEqual(
-          pinKeys.map((key) => reloaded.snapshot(key)),
+          pinKeys.map((key) => peerSidebarPins(reloaded.snapshot(key), new Set(capabilities))),
           [afterOlder.body],
         ),
       pinKeys.map((key) => reloaded.snapshot(key)),
@@ -11709,6 +11714,104 @@ try {
         isDynamicRecord(adaEvent) &&
         adaLists.some((items) => isDeepStrictEqual(adaEvent.items, items)),
       [bobEvent, adaEvent],
+    );
+  }
+
+  {
+    const folder = {
+      capabilities: [SIDEBAR_PINS_CAPABILITY, SIDEBAR_FOLDER_PINS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const pinsOnly = { capabilities: [SIDEBAR_PINS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises sidebar-folder-pins-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SIDEBAR_FOLDER_PINS_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(SIDEBAR_FOLDER_PINS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const globalPins = [{ kind: "agent", id: "agent-oc" }];
+    const folderPins = [
+      { kind: "channel", id: "channel-plans" },
+      { kind: "agent", id: "agent-ada" },
+    ];
+    const saved = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins, folderItems: folderPins },
+      ...folder,
+    });
+    const read = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...folder });
+    check(
+      "a member saves folder pins with the pins, and reads both lists in their order",
+      saved.status === 200 &&
+        isDynamicRecord(read.body) &&
+        isDeepStrictEqual(read.body.items, globalPins) &&
+        isDeepStrictEqual(read.body.folderItems, folderPins),
+      [summary(saved), summary(read)],
+    );
+    const olderRead = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...pinsOnly });
+    const olderSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: [{ kind: "agent", id: "agent-pi" }] },
+      ...pinsOnly,
+    });
+    const olderFolderSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: [{ kind: "agent", id: "agent-pi" }], folderItems: [] },
+      ...pinsOnly,
+    });
+    const afterOlder = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...folder });
+    check(
+      "a peer without the folder pins capability does not read folder pins, and its saves keep them",
+      isDynamicRecord(olderRead.body) &&
+        !("folderItems" in olderRead.body) &&
+        isDeepStrictEqual(olderRead.body.items, globalPins) &&
+        olderSet.status === 200 &&
+        isDynamicRecord(olderSet.body) &&
+        !("folderItems" in olderSet.body) &&
+        olderFolderSet.status === 200 &&
+        isDynamicRecord(afterOlder.body) &&
+        isDeepStrictEqual(afterOlder.body.items, [{ kind: "agent", id: "agent-pi" }]) &&
+        isDeepStrictEqual(afterOlder.body.folderItems, folderPins),
+      [summary(olderRead), summary(olderSet), summary(olderFolderSet), summary(afterOlder)],
+    );
+    const keptSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins },
+      ...folder,
+    });
+    const cleared = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins, folderItems: [{ kind: "agent", id: "agent-ada" }] },
+      ...folder,
+    });
+    const duplicate = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: {
+        items: globalPins,
+        folderItems: [
+          { kind: "agent", id: "agent-ada" },
+          { kind: "agent", id: "agent-ada" },
+        ],
+      },
+      ...folder,
+    });
+    const reloaded = new SidebarPinStore(sidebarPinsFile);
+    await runCauseEffect(reloaded.load());
+    const savedKeys = Object.keys(JSON.parse(readFileSync(sidebarPinsFile, "utf8")).members ?? {});
+    check(
+      "a save without folder pins keeps them, a save with folder pins replaces them, a duplicate gets 400, and the host keeps them after a restart",
+      isDynamicRecord(keptSet.body) &&
+        isDeepStrictEqual(keptSet.body.folderItems, folderPins) &&
+        isDynamicRecord(cleared.body) &&
+        isDeepStrictEqual(cleared.body.folderItems, [{ kind: "agent", id: "agent-ada" }]) &&
+        duplicate.status === 400 &&
+        savedKeys.some((key) =>
+          isDeepStrictEqual(reloaded.snapshot(key).folderItems, [{ kind: "agent", id: "agent-ada" }]),
+        ),
+      [summary(keptSet), summary(cleared), summary(duplicate), savedKeys.map((key) => reloaded.snapshot(key))],
     );
   }
 

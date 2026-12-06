@@ -69,8 +69,8 @@ the reads join `apps_user_profiles`:
   main D1 to `APPS_DB`. Then a new creator has a profile on `APPS_DB` before the first catalog read.
   The cron copies later renames and avatar changes. A rename can be up to 1 minute late on
   `APPS_DB`.
-- In `read`, the publish also copies the profile, because the truth stays `apps` during a rollback
-  until the reverse drain ends. A failed copy does not stop the publish in `read`.
+- In `read`, the publish also copies the profile while the truth is `apps`: during a rollback, the
+  truth stays `apps` until the reverse drain ends. A failed copy does not stop the publish in `read`.
 
 ## Server owner changes
 

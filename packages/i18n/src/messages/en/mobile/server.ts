@@ -1342,6 +1342,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.relayHint":
     "OpenBot opens the provider's sign-in page on this phone. If you must copy something back, OpenBot shows the steps first.",
   "mobile.server.providers.connectOnComputer": "Connect this provider in OpenBot on a computer.",
+  "mobile.server.providers.turnOnOnComputer": "Turn this provider on in OpenBot on a computer.",
   "mobile.server.providers.signInTo": "Sign in to {name}",
   "mobile.server.providers.starting": "Starting the sign-in on the server…",
   "mobile.server.providers.openPage": "Open sign-in page",
@@ -1410,6 +1411,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.status.ready": "Installed",
   "mobile.server.providers.status.notInstalled": "Not installed",
   "mobile.server.providers.status.checking": "Checking",
+  "mobile.server.providers.status.off": "Off",
   "mobile.server.providers.accounts": "Accounts",
   "mobile.server.providers.accountsHint":
     "Each agent uses one account. Choose it in the agent's settings. A new account signs in on its page on this phone.",
@@ -1541,6 +1543,8 @@ export const messages = defineMessages("mobile.server", {
     "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
   "mobile.server.providers.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
   "mobile.server.providers.sectionUse": "Use",
+  "mobile.server.providers.useProvider": "Use {name}",
+  "mobile.server.providers.turnOnToUse": "Turn {name} on to use it.",
   "mobile.server.providers.unused": "No agent uses it",
   "mobile.server.providers.usedByCount": { one: "1 agent uses it", other: "{count} agents use it" },
   "mobile.server.providers.defaultForNew": "Default for new agents",

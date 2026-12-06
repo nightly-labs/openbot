@@ -1412,6 +1412,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "يفتح OpenBot صفحة تسجيل الدخول للمزوّد على هذا الهاتف. إذا كان عليك نسخ شيء وإعادته، فسيعرض OpenBot الخطوات أولًا.",
   "mobile.server.providers.connectOnComputer": "اربط هذا المزوّد في OpenBot على حاسوب.",
+  "mobile.server.providers.turnOnOnComputer": "شغّل هذا المزوّد في OpenBot على حاسوب.",
   "mobile.server.providers.signInTo": "تسجيل الدخول إلى {name}",
   "mobile.server.providers.starting": "جارٍ بدء تسجيل الدخول على الخادم…",
   "mobile.server.providers.openPage": "فتح صفحة تسجيل الدخول",
@@ -1480,6 +1481,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "مثبّت",
   "mobile.server.providers.status.notInstalled": "غير مثبّت",
   "mobile.server.providers.status.checking": "جارٍ التحقق",
+  "mobile.server.providers.status.off": "متوقف",
   "mobile.server.providers.accounts": "الحسابات",
   "mobile.server.providers.accountsHint":
     "يستخدم كل وكيل حسابًا واحدًا. اختره في إعدادات الوكيل. يسجّل الحساب الجديد الدخول في صفحته على هذا الهاتف.",
@@ -1608,6 +1610,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "mobile.server.providers.sectionUse": "الاستخدام",
+  "mobile.server.providers.useProvider": "استخدام {name}",
+  "mobile.server.providers.turnOnToUse": "شغّل {name} لاستخدامه.",
   "mobile.server.providers.unused": "لا يستخدمه أي وكيل",
   "mobile.server.providers.usedByCount": {
     zero: "لا يستخدمه أي وكيل",

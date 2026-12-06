@@ -25,6 +25,10 @@ export interface WorkerBindings {
   APPS_D1_COMPARE_SAMPLE?: string;
   APPS_D1_BACKFILL_ROWS?: string;
   APPS_D1_REPLICA_READS?: string;
+  SIGNIN_DB?: D1Database;
+  SIGNIN_D1_MODE?: string;
+  SIGNIN_D1_MAIN_READS?: string;
+  SIGNIN_D1_COMPARE_SAMPLE?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;

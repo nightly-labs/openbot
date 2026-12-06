@@ -69,6 +69,9 @@ async function main(): Promise<void> {
   await run(wranglerExecutable, ["d1", "migrations", "apply", "APPS_DB", "--remote", ...environmentArgs], {
     label: "Remote apps D1 migrations",
   });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "SIGNIN_DB", "--remote", ...environmentArgs], {
+    label: "Remote sign-in D1 migrations",
+  });
   await run(bunExecutable, ["run", "build"], {
     label: "Auth API build",
     env: cloudflareEnvironment ? { CLOUDFLARE_ENV: cloudflareEnvironment } : undefined,

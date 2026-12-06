@@ -1,13 +1,21 @@
 import { env, waitUntil, withEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
 import "../src/routes/v1/auth/access-token";
+import "../src/routes/v1/auth/logout";
+import "../src/routes/v1/extension-sign-in/requests/index";
 import "../src/routes/v1/me";
 import "../src/routes/v1/me/credits/index";
 import "../src/routes/v1/me/credits/activity";
 import "../src/routes/v2/remote/hosts/index";
+import "../src/routes/v2/remote/hosts/$hostId/members/$membershipId";
+import "../src/routes/v2/remote/hosts/$hostId/members/index";
 import "../src/routes/v2/remote/hosts/$hostId/ticket";
+import "../src/routes/v2/remote/hosts/register";
+import "../src/routes/v2/remote/sessions/$sessionId/end";
 import "../src/routes/v2/remote/sessions/$sessionId/ticket";
+import "../src/routes/v2/remote/sessions/index";
 import { AccountLive } from "../src/server/account-live-object";
+import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
 import { ApnsProviderToken } from "../src/server/apns-provider-token-object";
 import { installBillingCopyNotice } from "../src/server/billing-copy";
 import { setBillingD1Defer } from "../src/server/billing-d1";
@@ -19,6 +27,8 @@ import { shimRouteHandler } from "./file-route-shim";
 
 const SCALE_ROUTE_HEADER = "X-Scale-Step-Route";
 const OBJECTS_BUCKET = "objects";
+const COPIES_BUCKET = "copies";
+const STATEMENT_KEY_LENGTH = 160;
 
 export type D1Name = "main" | "billing";
 export type D1Session = "raw" | "first-primary" | "first-unconstrained" | "bookmark";
@@ -39,6 +49,16 @@ export interface D1CountRow {
   readonly count: number;
 }
 
+export interface StatementCountRow {
+  readonly route: string;
+  readonly db: D1Name;
+  readonly session: D1Session;
+  readonly access: D1Access;
+  readonly origin: QueryOrigin;
+  readonly statement: string;
+  readonly count: number;
+}
+
 export interface ObjectCountRow {
   readonly route: string;
   readonly call: string;
@@ -54,6 +74,7 @@ export interface OutboundCountRow {
 export interface ScaleCounts {
   readonly requests: Record<string, number>;
   readonly d1: D1CountRow[];
+  readonly statements: StatementCountRow[];
   readonly objects: ObjectCountRow[];
   readonly outbound: OutboundCountRow[];
   readonly loggedErrors: Record<string, number>;
@@ -64,26 +85,53 @@ interface FileRoute {
   readonly method: string;
   readonly path: string;
   readonly pattern: RegExp;
-  readonly param: string | null;
+  readonly params: readonly string[];
 }
 
 const FILE_ROUTES: readonly FileRoute[] = [
-  { method: "POST", path: "/v1/auth/access-token", pattern: /^\/v1\/auth\/access-token$/u, param: null },
-  { method: "GET", path: "/v1/me", pattern: /^\/v1\/me$/u, param: null },
-  { method: "GET", path: "/v1/me/credits/", pattern: /^\/v1\/me\/credits\/?$/u, param: null },
-  { method: "GET", path: "/v1/me/credits/activity", pattern: /^\/v1\/me\/credits\/activity$/u, param: null },
-  { method: "GET", path: "/v2/remote/hosts/", pattern: /^\/v2\/remote\/hosts\/?$/u, param: null },
+  { method: "POST", path: "/v1/auth/access-token", pattern: /^\/v1\/auth\/access-token$/u, params: [] },
+  { method: "POST", path: "/v1/auth/logout", pattern: /^\/v1\/auth\/logout$/u, params: [] },
+  {
+    method: "GET",
+    path: "/v1/extension-sign-in/requests/",
+    pattern: /^\/v1\/extension-sign-in\/requests\/?$/u,
+    params: [],
+  },
+  { method: "GET", path: "/v1/me", pattern: /^\/v1\/me$/u, params: [] },
+  { method: "GET", path: "/v1/me/credits/", pattern: /^\/v1\/me\/credits\/?$/u, params: [] },
+  { method: "GET", path: "/v1/me/credits/activity", pattern: /^\/v1\/me\/credits\/activity$/u, params: [] },
+  { method: "GET", path: "/v2/remote/hosts/", pattern: /^\/v2\/remote\/hosts\/?$/u, params: [] },
+  { method: "POST", path: "/v2/remote/hosts/register", pattern: /^\/v2\/remote\/hosts\/register$/u, params: [] },
   {
     method: "POST",
     path: "/v2/remote/hosts/$hostId/ticket",
     pattern: /^\/v2\/remote\/hosts\/([^/]+)\/ticket$/u,
-    param: "hostId",
+    params: ["hostId"],
   },
+  {
+    method: "GET",
+    path: "/v2/remote/hosts/$hostId/members/",
+    pattern: /^\/v2\/remote\/hosts\/([^/]+)\/members\/?$/u,
+    params: ["hostId"],
+  },
+  {
+    method: "PATCH",
+    path: "/v2/remote/hosts/$hostId/members/$membershipId",
+    pattern: /^\/v2\/remote\/hosts\/([^/]+)\/members\/([^/]+)$/u,
+    params: ["hostId", "membershipId"],
+  },
+  { method: "POST", path: "/v2/remote/sessions/", pattern: /^\/v2\/remote\/sessions\/?$/u, params: [] },
   {
     method: "POST",
     path: "/v2/remote/sessions/$sessionId/ticket",
     pattern: /^\/v2\/remote\/sessions\/([^/]+)\/ticket$/u,
-    param: "sessionId",
+    params: ["sessionId"],
+  },
+  {
+    method: "POST",
+    path: "/v2/remote/sessions/$sessionId/end",
+    pattern: /^\/v2\/remote\/sessions\/([^/]+)\/end$/u,
+    params: ["sessionId"],
   },
 ];
 
@@ -93,6 +141,7 @@ const READ_START = /^\s*(?:SELECT|WITH|PRAGMA|EXPLAIN)\b/iu;
 
 const routes = new AsyncLocalStorage<string>();
 const d1Counts = new Map<string, D1CountRow>();
+const statementCounts = new Map<string, StatementCountRow>();
 const objectCounts = new Map<string, ObjectCountRow>();
 const outboundCounts = new Map<string, OutboundCountRow>();
 const loggedErrors = new Map<string, number>();
@@ -119,6 +168,22 @@ function noteQuery(target: QueryTarget, session: D1Session, sql: string): void {
   const key = `${route}|${db}|${session}|${access}|${origin}`;
   const known = d1Counts.get(key);
   d1Counts.set(key, { route, db, session, access, origin, count: (known?.count ?? 0) + 1 });
+  const statement = statementKey(sql);
+  const statementKeyed = `${key}|${statement}`;
+  const counted = statementCounts.get(statementKeyed);
+  statementCounts.set(statementKeyed, {
+    route,
+    db,
+    session,
+    access,
+    origin,
+    statement,
+    count: (counted?.count ?? 0) + 1,
+  });
+}
+
+function statementKey(sql: string): string {
+  return sql.replace(/\s+/gu, " ").trim().slice(0, STATEMENT_KEY_LENGTH);
 }
 
 function noteObjectCall(binding: string, method: string): void {
@@ -292,6 +357,15 @@ export class ScaleAccountLive extends AccountLive {
     super(ctx, countedEnv(source, "object"));
     objectInstances.count += 1;
   }
+
+  async scaleCopyActivity(): Promise<void> {
+    const queued = this.ctx.storage.sql
+      .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_activity'")
+      .toArray();
+    if (queued.length === 0) return;
+    this.ctx.storage.sql.exec("UPDATE truth_activity SET queued_at = queued_at - ?", ACTIVITY_COPY_GAP_MS + 60_000);
+    await this.alarm();
+  }
 }
 
 export class ScaleApnsProviderToken extends ApnsProviderToken {
@@ -315,7 +389,9 @@ function routeResponse(request: Request): Response | Promise<Response> {
     if (!match || route.method !== request.method) continue;
     const handler = shimRouteHandler(route.method, route.path);
     if (!handler) throw new Error(`No handler for ${route.method} ${route.path}.`);
-    const params: Record<string, string> = route.param ? { [route.param]: decodeURIComponent(match[1] ?? "") } : {};
+    const params = Object.fromEntries(
+      route.params.map((name, index) => [name, decodeURIComponent(match[index + 1] ?? "")]),
+    );
     return handler({ request, params });
   }
   return new Response(null, { status: 404 });
@@ -330,6 +406,7 @@ function snapshot(): ScaleCounts {
   return {
     requests: Object.fromEntries(requestCounts),
     d1: [...d1Counts.values()],
+    statements: [...statementCounts.values()],
     objects: [...objectCounts.values()],
     outbound: [...outboundCounts.values()],
     loggedErrors: Object.fromEntries(loggedErrors),
@@ -341,6 +418,7 @@ function control(path: string): Response {
   if (path === "/__scale/counts") return Response.json(snapshot());
   if (path === "/__scale/reset") {
     d1Counts.clear();
+    statementCounts.clear();
     objectCounts.clear();
     outboundCounts.clear();
     loggedErrors.clear();
@@ -350,6 +428,40 @@ function control(path: string): Response {
   return new Response(null, { status: 404 });
 }
 
+interface CopyRequest {
+  readonly hosts: readonly string[];
+  readonly users: readonly string[];
+}
+
+function isCopyRequest(value: unknown): value is CopyRequest {
+  if (typeof value !== "object" || value === null || !("hosts" in value) || !("users" in value)) return false;
+  const { hosts, users } = value;
+  return (
+    Array.isArray(hosts) &&
+    Array.isArray(users) &&
+    hosts.every((host) => typeof host === "string") &&
+    users.every((user) => typeof user === "string")
+  );
+}
+
+interface ScaleBindings extends WorkerBindings {
+  readonly ACCOUNT_LIVE?: DurableObjectNamespace<ScaleAccountLive>;
+}
+
+async function runCopies(request: Request, source: ScaleBindings): Promise<Response> {
+  const body = await request.json();
+  if (!isCopyRequest(body)) return new Response(null, { status: 400 });
+  const hostState = source.HOST_STATE;
+  const accountLive = source.ACCOUNT_LIVE;
+  await Promise.all([
+    ...(hostState ? body.hosts.map((hostId) => hostState.get(hostState.idFromName(hostId)).flushTruth()) : []),
+    ...(accountLive
+      ? body.users.map((userId) => accountLive.get(accountLive.idFromName(userId)).scaleCopyActivity())
+      : []),
+  ]);
+  return Response.json({ hosts: body.hosts.length, users: body.users.length });
+}
+
 async function countedFetch(request: Request, counted: WorkerBindings, context: ExecutionContext): Promise<Response> {
   const response = await withEnv(counted, () => app.fetch(request, counted, context));
   if (response instanceof Response) return response;
@@ -357,8 +469,9 @@ async function countedFetch(request: Request, counted: WorkerBindings, context: 
 }
 
 export default {
-  async fetch(request: Request, source: WorkerBindings, context: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, source: ScaleBindings, context: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (path === "/__scale/copy") return routes.run(COPIES_BUCKET, () => runCopies(request, source));
     if (path.startsWith("/__scale/")) return routes.run(CONTROL_BUCKET, () => control(path));
     const route = request.headers.get(SCALE_ROUTE_HEADER) ?? "other";
     requestCounts.set(route, (requestCounts.get(route) ?? 0) + 1);

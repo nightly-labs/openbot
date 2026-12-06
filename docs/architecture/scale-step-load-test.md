@@ -7,15 +7,18 @@ Durable Objects. It does not deploy, call or change a Cloudflare Worker or a rem
 ## Commands
 
 ```sh
-node apps/auth-api/scripts/scale-step-load-e2e.ts run
-node apps/auth-api/scripts/scale-step-load-e2e.ts run --set SESSION_TRUTH_SOURCE=object --set HOST_TRUTH_SOURCE=object
-node apps/auth-api/scripts/scale-step-load-e2e.ts run --steps=10,20,40 --step-seconds=15 --users=200
-node apps/auth-api/scripts/scale-step-load-e2e.ts run --replica-primary-share=0.4
-node apps/auth-api/scripts/scale-step-load-e2e.ts cleanup
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --set SESSION_TRUTH_SOURCE=object --set HOST_TRUTH_SOURCE=object
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --steps=10,20,40 --step-seconds=15 --users=200
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts run --replica-primary-share=0.4
+node_modules/.bin/tsx apps/auth-api/scripts/scale-step-load-e2e.ts cleanup
 ```
 
-Use Node, not Bun. Under Bun, Wrangler cannot send requests to the local Worker and every request
-gets 503.
+Use Node through `tsx`, not Bun. Under Bun, Wrangler cannot send requests to the local Worker and
+every request gets 503. Plain `node` cannot load the shared module `scale-step-stack.ts`.
+
+[Truth switch add-backs](truth-switch-add-backs.md) uses the same local stack to measure the D1
+queries that the truth switches add.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
