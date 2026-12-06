@@ -127,6 +127,8 @@ export const messages = {
   "composer.send.voice": "Sesli mesaj gönder",
   "composer.send.message": "Mesaj gönder",
   "composer.send.answer": "Yanıtı gönder",
+  "composer.send.nextQuestion": "Sonraki soru",
+  "composer.send.answers": "Yanıtları gönder",
   "composer.send.stop": "Ajanı durdur",
   "composer.send.hint.enter": "Gönder (Enter). Shift+Enter yeni satır ekler.",
   "composer.send.hint.modEnterMac": "Gönder (⌘Enter). Enter yeni satır ekler.",

@@ -128,6 +128,8 @@ export const messages = {
   "composer.send.voice": "Sprachnachricht senden",
   "composer.send.message": "Nachricht senden",
   "composer.send.answer": "Antwort senden",
+  "composer.send.nextQuestion": "Nächste Frage",
+  "composer.send.answers": "Antworten senden",
   "composer.send.stop": "Agenten stoppen",
   "composer.send.hint.enter": "Senden (Enter). Shift+Enter fügt eine neue Zeile ein.",
   "composer.send.hint.modEnterMac": "Senden (⌘Enter). Enter fügt eine neue Zeile ein.",

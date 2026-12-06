@@ -114,6 +114,8 @@ export const messages = {
   "composer.send.saveQueued": "儲存排隊訊息",
   "composer.send.voice": "傳送語音訊息",
   "composer.send.message": "傳送訊息",
+  "composer.send.nextQuestion": "下一個問題",
+  "composer.send.answers": "傳送回答",
   "composer.send.stop": "停止助手",
   "composer.send.hint.enter": "傳送（Enter）。Shift+Enter 換行。",
   "composer.send.hint.modEnterMac": "傳送（⌘Enter）。Enter 換行。",
