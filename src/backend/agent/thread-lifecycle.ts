@@ -24,7 +24,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
-import { codexTakesDynamicSubagentTools } from "../cli";
+import { codexTakesDynamicSubagentTools, codexTakesMcpToolListChanged } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
 import { providerCheckTimeoutMs } from "../disk-restore";
 import { causeHelpers } from "../effect-boundary";
@@ -137,8 +137,10 @@ export const CODEX_FEATURES_CONFIG = {
 } as const;
 
 function codexFeaturesConfig(cliVersion: string | undefined) {
-  if (cliVersion === undefined || codexTakesDynamicSubagentTools(cliVersion)) return CODEX_FEATURES_CONFIG;
-  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = CODEX_FEATURES_CONFIG;
+  if (cliVersion === undefined || codexTakesMcpToolListChanged(cliVersion)) return CODEX_FEATURES_CONFIG;
+  const { "features.mcp_tool_list_changed": _unknownBeforeCodex164, ...featuresBeforeCodex164 } = CODEX_FEATURES_CONFIG;
+  if (codexTakesDynamicSubagentTools(cliVersion)) return featuresBeforeCodex164;
+  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = featuresBeforeCodex164;
   return knownFeatures;
 }
 
