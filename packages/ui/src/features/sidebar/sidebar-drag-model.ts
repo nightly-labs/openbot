@@ -136,6 +136,7 @@ export interface SidebarDragWorld {
 
 export interface SidebarDragFolders {
   canNest: (sectionId: string, parentId: string | null) => boolean;
+  children: (parentId: string | null) => readonly string[];
   isInside: (sectionId: string, ancestorId: string) => boolean;
   parent: (sectionId: string) => string | null;
 }
@@ -354,9 +355,12 @@ function folderTargetAtPoint(
     folders.canNest(sourceId, parentId)
       ? { kind: "section-order", target: { sectionId: slot.sectionId, placement } }
       : null;
-  const into: SidebarDropTarget | null = folders.canNest(sourceId, slot.sectionId)
-    ? { kind: "section-into", sectionId: slot.sectionId }
-    : null;
+  const intoKeepsOrder =
+    folders.parent(sourceId) === slot.sectionId && folders.children(slot.sectionId).at(-1) === sourceId;
+  const into: SidebarDropTarget | null =
+    !intoKeepsOrder && folders.canNest(sourceId, slot.sectionId)
+      ? { kind: "section-into", sectionId: slot.sectionId }
+      : null;
   if (header) {
     const ratio = (point.clientY - header.top) / (header.bottom - header.top);
     if (ratio < 0.25) return beside("before") ?? into;
