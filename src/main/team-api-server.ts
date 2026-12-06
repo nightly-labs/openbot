@@ -362,7 +362,10 @@ import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/se
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import { SIDEBAR_FOLDERS_CAPABILITY, sidebarFoldersEvent } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
-import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { withSkillSuggestionNames } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { STORAGE_CHANNEL_CAPABILITY } from "@openbot/contracts/team-protocol/storage-channel-v1";
 import { STORAGE_DISK_CAPABILITY } from "@openbot/contracts/team-protocol/storage-disk-v1";
@@ -630,7 +633,7 @@ import { routeServerAudit } from "./team-api/route-server-audit";
 import { routeSharedTables } from "./team-api/route-shared-tables";
 import { routeSideQuestion } from "./team-api/route-side-question";
 import { routeSidebarFolders } from "./team-api/route-sidebar-folders";
-import { routeSidebarPins } from "./team-api/route-sidebar-pins";
+import { peerSidebarPins, routeSidebarPins } from "./team-api/route-sidebar-pins";
 import { routeSignInRelay } from "./team-api/route-sign-in-relay";
 import { routeSkillLearning } from "./team-api/route-skill-learning";
 import { routeSkillLibrary } from "./team-api/route-skill-library";
@@ -1296,7 +1299,12 @@ export class TeamApiServer {
         continue;
       const member = this.#connectionMember(connection);
       const hidden = this.hiddenAgentIds(eventProtocol(connection.capabilities), connection.capabilities, member);
-      client.send(JSON.stringify({ type: "sidebar-pins-changed", ...pins.snapshot(memberId, hidden) }));
+      client.send(
+        JSON.stringify({
+          type: "sidebar-pins-changed",
+          ...peerSidebarPins(pins.snapshot(memberId, hidden), connection.capabilities),
+        }),
+      );
     }
   }
 
@@ -3793,7 +3801,8 @@ export class TeamApiServer {
         if (capability === FOCUS_USE_CAPABILITY) return this.#options.focusUse === true;
         if (capability === AGENT_NOTIFICATION_LEVELS_CAPABILITY)
           return this.#options.agentNotificationLevels !== undefined;
-        if (capability === SIDEBAR_PINS_CAPABILITY) return this.#options.sidebarPins !== undefined;
+        if (capability === SIDEBAR_PINS_CAPABILITY || capability === SIDEBAR_FOLDER_PINS_CAPABILITY)
+          return this.#options.sidebarPins !== undefined;
         if (capability === NOTIFICATION_RULES_CAPABILITY) return this.#options.notificationRules !== undefined;
         if (capability === WATCH_RELAY_TEAM_CAPABILITY) return this.#options.watchRelay?.available() === true;
         if (capability === PLUGIN_CATALOG_CAPABILITY) return this.#options.pluginCatalogLoaded?.() === true;

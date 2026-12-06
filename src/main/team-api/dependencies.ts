@@ -374,11 +374,13 @@ export interface TeamApiSidebarPins {
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   seed(
     memberId: string,
     items: SidebarPin[],
     hidden: ReadonlySet<string>,
+    folderItems?: SidebarPin[],
   ): Effect.Effect<SidebarPinsSnapshot, PreferenceFileFailure>;
   subscribe(listener: (memberId: string) => void): () => void;
 }

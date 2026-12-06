@@ -209,6 +209,7 @@ export interface TransferManifestFile {
         server: string | null;
         agents: { agentId: string; level: string }[];
         pins: { kind: string; id: string }[];
+        folderPins?: { kind: string; id: string }[];
       }[]
     | undefined;
 }

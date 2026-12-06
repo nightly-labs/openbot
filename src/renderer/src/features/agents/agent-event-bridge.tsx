@@ -223,7 +223,11 @@ export function AgentEventBridge() {
         setSidebarLayout(event.layout);
         return;
       case "sidebar-pins-changed":
-        receiveServerPins(activeServerId(), { items: event.items, updatedAt: event.updatedAt });
+        receiveServerPins(activeServerId(), {
+          items: event.items,
+          ...(event.folderItems ? { folderItems: event.folderItems } : {}),
+          updatedAt: event.updatedAt,
+        });
         return;
       case "hidden-agents-changed":
         applyUserHiddenAgents(event.agents);

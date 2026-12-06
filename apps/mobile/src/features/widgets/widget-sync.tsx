@@ -105,6 +105,7 @@ function WidgetKitSync({
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
+  const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const [routines, setRoutines] = useState<readonly ServerRoutines[]>([]);
   const serversRef = useRef(servers);
@@ -140,6 +141,7 @@ function WidgetKitSync({
         const current = preferences[serverId];
         return current ? phoneSidebarPins(current) : [];
       },
+      folderPins: (serverId) => folderPinsByServer[serverId] ?? [],
       layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
       paused: false,
       live: liveState.get(),
@@ -171,7 +173,20 @@ function WidgetKitSync({
       text,
       accent,
     });
-  }, [locked, kit, agents, servers, preferences, sidebarByServer, liveState, actions, text, accent, routines]);
+  }, [
+    locked,
+    kit,
+    agents,
+    servers,
+    preferences,
+    sidebarByServer,
+    folderPinsByServer,
+    liveState,
+    actions,
+    text,
+    accent,
+    routines,
+  ]);
   const buildRef = useRef(build);
   buildRef.current = build;
 
