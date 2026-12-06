@@ -592,14 +592,17 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         const exists = yield* pathExists(executable);
         if (exists) yield* this.#stampInUseEffect(provider, dirname(dirname(executable))).pipe(Effect.ignore);
         if (this.#statuses[provider].phase === "ready" && (!exists || this.#isProviderUsed(provider))) {
-          yield* this.#inspectEffect(provider).pipe(Effect.ignore);
+          yield* this.#inspectEffect(provider, exists).pipe(Effect.ignore);
         }
       }
       const target = this.#target;
       const check = this.#check;
       if (target && check) {
         yield* Effect.forkIn(
-          this.#awaitReleaseCheck(check).pipe(Effect.andThen(this.#startAutomaticUpdates(target))),
+          this.#awaitReleaseCheck(check).pipe(
+            Effect.andThen(this.#startAutomaticUpdates(target)),
+            Effect.andThen(this.#repairRejectedEffect(target)),
+          ),
           this.#scope,
         );
       } else if (target) {
@@ -863,23 +866,23 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
 
   #inspectEffect(
     runtime: ManagedRuntimeId,
-    atStart = false,
+    recordRejected = false,
   ): Effect.Effect<ProviderRuntimeStatus, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeStatus, ProviderRuntimeFailure> {
-      this.#statuses[runtime] = yield* this.#installedStatusEffect(runtime, atStart);
+      this.#statuses[runtime] = yield* this.#installedStatusEffect(runtime, recordRejected);
       return this.#statuses[runtime];
     });
   }
 
   #installedStatusEffect(
     runtime: ManagedRuntimeId,
-    atStart = false,
+    recordRejected = false,
   ): Effect.Effect<ProviderRuntimeStatus, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeStatus, ProviderRuntimeFailure> {
       if (!this.#target) return this.#statuses[runtime];
       const pinned = runtimeSpec(runtime, this.#target, this.#lock);
       const { installed, rejected } = yield* this.#newestInstalledEffect(pinned);
-      if (atStart && !installed && rejected) this.#rejected.add(runtime);
+      if (recordRejected && !installed && rejected) this.#rejected.add(runtime);
       return installed
         ? readyStatus(installed)
         : { ...emptyStatus(), version: yield* this.#previousVersionEffect(pinned) };
