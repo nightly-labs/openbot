@@ -1444,10 +1444,19 @@ export class TurnLifecycle {
           channelId === undefined &&
           delivery.sender.kind === "agent" &&
           delivery.sender.agentId === delivery.recipientAgentId &&
-          this.#mailbox.heldRequestIdsOf(delivery.messageId).length === 0 &&
-          this.#mailbox.requesterIds(delivery.messageId).length === 0,
+          !this.#teammateWaitsOnReport(delivery.recipientAgentId, senderTaskId, delivery.messageId),
       )
     );
+  }
+
+  #teammateWaitsOnReport(agentId: string, taskId: string, messageId: string): boolean {
+    return this.#mailbox
+      .heldRequestIdsOf(messageId)
+      .some(
+        (requestId) =>
+          !this.#mailbox.hasReplyFrom(agentId, requestId) &&
+          !this.#mailbox.heldByTask(agentId, requestId, new Set([taskId])),
+      );
   }
 
   #silentTaskReportTurn(agentId: string, turnId: string): boolean {
