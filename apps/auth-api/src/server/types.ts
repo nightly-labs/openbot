@@ -276,11 +276,14 @@ export interface MobileAuthDeviceIdentity {
 }
 
 export interface EmailCodeDelivery {
-  send(message: {
-    email: string;
-    code: string;
-    expiresAt: number;
-  }): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
+  send(
+    message: {
+      email: string;
+      code: string;
+      expiresAt: number;
+    },
+    options?: { resend: boolean },
+  ): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
 }
 
 export interface OwnerTransferEmailDelivery {

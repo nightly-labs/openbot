@@ -238,6 +238,7 @@ export class AuthService {
         );
       }
 
+      const resend = latestChallenge !== null && latestChallenge > now - CHALLENGE_TTL_MS;
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
       const code =
         storeReviewCode ??
@@ -262,7 +263,7 @@ export class AuthService {
       const delivery = dependencies.delivery;
       const deliveryResult = yield* Effect.result(
         delivery && storeReviewCode === null
-          ? delivery.send({ email, code, expiresAt }).pipe(Effect.mapError(safeDeliveryError))
+          ? delivery.send({ email, code, expiresAt }, { resend }).pipe(Effect.mapError(safeDeliveryError))
           : Effect.void,
       );
       if (Result.isFailure(deliveryResult)) {
