@@ -4578,10 +4578,18 @@ function withLargerOutputTokens(usage: unknown, other: unknown): DynamicRecord |
     : { ...usage, output_tokens: other.output_tokens };
 }
 
+const CLAUDE_TOKEN_FIELDS = [
+  ["inputTokens", "input_tokens"],
+  ["cacheReadInputTokens", "cache_read_input_tokens"],
+  ["cacheCreationInputTokens", "cache_creation_input_tokens"],
+  ["outputTokens", "output_tokens"],
+] as const;
+type ClaudeTokenCounts = Record<(typeof CLAUDE_TOKEN_FIELDS)[number][0], number | null>;
+
 function claudeTurnModelUsage(
   requests: Iterable<{ model: string; usage: unknown }>,
-): Record<string, Record<string, number | null>> {
-  const models: Record<string, Record<string, number | null>> = {};
+): Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> {
+  const models: Record<string, ClaudeTokenCounts & { requests: ClaudeTokenCounts[] }> = {};
   for (const { model, usage } of requests) {
     if (!isDynamicRecord(usage)) continue;
     const total = models[model] ?? {
@@ -4589,23 +4597,22 @@ function claudeTurnModelUsage(
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
       outputTokens: 0,
-      smallestRequestInputTokens: Number.POSITIVE_INFINITY,
+      requests: [],
     };
     models[model] = total;
-    let prompt: number | null = 0;
-    for (const [key, field] of [
-      ["inputTokens", "input_tokens"],
-      ["cacheReadInputTokens", "cache_read_input_tokens"],
-      ["cacheCreationInputTokens", "cache_creation_input_tokens"],
-      ["outputTokens", "output_tokens"],
-    ] as const) {
+    const request: ClaudeTokenCounts = {
+      inputTokens: null,
+      cacheReadInputTokens: null,
+      cacheCreationInputTokens: null,
+      outputTokens: null,
+    };
+    for (const [key, field] of CLAUDE_TOKEN_FIELDS) {
       const value = usage[field] ?? 0;
       const sum = total[key];
+      request[key] = isNumber(value) ? value : null;
       total[key] = isNumber(value) && isNumber(sum) ? sum + value : null;
-      if (key !== "outputTokens") prompt = isNumber(value) && prompt !== null ? prompt + value : null;
     }
-    const smallest = total.smallestRequestInputTokens;
-    total.smallestRequestInputTokens = isNumber(smallest) && prompt !== null ? Math.min(smallest, prompt) : null;
+    total.requests.push(request);
   }
   return models;
 }

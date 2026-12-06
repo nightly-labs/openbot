@@ -76,7 +76,9 @@ export function collectProviderUsage(
         model,
         counterId: `${session.id}:${counterId}:${model}`,
         previousTokens: turnModels && earlier(tokens, claudeTurnTokens(turnModel ?? null)),
-        smallestRequestInputTokens: turnModel ? count(turnModel.smallestRequestInputTokens) : null,
+        requestTokens: Array.isArray(turnModel?.requests)
+          ? turnModel.requests.filter(isDynamicRecord).map(claudeTurnTokens)
+          : null,
         baseline: false,
         tokens,
         reportedCost: value.costBasis === "unknown" || value.costBasis === "managed" ? null : cost(value.costUSD),
