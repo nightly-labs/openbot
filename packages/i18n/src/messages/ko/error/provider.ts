@@ -565,6 +565,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "에이전트가 ACP 버전 {version}을(를) 사용해요. OpenBot은 버전 1을 사용해요.",
   "error.provider.customAgentCheckFailed": "에이전트가 ACP 에이전트로 응답하지 않았어요.",
+  "error.provider.customAgentCheckDiskSpace":
+    "이 에이전트를 시작하려면 OpenBot에 1GB 이상의 여유 디스크 공간이 필요해요. 공간을 확보한 뒤 다시 시도하세요.",
   "error.provider.customAgentRemoveBusy":
     "이 사용자 지정 에이전트를 제거하기 전에 진행 중인 턴과 대기열이 끝날 때까지 기다려 주세요.",
   "error.provider.customAgentNone": "저장된 사용자 지정 에이전트가 없어요.",

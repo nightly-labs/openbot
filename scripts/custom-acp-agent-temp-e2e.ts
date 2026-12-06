@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join, resolve, sep } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { checkAcpAgent } from "../src/backend/acp-agent-check";
@@ -36,6 +36,13 @@ interface Report {
   agentRun?: RunReport;
   agentCheck?: { agentName: string; envInRoot: boolean; leftAfterStop: string[] };
   lowDisk?: { message: string; starts: number };
+  ownTemp?: { run: OwnTempReport; check: OwnTempReport };
+}
+
+interface OwnTempReport {
+  keptUserTemp: boolean;
+  unpackedInUserTemp: boolean;
+  privateFolders: string[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-custom-acp-agent-temp-e2e-"));
@@ -152,10 +159,78 @@ try {
   report.lowDisk = { message: lowDiskMessage, starts: (await starts(lowDiskLog)).length };
   assert.equal(
     report.lowDisk.message,
-    sourceText("error.provider.tempDiskSpace", { provider: basename(executable) }),
+    sourceText("error.provider.customAgentCheckDiskSpace"),
     "the agent check says that the disk is too full",
   );
   assert.equal(report.lowDisk.starts, 0, "the agent does not start when the disk is too full");
+
+  const userTemp = join(root, "user-temp");
+  await mkdir(userTemp, { recursive: true });
+  const ownRunLog = join(root, "own-temp-run.jsonl");
+  const ownStore = new CustomAgentStore({ path: join(root, "own-temp-agents.json"), cipher: xorCipher });
+  await runCauseEffect(ownStore.load());
+  await runCauseEffect(
+    ownStore.save({
+      id: "own-temp",
+      name: "Own temp",
+      command: executable,
+      args: [],
+      env: [
+        { name: "FAKE_LOG", value: ownRunLog },
+        { name: "TMPDIR", value: userTemp },
+      ],
+      usagePrompt: null,
+    }),
+  );
+  const ownClient = driver.createClient(
+    await runCauseEffect(driver.resolveCli()),
+    20_000,
+    {
+      apiKey: () => null,
+      customProviders: () => [],
+      mcpServers: () => [],
+      customAgents: () => ownStore.configs(),
+      providerTempDirectory,
+    },
+    undefined,
+  );
+  clients.push(ownClient);
+  ownClient.start();
+  await runCauseEffect(ownClient.request("model/list", {}, decodeModelListResponse, 10_000));
+  await waitFor("the agent with its own temporary folder to start", async () => (await starts(ownRunLog)).length > 0);
+  const [ownRun] = await starts(ownRunLog);
+  assert.ok(ownRun);
+  const ownRunReport: OwnTempReport = {
+    keptUserTemp: ownRun.TMPDIR === userTemp,
+    unpackedInUserTemp: ownRun.unpacked.startsWith(`${userTemp}${sep}`),
+    privateFolders: await entries(tempRoot),
+  };
+  await stopClients(clients.splice(0));
+
+  const ownCheckLog = join(root, "own-temp-check.jsonl");
+  await runCauseEffect(
+    checkAcpAgent({
+      executable,
+      args: [],
+      env: { FAKE_LOG: ownCheckLog, TMPDIR: userTemp },
+      privateTemp: { root: tempRoot, availableDiskBytes: () => 0 },
+    }),
+  );
+  const [ownCheck] = await starts(ownCheckLog);
+  assert.ok(ownCheck);
+  report.ownTemp = {
+    run: ownRunReport,
+    check: {
+      keptUserTemp: ownCheck.TMPDIR === userTemp,
+      unpackedInUserTemp: ownCheck.unpacked.startsWith(`${userTemp}${sep}`),
+      privateFolders: await entries(tempRoot),
+    },
+  };
+  for (const [label, result] of Object.entries(report.ownTemp)) {
+    assert.ok(result.keptUserTemp, `the ${label} keeps the temporary folder that the user set`);
+    assert.ok(result.unpackedInUserTemp, `the ${label} unpacks into the user's temporary folder`);
+    assert.deepEqual(result.privateFolders, [], `the ${label} makes no private folder`);
+  }
 
   report.passed = true;
 } catch (error) {
