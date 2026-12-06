@@ -567,6 +567,12 @@
       "detailSha256": "f9e6bef9e3ed9b0af5ccb248202d0e18e03ff99b7c358d665c0df817dbc904fd"
     },
     {
+      "slug": "coldmemory",
+      "version": "0.3.6",
+      "featured": false,
+      "detailSha256": "42f0889be9f8312bda968c0fcca2bd279beded4e745a6bd5f61cd4b4f45d6bf8"
+    },
+    {
       "slug": "convex",
       "version": "1.0.0",
       "featured": false,
