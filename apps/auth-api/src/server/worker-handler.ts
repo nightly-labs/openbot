@@ -7,6 +7,7 @@ import { checkAccessToken, isAccessToken } from "./access-tokens";
 import { sendAccountActivitySnapshots } from "./account-activity";
 import { createAccountAnalytics, createAccountEventDelivery } from "./account-analytics";
 import { withAccountLiveCredits } from "./account-live";
+import { applyAppsHostChanges, appsD1, appsD1Main, tickAppsD1 } from "./apps-d1";
 import {
   type AuthRetentionResult,
   pruneExpiredAuthData,
@@ -218,6 +219,9 @@ export function createWorkerHandler(
             | "BILLING_DB"
             | "BILLING_D1_MODE"
             | "BILLING_D1_BACKFILL_ROWS"
+            | "APPS_DB"
+            | "APPS_D1_MODE"
+            | "APPS_D1_BACKFILL_ROWS"
           > &
             SignalEntryBindings
         > &
@@ -231,6 +235,11 @@ export function createWorkerHandler(
           runApiEffect(Effect.exit(deliverRemoteAuthEvents(bindings, controller.scheduledTime))),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
+          runApiEffect(
+            Effect.exit(
+              applyAppsHostChanges(bindings).pipe(Effect.andThen(tickAppsD1(bindings, controller.scheduledTime))),
+            ),
+          ),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
@@ -280,7 +289,17 @@ export function createWorkerHandler(
           [
             Effect.exit(hostingThenRetention),
             Effect.exit(
-              bindings.SITES ? new HostedSiteService(bindings.DB, bindings.SITES).cleanup(now) : Effect.succeed(null),
+              bindings.SITES
+                ? new HostedSiteService(
+                    appsD1(bindings),
+                    bindings.SITES,
+                    Date.now,
+                    undefined,
+                    undefined,
+                    false,
+                    appsD1Main(bindings),
+                  ).cleanup(now)
+                : Effect.succeed(null),
             ),
             Effect.exit(tickSalesAnalytics(bindings, now)),
             Effect.exit(tickHostedPool(bindings, now)),
