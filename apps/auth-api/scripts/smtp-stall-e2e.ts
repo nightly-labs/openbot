@@ -619,7 +619,7 @@ try {
   ]);
 
   const resendUncoded = await runFallbackCase(
-    "resend_no_smtp_after_uncoded_cloudflare_error",
+    "resend_smtp_after_uncoded_cloudflare_error",
     ["normal"],
     "error_without_code",
     "ABCD-EFGH",
@@ -628,8 +628,9 @@ try {
     { resend: true },
   );
   report.cases.push(resendUncoded);
-  assert.equal(resendUncoded.result, "email_delivery_fallback_failed");
-  assert.equal(resendUncoded.connections, 0, "only a Cloudflare error with a refusal code may start SMTP");
+  assert.equal(resendUncoded.result, "sent");
+  assert.equal(resendUncoded.messages, 1, "a Cloudflare error that is not a timeout must start SMTP");
+  assert.deepEqual(resendUncoded.events, ["email_fallback_sent:failed:resend", "email_sent:accepted:primary"]);
 
   const resendSilent = await runFallbackCase(
     "resend_no_smtp_after_cloudflare_timeout",

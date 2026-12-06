@@ -414,11 +414,11 @@ fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refu
 
 A new sign-in code for an email that got a code less than 10 minutes before goes the other way, so
 that a code that one mail service lost goes through the other one. The Worker sends it through
-Cloudflare first (`email_fallback_sent` with `reason` `resend`). Only when Cloudflare refuses it with
-an error code, such as `E_DAILY_LIMIT_EXCEEDED`, does the Worker send it through the SMTP mailboxes,
-in the time left in the same 25-second budget. It does not use SMTP after a Cloudflare timeout or
-an error with no code, because Cloudflare can already have sent the message. Without the binding, a
-new code goes through SMTP as the first one. Before the first deploy with the binding,
+Cloudflare first (`email_fallback_sent` with `reason` `resend`). When Cloudflare refuses or fails,
+for example with `E_DAILY_LIMIT_EXCEEDED`, the Worker sends it through the SMTP mailboxes, in the
+time left in the same 25-second budget. It does not use SMTP after a Cloudflare timeout, because
+Cloudflare can already have sent the message. Without the binding, a new code goes through SMTP as
+the first one. Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.

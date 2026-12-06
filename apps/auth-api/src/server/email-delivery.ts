@@ -214,10 +214,10 @@ const deliverThroughCloudflareFirst = Effect.fn("EmailDelivery.cloudflareFirst")
     ),
   );
   if (Result.isSuccess(cloudflare)) return;
-  if (cloudflare.failure.message !== CLOUDFLARE_REFUSED_ERROR) return yield* cloudflare.failure;
+  if (AMBIGUOUS_DELIVERY_ERRORS.has(cloudflare.failure.message)) return yield* cloudflare.failure;
   const remainingMs = EMAIL_CODE_DELIVERY_BUDGET_MS - (Date.now() - startedAt);
   if (remainingMs < MIN_SEND_MS) return yield* cloudflare.failure;
-  console.warn("Email delivery falls back to SMTP after a Cloudflare refusal:", { kind });
+  console.warn("Email delivery falls back to SMTP after a Cloudflare failure:", { kind });
   const primary = yield* Effect.result(
     trackedSmtp(analytics, kind, "primary", withinBudget(sendPrivateEmail(senders.smtp, message), remainingMs)),
   );
@@ -288,7 +288,6 @@ function canFallBack(message: string): boolean {
 
 const CLOUDFLARE_SEND_TIMEOUT_MS = 10_000;
 const MIN_SEND_MS = 2_000;
-const CLOUDFLARE_REFUSED_ERROR = "email_delivery_fallback_refused";
 
 const sendThroughCloudflare = Effect.fn("EmailDelivery.cloudflare")(function* (
   binding: SendEmail,
@@ -309,11 +308,8 @@ const sendThroughCloudflare = Effect.fn("EmailDelivery.cloudflare")(function* (
         headers: { ...AUTOMATED_EMAIL_HEADERS },
       }),
     catch: (error) => {
-      const refusalCode = cloudflareRefusalCode(error);
-      console.warn("Cloudflare email delivery failed:", refusalCode ?? cloudflareErrorName(error));
-      return new EmailDeliveryError({
-        message: refusalCode ? CLOUDFLARE_REFUSED_ERROR : "email_delivery_fallback_failed",
-      });
+      console.warn("Cloudflare email delivery failed:", cloudflareErrorCode(error));
+      return new EmailDeliveryError({ message: "email_delivery_fallback_failed" });
     },
   }).pipe(
     Effect.timeoutOrElse({
@@ -323,12 +319,9 @@ const sendThroughCloudflare = Effect.fn("EmailDelivery.cloudflare")(function* (
   );
 });
 
-function cloudflareRefusalCode(error: unknown): string | null {
+function cloudflareErrorCode(error: unknown): string {
   const code = error instanceof Error && "code" in error ? error.code : undefined;
-  return typeof code === "string" && /^[A-Za-z0-9_.-]{1,64}$/u.test(code) ? code : null;
-}
-
-function cloudflareErrorName(error: unknown): string {
+  if (typeof code === "string" && /^[A-Za-z0-9_.-]{1,64}$/u.test(code)) return code;
   return error instanceof Error ? error.name : typeof error;
 }
 
