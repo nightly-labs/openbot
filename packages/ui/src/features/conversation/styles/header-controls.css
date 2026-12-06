@@ -397,6 +397,13 @@
   animation: ui-menu-out var(--ui-menu-duration) var(--ui-menu-ease) both;
 }
 
+:is(.settings-panel-content, .channel-orchestrator-model) .provider-model-picker-field .provider-model-popover {
+  --provider-model-rail-cutout: var(--ui-menu-bg);
+  background: var(--ui-menu-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .provider-model-layout {
   max-height: min(520px, calc(100dvh - 100px), var(--kb-popper-content-available-height, 520px));
   display: flex;
