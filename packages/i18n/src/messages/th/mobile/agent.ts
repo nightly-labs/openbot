@@ -365,7 +365,7 @@ export const messages = {
   "mobile.agent.backupModels.valueCount": { other: "{mode} · {count}" },
   "mobile.agent.backupModels.intro": "เมื่อ {model} ถึงขีดจำกัดการใช้งานก่อนที่ {name} จะเริ่มเขียน {name} จะถามคุณว่าจะใช้โมเดลใด",
   "mobile.agent.backupModels.introAutomatic":
-    "เมื่อ {model} ถึงขีดจำกัดการใช้งาน {name} จะเปลี่ยนไปใช้โมเดลแรกที่พร้อมใช้งานตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดของผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
+    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่พร้อมใช้งานตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดของผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
   "mobile.agent.backupModels.ask": "ถามก่อนเปลี่ยน",
   "mobile.agent.backupModels.order": "ลำดับ",
   "mobile.agent.backupModels.empty": "ยังไม่ได้ตั้งลำดับ {name} จะเสนอทุกโมเดลที่พร้อมใช้งาน",

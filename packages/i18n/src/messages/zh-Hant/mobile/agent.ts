@@ -364,7 +364,7 @@ export const messages = {
   "mobile.agent.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "mobile.agent.backupModels.intro": "如果 {model} 在 {name} 開始輸出之前就用完了額度，{name} 會詢問你要用哪個模型。",
   "mobile.agent.backupModels.introAutomatic":
-    "如果 {model} 用完了額度，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
+    "如果 {model} 用完了額度或達到支出上限，{name} 會按順序切換到第一個可用模型。如果 {model} 在 {name} 開始輸出之前出現供應商錯誤，{name} 也會切換。",
   "mobile.agent.backupModels.ask": "切換前詢問",
   "mobile.agent.backupModels.order": "順序",
   "mobile.agent.backupModels.empty": "未設定順序。{name} 會列出每個可用模型供你選擇。",
