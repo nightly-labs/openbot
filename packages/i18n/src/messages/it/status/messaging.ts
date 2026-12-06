@@ -45,17 +45,17 @@ export const messages = {
   "status.messaging.telegramLinked":
     "OpenBot è collegato a questa chat. Menziona {bot} o rispondi a un messaggio di OpenBot per interpellare gli agenti.",
   "status.messaging.telegramNotLinked":
-    "OpenBot non è collegato a questa chat. Per collegarlo, apri l’app OpenBot, vai su Marketplace → App → Telegram e seleziona «Aggiungi a un gruppo» o «Apri una chat diretta».",
+    "OpenBot non è collegato a questa chat. Per collegarlo, apri l’app OpenBot, vai su Marketplace → App → Telegram. Su un computer, seleziona prima «Connetti Telegram», oppure «Collega una chat» se hai già chat collegate. Poi seleziona «Aggiungi a un gruppo» o «Apri una chat diretta».",
   "status.messaging.telegramLinkTaken":
     "Un altro account OpenBot è collegato a questa chat. Per collegarla al tuo OpenBot, prima scollegala nell’altro account: Marketplace → App → Telegram → «Disconnetti».",
   "status.messaging.telegramLinkLimit":
     "Questo server OpenBot ha il numero massimo di chat Telegram. Per collegare questa chat, scollega un’altra chat in OpenBot: Marketplace → App → Telegram.",
   "status.messaging.telegramLinkExpired":
-    "Questo link è scaduto o è già stato usato. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Apri una chat diretta» o «Aggiungi a un gruppo».",
+    "Questo link è scaduto o è già stato usato. In OpenBot, vai su Marketplace → App → Telegram. Su un computer, seleziona prima «Connetti Telegram», oppure «Collega una chat» se hai già chat collegate. Poi seleziona di nuovo «Apri una chat diretta» o «Aggiungi a un gruppo».",
   "status.messaging.telegramLinkFailed":
-    "OpenBot non è riuscito a collegare questa chat. Attendi qualche minuto. Poi, in OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo» o «Apri una chat diretta».",
+    "OpenBot non è riuscito a collegare questa chat. Attendi qualche minuto. Poi, in OpenBot, vai su Marketplace → App → Telegram. Su un computer, seleziona prima «Connetti Telegram», oppure «Collega una chat» se hai già chat collegate. Quindi seleziona di nuovo «Aggiungi a un gruppo» o «Apri una chat diretta».",
   "status.messaging.telegramLinkRefusedGroup":
-    "OpenBot non è riuscito a collegare questo gruppo. Cause possibili: il link è scaduto, il server OpenBot ha il numero massimo di chat oppure un altro account OpenBot è collegato a questo gruppo. In OpenBot, vai su Marketplace → App → Telegram e seleziona di nuovo «Aggiungi a un gruppo».",
+    "OpenBot non è riuscito a collegare questo gruppo. Cause possibili: il link è scaduto, il server OpenBot ha il numero massimo di chat oppure un altro account OpenBot è collegato a questo gruppo. In OpenBot, vai su Marketplace → App → Telegram. Su un computer, seleziona prima «Connetti Telegram», oppure «Collega una chat» se hai già chat collegate. Poi seleziona di nuovo «Aggiungi a un gruppo».",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "Risponde su Telegram e consulta il team",
   "status.messaging.whatsappNoAgent":
