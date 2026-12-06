@@ -484,6 +484,7 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
       input.launchProcess,
     );
     let found = false;
+    let windowsBlocked = false;
     for (const candidate of candidates) {
       if (!(yield* isExecutable(candidate.executable))) continue;
       const attempt = yield* Effect.result(
@@ -501,10 +502,12 @@ export const resolveCursorCli: CliResolver<CursorCliInfo> = Effect.fn("Cli.resol
       const error = attempt.failure.cause;
 
       if (isCliTimeout(error)) throw error;
+      windowsBlocked = noteWindowsModuleBlock(candidate, error) || windowsBlocked;
     }
+    if (!found) throw new CodexCliError(sourceText("error.provider.cursorMissing"), "missing");
     throw new CodexCliError(
-      found ? sourceText("error.provider.cursorNotStarted") : sourceText("error.provider.cursorMissing"),
-      found ? "invalid" : "missing",
+      windowsBlocked ? sourceText("error.provider.windowsBlocked") : sourceText("error.provider.cursorNotStarted"),
+      "invalid",
     );
   },
   Effect.catchDefect((cause) => Effect.fail(providerFailure(cause))),
@@ -837,7 +840,8 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     else if (isCliTimeout(cause)) return yield* Effect.fail(attempt.failure);
     else {
       failedSource ??= candidate.source;
-      windowsBlocked ||= isWindowsSpawnBlock(cause);
+      const moduleBlocked = noteWindowsModuleBlock(candidate, cause);
+      windowsBlocked ||= moduleBlocked || isWindowsSpawnBlock(cause);
       const failure = startFailure(cause);
       const logged = `${candidate.executable}\0${failure.code}\0${failure.signal ?? ""}`;
       if (!loggedStartFailures.has(logged)) {
@@ -860,6 +864,30 @@ const resolveNativeCli = Effect.fn("Cli.resolveNativeCli")(function* (
     ),
   );
 });
+
+const WINDOWS_MODULE_BLOCK = /Application Control policy|cannot verify the digital signature/u;
+const windowsBlockedExecutables = new Set<string>();
+
+export function reportsWindowsModuleBlock(cause: unknown): boolean {
+  return (
+    process.platform === "win32" &&
+    isDynamicRecord(cause) &&
+    typeof cause.stderr === "string" &&
+    cause.stderr.includes("ERR_DLOPEN_FAILED") &&
+    WINDOWS_MODULE_BLOCK.test(cause.stderr)
+  );
+}
+
+function noteWindowsModuleBlock(candidate: { executable: string; source: "system" | "managed" }, cause: unknown) {
+  const blocked = candidate.source === "managed" && reportsWindowsModuleBlock(cause);
+  if (blocked) windowsBlockedExecutables.add(candidate.executable);
+  else windowsBlockedExecutables.delete(candidate.executable);
+  return blocked;
+}
+
+export function windowsBlockedExecutable(executable: string): boolean {
+  return windowsBlockedExecutables.has(executable);
+}
 
 function isWindowsSpawnBlock(cause: unknown): boolean {
   return (
@@ -1177,6 +1205,7 @@ export function sharedWindowsLookup(key: string, read: () => Promise<string>): P
 export function forgetWindowsLookups(): void {
   windowsLookups.clear();
   keptWindowsVersionReads.clear();
+  windowsBlockedExecutables.clear();
   registryPathRead = null;
 }
 
