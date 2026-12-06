@@ -186,11 +186,13 @@ import {
   readSessionDirectory,
   startDifferences,
   type TicketTruth,
+  type TicketTruthSession,
   type TicketTruthStart,
   ticketDifferences,
   ticketTruth,
 } from "./ticket-truth";
 import { liveTokenOwners, tokenOwnerReadsOn } from "./token-owner-reads";
+import { type TruthAddBackCut, truthAddBackCuts } from "./truth-add-back-cuts";
 import type { AuthUser, WorkerBindings } from "./types";
 
 const TICKET_TTL_SECONDS = 180;
@@ -1563,6 +1565,7 @@ class RemoteDependencies extends Context.Service<
     hostListCopy: boolean;
     serverWallets: ServerWalletCache | null;
     tokenOwnerReads: boolean;
+    addBackCuts: ReadonlySet<TruthAddBackCut>;
   }
 >()("auth-api/RemoteControlPlane/Dependencies") {}
 
@@ -1630,6 +1633,7 @@ export class RemoteControlPlane {
       | "TOKEN_OWNER_READS"
       | "APPS_DB"
       | "APPS_D1_MODE"
+      | "TRUTH_ADD_BACK_CUTS"
     >,
     options: {
       fetch?: RemoteFetch;
@@ -1725,6 +1729,7 @@ export class RemoteControlPlane {
       hostListCopy: hostListCopyOn(bindings),
       serverWallets: serverWalletCache(bindings),
       tokenOwnerReads: tokenOwnerReadsOn(bindings),
+      addBackCuts: truthAddBackCuts(bindings),
     });
   }
 
@@ -3799,7 +3804,21 @@ export class RemoteControlPlane {
       const dependencies = yield* RemoteDependencies;
       const now = dependencies.now();
       const source = dependencies.truthSource;
-      if (source) return yield* this.#signedInFromObject(source, input, now);
+      const tickets = dependencies.ticketTruth;
+      const truthInput = {
+        account: signedInAccountOf(input),
+        sessionId: input.sessionId,
+        bound: input.boundToAuthSession,
+        now,
+      };
+      if (source) {
+        const truth =
+          tickets?.mode === "read" && dependencies.addBackCuts.has("ticket")
+            ? yield* tickets.session(truthInput)
+            : null;
+        if (truth) return yield* this.#truthSessionUsed(truth, now);
+        return yield* this.#signedInFromObject(source, input, now);
+      }
       const sql = signedInSessionSql(input);
       const read = (database: Pick<D1Database, "prepare">) =>
         remoteCall(() =>
@@ -3814,13 +3833,6 @@ export class RemoteControlPlane {
           ? replicaRow
           : yield* read(primaryD1(dependencies.database));
       });
-      const tickets = dependencies.ticketTruth;
-      const truthInput = {
-        account: signedInAccountOf(input),
-        sessionId: input.sessionId,
-        bound: input.boundToAuthSession,
-        now,
-      };
       let row: SignedInSessionRow | null;
       if (tickets?.mode === "read") {
         const picked = yield* pickTruth(tickets.session(truthInput), select, tickets.waitMs, () =>
@@ -3828,28 +3840,6 @@ export class RemoteControlPlane {
         );
         if (picked.truth) {
           const found = picked.truth;
-          const activity = dependencies.sessionTruth?.activity;
-          if (activity) {
-            activity({
-              kind: "auth",
-              userId: found.userId,
-              sessionId: found.callerId,
-              lastUsedAt: found.callerUsedAt,
-              now,
-            });
-          } else {
-            if (laterUtcDay(found.callerUsedAt, now)) {
-              yield* updateSessionActivity(dependencies.database, found.callerHash, found.callerUsedAt, now).pipe(
-                Effect.mapError(() => new RemoteOperationError({})),
-              );
-            }
-            dependencies.sessionTruth?.touched({
-              userId: found.userId,
-              sessionId: found.callerId,
-              lastUsedAt: found.callerUsedAt,
-              now,
-            });
-          }
           if (tickets.sampled() && dependencies.schedule) {
             dependencies.schedule(
               read(primaryD1(dependencies.database)).pipe(
@@ -3860,7 +3850,7 @@ export class RemoteControlPlane {
               ),
             );
           }
-          return { userId: found.userId, session: found.session };
+          return yield* this.#truthSessionUsed(found, now);
         }
         row = picked.row;
       } else {
@@ -5520,6 +5510,31 @@ export class RemoteControlPlane {
       authSessionHash: row.auth_session_hash,
     });
     return remoteSessionOf(row);
+  });
+
+  readonly #truthSessionUsed = Effect.fn("RemoteControlPlane.truthSessionUsed")(function* (
+    this: RemoteControlPlane,
+    found: TicketTruthSession,
+    now: number,
+  ): Effect.fn.Return<SignedInSession, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const activity = dependencies.sessionTruth?.activity;
+    if (activity) {
+      activity({ kind: "auth", userId: found.userId, sessionId: found.callerId, lastUsedAt: found.callerUsedAt, now });
+    } else {
+      if (laterUtcDay(found.callerUsedAt, now)) {
+        yield* updateSessionActivity(dependencies.database, found.callerHash, found.callerUsedAt, now).pipe(
+          Effect.mapError(() => new RemoteOperationError({})),
+        );
+      }
+      dependencies.sessionTruth?.touched({
+        userId: found.userId,
+        sessionId: found.callerId,
+        lastUsedAt: found.callerUsedAt,
+        now,
+      });
+    }
+    return { userId: found.userId, session: found.session };
   });
 
   readonly #signedInFromObject = Effect.fn("RemoteControlPlane.signedInFromObject")(function* (
