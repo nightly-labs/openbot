@@ -1,13 +1,20 @@
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
+import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 
 export type SessionTokenKind = "auth" | "watch";
 
-interface SessionTokenOwner {
-  readonly userId: string;
-  readonly sessionId: string;
-  readonly createdAt: number;
-}
+const SessionTokenOwnerSchema = Schema.Struct({
+  userId: Schema.String,
+  sessionId: Schema.String,
+  createdAt: Schema.Number,
+});
+
+type SessionTokenOwner = typeof SessionTokenOwnerSchema.Type;
+
+const decodeSharedOwner = Schema.decodeUnknownOption(Schema.fromJsonString(SessionTokenOwnerSchema));
+
+export type SessionOwnerSharing = "isolate" | "colo";
 
 class SessionDirectoryError extends Schema.TaggedError<SessionDirectoryError>()("SessionDirectoryError", {}) {}
 
@@ -33,6 +40,10 @@ const OWNERS_KEPT = 10_000;
 const owners = new Map<string, SessionTokenOwner>();
 const UNKNOWN_TOKEN_MEMORY_MS = 10 * 60_000;
 const unknownTokens = new Map<string, number>();
+
+const SHARED_OWNER_CACHE = "session-token-owners";
+const SHARED_OWNER_URL = "https://openbot.run/__openbot/session-token-owner/v1/";
+const SHARED_OWNER_MAX_AGE_S = 7 * 24 * 60 * 60;
 
 const DIRECTORY_FILL_BATCH = 500;
 
@@ -118,16 +129,67 @@ function ownerRow(database: D1Database, kind: SessionTokenKind, tokenHash: strin
   });
 }
 
+function openSharedOwners(): Effect.Effect<Cache | null> {
+  if (typeof caches === "undefined") return Effect.succeed(null);
+  return Effect.tryPromise(() => caches.open(SHARED_OWNER_CACHE)).pipe(Effect.orElseSucceed(() => null));
+}
+
+function sharedOwnerRequest(key: string) {
+  return sha256(`openbot-session-token-owner:v1:${key}`).pipe(
+    Effect.map((digest) => new Request(`${SHARED_OWNER_URL}${digest}`)),
+  );
+}
+
+const readSharedOwner = Effect.fn("SessionDirectory.readSharedOwner")(
+  function* (key: string) {
+    const cache = yield* openSharedOwners();
+    if (!cache) return null;
+    const request = yield* sharedOwnerRequest(key);
+    const response = yield* Effect.tryPromise(() => cache.match(request));
+    if (!response) return null;
+    return Option.getOrNull(decodeSharedOwner(yield* Effect.tryPromise(() => response.text())));
+  },
+  Effect.orElseSucceed(() => null),
+);
+
+const storeSharedOwner = Effect.fn("SessionDirectory.storeSharedOwner")(
+  function* (key: string, owner: SessionTokenOwner) {
+    const cache = yield* openSharedOwners();
+    if (!cache) return;
+    const request = yield* sharedOwnerRequest(key);
+    yield* Effect.tryPromise(() =>
+      cache.put(
+        request,
+        new Response(JSON.stringify(owner), {
+          headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${SHARED_OWNER_MAX_AGE_S}` },
+        }),
+      ),
+    );
+  },
+  (operation) => Effect.ignore(operation),
+);
+
+export function forgetIsolateSessionTokenOwners(): void {
+  owners.clear();
+  unknownTokens.clear();
+}
+
 export const sessionTokenOwner = Effect.fn("SessionDirectory.owner")(function* (
   database: D1Database,
   kind: SessionTokenKind,
   tokenHash: string,
+  sharing: SessionOwnerSharing = "isolate",
 ) {
   const key = `${kind}:${tokenHash}`;
   const known = owners.get(key);
   if (known) return known;
   const now = Date.now();
   if (knownUnknown(key, now)) return null;
+  const shared = sharing === "colo" ? yield* readSharedOwner(key) : null;
+  if (shared) {
+    rememberOwner(key, shared);
+    return shared;
+  }
   const row =
     (yield* ownerRow(replicaD1(database), kind, tokenHash)) ?? (yield* ownerRow(primaryD1(database), kind, tokenHash));
   if (!row) {
@@ -136,5 +198,18 @@ export const sessionTokenOwner = Effect.fn("SessionDirectory.owner")(function* (
   }
   const owner: SessionTokenOwner = { userId: row.user_id, sessionId: row.session_id, createdAt: row.created_at };
   rememberOwner(key, owner);
+  if (sharing === "colo") yield* storeSharedOwner(key, owner);
   return owner;
+});
+
+export const rememberSessionTokenOwner = Effect.fn("SessionDirectory.rememberOwner")(function* (
+  kind: SessionTokenKind,
+  tokenHash: string,
+  owner: SessionTokenOwner,
+  sharing: SessionOwnerSharing,
+) {
+  const key = `${kind}:${tokenHash}`;
+  unknownTokens.delete(key);
+  rememberOwner(key, owner);
+  if (sharing === "colo") yield* storeSharedOwner(key, owner);
 });

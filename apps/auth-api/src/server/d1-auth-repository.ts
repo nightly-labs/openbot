@@ -13,7 +13,12 @@ import {
 import { sha256 } from "./crypto";
 import { primaryD1, replicaD1 } from "./observed-d1";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
-import { sessionDirectoryEntry, sessionTokenOwner } from "./session-directory";
+import {
+  rememberSessionTokenOwner,
+  type SessionOwnerSharing,
+  sessionDirectoryEntry,
+  sessionTokenOwner,
+} from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
 import { SigninStore } from "./signin-d1";
@@ -104,6 +109,7 @@ export interface D1AuthRepositoryOptions {
   activity?: SessionActivity | null;
   remoteSessionEnds?: RemoteSessionEndPush | null;
   signin?: SigninStore;
+  ownerSharing?: SessionOwnerSharing;
 }
 
 interface HostBindingRow {
@@ -240,6 +246,7 @@ export class D1AuthRepository implements AuthRepository {
   readonly #activity: SessionActivity | null;
   readonly #remoteSessionEnds: RemoteSessionEndPush | null;
   readonly #signin: SigninStore;
+  readonly #ownerSharing: SessionOwnerSharing;
   constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
     this.#sessionCache = options.sessionCache ?? null;
@@ -247,6 +254,7 @@ export class D1AuthRepository implements AuthRepository {
     this.#activity = options.activity ?? options.sessionTruth?.activity ?? null;
     this.#remoteSessionEnds = options.remoteSessionEnds ?? null;
     this.#signin = options.signin ?? new SigninStore(database);
+    this.#ownerSharing = options.ownerSharing ?? "isolate";
   }
 
   readonly #revokeEndingRemoteSessions = Effect.fn("D1AuthRepository.revokeEndingRemoteSessions")(function* (
@@ -383,7 +391,7 @@ export class D1AuthRepository implements AuthRepository {
     cache: SessionCache | null,
     now: number,
   ): Effect.fn.Return<{ userId: string; sessionId: string; createdAt: number | null } | null, AuthStoreError> {
-    const owner = yield* Effect.result(sessionTokenOwner(database, "auth", tokenHash));
+    const owner = yield* Effect.result(sessionTokenOwner(database, "auth", tokenHash, this.#ownerSharing));
     if (Result.isSuccess(owner)) return owner.success;
     const recent = cache ? yield* cache.recent(`token:${tokenHash}`, now) : null;
     if (recent) return { userId: recent.user.id, sessionId: recent.sessionId, createdAt: null };
@@ -537,6 +545,10 @@ export class D1AuthRepository implements AuthRepository {
         }
       } else {
         yield* storeCall(() => database.batch([insertSession, sessionDirectoryEntry(database, "auth", tokenHash)]));
+      }
+      if (this.#ownerSharing === "colo") {
+        const owner = { userId: user.id, sessionId: input.session.id, createdAt: input.now };
+        yield* rememberSessionTokenOwner("auth", tokenHash, owner, "colo");
       }
       yield* this.#truthChanged([user.id], input.now);
       return {

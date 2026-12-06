@@ -5252,6 +5252,29 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const now = dependencies.now();
+    if (dependencies.addBackCuts.has("notices")) {
+      const read = yield* remoteCall(async () => {
+        const session = dependencies.database.withSession("first-primary");
+        const users = await session.prepare(usersSql).bind(bind).all<{ user_id: string }>();
+        return { userIds: users.results.map((row) => row.user_id), bookmark: session.getBookmark() };
+      });
+      const delivery = Effect.suspend(() =>
+        pushServersChanged({
+          database: dependencies.database,
+          webhookUrls: dependencies.webhookUrls,
+          webhookSecret: dependencies.webhookSecret,
+          accountLive: dependencies.accountLive,
+          serverWallets: dependencies.serverWallets,
+          fetch: dependencies.fetch,
+          now,
+          userIds: [...new Set(read.userIds)],
+          bookmark: read.bookmark,
+        }),
+      );
+      if (!dependencies.schedule) return yield* delivery;
+      dependencies.schedule(delivery);
+      return;
+    }
     this.#authEvents().unleased = true;
     yield* remoteCall(() =>
       dependencies.database
@@ -5311,7 +5334,8 @@ export class RemoteControlPlane {
     now: number,
   ): Effect.fn.Return<Map<string, string>, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
-    if (dependencies.tokenOwnerReads) return yield* this.#liveTokenOwners(hashes, now);
+    const objectOwners = dependencies.addBackCuts.has("start") && dependencies.sessionTruth?.source === "object";
+    if (dependencies.tokenOwnerReads || objectOwners) return yield* this.#liveTokenOwners(hashes, now);
     const owners = new Map<string, string>();
     const wanted = [...new Set(hashes)];
     const read = (database: D1Database, values: readonly string[]) =>
@@ -5347,6 +5371,7 @@ export class RemoteControlPlane {
       sessionTruth: dependencies.sessionTruth,
       hashes,
       now,
+      ownerSharing: dependencies.addBackCuts.has("owner") ? "colo" : "isolate",
     }).pipe(Effect.mapError(() => new RemoteOperationError({})));
   });
 
@@ -6862,6 +6887,49 @@ function authEventRetryHints() {
     },
   };
 }
+
+const pushServersChanged = Effect.fn("RemoteControlPlane.pushServersChanged")(function* (input: {
+  database: D1Database;
+  webhookUrls: readonly string[];
+  webhookSecret: string | null;
+  accountLive: AccountLiveStore | null;
+  serverWallets: ServerWalletCache | null;
+  fetch: RemoteFetch;
+  now: number;
+  userIds: readonly string[];
+  bookmark: string | null;
+}) {
+  if (input.userIds.length === 0) return;
+  if (input.serverWallets) yield* purgeServerWallets(input.serverWallets, input.userIds, input.now);
+  const payloads = input.userIds.map((userId) => JSON.stringify({ type: "account-servers-changed", userId }));
+  const accountLive = input.accountLive;
+  const live = yield* Effect.forkChild(
+    accountLive
+      ? accountLive.changed(
+          input.userIds.map((userId) => ({ userId, topics: ["servers" as const] })),
+          input.bookmark,
+        )
+      : Effect.succeed<ReadonlySet<string>>(new Set()),
+    { startImmediately: true },
+  );
+  const pushed = yield* pushAuthEventPayloads(input.database, input, payloads);
+  const reached = yield* Fiber.join(live).pipe(Effect.orElseSucceed((): ReadonlySet<string> => new Set()));
+  const retryAt = input.now + AUTH_EVENT_RETRY_MS;
+  const missed = accountLive
+    ? input.userIds.flatMap((userId, index) => (reached.has(userId) ? [] : [payloads[index]]))
+    : [];
+  const liveRetries = missed.map((payload) =>
+    input.database
+      .prepare(
+        `INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at, attempted_at, pending_targets)
+           VALUES (?, ?, ?, 1, ?, ?, ?)`,
+      )
+      .bind(crypto.randomUUID(), payload, input.now, retryAt, input.now, JSON.stringify([ACCOUNT_LIVE_TARGET])),
+  );
+  const rows = [...pushed.kept, ...liveRetries];
+  if (rows.length > 0) yield* remoteCall(() => input.database.batch(rows));
+  if (pushed.retryAt !== null || liveRetries.length > 0) authEventRetries.note(retryAt);
+});
 
 const deliverRemoteAuthEvents = Effect.fn("RemoteControlPlane.deliverAuthEvents")(function* (input: {
   database: D1Database;

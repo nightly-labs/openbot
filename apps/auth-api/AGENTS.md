@@ -71,7 +71,7 @@ and to its clients. Decided by the developer on 2026-11-29.
 
 ### Objects Worker
 
-`AccountLive`, `HostState` and `ApnsProviderToken` run in a separate small Worker,
+`AccountLive`, `HostState`, `ApnsProviderToken`, `TruthCounterSink` and `HostCopySink` run in a separate small Worker,
 `<main Worker name>-objects` (`openbot-auth-api-objects`, `openbot-auth-api-test-objects`). Its
 entry is `src/objects-entry.ts`. `scripts/auth-api-objects-worker.ts` makes its config from the
 built main config, and the main Worker binds the objects with `script_name`. Measured on
