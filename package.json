@@ -624,6 +624,7 @@
     "test:mobile-reconnect": "bun scripts/mobile-reconnect-e2e.ts",
     "test:mobile-native-transport": "bun scripts/mobile-native-team-transport-e2e.ts",
     "test:mobile-stream-reconcile": "bun scripts/mobile-stream-reconcile-e2e.ts",
+    "test:mobile-answer-jump": "bun scripts/mobile-answer-jump-e2e.ts",
     "test:mobile-agent-list": "bun scripts/mobile-agent-list-e2e.ts",
     "test:account-access-token": "bun scripts/account-access-token-e2e.ts",
     "test:central-auth-startup": "bun scripts/central-auth-startup-stall-e2e.ts",
