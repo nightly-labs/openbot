@@ -91,6 +91,9 @@ const PRODUCT_OF_PLAN_SQL = `CASE h.plan ${Object.entries(PRODUCT_OF_PLAN)
   .map(([plan, product]) => `WHEN '${plan}' THEN '${product}'`)
   .join(" ")} END`;
 const MOVE_AFTER_NO_USE_MS = 7 * 60_000;
+const MOVE_CHECK_AFTER_MS = 5 * 60_000;
+const MOVE_REPORT = "/var/lib/openbot-move-report";
+const MOVE_FAILED = "/var/lib/openbot-move-failed";
 const AUTH_API_URL = {
   production: "https://api.openbot.run",
   test: "https://openbot-auth-api-test.internal9671.workers.dev",
@@ -188,9 +191,17 @@ const planMoveRowSchema = workRowSchema.extend({
   currency: z.string(),
   product: z.string().regex(PRODUCT_PATTERN),
   email: z.string().nullable(),
+  move_requested_at: z.number().int().nullable(),
+  move_started_at: z.number().int().nullable(),
 });
 type PlanMoveRow = z.infer<typeof planMoveRowSchema>;
 type UploadedArchive = { objectKey: string; versionId: string; bytes: number };
+const movedArchiveSchema = workRowSchema.extend({
+  object_key: z.string().regex(OBJECT_KEY_PATTERN),
+  version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
+  plan: z.string(),
+  email: z.string().nullable(),
+});
 const storedArchiveSchema = z.object({
   object_key: z.string().regex(OBJECT_KEY_PATTERN),
   version_id: z.string().regex(ARCHIVE_VALUE_PATTERN),
@@ -479,6 +490,44 @@ function referenceLabel(reference: string) {
 }
 
 const alertCode = (value: string) => `\`${value.replaceAll("`", "'")}\``;
+
+const moveReport = (text: string) =>
+  new Map(
+    text
+      .split("\n")
+      .map((line) => /^([a-z_]+)=(.*)$/u.exec(line.trim()))
+      .flatMap((match) => (match?.[1] && match[2] !== undefined ? [[match[1], match[2].split(" ")] as const] : [])),
+  );
+
+type MoveReport = ReturnType<typeof moveReport>;
+
+const moveProblems = (report: MoveReport) => {
+  if (!report.has("finished")) return ["the new machine wrote no move report"];
+  const problems: string[] = [];
+  const [expected, extracted] = report.get("members") ?? [];
+  if (expected !== undefined && extracted !== expected) problems.push(`${extracted} of ${expected} files restored`);
+  const [restored = "0", listed = "0", present = "0"] = report.get("tmp") ?? [];
+  if (Number(restored) + Number(present) < Number(listed))
+    problems.push(`${restored} of ${listed} /tmp entries restored`);
+  const [before = "", after = ""] = report.get("crontab") ?? [];
+  if (before !== "" && before !== after) problems.push("the crontab is not the crontab of the old machine");
+  const [, notStarted = "0"] = report.get("reboot_jobs") ?? [];
+  if (notStarted !== "0") problems.push(`${notStarted} @reboot jobs did not start`);
+  return problems;
+};
+
+const moveFacts = (report: MoveReport) => {
+  const [, extracted] = report.get("members") ?? [];
+  const [restored = "0"] = report.get("tmp") ?? [];
+  const [before = ""] = report.get("crontab") ?? [];
+  const [started = "0"] = report.get("reboot_jobs") ?? [];
+  return [
+    extracted === undefined ? "files not counted" : `${extracted} files`,
+    `${restored} /tmp entries`,
+    before === "" || before === "none" ? "no crontab" : "crontab kept",
+    `${started} @reboot jobs started`,
+  ];
+};
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
 const elapsedText = (milliseconds: number) => {
   const seconds = Math.max(0, Math.round(milliseconds / 1000));
@@ -719,7 +768,7 @@ class Pool {
            AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
       move: this.#rows(
-        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product,
+        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product, h.move_requested_at, h.move_started_at,
            (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
          FROM hosted_servers h JOIN operator_hosts o ON o.host_id = h.operator_host
          WHERE h.desired_state = 'running' AND h.deletion_scheduled_at IS NULL
@@ -755,7 +804,9 @@ class Pool {
       `SELECT a.object_key, a.version_id, a.server_id FROM hosted_server_archives a
        LEFT JOIN hosted_servers h ON h.server_id = a.server_id
        WHERE a.deleted_at IS NULL AND ((a.delete_after <= ${literal(Date.now())} AND h.desired_state != 'running')
-         OR a.restored_at IS NOT NULL OR h.server_id IS NULL OR h.desired_state = 'deleted')
+         OR (a.restored_at IS NOT NULL AND NOT (a.plan_ended_at IS NOT h.plan_ended_at AND h.desired_state = 'running'
+           AND a.delete_after > ${literal(Date.now())}))
+         OR h.server_id IS NULL OR h.desired_state = 'deleted')
        ORDER BY a.delete_after`,
       storedArchiveSchema,
     );
@@ -978,6 +1029,7 @@ class Pool {
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
     for (const row of work.archive) await each(row, (item) => this.#archive(item));
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
+    failed += await this.#checkMoves();
     for (const row of this.#dueArchives()) {
       try {
         await this.#deleteStoredArchive(row);
@@ -996,9 +1048,9 @@ class Pool {
     if (failed > 0) throw new Error(`${failed} machines failed. Run sync again.`);
   }
 
-  async moves() {
+  async moves(serverId?: string) {
     let failed = 0;
-    for (const row of this.#work().move) {
+    for (const row of this.#work().move.filter((row) => serverId === undefined || row.server_id === serverId)) {
       try {
         await this.#moveToPlan(row);
       } catch (error) {
@@ -1006,6 +1058,7 @@ class Pool {
         logger.error(`The move of server ${row.server_id} from ${row.operator_host} failed.`, toLogValue(error));
       }
     }
+    failed += await this.#checkMoves(serverId);
     if (failed > 0) throw new Error(`${failed} moves failed. Run moves again.`);
   }
 
@@ -1064,7 +1117,13 @@ class Pool {
       machine,
       state === "stopped"
         ? "systemctl disable --now openbot.service"
-        : "rm -f /run/openbot-pre-stop && systemctl enable --now openbot.service",
+        : `rm -f /run/openbot-pre-stop
+started=0
+systemctl enable --now openbot.service || started=$?
+if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then
+  bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "cron, atd or the @reboot jobs of the customer did not start again." >&2
+fi
+exit "$started"`,
     );
     const changes = this.#write(
       `UPDATE hosted_servers SET observed_state = '${state}', updated_at = ${literal(Date.now())}
@@ -1210,6 +1269,13 @@ class Pool {
       );
       return;
     }
+    const failedBefore = this.#moveFailedBefore(machine);
+    if (failedBefore && row.move_requested_at === null && row.move_started_at === null) {
+      logger.warn(
+        `A move of server ${row.server_id} from ${machine.host} failed before, so it does not move when it has no use. Examine it by hand, then remove ${MOVE_FAILED} there or ask the customer for "Move now".`,
+      );
+      return;
+    }
     logger.info(`Move server ${row.server_id} (${row.plan}) from ${machine.host} (${row.product}) to a ${target}.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1247,12 +1313,28 @@ class Pool {
           "move_started_at",
         );
       } catch (error) {
-        this.#undoMove(machine, host, server);
+        let restarted = true;
+        try {
+          this.#undoMove(machine, host, server, failedBefore ? null : row.move_requested_at, true);
+        } catch (undoError) {
+          restarted = false;
+          logger.error(`OpenBot did not start again on ${machine.host} after the failed move.`, toLogValue(undoError));
+        }
+        await this.#alert(
+          [
+            `⚠️ **Move failed** · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
+            row.server_id.slice(0, 8),
+            restarted ? `${machine.host} runs it again` : `OpenBot did not start again on ${machine.host}`,
+            row.move_requested_at !== null && !failedBefore
+              ? "the next moves or sync tries one more time"
+              : "examine it by hand",
+          ].join(" · "),
+        );
         throw error;
       }
     }
     if (!archive) {
-      this.#undoMove(machine, host, server);
+      this.#undoMove(machine, host, server, row.move_requested_at);
       return;
     }
     this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
@@ -1268,7 +1350,7 @@ class Pool {
         version_id: archive.versionId,
         server_id: row.server_id,
       });
-      this.#undoMove(machine, host, server);
+      this.#undoMove(machine, host, server, row.move_requested_at);
       return;
     }
     this.#write(
@@ -1340,6 +1422,7 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
       capture: true,
     }).split("\n");
     const units = output.flatMap((line) => /^unit=(\S+)$/u.exec(line)?.[1] ?? []);
+    const mounts = output.flatMap((line) => /^mount=(\/\S.*)$/u.exec(line)?.[1] ?? []);
     const folders = output.flatMap((line) => /^folder=(\/\S.*)$/u.exec(line)?.[1] ?? []);
     const containers = Number(output.flatMap((line) => /^containers=(\d+)$/u.exec(line)?.[1] ?? [])[0]);
     if (!output.includes("checked=yes") || !Number.isInteger(containers))
@@ -1348,12 +1431,18 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
       ...(units.length > 0 ? [`systemd units ${units.join(", ")}`] : []),
       ...(folders.length > 0 ? [`files of the customer in ${folders.join(", ")}`] : []),
       ...(containers > 0 ? [`${containers} Docker containers`] : []),
+      ...(mounts.length > 0 ? [`mounts with local data ${mounts.join(", ")}`] : []),
     ];
   }
 
-  #undoMove(machine: Vps, host: string, server: string) {
+  #moveFailedBefore(machine: Vps): boolean {
+    return this.#remote(machine, `[ -e ${MOVE_FAILED} ] && echo yes || echo no`, { capture: true }).trim() === "yes";
+  }
+
+  #undoMove(machine: Vps, host: string, server: string, requestedAt: number | null, failed = false) {
     this.#write(
       `UPDATE hosted_servers SET move_started_at = NULL,
+         move_requested_at = COALESCE(move_requested_at, ${requestedAt === null ? "NULL" : literal(requestedAt)}),
          observed_state = CASE WHEN desired_state = 'running' THEN 'starting' ELSE observed_state END,
          updated_at = ${literal(Date.now())}
        WHERE server_id = ${server} AND operator_host = ${host} AND move_started_at IS NOT NULL`,
@@ -1365,9 +1454,82 @@ echo "containers=$(find /var/lib/docker/containers -mindepth 1 -maxdepth 1 -type
     );
     this.#remote(
       machine,
-      running.length > 0
-        ? "rm -f /run/openbot-pre-stop && systemctl start openbot.service"
-        : "rm -f /run/openbot-pre-stop",
+      `rm -f /run/openbot-pre-stop
+${failed ? `date +%s >${MOVE_FAILED}` : ""}
+started=0
+${running.length > 0 ? "systemctl start openbot.service || started=$?" : ""}
+if [ -f ${MACHINE_HOSTING}/move-from-boat.sh ]; then
+  bash ${MACHINE_HOSTING}/move-from-boat.sh resume || echo "cron, atd or the @reboot jobs of the customer did not start again." >&2
+fi
+exit "$started"`,
+    );
+  }
+
+  async #checkMoves(serverId?: string) {
+    const rows = this.#rows(
+      `SELECT a.object_key, a.version_id, h.server_id, h.operator_host, h.plan,
+         (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
+       FROM hosted_server_archives a JOIN hosted_servers h ON h.server_id = a.server_id
+       WHERE a.deleted_at IS NULL AND a.restored_at <= ${literal(Date.now() - MOVE_CHECK_AFTER_MS)}
+         AND a.plan_ended_at IS NOT h.plan_ended_at AND h.operator_host IS NOT NULL
+         AND h.desired_state = 'running' AND h.observed_state = 'running'
+         ${serverId === undefined ? "" : `AND h.server_id = ${literal(serverId, SERVER_ID_PATTERN)}`}
+       ORDER BY a.restored_at`,
+      movedArchiveSchema,
+    );
+    let failed = 0;
+    for (const row of rows) {
+      try {
+        await this.#checkMove(row);
+      } catch (error) {
+        failed += 1;
+        logger.error(`The check of the move of server ${row.server_id} failed.`, toLogValue(error));
+      }
+    }
+    return failed;
+  }
+
+  async #checkMove(row: z.infer<typeof movedArchiveSchema>) {
+    logger.info(`Check the move of server ${row.server_id} on ${row.operator_host}.`);
+    if (!this.#apply) return;
+    const machine = await this.#machine(row.operator_host);
+    const report = moveReport(
+      this.#remote(
+        machine,
+        `if [ -f ${MOVE_REPORT} ]; then cat ${MOVE_REPORT}; elif [ -e ${MOVE_REPORT}.checked ]; then echo checked=yes; fi`,
+        { capture: true, quiet: true },
+      ),
+    );
+    if (report.has("checked")) {
+      logger.info(
+        `The move of server ${row.server_id} was checked before. Its archive stays until ${ARCHIVE_KEPT_MS / DAY_MS} days after the move.`,
+      );
+      return;
+    }
+    const problems = moveProblems(report);
+    const facts = moveFacts(report);
+    if (problems.length > 0) {
+      logger.warn(`The move of server ${row.server_id} is not complete: ${problems.join("; ")}.`);
+    } else {
+      logger.info(`The move of server ${row.server_id} is complete: ${facts.join(", ")}.`);
+    }
+    await this.#alert(
+      [
+        `${problems.length > 0 ? "⚠️ **Move check**" : "✅ **Move checked**"} · ${row.plan} server · ${row.email === null ? "unknown account" : alertCode(row.email)}`,
+        `${row.server_id.slice(0, 8)} on ${machine.host}`,
+        ...(problems.length > 0 ? [...problems, "archive kept"] : facts),
+      ].join(" · "),
+    );
+    if (problems.length === 0) {
+      await this.#deleteStoredArchive({
+        object_key: row.object_key,
+        version_id: row.version_id,
+        server_id: row.server_id,
+      });
+    }
+    this.#remote(
+      machine,
+      `if [ -f ${MOVE_REPORT} ]; then mv -f ${MOVE_REPORT} ${MOVE_REPORT}.checked; else touch ${MOVE_REPORT}.checked; fi`,
     );
   }
 
@@ -2754,7 +2916,7 @@ async function main(args: string[]) {
   else if (command === "add" && operands.length > 0) await pool.add(operands.map(hostOf));
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
   else if (command === "sync") await pool.sync();
-  else if (command === "moves") await pool.moves();
+  else if (command === "moves") await pool.moves(option("server"));
   else if (command === "prepare" && operands.length > 0)
     await pool.prepare(operands.map(hostOf), args.includes("--reinstall"));
   else if (command === "move" && operands.length === 2 && operands[0] && operands[1])
