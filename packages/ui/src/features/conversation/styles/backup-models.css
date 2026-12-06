@@ -156,6 +156,17 @@
   margin: var(--openbot-space-4) 0 0;
 }
 
+.usage-limit-ask-bridge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--openbot-space-2);
+}
+
+.usage-limit-ask-bridge .ui-textarea {
+  width: 100%;
+}
+
 .usage-limit-ask-remember {
   display: inline-flex;
   align-items: center;

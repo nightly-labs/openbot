@@ -469,6 +469,7 @@ export function parseExternalDestination(input: unknown): ExternalDestination {
     input !== "x" &&
     !isSocialDestination(input) &&
     input !== "grok-bot-export" &&
+    input !== "chatgpt-bridge" &&
     input !== "hosted-server-contact" &&
     input !== "download" &&
     input !== "chrome-extension" &&
