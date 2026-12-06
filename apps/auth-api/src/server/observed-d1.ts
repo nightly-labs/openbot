@@ -1,6 +1,7 @@
 import {
   d1RequestClientBookmark,
   d1RequestClientReplicaTarget,
+  d1RequestLatestBookmark,
   d1RequestRechecks,
   d1RequestReplicaTarget,
   d1RequestShowsClientWrites,
@@ -248,6 +249,10 @@ export function observedD1Session(
 
 export function clientBookmarkD1(database: D1Database): D1SessionBookmark | null {
   return d1RequestClientBookmark(database instanceof ObservedDatabase ? database.source : database);
+}
+
+export function requestBookmarkD1(database: D1Database): D1SessionBookmark | null {
+  return d1RequestLatestBookmark(database instanceof ObservedDatabase ? database.source : database);
 }
 
 export function clientReplicaD1(database: D1Database): D1DatabaseSession | null {

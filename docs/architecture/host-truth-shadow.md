@@ -529,6 +529,13 @@ cut names separated by commas:
   sink, keyed by the first sign-in ID, and writes `last_used_at` in one statement for each window.
   The same failure rules apply: a failed window copies each account alone, and a failed sink call
   copies directly. The copy does not change `revoked_at`.
+- **`list`.** With `EXTENSION_SIGN_IN_LIST_MODE` `object`, a miss of the extension sign-in list in
+  AccountLive reads a D1 replica, not the primary. D1 stays the truth of the list, so this is not a
+  switched read. Each create, answer, deny and unsnooze gives AccountLive the D1 bookmark of its
+  write (in memory, no SQLite row). The miss read starts at the newer of that bookmark and the client
+  bookmark, so a request that was just made shows at once and an answered request goes away. When
+  AccountLive has no bookmark (a new or evicted object), the read uses the request replica session,
+  as with the mode off. `apps/auth-api/scripts/extension-sign-in-list-e2e.ts` checks it.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open

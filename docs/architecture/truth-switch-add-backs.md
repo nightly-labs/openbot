@@ -13,18 +13,18 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has seven cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch` and `activity`. "ticket + flush" is the
-state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity`, with `AUTH_EVENT_PUSH` `on`,
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has eight cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity` and `list`. "ticket + flush" is the
+state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list`, with `AUTH_EVENT_PUSH` `on`,
 which the `notices` cut needs.
 
 | All switches together, alarm cadence (realistic) | Today | 10x |
 | --- | ---: | ---: |
 | No cuts (`allSwitches`) | 3,789 | 37,890 |
 | ticket + flush (`allSwitchesCuts`) | 1,920 | 19,200 |
-| All cuts (`allSwitchesAllCuts`) | 848 | 7,026 |
+| All cuts (`allSwitchesAllCuts`) | 769 | 6,238 |
 | ticket + flush, primary-labeled only (replica reads free) | 1,242 | 12,420 |
-| All cuts, primary-labeled only (replica reads free) | 374 | 2,290 |
+| All cuts, primary-labeled only (replica reads free) | 295 | 1,502 |
 
 | Event cadence (upper bound) | Today | 10x |
 | --- | ---: | ---: |
@@ -44,11 +44,11 @@ ticket + flush, "after" is all cuts. The source is where the statements come fro
 | Row | Statements and source | Cut | Today before | Today after | 10x before | 10x after | Not confirmed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
 | `checkFirst` | 0.4: the session directory owner read on a replica (`sessionTokenOwner`, `session-directory.ts`). Copy: `UPDATE auth_sessions SET last_used_at` from the AccountLive activity copy (`#copyActivity`, `account-live-object.ts`) | `owner` (directory read on a colo hit), `activity` (copies) | 653 | 545 | 6,526 | 4,848 | Colo hit rate: the local run has 0 hits, because each check user is new |
-| `extensionList` | 0.6: primary read on an object miss of the extension sign-in list | none | 79 | 79 | 788 | 788 | Each request is a miss (upper bound) |
+| `extensionList` | Before: 0.6, a primary read on an object miss of the extension sign-in list. After: 0, the miss reads a replica from the D1 bookmark of the last sign-in write (`#missDatabase`, `extension-sign-in.ts`), as the list with the mode off does | `list` | 79 | 0 | 788 | 0 | Each request is a miss (upper bound) |
 | `sessionStart` | 0.4: `auth_sessions` `token_hash IN json_each` replica read (`#authSessionOwners`, `remote-control-plane.ts`) | `start` | 204 | 0 | 2,040 | 0 | The owner is in the directory of the location |
 | `register` | Before: 6 member notice statements (`#serversChanged`: 1 `INSERT remote_auth_events`, 3 delivery and 2 retry `UPDATE`s). After: 1 primary read of the active members (`SELECT user_id FROM remote_memberships`, the `usersSql` of `#serversChanged`) and 0.85 HostState resync reads | `notices` | 472 | 127 | 4,715 | 1,273 | Signal stores the notice (`OpenBot-Auth-Event-Stored: 1`); 3 members per host |
 | `alarmFlush` | 1 `COPY_SESSIONS` statement for each HostState copy (`flushHostTruthOutbox`, `host-truth-outbox.ts`) | `batch` | 512 | 97 | 5,116 | 117 | 3,650 active hosts; rows per window under 100 |
-| **Total** | | | **1,920** | **848** | **19,200** | **7,026** | |
+| **Total** | | | **1,920** | **769** | **19,200** | **6,238** | |
 
 The `batch` and `activity` rows do not scale by 10. A `HostCopySink` shard writes one statement for
 each window of 2 s. With `n` copies a second on one shard, the statements per minute are
@@ -57,18 +57,19 @@ sink). Thus the 10x values are 117 (alarm copy) and 112 (activity copy in `check
 
 ### Gap to the target
 
-The target is about 6,000 q/min at 10x. All cuts give 7,026, so 1,026 stay above the target.
-4,736 of the 7,026 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
+The target is about 6,000 q/min at 10x. All cuts give 6,238, so 238 stay above the target.
+4,736 of the 6,238 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
 10x). The `owner` cut removes it when the colo Cache API has the owner of the token. The local run
-has no colo hits (each check user is new), so 7,026 is the worst case. A colo hit rate of 22% or more
+has no colo hits (each check user is new), so 6,238 is the worst case. A colo hit rate of 6% or more
 reaches 6,000. The production hit rate is not measured.
 
 These steps close the gap with no dependence on the hit rate:
 
 - **Member list from HostState** (engineering, about −690 at 10x): the `register` member read moves
   to the members that HostState already holds in `MEMBERSHIP_TRUTH_MODE` `read`.
-- **Extension list miss** (engineering, up to −788 at 10x): the object answers the list also after
-  a miss, or the miss reads a replica.
+- **Extension list miss** (done with the `list` cut, −788 at 10x): the miss reads a D1 replica from
+  the bookmark of the last sign-in write. D1 stays the truth of the list, so a replica read is
+  permitted. Measured on 2026-12-06.
 - **Product decision: an owner in the token** (about −4,736 at 10x): a session token that carries
   its user and sign-in ID, signed by the Worker, makes the directory read unnecessary. This changes
   the token format for each client, so it needs a client release and the support window of 60 days.
@@ -87,7 +88,7 @@ measurement, not in this repository (not confirmed here).
 "Per event" is the extra primary-equivalent queries for one event: primary queries plus 0.4 times
 the replica-labeled reads. "Copies" are the queries of the object copy that the event causes. Each
 row gives today q/min before and after the cuts `ticket` and `flush`. 10x is 10 times the today
-value. The effect of the other five cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
+value. The effect of the other six cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
 
 | Switch | Event | Per event | Alarm before | Alarm after | Event before | Event after | Method | Not confirmed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
@@ -121,6 +122,8 @@ The other cuts change these rows:
 - `notices` removes the 6 statements of the `HOST_LIST_COPY_MODE=on` row when Signal stores the
   notice. 1 primary read of the active members stays (69 today).
 - `batch` moves the alarm copy of 512 a minute to `HostCopySink` windows: 97 today, 117 at 10x.
+- `list` makes the extension list miss read a replica, so the `EXTENSION_SIGN_IN_LIST_MODE=object`
+  row goes from 79 to 0.
 
 ## Cuts that were checked and not made
 
@@ -134,7 +137,7 @@ The other cuts change these rows:
 - **HostState resync.** A member change or session end makes HostState read its members again
   (0.85 per change, about 585 at 10x). A resync from its own rows can keep a revoked member that
   the object did not see. Not changed.
-- **Member list from HostState and extension list miss.** See [Gap to the target](#gap-to-the-target).
+- **Member list from HostState.** See [Gap to the target](#gap-to-the-target).
   Not changed in this step.
 - **B2 directory read on each check.** A longer colo cache of the owner is not a risk to
   revocation, because AccountLive still checks the sign-in. The owner entry already lives 7 days, so
@@ -154,7 +157,7 @@ statement text. Queries from Durable Objects, alarms and outbox flushes have the
   `SESSION_TRUTH_COMPARE_SAMPLE`, `HOST_TRUTH_SAMPLE` and `TICKET_TRUTH_SAMPLE` are `1000000` in
   each profile, so random sampled compares do not add noise. Their production cost is in the gap
   baseline. The profiles `hostObjectCuts` and `allSwitchesCuts` also set `TRUTH_ADD_BACK_CUTS` to
-  `ticket,flush`. The profile `allSwitchesAllCuts` sets all seven cuts.
+  `ticket,flush`. The profile `allSwitchesAllCuts` sets all eight cuts.
 - Each event runs for 20 users. A cold host ticket and a cold member list run first, so that the
   later events find warm HostState objects. The cold costs are in the report, with no rate.
 - Event cadence (`--cadence=event`): after each event batch, the probe forces
