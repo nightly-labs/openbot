@@ -825,12 +825,6 @@
       "detailSha256": "91e0e08b776ade344b4128d798cc95ffb513deca4768aa1bb6a93876984f4a2f"
     },
     {
-      "slug": "heyreach",
-      "version": "1.0.0",
-      "featured": false,
-      "detailSha256": "affb224fa6519d44327bc724015d2f449c7a386dcfd73a3a12241123204591da"
-    },
-    {
       "slug": "highlevel",
       "version": "1.1.0",
       "featured": false,
