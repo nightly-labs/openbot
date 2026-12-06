@@ -1,4 +1,4 @@
-import { isKnownAgentProvider } from "@openbot/contracts/agent-providers";
+import { agentProviderDescriptor, agentSteersTurns, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import type { AgentRuntimeSnapshot, AttachmentSummary } from "@openbot/contracts/ipc";
 import {
   type AgentStatus,
@@ -19,7 +19,10 @@ import {
   isConversationReadState,
   isConversationWithReadState,
   isQueuedMessageReceipt,
+  isQueueSnapshot,
   isSidebarLayoutSnapshot,
+  type QueueDelivery,
+  routineRunsTurn,
   type SidebarLayoutSnapshot,
   sidebarFolderAncestors,
   sidebarFolderParents,
@@ -39,6 +42,7 @@ import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-t
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import { AGENT_WELCOME_CAPABILITY, TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { MODEL_STEERING_CAPABILITY } from "@openbot/contracts/team-protocol/model-steering-v1";
 import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
@@ -59,11 +63,14 @@ import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { readSidebarPins, setAgentColor } from "@openbot/team-client/team-admin-requests";
 import {
   discardAttachmentDraft,
+  interruptAgentTurn,
   listAgentTasks,
   markAgentThreadRead,
   readAgentTask,
+  reorderQueue,
   sendAgentTaskMessage,
   startAgentTask,
+  steerQueuedMessage,
   type TeamApiRequest,
   TeamRequestError,
   teamChannelsApi,
@@ -89,7 +96,12 @@ export interface OpenChat {
   activeTurnId: string | null;
   sending: boolean;
   error: string | null;
+  queue: QueueDelivery[];
+  steers: boolean;
+  queueAction: string | null;
 }
+
+export type QueuedMessageAction = "steer" | "sendNow";
 
 interface SidebarPin {
   kind: "agent" | "channel";
@@ -152,6 +164,31 @@ export function isChatMessage(message: ConversationMessage): boolean {
   return SHOWN_ITEM_TYPES.has(message.itemType) && (message.text.length > 0 || files);
 }
 
+function waitingDeliveries(queue: readonly QueueDelivery[]): QueueDelivery[] {
+  return queue
+    .filter((delivery) => delivery.status === "queued")
+    .sort(
+      (a, b) =>
+        (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER) ||
+        a.createdAt.localeCompare(b.createdAt),
+    );
+}
+
+export function queuedUserDelivery(chat: OpenChat, message: ConversationMessage): QueueDelivery | null {
+  if (chat.taskId !== null || message.author !== "user") return null;
+  return chat.queue.find((delivery) => delivery.id === message.id && delivery.status === "queued") ?? null;
+}
+
+export function queuedMessageAction(chat: OpenChat, deliveryId: string): QueuedMessageAction | null {
+  if (chat.taskId !== null || chat.activeTurnId === null) return null;
+  const waiting = waitingDeliveries(chat.queue);
+  const delivery = waiting.find((entry) => entry.id === deliveryId);
+  if (!delivery || delivery.editing) return null;
+  if (chat.steers) return routineRunsTurn(chat.queue, chat.activeTurnId) ? null : "steer";
+  const head = waiting[0];
+  return head && head.id !== deliveryId && head.editing ? null : "sendNow";
+}
+
 function withoutHostPreview(message: ConversationMessage): ConversationMessage {
   if (!message.attachments) return message;
   return { ...message, attachments: message.attachments.map((attachment) => ({ ...attachment, previewUrl: null })) };
@@ -212,6 +249,8 @@ export function createWorkspace(
     request(method, path, (value) => value, body);
   let readsTimer: ReturnType<typeof setTimeout> | null = null;
   let chatGeneration = 0;
+  let queueReads = 0;
+  const steering = new Map<string, boolean>();
   const createOperationId = retryOperationIds(() => crypto.randomUUID());
   const channelsApi = has(CHANNEL_CHATS_CAPABILITY) ? teamChannelsApi(request) : null;
   const changedChannels = new Set<string>();
@@ -530,6 +569,7 @@ export function createWorkspace(
           : await runTeamEffect(readAgentTask(request, { agentId, taskId }));
       if (generation !== chatGeneration) return;
       setMessages(snapshot);
+      if (taskId === null) void readQueue(agentId, snapshot, generation);
       void markRead(agentId, taskId, snapshot.messages.at(-1)?.id ?? null);
     } catch (error) {
       if (generation !== chatGeneration) return;
@@ -539,6 +579,85 @@ export function createWorkspace(
         draft.chat.error = error instanceof Error ? error.message : currentText().t("extension.chat.loadFailed");
       });
     }
+  }
+
+  async function readQueue(agentId: string, snapshot: ConversationSnapshot, generation: number): Promise<void> {
+    const read = ++queueReads;
+    const waits = snapshot.messages.some((message) => message.delivery?.status === "queued");
+    const value = waits ? await raw("GET", TEAM_API_ROUTES.agent.queue(agentId)).catch(() => null) : null;
+    const queue = isQueueSnapshot(value) && value.agentId === agentId ? value.deliveries : [];
+    await showQueue(agentId, queue, generation, read);
+  }
+
+  async function showQueue(agentId: string, queue: QueueDelivery[], generation: number, read: number): Promise<void> {
+    const agent = state.agents.find((entry) => entry.id === agentId);
+    const steers = agent && queue.some((delivery) => delivery.status === "queued") ? await agentSteers(agent) : false;
+    if (generation !== chatGeneration || read !== queueReads) return;
+    setState((draft) => {
+      if (!draft.chat) return;
+      draft.chat.queue = queue;
+      draft.chat.steers = steers;
+    });
+  }
+
+  async function agentSteers(agent: ClientAgentSummary): Promise<boolean> {
+    const key = `${agent.provider}\n${agent.model}`;
+    const known = steering.get(key);
+    if (known !== undefined) return known;
+    const runtime = { provider: agent.provider, model: agent.model };
+    const reported =
+      isKnownAgentProvider(agent.provider) && agentProviderDescriptor(agent.provider).steer === "reported";
+    const models =
+      reported && has(MODEL_STEERING_CAPABILITY)
+        ? await request("GET", TEAM_API_ROUTES.agents.models, decodeModels).catch(() => null)
+        : [];
+    const steers = agentSteersTurns(runtime, models ?? []);
+    if (models) steering.set(key, steers);
+    return steers;
+  }
+
+  async function sendQueuedNow(deliveryId: string): Promise<void> {
+    const chat = state.chat;
+    if (!chat || chat.queueAction !== null) return;
+    const action = queuedMessageAction(chat, deliveryId);
+    const turnId = chat.activeTurnId;
+    if (!action || turnId === null) return;
+    const { agentId } = chat;
+    const generation = chatGeneration;
+    const waiting = waitingDeliveries(chat.queue);
+    setState((draft) => {
+      if (!draft.chat) return;
+      draft.chat.queueAction = deliveryId;
+      draft.chat.error = null;
+    });
+    let failed = false;
+    try {
+      if (action === "steer") {
+        await runTeamEffect(steerQueuedMessage(request, { agentId, deliveryId, expectedTurnId: turnId }));
+      } else {
+        if (waiting[0]?.id !== deliveryId) {
+          const deliveryIds = [
+            deliveryId,
+            ...waiting.filter((entry) => entry.id !== deliveryId).map((entry) => entry.id),
+          ];
+          await runTeamEffect(reorderQueue(request, { agentId, deliveryIds }));
+        }
+        if (state.chat?.activeTurnId === turnId) await runTeamEffect(interruptAgentTurn(request, agentId, turnId));
+      }
+    } catch {
+      failed = true;
+    }
+    if (generation !== chatGeneration) return;
+    setState((draft) => {
+      if (draft.chat) draft.chat.queueAction = null;
+    });
+    await reloadChat();
+    const after = state.chat;
+    if (!failed || generation !== chatGeneration || !after || after.activeTurnId !== turnId) return;
+    if (!after.messages.some((message) => message.id === deliveryId && message.delivery?.status === "queued")) return;
+    setState((draft) => {
+      if (draft.chat) draft.chat.error = currentText().t("extension.chat.sendNowFailed");
+    });
   }
 
   async function markRead(agentId: string, taskId: string | null, throughMessageId: string | null) {
@@ -580,6 +699,9 @@ export function createWorkspace(
         activeTurnId: null,
         sending: false,
         error: null,
+        queue: [],
+        steers: false,
+        queueAction: null,
       };
     });
     flush();
@@ -602,6 +724,9 @@ export function createWorkspace(
         activeTurnId: null,
         sending: false,
         error: null,
+        queue: [],
+        steers: false,
+        queueAction: null,
       };
     });
     flush();
@@ -871,6 +996,13 @@ export function createWorkspace(
           draft.threads[event.snapshot.agentId] = event.snapshot.tasks;
         });
         return;
+      case "queue-changed":
+        if (mainChatOf(event.snapshot.agentId))
+          void showQueue(event.snapshot.agentId, event.snapshot.deliveries, chatGeneration, ++queueReads);
+        return;
+      case "queue-invalidated":
+        if (mainChatOf(event.agentId)) void reloadChat();
+        return;
       case "turn-started":
         if (mainChatOf(event.agentId))
           setState((draft) => {
@@ -945,6 +1077,7 @@ export function createWorkspace(
     syncedAgents: () => sync?.agents() ?? null,
     syncAvailable: () => sync !== null,
     reloadChat,
+    sendQueuedNow,
     answerPrompt,
     threadsAvailable: () => has(AGENT_TASKS_CAPABILITY),
     transcribe: has(VOICE_TRANSCRIPTION_CAPABILITY) ? transcribe : null,

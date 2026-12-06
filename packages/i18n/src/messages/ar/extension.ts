@@ -3,6 +3,8 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.home.settings": "الإعدادات",
+  "extension.chat.queued": "في قائمة الانتظار",
+  "extension.chat.sendNowFailed": "تعذّر إرسال الرسالة الآن. سيتلقاها الوكيل عندما ينتهي.",
   "extension.browser.shareTabs": "مشاركة علامات تبويب المتصفح",
   "extension.browser.shareTabsDescription":
     "اسمح للوكلاء برؤية عناوين علامات التبويب المفتوحة وعناوين الصفحات دون معاملات الاستعلام، والاستئذان قبل استخدام أي علامة تبويب.",
