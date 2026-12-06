@@ -307,6 +307,39 @@ try {
     ["The background task finished: DONE."],
     "The answer after a background image job shows in the chat.",
   );
+
+  const restartLog = join(root, "restart.jsonl");
+  const restartExecutable = join(root, "opencode-restart", "bin", "opencode");
+  await installFakeAgent(restartExecutable, "opencode-background-turn", {
+    FAKE_LOG: restartLog,
+    FAKE_SESSIONS: join(root, "sessions.json"),
+    FAKE_CHILD_MS: "600000",
+  });
+  const restartCli: AgentCliInfo = { executable: restartExecutable, version: "2.4.5", source: "managed" };
+  const beforeRestart = requireProviderDriver("opencode").createClient(restartCli, 10_000, NO_PROVIDER_CREDENTIALS);
+  clients.push(beforeRestart);
+  beforeRestart.start();
+  const seventh = await startThread(beforeRestart, { cwd: workspace });
+  const seven = record(beforeRestart, seventh);
+  assert.equal((await runTurn(beforeRestart, seventh, { text: "child" })).status, "completed");
+  await seven.until("the running background subagent", (event) => event.subagents?.includes("running") === true);
+  await runCauseEffect(beforeRestart.stop());
+  await seven.until("the stopped background subagent", (event) => event.subagents?.includes("stopped") === true);
+  const afterRestart = requireProviderDriver("opencode").createClient(restartCli, 10_000, NO_PROVIDER_CREDENTIALS);
+  clients.push(afterRestart);
+  afterRestart.start();
+  await runCauseEffect(afterRestart.request("thread/resume", { threadId: seventh, cwd: workspace }, (value) => value));
+  assert.equal((await runTurn(afterRestart, seventh, { text: "ping" })).reply, "pong");
+  assert.equal((await runTurn(afterRestart, seventh, { text: "ping" })).reply, "pong");
+  const prompts = (await readJsonl<{ event: string; session: string; text?: string }>(restartLog))
+    .filter((entry) => entry.event === "prompt" && entry.session === seventh)
+    .map((entry) => entry.text ?? "");
+  assert.equal(prompts.length, 3);
+  assert.ok(
+    prompts[1]?.includes("<openbot_subagents_stopped>") && prompts[1].includes("- Index the repository"),
+    "After an engine restart, the next prompt tells the agent which background subagent stopped.",
+  );
+  assert.ok(!prompts[2]?.includes("<openbot_subagents_stopped>"), "The stopped subagent note is sent only once.");
   report.passed = true;
 } finally {
   await stopClients(clients);
