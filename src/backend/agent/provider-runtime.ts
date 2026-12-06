@@ -230,6 +230,16 @@ function fromAnotherDevice(provider: AgentProvider, atHost: boolean): boolean {
 }
 const START_FAILURE_LIMIT = 3;
 const STABLE_RUN_MS = 2 * 60_000;
+const REPORTED_MCP_FAILURES_LIMIT = 500;
+
+function mcpFailureReportKey(
+  provider: AgentProvider,
+  server: string,
+  kind: string,
+  conversation: string | null,
+): string {
+  return [provider, server, kind, ...(conversation ? [conversation] : [])].join("\u0000");
+}
 
 function sameMajorVersion(copy: string, installed: string): boolean {
   return isVersion(copy) && isVersion(installed) && copy.split(".")[0] === installed.split(".")[0];
@@ -4317,8 +4327,8 @@ export class ProviderRuntime implements ProviderPort {
 
   #reportMcpStartupStatus(client: AgentClient, params: unknown): void {
     const key = getString(params, "name");
-    if (getString(params, "status") !== "failed" || !key) return;
-    const message = shortenDiagnostic(this.#redactMcp(getString(params, "error") ?? ""));
+    const status = getString(params, "status");
+    if ((status !== "failed" && status !== "ready") || !key) return;
     const rows = this.#credentials.mcpServers();
     const config =
       rows.find((row) => key === `openbot_${providerMcpServerName(row.name)}`) ??
@@ -4326,6 +4336,13 @@ export class ProviderRuntime implements ProviderPort {
       rows.find((row) => key === row.name);
     const builtIn = config?.id === COMPUTER_USE_MCP_SERVER_ID || config?.id === GITHUB_CONNECTOR_MCP_SERVER_ID;
     const server = config && !builtIn ? config.name : null;
+    const threadId = getString(params, "threadId");
+    const conversation = threadId && !this.#conversation.isRoutineSession(threadId) ? threadId : null;
+    if (status === "ready") {
+      if (server && conversation) this.#forgetMcpServerFailures(client.provider, server, conversation);
+      return;
+    }
+    const message = shortenDiagnostic(this.#redactMcp(getString(params, "error") ?? ""));
     stderrLogger.warn("A provider reported an MCP server failure.", {
       provider: client.provider,
       server: server ?? config?.id ?? null,
@@ -4339,7 +4356,12 @@ export class ProviderRuntime implements ProviderPort {
     if (!config || !server) return;
     this.#recordMcpStartFailure?.(config);
     const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
-    this.#reportMcpServerFailure(client.provider, server, message, signIn);
+    this.#reportMcpServerFailure(client.provider, server, message, signIn, signIn ? null : conversation);
+  }
+
+  #forgetMcpServerFailures(provider: AgentProvider, server: string, conversation: string): void {
+    for (const kind of Object.keys(MCP_PROVIDER_FAILURE_TEXT))
+      this.#reportedMcpFailures.delete(mcpFailureReportKey(provider, server, kind, conversation));
   }
 
   #handleExit(client: AgentClient, exit: Error): void {
@@ -4777,11 +4799,16 @@ export class ProviderRuntime implements ProviderPort {
     server: string,
     message: string,
     signIn = isMcpSignInDiagnostic(message),
+    conversation: string | null = null,
   ): void {
     const kind = signIn ? "sign_in" : mcpProviderFailureKind(message);
-    const key = [provider, server, kind].join("\u0000");
+    const key = mcpFailureReportKey(provider, server, kind, conversation);
     if (this.#reportedMcpFailures.has(key)) return;
     this.#reportedMcpFailures.add(key);
+    if (this.#reportedMcpFailures.size > REPORTED_MCP_FAILURES_LIMIT) {
+      const [oldest] = this.#reportedMcpFailures;
+      if (oldest !== undefined) this.#reportedMcpFailures.delete(oldest);
+    }
     const text = sourceText(MCP_PROVIDER_FAILURE_TEXT[kind], { provider: providerLabel(provider), name: server });
     if (kind === "sign_in" && this.#reportMcpSignIn) this.#reportMcpSignIn(provider, server, text);
     else this.#emitError("mcp_server_not_started", text);
