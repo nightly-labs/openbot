@@ -112,7 +112,7 @@
     "TRUTH_LOCAL_CACHE": "off",
     "TRUTH_LOCAL_CACHE_TTL_S": "30",
     "SIGNAL_ROUTE_CACHE": "on",
-    "HOSTED_SERVER_D1_CUTS": "off",
+    "HOSTED_SERVER_D1_CUTS": "on",
     "SIGNAL_ROUTE_CACHE_TTL_S": "30",
     "SERVER_WALLET_CACHE": "on",
     "TOKEN_OWNER_READS": "on",
