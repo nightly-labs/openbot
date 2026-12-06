@@ -602,4 +602,13 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Ohne Skripte und externe Inhalte angezeigt, weil externe Inhalte auf diesem Server aus sind.",
   "chat.remoteContent.runPage": "Seite starten",
+  "chat.teammateReply.status": "Status",
+  "chat.teammateReply.result": "Ergebnis",
+  "chat.teammateReply.evidence": "Nachweis",
+  "chat.teammateReply.unblock": "Zum Entsperren",
+  "chat.teammateReply.next": "Nächster Schritt",
+  "chat.teammateReply.done": "erledigt",
+  "chat.teammateReply.partial": "teilweise",
+  "chat.teammateReply.blocked": "blockiert",
+  "chat.teammateReply.paused": "pausiert",
 } as const satisfies PartialTranslation<typeof source>;

@@ -738,4 +738,13 @@ export const messages = {
   "chat.remoteContent.loadDiagram": "تحميل المخطط",
   "chat.remoteContent.pageStatic": "معروضة بدون نصوص برمجية ومحتوى بعيد لأن المحتوى البعيد متوقف على هذا الخادم.",
   "chat.remoteContent.runPage": "تشغيل الصفحة",
+  "chat.teammateReply.status": "الحالة",
+  "chat.teammateReply.result": "النتيجة",
+  "chat.teammateReply.evidence": "الدليل",
+  "chat.teammateReply.unblock": "لفك الحظر",
+  "chat.teammateReply.next": "التالي",
+  "chat.teammateReply.done": "تم",
+  "chat.teammateReply.partial": "جزئي",
+  "chat.teammateReply.blocked": "متوقف",
+  "chat.teammateReply.paused": "موقوف مؤقتًا",
 } as const satisfies PartialTranslation<typeof source>;

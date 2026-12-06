@@ -571,4 +571,13 @@ export const messages = {
   "chat.remoteContent.loadDiagram": "다이어그램 불러오기",
   "chat.remoteContent.pageStatic": "이 서버에서 원격 콘텐츠가 꺼져 있어 스크립트와 원격 콘텐츠 없이 표시합니다.",
   "chat.remoteContent.runPage": "페이지 실행",
+  "chat.teammateReply.status": "상태",
+  "chat.teammateReply.result": "결과",
+  "chat.teammateReply.evidence": "근거",
+  "chat.teammateReply.unblock": "해결 방법",
+  "chat.teammateReply.next": "다음 단계",
+  "chat.teammateReply.done": "완료",
+  "chat.teammateReply.partial": "일부 완료",
+  "chat.teammateReply.blocked": "막힘",
+  "chat.teammateReply.paused": "일시 중지됨",
 } as const satisfies PartialTranslation<typeof source>;

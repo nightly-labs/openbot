@@ -556,4 +556,13 @@ export const messages = {
   "chat.remoteContent.loadDiagram": "โหลดไดอะแกรม",
   "chat.remoteContent.pageStatic": "แสดงโดยไม่มีสคริปต์และเนื้อหาระยะไกล เนื่องจากปิดเนื้อหาระยะไกลบนเซิร์ฟเวอร์นี้",
   "chat.remoteContent.runPage": "เรียกใช้หน้า",
+  "chat.teammateReply.status": "สถานะ",
+  "chat.teammateReply.result": "ผลลัพธ์",
+  "chat.teammateReply.evidence": "หลักฐาน",
+  "chat.teammateReply.unblock": "วิธีปลดล็อก",
+  "chat.teammateReply.next": "ขั้นต่อไป",
+  "chat.teammateReply.done": "เสร็จแล้ว",
+  "chat.teammateReply.partial": "เสร็จบางส่วน",
+  "chat.teammateReply.blocked": "ติดขัด",
+  "chat.teammateReply.paused": "หยุดชั่วคราว",
 } as const satisfies PartialTranslation<typeof source>;

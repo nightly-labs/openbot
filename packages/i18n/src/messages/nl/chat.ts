@@ -591,4 +591,13 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Getoond zonder scripts en externe inhoud, omdat externe inhoud uit staat op deze server.",
   "chat.remoteContent.runPage": "Pagina starten",
+  "chat.teammateReply.status": "Status",
+  "chat.teammateReply.result": "Resultaat",
+  "chat.teammateReply.evidence": "Bewijs",
+  "chat.teammateReply.unblock": "Deblokkeren",
+  "chat.teammateReply.next": "Volgende stap",
+  "chat.teammateReply.done": "klaar",
+  "chat.teammateReply.partial": "gedeeltelijk",
+  "chat.teammateReply.blocked": "geblokkeerd",
+  "chat.teammateReply.paused": "gepauzeerd",
 } as const satisfies PartialTranslation<typeof source>;

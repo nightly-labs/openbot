@@ -565,4 +565,13 @@ export const messages = {
   "chat.remoteContent.loadDiagram": "加载图表",
   "chat.remoteContent.pageStatic": "此服务器关闭了远程内容，因此在不运行脚本和远程内容的情况下显示。",
   "chat.remoteContent.runPage": "运行页面",
+  "chat.teammateReply.status": "状态",
+  "chat.teammateReply.result": "结果",
+  "chat.teammateReply.evidence": "依据",
+  "chat.teammateReply.unblock": "解除方法",
+  "chat.teammateReply.next": "下一步",
+  "chat.teammateReply.done": "已完成",
+  "chat.teammateReply.partial": "部分完成",
+  "chat.teammateReply.blocked": "受阻",
+  "chat.teammateReply.paused": "已暂停",
 } as const satisfies PartialTranslation<typeof source>;

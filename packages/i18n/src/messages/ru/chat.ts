@@ -675,4 +675,13 @@ export const messages = {
   "chat.remoteContent.pageStatic":
     "Показано без скриптов и внешнего контента, потому что внешний контент на этом сервере выключен.",
   "chat.remoteContent.runPage": "Запустить",
+  "chat.teammateReply.status": "Статус",
+  "chat.teammateReply.result": "Результат",
+  "chat.teammateReply.evidence": "Подтверждение",
+  "chat.teammateReply.unblock": "Как разблокировать",
+  "chat.teammateReply.next": "Следующий шаг",
+  "chat.teammateReply.done": "готово",
+  "chat.teammateReply.partial": "частично",
+  "chat.teammateReply.blocked": "заблокировано",
+  "chat.teammateReply.paused": "приостановлено",
 } as const satisfies PartialTranslation<typeof source>;

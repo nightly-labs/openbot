@@ -589,4 +589,13 @@ export const messages = {
   "chat.remoteContent.loadDiagram": "טען תרשים",
   "chat.remoteContent.pageStatic": "מוצג בלי סקריפטים ובלי תוכן מרוחק כי תוכן מרוחק כבוי בשרת הזה.",
   "chat.remoteContent.runPage": "הפעל דף",
+  "chat.teammateReply.status": "סטטוס",
+  "chat.teammateReply.result": "תוצאה",
+  "chat.teammateReply.evidence": "ראיה",
+  "chat.teammateReply.unblock": "לשחרור החסימה",
+  "chat.teammateReply.next": "השלב הבא",
+  "chat.teammateReply.done": "הושלם",
+  "chat.teammateReply.partial": "חלקי",
+  "chat.teammateReply.blocked": "חסום",
+  "chat.teammateReply.paused": "מושהה",
 } as const satisfies PartialTranslation<typeof source>;

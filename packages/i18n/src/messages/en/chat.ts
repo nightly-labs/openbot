@@ -576,4 +576,13 @@ export const messages = defineMessages("chat", {
   "chat.remoteContent.pageStatic":
     "Shown without scripts and remote content, because remote content is off on this server.",
   "chat.remoteContent.runPage": "Run page",
+  "chat.teammateReply.status": "Status",
+  "chat.teammateReply.result": "Result",
+  "chat.teammateReply.evidence": "Evidence",
+  "chat.teammateReply.unblock": "Unblock",
+  "chat.teammateReply.next": "Next",
+  "chat.teammateReply.done": "done",
+  "chat.teammateReply.partial": "partial",
+  "chat.teammateReply.blocked": "blocked",
+  "chat.teammateReply.paused": "paused",
 });
