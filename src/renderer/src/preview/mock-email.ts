@@ -548,6 +548,11 @@ export function mockEmailTwoAccounts(now = Date.now()): MockEmailSeed {
   };
 }
 
+export function mockEmailWithoutNames(now = Date.now()): MockEmailSeed {
+  const seed = mockEmailTwoAccounts(now);
+  return { ...seed, accounts: (seed.accounts ?? []).map((account) => ({ ...account, name: "" })) };
+}
+
 export function mockEmailDemo(now = Date.now()): MockEmailSeed {
   return {
     enabled: true,

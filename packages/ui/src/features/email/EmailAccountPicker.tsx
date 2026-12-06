@@ -8,6 +8,11 @@ import type { EmailViewState } from "./email-state";
 
 const ALL_ACCOUNTS = "all";
 
+function addressLine(account: { name: string; address: string }): string | null {
+  const name = emailAccountName(account).trim().toLowerCase();
+  return name === account.address.trim().toLowerCase() ? null : account.address;
+}
+
 export function EmailAccountPicker(props: { view: EmailViewState }) {
   const { t } = useText();
   const view = props.view;
@@ -36,7 +41,11 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
             <span class="email-account-text">
               <span class="email-account-name">{label()}</span>
               <Show when={selected()}>
-                {(account) => <span class="email-account-address">{account().address}</span>}
+                {(account) => (
+                  <Show when={addressLine(account())}>
+                    {(address) => <span class="email-account-address">{address()}</span>}
+                  </Show>
+                )}
               </Show>
             </span>
             <ChevronUp aria-hidden="true" />
@@ -58,7 +67,9 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                     <DropdownMenu.RadioItem value={account.id}>
                       <span class="email-account-text">
                         <span class="email-account-name">{emailAccountName(account)}</span>
-                        <span class="email-account-address">{account.address}</span>
+                        <Show when={addressLine(account)}>
+                          {(address) => <span class="email-account-address">{address()}</span>}
+                        </Show>
                       </span>
                       <Show when={account.id === value()}>
                         <Check class="ui-menu-trailing" aria-hidden="true" />
