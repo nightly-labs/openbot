@@ -1115,8 +1115,11 @@ A task report of the agent's own task (`senderTaskId`, sent by the agent to itse
 no text and no step (#19076). The task tab and the report row in the main chat already show the
 result, so the turn completes quietly, with no error, no toast and no new row, as Hermes Agent ends an
 empty turn for a background completion. This applies to the empty completion and to an `empty_answer`
-error from the provider. A report that teammates wait for (its message has held requests or
-requesters) keeps the error, so `endedTaskReportNote` still tells them.
+error from the provider. A report that a teammate still waits for keeps the error, so
+`endedTaskReportNote` still tells it: its message holds a request that has no reply and that no other
+running task holds, the same request filter as `taskReportWaiting`. The `requesterIds` of a report do not count
+(#24570). They name the remote members whose access applies to the task, and every report of a task
+that a member started on a joined server has them, also when nobody waits.
 
 Codex can also write its last words as narration (a `msg_` commentary item) and then send an empty
 answer (#8837). Codex takes that narration as the turn's result, so `TurnLifecycle` makes the

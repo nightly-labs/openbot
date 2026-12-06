@@ -33,6 +33,7 @@ const CHANNEL_NO_ANSWER = sourceText("error.provider.channelNoAnswer", {
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
+const REMOTE_MEMBER = { id: "remote-member-24570", name: "Remote member" };
 const TEAMMATE_NO_ANSWER = sourceText("error.provider.teammateResultsNoAnswer", {
   provider: agentProviderDescriptor("codex").displayName,
 });
@@ -91,6 +92,11 @@ const narrate = (threadId, turnId, id, text) => {
 const finish = (turn) => {
   const { threadId, turnId } = turn;
   if (turn.hold && !existsSync(turn.hold)) return setTimeout(() => finish(turn), 25);
+  if (turn.emptyError) {
+    const error = { message: "The model returned an empty response." };
+    write({ method: "error", params: { threadId, turnId, willRetry: false, causeCode: "empty_answer", error } });
+    return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed", error } } });
+  }
   if (turn.kind === "narration") {
     const hex = Buffer.from(turnId).toString("hex");
     if (turn.only) {
@@ -146,7 +152,7 @@ const callNext = (turn) => {
 };
 const decide = (text, model) => {
   const taskReport = /Task report from OpenBot[\\s\\S]*REPORT-SILENT mode:([a-z-]+)/.exec(text);
-  if (taskReport) return { kind: "report", mode: taskReport[1], calls: [], empty: true, reply: "" };
+  if (taskReport) return { kind: "report", mode: taskReport[1], calls: [], empty: true, reply: "", hold: taskReport[1] === "report-answered" ? RELEASE + "-report-answered" : null, emptyError: taskReport[1] === "report-member-error" };
   const result = /TEAM-RESULT mode:([a-z-]+)/.exec(text);
   if (result) {
     const mode = result[1];
@@ -319,6 +325,7 @@ const agents = new AgentService({
   mailbox,
   browser,
   preferredProvider: "codex",
+  channelRemotePerson: (personId) => personId === REMOTE_MEMBER.id,
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
 });
 const events: AgentEvent[] = [];
@@ -1365,6 +1372,99 @@ try {
       outcome.rows.some((row) => row.author === "system" && row.text.includes("OpenBot note")),
       `The waiting teammate gets the OpenBot note: ${JSON.stringify(outcome)}`,
     );
+    const note = await waitFor("the OpenBot note in the teammate's queue", () =>
+      agents
+        .listQueue(alpha.id)
+        .deliveries.find(
+          (delivery) =>
+            delivery.sender.kind === "agent" &&
+            delivery.sender.agentId === lead.id &&
+            delivery.text.includes("OpenBot note"),
+        ),
+    );
+    return { ...outcome, teammateNote: note.text };
+  });
+
+  for (const [mode, form] of [
+    ["report-member", "an empty completion"],
+    ["report-member-error", "an empty_answer error"],
+  ] as const)
+    await check(`${form} for the report of a task that a remote member started ends quietly`, async () => {
+      const outcome = await taskReportTurn(lead.id, mode, () =>
+        runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `ASK-LEAD-TASK mode:${mode}` }, REMOTE_MEMBER)),
+      );
+      const reportTurnId = outcome.turns[0]?.turnId ?? "";
+      const reportMessage = [
+        ...mailbox.completedDeliveriesOfTurn(lead.id, reportTurnId),
+        ...mailbox.failedDeliveriesOfTurn(lead.id, reportTurnId),
+      ].at(0)?.delivery.messageId;
+      const requesterIds = reportMessage ? mailbox.requesterIds(reportMessage) : [];
+      assert.ok(
+        requesterIds.includes(REMOTE_MEMBER.id),
+        `The report carries the remote member as requester: ${JSON.stringify(outcome)}`,
+      );
+      assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+      assert.ok(
+        outcome.completed.status === "completed" && outcome.completed.quiet === true,
+        `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+      );
+      assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
+      return { ...outcome, requesterIds };
+    });
+
+  await check("an empty turn for a task report whose teammate already has its answer ends quietly", async () => {
+    const reportStarted = () => fakeTurns().some((turn) => turn.kind === "report" && turn.mode === "report-answered");
+    const outcome = await taskReportTurn(lead.id, "report-answered", async () => {
+      try {
+        await runCauseEffect(
+          agents.sendMessage({
+            agentId: alpha.id,
+            text: `Ask the lead. ${calls({
+              tool: "send_message",
+              arguments: {
+                recipientAgentIds: [lead.id],
+                text: "ASK-LEAD-TASK mode:report-answered",
+                expectsReply: true,
+              },
+            })}`,
+          }),
+        );
+        await waitFor("the report turn to start", reportStarted);
+        const request = agents
+          .listQueue(lead.id)
+          .deliveries.find(
+            (delivery) =>
+              delivery.sender.kind === "agent" &&
+              delivery.sender.agentId === alpha.id &&
+              delivery.text.includes("mode:report-answered"),
+          );
+        assert.ok(request, "The teammate's request is in the lead's queue.");
+        const reportTurnId = fakeTurns().findLast((turn) => turn.kind === "report")?.turnId;
+        const report = reportTurnId ? mailbox.findDeliveriesByTurn(lead.id, reportTurnId).at(0) : undefined;
+        assert.ok(
+          report && mailbox.heldRequestIdsOf(report.delivery.messageId).includes(request.messageId),
+          "The report holds the teammate's request.",
+        );
+        await runCauseEffect(
+          mailbox.enqueue({
+            sender: { kind: "agent", agentId: lead.id },
+            recipientAgentIds: [alpha.id],
+            text: "Here is the answer.",
+            replyToMessageId: request.messageId,
+            expectsReply: false,
+            idempotencyKey: "e2e-report-answered-reply",
+          }),
+        );
+      } finally {
+        await writeFile(`${releaseFile}-report-answered`, "");
+      }
+    });
+    assert.ok(
+      outcome.completed.status === "completed" && outcome.completed.quiet === true,
+      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
     return outcome;
   });
 
