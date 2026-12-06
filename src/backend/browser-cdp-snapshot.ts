@@ -33,6 +33,7 @@ const MAX_CANDIDATE_PEERS = 500;
 const MAX_SNAPSHOT_ELEMENT_VALUE = 2_000;
 const MAX_FRAME_DOCUMENTS = 12;
 const MAX_SERIALIZED_SNAPSHOT_BYTES = 128 * 1024;
+const MAX_HIDDEN_FILE_INPUTS = 10;
 type HiddenSubtreeRule = "strict" | "drawn" | "drawn-usable";
 
 const SVG_RESOURCE_TAGS = [
@@ -67,6 +68,13 @@ function skipHiddenSubtrees(rule: HiddenSubtreeRule): string {
 }
 
 const SKIP_HIDDEN_SUBTREES = skipHiddenSubtrees("strict");
+
+export const ELEMENT_TEXT_EXPRESSION = String.raw`String(this.localName === 'input' && this.type === 'file' ? [...(this.labels ?? [])].map(label => label.innerText ?? label.textContent ?? '').join(' ') : this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500)`;
+
+function isFileInputNode(node: CdpResult): boolean {
+  const tag = (stringValue(node.localName) || stringValue(node.nodeName)).toLowerCase();
+  return tag === "input" && nodeAttributes(node.attributes).type?.toLowerCase() === "file";
+}
 
 const ACTIONABLE_ROLES = new Set([
   "button",
@@ -858,8 +866,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
                   "Runtime.callFunctionOn",
                   {
                     objectId,
-                    functionDeclaration:
-                      "function() { return String(this.innerText ?? this.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 500); }",
+                    functionDeclaration: `function() { return ${ELEMENT_TEXT_EXPRESSION}; }`,
                     returnByValue: true,
                   },
                   capture.sessionId,
@@ -873,7 +880,7 @@ const collectActionableNodesEffect = Effect.fn("Browser.collectActionableNodes")
             const axNodes = Array.isArray(partialAxTree.nodes) ? partialAxTree.nodes.filter(isRecord) : [];
             const ax =
               axNodes.find((candidate) => numberValue(candidate.backendDOMNodeId) === backendNodeId) ?? axNodes[0];
-            if (!drawnOnly && (!ax || ax.ignored === true)) return null;
+            if (!drawnOnly && (!ax || ax.ignored === true) && !isFileInputNode(node)) return null;
             const visibleText = stringValue(recordValue(visibleTextResult.result)?.value);
             const { role, name } = controlIdentity(node, ax, visibleText);
             if (!ACTIONABLE_ROLES.has(role)) return null;
@@ -924,6 +931,22 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
       if (!semantic && !roles.has(explicitRole)) return false;
       return node.getClientRects().length > 0;
     };
+    const hides = node => {
+      if (node.hasAttribute('hidden') || node.hasAttribute('inert') || (${rule === "strict"} && String(node.getAttribute('aria-hidden')).toLowerCase() === 'true')) return true;
+      const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+      return !style || style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || style.contentVisibility === 'hidden' || (${rule === "strict"} && style.opacity === '0');
+    };
+    const parentOf = node => node.parentElement ?? (node.getRootNode()?.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? node.getRootNode().host : null);
+    const ancestorsShown = node => {
+      for (let element = parentOf(node); element; element = parentOf(element)) if (hides(element)) return false;
+      return true;
+    };
+    const outsideModal = node => {
+      const modal = node.ownerDocument.querySelector(':modal');
+      if (!modal) return false;
+      for (let element = node; element; element = parentOf(element)) if (element === modal) return false;
+      return true;
+    };
     const limit = ${Math.max(0, limit)};
     while (roots.length && scanned < ${MAX_SNAPSHOT_SCANNED_NODES} && inView.length < limit) {
       const root = roots.shift();
@@ -942,7 +965,15 @@ function actionableNodesExpression(limit: number, rule: HiddenSubtreeRule): stri
         else if (outside.length < limit) outside.push(node);
       }
     }
-    return [...inView, ...outside].slice(0, limit);
+    const hiddenFileInputs = [];
+    for (const root of seenRoots) {
+      for (const input of root.querySelectorAll('input[type=file]')) {
+        if (hiddenFileInputs.length >= ${MAX_HIDDEN_FILE_INPUTS}) break;
+        if (input.disabled || !hides(input) || !ancestorsShown(input) || outsideModal(input)) continue;
+        hiddenFileInputs.push(input);
+      }
+    }
+    return [...inView, ...hiddenFileInputs, ...outside].slice(0, limit);
   })()`;
 }
 
@@ -991,7 +1022,7 @@ export function fallbackRole(node: CdpResult): string {
   if (attributes.type === "radio") return "radio";
   if (attributes.type === "range") return "slider";
   if (attributes.type === "number") return "spinbutton";
-  if (["button", "submit", "reset", "image"].includes(attributes.type ?? "")) return "button";
+  if (["button", "submit", "reset", "image", "file"].includes(attributes.type ?? "")) return "button";
   return "textbox";
 }
 
