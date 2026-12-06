@@ -79,9 +79,12 @@ const ERROR_TOAST_DEDUPE_MS = 30_000;
 const lastErrorToastAt = new Map<string, number>();
 
 export function remoteAgentError(message: string): string {
-  return matchingSourceKeys(message.trim()).includes("error.provider.opencodeOutputLimitEndpoint")
-    ? sourceText("error.provider.opencodeOutputLimit")
-    : message;
+  const keys = matchingSourceKeys(message.trim());
+  if (keys.includes("error.provider.opencodeOutputLimitEndpoint"))
+    return sourceText("error.provider.opencodeOutputLimit");
+  if (keys.includes("error.provider.opencodeOutputLimitEndpointNoLowerEffort"))
+    return sourceText("error.provider.opencodeOutputLimitNoLowerEffort");
+  return message;
 }
 
 export function readableAgentError(message: string): string {

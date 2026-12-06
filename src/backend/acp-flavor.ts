@@ -92,6 +92,7 @@ export interface AcpFlavor {
     refusalStatus: () => number | null,
     savedKeyShadowed: () => boolean,
     answer: string,
+    offersLowerEffort: boolean,
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   failureReport?: RegExp;
