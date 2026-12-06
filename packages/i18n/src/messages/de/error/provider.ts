@@ -588,6 +588,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "Der Agent verwendet ACP-Version {version}. OpenBot verwendet Version 1.",
   "error.provider.customAgentCheckFailed": "Der Agent hat nicht als ACP-Agent geantwortet.",
+  "error.provider.customAgentCheckDiskSpace":
+    "OpenBot braucht mindestens 1 GB freien Speicherplatz, um diesen Agenten zu starten. Gib Speicherplatz frei und versuche es dann erneut.",
   "error.provider.customAgentRemoveBusy":
     "Warte, bis der aktive Durchlauf und die Warteschlange abgeschlossen sind, bevor du diesen benutzerdefinierten Agenten entfernst.",
   "error.provider.customAgentNone": "Es ist kein benutzerdefinierter Agent gespeichert.",

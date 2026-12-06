@@ -572,6 +572,8 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "O agente parou antes de responder.",
   "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O OpenBot usa a versão 1.",
   "error.provider.customAgentCheckFailed": "O agente não respondeu como um agente ACP.",
+  "error.provider.customAgentCheckDiskSpace":
+    "O OpenBot precisa de pelo menos 1 GB de espaço livre em disco para iniciar este agente. Libere espaço e tente novamente.",
   "error.provider.customAgentRemoveBusy":
     "Aguarde o turno ativo e a fila terminarem antes de remover este agente personalizado.",
   "error.provider.customAgentNone": "Nenhum agente personalizado está salvo.",

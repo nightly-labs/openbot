@@ -10,6 +10,7 @@ import type { StreamedProcess } from "./process-launch";
 const logger = createOpenBotLogger("provider-temp");
 
 const PROVIDER_TEMP_FREE_BYTES = 1024 ** 3;
+const TEMP_VARIABLES = new Set(["TMP", "TEMP", "TMPDIR"]);
 
 export interface ProviderTempOptions {
   root: string;
@@ -48,6 +49,11 @@ export function spawnWithProviderTemp<Child extends StreamedProcess>(
     if (child.pid === undefined) dispose();
   });
   return child;
+}
+
+export function setsOwnTemp(variableNames: Iterable<string>): boolean {
+  for (const name of variableNames) if (TEMP_VARIABLES.has(name.toUpperCase())) return true;
+  return false;
 }
 
 export const sweepProviderTemp = Effect.fn("ProviderTemp.sweep")(function* (root: string) {

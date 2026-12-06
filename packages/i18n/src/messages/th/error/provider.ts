@@ -511,6 +511,7 @@ export const messages = {
   "error.provider.customAgentCheckStopped": "เอเจนต์หยุดก่อนที่จะตอบ",
   "error.provider.customAgentProtocolVersion": "เอเจนต์ใช้ ACP เวอร์ชัน {version} OpenBot ใช้เวอร์ชัน 1",
   "error.provider.customAgentCheckFailed": "เอเจนต์ไม่ได้ตอบในฐานะเอเจนต์ ACP",
+  "error.provider.customAgentCheckDiskSpace": "OpenBot ต้องมีพื้นที่ว่างในดิสก์อย่างน้อย 1 GB เพื่อเริ่มเอเจนต์นี้ เพิ่มพื้นที่ว่าง แล้วลองอีกครั้ง",
   "error.provider.customAgentRemoveBusy": "รอให้รอบที่ทำงานอยู่และคิวเสร็จก่อนนำเอเจนต์แบบกำหนดเองนี้ออก",
   "error.provider.customAgentNone": "ยังไม่ได้บันทึกเอเจนต์แบบกำหนดเอง",
   "error.provider.customAgentsUnavailable": "เซิร์ฟเวอร์นี้เปลี่ยนเอเจนต์แบบกำหนดเองไม่ได้ อัปเดต OpenBot บนเซิร์ฟเวอร์นั้น",

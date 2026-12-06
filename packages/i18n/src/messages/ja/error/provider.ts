@@ -586,6 +586,8 @@ export const messages = {
   "error.provider.customAgentProtocolVersion":
     "このエージェントは ACP バージョン {version} を使用しています。OpenBot はバージョン 1 を使用します。",
   "error.provider.customAgentCheckFailed": "エージェントは ACP エージェントとして応答しませんでした。",
+  "error.provider.customAgentCheckDiskSpace":
+    "このエージェントを起動するには、OpenBot に 1 GB 以上の空きディスク容量が必要です。空き容量を増やしてから、もう一度お試しください。",
   "error.provider.customAgentRemoveBusy":
     "このカスタムエージェントを削除する前に、実行中のターンとキューが終わるまでお待ちください。",
   "error.provider.customAgentNone": "保存されたカスタムエージェントはありません。",

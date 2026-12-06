@@ -166,6 +166,7 @@ import type { ProcessLaunch } from "./process-launch";
 import { type AccountReadResult, isCodexLoginType, type ModelListResponse } from "./protocol";
 import { checkAnthropicApiKey, checkGeminiApiKey } from "./provider-api-key-checks";
 import { type ProviderClientOperationError, providerCall, providerFailure } from "./provider-client-effects";
+import { setsOwnTemp } from "./provider-temp";
 
 interface ProviderCliCommand {
   readonly argv: readonly string[];
@@ -1635,7 +1636,7 @@ function customAgentChild(
     redactValues: () => values,
     argv: config.args,
     env,
-    privateTemp: providerTemp(context, "acp"),
+    privateTemp: setsOwnTemp(config.env.map((entry) => entry.name)) ? undefined : providerTemp(context, "acp"),
     ...(profileGeneration ? { profileGeneration: true } : {}),
     history: profileGeneration ? undefined : history,
     ...(confinement

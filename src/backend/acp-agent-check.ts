@@ -18,7 +18,12 @@ import {
   providerFailure,
   providerSync,
 } from "./provider-client-effects";
-import { ProviderTempDiskSpaceError, type ProviderTempOptions, spawnWithProviderTemp } from "./provider-temp";
+import {
+  ProviderTempDiskSpaceError,
+  type ProviderTempOptions,
+  setsOwnTemp,
+  spawnWithProviderTemp,
+} from "./provider-temp";
 import { shortenDiagnostic } from "./stderr-diagnostics";
 import { stopWindowsProcessTree } from "./windows-process-tree";
 import { TimeoutError } from "./with-timeout";
@@ -62,7 +67,9 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
         return yield* Effect.gen(function* () {
           child = yield* providerSync(() =>
             spawnWithProviderTemp(
-              target.privateTemp && { ...target.privateTemp, provider: basename(target.executable) },
+              target.privateTemp && !setsOwnTemp(Object.keys(target.env))
+                ? { ...target.privateTemp, provider: basename(target.executable) }
+                : undefined,
               (tempEnv) =>
                 spawn(spawnTarget.command, spawnTarget.args, {
                   cwd: folder,
@@ -152,8 +159,9 @@ class CheckEnd extends Error {}
 class CheckFailure extends Error {}
 
 function checkError(error: unknown, lastStderr: string | null, redact: (text: string) => string): Error {
-  if (error instanceof CheckFailure || error instanceof TimeoutError || error instanceof ProviderTempDiskSpaceError)
-    return new Error(error.message);
+  if (error instanceof CheckFailure || error instanceof TimeoutError) return new Error(error.message);
+  if (error instanceof ProviderTempDiskSpaceError)
+    return new Error(sourceText("error.provider.customAgentCheckDiskSpace"));
   const detail = lastStderr ? readableDetail(redact(lastStderr)) : "";
   const key =
     error instanceof CheckEnd ? "error.provider.customAgentCheckStopped" : "error.provider.customAgentCheckFailed";
