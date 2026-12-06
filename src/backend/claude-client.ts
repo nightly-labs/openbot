@@ -103,7 +103,9 @@ import {
   claudeTaskTurnId,
   claudeTranscriptParent,
   claudeWakeTurnId,
+  isClaudeErrorReply,
   isClaudeNoResponsePlaceholder,
+  isClaudeSkippedReply,
 } from "./claude-history";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
@@ -2891,7 +2893,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       }
       if (message.error === "billing_error") turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
-      if (message.error && message.error !== "max_output_tokens") return;
+      if (isClaudeErrorReply(message.error)) return;
       this.#closeBlockedReply(runtime);
       const thinking = messageThinking(message.message);
       if (thinking) {
@@ -3552,7 +3554,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         currentThinking = null;
         currentAnswer = null;
       } else if (message.type === "assistant") {
-        if (skippingCompaction || isClaudeNoResponsePlaceholder(message.message)) continue;
+        if (skippingCompaction || isClaudeSkippedReply(message)) continue;
         const thinking = messageThinking(message.message);
         const endsStep = messageToolCalls(message.message).length > 0;
         if (!thinking && !text && !endsStep) continue;
