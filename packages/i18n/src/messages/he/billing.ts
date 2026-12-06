@@ -277,6 +277,8 @@ export const messages = {
   "billing.details.businessMissing": "יש להזין את שם החברה ואת הכתובת.",
   "billing.details.countryMissing": "יש לבחור את מדינת החיוב.",
   "billing.details.saveFailed": "לא ניתן לשמור את פרטי החיוב",
+  "billing.countryPrompt.title": "לפני התשלום",
+  "billing.countryPrompt.description": "בחרו את מדינת החיוב. OpenBot צריך אותה כדי לחשב את המע״מ על התשלום הזה.",
   "billing.credits.explainer.title": "מה הם קרדיטים?",
   "billing.credits.explainer.page": "{page} מתוך {total}",
   "billing.credits.explainer.pages": "עמודים",

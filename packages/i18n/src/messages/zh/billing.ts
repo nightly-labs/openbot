@@ -246,6 +246,8 @@ export const messages = {
   "billing.details.businessMissing": "请输入公司名称和地址。",
   "billing.details.countryMissing": "请选择账单国家/地区。",
   "billing.details.saveFailed": "无法保存账单信息",
+  "billing.countryPrompt.title": "付款前",
+  "billing.countryPrompt.description": "请选择账单国家/地区。OpenBot 需要它来计算此次付款的增值税。",
   "billing.credits.explainer.title": "什么是积分？",
   "billing.credits.explainer.page": "第 {page} 页，共 {total} 页",
   "billing.credits.explainer.pages": "页面",

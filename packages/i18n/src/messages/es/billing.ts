@@ -270,6 +270,9 @@ export const messages = {
   "billing.details.businessMissing": "Introduce el nombre de la empresa y la dirección.",
   "billing.details.countryMissing": "Elige tu país de facturación.",
   "billing.details.saveFailed": "No se pudieron guardar los datos de facturación",
+  "billing.countryPrompt.title": "Antes de pagar",
+  "billing.countryPrompt.description":
+    "Selecciona tu país de facturación. OpenBot lo necesita para calcular el IVA de este pago.",
   "billing.credits.explainer.title": "¿Qué son los créditos?",
   "billing.credits.explainer.page": "{page} de {total}",
   "billing.credits.explainer.pages": "Páginas",

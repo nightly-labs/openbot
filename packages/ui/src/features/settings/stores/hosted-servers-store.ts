@@ -6,6 +6,8 @@ import type {
 import type { HostedServersDesktopApi } from "@openbot/contracts/ipc";
 import { createEffect, createStore, untrack } from "solid-js";
 import { currentText } from "../../../text";
+import { createBillingCountryGate } from "../../billing/BillingCountryPrompt";
+import type { BillingDetailsCalls } from "../../billing/BillingDetailsFields";
 
 const TRANSITION_STATES: ReadonlySet<HostedServerState> = new Set([
   "awaiting_payment",
@@ -19,6 +21,7 @@ const TRANSITION_REFRESH_INTERVAL_MS = 5_000;
 interface HostedServersStoreProps {
   open: boolean;
   hostedServersApi?: HostedServersDesktopApi | undefined;
+  billingApi?: BillingDetailsCalls | undefined;
 }
 
 interface HostedServersPanel {
@@ -52,6 +55,7 @@ export function createSettingsHostedServersStore(props: HostedServersStoreProps,
   let loadRevision = 0;
   let reloading = false;
   let deleteRequestId: string | null = null;
+  const countryGate = createBillingCountryGate();
 
   async function load(): Promise<void> {
     const api = props.hostedServersApi;
@@ -147,8 +151,22 @@ export function createSettingsHostedServersStore(props: HostedServersStoreProps,
   }
 
   async function openCheckout(server: HostedServerSummary): Promise<void> {
+    if (!props.hostedServersApi || panel.checkoutServerId) return;
+    setPanel((state) => {
+      state.checkoutServerId = server.serverId;
+    });
+    try {
+      await countryGate.beforePayment(props.billingApi, () => startCheckout(server));
+    } finally {
+      setPanel((state) => {
+        state.checkoutServerId = null;
+      });
+    }
+  }
+
+  async function startCheckout(server: HostedServerSummary): Promise<void> {
     const api = props.hostedServersApi;
-    if (!api || panel.checkoutServerId) return;
+    if (!api) return;
     setPanel((state) => {
       state.checkoutServerId = server.serverId;
       state.error = null;
@@ -250,6 +268,7 @@ export function createSettingsHostedServersStore(props: HostedServersStoreProps,
     load,
     wake,
     openCheckout,
+    countryGate,
     requestDelete,
     requestDeleteById,
     setDeleteConfirmName,

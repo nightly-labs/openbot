@@ -266,6 +266,9 @@ export const messages = defineMessages("billing", {
   "billing.details.businessMissing": "Enter the company name and address.",
   "billing.details.countryMissing": "Select your billing country.",
   "billing.details.saveFailed": "Could not save the billing details",
+  "billing.countryPrompt.title": "Before you pay",
+  "billing.countryPrompt.description":
+    "Select your billing country. OpenBot needs it to calculate the VAT on this payment.",
   "billing.referral.split":
     "Your friend gets {percent} off the first payment. You get {percent} of each payment of your friend, as credit.",
   "billing.referral.split.friend": "{percent} off the first payment of your friend",

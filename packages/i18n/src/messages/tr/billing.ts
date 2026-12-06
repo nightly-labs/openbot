@@ -267,6 +267,9 @@ export const messages = {
   "billing.details.businessMissing": "Şirket adını ve adresi girin.",
   "billing.details.countryMissing": "Fatura ülkenizi seçin.",
   "billing.details.saveFailed": "Fatura bilgileri kaydedilemedi",
+  "billing.countryPrompt.title": "Ödemeden önce",
+  "billing.countryPrompt.description":
+    "Fatura ülkenizi seçin. OpenBot bu ödemenin KDV’sini hesaplamak için buna ihtiyaç duyar.",
   "billing.credits.explainer.title": "Kredi nedir?",
   "billing.credits.explainer.page": "{page} / {total}",
   "billing.credits.explainer.pages": "Sayfalar",

@@ -246,6 +246,9 @@ export const messages = {
   "billing.details.businessMissing": "กรอกชื่อบริษัทและที่อยู่",
   "billing.details.countryMissing": "เลือกประเทศสำหรับการเรียกเก็บเงิน",
   "billing.details.saveFailed": "บันทึกรายละเอียดการเรียกเก็บเงินไม่สำเร็จ",
+  "billing.countryPrompt.title": "ก่อนชำระเงิน",
+  "billing.countryPrompt.description":
+    "เลือกประเทศสำหรับการเรียกเก็บเงิน OpenBot ต้องใช้ข้อมูลนี้เพื่อคำนวณภาษีมูลค่าเพิ่มของการชำระเงินนี้",
   "billing.referral.split":
     "เพื่อนของคุณได้ส่วนลด {percent} สำหรับการชำระเงินครั้งแรก คุณได้รับ {percent} ของการชำระเงินแต่ละครั้งของเพื่อนเป็นเครดิต",
   "billing.referral.split.friend": "ส่วนลด {percent} สำหรับการชำระเงินครั้งแรกของเพื่อน",

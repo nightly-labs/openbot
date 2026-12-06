@@ -198,6 +198,9 @@ export const messages = {
   "billing.details.businessMissing": "Vul de bedrijfsnaam en het adres in.",
   "billing.details.countryMissing": "Kies je factuurland.",
   "billing.details.saveFailed": "Kan de factuurgegevens niet opslaan",
+  "billing.countryPrompt.title": "Voordat je betaalt",
+  "billing.countryPrompt.description":
+    "Kies je factuurland. OpenBot heeft het nodig om de btw over deze betaling te berekenen.",
   "billing.credits.explainer.title": "Wat zijn credits?",
   "billing.credits.explainer.page": "{page} van {total}",
   "billing.credits.explainer.pages": "Pagina’s",
