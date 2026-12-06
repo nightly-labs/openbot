@@ -504,6 +504,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   places, a host gets one of the homes at most 1000 km farther from it than the nearest home, from the
   Cloudflare request location. A host keeps its home while that home is near; otherwise it moves at its
   next ticket. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `REMOTE_SIGNAL_REBALANCE_HOMES`: home IDs, as `id,id`. When a host sends a listed home as
+  `failedSignalUrl` and that home answers `/health/ready` in 2 seconds, the ticket ignores the failure
+  and the normal rules choose the home. Use it with a go-away drain to move hosts to a new near home
+  and keep the others. Empty means each `failedSignalUrl` is a failure, as before. An unknown ID is
+  ignored.
 - `REMOTE_SIGNAL_HOME_COUNTRIES`: the homes of the hosts in a country, as `CC=id+id,...` with the
   Cloudflare country code (`request.cf.country`), for example `CN=us+au`. A host in a listed country
   gets one of its homes by the same hash, and the distance rule does not apply to it. When its home
