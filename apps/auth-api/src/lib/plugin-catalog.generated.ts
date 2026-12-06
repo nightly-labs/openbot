@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "71e38153403995aa816b18900275d462c2bc1ad4ffb2fafa64fd4345feedda2f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -487,6 +487,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "bfb11d5db75b91c9af3097590644a61a8358eb6ef3d5f6be08a36cf9b49e80ac",
+    },
+    {
+      slug: "breakreach",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "eb9d4a6985aaca268389e17e6ca68c02b63d98281ca514df67dcb813c0557dfa",
     },
     {
       slug: "brex",
@@ -4561,6 +4567,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.blotato.com",
     privacyPolicyUrl: "https://www.blotato.com/privacy-policy",
     termsUrl: "https://www.blotato.com/terms-of-service",
+    skills: [],
+  },
+  breakreach: {
+    slug: "breakreach",
+    name: "Breakreach",
+    tagline: "Social media scheduling",
+    description:
+      "Breakreach lets agents publish and schedule posts on 21 social networks, including Instagram, TikTok, LinkedIn, X, YouTube, Facebook, Threads, Pinterest, Bluesky and Reddit, then read and answer the comments, Google reviews and direct messages those posts bring in, and report what each post did. Sign in to your Breakreach account through the browser, or paste the API key from Settings › API & MCP. Scheduling and publishing need an active trial or plan. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "Breakreach",
+    iconUrl: "https://www.breakreach.com/logo-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social accounts are connected to Breakreach?" },
+      { id: "prompt-schedule", text: "Schedule this photo on Instagram and TikTok for Thursday at 9am." },
+      { id: "prompt-comments", text: "Reply to the new comments on my latest Instagram post." },
+    ],
+    apps: [
+      {
+        id: "app-breakreach-mcp",
+        name: "Breakreach",
+        description:
+          "Accounts, posts, comments, direct messages and analytics, over Breakreach's MCP server with browser sign-in or an API key.",
+        iconUrl: "https://www.breakreach.com/logo-512.png",
+        server: {
+          name: "breakreach",
+          transport: "http",
+          url: "https://api.breakreach.com/mcp",
+          auth: [
+            { id: "breakreach-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "breakreach-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Breakreach Settings › API & MCP › Create key",
+                },
+              ],
+              docsUrl: "https://www.breakreach.com/developers",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.breakreach.com",
+    privacyPolicyUrl: "https://www.breakreach.com/privacy",
+    termsUrl: "https://www.breakreach.com/terms",
     skills: [],
   },
   brex: {

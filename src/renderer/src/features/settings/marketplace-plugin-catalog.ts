@@ -3419,6 +3419,65 @@ const BLOTATO: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/blotato",
 };
 
+const BREAKREACH: MarketplacePluginDetail = {
+  id: "plugin-breakreach",
+  slug: "breakreach",
+  name: "Breakreach",
+  tagline: "Social media scheduling",
+  description:
+    "Breakreach lets agents publish and schedule posts on 21 social networks, including Instagram, TikTok, LinkedIn, X, YouTube, Facebook, Threads, Pinterest, Bluesky and Reddit, then read and answer the comments, Google reviews and direct messages those posts bring in, and report what each post did. Sign in to your Breakreach account through the browser, or paste the API key from Settings › API & MCP. Scheduling and publishing need an active trial or plan. Agents can publish a post immediately, so review each post before you approve it.",
+  category: "automation",
+  creatorName: "Breakreach",
+  iconUrl: "https://www.breakreach.com/logo-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-channels", text: "Which social accounts are connected to Breakreach?" },
+    { id: "prompt-schedule", text: "Schedule this photo on Instagram and TikTok for Thursday at 9am." },
+    { id: "prompt-comments", text: "Reply to the new comments on my latest Instagram post." },
+  ],
+  apps: [
+    {
+      id: "app-breakreach-mcp",
+      name: "Breakreach",
+      description:
+        "Accounts, posts, comments, direct messages and analytics, over Breakreach's MCP server with browser sign-in or an API key.",
+      iconUrl: "https://www.breakreach.com/logo-512.png",
+      server: {
+        name: "breakreach",
+        transport: "http",
+        url: "https://api.breakreach.com/mcp",
+        auth: [
+          { id: "breakreach-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "breakreach-key",
+            kind: "key",
+            label: "API key",
+            fields: [
+              {
+                id: "api-key",
+                label: "API key",
+                header: "Authorization",
+                prefix: "Bearer ",
+                hint: "Breakreach Settings › API & MCP › Create key",
+              },
+            ],
+            docsUrl: "https://www.breakreach.com/developers",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://www.breakreach.com",
+  privacyPolicyUrl: "https://www.breakreach.com/privacy",
+  termsUrl: "https://www.breakreach.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/breakreach",
+};
+
 const BREX: MarketplacePluginDetail = {
   id: "plugin-brex",
   slug: "brex",
@@ -10963,6 +11022,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BETTERSTACK,
   BIRD,
   BLOTATO,
+  BREAKREACH,
   BREX,
   BRIGHTDATA,
   BROWSERLESS,
