@@ -184,8 +184,8 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
   },
   {
     provider: "opencode",
-    id: "opencode/nemotron-3.5-lightning-free",
-    name: "Nemotron 3.5 Lightning Free",
+    id: "opencode/subq-savant-1.4-free",
+    name: "SubQ Savant 1.4 Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["medium"],
@@ -193,8 +193,8 @@ export const OPENCODE_FREE_MODEL_FALLBACKS: AgentModelOption[] = [
   },
   {
     provider: "opencode",
-    id: "opencode/nemotron-3.5-super-vl-free",
-    name: "Nemotron 3.5 Super VL Free",
+    id: "opencode/tinsel-alpha-free",
+    name: "Tinsel Alpha Free",
     description: "Free OpenCode model.",
     defaultReasoningEffort: "medium",
     supportedReasoningEfforts: ["none", "minimal", "low", "medium", "high", "xhigh"],
