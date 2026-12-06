@@ -4,6 +4,7 @@ import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
 import { CANVA_PLUGIN_GUIDE } from "./canva";
+import { CHATWORK_PLUGIN_GUIDE } from "./chatwork";
 import { CLICKUP_PLUGIN_GUIDE } from "./clickup";
 import { COBRAIN_PLUGIN_GUIDE } from "./cobrain";
 import { COINBASE_PLUGIN_GUIDE } from "./coinbase";
@@ -46,6 +47,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   airtable: AIRTABLE_PLUGIN_GUIDE,
   "brave-search": BRAVE_SEARCH_PLUGIN_GUIDE,
   canva: CANVA_PLUGIN_GUIDE,
+  chatwork: CHATWORK_PLUGIN_GUIDE,
   cobrain: COBRAIN_PLUGIN_GUIDE,
   honcho: HONCHO_PLUGIN_GUIDE,
   hindsight: HINDSIGHT_PLUGIN_GUIDE,
