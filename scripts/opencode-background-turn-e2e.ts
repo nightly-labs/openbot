@@ -123,9 +123,11 @@ async function loadedAfterEnd(session: string): Promise<void> {
 }
 
 async function logged(path: string, event: string, session: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
   for (;;) {
     const entries = await readJsonl<{ event: string; session: string }>(path);
     if (entries.some((entry) => entry.event === event && entry.session === session)) return;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for the fake to log ${event}.`);
     await new Promise((next) => setTimeout(next, 200));
   }
 }
