@@ -105,7 +105,6 @@ interface MessagingIpcDependencies {
     | "removeWhatsAppSender"
     | "answerWhatsAppRequest"
     | "setWhatsAppOwnNumber"
-    | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
   >;
@@ -287,11 +286,6 @@ export function messagingIpcHandlers({
       ),
       setWhatsAppOwnNumber: payloadHandler(parseSetWhatsAppOwnNumberInput, ({ workspaceId, ownNumber }) =>
         runCauseEffect(messaging.setWhatsAppOwnNumber(workspaceId, ownNumber)),
-      ),
-      setWhatsAppWorkingMessage: payloadHandler(
-        parseSetWhatsAppWorkingMessageInput,
-        ({ workspaceId, workingMessage }) =>
-          runCauseEffect(messaging.setWhatsAppWorkingMessage(workspaceId, workingMessage)),
       ),
       setWhatsAppSenderReadOnly: payloadHandler(
         parseSetWhatsAppSenderReadOnlyInput,
@@ -480,8 +474,9 @@ export function messagingIpcHandlers({
         },
       }),
       hostSetWhatsAppWorkingMessage: scopedHandler(parseSetWhatsAppWorkingMessageInput, {
-        local: ({ workspaceId, workingMessage }) =>
-          runCauseEffect(messaging.setWhatsAppWorkingMessage(workspaceId, workingMessage)),
+        local: async () => {
+          throw new Error(sourceText("error.team.connectorsUnsupported"));
+        },
         remote: async ({ workspaceId, workingMessage }, serverId) => {
           if (!remoteServers.supportsCapability(serverId, WHATSAPP_WORKING_MESSAGE_CAPABILITY))
             throw new Error(sourceText("error.team.connectorsUnsupported"));

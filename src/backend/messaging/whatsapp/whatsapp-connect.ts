@@ -9,7 +9,6 @@ import type {
 import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { newStoreKey } from "@openbot/whatsapp/auth-store";
-import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Effect, Schema } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingCredentials, MessagingOperationFailed } from "../messaging-service";
@@ -166,7 +165,6 @@ export class WhatsAppConnect implements WhatsAppPolicy {
       .map((record) => ({
         workspaceId: record.workspaceId,
         ownNumber: this.#ownNumber(record.connectionId),
-        workingMessage: this.workingMessage(record.connectionId),
         statusReactions: this.statusReactions(record.connectionId),
         allowedSenders: this.#store.allowedSenders(record.connectionId).slice(0, MESSAGING_LIMITS.allowedSenders),
         pendingRequests: this.#requests.list(record.workspaceId),
@@ -267,17 +265,6 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     if (ownNumber) this.#requests.clear(workspaceId);
   });
 
-  readonly setWorkingMessage = Effect.fn("WhatsAppConnect.setWorkingMessage")(function* (
-    this: WhatsAppConnect,
-    workspaceId: string,
-    workingMessage: boolean,
-  ) {
-    const connectionId = yield* this.#connectionId(workspaceId);
-    const values = this.#credentials.get(connectionId);
-    if (!values) return yield* failure("error.messaging.whatsappNotConnected");
-    yield* this.#credentials.set(connectionId, { ...values, workingMessage: workingMessage ? "1" : "0" });
-  });
-
   readonly setStatusReactions = Effect.fn("WhatsAppConnect.setStatusReactions")(function* (
     this: WhatsAppConnect,
     workspaceId: string,
@@ -332,7 +319,6 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         whatsappStoreKey: Buffer.from(key).toString("base64"),
         storeId: link.storeId,
         ownNumber: ownNumber ? "1" : "0",
-        ...(earlier?.workingMessage === "0" ? { workingMessage: "0" } : {}),
         ...(earlier?.statusReactions === "0" ? { statusReactions: "0" } : {}),
       });
       if (previous && previous !== link.storeId) this.#runtime.delete(previous);
@@ -395,14 +381,8 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     return platformChannelId.split("@")[0] !== record.workspaceId;
   }
 
-  workingMessage(connectionId: string): boolean {
-    const values = this.#credentials.get(connectionId);
-    return values ? whatsAppCredentials(values).workingMessage : true;
-  }
-
-  postsStatus(connectionId: string, platformChannelId: string): boolean {
-    if (this.#store.connection(connectionId)?.platform !== "whatsapp") return true;
-    return this.workingMessage(connectionId) && !isJidGroup(platformChannelId);
+  postsStatus(connectionId: string): boolean {
+    return this.#store.connection(connectionId)?.platform !== "whatsapp";
   }
 
   statusReactions(connectionId: string): boolean {

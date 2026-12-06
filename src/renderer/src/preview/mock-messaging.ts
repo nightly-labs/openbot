@@ -140,7 +140,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     accounts.set(workspaceId, {
       workspaceId,
       ownNumber: input.ownNumber,
-      workingMessage: before?.workingMessage ?? true,
       statusReactions: before?.statusReactions ?? true,
       allowedSenders: before?.allowedSenders ?? [],
       pendingRequests: [],
@@ -306,9 +305,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     setWhatsAppOwnNumber: async ({ workspaceId, ownNumber }) => {
       accounts.set(workspaceId, { ...account(workspaceId), ownNumber });
     },
-    setWhatsAppWorkingMessage: async ({ workspaceId, workingMessage }) => {
-      accounts.set(workspaceId, { ...account(workspaceId), workingMessage });
-    },
     setWhatsAppStatusReactions: async ({ workspaceId, statusReactions }) => {
       accounts.set(workspaceId, { ...account(workspaceId), statusReactions });
     },
@@ -374,7 +370,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostRemoveWhatsAppSender: (input) => api.removeWhatsAppSender(input),
     hostAnswerWhatsAppRequest: (input) => api.answerWhatsAppRequest(input),
     hostSetWhatsAppOwnNumber: (input) => api.setWhatsAppOwnNumber(input),
-    hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
+    hostSetWhatsAppWorkingMessage: async () => undefined,
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
     hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),
   };

@@ -571,19 +571,18 @@ client uses the same WhatsApp page through `hostWhatsAppPort`
 carries a stored key; the QR code text holds the one-use secret of its link.
 
 The optional capability `whatsapp-working-message-v1`
-([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
-host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
-reads and sets, for each WhatsApp number, whether OpenBot posts “Working on it…” while the agent
-works. The setting is on by default and is kept with the number's connection values, so it needs no
-migration. With the setting off, `MessagingService` posts no “Waiting” and no “Working on it…” line
-and edits no progress into one: the reaction shows that OpenBot read the message, and the answer is
-the only post. A request that is given to a teammate or stopped, or that ends without an answer,
-posts no line and leaves only its reaction. An error still posts its line (“Too many requests are
-waiting”, “OpenBot could not finish this request”), so the person knows that it did not succeed.
-A reply of `stop` still stops the request; in a group, the person replies to their own request,
-because there is no status post to reply to. The released `whatsapp-connector-v1` overview cannot
-carry the value, so a client reads this list and merges it (`withWhatsAppWorkingMessages`). A client
-hides the switch while the host does not have the capability. Only protocol 9 peers get it.
+([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts))
+read and set, for each WhatsApp number, whether OpenBot posted “Working on it…” while the agent
+worked. OpenBot now posts no “Working on it…”, “Waiting” or busy line in any WhatsApp chat
+(`WhatsAppConnect.postsStatus`): the reaction shows that OpenBot read the message, and the answer is
+the only post. A quiet answer (`NO_REPLY`) then has no post to delete, so WhatsApp shows no “This
+message was deleted”. A request that is given to a teammate or stopped, or that ends without an
+answer, posts no line and leaves only its reaction. A failure still posts its line (“OpenBot could
+not finish this request”). A reply of `stop` still stops the request. The host does not serve the
+capability and has no route for it, so each client hides the switch. A newer client keeps the switch
+for an older host in the support window that still serves the capability. This computer cannot set
+the value any more. A value that an older version saved stays with the number's connection values
+until the number is linked again, and has no effect.
 
 The optional capability `whatsapp-status-reactions-v1`
 ([`whatsapp-status-reactions-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-status-reactions-v1.ts),
@@ -593,7 +592,7 @@ it arrives, then ✅, ❌ or 🫡 when the request ends. The setting is on by de
 number's connection values, so it needs no migration. `MessagingService` reads it at each reaction,
 so with the setting off a WhatsApp message gets no reaction, and the posts do not change. A removal
 still goes out, so a request that started before the setting went off loses its 👀 at its end. In a
-quiet chat of a personal number, a failed or stopped request then shows nothing to the other person. With both this setting and “Working on it…”
+quiet chat of a personal number, a failed or stopped request then shows nothing to the other person. With this setting
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not
 have the capability. Only protocol 9 peers get it.

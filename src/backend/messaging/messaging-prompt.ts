@@ -117,7 +117,7 @@ function guidanceLines(input: MessagingPromptInput, words: (typeof PLATFORM_WORD
     );
   if (input.platform === "whatsapp")
     lines.push(
-      `When you must not answer this message, such as when your instructions say not to answer this person or chat, answer only ${QUIET_ANSWER}: nothing is posted. An empty answer posts a notice in the chat.`,
+      `When you must not answer this message, such as when your instructions say not to answer this person or chat, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
   if (input.memories.length)
     lines.push(
