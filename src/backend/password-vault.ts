@@ -1,5 +1,5 @@
 import type { PasswordManagerId } from "@openbot/contracts/ipc";
-import { type Effect, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { getDomain } from "tldts";
 
 export const PASSWORD_MANAGER_BRANDS = {
@@ -31,21 +31,43 @@ const vaultLoginSchema = Schema.Struct({
   hasOneTimePassword: Schema.Boolean,
 });
 
+const skippedVaultLoginSchema = Schema.Struct({
+  title: Schema.String,
+  reason: Schema.Literals(["reprompt", "matchRule", "httpWebsite"]),
+});
+export type SkippedVaultLogin = typeof skippedVaultLoginSchema.Type;
+
+export interface VaultLoginReport {
+  logins: VaultLogin[];
+  skipped: SkippedVaultLogin[];
+}
+
 export class PasswordVaultError extends Schema.TaggedError<PasswordVaultError>()("PasswordVaultError", {
   cause: Schema.Defect(),
   sources: Schema.optionalKey(Schema.Array(Schema.String)),
   logins: Schema.optionalKey(Schema.Array(vaultLoginSchema)),
+  skipped: Schema.optionalKey(Schema.Array(skippedVaultLoginSchema)),
 }) {}
 
 export interface PasswordVault {
   connected(): boolean;
   loginsFor(origin: string, agentId?: string): Effect.Effect<VaultLogin[] | null, PasswordVaultError>;
+  loginReport?(origin: string, agentId?: string): Effect.Effect<VaultLoginReport | null, PasswordVaultError>;
   secretFor(
     loginId: string,
     origin: string,
     kind: "password" | "totp",
     agentId?: string,
   ): Effect.Effect<string | null, PasswordVaultError>;
+}
+
+export function vaultLoginReport(
+  vault: PasswordVault,
+  origin: string,
+  agentId?: string,
+): Effect.Effect<VaultLoginReport | null, PasswordVaultError> {
+  if (vault.loginReport) return vault.loginReport(origin, agentId);
+  return vault.loginsFor(origin, agentId).pipe(Effect.map((logins) => logins && { logins, skipped: [] }));
 }
 
 export function websiteUrl(value: string): URL | null {
