@@ -91,10 +91,10 @@ export const routeRequest = Effect.fn("SiteRouter.routeRequest")(
       response.headers.set("Allow", "GET, HEAD");
       return response;
     }
-    if (env.SITE_SERVE_ENABLED !== "true") return errorResponse(request, env, "hostingDisabled");
-
     const url = new URL(request.url);
     const hostname = url.hostname.toLowerCase();
+    if (hostname === HOSTED_SITE_APEX) return apexRedirect(request, env);
+    if (env.SITE_SERVE_ENABLED !== "true") return errorResponse(request, env, "hostingDisabled");
     if (!isHostedSiteHostname(hostname)) return errorResponse(request, env, "siteNotFound");
     if (url.pathname === "/_openbot/report" || url.pathname === "/_openbot/report/") {
       const report = accountUrl(env, "/report-site");
@@ -389,6 +389,17 @@ function assetRevalidationHeaders(request: Request, mimeType: string): Headers |
 
 function hasBody(object: R2Object | R2ObjectBody): object is R2ObjectBody {
   return "body" in object;
+}
+
+const HOSTED_SITE_APEX = "openbot.site";
+
+function apexRedirect(request: Request, env: SiteRouterEnv): Response {
+  const home = accountUrl(env, "/");
+  if (!home) return errorResponse(request, env, "siteNotFound");
+  return new Response(null, {
+    status: 302,
+    headers: secureHeaders({ Location: home.toString(), "Cache-Control": "no-store" }),
+  });
 }
 
 function isHostedSiteHostname(hostname: string): boolean {
