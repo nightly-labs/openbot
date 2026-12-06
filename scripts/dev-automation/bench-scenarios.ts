@@ -820,14 +820,9 @@ const SEND_LATENCY_TURNS = 8;
 const SEND_LATENCY_DELTAS = 20;
 
 async function streamStartTimes(logPath: string): Promise<number[]> {
-  const text = await readFile(logPath, "utf8").catch(() => "");
-  return text
-    .split("\n")
-    .filter((line) => line.includes('"streamStarted"'))
-    .map((line) => {
-      const entry = JSON.parse(line);
-      return isDynamicRecord(entry) && isNumber(entry.at) ? entry.at : 0;
-    });
+  return (await fakeLogEntries(logPath))
+    .filter((entry) => isString(entry.streamStarted))
+    .map((entry) => numberField(entry, "at"));
 }
 
 function sendLatency(): Scenario {
