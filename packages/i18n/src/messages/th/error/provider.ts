@@ -566,6 +566,9 @@ export const messages = {
   "error.provider.acpSettingsConflict": "{provider} เปลี่ยนแชทนี้ขณะที่ OpenBot ใช้การตั้งค่า ลองอีกครั้ง",
   "error.provider.acpSessionStale": "{provider} โหลดแชทนี้เวอร์ชันล่าสุดไม่ได้ ส่งข้อความอีกครั้ง",
   "error.provider.acpModelNotOffered": "ตอนนี้ {provider} ไม่มี {model} ให้ใช้ เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วลองอีกครั้ง",
+  "error.provider.acpModelNotFound": "{provider} ไม่พบโมเดล {model} เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} ไม่พบโมเดลของเอเจนต์นี้ เลือกโมเดลอื่นให้เอเจนต์นี้ แล้วส่งข้อความอีกครั้ง\n{detail}",
   "error.provider.piStopped": "Pi ไม่ได้ทำงานอยู่ เชื่อมต่อ Pi แล้วลองอีกครั้ง",
   "error.provider.piStartTimeout": "{provider} ใช้เวลาเริ่มทำงานนานเกินไป รีสตาร์ต {provider} เพื่อลองอีกครั้ง",
   "error.provider.piSessionMissing": "ไม่มีไฟล์เซสชัน Pi บนคอมพิวเตอร์เครื่องนี้",

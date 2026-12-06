@@ -51,6 +51,7 @@ import {
   type AcpReplyEvent,
   type AcpRetryCause,
   PARTIAL_LIST_RECHECK_MS,
+  shownFailureDetail,
 } from "./acp-flavor";
 import {
   foldAcpSubagentTool,
@@ -939,6 +940,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       result = result.split(value).join("[redacted]");
     }
     return result;
+  }
+
+  #modelNotFoundText(thread: AcpThread, detail: string): string {
+    const reason = shownFailureDetail(detail.replace(INTERNAL_ERROR_PREFIX, ""));
+    const model = thread.currentModelId;
+    if (!model) return sourceText("error.provider.acpModelNotFoundUnnamed", { provider: this.#label, detail: reason });
+    const name =
+      this.#models.find((candidate) => candidate.id === model)?.name ?? this.options.modelName?.(model, model) ?? model;
+    return sourceText("error.provider.acpModelNotFound", { provider: this.#label, model: name, detail: reason });
   }
 
   #withFailureDetail(error: unknown): unknown {
@@ -5016,7 +5026,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
       if (verification) turn.failureCause ??= "authentication";
-      const message =
+      const failure =
         this.options.savedKeyLimitMessage?.(detail, error) ??
         this.#flavor.turnFailure?.(
           error,
@@ -5033,7 +5043,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           answer,
         ) ??
         detail;
-      const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
+      const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, failure, answer, endpoint);
+      const message =
+        failure === detail && causeCode === "model_not_found" && MISSING_MODEL.test(detail)
+          ? this.#modelNotFoundText(thread, detail)
+          : failure;
       this.emit("notification", {
         method: "error",
         params: {
@@ -6051,6 +6065,10 @@ function failureText(error: unknown): string {
   const detail = failureDetail(error);
   return detail && !error.message.includes(detail) ? `${String(error)}: ${detail}` : String(error);
 }
+
+const INTERNAL_ERROR_PREFIX = /^(?:(?:Request)?Error:\s*)?(?:Internal error:\s*)?/u;
+
+const MISSING_MODEL = /\b(?:not found|does not exist|unknown model|no such model|not a valid model)\b/iu;
 
 const HARNESS_ERROR_CHUNK = /^\s*API Error: [^\n]*The response above may be incomplete\.\s*$/u;
 

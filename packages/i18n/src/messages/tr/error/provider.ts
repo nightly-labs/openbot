@@ -637,6 +637,10 @@ export const messages = {
   "error.provider.acpSessionStale": "{provider} bu sohbetin en son sürümünü yükleyemedi. Mesajınızı yeniden gönderin.",
   "error.provider.acpModelNotOffered":
     "{provider} şu anda {model} modelini sunmuyor. Bu ajan için başka bir model seçip yeniden deneyin.",
+  "error.provider.acpModelNotFound":
+    "{provider}, {model} modelini bulamadı. Bu ajan için başka bir model seçip mesajınızı yeniden gönderin.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} bu ajanın modelini bulamadı. Bu ajan için başka bir model seçip mesajınızı yeniden gönderin.\n{detail}",
   "error.provider.piStopped": "Pi çalışmıyor. Pi'yi bağlayıp tekrar deneyin.",
   "error.provider.piStartTimeout":
     "{provider} başlatılırken süre doldu. Tekrar denemek için {provider} sağlayıcısını yeniden başlatın.",

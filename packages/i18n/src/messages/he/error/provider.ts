@@ -596,6 +596,10 @@ export const messages = {
     "{provider} שינה את הצ'אט הזה בזמן ש-OpenBot החיל את ההגדרות שלו. יש לנסות שוב.",
   "error.provider.acpSessionStale": "{provider} לא הצליח לטעון את הגרסה האחרונה של הצ'אט הזה. יש לשלוח את ההודעה שוב.",
   "error.provider.acpModelNotOffered": "{provider} לא מציע כעת את {model}. בחרו מודל אחר לסוכן הזה ונסו שוב.",
+  "error.provider.acpModelNotFound":
+    "{provider} לא מצא את המודל {model}. בחרו מודל אחר לסוכן הזה ושלחו את ההודעה שוב.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} לא מצא את המודל של הסוכן הזה. בחרו מודל אחר לסוכן הזה ושלחו את ההודעה שוב.\n{detail}",
   "error.provider.piStopped": "Pi אינו פועל. יש לחבר את Pi ולנסות שוב.",
   "error.provider.piStartTimeout": "ההפעלה של {provider} נמשכה זמן רב מדי. יש להפעיל מחדש את {provider} כדי לנסות שוב.",
   "error.provider.piSessionMissing": "קובץ הסשן של Pi אינו זמין במחשב הזה.",
