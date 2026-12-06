@@ -26,6 +26,7 @@ interface FakeServer {
   registrations: (string | null)[];
   registrationScopes: (string | null)[];
   tokenRequestsWithSecret: boolean[];
+  tokenAuthMethods: ("basic" | "post" | "none")[];
   toolLists: boolean[];
   pagesOpened: string[];
   redirects: string[];
@@ -40,10 +41,12 @@ interface Case {
   registrationScopes: (string | null)[];
   pageScopes: (string | null)[];
   tokenRequestsWithSecret: boolean[];
+  tokenAuthMethods: ("basic" | "post" | "none")[];
   toolLists: boolean[];
   pagesOpened: number;
   redirects: string[];
   storedClient: boolean;
+  storedAppMethod: string | null;
   signedIn: boolean;
   failures: string[];
 }
@@ -103,7 +106,7 @@ function basicSecret(authorization: string | undefined): boolean {
 }
 
 async function fakeServer(
-  authMethods: string[],
+  authMethods: string[] | undefined,
   secretAccepted: SecretAccepted,
   registrationRefused: RegistrationRefusal | null,
   scopes: ScopeMetadata = {},
@@ -117,6 +120,7 @@ async function fakeServer(
     registrations: [],
     registrationScopes: [],
     tokenRequestsWithSecret: [],
+    tokenAuthMethods: [],
     toolLists: [],
     pagesOpened: [],
     redirects: [],
@@ -142,7 +146,7 @@ async function fakeServer(
           response_types_supported: ["code"],
           code_challenge_methods_supported: ["S256"],
           grant_types_supported: ["authorization_code", "refresh_token"],
-          token_endpoint_auth_methods_supported: authMethods,
+          ...(authMethods ? { token_endpoint_auth_methods_supported: authMethods } : {}),
           ...(scopes.server ? { scopes_supported: scopes.server } : {}),
         });
       if (request.method === "POST" && path === "/register") {
@@ -171,7 +175,7 @@ async function fakeServer(
           return json(response, 400, METHOD_REQUIRED);
         const method = asked.token_endpoint_auth_method ?? "client_secret_basic";
         if (registrationRefused) return json(response, 400, REGISTRATION_REFUSALS[registrationRefused]);
-        if (!authMethods.includes(method))
+        if (!authMethods?.includes(method))
           return json(response, 400, {
             code: "SC400",
             name: "APIError",
@@ -189,7 +193,13 @@ async function fakeServer(
         state.redirects.push(`token ${form.get("redirect_uri")}`);
         const withSecret = request.headers.authorization !== undefined || form.has("client_secret");
         state.tokenRequestsWithSecret.push(withSecret);
-        const secretInBody = request.headers.authorization === undefined && form.get("client_secret") === CLIENT_SECRET;
+        state.tokenAuthMethods.push(
+          request.headers.authorization !== undefined ? "basic" : form.has("client_secret") ? "post" : "none",
+        );
+        const secretInBody =
+          request.headers.authorization === undefined &&
+          form.has("client_id") &&
+          form.get("client_secret") === CLIENT_SECRET;
         const accepted =
           secretAccepted === "basic"
             ? basicSecret(request.headers.authorization)
@@ -199,8 +209,23 @@ async function fakeServer(
         if (!accepted)
           return json(response, 401, { error: "invalid_client", error_description: "client authentication failed" });
         if (tokenForbidden) return json(response, 403, { message: "403 Forbidden" });
+        const grantType = form.get("grant_type");
+        if (grantType === "refresh_token") {
+          if (form.get("refresh_token") !== "e2e-refresh") return json(response, 400, { error: "invalid_grant" });
+          return json(response, 200, {
+            access_token: ACCESS_TOKEN,
+            token_type: "Bearer",
+            expires_in: 3600,
+            refresh_token: "e2e-refresh-2",
+          });
+        }
         if (form.get("code") !== "e2e-grant") return json(response, 400, { error: "invalid_grant" });
-        return json(response, 200, { access_token: ACCESS_TOKEN, token_type: "Bearer", expires_in: 3600 });
+        return json(response, 200, {
+          access_token: ACCESS_TOKEN,
+          token_type: "Bearer",
+          expires_in: 3600,
+          refresh_token: "e2e-refresh",
+        });
       }
       if (path !== "/mcp") return json(response, 404, { error: "not found" });
       if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`)
@@ -277,7 +302,7 @@ function httpConfig(url: string): McpServerConfig {
 
 async function runCase(
   name: string,
-  authMethods: string[],
+  authMethods: string[] | undefined,
   attempts: number,
   {
     storedDiscovery = false,
@@ -288,6 +313,8 @@ async function runCase(
     storedClient = null,
     storedClientRedirects = DROPBOX_REDIRECTS,
     storedClientLost = false,
+    signInApp = null,
+    refreshExpired = false,
     relayDeepLink,
     accountRefused = null,
     tokenForbidden = false,
@@ -303,6 +330,13 @@ async function runCase(
     storedClient?: string | null;
     storedClientRedirects?: string[];
     storedClientLost?: boolean;
+    signInApp?: {
+      clientId: string;
+      clientSecret: string | null;
+      scope?: string;
+      tokenEndpointAuthMethod?: "client_secret_post" | "client_secret_basic";
+    } | null;
+    refreshExpired?: boolean;
     relayDeepLink?: string | null;
     accountRefused?: AccountRefusal | null;
     tokenForbidden?: boolean;
@@ -366,6 +400,23 @@ async function runCase(
     redirectUrl: "http://127.0.0.1:28417/mcp-auth",
     signInTimeoutMs: 10_000,
   });
+  if (signInApp) {
+    await runCauseEffect(
+      oauth.saveSignInApp(server.url, {
+        clientId: signInApp.clientId,
+        clientSecret: signInApp.clientSecret,
+        scope: signInApp.scope ?? "",
+      }),
+    );
+    if (signInApp.tokenEndpointAuthMethod) {
+      const saved = records.get(server.url);
+      if (saved?.app)
+        records.set(server.url, {
+          ...saved,
+          app: { ...saved.app, tokenEndpointAuthMethod: signInApp.tokenEndpointAuthMethod },
+        });
+    }
+  }
   let attempt = 0;
   const relayed = async (page: string) => {
     server.pagesOpened.push(page);
@@ -386,6 +437,17 @@ async function runCase(
     const results: Case["attempts"] = [];
     for (attempt = 0; attempt < attempts; attempt++)
       results.push(await runCauseEffect(testMcpServer(httpConfig(server.url), 10_000, undefined, authority, "here")));
+    if (refreshExpired) {
+      const current = records.get(server.url);
+      assert.ok(current?.tokens);
+      records.set(server.url, {
+        ...current,
+        tokens: { ...current.tokens, access_token: "expired-access" },
+        obtainedAt: Date.now() - 3_600_000,
+      });
+      const refreshedToken = await runCauseEffect(oauth.accessToken(server.url));
+      assert.equal(refreshedToken, ACCESS_TOKEN, "the expired token did not refresh");
+    }
     const silent = { accessToken: (url: string) => oauth.accessToken(url), signIn: () => null };
     const silentTest = accountRefused
       ? await runCauseEffect(inspectMcpServer(httpConfig(server.url), 10_000, undefined, silent, "here"))
@@ -398,10 +460,12 @@ async function runCase(
       registrationScopes: [...server.registrationScopes],
       pageScopes: server.pagesOpened.map((page) => new URL(page).searchParams.get("scope")),
       tokenRequestsWithSecret: [...server.tokenRequestsWithSecret],
+      tokenAuthMethods: [...server.tokenAuthMethods],
       toolLists: [...server.toolLists],
       pagesOpened: server.pagesOpened.length,
       redirects: [...server.redirects],
       storedClient: records.get(server.url)?.client !== undefined,
+      storedAppMethod: records.get(server.url)?.app?.tokenEndpointAuthMethod ?? null,
       signedIn: oauth.signedIn(server.url),
       failures: [],
     };
@@ -782,6 +846,112 @@ async function main(): Promise<void> {
       check(entry, entry.signedIn, "no token is stored after the sign-in");
       report.cases.push(entry);
     }
+
+    const appPostBoth = await runCase(
+      "sign-in-app-secret-post-when-both-listed",
+      ["client_secret_post", "client_secret_basic", "none"],
+      1,
+      {
+        secretAccepted: true,
+        signInApp: { clientId: "e2e-app", clientSecret: CLIENT_SECRET },
+        refreshExpired: true,
+      },
+    );
+    check(
+      appPostBoth,
+      appPostBoth.attempts[0]?.error === null,
+      `the sign-in failed: ${appPostBoth.attempts[0]?.error}`,
+    );
+    check(appPostBoth, appPostBoth.attempts[0]?.toolCount === 1, "the tools were not listed after the sign-in");
+    check(appPostBoth, appPostBoth.registrations.length === 0, "a dynamic registration ran for a sign-in app");
+    check(
+      appPostBoth,
+      appPostBoth.tokenAuthMethods.join() === "post,post",
+      `the token auth methods were ${appPostBoth.tokenAuthMethods.join()}`,
+    );
+    check(
+      appPostBoth,
+      appPostBoth.storedAppMethod === "client_secret_post",
+      `the saved method was ${appPostBoth.storedAppMethod}`,
+    );
+    check(appPostBoth, appPostBoth.signedIn, "no token is stored after the sign-in");
+    report.cases.push(appPostBoth);
+
+    const appFallbackBasic = await runCase(
+      "sign-in-app-falls-back-to-basic-when-post-refused",
+      ["client_secret_basic", "client_secret_post"],
+      1,
+      {
+        secretAccepted: "basic",
+        signInApp: { clientId: "e2e-app", clientSecret: CLIENT_SECRET },
+        refreshExpired: true,
+      },
+    );
+    check(
+      appFallbackBasic,
+      appFallbackBasic.attempts[0]?.error === null,
+      `the sign-in failed: ${appFallbackBasic.attempts[0]?.error}`,
+    );
+    check(appFallbackBasic, appFallbackBasic.pagesOpened === 1, `opened ${appFallbackBasic.pagesOpened} pages`);
+    check(
+      appFallbackBasic,
+      appFallbackBasic.tokenAuthMethods.join() === "post,basic,basic",
+      `the token auth methods were ${appFallbackBasic.tokenAuthMethods.join()}`,
+    );
+    check(
+      appFallbackBasic,
+      appFallbackBasic.storedAppMethod === "client_secret_basic",
+      `the saved method was ${appFallbackBasic.storedAppMethod}`,
+    );
+    check(appFallbackBasic, appFallbackBasic.signedIn, "no token is stored after the sign-in");
+    report.cases.push(appFallbackBasic);
+
+    const appOmittedMethods = await runCase("sign-in-app-falls-back-to-post-when-methods-omitted", undefined, 1, {
+      secretAccepted: true,
+      signInApp: { clientId: "e2e-app", clientSecret: CLIENT_SECRET },
+    });
+    check(
+      appOmittedMethods,
+      appOmittedMethods.attempts[0]?.error === null,
+      `the sign-in failed: ${appOmittedMethods.attempts[0]?.error}`,
+    );
+    check(appOmittedMethods, appOmittedMethods.pagesOpened === 1, `opened ${appOmittedMethods.pagesOpened} pages`);
+    check(
+      appOmittedMethods,
+      appOmittedMethods.tokenAuthMethods.join() === "basic,post",
+      `the token auth methods were ${appOmittedMethods.tokenAuthMethods.join()}`,
+    );
+    check(
+      appOmittedMethods,
+      appOmittedMethods.storedAppMethod === "client_secret_post",
+      `the saved method was ${appOmittedMethods.storedAppMethod}`,
+    );
+    check(appOmittedMethods, appOmittedMethods.signedIn, "no token is stored after the sign-in");
+    report.cases.push(appOmittedMethods);
+
+    const appRefusedMessage = sourceText("error.backend.mcpSignInAppRefused");
+    const appRefusedAll = await runCase(
+      "sign-in-app-refused-when-all-methods-fail",
+      ["client_secret_post", "client_secret_basic"],
+      1,
+      {
+        secretAccepted: true,
+        signInApp: { clientId: "e2e-app", clientSecret: "wrong-secret" },
+      },
+    );
+    check(
+      appRefusedAll,
+      appRefusedAll.attempts[0]?.error === appRefusedMessage,
+      `the attempt reported: ${appRefusedAll.attempts[0]?.error}`,
+    );
+    check(
+      appRefusedAll,
+      appRefusedAll.tokenAuthMethods.join() === "post,basic",
+      `the token auth methods were ${appRefusedAll.tokenAuthMethods.join()}`,
+    );
+    check(appRefusedAll, appRefusedAll.storedAppMethod === null, `saved method ${appRefusedAll.storedAppMethod}`);
+    check(appRefusedAll, !appRefusedAll.signedIn, "a token is stored after a refused sign-in app");
+    report.cases.push(appRefusedAll);
   } catch (error) {
     report.failures.push(error instanceof Error ? error.message : String(error));
   }
