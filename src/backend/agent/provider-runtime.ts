@@ -2133,6 +2133,10 @@ export class ProviderRuntime implements ProviderPort {
     return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
   }
 
+  startPausedAfterFailures(provider: AgentProvider): boolean {
+    return !this.#off.has(provider) && this.#startPaused(provider) && !this.#startWaitsForUser.has(provider);
+  }
+
   hasProviderAccount(provider: AgentProvider, accountId: string): boolean {
     return this.#providerAccounts?.account(provider, accountId) != null;
   }
