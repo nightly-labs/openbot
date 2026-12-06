@@ -236,9 +236,12 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   releaseSpeech(agent, false);
   dictated.delete(key);
   followed.delete(key);
-  calls.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
   if (isSpoken(agent)) stopSpokenReply();
+}
+
+export function endVoiceCall(agent: SpeechAgent): void {
+  calls.delete(agentKey(agent));
 }
 
 function skipWaitingReadings(): void {
