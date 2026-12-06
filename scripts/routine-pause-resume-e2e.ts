@@ -327,6 +327,83 @@ try {
     return { refusal, deliveries: deliveries(once.id), activeAfterRun: routine(once.id).active };
   });
 
+  await step("Pause cancels a run that waits in the queue, and Run now still works after it", async () => {
+    await cancelQueued();
+    setSystemTime(at("12:16"));
+    const { scheduler, mailbox, agentId } = current();
+    const waiting = (name: string) =>
+      scheduler.create(
+        parseCreateRoutine({
+          agentId,
+          name,
+          instruction: `Write the ${name}.`,
+          active: true,
+          timezone: "UTC",
+          schedule: { kind: "custom", expression: "*/15 * * * *" },
+        }),
+        { recordConversationEvent: false },
+      );
+    const quiet = waiting("quiet report");
+    const recorded = waiting("recorded report");
+    const saved = waiting("saved report");
+    setSystemTime(at("12:30"));
+    await pass(at("12:30"));
+    const queuedRun = (id: string) => {
+      const [run] = current().runs.listRuns(agentId, id, 50, true);
+      assert.ok(run?.deliveryId, "The due run has a queue entry.");
+      assert.equal(mailbox.getDelivery(run.deliveryId)?.delivery.status, "queued");
+      return run;
+    };
+    const quietRun = queuedRun(quiet.id);
+    const recordedRun = queuedRun(recorded.id);
+    const savedRun = queuedRun(saved.id);
+    const wake = await runCauseEffect(
+      mailbox.enqueue({
+        sender: {
+          kind: "routine",
+          routineId: quiet.id,
+          runId: quietRun.id,
+          routineName: quietRun.routineName,
+          scheduledFor: quietRun.scheduledFor,
+        },
+        recipientAgentIds: [agentId],
+        text: quietRun.instruction,
+        draftIds: [],
+        replyToMessageId: null,
+        idempotencyKey: `wake:${quietRun.id}`,
+      }),
+    );
+    const wakeId = wake.deliveries[0]?.id;
+    assert.ok(wakeId, "The run has a second queue entry, as a woken wait makes.");
+    setSystemTime(at("12:31"));
+    update({ routineId: quiet.id, active: false });
+    scheduler.update(parseUpdateRoutine({ agentId, routineId: recorded.id, active: false }));
+    scheduler.saveRecord(agentId, saved.id, {
+      name: saved.name,
+      instruction: saved.instruction,
+      active: false,
+      timezone: "UTC",
+      trigger: { kind: "schedule", schedule: { kind: "custom", expression: "*/15 * * * *" } },
+    });
+    const outcome = (run: typeof quietRun) => ({
+      run: current().runs.run(run.id)?.status,
+      delivery: run.deliveryId ? mailbox.getDelivery(run.deliveryId)?.delivery.status : undefined,
+    });
+    for (const run of [quietRun, recordedRun, savedRun]) {
+      assert.equal(current().runs.run(run.id)?.status, "cancelled", "Pause cancels the waiting run.");
+      assert.ok(run.deliveryId && !mailbox.queuedDeliveryIds(agentId).includes(run.deliveryId));
+    }
+    assert.ok(!mailbox.queuedDeliveryIds(agentId).includes(wakeId), "Pause cancels every queue entry of the run.");
+    const manual = await runCauseEffect(scheduler.test({ agentId, routineId: quiet.id }));
+    assert.ok(manual.deliveryId, "Run now on a paused routine queues a run.");
+    assert.equal(mailbox.getDelivery(manual.deliveryId)?.delivery.status, "queued");
+    update({ routineId: quiet.id, name: "quiet report renamed" });
+    assert.equal(mailbox.getDelivery(manual.deliveryId)?.delivery.status, "queued", "An edit keeps a Run now.");
+    await cancelQueued();
+    assert.deepEqual(current().errors, []);
+    return { quiet: outcome(quietRun), recorded: outcome(recordedRun), saved: outcome(savedRun) };
+  });
+
   report.passed = true;
 } finally {
   setSystemTime();
