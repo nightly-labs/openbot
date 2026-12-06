@@ -1347,6 +1347,28 @@ try {
   });
 
   await check(
+    "When the copy of a host that holds a GitHub route quits, the other live copy gets the events",
+    async () => {
+      const twin = await githubIngress(GITHUB_HOST_ID);
+      await twin.next((frame) => frame.includes('"type":"github-ready"'), "twin github-ready");
+      answerGitHub(twin, 202);
+      const held = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-twin-held");
+      expect(held.status === 202, `while the twin holds the route: ${held.status}`);
+      await twin.next((text) => text.includes('"github-twin-held"'), "event on the copy that connected last");
+      expect(
+        !githubSecond.frames.some((frame) => frame.includes('"github-twin-held"')),
+        "The older copy got the event while the newer copy held the route.",
+      );
+      twin.socket.close();
+      await withDeadline(twin.closed, "twin GitHub socket closed");
+      const moved = await postGitHub(githubEvent(GITHUB_INSTALLATION, GITHUB_REPOSITORY), "github-twin-moved");
+      expect(moved.status === 202, `after the twin quit: ${moved.status}`);
+      await githubSecond.next((text) => text.includes('"github-twin-moved"'), "event on the older copy");
+      return "the newest copy of the host got the event; after it quit, the older copy got the next event with no reconnect";
+    },
+  );
+
+  await check(
     "A GitHub event that every connected host refuses gets 204, so GitHub does not count a failure",
     async () => {
       githubFirst.socket.close();
