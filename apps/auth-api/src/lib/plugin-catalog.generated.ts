@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "6a7633893e98e9ead556eceb1c0da38cca0e390e4f1ebaf72f61e974ea61f355",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -865,6 +865,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "c54e87442750f3536c4ec39dbf6deba4638fa6943528ba5371190ee06e3819aa",
+    },
+    {
+      slug: "hotkey",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "026d7bd14ccb268c201eea167b5c9996f88c954056e9fc7d703f108b39bc66a2",
     },
     {
       slug: "hubspot",
@@ -6801,6 +6807,50 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.hostinger.com",
     privacyPolicyUrl: "https://www.hostinger.com/legal/privacy-policy",
     termsUrl: "https://www.hostinger.com/legal/universal-terms-of-service-agreement",
+    skills: [],
+  },
+  hotkey: {
+    slug: "hotkey",
+    name: "Hotkey",
+    tagline: "Signed-in cloud browsers for agents",
+    description:
+      "Hotkey gives agents a browser of their own in the cloud that stays signed in to the user's sites, one browser per identity such as work, personal or each client. Agents read pages, click, fill in forms, download files and read PDFs there. When a site wants a code, a sign-in or the user's OK, the agent asks with request_human and the user's phone gets a link to that one tab. Each user signs in to their own Hotkey account through the browser. Clicks and form fills can submit, buy or delete on a site, so ask agents to check with you first.",
+    category: "automation",
+    creatorName: "Hotkey",
+    iconUrl: "https://mcp.hotkey.so/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-notifications",
+        text: "Use my Hotkey browser to open my GitHub notifications and summarize the unread ones.",
+      },
+      {
+        id: "prompt-statements",
+        text: "Download last month's statements from my bank in my Hotkey browser. Ask me if it wants a code.",
+      },
+      {
+        id: "prompt-table",
+        text: "Read the first three pages of books.toscrape.com and give me the five cheapest books as a table.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-hotkey-mcp",
+        name: "Hotkey",
+        description:
+          "Signed-in cloud browsers, page reading and actions, downloads and hand-offs to the user's phone, over Hotkey's MCP server with browser sign-in.",
+        iconUrl: "https://mcp.hotkey.so/icon-512.png",
+        server: {
+          name: "hotkey",
+          transport: "http",
+          url: "https://mcp.hotkey.so",
+          auth: [{ id: "hotkey-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://hotkey.so",
+    privacyPolicyUrl: "https://console.hotkey.so/privacy",
+    termsUrl: "https://console.hotkey.so/terms",
     skills: [],
   },
   hubspot: {

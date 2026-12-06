@@ -849,6 +849,12 @@
       "detailSha256": "c54e87442750f3536c4ec39dbf6deba4638fa6943528ba5371190ee06e3819aa"
     },
     {
+      "slug": "hotkey",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "026d7bd14ccb268c201eea167b5c9996f88c954056e9fc7d703f108b39bc66a2"
+    },
+    {
       "slug": "hubspot",
       "version": "1.0.0",
       "featured": false,
