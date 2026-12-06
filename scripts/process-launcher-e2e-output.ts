@@ -1,11 +1,17 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Result } from "effect";
-import { forgetWindowsLookups, resolvePiCli, windowsLauncherScriptTarget } from "../src/backend/cli";
+import {
+  chooseInstalledFirst,
+  forgetWindowsLookups,
+  resolveOpencodeCli,
+  resolvePiCli,
+  windowsLauncherScriptTarget,
+} from "../src/backend/cli";
 import type { ProcessLaunch } from "../src/backend/process-launch";
 import { launchedProcessOutput } from "../src/backend/process-launch-output";
 
@@ -45,11 +51,22 @@ interface LauncherScriptReport {
   execFile: LauncherScriptSource;
 }
 
+interface StdinScriptSource {
+  workingVersion: string | null;
+  waitingChoice: string | null;
+}
+
+interface StdinScriptReport {
+  launcher: StdinScriptSource;
+  fallback: StdinScriptSource;
+}
+
 export interface OutputReport {
   launcher: OutputCases;
   fallback: OutputCases;
   execFile: OutputCases;
   launcherScript: LauncherScriptReport | null;
+  stdinScript: StdinScriptReport | null;
 }
 
 interface CaseInput {
@@ -184,12 +201,64 @@ async function runLauncherScriptCases(
   }
 }
 
+async function writeOpencodeScript(folder: string, body: string): Promise<string> {
+  await mkdir(folder, { recursive: true });
+  const script = join(folder, "opencode.cmd");
+  await writeFile(script, `@echo off\r\n${body}echo opencode ${LAUNCHER_SCRIPT_VERSION}\r\n`);
+  return script;
+}
+
+async function stdinScriptSource(folder: string, launch: ProcessLaunch): Promise<StdinScriptSource> {
+  forgetWindowsLookups();
+  const working = await writeOpencodeScript(join(folder, "working"), "");
+  const waiting = await writeOpencodeScript(join(folder, "waiting"), "more >nul\r\n");
+  const managed = await writeOpencodeScript(join(folder, "managed"), "");
+  const read = await Effect.runPromise(
+    Effect.result(resolveOpencodeCli({ systemCandidates: [working], bundledExecutable: null, launchProcess: launch })),
+  );
+  const choice = await Effect.runPromise(
+    Effect.result(
+      chooseInstalledFirst(
+        (input) =>
+          resolveOpencodeCli({
+            systemCandidates: [waiting],
+            bundledExecutable: input.bundledExecutable ?? null,
+            launchProcess: launch,
+          }),
+        managed,
+        true,
+      ),
+    ),
+  );
+  return {
+    workingVersion: Result.isSuccess(read) ? read.success.version : null,
+    waitingChoice: Result.isSuccess(choice) ? (choice.success.cli.source ?? null) : null,
+  };
+}
+
+async function runStdinScriptCases(
+  launch: ProcessLaunch,
+  fallbackLaunch: ProcessLaunch,
+): Promise<StdinScriptReport | null> {
+  if (process.platform !== "win32") return null;
+  const folder = await mkdtemp(join(tmpdir(), "openbot stdin script "));
+  try {
+    return {
+      launcher: await stdinScriptSource(join(folder, "launcher"), launch),
+      fallback: await stdinScriptSource(join(folder, "fallback"), fallbackLaunch),
+    };
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 export async function runOutputCases(launch: ProcessLaunch, fallbackLaunch: ProcessLaunch): Promise<OutputReport> {
   return {
     launcher: await runCases((input) => launchedCase(launch, input)),
     fallback: await runCases((input) => launchedCase(fallbackLaunch, input)),
     execFile: await runCases(execFileCase),
     launcherScript: await runLauncherScriptCases(launch, fallbackLaunch),
+    stdinScript: await runStdinScriptCases(launch, fallbackLaunch),
   };
 }
 
@@ -239,6 +308,23 @@ export function outputChecks(report: OutputReport): Array<[string, boolean, stri
         scripts[source].cliVersion === LAUNCHER_SCRIPT_VERSION,
         [],
       ]);
+    }
+  }
+  const stdinScripts = report.stdinScript;
+  if (stdinScripts) {
+    for (const source of ["launcher", "fallback"] as const) {
+      checks.push(
+        [
+          `the OpenCode version read (${source}) reads an opencode.cmd`,
+          stdinScripts[source].workingVersion === LAUNCHER_SCRIPT_VERSION,
+          [],
+        ],
+        [
+          `OpenBot's OpenCode runs (${source}) when the installed opencode.cmd waits for its input to end`,
+          stdinScripts[source].waitingChoice === "managed",
+          [`chosen: ${String(stdinScripts[source].waitingChoice)}`],
+        ],
+      );
     }
   }
   const { launcher } = report;

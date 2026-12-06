@@ -11,6 +11,7 @@ export class LaunchedProcessFailure extends Schema.TaggedError<LaunchedProcessFa
 export interface LaunchedProcessOutputOptions extends ProcessLaunchOptions {
   readonly timeoutMs?: number | undefined;
   readonly maxBuffer?: number | undefined;
+  readonly keepStdinOpen?: boolean | undefined;
 }
 
 export interface LaunchedProcessOutput {
@@ -86,9 +87,11 @@ export function launchedProcessOutput(
     const stop = () => {
       stoppedByHelper = true;
       child.kill("SIGTERM");
+      finish();
     };
     const finish = () => {
-      if (exit === null || openStreams > 0) return;
+      if (exit === null || (openStreams > 0 && !stoppedByHelper)) return;
+      if (options.keepStdinOpen) child.stdin.end();
       if (bufferFailure) return fail(bufferFailure);
       const { code, signal } = exit;
       if (code === 0 && signal === null)
@@ -127,12 +130,14 @@ export function launchedProcessOutput(
       finish();
     });
     child.stdin.on("error", () => {});
-    child.stdin.end();
+    if (!options.keepStdinOpen) child.stdin.end();
     if (options.timeoutMs !== undefined && options.timeoutMs > 0) timer = setTimeout(stop, options.timeoutMs);
 
     return Effect.sync(() => {
       clearTimeout(timer);
-      if (!settled) child.kill("SIGTERM");
+      if (settled) return;
+      child.kill("SIGTERM");
+      if (options.keepStdinOpen) child.stdin.end();
     });
   });
 }

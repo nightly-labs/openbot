@@ -1568,6 +1568,7 @@ export function windowsLauncherScriptTarget(script: string, args: readonly strin
 }
 
 const CLI_VERSION_MAX_BUFFER_BYTES = 64 * 1024;
+const STDIN_OPEN_SCRIPT_VERSION_READS: ReadonlySet<AgentProviderId> = new Set(["opencode"]);
 
 interface VersionReadOptions {
   readonly timeout: number;
@@ -1578,12 +1579,14 @@ function launchedVersionOutput(
   launchProcess: ProcessLaunch,
   target: VersionTarget,
   { timeout, env }: VersionReadOptions,
+  keepStdinOpen = false,
 ): Effect.Effect<{ stdout: string }, ProviderClientOperationError> {
   return launchedProcessOutput(launchProcess, {
     ...target,
     env,
     timeoutMs: timeout,
     maxBuffer: CLI_VERSION_MAX_BUFFER_BYTES,
+    keepStdinOpen,
   }).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
 }
 
@@ -1611,11 +1614,12 @@ function versionOutput(
   launchPath: { launchPath?: string },
   options: VersionReadOptions,
   launchProcess: ProcessLaunch | undefined,
+  scriptKeepsStdinOpen: boolean,
 ): Effect.Effect<{ stdout: string }, ProviderClientOperationError> {
   if (isWindowsLauncherScript(candidate)) {
     const target = windowsLauncherScriptTarget(candidate, args);
     return launchProcess
-      ? launchedVersionOutput(launchProcess, target, options)
+      ? launchedVersionOutput(launchProcess, target, options, scriptKeepsStdinOpen)
       : execFileVersionOutput(target, options);
   }
   const env = { ...options.env, ...cliPathEnvironment(launchPath) };
@@ -1658,6 +1662,7 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
     launch,
     { timeout, env: { ...process.env, ...providerEnv } },
     launchProcess,
+    STDIN_OPEN_SCRIPT_VERSION_READS.has(provider),
   ).pipe(
     Effect.mapError((failure) => {
       if (!(isDynamicRecord(failure.cause) && failure.cause.killed === true)) return failure;
