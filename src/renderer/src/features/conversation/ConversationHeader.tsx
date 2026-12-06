@@ -31,6 +31,7 @@ import { useText } from "@openbot/ui/text";
 export function ConversationHeader() {
   const { t } = useText();
   const {
+    activeRightPanel,
     agentActivity,
     channel,
     fastMode,
@@ -174,7 +175,14 @@ export function ConversationHeader() {
       }
       threads={
         <Show when={props.threads}>
-          {(threads) => <ThreadHeader {...threads().header} onNew={startNewThread} onMoveToSide={moveThreadToPanel} />}
+          {(threads) => (
+            <ThreadHeader
+              {...threads().header}
+              besideIds={activeRightPanel() === "thread" ? threads().side.tabs.map((thread) => thread.id) : undefined}
+              onNew={startNewThread}
+              onMoveToSide={moveThreadToPanel}
+            />
+          )}
         </Show>
       }
       pinnedMessages={pinnedMessages()}
