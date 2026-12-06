@@ -11,6 +11,7 @@ import { installFakeAgent, runTurn, startThread, stopClients } from "./provider-
 const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-thought-interleave-e2e");
 
 interface CompletedItem {
+  id: string | null;
   phase: string | null;
   text: string | null;
 }
@@ -30,6 +31,7 @@ async function turnItems(client: AgentClient, thread: string, text: string): Pro
     if (notification.method !== "item/completed" || !isRecord(notification.params)) return;
     if (getString(notification.params, "threadId") !== thread || !isRecord(notification.params.item)) return;
     items.push({
+      id: getString(notification.params.item, "id"),
       phase: getString(notification.params.item, "phase"),
       text: getString(notification.params.item, "text"),
     });
@@ -110,6 +112,18 @@ try {
   assert.ok(
     retried.thoughts.every((text) => !text?.includes("<think>") && !text?.includes("Partial")),
     "The cut thinking block of a retried attempt shows nowhere.",
+  );
+  const reconnected = await turnItems(client, thread, "reconnected");
+  report.turns.reconnected = reconnected;
+  const shown = new Map<string | null, CompletedItem>();
+  for (const item of reconnected) shown.set(item.id, item);
+  assert.deepEqual(
+    [...shown.values()].map((item) => ({ phase: item.phase, text: item.text })),
+    [
+      { phase: "commentary", text: "The model stopped before it finished. OpenCode tried again." },
+      { phase: "final_answer", text: "Yes, I work normally." },
+    ],
+    "The note replaces the text of the retried attempt, so the answer shows once.",
   );
   const broken = await answers("broken");
   assert.deepEqual(broken.answers, ["Full answer."], "The retried answer has no reasoning in it.");

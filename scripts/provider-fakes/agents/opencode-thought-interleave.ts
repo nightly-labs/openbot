@@ -54,6 +54,13 @@ serveFakeAcpAgent({
         status: "completed",
       });
       message("m-tool", "<think>The file is read.</think>Answer after the tool.");
+    } else if (prompt.includes("reconnected")) {
+      message("m-cut", "Yes, I am working normally.");
+      peer.update(sessionId, {
+        sessionUpdate: "session_info_update",
+        _meta: { "opencode/retry": { attempt: 1, error: { message: "ECONNRESET" } } },
+      });
+      message("m-again", "Yes, I work normally.");
     } else if (prompt.includes("retried")) {
       message("m-retry-1", "<think>Partial");
       peer.update(sessionId, {
