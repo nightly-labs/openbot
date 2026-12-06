@@ -83,6 +83,7 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.empty": "No threads yet",
   "conversation.threads.waitingCount": "Waiting for you: {count}",
   "conversation.threads.allUnread": "All threads, new replies",
+  "conversation.threads.notShownCount": { one: "{count} thread", other: "{count} threads" },
   "conversation.threads.open": "Open threads",
   "conversation.threads.current": "Thread: {title}",
   "conversation.threads.actions": "Thread actions",

@@ -281,6 +281,17 @@
   color: var(--openbot-text-muted);
 }
 
+.agent-threads-menu-count.ui-button {
+  height: var(--openbot-control-sm);
+  flex: 0 0 auto;
+  gap: var(--openbot-space-1);
+  border-radius: var(--openbot-radius-sm);
+  padding-block: 0;
+  padding-inline: var(--openbot-space-1) var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+  white-space: nowrap;
+}
+
 .agent-threads-switcher.ui-button {
   min-width: 0;
   max-width: 200px;

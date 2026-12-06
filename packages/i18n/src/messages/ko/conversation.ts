@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "아직 스레드가 없습니다",
   "conversation.threads.waitingCount": "나를 기다리는 중: {count}",
   "conversation.threads.allUnread": "모든 스레드, 새 답장 있음",
+  "conversation.threads.notShownCount": { other: "스레드 {count}개" },
   "conversation.threads.open": "열려 있는 스레드",
   "conversation.threads.current": "스레드: {title}",
   "conversation.threads.actions": "스레드 작업",

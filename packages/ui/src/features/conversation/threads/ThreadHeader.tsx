@@ -121,7 +121,7 @@ function ThreadRow(props: ThreadHeaderProps) {
         </Show>
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>
-      <ThreadMenu {...props} mode={mode()} />
+      <ThreadMenu {...props} mode={measured()} />
       <Show when={mode() !== "tabs" && (foldMark() === undefined || foldMark() === "name")}>
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>

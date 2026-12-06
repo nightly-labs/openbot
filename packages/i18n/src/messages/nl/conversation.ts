@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "Nog geen threads",
   "conversation.threads.waitingCount": "Wachten op jou: {count}",
   "conversation.threads.allUnread": "Alle threads, nieuwe antwoorden",
+  "conversation.threads.notShownCount": { one: "{count} thread", other: "{count} threads" },
   "conversation.threads.open": "Open threads",
   "conversation.threads.current": "Thread: {title}",
   "conversation.threads.actions": "Threadacties",
