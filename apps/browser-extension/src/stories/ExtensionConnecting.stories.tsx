@@ -61,6 +61,10 @@ export const NoServers: Story = {
     <PanelFrame>
       <NoServersScreen
         user={USER}
+        serverAddress={null}
+        directSession={null}
+        onAddress={() => undefined}
+        onSession={() => undefined}
         onRetry={() => new Promise((done) => setTimeout(done, 800))}
         onSignOut={() => undefined}
       />

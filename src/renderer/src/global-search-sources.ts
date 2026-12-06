@@ -22,7 +22,12 @@ import {
 import { useServerSettings } from "./features/servers/server-settings";
 import { useServers } from "./features/servers/servers-context";
 import { useSettings } from "./features/settings/settings-context";
-import { hostedSettingsTab, isLocalAccountEmail, navItems, settingsTabShown } from "./features/settings/settings-tabs";
+import {
+  isLocalAccountEmail,
+  localAccountHiddenTab,
+  navItems,
+  settingsTabShown,
+} from "./features/settings/settings-tabs";
 import { useUsage } from "./features/usage/usage-context";
 import { useNavigation } from "./navigation";
 import { usePlatform } from "./platform";
@@ -153,7 +158,7 @@ export function useGlobalSearchSources(open: () => boolean) {
       }
       for (const item of navItems) {
         if (!settingsTabShown(item.value, settingsWindow)) continue;
-        if (isLocalAccountEmail(signedInAccount()?.email) && hostedSettingsTab(item.value)) continue;
+        if (isLocalAccountEmail(signedInAccount()?.email) && localAccountHiddenTab(item.value)) continue;
         list.push({
           id: `settings:${item.value}`,
           label: t(item.titleKey),

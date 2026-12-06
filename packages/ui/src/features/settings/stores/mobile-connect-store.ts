@@ -71,7 +71,11 @@ interface SettingsMobileConnectPanels {
   route: RemoteNetworkRoutePanel;
 }
 
-export function createSettingsMobileConnectStore(props: MobileConnectStoreProps, isActive: () => boolean) {
+export function createSettingsMobileConnectStore(
+  props: MobileConnectStoreProps,
+  isActive: () => boolean,
+  hostedAccount: () => boolean = () => true,
+) {
   const [panels, setPanels] = createStore<SettingsMobileConnectPanels>({
     connect: { busy: false, cancelling: false, error: null, session: null },
     devices: { devices: [], error: null, loaded: false, loading: false, revokingSessionId: null },
@@ -106,12 +110,13 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
       active: isActive(),
       visible: pageVisible(),
       list: props.onListMobileConnectedDevices,
+      hosted: hostedAccount(),
       ticketExpiresAt: panels.connect.session?.ticket.expiresAt ?? null,
       linkRevealed: panels.link.revealed,
     }),
-    ({ open, active, visible, list }) => {
+    ({ open, active, visible, list, hosted }) => {
       devicesRequestRevision += 1;
-      if (!open || !active || !visible || !list) return;
+      if (!open || !active || !visible || !list || !hosted) return;
       let running = true;
       let timer: number | undefined;
 
@@ -135,9 +140,9 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   );
 
   createEffect(
-    () => ({ open: props.open, active: isActive(), get: props.onGetMobileConnectLink }),
-    ({ open, active, get }) => {
-      if (!open || !active || !get) return;
+    () => ({ open: props.open, active: isActive(), get: props.onGetMobileConnectLink, hosted: hostedAccount() }),
+    ({ open, active, get, hosted }) => {
+      if (!open || !active || !get || !hosted) return;
       let current = true;
       hideLink();
       setPanels((state) => {
@@ -240,7 +245,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   );
 
   async function createTicket(): Promise<void> {
-    if (panels.connect.busy || !props.onCreateMobileConnect) return;
+    if (panels.connect.busy || !props.onCreateMobileConnect || !hostedAccount()) return;
     clearFeedbackTimers();
     setPanels((state) => {
       state.connect.busy = true;
@@ -281,7 +286,13 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   }
 
   async function cancelTicket(): Promise<void> {
-    if (panels.connect.busy || panels.connect.cancelling || !panels.connect.session || !props.onCancelMobileConnect)
+    if (
+      panels.connect.busy ||
+      panels.connect.cancelling ||
+      !panels.connect.session ||
+      !props.onCancelMobileConnect ||
+      !hostedAccount()
+    )
       return;
     clearFeedbackTimers();
     setPanels((state) => {
@@ -315,7 +326,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
 
   async function refreshDevices(showLoading: boolean): Promise<MobileConnectedDevice[] | null> {
     const list = props.onListMobileConnectedDevices;
-    if (!list || panels.devices.revokingSessionId) return null;
+    if (!list || panels.devices.revokingSessionId || !hostedAccount()) return null;
     const revision = ++devicesRequestRevision;
     if (showLoading)
       setPanels((state) => {
@@ -458,7 +469,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   onCleanup(clearFeedbackTimers);
 
   async function revokeDevice(device: MobileConnectedDevice): Promise<void> {
-    if (!props.onRevokeMobileConnectedDevice || panels.devices.revokingSessionId) return;
+    if (!props.onRevokeMobileConnectedDevice || panels.devices.revokingSessionId || !hostedAccount()) return;
     devicesRequestRevision += 1;
     setPanels((state) => {
       state.devices.loading = false;
@@ -483,7 +494,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   }
 
   async function createLink(): Promise<void> {
-    if (panels.link.busy || !props.onCreateMobileConnectLink) return;
+    if (panels.link.busy || !props.onCreateMobileConnectLink || !hostedAccount()) return;
     setPanels((state) => {
       state.link.busy = "create";
       state.link.error = null;
@@ -510,7 +521,7 @@ export function createSettingsMobileConnectStore(props: MobileConnectStoreProps,
   }
 
   async function revokeLink(): Promise<void> {
-    if (panels.link.busy || !props.onRevokeMobileConnectLink) return;
+    if (panels.link.busy || !props.onRevokeMobileConnectLink || !hostedAccount()) return;
     setPanels((state) => {
       state.link.busy = "revoke";
       state.link.error = null;

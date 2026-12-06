@@ -42,8 +42,8 @@ export function isLocalAccountEmail(email: string | undefined): boolean {
   return email === LOCAL_ACCOUNT_EMAIL;
 }
 
-export function hostedSettingsTab(tab: SettingsTab): boolean {
-  return tab === "billing" || tab === "referral" || tab === "mobile-connect";
+export function localAccountHiddenTab(tab: SettingsTab): boolean {
+  return tab === "billing" || tab === "referral";
 }
 
 type SettingsRow = {

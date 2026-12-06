@@ -524,8 +524,11 @@ export function decodeUpdatePreference(value: unknown): UpdatePreference {
 
 export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreference {
   const preference = decodeRecord(value, "app behavior preference");
-  const { cloudFeatures } = preference;
+  const { cloudFeatures, tailscaleReach, tailscaleReachUrl } = preference;
   if (cloudFeatures !== undefined && !isBoolean(cloudFeatures)) throw new Error("Invalid cloud features flag.");
+  if (tailscaleReach !== undefined && !isBoolean(tailscaleReach)) throw new Error("Invalid Tailscale reach flag.");
+  if (tailscaleReachUrl !== undefined && tailscaleReachUrl !== null && !isString(tailscaleReachUrl))
+    throw new Error("Invalid Tailscale reach URL.");
   return {
     launchAtLogin: nullableBoolean(preference, "launchAtLogin"),
     keepRunningInBackground: nullableBoolean(preference, "keepRunningInBackground"),
@@ -535,6 +538,8 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     useGpu: nullableBoolean(preference, "useGpu"),
     useGpuAtStart: nullableBoolean(preference, "useGpuAtStart"),
     ...(cloudFeatures === undefined ? {} : { cloudFeatures }),
+    ...(tailscaleReach === undefined ? {} : { tailscaleReach }),
+    ...(tailscaleReachUrl === undefined ? {} : { tailscaleReachUrl }),
   };
 }
 

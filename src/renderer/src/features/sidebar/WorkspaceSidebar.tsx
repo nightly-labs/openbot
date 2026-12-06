@@ -39,7 +39,6 @@ import { useServerSettings } from "../servers/server-settings";
 import { serverUpdateBadge, showServerUpdate } from "../servers/server-update-flow";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
-import { isLocalAccountEmail } from "../settings/settings-tabs";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
@@ -163,7 +162,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const [chromeExtensionDismissed, setChromeExtensionDismissed] = createSignal(
     window.localStorage.getItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY) === "true",
   );
-  const { centralAuth, signedInAccount } = useAuth();
+  const { centralAuth } = useAuth();
   const chromeExtensionCard: SidebarPromoCard = {
     id: "chrome-extension",
     get label() {
@@ -201,7 +200,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   );
   const promoCards = createMemo(() => [
     ...(chromeExtensionCardShown() ? [chromeExtensionCard] : []),
-    ...(mobileAppDismissed() || isLocalAccountEmail(signedInAccount()?.email) ? [] : [mobileAppPromoCard]),
+    ...(mobileAppDismissed() ? [] : [mobileAppPromoCard]),
   ]);
   const communityCard = createCommunityCardVisibility();
   const alertCards = createSidebarAlertCards(activeServer);

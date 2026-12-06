@@ -442,6 +442,7 @@ import { createWebWorkspace, type WebRuntimeFactory } from "./web-client-context
 import { createWebConversationRuntime } from "./web-conversation-runtime";
 import { createWebConversationView } from "./web-conversation-view";
 import { webCrmHost } from "./web-crm";
+import type { DirectServerSession } from "./web-direct-server";
 import { webEmailHost } from "./web-email";
 import { createWebFileSaver } from "./web-file-download";
 import { webGitHubConnectorPort } from "./web-github-connector";
@@ -513,6 +514,7 @@ type WebWorkspaceProps = {
   onLogout: () => Promise<void>;
   createRuntime?: WebRuntimeFactory | undefined;
   accountLive?: WebAccountLiveFactory | undefined;
+  direct?: DirectServerSession | null;
   agentTemplateId?: string | null;
   onAgentTemplateClose?: () => void;
   inviteUrl?: string | null;

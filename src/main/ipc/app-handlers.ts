@@ -129,6 +129,8 @@ export interface AppIpcDependencies {
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   applyRemoteNetworkRoute: () => Promise<void>;
+  tailscaleReachUrl: () => string | null;
+  applyTailscaleReach: () => Promise<void>;
   remoteSessionCache: RemoteSessionCache;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
@@ -168,6 +170,8 @@ export function appIpcHandlers({
   remoteSessionReuse,
   remoteNetworkRoute,
   applyRemoteNetworkRoute,
+  tailscaleReachUrl,
+  applyTailscaleReach,
   remoteSessionCache,
   externalLinkPreference,
   externalLinks,
@@ -260,10 +264,15 @@ export function appIpcHandlers({
         });
         return { ...saved, tailscaleConnected: isTailscaleConnected() };
       }),
-      getAppBehaviorPreference: handler(() => runCauseEffect(appBehavior.get())),
-      setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, (parsed) =>
-        runCauseEffect(appBehavior.set(parsed)),
-      ),
+      getAppBehaviorPreference: handler(() => ({
+        ...runCauseEffect(appBehavior.get()),
+        tailscaleReachUrl: tailscaleReachUrl(),
+      })),
+      setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, async (parsed) => {
+        const saved = await runCauseEffect(appBehavior.set(parsed));
+        await applyTailscaleReach();
+        return { ...saved, tailscaleReachUrl: tailscaleReachUrl() };
+      }),
       getAppLanguagePreference: handler(() => language.preference),
       setAppLanguagePreference: payloadHandler(parseAppLanguagePreference, (parsed) =>
         runCauseEffect(language.set(parsed)),

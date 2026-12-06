@@ -196,6 +196,7 @@ const Settings = createSimpleContext({
     let quitGuardChanged = false;
     let useGpuChanged = false;
     let cloudFeaturesChanged = false;
+    let tailscaleReachChanged = false;
 
     createEffect(
       () => ({
@@ -392,6 +393,22 @@ const Settings = createSimpleContext({
           (preference) => preference.cloudFeatures === true,
         );
         actionToast.warning(currentText().t("settings.useGpu.restartTitle"), { id: "cloud-features-restart" });
+      }
+      if (previous.tailscaleReach !== value.tailscaleReach) {
+        tailscaleReachChanged = true;
+        void settingsPort()
+          .setAppBehaviorPreference({ tailscaleReach: value.tailscaleReach })
+          .then((preference) =>
+            setGeneralSettings((current) => ({
+              ...current,
+              tailscaleReach: preference.tailscaleReach === true,
+              tailscaleReachUrl: preference.tailscaleReachUrl ?? null,
+            })),
+          )
+          .catch((error: unknown) => {
+            setGeneralSettings((current) => ({ ...current, tailscaleReach: previous.tailscaleReach }));
+            showSaveFailure(error);
+          });
       }
       if (!sameExternalLinkTarget(previous.externalLinkTarget, value.externalLinkTarget)) {
         externalLinkTargetChanged = true;
@@ -656,6 +673,10 @@ const Settings = createSimpleContext({
               useGpu: useGpuChanged ? current.useGpu : preference.useGpu,
               useGpuAtStart: preference.useGpuAtStart,
               cloudFeatures: cloudFeaturesChanged ? current.cloudFeatures : preference.cloudFeatures === true,
+              tailscaleReach: tailscaleReachChanged ? current.tailscaleReach : preference.tailscaleReach === true,
+              tailscaleReachUrl: tailscaleReachChanged
+                ? current.tailscaleReachUrl
+                : (preference.tailscaleReachUrl ?? null),
             }));
           }),
         settingsPort()

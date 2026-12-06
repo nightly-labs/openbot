@@ -4,6 +4,7 @@ import {
   rasterImageMimeType,
 } from "@openbot/contracts/attachment-files";
 import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
+import { parseInviteUrl } from "@openbot/contracts/invite-links";
 import type {
   AccountUsage,
   AgentApproval,
@@ -347,6 +348,8 @@ import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { ServerAdminPort } from "../servers/servers-port";
 import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-agent-pictures";
+import { createDirectWebPeer } from "./web-direct-peer";
+import { type DirectServerSession, normalizeServerAddress, readDirectIdentity } from "./web-direct-server";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   createWebHostConnections,
@@ -661,7 +664,16 @@ export function createWebWorkspaceRuntime(
     acquireHostLock: acquireWebHostLock,
     openHostChannel: openWebHostChannel,
   },
+  direct: DirectServerSession | null = null,
 ): WebWorkspaceRuntime {
+  const createPeer: typeof createRemoteTeamPeer = direct
+    ? (actions, options) =>
+        createDirectWebPeer(actions, options, {
+          address: direct.address,
+          token: direct.token,
+          serverId: direct.serverId,
+        })
+    : dependencies.createPeer;
   const directory = new RemoteTeamDirectoryClient({
     apiUrl: window.location.origin,
     authentication: { kind: "browser" },
@@ -710,6 +722,7 @@ export function createWebWorkspaceRuntime(
   }
   function startSync(host: RemoteTeamHost, owner: typeof peer, hostCapabilities: readonly string[]): void {
     stopSync();
+    if (direct) return;
     const hostId = host.hostId;
     const state = createClientSync({
       capabilities: hostCapabilities,
@@ -772,7 +785,7 @@ export function createWebWorkspaceRuntime(
   function createOpenedPeer() {
     const actions = { current: openedActions };
     return {
-      peer: dependencies.createPeer(actions, {
+      peer: createPeer(actions, {
         waitForHost: true,
         hostProtocols,
         clientProtocol: TEAM_WEB_CLIENT_PROTOCOL,
@@ -800,25 +813,26 @@ export function createWebWorkspaceRuntime(
   let releaseHostLock: (() => void) | null = null;
   let lockedHostId: string | null = null;
   const hostChannel = dependencies.openHostChannel?.(accountId) ?? null;
-  const hosts = hostChannel
-    ? createWebHostConnections({
-        accountId,
-        channel: hostChannel,
-        actions: sessionActions,
-        createPeer: dependencies.createPeer,
-        peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "web" },
-        acquireHostLock: dependencies.acquireHostLock,
-        pinHostKey: (host) => pinWebHostKey(accountId, host),
-        onState: (hostId, state) => events.hostState?.(hostId, state),
-        onSessionRevoked: () => events.hostSessionRevoked?.(),
-        ...(events.hostNotice
-          ? {
-              onNotice: (hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]) =>
-                events.hostNotice?.(hostId, event, agents),
-            }
-          : {}),
-      })
-    : undefined;
+  const hosts =
+    hostChannel && !direct
+      ? createWebHostConnections({
+          accountId,
+          channel: hostChannel,
+          actions: sessionActions,
+          createPeer,
+          peerOptions: { hostProtocols, clientProtocol: TEAM_WEB_CLIENT_PROTOCOL, clientKind: "web" },
+          acquireHostLock: dependencies.acquireHostLock,
+          pinHostKey: (host) => pinWebHostKey(accountId, host),
+          onState: (hostId, state) => events.hostState?.(hostId, state),
+          onSessionRevoked: () => events.hostSessionRevoked?.(),
+          ...(events.hostNotice
+            ? {
+                onNotice: (hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]) =>
+                  events.hostNotice?.(hostId, event, agents),
+              }
+            : {}),
+        })
+      : undefined;
   hostChannel?.addEventListener("message", (event) => {
     const message = decodeWebHostTabMessage(event.data);
     if (!message || disposed || !("requestId" in message) || message.hostId !== lockedHostId) return;
@@ -1548,40 +1562,91 @@ export function createWebWorkspaceRuntime(
       Effect.runPromise(respondToBrowserSecret(teamApi, input).pipe(Effect.mapError((error) => error.cause))),
     respondToTakeover: (input) =>
       Effect.runPromise(respondToBrowserTakeover(teamApi, input).pipe(Effect.mapError((error) => error.cause))),
-    listHosts: () => runTeamEffect(directory.listHosts()),
-    leaveHost: (hostId, membershipId) => runTeamEffect(directory.leaveHost(hostId, membershipId)),
-    setHostHidden: (hostId, hidden) => runTeamEffect(directory.setHostHidden(hostId, hidden)),
-    ownerTransfers: {
-      pending: (hostId) => runTeamEffect(directory.pendingOwnerTransfer(hostId)),
-      start: (hostId, email) => runTeamEffect(directory.startOwnerTransfer(hostId, email)),
-      cancel: (hostId) => runTeamEffect(directory.cancelOwnerTransfer(hostId)),
-      incoming: () => runTeamEffect(directory.incomingOwnerTransfers()),
-      accept: (transferId) => runTeamEffect(directory.acceptOwnerTransfer(transferId)),
-      decline: (transferId) => runTeamEffect(directory.declineOwnerTransfer(transferId)),
-      listedKey: () => directory.listedOwnerTransfersKey(),
+    async listHosts() {
+      if (!direct) return runTeamEffect(directory.listHosts());
+      const identity = await readDirectIdentity(direct.address);
+      const key = `openbot.web.host-key:${accountId}:${identity.serverId}`;
+      const pinned = localStorage.getItem(key);
+      if (pinned && pinned !== identity.publicKey) throw new WebHostConnectionError("identity_changed");
+      if (!pinned) localStorage.setItem(key, identity.publicKey);
+      return [
+        {
+          hostId: identity.serverId,
+          name: identity.serverName,
+          logoKey: null,
+          devicePublicKey: identity.publicKey,
+          membershipId: direct.memberId,
+          role: direct.role,
+        },
+      ];
     },
-    async removeOwnedHost(hostId) {
-      const response = await accountFetch(`/api/browser/v2/remote/hosts/${encodeURIComponent(hostId)}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-        headers: { "X-OpenBot-Browser": "1", "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) throw new Error(currentText().t("server.settings.actionFailed"));
+    async leaveHost(hostId, membershipId) {
+      if (!direct) return runTeamEffect(directory.leaveHost(hostId, membershipId));
+      await request("POST", TEAM_API_ROUTES.team.leave);
     },
+    ...(direct
+      ? {}
+      : {
+          setHostHidden: (hostId: string, hidden: boolean) => runTeamEffect(directory.setHostHidden(hostId, hidden)),
+          ownerTransfers: {
+            pending: (hostId: string) => runTeamEffect(directory.pendingOwnerTransfer(hostId)),
+            start: (hostId: string, email: string) => runTeamEffect(directory.startOwnerTransfer(hostId, email)),
+            cancel: (hostId: string) => runTeamEffect(directory.cancelOwnerTransfer(hostId)),
+            incoming: () => runTeamEffect(directory.incomingOwnerTransfers()),
+            accept: (transferId: string) => runTeamEffect(directory.acceptOwnerTransfer(transferId)),
+            decline: (transferId: string) => runTeamEffect(directory.declineOwnerTransfer(transferId)),
+            listedKey: () => directory.listedOwnerTransfersKey(),
+          },
+          async removeOwnedHost(hostId: string) {
+            const response = await accountFetch(`/api/browser/v2/remote/hosts/${encodeURIComponent(hostId)}`, {
+              method: "DELETE",
+              credentials: "same-origin",
+              headers: { "X-OpenBot-Browser": "1", "Content-Type": "application/json" },
+              signal: AbortSignal.timeout(15_000),
+            });
+            if (!response.ok) throw new Error(currentText().t("server.settings.actionFailed"));
+          },
+        }),
     async previewInvite(url) {
-      const value = await runTeamEffect(directory.previewInvite(url));
+      if (!direct) {
+        const value = await runTeamEffect(directory.previewInvite(url));
+        return {
+          serverId: value.hostId,
+          serverName: value.hostName,
+          apiHostname: new URL(url).hostname,
+          role: value.role,
+          expiresAt: new Date(value.expiresAt).toISOString(),
+          emailBound: value.emailBound,
+          permanent: value.expiresAt === 0,
+        };
+      }
+      const invite = parseInviteUrl(url, { allowLocalDevelopmentApiUrl: import.meta.env.DEV });
+      if (normalizeServerAddress(invite.apiUrl) !== direct.address)
+        throw new Error(currentText().t("error.remote.inviteOtherService"));
+      const identity = await readDirectIdentity(direct.address);
+      if (identity.fingerprint !== invite.fingerprint)
+        throw new Error(currentText().t("error.remote.inviteFingerprintMismatch"));
+      const value = await request("POST", TEAM_API_ROUTES.join.invitationPreview, {
+        inviteToken: invite.token,
+      });
+      const role = isDynamicRecord(value) ? value.role : undefined;
+      const expiresAt = isDynamicRecord(value) ? value.expiresAt : undefined;
+      if ((role !== "admin" && role !== "member") || !isNumber(expiresAt))
+        throw new Error(currentText().t("server.join.verifyFailed"));
       return {
-        serverId: value.hostId,
-        serverName: value.hostName,
-        apiHostname: new URL(url).hostname,
-        role: value.role,
-        expiresAt: new Date(value.expiresAt).toISOString(),
-        emailBound: value.emailBound,
-        permanent: value.expiresAt === 0,
+        serverId: identity.serverId,
+        serverName: identity.serverName,
+        apiHostname: new URL(direct.address).hostname,
+        role,
+        expiresAt: new Date(expiresAt).toISOString(),
+        emailBound: isDynamicRecord(value) && value.emailBound === true,
+        permanent: isDynamicRecord(value) && value.permanent === true,
       };
     },
-    acceptInvite: (url) => runTeamEffect(directory.acceptInvite(url)),
+    async acceptInvite(url) {
+      if (!direct) return runTeamEffect(directory.acceptInvite(url));
+      throw new Error(currentText().t("server.join.joinFailed"));
+    },
     async connect(host, options) {
       if (connecting && waitingHostId !== null && waitingHostId !== host.hostId) {
         const previous = connecting;

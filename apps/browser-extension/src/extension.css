@@ -2043,3 +2043,49 @@ textarea:focus-visible {
     animation: none;
   }
 }
+
+.ext-connect-server {
+  padding: 0 12px 12px;
+}
+
+.ext-server-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 12px 16px;
+}
+
+.ext-server-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ext-server-field .ui-input {
+  width: 100%;
+}
+
+.ext-server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ext-server-join {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ext-server-connected {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.ext-server-entry {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--openbot-border);
+}

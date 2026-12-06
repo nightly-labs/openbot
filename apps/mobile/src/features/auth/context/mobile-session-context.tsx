@@ -26,6 +26,7 @@ import {
   sendAnalyticsChoice,
 } from "@/features/analytics/preference";
 import {
+  directMobileSession,
   logoutMobileSession,
   type MobileProfileChange,
   type MobileSession,
@@ -42,6 +43,11 @@ import { deleteComposerDrafts } from "@/features/chat/model/composer-drafts";
 import { deleteLocationAlwaysAllowed } from "@/features/chat/model/location-always-allowed";
 import { deleteSideQuestions } from "@/features/chat/model/side-questions";
 import { clearPushNotificationInbox } from "@/features/push-notifications/push-notification-inbox";
+import {
+  clearDirectServerSession,
+  type DirectServerSession,
+  saveDirectServerSession,
+} from "@/features/servers/model/direct-server";
 import { deleteAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { deleteAgentAvatars } from "@/features/workspace/model/agent-avatar-cache";
 import { type QueryScope, queryKeys } from "@/features/workspace/model/query-keys";
@@ -67,6 +73,7 @@ interface MobileSessionContextValue {
   refreshProfile: () => Promise<void>;
   handleSessionError: (error: unknown, initiatingSession: MobileSession) => void;
   connect: (session: MobileSession) => void;
+  connectDirect: (direct: DirectServerSession) => Promise<void>;
   signOut: () => Promise<void>;
   updateProfile: (change: MobileProfileChange) => Promise<MobileSession>;
   sendAnalyticsChoice: () => Promise<void>;
@@ -188,8 +195,9 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
 
   const credentialToken = sessionState?.sessionToken;
   const credentialApiUrl = sessionState?.apiUrl;
+  const directCredential = Boolean(sessionState?.direct);
   useEffect(() => {
-    if (!credentialToken || !credentialApiUrl) return;
+    if (!credentialToken || !credentialApiUrl || directCredential) return;
     let active = true;
     const controller = createRemoteAccountRefresh(
       () =>
@@ -251,7 +259,14 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       validation.current = null;
       refreshProfileRef.current = async () => undefined;
     };
-  }, [credentialToken, credentialApiUrl, setCurrentSession, accountCheckIntervalMs, notifyAccountLive]);
+  }, [
+    credentialToken,
+    credentialApiUrl,
+    directCredential,
+    setCurrentSession,
+    accountCheckIntervalMs,
+    notifyAccountLive,
+  ]);
 
   useEffect(() => {
     validation.current?.setActive(foreground);
@@ -266,8 +281,25 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (!current) return;
     await mobileAnalytics.operation("account_sign_out", {}, () => logoutMobileSession(current));
     deleteAgentAvatars();
-    if (sessionRef.current && sameCredential(sessionRef.current, current)) setCurrentSession(null);
+    if (!sessionRef.current || !sameCredential(sessionRef.current, current)) return;
+    setCurrentSession(current.direct ? await readMobileSession() : null);
   }, [setCurrentSession]);
+
+  const connectDirect = useCallback(
+    async (direct: DirectServerSession) => {
+      await saveDirectServerSession(direct);
+      setCurrentSession(directMobileSession(direct));
+    },
+    [setCurrentSession],
+  );
+
+  const connectAccount = useCallback(
+    (next: MobileSession) => {
+      if (!next.direct) void clearDirectServerSession();
+      setCurrentSession(next);
+    },
+    [setCurrentSession],
+  );
 
   const updateProfile = useCallback(
     async (change: MobileProfileChange) => {
@@ -306,7 +338,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
       sessionScope: sessionScope.current,
       refreshProfile,
       handleSessionError,
-      connect: setCurrentSession,
+      connect: connectAccount,
+      connectDirect,
       signOut,
       updateProfile,
       sendAnalyticsChoice: sendUnsentAnalytics,
@@ -318,7 +351,8 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     }),
     [
       sessionState,
-      setCurrentSession,
+      connectAccount,
+      connectDirect,
       signOut,
       updateProfile,
       sendUnsentAnalytics,

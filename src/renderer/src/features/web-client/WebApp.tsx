@@ -17,7 +17,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
 import { classifyFailure } from "@openbot/telemetry";
-import { NotificationObserver, Toaster, toast } from "@openbot/ui";
+import { Button, NotificationObserver, Toaster, toast } from "@openbot/ui";
 import { AccountLogin } from "@openbot/ui/features/account/AccountLogin";
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
 import { currentText } from "@openbot/ui/text";
@@ -49,6 +49,7 @@ import { keepCachedWorkflows } from "../workflows/workflow-cache";
 import { WebExtensionConnect } from "./WebExtensionConnect";
 import { WebLanguageStep } from "./WebLanguageStep";
 import { phoneAppScreenWanted, WebPhoneAppScreen } from "./WebPhoneAppScreen";
+import { WebServerConnect } from "./WebServerConnect";
 import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
@@ -58,6 +59,16 @@ import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
 import { syncWebChatBackground } from "./web-chat-background";
 import type { WebRuntimeFactory } from "./web-client-context";
+import {
+  clearDirectServerAddress,
+  clearDirectSession,
+  type DirectServerSession,
+  readDirectServerAddress,
+  readDirectSession,
+  saveDirectServerAddress,
+  saveDirectSession,
+  verifyDirectSession,
+} from "./web-direct-server";
 import { extensionReturnUrl, forgetExtensionConnect, takeExtensionConnect } from "./web-extension-connect";
 import { deleteCachedWebHosts } from "./web-host-cache";
 import { takeHostingReturn } from "./web-hosted-servers";
@@ -206,6 +217,9 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     login: { status: "signed_out" },
     resendAt: 0,
   });
+  const [directAddress, setDirectAddress] = createSignal(readDirectServerAddress());
+  const [directSession, setDirectSession] = createSignal(readDirectSession());
+  const [serverFormOpen, setServerFormOpen] = createSignal(false);
   createEffect(
     () => ({ account: state.account, loaded: state.loaded }),
     ({ account, loaded }) => {
@@ -296,7 +310,13 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     }
     resetAnalyticsBox();
   }
+  const directAccountFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ error: { message: text.t("webClient.error.requestFailed") } }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    });
   const accountFetch: typeof fetch = async (input, init) => {
+    if (directSession()) return directAccountFetch(input, init);
     const generation = sessionGeneration;
     const url = accountRequestUrl(input);
     const response = await fetch(input, withAccountBookmark(input, url, init));
@@ -405,9 +425,95 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     setWebReportsEnabled(answer);
     module.followWebReportsPreference();
   }
+  function directAccount(session: DirectServerSession): CentralAuthUser {
+    return {
+      id: `direct:${session.serverId}`,
+      email: `${session.username}@${session.serverName}`,
+      name: session.username,
+      avatarUrl: null,
+      analyticsEnabled: false,
+      chatColor: null,
+    };
+  }
+  function changeDirectAddress(address: string | null) {
+    if (address) saveDirectServerAddress(address);
+    else {
+      clearDirectServerAddress();
+      setServerFormOpen(false);
+    }
+    setDirectAddress(address);
+    if (!address) changeDirectSession(null);
+  }
+  function changeDirectSession(session: DirectServerSession | null) {
+    if (session) saveDirectSession(session);
+    else clearDirectSession();
+    setDirectSession(session);
+    if (session) {
+      setInviteUrl(null);
+      void checkSession();
+    } else
+      setState((draft) => {
+        draft.account = null;
+        draft.login = { status: "signed_out" };
+      });
+  }
+  function reloadDirectSettings() {
+    setDirectAddress(readDirectServerAddress());
+    setDirectSession(readDirectSession());
+  }
   async function checkSession() {
     const generation = sessionGeneration;
     void loadWorkspace().catch(() => undefined);
+    const directCurrent = directSession();
+    if (directCurrent) {
+      if (state.loaded)
+        setState((draft) => {
+          draft.retrying = true;
+        });
+      try {
+        if (!(await verifyDirectSession(directCurrent.address, directCurrent.token))) {
+          changeDirectSession(null);
+          clearSession();
+          setState((draft) => {
+            draft.loaded = true;
+            draft.retrying = false;
+          });
+          return;
+        }
+      } catch {}
+      try {
+        const account = await showAccount(directAccount(directCurrent));
+        markRemoteSync("session");
+        if (!disposed && generation === sessionGeneration) {
+          sessionEnded = false;
+          setState((draft) => {
+            draft.account = account;
+            draft.loaded = true;
+            draft.retrying = false;
+            draft.login = { status: "signed_out" };
+          });
+        }
+      } catch {
+        if (!disposed && generation === sessionGeneration)
+          setState((draft) => {
+            draft.loaded = true;
+            draft.retrying = false;
+            draft.login = {
+              status: "error",
+              issue: { code: "auth_api_unavailable", message: sourceText("error.auth.serviceUnavailable") },
+            };
+          });
+      }
+      return;
+    }
+    if (directAddress()) {
+      if (!disposed)
+        setState((draft) => {
+          draft.loaded = true;
+          draft.retrying = false;
+        });
+      return;
+    }
     const screenWaits = !state.loaded || (!state.account && state.login.status === "error");
     if (screenWaits && state.loaded)
       setState((draft) => {
@@ -578,6 +684,12 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     void followAccountAnalytics(account.analyticsEnabled).catch(() => undefined);
   }
   async function logout() {
+    if (directSession()) {
+      changeDirectSession(null);
+      clearSession();
+      channel?.postMessage("session-changed");
+      return;
+    }
     await request("logout", {});
     clearSession();
     channel?.postMessage("session-changed");
@@ -586,12 +698,14 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     channel = new BroadcastChannel("openbot.web.session");
     channel.onmessage = () => {
       clearSession();
+      reloadDirectSettings();
       void checkSession();
     };
     void checkSession();
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       clearSession(false);
+      reloadDirectSettings();
       void checkSession();
     };
     window.addEventListener("pageshow", restore);
@@ -636,48 +750,89 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                       />
                     }
                   >
-                    <AccountLogin
-                      variant={variant}
-                      language={resolveLocale(languagePreference.language(), navigator.language)}
-                      onChangeLanguage={() => setLanguageWheelOpen(true)}
-                      state={state.login}
-                      onRetry={checkSession}
-                      onRequestEmailCode={start}
-                      onVerifyEmailCode={verify}
-                      inviteField
-                      initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
-                      revealed={!loadingShown()}
-                      onOpenCompanySignIn={() =>
-                        state.login.status === "company_sign_in"
-                          ? openCompanySignIn(state.login.email)
-                          : Promise.resolve()
-                      }
-                      onReset={async () => {
-                        clearSession();
-                        setState((draft) => {
-                          draft.resendAt = 0;
-                        });
-                      }}
-                      consent={
-                        <Show when={!analyticsAgreed() && !analyticsOnHere}>
-                          <AnalyticsConsentRow
-                            class="web-consent-row"
-                            checked={analyticsChoice()}
-                            agents={consentAgents}
-                            onChange={(checked) => {
-                              analyticsTouched = true;
-                              setAnalyticsChoice(checked);
-                            }}
-                          />
-                        </Show>
-                      }
-                      notice={
-                        <ConsentNotice
-                          onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
-                          onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
+                    <Show
+                      when={directAddress()}
+                      fallback={
+                        <AccountLogin
+                          variant={variant}
+                          language={resolveLocale(languagePreference.language(), navigator.language)}
+                          onChangeLanguage={() => setLanguageWheelOpen(true)}
+                          state={state.login}
+                          onRetry={checkSession}
+                          onRequestEmailCode={start}
+                          onVerifyEmailCode={verify}
+                          inviteField
+                          initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
+                          revealed={!loadingShown()}
+                          onOpenCompanySignIn={() =>
+                            state.login.status === "company_sign_in"
+                              ? openCompanySignIn(state.login.email)
+                              : Promise.resolve()
+                          }
+                          onReset={async () => {
+                            clearSession();
+                            setState((draft) => {
+                              draft.resendAt = 0;
+                            });
+                          }}
+                          consent={
+                            <Show when={!analyticsAgreed() && !analyticsOnHere}>
+                              <AnalyticsConsentRow
+                                class="web-consent-row"
+                                checked={analyticsChoice()}
+                                agents={consentAgents}
+                                onChange={(checked) => {
+                                  analyticsTouched = true;
+                                  setAnalyticsChoice(checked);
+                                }}
+                              />
+                            </Show>
+                          }
+                          notice={
+                            <>
+                              <Show
+                                when={serverFormOpen()}
+                                fallback={
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    type="button"
+                                    onClick={() => setServerFormOpen(true)}
+                                  >
+                                    {text.t("webClient.notice.connectComputer")}
+                                  </Button>
+                                }
+                              >
+                                <WebServerConnect
+                                  address={null}
+                                  session={null}
+                                  initialInvite={inviteUrl()}
+                                  onAddress={changeDirectAddress}
+                                  onSession={changeDirectSession}
+                                  onClose={() => setServerFormOpen(false)}
+                                />
+                              </Show>
+                              <ConsentNotice
+                                onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
+                                onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
+                              />
+                            </>
+                          }
                         />
                       }
-                    />
+                    >
+                      <div class="web-server-connect-screen">
+                        <div class="web-server-connect-shell">
+                          <WebServerConnect
+                            address={directAddress()}
+                            session={directSession()}
+                            initialInvite={inviteUrl()}
+                            onAddress={changeDirectAddress}
+                            onSession={changeDirectSession}
+                          />
+                        </div>
+                      </div>
+                    </Show>
                   </Show>
                 }
               >
@@ -697,7 +852,8 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         accountSessionEnded={() => sessionEnded}
                         onLogout={logout}
                         createRuntime={props.createRuntime}
-                        accountLive={startWebAccountLive}
+                        accountLive={directSession() ? undefined : startWebAccountLive}
+                        direct={directSession()}
                         agentTemplateId={agentTemplateId()}
                         onAgentTemplateClose={() => setAgentTemplateId(null)}
                         inviteUrl={inviteUrl()}

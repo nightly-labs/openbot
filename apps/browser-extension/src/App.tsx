@@ -3,10 +3,12 @@ import {
   CLIENT_BROWSER_CAPABILITY,
   type ClientBrowserPresence,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import type { SyncServerMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import { sourceText } from "@openbot/i18n";
 import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
+import type { RemoteTeamConnectionUpdate, RemoteTeamEvent } from "@openbot/team-client/remote-peer";
 import { useText } from "@openbot/ui/text";
-import { createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
 import { AgentSettingsScreen } from "./AgentSettingsScreen";
 import {
   endSession,
@@ -23,10 +25,15 @@ import { ChannelScreen } from "./ChannelScreen";
 import { ChatScreen } from "./ChatScreen";
 import { ConnectingScreen } from "./ConnectingScreen";
 import { type ClientBrowserLink, createClientBrowserLink } from "./client-browser-link";
+import { verifyDirectSession } from "./direct-server";
 import {
+  clearDirectSession,
   clearSession,
+  type DirectServerSession,
   type ExtensionSession,
   forgetHostList,
+  readDirectSession,
+  readServerAddress,
   readServerId,
   readSession,
   saveServerId,
@@ -34,11 +41,18 @@ import {
   takeChatToOpen,
 } from "./extension-storage";
 import { HomeScreen } from "./HomeScreen";
-import { canRetryConnection, createHostConnection, type HostConnection, isServerOff } from "./host-connection";
+import {
+  canRetryConnection,
+  createDirectHostConnection,
+  createHostConnection,
+  type HostConnection,
+  isServerOff,
+} from "./host-connection";
 import { NewAgentScreen } from "./NewAgentScreen";
 import { NewChannelScreen, NewFolderScreen } from "./NewChatItemScreens";
 import { NoServersScreen } from "./NoServersScreen";
 import { createReconnectLoop } from "./reconnect-loop";
+import { ServerConnectionForm } from "./ServerConnectionForm";
 import { SettingsScreen } from "./SettingsScreen";
 import { SignInScreen } from "./SignInScreen";
 import { createWorkspace, type Workspace } from "./workspace";
@@ -72,6 +86,8 @@ function createSlowStep() {
 export function App() {
   const [session, setSession] = createSignal<ExtensionSession | null>(null);
   const [login, setLogin] = createSignal<CentralAuthState>({ status: "loading" });
+  const [serverAddress, setServerAddress] = createSignal<string | null>(null);
+  const [directSession, setDirectSession] = createSignal<DirectServerSession | null>(null);
   let emailStart: { email: string; key: string; at: number } | null = null;
   let openTracked = false;
   const sessionCheck = createSlowStep();
@@ -93,7 +109,9 @@ export function App() {
   async function checkSession() {
     setLogin({ status: "loading" });
     sessionCheck.start();
-    const saved = await readSession();
+    const [saved, address, direct] = await Promise.all([readSession(), readServerAddress(), readDirectSession()]);
+    setServerAddress(address);
+    setDirectSession(direct && address && direct.address === address ? direct : null);
     if (!saved) {
       setLogin({ status: "signed_out" });
       trackOpened(false);
@@ -170,30 +188,64 @@ export function App() {
     if (current) await endSession(current.token);
   }
 
+  async function leaveDirectServer() {
+    setDirectSession(null);
+    await clearDirectSession();
+  }
+
   return (
     <main class="ext-app">
       <Show
         when={session()}
         keyed
         fallback={
-          <Show when={login().status !== "loading" || sessionCheck.slow()}>
-            <SignInScreen
-              login={login()}
-              onRetry={checkSession}
-              onRequestEmailCode={requestCode}
-              onVerifyEmailCode={verify}
-              onReset={async () => {
-                emailStart = null;
-                setLogin({ status: "signed_out" });
-              }}
-              onSignedIn={signedIn}
-            />
+          <Show
+            when={serverAddress()}
+            fallback={
+              <Show when={login().status !== "loading" || sessionCheck.slow()}>
+                <SignInScreen
+                  login={login()}
+                  onRetry={checkSession}
+                  onRequestEmailCode={requestCode}
+                  onVerifyEmailCode={verify}
+                  onReset={async () => {
+                    emailStart = null;
+                    setLogin({ status: "signed_out" });
+                  }}
+                  onSignedIn={signedIn}
+                  serverEntry={
+                    <ServerConnectionForm
+                      address={serverAddress()}
+                      session={directSession()}
+                      onAddress={setServerAddress}
+                      onSession={setDirectSession}
+                    />
+                  }
+                />
+              </Show>
+            }
+          >
+            {(address) => (
+              <ServerView
+                session={null}
+                serverAddress={address()}
+                directSession={directSession()}
+                onDirectSession={setDirectSession}
+                onServerAddress={setServerAddress}
+                onSignOut={() => void leaveDirectServer()}
+                onSessionEnded={() => void leaveDirectServer()}
+              />
+            )}
           </Show>
         }
       >
         {(current) => (
           <ServerView
             session={current}
+            serverAddress={null}
+            directSession={null}
+            onDirectSession={setDirectSession}
+            onServerAddress={setServerAddress}
             onSignOut={() => void signOut("user")}
             onSessionEnded={() => void signOut("session_ended")}
           />
@@ -221,7 +273,15 @@ async function reportPanelWindow(port: chrome.runtime.Port): Promise<void> {
   if (id !== undefined) port.postMessage(`${PANEL_WINDOW_MESSAGE}${id}`);
 }
 
-function ServerView(props: { session: ExtensionSession; onSignOut: () => void; onSessionEnded: () => void }) {
+function ServerView(props: {
+  session: ExtensionSession | null;
+  serverAddress: string | null;
+  directSession: DirectServerSession | null;
+  onDirectSession: (session: DirectServerSession | null) => void;
+  onServerAddress: (address: string | null) => void;
+  onSignOut: () => void;
+  onSessionEnded: () => void;
+}) {
   const { t } = useText();
   const [view, setView] = createStore<ServerState>({
     hosts: [],
@@ -236,11 +296,27 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   let connection: HostConnection | null = null;
   let capabilities: readonly string[] = [];
   let attempt = 0;
+  let startAttempt = 0;
   let openedAs: "chosen" | "fallback" = "chosen";
   let browserLink: ClientBrowserLink | null = null;
   const [presence, setPresence] = createSignal<ClientBrowserPresence>({ sharing: false, tabs: [] });
   const [canShare, setCanShare] = createSignal(false);
   const connectStep = createSlowStep();
+
+  const direct = () => props.serverAddress !== null;
+  const user = () => props.session?.user ?? directUser();
+  function directUser() {
+    const address = props.serverAddress ?? "";
+    const saved = props.directSession;
+    return {
+      id: saved?.memberId ?? address,
+      email: saved?.username ?? address,
+      name: saved?.serverName ?? null,
+      avatarUrl: null,
+      analyticsEnabled: false,
+      chatColor: null,
+    };
+  }
 
   const host = () => view.hosts.find((entry) => entry.hostId === view.hostId) ?? null;
 
@@ -264,7 +340,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       draft.message = null;
       draft.offline = false;
     });
-    if (choice === "chosen") void saveServerId(hostId);
+    if (choice === "chosen" && !direct()) void saveServerId(hostId);
     connectStep.start();
     try {
       const granted = await connection.connect(target);
@@ -296,10 +372,13 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       capabilities: granted,
       onPresence: setPresence,
     });
-    const next = createWorkspace(current.request, granted, current.download, current.transcribe, {
-      role: target.role,
-      send: current.sendSync,
-    });
+    const next = createWorkspace(
+      current.request,
+      granted,
+      current.download,
+      current.transcribe,
+      current.syncAvailable ? { role: target.role, send: current.sendSync } : undefined,
+    );
     setWorkspace(() => next);
     setView((draft) => {
       draft.status = "ready";
@@ -333,7 +412,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
       await opened.load();
       await opened.reloadChannel();
     },
-    retryable: canRetryConnection,
+    retryable: (error) => canRetryConnection(error) && (!direct() || props.directSession !== null),
     fail(hostId, error) {
       const target = view.hosts.find((entry) => entry.hostId === hostId);
       setView((draft) => {
@@ -344,15 +423,37 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     },
   });
 
+  async function stopConnection() {
+    const previous = connection;
+    connection = null;
+    browserLink?.dispose();
+    browserLink = null;
+    workspace()?.dispose();
+    setWorkspace(null);
+    reconnects.stop();
+    await previous?.dispose();
+  }
+
+  createEffect(
+    () => (direct() && !props.directSession ? props.serverAddress : null),
+    (address) => {
+      if (address === null) return;
+      startAttempt += 1;
+      void stopConnection();
+    },
+  );
+
   async function start() {
+    const current = ++startAttempt;
     try {
-      connection = await createHostConnection(props.session, {
-        event: (event) => {
+      await stopConnection();
+      const events = {
+        event: (event: RemoteTeamEvent) => {
           browserLink?.handleEvent(event);
           workspace()?.handleEvent(event);
         },
-        sync: (message) => workspace()?.receiveSync(message),
-        state: (update) => {
+        sync: (message: SyncServerMessage) => workspace()?.receiveSync(message),
+        state: (update: RemoteTeamConnectionUpdate) => {
           if (update.hostId !== view.hostId) return;
           workspace()?.connection(update);
           setView((draft) => {
@@ -366,9 +467,29 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
           browserLink?.refresh();
         },
         sessionEnded: props.onSessionEnded,
-      });
-      await listServers(connection);
+      };
+      let next: HostConnection;
+      if (direct()) {
+        const saved = props.directSession;
+        const address = props.serverAddress;
+        if (!saved || !address) return;
+        if (!(await verifyDirectSession(address, saved.token))) {
+          props.onDirectSession(null);
+          return;
+        }
+        next = await createDirectHostConnection({ address, session: saved, events });
+      } else {
+        if (!props.session) return;
+        next = await createHostConnection(props.session, events);
+      }
+      if (current !== startAttempt) {
+        await next.dispose();
+        return;
+      }
+      connection = next;
+      await listServers(next);
     } catch (error) {
+      if (current !== startAttempt) return;
       setView((draft) => {
         draft.status = "failed";
         draft.message = error instanceof Error ? error.message : t("extension.connection.requestFailed");
@@ -377,13 +498,18 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   }
 
   async function listServers(current: HostConnection) {
-    await forgetHostList();
+    if (!direct()) await forgetHostList();
     const hosts = await current.listHosts();
     setView((draft) => {
       draft.hosts = hosts;
       draft.status = hosts.length ? "connecting" : "empty";
     });
     if (!hosts.length) return;
+    if (direct()) {
+      const initial = hosts[0];
+      if (initial) await open(initial.hostId);
+      return;
+    }
     const saved = await readServerId();
     const shown = hosts.filter((entry) => entry.hidden !== true);
     const initial = shown.find((entry) => entry.hostId === saved) ?? shown[0] ?? hosts[0];
@@ -465,15 +591,13 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     window.addEventListener("pagehide", leave);
     window.addEventListener("online", networkBack);
     return () => {
+      startAttempt += 1;
       chrome.runtime.onMessage.removeListener(fromX);
       closed = true;
       port?.disconnect();
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("online", networkBack);
-      reconnects.stop();
-      browserLink?.dispose();
-      workspace()?.dispose();
-      void connection?.dispose();
+      void stopConnection();
     };
   });
 
@@ -504,15 +628,42 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
   return (
     <>
       <Switch>
+        <Match when={direct() && !props.directSession}>
+          <div class="ext-connect">
+            <header class="ext-connect-head">
+              <h1 class="ext-connect-title">{t("extension.connection.servers")}</h1>
+            </header>
+            <ServerConnectionForm
+              address={props.serverAddress}
+              session={props.directSession}
+              onAddress={(address) => props.onServerAddress(address)}
+              onSession={(session) => {
+                props.onDirectSession(session);
+                if (session) void start();
+              }}
+            />
+          </div>
+        </Match>
         <Match when={view.status === "empty"}>
-          <NoServersScreen user={props.session.user} onRetry={listServersAgain} onSignOut={() => props.onSignOut()} />
+          <NoServersScreen
+            user={props.session?.user ?? null}
+            serverAddress={props.serverAddress}
+            directSession={props.directSession}
+            onAddress={(address) => props.onServerAddress(address)}
+            onSession={(session) => {
+              props.onDirectSession(session);
+              if (session) void start();
+            }}
+            onRetry={listServersAgain}
+            onSignOut={() => props.onSignOut()}
+          />
         </Match>
         <Match when={(view.status === "failed" || (view.status !== "ready" && connectStep.slow())) && host()}>
           {(target) => (
             <ConnectingScreen
               hosts={view.hosts}
               host={target()}
-              user={props.session.user}
+              user={user()}
               failure={view.status === "failed" ? view.message : null}
               onSelectHost={(hostId) => void open(hostId)}
               onRetry={() => void open(target().hostId)}
@@ -572,7 +723,10 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
                         <SettingsScreen
                           canShare={canShare()}
                           onBack={back}
-                          onAnalyticsChanged={(enabled) => void saveAnalyticsAnswer(props.session.token, enabled)}
+                          onAnalyticsChanged={(enabled) => {
+                            const session = props.session;
+                            if (session) void saveAnalyticsAnswer(session.token, enabled);
+                          }}
                         />
                       </Match>
                       <Match when={shown.kind === "new-folder"}>

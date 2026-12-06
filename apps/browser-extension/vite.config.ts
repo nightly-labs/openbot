@@ -51,6 +51,7 @@ function extensionManifest(apiUrl: string, webUrl: string, development: boolean)
           "downloads",
         ],
         host_permissions: hostPermissions,
+        optional_host_permissions: ["http://*/*", "https://*/*"],
         externally_connectable: {
           matches: [
             `${new URL(webUrl).origin}/*`,

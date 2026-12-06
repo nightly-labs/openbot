@@ -56,6 +56,8 @@ export interface GeneralSettingsValue {
   earlyAccessUpdates: boolean;
   productAnalytics: boolean;
   cloudFeatures: boolean;
+  tailscaleReach: boolean;
+  tailscaleReachUrl: string | null;
 }
 
 export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
@@ -94,4 +96,6 @@ export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   earlyAccessUpdates: false,
   productAnalytics: false,
   cloudFeatures: false,
+  tailscaleReach: false,
+  tailscaleReachUrl: null,
 };

@@ -17,7 +17,9 @@ import { AppState, Keyboard, Pressable, View } from "react-native";
 
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { LocalServerOptions, type LocalServerPathname } from "@/features/servers/components/local-server-options";
+import { readDirectServerAddress } from "@/features/servers/model/direct-server";
 import { SERVER_ROLE_KEYS } from "@/features/servers/model/server-role";
+import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
 import { useLiveServerRecovery } from "@/features/workspace/context/server-recovery-countdown";
 import { ErrorReference } from "@/shared/components/error-reference";
@@ -71,6 +73,19 @@ export function AddServerScreen({
   const inviteLinks = { selfHostedApiOrigin: selfHostedApiOrigin(session?.apiUrl) };
   const [joinedId, setJoinedId] = useState<string | null>(null);
   const joinedServer = useLiveServerRecovery(servers.find((server) => server.id === joinedId));
+  const [directAddress, setDirectAddress] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void readDirectServerAddress().then(
+      (address) => {
+        if (active) setDirectAddress(address);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
   const [inviteLink, setInviteLink] = useState(initialInvite);
   const [request, setRequest] = useState(() => {
     const url = normalizeInviteUrl(initialInvite, inviteLinks);
@@ -263,6 +278,20 @@ export function AddServerScreen({
           )}
 
           {localServerPathname && !inviteLink.trim() ? <LocalServerOptions pathname={localServerPathname} /> : null}
+
+          <SettingsSection>
+            <SettingsRow
+              leading={
+                <View className="mr-1">
+                  <Server color={foreground} size={22} />
+                </View>
+              }
+              supportingText={directAddress ?? t("mobile.server.join.description")}
+              onPress={() => router.push("/direct-server")}
+            >
+              <Typography.Paragraph numberOfLines={1}>{t("mobile.browser.address.field")}</Typography.Paragraph>
+            </SettingsRow>
+          </SettingsSection>
 
           {underHeader ? null : (
             <Pressable

@@ -3,8 +3,18 @@ import { Layers } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createSignal, Show } from "solid-js";
 import { AccountRow } from "./ConnectingScreen";
+import type { DirectServerSession } from "./extension-storage";
+import { ServerConnectionForm } from "./ServerConnectionForm";
 
-export function NoServersScreen(props: { user: CentralAuthUser; onRetry: () => Promise<void>; onSignOut: () => void }) {
+export function NoServersScreen(props: {
+  user: CentralAuthUser | null;
+  serverAddress: string | null;
+  directSession: DirectServerSession | null;
+  onAddress: (address: string | null) => void;
+  onSession: (session: DirectServerSession | null) => void;
+  onRetry: () => Promise<void>;
+  onSignOut: () => void;
+}) {
   const { t } = useText();
   const [checking, setChecking] = createSignal(false);
   const [failure, setFailure] = createSignal<string | null>(null);
@@ -45,7 +55,19 @@ export function NoServersScreen(props: { user: CentralAuthUser; onRetry: () => P
           {t("common.tryAgain")}
         </button>
       </div>
-      <AccountRow user={props.user} onSignOut={props.onSignOut} />
+      <Show when={props.serverAddress}>
+        {(address) => (
+          <div class="ext-connect-server">
+            <ServerConnectionForm
+              address={address()}
+              session={props.directSession}
+              onAddress={props.onAddress}
+              onSession={props.onSession}
+            />
+          </div>
+        )}
+      </Show>
+      <Show when={props.user}>{(user) => <AccountRow user={user()} onSignOut={props.onSignOut} />}</Show>
     </div>
   );
 }

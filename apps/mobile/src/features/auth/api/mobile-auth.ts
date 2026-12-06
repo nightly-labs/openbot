@@ -20,6 +20,12 @@ import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { openAuthSessionAsync } from "expo-web-browser";
 import { z } from "zod";
+import {
+  clearDirectServerSession,
+  type DirectServerSession,
+  readDirectServerSession,
+  verifyDirectSession,
+} from "@/features/servers/model/direct-server";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { currentText } from "@/shared/lib/text";
 import * as LockedKeychain from "../../../shared/lib/locked-keychain";
@@ -59,6 +65,7 @@ export interface MobileSession {
   user: CentralAuthUser;
   host?: MobileConnectHostBinding;
   signIn?: AccountSignIn;
+  direct?: DirectServerSession;
 }
 
 type AccountSignIn = "email" | "company";
@@ -331,7 +338,29 @@ function retryAfterSeconds(response: Response | undefined): number | undefined {
 
 export async function readMobileSession(): Promise<MobileSession | null> {
   void retryMobileSessionRevocations();
+  const direct = await readDirectMobileSession();
+  if (direct) return direct;
   return serializeMobileSessionStorage(() => readStoredSessionAndRevokeInvalid(false));
+}
+
+export function directMobileSession(direct: DirectServerSession): MobileSession {
+  const host = new URL(direct.address).host;
+  return {
+    apiUrl: direct.address,
+    sessionToken: direct.token,
+    user: {
+      id: direct.memberId,
+      email: `${direct.username}@${host}`,
+      name: direct.username,
+      avatarUrl: null,
+      analyticsEnabled: null,
+    },
+    direct,
+  };
+}
+
+export function readDirectMobileSession(): Promise<MobileSession | null> {
+  return readDirectServerSession().then((direct) => (direct ? directMobileSession(direct) : null));
 }
 
 async function readStoredSessionAndRevokeInvalid(requireRevocation: boolean): Promise<MobileSession | null> {
@@ -368,6 +397,18 @@ export function validateMobileSession(
   session: MobileSession,
   onValidated?: (validated: MobileSession | null) => void,
 ): Promise<MobileSession | null> {
+  if (session.direct) {
+    const direct = session.direct;
+    return verifyDirectSession(direct.address, direct.token).then(
+      (valid) => {
+        if (!valid) void clearDirectServerSession();
+        const validated = valid ? session : null;
+        onValidated?.(validated);
+        return validated;
+      },
+      () => session,
+    );
+  }
   void retryMobileSessionRevocations();
   return serializeMobileProfile(async () => {
     const validated = await refreshMobileProfile(session);
@@ -454,6 +495,7 @@ export function updateMobileProfile(
   change: MobileProfileChange,
   onUpdated?: (updated: MobileSession) => void,
 ): Promise<MobileSession> {
+  if (session.direct) return Promise.reject(new Error(currentText().t("mobile.auth.error.profileSaveFailed")));
   return serializeMobileProfile(async () => {
     const updated =
       "analyticsEnabled" in change
@@ -523,6 +565,10 @@ async function writeMobileProfile(session: MobileSession, change: MobileProfileF
 }
 
 export async function logoutMobileSession(session: MobileSession): Promise<void> {
+  if (session.direct) {
+    await clearDirectServerSession();
+    return;
+  }
   forgetMobileAccountAccess(session.sessionToken);
   await serializeMobileSessionStorage(async () => {
     const pending = await readPendingRevocations();

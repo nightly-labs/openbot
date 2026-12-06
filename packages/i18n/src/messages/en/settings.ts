@@ -397,6 +397,11 @@ export const messages = defineMessages("settings", {
   "settings.cloudFeatures.title": "Enable cloud features",
   "settings.cloudFeatures.description":
     "On: account service connects to api.openbot.run for account management, model providers, and cloud functionality. Off: local-only mode - no account required, synthetic local user, all features work offline without cloud calls.",
+  "settings.tailscaleReach.title": "Reach this server from your Tailscale network",
+  "settings.tailscaleReach.description":
+    "On: devices on your Tailscale network can connect to this server while Tailscale is connected. Every device still needs its own sign-in. Off: only this computer can connect.",
+  "settings.tailscaleReach.addressTitle": "Tailscale address",
+  "settings.tailscaleReach.addressUnavailable": "Connect Tailscale on this computer to get the address.",
   "settings.analytics.webDescription":
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email. Off: the same metadata goes with a random install ID only. Chats, files and prompts are never sent. This setting applies to this browser.",
   "settings.tab.general.title": "General",

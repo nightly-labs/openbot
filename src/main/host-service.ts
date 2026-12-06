@@ -240,6 +240,7 @@ interface HostServiceOptions {
   teamWebRtcBridge?: TeamWebRtcBridge;
   peerMemberChanged?: (peerId: string, membershipId: string | null) => void;
   privateNetwork?: () => boolean;
+  tailscaleReach?: ForwardedApiOptions["tailscaleReach"];
   preferredSignalHome?: () => string | null;
   signalHomeAnswers?: (home: string) => Effect.Effect<boolean>;
   signalUrlAnswers?: (signalUrl: string) => Effect.Effect<boolean>;
@@ -600,6 +601,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(this.#pushNotifications === undefined ? {} : { pushNotifications: this.#pushNotifications }),
       ...(options.focusUse === undefined ? {} : { focusUse: options.focusUse }),
       ...(options.agentCount === undefined ? {} : { agentCount: options.agentCount }),
+      ...(options.tailscaleReach === undefined ? {} : { tailscaleReach: options.tailscaleReach }),
       ...(options.watchRelay === undefined ? {} : { watchRelay: options.watchRelay }),
       ...(options.pluginCatalogLoaded === undefined ? {} : { pluginCatalogLoaded: options.pluginCatalogLoaded }),
     });
@@ -700,6 +702,19 @@ export class HostService extends EventEmitter<HostEvents> {
       remoteDesktopMaxSessions: capabilities.maxSessions,
     };
   }
+
+  tailscaleReachableUrl(): string | null {
+    return this.#api.tailscaleUrl;
+  }
+
+  readonly applyTailscaleReach = Effect.fn("HostService.applyTailscaleReach")(function* (
+    this: HostService,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    yield* Effect.tryPromise({
+      try: () => this.#api.applyTailscaleReach(),
+      catch: (cause) => new RemoteWorkflowError({ cause }),
+    });
+  }).bind(this);
 
   getRemoteControlPolicy(): RemoteControlPolicy {
     return this.#options.remoteControlPolicy?.get() ?? { ...DEFAULT_REMOTE_CONTROL_POLICY };

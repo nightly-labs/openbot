@@ -18,6 +18,7 @@ const SLEEP_RECHECK_MS = 5 * 60_000;
 
 export function createWebHostLifecycle(options: {
   accountFetch: typeof fetch;
+  hosted?: boolean;
   hostId: () => string | null;
   disposed: () => boolean;
   status: () => "connecting" | "online" | "offline";
@@ -130,6 +131,7 @@ export function createWebHostLifecycle(options: {
     }, SLEEP_RECHECK_MS);
   }
   async function hostUnavailable(id: string, opened = false): Promise<boolean> {
+    if (options.hosted === false) return true;
     const version = revision;
     if (!current(id, version) || document.hidden) return false;
     const availability = await runTeamEffect(hosted.unavailable(id, { wake: !expired }));
@@ -156,6 +158,7 @@ export function createWebHostLifecycle(options: {
     return true;
   }
   function retry(): Promise<void> {
+    if (options.hosted === false) return Promise.resolve();
     if (waking) return waking;
     const id = options.hostId();
     if (!id || document.hidden) return Promise.resolve();

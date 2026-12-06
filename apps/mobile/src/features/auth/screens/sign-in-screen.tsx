@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useIsFocused } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
@@ -364,6 +365,7 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
             onToggleHelp={() => undefined}
             onScan={() => undefined}
             onEmail={() => undefined}
+            onServer={() => undefined}
             onLayout={setOptionsHeight}
             onHelpLayout={setHelpHeight}
             reduced={reduced}
@@ -389,6 +391,10 @@ export function SignInScreen({ notice }: { notice?: SignInNotice }) {
               onToggleHelp={() => setHelpOpen((open) => !open)}
               onScan={openScanner}
               onEmail={signIn.openEmail}
+              onServer={() => {
+                Keyboard.dismiss();
+                router.push("/direct-server");
+              }}
               reduced={reduced}
             />
           </Animated.View>

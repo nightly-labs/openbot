@@ -279,6 +279,7 @@ const APP_BEHAVIOR_SWITCHES = [
   "keepAwakeOnBattery",
   "useGpu",
   "cloudFeatures",
+  "tailscaleReach",
 ] as const;
 
 export function parseAppBehaviorPreferenceChange(input: unknown): AppBehaviorPreferenceChange {

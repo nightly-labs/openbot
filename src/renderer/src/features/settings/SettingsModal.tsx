@@ -72,8 +72,8 @@ import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
 import { SettingsVoiceTab } from "./SettingsVoiceTab";
 import {
   dynamicIslandSettingsShown,
-  hostedSettingsTab,
   isLocalAccountEmail,
+  localAccountHiddenTab,
   navItem,
   navItems,
   type SettingsTab,
@@ -149,7 +149,7 @@ export function SettingsModal(props: SettingsModalProps) {
   const i18n = useI18n();
   const localAccount = () => isLocalAccountEmail(props.account.email);
   const hostedFeaturesShown = () => !localAccount();
-  const hostedTabBlocked = (tab: SettingsTab) => localAccount() && hostedSettingsTab(tab);
+  const hostedTabBlocked = (tab: SettingsTab) => localAccount() && localAccountHiddenTab(tab);
   const [activeTab, setActiveTab] = createSignal<SettingsTab>(
     untrack(() => {
       const tab = props.initialTab === "hosted-servers" ? "billing" : props.initialTab;
@@ -162,7 +162,7 @@ export function SettingsModal(props: SettingsModalProps) {
       return;
     }
     const current = untrack(activeTab);
-    setActiveTab(hostedSettingsTab(current) ? "general" : current);
+    setActiveTab(localAccountHiddenTab(current) ? "general" : current);
   };
   let modalElement: HTMLElement | undefined;
   const profile = createSettingsProfileStore(props, () => activeTab() === "profile");
@@ -170,7 +170,11 @@ export function SettingsModal(props: SettingsModalProps) {
     () => props.open && activeTab() === "profile",
     (stats) => renderProfileShareImage(props.account, stats),
   );
-  const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");
+  const mobileConnect = createSettingsMobileConnectStore(
+    props,
+    () => activeTab() === "mobile-connect",
+    () => !localAccount(),
+  );
   const updates = createSettingsUpdatesStore(props);
   const billing = createBillingStore(
     () => props.billingApi,
@@ -235,7 +239,7 @@ export function SettingsModal(props: SettingsModalProps) {
     navItems.filter(
       (item) =>
         settingsTabShown(item.value, { platform: props.appInfo?.platform, chatWindow: props.chatWindow === true }) &&
-        (hostedFeaturesShown() || !hostedSettingsTab(item.value)) &&
+        (hostedFeaturesShown() || !localAccountHiddenTab(item.value)) &&
         (item.value !== "agent-dock" || props.agentDock !== undefined),
     );
 
@@ -494,20 +498,21 @@ export function SettingsModal(props: SettingsModalProps) {
           </Tabs.Content>
         </Show>
 
-        <Show when={hostedFeaturesShown()}>
-          <Tabs.Content value="mobile-connect" class="settings-modal-tab-panel" data-tab="mobile-connect">
-            <SettingsMobileConnectTab
-              store={mobileConnect}
-              canCreateTicket={Boolean(props.onCreateMobileConnect)}
-              canCancelTicket={Boolean(props.onCancelMobileConnect)}
-              canManageLink={Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink)}
-              canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice)}
-              canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
-              installRequest={props.open ? props.mobileInstallRequest : null}
-              onInstallRequestHandled={props.onMobileInstallRequestHandled}
-            />
-          </Tabs.Content>
-        </Show>
+        <Tabs.Content value="mobile-connect" class="settings-modal-tab-panel" data-tab="mobile-connect">
+          <SettingsMobileConnectTab
+            store={mobileConnect}
+            hostedAccount={!localAccount()}
+            canCreateTicket={Boolean(props.onCreateMobileConnect) && !localAccount()}
+            canCancelTicket={Boolean(props.onCancelMobileConnect) && !localAccount()}
+            canManageLink={
+              Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink) && !localAccount()
+            }
+            canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice) && !localAccount()}
+            canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
+            installRequest={props.open ? props.mobileInstallRequest : null}
+            onInstallRequestHandled={props.onMobileInstallRequestHandled}
+          />
+        </Tabs.Content>
 
         <Tabs.Content value="updates" class="settings-modal-tab-panel" data-tab="updates">
           {preferencesLoadError()}
