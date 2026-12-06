@@ -1,6 +1,7 @@
 import {
   isSidebarPin,
   SIDEBAR_PIN_LIMIT,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarPin,
   type SidebarPinsSnapshot,
   sidebarPinKey,
@@ -11,6 +12,10 @@ import { isMissingFileError } from "../backend/file-errors";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const OWNER_PIN_KEY = "owner";
+
+export function sidebarPinKeyForPerson(personId: string, ownerMemberId: string | null): string {
+  return personId === SIGNED_OUT_CHANNEL_MEMBER_ID || personId === ownerMemberId ? OWNER_PIN_KEY : personId;
+}
 
 interface MemberPins {
   items: readonly SidebarPin[];

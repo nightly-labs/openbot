@@ -28,7 +28,7 @@ export const SIDEBAR_TOOL_NAMES: ReadonlySet<string> = new Set([
 
 export type AgentSidebar = Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "withProfileAssignment" | "removeAgent">;
 
-export type AgentSidebarUnpin = (personIds: readonly string[], chat: SidebarPin) => Effect.Effect<void, unknown>;
+export type AgentSidebarUnpin = (personId: string, chat: SidebarPin) => Effect.Effect<void, unknown>;
 export type SidebarChatUnpin = (chat: SidebarPin) => Effect.Effect<void, unknown>;
 
 export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
@@ -40,6 +40,7 @@ export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
   unpin: SidebarChatUnpin | null,
 ) {
   let action: SidebarLayoutAction | null;
+  let movedChat: SidebarPin | null = null;
   switch (tool) {
     case "list_sections":
       action = null;
@@ -60,6 +61,8 @@ export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
           "Unknown agent or channel. Use an id from openbot.list_agents or openbot.list_channels.",
         );
       action = { type: "assign", ...assignment };
+      if (assignment.sectionId !== null)
+        movedChat = { kind: channelIds().has(assignment.agentId) ? "channel" : "agent", id: assignment.agentId };
       break;
     }
     default:
@@ -74,9 +77,6 @@ export const handleSidebarTool = Effect.fn("SidebarTools.handle")(function* (
   const layout = action
     ? yield* sidebar.mutate(action, new Set([...agentIds(), ...channelIds()])).pipe(toToolOperationFailed)
     : sidebar.getSnapshot();
-  if (unpin && action?.type === "assign" && action.sectionId !== null)
-    yield* unpin({ kind: channelIds().has(action.agentId) ? "channel" : "agent", id: action.agentId }).pipe(
-      Effect.ignore({ log: "Warn" }),
-    );
+  if (unpin && movedChat) yield* unpin(movedChat).pipe(Effect.ignore({ log: "Warn" }));
   return openBotToolResult(layout);
 });

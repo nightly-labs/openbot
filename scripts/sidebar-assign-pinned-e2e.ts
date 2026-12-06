@@ -25,7 +25,7 @@ const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const { SidebarLayoutStore } = await import("../src/backend/sidebar-layout-store");
-const { OWNER_PIN_KEY, SidebarPinStore } = await import("../src/main/sidebar-pin-store");
+const { OWNER_PIN_KEY, SidebarPinStore, sidebarPinKeyForPerson } = await import("../src/main/sidebar-pin-store");
 
 const CALL_MARK = "SIDEBAR-CALL";
 const PERSON = { id: "local", name: "Alex" };
@@ -202,14 +202,10 @@ const agents = new AgentService({
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   timezone: () => "UTC",
   sidebarLayout,
-  sidebarUnpin: (personIds, chat) =>
+  sidebarUnpin: (personId, chat) =>
     pinWritesFail
       ? Effect.fail(new Error("Pin file is not writable."))
-      : Effect.forEach(
-          new Set(personIds.map((personId) => (personId === PERSON.id ? OWNER_PIN_KEY : personId))),
-          (key) => sidebarPins.unpin(key, chat),
-          { discard: true },
-        ),
+      : sidebarPins.unpin(sidebarPinKeyForPerson(personId, null), chat),
 });
 
 function idle(agentId: string) {
