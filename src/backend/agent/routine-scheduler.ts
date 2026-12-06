@@ -236,7 +236,12 @@ export class RoutineScheduler implements RoutineDueSource {
     return {
       count: rows.reduce((total, row) => total + row.count, 0),
       complete,
-      reasons: [...new Set(rows.map((row) => (row.error ? redactText(row.error) : SKIPPED_WITHOUT_KNOWN_CAUSE)))],
+      groups: rows.toReversed().map((row) => ({
+        count: row.count,
+        from: row.from,
+        until: row.until,
+        reason: row.error ? redactText(row.error) : SKIPPED_WITHOUT_KNOWN_CAUSE,
+      })),
     };
   }
 

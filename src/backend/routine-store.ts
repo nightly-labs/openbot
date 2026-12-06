@@ -608,7 +608,7 @@ export class RoutineStore {
     const rows = databaseRows(
       this.database.connection
         .prepare(
-          `SELECT missed_count, error FROM ${this.tables.runTable}
+          `SELECT missed_count, error, scheduled_for, missed_until FROM ${this.tables.runTable}
            WHERE routine_id = ? AND ${this.tables.ownerColumn} = ? AND run_kind = 'scheduled' AND run_source IS NULL
              AND (created_at < ? OR (created_at = ? AND run_id < ?))
            ORDER BY created_at DESC, run_id DESC LIMIT ?`,
@@ -620,6 +620,8 @@ export class RoutineStore {
       rows: rows.slice(0, end < 0 ? rows.length : end).map((row) => ({
         count: requiredNumberColumn(row, "missed_count"),
         error: optionalStringColumn(row, "error"),
+        from: requiredStringColumn(row, "scheduled_for"),
+        until: optionalStringColumn(row, "missed_until"),
       })),
       complete: end >= 0 || rows.length < SKIPPED_ROWS_LIMIT,
     };
@@ -1391,7 +1393,7 @@ const MISSED_WALK_LIMIT = ROUTINE_MISSED_COUNT_LIMIT + 1;
 const SKIPPED_ROWS_LIMIT = 20;
 
 export interface SkippedRunRows {
-  rows: { count: number; error: string | null }[];
+  rows: { count: number; error: string | null; from: string; until: string | null }[];
   complete: boolean;
 }
 const HOUR_MS = 3_600_000;
