@@ -157,7 +157,7 @@ export const messages = {
   "error.agent.backupModelsWorkspaceOnly":
     "現在沒有備用模型可以接手：在 Windows 和 Linux 上，此智慧體的備用模型不支援「僅工作區」。要現在繼續，請在智慧體設定中將權限改為「完全訪問」，新增來自 Claude 或 ChatGPT 的備用模型，或等待上限重置。",
   "error.agent.backupModelsProviderPaused":
-    "現在沒有備用模型可以接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它，啟動後智慧體會繼續。如果仍無法啟動，請重新整理供應商或等待重置。",
+    "現在沒有備用模型可以接手：一個備用模型的供應商連續多次啟動失敗。OpenBot 會再次嘗試啟動它。啟動後，請重新發送你的訊息。如果仍無法啟動，請重新整理供應商或等待重置。",
   "error.agent.taskLimitLocalOnly": "任務併發數只能在執行該助手的電腦上設定。",
   "error.agent.localScriptsOff": "該助手不允許使用本機指令碼。",
   "error.agent.localScriptsRateLimited":
