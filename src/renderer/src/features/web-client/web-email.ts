@@ -58,6 +58,7 @@ export interface WebEmailHostOptions {
   importFiles: (data: AttachmentDataInput[]) => Promise<DraftAttachment[]>;
   discardFile: (id: string) => Promise<void>;
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
+  onHostResync: (listener: () => void) => () => void;
 }
 
 export function webEmailHost(options: WebEmailHostOptions): EmailHost {
@@ -103,12 +104,17 @@ export function webEmailHost(options: WebEmailHostOptions): EmailHost {
       for (const id of ids) void options.discardFile(id).catch(() => undefined);
     },
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
-    onChanged: (listener) =>
-      options.onHostEvent((event) => {
-        if (event.type === "runtime-snapshot") listener("resync");
-        else if (emailEvent(event)) listener("change");
+    onChanged(listener) {
+      const stopEvents = options.onHostEvent((event) => {
+        if (emailEvent(event)) listener("change");
         else if (emailTemplatesEvent(event)) listener("templates");
-      }),
+      });
+      const stopResync = options.onHostResync(() => listener("resync"));
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
     onSync: (listener) =>
       options.onHostEvent((event) => {
         const sync = emailSyncEvent(event);
