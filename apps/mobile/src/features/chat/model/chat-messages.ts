@@ -1018,6 +1018,32 @@ function withStepsAfterUpdates(
   return placed;
 }
 
+export function progressBubbleIds(rows: readonly ChatMessage[]): ReadonlySet<string> {
+  return new Set(rows.flatMap((row) => (row.kind === "message" && row.progress ? [row.id] : [])));
+}
+
+export function progressUpdateIds(
+  messages: readonly ConversationMessage[],
+  progressUpdates: ProgressUpdates | undefined,
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  if (!progressUpdates) return ids;
+  const sorted = sortedConversationMessages(messages);
+  const answered = answerTimes(sorted);
+  const shownNotes = turnShownNotes(sorted);
+  for (const message of sorted)
+    if (
+      message.author === "assistant" &&
+      message.itemType === "commentary" &&
+      !message.routine &&
+      message.text.trim() &&
+      beforeAnswer(message, answered) &&
+      shownProgressUpdate(message, progressUpdates.provider(undefined), shownNotes(message.turnId ?? message.id))
+    )
+      ids.add(message.id);
+  return ids;
+}
+
 export function withQuestionContext(rows: ChatMessage[], activeTurnId: string | null | undefined): ChatMessage[] {
   if (!activeTurnId) return rows;
   const at = rows.findLastIndex(

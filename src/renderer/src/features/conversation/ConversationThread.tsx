@@ -120,6 +120,7 @@ export function ConversationThread() {
     messages: () => messages,
     lines: () => undefined,
     activeTurnId: () => props.threads?.open?.activeTurnId,
+    shownRows: shownMessages,
   });
   const turnTrace = useTurnTrace({
     turnSteps,
