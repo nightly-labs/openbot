@@ -42,6 +42,7 @@ import {
   isUpdateBusyPhase,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SidebarPin,
   sidebarPinKey,
 } from "@openbot/contracts/ipc";
@@ -2493,6 +2494,19 @@ export async function createApplicationServices({
       delete: (siteId) => hostedSites.delete(siteId).pipe(toHostedSiteOperationFailed),
     },
     sidebarLayout,
+    sidebarUnpin: (personIds, chat) =>
+      Effect.forEach(
+        new Set(
+          personIds.map((personId) =>
+            personId === SIGNED_OUT_CHANNEL_MEMBER_ID ||
+            (teamStore.configured && personId === teamStore.getOwnerMemberId())
+              ? OWNER_PIN_KEY
+              : personId,
+          ),
+        ),
+        (key) => sidebarPins.unpin(key, chat),
+        { discard: true },
+      ),
     libraryFolders: libraryFoldersService.forAgents(),
     dashboard: dashboardService.forAgents(),
     preferredModel: setupState.preferredModel,

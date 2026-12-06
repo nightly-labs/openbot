@@ -264,7 +264,13 @@ import {
   searchSettingLinks,
   settingLinkSummary,
 } from "./setting-links";
-import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
+import {
+  type AgentSidebar,
+  type AgentSidebarUnpin,
+  handleSidebarTool,
+  SIDEBAR_TOOL_NAMES,
+  type SidebarChatUnpin,
+} from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
 import { isDynamicToolCall } from "./thread-items";
 import { toolCallIdempotencyKey } from "./tool-call-idempotency";
@@ -522,6 +528,7 @@ export interface OpenBotToolRouterOptions {
   drain: DrainScheduler;
   tables: AgentTables | null;
   sidebarLayout: AgentSidebar | null;
+  sidebarUnpin: AgentSidebarUnpin | null;
   libraryFolders: AgentLibraryFolders | null;
   dashboard?: AgentDashboard | null | undefined;
   localSkillTools?: (() => LocalSkillTools) | undefined;
@@ -584,6 +591,7 @@ export class OpenBotToolRouter {
   readonly #drain: DrainScheduler;
   readonly #tables: AgentTables | null;
   readonly #sidebarLayout: AgentSidebar | null;
+  readonly #sidebarUnpin: AgentSidebarUnpin | null;
   readonly #libraryFolders: AgentLibraryFolders | null;
   readonly #dashboard: AgentDashboard | null;
   readonly #localSkillTools: (() => LocalSkillTools) | undefined;
@@ -660,6 +668,7 @@ export class OpenBotToolRouter {
     this.#drain = options.drain;
     this.#tables = options.tables;
     this.#sidebarLayout = options.sidebarLayout;
+    this.#sidebarUnpin = options.sidebarUnpin;
     this.#libraryFolders = options.libraryFolders;
     this.#dashboard = options.dashboard ?? null;
     this.#localSkillTools = options.localSkillTools;
@@ -2415,6 +2424,7 @@ export class OpenBotToolRouter {
       this.#sidebarLayout,
       () => new Set(this.#hooks.listAgents().map((agent) => agent.id)),
       () => new Set(this.#channels.store.ids()),
+      this.#sidebarUnpinForTurn(senderAgentId, params.turnId),
     );
     if (sidebarResult) return sidebarResult;
 
@@ -3483,6 +3493,11 @@ export class OpenBotToolRouter {
   #remoteMember(messageId: string): boolean {
     const member = this.#mailbox.senderMember(messageId);
     return member !== undefined && (this.#channels.hooks.remotePerson?.(member.id) ?? false);
+  }
+
+  #sidebarUnpinForTurn(agentId: string, turnId: string): SidebarChatUnpin | null {
+    const unpin = this.#sidebarUnpin;
+    return unpin ? (chat) => unpin(this.#turnRequesters(agentId, turnId), chat) : null;
   }
 
   #turnRequesters(agentId: string, turnId: string): string[] {

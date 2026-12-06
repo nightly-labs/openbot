@@ -76,6 +76,15 @@ export class SidebarPinStore {
     return this.snapshot(key, hidden);
   });
 
+  readonly unpin = Effect.fn("SidebarPins.unpin")(function* (this: SidebarPinStore, key: string, pin: SidebarPin) {
+    const unpinned = sidebarPinKey(pin);
+    yield* this.#update(key, (current) =>
+      current?.items.some((item) => sidebarPinKey(item) === unpinned)
+        ? { items: current.items.filter((item) => sidebarPinKey(item) !== unpinned), folderItems: current.folderItems }
+        : null,
+    );
+  });
+
   readonly removeMember = Effect.fn("SidebarPins.removeMember")(function* (this: SidebarPinStore, key: string) {
     yield* this.#writes.withPermit(
       Effect.uninterruptible(
