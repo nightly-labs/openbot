@@ -4285,7 +4285,6 @@ export class ProviderRuntime implements ProviderPort {
       this.#reportGitHubToolsFailure(client.provider);
     if (config?.id === COMPUTER_USE_MCP_SERVER_ID) this.#reportComputerUseFailure(client.provider);
     if (!config || !server) return;
-    this.#recordMcpStartFailure?.(config);
     const signIn = getString(params, "failureReason") === "reauthenticationRequired" || isMcpSignInDiagnostic(message);
     this.#reportMcpServerFailure(client.provider, server, message, signIn);
   }
@@ -4726,6 +4725,8 @@ export class ProviderRuntime implements ProviderPort {
     message: string,
     signIn = isMcpSignInDiagnostic(message),
   ): void {
+    const config = this.#credentials.mcpServers().find((row) => row.name === server);
+    if (config) this.#recordMcpStartFailure?.(config);
     const kind = signIn ? "sign_in" : mcpProviderFailureKind(message);
     const key = [provider, server, kind].join("\u0000");
     if (this.#reportedMcpFailures.has(key)) return;

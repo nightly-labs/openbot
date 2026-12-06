@@ -640,6 +640,8 @@ export class McpGateway {
 
   reportDrops(provider: AgentProvider, drops: readonly McpServerDrop[]): void {
     for (const drop of drops) {
+      if (drop.reason === "failed_to_start" || drop.reason === "failed_in_provider")
+        this.#recordDroppedStart(drop.name);
       if (!this.#claimDropReport(provider, drop)) continue;
       this.#logger.warn("An MCP server was not given to a provider.", {
         provider,
@@ -653,6 +655,11 @@ export class McpGateway {
       }
       this.#hooks.emitError("mcp_server_not_started", this.redact(dropText(provider, drop)));
     }
+  }
+
+  #recordDroppedStart(name: string): void {
+    const config = this.#servers.listEnabled().find((row) => row.name === name);
+    if (config && config.id !== GITHUB_CONNECTOR_MCP_SERVER_ID) this.recordFailedStart(config);
   }
 
   #claimDropReport(provider: AgentProvider, drop: McpServerDrop): boolean {
