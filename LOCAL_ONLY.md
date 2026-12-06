@@ -18,6 +18,20 @@ needed for agents, memory, skills, routines, chats, files, or the browser.
 Local data is unchanged: agents, conversations, memories, skills and routines
 remain in `openbot.db` under the Electron user-data directory.
 
+## Launching this fork
+
+Use `./launch-local-only.sh` from this directory. It starts the fork's own
+Electron binary with `out/main/start.js` and an isolated user-data directory
+(`.local-only-user-data`), so it never touches the packaged app or its profile.
+To use a backed-up copy of an existing profile instead:
+
+```bash
+OPENBOT_USER_DATA_DIR=/path/to/copied/profile ./launch-local-only.sh
+```
+
+Do not point it at the running app's user-data directory while that app is
+open. No system files are changed.
+
 ## What still needs the network
 
 - The AI model provider you choose (Codex, Claude, Grok, OpenCode, etc.) and

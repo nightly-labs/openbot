@@ -188,7 +188,7 @@ const EMAIL_CODE_REQUEST_TIMEOUT_MS = 35_000;
 // untouched because they live in the local SQLite database.
 export const LOCAL_ACCOUNT_USER: CentralAuthUser = {
   id: "local",
-  email: "local@localhost",
+  email: "local@example.com",
   name: "Local user",
   avatarUrl: null,
   analyticsEnabled: false,

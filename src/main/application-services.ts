@@ -2274,9 +2274,10 @@ export async function createApplicationServices({
     ),
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
-  const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
+  // Local-only fork: use the bundled snapshot only; never fetch the hosted catalog.
+  const pluginCatalogRefresh = telemetryOptIn() ? Effect.runFork(pluginCatalog.refreshLoop()) : null;
   teardown.push(TEARDOWN_ORDER.pluginCatalog, "the plugin catalog refresh", () =>
-    Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)),
+    pluginCatalogRefresh ? Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)) : Effect.void,
   );
   providerRuntimes.setCatalogNpxApps(
     (config) =>

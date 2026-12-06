@@ -47,7 +47,7 @@ const Auth = createSimpleContext({
       status: "signed_in",
       user: {
         id: "local",
-        email: "local@localhost",
+        email: "local@example.com",
         name: "Local user",
         avatarUrl: null,
         analyticsEnabled: false,

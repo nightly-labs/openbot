@@ -17,6 +17,10 @@ function manager(fetch: AuthFetch) {
 }
 
 describe("local-only account", () => {
+  it("uses an email accepted by the local team store", () => {
+    expect(LOCAL_ACCOUNT_USER.email).toMatch(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u);
+  });
+
   it("initializes as a local signed-in user without contacting the account API", async () => {
     const fetch = vi.fn(() => Promise.reject(new Error("network must not be used")));
     const auth = manager(fetch);
