@@ -245,6 +245,7 @@
     "./team-protocol/routine-results-v1": "./src/team-protocol/routine-results-v1.ts",
     "./team-protocol/owner-transfer-v1": "./src/team-protocol/owner-transfer-v1.ts",
     "./team-protocol/queue-hold-v1": "./src/team-protocol/queue-hold-v1.ts",
+    "./team-protocol/queue-welcome-v1": "./src/team-protocol/queue-welcome-v1.ts",
     "./team-protocol/routine-results-whatsapp-v1": "./src/team-protocol/routine-results-whatsapp-v1.ts",
     "./team-protocol/webhook-tests-v1": "./src/team-protocol/webhook-tests-v1.ts",
     "./team-protocol/webhook-agent-secret-v1": "./src/team-protocol/webhook-agent-secret-v1.ts",

@@ -523,6 +523,7 @@ export class TurnLifecycle {
   readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
+  readonly #skippedWelcomes = new Set<string>();
   readonly #openBotStops = new Map<string, OpenBotStop>();
   readonly #stopNotes = new Map<string, StopNote & { agentId: string }>();
   readonly #quietRepeats = new Set<string>();
@@ -618,6 +619,33 @@ export class TurnLifecycle {
 
   forgetOpenBotStop(turnId: string): void {
     this.#openBotStops.delete(turnId);
+  }
+
+  skipWelcomeReply(turnId: string): void {
+    if (!this.#endedTurns.has(turnId) && !this.#completingTurns.has(turnId)) this.#skippedWelcomes.add(turnId);
+  }
+
+  keepWelcomeReply(turnId: string): void {
+    this.#skippedWelcomes.delete(turnId);
+  }
+
+  #dropSkippedWelcomeReply(messages: ConversationMessage[], turnId: string): string[] {
+    if (!this.#skippedWelcomes.has(turnId)) return [];
+    const removed: string[] = [];
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const message = messages[index];
+      if (!message) continue;
+      const ownNotice = message.author === "system" && message.id.startsWith(`${turnId}:`);
+      const ownReply =
+        message.author === "assistant" &&
+        (message.turnId === turnId ||
+          this.#itemTurns.get(message.id) === turnId ||
+          message.id.startsWith(`${turnId}:`));
+      if (!ownNotice && !ownReply) continue;
+      messages.splice(index, 1);
+      removed.push(message.id);
+    }
+    return removed;
   }
 
   gaveUpRetries(turnId: string): number | undefined {
@@ -780,6 +808,7 @@ export class TurnLifecycle {
     for (const timer of this.#quietEndTimers.values()) clearTimeout(timer);
     this.#quietEndTimers.clear();
     this.#quietStops.clear();
+    this.#skippedWelcomes.clear();
     this.#openBotStops.clear();
     this.#stopNotes.clear();
     this.#quietRepeats.clear();
@@ -3286,6 +3315,7 @@ export class TurnLifecycle {
         );
         markIncompleteMediaGeneration(message, message.status);
       }
+      this.#dropSkippedWelcomeReply(snapshot.messages, turnId);
       for (const [itemId, itemTurnId] of this.#itemTurns) if (itemTurnId === turnId) this.#itemTurns.delete(itemId);
       if (resumed) {
         const steps = running?.acted ? (yield* continuedWork).workSteps : "";
@@ -3755,6 +3785,8 @@ export class TurnLifecycle {
           itemType: `${SIGN_IN_FAILURE_ITEM_TYPE_PREFIX}${provider}`,
           text: failure,
         });
+      this.#dropSkippedWelcomeReply(snapshot.messages, turnId);
+      this.#skippedWelcomes.delete(turnId);
       this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: outcome });
       if (deliveries.length > 0) {
         try {
@@ -3889,12 +3921,14 @@ export class TurnLifecycle {
       }
       const traced = trace && this.#attachTrace(closed.messages, agentId, turnId, trace);
       if (traced) changedIds.add(traced.id);
+      const removedMessageIds = this.#dropSkippedWelcomeReply(closed.messages, turnId);
       if (closed.activeTurnId === turnId) closed.activeTurnId = null;
       closed.revision = this.#store.database.persistConversationChanges({
         agentId,
         threadId: publicThreadId,
         activeTurnId: closed.activeTurnId,
         changedMessages: closed.messages.filter((message) => changedIds.has(message.id)),
+        removedMessageIds,
         eventType: "turn.completed",
         detail: { turnId, status: terminal },
       });
@@ -3910,6 +3944,7 @@ export class TurnLifecycle {
       });
     }).pipe(Effect.catchCause(report));
     for (const [itemId, itemTurnId] of this.#itemTurns) if (itemTurnId === turnId) this.#itemTurns.delete(itemId);
+    this.#skippedWelcomes.delete(turnId);
     if (runningThreadId && this.#conversation.isRoutineSession(runningThreadId))
       yield* this.#closeRoutineSession(runningThreadId, !this.#subagentsWork(agentId, turnId));
     yield* turnStep(() => this.#mailboxSync.emitQueue(agentId)).pipe(Effect.catchCause(report));

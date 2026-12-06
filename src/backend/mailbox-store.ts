@@ -1202,6 +1202,13 @@ export class MailboxStore {
     return delivery ? this.#taskIdOf(delivery) : null;
   }
 
+  openWelcomeDelivery(agentId: string): Pick<StoredDelivery, "id" | "status" | "turnId"> | undefined {
+    const messages = this.#messagesById();
+    return this.#deliveriesFor(agentId).find(
+      (delivery) => WELCOME_PENDING_STATUSES.has(delivery.status) && messages.get(delivery.messageId)?.welcome === true,
+    );
+  }
+
   isWelcomeDelivery(deliveryId: string): boolean {
     return this.#messageOfDelivery(deliveryId)?.welcome === true;
   }
