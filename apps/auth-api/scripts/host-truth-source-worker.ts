@@ -12,6 +12,7 @@ import { hostCopySinkName } from "../src/server/host-copy-sink-shard";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type {
   HostTruthAnswer,
+  HostTruthMembersAnswer,
   HostTruthOutboxRow,
   HostTruthPending,
   HostTruthSessionAnswer,
@@ -144,6 +145,10 @@ export class DownHostState extends SourceHostState {
   override syncTruth(): never {
     throw new Error("host state unavailable");
   }
+
+  override readTruthMembers(): HostTruthMembersAnswer {
+    throw new Error("host state unavailable");
+  }
 }
 
 export class ProbeHostCopySink extends HostCopySink {
@@ -239,6 +244,8 @@ export type ProbeRequest =
   | { op: "revoke-account-session"; userId: string }
   | { op: "hide-host"; userId: string; hostId: string; hidden: boolean }
   | { op: "d1-notices"; userId: string }
+  | { op: "register"; hostId: string; name: string }
+  | { op: "plan-changed"; hostId: string }
   | { op: "sink-names"; keys: string[] };
 
 export interface ProbeOptions {
@@ -248,6 +255,8 @@ export interface ProbeOptions {
   sessions?: "object";
   signal?: "stored" | "down";
   authEventPush?: "on";
+  memberships?: "read";
+  hostListCopy?: "on";
 }
 
 export interface ProbeAlarmCopy {
@@ -475,6 +484,33 @@ async function run(
       const result = await outcome(plane.setHostHidden(request.userId, request.hostId, request.hidden));
       return result.ok ? { ok: true } : result;
     }
+    case "register": {
+      const result = await outcome(
+        plane.registerHost(
+          {
+            id: "owner",
+            email: "owner@example.test",
+            name: "owner",
+            avatarUrl: null,
+            analyticsEnabled: null,
+            chatColor: null,
+          },
+          {
+            hostId: request.hostId,
+            name: request.name,
+            ownerMembershipId: `${request.hostId}:owner`,
+            devicePublicKey: `key-${request.hostId}`,
+            rotateCredential: false,
+            machineToken: `token-${request.hostId}`,
+          },
+        ),
+      );
+      return result.ok ? { ok: true } : result;
+    }
+    case "plan-changed": {
+      const result = await outcome(plane.planChanged(request.hostId));
+      return result.ok ? { ok: true } : result;
+    }
     case "sink-names":
       return { ok: true, names: request.keys.map(hostCopySinkName) };
     case "d1-notices": {
@@ -556,6 +592,8 @@ export default {
       ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
       ...(body.options.sessions ? { SESSION_TRUTH_SOURCE: body.options.sessions } : {}),
       ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
+      ...(body.options.memberships ? { MEMBERSHIP_TRUTH_MODE: body.options.memberships } : {}),
+      ...(body.options.hostListCopy ? { HOST_LIST_COPY_MODE: body.options.hostListCopy, ACCOUNT_LIVE_MODE: "on" } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {

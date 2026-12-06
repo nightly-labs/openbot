@@ -13,18 +13,18 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has eight cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity` and `list`. "ticket + flush" is the
-state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list`, with `AUTH_EVENT_PUSH` `on`,
-which the `notices` cut needs.
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has nine cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity`, `list` and `members`. "ticket + flush" is
+the state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,list,members`,
+with `AUTH_EVENT_PUSH` `on`, which the `notices` and `members` cuts need.
 
 | All switches together, alarm cadence (realistic) | Today | 10x |
 | --- | ---: | ---: |
 | No cuts (`allSwitches`) | 3,789 | 37,890 |
 | ticket + flush (`allSwitchesCuts`) | 1,920 | 19,200 |
-| All cuts (`allSwitchesAllCuts`) | 769 | 6,238 |
+| All cuts (`allSwitchesAllCuts`) | 701 | 5,550 |
 | ticket + flush, primary-labeled only (replica reads free) | 1,242 | 12,420 |
-| All cuts, primary-labeled only (replica reads free) | 295 | 1,502 |
+| All cuts, primary-labeled only (replica reads free) | 226 | 812 |
 
 | Event cadence (upper bound) | Today | 10x |
 | --- | ---: | ---: |
@@ -46,9 +46,9 @@ ticket + flush, "after" is all cuts. The source is where the statements come fro
 | `checkFirst` | 0.4: the session directory owner read on a replica (`sessionTokenOwner`, `session-directory.ts`). Copy: `UPDATE auth_sessions SET last_used_at` from the AccountLive activity copy (`#copyActivity`, `account-live-object.ts`) | `owner` (directory read on a colo hit), `activity` (copies) | 653 | 545 | 6,526 | 4,848 | Colo hit rate: the local run has 0 hits, because each check user is new |
 | `extensionList` | Before: 0.6, a primary read on an object miss of the extension sign-in list. After: 0, the miss reads a replica from the D1 bookmark of the last sign-in write (`#missDatabase`, `extension-sign-in.ts`), as the list with the mode off does | `list` | 79 | 0 | 788 | 0 | Each request is a miss (upper bound) |
 | `sessionStart` | 0.4: `auth_sessions` `token_hash IN json_each` replica read (`#authSessionOwners`, `remote-control-plane.ts`) | `start` | 204 | 0 | 2,040 | 0 | The owner is in the directory of the location |
-| `register` | Before: 6 member notice statements (`#serversChanged`: 1 `INSERT remote_auth_events`, 3 delivery and 2 retry `UPDATE`s). After: 1 primary read of the active members (`SELECT user_id FROM remote_memberships`, the `usersSql` of `#serversChanged`) and 0.85 HostState resync reads | `notices` | 472 | 127 | 4,715 | 1,273 | Signal stores the notice (`OpenBot-Auth-Event-Stored: 1`); 3 members per host |
+| `register` | Before: 6 member notice statements (`#serversChanged`: 1 `INSERT remote_auth_events`, 3 delivery and 2 retry `UPDATE`s). After: 0.85 HostState resync reads. The `members` cut gets the active members from HostState (`readTruthMembers`), not with the primary read of `remote_memberships` (the `usersSql` of `#activeMembersChanged`, 1 a register before this cut) | `notices`, `members` | 472 | 59 | 4,715 | 585 | Signal stores the notice (`OpenBot-Auth-Event-Stored: 1`); 3 members per host |
 | `alarmFlush` | 1 `COPY_SESSIONS` statement for each HostState copy (`flushHostTruthOutbox`, `host-truth-outbox.ts`) | `batch` | 512 | 97 | 5,116 | 117 | 3,650 active hosts; rows per window under 100 |
-| **Total** | | | **1,920** | **769** | **19,200** | **6,238** | |
+| **Total** | | | **1,920** | **701** | **19,200** | **5,550** | |
 
 The `batch` and `activity` rows do not scale by 10. A `HostCopySink` shard writes one statement for
 each window of 2 s. With `n` copies a second on one shard, the statements per minute are
@@ -57,16 +57,17 @@ sink). Thus the 10x values are 117 (alarm copy) and 112 (activity copy in `check
 
 ### Gap to the target
 
-The target is about 6,000 q/min at 10x. All cuts give 6,238, so 238 stay above the target.
-4,736 of the 6,238 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
+The target is about 6,000 q/min at 10x. All cuts give 5,550, so they stay 450 below the target.
+4,736 of the 5,550 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
 10x). The `owner` cut removes it when the colo Cache API has the owner of the token. The local run
-has no colo hits (each check user is new), so 6,238 is the worst case. A colo hit rate of 6% or more
-reaches 6,000. The production hit rate is not measured.
+has no colo hits (each check user is new), so 5,550 is the worst case, and the target does not need
+colo hits. The production hit rate is not measured.
 
-These steps close the gap with no dependence on the hit rate:
+These steps closed the gap with no dependence on the hit rate. The product decisions give more room:
 
-- **Member list from HostState** (engineering, about −690 at 10x): the `register` member read moves
-  to the members that HostState already holds in `MEMBERSHIP_TRUTH_MODE` `read`.
+- **Member list from HostState** (done with the `members` cut, −688 at 10x): the server list notice
+  of a register or rename gets the active members from HostState in `MEMBERSHIP_TRUTH_MODE` `read`.
+  A logo, appearance or plan change keeps the D1 read. Measured on 2026-12-06.
 - **Extension list miss** (done with the `list` cut, −788 at 10x): the miss reads a D1 replica from
   the bookmark of the last sign-in write. D1 stays the truth of the list, so a replica read is
   permitted. Measured on 2026-12-06.
@@ -88,7 +89,7 @@ measurement, not in this repository (not confirmed here).
 "Per event" is the extra primary-equivalent queries for one event: primary queries plus 0.4 times
 the replica-labeled reads. "Copies" are the queries of the object copy that the event causes. Each
 row gives today q/min before and after the cuts `ticket` and `flush`. 10x is 10 times the today
-value. The effect of the other six cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
+value. The effect of the other seven cuts is in [Rows that stay](#rows-that-stay-alarm-cadence).
 
 | Switch | Event | Per event | Alarm before | Alarm after | Event before | Event after | Method | Not confirmed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
@@ -120,10 +121,12 @@ The other cuts change these rows:
 - `owner` removes the 0.4 of the B2 session check row on a colo hit. The local run has no hits.
 - `activity` moves the B4 copy of 179 a minute to `HostCopySink` windows: 72 today, 112 at 10x.
 - `notices` removes the 6 statements of the `HOST_LIST_COPY_MODE=on` row when Signal stores the
-  notice. 1 primary read of the active members stays (69 today).
+  notice. 1 primary read of the active members stays (69 today) without the `members` cut.
 - `batch` moves the alarm copy of 512 a minute to `HostCopySink` windows: 97 today, 117 at 10x.
 - `list` makes the extension list miss read a replica, so the `EXTENSION_SIGN_IN_LIST_MODE=object`
   row goes from 79 to 0.
+- `members` gets the active members of the register notice from HostState, so the primary read of
+  69 a minute that `notices` keeps goes to 0. A logo, appearance or plan change keeps the D1 read.
 
 ## Cuts that were checked and not made
 
@@ -137,8 +140,6 @@ The other cuts change these rows:
 - **HostState resync.** A member change or session end makes HostState read its members again
   (0.85 per change, about 585 at 10x). A resync from its own rows can keep a revoked member that
   the object did not see. Not changed.
-- **Member list from HostState.** See [Gap to the target](#gap-to-the-target).
-  Not changed in this step.
 - **B2 directory read on each check.** A longer colo cache of the owner is not a risk to
   revocation, because AccountLive still checks the sign-in. The owner entry already lives 7 days, so
   more time does not add hits. Only the two product decisions in

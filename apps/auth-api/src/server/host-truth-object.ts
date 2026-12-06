@@ -88,6 +88,10 @@ export type HostTruthMembershipAnswer =
   | { state: "unsynced" | "stale" | "deleted" }
   | { state: "valid"; membership: { membership_id: string; role: RemoteMemberRole } | null };
 
+export type HostTruthMembersAnswer =
+  | { state: "unsynced" | "stale" | "deleted" }
+  | { state: "valid"; user_ids: string[]; bookmark: string | null };
+
 export interface HostTruthStartInput {
   host_id: string;
   session_id: string;
@@ -254,6 +258,8 @@ ON CONFLICT(session_id) DO UPDATE SET user_id = excluded.user_id, membership_id 
 
 const ACTIVE_MEMBERSHIP =
   "SELECT membership_id, role FROM truth_membership WHERE user_id = ? AND status = 'active' LIMIT 1";
+
+const ACTIVE_MEMBERS = "SELECT DISTINCT user_id FROM truth_membership WHERE status = 'active'";
 
 const OPEN_SESSION = "SELECT user_id, membership_id, expires_at FROM truth_session WHERE session_id = ?";
 
@@ -527,6 +533,14 @@ export class HostTruthTables {
       .exec<{ membership_id: string; role: RemoteMemberRole }>(ACTIVE_MEMBERSHIP, userId)
       .toArray();
     return { state: "valid", membership: membership ?? null };
+  }
+
+  readMembers(): HostTruthMembersAnswer {
+    if (!this.#schema && this.#primaryHasNoHost && this.#staleAt() === null) return { state: "deleted" };
+    const answer = this.read();
+    if (answer.state !== "valid") return answer;
+    const members = this.#sql.exec<{ user_id: string }>(ACTIVE_MEMBERS).toArray();
+    return { state: "valid", user_ids: members.map((row) => row.user_id), bookmark: this.#appliedBookmark() };
   }
 
   readStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
