@@ -314,7 +314,7 @@ export function isCodexAccountSettingsFailure(message: string): boolean {
 }
 
 export function isUnreadableContentDiagnostic(message: string): boolean {
-  return /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]|\bInvalid image or video input\b/iu.test(
+  return /\[unsupported_content_type\]|\bis not a multimodal model\b|\bmultimodal processing is not enabled\b|\bcontent part type "[^"]*" is not supported\b|\binvalid part type\b|\b(?:supports?|accepts?) (?:text[- ]only|only text)\b|\bdoes not support media type\b|\bimage_url is only supported by certain models\b|\b(?:does not|doesn['’]t|that) support image(?:,? (?:(?:and|or) )?(?:audio|video|file))* input\b|\bcontent\.type is invalid, allowed values: \[\\?['"]?text\\?['"]?\]|\bInvalid image or video input\b/iu.test(
     message,
   );
 }

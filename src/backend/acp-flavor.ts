@@ -175,6 +175,7 @@ export interface AcpFlavor {
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
+  refusedRetry?: (update: SessionUpdate) => string | null;
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   attemptRetry?: (update: SessionUpdate) => boolean;
   finishedCompaction?: (update: SessionUpdate) => string | null;
