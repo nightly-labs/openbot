@@ -332,13 +332,7 @@ export function createMainWindowController({
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
-      if (
-        !windowsKeptHidden &&
-        shouldShowDevelopmentWindow({
-          remoteRole: developmentRemoteRole,
-          testClientEnabled: developmentTestClientEnabled,
-        })
-      ) {
+      if (startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)) {
         if (backgroundWindows) window.showInactive();
         else window.show();
       }
@@ -1072,8 +1066,11 @@ export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
 }
 
-export function windowsAreKeptHidden(): boolean {
-  return windowsKeptHidden;
+export function startWindowsShow(
+  remoteRole: Parameters<typeof shouldShowDevelopmentWindow>[0]["remoteRole"],
+  testClientEnabled: boolean,
+): boolean {
+  return !windowsKeptHidden && shouldShowDevelopmentWindow({ remoteRole, testClientEnabled });
 }
 
 export function keepWindowsHidden(): void {

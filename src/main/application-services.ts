@@ -266,7 +266,7 @@ import { whileDatabaseCheckWindowShows } from "./database-check-window";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
 import { desktopRulesAgentEventLevel, desktopShowsAgentEvent } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
-import { shouldAutoStartHost, shouldShowDevelopmentWindow } from "./development-profile";
+import { shouldAutoStartHost } from "./development-profile";
 import {
   applyDevelopmentRemoteAccount,
   type DevelopmentRemoteRole,
@@ -389,7 +389,7 @@ import {
   type MainWindowController,
   sendComputerUseHighlightPlacement,
   showMainWindow,
-  windowsAreKeptHidden,
+  startWindowsShow,
   windowsOpenInBackground,
 } from "./main-window";
 import { DATA_SKILL_SLUG, ManagedSkillService, SKILL_CREATOR_SKILL_SLUG } from "./managed-skill-service";
@@ -1389,12 +1389,7 @@ export async function createApplicationServices({
     join(app.getPath("userData"), HOST_AGENT_LIMIT_PREFERENCE_FILE),
   );
   await runCauseEffect(hostAgentLimitPreference.load());
-  const showsStartWindows =
-    !hostedServer &&
-    !serverModeEnvironment &&
-    !localServerChild &&
-    !windowsAreKeptHidden() &&
-    shouldShowDevelopmentWindow({ remoteRole: developmentRemoteRole, testClientEnabled: developmentTestClientEnabled });
+  const showsStartWindows = startWindowsShow(developmentRemoteRole, developmentTestClientEnabled);
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),

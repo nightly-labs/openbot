@@ -216,7 +216,15 @@ try {
   restorePrepared();
   writeFileSync(`${DATABASE}-wal`, "");
   report.uncleanStart = await runApp();
-  report.passed = !report.cleanStart.walAfterQuit && !report.uncleanStart.walAfterQuit;
+  const unclean = report.uncleanStart;
+  report.passed =
+    !report.cleanStart.walAfterQuit &&
+    !unclean.walAfterQuit &&
+    unclean.firstWindowSize !== null &&
+    unclean.firstWindowSize[0] < MAIN_WINDOW_MIN_WIDTH &&
+    unclean.firstWindowSeconds !== null &&
+    unclean.mainWindowSeconds !== null &&
+    unclean.firstWindowSeconds < unclean.mainWindowSeconds;
 } catch (error) {
   report.passed = false;
   report.error = error instanceof Error ? error.message : String(error);
