@@ -151,11 +151,15 @@ export interface DeveloperInstructionOptions {
 
 export type InstructionsFileText = Pick<PromptInstructionsFile, "fileName" | "text" | "truncated">;
 
+export function escapeInstructionsTags(text: string): string {
+  return text.replace(/<(\/?(?:openbot_)?agent_instructions)/giu, "&lt;$1");
+}
+
 function instructionsFileLines(file: InstructionsFileText, lead: string): string[] {
   return [
     lead,
     "<agent_instructions>",
-    redactPostText(file.text).replace(/<(\/?(?:openbot_)?agent_instructions)/giu, "&lt;$1"),
+    escapeInstructionsTags(redactPostText(file.text)),
     "</agent_instructions>",
     ...(file.truncated ? [`This is the start of the file only; read the rest in ${file.fileName}.`] : []),
   ];
