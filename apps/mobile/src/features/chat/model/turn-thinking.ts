@@ -107,7 +107,7 @@ function tallyTurns<T>(
     if (thought) {
       if (turn.thoughts === 0) turn.thoughtRowId = entry.rowId;
       turn.thoughts += 1;
-    } else if (answer) turn.answerId ??= message.id;
+    } else if (answer) turn.answerId = message.id;
     else if (silentAnswer(message)) turn.silent = true;
     const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
