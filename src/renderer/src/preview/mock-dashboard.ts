@@ -146,7 +146,7 @@ export const MOCK_DASHBOARD: DashboardSnapshot = {
       "Outbound today",
       {
         kind: "text",
-        text: "Three leads replied today. Two want a call this week, and one asked for the price list.",
+        text: "Three leads replied today. **Two** want a call this week, and one asked for the [price list](https://openbot.run).",
       },
       2,
       1,
