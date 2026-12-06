@@ -127,17 +127,14 @@ export const hasOpenCodeProviderKey = Effect.fn("OpenCode.hasProviderKey")(funct
   return yield* hasStoredCredential(env, PROVIDER_CREDENTIAL_QUERY, provider);
 });
 
+const NEWEST_ACTIVE_CREDENTIAL =
+  "WHERE integration_id = ? AND active IS NOT 0 ORDER BY active DESC, time_created DESC, id DESC LIMIT 1";
+
 const StoredKeyRow = Schema.Struct({ value: Schema.fromJsonString(StoredKey), time_updated: Schema.Number });
 
 function newestStoredKeyRow(databasePath: string, integration: string) {
   const row = readOpenCodeDatabase(databasePath, (database) =>
-    database
-      .prepare(
-        `SELECT value, time_updated FROM credential
-         WHERE integration_id = ? AND active IS NOT 0
-         ORDER BY active DESC, time_created DESC, id DESC LIMIT 1`,
-      )
-      .get(integration),
+    database.prepare(`SELECT value, time_updated FROM credential ${NEWEST_ACTIVE_CREDENTIAL}`).get(integration),
   );
   return Schema.decodeUnknownOption(StoredKeyRow)(row);
 }
@@ -312,13 +309,7 @@ function servedByOpenCodeConsole(server: unknown): boolean {
 
 function newestStoredKey(databasePath: string, integration: string) {
   const row = readOpenCodeDatabase(databasePath, (database) =>
-    database
-      .prepare(
-        `SELECT value FROM credential
-         WHERE integration_id = ? AND active IS NOT 0
-         ORDER BY active DESC, time_created DESC, id DESC LIMIT 1`,
-      )
-      .get(integration),
+    database.prepare(`SELECT value FROM credential ${NEWEST_ACTIVE_CREDENTIAL}`).get(integration),
   );
   return Schema.decodeUnknownOption(Schema.fromJsonString(StoredKey))(row?.value);
 }
