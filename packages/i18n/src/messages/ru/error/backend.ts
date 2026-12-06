@@ -315,6 +315,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "Команда не найдена: {command}",
   "error.backend.mcpProviderLimit":
     "Этот агент может использовать только ограниченное число серверов MCP. Чтобы использовать этот сервер, выключите сервер MCP, который агенту не нужен.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "Агент в режиме «Только рабочее пространство» не может запустить MCP-сервер в рабочей папке. Очистите рабочую папку сервера или выберите «Полный доступ» в настройках агента.",
   "error.backend.mcpRegistrationRefused":
     "Сервер входа пока не принимает OpenBot как приложение. Дело не в вашем аккаунте. Подключитесь другим способом, например через локальный сервер MCP.",
   "error.backend.mcpRegistrationUnavailable":

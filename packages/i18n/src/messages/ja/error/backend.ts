@@ -324,6 +324,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "コマンドが見つかりません: {command}",
   "error.backend.mcpProviderLimit":
     "このエージェントが使える MCP サーバーの数には上限があります。このサーバーを使うには、エージェントに不要な MCP サーバーをオフにしてください。",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "「ワークスペースのみ」のエージェントは、作業ディレクトリで MCP サーバーを起動できません。サーバーの作業ディレクトリを空にするか、エージェントの設定で「フルアクセス」を選んでください。",
   "error.backend.mcpRegistrationRefused":
     "サインインサーバーはまだ OpenBot をアプリとして受け付けていません。原因はお使いのアカウントではありません。ローカル MCP サーバーなど、別の方法で接続してください。",
   "error.backend.mcpRegistrationUnavailable":

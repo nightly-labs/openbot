@@ -322,6 +322,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "No se encontró el comando: {command}",
   "error.backend.mcpProviderLimit":
     "Este agente solo puede usar un número limitado de servidores MCP. Para usar este servidor, desactiva un servidor MCP que el agente no necesite.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "Un agente con «Solo espacio de trabajo» no puede iniciar un servidor MCP en un directorio de trabajo. Borra el directorio de trabajo del servidor o elige Acceso completo en los ajustes del agente.",
   "error.backend.mcpRegistrationRefused":
     "El servidor de inicio de sesión aún no acepta OpenBot como aplicación. Tu cuenta no es la causa. Usa otra forma de conexión, como un servidor MCP local.",
   "error.backend.mcpRegistrationUnavailable":

@@ -285,6 +285,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "סוכן במצב סביבת עבודה בלבד לא יכול להפעיל שרת MCP בספריית עבודה. יש לנקות את ספריית העבודה של השרת, או לבחור גישה מלאה בהגדרות הסוכן.",
   "error.backend.mcpRegistrationRefused":
     "שרת ההתחברות עדיין אינו מקבל את OpenBot כאפליקציה. החשבון שלך אינו הסיבה. יש להשתמש בדרך חיבור אחרת, כמו שרת MCP מקומי.",
   "error.backend.mcpRegistrationUnavailable":

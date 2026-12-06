@@ -289,6 +289,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "لا يستطيع وكيل «مساحة العمل فقط» تشغيل خادم MCP في دليل عمل. امسح دليل العمل للخادم، أو اختر الوصول الكامل في إعدادات الوكيل.",
   "error.backend.mcpRegistrationRefused":
     "لا يقبل خادم تسجيل الدخول OpenBot كتطبيق بعد. حسابك ليس السبب. استخدم طريقة أخرى للاتصال، مثل خادم MCP محلي.",
   "error.backend.mcpRegistrationUnavailable":

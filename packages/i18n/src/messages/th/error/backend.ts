@@ -270,6 +270,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "ไม่พบคำสั่ง: {command}",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "เอเจนต์ที่ใช้ “เฉพาะเวิร์กสเปซ” เริ่มเซิร์ฟเวอร์ MCP ในไดเรกทอรีทำงานไม่ได้ ล้างไดเรกทอรีทำงานของเซิร์ฟเวอร์ หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
   "error.backend.mcpRegistrationRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ยังไม่ยอมรับ OpenBot เป็นแอป สาเหตุไม่ได้อยู่ที่บัญชีของคุณ ใช้วิธีเชื่อมต่ออื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "error.backend.mcpRegistrationUnavailable":

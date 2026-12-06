@@ -299,6 +299,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "워크스페이스 전용 에이전트는 작업 디렉터리에서 MCP 서버를 시작할 수 없어요. 서버의 작업 디렉터리를 비우거나 에이전트 설정에서 전체 접근 권한을 선택하세요.",
   "error.backend.mcpRegistrationRefused":
     "로그인 서버가 아직 OpenBot을 앱으로 허용하지 않아요. 계정 문제가 아니에요. 로컬 MCP 서버처럼 다른 방법으로 연결하세요.",
   "error.backend.mcpRegistrationUnavailable":

@@ -267,6 +267,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "未找到命令：{command}",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
+  "error.backend.mcpWorkingDirectoryConfined":
+    "“仅工作区”智能体无法在工作目录中启动 MCP 服务器。请清空该服务器的工作目录，或在智能体设置中选择完全访问。",
   "error.backend.mcpRegistrationRefused":
     "登录服务器尚未接受 OpenBot 作为应用，这与你的账号无关。请改用其他连接方式，例如本地 MCP 服务器。",
   "error.backend.mcpRegistrationUnavailable":
