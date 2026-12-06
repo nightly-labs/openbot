@@ -31,6 +31,7 @@ function linuxDesktopEntry(executablePath: string, icon: string, ownsWindow: boo
     `Exec=${execTarget(executablePath)} %U`,
     `Icon=${icon}`,
     "Terminal=false",
+    "StartupNotify=true",
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
     `MimeType=${SCHEME_MIME_TYPE};`,
   ].join("\n")}\n`;
