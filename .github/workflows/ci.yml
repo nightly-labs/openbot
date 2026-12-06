@@ -2067,6 +2067,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Run the sign-in D1 E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        run: bun run test:signin-d1
+
+      - name: Upload the sign-in D1 report
+        if: ${{ (!cancelled()) && (matrix.shard == 5 || matrix.shard == 0) }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: signin-d1-report
+          path: .openbot-build/signin-d1/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Remember that this job passed
         if: success() && github.event_name == 'pull_request' && needs.detect.outputs.pass_keys != ''
         uses: ./.github/actions/ci-pass
@@ -2336,6 +2349,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: ../../node_modules/.bin/wrangler d1 migrations apply BILLING_DB --remote --config wrangler.jsonc
+
+      - name: Apply production sign-in D1 migrations
+        if: steps.order.outputs.deploy == 'true'
+        working-directory: apps/auth-api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: ../../node_modules/.bin/wrangler d1 migrations apply SIGNIN_DB --remote --config wrangler.jsonc
 
       - name: Deploy public site router
         if: steps.order.outputs.deploy == 'true'
