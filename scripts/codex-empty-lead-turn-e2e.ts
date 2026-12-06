@@ -1415,42 +1415,49 @@ try {
   await check("an empty turn for a task report whose teammate already has its answer ends quietly", async () => {
     const reportStarted = () => fakeTurns().some((turn) => turn.kind === "report" && turn.mode === "report-answered");
     const outcome = await taskReportTurn(lead.id, "report-answered", async () => {
-      await runCauseEffect(
-        agents.sendMessage({
-          agentId: alpha.id,
-          text: `Ask the lead. ${calls({
-            tool: "send_message",
-            arguments: { recipientAgentIds: [lead.id], text: "ASK-LEAD-TASK mode:report-answered", expectsReply: true },
-          })}`,
-        }),
-      );
-      await waitFor("the report turn to start", reportStarted);
-      const request = agents
-        .listQueue(lead.id)
-        .deliveries.find(
-          (delivery) =>
-            delivery.sender.kind === "agent" &&
-            delivery.sender.agentId === alpha.id &&
-            delivery.text.includes("mode:report-answered"),
+      try {
+        await runCauseEffect(
+          agents.sendMessage({
+            agentId: alpha.id,
+            text: `Ask the lead. ${calls({
+              tool: "send_message",
+              arguments: {
+                recipientAgentIds: [lead.id],
+                text: "ASK-LEAD-TASK mode:report-answered",
+                expectsReply: true,
+              },
+            })}`,
+          }),
         );
-      assert.ok(request, "The teammate's request is in the lead's queue.");
-      const reportTurnId = fakeTurns().findLast((turn) => turn.kind === "report")?.turnId;
-      const report = reportTurnId ? mailbox.findDeliveriesByTurn(lead.id, reportTurnId).at(0) : undefined;
-      assert.ok(
-        report && mailbox.heldRequestIdsOf(report.delivery.messageId).includes(request.messageId),
-        "The report holds the teammate's request.",
-      );
-      await runCauseEffect(
-        mailbox.enqueue({
-          sender: { kind: "agent", agentId: lead.id },
-          recipientAgentIds: [alpha.id],
-          text: "Here is the answer.",
-          replyToMessageId: request.messageId,
-          expectsReply: false,
-          idempotencyKey: "e2e-report-answered-reply",
-        }),
-      );
-      await writeFile(`${releaseFile}-report-answered`, "");
+        await waitFor("the report turn to start", reportStarted);
+        const request = agents
+          .listQueue(lead.id)
+          .deliveries.find(
+            (delivery) =>
+              delivery.sender.kind === "agent" &&
+              delivery.sender.agentId === alpha.id &&
+              delivery.text.includes("mode:report-answered"),
+          );
+        assert.ok(request, "The teammate's request is in the lead's queue.");
+        const reportTurnId = fakeTurns().findLast((turn) => turn.kind === "report")?.turnId;
+        const report = reportTurnId ? mailbox.findDeliveriesByTurn(lead.id, reportTurnId).at(0) : undefined;
+        assert.ok(
+          report && mailbox.heldRequestIdsOf(report.delivery.messageId).includes(request.messageId),
+          "The report holds the teammate's request.",
+        );
+        await runCauseEffect(
+          mailbox.enqueue({
+            sender: { kind: "agent", agentId: lead.id },
+            recipientAgentIds: [alpha.id],
+            text: "Here is the answer.",
+            replyToMessageId: request.messageId,
+            expectsReply: false,
+            idempotencyKey: "e2e-report-answered-reply",
+          }),
+        );
+      } finally {
+        await writeFile(`${releaseFile}-report-answered`, "");
+      }
     });
     assert.ok(
       outcome.completed.status === "completed" && outcome.completed.quiet === true,
