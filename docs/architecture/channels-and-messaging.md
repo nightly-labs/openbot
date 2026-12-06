@@ -320,6 +320,9 @@ open task or to the open root tasks that several members own for one request, an
 available member. These selections use no model. Other requests use
 the lead's provider, model, and reasoning setting in a separate session with no work tools. The
 request supplies the accepted result schema and the channel summary in place of the transcript.
+The channel instructions are rules from the channel owner. When they say which members answer or how
+many members answer, routing follows them in place of the rules below (#23595). Mentions and `@everyone`
+use no routing turn, so they still reach each named member.
 Routing selects each member whose role or area the request touches, and only those (`agentIds`). A
 request in the area of one member goes to that member. A request that tells one member to get parts from
 other members or to combine their answers goes to that member only, and it gives out the parts. A greeting, a question about the channel, an
