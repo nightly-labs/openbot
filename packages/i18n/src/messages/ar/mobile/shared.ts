@@ -8,5 +8,7 @@ export const messages = {
   "mobile.shared.splash.loading": "جارٍ تحميل الحساب",
   "mobile.shared.photo.openFailed": "تعذّر فتح هذه الصورة. حاول مرة أخرى.",
   "mobile.shared.photo.tooLarge": "لم يتمكن OpenBot من تصغير هذه الصورة بما يكفي. اختر صورة أبسط.",
+  "mobile.shared.filePicker.busy":
+    "منتقي الملفات ما زال مشغولًا. أغلق أي منتقي ملفات مفتوح وحاول مرة أخرى. إذا تكرر ذلك، فأغلق OpenBot بالكامل ثم افتحه مرة أخرى.",
   "mobile.shared.save.changes": "حفظ التغييرات",
 } as const satisfies PartialTranslation<typeof source>;

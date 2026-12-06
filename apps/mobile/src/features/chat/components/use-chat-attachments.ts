@@ -10,7 +10,6 @@ import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protoco
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import * as Crypto from "expo-crypto";
-import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { useMemo, useRef, useState } from "react";
@@ -18,6 +17,7 @@ import { attachmentSizeBucket } from "@/features/analytics/events";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { haptics } from "@/shared/lib/haptics";
+import { pickDocuments } from "@/shared/lib/pick-documents";
 import { isAndroid } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
@@ -241,7 +241,7 @@ export function useChatAttachments(
       const asset = result.canceled ? undefined : result.assets[0];
       if (asset) picked = await smallerPhoto(asset.uri, photoName(asset));
     } else {
-      const result = await DocumentPicker.getDocumentAsync({ multiple: false, copyToCacheDirectory: true });
+      const result = await pickDocuments({ multiple: false, copyToCacheDirectory: true });
       const asset = result.canceled ? undefined : result.assets[0];
       if (asset) picked = { uri: asset.uri, name: asset.name };
     }
@@ -256,7 +256,7 @@ export function useChatAttachments(
     trackSelected(item.size);
   }
   async function chooseFiles() {
-    const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+    const result = await pickDocuments({ multiple: true, copyToCacheDirectory: true });
     if (!result.canceled) for (const asset of result.assets) await addFile(asset.uri, asset.name);
     else mobileAnalytics.track("attachment_action", { action: "select", result: "cancelled", attachment_count: 0 });
   }
