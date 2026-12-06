@@ -141,6 +141,7 @@ import {
 } from "./subagent-updates";
 import { fileChangePaths, shellReadPaths, shellWorkFolders, ThreadFileHistory } from "./thread-file-history";
 import {
+  isClaudeContextOverflow,
   isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
   isToolItem,
@@ -3027,6 +3028,8 @@ export class TurnLifecycle {
             )
           : null;
       const refused = running !== undefined && refusedFailure !== null;
+      const overflowed =
+        refused && reportedError !== undefined && isClaudeContextOverflow(running.client.provider, reportedError);
       const blockedProvider = this.#safetyBlockedTurns.get(turnId);
       this.#safetyBlockedTurns.delete(turnId);
       const safetyBlock = blockedProvider
@@ -3055,7 +3058,9 @@ export class TurnLifecycle {
       const routineSession = this.#conversation.isRoutineSession(threadId);
       const failedOnProvider = failover !== undefined && !limited && status === "failed" && running !== undefined;
       const sentMessages =
-        failedOnProvider || (limited && running !== undefined) ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
+        failedOnProvider || (limited && running !== undefined) || overflowed
+          ? this.#mailbox.sentFromTurn(agentId, turnId)
+          : [];
       const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork =
@@ -3100,14 +3105,17 @@ export class TurnLifecycle {
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
-      let continuesAfterImageLimit =
+      const answeredBeforeOverflow = overflowed
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
+      const openAfterRefusal = deliveries.filter((context) => !answeredBeforeOverflow.includes(context));
+      let continuesAfterRefusal =
         runsAgainAfterRefusal &&
-        !imageLimitRepeated &&
         !limited &&
         failover === undefined &&
         compactionFailure === undefined &&
         reportedError !== undefined &&
-        isImageCountDiagnostic(reportedError);
+        (overflowed ? openAfterRefusal.length > 0 : !imageLimitRepeated && isImageCountDiagnostic(reportedError));
       this.#noteImageLimit(imageLimitChat, status, reportedError);
       const channelTurn = !taskTurn && this.#conversation.isExecutionThread(snapshot.threadId);
       const laneTaskId = taskTurn ? this.#taskForThread(agentId, threadId) : null;
@@ -3140,7 +3148,7 @@ export class TurnLifecycle {
         deliveries.length > 0 &&
         (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
         (yield* this.#channelsKeepDeliveries(deliveries));
-      if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
+      if (continuesAfterRefusal) continuesAfterRefusal = yield* this.#channelsKeepDeliveries(openAfterRefusal);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
       const answeredAtLimit = repeatable
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
@@ -3232,7 +3240,7 @@ export class TurnLifecycle {
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
         message.status = normalizeCompletionStatus(
-          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
+          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterRefusal
             ? "interrupted"
             : status,
         );
@@ -3258,8 +3266,9 @@ export class TurnLifecycle {
         this.#hooks.scheduleDrain(agentId);
         return;
       }
-      if (continuesAfterImageLimit) {
-        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries, yield* continuedWork);
+      if (continuesAfterRefusal) {
+        yield* this.#closeAnswered(snapshot, answeredBeforeOverflow);
+        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, openAfterRefusal, yield* continuedWork);
         return;
       }
       if (requeue) {
