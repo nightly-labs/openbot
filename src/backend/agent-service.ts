@@ -691,6 +691,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
   readonly #clearPictureBackground: AgentServiceOptions["clearPictureBackground"];
   readonly #providers: ProviderRuntime;
+  readonly #startingPausedBackups = new Set<AgentProvider>();
   readonly #providerUseChanges = Semaphore.makeUnsafe(1);
   readonly #endpoints: CustomEndpoints;
   readonly #prepareAgentWorkspace: (agent: AgentSummary) => Effect.Effect<void, AgentLifecycleFailed>;
@@ -1995,15 +1996,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         scheduleDrain: (agentId) => this.#drain.scheduleDrain(agentId),
         readUsage: (provider, model, accountId) =>
           this.#providers.usage({ provider, model, ...(accountId ? { accountId } : {}) }).pipe(toUsageReadFailed),
-        held: (agentIds) =>
-          Effect.sync(() => {
+        held: (agentIds) => {
+          const waiting = agentIds.filter((agentId) => this.#waitsAtLimit(agentId));
+          return Effect.sync(() => {
             for (const agentId of agentIds) this.#drain.scheduleDrain(agentId);
+            this.#startPausedBackups(waiting);
           }).pipe(
-            Effect.andThen(this.#settleHeldQueues(agentIds.filter((agentId) => this.#waitsAtLimit(agentId)))),
+            Effect.andThen(this.#settleHeldQueues(waiting)),
             Effect.catch((failure) => Effect.sync(() => this.#emitError("usage_limit_hold_failed", failure.cause))),
             Effect.forkIn(this.#scope, { startImmediately: true }),
             Effect.asVoid,
-          ),
+          );
+        },
         waits: (agentId) => this.#waitsAtLimit(agentId),
         released: (limit) =>
           this.channels.wake().pipe(
@@ -2219,7 +2223,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
-        blockedBackups: (agentId) => this.#blockedBackups(agentId),
+        blockedBackups: (agentId) => {
+          const blocked = this.#blockedBackups(agentId);
+          if (blocked === "provider-paused") this.#startPausedBackups([agentId]);
+          return blocked;
+        },
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
@@ -4894,8 +4902,49 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const limit = usageLimitOf(choice);
       return this.#usageLimits.isLimited(limit) || this.#usageLimits.isFailed(limit);
     };
-    if (backups.length === 0 || !backups.every((choice) => workspaceOnly(choice) || spent(choice))) return null;
+    const paused = (choice: AgentModelChoice) => this.#providers.startPausedAfterFailures(choice.provider);
+    if (backups.length === 0 || !backups.every((choice) => workspaceOnly(choice) || spent(choice) || paused(choice)))
+      return null;
+    if (backups.some((choice) => paused(choice) && !workspaceOnly(choice) && !spent(choice))) return "provider-paused";
     return backups.some(workspaceOnly) ? "workspace-only" : "at-limit";
+  }
+
+  #startPausedBackups(agentIds: readonly string[]): void {
+    for (const agentId of agentIds) {
+      const agent = this.#store.get(agentId);
+      if (!agent?.backupModels || (!agent.backupModels.automatic && !this.#queuedContinuation(agentId))) continue;
+      const current = agentModelChoice(agent);
+      for (const choice of agent.backupModels.order) {
+        const provider = choice.provider;
+        const limit = usageLimitOf(choice);
+        if (
+          sameAgentModelChoice(choice, current) ||
+          this.#startingPausedBackups.has(provider) ||
+          !this.#providers.startPausedAfterFailures(provider) ||
+          this.#usageLimits.isLimited(limit) ||
+          this.#usageLimits.isFailed(limit) ||
+          (workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(provider))
+        )
+          continue;
+        this.#startingPausedBackups.add(provider);
+        logger.info("A usage limit stopped an agent, so OpenBot starts its paused backup provider again.", {
+          agentId,
+          provider,
+        });
+        Effect.runFork(
+          this.#providers.ensureProvider(provider).pipe(
+            Effect.ignore,
+            Effect.ensuring(
+              Effect.sync(() => {
+                this.#startingPausedBackups.delete(provider);
+                this.#retryHeldMoves();
+              }),
+            ),
+            Effect.forkIn(this.#scope, { startImmediately: true }),
+          ),
+        );
+      }
+    }
   }
 
   #waitsForLimit(agentId: string): boolean {
