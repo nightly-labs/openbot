@@ -885,6 +885,12 @@
       "detailSha256": "7e48d3086d60aa5d569b09c9edaf759eaf04dc72a3041f74547bc0206adbfd6b"
     },
     {
+      "slug": "anitilo",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "725ffc33a94d1b4e20492823e7e7c44312bcc1e80eb21c073f55c0f8eb8dcfad"
+    },
+    {
       "slug": "invideo",
       "version": "1.0.0",
       "featured": false,

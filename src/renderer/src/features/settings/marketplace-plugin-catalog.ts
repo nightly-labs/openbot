@@ -6284,6 +6284,47 @@ const INTERCOM: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/intercom",
 };
 
+const ANITILO: MarketplacePluginDetail = {
+  id: "plugin-anitilo",
+  slug: "anitilo",
+  name: "Anitilo",
+  tagline: "AI support agents for your website",
+  description:
+    "Anitilo lets agents set up and run the AI support and sales agents on a business website: import pages and files as Data Sources, test how the website agent would answer, correct answers, and review conversations, leads, and the questions it could not answer. Each user signs in to their own Anitilo account through the browser.",
+  category: "productivity",
+  creatorName: "Anitilo",
+  iconUrl: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-unanswered", text: "Which visitor questions did my website agent leave unanswered this week?" },
+    { id: "prompt-import", text: "Import our pricing and shipping pages into the agent's Data Sources." },
+    { id: "prompt-test", text: "How would the agent answer a visitor asking about refunds?" },
+  ],
+  apps: [
+    {
+      id: "app-anitilo-mcp",
+      name: "Anitilo",
+      description:
+        "Agent setup, Data Sources, answer testing, conversations, and leads, over Anitilo's MCP server with browser sign-in.",
+      iconUrl: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+      server: {
+        name: "anitilo",
+        transport: "http",
+        url: "https://api.anitilo.ai/mcp",
+        auth: [{ id: "anitilo-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://anitilo.ai/ai-apps",
+  privacyPolicyUrl: "https://anitilo.ai/privacy",
+  termsUrl: "https://anitilo.ai/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/anitilo",
+};
+
 const INVIDEO: MarketplacePluginDetail = {
   id: "plugin-invideo",
   slug: "invideo",
@@ -11032,6 +11073,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   INCIDENTIO,
   INSTANTLY,
   INTERCOM,
+  ANITILO,
   INVIDEO,
   JOBTREAD,
   KAJABI,
