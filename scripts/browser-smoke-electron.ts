@@ -1255,6 +1255,19 @@ async function main(): Promise<void> {
       throw new Error("V2 invalid shortcut left Control pressed.");
     }
     await v2Contents.executeJavaScript(
+      "(() => { const field = Object.assign(document.createElement('input'), { ariaLabel: 'Shortcut field', value: 'abc123' }); document.body.appendChild(field); field.focus(); field.setSelectionRange(6, 6); return true; })()",
+      true,
+    );
+    const selectAllKey = process.platform === "darwin" ? "Meta+a" : "Control+a";
+    const selectAll = await callBrowserTool(browser, "press", { tabId: v2Tab.id, key: selectAllKey });
+    const selectAllRange = await v2Contents.executeJavaScript(
+      "(() => { const field = document.querySelector('[aria-label=\"Shortcut field\"]'); const range = field.selectionStart + ':' + field.selectionEnd; field.remove(); return range; })()",
+      true,
+    );
+    if (!selectAll.success || selectAllRange !== "0:6") {
+      throw new Error(`V2 ${selectAllKey} did not select the field text: ${toolError(selectAll)} (${selectAllRange})`);
+    }
+    await v2Contents.executeJavaScript(
       "document.body.appendChild(Object.assign(document.createElement('button'), { ariaLabel: 'Expired click', onclick: () => { document.querySelector('output').textContent = 'expired-click-ran'; } })); document.querySelector('output').textContent = 'expired-click-idle'; true",
       true,
     );

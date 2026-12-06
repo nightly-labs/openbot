@@ -144,7 +144,11 @@ export const dispatchShortcut = Effect.fn("Browser.dispatchShortcut")(function* 
       );
       pressedModifiers.push(modifier);
     }
-    yield* send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...keyInfo, modifiers }, sessionId);
+    yield* send(
+      "Input.dispatchKeyEvent",
+      { type: "rawKeyDown", ...keyInfo, modifiers, ...macEditingCommands(keyInfo.code, modifiers) },
+      sessionId,
+    );
     keyPressed = true;
     if (character !== undefined && (modifiers === 0 || shiftOnly))
       yield* send("Input.dispatchKeyEvent", { type: "char", ...keyInfo, modifiers, text: character }, sessionId);
@@ -444,6 +448,23 @@ export function modifierMask(values: string[]) {
     if (normalized === "Shift") result |= SHIFT_MODIFIER;
   }
   return result;
+}
+
+const META_MODIFIER = modifierMask(["Meta"]);
+
+const MAC_EDITING_COMMANDS: ReadonlyMap<string, string> = new Map([
+  [`${META_MODIFIER}+KeyA`, "selectAll"],
+  [`${META_MODIFIER}+KeyC`, "copy"],
+  [`${META_MODIFIER}+KeyX`, "cut"],
+  [`${META_MODIFIER}+KeyV`, "paste"],
+  [`${META_MODIFIER}+KeyZ`, "undo"],
+  [`${META_MODIFIER | SHIFT_MODIFIER}+KeyZ`, "redo"],
+]);
+
+function macEditingCommands(code: string, modifiers: number): { commands?: string[] } {
+  if (process.platform !== "darwin") return {};
+  const command = MAC_EDITING_COMMANDS.get(`${modifiers}+${code}`);
+  return command === undefined ? {} : { commands: [command] };
 }
 
 export function buttonMask(button: "left" | "middle" | "right"): 1 | 2 | 4 {
