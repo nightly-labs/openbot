@@ -223,6 +223,10 @@ function isMissingOpenCodeSession(provider: AgentProvider, message: string): boo
   return provider === "opencode" && /\bInvalid params: session not found: \S/.test(message);
 }
 
+export function isLostSessionRefusal(provider: AgentProvider, message: string): boolean {
+  return isMissingClaudeSession(provider, message) || isMissingOpenCodeSession(provider, message);
+}
+
 function reachedSessionTurnLimit(message: string): boolean {
   return /\bsession_turn_limit_exceeded\b|\bhas reached \d+ model turns\b/iu.test(message);
 }

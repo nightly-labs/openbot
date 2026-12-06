@@ -34,6 +34,7 @@ interface Report {
   otherMemberReturned?: number;
   requeuedAfterRestart?: boolean;
   sideThread?: { queuedInSideThread: number; movedToMainChat: number; leftInSideThread: number };
+  failedAgain?: { afterFirst: number; afterContinue: number; afterRestart: number; afterCompleted: number };
   passed: boolean;
   failure?: string;
 }
@@ -250,6 +251,68 @@ try {
   assert.equal(queuedInSideThread, 1, "The self-sent result of a side thread request did not go to that side thread.");
   assert.equal(moved, 1, "Closing the side thread did not move its self-sent result to the main chat.");
   assert.equal(report.sideThread.leftInSideThread, 0, "The self-sent result stayed in the closed side thread.");
+
+  const retryText = "E2E request that fails again after each Continue";
+  await runCauseEffect(
+    service.handoff({
+      operationId: randomUUID(),
+      channelId,
+      senderAgentId: writer.id,
+      text: retryText,
+      recipientAgentIds: [lead.id],
+      sourcePaths: [],
+    }),
+  );
+  const retryTaskId = (
+    await until(
+      () => service.store.tasks(channelId).find((item) => item.parentTaskId === null && item.instruction === retryText),
+      "the task that fails again",
+    )
+  ).id;
+  const move = async (into: ChannelRequestReturns, state: ChannelTaskState, nextRevision: boolean) => {
+    const current = service.store.tasks(channelId).find((item) => item.id === retryTaskId);
+    if (!current) throw new Error("The task that fails again is gone.");
+    service.store.update(service.store.get(channelId), {
+      tasks: [
+        {
+          ...current,
+          state,
+          revision: nextRevision ? current.revision + 1 : current.revision,
+          error: state === "failed" ? "E2E lost session" : null,
+        },
+      ],
+    });
+    await Effect.runPromise(into.reconcile(channelId));
+  };
+  const continueThenEnd = async (into: ChannelRequestReturns, state: ChannelTaskState) => {
+    await move(into, "queued", true);
+    await move(into, state, false);
+    return returnsTo(writer.id).length;
+  };
+  await move(returns, "failed", false);
+  const afterFirst = returnsTo(writer.id);
+  const afterContinue = await continueThenEnd(returns, "failed");
+  const restarted = new ChannelRequestReturns(service, mailbox, {
+    agentExists: (agentId) => agents.some((item) => item.id === agentId),
+    taskOpen: (taskId) => openTasks.has(taskId),
+    delivered: () => Effect.void,
+    error: (error) => {
+      throw error;
+    },
+  });
+  restarted.restore();
+  const afterRestart = await continueThenEnd(restarted, "failed");
+  const afterCompleted = await continueThenEnd(restarted, "completed");
+  report.failedAgain = { afterFirst: afterFirst.length, afterContinue, afterRestart, afterCompleted };
+  assert.equal(afterFirst.length, 1, "The first failure of a channel task sent no note.");
+  assert.match(afterFirst[0]?.text ?? "", /Status: blocked/);
+  assert.match(afterFirst[0]?.text ?? "", /Do not send the request again\. A person can continue the task/);
+  assert.equal(afterContinue, 1, "A failure after Continue sent one more note about the same request.");
+  assert.equal(afterRestart, 1, "A failure after a restart sent one more note about the same request.");
+  assert.equal(afterCompleted, 2, "The result after a failed task did not come back.");
+  const cancelled = await finish("writer asks, cancelled", writer, [lead.id], lead.id, "cancelled");
+  assert.equal(cancelled.returned, 1, "A cancelled task sent no note.");
+  assert.match(cancelled.text ?? "", /send the request again if you still need the result/);
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : String(error);
