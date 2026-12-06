@@ -282,6 +282,9 @@ export class MessagingService {
     this.#threads.setOwnerPostSource(
       (link) => this.#whatsapp?.postsAsOwner(link.connectionId, link.platformChannelId) === true,
     );
+    this.#threads.setEveryMessageSource(
+      (link) => this.#whatsapp?.everyMessageGroup(link.connectionId, link.platformChannelId) === true,
+    );
     this.#threads.setHistorySource((link, scope, limit, filter) => this.#recentMessages(link, scope, limit, filter));
     this.#threads.setOutbound({
       keysUnreadable: (connectionId) => {
@@ -320,6 +323,7 @@ export class MessagingService {
     for (const waiters of [...this.#transportWaiters.values()]) for (const ready of [...waiters]) ready();
     this.#threads.setContextSource(null);
     this.#threads.setOwnerPostSource(null);
+    this.#threads.setEveryMessageSource(null);
     this.#threads.setHistorySource(null);
     this.#threads.setOutbound(null);
     this.#ingress?.handle(null);
@@ -415,6 +419,16 @@ export class MessagingService {
   ) {
     const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
     yield* whatsapp.setSenderReadOnly(workspaceId, senderId, readOnly).pipe(toMessagingOperationFailed);
+  }).bind(this);
+
+  readonly setWhatsAppGroupEveryMessage = Effect.fn("MessagingService.setWhatsAppGroupEveryMessage")(function* (
+    this: MessagingService,
+    workspaceId: string,
+    groupId: string,
+    everyMessage: boolean,
+  ) {
+    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
+    yield* whatsapp.setGroupEveryMessage(workspaceId, groupId, everyMessage).pipe(toMessagingOperationFailed);
   }).bind(this);
 
   readonly answerWhatsAppRequest = Effect.fn("MessagingService.answerWhatsAppRequest")(function* (
@@ -519,6 +533,7 @@ export class MessagingService {
     on: boolean,
   ): Effect.Effect<void> {
     if (on && this.#whatsapp?.statusReactions(live.record.connectionId) === false) return Effect.void;
+    if (on && this.#whatsapp?.everyMessageGroup(live.record.connectionId, target.platformChannelId)) return Effect.void;
     return live.adapter.react(target, messageId, reaction, on).pipe(Effect.catch(() => Effect.void));
   }
 
@@ -1347,7 +1362,10 @@ export class MessagingService {
       const oldest = this.#recent.values().next().value;
       if (oldest !== undefined) this.#recent.delete(oldest);
     }
-    if (existing && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
+    const chatter =
+      !message.mentioned &&
+      this.#whatsapp?.everyMessageGroup(live.record.connectionId, message.platformChannelId) === true;
+    if (existing && !chatter && CANCEL_TEXT.test(message.text) && message.files.length === 0) {
       if (yield* this.#threads.stop(existing.linkId, message.authorId).pipe(toMessagingOperationFailed)) {
         yield* this.#react(live, message.target, message.platformMessageId, "stopped", true);
         return;

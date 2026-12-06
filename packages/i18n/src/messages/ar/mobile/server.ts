@@ -1357,6 +1357,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "اسمح له بإسناد العمل",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "للقراءة فقط: يمكن للوكلاء قراءة هذه المحادثة، ولا يكتب OpenBot فيها أبدًا.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · كل رسالة",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "الرد على كل رسالة",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "الرد على الإشارات فقط",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "كل رسالة: يقرأ الوكيل كل رسالة في هذه المجموعة، ويرد فقط عندما تكون الرسالة موجهة إليه.",
   "mobile.server.connectors.whatsapp.addContact": "إضافة جهة اتصال",
   "mobile.server.connectors.whatsapp.addGroup": "إضافة مجموعة",
   "mobile.server.connectors.whatsapp.contactTitle": "إضافة جهة اتصال",

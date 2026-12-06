@@ -1015,6 +1015,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "작업 요청 허용",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "읽기 전용: 에이전트는 이 채팅을 읽을 수 있지만 OpenBot은 여기에 절대 쓰지 않습니다.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · 모든 메시지",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "모든 메시지에 답하기",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "멘션에만 답하기",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "모든 메시지: 에이전트가 이 그룹의 모든 메시지를 읽고, 자신에게 온 메시지에만 답합니다.",
   "mobile.server.connectors.whatsapp.addContact": "연락처 추가",
   "mobile.server.connectors.whatsapp.addGroup": "그룹 추가",
   "mobile.server.connectors.whatsapp.contactTitle": "연락처 추가",
