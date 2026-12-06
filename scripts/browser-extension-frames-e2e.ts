@@ -67,7 +67,7 @@ const top = Bun.serve({
   port: 0,
   hostname: "127.0.0.1",
   fetch: () =>
-    html(`<title>Outer ${run}</title><h1>Outer page</h1>
+    html(`<title>Outer ${run}</title><h1>Outer page</h1><p>Export notes are below.</p>
 <iframe src="${framedOrigin}/report" style="width:600px;height:240px;border:4px solid #888"></iframe>
 <iframe title="Text editor area" srcdoc="${editor}" style="width:600px;height:120px"></iframe>`),
 });
