@@ -22,6 +22,7 @@ export interface SeedScale {
   channelMessages: number;
   attachments: number;
   tools: number;
+  outputLines: number;
 }
 
 export const NO_SCALE: SeedScale = {
@@ -31,6 +32,7 @@ export const NO_SCALE: SeedScale = {
   channelMessages: 0,
   attachments: 0,
   tools: 0,
+  outputLines: 0,
 };
 
 const SCALE_KEYS: readonly (keyof SeedScale)[] = [
@@ -40,6 +42,7 @@ const SCALE_KEYS: readonly (keyof SeedScale)[] = [
   "channelMessages",
   "attachments",
   "tools",
+  "outputLines",
 ];
 
 const SCALE_LIMITS: Record<keyof SeedScale, number> = {
@@ -49,6 +52,7 @@ const SCALE_LIMITS: Record<keyof SeedScale, number> = {
   channelMessages: 50_000,
   attachments: 200,
   tools: CONVERSATION_TRACE_STEP_LIMIT,
+  outputLines: 5_000,
 };
 
 export function parseSeedScale(raw: string): SeedScale {
@@ -137,14 +141,20 @@ function scaledRequest(index: number): string {
   return `Check ${topic} again and tell me what changed since step ${index}.`;
 }
 
-function scaledMessages(prefix: string, count: number, tools: number, now: number): ConversationMessage[] {
+function scaledMessages(
+  prefix: string,
+  count: number,
+  tools: number,
+  outputLines: number,
+  now: number,
+): ConversationMessage[] {
   const messages: ConversationMessage[] = [];
   for (let index = 0; index < count; index += 1) {
     const author = index % 2 === 0 ? "user" : "assistant";
     const createdAt = now - 60 * 60_000 - (count - index) * 60_000;
     const turnId = tools > 0 ? `${prefix}-turn-${index - (index % 2)}` : undefined;
     if (author === "assistant" && turnId !== undefined) {
-      messages.push(...toolTurnMessages(turnId, index, tools, createdAt - 59_000, createdAt));
+      messages.push(...toolTurnMessages(turnId, index, tools, outputLines, createdAt - 59_000, createdAt));
       continue;
     }
     messages.push({
@@ -166,7 +176,14 @@ const NARRATIONS = [
   "Two tests failed on the first run. I fix the order and run them again.",
 ];
 
-function toolTurnMessages(turnId: string, index: number, tools: number, start: number, end: number) {
+function toolTurnMessages(
+  turnId: string,
+  index: number,
+  tools: number,
+  outputLines: number,
+  start: number,
+  end: number,
+) {
   const topic = TOPICS[index % TOPICS.length] ?? "the plan";
   const span = (end - start) / (tools + 1);
   const narrations = Math.min(NARRATIONS.length, tools);
@@ -196,7 +213,7 @@ function toolTurnMessages(turnId: string, index: number, tools: number, start: n
     id: `${turnId}:assistant`,
     turnId,
     author: "assistant",
-    text: `${scaledReply(index)}\n\n${largeOutput(index)}`,
+    text: `${scaledReply(index)}\n\n${largeOutput(index, outputLines)}`,
     createdAt: new Date(end).toISOString(),
     status: "completed",
     itemType: "agentMessage",
@@ -228,20 +245,22 @@ function traceStep(index: number, step: number, at: number, span: number): Conve
   };
 }
 
-function largeOutput(index: number): string {
+function largeOutput(index: number, outputLines: number): string {
   const lines: string[] = [];
   if (index % 4 === 3) {
     lines.push("```text");
-    for (let test = 0; test < 80; test += 1) {
+    const tests = outputLines > 0 ? outputLines : 80;
+    for (let test = 0; test < tests; test += 1) {
       const mark = test % 23 === 5 ? "\u2717" : "\u2713";
       lines.push(
         ` ${mark} src/features/step-${index % 7}/part-${test}.test.ts > keeps the order (${12 + (test % 40)} ms)`,
       );
     }
-    lines.push(" Tests  76 passed | 4 failed (80)", "```");
+    lines.push(` Tests  ${tests - Math.ceil(tests / 23)} passed | ${Math.ceil(tests / 23)} failed (${tests})`, "```");
   } else {
     lines.push("```ts");
-    for (let part = 0; part < 20; part += 1) {
+    const parts = outputLines > 0 ? Math.ceil(outputLines / 6) : 20;
+    for (let part = 0; part < parts; part += 1) {
       lines.push(
         `export function part${part}(input: readonly Entry[], limit = ${(part + 1) * 10}): Entry[] {`,
         `  const kept = input.filter((entry) => entry.step === ${part} && entry.size < limit);`,
@@ -374,7 +393,7 @@ export async function seedScale(options: ScaledSeedOptions): Promise<void> {
       }),
     );
     const threadId = await runCauseEffect(agentStore.ensureThreadId(agentId));
-    const messages = scaledMessages(agentId, scale.messages, scale.tools, now);
+    const messages = scaledMessages(agentId, scale.messages, scale.tools, scale.outputLines, now);
     if (index === 0) {
       for (let image = 0; image < scale.attachments; image += 1) {
         const attachment: AttachmentSummary = await runCauseEffect(

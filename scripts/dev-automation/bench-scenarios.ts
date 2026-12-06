@@ -915,6 +915,8 @@ async function wheelOver(context: ScenarioContext, selector: string, active: () 
 }
 
 const TOOL_CHAT_STEPS = 20;
+const HUGE_TOOL_STEPS = 200;
+const HUGE_OUTPUT_LINES = 1_000;
 const TOOL_CHAT_TYPING_ROUNDS = 4;
 const TOOL_CHAT_WHEEL_STEPS = 60;
 const SHOW_AGENT_STEPS = `(() => {
@@ -987,11 +989,19 @@ async function typeInComposer(context: ScenarioContext): Promise<void> {
   }
 }
 
-function toolChat(size: "small" | "large", messages: number, steps: boolean): Scenario {
+interface ToolChatPlan {
+  size: "small" | "large" | "huge";
+  messages: number;
+  steps: boolean;
+  tools?: number;
+  outputLines?: number;
+}
+
+function toolChat({ size, messages, steps, tools = TOOL_CHAT_STEPS, outputLines = 0 }: ToolChatPlan): Scenario {
   return {
     id: `s18-tools-${size}${steps ? "-steps" : ""}`,
-    description: `Open a ${messages}-message chat with ${TOOL_CHAT_STEPS} tool steps per turn${steps ? " and agent steps shown" : ""}, type, scroll, then idle`,
-    seed: scaled(`agents:2,messages:${messages},tools:${TOOL_CHAT_STEPS}`),
+    description: `Open a ${messages}-message chat with ${tools} tool steps per turn${outputLines > 0 ? ` and ${outputLines}-line outputs` : ""}${steps ? " and agent steps shown" : ""}, type, scroll, then idle`,
+    seed: scaled(`agents:2,messages:${messages},tools:${tools},outputLines:${outputLines}`),
     act: async (context) => {
       if (steps) await context.evaluate(SHOW_AGENT_STEPS);
       await openAgent(context, scaleAgent(2));
@@ -1244,10 +1254,12 @@ export const SCENARIOS: Scenario[] = [
     },
     snapshots: true,
   },
-  toolChat("small", 60, false),
-  toolChat("small", 60, true),
-  toolChat("large", 400, false),
-  toolChat("large", 400, true),
+  toolChat({ size: "small", messages: 60, steps: false }),
+  toolChat({ size: "small", messages: 60, steps: true }),
+  toolChat({ size: "large", messages: 400, steps: false }),
+  toolChat({ size: "large", messages: 400, steps: true }),
+  toolChat({ size: "huge", messages: 40, steps: false, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
+  toolChat({ size: "huge", messages: 40, steps: true, tools: HUGE_TOOL_STEPS, outputLines: HUGE_OUTPUT_LINES }),
   streaming("claude"),
   streaming("opencode"),
   streaming("grok"),
