@@ -4,7 +4,7 @@ import { runCauseEffect } from "../backend/effect-boundary";
 import type { RemoteWorkflowError } from "./remote-service-effects";
 
 const CHECK_INTERVAL_MS = 5_000;
-const START_RETRY_DELAYS_MS = [10_000, 30_000, 60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000];
+const START_RETRY_DELAYS_MS = [10_000, 30_000, 60_000];
 const RETRY_PHASES: ReadonlySet<HostPhase> = new Set(["error", "idle", "unconfigured"]);
 
 export interface HostedServerStartRetryOptions {
@@ -70,7 +70,7 @@ export class HostedServerStartRetry {
     if (!RETRY_PHASES.has(phase) || now < this.#nextStartAt) return;
     const delay = START_RETRY_DELAYS_MS[Math.min(this.#startFailures, START_RETRY_DELAYS_MS.length - 1)] ?? 0;
     this.#startFailures += 1;
-    this.#nextStartAt = now + delay;
+    this.#nextStartAt = now + Math.round(delay * (0.75 + Math.random() * 0.5));
     yield* this.#options.startHost();
   });
 }
