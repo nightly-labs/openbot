@@ -1555,6 +1555,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emit: (event, memberId) => this.#emit(event, memberId),
         listAgents: () => this.listAgents(),
+        saveStreamedText: (agentId) => this.#deltas.saveAgent(agentId),
       },
     });
     this.#attachments = new AttachmentGateway({
