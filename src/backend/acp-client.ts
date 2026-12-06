@@ -402,6 +402,7 @@ interface RelayedMcpServers {
 
 interface AcpThread {
   id: string;
+  restored: boolean;
   cwd: string;
   developerInstructions: string;
   instructionsSent: string | null;
@@ -2221,6 +2222,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
                 : undefined;
             const thread: AcpThread = {
               id,
+              restored: Boolean(resume && requestedThreadId),
               cwd,
               developerInstructions: getString(params, "developerInstructions") ?? "",
               instructionsSent: kept?.instructionsSent ?? null,
