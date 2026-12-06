@@ -123,6 +123,7 @@ export type HostTruthOutboxRow = {
   started_at: number;
   expires_at: number;
   ended_at: number | null;
+  queued_at: number;
   version: number;
 };
 
@@ -186,7 +187,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 ON CONFLICT(session_id) DO UPDATE SET ended_at = coalesce(truth_outbox.ended_at, excluded.ended_at),
   version = truth_outbox.version + 1`;
 
-const PENDING_ROWS = `SELECT session_id, host_id, user_id, membership_id, auth_session_hash, started_at, expires_at, ended_at, version
+const PENDING_ROWS = `SELECT session_id, host_id, user_id, membership_id, auth_session_hash, started_at, expires_at, ended_at,
+  queued_at, version
 FROM truth_outbox ORDER BY ended_at IS NULL, queued_at, session_id LIMIT ?`;
 
 const PENDING_SUMMARY = "SELECT count(*) AS count, min(queued_at) AS oldest_queued_at FROM truth_outbox";
@@ -384,7 +386,7 @@ export class HostTruthTables {
     });
   }
 
-  #queue(row: Omit<HostTruthOutboxRow, "version"> & { queued_at: number }): void {
+  #queue(row: Omit<HostTruthOutboxRow, "version">): void {
     if (!this.#outboxSchema) {
       this.#sql.exec(OUTBOX_SCHEMA);
       this.#outboxSchema = true;
