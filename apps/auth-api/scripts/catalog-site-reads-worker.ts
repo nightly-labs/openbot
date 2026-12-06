@@ -99,7 +99,8 @@ class EndUploadStatement implements D1PreparedStatement {
     return this.statement.run<T>();
   }
 
-  all<T>(): Promise<D1Result<T>> {
+  async all<T>(): Promise<D1Result<T>> {
+    await this.endUpload();
     return this.statement.all<T>();
   }
 
