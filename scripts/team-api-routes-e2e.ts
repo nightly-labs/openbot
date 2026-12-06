@@ -550,6 +550,7 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
+import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
@@ -1205,6 +1206,7 @@ function activeQueue(agentId: string): QueueSnapshot {
 }
 
 let queueSnapshotHold: { agentId: string; hold: QueueHold } | null = null;
+let queueSnapshotWelcomeAgentId: string | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
 let readFailedUsageLimit: AccountUsageLimit | null = null;
@@ -1227,6 +1229,7 @@ const ANTIGRAVITY_GROUPS = [
 function queueSnapshot(agentId: string): QueueSnapshot {
   return {
     ...(queueSnapshotHold?.agentId === agentId ? { hold: queueSnapshotHold.hold } : {}),
+    ...(queueSnapshotWelcomeAgentId === agentId ? { welcome: true as const } : {}),
     agentId,
     deliveries: [
       {
@@ -10015,6 +10018,59 @@ try {
       [summary(restartOnly), summary(signInOlder)],
     );
     queueSnapshotHold = null;
+  }
+
+  {
+    const path = TEAM_API_ROUTES.agent.queue("agent-ada");
+    const read = (headers?: Record<string, string>, protocol: number = TEAM_PROTOCOL_V10) =>
+      call("GET", path, { token: bobToken, protocol, ...(headers ? { headers } : {}) });
+    queueSnapshotWelcomeAgentId = "agent-ada";
+    const welcome = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
+    const without = await read(
+      teamCapabilityHeaders(
+        TEAM_PROTOCOL_V10,
+        TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== QUEUE_WELCOME_CAPABILITY),
+      ),
+    );
+    const older = await read(undefined, TEAM_PROTOCOL_V9);
+    queueSnapshotWelcomeAgentId = null;
+    const done = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
+    const decoded =
+      welcome.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, welcome.body) : null;
+    check(
+      "a client with queue-welcome-v1 reads that a new agent's welcome turn runs, and its decoder keeps it",
+      welcome.status === 200 &&
+        field(welcome.body, "welcome") === true &&
+        isQueueSnapshot(decoded) &&
+        decoded.welcome === true &&
+        done.status === 200 &&
+        field(done.body, "welcome") === undefined,
+      [summary(welcome), decoded, summary(done)],
+    );
+    check(
+      "a client without queue-welcome-v1, and a protocol 9 client, read the queue without the welcome flag, as before",
+      without.status === 200 &&
+        field(without.body, "welcome") === undefined &&
+        isDeepStrictEqual(field(without.body, "deliveries"), field(welcome.body, "deliveries")) &&
+        older.status === 200 &&
+        field(older.body, "welcome") === undefined,
+      [summary(without), summary(older)],
+    );
+    const event = { type: "queue-changed", snapshot: { ...queueSnapshot("agent-ada"), welcome: true } } as const;
+    const eventWith = encodeTeamProtocolV8BaseCurrentEvent(event, { queueWelcome: true });
+    const eventWithout = encodeTeamProtocolV8BaseCurrentEvent(event);
+    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    const decodedWithout = eventWithout ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWithout)) : null;
+    check(
+      "a queue-changed event keeps the welcome flag only for a client with queue-welcome-v1",
+      decodedEvent?.kind === "known" &&
+        decodedEvent.event.type === "queue-changed" &&
+        decodedEvent.event.snapshot.welcome === true &&
+        decodedWithout?.kind === "known" &&
+        decodedWithout.event.type === "queue-changed" &&
+        decodedWithout.event.snapshot.welcome === undefined,
+      [eventWith, eventWithout],
+    );
   }
 
   {
