@@ -621,6 +621,10 @@ export const messages = {
   "error.provider.accountNotFound":
     "この {provider} アカウントはこのコンピューターにありません。更新してからもう一度お試しください。",
   "error.provider.accountAlreadyAdded": "この {provider} アカウントはすでに接続されています。",
+  "error.provider.codexWorkspaceAlreadyAdded":
+    "{provider} のワークスペース「{workspace}」はすでに接続されています。別のワークスペースを追加するには、もう一度「アカウントを追加」をクリックし、サインインページで別のワークスペースを選んでください。ページでワークスペースを選べない場合は、先にブラウザで chatgpt.com からサインアウトしてください。",
+  "error.provider.codexAccountAlreadyAdded":
+    "この {provider} アカウントはすでに接続されています。別のワークスペースを追加するには、もう一度「アカウントを追加」をクリックし、サインインページで別のワークスペースを選んでください。ページでワークスペースを選べない場合は、先にブラウザで chatgpt.com からサインアウトしてください。",
   "error.provider.accountDefault": "最初の {provider} アカウントは削除できません。",
   "error.provider.accountUsesKey":
     "この {provider} アカウントは保存された API キーを使うため、サインインはありません。キーはサーバーの設定 → プロバイダーで変更してください。",
