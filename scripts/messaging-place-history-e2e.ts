@@ -432,6 +432,78 @@ try {
       return read.result;
     });
 
+    await step("a teammate's later answer to its own answer goes back to the external chat", async () => {
+      const link = threads.store.linkByKey(connection, CHANNEL, "external-conversation");
+      assert.ok(link, "The external conversation has no link.");
+      const origin = { linkId: link.linkId, authorId: "U2", authorName: "Guest", platformMessageId: "m2" };
+      const send = (input: Parameters<MailboxStore["enqueue"]>[0]) => runCauseEffect(mailbox.enqueue(input));
+      const originOf = (receipt: Awaited<ReturnType<typeof send>>) => {
+        const delivery = receipt.deliveries[0];
+        assert.ok(delivery, "The message made no delivery.");
+        return { origin: mailbox.messagingOrigin(delivery.id), thread: threads.threadForDelivery(delivery.id) };
+      };
+      const request = await send({
+        sender: { kind: "agent", agentId: AGENT },
+        recipientAgentIds: [SECOND_AGENT],
+        text: "Check the build.",
+        messagingReturn: origin,
+      });
+      const answer = await send({
+        sender: { kind: "agent", agentId: SECOND_AGENT },
+        recipientAgentIds: [AGENT],
+        text: "Status: partial. The build runs.",
+        replyToMessageId: request.messageId,
+        expectsReply: false,
+      });
+      assert.deepEqual(originOf(answer), { origin, thread: link.threadId }, "The first answer left the chat.");
+      const followUp = await send({
+        sender: { kind: "agent", agentId: SECOND_AGENT },
+        recipientAgentIds: [AGENT],
+        text: "Status: done. The build passed.",
+        replyToMessageId: answer.messageId,
+        expectsReply: false,
+      });
+      assert.deepEqual(originOf(followUp), { origin, thread: link.threadId }, "The later answer left the chat.");
+      const unreferenced = await send({
+        sender: { kind: "agent", agentId: SECOND_AGENT },
+        recipientAgentIds: [AGENT],
+        text: "One more note.",
+        expectsReply: false,
+      });
+      assert.deepEqual(originOf(unreferenced), { origin: null, thread: null }, "A message with no reply ID moved.");
+      const otherRequest = await send({
+        sender: { kind: "agent", agentId: AGENT },
+        recipientAgentIds: ["agent-orchestrator-e2e"],
+        text: "Check the logs.",
+        messagingReturn: origin,
+      });
+      const otherAnswer = await send({
+        sender: { kind: "agent", agentId: "agent-orchestrator-e2e" },
+        recipientAgentIds: [AGENT],
+        text: "Status: done. The logs are clean.",
+        replyToMessageId: otherRequest.messageId,
+        expectsReply: false,
+      });
+      const unrelated = await send({
+        sender: { kind: "agent", agentId: SECOND_AGENT },
+        recipientAgentIds: [AGENT],
+        text: "About that other answer.",
+        replyToMessageId: otherAnswer.messageId,
+        expectsReply: false,
+      });
+      assert.deepEqual(originOf(unrelated), { origin: null, thread: null }, "Another agent's answer gave its origin.");
+      const post = await call(
+        threads,
+        "messaging_post",
+        { connection, place: CHANNEL, text: "Done.", replyTo: ` "${answer.messageId}" ` },
+        { threadId: "thread-own-chat-e2e", turnId: "turn-own-chat-e2e" },
+      );
+      assert.equal(post.success, false, "A post with an OpenBot message ID as replyTo was sent.");
+      assert.match(String(post.result.error), /OpenBot message ID/u);
+      assert.deepEqual(post.requests, [], "The refused post reached Discord.");
+      return { followUp: originOf(followUp), refusedPost: post.result };
+    });
+
     await step("a named place accepts the channel scope", async () => {
       const read = await call(threads, "messaging_history", { connection, place: CHANNEL, scope: "channel" });
       assert.equal(read.success, true, JSON.stringify(read.result));

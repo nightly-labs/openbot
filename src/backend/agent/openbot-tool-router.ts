@@ -4137,7 +4137,7 @@ export class OpenBotToolRouter {
       );
       const [answerTaskId = null] = answerTaskIds.size === 1 ? answerTaskIds : [];
       const taskId = answerTaskId && this.#tasks.threadId(answerTaskId) !== null ? answerTaskId : undefined;
-      const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues);
+      const messaging = this.#mailbox.answerReturn(answeredRequestIds, recipientValues, senderAgentId);
       const text = params.arguments.text;
       const receipt = yield* this.#mailbox
         .enqueue({
