@@ -1,6 +1,6 @@
 # Billing D1
 
-Status: `compare` in production (`BILLING_D1_MODE`, sample 4, backfill 2000 rows). `off` in
+Status: `read` in production since 2026-12-06 (`BILLING_D1_MODE`, sample 4, backfill 2000 rows). `off` in
 `env.test` and `env.preview`. The main D1 (`openbot-auth`, binding `DB`) is the source of truth for
 the billing tables in every mode except `write`. In `write`, `BILLING_DB` is the truth after the
 cutover.
@@ -293,8 +293,8 @@ E2E counts per request. They are not measured after a deploy.
 
 | Mode | Main D1 queries/min removed | Main D1 rows written/day removed |
 | --- | --- | --- |
-| `compare` (now) | 0 | 0 |
-| `read` | about 815 balance reads, plus the activity reads | 0: writes and the capture stay on the main D1 |
+| `compare` | 0 | 0 |
+| `read` (now) | about 815 balance reads, plus the activity reads | 0: writes and the capture stay on the main D1 |
 | `write` | all billing statements and the capture rows (one truth read per request goes to `BILLING_DB`) | all billing writes, plus about 1.4 to 3.5 million capture and copy rows |
 
 In the E2E, one `GET /v1/me/credits` reads about 104 rows on the main D1 in `compare` and about 4
