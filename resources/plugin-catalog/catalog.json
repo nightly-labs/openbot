@@ -1245,6 +1245,12 @@
       "detailSha256": "054477e20e84722b9533080de3934bd0ceabb20d894fa92347d8e9aa6cf75a15"
     },
     {
+      "slug": "rpa-sandbox",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bbfad49dccafc1347f39d5b5f601f06bf25888ced38ba26751690cf51db1223e"
+    },
+    {
       "slug": "runpod",
       "version": "1.0.0",
       "featured": false,
