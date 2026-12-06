@@ -57,6 +57,9 @@ export const messages = {
   "skill.local.add": "Beceri ekle",
   "skill.local.loading": "Yerel beceriler yükleniyor…",
   "skill.local.empty": "Henüz yerel beceri yok.",
+  "skill.local.deleteDescription":
+    "Bu, beceriyi beceri kitaplığından ve ona sahip her ajandan yerel değişiklikleriyle birlikte siler. Geri alınamaz.",
+  "skill.local.deleteFailed": "Beceri silinemedi. Yeniden deneyin.",
   "skill.preview.label": "{name} önizlemesi",
   "skill.preview.creator": "Geliştirici: {name}",
   "skill.preview.examplePrompt": "Bu beceriyi kullanmama yardım et.",

@@ -64,6 +64,9 @@ export const messages = {
   "skill.local.add": "スキルを追加",
   "skill.local.loading": "ローカルスキルを読み込んでいます…",
   "skill.local.empty": "まだローカルスキルはありません。",
+  "skill.local.deleteDescription":
+    "スキルをスキルライブラリと、このスキルを持つすべてのエージェントから、ローカルの変更も含めて削除します。元に戻せません。",
+  "skill.local.deleteFailed": "スキルを削除できませんでした。もう一度お試しください。",
 
   "skill.preview.label": "{name} のプレビュー",
   "skill.preview.creator": "作成者: {name}",
