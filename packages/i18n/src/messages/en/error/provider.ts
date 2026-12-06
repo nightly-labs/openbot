@@ -486,6 +486,8 @@ export const messages = defineMessages("error.provider", {
     "OpenCode refused the request and did not give the cause. This can occur in a long chat or after a model change. OpenBot started a new OpenCode session with the chat history. Try again. If the error continues, select a different model or a lower effort.",
   "error.provider.opencodeInputRefused":
     "The model refused the content of this chat and did not give the cause. A file in the chat, such as a PDF or an image, can cause this. OpenBot started a new OpenCode session with the chat history. Send your message again without the file, or select a different model.",
+  "error.provider.grokHistoryItemRefused":
+    "The model could not read an earlier item in this chat, such as the pages of a PDF that the agent opened. OpenBot started a new {provider} session with the chat history. Try again. If the error continues, select a different model.",
   "error.provider.opencodeCompactionFailed":
     "The model could not summarize this long chat to make room in its context window. OpenBot started a new OpenCode session with the chat history. Try again. If the error continues, select a stronger model.",
   "error.provider.museMcpStartupFault":

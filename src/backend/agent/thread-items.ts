@@ -166,6 +166,13 @@ function isRefusedOpenCodeInput(provider: AgentProvider, message: string): boole
   return provider === "opencode" && /\bInternal error: Invalid input\s*$/.test(message);
 }
 
+function isRefusedGrokHistoryItem(provider: AgentProvider, message: string): boolean {
+  return (
+    provider === "grok" &&
+    /\bmessages(?:\[\d+\]|\.\d+)\.content\W{1,4}did not match any supported type\b/u.test(message)
+  );
+}
+
 function isRejectedAntigravityRequest(provider: AgentProvider, message: string): boolean {
   return provider === "antigravity" && GEMINI_INVALID_ARGUMENT.test(message);
 }
@@ -293,6 +300,8 @@ export function refusedSessionFailure(
     return sourceText("error.provider.sessionTurnLimit", { provider: providerLabel(provider) });
   if (isRejectedOpenCodeRequest(provider, message)) return sourceText("error.provider.opencodeSessionRejected");
   if (isRefusedOpenCodeInput(provider, message)) return sourceText("error.provider.opencodeInputRefused");
+  if (isRefusedGrokHistoryItem(provider, message))
+    return sourceText("error.provider.grokHistoryItemRefused", { provider: providerLabel(provider) });
   if (isRejectedAntigravityRequest(provider, message)) return sourceText("error.provider.antigravitySessionRejected");
   if (
     isClearedAntigravityHistory(provider, message) ||
