@@ -612,6 +612,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun scripts/release-version-comparator-e2e.ts
 
+      - name: Run the stale WebRTC download E2E test
+        if: ${{ !cancelled() }}
+        run: bun scripts/webrtc-stale-download-e2e.ts
+
       - name: Run the Local scripts CLI E2E test
         if: ${{ !cancelled() }}
         run: bun run test:automation-cli
@@ -638,6 +642,7 @@ jobs:
             .openbot-build/remote-server-sync-e2e/
             .openbot-build/remote-server-sync-webrtc-e2e/
             .openbot-build/release-version-comparator-e2e.json
+            .openbot-build/webrtc-stale-download-e2e.json
           if-no-files-found: ignore
 
       - name: Remember that this job passed
