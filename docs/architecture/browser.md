@@ -206,8 +206,13 @@ An agent tab refuses cookie banners (`browser-consent.ts`). On `dom-ready`, the 
 script of its own in an isolated world of the main frame. For up to 15 seconds, it looks for one
 visible reject button: the button of a common consent platform, or a button whose whole label
 refuses optional cookies ("Reject all", "Only necessary", and the same in some other languages)
-inside a dialog, a fixed or sticky box, or a consent container that shows the word "cookie". Text
-such as "consent" alone does not count, because sign-in and terms dialogs show it too. It also
+inside a dialog, a fixed or sticky box, or a consent container. That same box must show a cookie
+notice: the word "cookie" near a word such as "use", "accept", "settings" or "necessary". The word
+"cookie" alone counts only in a box whose id or class names cookies, consent or GDPR, because page
+footers show links such as "Cookies, privacy and terms". "Consent" alone does not count, because
+sign-in and terms dialogs show it too. The search for the box stops at the page body, and a box
+taller than the window never counts, so a page wrapper is not a banner, and a "Reject" button in a
+page's own sticky action bar is not clicked. It also
 looks in open shadow roots, because some platforms build the banner from web components. It clicks
 that button once and stops. It never accepts, so a banner with no reject button stays. A tab that a
 person opened keeps its banner, and so does a secret tab. A takeover, user control or secret entry
