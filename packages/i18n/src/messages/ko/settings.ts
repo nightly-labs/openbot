@@ -331,6 +331,9 @@ export const messages = {
     "Wayland에서는 다른 앱 위에 Dynamic Island를 표시하려면 OpenBot이 XWayland를 사용해야 합니다. 그 전까지 아일랜드는 표시되지 않습니다.",
   "settings.notch.xwayland.unsupported": "이 Wayland 데스크톱에서는 Dynamic Island를 다른 앱 위에 표시할 수 없습니다.",
   "settings.notch.xwayland.restart": "다시 시작",
+  "settings.notch.noCompositor.title": "이 데스크톱에서 사용할 수 없음",
+  "settings.notch.noCompositor.description":
+    "데스크톱에서 투명한 창을 표시할 수 없어 Dynamic Island가 표시되지 않습니다. 다른 앱 위에 표시하려면 시스템 설정에서 데스크톱 효과(컴포지터)를 켜고 OpenBot을 다시 시작하세요.",
   "settings.notch.idle.title": "대기 상태 아일랜드 표시",
   "settings.notch.idle.description": "활성 상태가 없을 때 OpenBot 로고와 인사말을 표시해요.",
   "settings.notch.displays.title": "추가 디스플레이에 표시",

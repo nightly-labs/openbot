@@ -108,6 +108,10 @@ export function SettingsDynamicIslandTab(props: SettingsDynamicIslandTabProps) {
               description: "settings.notch.xwayland.description",
               unsupported: "settings.notch.xwayland.unsupported",
               restart: "settings.notch.xwayland.restart",
+              noCompositor: {
+                title: "settings.notch.noCompositor.title",
+                description: "settings.notch.noCompositor.description",
+              },
             }}
             onRestart={() => settingsPort().dynamicIsland.setXWayland({ enabled: true })}
           />
