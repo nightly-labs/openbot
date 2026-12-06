@@ -98,6 +98,7 @@ import {
   type AgentProvider,
   type DiagnosticOrigin,
   ProviderSessionBusyError,
+  ProviderSessionOpenTimedOutError,
   ProviderTurnActiveError,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
@@ -4599,7 +4600,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       method,
       limitMs: limit,
     });
-    return providerFailure(new Error(sourceText("error.provider.acpSessionOpenTimedOut", { provider: this.#label })));
+    const message = sourceText("error.provider.acpSessionOpenTimedOut", { provider: this.#label });
+    return providerFailure(
+      method === "session/new" ? new ProviderSessionOpenTimedOutError(message) : new Error(message),
+    );
   }
 
   #whileProcessWrites<A>(request: Effect.Effect<A, ProviderClientOperationError>, method: string) {
