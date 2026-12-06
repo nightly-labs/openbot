@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  isWorkflowConstantInputKind,
   isWorkflowStepKind,
   WORKFLOW_ANSWER_FIELD,
   WORKFLOW_VIDEO_VOICES,
@@ -150,7 +151,8 @@ export function nextActions(
     if (!current || inputChanges) thisRound.add(nodeId);
     if (ahead.some((edge) => due.has(edge.from) || isWaiting(latest.get(edge.from)))) continue;
     const outside = (before.get(nodeId) ?? []).length > edges.length;
-    const answered = edges.some(fresh);
+    const constantsStart = constantInputsStart(before.get(nodeId) ?? [], kinds, reasons);
+    const answered = edges.some((edge) => fresh(edge) && (constantsStart || !isConstantInput(kinds, edge)));
     if (!answered && (ahead.length > 0 || outside)) {
       actions.push({ nodeId, action: "skip" });
       continue;
@@ -159,6 +161,25 @@ export function nextActions(
     actions.push({ nodeId, action: "run", inputs: edgeInputs(join, textEdges(kinds, edges), reasons) });
   }
   return actions;
+}
+
+function isConstantInput(kinds: ReadonlyMap<string, WorkflowNode["kind"]>, edge: WorkflowEdge): boolean {
+  return isWorkflowConstantInputKind(kinds.get(edge.from));
+}
+
+function constantInputsStart(
+  edges: readonly WorkflowEdge[],
+  kinds: ReadonlyMap<string, WorkflowNode["kind"]>,
+  reasons: Reasons,
+): boolean {
+  const live = edges.filter((edge) => !reasons.loops.has(edge.id) && !isConstantInput(kinds, edge));
+  return (
+    live.length === 0 ||
+    live.some((edge) => {
+      const source = reasons.latest.get(edge.from);
+      return source !== undefined && missingAnswer(source, reasons, new Set()) !== null;
+    })
+  );
 }
 
 export function soloInputs(

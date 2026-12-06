@@ -1,4 +1,10 @@
-import { type WorkflowEdge, type WorkflowGraph, type WorkflowNode, workflowLoopEdges } from "./ipc-workflows";
+import {
+  isWorkflowConstantInputKind,
+  type WorkflowEdge,
+  type WorkflowGraph,
+  type WorkflowNode,
+  workflowLoopEdges,
+} from "./ipc-workflows";
 
 export const WORKFLOW_PATH_WALK_LIMIT = 256;
 
@@ -73,17 +79,20 @@ function runCheck(
   const known = new Map<string, boolean>();
   const active = (edge: WorkflowEdge) =>
     nodes.get(edge.from)?.kind !== "condition" || edge.branch === outcome.get(edge.from);
+  const constant = (edge: WorkflowEdge) => isWorkflowConstantInputKind(nodes.get(edge.from)?.kind);
   const runs = (nodeId: string): boolean => {
     const saved = known.get(nodeId);
     if (saved !== undefined) return saved;
     known.set(nodeId, false);
     const node = nodes.get(nodeId);
     const inputs = before.get(nodeId) ?? [];
+    const onlyConstants = inputs.every(constant);
     const result =
       node !== undefined &&
       (node.kind === "trigger"
         ? nodeId === start
-        : inputs.length === 0 || inputs.some((edge) => runs(edge.from) && active(edge)));
+        : inputs.length === 0 ||
+          inputs.some((edge) => runs(edge.from) && active(edge) && (onlyConstants || !constant(edge))));
     known.set(nodeId, result);
     return result;
   };
