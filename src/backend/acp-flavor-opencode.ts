@@ -56,6 +56,33 @@ const TEXT_TOOL_CALL_ENDING = new RegExp(
   "u",
 );
 
+const JSON_TOOL_CALL_OPENINGS = ["", "```", "```json"].flatMap((fence) =>
+  ['{"function":', '{"name":', '{"arguments":'].map((key) => `${fence}${key}`),
+);
+const JSON_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/u;
+
+function mayStartJsonToolCall(prefix: string): boolean {
+  const compact = prefix.replace(/\s+/gu, "");
+  return JSON_TOOL_CALL_OPENINGS.some((opening) => opening.startsWith(compact) || compact.startsWith(opening));
+}
+
+function isJsonToolCall(answer: string): boolean {
+  const trimmed = answer.trim();
+  const body = JSON_FENCE.exec(trimmed)?.[1] ?? trimmed;
+  if (!body.startsWith("{")) return false;
+  let call: unknown;
+  try {
+    call = JSON.parse(body);
+  } catch {
+    return false;
+  }
+  if (!isRecord(call) || Object.keys(call).length !== 2) return false;
+  const name = "function" in call ? call.function : call.name;
+  return (
+    typeof name === "string" && name.trim() !== "" && (isRecord(call.arguments) || typeof call.arguments === "string")
+  );
+}
+
 const OPENCODE_OUT_OF_MEMORY = /\bout of memory\b|\binsufficient memory\b|\bmemory limit exceeded\b/iu;
 
 const CONNECTION_FAILURES = [
@@ -365,7 +392,10 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
   textToolCallFailure: (answer) =>
-    TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
+    TEXT_TOOL_CALL_ENDING.test(answer) || isJsonToolCall(answer)
+      ? sourceText("error.provider.opencodeToolCallsAsText")
+      : null,
+  answerToolCall: { mayStart: mayStartJsonToolCall, whole: isJsonToolCall },
   stillStarting: isOpenCodeStarting,
   restoreFailure: (error, method) => {
     if (method === "resume" && isOpenCodeStarting(error)) return "wait-for-start";

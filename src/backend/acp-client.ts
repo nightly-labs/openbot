@@ -4011,7 +4011,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.text
       ) {
         if (answersSteer(turn)) this.#holdReply(turn);
-        else {
+        else if (!(turn.steeredReplyId === turn.textMessageId && this.#settleHeldAnswer(turn))) {
           text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
           turn.textMessageStart = turn.text.length + text.length - chunk.length;
         }
@@ -4028,6 +4028,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       )
         turn.sdkFailureAt = turn.text.length;
       const textToolCall = turn.sdkFailureAt === null ? this.#flavor.sdkHarness?.textToolCall : undefined;
+      const answerToolCall = turn.sdkFailureAt === null ? this.#flavor.answerToolCall : undefined;
       let released = "";
       if (
         textToolCall &&
@@ -4035,9 +4036,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         textToolCall.starts.some((start) => text.trimStart().startsWith(start))
       )
         turn.textToolCallAt = turn.text.length;
-      else if (textToolCall && (turn.textToolCallAt === 0 || (turn.textToolCallAt === null && !turn.text))) {
+      else if (
+        (textToolCall || answerToolCall) &&
+        (turn.textToolCallAt === 0 || (turn.textToolCallAt === null && !turn.text))
+      ) {
         const message = (turn.text + text).trimStart();
-        if (textToolCall.starts.some((start) => message.startsWith(start) || start.startsWith(message)))
+        if (
+          textToolCall?.starts.some((start) => message.startsWith(start) || start.startsWith(message)) ||
+          answerToolCall?.mayStart(message)
+        )
           turn.textToolCallAt = 0;
         else if (turn.textToolCallAt === 0) {
           turn.textToolCallAt = null;
@@ -4045,16 +4052,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
       }
       const held = turn.sdkFailureAt !== null || turn.textToolCallAt !== null;
+      const counted = !held || (answerToolCall !== undefined && turn.textToolCallAt === 0);
       if (turn.answerPaused && text) {
         turn.answerPaused = false;
         if (!/\s$/u.test(turn.text) && !/^\s/u.test(text)) text = `\n${text}`;
       }
-      if ((chunk.trim() || released.trim()) && !held) {
+      if ((chunk.trim() || released.trim()) && counted) {
         turn.receivedOutput = true;
         turn.interruptedAnswer = null;
         if (turn.stallCancel) turn.stallCancel = "answered";
       }
-      if (text.trim() && !held) turn.attemptText = true;
+      if (text.trim() && counted) turn.attemptText = true;
       if (this.#flavor.streamAnswerBeforePromptReturns && text && !held) {
         if (!turn.text || released)
           this.emit("notification", {
@@ -4166,7 +4174,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeReplyBeforeSteer(thread: AcpThread, turn: AcpTurn): void {
     this.#completeThought(thread, turn);
-    if (turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null) this.#holdReply(turn);
+    if (!this.#settleHeldAnswer(turn) && turn.text.trim() && turn.sdkFailureAt === null && turn.textToolCallAt === null)
+      this.#holdReply(turn);
+  }
+
+  #settleHeldAnswer(turn: AcpTurn): boolean {
+    const answerToolCall = this.#flavor.answerToolCall;
+    if (!answerToolCall || turn.textToolCallAt !== 0 || turn.sdkFailureAt !== null || !turn.text.trim()) return false;
+    if (answerToolCall.whole(turn.text)) this.#endMessage(turn);
+    else this.#holdReply(turn);
+    return true;
   }
 
   #settleHeldReplies(thread: AcpThread, turn: AcpTurn, phase: "commentary" | "final_answer"): void {
@@ -4244,7 +4261,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const textToolCallAt = turn.textToolCallAt;
     if (textToolCallAt !== null) {
       const held = turn.text.slice(textToolCallAt);
-      if (this.#flavor.sdkHarness?.textToolCall?.whole.test(held)) {
+      if (
+        this.#flavor.sdkHarness?.textToolCall?.whole.test(held) ||
+        (textToolCallAt === 0 && this.#flavor.answerToolCall?.whole(held))
+      ) {
         turn.text = turn.text.slice(0, textToolCallAt);
         if (!turn.text.trim()) {
           this.#endMessage(turn);
