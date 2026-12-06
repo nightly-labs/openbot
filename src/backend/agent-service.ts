@@ -729,6 +729,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #busyMessageMode: () => BusyMessageMode;
   readonly #defaultTaskLimit: () => number;
   readonly #stoppedTurns = new Map<string, string>();
+  readonly #welcomeSkips = new Set<string>();
   readonly #unsavedTurnEnds = new Map<string, string>();
   readonly #failedStops = new Map<string, string>();
   readonly #steersAfterTurnStart = new Map<string, { agentId: string; taskId: string | null; threadId: string }>();
@@ -7810,10 +7811,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (waitingTurnId && !this.#stopHolds(agent.id, task?.taskId ?? null, waitingTurnId))
         this.#attention.releaseForUserMessage(agent.id, targetThreadId, waitingTurnId);
     });
+    const openWelcome =
+      !task && !welcome && !agentSetup && !lateAnswer && !answersQuestion && delivery.delivery.sender.kind === "user"
+        ? this.#mailbox.openWelcomeDelivery(agent.id)
+        : undefined;
+    if (openWelcome) yield* this.#skipWelcome(agent.id, openWelcome, null);
     const steerFirst = providerForAgent(agent) === "claude";
     if (!steerFirst) yield* releaseQuestions;
     yield* this.#steerWhenBusy(
-      queueWhenBusy ? { ...agent, busyMessageMode: "queue" } : agent,
+      queueWhenBusy || openWelcome ? { ...agent, busyMessageMode: "queue" } : agent,
       task,
       snapshot,
       delivery.delivery.id,
@@ -7851,6 +7857,34 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return { title: task.title, state: task.outcome === "completed" ? "done" : "stopped", detail: redact(answer) };
       },
     };
+  }
+
+  readonly #skipWelcome = Effect.fn("AgentService.skipWelcome")(function* (
+    this: AgentService,
+    agentId: string,
+    welcome: { readonly id: string; readonly status: string; readonly turnId: string | null },
+    startedTurnId: string | null,
+  ) {
+    const skipFailed = (failure: { readonly cause: unknown }) =>
+      Effect.sync(() => logger.warn("The welcome turn could not be skipped.", { agentId, error: failure.cause }));
+    if (welcome.status === "queued") {
+      yield* this.#queue.cancel(agentId, welcome.id).pipe(Effect.catch(skipFailed));
+      return;
+    }
+    const turnId = welcome.turnId ?? startedTurnId;
+    if (!turnId) {
+      this.#welcomeSkips.add(agentId);
+      return;
+    }
+    this.#turn.skipWelcomeReply(turnId);
+    yield* this.#interruptTurn(agentId, turnId).pipe(Effect.catch(skipFailed), Effect.forkIn(this.#scope));
+  });
+
+  #skipStartedWelcome(agentId: string, threadId: string, turnId: string): void {
+    if (!this.#welcomeSkips.delete(agentId) || this.#store.get(agentId)?.threadId !== threadId) return;
+    const welcome = this.#mailbox.openWelcomeDelivery(agentId);
+    if (welcome && this.#scope.state._tag !== "Closed")
+      Effect.runFork(this.#skipWelcome(agentId, welcome, turnId).pipe(Effect.forkIn(this.#scope)));
   }
 
   #stoppedTurn(agentId: string, taskId: string | null): string | null {
@@ -8598,7 +8632,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     recordAgentRestartActivity(event);
     if (event.type === "usage-changed") for (const provider of AGENT_PROVIDERS) this.#refreshPoolInUse(provider);
     this.#liveVoice?.observe(event);
-    if (event.type === "turn-started") this.#steerAfterTurnStart(event.agentId, event.threadId);
+    if (event.type === "turn-started") {
+      this.#skipStartedWelcome(event.agentId, event.threadId, event.turnId);
+      this.#steerAfterTurnStart(event.agentId, event.threadId);
+    }
     if (event.type === "turn-completed") this.#sessionSettings?.turnCompleted(event.agentId);
     if (this.channels?.event(event) || this.messaging?.event(event, this.#scope) || this.#tasks?.event(event)) return;
     this.emit("event", event, memberId);
