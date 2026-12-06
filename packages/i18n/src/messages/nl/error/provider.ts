@@ -140,7 +140,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "Twee headers hebben dezelfde naam.",
   "error.provider.headerValueInvalid": "Een headerwaarde ontbreekt of is te lang.",
   "error.provider.headerValueMissing": "De header {name} heeft een waarde nodig.",
+  "error.provider.headerValueCharacter":
+    "De waarde van de header {name} bevat een verborgen of speciaal teken. Typ de waarde opnieuw.",
   "error.provider.apiKeyTooLong": "De API-sleutel is te lang.",
+  "error.provider.apiKeyCharacter": "De API-sleutel bevat een verborgen of speciaal teken. Typ de sleutel opnieuw.",
   "error.provider.localOnly": "Aanbieders kun je alleen wijzigen op de computer waarop de agents draaien.",
   "error.provider.keyRequired": "Een sleutel van de aanbieder is verplicht.",
   "error.provider.keyTooLong": "De sleutel van de aanbieder is te lang.",

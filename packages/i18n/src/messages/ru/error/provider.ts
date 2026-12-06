@@ -139,7 +139,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "У двух заголовков одинаковое имя.",
   "error.provider.headerValueInvalid": "Значение заголовка отсутствует или слишком длинное.",
   "error.provider.headerValueMissing": "Введите значение заголовка {name}.",
+  "error.provider.headerValueCharacter":
+    "Значение заголовка {name} содержит скрытый или специальный символ. Введите значение заново.",
   "error.provider.apiKeyTooLong": "API-ключ слишком длинный.",
+  "error.provider.apiKeyCharacter": "API-ключ содержит скрытый или специальный символ. Введите ключ заново.",
   "error.provider.localOnly": "Провайдеров можно изменить только на компьютере, где работают агенты.",
   "error.provider.keyRequired": "Нужен ключ провайдера.",
   "error.provider.keyTooLong": "Ключ провайдера слишком длинный.",

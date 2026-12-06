@@ -153,7 +153,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "Deux en-têtes ont le même nom.",
   "error.provider.headerValueInvalid": "Une valeur d’en-tête est manquante ou trop longue.",
   "error.provider.headerValueMissing": "Saisissez une valeur pour l’en-tête {name}.",
+  "error.provider.headerValueCharacter":
+    "La valeur de l’en-tête {name} contient un caractère caché ou spécial. Saisissez de nouveau la valeur.",
   "error.provider.apiKeyTooLong": "La clé d’API est trop longue.",
+  "error.provider.apiKeyCharacter": "La clé d’API contient un caractère caché ou spécial. Saisissez de nouveau la clé.",
   "error.provider.localOnly": "Les fournisseurs ne peuvent être modifiés que sur l’ordinateur qui exécute les agents.",
   "error.provider.keyRequired": "Une clé de fournisseur est requise.",
   "error.provider.keyTooLong": "La clé de fournisseur est trop longue.",
