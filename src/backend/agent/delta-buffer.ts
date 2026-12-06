@@ -77,6 +77,10 @@ export class DeltaBuffer {
   }
 
   flush(key: string): void {
+    this.#flush(key, false);
+  }
+
+  #flush(key: string, keepOnFailure: boolean): void {
     const message = this.#messages.get(key);
     if (!message) return;
     this.#messages.delete(key);
@@ -89,6 +93,7 @@ export class DeltaBuffer {
     } catch (error) {
       if (!isStorageFailure(error)) throw error;
       this.#saveFailed(error);
+      if (keepOnFailure) this.#keep(key, message);
       return;
     }
     this.#saved();
@@ -102,8 +107,8 @@ export class DeltaBuffer {
   }
 
   saveAgent(agentId: string): void {
-    for (const [key, message] of this.#messages) {
-      if (message.agentId === agentId) this.flush(key);
+    for (const [key, message] of [...this.#messages]) {
+      if (message.agentId === agentId) this.#flush(key, true);
     }
   }
 
