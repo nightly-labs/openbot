@@ -552,8 +552,16 @@ export class BootRecovery {
                 logger.warn("A provider history read timed out.", { provider: session.provider, agentId: agent.id });
                 return;
               }
-              if (!containsCause(failure, (cause) => missingHistory(cause) || isCodexRolloutPending(cause)))
-                this.#hooks.emitError("provider_history_backfill_pending", failure.cause, agent.id);
+              if (containsCause(failure, (cause) => missingHistory(cause) || isCodexRolloutPending(cause))) return;
+              if (session.state === "inactive") {
+                logger.warn("A retired provider history read failed.", {
+                  provider: session.provider,
+                  agentId: agent.id,
+                  cause: toLogValue(failure.cause),
+                });
+                return;
+              }
+              this.#hooks.emitError("provider_history_backfill_pending", failure.cause, agent.id);
             }),
           ),
         );
