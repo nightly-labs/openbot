@@ -16,6 +16,7 @@ import type { MailboxSync } from "./mailbox-sync";
 export interface ConversationReaderHooks {
   emit(event: AgentEvent, memberId?: string): void;
   listAgents(): AgentSummary[];
+  saveStreamedText(agentId: string): void;
 }
 
 export interface ConversationReaderOptions {
@@ -43,6 +44,7 @@ export class ConversationReader {
   readonly read = Effect.fn("ConversationReader.read")(function* (this: ConversationReader, agentId: string) {
     const agent = yield* this.#store.existing(agentId).pipe(toConversationReadFailed);
     return yield* readerStep(() => {
+      this.#hooks.saveStreamedText(agentId);
       const persisted = this.#store.database.readConversation(agentId, agent.threadId);
       const live = this.#conversation.snapshot(agentId);
       const snapshot = live?.activeTurnId ? mergeConversationSnapshots(persisted, live) : persisted;
@@ -76,6 +78,7 @@ export class ConversationReader {
   ) {
     const agent = yield* this.#store.existing(agentId).pipe(toConversationReadFailed);
     return yield* readerStep(() => {
+      this.#hooks.saveStreamedText(agentId);
       this.#mailboxSync.reconcilePersistedMailboxMessages(agent);
       const page = this.#store.database.readConversationPage(agentId, agent.threadId, anchor, limit, options);
       this.#mailboxSync.refreshQueuePositions(page.messages);
