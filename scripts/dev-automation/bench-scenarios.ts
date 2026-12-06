@@ -1417,8 +1417,9 @@ function releaseFrames(deepHeight: number): string {
   })`;
 }
 
-function sentRowShown(token: string): string {
-  return `new Promise((resolve) => {
+function watchSentRow(token: string): string {
+  return `(() => {
+    window.__openbotBenchSentRow = new Promise((resolve) => {
     let pressedAt = 0;
     const onKey = (event) => { if (event.key === "Enter") pressedAt = event.timeStamp; };
     window.addEventListener("keydown", onKey, true);
@@ -1431,7 +1432,29 @@ function sentRowShown(token: string): string {
     });
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
     setTimeout(() => { observer.disconnect(); resolve(-1); }, 30000);
-  })`;
+    });
+    return true;
+  })()`;
+}
+
+const SENT_ROW_SHOWN = "window.__openbotBenchSentRow";
+
+async function chatSettled(context: ScenarioContext): Promise<ChatScrollState> {
+  let previous: ChatScrollState = { height: -1, remaining: -1 };
+  let settled = previous;
+  await poll("the chat to settle", MINUTE, 500, async () => {
+    settled = await chatScrollState(context);
+    const same = settled.height > 0 && settled.height === previous.height && settled.remaining <= 80;
+    previous = settled;
+    return same;
+  });
+  return settled;
+}
+
+async function agentIdle(context: ScenarioContext, agentId: string): Promise<boolean> {
+  return context.evaluate<boolean>(
+    `window.openbot.agent.listQueue(${json(agentId)}).then((queue) => !queue.deliveries.some((one) => ["queued", "starting", "running"].includes(one.status)))`,
+  );
 }
 
 async function chatScrollState(context: ScenarioContext): Promise<ChatScrollState> {
@@ -1467,8 +1490,7 @@ function longChatReturn(): Scenario {
     act: async (context) => {
       await useProvider(context, [agent], "codex", PREFERRED_MODELS.codex);
       await openAgent(context, agent);
-      await context.wait(4 * SECOND);
-      const opened = await chatScrollState(context);
+      const opened = await chatSettled(context);
       const box = await context.page.locator(CHAT_SCROLL).first().boundingBox();
       if (!box) throw new Error("No chat to scroll.");
       await context.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -1492,7 +1514,6 @@ function longChatReturn(): Scenario {
         throw new Error(`The newest message left the view during the release: ${release.minLatestGap} px.`);
       }
       const releaseMs = Date.now() - releaseStarted - SECOND;
-      await context.wait(SECOND);
       const released = await chatScrollState(context);
       if (released.remaining > 80) {
         throw new Error(`The chat left its newest message after the release: ${released.remaining} px above the end.`);
@@ -1504,16 +1525,15 @@ function longChatReturn(): Scenario {
         const token = `return-check-${round}-${Date.now()}`;
         await editor.click();
         await editor.pressSequentially(`Short check ${token}`, { delay: 20 });
-        const shown = context.evaluate<number>(sentRowShown(token));
-        await context.wait(200);
+        await context.evaluate(watchSentRow(token));
         await context.page.keyboard.press("Enter");
-        sendMs.push(Math.round(await shown));
+        sendMs.push(Math.round(await context.evaluate<number>(SENT_ROW_SHOWN)));
         await editor.click();
         await editor.pressSequentially(TYPING_TEXT, { delay: 60 });
         await context.page.keyboard.press("ControlOrMeta+A");
         await context.page.keyboard.press("Backspace");
         await poll("the fake turn to end", 2 * MINUTE, SECOND, async () => (await endedTurns(logPath)) >= round + 1);
-        await context.wait(2 * SECOND);
+        await poll("the agent to be idle", MINUTE, 250, () => agentIdle(context, agent));
       }
       const frames = await context.evaluate<{ count: number; ms: number }>(RETURN_FRAMES_STOP);
       if (sendMs.some((ms) => ms < 0)) throw new Error("A sent message did not show in the chat.");

@@ -985,6 +985,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const scroll = createScrollStore({
     props,
     drawLatestFirst: () => !chatSearchOpen(),
+    keepsLoadedRows: () => composer.replyTarget() !== undefined,
     markingRead,
     setMarkingRead,
     setComposerError: setScopedComposerError,

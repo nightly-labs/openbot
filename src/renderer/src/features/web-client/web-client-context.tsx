@@ -2861,17 +2861,27 @@ export function createWebWorkspace(
       const id = selectedId;
       return id ? run(() => load(id, true).catch(() => undefined)) : Promise.resolve();
     },
-    releaseOlder() {
+    async releaseOlder(stillAtLatest: () => boolean) {
       const id = selectedId;
-      const item = id ? state.conversations[id] : undefined;
-      if (!id || !item?.page || item.loading || item.trimmed || item.around || conversationReads.has(id)) return;
-      if (item.page.activeTurnId || (state.reads[id]?.unreadCount ?? 0) > 0) return;
-      if (item.page.messages.length <= OPEN_CHAT_RETAINED_MESSAGES) return;
+      const releases = () => {
+        const item = id ? state.conversations[id] : undefined;
+        if (!id || !item?.page || item.loading || item.trimmed || item.around || conversationReads.has(id))
+          return false;
+        if (item.page.activeTurnId || (state.reads[id]?.unreadCount ?? 0) > 0) return false;
+        return item.page.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
+      };
+      if (!id || !releases()) return;
+      const current = generation;
+      const page = await runtime.conversation(id).catch(() => null);
+      if (!page || disposed || current !== generation || selectedId !== id || !stillAtLatest() || !releases()) return;
       setState((draft) => {
-        const conversation = draft.conversations[id];
-        if (conversation) conversation.trimmed = true;
+        const item = draft.conversations[id];
+        if (!item?.page || page.agentId !== id || page.threadId !== item.page.threadId) return;
+        if (page.revision < item.page.revision) return;
+        item.page = { ...page, messages: [...page.messages] };
+        item.missingReferences = missingReplyOriginals(page);
+        if (page.readState) draft.reads[id] = page.readState;
       });
-      void run(() => load(id).catch(() => undefined));
     },
     setDraft(text: string) {
       const id = selectedId;

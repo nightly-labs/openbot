@@ -1068,13 +1068,28 @@ const Conversation = createSimpleContext({
       updateConversation(agentId, trimToLatestPage);
     }
 
-    function releaseOlderAgentMessages(agentId = activeAgent()?.id): void {
-      if (!agentId || activeTurns()[agentId]) return;
+    function releasesOlderMessages(agentId: string): boolean {
       const conversation = conversations[agentId];
-      if (!conversation?.loaded || conversation.loading || conversation.olderLoading) return;
-      if (conversation.windowMode === "around" || (conversation.read?.unreadCount ?? 0) > 0) return;
-      if (conversation.messages.length <= OPEN_CHAT_RETAINED_MESSAGES) return;
-      void loadLatestAgentMessages(agentId).catch(() => undefined);
+      if (!conversation?.loaded || conversation.loading || conversation.olderLoading || activeTurns()[agentId]) {
+        return false;
+      }
+      if (conversation.windowMode === "around" || (conversation.read?.unreadCount ?? 0) > 0) return false;
+      return conversation.messages.length > OPEN_CHAT_RETAINED_MESSAGES;
+    }
+
+    async function releaseOlderAgentMessages(stillAtLatest: () => boolean, agentId = activeAgent()?.id): Promise<void> {
+      if (!agentId || !releasesOlderMessages(agentId)) return;
+      const request = conversationPageRequests.get(agentId);
+      const page = await conversationPort()
+        .agent.readConversationPage({
+          agentId,
+          anchor: { type: "latest" },
+          limit: latestPageSize(agentId, activeServer()?.kind === "remote"),
+        })
+        .catch(() => null);
+      if (!page || !scopeIsCurrent() || conversationPageRequests.get(agentId) !== request) return;
+      if (!stillAtLatest() || activeAgent()?.id !== agentId || !releasesOlderMessages(agentId)) return;
+      applyConversationPage(page, "replace", "latest");
     }
 
     async function loadLatestAgentMessages(agentId: string): Promise<void> {

@@ -76,6 +76,7 @@ export interface ScrollStoreDeps {
   elements: ScrollElements;
   sticky: ScrollStickyState;
   drawLatestFirst: () => boolean;
+  keepsLoadedRows: () => boolean;
 }
 
 const ROW_ARRIVALS_SLACK = 200;
@@ -440,13 +441,17 @@ export function createScrollStore(deps: ScrollStoreDeps) {
 
   createEffect(
     () =>
-      deps.props.loaded && !deps.props.activeTurnId && !deps.props.loadingOlder && !deps.props.discontinuous
+      deps.props.loaded &&
+      !deps.props.activeTurnId &&
+      !deps.props.loadingOlder &&
+      !deps.props.discontinuous &&
+      !deps.keepsLoadedRows()
         ? latestScrollAt()
         : null,
     (scrolledAt) => {
       if (scrolledAt === null) return;
       const timer = setTimeout(() => {
-        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.();
+        if (deps.sticky.getStickToLatest()) deps.props.onRestAtLatest?.(deps.sticky.getStickToLatest);
       }, LATEST_REST_MS);
       return () => clearTimeout(timer);
     },
