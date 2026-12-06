@@ -171,7 +171,7 @@ export interface BrowserViewport {
 export interface BrowserEnvironment {
   viewport: BrowserViewport;
   colorScheme: "light" | "dark" | "system";
-  reducedMotion: "reduce" | "no-preference" | "system";
+  reducedMotion: boolean;
 }
 
 export interface BrowserElement {

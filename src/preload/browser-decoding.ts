@@ -43,7 +43,6 @@ const DIALOG_TYPES = ["alert", "confirm"] as const;
 const VIEWPORT_MODES = ["fill", "custom"] as const;
 const VIEWPORT_PRESETS = ["desktop", "tablet", "mobile"] as const;
 const COLOR_SCHEMES = ["light", "dark", "system"] as const;
-const REDUCED_MOTION_VALUES = ["reduce", "no-preference", "system"] as const;
 
 export function decodeBrowserTab(value: unknown): BrowserTab {
   return browserTab(decodeRecord(value, "browser tab"));
@@ -310,11 +309,10 @@ function browserTab(tab: DynamicRecord): BrowserTab {
 function browserEnvironment(value: unknown): BrowserEnvironment {
   const environment = decodeRecord(value, "browser environment");
   if (!isOneOf(COLOR_SCHEMES, environment.colorScheme)) throw new Error("Invalid colorScheme.");
-  if (!isOneOf(REDUCED_MOTION_VALUES, environment.reducedMotion)) throw new Error("Invalid reducedMotion.");
   return {
     viewport: browserViewport(environment.viewport),
     colorScheme: environment.colorScheme,
-    reducedMotion: environment.reducedMotion,
+    reducedMotion: requiredBoolean(environment, "reducedMotion"),
   };
 }
 
