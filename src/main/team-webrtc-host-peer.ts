@@ -334,6 +334,7 @@ export class TeamWebRtcHostPeer {
     this.#forgetResponses();
     this.#peerId = null;
     this.#pendingConnection = null;
+    this.#earlyAuthentication = null;
     this.#peerBinding = null;
     const disposal = yield* Effect.forkDetach(
       Effect.gen({ self: this }, function* () {
@@ -352,7 +353,6 @@ export class TeamWebRtcHostPeer {
     connection: IncomingConnection,
   ) {
     if (!this.#peerId || connection.hostId !== this.#hostId) return;
-    this.#earlyAuthentication = null;
     if (connection.sessionId === this.#localSessionId && this.#localSessionToken) {
       this.#pendingConnection = connection;
       return;
