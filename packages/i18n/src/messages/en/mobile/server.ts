@@ -584,6 +584,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
   "mobile.server.settings.voiceModelDescription":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
   "mobile.server.settings.voiceModelLoading": "Loading speech recognition…",
