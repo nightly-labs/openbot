@@ -152,7 +152,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         if (!appearedTab) continue;
         deps.browserOpenRequests.delete(requestKey);
         deps.props.onNoticeBrowserTabs?.([appearedTab.id]);
-        request.onTabAppeared?.();
+        if (request.onTabAppeared) queueMicrotask(request.onTabAppeared);
       }
     },
   );
