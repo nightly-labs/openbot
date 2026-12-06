@@ -91,7 +91,8 @@ process crash on a server writes `gpu-crash.json` and turns off WebGL at the nex
 also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
 
 When OpenBot renders on the CPU, dialogs and panels do not blur what is behind them, agent
-avatars do not move, and a theme change does not show its sweep. These effects used the most CPU time.
+avatars do not move, a theme change does not show its sweep, and the chat does not fade its top and
+bottom edges. These effects used the most CPU time.
 The agents' browser keeps WebGL on the CPU (SwiftShader), so sites such as CapCut and the Figma editor
 still open.
 
