@@ -381,6 +381,8 @@ export const messages = {
   "error.provider.cursorSignIn": "سجّل الدخول باستخدام Cursor أو عيّن CURSOR_API_KEY لاستخدام Cursor.",
   "error.provider.cursorSignInUnusable":
     "تعذّر على Cursor الاتصال بخادمه باستخدام تسجيل دخولك. تحقّق من اتصالك بالإنترنت، ثم سجّل الدخول إلى Cursor مرة أخرى.",
+  "error.provider.copilotAccountRefused":
+    "لا يسمح GitHub لهذا الحساب باستخدام Copilot CLI. لن يفيد تسجيل الدخول مرة أخرى. اطلب من مسؤول مؤسستك على GitHub تفعيل سياسة Copilot CLI، أو تحقّق من خطة Copilot الخاصة بك.",
   "error.provider.cursorNoModels":
     "لم يرسل Cursor قائمة النماذج. اختر «اتصال» لتسجيل الدخول إلى Cursor مرة أخرى. إذا بقيت هذه الرسالة، فتحقق من أن خطة Cursor تتضمن نماذج.",
   "error.provider.geminiNoModels":

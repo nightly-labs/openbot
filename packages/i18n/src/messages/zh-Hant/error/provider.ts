@@ -358,6 +358,8 @@ export const messages = {
   "error.provider.cursorSignIn": "請使用 Cursor 登入，或設定 CURSOR_API_KEY 以使用 Cursor。",
   "error.provider.cursorSignInUnusable":
     "Cursor 無法使用你的登入資訊連線到其伺服器。請檢查網路連線，然後重新登入 Cursor。",
+  "error.provider.copilotAccountRefused":
+    "GitHub 不允許此帳戶使用 Copilot CLI。重新登入無法解決。請讓你的 GitHub 組織管理員開啟 Copilot CLI 策略，或檢查你的 Copilot 方案。",
   "error.provider.cursorNoModels":
     "Cursor 沒有傳送模型清單。請選擇「連線」，重新登入 Cursor。如果此訊息仍然存在，請確認你的 Cursor 方案包含模型。",
   "error.provider.geminiNoModels":

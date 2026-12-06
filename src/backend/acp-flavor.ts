@@ -237,6 +237,8 @@ export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 const COPILOT_PLAN_USED_UP =
   /^\s*(?:Add a payment method to continue\.?|Error: You have exceeded your monthly quota\b[^\n]*)\s*$/u;
 const COPILOT_PLAN_USED_UP_TEXT = /\bAdd a payment method to continue\b|\bexceeded your monthly quota\b/u;
+const COPILOT_ACCOUNT_REFUSED =
+  /\bnot authorized to use this Copilot feature\b|\brequires an enterprise or organization policy to be enabled\b/u;
 
 export const CLINE_ACP_FLAVOR: AcpFlavor = {
   subagentTools: ["spawn_agent"],
@@ -251,6 +253,8 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   turnFailure: copilotTurnFailure,
   planUsedUpChunk: COPILOT_PLAN_USED_UP,
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
+  signInUnusable: (error) =>
+    COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
   compactsItself: true,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,

@@ -401,6 +401,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Войдите через Cursor или задайте CURSOR_API_KEY, чтобы использовать Cursor.",
   "error.provider.cursorSignInUnusable":
     "Cursor не смог подключиться к своему серверу с вашим входом. Проверьте подключение к интернету, затем снова войдите в Cursor.",
+  "error.provider.copilotAccountRefused":
+    "GitHub не разрешает этой учётной записи использовать Copilot CLI. Повторный вход не поможет. Попросите администратора вашей организации GitHub включить политику Copilot CLI или проверьте свой план Copilot.",
   "error.provider.cursorNoModels":
     "Cursor не прислал список моделей. Выберите «Подключить», чтобы снова войти в Cursor. Если это сообщение не исчезает, проверьте, что ваш тариф Cursor включает модели.",
   "error.provider.geminiNoModels":
