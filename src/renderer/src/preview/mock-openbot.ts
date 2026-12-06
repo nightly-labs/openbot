@@ -721,7 +721,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     redirectUrl: "http://127.0.0.1:28417/mcp-auth",
     app: mcpSignInApps[mcpServerId] ?? null,
   });
-  let sidebarPins: SidebarPinsSnapshot = { items: [], updatedAt: null };
+  let sidebarPins: SidebarPinsSnapshot = { items: [], folderItems: [], updatedAt: null };
   let sidebarLayout: SidebarLayoutSnapshot = clone(
     options.sidebarLayout ?? {
       revision: 0,
@@ -2690,13 +2690,22 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return mcpSignInAppState(mcpServerId);
       },
       getSidebarPins: async () => clone(sidebarPins),
-      setSidebarPins: async ({ items }) => {
-        sidebarPins = { items: clone(items), updatedAt: new Date().toISOString() };
+      setSidebarPins: async ({ items, folderItems }) => {
+        sidebarPins = {
+          items: clone(items),
+          folderItems: clone(folderItems ?? sidebarPins.folderItems ?? []),
+          updatedAt: new Date().toISOString(),
+        };
         emitAgentEvent({ type: "sidebar-pins-changed", ...clone(sidebarPins) });
         return clone(sidebarPins);
       },
-      seedSidebarPins: async ({ items }) => {
-        if (sidebarPins.updatedAt === null) sidebarPins = { items: clone(items), updatedAt: new Date().toISOString() };
+      seedSidebarPins: async ({ items, folderItems }) => {
+        if (sidebarPins.updatedAt === null)
+          sidebarPins = {
+            items: clone(items),
+            folderItems: clone(folderItems ?? []),
+            updatedAt: new Date().toISOString(),
+          };
         return clone(sidebarPins);
       },
       getSidebarLayout: async () => clone(sidebarLayout),

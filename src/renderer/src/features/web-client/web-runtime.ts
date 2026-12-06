@@ -71,6 +71,7 @@ import type {
   SetMessageReactionInput,
   SetNotificationDefaultsInput,
   SetNotificationExceptionInput,
+  SetSidebarPinsInput,
   SidebarLayoutAction,
   SidebarLayoutSnapshot,
   SidebarPin,
@@ -263,6 +264,7 @@ import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -503,8 +505,8 @@ export interface WebWorkspaceRuntime {
   listChatColors?: () => Promise<ChatColors>;
   sidebarPins?: {
     read: () => Promise<SidebarPinsSnapshot>;
-    set: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
-    seed: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
+    set: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
+    seed: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
@@ -1922,8 +1924,18 @@ export function createWebWorkspaceRuntime(
       read: async () =>
         syncedRead((state) => state.sidebarPins()) ??
         runTeamEffect(readSidebarPins(teamApi).pipe(Effect.mapError((error) => error.cause))),
-      set: (items) => runTeamEffect(setSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
-      seed: (items) => runTeamEffect(seedSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
+      set: (pins) =>
+        runTeamEffect(
+          setSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
+      seed: (pins) =>
+        runTeamEffect(
+          seedSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
     },
     async listAgentNotificationLevels(hostId) {
       if (hostId !== lockedHostId) {
@@ -2390,4 +2402,8 @@ function decodeWebConversationPage(value: unknown): ConversationPage {
       ...optionalHistoryExtent(value.pageInfo),
     },
   };
+}
+
+function hostFolderPins(capabilities: readonly string[], pins: SetSidebarPinsInput): SidebarPin[] | undefined {
+  return capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY) ? pins.folderItems : undefined;
 }

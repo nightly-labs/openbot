@@ -149,6 +149,7 @@ export interface WatchSnapshotInput {
   hidden: (serverId: string) => readonly string[];
   hiddenChannels: (serverId: string) => readonly string[];
   pins: (serverId: string) => readonly SidebarPin[];
+  folderPins: (serverId: string) => readonly SidebarPin[];
   layout: (serverId: string) => SidebarLayoutSnapshot | null;
   paused: boolean;
   live: Pick<LiveWorkspaceState, WatchSnapshotLiveKey>;
@@ -302,6 +303,7 @@ function appOrder(
     open.filter((channel) => !pinnedChannels.has(channel.id)),
     undefined,
     input.text.t,
+    { folderPins: input.folderPins(server.id) },
   )) {
     if (item.kind === "section") folder = item.name;
     if (item.kind === "agent") agents.push({ agent: item.agent, folder, position: position++ });

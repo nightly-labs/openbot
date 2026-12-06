@@ -1270,6 +1270,7 @@ host advertises a capability only when its `TeamApiAdmin` member exists.
 | `agent-notification-levels-v1` | Read and set the member's own notification level of the server and of each agent | none: each member, own levels only |
 | `notification-rules-v1` | Read and set the member's own notification rules: the defaults (kinds, phone only when away, away time) and the exceptions of the server, each agent and each channel, with devices and mute. The `notification-rules-changed` event goes to that member only. Protocol 10 only | none: each member, own rules only |
 | `sidebar-pins-v1` | Read, replace and seed the member's own ordered list of pinned agents and channels | none: each member, own pins only |
+| `sidebar-folder-pins-v1` | Read and save `folderItems` with the pins: the member's own list of agents and channels that stay first in their folder. Protocol 10 only | none: each member, own pins only |
 | `live-voice-v1` | Start and stop Codex live voice with an agent, with the host's Codex sign-in; the `live-voice` event goes to the member who started it. Protocol 9 only | none: each member who can chat with the agent |
 | `machine-resources-v1` | Read the disk, memory and CPU use of the host machine; read and set the alert levels and the owner or admin who gets the `machine-alert` event | `storage`, `hostAdmin` |
 | `prompt-cache-ttl-v1` | Read and set how long Claude keeps the prompt cache of the host's agents | `hostAdmin` |
@@ -1561,6 +1562,19 @@ change that does not reach the host stays pending on that device and goes first 
 The desktop shows agents and channels in one order; the phone keeps that order when it adds or removes
 a pin (`phoneSidebarPins`). Workflow pins stay on each phone. A server without the capability keeps the
 pins of each device, as before.
+
+`sidebar-folder-pins-v1` adds a second list, `folderItems`, to the same snapshot, `set`, `seed` and
+`sidebar-pins-changed` event. A chat in this list shows first in its custom folder ("Pin in folder").
+The folder pins keep the folder order, so a drag in the folder moves them among themselves. The list does not name the folder: when the chat moves to another folder, it stays
+first there, and in the unassigned section it has no effect. A globally pinned chat shows in the
+pinned group only. The host sends `folderItems` only to a peer with the capability. A `set` or `seed`
+without `folderItems`, or from a peer without the capability, keeps the current folder pins, so the
+desktop app, the web client and the phone of an older release do not erase them. The desktop main
+process removes `folderItems` before a save to a server without the capability, and the desktop and
+the web client hide the action there. A client also ignores its saved folder pins while the server
+does not have the capability. The desktop and the web client keep their copy in `localStorage`
+(`openbot:sidebar-folder-pins:v1`). An instance transfer moves the folder pins of the owner and of
+each member.
 
 `prompt-cache-ttl-v1` reads and sets how long Claude keeps the prompt cache of the host's agents
 (`openbot-prompt-cache-ttl-v1.json`; `5m` or `1h`, default `5m`). With `1h` the host starts each

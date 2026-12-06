@@ -176,6 +176,7 @@ export interface MemberPreferences<Id> {
   server: ServerNotificationLevel | null;
   agents: { agentId: Id; level: ServerNotificationLevel }[];
   pins: { kind: SidebarPinKind; id: Id }[];
+  folderPins: { kind: SidebarPinKind; id: Id }[];
 }
 const UPLOAD_TTL_MS = 30 * 60_000;
 const SKILL_STAGING = ".openbot/import-skills";
@@ -922,6 +923,10 @@ export class InstanceTransferService {
         const key = keyOf(kind, id);
         return key ? [{ kind, id: key }] : [];
       }),
+      folderPins: member.folderPins.flatMap(({ kind, id }) => {
+        const key = keyOf(kind, id);
+        return key ? [{ kind, id: key }] : [];
+      }),
     }));
     return exported.length > 0 ? { memberPreferences: exported } : {};
   }
@@ -951,6 +956,10 @@ export class InstanceTransferService {
               return id ? [{ agentId: id, level }] : [];
             }),
             pins: member.pins.flatMap(({ kind, id }) => {
+              const mapped = idOf(kind, id);
+              return mapped ? [{ kind, id: mapped }] : [];
+            }),
+            folderPins: member.folderPins.flatMap(({ kind, id }) => {
               const mapped = idOf(kind, id);
               return mapped ? [{ kind, id: mapped }] : [];
             }),
@@ -2201,8 +2210,18 @@ function decodeMemberPreferences(value: unknown): MemberPreferences<string> | nu
           : [],
       )
     : [];
-  const pins = Array.isArray(value.pins)
-    ? value.pins
+  return {
+    accountId: value.accountId,
+    server,
+    agents,
+    pins: decodeTransferPins(value.pins),
+    folderPins: decodeTransferPins(value.folderPins),
+  };
+}
+
+function decodeTransferPins(value: unknown): MemberPreferences<string>["pins"] {
+  return Array.isArray(value)
+    ? value
         .slice(0, SIDEBAR_PIN_LIMIT)
         .flatMap((entry): MemberPreferences<string>["pins"] =>
           isDynamicRecord(entry) && isOneOf(SIDEBAR_PIN_KINDS, entry.kind) && isAgentImportKey(entry.id)
@@ -2210,5 +2229,4 @@ function decodeMemberPreferences(value: unknown): MemberPreferences<string> | nu
             : [],
         )
     : [];
-  return { accountId: value.accountId, server, agents, pins };
 }

@@ -1715,8 +1715,10 @@ export class HostService extends EventEmitter<HostEvents> {
   #sidebarPins(store: SidebarPinStore): TeamApiSidebarPins {
     return {
       snapshot: (memberId, hidden) => store.snapshot(this.#sidebarPinKey(memberId), hidden),
-      set: (memberId, items, hidden) => store.set(this.#sidebarPinKey(memberId), items, hidden),
-      seed: (memberId, items, hidden) => store.seed(this.#sidebarPinKey(memberId), items, hidden),
+      set: (memberId, items, hidden, folderItems) =>
+        store.set(this.#sidebarPinKey(memberId), items, hidden, folderItems),
+      seed: (memberId, items, hidden, folderItems) =>
+        store.seed(this.#sidebarPinKey(memberId), items, hidden, folderItems),
       subscribe: (listener) =>
         store.subscribe((key) => {
           const memberId = key === OWNER_PIN_KEY ? this.#options.store.getOwnerMemberId() : key;

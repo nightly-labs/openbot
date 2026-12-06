@@ -42,6 +42,8 @@ import {
   isUpdateBusyPhase,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
+  type SidebarPin,
+  sidebarPinKey,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
@@ -3308,6 +3310,17 @@ export async function createApplicationServices({
         sidebarPins.snapshot(OWNER_PIN_KEY).items.some((pin) => pin.kind === "agent" && pin.id === agentId),
       pin: (agentId) =>
         sidebarPins.set(OWNER_PIN_KEY, [...sidebarPins.snapshot(OWNER_PIN_KEY).items, { kind: "agent", id: agentId }]),
+      folderPinned: (agentId) =>
+        (sidebarPins.snapshot(OWNER_PIN_KEY).folderItems ?? []).some(
+          (pin) => pin.kind === "agent" && pin.id === agentId,
+        ),
+      folderPin: (agentId) => {
+        const current = sidebarPins.snapshot(OWNER_PIN_KEY);
+        return sidebarPins.set(OWNER_PIN_KEY, current.items, undefined, [
+          ...(current.folderItems ?? []),
+          { kind: "agent", id: agentId },
+        ]);
+      },
       autoApproves: (agentId) => approvalAutomation.autoApproves(agentId),
       setAutoApprove: (agentId, autoApprove) => approvalAutomation.set({ agentId, autoApprove }),
       apiKeyNames: (agentId) =>
@@ -3325,6 +3338,7 @@ export async function createApplicationServices({
             server: agentNotificationLevels.serverLevel(memberId),
             agents: [...agentNotificationLevels.levels(memberId)].map(([agentId, level]) => ({ agentId, level })),
             pins: sidebarPins.snapshot(memberId).items,
+            folderPins: sidebarPins.snapshot(memberId).folderItems ?? [],
           })),
       apply: (preferences, owner) =>
         Effect.gen(function* () {
@@ -3336,11 +3350,17 @@ export async function createApplicationServices({
           const pinKey = member.owner ? OWNER_PIN_KEY : member.memberId;
           if (preferences.server !== null) yield* agentNotificationLevels.setServer(levelKey, preferences.server);
           for (const choice of preferences.agents) yield* agentNotificationLevels.set(levelKey, choice);
-          const current = sidebarPins.snapshot(pinKey).items;
-          const added = preferences.pins.filter(
-            (pin) => !current.some((item) => item.kind === pin.kind && item.id === pin.id),
-          );
-          if (added.length > 0) yield* sidebarPins.set(pinKey, [...current, ...added]);
+          const current = sidebarPins.snapshot(pinKey);
+          const added = newPins(current.items, preferences.pins);
+          const folderCurrent = current.folderItems ?? [];
+          const folderAdded = newPins(folderCurrent, preferences.folderPins);
+          if (added.length > 0 || folderAdded.length > 0)
+            yield* sidebarPins.set(
+              pinKey,
+              [...current.items, ...added],
+              undefined,
+              folderAdded.length > 0 ? [...folderCurrent, ...folderAdded] : undefined,
+            );
           return true;
         }),
     },
@@ -5095,6 +5115,11 @@ export async function createApplicationServices({
     appliedAccount: signedInState,
     centralAuthInitialization,
   };
+}
+
+function newPins(current: readonly SidebarPin[], incoming: readonly SidebarPin[]): SidebarPin[] {
+  const known = new Set(current.map(sidebarPinKey));
+  return incoming.filter((pin) => !known.has(sidebarPinKey(pin)));
 }
 
 function browserAgentChat(store: AgentStore, threads: AgentThreadStore, threadId: string): BrowserAgentChat | null {

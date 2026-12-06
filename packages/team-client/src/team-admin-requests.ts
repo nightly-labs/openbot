@@ -2348,27 +2348,33 @@ function decodeSidebarPins(value: unknown): SidebarPinsSnapshot {
   if (!isSidebarPinsSnapshot(value)) throw new Error("Invalid pinned chats response.");
   return value;
 }
+function sidebarPinsBody(
+  items: readonly SidebarPin[],
+  folderItems: readonly SidebarPin[] | undefined,
+): Record<string, { kind: SidebarPin["kind"]; id: string }[]> {
+  const pins = (list: readonly SidebarPin[]) => list.map(({ kind, id }) => ({ kind, id }));
+  if (folderItems === undefined) return { items: pins(items) };
+  return { items: pins(items), folderItems: pins(folderItems) };
+}
 export function readSidebarPins(request: TeamApiRequest): Effect.Effect<SidebarPinsSnapshot, TeamAdminRequestError> {
   return adminCall(() => request("POST", SIDEBAR_PINS_ROUTES.read, decodeSidebarPins, {}));
 }
 export function setSidebarPins(
   request: TeamApiRequest,
   items: readonly SidebarPin[],
+  folderItems?: readonly SidebarPin[],
 ): Effect.Effect<SidebarPinsSnapshot, TeamAdminRequestError> {
   return adminCall(() =>
-    request("POST", SIDEBAR_PINS_ROUTES.set, decodeSidebarPins, {
-      items: items.map(({ kind, id }) => ({ kind, id })),
-    }),
+    request("POST", SIDEBAR_PINS_ROUTES.set, decodeSidebarPins, sidebarPinsBody(items, folderItems)),
   );
 }
 export function seedSidebarPins(
   request: TeamApiRequest,
   items: readonly SidebarPin[],
+  folderItems?: readonly SidebarPin[],
 ): Effect.Effect<SidebarPinsSnapshot, TeamAdminRequestError> {
   return adminCall(() =>
-    request("POST", SIDEBAR_PINS_ROUTES.seed, decodeSidebarPins, {
-      items: items.map(({ kind, id }) => ({ kind, id })),
-    }),
+    request("POST", SIDEBAR_PINS_ROUTES.seed, decodeSidebarPins, sidebarPinsBody(items, folderItems)),
   );
 }
 
