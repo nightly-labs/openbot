@@ -113,7 +113,7 @@ import {
   isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
 } from "./provider-diagnostics";
-import type { ProviderRuntime } from "./provider-runtime";
+import { PROVIDER_BACKGROUND_WORK_WAIT_MS, type ProviderRuntime } from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
 import {
   answeredRequestId,
@@ -575,6 +575,10 @@ export class TurnLifecycle {
       if (taskId !== null || ownChat) work.push({ agentId, taskId, since });
     }
     return work.slice(-INPUT_LIMITS.agents);
+  }
+
+  holdsRestartForBackgroundWork(now: number): boolean {
+    return [...this.#waitingThreads.values()].some((work) => now - work.since < PROVIDER_BACKGROUND_WORK_WAIT_MS);
   }
 
   forgetAgent(agentId: string): void {

@@ -74,12 +74,14 @@ interface HostState {
   providerOperation: boolean;
   clientInUse: boolean;
   initializationPending?: boolean;
+  backgroundWork?: boolean;
 }
 
 function readinessInput(state: HostState): RestartReadinessInput {
   return {
     agentWork: [
       ...(state.agentTurn ? ["agent-turn"] : []),
+      ...(state.backgroundWork ? ["background-work"] : []),
       ...(state.providerIdleWait || state.providerOperation ? ["provider-process"] : []),
     ],
     hostBlockers: [...(state.remoteDesktop ? ["remote-desktop"] : []), ...(state.browserView ? ["browser-view"] : [])],
@@ -243,6 +245,30 @@ turnDuringStageState.agentTurn = false;
 await until("the install after the agent turn", () => turnDuringStage.updater.installs === 1);
 await Effect.runPromise(turnDuringStage.requested.dispose());
 
+const backgroundState: HostState = {
+  agentTurn: false,
+  browserView: false,
+  remoteDesktop: false,
+  browserControls: 0,
+  providerIdleWait: false,
+  providerOperation: false,
+  clientInUse: false,
+  backgroundWork: true,
+};
+const background = hostedServer(backgroundState, null);
+await until("the logged wait for background work", () => hasLine(background.log, "waits for: background-work."));
+await morePolls(background, POLLS_PAST_MAXIMUM);
+assert.equal(background.updater.installs, 0, "The release installed while an agent's background subagent ran.");
+backgroundState.backgroundWork = false;
+await until("the install after the background work", () => background.updater.installs === 1);
+await Effect.runPromise(background.requested.dispose());
+const endlessBackground = hostedServer({ ...backgroundState, backgroundWork: true }, MAXIMUM_WAIT_MS);
+await until("the install that ignores background work past the maximum wait", () =>
+  hasLine(endlessBackground.log, "It ignored: background-work."),
+);
+assert.equal(endlessBackground.updater.installs, 1);
+await Effect.runPromise(endlessBackground.requested.dispose());
+
 const unlimitedState: HostState = { ...providerState, providerOperation: false, browserView: true };
 const unlimited = hostedServer(unlimitedState, null);
 await until("the logged wait without a maximum", () => hasLine(unlimited.log, "waits for: browser-view."));
@@ -280,6 +306,11 @@ const report = {
     stages: turnDuringStage.updater.stages,
     installs: turnDuringStage.updater.installs,
     log: turnDuringStage.log,
+  },
+  backgroundWork: {
+    installs: background.updater.installs,
+    log: background.log,
+    pastMaximum: { installs: endlessBackground.updater.installs, log: endlessBackground.log },
   },
   withoutMaximum: { installs: unlimited.updater.installs, log: unlimited.log },
   spread: { spreadMs: SPREAD_MS, installs: spread.updater.installs, log: spread.log },

@@ -2696,6 +2696,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   workBeforeRestart(): string[] {
     const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    if (this.#turn.holdsRestartForBackgroundWork(Date.now())) work.push("background-work");
     return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
