@@ -254,7 +254,12 @@ export const messages = {
   "browser.location.block": "ブロック",
   "browser.location.allow": "許可",
   "browser.location.allowAlways": "常に許可",
-  "browser.location.unavailable": "このデバイスの位置情報を取得できませんでした。",
+  "browser.location.retry":
+    "このデバイスの位置情報を取得できませんでした。もう一度試すには「許可」を、やめるには「ブロック」をクリックしてください。",
+  "browser.location.denied":
+    "このデバイスは位置情報を共有しませんでした。このデバイスまたはブラウザの設定で OpenBot の位置情報をオンにしてから、もう一度「許可」をクリックしてください。リクエストを止めるには「ブロック」をクリックしてください。",
+  "browser.location.deniedMac":
+    "この Mac は位置情報を共有しませんでした。システム設定 > プライバシーとセキュリティ > 位置情報サービスを開き、位置情報サービスと OpenBot をオンにしてから、もう一度「許可」をクリックしてください。リクエストを止めるには「ブロック」をクリックしてください。",
   "browser.location.answerFailed": "位置情報のリクエストに応答できませんでした。",
   "browser.elementNotes.pick": "要素にコメント",
   "browser.elementNotes.list": "ページ要素のメモ",
