@@ -89,6 +89,7 @@ interface AddServerOverlayProps {
   onJoinWithInvite?: (() => void) | undefined;
   onCreateLocal?: (() => void) | undefined;
   onInstallServer?: (() => void) | undefined;
+  onDownloadApp?: (() => void) | undefined;
   onManageServers?: (() => void) | undefined;
 }
 
@@ -607,6 +608,7 @@ function AddServerSession(
                   onManageServers={manageServers()}
                   onCreateLocal={props.onCreateLocal}
                   onInstallServer={props.onInstallServer}
+                  onDownloadApp={props.onDownloadApp}
                   onJoinWithInvite={joinWithInvite()}
                 />
               </Show>
@@ -629,6 +631,7 @@ function AddServerSession(
               onJoinWithInvite={joinWithInvite()}
               onCreateLocal={props.onCreateLocal}
               onInstallServer={props.onInstallServer}
+              onDownloadApp={props.onDownloadApp}
               onCurrencyChange={(next) => trackPlans("currency_changed", { currency: HOSTED_BILLING_CURRENCY[next] })}
               onBillingChange={(next) =>
                 trackPlans("interval_changed", { interval: next === "yearly" ? "year" : "month" })
