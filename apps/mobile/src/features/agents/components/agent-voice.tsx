@@ -88,7 +88,6 @@ export function AgentLiveVoicePage({ agent, available }: { agent: MobileAgent; a
     setError(null);
     try {
       queryClient.setQueryData(queryKey, await setAgentLiveVoice(agent.id, voice, agent.serverId));
-      void queryClient.invalidateQueries({ queryKey });
     } catch (cause) {
       setError(errorMessage(cause, t("mobile.agent.voice.saveFailed")));
     } finally {
