@@ -677,7 +677,11 @@
 
 .message-entry-agent
   .ui-bubble:has(.message-content-blocks :is(.message-data-table-scroll, .message-markdown-table-scroll)),
-.message-entry-agent .ui-bubble:has(.message-content-blocks .message-markdown-image):has(.message-code-block) {
+.message-entry-agent .ui-bubble:has(.message-content-blocks .message-markdown-image):has(.message-code-block),
+.message-entry-agent
+  .ui-bubble:has(.message-content-blocks .message-markdown-image):has(
+    .message-content-blocks .message-markdown[data-holds-text]
+  ) {
   min-width: var(--message-wide-bubble-width);
 }
 
