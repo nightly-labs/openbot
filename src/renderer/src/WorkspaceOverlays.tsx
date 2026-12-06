@@ -1130,6 +1130,7 @@ function AppSettings(props: AccountProps) {
         onRestartWhenIdle={updates.restartWhenIdle}
         onCancelIdleRestart={updates.cancelIdleRestart}
         onRestartNow={updates.restartNow}
+        onOpenDownloadPage={() => void appPort().openExternal("download")}
         account={props.account()}
         onUpdateAccountName={auth.updateAccountName}
         onUpdateAccountAvatar={auth.updateAccountAvatar}

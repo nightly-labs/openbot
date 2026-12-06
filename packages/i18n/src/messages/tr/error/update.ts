@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "Güncellemeler yüklü masaüstü derlemelerinde kullanılabilir.",
+  "error.update.reinstallToUpdate":
+    "Bu OpenBot kopyası hasarlı ve kendini güncelleyemiyor. Onarmak için OpenBot'u indirip yükleyiciyi çalıştırın. Ajanlarınız ve sohbetleriniz korunur.",
   "error.update.notReady": "Bir güncelleme yüklenmeye hazır değil.",
   "error.update.restartFailed": "OpenBot güncellemeyi yüklemek için yeniden başlatılamadı.",
   "error.update.downloadStalled": "Güncelleme indirmesi yanıt vermeyi durdurdu. Tekrar deneyin.",

@@ -4699,6 +4699,15 @@ export async function createApplicationServices({
     !isNixStoreInstall() &&
     (hostedInstaller || (supportsInstalledUpdates(process.platform) && updateMetadataAvailable)) &&
     isValidSemver(currentVersion);
+  const reinstallToUpdate =
+    !localServerChild &&
+    app.isPackaged &&
+    process.platform === "win32" &&
+    !updateMetadataAvailable &&
+    isValidSemver(currentVersion);
+  if (reinstallToUpdate) {
+    logger.warn("OpenBot updates are disabled because resources/app-update.yml is missing from this installation.");
+  }
   if (app.isPackaged && updateMetadataAvailable && !isValidSemver(currentVersion)) {
     logger.warn(`OpenBot updates are disabled because the application version is not valid SemVer: ${currentVersion}`);
   }
@@ -4731,6 +4740,7 @@ export async function createApplicationServices({
   const updater = new UpdateService(updateAdapter, {
     currentVersion,
     enabled: updaterEnabled,
+    reinstallToUpdate,
     autoDownload: updatePreference.autoDownload,
     earlyAccess: updatePreference.earlyAccess,
     beforeInstall: prepareForUpdateInstall,

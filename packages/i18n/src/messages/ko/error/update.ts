@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "설치된 데스크톱 빌드에서만 업데이트할 수 있어요.",
+  "error.update.reinstallToUpdate":
+    "이 OpenBot 사본이 손상되어 스스로 업데이트할 수 없어요. OpenBot을 다운로드하고 설치 프로그램을 실행해 복구하세요. 에이전트와 채팅은 그대로 남아요.",
   "error.update.notReady": "설치할 업데이트가 아직 준비되지 않았어요.",
   "error.update.restartFailed": "OpenBot이 업데이트를 설치하기 위해 다시 시작하지 못했어요.",
   "error.update.downloadStalled": "업데이트 다운로드가 응답하지 않아요. 다시 시도해 주세요.",
