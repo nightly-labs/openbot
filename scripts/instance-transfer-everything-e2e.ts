@@ -219,6 +219,7 @@ function profile(name: string) {
   });
   const positions = new Map<string, { nodeKey: string; x: number; y: number }[]>();
   const pins = new Set<string>();
+  const folderPins = new Set<string>();
   const levels = new Map<string, "all" | "needs-me" | "nothing">();
   const approvals = new Map<string, boolean>();
   const serverPreferences: {
@@ -301,6 +302,8 @@ function profile(name: string) {
       setNotificationLevel: (agentId, level) => Effect.sync(() => levels.set(agentId, level)),
       pinned: (agentId) => pins.has(agentId),
       pin: (agentId) => Effect.sync(() => pins.add(agentId)),
+      folderPinned: (agentId) => folderPins.has(agentId),
+      folderPin: (agentId) => Effect.sync(() => folderPins.add(agentId)),
       autoApproves: (agentId) => approvals.get(agentId) ?? true,
       setAutoApprove: (agentId, value) => Effect.sync(() => approvals.set(agentId, value)),
       apiKeyNames: () => Effect.succeed(["WEATHER_API_KEY"]),
@@ -335,6 +338,7 @@ function profile(name: string) {
             server: preferences.server,
             agents: [...member.agents, ...preferences.agents],
             pins: [...member.pins, ...preferences.pins],
+            folderPins: [...member.folderPins, ...preferences.folderPins],
           });
           return true;
         }),
@@ -389,6 +393,7 @@ function profile(name: string) {
     agents,
     transfer,
     pins,
+    folderPins,
     levels,
     approvals,
     workflows,
@@ -469,6 +474,7 @@ try {
     }),
   );
   source.pins.add(writer.id);
+  source.folderPins.add(editor.id);
   source.levels.set(writer.id, "needs-me");
   source.approvals.set(editor.id, false);
 
@@ -715,9 +721,16 @@ try {
       { kind: "agent", id: writer.id },
       { kind: "channel", id: channel.id },
     ],
+    folderPins: [{ kind: "agent", id: editor.id }],
   });
-  source.members.set("account-bob", { accountId: "account-bob", server: "all", agents: [], pins: [] });
-  target.members.set("account-ada", { accountId: "account-ada", server: null, agents: [], pins: [] });
+  source.members.set("account-bob", {
+    accountId: "account-bob",
+    server: "all",
+    agents: [],
+    pins: [],
+    folderPins: [],
+  });
+  target.members.set("account-ada", { accountId: "account-ada", server: null, agents: [], pins: [], folderPins: [] });
 
   const chatsOnly = join(root, "chats-only.zip");
   await runCauseEffect(
@@ -1030,6 +1043,7 @@ try {
     "the pin and the notification level move",
     target.pins.has(newWriter.id) && target.levels.get(newWriter.id) === "needs-me",
   );
+  pass("the owner's folder pin moves", target.folderPins.has(newEditor.id) && !target.folderPins.has(newWriter.id));
   pass("an approval choice that restricts moves", target.approvals.get(newEditor.id) === false);
   pass(
     "no approval warning when this computer already allows the agent",
@@ -1083,7 +1097,10 @@ try {
       ada.agents[0]?.agentId === newEditor.id &&
       ada.agents[0]?.level === "nothing" &&
       ada.pins.some((pin) => pin.kind === "agent" && pin.id === newWriter.id) &&
-      ada.pins.some((pin) => pin.kind === "channel" && pin.id === newChannel.id),
+      ada.pins.some((pin) => pin.kind === "channel" && pin.id === newChannel.id) &&
+      ada.folderPins.length === 1 &&
+      ada.folderPins[0]?.kind === "agent" &&
+      ada.folderPins[0]?.id === newEditor.id,
     JSON.stringify(ada),
   );
   pass("a member who is not on the new server gets nothing", !target.members.has("account-bob"));

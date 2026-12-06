@@ -114,6 +114,7 @@ import { ROUTINE_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/ro
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { ROUTINES_ONCE_CAPABILITY } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SIDE_QUESTION_CAPABILITY } from "@openbot/contracts/team-protocol/side-question-v1";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { STORAGE_CHANNEL_CAPABILITY } from "@openbot/contracts/team-protocol/storage-channel-v1";
@@ -1013,6 +1014,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     sidebarAgentOrder(workspace.profiles(), {
       layout: workspace.state.sidebarLayout,
       pinnedItems: workspace.preferences.pinnedSidebarItems(),
+      folderPinnedItems: workspace.preferences.folderPinnedSidebarItems(),
       hiddenAgentIds: hiddenAgentIds(),
     }),
   );
@@ -3821,6 +3823,17 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       peopleOrder={[]}
                       onPin={workspace.preferences.pinSidebarItem}
                       onUnpin={workspace.preferences.unpinSidebarItem}
+                      folderPinnedItems={workspace.preferences.folderPinnedSidebarItems()}
+                      onFolderPin={
+                        workspace.state.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY)
+                          ? workspace.preferences.pinSidebarItemInFolder
+                          : undefined
+                      }
+                      onFolderUnpin={
+                        workspace.state.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY)
+                          ? workspace.preferences.unpinSidebarItemFromFolder
+                          : undefined
+                      }
                       onReorderPinned={workspace.preferences.reorderPinnedSidebarItems}
                       onReorderPeople={() => {}}
                       onSelectAgent={(id) => {
