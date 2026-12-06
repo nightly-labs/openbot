@@ -11,6 +11,7 @@ import {
   type CanUseTool,
   createSdkMcpServer,
   type ElicitationResult,
+  type HookCallbackMatcher,
   type ModelInfo,
   type OnElicitation,
   type Options,
@@ -80,7 +81,12 @@ import {
   stopSubagents,
   subagentFor,
 } from "./agent/subagent-updates";
-import { claudeBridgedToolName, DIRECT_BROWSER_TOOL_DEFINITIONS, visibleToolDefinitions } from "./agent/tool-catalog";
+import {
+  claudeBridgedToolName,
+  DIRECT_BROWSER_TOOL_DEFINITIONS,
+  resolveDeferredTool,
+  visibleToolDefinitions,
+} from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import {
@@ -159,6 +165,7 @@ import {
   bindingWindow,
   CLAUDE_API_KEY_ACCOUNT_TYPE,
   CLAUDE_CLI_API_KEY_ACCOUNT_TYPE,
+  type DynamicToolCallParams,
   getArray,
   getRecord,
   getString,
@@ -339,6 +346,37 @@ function claudeTerminalTools(channelTools: boolean): readonly string[] {
     : [CLAUDE_TERMINAL_NO_UPDATE_TOOL];
 }
 
+const CLAUDE_QUIET_END_REASON = "This turn ended after routine_no_update, as planned.";
+const CLAUDE_QUIET_END_TOOLS: readonly string[] = [CLAUDE_TERMINAL_NO_UPDATE_TOOL, "mcp__openbot__tool_call"];
+
+function claudeQuietEndHook(takeQuietEnd: (subagent: boolean) => boolean): HookCallbackMatcher {
+  return {
+    matcher: CLAUDE_QUIET_END_TOOLS.join("|"),
+    hooks: [
+      async (input) =>
+        input.hook_event_name === "PostToolUse" && takeQuietEnd(input.agent_id !== undefined)
+          ? { continue: false, stopReason: CLAUDE_QUIET_END_REASON }
+          : {},
+    ],
+  };
+}
+
+function callsNoUpdate(params: DynamicToolCallParams): boolean {
+  const called = params.tool === "tool_call" ? resolveDeferredTool(params, "claude") : params;
+  return called?.namespace === "openbot" && called.tool === ROUTINE_NO_UPDATE_TOOL;
+}
+
+function quietNoUpdateResult(content: CallToolResult["content"]): boolean {
+  const [first] = content;
+  if (first?.type !== "text") return false;
+  try {
+    const value = JSON.parse(first.text);
+    return isRecord(value) && value.status === "quiet";
+  } catch {
+    return false;
+  }
+}
+
 function terminalToolRefusal(namespace: string, name: string, content: CallToolResult["content"]): boolean {
   if (namespace !== "openbot" || !claudeTerminalTools(true).includes(`mcp__openbot__${name}`)) return false;
   const [first] = content;
@@ -430,6 +468,7 @@ interface ActiveTurn {
   hostRequests: number;
   personRequests: number;
   stopRequested: boolean;
+  quietNoUpdate: boolean;
   refusedPrompt: string | null;
   clearedConversation: boolean;
 }
@@ -2064,17 +2103,26 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               ? { settings: flagSettings }
               : {}),
           ...(sandbox && !settingsFile ? { sandbox } : {}),
-          ...(config.workspaceOnly
+          ...(config.workspaceOnly || handoff
             ? {
-                hooks: claudeWorkspaceHooks(
-                  config.cwd,
-                  config.additionalDirectories,
-                  config.excludedFolders,
-                  () => config.writeAreas,
-                ),
-                managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS,
+                hooks: {
+                  ...(config.workspaceOnly
+                    ? claudeWorkspaceHooks(
+                        config.cwd,
+                        config.additionalDirectories,
+                        config.excludedFolders,
+                        () => config.writeAreas,
+                      )
+                    : {}),
+                  ...(handoff
+                    ? {
+                        PostToolUse: [claudeQuietEndHook((subagent) => this.#takeQuietEnd(threadId, subagent))],
+                      }
+                    : {}),
+                },
               }
             : {}),
+          ...(config.workspaceOnly ? { managedSettings: CLAUDE_WORKSPACE_MANAGED_SETTINGS } : {}),
           ...(plugins.length ? { plugins } : {}),
           mcpServers,
           env: {
@@ -2424,6 +2472,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       hostRequests: 0,
       personRequests: 0,
       stopRequested: false,
+      quietNoUpdate: false,
       refusedPrompt: null,
       clearedConversation: false,
     };
@@ -3623,6 +3672,14 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     };
   }
 
+  #takeQuietEnd(threadId: string, subagent: boolean): boolean {
+    const runtime = this.#threads.get(threadId);
+    const turn = runtime?.activeTurn;
+    if (!runtime || !turn?.quietNoUpdate) return false;
+    turn.quietNoUpdate = false;
+    return !subagent && runtime.unreadSteers.size === 0 && turn.untakenSteerIds.size === 0;
+  }
+
   readonly #callDynamicTool = Effect.fn("ClaudeAgentClient.callDynamicTool")(function* (
     this: ClaudeAgentClient,
     threadId: string,
@@ -3634,18 +3691,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const turn = runtime.activeTurn;
     const hostToolCall = new AbortController();
     turn?.hostToolCalls.add(hostToolCall);
-    const call = this.#serverRequests.call(
-      "item/tool/call",
-      {
-        threadId,
-        turnId: turn?.id ?? randomUUID(),
-        callId: randomUUID(),
-        namespace,
-        tool: name,
-        arguments: args,
-      },
-      hostToolCall.signal,
-    );
+    const params: DynamicToolCallParams = {
+      threadId,
+      turnId: turn?.id ?? randomUUID(),
+      callId: randomUUID(),
+      namespace,
+      tool: name,
+      arguments: args,
+    };
+    const call = this.#serverRequests.call("item/tool/call", params, hostToolCall.signal);
     const result = yield* (
       waitsForBrowserPerson(namespace, name, args) ? this.#awaitPerson(threadId, call) : this.#awaitHost(threadId, call)
     ).pipe(
@@ -3661,7 +3715,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (Array.isArray(result.contentItems)) {
       for (const item of result.contentItems) content.push(...dynamicContent(item));
     }
-    return { content, isError: result.success === false || terminalToolRefusal(namespace, name, content) };
+    const isError = result.success === false || terminalToolRefusal(namespace, name, content);
+    if (turn && !isError && callsNoUpdate(params) && quietNoUpdateResult(content)) turn.quietNoUpdate = true;
+    return { content, isError };
   });
 
   readonly #requestUserInputEffect = Effect.fn("ClaudeAgentClient.requestUserInput")(function* (
