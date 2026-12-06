@@ -20,7 +20,7 @@ export interface CreditsHoldControls {
   agent: (agentId: string) => CreditsHoldAgent | undefined;
   balance: () => number | null | undefined;
   buy: () => void;
-  movable: (cost: number) => number | null;
+  movable: (cost: number, balance: number | null) => number | null;
   move: (credits: number) => Promise<void>;
   respond: (approval: AgentApproval, action: CreditsHoldAction) => Promise<CreditsHold | null>;
   unmute: () => Promise<void>;
@@ -120,7 +120,10 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
 
   const serverWide = () => hold().canEnable;
   const [moving, setMoving] = createSignal(false);
-  const movable = () => (hold().reason === "balance" ? props.controls.movable(hold().cost) : null);
+  const movable = () => {
+    const current = hold();
+    return current.reason === "balance" ? props.controls.movable(current.cost, current.balance) : null;
+  };
 
   const move = async (credits: number) => {
     if (moving() || phase() !== "held") return;
@@ -137,7 +140,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
   };
 
   const answer = async (action: "skip" | "mute") => {
-    if (phase() !== "held") return;
+    if (phase() !== "held" || moving()) return;
     setPhase("answering");
     const still = await respond(action);
     if (still !== null) {
@@ -198,7 +201,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
               size="sm"
               type="button"
               class="credits-hold-dont-ask"
-              disabled={phase() !== "held"}
+              disabled={phase() !== "held" || moving()}
               onClick={() => void answer("mute")}
             >
               {t("prompt.creditsHold.dontAsk")}
@@ -208,7 +211,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
             variant="secondary"
             size="sm"
             type="button"
-            disabled={phase() !== "held"}
+            disabled={phase() !== "held" || moving()}
             onClick={() => void answer("skip")}
           >
             {t("prompt.creditsHold.skip")}

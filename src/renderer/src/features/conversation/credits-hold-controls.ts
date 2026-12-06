@@ -23,11 +23,11 @@ export function creditsHoldControls(source: CreditsHoldSource): CreditsHoldContr
       return state.servers.find((wallet) => wallet.serverId === walletId)?.balance ?? state.balance;
     },
     buy: () => source.credits().onOpen(source.walletId()),
-    movable: (cost) => {
+    movable: (cost, held) => {
       const state = source.credits().state;
       const wallet = state?.available ? creditsServer(state, source.walletId()) : null;
       if (wallet?.role !== "owner") return null;
-      const missing = creditCharge(cost - wallet.balance);
+      const missing = creditCharge(cost - Math.min(held ?? wallet.balance, wallet.balance));
       if (missing <= 0 || creditTenths(movablePersonalCredits(state)) < creditTenths(missing)) return null;
       return missing;
     },
