@@ -1524,6 +1524,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const crmHost = webCrmHost({
     request: () => hostRequest(),
     onHostEvent: workspace.onHostEvent,
+    onHostResync: workspace.onHostResync,
     syncedCustomers: async () => (await workspace.runtime.syncedCrmCustomers?.()) ?? null,
   });
   const crmServerId = createMemo(() => (crmAllowed() ? server()?.id : undefined));
@@ -1561,6 +1562,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     importFiles: (data) => runtime.agent.importAttachmentData(data, server()?.id ?? ""),
     discardFile: (id) => runtime.agent.discardDraftAttachment(id, server()?.id ?? ""),
     onHostEvent: workspace.onHostEvent,
+    onHostResync: workspace.onHostResync,
   });
   const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
   const emailSwitch = createEmailEnabled(
