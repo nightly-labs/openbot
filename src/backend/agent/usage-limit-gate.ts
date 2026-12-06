@@ -46,6 +46,11 @@ export interface UsageLimitKey {
   model: string;
 }
 
+export interface HeldProviderText {
+  text: string;
+  rateLimit: boolean;
+}
+
 interface ProviderFailure extends UsageLimitKey {
   endsAt: number;
   spent: boolean;
@@ -67,6 +72,8 @@ interface UsageLimit extends UsageLimitKey {
   resetFromUsage: boolean;
   readBlind: boolean;
   unannounced: boolean;
+  reason: { agentId: string; text: string } | null;
+  rateLimit: boolean;
   timer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -165,8 +172,14 @@ export class UsageLimitGate {
   }
 
   failureReason(limit: UsageLimitKey, agentId: string): string | null {
-    const reason = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.reason;
-    return reason?.agentId === agentId ? reason.text : null;
+    const key = limitKey(limit.provider, limit.accountId, limit.model);
+    for (const reason of [this.#failures.get(key)?.reason, this.#limits.get(key)?.reason])
+      if (reason?.agentId === agentId) return reason.text;
+    return null;
+  }
+
+  isRateLimitHold(limit: UsageLimitKey): boolean {
+    return this.#limits.get(limitKey(limit.provider, limit.accountId, limit.model))?.rateLimit === true;
   }
 
   isSpent(limit: UsageLimitKey): boolean {
@@ -297,6 +310,7 @@ export class UsageLimitGate {
     agentId: string,
     resetsAt: number | null,
     model: string | null = null,
+    providerText: HeldProviderText | null = null,
   ) {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -313,8 +327,13 @@ export class UsageLimitGate {
       resetFromUsage: false,
       readBlind: false,
       unannounced: false,
+      reason: null,
+      rateLimit: true,
       timer: null,
     };
+    if (providerText) limit.reason = { agentId, text: providerText.text };
+    else if (limit.rateLimit) limit.reason = null;
+    limit.rateLimit = limit.rateLimit && providerText?.rateLimit === true;
     const future = (value: number | null) => (value !== null && value * 1_000 > Date.now() ? value : null);
     const named = future(resetsAt);
     limit.resetsAt = named ?? future(limit.resetsAt);

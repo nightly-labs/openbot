@@ -160,7 +160,7 @@ import {
 } from "./thread-items";
 import { type ToolOutcome, TurnTraces, traceMessage } from "./turn-traces";
 import { collectProviderUsage } from "./usage-collection";
-import { USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
+import { type HeldProviderText, USAGE_LIMIT_METHOD, type UsageLimitGate } from "./usage-limit-gate";
 import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createOpenBotLogger("turn-lifecycle");
@@ -497,6 +497,7 @@ export class TurnLifecycle {
   readonly #deliveryStarts = new Map<string, DeliveryStart>();
   readonly #turnTimings = new Map<string, TurnTiming>();
   readonly #limitedTurns = new Map<string, number | null>();
+  readonly #heldTurnTexts = new Map<string, HeldProviderText>();
   readonly #failoverTurns = new Map<string, HeldProviderError>();
   readonly #compactionFailures = new Map<string, HeldProviderError & { stalled?: true; loop?: true; exited?: true }>();
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
@@ -752,6 +753,7 @@ export class TurnLifecycle {
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
+    this.#heldTurnTexts.clear();
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
     this.#lastResults.clear();
@@ -2416,6 +2418,16 @@ export class TurnLifecycle {
             return;
           }
         }
+        let waitsForBackup = false;
+        const quotaReported =
+          error?.codexErrorInfo === "usageLimitExceeded" ||
+          (isUsageLimitDiagnostic(message) &&
+            ((source.provider !== "antigravity" &&
+              source.provider !== "cursor" &&
+              source.provider !== "opencode" &&
+              source.provider !== "kimi" &&
+              agentProviderDescriptor(source.provider).reportsUsage) ||
+              isPlanLimitDiagnostic(message)));
         if (
           notification.method === "error" &&
           causeCode === "rate_limit" &&
@@ -2426,18 +2438,9 @@ export class TurnLifecycle {
         ) {
           const backupReadyAt = this.#hooks.backupReadyAt(agentId);
           if (backupReadyAt !== null) this.#limitedTurns.set(errorTurnId, backupReadyAt);
+          waitsForBackup = backupReadyAt !== null;
         }
-        if (
-          error?.codexErrorInfo === "usageLimitExceeded" ||
-          (isUsageLimitDiagnostic(message) &&
-            ((source.provider !== "antigravity" &&
-              source.provider !== "cursor" &&
-              source.provider !== "opencode" &&
-              source.provider !== "kimi" &&
-              agentProviderDescriptor(source.provider).reportsUsage) ||
-              isPlanLimitDiagnostic(message))) ||
-          (errorTurnId !== null && this.#limitedTurns.has(errorTurnId))
-        ) {
+        if (quotaReported || (errorTurnId !== null && this.#limitedTurns.has(errorTurnId))) {
           const planLimit =
             isPlanLimitDiagnostic(message) ||
             (error?.codexErrorInfo === "usageLimitExceeded" && !isBalanceDiagnostic(message));
@@ -2483,6 +2486,17 @@ export class TurnLifecycle {
             return;
           }
           const held = planLimit || (errorTurnId !== null && this.#limitedTurns.has(errorTurnId));
+          if (held && notification.method === "error" && errorTurnId && this.#runningTurns.has(errorTurnId)) {
+            const rateLimit = waitsForBackup && !quotaReported;
+            this.#heldTurnTexts.set(errorTurnId, { text: shownMessage, rateLimit });
+            logger.warn("A provider limit holds the agent's model.", {
+              agentId,
+              provider: source.provider,
+              causeCode,
+              rateLimit,
+              reason: redactText(this.#hooks.redactMcp(shownMessage)),
+            });
+          }
           const taskId =
             !held && notification.method === "error" && agentId && threadId
               ? this.#taskForThread(agentId, threadId)
@@ -3041,6 +3055,8 @@ export class TurnLifecycle {
       const limited = status === "failed" && this.#limitedTurns.has(turnId);
       const resetsAt = this.#limitedTurns.get(turnId) ?? null;
       this.#limitedTurns.delete(turnId);
+      const heldText = this.#heldTurnTexts.get(turnId) ?? null;
+      this.#heldTurnTexts.delete(turnId);
       const failover = this.#failoverTurns.get(turnId);
       this.#failoverTurns.delete(turnId);
       const compactionFailure = this.#compactionFailures.get(turnId);
@@ -3254,7 +3270,7 @@ export class TurnLifecycle {
           undefined,
           resumed.continuations,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, heldText);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3273,7 +3289,7 @@ export class TurnLifecycle {
           continuing ? yield* continuedWork : undefined,
           running?.failureReports,
         );
-        yield* this.#usageLimits.reached(agentId, resetsAt, model);
+        yield* this.#usageLimits.reached(agentId, resetsAt, model, heldText);
         this.#hooks.scheduleDrain(agentId);
         return;
       }
@@ -3318,7 +3334,7 @@ export class TurnLifecycle {
         this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
-      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model);
+      if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, heldText);
       else if (status === "completed") yield* this.#usageLimits.completed(agentId, model);
       let requeued = repeatable && channelTurn;
       for (const { delivery } of requeued ? deliveries : []) {
