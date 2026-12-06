@@ -1158,6 +1158,15 @@ export class ProviderRuntime implements ProviderPort {
           }
           const limit = usage.limits[0];
           if (!limit || (!limit.primary && !limit.secondary)) {
+            if (provider === "antigravity" && !this.#credentials.apiKey("antigravity")) {
+              const kept = this.#lastUsage.get(provider);
+              if (kept) {
+                this.#usageUnreported.delete(provider);
+                if (!usageWindowHasReset(kept)) return kept;
+                this.#usageReadFailed.add(provider);
+                return null;
+              }
+            }
             this.#usageUnreported.add(provider);
             this.#usageReadFailed.delete(provider);
             return null;

@@ -82,8 +82,23 @@ interface Family {
   readonly models: readonly string[];
 }
 
-const keptReadings = new Map<string, { readonly at: number; readonly groups: readonly QuotaGroup[] }>();
+const keptReadings = new Map<
+  string,
+  { readonly stamp: string; readonly expiresAt: number; readonly groups: readonly QuotaGroup[] }
+>();
 const executablesThatPrompt = new Set<string>();
+
+function cacheExpiresAt(groups: readonly QuotaGroup[], requestedAt: number): number {
+  let expiresAt = requestedAt + KEPT_READING_MS;
+  for (const group of groups) {
+    for (const window of [group.primary, group.secondary]) {
+      if (window?.resetsAt == null) continue;
+      const reset = window.resetsAt * 1_000;
+      if (reset > requestedAt) expiresAt = Math.min(expiresAt, reset);
+    }
+  }
+  return expiresAt;
+}
 
 export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function* (options: {
   readonly executable: string;
@@ -96,10 +111,11 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   const tokenFile = join(options.appDataDir, ANTIGRAVITY_TOKEN_FILE);
   const token = yield* Effect.tryPromise(() => stat(tokenFile)).pipe(Effect.option);
   if (Option.isNone(token) || !token.value.isFile()) return NO_USAGE;
-  const key = `${tokenFile}:${token.value.ino}:${token.value.mtimeMs}`;
-  const kept = keptReadings.get(key);
-  if (kept && Date.now() - kept.at < KEPT_READING_MS) return antigravityRateLimits(kept.groups, options.model);
+  const stamp = `${token.value.ino}:${token.value.mtimeMs}`;
+  const kept = keptReadings.get(tokenFile);
   const requestedAt = Date.now();
+  if (kept && kept.stamp === stamp && requestedAt < kept.expiresAt)
+    return antigravityRateLimits(kept.groups, options.model);
   const output = yield* runUsageCommand(options.executable, tokenFile, options.providerVariables);
   if (answerRanPrompt(output)) {
     executablesThatPrompt.add(options.executable);
@@ -109,7 +125,7 @@ export const readAntigravityUsage = Effect.fn("AntigravityUsage.read")(function*
   const groups = usageGroups(output, requestedAt);
   if (!groups)
     return yield* new AntigravityUsageFailed({ cause: new Error("The Antigravity CLI gave no usage answer.") });
-  keptReadings.set(key, { at: requestedAt, groups });
+  keptReadings.set(tokenFile, { stamp, expiresAt: cacheExpiresAt(groups, requestedAt), groups });
   return antigravityRateLimits(groups, options.model);
 });
 
