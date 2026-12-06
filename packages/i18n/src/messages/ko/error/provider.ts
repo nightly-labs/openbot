@@ -252,6 +252,8 @@ export const messages = {
     '엔드포인트 "{provider}"에는 API 키가 필요해요. 서버 설정 → 제공자에서 키를 추가한 다음 다시 시도해 주세요.',
   "error.provider.customEndpointEffortRefused":
     '엔드포인트 "{provider}"가 이 모델의 추론 강도를 거부했어요. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 모델이 받는 강도만 남기거나, 추론 안 함을 선택해 주세요. 그런 다음 다시 시도해 주세요.',
+  "error.provider.customEndpointRequestRefused":
+    '엔드포인트 "{provider}"이(가) 이 요청을 거부했어요. 다른 모델을 선택하거나 엔드포인트의 서버를 확인한 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.customEndpointNotFound":
     'OpenBot이 엔드포인트 "{provider}"의 주소 {host}을(를) 찾을 수 없어요. 서버 설정 → 제공자에서 기본 URL을 확인해 주세요. 주소가 맞다면 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.customEndpointRefused":
