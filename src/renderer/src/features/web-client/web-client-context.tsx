@@ -160,6 +160,7 @@ interface WebConversation {
 }
 
 const LATEST_PAGE_SIZE = 50;
+const OPEN_CHAT_RETAINED_MESSAGES = LATEST_PAGE_SIZE * 3;
 const PRELOADED_AGENTS = 3;
 const PRELOAD_CONCURRENCY = 2;
 const EVENT_READS_INTERVAL_MS = 1_000;
@@ -2859,6 +2860,18 @@ export function createWebWorkspace(
     older: () => {
       const id = selectedId;
       return id ? run(() => load(id, true).catch(() => undefined)) : Promise.resolve();
+    },
+    releaseOlder() {
+      const id = selectedId;
+      const item = id ? state.conversations[id] : undefined;
+      if (!id || !item?.page || item.loading || item.trimmed || item.around || conversationReads.has(id)) return;
+      if (item.page.activeTurnId || (state.reads[id]?.unreadCount ?? 0) > 0) return;
+      if (item.page.messages.length <= OPEN_CHAT_RETAINED_MESSAGES) return;
+      setState((draft) => {
+        const conversation = draft.conversations[id];
+        if (conversation) conversation.trimmed = true;
+      });
+      void run(() => load(id).catch(() => undefined));
     },
     setDraft(text: string) {
       const id = selectedId;
