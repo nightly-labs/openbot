@@ -84,6 +84,11 @@ routed handle (main or `APPS_DB`, from the truth) and deletes the row. So the si
 server follow the new owner up to 1 minute late. The developer accepted this on 2026-12-06 (plan
 section 11).
 
+The cron skips a `remove` row when `remote_hosts` shows that the same owner registered the host
+again (the row has a machine token). While the row waits in the queue, the sites still have their
+`server_id`, so they are still linked when the host registers again. A late unlink would remove
+links that the `off` mode keeps. A second removal clears the token again, so its row is applied.
+
 In `off`, the cron still reads `apps_host_changes` once a minute, so that rows left from an earlier
 mode are applied.
 
