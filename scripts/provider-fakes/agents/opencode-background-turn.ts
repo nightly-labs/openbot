@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
@@ -7,6 +7,7 @@ const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
 const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
 const CHILD_METHOD = "opencode/session/child_update";
+const SESSIONS = process.env.FAKE_SESSIONS ?? "";
 const NL = "\n";
 
 interface Session {
@@ -21,7 +22,13 @@ interface Session {
   loaded: boolean;
 }
 
-const sessions = new Map<string, Session>();
+const sessions = new Map<string, Session>(
+  SESSIONS && existsSync(SESSIONS) ? Object.entries(JSON.parse(readFileSync(SESSIONS, "utf8"))) : [],
+);
+
+function saveSessions(): void {
+  if (SESSIONS) writeFileSync(SESSIONS, JSON.stringify(Object.fromEntries(sessions)));
+}
 let clock = Date.parse("2026-10-27T12:00:00.000Z");
 
 function touch(session: Session): void {
@@ -140,6 +147,7 @@ serveFakeAcpAgent({
     };
     touch(session);
     sessions.set(session.id, session);
+    saveSessions();
     peer.reply(request, {
       sessionId: session.id,
       models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL },
@@ -179,13 +187,16 @@ serveFakeAcpAgent({
     session.prompts += 1;
     const turn = `msg_${session.prompts}`;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
-    session.tagged = prompt.includes("tagged");
+    const asked = prompt.replace(/<openbot[_-][a-z_-]+>[\s\S]*?<\/openbot[_-][a-z_-]+>/g, "");
+    session.tagged = asked.includes("tagged");
     session.history.push({
       sessionUpdate: "user_message_chunk",
       messageId: `${turn}_user`,
       content: { type: "text", text: prompt },
     });
-    if (prompt.includes("steps")) {
+    logEntry({ event: "prompt", session: session.id, text: prompt });
+    saveSessions();
+    if (asked.includes("steps")) {
       send(peer, session, [
         text(`${turn}_a`, "I will check the file."),
         ...tool(`${turn}_tool`, "completed"),
@@ -193,7 +204,7 @@ serveFakeAcpAgent({
         text(`${turn}_c`, ""),
         text(`${turn}_c`, "Nothing to change."),
       ]);
-    } else if (prompt.includes("child")) {
+    } else if (asked.includes("child")) {
       const childId = `ses_child_${turn}`;
       const rawInput = {
         description: "Index the repository",
@@ -227,7 +238,7 @@ serveFakeAcpAgent({
         logEntry({ event: "child-ended", session: session.id, sent: session.followsChildren });
         session.pending = 1;
       }, CHILD_MS);
-    } else if (prompt.includes("image")) {
+    } else if (asked.includes("image")) {
       send(peer, session, [
         text(`${turn}_a`, "Making the image."),
         {
@@ -247,8 +258,8 @@ serveFakeAcpAgent({
         text(`${turn}_b`, "The image is on its way."),
       ]);
       session.pending = 1;
-    } else if (prompt.includes("background")) {
-      const metadata = prompt.includes("shell")
+    } else if (asked.includes("background")) {
+      const metadata = asked.includes("shell")
         ? { status: "running", truncated: false, shellID: `shl_${turn}` }
         : { sessionID: `ses_child_${turn}`, status: "running" };
       send(peer, session, [
