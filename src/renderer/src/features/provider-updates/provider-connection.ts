@@ -90,6 +90,10 @@ function notDownloaded(message: string): boolean {
   return matchingSourceKeys(message).some((key) => NOT_DOWNLOADED_KEYS.has(key));
 }
 
+function hostHasNoBrowser(message: string): boolean {
+  return matchingSourceKeys(message).includes("error.provider.geminiNoBrowserUseCode");
+}
+
 const HOST_SIGN_IN_POLL_MS = 1_000;
 const HOST_SIGN_IN_STATUS_RETRY_MS = 60_000;
 
@@ -262,16 +266,22 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       );
     } catch (error) {
       if (generation !== codeLoginGeneration) return;
+      const message =
+        normalizeMessage(error) ||
+        currentText().t("app.provider.connectFailedRetry", {
+          name: agentProviderDescriptor(provider).displayName,
+        });
+      if (continueWithCode(provider, message)) return;
       failConnection?.();
-      endProviderCodeLogin(provider, {
-        kind: "failed",
-        message:
-          normalizeMessage(error) ||
-          currentText().t("app.provider.connectFailedRetry", {
-            name: agentProviderDescriptor(provider).displayName,
-          }),
-      });
+      endProviderCodeLogin(provider, { kind: "failed", message });
     }
+  }
+
+  function continueWithCode(provider: AgentProviderId, message: string): boolean {
+    if (codeLoginMethod !== "relay" || codeLoginAccount !== undefined) return false;
+    if (route(provider).alternative !== "code" || !hostHasNoBrowser(message)) return false;
+    void startProviderCodeLogin(provider, "code", codeLoginOpener());
+    return true;
   }
 
   function showCode(provider: AgentProviderId, started: Exclude<ProviderCodeLoginStart, { kind: "connected" }>): void {
@@ -496,6 +506,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       | { kind: "expired" }
       | { kind: "failed"; message: string },
   ): void {
+    if (outcome.kind === "failed" && continueWithCode(provider, outcome.message)) return;
     codeLoginGeneration++;
     clearCodeLoginExpiry();
     codeLoginStarted = false;
