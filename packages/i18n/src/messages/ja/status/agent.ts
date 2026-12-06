@@ -154,6 +154,8 @@ export const messages = {
   "status.agent.planStopped":
     "プランに未完了のステップを残してエージェントが停止しました。続けるにはメッセージを送信してください。",
   "status.agent.turnStopped": "エージェントが停止しました。",
+  "status.agent.restartStopped":
+    "エージェントが終わる前に OpenBot が再起動しました。続けるにはメッセージを送信してください。",
   "status.agent.continuationLimitReached":
     "リクエストが完了する前にエージェントが停止しました。エージェントはこれ以上自動で続けられません。続けるにはメッセージを送信してください。",
   "status.agent.compactionContinues":
