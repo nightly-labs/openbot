@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "עדכונים זמינים בגרסאות שולחן עבודה מותקנות.",
+  "error.update.reinstallToUpdate":
+    "עותק OpenBot זה פגום ואינו יכול לעדכן את עצמו. הורידו את OpenBot והפעילו את תוכנית ההתקנה כדי לתקן אותו. הסוכנים והצ׳אטים שלכם נשמרים.",
   "error.update.notReady": "עדכון אינו מוכן להתקנה.",
   "error.update.restartFailed": "OpenBot לא הצליח להפעיל את עצמו מחדש כדי להתקין את העדכון.",
   "error.update.downloadStalled": "הורדת העדכון הפסיקה להגיב. יש לנסות שוב.",

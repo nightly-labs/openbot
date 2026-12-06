@@ -94,6 +94,7 @@ export interface SettingsModalProps {
   onRestartWhenIdle?: () => Promise<void>;
   onCancelIdleRestart?: () => Promise<void>;
   onRestartNow?: () => Promise<void>;
+  onOpenDownloadPage?: () => void;
   account: CentralAuthUser;
   onUpdateAccountName: (name: string) => Promise<void>;
   onUpdateAccountAvatar: (image: AvatarImageInput | null) => Promise<void>;

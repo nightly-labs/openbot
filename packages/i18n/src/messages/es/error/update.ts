@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "Las actualizaciones están disponibles en las versiones de escritorio instaladas.",
+  "error.update.reinstallToUpdate":
+    "Esta copia de OpenBot está dañada y no puede actualizarse sola. Descarga OpenBot y ejecuta el instalador para repararla. Tus agentes y chats se conservan.",
   "error.update.notReady": "No hay ninguna actualización lista para instalar.",
   "error.update.restartFailed": "OpenBot no pudo reiniciarse para instalar la actualización.",
   "error.update.downloadStalled": "La descarga de la actualización dejó de responder. Inténtalo de nuevo.",

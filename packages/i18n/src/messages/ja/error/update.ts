@@ -3,6 +3,8 @@ import type { messages as source } from "../../en/error/update";
 
 export const messages = {
   "error.update.unsupported": "アップデートはインストール済みのデスクトップ版でご利用いただけます。",
+  "error.update.reinstallToUpdate":
+    "この OpenBot は破損しているため、自動でアップデートできません。OpenBot をダウンロードし、インストーラーを実行して修復してください。エージェントとチャットはそのまま残ります。",
   "error.update.notReady": "インストールできるアップデートがありません。",
   "error.update.restartFailed": "アップデートをインストールするための再起動ができませんでした。",
   "error.update.downloadStalled": "アップデートのダウンロードが応答しなくなりました。もう一度お試しください。",

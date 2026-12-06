@@ -120,6 +120,7 @@ interface UpdateServiceOptions {
   installRecordPath?: string | undefined;
   notInstalledUpdate?: NotInstalledUpdate | null | undefined;
   openDownloadPage?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
+  reinstallToUpdate?: boolean;
   updaterCacheDirectory?: string | undefined;
   initialCheckDelayMs?: number;
   checkIntervalMs?: number;
@@ -163,7 +164,8 @@ export function isNixStoreInstall(executablePath: string = process.execPath): bo
   return executablePath.startsWith("/nix/store/");
 }
 
-function unsupportedMessage(): string {
+function unsupportedMessage(reinstallToUpdate: boolean): string {
+  if (reinstallToUpdate) return sourceText("error.update.reinstallToUpdate");
   return sourceText(isNixStoreInstall() ? "error.update.managedByNix" : "error.update.unsupported");
 }
 
@@ -253,7 +255,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       availableVersion: null,
       progress: null,
       checkedAt: null,
-      message: options.enabled ? null : unsupportedMessage(),
+      message: options.enabled ? null : unsupportedMessage(options.reinstallToUpdate === true),
       errorCode: null,
     };
     this.on("diagnostic", (event) => {

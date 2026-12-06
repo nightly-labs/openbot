@@ -1,6 +1,6 @@
 import type { AppInfo, UpdateStatus } from "@openbot/contracts/ipc";
 import { isUpdateActivePhase } from "@openbot/contracts/ipc";
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, sourceTextValues } from "@openbot/i18n";
 import { createMemo, createSignal } from "solid-js";
 import { currentText } from "../../../text";
 import { presentUpdateStatus } from "../../updates/update-status";
@@ -15,12 +15,20 @@ interface UpdatesStoreProps {
   onRestartWhenIdle?: () => Promise<void>;
   onCancelIdleRestart?: () => Promise<void>;
   onRestartNow?: () => Promise<void>;
+  onOpenDownloadPage?: () => void;
 }
 
 export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   const [error, setError] = createSignal<string | null>(null);
 
   const presentation = createMemo(() => presentUpdateStatus(props.updateStatus));
+  const reinstallOffered = createMemo(
+    () =>
+      Boolean(props.onOpenDownloadPage) &&
+      props.updateStatus.phase === "unsupported" &&
+      props.updateStatus.message !== null &&
+      sourceTextValues(props.updateStatus.message, "error.update.reinstallToUpdate") !== null,
+  );
   const earlyAccess = () => props.value?.earlyAccessUpdates === true;
   const installedVersion = () =>
     props.updateStatus.currentVersion || props.appInfo?.version || currentText().t("settings.updates.versionUnknown");
@@ -144,6 +152,8 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
     message,
     messageClass,
     presentation,
+    reinstallOffered,
+    openDownloadPage: () => props.onOpenDownloadPage?.(),
     runAction,
     scheduledRestart,
     cancelling,
