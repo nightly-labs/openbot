@@ -1,5 +1,6 @@
 import {
   CHANNEL_CHATS_CAPABILITY,
+  canAdministerServer,
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
   decodeChannelSummaries,
@@ -213,7 +214,8 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
       }),
       (send) => listOnceAgentRoutines(send, agentId),
     ),
-    remoteServers.supportsCapability(serverId, ROUTINE_CHECK_SCRIPTS_CAPABILITY)
+    remoteServers.supportsCapability(serverId, ROUTINE_CHECK_SCRIPTS_CAPABILITY) &&
+    canAdministerServer(remoteServers.list().find((server) => server.id === serverId)?.role)
       ? runCauseEffect(
           remoteServers.request(serverId, ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, {
             method: "POST",

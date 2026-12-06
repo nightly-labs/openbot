@@ -127,6 +127,9 @@ const scheduler = new RoutineScheduler({
     queueHold: () => null,
     routineDeleted: () => Effect.void,
     checkScriptSkips: () => Effect.succeed(false),
+    forkRun: (run) => {
+      Effect.runFork(run);
+    },
   },
 });
 

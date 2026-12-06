@@ -229,6 +229,9 @@ try {
       queueHold: () => null,
       routineDeleted: () => Effect.void,
       checkScriptSkips: () => Effect.succeed(false),
+      forkRun: (run) => {
+        Effect.runFork(run);
+      },
     },
   });
   const sync = new MailboxSync({

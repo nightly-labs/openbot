@@ -100,7 +100,7 @@ export const routineRunPlaceZodSchema = z
   .describe("chat (default) or the routine's own thread. Use thread only when the user asks.");
 
 const ROUTINE_CHECK_SCRIPT_RULE =
-  "File name of an executable in the scripts folder of the agent's workspace. Before each scheduled run, OpenBot runs it with the agent's access. When its last output line is {\"wakeAgent\": false}, the run ends with no turn. Use it for checks that usually find nothing new.";
+  "File name of an executable in the scripts folder of the agent's workspace. Before each scheduled run, OpenBot runs it with the agent's access. When its last output line is {\"wakeAgent\": false}, the run ends with no turn. Use it for checks that usually find nothing new. Set it only on your own routines.";
 
 export const routineCheckScriptZodSchema = z
   .string()

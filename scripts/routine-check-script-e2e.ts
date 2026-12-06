@@ -16,6 +16,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { canConfineProcesses } from "../src/backend/process-confinement";
+import type { DynamicToolCallParams } from "../src/backend/protocol";
 import { RoutineTimer } from "../src/backend/routine-timer";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -32,6 +33,7 @@ interface Fixture {
   workspacePath: string;
   readonly scriptRuns: number;
   errors: string[];
+  settleForkedRuns(): Promise<void>;
   close(): void;
 }
 
@@ -92,6 +94,7 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
     },
   });
   const counter = { scriptRuns: 0 };
+  const forkedRuns: Promise<void>[] = [];
   const scheduler = new RoutineScheduler({
     store,
     mailbox,
@@ -127,6 +130,9 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
           scheduledFor: run.scheduledFor,
         }).pipe(Effect.map((outcome) => outcome === "skip"));
       },
+      forkRun: (run) => {
+        forkedRuns.push(Effect.runPromise(run));
+      },
     },
   });
   return {
@@ -140,6 +146,9 @@ async function openFixture(access: AgentAccess = "full"): Promise<Fixture> {
       return counter.scriptRuns;
     },
     errors,
+    async settleForkedRuns() {
+      await Promise.all(forkedRuns.splice(0));
+    },
     close() {
       timer.dispose();
       conversation.dispose();
@@ -200,6 +209,7 @@ function currentRoutine(fixture: Fixture, routineId: string): Routine {
 async function scheduledRun(fixture: Fixture, routine: Routine): Promise<RoutineRun> {
   const current = currentRoutine(fixture, routine.id);
   await runCauseEffect(fixture.scheduler.processDue(new Date(current.trigger.nextRunAt)));
+  await fixture.settleForkedRuns();
   return latestRun(fixture, current);
 }
 
@@ -366,6 +376,88 @@ async function agentToolSetsAndRemoves(): Promise<CaseDetails> {
   }
 }
 
+async function otherAgentCannotSetScript(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    await writeScript(scriptsFolder(fixture), "feed-check.sh", `echo '${SKIP_LINE}'`);
+    const other = await runCauseEffect(
+      fixture.store.createAgent({
+        name: "Other agent",
+        description: "Synthetic routine fixture",
+        avatarSeed: "routine-check-script-other",
+        avatarHue: null,
+      }),
+    );
+    const routine = everyFiveMinutes(fixture);
+    const call = (tool: string, args: DynamicToolCallParams["arguments"]) =>
+      runCauseEffect(
+        fixture.scheduler.handleTool(
+          {
+            threadId: "check-script-thread",
+            turnId: "check-script-turn",
+            callId: "check-script-call",
+            namespace: null,
+            tool,
+            arguments: args,
+          },
+          other.id,
+          () => false,
+        ),
+      );
+    const updated = await call("update_routine", {
+      agentId: fixture.agentId,
+      routineId: routine.id,
+      checkScript: "feed-check.sh",
+    });
+    assert.equal(updated?.success, false, "Another agent cannot set the check script.");
+    assert.equal(fixture.scheduler.getRecord(fixture.agentId, routine.id)?.checkScript, undefined);
+    const created = await call("create_routine", {
+      agentId: fixture.agentId,
+      name: "Other agent routine",
+      instruction: "Report new releases.",
+      schedule: { kind: "custom", expression: "*/5 * * * *" },
+      checkScript: "feed-check.sh",
+    });
+    assert.equal(created?.success, false, "Another agent cannot create a routine with a check script.");
+    assert.equal(fixture.scheduler.list(fixture.agentId).length, 1, "No routine was created.");
+    const renamed = await call("update_routine", { agentId: fixture.agentId, routineId: routine.id, name: "Renamed" });
+    assert.equal(renamed?.success, true, "Another agent can still change other fields.");
+    const woke = await scheduledRun(fixture, routine);
+    assertWoke(woke);
+    assert.equal(fixture.scriptRuns, 0, "No script ran.");
+    return details(fixture, woke, "create_routine and update_routine refuse a script for another agent.");
+  } finally {
+    fixture.close();
+  }
+}
+
+async function slowScriptDoesNotHoldOtherRoutines(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const gate = join(fixture.root, "check-may-finish");
+    await writeScript(
+      scriptsFolder(fixture),
+      "slow-check.sh",
+      [`while [ ! -f '${gate}' ]; do sleep 0.05; done`, `echo '${SKIP_LINE}'`].join("\n"),
+    );
+    const checked = everyFiveMinutes(fixture, "slow-check.sh");
+    const plain = everyFiveMinutes(fixture);
+    await runCauseEffect(fixture.scheduler.processDue(new Date(checked.trigger.nextRunAt)));
+    const waiting = latestRun(fixture, checked);
+    assert.equal(waiting.status, "queued", "The run waits while its script runs.");
+    assert.equal(waiting.deliveryId, null, "The agent gets nothing while the script runs.");
+    assertWoke(latestRun(fixture, plain));
+    await writeFile(gate, "");
+    await fixture.settleForkedRuns();
+    const run = latestRun(fixture, checked);
+    assertSkipped(run);
+    assert.deepEqual(fixture.errors, []);
+    return details(fixture, run, "The due pass returned while the script still ran; the other routine woke.");
+  } finally {
+    fixture.close();
+  }
+}
+
 async function testRunAlwaysWakes(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -440,6 +532,8 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["a link out of the scripts folder wakes the agent", wakeOnLinkOutOfFolder],
   ["path names are refused", refusePathNames],
   ["the agent tool sets and removes the script", agentToolSetsAndRemoves],
+  ["another agent cannot set a check script", otherAgentCannotSetScript],
+  ["a slow script does not hold other routines", slowScriptDoesNotHoldOtherRoutines],
   ["a test run always wakes the agent", testRunAlwaysWakes],
   ["a workspace-only agent's script is confined", workspaceOnlyAgent],
 ];

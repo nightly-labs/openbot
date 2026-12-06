@@ -211,12 +211,16 @@ non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineSchedul
 `succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
 than 0, a time-out, a missing file, or an agent that cannot be confined wakes the agent as before.
 Manual, Test, script and webhook runs never run the check script. OpenBot does not put the script output
-in the prompt.
+in the prompt. The due pass does not wait for a script: `RoutineScheduler` gives the run to the
+`forkRun` hook, which `AgentService` forks into its scope, so a slow script does not delay other
+routines, and stop interrupts the script. While the script runs, the routine counts as live, so the next
+occurrence does not overlap it. A run that stop interrupts stays queued and runs again at the next start.
 
 Only the agent sets the script, with the `checkScript` argument of `create_routine` and
-`update_routine` (null or an empty value removes it). The routine settings IPC accepts only the removal,
+`update_routine` (null or an empty value removes it). The tools refuse a script on another agent's
+routine, because the script runs with the access of the routine's agent. The routine settings IPC accepts only the removal,
 so a person cannot make the host run a file from the desktop or a joined client. Owners and admins see
-the script in the routine editor and can remove it, on this computer and on a joined host with the
+the script in the routine editor and can remove it; other members do not ask for the list, on this computer and on a joined host with the
 optional `routine-check-scripts-v1` capability (`packages/contracts/src/team-protocol/routine-check-scripts-v1.ts`,
 host route `routeRoutineCheckScripts` in `src/main/team-api/route-routine-check-scripts.ts`). The
 released routine routes and the once routes do not carry the field, so the remote adapters merge the

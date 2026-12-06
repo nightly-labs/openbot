@@ -1019,6 +1019,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             scheduledFor: run.scheduledFor,
           }).pipe(Effect.map((outcome) => outcome === "skip"));
         },
+        forkRun: (run) => {
+          if (this.#scope.state._tag === "Closed") return;
+          Effect.runFork(run.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+        },
         routineDeleted: (agentId, routineId) => {
           const keys = options.agentApiKeys;
           const removeKey = keys ? removeWebhookSecretKey(keys, agentId, routineId) : Effect.void;
