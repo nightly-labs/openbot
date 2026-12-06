@@ -606,7 +606,7 @@ export const messages = {
     "في محادثة صوتية مع وكيل، يستمع GPT Live Voice ويتحدث بدلًا من هذا الهاتف. يستخدم تسجيل دخول Codex (ChatGPT) على الكمبيوتر الذي يشغّل الخادم. ينتقل صوتك بين هذا الهاتف وOpenAI، وتنطق OpenAI ردود الوكيل. يحتاج إلى خادم يدعمه؛ الخوادم الأخرى تستخدم صوت هذا الهاتف.",
   "mobile.settings.voice.gptLive.automatic": "تلقائي",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "تتحدث OpenAI بهذا الصوت في محادثتك الصوتية التالية. مع «تلقائي» تختار OpenAI الصوت.",
+    "تتحدث OpenAI بهذا الصوت في محادثتك الصوتية التالية. مع «تلقائي» تختار OpenAI الصوت. الوكيل الذي له صوت خاص في «المحادثة الصوتية» يستخدم ذلك الصوت.",
   "mobile.settings.voice.gptLive.serversTitle": "الخوادم",
   "mobile.settings.voice.gptLive.serversFooter":
     "اضغط على خادم يحتاج إلى تسجيل الدخول لربط Codex بحساب ChatGPT. لا يرى تسجيل دخول الخادم إلا المالك أو المسؤول.",

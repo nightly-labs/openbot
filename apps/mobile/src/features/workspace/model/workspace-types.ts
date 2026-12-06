@@ -39,6 +39,7 @@ import type {
   AgentTasksSnapshot,
   AgentTemplatePreview,
   AgentTemplatePublication,
+  AgentVoiceEntry,
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
@@ -61,6 +62,7 @@ import type {
   ChannelFolderList,
   ClearableStorageCategory,
   ClearBrowserDataInput,
+  CodexLiveVoice,
   ConnectorMessagingPlatform,
   ConversationFileSearchPage,
   ConversationSearchPage,
@@ -772,6 +774,9 @@ export interface MobileWorkspaceContextValue {
   browseChannelFolders: (channelId: string, path: string | null, serverId: string) => Promise<AgentFolderBrowse>;
   startNewChat: (agentId: string, serverId: string) => Promise<void>;
   canUseLiveVoice: (serverId: string) => boolean;
+  canUseAgentVoices: (serverId: string) => boolean;
+  loadAgentVoices: (serverId: string) => Promise<AgentVoiceEntry[]>;
+  setAgentLiveVoice: (agentId: string, live: CodexLiveVoice | null, serverId: string) => Promise<AgentVoiceEntry[]>;
   startLiveVoice: (input: LiveVoiceStartRequest, serverId: string) => Promise<LiveVoiceSessionResponse>;
   stopLiveVoice: (sessionId: string, serverId: string) => Promise<void>;
   canCompactContext: (serverId: string) => boolean;
@@ -928,6 +933,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canDeleteMessages"
   | "canMarkUnreadFrom"
   | "canUseLiveVoice"
+  | "canUseAgentVoices"
   | "attachmentSupport"
   | "canStartNewChat"
   | "canCompactContext"
