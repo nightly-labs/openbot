@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -11,7 +11,8 @@ import { causeHelpers } from "../backend/effect-boundary";
 const logger = createOpenBotLogger("linux-desktop-entry");
 
 const DESKTOP_FILE_NAME = "openbot.desktop";
-const ICON_FILE_NAME = "openbot.png";
+const ICON_NAME = "openbot";
+const THEME_ICON_SIZE = "256x256";
 const WM_CLASS = "openbot";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
@@ -20,14 +21,14 @@ const SCHEME_MIME_TYPE = "x-scheme-handler/openbot";
 const EXEC_CHARACTERS_THAT_NEED_QUOTES = /[\s"'\\><~|&;$*?#()`]/u;
 const execFileAsync = promisify(execFile);
 
-function linuxDesktopEntry(executablePath: string, iconPath: string, ownsWindow: boolean): string {
+function linuxDesktopEntry(executablePath: string, icon: string, ownsWindow: boolean): string {
   return `${[
     "[Desktop Entry]",
     "Type=Application",
     "Name=OpenBot",
     "Comment=A local-first multi-agent desktop workspace.",
     `Exec=${execTarget(executablePath)} %U`,
-    `Icon=${iconPath}`,
+    `Icon=${icon}`,
     "Terminal=false",
     ...(ownsWindow ? ["Categories=Development;", `StartupWMClass=${WM_CLASS}`] : ["NoDisplay=true"]),
     `MimeType=${SCHEME_MIME_TYPE};`,
@@ -164,9 +165,9 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
     logger.info(`Kept the desktop entry at ${path}, because it starts another installed OpenBot.`);
     return null;
   }
-  const iconPath = yield* installIcon(dataDirectory, options.iconPath);
+  const icon = yield* installThemeIcon(dataDirectory, options.iconPath);
   const ownsWindow = !(yield* anotherLauncherShouldOwnWindow(directory, executablePath, options.environment));
-  const entry = linuxDesktopEntry(executablePath, iconPath, ownsWindow);
+  const entry = linuxDesktopEntry(executablePath, icon, ownsWindow);
   const result = yield* Effect.result(
     Effect.gen(function* () {
       if ((yield* readEntry(path)) === entry) return path;
@@ -191,26 +192,45 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   return null;
 });
 
-const installIcon = Effect.fn("LinuxDesktopEntry.installIcon")(function* (dataDirectory: string, iconPath: string) {
-  const directory = join(dataDirectory, "icons");
-  const path = join(directory, ICON_FILE_NAME);
+const installThemeIcon = Effect.fn("LinuxDesktopEntry.installThemeIcon")(function* (
+  dataDirectory: string,
+  iconPath: string,
+) {
+  const themeDirectory = join(dataDirectory, "icons", "hicolor");
+  const directory = join(themeDirectory, THEME_ICON_SIZE, "apps");
+  const path = join(directory, `${ICON_NAME}.png`);
   const result = yield* Effect.result(
     Effect.gen(function* () {
       const icon = yield* desktopEntryIO(() => readFile(iconPath));
-      if (icon.equals(yield* readIcon(path))) return path;
+      if (icon.equals(yield* readIcon(path))) return;
       yield* desktopEntryIO(() => mkdir(directory, { recursive: true }));
       yield* desktopEntryIO(() => writeFile(path, icon, { mode: 0o644 }));
       logger.info(`Installed the launcher icon at ${path}.`);
-      return path;
     }),
   );
-  if (result._tag === "Success") return result.success;
+  if (result._tag === "Success") {
+    yield* refreshStaleIconCache(themeDirectory, path);
+    return ICON_NAME;
+  }
   logger.warn(
     "Unable to install the launcher icon, so the entry names the packaged one.",
     toLogValue(result.failure.cause),
   );
   return iconPath;
 });
+
+const refreshStaleIconCache = Effect.fn("LinuxDesktopEntry.refreshStaleIconCache")(
+  function* (themeDirectory: string, iconPath: string) {
+    const cache = yield* desktopEntryIO(() => stat(join(themeDirectory, "icon-theme.cache"))).pipe(
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    if (cache === null) return;
+    const icon = yield* desktopEntryIO(() => stat(iconPath));
+    if (icon.mtimeMs <= cache.mtimeMs) return;
+    yield* runDesktopTool("gtk-update-icon-cache", ["-f", "-t", themeDirectory]);
+  },
+  Effect.catch(() => Effect.void),
+);
 
 function readIcon(path: string): Effect.Effect<Buffer> {
   return desktopEntryIO(() => readFile(path)).pipe(Effect.catch(() => Effect.sync(() => Buffer.alloc(0))));
