@@ -32,7 +32,7 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
-  storageFailure?: { error: string };
+  storageFailure?: { error: string; diagnostics: string[] };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -161,6 +161,8 @@ try {
     NO_PROVIDER_CREDENTIALS,
   );
   clients.push(storageClient);
+  const storageDiagnostics: string[] = [];
+  storageClient.on("diagnostic", (message) => storageDiagnostics.push(message));
   storageClient.start();
   const { error: storageError } = await runTurn(storageClient, await startThread(storageClient, { cwd: workspace }));
   assert.equal(
@@ -168,7 +170,12 @@ try {
     sourceText("error.provider.opencodeStorageFailure"),
     "A turn that OpenCode could not save shows plain text, not the SQL error.",
   );
-  report.storageFailure = { error: storageError };
+  assert.deepEqual(
+    storageDiagnostics,
+    [],
+    "A turn that OpenCode could not save sends no diagnostic, so no notification shows the SQL error.",
+  );
+  report.storageFailure = { error: storageError, diagnostics: storageDiagnostics };
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",

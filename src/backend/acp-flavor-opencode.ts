@@ -365,7 +365,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
     if (isOpenCodeStorageFailure(error)) {
-      log(`OpenCode could not write its session storage: ${redact(detail)}`);
+      logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
       return sourceText("error.provider.opencodeStorageFailure");
     }
     if (endpoint && isReasoningEffortRefusal(error)) {
