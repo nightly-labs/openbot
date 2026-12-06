@@ -12,6 +12,7 @@ import {
   replaceSecretValueGroup,
   resolveLogLevel,
   toLogValue,
+  toSecretSafeValue,
 } from "./index";
 
 function run64(length: number): string {
@@ -376,6 +377,40 @@ describe("redactText", () => {
       expect(redacted).not.toContain("tenant-secret");
       expect(redacted).toContain("[too deep]");
     }
+  });
+});
+
+describe("toSecretSafeValue", () => {
+  const links = Array.from({ length: 20 }, (_, step) => `- [ ] Read [step ${step}](https://example.com/${step})`).join(
+    "\n",
+  );
+
+  function instructions(text: string): string {
+    const safe = toSecretSafeValue({ id: "skill-1", files: ["SKILL.md"], instructions: text });
+    if (safe === null || typeof safe !== "object" || Array.isArray(safe)) throw new Error("expected an object");
+    return String(safe.instructions);
+  }
+
+  it("keeps a skill with many links, an email and a loose JSON example whole", () => {
+    const text = `${links}\nMail team@example.com.\n\`\`\`jsonc\n{"name": "demo", // note\n "ids": [1, 2,]}\n\`\`\`\nLast step.`;
+    expect(instructions(text)).toBe(text);
+  });
+
+  it("masks secrets in a skill past the scan bound", () => {
+    registerSecretValue("saved-skill-tail-secret");
+    const token = `ghp_${"a1B2c3D4".repeat(5).slice(0, 36)}`;
+    const text = `{"headers": {"X-Custom": "abc123zz"}}\n${links}\n${token}\npassword: hunter2x\nuse saved-skill-tail-secret`;
+    const safe = instructions(text);
+    expect(safe).toContain("Read [step 19]");
+    for (const secret of [token, "hunter2x", "saved-skill-tail-secret", "abc123zz"]) expect(safe).not.toContain(secret);
+  });
+
+  it("masks a saved secret written as a JSON escape past the scan bound", () => {
+    registerSecretValue("zq8Kp3Lm9Vx2Rt7Wn4");
+    const safe = instructions(`${links}\nUse {"value": "\\u007aq8Kp3Lm9Vx2Rt7Wn4"} here.`);
+    expect(safe).toContain("Read [step 7]");
+    expect(safe).toContain("[redacted-unscanned]");
+    expect(safe).not.toContain("q8Kp3Lm9Vx2Rt7Wn4");
   });
 });
 
