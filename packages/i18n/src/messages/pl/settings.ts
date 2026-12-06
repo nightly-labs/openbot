@@ -340,6 +340,9 @@ export const messages = {
     "W Wayland OpenBot musi używać XWayland, aby pokazać Dynamic Island nad innymi aplikacjami. Do tego czasu wyspa się nie pokazuje.",
   "settings.notch.xwayland.unsupported": "Na tym pulpicie Wayland Dynamic Island nie może być nad innymi aplikacjami.",
   "settings.notch.xwayland.restart": "Uruchom ponownie",
+  "settings.notch.noCompositor.title": "Niedostępne na tym pulpicie",
+  "settings.notch.noCompositor.description":
+    "Twój pulpit nie może pokazywać przezroczystych okien, więc Dynamic Island się nie pojawia. Aby pokazać ją nad innymi aplikacjami, włącz efekty pulpitu (kompozytor) w ustawieniach systemu i uruchom ponownie OpenBot.",
   "settings.notch.idle.title": "Pokazuj bezczynną wyspę",
   "settings.notch.idle.description": "Pokazuj logo OpenBot i powitanie, gdy żaden status nie jest aktywny.",
   "settings.notch.displays.title": "Pokazuj na dodatkowych ekranach",
