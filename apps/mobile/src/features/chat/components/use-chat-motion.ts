@@ -29,6 +29,8 @@ const ANDROID_PLACE_FRAMES = 2;
 const ANDROID_PLACE_TIMEOUT_MS = 250;
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
+// After the keyboard closes the composer can shrink by a few px, which leaves the list a few px above the end.
+const AT_END_SLACK = 16;
 const LANDING_FALLBACK_MS = 1000;
 const SEND_SETTLE_FALLBACK_MS = 1000;
 const ARRIVAL_MEASURE_FRAMES = 30;
@@ -107,6 +109,12 @@ export function useChatMotion(
     transform: [{ translateY: -Math.max(0, keyboardHeight.get() - keyboardOffset) }],
   }));
   const composerHeight = useSharedValue(0);
+  // When the keyboard starts to close, the list goes back to its keyboard-free offset at once, but keyboardHeight
+  // eases down to 0 over the animation. Measuring "at the end" with that lagging value says the end is still covered.
+  const keyboardObstruction = () => {
+    "worklet";
+    return keyboardDismissed.get() ? 0 : Math.max(0, keyboardHeight.get() - keyboardOffset);
+  };
   const viewport = useSharedValue(0);
   const content = useSharedValue(0);
   const scrollOffset = useSharedValue(0);
@@ -326,7 +334,7 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        composerHeight.get() + Math.max(0, keyboardHeight.get() - keyboardOffset),
+        composerHeight.get() + keyboardObstruction(),
       ),
     (visible, previous) => {
       if (visible !== previous) scheduleOnRN(updateAtLatest, visible);
@@ -339,7 +347,8 @@ export function useChatMotion(
         content.get(),
         viewport.get(),
         scrollOffset.get(),
-        Math.max(endSpace.get(), composerHeight.get() + Math.max(0, keyboardHeight.get() - keyboardOffset)),
+        Math.max(endSpace.get(), composerHeight.get() + keyboardObstruction()),
+        AT_END_SLACK,
       ),
     (atEnd, previous) => {
       if (atEnd !== previous) scheduleOnRN(updateAtScrollEnd, atEnd);
