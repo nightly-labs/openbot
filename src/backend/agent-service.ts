@@ -7815,7 +7815,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       !task && !welcome && !agentSetup && !lateAnswer && !answersQuestion && delivery.delivery.sender.kind === "user"
         ? this.#mailbox.openWelcomeDelivery(agent.id)
         : undefined;
-    if (openWelcome) yield* this.#skipWelcome(agent.id, openWelcome, null);
+    if (openWelcome) yield* this.#skipWelcome(agent.id, openWelcome, snapshot.activeTurnId);
     const steerFirst = providerForAgent(agent) === "claude";
     if (!steerFirst) yield* releaseQuestions;
     yield* this.#steerWhenBusy(
@@ -7877,11 +7877,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return;
     }
     this.#turn.skipWelcomeReply(turnId);
-    yield* this.#interruptTurn(agentId, turnId).pipe(Effect.catch(skipFailed), Effect.forkIn(this.#scope));
+    const keepReply = Effect.sync(() => this.#turn.keepWelcomeReply(turnId));
+    yield* this.#interruptTurn(agentId, turnId).pipe(
+      Effect.flatMap((stopped) => (stopped ? Effect.void : keepReply)),
+      Effect.catch((failure) => keepReply.pipe(Effect.andThen(skipFailed(failure)))),
+      Effect.forkIn(this.#scope),
+    );
   });
 
   #skipStartedWelcome(agentId: string, threadId: string, turnId: string): void {
-    if (!this.#welcomeSkips.delete(agentId) || this.#store.get(agentId)?.threadId !== threadId) return;
+    if (this.#store.get(agentId)?.threadId !== threadId || !this.#welcomeSkips.delete(agentId)) return;
     const welcome = this.#mailbox.openWelcomeDelivery(agentId);
     if (welcome && this.#scope.state._tag !== "Closed")
       Effect.runFork(this.#skipWelcome(agentId, welcome, turnId).pipe(Effect.forkIn(this.#scope)));

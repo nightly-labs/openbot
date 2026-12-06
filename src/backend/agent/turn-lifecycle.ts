@@ -625,18 +625,23 @@ export class TurnLifecycle {
     if (!this.#endedTurns.has(turnId) && !this.#completingTurns.has(turnId)) this.#skippedWelcomes.add(turnId);
   }
 
+  keepWelcomeReply(turnId: string): void {
+    this.#skippedWelcomes.delete(turnId);
+  }
+
   #dropSkippedWelcomeReply(messages: ConversationMessage[], turnId: string): string[] {
     if (!this.#skippedWelcomes.has(turnId)) return [];
     const removed: string[] = [];
     for (let index = messages.length - 1; index >= 0; index--) {
       const message = messages[index];
-      if (!message || message.author === "user") continue;
-      if (
-        message.turnId !== turnId &&
-        this.#itemTurns.get(message.id) !== turnId &&
-        !message.id.startsWith(`${turnId}:`)
-      )
-        continue;
+      if (!message) continue;
+      const ownNotice = message.author === "system" && message.id.startsWith(`${turnId}:`);
+      const ownReply =
+        message.author === "assistant" &&
+        (message.turnId === turnId ||
+          this.#itemTurns.get(message.id) === turnId ||
+          message.id.startsWith(`${turnId}:`));
+      if (!ownNotice && !ownReply) continue;
       messages.splice(index, 1);
       removed.push(message.id);
     }
