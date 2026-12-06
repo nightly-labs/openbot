@@ -424,6 +424,8 @@ export const messages = {
   "mobile.agent.planCard.label": "Mostrar el plan antes de tareas largas",
   "mobile.agent.planCard.footer":
     "Antes de una tarea larga, el agente muestra su plan. Empieza tras 10 s o cuando pulsas Iniciar.",
+  "mobile.agent.planCard.shortFooter": "Antes de una tarea larga, el agente muestra su plan.",
+  "mobile.agent.planCard.startFooter": "{note} Se aplica a todos los agentes de este servidor.",
   "mobile.agent.builtinMemory.label": "Memoria de OpenBot",
   "mobile.agent.builtinMemory.footer":
     "El agente guarda y lee sus propios recuerdos. Desactívala para usar solo una app de memoria, como Mem0. Los recuerdos guardados se mantienen.",

@@ -419,6 +419,8 @@ export const messages = {
   "mobile.agent.planCard.label": "긴 작업 전에 계획 표시",
   "mobile.agent.planCard.footer":
     "긴 작업 전에 에이전트가 계획을 보여줘요. 10초 후 또는 시작을 누르면 작업이 시작돼요.",
+  "mobile.agent.planCard.shortFooter": "긴 작업 전에 에이전트가 계획을 보여줘요.",
+  "mobile.agent.planCard.startFooter": "{note} 이 서버의 모든 에이전트에 적용돼요.",
   "mobile.agent.builtinMemory.label": "OpenBot 메모리",
   "mobile.agent.builtinMemory.footer":
     "에이전트가 자신의 메모리를 저장하고 읽어요. Mem0 같은 메모리 앱만 쓰려면 끄세요. 저장된 메모리는 그대로 남아요.",

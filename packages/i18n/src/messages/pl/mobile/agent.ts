@@ -450,6 +450,8 @@ export const messages = {
   "mobile.agent.planCard.label": "Pokaż plan przed długimi zadaniami",
   "mobile.agent.planCard.footer":
     "Przed długim zadaniem agent pokazuje swój plan. Zaczyna po 10 s lub po naciśnięciu Start.",
+  "mobile.agent.planCard.shortFooter": "Przed długim zadaniem agent pokazuje swój plan.",
+  "mobile.agent.planCard.startFooter": "{note} Dotyczy wszystkich agentów na tym serwerze.",
   "mobile.agent.builtinMemory.label": "Pamięć OpenBot",
   "mobile.agent.builtinMemory.footer":
     "Agent zapisuje i czyta własne wspomnienia. Wyłącz, aby używać tylko aplikacji pamięci, takiej jak Mem0. Zapisane wspomnienia zostają.",

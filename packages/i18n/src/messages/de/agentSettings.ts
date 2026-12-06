@@ -261,6 +261,10 @@ export const messages = {
     "Der Agent darf einen neuen Chat starten, wenn sein Chat lang wird. Er speichert vorher Notizen.",
   "agentSettings.quickAcknowledgement.title": "Plan vor langen Aufgaben zeigen",
   "agentSettings.quickAcknowledgement.description": "Vor einer langen Aufgabe zeigt der Agent seinen Plan.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Vor einer langen Aufgabe zeigt der Agent seinen Plan. Die Arbeit kann nach einer Wartezeit von selbst beginnen.",
+  "agentSettings.planStart.descriptionLocal": "{note} Es gilt für alle Agenten auf diesem Computer.",
+  "agentSettings.planStart.descriptionServer": "{note} Es gilt für alle Agenten auf diesem Server.",
   "agentSettings.builtinMemory.title": "OpenBot-Erinnerungen",
   "agentSettings.builtinMemory.description":
     "Der Agent speichert und liest eigene Erinnerungen. Schalte dies aus, um nur eine Gedächtnis-App wie Mem0 zu nutzen. Gespeicherte Erinnerungen bleiben.",

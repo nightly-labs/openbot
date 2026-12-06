@@ -247,6 +247,10 @@ export const messages = {
     "Sohbeti uzadığında ajanın yeni bir sohbet başlatmasına izin verir. Önce notlarını kaydeder.",
   "agentSettings.quickAcknowledgement.title": "Uzun görevlerden önce planı göster",
   "agentSettings.quickAcknowledgement.description": "Uzun bir görevden önce ajan planını gösterir.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Uzun bir görevden önce ajan planını gösterir. İş, bir bekleme süresinden sonra kendiliğinden başlayabilir.",
+  "agentSettings.planStart.descriptionLocal": "{note} Bu bilgisayardaki tüm ajanlar için geçerlidir.",
+  "agentSettings.planStart.descriptionServer": "{note} Bu sunucudaki tüm ajanlar için geçerlidir.",
   "agentSettings.builtinMemory.title": "OpenBot belleği",
   "agentSettings.builtinMemory.description":
     "Ajan kendi belleklerini kaydeder ve okur. Yalnızca Mem0 gibi bir bellek uygulaması kullanmak için kapatın. Kayıtlı bellekler kalır.",

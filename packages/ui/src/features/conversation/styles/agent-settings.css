@@ -1524,6 +1524,15 @@
   line-height: 15px;
 }
 
+.agent-settings-notifications.ui-item {
+  min-height: 70px;
+  padding: 13px 12px;
+}
+
+.agent-settings-notifications .ui-item-description {
+  white-space: normal;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .agent-settings-page [data-search-match] {
     animation: agent-settings-reveal-flash 1.3s var(--openbot-ease-out);

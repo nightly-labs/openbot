@@ -237,6 +237,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "對話變長時，讓助手自行開始新對話。它會先儲存筆記。",
   "agentSettings.quickAcknowledgement.title": "長任務開始前顯示計劃",
   "agentSettings.quickAcknowledgement.description": "長任務開始前，助手會先顯示計劃。",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "長任務開始前，助手會先顯示計劃。等待一段時間後，工作可能會自動開始。",
+  "agentSettings.planStart.descriptionLocal": "{note}適用於這台電腦上的所有助手。",
+  "agentSettings.planStart.descriptionServer": "{note}適用於這台伺服器上的所有助手。",
   "agentSettings.builtinMemory.title": "OpenBot 記憶",
   "agentSettings.builtinMemory.description":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",

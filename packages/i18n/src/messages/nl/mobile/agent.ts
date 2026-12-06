@@ -425,6 +425,8 @@ export const messages = {
   "mobile.agent.planCard.label": "Plan tonen vóór lange taken",
   "mobile.agent.planCard.footer":
     "Vóór een lange taak toont de agent zijn plan. Hij begint na 10 s, of als je op Starten drukt.",
+  "mobile.agent.planCard.shortFooter": "Vóór een lange taak toont de agent zijn plan.",
+  "mobile.agent.planCard.startFooter": "{note} Dit geldt voor alle agents op deze server.",
   "mobile.agent.builtinMemory.label": "OpenBot-geheugen",
   "mobile.agent.builtinMemory.footer":
     "De agent bewaart en leest zijn eigen herinneringen. Zet dit uit om alleen een geheugen-app zoals Mem0 te gebruiken. Bewaarde herinneringen blijven.",

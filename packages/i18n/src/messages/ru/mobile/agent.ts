@@ -452,6 +452,8 @@ export const messages = {
   "mobile.agent.planCard.label": "Показывать план перед долгими задачами",
   "mobile.agent.planCard.footer":
     "Перед долгой задачей агент показывает свой план. Он начинает через 10 с или когда вы нажимаете «Начать».",
+  "mobile.agent.planCard.shortFooter": "Перед долгой задачей агент показывает свой план.",
+  "mobile.agent.planCard.startFooter": "{note} Действует для всех агентов на этом сервере.",
   "mobile.agent.builtinMemory.label": "Память OpenBot",
   "mobile.agent.builtinMemory.footer":
     "Агент сохраняет и читает свою память. Выключите, чтобы использовать только приложение памяти, например Mem0. Сохранённая память остаётся.",

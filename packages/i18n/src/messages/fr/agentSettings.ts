@@ -257,6 +257,10 @@ export const messages = {
     "L’agent peut démarrer une nouvelle discussion quand la sienne devient longue. Il enregistre d’abord des notes.",
   "agentSettings.quickAcknowledgement.title": "Montrer le plan avant les longues tâches",
   "agentSettings.quickAcknowledgement.description": "Avant une longue tâche, l’agent montre son plan.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "Avant une longue tâche, l’agent montre son plan. Le travail peut commencer seul après un délai.",
+  "agentSettings.planStart.descriptionLocal": "{note} Elle s’applique à tous les agents de cet ordinateur.",
+  "agentSettings.planStart.descriptionServer": "{note} Elle s’applique à tous les agents de ce serveur.",
   "agentSettings.builtinMemory.title": "Mémoire OpenBot",
   "agentSettings.builtinMemory.description":
     "L’agent enregistre et lit ses propres souvenirs. Désactivez-la pour utiliser seulement une app de mémoire, comme Mem0. Les souvenirs enregistrés restent.",

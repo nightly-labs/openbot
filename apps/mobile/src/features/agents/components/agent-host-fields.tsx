@@ -24,8 +24,10 @@ import { Alert, View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useAgentSteers } from "@/features/agents/model/use-agent-steers";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { PlanStartPicker, planStartNote } from "@/features/settings/components/plan-start-picker";
 import { SettingsGroupRow, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { useAgentDefaults } from "@/features/settings/model/agent-defaults";
 import {
   type MobileAgent,
   type MobileServer,
@@ -288,7 +290,8 @@ export function AgentNewChatAllowedField(props: AgentHostFieldsProps) {
 }
 
 export function AgentPlanCardField(props: AgentHostFieldsProps) {
-  const { t } = useText();
+  const text = useText();
+  const { t } = text;
   const { theme } = useUniwind();
   const workspace = useMobileWorkspaceActions();
   const { current, enabled, error, save } = useAgentHostRecord<AgentPlanCardSettings, AgentPlanCardSettings>(
@@ -297,10 +300,16 @@ export function AgentPlanCardField(props: AgentHostFieldsProps) {
     workspace.loadAgentPlanCard,
     workspace.updateAgentPlanCard,
   );
+  const defaults = useAgentDefaults(props.agent.serverId);
   if (!current) return null;
+  const planStartAfterMs = defaults.overview?.defaults.planStartAfterMs;
   return (
     <SettingsGroupRow>
-      <SettingsRow description={t("mobile.agent.planCard.footer")}>
+      <SettingsRow
+        description={
+          planStartAfterMs === undefined ? t("mobile.agent.planCard.footer") : t("mobile.agent.planCard.shortFooter")
+        }
+      >
         <SettingsSwitch
           value={current.quickAcknowledgement}
           disabled={!enabled}
@@ -309,7 +318,22 @@ export function AgentPlanCardField(props: AgentHostFieldsProps) {
           onValueChange={(quickAcknowledgement) => void save(current, { quickAcknowledgement })}
         />
       </SettingsRow>
-      <RowSaveError error={error} />
+      {planStartAfterMs !== undefined && current.quickAcknowledgement ? (
+        <SettingsRow
+          description={t("mobile.agent.planCard.startFooter", { note: planStartNote(text, planStartAfterMs) })}
+          trailing={
+            <PlanStartPicker
+              value={planStartAfterMs}
+              enabled={defaults.enabled}
+              dark={theme === "dark"}
+              onChange={(next) => void defaults.updateDefaults({ planStartAfterMs: next })}
+            />
+          }
+        >
+          <Typography.Paragraph>{t("mobile.settings.agents.planStart.title")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      <RowSaveError error={error ?? defaults.error} />
     </SettingsGroupRow>
   );
 }

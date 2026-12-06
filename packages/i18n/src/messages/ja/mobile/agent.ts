@@ -426,6 +426,8 @@ export const messages = {
   "mobile.agent.planCard.label": "長いタスクの前に計画を表示",
   "mobile.agent.planCard.footer":
     "長いタスクの前に、エージェントが計画を表示します。10 秒後、または開始を押すと始まります。",
+  "mobile.agent.planCard.shortFooter": "長いタスクの前に、エージェントが計画を表示します。",
+  "mobile.agent.planCard.startFooter": "{note}このサーバーのすべてのエージェントに適用されます。",
   "mobile.agent.builtinMemory.label": "OpenBot のメモリー",
   "mobile.agent.builtinMemory.footer":
     "エージェントが自分のメモリーを保存して読み込みます。Mem0 などのメモリーアプリだけを使うにはオフにします。保存済みのメモリーは残ります。",

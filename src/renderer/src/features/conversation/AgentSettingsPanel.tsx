@@ -27,6 +27,7 @@ import {
 import SharedAgentSettingsPanel, {
   type AgentBrowserProfileOptions,
   type AgentNotificationLevelOptions,
+  type AgentPlanStartOptions,
   type AgentSettingsPanelProps as SharedAgentSettingsPanelProps,
 } from "@openbot/ui/features/conversation/AgentSettingsPanel";
 import type { AgentSettingLinkId, AgentSettingReveal } from "@openbot/ui/features/conversation/agent-setting-links";
@@ -46,7 +47,7 @@ import { AgentMemoriesSettings } from "./AgentMemoriesSettings";
 import { AgentRoutinesSettings, type DetailLeaveGuard, type RoutineSelectionRequest } from "./AgentRoutinesSettings";
 import { AgentSkillsModal, type AgentSkillsMode, type SkillDetail } from "./AgentSkillsModal";
 import { conversationPort, type SharedTableCalls } from "./conversation-port";
-import type { AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
+import type { AgentDefaultsCalls, AgentNotificationLevelCalls, ConversationRuntime } from "./conversation-runtime";
 import { type AgentMemoriesApi, agentMemoriesPort, type MemoriesPort } from "./memories-port";
 import type { EventRoutinesApi } from "./routine-webhooks-api";
 import {
@@ -70,6 +71,7 @@ interface AgentSettingsPanelProps
     | "browserProfiles"
     | "notificationLevel"
     | "reveal"
+    | "planStart"
   > {
   remoteClient?: boolean;
   skillCatalog?: SkillCatalogCalls | undefined;
@@ -77,6 +79,7 @@ interface AgentSettingsPanelProps
   sessionSettingsEditable?: boolean;
   memoryLimit?: number | undefined;
   adminCalls?: ConversationRuntime["admin"] | undefined;
+  agentDefaultsCalls?: { serverId: string; calls: AgentDefaultsCalls } | undefined;
   onPublish?: (() => void) | undefined;
   onOpenUsage?: ((trigger: HTMLButtonElement) => void) | undefined;
   onOpenApps?: (() => void) | undefined;
@@ -153,6 +156,50 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     };
   });
   const [panelWidth, setPanelWidth] = createSidePanelWidth();
+  const [planStartValue, setPlanStartValue] = createSignal<number | null | undefined>(undefined);
+  let planStartRequest = 0;
+  createEffect(
+    () => props.agentDefaultsCalls?.serverId,
+    (serverId) => {
+      setPlanStartValue(undefined);
+      const target = untrack(() => props.agentDefaultsCalls);
+      if (!serverId || !target) return;
+      const load = () => {
+        const request = ++planStartRequest;
+        target.calls.getAgentDefaultsOverview(serverId).then(
+          (overview) => {
+            if (request === planStartRequest) setPlanStartValue(overview.defaults.planStartAfterMs);
+          },
+          () => undefined,
+        );
+      };
+      load();
+      return target.calls.subscribe?.(load);
+    },
+  );
+  function savePlanStart(value: number | null): void {
+    const target = props.agentDefaultsCalls;
+    const previous = planStartValue();
+    if (!target || previous === undefined) return;
+    const request = ++planStartRequest;
+    setPlanStartValue(value);
+    target.calls.updateAgentDefaultsOverview({ planStartAfterMs: value }, target.serverId).then(
+      (overview) => {
+        if (request === planStartRequest) setPlanStartValue(overview.defaults.planStartAfterMs);
+      },
+      (error: unknown) => {
+        if (request === planStartRequest) setPlanStartValue(previous);
+        actionToast.error(errorMessage(error, t("agent.error.settingsFailed")), {
+          id: "agent-settings-save-failed",
+          report: { operation: "settings", source: "action", cause_code: "unknown" },
+        });
+      },
+    );
+  }
+  const planStart = (): AgentPlanStartOptions | undefined => {
+    const value = planStartValue();
+    return value === undefined ? undefined : { value, local: props.localHost === true, onChange: savePlanStart };
+  };
   const [draft, setDraft] = createStore({
     tables: { count: 0, open: false },
     memories: { count: 0, open: false },
@@ -482,6 +529,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       reveal={panelReveal()}
       browserProfiles={browserProfileOptions()}
       notificationLevel={notificationLevelOptions()}
+      planStart={planStart()}
       width={panelWidth()}
       onResize={setPanelWidth}
       onResizeEnd={saveSidePanelWidth}

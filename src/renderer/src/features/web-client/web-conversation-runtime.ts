@@ -6,13 +6,16 @@ import {
   type AttachmentDownloadProgress,
   type AttachmentImportEvent,
   type AttachmentSummary,
+  decodeAgentDefaultsOverview,
   decodeSaveSkillSuggestionResult,
   type RetryTurnInput,
   type SaveSkillSuggestionInput,
   STORAGE_CAPABILITY,
   type TeamRealtimeEvent,
   type TestRoutineInput,
+  type UpdateAgentDefaultsInput,
 } from "@openbot/contracts/ipc";
+import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
@@ -579,6 +582,19 @@ export function createWebConversationRuntime(
       return hasCapability?.(STORAGE_CAPABILITY) === true ? storageCalls?.() : undefined;
     },
     agentNotificationLevels: listLevels ? { list: () => listLevels(hostId()) } : undefined,
+    get agentDefaults() {
+      if (!adminRequest || !administers(AGENT_DEFAULTS_CAPABILITY)) return undefined;
+      return {
+        getAgentDefaultsOverview: () =>
+          adminRequest()("POST", AGENT_DEFAULTS_ROUTES.settings, decodeAgentDefaultsOverview, {}),
+        updateAgentDefaultsOverview: (input: UpdateAgentDefaultsInput) =>
+          adminRequest()("POST", AGENT_DEFAULTS_ROUTES.update, decodeAgentDefaultsOverview, { ...input }),
+        subscribe: (listener: () => void) =>
+          onHostEvent?.((event) => {
+            if (event.type === "agents-changed") listener();
+          }) ?? (() => undefined),
+      };
+    },
     get browserProfiles() {
       return browserProfilesEnabled?.() === true ? browserProfiles : undefined;
     },

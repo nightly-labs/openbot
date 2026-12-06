@@ -435,6 +435,8 @@ export const messages = {
   "mobile.agent.planCard.label": "Uzun görevlerden önce planı göster",
   "mobile.agent.planCard.footer":
     "Uzun bir görevden önce ajan planını gösterir. 10 sn sonra veya Başlat'a bastığınızda başlar.",
+  "mobile.agent.planCard.shortFooter": "Uzun bir görevden önce ajan planını gösterir.",
+  "mobile.agent.planCard.startFooter": "{note} Bu sunucudaki tüm ajanlar için geçerlidir.",
   "mobile.agent.builtinMemory.label": "OpenBot belleği",
   "mobile.agent.builtinMemory.footer":
     "Ajan kendi belleklerini kaydeder ve okur. Yalnızca Mem0 gibi bir bellek uygulaması kullanmak için kapatın. Kayıtlı bellekler kalır.",

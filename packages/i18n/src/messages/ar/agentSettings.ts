@@ -307,6 +307,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "السماح للوكيل ببدء دردشة جديدة عندما تطول دردشته. يحفظ ملاحظات أولًا.",
   "agentSettings.quickAcknowledgement.title": "عرض الخطة قبل المهام الطويلة",
   "agentSettings.quickAcknowledgement.description": "قبل مهمة طويلة، يعرض الوكيل خطته.",
+  "agentSettings.quickAcknowledgement.autoStartDescription":
+    "قبل مهمة طويلة، يعرض الوكيل خطته. يمكن أن يبدأ العمل تلقائيًا بعد فترة انتظار.",
+  "agentSettings.planStart.descriptionLocal": "{note} ينطبق على كل الوكلاء على هذا الحاسوب.",
+  "agentSettings.planStart.descriptionServer": "{note} ينطبق على كل الوكلاء على هذا الخادم.",
   "agentSettings.builtinMemory.title": "ذاكرة OpenBot",
   "agentSettings.builtinMemory.description":
     "يحفظ الوكيل ذكرياته ويقرؤها. أوقفها لاستخدام تطبيق ذاكرة فقط، مثل Mem0. تبقى الذكريات المحفوظة.",

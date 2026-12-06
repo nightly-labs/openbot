@@ -417,6 +417,8 @@ export const messages = {
   "mobile.agent.planCard.label": "הצגת התוכנית לפני משימות ארוכות",
   "mobile.agent.planCard.footer":
     "לפני משימה ארוכה הסוכן מציג את התוכנית שלו. היא מתחילה אחרי 10 שניות, או כשלוחצים על התחלה.",
+  "mobile.agent.planCard.shortFooter": "לפני משימה ארוכה, הסוכן מציג את התוכנית שלו.",
+  "mobile.agent.planCard.startFooter": "{note} חלה על כל הסוכנים בשרת הזה.",
   "mobile.agent.builtinMemory.label": "הזיכרון של OpenBot",
   "mobile.agent.builtinMemory.footer":
     "הסוכן שומר וקורא את הזיכרונות שלו. כבו כדי להשתמש רק באפליקציית זיכרון, כמו Mem0. הזיכרונות השמורים נשארים.",
