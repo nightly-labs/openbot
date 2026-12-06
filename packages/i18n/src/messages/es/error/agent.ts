@@ -99,6 +99,8 @@ export const messages = {
     "Hay tareas de este agente en ejecución. Espera a que terminen o detenlas antes de cambiar de proveedor.",
   "error.agent.waitBeforeClearContext":
     "Espera a que terminen el turno activo y la cola antes de iniciar un nuevo chat.",
+  "error.agent.stopBeforeClearContext":
+    "El agente está trabajando o hay mensajes esperando en su cola. Detén el agente y quita los mensajes en espera, o espera a que termine. Luego inicia un nuevo chat.",
   "error.agent.waitBeforeCompactContext":
     "Espera a que terminen el turno activo y la cola antes de compactar el contexto.",
   "error.agent.waitBeforeDeleteHistory":

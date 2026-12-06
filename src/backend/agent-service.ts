@@ -5328,7 +5328,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         this.#mailbox.hasUnfinishedDeliveryOutsideTasks(agentId, this.#tasks.oneTurnAtATime(agentId), queuedRuns) ||
         this.#threads.mainContextBusy(agent)
       ) {
-        throw new ContextResetBusyError(sourceText("error.agent.waitBeforeClearContext"));
+        throw new ContextResetBusyError(sourceText("error.agent.stopBeforeClearContext"));
       }
       const database = this.#store.database;
       const threadId = this.#conversation.withConversationTransaction(agentId, ({ threadId, snapshot }) => {

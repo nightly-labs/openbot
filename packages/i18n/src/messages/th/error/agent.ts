@@ -80,6 +80,8 @@ export const messages = {
   "error.agent.waitBeforeProviderChange": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนเปลี่ยนผู้ให้บริการ",
   "error.agent.waitForTasksBeforeProviderChange": "งานของเอเจนต์นี้กำลังทำงานอยู่ รอให้งานเสร็จสิ้นหรือหยุดงานก่อนเปลี่ยนผู้ให้บริการ",
   "error.agent.waitBeforeClearContext": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนเริ่มแชทใหม่",
+  "error.agent.stopBeforeClearContext":
+    "เอเจนต์กำลังทำงาน หรือมีข้อความรออยู่ในคิว ให้หยุดเอเจนต์และลบข้อความที่รออยู่ หรือรอจนกว่าจะเสร็จ แล้วจึงเริ่มแชทใหม่",
   "error.agent.waitBeforeCompactContext": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนย่อบริบท",
   "error.agent.waitBeforeDeleteHistory": "รอให้รอบที่กำลังทำงานและคิวเสร็จสิ้นก่อนลบประวัติ",
   "error.agent.compactContextUnavailable": "เอเจนต์นี้ย่อบริบทตอนนี้ไม่ได้",
