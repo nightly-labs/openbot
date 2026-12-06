@@ -399,7 +399,9 @@ Table `truth_outbox` in HostState, created on first use: `session_id` (primary k
 
 The alarm copies the outbox at `max(oldest queued_at, last copy) + 5 min`: at most one copy for each
 host in 5 min. One copy is one D1 batch of statements of up to 100 rows each (`COPY_SESSIONS`), at
-most 1,000 rows. A session start or end makes no D1 write.
+most 1,000 rows. A session start or end makes no D1 write. With the `batch` cut, the alarm copy goes
+through `HostCopySink`, which writes the copies of many hosts in one batch with the same rules (see
+[Add-back cuts](#add-back-cuts)). Each host gets the bookmark of that batch.
 
 - **Ordering.** The batch writes ended rows before open rows, then by queue order.
 - **Idempotency.** The copy is an upsert on `session_id`. `ended_at` only goes from null to a time
@@ -497,13 +499,58 @@ cut names separated by commas:
   queued it (`ended_at` earlier than `queued_at`) gets no event from the copy: the D1 writer that
   ended it already sent one. A normal copy is 1 statement instead of 2. The stale mark rule does not
   change.
+- **`notices`.** With `HOST_LIST_COPY_MODE` `on`, a host register, rename or hide tells each active
+  member that the server list changed (`#serversChanged` in `remote-control-plane.ts`). The cut reads
+  the members with `first-primary`, tells AccountLive with the D1 bookmark, and pushes the notice to
+  Signal with `OpenBot-Auth-Event-Store`. A D1 row in `remote_auth_events` is written only for a
+  Signal home that does not answer `OpenBot-Auth-Event-Stored: 1`, and a retry row only for a user
+  that AccountLive did not reach. The notice is not critical: it only makes a client read its server
+  list sooner, and the D1 row stays for each home that did not store it. A member removal keeps its
+  own event row, so this cut does not change removal. The cut also needs `AUTH_EVENT_PUSH` `on`. When push is off,
+  the old path writes the event row.
+- **`start`.** With `SESSION_TRUTH_SOURCE` `object`, a session start finds the owners of the session
+  tokens in the session directory and AccountLive (`#liveTokenOwners`), not with the replica
+  `auth_sessions` read. AccountLive still refuses a revoked sign-in.
+- **`owner`.** The owner of a session token (user and sign-in ID, not the token) is kept in the colo
+  Cache API (`session-token-owners`, key: the SHA-256 of the token kind and hash, 7 days). It is
+  written at sign-in and after a directory read. A hit skips the directory read on D1. The cache
+  gives only the owner: AccountLive still checks that the sign-in is valid, so a revoked sign-in or
+  an ended session stays refused, and a token of another user does not match.
+- **`batch`.** An alarm copy of HostState goes to `HostCopySink` (`host-copy-sink-object.ts`)
+  instead of to D1. The sink has 4 shards (`host-copy-<n>`, FNV-1a of the host ID). Each shard keeps
+  the copies of 2 s, or until 1,000 rows wait, in memory, and writes them with one
+  `copyHostTruthGroups` batch: the ended rows first, then the open rows, with the same end event rules
+  as `flush`. When the shared batch fails, the sink copies each host alone, so one bad host does not
+  stop the others. Each host gets its own result. A host whose copy fails keeps its outbox rows and
+  alarm, and retries with backoff. When the sink call fails, HostState copies directly. A forced copy
+  (`flushTruth`, a member change) does not use the sink. The sink keeps no SQLite rows. The D1 copy
+  can be up to 2 s later.
+- **`activity`.** The AccountLive activity copy (`ACTIVITY_TRUTH_MODE` `object`) goes to the same
+  sink, keyed by the first sign-in ID, and writes `last_used_at` in one statement for each window.
+  The same failure rules apply: a failed window copies each account alone, and a failed sink call
+  copies directly. The copy does not change `revoked_at`.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
 copy is one statement. With the cuts off, these two budget checks fail. Both sides refuse a ticket
 after a sign-in revoke, a session end and a member removal, give one end event for a session whose
 sign-in was revoked before the copy, and give one end event after a failed end event batch and a
-retry. [Truth switch add-backs](truth-switch-add-backs.md) has the measured effect.
+retry. For the other cuts, the script checks:
+
+- `batch`: 4 copies on one shard write 1 statement. The shared copy writes the open sessions and
+  empties each outbox. A sign-in revoked before the copy and a member removed in D1 close the
+  session with one end event. A failed copy keeps its rows and alarm, does not stop a host on the
+  same shard, and a retry copies the rows.
+- `activity`: 4 accounts on one shard write 1 statement, only their use times change, and a revoked
+  sign-in stays revoked. A failed copy stays queued, and an account on the same shard is copied.
+- `notices`: a stored notice writes no D1 row and goes to the members of the host only. When Signal
+  is down, one row with a retry is written. With `AUTH_EVENT_PUSH` off, the notice keeps its D1 row. A removed member cannot hide the host and gets no notice.
+- `start`: a warm start reads no owner from D1, and a revoked sign-in cannot start.
+- `owner`: a start after the directory is empty reads no owner from D1. A token hash of another user
+  and a revoked sign-in stay refused after a colo hit.
+
+Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
+the measured effect.
 
 ### Switch and rollback
 

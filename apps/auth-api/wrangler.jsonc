@@ -135,7 +135,8 @@
       { "name": "HOST_STATE", "class_name": "HostState" },
       { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
       { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" },
-      { "name": "TRUTH_COUNTERS", "class_name": "TruthCounterSink" }
+      { "name": "TRUTH_COUNTERS", "class_name": "TruthCounterSink" },
+      { "name": "HOST_COPY_SINK", "class_name": "HostCopySink" }
     ]
   },
   "migrations": [
@@ -533,7 +534,8 @@
           { "name": "HOST_STATE", "class_name": "HostState" },
           { "name": "ACCOUNT_LIVE", "class_name": "AccountLive" },
           { "name": "APNS_PROVIDER_TOKEN", "class_name": "ApnsProviderToken" },
-          { "name": "TRUTH_COUNTERS", "class_name": "TruthCounterSink" }
+          { "name": "TRUTH_COUNTERS", "class_name": "TruthCounterSink" },
+          { "name": "HOST_COPY_SINK", "class_name": "HostCopySink" }
         ]
       },
       "migrations": [

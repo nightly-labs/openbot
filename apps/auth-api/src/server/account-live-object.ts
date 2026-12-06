@@ -37,6 +37,7 @@ import {
   ACTIVITY_COPY_GAP_MS,
   ACTIVITY_COPY_ROWS,
   type ActivityKind,
+  type ActivityRow,
   activityTruthMode,
   copyActivity,
 } from "./activity-truth";
@@ -50,6 +51,7 @@ import {
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { hostCopySinkName } from "./host-copy-sink-shard";
 import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
@@ -67,6 +69,7 @@ import {
   type SessionTruthTouch,
   type SessionTruthWatchRead,
 } from "./session-truth-store";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
 import { type AuthUser, requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
@@ -526,7 +529,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     const rows = this.#sessionTruth().activityRows(ACTIVITY_COPY_ROWS);
     if (rows.length === 0) return;
     const startedAt = Date.now();
-    if (!(await copyActivity(this.env.DB, rows))) {
+    if (!(await this.#copyActivityRows(rows))) {
       this.#copyFailures = outboxRetriesSpent(this.#copyFailures) ? 1 : this.#copyFailures + 1;
       this.#copyRetryAt = outboxRetryAt(Date.now(), this.#copyFailures);
       console.error("Activity copy failed.");
@@ -536,6 +539,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.#copyRetryAt = null;
     this.#copiedAt = startedAt;
     this.#sessionTruth().activityCopied(rows);
+  }
+
+  async #copyActivityRows(rows: readonly ActivityRow[]): Promise<boolean> {
+    const sinks = this.env.HOST_COPY_SINK;
+    const shardKey = rows[0]?.id;
+    if (sinks && shardKey && truthAddBackCuts(this.env).has("activity")) {
+      try {
+        return await sinks.get(sinks.idFromName(hostCopySinkName(shardKey))).activity(rows);
+      } catch {
+        console.error("Activity copy sink call failed.");
+      }
+    }
+    return await copyActivity(this.env.DB, rows);
   }
 
   async #armPrune(): Promise<void> {

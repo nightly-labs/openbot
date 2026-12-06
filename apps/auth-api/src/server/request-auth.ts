@@ -88,6 +88,7 @@ import { SkillMarketplace, SkillMarketplaceError } from "./skill-marketplace";
 import { SlackAppError, SlackAppService } from "./slack-app";
 import { SOURCE_IP_RETRY_AFTER_SECONDS, sourceIpAllowances } from "./source-ip-rate-limit";
 import { tokenOwnerReadsOn } from "./token-owner-reads";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
 import {
   type OwnerTransferEmailDelivery,
   requireWorkerBindings,
@@ -137,6 +138,7 @@ function buildAuthService(bindings: WorkerBindings): AuthService {
       sessionCache: new SessionCache(bindings.DB, bindings.SESSION_FEED_SHARED),
       sessionTruth: sessionTruth(bindings, schedule),
       remoteSessionEnds: remoteSessionEndPush(bindings, schedule),
+      ownerSharing: truthAddBackCuts(bindings).has("owner") ? "colo" : "isolate",
     }),
     accessTokenSecret: bindings.SITE_REPORT_HASH_SECRET,
     accessTokenLifetimeMs: accessTokenLifetimeMs(bindings.ACCESS_TOKEN_LIFETIME_MINUTES),

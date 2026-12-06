@@ -10,7 +10,7 @@ const logger = createOpenBotLogger("auth-api-objects-worker");
 
 const TRANSFERRED_CLASSES = ["HostState", "AccountLive", "ApnsProviderToken"] as const;
 
-export const OBJECT_CLASSES = [...TRANSFERRED_CLASSES, "TruthCounterSink"] as const;
+export const OBJECT_CLASSES = [...TRANSFERRED_CLASSES, "TruthCounterSink", "HostCopySink"] as const;
 
 const OBJECT_REQUIRED_SECRETS = [
   "REMOTE_TICKET_PRIVATE_JWK",
@@ -73,6 +73,7 @@ export function objectsWorkerConfig(built: Unstable_RawConfig, apiRoot: string):
         })),
       },
       { tag: "truth-counter-sink-v1", new_sqlite_classes: ["TruthCounterSink"] },
+      { tag: "host-copy-sink-v1", new_sqlite_classes: ["HostCopySink"] },
     ],
   };
 }
