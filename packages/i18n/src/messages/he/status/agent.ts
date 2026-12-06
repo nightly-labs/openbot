@@ -18,7 +18,6 @@ export const messages = {
   "status.agent.providerFailureService": "השירות של הספק לא היה זמין.",
   "status.agent.providerFailureAuth": "הספק לא קיבל את ההתחברות.",
   "status.agent.providerFailurePermission": "הספק דחה את הבקשה.",
-  "status.agent.providerFailureInterrupted": "החיבור נסגר לפני שהתשובה הושלמה.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
   "status.agent.modelSwitchedForNoLicense":

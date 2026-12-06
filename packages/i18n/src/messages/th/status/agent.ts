@@ -29,7 +29,6 @@ export const messages = {
   "status.agent.providerFailureService": "บริการของผู้ให้บริการไม่พร้อมใช้งาน",
   "status.agent.providerFailureAuth": "ผู้ให้บริการไม่ยอมรับการลงชื่อเข้าใช้",
   "status.agent.providerFailurePermission": "ผู้ให้บริการปฏิเสธคำขอ",
-  "status.agent.providerFailureInterrupted": "การเชื่อมต่อปิดลงก่อนที่คำตอบจะเสร็จสมบูรณ์",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} ไม่มีเครดิตเหลือ สลับไปใช้ {model} หากต้องการใช้อีกครั้ง ให้เติมเครดิตแล้วเลือกโมเดลนั้น",
   "status.agent.modelSwitchedForNoLicense":

@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "Il servizio del provider non era disponibile.",
   "status.agent.providerFailureAuth": "Il provider non ha accettato l'accesso.",
   "status.agent.providerFailurePermission": "Il provider ha rifiutato la richiesta.",
-  "status.agent.providerFailureInterrupted": "La connessione si è chiusa prima che la risposta fosse completa.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} non ha più crediti. Passaggio a {model}. Per usarlo di nuovo, aggiungi crediti e poi selezionalo.",
   "status.agent.modelSwitchedForNoLicense":
