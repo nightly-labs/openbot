@@ -496,6 +496,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",
   "error.backend.mcpServerTemporaryFailure": "{host}에 지금 문제가 있어요. 몇 분 후에 다시 시도하세요.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host}에서 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 차단하고 있어요. 다시 로그인해도 해결되지 않아요. 나중에 다시 시도하거나 다른 네트워크를 사용하세요.",
   "error.backend.mcpServerBearerKey":
     "이 서버는 로그인이 아니라 API 키를 사용해요. 헤더에서 키를 Authorization으로, 값을 Bearer, 공백, API 키 순서로 입력하세요.",
   "error.backend.mcpSignInAppUrl": "로그인 앱에는 올바른 서버 URL이 필요해요.",
