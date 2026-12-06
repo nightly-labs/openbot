@@ -60,8 +60,8 @@ snoozes when their time ends. `PRIVACY.md` lists the stored fields.
 
 At the 2026-12-04 peak, the list query made about 482 D1 primary queries a minute. Old desktop
 clients read the list every 5 s at a window focus, and they stay in the support window, so the cut is
-on the server. The Worker setting `EXTENSION_SIGN_IN_LIST_MODE` selects it (`off` in production and
-in each env).
+on the server. The Worker setting `EXTENSION_SIGN_IN_LIST_MODE` selects it (`object` in production from
+2026-12-06, `off` in each test env).
 
 - `off`: each list reads D1.
 - `object` (needs `ACCOUNT_LIVE_MODE` `on`): the list asks the `AccountLive` object of the user
