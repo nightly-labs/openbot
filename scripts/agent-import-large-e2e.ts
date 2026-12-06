@@ -36,6 +36,7 @@ interface Report {
   damagedEntry?: { imported: boolean; warnings: string[] };
   wrongCount?: { endRecordCount: number; written: number };
   brokenDeflate?: string[];
+  fullPaths?: { previewWarnings: string[]; skillCount: number; written: string[]; onlyFullPaths: string };
   reason?: string;
 }
 const report: Report = { status: "running" };
@@ -395,6 +396,51 @@ with open(sys.argv[1], "r+b") as f:
     }),
   ]);
   assert.equal(await readFile(join(importedFolder(brokenResult.agents[0]?.id), "ok.txt"), "utf8"), "ok\n");
+
+  const fullPaths = join(root, "export-full-paths.zip");
+  const fullPathsManifest = JSON.parse(manifest("paths"));
+  fullPathsManifest.agents[0].skills.push("agents/paths/skills/C:/Users/someone/plan");
+  python(
+    `import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("openbot-import.json", sys.argv[2])
+    z.writestr("agents/paths/files/ok.txt", "ok\\n")
+    z.writestr("C:\\\\Users\\\\someone\\\\Desktop\\\\notes.txt", "notes\\n")
+    z.writestr("agents/paths/files/C:\\\\Users\\\\someone\\\\plan.md", "plan\\n")
+    z.writestr("agents/paths/skills/C:/Users/someone/plan/SKILL.md", "plan\\n")
+`,
+    fullPaths,
+    JSON.stringify(fullPathsManifest),
+  );
+  const fullPathsPreview = await run(local.stage(fullPaths));
+  const fullPathsResult = await run(local.apply({ token: fullPathsPreview.token, keys: ["paths"], channelKeys: [] }));
+  report.fullPaths = {
+    previewWarnings: fullPathsPreview.warnings,
+    skillCount: fullPathsPreview.agents[0]?.skillCount ?? -1,
+    written: [...(await tree(importedFolder(fullPathsResult.agents[0]?.id))).keys()],
+    onlyFullPaths: "",
+  };
+  assert.deepEqual(report.fullPaths.previewWarnings, [
+    sourceText("error.import.fullPathsSkipped", { count: 3 }),
+    sourceText("error.import.fullPathSkillsSkipped", { name: "Agent paths", count: 1 }),
+  ]);
+  assert.equal(report.fullPaths.skillCount, 0);
+  assert.deepEqual(report.fullPaths.written, ["ok.txt"]);
+  assert.deepEqual(fullPathsResult.warnings, []);
+
+  const onlyFullPaths = join(root, "export-only-full-paths.zip");
+  python(
+    `import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("C:\\\\Users\\\\someone\\\\export\\\\openbot-import.json", "{}")
+    z.writestr("C:\\\\Users\\\\someone\\\\export\\\\notes.md", "notes\\n")
+`,
+    onlyFullPaths,
+  );
+  const onlyFullPathsError = await run(Effect.flip(local.stage(onlyFullPaths)));
+  report.fullPaths.onlyFullPaths =
+    onlyFullPathsError.cause instanceof Error ? onlyFullPathsError.cause.message : "No message.";
+  assert.equal(report.fullPaths.onlyFullPaths, sourceText("error.import.onlyFullPaths"));
 
   report.status = "pass";
 } catch (error) {

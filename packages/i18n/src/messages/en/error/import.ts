@@ -40,6 +40,16 @@ export const messages = defineMessages("error.import", {
   "error.import.entryDamaged": "The file is damaged in the export.",
   "error.import.foldersSkipped":
     "{number} files in .git and node_modules folders are left out. A tool can make them again.",
+  "error.import.fullPathsSkipped": {
+    one: "{count} file is left out because its name is a full computer path.",
+    other: "{count} files are left out because their names are full computer paths.",
+  },
+  "error.import.fullPathSkillsSkipped": {
+    one: "{name}: {count} skill is left out because its folder name is a full computer path.",
+    other: "{name}: {count} skills are left out because their folder names are full computer paths.",
+  },
+  "error.import.onlyFullPaths":
+    "All file names in the export are full computer paths, so nothing can be imported. Make the export again with the OpenBot export agent.",
   "error.import.empty": "The export is empty.",
   "error.import.remoteZipTooLarge": "To import into a joined server, the export must be a .zip under 100 MB.",
   "error.import.hostBusy": "The server is reading other exports. Try again in a few minutes.",
