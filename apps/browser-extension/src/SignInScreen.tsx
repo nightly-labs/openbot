@@ -24,6 +24,7 @@ interface SignInScreenProps {
   onVerifyEmailCode: (challengeId: string, code: string, referralCode?: string) => Promise<void>;
   onReset: () => Promise<void>;
   onSignedIn: (session: ExtensionSession, method: SignInMethod) => Promise<void>;
+  serverEntry?: JSX.Element;
 }
 
 type Step = "start" | "waiting" | AppSignInResult | "approved";
@@ -214,6 +215,9 @@ export function SignInScreen(props: SignInScreenProps) {
             {t("extension.signIn.withCode")}
           </Button>
         </form>
+        <Show when={props.serverEntry}>
+          <div class="ext-server-entry">{props.serverEntry}</div>
+        </Show>
       </section>
     </SignInPanel>
   );

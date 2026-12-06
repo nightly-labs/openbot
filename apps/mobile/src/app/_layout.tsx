@@ -215,6 +215,13 @@ function RootNavigator() {
                 </Stack.Protected>
                 <Stack.Screen name="incoming-link" options={{ headerShown: false }} />
                 <Stack.Screen name="incoming-share" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="direct-server"
+                  options={{
+                    animation: reducedMotion ? "fade" : "slide_from_right",
+                    title: t("mobile.server.join.title"),
+                  }}
+                />
               </Stack>
             </View>
           ) : null}

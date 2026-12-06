@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
+import type { Socket } from "node:net";
 import { dirname, join } from "node:path";
+import type { Duplex } from "node:stream";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_RUNTIME_SNAPSHOT_BYTES_LIMIT,
@@ -459,6 +461,7 @@ import { agentAccessLevel } from "./agent-access-store";
 import { LifecycleGate } from "./lifecycle-gate";
 import { listenLoopback } from "./listen-loopback";
 import { mcpAccessLevel } from "./mcp-access-store";
+import { tailscaleIpv4Address } from "./private-network-detection";
 import { RemoteScreenError } from "./remote-screen-gateway";
 import { RemoteWorkflowError, remoteCall, toRemoteWorkflowError } from "./remote-service-effects";
 import { createAttachmentSizeCache, createAttachmentThumbhashCache } from "./team-api/attachment-sizes";
@@ -685,6 +688,7 @@ const RATE_LIMIT_CAPACITY = 10_000;
 const RUNTIME_SNAPSHOT_REQUEST_INTERVAL_MS = 1_000;
 const TEST_LEGACY_EVENT_PROTOCOL = "openbot-events";
 const TEST_LEGACY_SNAPSHOT_PROTOCOL = "openbot-events-v2";
+const TAILSCALE_REACH_POLL_MS = 5_000;
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
@@ -814,6 +818,15 @@ export class TeamApiServer {
   #server: Server | null = null;
   readonly #lifecycle = new LifecycleGate<number, RemoteWorkflowError>();
   #port: number | null = null;
+  #tailscaleServer: Server | null = null;
+  #tailscaleAddress: string | null = null;
+  #tailscaleReportedFailure: string | null = null;
+  #tailscaleGeneration = 0;
+  readonly #tailscaleSockets = new Set<Socket>();
+  #tailscalePoll: ReturnType<typeof setInterval> | null = null;
+  #stopTailscaleReachListener: (() => void) | null = null;
+  #tailscaleRunning = false;
+  #tailscaleChanges: Promise<void> = Promise.resolve();
   #heartbeat: ReturnType<typeof setInterval> | null = null;
   #lastClientUseAt: number | null = null;
   readonly #sessionUse = new Map<string, { memberId: string; at: number; client: TeamClientUseKind | undefined }>();
@@ -862,6 +875,12 @@ export class TeamApiServer {
     return this.#port;
   }
 
+  get tailscaleUrl(): string | null {
+    return this.#tailscaleServer !== null && this.#tailscaleAddress !== null && this.#port !== null
+      ? `http://${this.#tailscaleAddress}:${this.#port}`
+      : null;
+  }
+
   watchTeamApi(): WatchRelayTeamApi {
     const { agents, store } = this.#options;
     const hostHidden = () => this.#options.hiddenAgents?.listHiddenAgents().agents.map((agent) => agent.agentId) ?? [];
@@ -901,66 +920,10 @@ export class TeamApiServer {
     if (this.#legacyConversationScope.state._tag === "Closed") this.#legacyConversationScope = Scope.makeUnsafe();
     const server = createServer((request, response) => void this.#handle(request, response));
     this.#server = server;
-    server.on("upgrade", (request, socket, head) => {
-      const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
-      if (!url) {
-        socket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
-        socket.destroy();
-        return;
-      }
-      if (this.#options.remoteScreen?.handlesUpgrade(url)) {
-        this.#options.remoteScreen.handleUpgrade(request, socket, head, url);
-        return;
-      }
-      if (this.#options.browserView?.handlesUpgrade(url)) {
-        this.#options.browserView.handleUpgrade(request, socket, head, url);
-        return;
-      }
-      const protocols = (request.headers["sec-websocket-protocol"] ?? "").split(",").map((value) => value.trim());
-      if (
-        this.#options.appVersion &&
-        url.pathname === TEAM_API_ROUTES.events &&
-        !protocols.includes(TEAM_PROTOCOL_V1_WEBSOCKET)
-      ) {
-        socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
-        socket.destroy();
-        return;
-      }
-      const encodedToken = protocols.find((value) => value.startsWith("openbot-token."));
-      const token = encodedToken?.slice("openbot-token.".length) ?? "";
-      const member = token.length <= 512 ? this.#options.store.authenticate(token) : null;
-      if (!member) {
-        socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
-        socket.destroy();
-        return;
-      }
-      if (
-        url.pathname === TEAM_API_ROUTES.events &&
-        (protocols.includes(TEAM_PROTOCOL_V1_WEBSOCKET) ||
-          (!this.#options.appVersion &&
-            (protocols.includes(TEST_LEGACY_SNAPSHOT_PROTOCOL) || protocols.includes(TEST_LEGACY_EVENT_PROTOCOL))))
-      ) {
-        this.#webSockets.handleUpgrade(request, socket, head, (client) => {
-          this.#connectEvents(
-            client,
-            token,
-            member.id,
-            client.protocol === TEAM_PROTOCOL_V1_WEBSOCKET || client.protocol === TEST_LEGACY_SNAPSHOT_PROTOCOL,
-            client.protocol === TEAM_PROTOCOL_V1_WEBSOCKET,
-          );
-        });
-        return;
-      }
-      if (url.pathname === TEAM_API_ROUTES.remoteDesktopUpgrade) {
-        socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
-        socket.destroy();
-        return;
-      }
-      socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
-      socket.destroy();
-    });
+    server.on("upgrade", (request, socket, head) => this.#handleUpgrade(request, socket, head));
     const port = yield* remoteCall(() => listenLoopback(server, () => new Error(sourceText("error.team.bindFailed"))));
     this.#port = port;
+    this.#startTailscaleReach();
     this.#agentListener = (event, memberId) => this.#broadcastAgentEvent(event, memberId);
     this.#options.agents.on("event", this.#agentListener);
     this.#sidebarLayoutListener = (layout) => this.#broadcastAgentEvent({ type: "sidebar-layout-changed", layout });
@@ -998,6 +961,7 @@ export class TeamApiServer {
   }).bind(this);
 
   readonly #stop = Effect.fn("TeamApiServer.stop")(function* (this: TeamApiServer) {
+    this.#stopTailscaleReach();
     if (this.#heartbeat) clearInterval(this.#heartbeat);
     this.#heartbeat = null;
     if (this.#agentListener) this.#options.agents.off("event", this.#agentListener);
@@ -1050,6 +1014,162 @@ export class TeamApiServer {
       ),
     );
   }).bind(this);
+
+  #handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
+    if (!url) {
+      socket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    if (this.#options.remoteScreen?.handlesUpgrade(url)) {
+      this.#options.remoteScreen.handleUpgrade(request, socket, head, url);
+      return;
+    }
+    if (this.#options.browserView?.handlesUpgrade(url)) {
+      this.#options.browserView.handleUpgrade(request, socket, head, url);
+      return;
+    }
+    const protocols = (request.headers["sec-websocket-protocol"] ?? "").split(",").map((value) => value.trim());
+    if (
+      this.#options.appVersion &&
+      url.pathname === TEAM_API_ROUTES.events &&
+      !protocols.includes(TEAM_PROTOCOL_V1_WEBSOCKET)
+    ) {
+      socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    const encodedToken = protocols.find((value) => value.startsWith("openbot-token."));
+    const token = encodedToken?.slice("openbot-token.".length) ?? "";
+    const member = token.length <= 512 ? this.#options.store.authenticate(token) : null;
+    if (!member) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    if (
+      url.pathname === TEAM_API_ROUTES.events &&
+      (protocols.includes(TEAM_PROTOCOL_V1_WEBSOCKET) ||
+        (!this.#options.appVersion &&
+          (protocols.includes(TEST_LEGACY_SNAPSHOT_PROTOCOL) || protocols.includes(TEST_LEGACY_EVENT_PROTOCOL))))
+    ) {
+      this.#webSockets.handleUpgrade(request, socket, head, (client) => {
+        this.#connectEvents(
+          client,
+          token,
+          member.id,
+          client.protocol === TEAM_PROTOCOL_V1_WEBSOCKET || client.protocol === TEST_LEGACY_SNAPSHOT_PROTOCOL,
+          client.protocol === TEAM_PROTOCOL_V1_WEBSOCKET,
+        );
+      });
+      return;
+    }
+    if (url.pathname === TEAM_API_ROUTES.remoteDesktopUpgrade) {
+      socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+    socket.write("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+  }
+
+  applyTailscaleReach(): Promise<void> {
+    return this.#queueTailscaleReconcile();
+  }
+
+  #startTailscaleReach(): void {
+    const reach = this.#options.tailscaleReach;
+    if (!reach || this.#tailscaleRunning) return;
+    this.#tailscaleRunning = true;
+    this.#stopTailscaleReachListener = reach.subscribe(() => {
+      this.#tailscaleReportedFailure = null;
+      void this.#queueTailscaleReconcile();
+    });
+    this.#tailscalePoll = setInterval(() => void this.#queueTailscaleReconcile(), TAILSCALE_REACH_POLL_MS);
+    this.#tailscalePoll.unref?.();
+    void this.#queueTailscaleReconcile();
+  }
+
+  #stopTailscaleReach(): void {
+    this.#tailscaleRunning = false;
+    this.#tailscaleGeneration += 1;
+    if (this.#tailscalePoll) clearInterval(this.#tailscalePoll);
+    this.#tailscalePoll = null;
+    this.#stopTailscaleReachListener?.();
+    this.#stopTailscaleReachListener = null;
+    this.#closeTailscaleListener();
+    this.#tailscaleReportedFailure = null;
+  }
+
+  #queueTailscaleReconcile(): Promise<void> {
+    const next = this.#tailscaleChanges.then(() => this.#reconcileTailscaleListener());
+    this.#tailscaleChanges = next.catch(() => undefined);
+    return next;
+  }
+
+  async #reconcileTailscaleListener(): Promise<void> {
+    if (!this.#tailscaleRunning || !this.#server || this.#port === null) return;
+    const generation = this.#tailscaleGeneration;
+    const address = this.#options.tailscaleReach?.enabled() === true ? tailscaleIpv4Address() : null;
+    if (address === null) this.#tailscaleReportedFailure = null;
+    if (address === this.#tailscaleAddress) return;
+    this.#closeTailscaleListener();
+    if (address === null) return;
+    const port = this.#port;
+    const server = createServer((request, response) => void this.#handle(request, response));
+    server.on("upgrade", (request, socket, head) => this.#handleUpgrade(request, socket, head));
+    server.on("connection", (socket) => {
+      this.#tailscaleSockets.add(socket);
+      socket.once("close", () => this.#tailscaleSockets.delete(socket));
+    });
+    await new Promise<void>((resolve) => {
+      const fail = (error: Error) => {
+        if (generation !== this.#tailscaleGeneration) {
+          resolve();
+          return;
+        }
+        if (this.#tailscaleReportedFailure !== address) {
+          (this.#options.logger ?? logger).warn("The Tailscale Team API listener did not start.", toLogValue(error));
+          this.#tailscaleReportedFailure = address;
+        }
+        if (server.listening) server.close();
+        resolve();
+      };
+      server.once("error", fail);
+      server.listen(port, address, () => {
+        server.removeListener("error", fail);
+        if (generation !== this.#tailscaleGeneration || !this.#tailscaleRunning) {
+          if (server.listening) server.close();
+          for (const socket of this.#tailscaleSockets) socket.destroy();
+          this.#tailscaleSockets.clear();
+          resolve();
+          return;
+        }
+        this.#tailscaleReportedFailure = null;
+        server.on("error", (error) => {
+          if (this.#tailscaleServer !== server) return;
+          if (this.#tailscaleReportedFailure !== address) {
+            (this.#options.logger ?? logger).warn("The Tailscale Team API listener stopped.", toLogValue(error));
+            this.#tailscaleReportedFailure = address;
+          }
+          this.#closeTailscaleListener();
+        });
+        this.#tailscaleServer = server;
+        this.#tailscaleAddress = address;
+        resolve();
+      });
+    });
+  }
+
+  #closeTailscaleListener(): void {
+    const server = this.#tailscaleServer;
+    this.#tailscaleServer = null;
+    this.#tailscaleAddress = null;
+    if (server?.listening) server.close();
+    for (const socket of this.#tailscaleSockets) socket.destroy();
+    this.#tailscaleSockets.clear();
+  }
 
   getPresence(): TeamPresenceSnapshot {
     const identity = this.#options.store.getIdentity();
@@ -1412,6 +1532,16 @@ export class TeamApiServer {
         protocol: requestProtocol(request),
         capabilities: requestCapabilities(request),
       });
+
+      const remoteScreenRoute = this.#options.remoteScreen?.handlesHttp(url) ?? false;
+      if (!remoteScreenRoute) {
+        this.#applyCors(request, response, method === "OPTIONS");
+        if (method === "OPTIONS") {
+          response.writeHead(204);
+          response.end();
+          return;
+        }
+      }
 
       if (method === "GET" && url.pathname === TEAM_API_ROUTES.compatibility) {
         return this.#json(response, 200, this.#protocolSupport(requestProtocol(request)));
@@ -3100,6 +3230,19 @@ export class TeamApiServer {
       throw new HttpError(404, sourceText("error.team.directRecipientUnavailable"));
     }
     return recipient;
+  }
+
+  #applyCors(request: IncomingMessage, response: ServerResponse, preflight: boolean): void {
+    response.setHeader("Vary", "Origin");
+    const origin = firstHeaderValue(request.headers.origin);
+    if (!origin) return;
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    if (!preflight) return;
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
+    const requestedHeaders = firstHeaderValue(request.headers["access-control-request-headers"]);
+    if (requestedHeaders) response.setHeader("Access-Control-Allow-Headers", requestedHeaders);
+    const privateNetwork = firstHeaderValue(request.headers["access-control-request-private-network"]);
+    if (privateNetwork === "true") response.setHeader("Access-Control-Allow-Private-Network", "true");
   }
 
   #json(response: ServerResponse, status: number, value: object | null): RouteOutcome {

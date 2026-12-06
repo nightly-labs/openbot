@@ -399,6 +399,9 @@ export const messages = {
   "settings.analytics.title": "ربط التحليلات بحسابي",
   "settings.analytics.description":
     "مفعّل: تُرسل بيانات الاستخدام والموثوقية الوصفية إلى تحليلات OpenBot المستضافة ذاتيًا مع معرّف حسابك وبريدك الإلكتروني، ومع المواقع التي تزورها أنت ووكلاؤك، واستخدام الأدوات وملخص يومي لإعدادك. متوقف: يُرسل الاستخدام الأساسي فقط، مثل الأدوار وأعداد الرموز، مع معرّف تثبيت عشوائي. لا تُرسل الدردشات والملفات والموجّهات أبدًا.",
+  "settings.cloudFeatures.title": "تفعيل الميزات السحابية",
+  "settings.cloudFeatures.description":
+    "On: account service connects to api.openbot.run for account management, model providers, and cloud functionality. Off: local-only mode - no account required, synthetic local user, all features work offline without cloud calls.",
   "settings.analytics.webDescription":
     "مفعّل: تُرسل بيانات الاستخدام والموثوقية الوصفية إلى تحليلات OpenBot المستضافة ذاتيًا مع معرّف حسابك وبريدك الإلكتروني. متوقف: تُرسل البيانات الوصفية نفسها مع معرّف تثبيت عشوائي فقط. لا تُرسل الدردشات والملفات والموجّهات أبدًا. ينطبق هذا الإعداد على هذا المتصفح.",
   "settings.tab.general.title": "عام",
@@ -561,6 +564,7 @@ export const messages = {
   "settings.profile.share.title": "مشاركة نشاطك",
   "settings.profile.share.imageAlt": "نشاطك في OpenBot خلال الأشهر الستة الماضية",
   "settings.profile.share.copy": "نسخ الصورة",
+  "settings.profile.signIn": "تسجيل الدخول",
   "settings.profile.share.save": "حفظ الصورة",
   "settings.profile.share.copied": "تم نسخ الصورة",
   "settings.profile.share.copyFailed": "تعذّر نسخ الصورة.",

@@ -133,6 +133,7 @@ import {
   readSavedAgentPicture,
   saveAgentPicture,
 } from "./web-agent-pictures";
+import type { DirectServerSession } from "./web-direct-server";
 import { readCachedWebHosts, writeCachedWebHosts } from "./web-host-cache";
 import type { WebHostNotice } from "./web-host-connections";
 import { createWebHostLifecycle } from "./web-host-lifecycle";
@@ -255,6 +256,7 @@ export type WebRuntimeFactory = (
   accountId: string,
   events: WebRuntimeEvents,
   accountFetch: typeof fetch,
+  direct?: DirectServerSession | null,
 ) => WebWorkspaceRuntime;
 
 export type WebWorkspace = ReturnType<typeof createWebWorkspace>;
@@ -267,6 +269,7 @@ export function createWebWorkspace(
     accountSessionEnded?: () => boolean;
     createRuntime?: WebRuntimeFactory | undefined;
     accountLive?: WebAccountLiveFactory | undefined;
+    direct?: DirectServerSession | null;
   },
   hooks: {
     onStatus?: (status: AgentStatus) => void;
@@ -407,6 +410,7 @@ export function createWebWorkspace(
   }
   const hostLifecycle = createWebHostLifecycle({
     accountFetch: props.accountFetch,
+    hosted: !props.direct,
     hostId: () => hostId,
     disposed: () => disposed,
     status: () => state.status,
@@ -521,7 +525,11 @@ export function createWebWorkspace(
       })
       .catch(() => undefined);
   }
-  const runtime = (props.createRuntime ?? createWebWorkspaceRuntime)(
+  const runtime = (
+    props.createRuntime ??
+    ((accountId: string, events: WebRuntimeEvents, accountFetch: typeof fetch, direct: DirectServerSession | null) =>
+      createWebWorkspaceRuntime(accountId, events, accountFetch, undefined, direct))
+  )(
     props.accountId,
     {
       accountChanged: props.onSessionCheck,
@@ -848,6 +856,7 @@ export function createWebWorkspace(
       },
     },
     props.accountFetch,
+    props.direct ?? null,
   );
   const pinScope = () => (state.host ? `${props.accountId}:${state.host.hostId}` : "");
   const pinScopes = new Set<string>();

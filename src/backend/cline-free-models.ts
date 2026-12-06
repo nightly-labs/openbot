@@ -24,7 +24,7 @@ type RecommendedModel = typeof RecommendedModel.Type;
 
 const CLINE_FREE_MODEL_FALLBACKS = [
   { id: "cline-free/minimax-m3.1-flash", name: "Minimax M3.1 Flash" },
-  { id: "cline-free/nemotron-3.5-super-vl", name: "Nemotron 3.5 Super VL" },
+  { id: "cline-free/subq-savant-1.4-free", name: "SubQ Savant 1.4 Free" },
   { id: "cline-free/mimo-v2.6-flash", name: "Mimo V2.6 Flash" },
   { id: "cline-free/muse-spark-1.3-contributor", name: "Muse Spark 1.3 Contributor" },
   { id: "cline-free/solar-mini4", name: "Solar Mini 4" },

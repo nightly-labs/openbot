@@ -16,7 +16,7 @@ const RECOMMENDED = {
   recommended: [{ id: "anthropic/claude-sonnet-5.5", name: "claude-sonnet-5.5", description: "", tags: ["NEW"] }],
   free: [
     { id: "cline-free/minimax-m3.1-flash", name: "Minimax M3.1 Flash", description: "Flash model", tags: [] },
-    { id: "cline-free/nemotron-3.5-super-vl", name: "cline-free/nemotron-3.5-super-vl", description: "", tags: [] },
+    { id: "cline-free/subq-savant-1.4-free", name: "SubQ Savant 1.4 Free", description: "", tags: [] },
     { id: "~cline-free/not valid", name: "Not valid", description: "", tags: [] },
   ],
   clinePass: [{ id: "cline-pass/glm-5.3", name: "cline-pass/glm-5.3", description: "", tags: [] }],
@@ -96,7 +96,7 @@ try {
       { id: "openai/gpt-6-astra", name: "GPT-6 Astra" },
       { id: "cline-pass/glm-5.3", name: "glm-5.3 (ClinePass)" },
       { id: "cline-free/minimax-m3.1-flash", name: "Minimax M3.1 Flash (free)" },
-      { id: "cline-free/nemotron-3.5-super-vl", name: "nemotron-3.5-super-vl (free)" },
+      { id: "cline-free/subq-savant-1.4-free", name: "SubQ Savant 1.4 Free (free)" },
     ],
     "The picker lists the CLI's models, then Cline's ClinePass and valid free models.",
   );
@@ -141,7 +141,7 @@ try {
     .filter((id) => id.startsWith("cline-free/"));
   assert.deepEqual(
     lastGood,
-    ["cline-free/minimax-m3.1-flash", "cline-free/nemotron-3.5-super-vl"],
+    ["cline-free/minimax-m3.1-flash", "cline-free/subq-savant-1.4-free"],
     "A failed read keeps the free models of the last good one.",
   );
   report.lastGood = lastGood;
@@ -162,7 +162,7 @@ try {
     bundled,
     [
       "cline-free/minimax-m3.1-flash",
-      "cline-free/nemotron-3.5-super-vl",
+      "cline-free/subq-savant-1.4-free",
       "cline-free/mimo-v2.6-flash",
       "cline-free/muse-spark-1.3-contributor",
       "cline-free/solar-mini4",

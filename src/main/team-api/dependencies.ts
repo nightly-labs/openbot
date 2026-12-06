@@ -733,6 +733,11 @@ export interface TeamApiWatchRelay {
 export type TeamApiAgentAccess = Pick<AgentAccessStore, "copyAgent" | "get" | "levels" | "set" | "subscribe">;
 export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 
+export interface TeamApiTailscaleReach {
+  enabled: () => boolean;
+  subscribe: (listener: () => void) => () => void;
+}
+
 export interface TeamApiOptions {
   onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
   onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
@@ -815,5 +820,6 @@ export interface TeamApiOptions {
   rateLimitCapacity?: number | undefined;
   workflowSpotStaleMs?: number | undefined;
   now?: (() => number) | undefined;
+  tailscaleReach?: TeamApiTailscaleReach | undefined;
   logger?: Logger | undefined;
 }

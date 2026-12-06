@@ -8,8 +8,9 @@ import {
   withReadCredits,
 } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
-import { createMemo, createSignal, createStore, flush, onCleanup, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, flush, onCleanup, onSettled } from "solid-js";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
+import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { accountPort } from "./account-port";
 
@@ -41,7 +42,25 @@ function authFailureCode(value: string | undefined): string {
 const Auth = createSimpleContext({
   name: "Auth",
   init: () => {
-    const [centralAuth, setCentralAuth] = createSignal<CentralAuthState>({ status: "loading" });
+    const platform = usePlatform();
+    const localOnly = () => platform.appInfo()?.localOnly === true;
+    const localAccount = (): CentralAuthState => ({
+      status: "signed_in",
+      user: {
+        id: "local",
+        email: "local@example.com",
+        name: "Local user",
+        avatarUrl: null,
+        analyticsEnabled: false,
+      },
+    });
+    const [centralAuth, setCentralAuth] = createSignal<CentralAuthState>(
+      localOnly() ? localAccount() : { status: "loading" },
+    );
+    createEffect(localOnly, (isLocalOnly) => {
+      if (!isLocalOnly) return;
+      setCentralAuth((current) => (current.status === "loading" ? localAccount() : current));
+    });
     const [authSuccessVisible, setAuthSuccessVisible] = createSignal(false);
     const [accountUsageState, setAccountUsageState] = createStore<{
       targetKey: string | null;

@@ -195,6 +195,8 @@ const Settings = createSimpleContext({
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
     let useGpuChanged = false;
+    let cloudFeaturesChanged = false;
+    let tailscaleReachChanged = false;
 
     createEffect(
       () => ({
@@ -382,6 +384,31 @@ const Settings = createSimpleContext({
           settingsPort().setAppBehaviorPreference({ useGpu: value.useGpu }),
           (preference) => preference.useGpu,
         );
+      }
+      if (previous.cloudFeatures !== value.cloudFeatures) {
+        cloudFeaturesChanged = true;
+        persistField(
+          "cloudFeatures",
+          settingsPort().setAppBehaviorPreference({ cloudFeatures: value.cloudFeatures }),
+          (preference) => preference.cloudFeatures === true,
+        );
+        actionToast.warning(currentText().t("settings.useGpu.restartTitle"), { id: "cloud-features-restart" });
+      }
+      if (previous.tailscaleReach !== value.tailscaleReach) {
+        tailscaleReachChanged = true;
+        void settingsPort()
+          .setAppBehaviorPreference({ tailscaleReach: value.tailscaleReach })
+          .then((preference) =>
+            setGeneralSettings((current) => ({
+              ...current,
+              tailscaleReach: preference.tailscaleReach === true,
+              tailscaleReachUrl: preference.tailscaleReachUrl ?? null,
+            })),
+          )
+          .catch((error: unknown) => {
+            setGeneralSettings((current) => ({ ...current, tailscaleReach: previous.tailscaleReach }));
+            showSaveFailure(error);
+          });
       }
       if (!sameExternalLinkTarget(previous.externalLinkTarget, value.externalLinkTarget)) {
         externalLinkTargetChanged = true;
@@ -645,6 +672,11 @@ const Settings = createSimpleContext({
               quitGuard: quitGuardChanged ? current.quitGuard : preference.quitGuard,
               useGpu: useGpuChanged ? current.useGpu : preference.useGpu,
               useGpuAtStart: preference.useGpuAtStart,
+              cloudFeatures: cloudFeaturesChanged ? current.cloudFeatures : preference.cloudFeatures === true,
+              tailscaleReach: tailscaleReachChanged ? current.tailscaleReach : preference.tailscaleReach === true,
+              tailscaleReachUrl: tailscaleReachChanged
+                ? current.tailscaleReachUrl
+                : (preference.tailscaleReachUrl ?? null),
             }));
           }),
         settingsPort()

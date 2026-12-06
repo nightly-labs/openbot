@@ -23,6 +23,7 @@ import { version as developmentVersion } from "../../../package.json";
 import type { AgentService } from "../../backend/agent-service";
 import type { BrowserHost } from "../../backend/browser-host";
 import type { MailboxStore } from "../../backend/mailbox-store";
+import { localOnlyMode } from "../account-service-access";
 import type { AgentDefaultsPreferenceStore } from "../agent-defaults-preference-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { AnalyticsPreferenceService } from "../analytics-preference-service";
@@ -128,6 +129,8 @@ export interface AppIpcDependencies {
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   applyRemoteNetworkRoute: () => Promise<void>;
+  tailscaleReachUrl: () => string | null;
+  applyTailscaleReach: () => Promise<void>;
   remoteSessionCache: RemoteSessionCache;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
@@ -167,6 +170,8 @@ export function appIpcHandlers({
   remoteSessionReuse,
   remoteNetworkRoute,
   applyRemoteNetworkRoute,
+  tailscaleReachUrl,
+  applyTailscaleReach,
   remoteSessionCache,
   externalLinkPreference,
   externalLinks,
@@ -213,6 +218,7 @@ export function appIpcHandlers({
           ...(hourCycle ? { hourCycle } : {}),
           ...(aboveAppsSupport ? { aboveAppsSupport } : {}),
           ...(dynamicIslandAvailable ? {} : { dynamicIslandUnavailable: true }),
+          ...(localOnlyMode() ? { localOnly: true } : {}),
         };
       }),
       getSetupState: handler(() => runCauseEffect(readSetupState(setupFile))),
@@ -258,10 +264,15 @@ export function appIpcHandlers({
         });
         return { ...saved, tailscaleConnected: isTailscaleConnected() };
       }),
-      getAppBehaviorPreference: handler(() => runCauseEffect(appBehavior.get())),
-      setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, (parsed) =>
-        runCauseEffect(appBehavior.set(parsed)),
-      ),
+      getAppBehaviorPreference: handler(() => ({
+        ...runCauseEffect(appBehavior.get()),
+        tailscaleReachUrl: tailscaleReachUrl(),
+      })),
+      setAppBehaviorPreference: payloadHandler(parseAppBehaviorPreferenceChange, async (parsed) => {
+        const saved = await runCauseEffect(appBehavior.set(parsed));
+        await applyTailscaleReach();
+        return { ...saved, tailscaleReachUrl: tailscaleReachUrl() };
+      }),
       getAppLanguagePreference: handler(() => language.preference),
       setAppLanguagePreference: payloadHandler(parseAppLanguagePreference, (parsed) =>
         runCauseEffect(language.set(parsed)),

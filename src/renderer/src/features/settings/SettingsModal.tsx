@@ -70,7 +70,15 @@ import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsKeyboardTab } from "./SettingsKeyboardTab";
 import { SettingsNotificationsTab } from "./SettingsNotificationsTab";
 import { SettingsVoiceTab } from "./SettingsVoiceTab";
-import { dynamicIslandSettingsShown, navItem, navItems, type SettingsTab, settingsTabShown } from "./settings-tabs";
+import {
+  dynamicIslandSettingsShown,
+  isLocalAccountEmail,
+  localAccountHiddenTab,
+  navItem,
+  navItems,
+  type SettingsTab,
+  settingsTabShown,
+} from "./settings-tabs";
 import { createSettingsVoiceStore } from "./settings-voice-store";
 
 export interface SettingsModalProps {
@@ -139,16 +147,34 @@ export interface SettingsModalProps {
 
 export function SettingsModal(props: SettingsModalProps) {
   const i18n = useI18n();
+  const localAccount = () => isLocalAccountEmail(props.account.email);
+  const hostedFeaturesShown = () => !localAccount();
+  const hostedTabBlocked = (tab: SettingsTab) => localAccount() && localAccountHiddenTab(tab);
   const [activeTab, setActiveTab] = createSignal<SettingsTab>(
-    untrack(() => (props.initialTab === "hosted-servers" ? "billing" : props.initialTab)) ?? "general",
+    untrack(() => {
+      const tab = props.initialTab === "hosted-servers" ? "billing" : props.initialTab;
+      return tab && !hostedTabBlocked(tab) ? tab : "general";
+    }),
   );
+  const activateTab = (tab: SettingsTab) => {
+    if (!hostedTabBlocked(tab)) {
+      setActiveTab(tab);
+      return;
+    }
+    const current = untrack(activeTab);
+    setActiveTab(localAccountHiddenTab(current) ? "general" : current);
+  };
   let modalElement: HTMLElement | undefined;
   const profile = createSettingsProfileStore(props, () => activeTab() === "profile");
   const profileActivity = createProfileActivityStore(
     () => props.open && activeTab() === "profile",
     (stats) => renderProfileShareImage(props.account, stats),
   );
-  const mobileConnect = createSettingsMobileConnectStore(props, () => activeTab() === "mobile-connect");
+  const mobileConnect = createSettingsMobileConnectStore(
+    props,
+    () => activeTab() === "mobile-connect",
+    () => !localAccount(),
+  );
   const updates = createSettingsUpdatesStore(props);
   const billing = createBillingStore(
     () => props.billingApi,
@@ -203,7 +229,7 @@ export function SettingsModal(props: SettingsModalProps) {
     },
     (tab) => {
       if (!tab) return;
-      setActiveTab(tab);
+      activateTab(tab);
     },
   );
   const agentDockShown = () =>
@@ -213,6 +239,7 @@ export function SettingsModal(props: SettingsModalProps) {
     navItems.filter(
       (item) =>
         settingsTabShown(item.value, { platform: props.appInfo?.platform, chatWindow: props.chatWindow === true }) &&
+        (hostedFeaturesShown() || !localAccountHiddenTab(item.value)) &&
         (item.value !== "agent-dock" || props.agentDock !== undefined),
     );
 
@@ -240,7 +267,7 @@ export function SettingsModal(props: SettingsModalProps) {
         value === "mobile-connect" ||
         value === "updates"
       ) {
-        setActiveTab(value);
+        activateTab(value);
       }
     },
     orientation: "vertical" as const,
@@ -427,52 +454,60 @@ export function SettingsModal(props: SettingsModalProps) {
             store={profile}
             account={props.account}
             activity={profileActivity}
-            canListSessions={Boolean(props.onListAccountSessions)}
-            canRevokeSession={Boolean(props.onRevokeAccountSession)}
+            canListSessions={Boolean(props.onListAccountSessions) && !localAccount()}
+            canRevokeSession={Boolean(props.onRevokeAccountSession) && !localAccount()}
+            localAccount={localAccount()}
             onSignOut={props.onSignOut}
             extensionSignIn={props.extensionSignIn}
             extensionSignInReloadKey={props.extensionSignInReloadKey}
           />
         </Tabs.Content>
 
-        <Tabs.Content value="billing" class="settings-modal-tab-panel" data-tab="billing">
-          <BillingPanel
-            store={billing}
-            available={Boolean(props.billingApi)}
-            hostedServers={hostedServers}
-            onAddServer={hostedServers.state.available ? props.onAddHostedServer : undefined}
-            license={
-              <LicenseSection
-                store={license}
-                onManagePayment={() => void billing.openPortal({ flow: "manage" })}
-                onContactUs={licenseContactUs(props.onContactUs)}
-                billingDetails={props.billingApi}
-              />
-            }
-            credits={
-              <Show when={props.onBuyCredits}>
-                {(onBuy) => (
-                  <>
-                    <CreditsSection store={credits} onBuy={(serverId) => onBuy()(serverId)} />
-                    <CreditActivitySection store={credits} />
-                  </>
-                )}
-              </Show>
-            }
-          />
-        </Tabs.Content>
+        <Show when={hostedFeaturesShown()}>
+          <Tabs.Content value="billing" class="settings-modal-tab-panel" data-tab="billing">
+            <BillingPanel
+              store={billing}
+              available={Boolean(props.billingApi)}
+              hostedServers={hostedServers}
+              onAddServer={hostedServers.state.available ? props.onAddHostedServer : undefined}
+              license={
+                <LicenseSection
+                  store={license}
+                  onManagePayment={() => void billing.openPortal({ flow: "manage" })}
+                  onContactUs={licenseContactUs(props.onContactUs)}
+                  billingDetails={props.billingApi}
+                />
+              }
+              credits={
+                <Show when={props.onBuyCredits}>
+                  {(onBuy) => (
+                    <>
+                      <CreditsSection store={credits} onBuy={(serverId) => onBuy()(serverId)} />
+                      <CreditActivitySection store={credits} />
+                    </>
+                  )}
+                </Show>
+              }
+            />
+          </Tabs.Content>
+        </Show>
 
-        <Tabs.Content value="referral" class="settings-modal-tab-panel" data-tab="referral">
-          <ReferralPanel store={referral} available={props.referralApi !== undefined} />
-        </Tabs.Content>
+        <Show when={hostedFeaturesShown()}>
+          <Tabs.Content value="referral" class="settings-modal-tab-panel" data-tab="referral">
+            <ReferralPanel store={referral} available={props.referralApi !== undefined} />
+          </Tabs.Content>
+        </Show>
 
         <Tabs.Content value="mobile-connect" class="settings-modal-tab-panel" data-tab="mobile-connect">
           <SettingsMobileConnectTab
             store={mobileConnect}
-            canCreateTicket={Boolean(props.onCreateMobileConnect)}
-            canCancelTicket={Boolean(props.onCancelMobileConnect)}
-            canManageLink={Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink)}
-            canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice)}
+            hostedAccount={!localAccount()}
+            canCreateTicket={Boolean(props.onCreateMobileConnect) && !localAccount()}
+            canCancelTicket={Boolean(props.onCancelMobileConnect) && !localAccount()}
+            canManageLink={
+              Boolean(props.onCreateMobileConnectLink && props.onRevokeMobileConnectLink) && !localAccount()
+            }
+            canRevokeDevice={Boolean(props.onRevokeMobileConnectedDevice) && !localAccount()}
             canSetRoute={Boolean(props.onSetRemoteNetworkRoute)}
             installRequest={props.open ? props.mobileInstallRequest : null}
             onInstallRequestHandled={props.onMobileInstallRequestHandled}

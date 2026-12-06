@@ -42,6 +42,7 @@ import { useServers } from "./features/servers/servers-context";
 import { serversPort } from "./features/servers/servers-port";
 import { WorkspaceServerRail } from "./features/servers/WorkspaceServerRail";
 import { useSettings } from "./features/settings/settings-context";
+import { isLocalAccountEmail } from "./features/settings/settings-tabs";
 import { WorkspaceSidebar } from "./features/sidebar/WorkspaceSidebar";
 import { TasksPanel } from "./features/tasks/TasksPanel";
 import { createHostRestartToasts, type HostRestartView, noteServerAgents } from "./features/updates/host-restart-toast";
@@ -346,6 +347,8 @@ export function WorkspaceShell(props: {
       onStartupReady?.();
     },
   );
+  const manageHostedServer = () =>
+    isLocalAccountEmail(props.account().email) ? undefined : () => settings.openAppSettings(null, "hosted-servers");
   const connectionNotice = (cover = false, screen = true) => (
     <ServerConnectionNotice
       screen={screen}
@@ -372,7 +375,7 @@ export function WorkspaceShell(props: {
         (activeServer()?.state === "online" && scope.connection.recovery.phase === "connecting")
       }
       onRetry={retry}
-      onManage={() => settings.openAppSettings(null, "hosted-servers")}
+      onManage={manageHostedServer()}
       upsell={offlineUpsell()}
     />
   );

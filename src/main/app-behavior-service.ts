@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   type AppBehaviorPreference,
   type AppBehaviorPreferenceChange,
@@ -15,6 +16,15 @@ import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } f
 const logger = createOpenBotLogger("app-behavior");
 
 export const APP_BEHAVIOR_PREFERENCE_FILE = "openbot-app-behavior-preference-v1.json";
+
+export function readCloudFeaturesPreference(path: string): boolean {
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    return isDynamicRecord(parsed) && parsed.version === 1 && parsed.cloudFeatures === true;
+  } catch {
+    return false;
+  }
+}
 
 export function gpuTurnedOff(parsed: unknown): boolean {
   return isDynamicRecord(parsed) && parsed.version === 1 && parsed.useGpu === false;
@@ -34,6 +44,8 @@ export class AppBehaviorService {
   #keepAwakeOnBattery = false;
   #quitGuard: QuitGuard = DEFAULT_QUIT_GUARD;
   #useGpu = true;
+  #cloudFeatures = false;
+  #tailscaleReach = false;
   #writes = Semaphore.makeUnsafe(1);
   readonly #listeners = new Set<() => void>();
 
@@ -71,6 +83,8 @@ export class AppBehaviorService {
                 keepAwakeOnBattery: parsed.keepAwakeOnBattery === true,
                 quitGuard: isOneOf(QUIT_GUARDS, parsed.quitGuard) ? parsed.quitGuard : DEFAULT_QUIT_GUARD,
                 useGpu: parsed.useGpu !== false,
+                cloudFeatures: parsed.cloudFeatures === true,
+                tailscaleReach: parsed.tailscaleReach === true,
               }
             : null,
         ),
@@ -82,6 +96,8 @@ export class AppBehaviorService {
           this.#keepAwakeOnBattery = loaded.success.keepAwakeOnBattery;
           this.#quitGuard = loaded.success.quitGuard;
           this.#useGpu = loaded.success.useGpu;
+          this.#cloudFeatures = loaded.success.cloudFeatures;
+          this.#tailscaleReach = loaded.success.tailscaleReach;
         }
       } else if (!isMissingFileError(loaded.failure.cause) && !(loaded.failure.cause instanceof SyntaxError))
         return yield* loaded.failure;
@@ -104,6 +120,10 @@ export class AppBehaviorService {
     return this.#offersQuitGuard ? this.#quitGuard : DEFAULT_QUIT_GUARD;
   }
 
+  get tailscaleReach(): boolean {
+    return this.#tailscaleReach;
+  }
+
   readonly get = Effect.fn("AppBehavior.get")(function* (this: AppBehaviorService) {
     const preference: AppBehaviorPreference = {
       launchAtLogin: yield* this.#readLoginItem(),
@@ -113,6 +133,8 @@ export class AppBehaviorService {
       quitGuard: this.#offersQuitGuard ? this.#quitGuard : null,
       useGpu: this.#offersGpuChoice ? this.#useGpu : null,
       useGpuAtStart: this.#offersGpuChoice ? this.#useGpuAtStart() : null,
+      cloudFeatures: this.#cloudFeatures,
+      tailscaleReach: this.#tailscaleReach,
     };
     return preference;
   });
@@ -142,12 +164,16 @@ export class AppBehaviorService {
     const keepAwakeOnBattery = this.#offersKeepAwake ? change.keepAwakeOnBattery : undefined;
     const quitGuard = this.#offersQuitGuard ? change.quitGuard : undefined;
     const useGpu = this.#offersGpuChoice ? change.useGpu : undefined;
+    const cloudFeatures = change.cloudFeatures;
+    const tailscaleReach = change.tailscaleReach;
     if (
       keepRunningInBackground !== undefined ||
       keepAwake !== undefined ||
       keepAwakeOnBattery !== undefined ||
       quitGuard !== undefined ||
-      useGpu !== undefined
+      useGpu !== undefined ||
+      cloudFeatures !== undefined ||
+      tailscaleReach !== undefined
     ) {
       yield* this.#writes.withPermit(
         Effect.uninterruptible(
@@ -158,6 +184,8 @@ export class AppBehaviorService {
               keepAwakeOnBattery: keepAwakeOnBattery ?? this.#keepAwakeOnBattery,
               quitGuard: quitGuard ?? this.#quitGuard,
               useGpu: useGpu ?? this.#useGpu,
+              cloudFeatures: cloudFeatures ?? this.#cloudFeatures,
+              tailscaleReach: tailscaleReach ?? this.#tailscaleReach,
             };
             const { keepRunningInBackground: running, ...others } = next;
             const file = this.#menuBar
@@ -171,6 +199,8 @@ export class AppBehaviorService {
                   this.#keepAwakeOnBattery = next.keepAwakeOnBattery;
                   this.#quitGuard = next.quitGuard;
                   this.#useGpu = next.useGpu;
+                  this.#cloudFeatures = next.cloudFeatures;
+                  this.#tailscaleReach = next.tailscaleReach;
                 }),
               ),
             );

@@ -105,7 +105,11 @@ async function drawHeader(
   const logoSize = 56;
   const textX = PAD + AVATAR + 24;
   const textWidth = WIDTH - PAD - logoSize - 24 - textX;
-  const name = account.name?.trim() || account.email.split("@")[0] || account.email;
+  // Local-only fork: show sign-in button instead of email in profile
+  const isLocalOnly = account.email === "local@example.com";
+  const name = isLocalOnly
+    ? t("settings.profile.signIn")
+    : account.name?.trim() || account.email.split("@")[0] || account.email;
   context.fillStyle = colors.text;
   context.font = `600 40px ${FONT}`;
   const nameLine = context.measureText(name).width > textWidth ? ellipsize(context, name, textWidth) : name;

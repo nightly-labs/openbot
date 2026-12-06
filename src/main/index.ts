@@ -908,6 +908,8 @@ function registerIpcHandlers({
       openLink,
       remoteNetworkRoute,
       applyRemoteNetworkRoute: () => runCauseEffect(host.applyNetworkRoute()),
+      tailscaleReachUrl: () => host.tailscaleReachableUrl(),
+      applyTailscaleReach: () => runCauseEffect(host.applyTailscaleReach()),
       remoteSessionCache,
       appBehavior,
       language,

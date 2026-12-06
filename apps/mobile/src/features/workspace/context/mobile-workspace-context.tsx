@@ -249,6 +249,7 @@ import {
 import { useWatchAwake } from "@/features/watch/model/watch-awake";
 import { WatchSync } from "@/features/watch/watch-sync";
 import { flushWidgets, WidgetSync } from "@/features/widgets/widget-sync";
+import { DirectServerConnection } from "@/features/workspace/components/direct-server-connection";
 import { nativeTeamTransportAvailable } from "@/features/workspace/components/native-team-transport";
 import { OwnerTransferPrompts } from "@/features/workspace/components/owner-transfer-prompts";
 import type { RemoteTeamTransportRef } from "@/features/workspace/components/remote-team-transport";
@@ -526,12 +527,28 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     subscribeHostPresence,
     requestLiveTicket,
     requestLiveHosts,
+    signOut,
   } = useMobileSession();
   const queryClient = useQueryClient();
   useEffect(() => () => queryClient.removeQueries({ queryKey: queryKeys.chatQueue() }), [queryClient]);
   const presenceSignatures = useRef(new Map<string, string>());
   const [memberCountByServer, setMemberCountByServer] = useState<Readonly<Record<string, number>>>({});
   if (!session) throw new Error("MobileWorkspaceProvider requires a signed-in mobile session.");
+  const direct = session.direct ?? null;
+  const directHost = useMemo<RemoteTeamHost | null>(
+    () =>
+      direct
+        ? {
+            hostId: direct.serverId,
+            name: direct.serverName,
+            logoKey: null,
+            devicePublicKey: direct.publicKey,
+            membershipId: direct.memberId,
+            role: direct.role,
+          }
+        : null,
+    [direct],
+  );
   const queryScope = useMemo<QueryScope>(
     () => [session.apiUrl, session.user.id, sessionScope],
     [session.apiUrl, session.user.id, sessionScope],
@@ -842,7 +859,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
 
   const installHosts = useCallback(
     (listed: readonly RemoteTeamHost[], confirmed = true) => {
-      const hosts = listed.map((host) => {
+      const withDirect =
+        directHost && !listed.some((host) => host.hostId === directHost.hostId) ? [...listed, directHost] : listed;
+      const hosts = withDirect.map((host) => {
         const hidden = pendingHidden.current.get(host.hostId);
         return hidden === undefined ? host : hostWithHidden(host, hidden);
       });
@@ -878,7 +897,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           : (sortByPreference(shown.map((host) => ({ id: host.hostId })))[0]?.id ?? null),
       );
     },
-    [dropServerState, session.host?.hostId, sortByPreference, workspaceCache, keepHosts],
+    [dropServerState, directHost, session.host?.hostId, sortByPreference, workspaceCache, keepHosts],
   );
 
   const directoryRefresh = useMemo(
@@ -889,6 +908,13 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             const generation = ++directoryGeneration.current;
             setServerDirectoryState((current) => (current === "ready" ? current : "loading"));
             setServerDirectoryError(null);
+            if (directHost) {
+              installHosts([directHost]);
+              directoryLoaded.current = true;
+              setServerDirectoryState("ready");
+              setDirectoryLoads((count) => count + 1);
+              return;
+            }
             const hosts = yield* directory.listHosts().pipe(
               Effect.tapError((error) =>
                 Effect.sync(() => {
@@ -910,7 +936,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         Date.now,
         accountCheckIntervalMs,
       ),
-    [directory, installHosts, accountCheckIntervalMs],
+    [directory, installHosts, accountCheckIntervalMs, directHost],
   );
   useEffect(
     () =>
@@ -1734,11 +1760,15 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         : null;
       early?.conversationReads.catch(() => undefined);
       const { support: compatibility, negotiated } = await compatibilityRead;
+      const excluded = client.excludedCapabilities;
+      const capabilities: string[] = excluded?.length
+        ? compatibility.capabilities.filter((capability) => !excluded.includes(capability))
+        : [...compatibility.capabilities];
       if (!context.isCurrent()) return;
       supportLog.add(
         "info",
         "connection",
-        `${serverId} host OpenBot ${compatibility.appVersion}, protocol ${compatibility.protocol.minimum}-${compatibility.protocol.maximum}, capabilities: ${compatibility.capabilities.join(" ")}`,
+        `${serverId} host OpenBot ${compatibility.appVersion}, protocol ${compatibility.protocol.minimum}-${compatibility.protocol.maximum}, capabilities: ${capabilities.join(" ")}`,
       );
       if (negotiated.update === "client_update_required") {
         throw new Error(sourceText("error.remote.mobileUpdateRequired"));
@@ -1746,7 +1776,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       if (negotiated.update === "host_update_required") {
         throw new Error(sourceText("error.team.hostUpdateRequired"));
       }
-      if (compatibility.capabilities.includes(SERVER_SAFE_MODE_CAPABILITY)) {
+      if (capabilities.includes(SERVER_SAFE_MODE_CAPABILITY)) {
         const reason = await client
           .request("GET", SERVER_SAFE_MODE_ROUTES.reason, decodeServerSafeModeReason)
           .catch(() => null);
@@ -1761,21 +1791,21 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
               ),
         );
       }
-      serverCapabilities.current.set(serverId, compatibility.capabilities);
-      const pinsInFolders = compatibility.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY);
+      serverCapabilities.current.set(serverId, capabilities);
+      const pinsInFolders = capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY);
       setFolderPinServers((current) =>
         current.has(serverId) === pinsInFolders ? current : withMember(current, serverId, pinsInFolders),
       );
-      channelStore.configure(serverId, compatibility.capabilities);
-      serverSync.configure(serverId, compatibility.capabilities, (message) => client.sendSync(message));
+      channelStore.configure(serverId, capabilities);
+      serverSync.configure(serverId, capabilities, (message) => client.sendSync(message));
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.serverTasks(queryScope, serverId), "task"] });
-      if (compatibility.capabilities.includes(SIDEBAR_PINS_CAPABILITY))
+      if (capabilities.includes(SIDEBAR_PINS_CAPABILITY))
         trackUntilSettled(
           serverLoads.current,
           syncSidebarPins(serverId, (method, path, decode, body) => client.request(method, path, decode, body)),
         );
       trackUntilSettled(serverLoads.current, channelStore.refresh(serverId));
-      if (supportsBrowserView(compatibility.capabilities)) {
+      if (supportsBrowserView(capabilities)) {
         void client
           .request("GET", TEAM_API_ROUTES.browser.tabs, decodeMobileBrowserTabs)
           .then((tabs) => {
@@ -1786,7 +1816,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             }));
           })
           .catch(() => undefined);
-        if (compatibility.capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
+        if (capabilities.includes(BROWSER_HTTP_SIGN_IN_CAPABILITY))
           void client
             .request("POST", BROWSER_HTTP_SIGN_IN_ROUTES.state, decodeBrowserHttpSignInSnapshot, {})
             .then((snapshot) => {
@@ -1798,7 +1828,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             })
             .catch(() => undefined);
       }
-      if (compatibility.capabilities.includes(BROWSER_PERMISSIONS_CAPABILITY)) {
+      if (capabilities.includes(BROWSER_PERMISSIONS_CAPABILITY)) {
         void client
           .request("POST", BROWSER_PERMISSIONS_ROUTES.state, decodeBrowserPermissionsSnapshot, {})
           .then(({ requests }) => {
@@ -1808,9 +1838,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           .catch(() => undefined);
       }
       const reads =
-        early && sameCapabilities(early.capabilities, compatibility.capabilities)
+        early && sameCapabilities(early.capabilities, capabilities)
           ? early.reads
-          : startWorkspaceReads(client, compatibility.capabilities, serverId, syncCollections);
+          : startWorkspaceReads(client, capabilities, serverId, syncCollections);
       const conversationReads = early?.conversationReads ?? loadReads();
       let failed = false;
       const step = <T,>(stage: RemoteConnectionStage, read: Promise<T>) =>
@@ -2717,12 +2747,21 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         const server = serversRef.current.find((candidate) => candidate.id === serverId);
         if (!server || server.role === "owner")
           throw new Error(currentText().t("mobile.workspace.error.leaveOwnServer"));
+        if (direct && serverId === direct.serverId) {
+          await request("POST", TEAM_API_ROUTES.team.leave, ignoreResponse, {}, serverId);
+          await signOut();
+          return;
+        }
         await runTeamEffect(directory.leaveHost(server.id, server.membershipId));
         forgetServer(serverId);
       },
       removeServer: async (serverId) => {
         const server = serversRef.current.find((candidate) => candidate.id === serverId);
         if (server?.role !== "owner") throw new Error(currentText().t("mobile.workspace.error.removeOwnedServerOnly"));
+        if (direct && serverId === direct.serverId) {
+          await signOut();
+          return;
+        }
         await runTeamEffect(directory.removeOwnedHost(server.id));
         setLocalServerLinks((current) =>
           current.computers.has(serverId)
@@ -2734,6 +2773,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       setServerHidden: async (serverId, hidden) => {
         const server = serversRef.current.find((candidate) => candidate.id === serverId);
         if (!server || (server.hidden === true) === hidden) return;
+        if (direct && serverId === direct.serverId) {
+          setServers((current) =>
+            current.map((candidate) => (candidate.id === serverId ? serverWithHidden(candidate, hidden) : candidate)),
+          );
+          return;
+        }
         const others = sortByPreference(
           serversRef.current.filter((candidate) => candidate.id !== serverId && !candidate.hidden),
         );
@@ -2872,6 +2917,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         await refreshHosts();
       },
       addRemoteServer: async ({ inviteUrl }) => {
+        if (direct) throw new Error(currentText().t("mobile.server.invite.joinFailed"));
         const host = await runTeamEffect(directory.acceptInvite(inviteUrl));
         directoryGeneration.current += 1;
         directoryRefresh.invalidate();
@@ -3268,6 +3314,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     queryClient,
     queryScope,
     directory,
+    direct,
+    signOut,
     directoryRefresh,
     refreshHosts,
     refreshMemberships,
@@ -3580,12 +3628,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             agents={directoryAgents}
             preferences={visiblePreferences}
           />
-          <OwnerTransferPrompts
-            directory={directory}
-            revision={directoryLoads}
-            active={foreground}
-            onAccepted={refreshMemberships}
-          />
+          {direct ? null : (
+            <OwnerTransferPrompts
+              directory={directory}
+              revision={directoryLoads}
+              active={foreground}
+              onAccepted={refreshMemberships}
+            />
+          )}
           <WatchSync
             servers={orderedServers}
             serversReady={serverDirectoryState === "ready"}
@@ -3611,32 +3661,48 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             serversReady={serverDirectoryState === "ready"}
             agents={directoryAgents}
           />
-          {servers.map((server) => (
-            <ServerConnection
-              key={server.id}
-              hostId={server.id}
-              publicKey={server.publicKey}
-              active={
-                (foreground && (!othersHeld || server.id === activeServerId)) ||
-                backgroundRefreshing ||
-                watchAwake ||
-                carPlayConnected ||
-                server.id === voiceCallServerId ||
-                server.id === shortcutVoiceServerId
-              }
-              handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
-              background={!foreground}
-              fullLoad={backgroundRefreshing}
-              directory={directory}
-              sync={serverSync}
-              register={registerConnection}
-              load={loadServer}
-              onStatus={handleConnectionStatus}
-              onMembershipChanged={refreshMemberships}
-              onTeamEvent={handleTeamEvent}
-              onUnavailable={handleServerUnavailable}
-            />
-          ))}
+          {servers.map((server) => {
+            const active =
+              (foreground && (!othersHeld || server.id === activeServerId)) ||
+              backgroundRefreshing ||
+              watchAwake ||
+              carPlayConnected ||
+              server.id === voiceCallServerId ||
+              server.id === shortcutVoiceServerId;
+            return direct && server.id === direct.serverId ? (
+              <DirectServerConnection
+                key={server.id}
+                serverId={server.id}
+                address={direct.address}
+                token={direct.token}
+                active={active}
+                background={!foreground}
+                register={registerConnection}
+                load={loadServer}
+                onStatus={handleConnectionStatus}
+                onTeamEvent={handleTeamEvent}
+                onSessionEnded={() => void signOut()}
+              />
+            ) : (
+              <ServerConnection
+                key={server.id}
+                hostId={server.id}
+                publicKey={server.publicKey}
+                active={active}
+                handover={!foreground && nativeTeamTransportAvailable && server.id === voiceCallHandoverServerId}
+                background={!foreground}
+                fullLoad={backgroundRefreshing}
+                directory={directory}
+                sync={serverSync}
+                register={registerConnection}
+                load={loadServer}
+                onStatus={handleConnectionStatus}
+                onMembershipChanged={refreshMemberships}
+                onTeamEvent={handleTeamEvent}
+                onUnavailable={handleServerUnavailable}
+              />
+            );
+          })}
         </View>
       </RecoveryCountdownContext.Provider>
     </WorkspaceContexts>

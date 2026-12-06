@@ -61,7 +61,7 @@ const MANY_MODELS: readonly (readonly [string, string, string, string])[] = [
   ["relace/relace-search", "Relace Search", "256,000", "128,000"],
   ["moondream/moondream3-preview", "Moondream 3 Preview", "32,000", "4,096"],
   ["z-ai/glm-5", "GLM-5", "204,800", "131,072"],
-  ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "Nemotron 3 Nano Omni (free)", "256,000", "65,536"],
+  ["openrouter/fusion", "Fusion", "256,000", "65,536"],
   ["sao10k/l3-lunaris-8b", "Llama 3 8B Lunaris", "8,192", "7,372"],
   ["openrouter/fusion", "Fusion", "1,000,000", "128,000"],
   ["bytedance/ui-tars-1.5-7b", "UI-TARS 7B", "128,000", "2,048"],

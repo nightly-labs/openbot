@@ -33,6 +33,7 @@ export type { MobileInstallRequest };
 
 interface SettingsMobileConnectTabProps {
   store: SettingsMobileConnectStore;
+  hostedAccount?: boolean | undefined;
   canCreateTicket: boolean;
   canCancelTicket: boolean;
   canManageLink: boolean;
@@ -51,7 +52,7 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
   const [linkOpen, setLinkOpen] = createSignal(false);
   const [dialogInstallRequest, setDialogInstallRequest] = createSignal<MobileInstallRequest | null>(null);
   createEffect(
-    () => (props.canCreateTicket ? props.installRequest : null),
+    () => (props.canCreateTicket || props.hostedAccount === false ? props.installRequest : null),
     (request) => {
       if (!request) return;
       setDialogInstallRequest(request);
@@ -108,6 +109,11 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
               {t("settings.mobileConnect.phones.empty.description")}
             </Text>
             {addButton()}
+            <Show when={props.hostedAccount === false}>
+              <Text variant="caption" tone="muted">
+                {t("error.auth.signInFirst")}
+              </Text>
+            </Show>
           </div>
         </Show>
         <For each={devices()}>
@@ -133,6 +139,7 @@ export function SettingsMobileConnectTab(props: SettingsMobileConnectTabProps) {
       <MobileConnectAddPhoneDialog
         open={adding()}
         store={props.store}
+        canCreateTicket={props.canCreateTicket}
         canCancelTicket={props.canCancelTicket}
         installRequest={dialogInstallRequest()}
         onClose={() => setAdding(false)}
