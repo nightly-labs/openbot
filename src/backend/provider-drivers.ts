@@ -1625,6 +1625,7 @@ function customAgentChild(
     flavor: customAgentFlavor(config.command),
     label: config.name,
     allowNoModels: true,
+    recheckSignIn: folder === null,
     discoveryCwd: () => folder ?? discoveryFolder(config.id),
     redactValues: () => values,
     argv: config.args,
