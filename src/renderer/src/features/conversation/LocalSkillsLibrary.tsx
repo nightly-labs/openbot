@@ -159,9 +159,9 @@ export function LocalSkillsLibrary(props: {
       ...current,
       busy: false,
       deleteTarget: null,
+      skills: deleted ? current.skills.filter((entry) => entry.id !== skill.id) : current.skills,
       selected: deleted && current.selected?.id === skill.id ? null : current.selected,
     }));
-    if (deleted) setReload((value) => value + 1);
     if (props.agentId === agentId) await props.onInstalled();
   }
   const deleteFocusTarget = () => (state.selected ? undefined : root);
