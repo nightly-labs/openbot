@@ -767,6 +767,8 @@ export const messages = {
   "settings.voice.model.whisper.description": "Daha yavaş. Yaklaşık 100 dil; konuşulan dili belirleyebilirsiniz.",
   "settings.voice.model.cohere.description":
     "Daha yavaş. 14 dil; konuşulan dili siz belirlersiniz. Yaklaşık 4 GB bellek kullanır.",
+  "settings.voice.model.lomasub.description":
+    "Yalnızca Tayca. Tayca konuşmayla eğitildi. Whisper'dan daha küçük ve hızlı.",
   "settings.voice.model.size": "İndirme boyutu: {size}",
   "settings.voice.model.failed": "İndirme durdu. Bağlantıyı kontrol edip tekrar deneyin.",
   "settings.voice.model.progressLabel": "{name} indiriliyor",

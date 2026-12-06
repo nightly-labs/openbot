@@ -6,6 +6,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import type { LocalSpeechModelId, LocalVoiceModelId, VoiceModelStatus } from "@openbot/contracts/ipc";
 import {
+  LOMASUB_OPEN_MODEL_FILES,
   PARAKEET_MODEL_FILES,
   PARAKEET_ULTRA_MODEL_FILES,
   PARAKEET_UNIFIED_MODEL_FILES,
@@ -40,6 +41,7 @@ export const TRANSCRIPTION_SESSION_CONFIGS: Readonly<Record<LocalVoiceModelId, V
   "qwen3-asr-0.6b": "",
   "sense-voice-small": "no-arena.cfg",
   "zipformer-thai": "no-arena.cfg",
+  "lomasub-open": "",
 };
 export const SPEECH_SESSION_CONFIG: VoiceSessionConfig = "no-arena.cfg";
 
@@ -123,6 +125,7 @@ const COHERE_TRANSCRIBE_MODEL_FILES: readonly VoiceModelFile[] = [
 type DownloadedModelId = LocalVoiceModelId | LocalSpeechModelId;
 
 export {
+  LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_MODEL_FILES,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
@@ -144,6 +147,7 @@ const VOICE_MODEL_FILES: Record<DownloadedModelId, readonly VoiceModelFile[]> = 
   "qwen3-asr-0.6b": QWEN3_ASR_MODEL_FILES,
   "sense-voice-small": SENSE_VOICE_MODEL_FILES,
   "zipformer-thai": ZIPFORMER_THAI_MODEL_FILES,
+  "lomasub-open": LOMASUB_OPEN_MODEL_FILES,
   "supertonic-3": SUPERTONIC_MODEL_FILES,
 };
 

@@ -770,6 +770,8 @@ export const messages = {
   "settings.voice.model.whisper.description": "Mais lento. Cerca de 100 idiomas, e você pode definir o idioma falado.",
   "settings.voice.model.cohere.description":
     "Mais lento. 14 idiomas. Você define o idioma falado. Usa cerca de 4 GB de memória.",
+  "settings.voice.model.lomasub.description":
+    "Somente tailandês. Treinado com fala em tailandês. Menor e mais rápido que o Whisper.",
   "settings.voice.model.size": "Tamanho do download: {size}",
   "settings.voice.model.failed": "O download parou. Verifique a conexão e tente de novo.",
   "settings.voice.model.progressLabel": "Baixando {name}",
