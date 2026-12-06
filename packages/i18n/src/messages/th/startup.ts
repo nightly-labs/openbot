@@ -40,4 +40,7 @@ export const messages = {
   "startup.recoveryQuit": "ออก",
   "startup.recoveryDiagnosticsSaved": "บันทึกไฟล์ข้อมูลวินิจฉัยแล้ว",
   "startup.recoveryActionFailed": "OpenBot ไม่สามารถดำเนินการนี้ได้",
+  "startup.databaseCheckTitle": "กำลังตรวจสอบฐานข้อมูล",
+  "startup.databaseCheckBody":
+    "ครั้งก่อน OpenBot ปิดไม่ถูกต้อง จึงตรวจสอบข้อมูลของคุณก่อนเปิด หากฐานข้อมูลมีขนาดใหญ่ อาจใช้เวลาสองสามนาที",
 } as const satisfies PartialTranslation<typeof source>;

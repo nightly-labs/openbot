@@ -262,10 +262,11 @@ import { CUSTOM_AGENTS_FILE, CustomAgentStore } from "./custom-agent-store";
 import { type CustomProviderChanges, createCustomProviderChanges } from "./custom-provider-changes";
 import { CustomProviderStore } from "./custom-provider-store";
 import { DashboardService } from "./dashboard-service";
+import { whileDatabaseCheckWindowShows } from "./database-check-window";
 import { MCP_OAUTH_REDIRECT_URL } from "./deep-link-router";
 import { desktopRulesAgentEventLevel, desktopShowsAgentEvent } from "./desktop-notifications";
 import { DetachedBrowserWindow } from "./detached-browser-window";
-import { shouldAutoStartHost } from "./development-profile";
+import { shouldAutoStartHost, shouldShowDevelopmentWindow } from "./development-profile";
 import {
   applyDevelopmentRemoteAccount,
   type DevelopmentRemoteRole,
@@ -388,6 +389,8 @@ import {
   type MainWindowController,
   sendComputerUseHighlightPlacement,
   showMainWindow,
+  windowsAreKeptHidden,
+  windowsOpenInBackground,
 } from "./main-window";
 import { DATA_SKILL_SLUG, ManagedSkillService, SKILL_CREATOR_SKILL_SLUG } from "./managed-skill-service";
 import {
@@ -1386,10 +1389,28 @@ export async function createApplicationServices({
     join(app.getPath("userData"), HOST_AGENT_LIMIT_PREFERENCE_FILE),
   );
   await runCauseEffect(hostAgentLimitPreference.load());
+  const showsStartWindows =
+    !hostedServer &&
+    !serverModeEnvironment &&
+    !localServerChild &&
+    !windowsAreKeptHidden() &&
+    shouldShowDevelopmentWindow({ remoteRole: developmentRemoteRole, testClientEnabled: developmentTestClientEnabled });
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
-    new OpenBotDatabase(app.getPath("userData"), checkDatabaseIntegrityInHost),
+    new OpenBotDatabase(app.getPath("userData"), (databasePath) =>
+      showsStartWindows
+        ? whileDatabaseCheckWindowShows(
+            {
+              locale: language.locale,
+              translate: language.translate,
+              iconPath: appIconPath,
+              showWithoutFocus: windowsOpenInBackground(),
+            },
+            checkDatabaseIntegrityInHost(databasePath),
+          )
+        : checkDatabaseIntegrityInHost(databasePath),
+    ),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,
     () => hostAgentLimitPreference.agentLimit(),

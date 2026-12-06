@@ -1072,6 +1072,10 @@ export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
 }
 
+export function windowsAreKeptHidden(): boolean {
+  return windowsKeptHidden;
+}
+
 export function keepWindowsHidden(): void {
   windowsKeptHidden = true;
 }
