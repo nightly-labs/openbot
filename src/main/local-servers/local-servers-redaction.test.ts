@@ -105,7 +105,9 @@ function servers(
     },
     account: {
       accountId: () => "account-1",
+      accountPending: () => false,
       register: () => Effect.void,
+      registerRetryAfterMs: () => null,
       credential: () => MACHINE_TOKEN,
       listMembers: () => Effect.succeed([]),
       remove: () => Effect.void,

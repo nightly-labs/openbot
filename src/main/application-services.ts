@@ -212,7 +212,12 @@ import {
   cacheExpiryCompactionControl,
   createCacheExpiryCompactionPreferenceStore,
 } from "./cache-expiry-compaction-preference-store";
-import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-manager";
+import {
+  authApiRateLimit,
+  type CentralAuthManager,
+  isFinalClientError,
+  isHostNotOnAccount,
+} from "./central-auth-manager";
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
 import {
@@ -4404,7 +4409,15 @@ export async function createApplicationServices({
               const state = centralAuth.getState();
               return state.status === "signed_in" ? state.user.id : null;
             },
+            accountPending: () => {
+              const state = centralAuth.getState();
+              return (
+                state.status === "loading" || (state.status === "error" && state.issue.code === "auth_api_unavailable")
+              );
+            },
             register: (input) => centralAuth.registerRemoteHost(input).pipe(Effect.asVoid, toRemoteWorkflowError),
+            registerRetryAfterMs: (cause) =>
+              isFinalClientError(cause) ? null : (authApiRateLimit(cause)?.retryAfterSeconds ?? 0) * 1_000,
             credential: (hostId) => centralAuth.hostSiteCredential(hostId)?.machineToken ?? null,
             listMembers: (hostId) => centralAuth.listRemoteMembers(hostId).pipe(toRemoteWorkflowError),
             remove: (hostId) =>

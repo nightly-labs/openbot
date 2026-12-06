@@ -42,6 +42,9 @@ const STOP_GRACE_MS = 6_000;
 const RESTART_DELAY = Duration.seconds(5);
 const RESTART_WINDOW_MS = 10 * 60_000;
 const RESTART_LIMIT = 3;
+const PUBLISH_RETRY_FIRST_MS = 1_000;
+const PUBLISH_RETRY_MAX_MS = 60_000;
+const PUBLISH_RETRY_AFTER_LIMIT_MS = 60 * 60_000;
 const SESSION_RENEW_AFTER_MS = 7 * 24 * 60 * 60_000;
 const SESSION_CHECK_INTERVAL = Duration.hours(1);
 const PROVIDER_HOMES_FOLDER = "provider-homes";
@@ -142,12 +145,14 @@ interface RunningChild {
 
 interface LocalServerAccount {
   accountId(): string | null;
+  accountPending(): boolean;
   register(input: {
     hostId: string;
     name: string;
     ownerMembershipId: string;
     devicePublicKey: string;
   }): Effect.Effect<void, RemoteWorkflowError>;
+  registerRetryAfterMs(cause: unknown): number | null;
   credential(hostId: string): string | null;
   listMembers(hostId: string): Effect.Effect<RemoteMemberRecord[], RemoteWorkflowError>;
   remove(hostId: string): Effect.Effect<void, RemoteWorkflowError>;
@@ -259,6 +264,14 @@ export interface LocalServersOptions {
 
 export type SpawnChild = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 
+function publishRetryDelayMs(attempt: number, retryAfterMs: number): number {
+  const backoffMs = Math.min(PUBLISH_RETRY_MAX_MS, PUBLISH_RETRY_FIRST_MS * 2 ** attempt);
+  return Math.max(
+    Math.round(backoffMs * (0.8 + Math.random() * 0.4)),
+    Math.min(retryAfterMs, PUBLISH_RETRY_AFTER_LIMIT_MS),
+  );
+}
+
 export function sandboxArguments(argv: readonly string[]): string[] {
   const end = argv.indexOf("--");
   return (end === -1 ? argv : argv.slice(0, end)).includes("--no-sandbox") ? ["--no-sandbox"] : [];
@@ -276,6 +289,7 @@ export class LocalServers {
   readonly #working = new Map<string, AgentSummary[]>();
   readonly #ready = new Map<string, LocalServerReady>();
   readonly #published = new Set<string>();
+  readonly #publishRetries = new Set<RunningChild>();
   #publishedAccountId: string | null = null;
   readonly #memberReads = new Map<string, boolean>();
   readonly #accountSteps = Semaphore.makeUnsafe(1);
@@ -318,6 +332,7 @@ export class LocalServers {
     function* (this: LocalServers) {
       if (this.#stopped) return;
       const accountId = this.#options.account.accountId();
+      if (accountId === null && this.#options.account.accountPending()) return;
       if (this.#publishedAccountId !== null && this.#publishedAccountId !== accountId) {
         for (const id of this.#published) this.#send(id, { type: "unpublish" });
         this.#published.clear();
@@ -566,6 +581,7 @@ export class LocalServers {
     this: LocalServers,
     entry: StoredLocalServer,
     running: RunningChild,
+    attempt = 0,
   ) {
     const accountId = this.#options.account.accountId();
     const ready = this.#ready.get(entry.id);
@@ -584,7 +600,8 @@ export class LocalServers {
             if (
               !machineToken ||
               this.#options.account.accountId() !== accountId ||
-              this.#running.get(entry.id) !== running
+              this.#running.get(entry.id) !== running ||
+              running.stopping
             )
               return;
             registerSecretValue(machineToken);
@@ -595,12 +612,32 @@ export class LocalServers {
           }),
         ),
         Effect.catch(({ cause }) =>
-          Effect.sync(() =>
-            this.#options.log.warn("A server on this computer was not registered for the account.", cause),
-          ),
+          Effect.sync(() => {
+            const retryAfterMs = this.#options.account.registerRetryAfterMs(cause);
+            if (attempt === 0 || retryAfterMs === null)
+              this.#options.log.warn("A server on this computer was not registered for the account.", cause);
+            if (retryAfterMs !== null) this.#retryPublish(entry, running, attempt, retryAfterMs);
+          }),
         ),
       );
   });
+
+  #retryPublish(entry: StoredLocalServer, running: RunningChild, attempt: number, retryAfterMs: number): void {
+    if (this.#stopped || this.#publishRetries.has(running)) return;
+    this.#publishRetries.add(running);
+    this.#background(
+      Effect.sleep(Duration.millis(publishRetryDelayMs(attempt, retryAfterMs))).pipe(
+        Effect.andThen(
+          Effect.suspend(() => {
+            this.#publishRetries.delete(running);
+            if (this.#running.get(entry.id) !== running || running.stopping || this.#published.has(entry.id))
+              return Effect.void;
+            return this.#accountSteps.withPermit(this.#publishUnlocked(entry, running, attempt + 1));
+          }),
+        ),
+      ),
+    );
+  }
 
   readonly #removeDeletedHosts = Effect.fn("LocalServers.removeDeletedHosts")(function* (this: LocalServers) {
     for (const hostId of this.#registry.removedHostIds) {
