@@ -165,12 +165,21 @@ before the restart. Each host that announced `goAway` gets a new ticket with thi
 `failedSignalUrl`, at a random time in `withinMs`, and keeps its open WebRTC peers. Clients follow
 their host. Old hosts and clients keep the old path: they move when the socket closes.
 
+Each host env file has its own `REMOTE_ADMIN_TOKEN` since 2026-12-06. A slot reads it only when it
+starts, so a home that has not restarted since then has no token and refuses the drain. Check it in
+the running slot: `docker exec <slot> sh -c 'test -n "$REMOTE_ADMIN_TOKEN" && echo set || echo missing'`.
+To add a token to a new home, back up the env file, then run
+`bin/dotenvx set REMOTE_ADMIN_TOKEN "$(openssl rand -hex 32)" -f .env.production -fk .env.keys >/dev/null`
+in the release `remote` directory, and restart the home.
+
 The route answers only on the health port, only from loopback inside the container, and only with
-the token. A call from the machine itself comes from the Docker gateway and gets 404. Run it in the
-container, so that the token stays in the container environment:
+the token. A call from the machine itself comes from the Docker gateway and gets 404. Each layout
+has its own health port in `REMOTE_HEALTH_PORT`. Run it in the running container, so that the token
+stays in the container environment:
 
 ```sh
-docker exec openbot-remote-remote-api-1 bun -e 'const r = await fetch("http://127.0.0.1:8080/admin/go-away", { method: "POST", headers: { authorization: `Bearer ${process.env.REMOTE_ADMIN_TOKEN}` }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())'
+S=$(docker ps --format '{{.Names}}' | grep -E 'remote-api(-blue|-green)?-1$' | head -1)
+docker exec "$S" bun -e 'const r = await fetch(`http://127.0.0.1:${process.env.REMOTE_HEALTH_PORT}/admin/go-away`, { method: "POST", headers: { authorization: `Bearer ${process.env.REMOTE_ADMIN_TOKEN}` }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())'
 ```
 
 The answer gives `hosts`, `waves` and `withoutCapability`. Each host renewal is a Worker call, so
@@ -184,6 +193,10 @@ ticket does not mark the home as failed while its `/health/ready` answers in 2 s
 home that the normal rules give, and a host that gets the same home keeps its socket. Keep the
 variable set until the next restart of that home, because the drain stays on until then. Example:
 `sg` on 2026-12-06, after `jp` was added, to move the hosts in Japan and Korea from `sg` to `jp`.
+That day the restart that loaded the token ran with 41% steal and `SIGNAL_HANDOFF_IGNORE_LOAD=1`.
+The new slot answered slowly, the drain paused for its 120 s limit, and about 1900 sockets connected
+again cold. Those hosts got new tickets before the rebalance variable was live, and many went to
+`jp` at once. Do a restart that only loads a token when the steal is low.
 
 ### Ingress backup in Nginx
 
