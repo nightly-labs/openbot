@@ -666,6 +666,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Largeur de la liste des discussions",
   "mobile.agent.home.waiting": "En attente de connexion",
   "mobile.agent.home.waitingBody": "La liste des agents se chargera une fois ce serveur connecté.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Vérifiez que l'ordinateur de {name} est allumé et qu'OpenBot y est ouvert. Si ce serveur tourne dans l'app de bureau OpenBot, vérifiez aussi que Publier ce serveur est activé dans Réglages du serveur → Membres.",
   "mobile.agent.home.noAgents": "Aucun agent sur ce serveur",
   "mobile.agent.home.noAgentsBody": "Ajoutez un agent pour travailler depuis votre téléphone.",
   "mobile.agent.home.chatOptions": "Options de la discussion",

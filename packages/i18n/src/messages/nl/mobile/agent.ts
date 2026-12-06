@@ -653,6 +653,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Breedte van chatlijst",
   "mobile.agent.home.waiting": "Wachten op verbinding",
   "mobile.agent.home.waitingBody": "De lijst met agents wordt geladen zodra deze server verbonden is.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Controleer of de computer van {name} aan staat en OpenBot erop open is. Draait deze server in de OpenBot-desktopapp, controleer dan ook of Publiceer deze server aan staat in Serverinstellingen → Leden.",
   "mobile.agent.home.noAgents": "Geen agents op deze server",
   "mobile.agent.home.noAgentsBody": "Voeg een agent toe om vanaf je telefoon te werken.",
   "mobile.agent.home.chatOptions": "Chatopties",

@@ -617,6 +617,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "聊天列表宽度",
   "mobile.agent.home.waiting": "等待连接",
   "mobile.agent.home.waitingBody": "该服务器连接成功后就会加载助手列表。",
+  "mobile.agent.home.waitingOwnerBody":
+    "请确认 {name} 所在的电脑已开机，且电脑上的 OpenBot 已打开。如果该服务器运行在 OpenBot 桌面应用中，还请确认“服务器设置 → 成员”中的“发布该服务器”已打开。",
   "mobile.agent.home.noAgents": "该服务器上没有助手",
   "mobile.agent.home.noAgentsBody": "添加一个助手，即可在手机上开始工作。",
   "mobile.agent.home.chatOptions": "对话选项",

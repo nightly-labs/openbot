@@ -648,6 +648,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "רוחב רשימת הצ'אטים",
   "mobile.agent.home.waiting": "ממתין לחיבור",
   "mobile.agent.home.waitingBody": "רשימת הסוכנים תיטען כשהשרת הזה יתחבר.",
+  "mobile.agent.home.waitingOwnerBody":
+    "יש לוודא שהמחשב של {name} פועל ושOpenBot פתוח בו. אם השרת הזה פועל באפליקציית OpenBot למחשב, יש לוודא גם שפרסום השרת הזה מופעל בהגדרות השרת ← חברים.",
   "mobile.agent.home.noAgents": "אין סוכנים בשרת הזה",
   "mobile.agent.home.noAgentsBody": "יש להוסיף סוכן כדי להתחיל לעבוד מהטלפון.",
   "mobile.agent.home.chatOptions": "אפשרויות צ'אט",

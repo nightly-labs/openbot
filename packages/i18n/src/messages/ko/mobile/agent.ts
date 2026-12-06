@@ -637,6 +637,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "채팅 목록 너비",
   "mobile.agent.home.waiting": "연결 대기 중",
   "mobile.agent.home.waitingBody": "이 서버에 연결되면 에이전트 목록을 불러와요.",
+  "mobile.agent.home.waitingOwnerBody":
+    "{name}의 컴퓨터가 켜져 있고 OpenBot이 열려 있는지 확인해 주세요. 이 서버가 OpenBot 데스크톱 앱에서 실행된다면 서버 설정 → 멤버에서 이 서버 게시가 켜져 있는지도 확인해 주세요.",
   "mobile.agent.home.noAgents": "이 서버에 에이전트가 없어요",
   "mobile.agent.home.noAgentsBody": "에이전트를 추가해서 휴대폰으로 작업을 시작해 보세요.",
   "mobile.agent.home.chatOptions": "채팅 옵션",
