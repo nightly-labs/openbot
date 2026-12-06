@@ -44,5 +44,5 @@ export const messages = defineMessages("startup", {
   "startup.recoveryActionFailed": "OpenBot could not do this action.",
   "startup.databaseCheckTitle": "Checking the database",
   "startup.databaseCheckBody":
-    "OpenBot did not quit correctly last time, so it checks your data before it opens. With a large database, this can take a few minutes.",
+    "OpenBot checks your data before it opens. With a large database, this can take a few minutes.",
 });
