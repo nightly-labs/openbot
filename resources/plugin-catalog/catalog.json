@@ -874,9 +874,9 @@
     },
     {
       "slug": "instantly",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "featured": false,
-      "detailSha256": "55e478cd6b603388f974da6d88104faf31d733b1c7b4470650b574c838d36ceb"
+      "detailSha256": "e37b82eb0456b4d89fce77645babfdbad319a5e65ce43becfd3589c945e9f66a"
     },
     {
       "slug": "intercom",
