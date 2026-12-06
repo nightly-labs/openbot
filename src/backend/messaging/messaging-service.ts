@@ -2642,7 +2642,8 @@ function roleName(name: string): string {
 }
 
 function isQuietAnswer(answer: string): boolean {
-  return isQuietLine(answer) || isQuietLine(answer.trim().split("\n").at(-1) ?? "");
+  const lines = answer.trim().split("\n");
+  return isQuietLine(lines[0] ?? "") || isQuietLine(lines.at(-1) ?? "");
 }
 
 function isQuietLine(text: string): boolean {
