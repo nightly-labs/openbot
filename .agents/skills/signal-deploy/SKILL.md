@@ -173,14 +173,13 @@ To add a token to a new home, back up the env file, then run
 in the release `remote` directory, and restart the home.
 
 The route answers only on the health port, only from loopback inside the container, and only with
-the token. A call from the machine itself comes from the Docker gateway and gets 404. The health port
-is `8080` in `remote-api`, `9642` in `remote-api-blue` and `9643` in `remote-api-green`. Run it in
-the running container, so that the token stays in the container environment:
+the token. A call from the machine itself comes from the Docker gateway and gets 404. Each layout
+has its own health port in `REMOTE_HEALTH_PORT`. Run it in the running container, so that the token
+stays in the container environment:
 
 ```sh
 S=$(docker ps --format '{{.Names}}' | grep -E 'remote-api(-blue|-green)?-1$' | head -1)
-case "$S" in *blue*) P=9642;; *green*) P=9643;; *) P=8080;; esac
-docker exec "$S" bun -e "const r = await fetch('http://127.0.0.1:$P/admin/go-away', { method: 'POST', headers: { authorization: 'Bearer ' + process.env.REMOTE_ADMIN_TOKEN }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())"
+docker exec "$S" bun -e 'const r = await fetch(`http://127.0.0.1:${process.env.REMOTE_HEALTH_PORT}/admin/go-away`, { method: "POST", headers: { authorization: `Bearer ${process.env.REMOTE_ADMIN_TOKEN}` }, body: JSON.stringify({ waveSize: 50, waveIntervalMs: 10000, withinMs: 60000 }) }); console.log(r.status, await r.text())'
 ```
 
 The answer gives `hosts`, `waves` and `withoutCapability`. Each host renewal is a Worker call, so
