@@ -29,6 +29,7 @@ export interface PendingDeltaInput {
 interface StreamingMessage extends PendingDeltaInput {
   bytes: number;
   unsavedBytes: number;
+  unsent: boolean;
 }
 
 interface SavingMessage {
@@ -66,10 +67,11 @@ export class DeltaBuffer {
     perfCount("delta.buffered");
     const key = `${delta.externalThreadId}:${delta.turnId}:${delta.messageId}`;
     const bytes = Buffer.byteLength(delta.text, "utf8");
-    const message = this.#messages.get(key) ?? { ...delta, text: "", bytes: 0, unsavedBytes: 0 };
+    const message = this.#messages.get(key) ?? { ...delta, text: "", bytes: 0, unsavedBytes: 0, unsent: true };
     message.text += delta.text;
     message.bytes += bytes;
     message.unsavedBytes += bytes;
+    message.unsent = true;
     this.#messages.set(key, message);
     if (!this.#saveFailing && message.bytes >= SEND_AT_ONCE_BYTES) this.#sendLive(message);
     this.#scheduleSend();
@@ -97,7 +99,7 @@ export class DeltaBuffer {
       return;
     }
     this.#saved();
-    if (message.text) this.#send(snapshot, message, revision);
+    if (message.unsent) this.#send(snapshot, message, revision);
   }
 
   flushTurn(turnId: string): void {
@@ -126,7 +128,7 @@ export class DeltaBuffer {
     this.#sendTick = null;
     if (this.#saveFailing) return;
     for (const message of this.#messages.values()) {
-      if (message.text && !this.#sendLive(message)) return;
+      if (message.unsent && !this.#sendLive(message)) return;
     }
   }
 
@@ -179,7 +181,7 @@ export class DeltaBuffer {
         continue;
       }
       perfCount("delta.flushBytes", message.unsavedBytes);
-      if (message.text) this.#send(snapshot, message, result.revision);
+      if (message.unsent) this.#send(snapshot, message, result.revision);
     }
     if (!failed) this.#saved();
     if (unexpected) throw unexpected.error;
@@ -201,6 +203,7 @@ export class DeltaBuffer {
       newer.text = message.text + newer.text;
       newer.bytes += message.bytes;
       newer.unsavedBytes += message.unsavedBytes;
+      newer.unsent ||= message.unsent;
     } else this.#messages.set(key, message);
     this.#scheduleSave();
   }
@@ -217,6 +220,7 @@ export class DeltaBuffer {
 
   #send(snapshot: ConversationSnapshot, message: StreamingMessage, revision: number): void {
     snapshot.revision = revision;
+    message.unsent = false;
     this.#hooks.emit({
       type: "conversation-delta",
       agentId: message.agentId,
