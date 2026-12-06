@@ -123,6 +123,19 @@ function planLimitWindow(window: AccountUsageWindow, pool: PlanLimitPool | null 
 }
 
 function limitWindows(limit: AccountUsageLimit): PlanLimitWindow[] {
+  if (limit.id === "opencode" && limit.groups?.length) {
+    const periods = reportedUsageWindows(limit);
+    for (const group of limit.groups) {
+      for (const window of reportedUsageWindows(group)) {
+        const duration = window.windowDurationMins;
+        if (duration !== null && !periods.some((period) => period.windowDurationMins === duration))
+          periods.push(window);
+      }
+    }
+    return periods
+      .sort((a, b) => (a.windowDurationMins ?? Infinity) - (b.windowDurationMins ?? Infinity))
+      .map((window) => planLimitWindow(window));
+  }
   if (limit.id !== "cursor" || !(limit.tertiary || (limit.primary && limit.secondary)))
     return reportedUsageWindows(limit).map((window) => planLimitWindow(window));
   const pools: [AccountUsageWindow | null | undefined, PlanLimitPool][] = [
@@ -152,8 +165,17 @@ export function planLimitRows(usage: AccountUsage | null | undefined): PlanLimit
     rows.push({
       provider: limit.id,
       accountId: limit.accountId ?? null,
-      windows,
-      listedWindows: groupWindows.length > 0 ? groupWindows : windows.map((window) => ({ ...window, group: null })),
+      windows:
+        limit.id === "opencode"
+          ? windows.filter((window) => {
+              const { kind } = planLimitWindowKind(window.durationMins);
+              return kind === "fiveHour" || kind === "weekly";
+            })
+          : windows,
+      listedWindows:
+        limit.id !== "opencode" && groupWindows.length > 0
+          ? groupWindows
+          : windows.map((window) => ({ ...window, group: null })),
       remainingPercent,
       tone: usageTone(remainingPercent),
     });
