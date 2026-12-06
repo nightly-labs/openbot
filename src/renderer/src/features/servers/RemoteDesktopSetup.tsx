@@ -169,7 +169,7 @@ export function RemoteDesktopSetup(props: { server: ServerSummary; platform: "da
         busy: true,
         error: null,
         test: null,
-        videoOnly: local() && !canTest(),
+        videoOnly: local(),
         video: false,
         picture: false,
       });
@@ -459,7 +459,7 @@ export function RemoteDesktopSetup(props: { server: ServerSummary; platform: "da
                       </Text>
                     }
                   >
-                    <Text>{t("remoteDesktop.setup.videoOnly")}</Text>
+                    <Text>{t("remoteDesktop.setup.localVideoOnly")}</Text>
                   </Show>
                   <Button
                     size="sm"

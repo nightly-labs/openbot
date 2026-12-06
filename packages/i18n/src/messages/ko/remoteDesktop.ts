@@ -52,7 +52,8 @@ export const messages = {
     "Sunshine을 다시 시작해야 해요. 진행 중인 원격 데스크톱 세션을 종료한 후 다시 확인해 주세요. 진행 중인 세션은 다시 시작되지 않아요.",
   "remoteDesktop.setup.showInFinder": "Finder에서 Sunshine 보기",
   "remoteDesktop.setup.liveTest": "실시간 연결 테스트",
-  "remoteDesktop.setup.liveTestLocal": "이 Mac에서 화면, 마우스, 키보드를 테스트해요.",
+  "remoteDesktop.setup.liveTestLocal":
+    "이 Mac에서 화면을 테스트해요. 마우스와 키보드를 테스트하려면 다른 컴퓨터에서 이 Mac의 원격 데스크톱 설정을 열고 원격 데스크톱 테스트를 클릭하세요.",
   "remoteDesktop.setup.liveTestRemote":
     "테스트하면 서버에 임시 패널이 열려요. 다른 원격 세션은 먼저 종료해야 해요. 입력은 패널 안에서만 전달돼요.",
   "remoteDesktop.setup.testSummary": "비디오: {video} · 화면: {picture} · 마우스: {mouse} · 키보드: {keyboard}",
@@ -67,8 +68,7 @@ export const messages = {
   "remoteDesktop.setup.videoFailed": "테스트 비디오 연결에 실패했어요.",
   "remoteDesktop.setup.inputInstructions":
     "테스트 패널의 대상을 클릭한 후 {code}을(를) 입력하세요. 마우스: {mouse}. 키보드: {keyboard}.",
-  "remoteDesktop.setup.videoOnly":
-    "비디오만 테스트해요. 마우스와 키보드를 테스트하려면 업데이트된 Sunshine 런타임이 필요해요.",
+  "remoteDesktop.setup.localVideoOnly": "화면만 테스트해요. 마우스와 키보드는 다른 컴퓨터에서 테스트하세요.",
   "remoteDesktop.setup.pictureConfirmed": "화면 확인됨",
   "remoteDesktop.setup.seeDesktop": "내 데스크톱이 보여요",
   "remoteDesktop.setup.seeTestPanel": "테스트 패널이 보여요",
