@@ -603,6 +603,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dit {provider}-account staat niet op deze computer. Vernieuw en probeer het opnieuw.",
   "error.provider.accountAlreadyAdded": "Dit {provider}-account is al verbonden.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Dit Claude-account is al verbonden. Als je een ander Claude-account wilt toevoegen, meld je dan in je browser af bij de Claude-website en voeg het account opnieuw toe.",
   "error.provider.accountDefault": "Het eerste {provider}-account kan niet worden verwijderd.",
   "error.provider.accountUsesKey":
     "Dit {provider}-account gebruikt de opgeslagen API-sleutel en heeft geen inlog. Wijzig de sleutel in Serverinstellingen → Aanbieders.",

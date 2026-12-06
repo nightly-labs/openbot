@@ -596,6 +596,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider}은(는) 계정을 최대 {limit}개까지 둘 수 있어요.",
   "error.provider.accountNotFound": "이 {provider} 계정이 이 컴퓨터에 없어요. 새로 고친 후 다시 시도해 주세요.",
   "error.provider.accountAlreadyAdded": "이 {provider} 계정은 이미 연결되어 있어요.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "이 Claude 계정은 이미 연결되어 있어요. 다른 Claude 계정을 추가하려면 브라우저에서 Claude 웹사이트에서 로그아웃한 다음 계정을 다시 추가하세요.",
   "error.provider.accountDefault": "첫 번째 {provider} 계정은 제거할 수 없어요.",
   "error.provider.accountUsesKey":
     "이 {provider} 계정은 저장된 API 키를 사용하므로 로그인이 없어요. 키는 서버 설정 → 제공자에서 변경하세요.",

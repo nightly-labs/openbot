@@ -623,6 +623,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "Dieses {provider}-Konto ist nicht auf diesem Computer. Aktualisiere und versuche es erneut.",
   "error.provider.accountAlreadyAdded": "Dieses {provider}-Konto ist bereits verbunden.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Dieses Claude-Konto ist bereits verbunden. Um ein anderes Claude-Konto hinzuzufügen, melde dich in deinem Browser von der Claude-Website ab und füge das Konto dann erneut hinzu.",
   "error.provider.accountDefault": "Das erste {provider}-Konto kann nicht entfernt werden.",
   "error.provider.accountUsesKey":
     "Dieses {provider}-Konto verwendet den gespeicherten API-Schlüssel und hat keine Anmeldung. Ändere den Schlüssel in Servereinstellungen → Anbieter.",

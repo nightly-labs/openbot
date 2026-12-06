@@ -539,6 +539,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} มีบัญชีได้สูงสุด {limit} บัญชี",
   "error.provider.accountNotFound": "บัญชี {provider} นี้ไม่อยู่บนคอมพิวเตอร์เครื่องนี้ รีเฟรชแล้วลองอีกครั้ง",
   "error.provider.accountAlreadyAdded": "เชื่อมต่อบัญชี {provider} นี้แล้ว",
+  "error.provider.claudeAccountAlreadyAdded":
+    "เชื่อมต่อบัญชี Claude นี้แล้ว หากต้องการเพิ่มบัญชี Claude อื่น ให้ออกจากระบบเว็บไซต์ Claude ในเบราว์เซอร์ แล้วเพิ่มบัญชีอีกครั้ง",
   "error.provider.accountDefault": "นำบัญชี {provider} บัญชีแรกออกไม่ได้",
   "error.provider.accountUsesKey":
     "บัญชี {provider} นี้ใช้ API key ที่บันทึกไว้และไม่มีการลงชื่อเข้าใช้ เปลี่ยนคีย์ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ",

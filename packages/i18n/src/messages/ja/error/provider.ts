@@ -621,6 +621,8 @@ export const messages = {
   "error.provider.accountNotFound":
     "この {provider} アカウントはこのコンピューターにありません。更新してからもう一度お試しください。",
   "error.provider.accountAlreadyAdded": "この {provider} アカウントはすでに接続されています。",
+  "error.provider.claudeAccountAlreadyAdded":
+    "この Claude アカウントはすでに接続されています。別の Claude アカウントを追加するには、ブラウザで Claude のウェブサイトからサインアウトしてから、もう一度アカウントを追加してください。",
   "error.provider.accountDefault": "最初の {provider} アカウントは削除できません。",
   "error.provider.accountUsesKey":
     "この {provider} アカウントは保存された API キーを使うため、サインインはありません。キーはサーバーの設定 → プロバイダーで変更してください。",

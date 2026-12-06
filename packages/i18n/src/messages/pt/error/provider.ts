@@ -602,6 +602,8 @@ export const messages = {
   "error.provider.accountLimit": "{provider} aceita no máximo {limit} contas.",
   "error.provider.accountNotFound": "Esta conta de {provider} não está neste computador. Atualize e tente novamente.",
   "error.provider.accountAlreadyAdded": "Esta conta de {provider} já está conectada.",
+  "error.provider.claudeAccountAlreadyAdded":
+    "Esta conta de Claude já está conectada. Para adicionar outra conta de Claude, saia do site do Claude no seu navegador e adicione a conta novamente.",
   "error.provider.accountDefault": "A primeira conta de {provider} não pode ser removida.",
   "error.provider.accountUsesKey":
     "Esta conta de {provider} usa a chave de API salva e não tem login. Altere a chave em Configurações do servidor → Provedores.",
