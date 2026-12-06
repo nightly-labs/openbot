@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "Sağlayıcı hizmeti kullanılamıyordu.",
   "status.agent.providerFailureAuth": "Sağlayıcı oturum açmayı kabul etmedi.",
   "status.agent.providerFailurePermission": "Sağlayıcı isteği reddetti.",
-  "status.agent.providerFailureInterrupted": "Yanıt tamamlanmadan bağlantı kapandı.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} için kredi kalmadı. {model} modeline geçildi. Yeniden kullanmak için kredi ekleyin ve sonra seçin.",
   "status.agent.modelSwitchedForNoLicense":

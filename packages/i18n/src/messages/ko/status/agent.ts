@@ -18,7 +18,6 @@ export const messages = {
   "status.agent.providerFailureService": "제공자 서비스를 사용할 수 없었어요.",
   "status.agent.providerFailureAuth": "제공자가 로그인을 받아들이지 않았어요.",
   "status.agent.providerFailurePermission": "제공자가 요청을 거부했어요.",
-  "status.agent.providerFailureInterrupted": "답변이 끝나기 전에 연결이 끊어졌어요.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous}의 크레딧이 모두 소진되었습니다. {model}(으)로 전환했습니다. 다시 사용하려면 크레딧을 추가한 후 선택하세요.",
   "status.agent.modelSwitchedForNoLicense":

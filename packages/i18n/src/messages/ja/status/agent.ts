@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "プロバイダーのサービスを利用できませんでした。",
   "status.agent.providerFailureAuth": "プロバイダーがサインインを受け付けませんでした。",
   "status.agent.providerFailurePermission": "プロバイダーがリクエストを拒否しました。",
-  "status.agent.providerFailureInterrupted": "回答が完了する前に接続が切れました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
   "status.agent.modelSwitchedForNoLicense":

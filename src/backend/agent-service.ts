@@ -214,7 +214,6 @@ import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
-import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
@@ -1736,6 +1735,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                               failed.message,
                               isGeminiLicenseRefusal(lead.provider, failed.message),
                               failed.causeCode === "usage_limit",
+                              failed.causeCode,
                             ),
                           ),
                     ),
@@ -5230,7 +5230,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
     const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
-    const shownReason = reason === "provider-error" ? providerFailureText(failureReason) : null;
+    const failureCause = failedOver && left ? this.#usageLimits.failureCause(usageLimitOf(left), agent.id) : null;
+    const causeText = reason === "provider-error" && failureCause ? PROVIDER_FAILURE_TEXT[failureCause] : undefined;
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (held === "spent" && left)
@@ -5242,7 +5243,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           previous: name(left ?? joined, email),
           model,
         });
-      if (shownReason) return sourceText("status.agent.modelSwitchedForErrorReason", { model, reason: shownReason });
+      if (causeText)
+        return sourceText("status.agent.modelSwitchedForErrorReason", { model, reason: sourceText(causeText) });
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);
@@ -8616,22 +8618,6 @@ const PROVIDER_FAILURE_TEXT: Partial<Record<CauseCode, ProviderFailureKey>> = {
   authentication: "status.agent.providerFailureAuth",
   permission: "status.agent.providerFailurePermission",
 };
-
-const PROVIDER_FAILURE_TEXT_LIMIT = 200;
-
-function providerFailureText(failure: string): string | null {
-  if (!failure) return null;
-  const kind = classifyUserError(failure);
-  if (kind === "interrupted") return sourceText("status.agent.providerFailureInterrupted");
-  const known = PROVIDER_FAILURE_TEXT[classifyFailure(failure)];
-  if (known) return sourceText(known);
-  if (kind !== "unknown") return null;
-  const detail = userErrorMessage(failure, "").replace(/\s+/gu, " ").trim();
-  if (!detail || /[{}[\]]/u.test(detail)) return null;
-  return detail.length > PROVIDER_FAILURE_TEXT_LIMIT
-    ? `${detail.slice(0, PROVIDER_FAILURE_TEXT_LIMIT - 1).trimEnd()}…`
-    : detail;
-}
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
   return {

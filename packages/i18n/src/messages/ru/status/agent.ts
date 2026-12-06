@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "Сервис провайдера был недоступен.",
   "status.agent.providerFailureAuth": "Провайдер не принял вход.",
   "status.agent.providerFailurePermission": "Провайдер отклонил запрос.",
-  "status.agent.providerFailureInterrupted": "Соединение закрылось до завершения ответа.",
   "status.agent.modelSwitchedForSpentBalance":
     "У {previous} закончились кредиты. Выполнено переключение на {model}. Чтобы снова использовать эту модель, пополните кредиты и выберите её.",
   "status.agent.modelSwitchedForNoLicense":

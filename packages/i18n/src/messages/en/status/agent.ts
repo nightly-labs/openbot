@@ -29,7 +29,6 @@ export const messages = defineMessages("status.agent", {
   "status.agent.providerFailureService": "The provider service was not available.",
   "status.agent.providerFailureAuth": "The provider did not accept the sign-in.",
   "status.agent.providerFailurePermission": "The provider refused the request.",
-  "status.agent.providerFailureInterrupted": "The connection closed before the answer was complete.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
   "status.agent.modelSwitchedForNoLicense":

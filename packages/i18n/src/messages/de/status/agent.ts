@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "Der Dienst des Anbieters war nicht verfügbar.",
   "status.agent.providerFailureAuth": "Der Anbieter hat die Anmeldung nicht akzeptiert.",
   "status.agent.providerFailurePermission": "Der Anbieter hat die Anfrage abgelehnt.",
-  "status.agent.providerFailureInterrupted": "Die Verbindung wurde getrennt, bevor die Antwort vollständig war.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} hat kein Guthaben mehr. Zu {model} gewechselt. Um es wieder zu nutzen, lade Guthaben auf und wähle es dann aus.",
   "status.agent.modelSwitchedForNoLicense":

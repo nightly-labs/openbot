@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "El servicio del proveedor no estaba disponible.",
   "status.agent.providerFailureAuth": "El proveedor no aceptó el inicio de sesión.",
   "status.agent.providerFailurePermission": "El proveedor rechazó la solicitud.",
-  "status.agent.providerFailureInterrupted": "La conexión se cerró antes de que la respuesta estuviera completa.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} no tiene créditos. Se cambió a {model}. Para volver a usarlo, añade créditos y luego selecciónalo.",
   "status.agent.modelSwitchedForNoLicense":

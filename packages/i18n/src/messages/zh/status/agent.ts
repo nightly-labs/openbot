@@ -18,7 +18,6 @@ export const messages = {
   "status.agent.providerFailureService": "服务商的服务不可用。",
   "status.agent.providerFailureAuth": "服务商不接受登录。",
   "status.agent.providerFailurePermission": "服务商拒绝了请求。",
-  "status.agent.providerFailureInterrupted": "回答完成前连接已关闭。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
   "status.agent.modelSwitchedForNoLicense":

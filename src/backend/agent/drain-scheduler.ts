@@ -1313,6 +1313,7 @@ export class DrainScheduler {
                 model: requestedModel,
                 reason: this.#hooks.redactMcp(error.message),
               });
+              const cause = classifyFailure(error.message);
               this.#usageLimits.failed(
                 delivery.recipientAgentId,
                 requestedModel,
@@ -1322,7 +1323,8 @@ export class DrainScheduler {
                 false,
                 error.message,
                 false,
-                classifyFailure(error.message) === "usage_limit",
+                cause === "usage_limit",
+                cause,
               );
             } else {
               logger.warn("A session does not offer the agent's model. The agent moves to its backup model.", {

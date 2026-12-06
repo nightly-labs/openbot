@@ -18,7 +18,6 @@ export const messages = {
   "status.agent.providerFailureService": "لم تكن خدمة المزوّد متاحة.",
   "status.agent.providerFailureAuth": "لم يقبل المزوّد تسجيل الدخول.",
   "status.agent.providerFailurePermission": "رفض المزوّد الطلب.",
-  "status.agent.providerFailureInterrupted": "انقطع الاتصال قبل اكتمال الإجابة.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
   "status.agent.modelSwitchedForNoLicense":

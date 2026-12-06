@@ -19,7 +19,6 @@ export const messages = {
   "status.agent.providerFailureService": "De dienst van de aanbieder was niet beschikbaar.",
   "status.agent.providerFailureAuth": "De aanbieder accepteerde de aanmelding niet.",
   "status.agent.providerFailurePermission": "De aanbieder weigerde het verzoek.",
-  "status.agent.providerFailureInterrupted": "De verbinding werd verbroken voordat het antwoord klaar was.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} heeft geen tegoed meer. Overgeschakeld naar {model}. Voeg tegoed toe en selecteer het daarna om het weer te gebruiken.",
   "status.agent.modelSwitchedForNoLicense":
