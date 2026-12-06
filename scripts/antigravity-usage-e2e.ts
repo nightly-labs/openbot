@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { devNull, homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
+import { accountUsageHasReading, isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
+import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { normalizeAccountUsage } from "../src/backend/agent/account-usage";
 import type { AgentClient } from "../src/backend/agent-client";
 import { type AgentCliInfo, resolveAntigravityCli } from "../src/backend/cli";
@@ -20,6 +21,8 @@ const FIRST = "first@example.com";
 const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
 const PROMPTED = "prompted@example.com";
+const CLAUDE_ONLY = "claude-only@example.com";
+const ARGON_ONLY = "argon-only@example.com";
 const SAVED_KEY = "fake-gemini-key";
 const PROVIDER_PROXY = "http://proxy.example.test:3128";
 const PROVIDER_VARIABLES: Readonly<Record<string, string>> = {
@@ -79,6 +82,30 @@ const SECOND_USAGE = usageAnswer([
   {
     name: "Gemini 4 Argon",
     buckets: [{ id: "gemini-argon-weekly", window: "weekly", remaining_fraction: 0, reset_time: ARGON_RESET }],
+  },
+]);
+
+const CLAUDE_GROUP = {
+  name: "Claude Sonnet 5.5",
+  buckets: [
+    { id: "3p-5h", window: "5h", remaining_fraction: 0, reset_time: FIVE_HOUR_RESET, description: "Used up." },
+    { id: "3p-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: WEEK_RESET, description: "Used." },
+  ],
+};
+
+const CLAUDE_ONLY_USAGE = usageAnswer([
+  {
+    name: "Gemini Models",
+    buckets: [{ id: "gemini-weekly", window: "weekly", remaining_fraction: 1, disabled: true }],
+  },
+  CLAUDE_GROUP,
+]);
+
+const ARGON_ONLY_USAGE = usageAnswer([
+  CLAUDE_GROUP,
+  {
+    name: "Gemini 4 Argon",
+    buckets: [{ id: "gemini-argon-weekly", window: "weekly", remaining_fraction: 0.75, reset_time: ARGON_RESET }],
   },
 ]);
 
@@ -189,6 +216,8 @@ interface Report {
   cli?: AgentCliInfo;
   firstAccount?: UsageCase & { homeRemoved: boolean; tokenUnchanged: boolean };
   secondAccount?: UsageCase;
+  claudeOnly?: UsageCase;
+  argonOnly?: UsageCase;
   providerVariables?: UsageCase;
   savedKey?: UsageCase;
   noToken?: UsageCase;
@@ -209,7 +238,14 @@ process.env.GEMINI_API_KEY = "a-key-in-the-app-environment";
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 await writeFile(
   answers,
-  JSON.stringify({ [FIRST]: FIRST_USAGE, [SECOND]: SECOND_USAGE, [SIGNED_OUT]: "signin", [PROMPTED]: "prompt" }),
+  JSON.stringify({
+    [FIRST]: FIRST_USAGE,
+    [SECOND]: SECOND_USAGE,
+    [CLAUDE_ONLY]: CLAUDE_ONLY_USAGE,
+    [ARGON_ONLY]: ARGON_ONLY_USAGE,
+    [SIGNED_OUT]: "signin",
+    [PROMPTED]: "prompt",
+  }),
 );
 
 async function entries(): Promise<LogEntry[]> {
@@ -378,6 +414,50 @@ try {
     secondary: { usedPercent: 100, windowDurationMins: 10_080, resetsAt: at(ARGON_RESET) },
   });
   assert.equal(report.secondAccount.readings[2]?.rateLimits ?? null, null, "no Claude pool, no Claude reading");
+
+  const claudePool = {
+    primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: at(FIVE_HOUR_RESET) },
+    secondary: { usedPercent: 50, windowDurationMins: 10_080, resetsAt: at(WEEK_RESET) },
+  };
+  process.env.GEMINI_HOME = (await signedInHome("claude-only-gemini", CLAUDE_ONLY)).home;
+  report.claudeOnly = await readUsage(cli, "no Gemini pool", [null, "gemini-3.8-flash", "claude-sonnet-5-5"]);
+  const [claudeDock, claudeGemini, claudeAgent] = report.claudeOnly.readings;
+  assert.deepEqual(
+    claudeDock?.rateLimits,
+    { limitId: "antigravity", primary: null, secondary: null },
+    "a Claude pool never fills the Gemini ring",
+  );
+  assert.deepEqual(
+    claudeDock?.groups?.map((group) => [group.name, group.models]),
+    [["Claude Sonnet 5.5", ["claude", "gpt"]]],
+    "the card still lists the Claude pool",
+  );
+  assert.equal(claudeGemini?.rateLimits ?? null, null, "a Gemini model has no Gemini pool to read");
+  assert.deepEqual(claudeAgent?.rateLimits, { limitId: "antigravity", ...claudePool }, "a Claude model reads its pool");
+  const claudeLimit = normalizeAccountUsage(claudeDock ?? null).limits[0];
+  assert.ok(claudeLimit && accountUsageHasReading(claudeLimit), "a reading with only groups is kept");
+  const [claudeRow] = planLimitRows({ limits: [{ ...claudeLimit, id: "antigravity" }] });
+  assert.deepEqual(claudeRow?.windows, [], "the phone ring has no Claude windows");
+  assert.deepEqual(
+    claudeRow?.listedWindows.map((window) => [window.group?.name, window.remainingPercent]),
+    [
+      ["Claude Sonnet 5.5", 0],
+      ["Claude Sonnet 5.5", 50],
+    ],
+    "the phone list still shows the Claude pool",
+  );
+
+  process.env.GEMINI_HOME = (await signedInHome("argon-only-gemini", ARGON_ONLY)).home;
+  report.argonOnly = await readUsage(cli, "only a Gemini Argon pool", [null]);
+  assert.deepEqual(
+    report.argonOnly.readings[0]?.rateLimits,
+    {
+      limitId: "antigravity",
+      primary: null,
+      secondary: { usedPercent: 25, windowDurationMins: 10_080, resetsAt: at(ARGON_RESET) },
+    },
+    "a Gemini Argon pool fills the Gemini ring before a Claude pool",
+  );
 
   process.env.GEMINI_HOME = (await signedInHome("provider-variables-gemini", FIRST)).home;
   report.providerVariables = await readUsage(cli, "provider variables", [null], {
