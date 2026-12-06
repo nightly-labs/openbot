@@ -1094,6 +1094,12 @@ Server settings > General > Memory review sets the number of turns (10, 20 or 40
 the server, or turns these reviews off; off, no review sends anything. An owner or admin of a joined
 server can change it.
 
+When a review asks the user to save or update a skill, OpenBot keeps the text of that question, with
+secrets redacted, on this computer in `memory-review-skill-questions.json`: the last 20 questions of
+each agent, from its chat and its side threads. Each later review of that agent sends them to the
+agent's own provider, as part of the review above, so that it does not ask the same question again.
+Deleting the agent's history or the agent deletes them.
+
 Server settings > General > Learn from my browsing is off by default. When it is on, and you or a
 team member control a page of an agent's browser, OpenBot records the address of each page (the host
 and the path, without the query or the hash, and with each path part that looks like a code or an id
