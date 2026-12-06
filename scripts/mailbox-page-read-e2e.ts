@@ -246,7 +246,7 @@ try {
     store,
     conversation,
     mailboxSync: sync,
-    hooks: { emit: () => {}, listAgents: () => store.list() },
+    hooks: { emit: () => {}, listAgents: () => store.list(), saveStreamedText: () => {} },
   });
   cleanup = async () => {
     timer.dispose();

@@ -25,6 +25,7 @@ export interface OrchestrationEventInput {
 }
 
 const SELECT_RECEIPT_SQL = "SELECT last_sequence, result_json FROM orchestration_command_receipts WHERE command_id = ?";
+const RESERVED_SEQUENCE_BLOCK = 256;
 
 interface ReceiptRow {
   last_sequence: number;
@@ -42,6 +43,8 @@ export class DatabaseCore {
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
   #db: DatabaseSync | null = null;
   #checkpointer: WalCheckpointer | null = null;
+  #sequenceReservedThrough = 0;
+  #lastReservedSequence = 0;
 
   constructor(options: DatabaseCoreOptions) {
     this.path = join(options.userDataPath, "openbot.db");
@@ -159,6 +162,31 @@ export class DatabaseCore {
       }
       return result;
     });
+  }
+
+  reserveSequence(): number {
+    const stored = this.#storedSequence();
+    const next = (stored > this.#sequenceReservedThrough ? stored : this.#lastReservedSequence) + 1;
+    if (next > this.#sequenceReservedThrough) {
+      const through = next + RESERVED_SEQUENCE_BLOCK - 1;
+      withTransaction(this.connection, () => {
+        const moved = this.statement("UPDATE sqlite_sequence SET seq = ? WHERE name = 'orchestration_events'").run(
+          through,
+        );
+        if (Number(moved.changes) === 0)
+          this.statement("INSERT INTO sqlite_sequence (name, seq) VALUES ('orchestration_events', ?)").run(through);
+      });
+      this.#sequenceReservedThrough = through;
+    }
+    this.#lastReservedSequence = next;
+    return next;
+  }
+
+  #storedSequence(): number {
+    const row = databaseRow(
+      this.statement("SELECT seq FROM sqlite_sequence WHERE name = 'orchestration_events'").get(),
+    );
+    return row ? requiredNumberColumn(row, "seq") : 0;
   }
 
   commandResult(commandId: string): unknown | undefined {

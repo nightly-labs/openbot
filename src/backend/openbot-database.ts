@@ -244,6 +244,10 @@ export class OpenBotDatabase {
     return this.#conversations.readConversationRevision(agentId, threadId);
   }
 
+  reserveConversationRevision(): number {
+    return this.#core.reserveSequence();
+  }
+
   threadMessageChangeSequence(threadId: string): number | null {
     return this.#conversations.threadMessageChangeSequence(threadId);
   }
