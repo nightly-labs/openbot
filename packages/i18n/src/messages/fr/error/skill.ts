@@ -34,6 +34,8 @@ export const messages = {
   "error.skill.notFound": "Compétence introuvable.",
   "error.skill.disableModified":
     "Cette compétence a des modifications locales. Enregistrez ou harmonisez les deux copies des fournisseurs avant de la désactiver.",
+  "error.skill.disableDifferentChanges":
+    "Cette compétence a été modifiée de deux façons différentes. Demandez à l’agent de ne garder qu’une version, puis désactivez à nouveau la compétence.",
   "error.skill.disableNeedsRepair": "Cette compétence doit être réparée avant de pouvoir être désactivée.",
   "error.skill.enableNeedsRepair": "Cette compétence doit être réparée avant de pouvoir être activée.",
   "error.skill.providerFolderOccupied":

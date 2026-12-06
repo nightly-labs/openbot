@@ -30,6 +30,8 @@ export const messages = {
   "error.skill.removeModified": "במיומנות הזו יש שינויים מקומיים. יש לאשר את ההסרה כדי למחוק אותם.",
   "error.skill.notFound": "המיומנות לא נמצאה.",
   "error.skill.disableModified": "במיומנות הזו יש שינויים מקומיים. יש לשמור או ליישב את שני עותקי הספק לפני ההשבתה.",
+  "error.skill.disableDifferentChanges":
+    "המיומנות הזו שונתה בשתי דרכים שונות. יש לבקש מהסוכן לשמור רק גרסה אחת, ואז להשבית שוב את המיומנות.",
   "error.skill.disableNeedsRepair": "המיומנות הזו דורשת תיקון לפני שאפשר להשבית אותה.",
   "error.skill.enableNeedsRepair": "המיומנות הזו דורשת תיקון לפני שאפשר להפעיל אותה.",
   "error.skill.providerFolderOccupied":

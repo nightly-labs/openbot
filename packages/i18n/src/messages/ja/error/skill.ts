@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "スキルが見つかりません。",
   "error.skill.disableModified":
     "このスキルにはローカルの変更があります。無効にする前に、両方のプロバイダーのコピーを保存するか一致させてください。",
+  "error.skill.disableDifferentChanges":
+    "このスキルは2つの異なる方法で変更されています。エージェントに1つのバージョンだけを残すよう頼んでから、もう一度スキルをオフにしてください。",
   "error.skill.disableNeedsRepair": "このスキルを無効にするには、先に修復が必要です。",
   "error.skill.enableNeedsRepair": "このスキルを有効にするには、先に修復が必要です。",
   "error.skill.providerFolderOccupied":

@@ -31,6 +31,7 @@ export const messages = {
   "error.skill.removeModified": "該技能有本機修改，請確認移除以刪除它們。",
   "error.skill.notFound": "未找到該技能。",
   "error.skill.disableModified": "該技能有本機修改。停用前請先儲存或對齊兩個供應商的副本。",
+  "error.skill.disableDifferentChanges": "該技能有兩種不同的修改。請讓助手只保留一個版本，然後再次關閉該技能。",
   "error.skill.disableNeedsRepair": "該技能需要先修復才能停用。",
   "error.skill.enableNeedsRepair": "該技能需要先修復才能啟用。",
   "error.skill.providerFolderOccupied": "該技能的供應商資料夾已被佔用。啟用前請先移動或對齊其中的檔案。",

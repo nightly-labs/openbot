@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Vaardigheid niet gevonden.",
   "error.skill.disableModified":
     "Deze vaardigheid heeft lokale wijzigingen. Sla beide kopieën bij de aanbieders op of breng ze in overeenstemming voordat je haar uitschakelt.",
+  "error.skill.disableDifferentChanges":
+    "Deze vaardigheid is op twee verschillende manieren gewijzigd. Vraag de agent om maar één versie te houden en schakel de vaardigheid daarna opnieuw uit.",
   "error.skill.disableNeedsRepair": "Deze vaardigheid moet worden hersteld voordat je haar kunt uitschakelen.",
   "error.skill.enableNeedsRepair": "Deze vaardigheid moet worden hersteld voordat je haar kunt inschakelen.",
   "error.skill.providerFolderOccupied":
