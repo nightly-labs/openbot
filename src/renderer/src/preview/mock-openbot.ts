@@ -1404,6 +1404,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     listExternalLinkBrowsers: async () => clone(PREVIEW_BROWSERS),
     chooseExternalLinkApp: async () => ({ name: "Orion", path: "/Applications/Orion.app" }),
     onExternalLinkFallback: () => () => undefined,
+    getChromeExtensionSeen: async () => false,
+    onChromeExtensionSeen: () => () => undefined,
     getRemoteNetworkRoute: async () => clone(remoteNetworkRoute),
     setRemoteNetworkRoute: async ({ route }) => {
       remoteNetworkRoute = { ...remoteNetworkRoute, route };

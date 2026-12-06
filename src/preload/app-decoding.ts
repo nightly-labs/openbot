@@ -562,6 +562,11 @@ export function decodeExternalLinkBrowsers(value: unknown): ExternalLinkBrowsers
   };
 }
 
+export function decodeChromeExtensionSeen(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  throw new Error("Invalid Chrome extension state.");
+}
+
 export function decodeExternalLinkFallback(value: unknown): ExternalLinkFallback {
   return { name: requiredString(decodeRecord(value, "external link fallback"), "name") };
 }

@@ -1499,6 +1499,7 @@ export class TeamApiServer {
       if (!authenticated || !token) {
         return this.#json(response, 401, { error: sourceText("error.team.authenticationRequired") });
       }
+      this.#options.onAuthenticatedRequest?.(authenticated.member.id, requestClientKind(request));
       if (isClientUse(method, url.pathname))
         this.#recordClientUse(authenticated.sessionId, authenticated.member.id, requestClientKind(request));
       const context = this.#requestContext(request, response, url, token, authenticated);

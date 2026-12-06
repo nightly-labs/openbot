@@ -733,6 +733,7 @@ export type TeamApiServerAudit = Pick<ServerAuditStore, "read">;
 export interface TeamApiOptions {
   onMemberUse?: ((memberId: string, client: TeamClientUseKind | undefined) => void) | undefined;
   onClientMessage?: ((client: TeamClientUseKind) => void) | undefined;
+  onAuthenticatedRequest?: ((memberId: string, client: TeamClientUseKind) => void) | undefined;
   events?: HostEventsApi | undefined;
   channels?: ChannelService | undefined;
   mcpServers?: TeamApiMcpServers | undefined;

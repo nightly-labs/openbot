@@ -930,6 +930,8 @@ export const IPC_ENDPOINTS = {
     listExternalLinkBrowsers: request<undefined, ExternalLinkBrowsers>()("app:list-external-link-browsers"),
     chooseExternalLinkApp: request<undefined, ExternalLinkBrowser | null>()("app:choose-external-link-app"),
     externalLinkFallback: event<ExternalLinkFallback>()("app:external-link-fallback"),
+    getChromeExtensionSeen: request<undefined, boolean>()("app:get-chrome-extension-seen"),
+    chromeExtensionSeen: event<boolean>()("app:chrome-extension-seen"),
     openChatWindow: request<ChatWindowTarget, void>()("app:open-chat-window"),
     getChatWindows: request<undefined, ChatWindowTarget[]>()("app:get-chat-windows"),
     chatWindows: event<ChatWindowTarget[]>()("app:chat-windows"),

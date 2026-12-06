@@ -215,6 +215,7 @@ import {
 import { type CentralAuthManager, isHostNotOnAccount } from "./central-auth-manager";
 import { type ChannelFolders, createChannelFolders } from "./channel-folders";
 import { ChatVisualPreviewer } from "./chat-visual-preview";
+import { ChromeExtensionSeen } from "./chrome-extension-seen";
 import {
   type ClaudeCompactWindowControl,
   claudeCompactWindowControl,
@@ -610,6 +611,7 @@ const PROVIDER_ENVIRONMENT_PREFERENCE_FILE = "openbot-provider-environment-v1.js
 const MODEL_VISIBILITY_PREFERENCE_FILE = "openbot-model-visibility-v1.json";
 const REMOTE_SESSION_REUSE_PREFERENCE_FILE = "openbot-remote-session-reuse-preference-v1.json";
 const EXTERNAL_LINK_PREFERENCE_FILE = "openbot-external-link-preference-v1.json";
+const CHROME_EXTENSION_SEEN_FILE = "openbot-chrome-extension-seen-v1.json";
 const REMOTE_NETWORK_ROUTE_PREFERENCE_FILE = "openbot-remote-network-route-v1.json";
 const REMOTE_CONTROL_POLICY_FILE = "openbot-remote-control-policy-v1.json";
 const DYNAMIC_ISLAND_PREFERENCE_FILE = "openbot-dynamic-island-preference-v1.json";
@@ -837,6 +839,7 @@ export interface ApplicationServices {
   remoteSessionReuse: RemoteSessionReusePreferenceStore;
   externalLinkPreference: ExternalLinkPreferenceStore;
   externalLinks: ExternalLinkOpener;
+  chromeExtensionSeen: ChromeExtensionSeen;
   openLink: (url: string) => Promise<void>;
   remoteNetworkRoute: RemoteNetworkRoutePreferenceStore;
   remoteSessionCache: RemoteSessionCache;
@@ -1148,6 +1151,10 @@ export async function createApplicationServices({
   const externalLinkPreference = createExternalLinkPreferenceStore(
     join(app.getPath("userData"), EXTERNAL_LINK_PREFERENCE_FILE),
   );
+  const chromeExtensionSeen = new ChromeExtensionSeen({
+    path: join(app.getPath("userData"), CHROME_EXTENSION_SEEN_FILE),
+    ownerMemberId: () => (teamStore.configured ? teamStore.getOwnerMemberId() : null),
+  });
   const externalLinks = new ExternalLinkOpener({
     preference: externalLinkPreference,
     platform: process.platform,
@@ -1752,6 +1759,7 @@ export async function createApplicationServices({
       providerEnvironment.load(),
       remoteSessionReuse.load(),
       externalLinkPreference.load(),
+      chromeExtensionSeen.load(),
       remoteNetworkRoute.load(),
       remoteControlPolicy.load(),
       appBehavior.load(),
@@ -3634,6 +3642,9 @@ export async function createApplicationServices({
       serverUsage?.memberUsed(memberId, client);
     },
     onClientMessage: (client) => serverUsage?.clientMessage(client),
+    onAuthenticatedRequest: (memberId, client) => {
+      if (client === "extension") Effect.runFork(chromeExtensionSeen.noteRequest(memberId, client));
+    },
     appVersion: app.getVersion(),
     store: teamStore,
     agents: service,
@@ -5054,6 +5065,7 @@ export async function createApplicationServices({
     remoteSessionReuse,
     externalLinkPreference,
     externalLinks,
+    chromeExtensionSeen,
     openLink,
     remoteNetworkRoute,
     remoteSessionCache,
