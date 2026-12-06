@@ -151,6 +151,8 @@ export const messages = {
   "error.team.claudeUserSetupUnsupported":
     "Deze verbinding ondersteunt de schakelaar voor de Claude Code-instellingen niet.",
   "error.team.claudeCompactWindowUnsupported": "Deze verbinding ondersteunt de compressiegrootte van Claude niet.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Deze verbinding ondersteunt de compressiegrootte voor deze provider niet.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Deze verbinding ondersteunt comprimeren voordat de cache verloopt niet.",
   "error.team.mediaApprovalCreditsUnsupported": "Deze verbinding ondersteunt de creditgoedkeuringsgrens niet.",

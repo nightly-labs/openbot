@@ -319,8 +319,8 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
-import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { ContextCompactionSizes, ContextCompactionSizeUpdate } from "./ipc-context-compaction-sizes";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -1405,11 +1405,11 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
-    getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
-      "host-admin:get-claude-compact-window",
+    getContextCompactionSizes: scopedQuery<ContextCompactionSizes, "required">()(
+      "host-admin:get-context-compaction-sizes",
     ),
-    setClaudeCompactWindow: scopedRequest<number | null, ClaudeCompactWindowSetting, "required">()(
-      "host-admin:set-claude-compact-window",
+    setContextCompactionSize: scopedRequest<ContextCompactionSizeUpdate, ContextCompactionSizes, "required">()(
+      "host-admin:set-context-compaction-size",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",

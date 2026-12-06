@@ -1506,12 +1506,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "לא ניתן לטעון את זמן מטמון הפרומפט של השרת הזה.",
   "mobile.server.providers.cacheExpiryCompaction": "לכווץ לפני שהמטמון פג",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "כשצ׳אט עם הקשר של 200K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
+    "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "mobile.server.providers.compactWindowDefault": "ברירת המחדל של Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "מגבלת המודל",
   "mobile.server.providers.compactWindowTokens": "{size} טוקנים",
   "mobile.server.providers.compactWindowLoadFailed": "לא ניתן לטעון את גודל הכיווץ של השרת הזה.",
   "mobile.server.environment.row": "משתנים",

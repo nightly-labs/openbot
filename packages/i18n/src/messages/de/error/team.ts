@@ -159,6 +159,8 @@ export const messages = {
   "error.team.claudeUserSetupUnsupported":
     "Diese Verbindung unterstützt den Schalter für die Claude-Code-Einrichtung nicht.",
   "error.team.claudeCompactWindowUnsupported": "Diese Verbindung unterstützt die Claude-Komprimierungsgröße nicht.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Diese Verbindung unterstützt die Komprimierungsgröße für diesen Anbieter nicht.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Diese Verbindung unterstützt das Komprimieren vor Ablauf des Caches nicht.",
   "error.team.mediaApprovalCreditsUnsupported": "Diese Verbindung unterstützt die Credit-Freigabegrenze nicht.",

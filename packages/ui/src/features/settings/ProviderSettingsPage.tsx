@@ -141,7 +141,7 @@ export interface ProviderCacheExpiryCompaction {
   onChange: (enabled: boolean) => void;
 }
 
-export interface ProviderClaudeCompactWindow {
+export interface ProviderCompactionSize {
   value: ClaudeCompactWindowSetting | null;
   pending: boolean;
   error: string | null;
@@ -197,7 +197,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
-  claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
+  compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
   footer?: JSX.Element;
@@ -606,6 +606,8 @@ function ProviderPage(props: PageProps) {
   const models = createMemo(() => modelVisibility()?.(provider()));
   const environmentControl = createMemo(() => props.environment);
   const environment = createMemo(() => environmentControl()?.(provider()));
+  const compactionSizeControl = createMemo(() => props.compactionSize);
+  const compactionSize = createMemo(() => compactionSizeControl()?.(provider()));
   return (
     <>
       <DetailHeader
@@ -636,9 +638,14 @@ function ProviderPage(props: PageProps) {
         >
           {(cache) => <PromptCacheSection cache={cache()} disabled={props.disabled} menuMount={props.menuMount} />}
         </Show>
-        <Show when={props.option.id === "claude" && props.claudeCompactWindow}>
+        <Show when={compactionSize()}>
           {(compaction) => (
-            <CompactWindowSection compaction={compaction()} disabled={props.disabled} menuMount={props.menuMount} />
+            <CompactWindowSection
+              compaction={compaction()}
+              claudeCode={props.option.id === "claude"}
+              disabled={props.disabled}
+              menuMount={props.menuMount}
+            />
           )}
         </Show>
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
@@ -2026,7 +2033,8 @@ function compactWindowChoice(tokens: number | null): CompactWindowChoice {
 }
 
 function CompactWindowSection(props: {
-  compaction: ProviderClaudeCompactWindow;
+  compaction: ProviderCompactionSize;
+  claudeCode: boolean;
   disabled: boolean | undefined;
   menuMount: HTMLElement | undefined;
 }) {
@@ -2035,7 +2043,7 @@ function CompactWindowSection(props: {
     claudeCompactWindowSizes(props.compaction.value?.tokens ?? null).map(compactWindowChoice);
   const label = (choice: CompactWindowChoice) =>
     choice === "default"
-      ? t("provider.settings.compactWindowDefault")
+      ? t(props.claudeCode ? "provider.settings.compactWindowDefault" : "provider.settings.compactWindowModelLimit")
       : t("provider.settings.compactWindowTokens", { size: format.compact(Number(choice)) });
   return (
     <SettingsSection title={t("provider.settings.context")}>
@@ -2045,7 +2053,15 @@ function CompactWindowSection(props: {
             <ItemTitle id="provider-settings-compact-window-label">{t("provider.settings.compactWindow")}</ItemTitle>
             <Show
               when={props.compaction.error}
-              fallback={<ItemDescription>{t("provider.settings.compactWindowDescription")}</ItemDescription>}
+              fallback={
+                <ItemDescription>
+                  {t(
+                    props.claudeCode
+                      ? "provider.settings.compactWindowDescription"
+                      : "provider.settings.compactWindowOpenBotDescription",
+                  )}
+                </ItemDescription>
+              }
             >
               {(message) => (
                 <ItemDescription class="provider-settings-error" role="alert">
