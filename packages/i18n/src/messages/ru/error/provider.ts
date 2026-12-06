@@ -6,6 +6,10 @@ export const messages = {
     "OpenBot не удалось зарегистрировать серверы MCP в конфигурации Codex. Проверьте, что файл config.toml Codex корректен и доступен для записи, затем перезапустите OpenBot.",
   "error.provider.computerUseConfig":
     "OpenBot не смог зарегистрировать управление компьютером в конфигурации Codex. Убедитесь, что ваш config.toml для Codex корректен и доступен для записи, затем перезапустите OpenBot. Чтобы продолжить без него, отключите управление компьютером в настройках агента.",
+  "error.provider.codexSettingsRefused":
+    "Codex не принял свои настройки. Исправьте проблему ниже и отправьте сообщение снова.\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex не принял свои настройки. Исправьте проблему ниже и отправьте сообщение снова. Чтобы продолжить без него, отключите управление компьютером в настройках агента.\n{detail}",
   "error.provider.codexUnresponsive": "Codex перестал отвечать, поэтому OpenBot завершил его процесс.",
   "error.provider.acpUnresponsive": "{provider} не ответил вовремя, поэтому OpenBot завершил его процесс.",
   "error.provider.acpSignInLost":

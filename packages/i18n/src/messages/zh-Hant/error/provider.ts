@@ -7,6 +7,9 @@ export const messages = {
     "OpenBot 無法在 Codex 配置中註冊 MCP 伺服器。請確認 Codex 的 config.toml 有效且可寫，然後重新啟動 OpenBot。",
   "error.provider.computerUseConfig":
     "OpenBot 無法在 Codex 配置中註冊 Computer Use。請確認 Codex 的 config.toml 有效且可寫，然後重新啟動 OpenBot。你可以在助手設定中關閉 Computer Use 以便繼續。",
+  "error.provider.codexSettingsRefused": "Codex 不接受其設定。請修正下方的問題，然後重新發送訊息。\n{detail}",
+  "error.provider.codexComputerUseSettingsRefused":
+    "Codex 不接受其設定。請修正下方的問題，然後重新發送訊息。你可以在助手設定中關閉 Computer Use 以便繼續。\n{detail}",
   "error.provider.codexUnresponsive": "Codex 停止響應，OpenBot 已結束其程序。",
   "error.provider.acpUnresponsive": "{provider} 未及時響應，OpenBot 已結束其程序。",
   "error.provider.acpSignInLost": "{provider} 的登入已失效，OpenBot 已結束其程序。請重新發送訊息。",
