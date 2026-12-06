@@ -472,7 +472,8 @@ export class LiveVoice {
     if (partial) heard.push(partial);
     const said = heard.flatMap((line) => (line.role === "user" ? [line.text] : [])).join("\n");
     const userLines = session.userLines;
-    const sent = this.#repeatsAfterSpeech(session, text, said) ? said : text;
+    // A completed transcript keeps details that the voice model can omit from its tool request.
+    const sent = said && (!partial || this.#repeatsAfterSpeech(session, text, said)) ? said : text;
     return this.#hooks.send(session.agentId, { shown: said || text, request: sent, heard }, session.owner?.sender).pipe(
       Effect.match({
         onFailure: (failure) => {
