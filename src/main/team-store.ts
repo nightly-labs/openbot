@@ -847,6 +847,7 @@ export class TeamStore {
       if (state.serverId !== serverId) {
         return yield* new RemoteWorkflowError({ cause: new TeamStoreError(sourceText("error.team.serverNotActive")) });
       }
+      const storedBefore = JSON.stringify([state.members, state.sessions]);
       const remoteOwner = remoteMembers.find((member) => member.role === "owner");
       const localOwner = state.members.find((member) => member.role === "owner");
       if (!options.keepOwner && remoteOwner && localOwner && remoteOwner.membershipId !== localOwner.id) {
@@ -909,7 +910,7 @@ export class TeamStore {
         this.#remoteSessions.delete(tokenHash);
         closed.push(session.sessionId);
       }
-      yield* this.#persistEffect();
+      if (JSON.stringify([state.members, state.sessions]) !== storedBefore) yield* this.#persistEffect();
       return closed;
     },
     Effect.provide(TeamStoreFiles.layer),
