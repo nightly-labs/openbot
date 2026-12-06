@@ -85,6 +85,7 @@ import {
   type FinishCheckInput,
   type FinishCheckResult,
   finishCheckGap,
+  namesRoutineOnlyTool,
   ROUTINE_RUN_AUTHOR,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
@@ -1067,6 +1068,8 @@ export class TurnLifecycle {
     const requestFromUser = (linked && origin ? [origin] : deliveries).every(
       ({ delivery }) => delivery.sender.kind === "user",
     );
+    const userTurn =
+      requestFromUser && deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind === "user");
     const lineAuthor = (message: ConversationMessage): FinishCheckChatLine["author"] =>
       message.delivery && this.#mailbox.getDelivery(message.delivery.id)?.delivery.sender.kind === "routine"
         ? ROUTINE_RUN_AUTHOR
@@ -1145,7 +1148,16 @@ export class TurnLifecycle {
       ),
       aborted,
     ).pipe(
-      Effect.map((result) => (result === null || !mayContinue() ? null : finishCheckGap(result))),
+      Effect.map((result) => {
+        if (result === null || !mayContinue()) return null;
+        const gap = finishCheckGap(result);
+        if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
+        logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
+          agentId,
+          turnId,
+        });
+        return null;
+      }),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
           logger.warn("The finish check of a turn failed.", { error: Cause.squash(cause) });
