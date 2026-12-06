@@ -76,13 +76,11 @@
     --top-row-controls-start: max(var(--openbot-space-6), calc(76px * var(--window-buttons-scale, 1) - 52px));
   }
 
-  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-history-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-top-row-history] {
     --top-row-history-width: calc(2 * (var(--openbot-control-sm) + 3px));
   }
 
-  .app-window
-    > .window-rail:not([hidden])
-    ~ .app-frame-edge[data-window-page-kind="agents"]:has(> .sidebar .sidebar-toggle-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-window-page-kind="agents"][data-top-row-toggle] {
     --top-row-toggle-width: calc(var(--openbot-control-sm) + 3px);
   }
 
@@ -94,7 +92,7 @@
     display: none;
   }
 
-  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge:has(> .sidebar .sidebar-update-button) {
+  .app-window > .window-rail:not([hidden]) ~ .app-frame-edge[data-top-row-update] {
     --top-row-update-width: calc(var(--openbot-control-sm) + 3px);
   }
 
