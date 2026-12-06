@@ -77,6 +77,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "1Password の接続ファイルが大きすぎます。",
   "error.connector.bitwardenFailed":
     "Bitwarden を読み取れませんでした。bw CLI をインストールし、サインインしてロックを解除し、Shared with OpenBot という名前のフォルダーを 1 つ作成してください。新しいセッションキーで接続してください。",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot は Bitwarden サーバーのセキュリティ証明書を信頼していません。このコンピューターがそのルート証明書を信頼していることを確認してください。OpenBot に NODE_EXTRA_CA_CERTS を設定している場合は、そのファイルに証明書を追加してください。OpenBot の起動後に信頼した場合は、OpenBot を終了してもう一度開いてください。その後、もう一度接続してください。",
+  "error.connector.bitwardenCertificateExpired":
+    "Bitwarden サーバーのセキュリティ証明書の有効期限が切れています。サーバーの所有者に更新を依頼してから、もう一度接続してください。",
   "error.connector.bitwardenCliMissing":
     "OpenBot が Bitwarden CLI を見つけられません。bw をインストールし、新しいターミナルで動くことを確認してから、もう一度接続してください。",
   "error.connector.bitwardenFolderMissing":
@@ -85,6 +89,8 @@ export const messages = {
     "HTTPS のサーバーのアドレス、API キーの client_id と client_secret、マスターパスワードを入力してください。",
   "error.connector.bitwardenHostFailed":
     "このサーバーで Bitwarden を開けませんでした。サーバーのアドレス、API キー、マスターパスワードを確認し、Shared with OpenBot という名前のフォルダーが 1 つあることを確認してから、もう一度接続してください。",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "このサーバーの OpenBot は Bitwarden サーバーのセキュリティ証明書を信頼していません。このサーバーがそのルート証明書を信頼していることを確認してください。このサーバーの OpenBot に NODE_EXTRA_CA_CERTS が設定されている場合は、そのファイルに証明書を追加してください。OpenBot の起動後に信頼した場合は、このサーバーで OpenBot を再起動してください。その後、もう一度接続してください。",
   "error.connector.bitwardenHostSignInFailed":
     "このサーバーで Bitwarden にサインインできませんでした。サーバーのアドレスと API キーを確認してから、もう一度接続してください。",
   "error.connector.bitwardenHostUnlockFailed":

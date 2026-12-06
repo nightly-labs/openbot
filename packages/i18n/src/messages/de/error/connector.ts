@@ -78,6 +78,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "Die 1Password-Verbindungsdatei ist zu groß.",
   "error.connector.bitwardenFailed":
     "Bitwarden konnte nicht gelesen werden. Installiere die bw CLI, melde dich an, entsperre sie und erstelle einen Ordner mit dem Namen „Shared with OpenBot“. Verbinde dich mit einem neuen Sitzungsschlüssel.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot vertraut dem Sicherheitszertifikat deines Bitwarden-Servers nicht. Stelle sicher, dass dieser Computer seinem Stammzertifikat vertraut. Wenn du NODE_EXTRA_CA_CERTS für OpenBot gesetzt hast, füge das Zertifikat dieser Datei hinzu. Wenn du ihm erst nach dem Start von OpenBot vertraut hast, beende OpenBot und öffne es erneut. Verbinde dich dann erneut.",
+  "error.connector.bitwardenCertificateExpired":
+    "Das Sicherheitszertifikat deines Bitwarden-Servers ist abgelaufen. Bitte den Betreiber dieses Servers, es zu erneuern, und verbinde dich dann erneut.",
   "error.connector.bitwardenCliMissing":
     "OpenBot findet die Bitwarden CLI nicht. Installiere bw, prüfe, dass es in einem neuen Terminal funktioniert, und verbinde dich dann erneut.",
   "error.connector.bitwardenFolderMissing":
@@ -86,6 +90,8 @@ export const messages = {
     "Gib eine HTTPS-Serveradresse, client_id und client_secret des API-Schlüssels und das Master-Passwort ein.",
   "error.connector.bitwardenHostFailed":
     "Bitwarden konnte auf diesem Server nicht geöffnet werden. Prüfe die Serveradresse, den API-Schlüssel und das Master-Passwort und stelle sicher, dass ein Ordner Shared with OpenBot heißt. Verbinde dann erneut.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "OpenBot auf diesem Server vertraut dem Sicherheitszertifikat deines Bitwarden-Servers nicht. Stelle sicher, dass dieser Server seinem Stammzertifikat vertraut. Wenn NODE_EXTRA_CA_CERTS für OpenBot auf diesem Server gesetzt ist, füge das Zertifikat dieser Datei hinzu. Wenn du ihm erst nach dem Start von OpenBot vertraut hast, starte OpenBot auf diesem Server neu. Verbinde dich dann erneut.",
   "error.connector.bitwardenHostSignInFailed":
     "Die Anmeldung bei Bitwarden auf diesem Server ist fehlgeschlagen. Prüfe die Serveradresse und den API-Schlüssel und verbinde dann erneut.",
   "error.connector.bitwardenHostUnlockFailed":

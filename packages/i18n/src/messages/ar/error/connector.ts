@@ -82,6 +82,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "ملف اتصال 1Password كبير جدًا.",
   "error.connector.bitwardenFailed":
     "تعذّرت قراءة Bitwarden. ثبّت bw CLI، وسجّل الدخول، وافتح قفله، وأنشئ مجلدًا واحدًا باسم Shared with OpenBot. اتصل بمفتاح جلسة جديد.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "لا يثق OpenBot بشهادة الأمان لخادم Bitwarden الخاص بك. تأكد من أن هذا الكمبيوتر يثق بشهادتها الجذرية. إذا عيّنت NODE_EXTRA_CA_CERTS لـ OpenBot، فأضف الشهادة إلى ذلك الملف. إذا وثقت بها بعد بدء OpenBot، فأغلق OpenBot وافتحه مرة أخرى. ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenCertificateExpired":
+    "انتهت صلاحية شهادة الأمان لخادم Bitwarden الخاص بك. اطلب من مالك ذلك الخادم تجديدها، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenCliMissing":
     "لا يجد OpenBot واجهة سطر أوامر Bitwarden. ثبّت bw وتأكد أنه يعمل في طرفية جديدة، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenFolderMissing":
@@ -90,6 +94,8 @@ export const messages = {
     "أدخل عنوان خادم HTTPS، وclient_id وclient_secret لمفتاح API، وكلمة المرور الرئيسية.",
   "error.connector.bitwardenHostFailed":
     "تعذّر فتح Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API وكلمة المرور الرئيسية، وتأكد من وجود مجلد واحد باسم Shared with OpenBot. ثم اتصل مرة أخرى.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "لا يثق OpenBot على هذا الخادم بشهادة الأمان لخادم Bitwarden الخاص بك. تأكد من أن هذا الخادم يثق بشهادتها الجذرية. إذا كان NODE_EXTRA_CA_CERTS معيّنًا لـ OpenBot على هذا الخادم، فأضف الشهادة إلى ذلك الملف. إذا وثقت بها بعد بدء OpenBot، فأعد تشغيل OpenBot على هذا الخادم. ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostSignInFailed":
     "تعذّر تسجيل الدخول إلى Bitwarden على هذا الخادم. تحقق من عنوان الخادم ومفتاح API، ثم اتصل مرة أخرى.",
   "error.connector.bitwardenHostUnlockFailed":

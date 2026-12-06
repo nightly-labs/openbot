@@ -79,6 +79,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "O arquivo de conexão com o 1Password é muito grande.",
   "error.connector.bitwardenFailed":
     "Não foi possível ler o Bitwarden. Instale a CLI bw, entre, desbloqueie e crie uma pasta chamada Shared with OpenBot. Conecte com uma nova chave de sessão.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "O OpenBot não confia no certificado de segurança do seu servidor Bitwarden. Verifique se este computador confia no certificado raiz dele. Se você definiu NODE_EXTRA_CA_CERTS para o OpenBot, adicione o certificado a esse arquivo. Se você confiou nele depois que o OpenBot foi iniciado, feche o OpenBot e abra-o novamente. Depois, conecte novamente.",
+  "error.connector.bitwardenCertificateExpired":
+    "O certificado de segurança do seu servidor Bitwarden expirou. Peça ao proprietário desse servidor que o renove e conecte novamente.",
   "error.connector.bitwardenCliMissing":
     "O OpenBot não encontra a CLI do Bitwarden. Instale o bw, confirme que ele funciona em um novo terminal e conecte novamente.",
   "error.connector.bitwardenFolderMissing":
@@ -87,6 +91,8 @@ export const messages = {
     "Informe um endereço de servidor HTTPS, o client_id e o client_secret da chave de API e a senha mestra.",
   "error.connector.bitwardenHostFailed":
     "Não foi possível abrir o Bitwarden neste servidor. Verifique o endereço do servidor, a chave de API e a senha mestra, e confirme que uma pasta se chama Shared with OpenBot. Depois, conecte de novo.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "O OpenBot neste servidor não confia no certificado de segurança do seu servidor Bitwarden. Verifique se este servidor confia no certificado raiz dele. Se NODE_EXTRA_CA_CERTS estiver definido para o OpenBot neste servidor, adicione o certificado a esse arquivo. Se você confiou nele depois que o OpenBot foi iniciado, reinicie o OpenBot neste servidor. Depois, conecte novamente.",
   "error.connector.bitwardenHostSignInFailed":
     "Não foi possível entrar no Bitwarden neste servidor. Verifique o endereço do servidor e a chave de API e conecte de novo.",
   "error.connector.bitwardenHostUnlockFailed":

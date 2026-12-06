@@ -75,6 +75,10 @@ export const messages = {
   "error.connector.onePasswordFileTooLarge": "1Password bağlantı dosyası çok büyük.",
   "error.connector.bitwardenFailed":
     "Bitwarden okunamadı. bw CLI'yi yükleyin, oturum açın, kilidini açın ve Shared with OpenBot adlı bir klasör oluşturun. Yeni bir oturum anahtarıyla bağlanın.",
+  "error.connector.bitwardenCertificateUntrusted":
+    "OpenBot, Bitwarden sunucunuzun güvenlik sertifikasına güvenmiyor. Bu bilgisayarın kök sertifikasına güvendiğinden emin olun. OpenBot için NODE_EXTRA_CA_CERTS ayarladıysanız sertifikayı o dosyaya ekleyin. Sertifikaya OpenBot başladıktan sonra güvendiyseniz OpenBot'tan çıkın ve yeniden açın. Ardından yeniden bağlanın.",
+  "error.connector.bitwardenCertificateExpired":
+    "Bitwarden sunucunuzun güvenlik sertifikasının süresi doldu. Sunucunun sahibinden sertifikayı yenilemesini isteyin, ardından yeniden bağlanın.",
   "error.connector.bitwardenCliMissing":
     "OpenBot, Bitwarden CLI'yı bulamıyor. bw'yi kurun, yeni bir terminalde çalıştığından emin olun ve yeniden bağlanın.",
   "error.connector.bitwardenFolderMissing":
@@ -83,6 +87,8 @@ export const messages = {
     "Bir HTTPS sunucu adresi, API anahtarının client_id ve client_secret değerlerini ve ana parolayı girin.",
   "error.connector.bitwardenHostFailed":
     "Bu sunucuda Bitwarden açılamadı. Sunucu adresini, API anahtarını ve ana parolayı kontrol edin ve bir klasörün adının Shared with OpenBot olduğundan emin olun. Sonra tekrar bağlanın.",
+  "error.connector.bitwardenHostCertificateUntrusted":
+    "Bu sunucudaki OpenBot, Bitwarden sunucunuzun güvenlik sertifikasına güvenmiyor. Bu sunucunun kök sertifikasına güvendiğinden emin olun. Bu sunucuda OpenBot için NODE_EXTRA_CA_CERTS ayarlıysa sertifikayı o dosyaya ekleyin. Sertifikaya OpenBot başladıktan sonra güvendiyseniz bu sunucuda OpenBot'u yeniden başlatın. Ardından yeniden bağlanın.",
   "error.connector.bitwardenHostSignInFailed":
     "Bu sunucuda Bitwarden'da oturum açılamadı. Sunucu adresini ve API anahtarını kontrol edin, sonra tekrar bağlanın.",
   "error.connector.bitwardenHostUnlockFailed":
