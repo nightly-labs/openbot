@@ -115,7 +115,12 @@ const Settings = Schema.Struct({
     }),
   ).check(Schema.isMaxLength(32)),
   sidebarSections: Schema.Array(
-    Schema.Struct({ name: name(128), agentKeys: Schema.Array(Key).check(Schema.isMaxLength(INPUT_LIMITS.hostAgents)) }),
+    Schema.Struct({
+      name: name(128),
+      agentKeys: Schema.Array(Key).check(Schema.isMaxLength(INPUT_LIMITS.hostAgents)),
+      channelKeys: Schema.optionalKey(Schema.Array(Key).check(Schema.isMaxLength(TRANSFER_CHANNELS))),
+      parent: Schema.optionalKey(name(128)),
+    }),
   ).check(Schema.isMaxLength(64)),
   routineFlows: Schema.Array(
     Schema.Struct({
