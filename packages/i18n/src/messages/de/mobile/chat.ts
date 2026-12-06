@@ -251,6 +251,8 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "Sprachgespräch beendet",
   "mobile.chat.liveVoice.open": "Sprachgespräch öffnen",
   "mobile.chat.liveVoice.notSent": "Die Nachricht wurde nicht gesendet. Sprich noch einmal.",
+  "mobile.chat.liveVoice.microphoneStopped":
+    "Das Mikrofon hat aufgehört. Hebe die Stummschaltung auf, um es erneut zu versuchen.",
   "mobile.chat.liveVoice.offline":
     "Der Server ist nicht verbunden. Das Gespräch geht weiter, sobald er wieder verbunden ist.",
   "mobile.chat.liveVoice.speakFailed": "Die Antwort konnte nicht vorgelesen werden.",

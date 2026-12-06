@@ -247,6 +247,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "음성 대화가 종료됨",
   "mobile.chat.liveVoice.open": "음성 대화 열기",
   "mobile.chat.liveVoice.notSent": "메시지를 보내지 못했어요. 다시 말씀해 주세요.",
+  "mobile.chat.liveVoice.microphoneStopped": "마이크가 멈췄어요. 음소거를 해제하여 다시 시도하세요.",
   "mobile.chat.liveVoice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "mobile.chat.liveVoice.speakFailed": "답변을 소리 내어 읽지 못했어요.",
   "mobile.chat.liveVoice.voiceNotReady": "설정 > 음성에서 답변 목소리를 선택하세요.",

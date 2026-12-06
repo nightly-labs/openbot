@@ -254,6 +254,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "Conversation vocale terminée",
   "mobile.chat.liveVoice.open": "Ouvrir la conversation vocale",
   "mobile.chat.liveVoice.notSent": "Le message n’a pas été envoyé. Parlez à nouveau.",
+  "mobile.chat.liveVoice.microphoneStopped": "Le micro s’est arrêté. Réactivez le micro pour réessayer.",
   "mobile.chat.liveVoice.offline": "Le serveur n’est pas connecté. La conversation reprend quand il se reconnecte.",
   "mobile.chat.liveVoice.speakFailed": "La réponse n’a pas pu être lue à voix haute.",
   "mobile.chat.liveVoice.voiceNotReady": "Choisissez une voix dans Réglages > Voix.",

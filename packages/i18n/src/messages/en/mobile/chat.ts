@@ -246,6 +246,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.liveVoice.ended": "Voice conversation ended",
   "mobile.chat.liveVoice.open": "Open the voice conversation",
   "mobile.chat.liveVoice.notSent": "The message was not sent. Speak again.",
+  "mobile.chat.liveVoice.microphoneStopped": "The microphone stopped. Unmute to try again.",
   "mobile.chat.liveVoice.offline": "The server is not connected. The conversation continues when it connects again.",
   "mobile.chat.liveVoice.speakFailed": "The reply could not be read aloud.",
   "mobile.chat.liveVoice.voiceNotReady": "Choose a reply voice in Settings > Voice.",

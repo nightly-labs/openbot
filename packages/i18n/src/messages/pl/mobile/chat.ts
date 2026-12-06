@@ -315,6 +315,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "Rozmowa głosowa zakończona",
   "mobile.chat.liveVoice.open": "Otwórz rozmowę głosową",
   "mobile.chat.liveVoice.notSent": "Wiadomość nie została wysłana. Powiedz to jeszcze raz.",
+  "mobile.chat.liveVoice.microphoneStopped": "Mikrofon przestał działać. Wyłącz wyciszenie, aby spróbować ponownie.",
   "mobile.chat.liveVoice.offline": "Serwer nie jest połączony. Rozmowa będzie kontynuowana po ponownym połączeniu.",
   "mobile.chat.liveVoice.speakFailed": "Nie udało się odczytać odpowiedzi na głos.",
   "mobile.chat.liveVoice.voiceNotReady": "Wybierz głos odpowiedzi w Ustawienia > Głos.",

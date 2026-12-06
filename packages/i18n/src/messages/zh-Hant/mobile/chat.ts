@@ -241,6 +241,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "語音對話已結束",
   "mobile.chat.liveVoice.open": "開啟語音對話",
   "mobile.chat.liveVoice.notSent": "訊息未傳送。請再說一次。",
+  "mobile.chat.liveVoice.microphoneStopped": "麥克風已停止。取消靜音以重試。",
   "mobile.chat.liveVoice.offline": "伺服器未連線。重新連線後，對話會繼續。",
   "mobile.chat.liveVoice.speakFailed": "無法朗讀回覆。",
   "mobile.chat.liveVoice.voiceNotReady": "請在「設定 > 語音」中選擇回覆語音。",

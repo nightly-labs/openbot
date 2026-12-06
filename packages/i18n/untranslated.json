@@ -2657,6 +2657,7 @@
   "mobile.chat.liveVoice.gptUnsupported": ["nl"],
   "mobile.chat.liveVoice.interrupt": ["nl"],
   "mobile.chat.liveVoice.languageUnsupported": ["nl"],
+  "mobile.chat.liveVoice.microphoneStopped": ["nl"],
   "mobile.chat.liveVoice.mute": ["nl"],
   "mobile.chat.liveVoice.networkNeeded": ["nl"],
   "mobile.chat.liveVoice.notSent": ["nl"],

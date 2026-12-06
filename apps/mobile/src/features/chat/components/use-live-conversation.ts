@@ -636,6 +636,7 @@ function createController({
       supportLog.add("warn", "app", "Voice conversation: the microphone stopped 3 times in a row, muted");
       shortListens = 0;
       setMuted(true);
+      update({ error: currentText().t("mobile.chat.liveVoice.microphoneStopped") });
     } else if (sessionListened && input().enabled && input().foreground) listen();
     else setMuted(true);
   }

@@ -241,6 +241,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "การสนทนาด้วยเสียงสิ้นสุดแล้ว",
   "mobile.chat.liveVoice.open": "เปิดการสนทนาด้วยเสียง",
   "mobile.chat.liveVoice.notSent": "ไม่ได้ส่งข้อความ พูดอีกครั้ง",
+  "mobile.chat.liveVoice.microphoneStopped": "ไมโครโฟนหยุดทำงาน เปิดไมโครโฟนเพื่อลองอีกครั้ง",
   "mobile.chat.liveVoice.offline": "เซิร์ฟเวอร์ไม่ได้เชื่อมต่อ การสนทนาจะดำเนินต่อเมื่อเชื่อมต่ออีกครั้ง",
   "mobile.chat.liveVoice.speakFailed": "อ่านคำตอบออกเสียงไม่ได้",
   "mobile.chat.liveVoice.voiceNotReady": "เลือกเสียงตอบกลับใน การตั้งค่า > เสียง",

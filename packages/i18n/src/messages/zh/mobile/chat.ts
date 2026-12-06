@@ -240,6 +240,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "语音对话已结束",
   "mobile.chat.liveVoice.open": "打开语音对话",
   "mobile.chat.liveVoice.notSent": "消息未发送。请再说一次。",
+  "mobile.chat.liveVoice.microphoneStopped": "麦克风已停止。取消静音以重试。",
   "mobile.chat.liveVoice.offline": "服务器未连接。重新连接后，对话会继续。",
   "mobile.chat.liveVoice.speakFailed": "无法朗读回复。",
   "mobile.chat.liveVoice.voiceNotReady": "请在“设置 > 语音”中选择回复语音。",

@@ -249,6 +249,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "音声会話が終了しました",
   "mobile.chat.liveVoice.open": "音声会話を開く",
   "mobile.chat.liveVoice.notSent": "メッセージを送信できませんでした。もう一度話してください。",
+  "mobile.chat.liveVoice.microphoneStopped": "マイクが停止しました。ミュートを解除して再試行してください。",
   "mobile.chat.liveVoice.offline": "サーバーに接続していません。再接続すると会話を続けます。",
   "mobile.chat.liveVoice.speakFailed": "返信を読み上げられませんでした。",
   "mobile.chat.liveVoice.voiceNotReady": "設定 > 音声 で返信の声を選んでください。",

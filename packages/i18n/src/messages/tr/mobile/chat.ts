@@ -248,6 +248,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "Sesli konuşma bitti",
   "mobile.chat.liveVoice.open": "Sesli konuşmayı aç",
   "mobile.chat.liveVoice.notSent": "Mesaj gönderilmedi. Yeniden konuş.",
+  "mobile.chat.liveVoice.microphoneStopped": "Mikrofon durdu. Yeniden denemek için mikrofonun sesini açın.",
   "mobile.chat.liveVoice.offline": "Sunucu bağlı değil. Yeniden bağlandığında konuşma devam eder.",
   "mobile.chat.liveVoice.speakFailed": "Yanıt sesli okunamadı.",
   "mobile.chat.liveVoice.voiceNotReady": "Ayarlar > Ses bölümünden bir yanıt sesi seç.",

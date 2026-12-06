@@ -353,11 +353,18 @@ private final class SpeechCapture {
   private var heardFrames = (all: 0, speech: 0, user: 0, loudest: -100.0)
   private let sharedLock = NSLock()
   private var shared: AVAudioEngine?
+  private var call = false
 
   var sharedEngine: AVAudioEngine? {
     sharedLock.lock()
     defer { sharedLock.unlock() }
     return shared
+  }
+
+  var inCall: Bool {
+    sharedLock.lock()
+    defer { sharedLock.unlock() }
+    return call
   }
 
   private func share(_ engine: AVAudioEngine?) {
@@ -373,6 +380,9 @@ private final class SpeechCapture {
     guard active != conversation || processing != voiceProcessing else { return }
     conversation = active
     voiceProcessing = processing
+    sharedLock.lock()
+    call = processing
+    sharedLock.unlock()
     if active {
       if detector == nil {
         detector = SpeechDetector()
@@ -931,6 +941,7 @@ private final class SpeechPlayer {
   private let ownEngine = AVAudioEngine()
   private var engine: AVAudioEngine
   private let host: () -> AVAudioEngine?
+  private let inCall: () -> Bool
   private let node = AVAudioPlayerNode()
   /// Changes the speed of the parts and keeps their pitch.
   private let timePitch = AVAudioUnitTimePitch()
@@ -943,8 +954,14 @@ private final class SpeechPlayer {
   private let onDone: (String) -> Void
   let queue = DispatchQueue(label: "run.openbot.speech.playback")
 
-  init(host: @escaping () -> AVAudioEngine?, onStart: @escaping (String) -> Void, onDone: @escaping (String) -> Void) {
+  init(
+    host: @escaping () -> AVAudioEngine?,
+    inCall: @escaping () -> Bool,
+    onStart: @escaping (String) -> Void,
+    onDone: @escaping (String) -> Void
+  ) {
     self.host = host
+    self.inCall = inCall
     self.onStart = onStart
     self.onDone = onDone
     engine = ownEngine
@@ -1043,7 +1060,11 @@ private final class SpeechPlayer {
     // The recognizer leaves the session in its measurement mode, which plays quietly. A reply plays
     // at the normal volume on the speaker, and the ringer switch does not silence it.
     let shared = host().flatMap { $0.isRunning ? $0 : nil }
-    if shared == nil {
+    if shared == nil, inCall(), callUsesHandsFree(AVAudioSession.sharedInstance()) {
+      try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothHFP], mode: .voiceChat) { session in
+        sessionMixingIsWrong(session)
+      }
+    } else if shared == nil {
       try activateCallSession("reply", [.defaultToSpeaker, .allowBluetoothA2DP]) { session in
         session.category != .playAndRecord || session.mode != .default || sessionMixingIsWrong(session)
       }
@@ -1124,6 +1145,11 @@ private func sessionOptions(
 
 private func sessionMixingIsWrong(_ session: AVAudioSession) -> Bool {
   AppPresence.shared.isActive && session.categoryOptions.contains(.mixWithOthers)
+}
+
+private func callUsesHandsFree(_ session: AVAudioSession) -> Bool {
+  session.category == .playAndRecord && session.mode == .voiceChat
+    && session.currentRoute.outputs.contains { $0.portType == .bluetoothHFP || $0.portType == .carAudio }
 }
 
 private let callSessionLock = NSLock()
@@ -1270,6 +1296,7 @@ public class SpeechModule: Module {
   private let cuePlayer = CuePlayer()
   private lazy var player: SpeechPlayer = SpeechPlayer(
     host: { [weak self] in self?.capture.sharedEngine },
+    inCall: { [weak self] in self?.capture.inCall ?? false },
     onStart: { [weak self] id in self?.sendEvent("onSpeechStart", ["id": id]) },
     onDone: { [weak self] id in self?.sendEvent("onSpeechDone", ["id": id]) }
   )

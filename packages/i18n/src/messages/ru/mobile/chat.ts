@@ -312,6 +312,7 @@ export const messages = {
   "mobile.chat.liveVoice.ended": "Голосовой разговор завершён",
   "mobile.chat.liveVoice.open": "Открыть голосовой разговор",
   "mobile.chat.liveVoice.notSent": "Сообщение не отправлено. Скажите ещё раз.",
+  "mobile.chat.liveVoice.microphoneStopped": "Микрофон перестал работать. Включите микрофон, чтобы повторить.",
   "mobile.chat.liveVoice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "mobile.chat.liveVoice.speakFailed": "Не удалось прочитать ответ вслух.",
   "mobile.chat.liveVoice.voiceNotReady": "Выберите голос ответов в Настройки > Голос.",
