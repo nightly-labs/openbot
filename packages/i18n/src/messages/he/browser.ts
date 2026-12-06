@@ -85,6 +85,7 @@ export const messages = {
   "browser.preview.image": "תצוגה מקדימה של {title}",
   "browser.preview.openLabel": "פתיחה",
   "browser.preview.close": "סגירת {title}",
+  "browser.fullView.pageShownElsewhere": "הדפדפן מציג עכשיו דף אחר. בחרו בדף הזה כדי להציג אותו כאן.",
   "browser.secret.label": "אימות מאובטח",
   "browser.secret.title.password": "הזנת הסיסמה",
   "browser.secret.title.authenticator": "הזנת קוד האימות",

@@ -84,6 +84,8 @@ export const messages = {
   "browser.preview.image": "Voorbeeld van {title}",
   "browser.preview.openLabel": "Openen",
   "browser.preview.close": "{title} sluiten",
+  "browser.fullView.pageShownElsewhere":
+    "De browser toont nu een andere pagina. Selecteer deze pagina om hem hier te tonen.",
   "browser.secret.label": "Veilige authenticatie",
   "browser.secret.title.password": "Voer je wachtwoord in",
   "browser.secret.title.authenticator": "Voer je authenticatorcode in",

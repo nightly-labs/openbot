@@ -88,6 +88,7 @@ export const messages = {
   "browser.preview.image": "معاينة {title}",
   "browser.preview.openLabel": "فتح",
   "browser.preview.close": "إغلاق {title}",
+  "browser.fullView.pageShownElsewhere": "يعرض المتصفح صفحة أخرى الآن. اختر هذه الصفحة لعرضها هنا.",
   "browser.secret.label": "مصادقة آمنة",
   "browser.secret.title.password": "أدخل كلمة المرور",
   "browser.secret.title.authenticator": "أدخل رمز تطبيق المصادقة",
