@@ -18,6 +18,7 @@ import { Effect, Schema } from "effect";
 import { type SignInListCache, type SignInNotice, silentSignInNotice } from "./account-live";
 import { randomToken, sha256 } from "./crypto";
 import { primaryD1 } from "./observed-d1";
+import { type SigninD1Settings, type SigninStore, signinStore } from "./signin-d1";
 import { allowEverySourceIp, SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { WorkerBindings } from "./types";
 
@@ -165,6 +166,7 @@ function listedRequest(row: RequestRow): ExtensionSignInRequest | null {
 
 export class ExtensionSignInService {
   readonly #database: D1Database;
+  readonly #signin: SigninStore;
   readonly #development: boolean;
   readonly #extensionIds: ReadonlySet<string>;
   readonly #now: () => number;
@@ -175,7 +177,7 @@ export class ExtensionSignInService {
   readonly #listCache: SignInListCache | null;
 
   constructor(
-    bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS">,
+    bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS"> & SigninD1Settings,
     options: {
       issueCode: IssueCode;
       now?: () => number;
@@ -186,6 +188,7 @@ export class ExtensionSignInService {
     },
   ) {
     this.#database = bindings.DB;
+    this.#signin = signinStore(bindings);
     this.#development = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
     this.#extensionIds = new Set(
       (bindings.BROWSER_EXTENSION_IDS ?? "")
@@ -209,17 +212,10 @@ export class ExtensionSignInService {
     const now = this.#now();
     const windowStart = Math.floor(now / RATE_WINDOW_MS) * RATE_WINDOW_MS;
     const keyHash = yield* hashed(key);
-    const row = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
-           ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
-           RETURNING attempts`,
-        )
-        .bind(keyHash, windowStart)
-        .first<{ attempts: number }>(),
-    );
-    if ((row?.attempts ?? limit + 1) > limit) {
+    const attempts = yield* this.#signin
+      .incrementRateLimit(keyHash, windowStart, limit)
+      .pipe(Effect.mapError(() => new ExtensionSignInStoreError({})));
+    if (attempts > limit) {
       return yield* tooManyRequests(Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1000)));
     }
   });
