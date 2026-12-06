@@ -588,7 +588,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
-      if (yield* this.#downloadIsMissing()) return yield* this.#downloadAgain();
+      if (yield* this.#downloadAgainIfMissing()) return;
       yield* this.#install();
     });
   }
@@ -621,10 +621,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
-      if (yield* this.#downloadIsMissing()) {
-        yield* this.#downloadAgain();
+      if (yield* this.#downloadAgainIfMissing())
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
-      }
       const stage = this.#stage().pipe(
         Effect.mapError(
           () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
@@ -668,7 +666,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     );
   }
 
-  #downloadIsMissing(): Effect.Effect<boolean> {
+  #downloadAgainIfMissing(): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const file = this.#downloadedFile;
       const version = this.#downloadedVersion;
@@ -677,24 +675,18 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       const found = yield* Effect.result(updateIO(() => stat(file.path)));
       if (Result.isSuccess(found) && found.success.size > 0 && (file.size === null || found.success.size === file.size))
         return false;
+      if (this.#downloadedFile !== file || this.#downloadedVersion !== version || !this.#canInstall()) return false;
+      if (this.#installStarted || this.#staging?.version === version) return false;
       logUpdateFailure(
         `The downloaded update ${version} is missing or incomplete, so OpenBot downloads it again.`,
         Result.isFailure(found) ? found.failure.cause : { code: "size_changed" },
       );
-      return true;
-    });
-  }
-
-  #downloadAgain(): Effect.Effect<void> {
-    return Effect.gen({ self: this }, function* () {
-      const version = this.#downloadedVersion;
-      if (version === null) return;
       this.#downloadedAgainVersion = version;
       this.#downloadedVersion = null;
       this.#downloadedFile = null;
-      this.#cancellationToken = null;
       this.#markAvailable(version);
       yield* Effect.forkIn(this.downloadUpdate(), this.#workScope, { startImmediately: true });
+      return true;
     });
   }
 
