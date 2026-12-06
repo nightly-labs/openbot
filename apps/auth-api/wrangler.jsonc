@@ -119,7 +119,7 @@
     "EXTENSION_SIGN_IN_LIST_MODE": "object",
     "CATALOG_CACHE": "off",
     "SITE_UPLOAD_BATCH_READS": "off",
-    "SESSION_FEED_SHARED": "off"
+    "SESSION_FEED_SHARED": "on"
   },
   "durable_objects": {
     "bindings": [

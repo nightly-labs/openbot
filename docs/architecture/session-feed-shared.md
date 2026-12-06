@@ -7,8 +7,8 @@ against this list at each lookup. The list sets the
 (`changedAfter`) and of ticket truth (`ready`).
 
 `SESSION_FEED_SHARED` `on` makes one isolate in a location read the list from D1 for all the
-isolates of that location. Production, `env.preview` and `env.test` use `off`. With `off`, the
-reads are the same as before.
+isolates of that location. Production uses `on` from 2026-12-06, and `env.preview` and `env.test`
+use `off`. With `off`, the reads are the same as before.
 
 ## Cache entries
 
