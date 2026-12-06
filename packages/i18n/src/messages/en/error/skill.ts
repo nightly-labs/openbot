@@ -30,6 +30,8 @@ export const messages = defineMessages("error.skill", {
   "error.skill.notFound": "Skill not found.",
   "error.skill.disableModified":
     "This skill has local changes. Save or reconcile both provider copies before disabling it.",
+  "error.skill.disableDifferentChanges":
+    "This skill was changed in two different ways. Ask the agent to keep only one version, then turn the skill off again.",
   "error.skill.disableNeedsRepair": "This skill needs repair before it can be disabled.",
   "error.skill.enableNeedsRepair": "This skill needs repair before it can be enabled.",
   "error.skill.providerFolderOccupied":
