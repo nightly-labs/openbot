@@ -351,6 +351,8 @@ export const messages = {
     "OpenBot はこのサーバーのサインイン情報を読み取れませんでした。サーバーアドレスを確認して再試行してください。",
   "error.backend.mcpSignInAnswerUnreadable":
     "サインインサーバーから OpenBot が読み取れない応答が返されました。サービスから API キーまたはトークンが提供されている場合は、このサーバーの設定に追加してから、もう一度接続をテストしてください。",
+  "error.backend.mcpSignInMetadataInvalid":
+    "このサーバーから OpenBot が使用できないサインイン情報が返されました。サーバーが自身のアドレスを認識していない可能性があります。サーバーを実行しているアプリでその URL を設定してから、もう一度サインインしてください。または、サービスから API キーまたはトークンが提供されている場合は、ヘッダーに追加してから、もう一度接続をテストしてください。",
   "error.backend.mcpServerExited":
     "サーバーは応答する前に停止しました。ターミナルでコマンドを実行してエラーを確認してください。",
   "error.backend.mcpServerExitedWithOutput": "サーバーは応答する前に停止しました。出力: {detail}",

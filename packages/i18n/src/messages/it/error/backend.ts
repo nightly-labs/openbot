@@ -347,6 +347,8 @@ export const messages = {
     "OpenBot non ha potuto leggere le informazioni di accesso di questo server. Controlla l’indirizzo del server e riprova.",
   "error.backend.mcpSignInAnswerUnreadable":
     "Il server di accesso ha inviato una risposta che OpenBot non può leggere. Se il servizio ti fornisce una chiave API o un token, aggiungilo nelle impostazioni di questo server, poi verifica di nuovo la connessione.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "Questo server ha inviato informazioni di accesso che OpenBot non può usare. Forse il server non conosce il proprio indirizzo: nell’app che esegue il server, imposta il suo URL, poi accedi di nuovo. Oppure, se il servizio ti fornisce una chiave API o un token, aggiungilo negli header, poi verifica di nuovo la connessione.",
   "error.backend.mcpServerExited":
     "Il server si è fermato prima di rispondere. Esegui il comando in un terminale per vedere l'errore.",
   "error.backend.mcpServerExitedWithOutput": "Il server si è fermato prima di rispondere. Ha scritto: {detail}",

@@ -292,6 +292,8 @@ export const messages = {
   "error.backend.mcpSignInMetadataUnreadable": "OpenBot 無法讀取該伺服器的登入資訊。請檢查伺服器地址後重試。",
   "error.backend.mcpSignInAnswerUnreadable":
     "登入伺服器傳送了 OpenBot 無法讀取的響應。如果該服務為你提供了 API 金鑰或令牌，請將其新增到該伺服器的設定中，然後重新測試連線。",
+  "error.backend.mcpSignInMetadataInvalid":
+    "該伺服器傳送了 OpenBot 無法使用的登入資訊。伺服器可能不知道自己的地址：請在執行該伺服器的應用中設定它的 URL，然後重新登入。或者，如果該服務為你提供了 API 金鑰或令牌，請將其新增到「請求標頭」中，然後重新測試連線。",
   "error.backend.mcpServerExited": "伺服器在響應之前就停止了。請在終端中執行該命令以檢視錯誤。",
   "error.backend.mcpServerExitedWithOutput": "伺服器在響應之前就停止了。它輸出了：{detail}",
   "error.backend.mcpServerDownloadFailed": "伺服器沒有啟動，因為下載失敗。請檢查網路連線，然後重試。",

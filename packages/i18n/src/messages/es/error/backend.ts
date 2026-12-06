@@ -349,6 +349,8 @@ export const messages = {
     "OpenBot no pudo leer la información de inicio de sesión de este servidor. Revisa la dirección del servidor y vuelve a intentarlo.",
   "error.backend.mcpSignInAnswerUnreadable":
     "El servidor de inicio de sesión envió una respuesta que OpenBot no puede leer. Si el servicio te da una clave de API o un token, añádelo en la configuración de este servidor y vuelve a probar la conexión.",
+  "error.backend.mcpSignInMetadataInvalid":
+    "Este servidor envió información de inicio de sesión que OpenBot no puede usar. Puede que el servidor no conozca su propia dirección: en la app que ejecuta el servidor, configura su URL y vuelve a iniciar sesión. O, si el servicio te da una clave de API o un token, añádelo en los encabezados y vuelve a probar la conexión.",
   "error.backend.mcpServerExited":
     "El servidor se detuvo antes de responder. Ejecuta el comando en una terminal para ver su error.",
   "error.backend.mcpServerExitedWithOutput": "El servidor se detuvo antes de responder. Escribió: {detail}",
