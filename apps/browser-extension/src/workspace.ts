@@ -184,7 +184,7 @@ export function queuedMessageAction(chat: OpenChat, deliveryId: string): QueuedM
   const waiting = waitingDeliveries(chat.queue);
   const delivery = waiting.find((entry) => entry.id === deliveryId);
   if (!delivery || delivery.editing) return null;
-  if (chat.steers && !routineRunsTurn(chat.queue, chat.activeTurnId)) return "steer";
+  if (chat.steers) return routineRunsTurn(chat.queue, chat.activeTurnId) ? null : "steer";
   const head = waiting[0];
   return head && head.id !== deliveryId && head.editing ? null : "sendNow";
 }
@@ -250,6 +250,7 @@ export function createWorkspace(
   let readsTimer: ReturnType<typeof setTimeout> | null = null;
   let chatGeneration = 0;
   let queueReads = 0;
+  const steering = new Map<string, boolean>();
   const createOperationId = retryOperationIds(() => crypto.randomUUID());
   const channelsApi = has(CHANNEL_CHATS_CAPABILITY) ? teamChannelsApi(request) : null;
   const changedChannels = new Set<string>();
@@ -585,6 +586,10 @@ export function createWorkspace(
     const waits = snapshot.messages.some((message) => message.delivery?.status === "queued");
     const value = waits ? await raw("GET", TEAM_API_ROUTES.agent.queue(agentId)).catch(() => null) : null;
     const queue = isQueueSnapshot(value) && value.agentId === agentId ? value.deliveries : [];
+    await showQueue(agentId, queue, generation, read);
+  }
+
+  async function showQueue(agentId: string, queue: QueueDelivery[], generation: number, read: number): Promise<void> {
     const agent = state.agents.find((entry) => entry.id === agentId);
     const steers = agent && queue.some((delivery) => delivery.status === "queued") ? await agentSteers(agent) : false;
     if (generation !== chatGeneration || read !== queueReads) return;
@@ -596,12 +601,19 @@ export function createWorkspace(
   }
 
   async function agentSteers(agent: ClientAgentSummary): Promise<boolean> {
+    const key = `${agent.provider}\n${agent.model}`;
+    const known = steering.get(key);
+    if (known !== undefined) return known;
     const runtime = { provider: agent.provider, model: agent.model };
     const reported =
       isKnownAgentProvider(agent.provider) && agentProviderDescriptor(agent.provider).steer === "reported";
-    if (!reported || !has(MODEL_STEERING_CAPABILITY)) return agentSteersTurns(runtime, []);
-    const models = await request("GET", TEAM_API_ROUTES.agents.models, decodeModels).catch(() => []);
-    return agentSteersTurns(runtime, models);
+    const models =
+      reported && has(MODEL_STEERING_CAPABILITY)
+        ? await request("GET", TEAM_API_ROUTES.agents.models, decodeModels).catch(() => null)
+        : [];
+    const steers = agentSteersTurns(runtime, models ?? []);
+    if (models) steering.set(key, steers);
+    return steers;
   }
 
   async function sendQueuedNow(deliveryId: string): Promise<void> {
@@ -983,6 +995,13 @@ export function createWorkspace(
         setState((draft) => {
           draft.threads[event.snapshot.agentId] = event.snapshot.tasks;
         });
+        return;
+      case "queue-changed":
+        if (mainChatOf(event.snapshot.agentId))
+          void showQueue(event.snapshot.agentId, event.snapshot.deliveries, chatGeneration, ++queueReads);
+        return;
+      case "queue-invalidated":
+        if (mainChatOf(event.agentId)) void reloadChat();
         return;
       case "turn-started":
         if (mainChatOf(event.agentId))
