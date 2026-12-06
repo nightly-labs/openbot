@@ -923,6 +923,10 @@ window.
   puts the tab into the OpenBot group of its window, and detaches after 30 s with no command. Page
   scripts run in one isolated world per tab, made again after a navigation. `snapshot` keeps a map from
   each `ref` to its element in that world, where page scripts cannot change it. A command gets `not-found` for a closed tab.
+  When Chrome detaches the debugger while a command runs, the command ends at once and does not retry. Its text says
+  that the action may have happened. For `canceled_by_user` it tells the agent to ask the person; otherwise it names
+  the usual cause, another extension that adds its own frame to the page (a password manager menu), and the steps to
+  turn that extension off for the site.
   A page dialog (`alert`, `confirm`, `prompt`, `beforeunload`, also from a frame) stops the tab. The
   executor never answers it: each command on that tab except `close_tab` then fails at once, also a
   `navigate`, which would close the dialog for the person. The text first tells the
