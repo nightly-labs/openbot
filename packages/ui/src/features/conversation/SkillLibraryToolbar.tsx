@@ -6,8 +6,8 @@ export function SkillLibraryToolbar(props: {
   canCreate: boolean;
   onCreate: () => void;
   localTab?: boolean;
-  canAddFromMarketplace?: boolean;
-  onAddFromMarketplace?: () => void;
+  canAddFromMarketplace: boolean;
+  onAddFromMarketplace: () => void;
 }) {
   const { t } = useText();
   return (
@@ -20,13 +20,9 @@ export function SkillLibraryToolbar(props: {
         <SlidingTabs.Trigger value="enabled">{t("skill.toolbar.enabled")}</SlidingTabs.Trigger>
       </SlidingTabs.List>
       <div class="agent-skills-toolbar-actions">
-        <Show when={props.onAddFromMarketplace}>
-          {(addFromMarketplace) => (
-            <Button size="sm" disabled={props.canAddFromMarketplace === false} onClick={() => addFromMarketplace()()}>
-              {t("skill.addFromMarketplace")}
-            </Button>
-          )}
-        </Show>
+        <Button size="sm" disabled={!props.canAddFromMarketplace} onClick={props.onAddFromMarketplace}>
+          {t("skill.addFromMarketplace")}
+        </Button>
         <Button size="sm" disabled={!props.canCreate} onClick={props.onCreate}>
           {t("skill.toolbar.create")}
         </Button>
