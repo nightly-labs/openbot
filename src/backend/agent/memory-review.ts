@@ -46,8 +46,8 @@ import { reviewedChat, skillSuggestionMessages, skillSuggestionSaved } from "./s
 const logger = createOpenBotLogger("memory-review");
 
 const MEMORY_REVIEW_INTERVAL = 20;
-const MEMORY_REVIEW_IDLE_MS = 15 * 60_000;
-const MEMORY_REVIEW_IDLE_TURNS = 3;
+const MEMORY_REVIEW_IDLE_MS = 30 * 60_000;
+const MEMORY_REVIEW_IDLE_TURNS = 6;
 export const MEMORY_REVIEW_MESSAGES = 200;
 
 class MemoryReviewFailed extends Schema.TaggedError<MemoryReviewFailed>()("MemoryReviewFailed", {
