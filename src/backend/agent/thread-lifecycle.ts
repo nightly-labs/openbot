@@ -508,6 +508,8 @@ export class ThreadLifecycle {
           session.externalSessionId,
         ))
       ) {
+        const steps = yield* this.readWorkSteps(session);
+        if (steps !== null) yield* this.saveWorkSteps(session, steps);
         const replacement = yield* this.startProviderThread(
           currentAgent,
           client,
