@@ -102,7 +102,7 @@ const finish = (turn) => {
       return;
     }
     if (!turn.after) narrate(threadId, turnId, "msg_" + hex + "01", "Let me check the folder.");
-    const command = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/tmp", status: "inProgress" };
+    const command = { type: "commandExecution", id: "command-" + turnId, command: "ls", cwd: "/tmp", status: "inProgress", description: "**Checking for feedback** (**sk**-live-abcdefgh1234)" };
     write({ method: "item/started", params: { threadId, turnId, item: command } });
     write({ method: "item/completed", params: { threadId, turnId, item: { ...command, status: "completed", exitCode: 0 } } });
     if (turn.after) narrate(threadId, turnId, "msg_" + hex + "02", "The folder holds two files.");
@@ -1226,6 +1226,13 @@ try {
       stored: turnRows((await runCauseEffect(agents.readConversationPageFor(lead.id, "owner"))).messages),
     };
     const answer = [{ itemType: "final_answer", text: "The folder holds two files." }];
+    const progress = events
+      .slice(since)
+      .find((event) => event.type === "turn-progress" && event.turnId === delivery.turnId && event.running);
+    assert.equal(
+      progress?.type === "turn-progress" ? progress.detail : undefined,
+      "Checking for feedback ([redacted])",
+    );
     assert.equal(outcome.runs, 1, `The turn does not run again: ${JSON.stringify(outcome)}`);
     assert.equal(outcome.status, "completed");
     assert.deepEqual(outcome.errors, []);

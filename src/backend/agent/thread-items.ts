@@ -9,6 +9,7 @@ import {
   CONVERSATION_TRACE_TEXT_LIMIT,
   DEFAULT_PROVIDER_ACCOUNT_ID,
 } from "@openbot/contracts/ipc";
+import { markdownInlinePlainText } from "@openbot/contracts/markdown-preview-text";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
@@ -710,7 +711,10 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
     return completed ? sourceText("status.agent.browserReviewing") : browserProgressText(browser);
   }
   const description = completed ? null : getString(item, "description")?.trim();
-  if (description) return redactText(description);
+  if (description) {
+    const plain = markdownInlinePlainText(redactText(description));
+    if (plain) return redactText(plain);
+  }
   const label = completed ? null : stepLabel(item);
   if (label) return label;
   if (/(search|browser|fetch|navigate|open_url|web)/u.test(descriptor)) {
