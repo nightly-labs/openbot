@@ -7,7 +7,6 @@ import type {
   VaultLoginSummary,
 } from "@openbot/contracts/ipc";
 import { VAULT_IMPORT_CSV_LIMIT } from "@openbot/contracts/team-protocol/vault-import-v1";
-import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
@@ -31,12 +30,13 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { FilePickerBusyError, pickDocuments } from "@/shared/lib/pick-documents";
 import { useText } from "@/shared/lib/text";
 
 const CSV_TYPES = ["text/csv", "text/comma-separated-values", "text/plain"];
 
 async function readPickedCsv(): Promise<string | null> {
-  const result = await DocumentPicker.getDocumentAsync({
+  const result = await pickDocuments({
     type: CSV_TYPES,
     multiple: false,
     copyToCacheDirectory: true,
@@ -119,11 +119,12 @@ export function ServerVaultScreen() {
   const importCsv = async () => {
     setImportResult(null);
     setImportError(null);
+    action.reset();
     let csv: string | null;
     try {
       csv = await readPickedCsv();
-    } catch {
-      setImportError(t("mobile.server.vault.importReadFailed"));
+    } catch (error) {
+      setImportError(error instanceof FilePickerBusyError ? error.message : t("mobile.server.vault.importReadFailed"));
       return;
     }
     if (csv === null) return;

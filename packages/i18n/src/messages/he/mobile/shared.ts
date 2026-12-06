@@ -8,5 +8,7 @@ export const messages = {
   "mobile.shared.splash.loading": "טוען חשבון",
   "mobile.shared.photo.openFailed": "לא ניתן לפתוח את התמונה. יש לנסות שוב.",
   "mobile.shared.photo.tooLarge": "OpenBot לא הצליח להקטין את התמונה מספיק. יש לבחור תמונה פשוטה יותר.",
+  "mobile.shared.filePicker.busy":
+    "בוחר הקבצים עדיין תפוס. יש לסגור כל בוחר קבצים פתוח ולנסות שוב. אם זה חוזר, יש לסגור את OpenBot לגמרי ולפתוח אותו מחדש.",
   "mobile.shared.save.changes": "שמירת שינויים",
 } as const satisfies PartialTranslation<typeof source>;
