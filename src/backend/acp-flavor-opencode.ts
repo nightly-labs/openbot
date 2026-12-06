@@ -111,6 +111,15 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
   return error instanceof RequestError && error.code === -32603 && error.message === OPENCODE_INTERNAL_FAILURE;
 }
 
+const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+
+function isOpenCodeStorageFailure(error: unknown): boolean {
+  if (!(error instanceof RequestError) || error.code !== -32603) return false;
+  if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
+  const details = isRecord(error.data) ? error.data.details : undefined;
+  return typeof details === "string" && OPENCODE_STORAGE_FAILURE.test(details);
+}
+
 function isOpenCodeEventTooLarge(error: unknown): boolean {
   return (
     error instanceof RequestError &&
@@ -307,6 +316,7 @@ function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
+  if (isOpenCodeStorageFailure(error)) return "provider_internal_error";
   if (!isRecord(error.data)) return null;
   const name = error.data.errorName;
   return typeof name === "string" && Object.hasOwn(OPENCODE_ERROR_CAUSES, name)
@@ -354,6 +364,10 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeEventTooLarge(error)) return sourceText("error.provider.opencodeEventTooLarge");
     if (isOpenCodeServiceFailure(error) || isOpenCodeInternalFailure(error) || isOpenCodeServerLost(error))
       return sourceText("error.provider.opencodeServiceFailure");
+    if (isOpenCodeStorageFailure(error)) {
+      log(`OpenCode could not write its session storage: ${redact(detail)}`);
+      return sourceText("error.provider.opencodeStorageFailure");
+    }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });
       return sourceText("error.provider.customEndpointEffortRefused", { provider: endpoint.name });

@@ -32,6 +32,7 @@ interface Report {
   passed: boolean;
   turn?: { error: string };
   oversizedEvent?: { error: string };
+  storageFailure?: { error: string };
   slowPlugins?: StartReport;
   stuckPlugins?: StartReport;
 }
@@ -148,6 +149,26 @@ try {
     "A turn that OpenCode stopped for an oversized event names the large file.",
   );
   report.oversizedEvent = { error: oversizedError };
+
+  const storageExecutable = join(root, "opencode-storage-failure", "bin", "opencode");
+  await installFakeAgent(storageExecutable, "opencode-service-failure", {
+    FAKE_OPENCODE_ERROR_NAME: "unknown",
+    FAKE_OPENCODE_ERROR_MESSAGE: "Internal error: Failed to execute statement",
+  });
+  const storageClient = requireProviderDriver("opencode").createClient(
+    { ...cli, executable: storageExecutable },
+    10_000,
+    NO_PROVIDER_CREDENTIALS,
+  );
+  clients.push(storageClient);
+  storageClient.start();
+  const { error: storageError } = await runTurn(storageClient, await startThread(storageClient, { cwd: workspace }));
+  assert.equal(
+    storageError,
+    sourceText("error.provider.opencodeStorageFailure"),
+    "A turn that OpenCode could not save shows plain text, not the SQL error.",
+  );
+  report.storageFailure = { error: storageError };
 
   report.slowPlugins = await startWithActivationFailures(
     "slow-plugins",
