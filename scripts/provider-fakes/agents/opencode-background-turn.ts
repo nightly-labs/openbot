@@ -6,6 +6,8 @@ import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
 const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
 const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
+const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
+const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
 const CHILD_METHOD = "opencode/session/child_update";
 const NL = "\n";
 
@@ -164,11 +166,19 @@ serveFakeAcpAgent({
       peer.fail(request, { code: -32002, message: "Resource not found" });
       return;
     }
+    if (HANG_LOAD) {
+      logEntry({ event: "load-held", session: session.id });
+      return;
+    }
     logEntry({ event: "load", session: session.id });
     session.loaded = true;
     session.followsChildren = false;
     for (const update of session.history) peer.update(session.id, update);
     peer.reply(request, {});
+  },
+  "session/resume": (request, peer) => {
+    logEntry({ event: HANG_RESUME ? "resume-held" : "resume", session: request.params.sessionId ?? "" });
+    if (!HANG_RESUME) peer.reply(request, {});
   },
   "session/prompt": (request, peer) => {
     const session = sessions.get(request.params.sessionId ?? "");

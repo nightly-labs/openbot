@@ -4587,7 +4587,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#backgroundReplays.delete(thread.id);
     Deferred.doneUnsafe(replay, Exit.void);
     thread.needsResume = true;
-    return yield* this.#sessionOpenTimedOut("session/load", limit);
+    logger.warn("An ACP agent did not end a background session read in time, so OpenBot opens the session again.", {
+      provider: this.provider,
+      limitMs: limit,
+    });
   });
 
   #sessionOpenTimedOut(method: string, limit: number): Effect.Effect<never, ProviderClientOperationError> {
