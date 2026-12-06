@@ -2199,10 +2199,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ) {
     const query = runtime.query;
     if (names.size === 0 || !query.mcpServerStatus || !query.reconnectMcpServer) return;
-    const deadline = Date.now() + CLAUDE_MCP_START_WAIT_MS;
+    const waitStartedAt = Date.now();
+    const deadline = waitStartedAt + CLAUDE_MCP_START_WAIT_MS;
     let delay = CLAUDE_MCP_FIRST_RECONNECT_DELAY_MS;
     let nextReconnectAt = 0;
     let reconnected = false;
+    let lastStartup: ReturnType<typeof claudeMcpStartup> = null;
     while (this.#threads.get(runtime.id) === runtime) {
       const read = yield* providerCall(() => query.mcpServerStatus?.() ?? null).pipe(
         Effect.timeoutOption(CLAUDE_MCP_STATUS_TIMEOUT_MS),
@@ -2210,17 +2212,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       );
       if (read === null || (Option.isSome(read) && !Array.isArray(read.value))) return;
       const startup = Option.isSome(read) ? claudeMcpStartup(read.value, names) : null;
+      lastStartup = startup ?? lastStartup;
       for (const name of startup?.connected ?? []) mcpStartBackoffs.delete(keys.get(name) ?? "");
       if (startup && startup.pending.length === 0 && startup.failed.length === 0) {
         if (reconnected) queryLogger.info("Claude connected its MCP servers again before an unattended run.");
         return;
       }
       if (Date.now() >= deadline) {
-        for (const name of [...(startup?.failed ?? []), ...(startup?.pending ?? [])])
-          delayMcpStartWait(keys.get(name), Date.now());
+        for (const name of [...(lastStartup?.failed ?? []), ...(lastStartup?.pending ?? [])])
+          delayMcpStartWait(keys.get(name), waitStartedAt, Date.now());
         queryLogger.warn("An unattended Claude run starts without some MCP servers.", {
-          failed: startup?.failed.length ?? null,
-          pending: startup?.pending.length ?? null,
+          failed: lastStartup?.failed.length ?? null,
+          pending: lastStartup?.pending.length ?? null,
         });
         return;
       }
@@ -4620,9 +4623,10 @@ function releaseMcpStartWaits(names: ReadonlySet<string>, keys: ReadonlyMap<stri
   }
 }
 
-function delayMcpStartWait(key: string | undefined, now: number): void {
+function delayMcpStartWait(key: string | undefined, waitStartedAt: number, now: number): void {
   if (!key) return;
   const previous = mcpStartBackoffs.get(key);
+  if (previous && previous.at - previous.delay >= waitStartedAt) return;
   const delay = previous
     ? Math.min(previous.delay * 2, CLAUDE_MCP_START_BACKOFF_MS.max)
     : CLAUDE_MCP_START_BACKOFF_MS.first;

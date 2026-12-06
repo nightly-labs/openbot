@@ -95,6 +95,7 @@ async function runScenario(
   server: FakeServer,
 ): Promise<ScenarioReport> {
   const persistSession = scenario === "chat";
+  const logStart = server.log.length;
   const workspace = join(root, scenario);
   mkdirSync(workspace, { recursive: true });
   await makeGitWorkspace(workspace);
@@ -166,7 +167,7 @@ async function runScenario(
     report.error = error instanceof Error ? error.message : String(error);
   } finally {
     await runCauseEffect(client.stop()).catch(() => undefined);
-    report.serverLog = [...server.log];
+    report.serverLog = server.log.slice(logStart);
   }
   return report;
 }
@@ -200,7 +201,8 @@ const passed =
   downFirst.error === null &&
   downFirst.threadStartMs >= FULL_WAIT_MS &&
   downAgain.error === null &&
-  downAgain.threadStartMs < SKIPPED_WAIT_MS;
+  downAgain.threadStartMs < SKIPPED_WAIT_MS &&
+  downAgain.serverLog.length < downFirst.serverLog.length;
 const result = { model: MODEL, failForMs: FAIL_MS, passed, routine, chat, downFirst, downAgain };
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(result, null, 2)}\n`);
