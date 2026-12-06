@@ -107,6 +107,13 @@ export const messages = {
   "mcp.panel.useAddress": "Usa questo indirizzo",
   "mcp.panel.signInTo": "Accedi a {name}",
   "mcp.panel.noSignInNeeded": "{name} non richiede l’accesso. Funziona già.",
+  "mcp.panel.signInAppNeeded":
+    "Il server di accesso non può registrare OpenBot come app. Per accedere, aggiungi un’app di accesso nella sezione App di accesso.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Il server risponde e ha {count} tool. Il suo server di accesso non può registrare OpenBot come app. Per accedere, aggiungi un’app di accesso nella sezione App di accesso.",
+    other:
+      "Il server risponde e ha {count} tool. Il suo server di accesso non può registrare OpenBot come app. Per accedere, aggiungi un’app di accesso nella sezione App di accesso.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Completa l'accesso nel browser. OpenBot smette di aspettare dopo {count} minuto.",
     other: "Completa l'accesso nel browser. OpenBot smette di aspettare dopo {count} minuti.",

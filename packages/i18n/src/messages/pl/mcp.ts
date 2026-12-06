@@ -112,6 +112,15 @@ export const messages = {
   "mcp.panel.useAddress": "Użyj tego adresu",
   "mcp.panel.signInTo": "Zaloguj się do {name}",
   "mcp.panel.noSignInNeeded": "{name} nie wymaga logowania. Już działa.",
+  "mcp.panel.signInAppNeeded":
+    "Serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+  "mcp.panel.signInAppNeededTools": {
+    one: "Serwer odpowiada i ma {count} narzędzie. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    few: "Serwer odpowiada i ma {count} narzędzia. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    many: "Serwer odpowiada i ma {count} narzędzi. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+    other:
+      "Serwer odpowiada i ma {count} narzędzia. Jego serwer logowania nie może zarejestrować OpenBot jako aplikacji. Aby się zalogować, dodaj aplikację logowania w sekcji Aplikacja logowania.",
+  },
   "mcp.panel.signInWaiting": {
     one: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minucie.",
     few: "Dokończ logowanie w przeglądarce. OpenBot przestanie czekać po {count} minutach.",
