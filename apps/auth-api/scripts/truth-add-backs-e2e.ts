@@ -1061,7 +1061,7 @@ async function main(): Promise<void> {
           copies:
             cadence === "alarm"
               ? `Check events: after each batch, the probe forces the AccountLive activity copy for each user. Remote events: no copy after each batch; after the sessionEnd batch and before a member change forces a flush, the probe forces one HostState.flushTruth() for each host and one activity copy for each remote user, so one flush carries all queued changes of that host (alarmFlush). Its rate assumes ${ACTIVE_HOSTS} active hosts (not confirmed) and at most one flush per host each ${FLUSH_WINDOW_MINUTES} min.`
-              : "After each event batch, the probe forces HostState.flushTruth() for each host and the AccountLive activity copy for each user, so each event pays one copy (upper bound).",
+              : "After each event batch, the probe forces HostState.flushTruth() for each host and the AccountLive activity copy for each user, so each event batch pays one HostState copy for each host and one activity copy for each user (upper bound: production copies the activity once per user per day).",
           statementClasses:
             "A write is grouped by verb, table and first SET column, so a changed text of the same write is not an add-back. A read is grouped by its full text. Each phase is compared on its own, so a write that moves from the request to a copy is an add-back.",
           noiseFloor: NOISE_FLOOR,
