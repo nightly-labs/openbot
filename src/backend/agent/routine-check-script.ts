@@ -15,13 +15,13 @@ import {
 import { workspaceExcludedFolders, workspaceWritableRoots } from "./workspace-sandbox";
 
 export const ROUTINE_CHECK_SCRIPT_FOLDER = "scripts";
-export const ROUTINE_CHECK_SCRIPT_TIMEOUT_MS = 60_000;
+const ROUTINE_CHECK_SCRIPT_TIMEOUT_MS = 60_000;
 const OUTPUT_LIMIT_BYTES = 64 * 1024;
 const PASSED_ENVIRONMENT = ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "TZ"];
 
 const logger = createOpenBotLogger("routine-check-script");
 
-export type RoutineCheckScriptAgent = Pick<
+type RoutineCheckScriptAgent = Pick<
   AgentSummary,
   "id" | "access" | "additionalFolders" | "excludedFolders" | "workspacePath"
 >;
@@ -34,9 +34,9 @@ export interface RoutineCheckScriptRun {
   scheduledFor: string;
 }
 
-export type RoutineCheckScriptOutcome = "skip" | "wake";
+type RoutineCheckScriptOutcome = "skip" | "wake";
 
-export function routineCheckScriptSaysSkip(stdout: string): boolean {
+function routineCheckScriptSaysSkip(stdout: string): boolean {
   const lastLine = stdout
     .split(/\r?\n/u)
     .map((line) => line.trim())
