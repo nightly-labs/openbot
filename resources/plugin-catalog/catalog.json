@@ -903,6 +903,12 @@
       "detailSha256": "29c5eecbefdd48504df5d709fd23b914334ee3833afae4515c60ded450ac9715"
     },
     {
+      "slug": "kandiq",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "37956bd694930a6e2a38feef62aefede2823d4f2f3d54f4b1898e1c128f88183"
+    },
+    {
       "slug": "kensho",
       "version": "1.0.0",
       "featured": false,
