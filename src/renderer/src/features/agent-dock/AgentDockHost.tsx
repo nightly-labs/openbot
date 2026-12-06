@@ -42,7 +42,12 @@ import {
   type AgentDockSeat as AgentDockUiSeat,
   agentDockSeatKey,
 } from "@openbot/ui/features/agent-dock/AgentDock";
-import { isDockAnswer, isDockMessage, isDockVisualReply } from "@openbot/ui/features/agent-dock/AgentDockChat";
+import {
+  isDockAnswer,
+  isDockMessage,
+  isDockVisualReply,
+  isQuietRoutineAnswer,
+} from "@openbot/ui/features/agent-dock/AgentDockChat";
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
 import { markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { threadLists } from "@openbot/ui/features/conversation/threads/thread-items";
@@ -1228,7 +1233,8 @@ function withStepAnswers(
 ): AgentMessage[] {
   const answered = new Set<string>();
   for (const message of messages)
-    if (message.turnId && message.author === "agent" && isDockAnswer(message)) answered.add(message.turnId);
+    if (message.turnId && message.author === "agent" && (isDockAnswer(message) || isQuietRoutineAnswer(message)))
+      answered.add(message.turnId);
   const notes: AgentMessage[][] = [];
   const rows = messages.flatMap((message) => {
     const turnId = message.turnId;
