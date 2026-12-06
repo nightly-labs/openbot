@@ -11,6 +11,7 @@ import type {
   CentralAuthUser,
   ChannelSummary,
   ConfigureHostInput,
+  ConversationMessage,
   ConversationMessageSender,
   ConversationPageAnchor,
   CreateTeamInviteInput,
@@ -511,6 +512,8 @@ export class HostService extends EventEmitter<HostEvents> {
             liveActivityShows: (sessionId, subject, alert, startedAt) =>
               this.#liveActivityPush?.showsEvent(sessionId, subject, alert, startedAt) ?? false,
             channelForThread: (threadId) => this.channelForThread(threadId),
+            channelMessages: (channelId, agentId, threadId, turnId) =>
+              this.#channelTurnMessages(channelId, agentId, threadId, turnId),
             logger,
           })
         : undefined;
@@ -2173,6 +2176,22 @@ export class HostService extends EventEmitter<HostEvents> {
     const store = this.#options.channels?.store;
     const channelId = store?.channelForThread(threadId);
     return store && channelId ? { id: channelId, name: store.get(channelId).name } : null;
+  }
+
+  #channelTurnMessages(
+    channelId: string,
+    agentId: string,
+    threadId: string,
+    turnId: string,
+  ): ConversationMessage[] | null {
+    const store = this.#options.channels?.store;
+    if (!store) return null;
+    const page = store.pageWithoutExtent(channelId, undefined, 20);
+    const captured = page.messages
+      .filter((item) => item.author.kind === "agent" && item.author.id === agentId && !item.superseded)
+      .map((item) => ({ ...item.message, id: item.id }));
+    if (captured.some((message) => message.turnId === turnId && message.text)) return captured;
+    return store.database.readTurnConversation(agentId, threadId, turnId).messages;
   }
 
   conversationSender(): ConversationMessageSender | undefined {

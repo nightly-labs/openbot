@@ -2678,12 +2678,12 @@ session ID. They cannot read the agent name or the text. The account service sto
 keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
-keeps in its App Group, and iOS shows the agent name and the text. For main-chat replies with
-previews on, the sealed notification can also carry up to 1,500 characters of the redacted reply
-(shortened as needed to fit the sealed payload limit), its message ID, and its timestamp. The
-notification extension stores the sealed payload in the `push-notification-inbox/` folder of the
-App Group (protected until first unlock, at most 20 files) so the app can show the reply as soon as
-it opens before the host connection finishes. Opening the app deletes these files, and the app does
+keeps in its App Group, and iOS shows the agent name and the text. For main-chat and channel
+replies with previews on, the sealed notification can also carry up to 1,500 characters of the
+redacted reply (shortened as needed to fit the sealed payload limit), its message ID, its channel
+ID when in a channel, and its timestamp. The notification extension stores the sealed payload in
+the `push-notification-inbox/` folder of the App Group (protected until first unlock, at most 20
+files) so the app can show the reply as soon as it opens before the host connection finishes. Opening the app deletes these files, and the app does
 not show a file that is older than 24 hours. The extension deletes the files older than 24 hours
 when it stores a new one, so a file stays longer only while no new reply notification arrives and
 the app is not opened. Sign-out, session expiry, and server removal delete them as well. A

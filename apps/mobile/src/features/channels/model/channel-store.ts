@@ -5,6 +5,7 @@ import {
   CHANNEL_TASK_CANCEL_CAPABILITY,
   type Channel,
   type ChannelCommand,
+  type ChannelMessage,
   type ChannelPage,
   type ChannelSummary,
   type ChannelTask,
@@ -96,7 +97,17 @@ export interface ChannelView extends ChannelFlags {
   summary: ChannelSummary | undefined;
   page: ChannelPage | undefined;
 }
+export interface PushChannelPreview {
+  channelId: string;
+  agentId: string;
+  authorName: string;
+  messageId: string;
+  text: string;
+  createdAt: string;
+  truncated?: boolean;
+}
 const CHANGE_READ_INTERVAL_MS = 250;
+const PUSH_PREVIEW_LIMIT = 10;
 const EMPTY_WARMED_CHANNELS: ReadonlySet<string> = new Set();
 const EMPTY: ChannelState = {
   channels: [],
@@ -112,6 +123,12 @@ const EMPTY: ChannelState = {
   listed: false,
   error: null,
 };
+interface CachedChannelView {
+  summary: ChannelSummary | undefined;
+  basePage: ChannelPage | undefined;
+  previews: ChannelMessage[] | undefined;
+  view: ChannelView;
+}
 interface Entry {
   state: ChannelState;
   listeners: Set<() => void>;
@@ -123,7 +140,8 @@ interface Entry {
   valid: boolean;
   writes: number;
   historyWaiters: Map<string, Set<(success: boolean) => void>>;
-  views: Map<string, ChannelView>;
+  views: Map<string, CachedChannelView>;
+  pushPreviews: Map<string, ChannelMessage[]>;
   changeTimer: ReturnType<typeof setTimeout> | null;
   changeReadAt: number;
   changeMissed: boolean;
@@ -173,6 +191,7 @@ export class MobileChannelStore {
         writes: 0,
         historyWaiters: new Map(),
         views: new Map(),
+        pushPreviews: new Map(),
         changeTimer: null,
         changeReadAt: 0,
         changeMissed: false,
@@ -229,12 +248,53 @@ export class MobileChannelStore {
     const entry = this.entry(serverId);
     const { channels, pages, ...flags } = entry.state;
     const summary = channels.find((channel) => channel.id === channelId);
-    const page = pages.get(channelId);
+    const basePage = pages.get(channelId);
+    const previews = entry.pushPreviews.get(channelId);
     const cached = entry.views.get(channelId);
-    if (cached && cached.summary === summary && cached.page === page && sameFlags(cached, flags)) return cached;
-    const view = { ...flags, summary, page };
-    entry.views.set(channelId, view);
+    if (
+      cached &&
+      cached.summary === summary &&
+      cached.basePage === basePage &&
+      cached.previews === previews &&
+      sameFlags(cached.view, flags)
+    )
+      return cached.view;
+    const page = overlayChannelPushPreviews(summary, basePage, previews);
+    const view: ChannelView = { ...flags, summary, page };
+    entry.views.set(channelId, { summary, basePage, previews, view });
     return view;
+  }
+  applyPushPreview(serverId: string, preview: PushChannelPreview) {
+    const entry = this.entry(serverId);
+    const { channelId } = preview;
+    const basePage = entry.state.pages.get(channelId);
+    if (basePage?.messages.some((message) => message.id === preview.messageId)) return;
+    const current = entry.pushPreviews.get(channelId) ?? [];
+    if (current.some((message) => message.id === preview.messageId)) return;
+    const lastSequence = Math.max(
+      basePage?.throughSequence ?? 0,
+      basePage?.messages.at(-1)?.sequence ?? 0,
+      current.at(-1)?.sequence ?? 0,
+    );
+    const synthetic: ChannelMessage = {
+      id: preview.messageId,
+      channelId,
+      sequence: lastSequence + 1,
+      author: { kind: "agent", id: preview.agentId, name: preview.authorName },
+      taskId: null,
+      superseded: false,
+      message: {
+        id: preview.messageId,
+        author: "assistant",
+        source: "assistant",
+        text: preview.text,
+        createdAt: preview.createdAt,
+        status: preview.truncated ? "streaming" : "completed",
+      },
+    };
+    entry.pushPreviews.set(channelId, [...current, synthetic].slice(-PUSH_PREVIEW_LIMIT));
+    entry.views.delete(channelId);
+    for (const listener of entry.listeners) listener();
   }
   private publish(entry: Entry, patch: Partial<ChannelState>) {
     if (!entry.valid) return;
@@ -308,6 +368,7 @@ export class MobileChannelStore {
     if (entry.changeTimer) clearTimeout(entry.changeTimer);
     entry.changeTimer = null;
     for (const id of entry.historyWaiters.keys()) this.finishHistory(entry, id, false);
+    entry.pushPreviews.clear();
     entry.channelsSync?.release();
     entry.channelsSync = null;
     for (const release of entry.logReleases.values()) release();
@@ -446,6 +507,7 @@ export class MobileChannelStore {
             listedIds = ids;
             const pages = new Map(entry.state.pages);
             for (const id of pages.keys()) if (!ids.has(id)) pages.delete(id);
+            for (const id of entry.pushPreviews.keys()) if (!ids.has(id)) entry.pushPreviews.delete(id);
             this.publish(entry, {
               channels: stableChannels,
               pages: pages.size === entry.state.pages.size ? entry.state.pages : pages,
@@ -463,10 +525,14 @@ export class MobileChannelStore {
             const current = entry.state.pages.get(id);
             if (current && page.channel.revision < current.channel.revision) return;
             const merged = mergeLatestChannelPage(current, page);
+            const clearedPreview = entry.pushPreviews.delete(id);
             if (merged !== current) {
               const nextPages = new Map(entry.state.pages);
               nextPages.set(id, merged);
               this.publish(entry, { pages: nextPages });
+            } else if (clearedPreview) {
+              entry.views.delete(id);
+              for (const listener of entry.listeners) listener();
             }
             const first = page.messages[0]?.sequence ?? 0;
             const held = merged.messages.filter((message) => message.sequence < first);
@@ -560,8 +626,24 @@ export class MobileChannelStore {
   }
   removeMessage(serverId: string, channelId: string, messageId: string) {
     const entry = this.entry(serverId);
+    const previews = entry.pushPreviews.get(channelId);
+    let previewRemoved = false;
+    if (previews?.length) {
+      const kept = previews.filter((message) => message.id !== messageId);
+      if (kept.length !== previews.length) {
+        previewRemoved = true;
+        if (kept.length) entry.pushPreviews.set(channelId, kept);
+        else entry.pushPreviews.delete(channelId);
+      }
+    }
     const page = entry.state.pages.get(channelId);
-    if (!page?.messages.some((message) => message.id === messageId)) return;
+    if (!page?.messages.some((message) => message.id === messageId)) {
+      if (previewRemoved) {
+        entry.views.delete(channelId);
+        for (const listener of entry.listeners) listener();
+      }
+      return;
+    }
     const pages = new Map(entry.state.pages);
     pages.set(channelId, { ...page, messages: page.messages.filter((message) => message.id !== messageId) });
     this.publish(entry, { pages });
@@ -907,7 +989,11 @@ export class MobileChannelStore {
     await this.request("POST", path, () => undefined, { channelId }, serverId);
     if (!changesHistory) return;
     entry.writes += 1;
-    if (path === CHAT_HISTORY_ROUTES.channelDelete && entry.state.pages.has(channelId)) {
+    if (
+      path === CHAT_HISTORY_ROUTES.channelDelete &&
+      (entry.state.pages.has(channelId) || entry.pushPreviews.has(channelId))
+    ) {
+      entry.pushPreviews.delete(channelId);
       const pages = new Map(entry.state.pages);
       pages.delete(channelId);
       this.publish(entry, { pages });
@@ -919,6 +1005,7 @@ export class MobileChannelStore {
     if (!entry.state.canDelete) throw new Error(sourceText("error.remote.channelDeleteUnsupported"));
     await this.request("POST", CHANNEL_ROUTES.delete, () => undefined, { channelId }, serverId);
     entry.writes += 1;
+    entry.pushPreviews.delete(channelId);
     const pages = new Map(entry.state.pages);
     pages.delete(channelId);
     this.publish(entry, { channels: entry.state.channels.filter((channel) => channel.id !== channelId), pages });
@@ -971,6 +1058,33 @@ function taskBranch(tasks: readonly ChannelTask[], taskId: string): Set<string> 
 
 function closedTask(task: ChannelTask): boolean {
   return task.state === "completed" || task.state === "cancelled";
+}
+
+function overlayChannelPushPreviews(
+  summary: ChannelSummary | undefined,
+  page: ChannelPage | undefined,
+  previews: readonly ChannelMessage[] | undefined,
+): ChannelPage | undefined {
+  if (!previews?.length) return page;
+  if (page) {
+    const existingIds = new Set(page.messages.map((message) => message.id));
+    const additions = previews.filter((message) => !existingIds.has(message.id));
+    if (!additions.length) return page;
+    let sequence = Math.max(page.throughSequence, page.messages.at(-1)?.sequence ?? 0);
+    const appended = additions.map((message) => {
+      sequence += 1;
+      return message.sequence === sequence ? message : { ...message, sequence };
+    });
+    return { ...page, messages: [...page.messages, ...appended] };
+  }
+  if (!summary) return undefined;
+  return {
+    channel: summary,
+    messages: [...previews],
+    tasks: [],
+    olderCursor: null,
+    throughSequence: 0,
+  };
 }
 
 function mergeLatestChannelPage(current: ChannelPage | undefined, page: ChannelPage): ChannelPage {

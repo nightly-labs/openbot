@@ -29,6 +29,7 @@ export interface PushNotificationContent {
   serverId: string;
   agentId: string;
   threadId: string | null;
+  channelId?: string;
   kind: PushNotificationKind;
   title: string;
   body: string;
@@ -78,6 +79,7 @@ export function openPushNotification(
     title: parsed.title,
     body: parsed.body,
   };
+  if (isString(parsed.channelId) && parsed.channelId) content.channelId = parsed.channelId;
   if (isString(parsed.messageId) && parsed.messageId) content.messageId = parsed.messageId;
   if (isString(parsed.createdAt) && parsed.createdAt) content.createdAt = parsed.createdAt;
   if (isString(parsed.previewText) && parsed.previewText) content.previewText = parsed.previewText;

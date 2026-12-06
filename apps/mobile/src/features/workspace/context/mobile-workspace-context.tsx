@@ -162,6 +162,7 @@ import {
   runTeamEffect,
 } from "@openbot/team-client";
 import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
+import { channelForThread } from "@openbot/team-client/channel-notifications";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
@@ -1052,24 +1053,6 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     (serverId: string) => hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_THREADS_CAPABILITY),
     [],
   );
-  const applyPushPreviews = useCallback(
-    (previews: readonly PushNotificationPreview[]) => {
-      for (const preview of previews) {
-        if (removedServers.current.has(preview.serverId)) continue;
-        conversationStore.applyPushPreview(preview);
-      }
-    },
-    [conversationStore],
-  );
-  usePushNotifications({
-    servers,
-    serversReady: serverDirectoryState === "ready",
-    foreground,
-    post: postLiveActivityAction,
-    supportsPush: supportsPushNotifications,
-    supportsThreads: supportsThreadNotifications,
-    onPushPreviews: applyPushPreviews,
-  });
   const teamApi = useCallback(
     (serverId?: string, onUploadProgress?: (fraction: number) => void): TeamApiRequest =>
       (method, path, decode, body, upload) =>
@@ -1195,6 +1178,44 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     channelStore.retainServers(servers.map((server) => server.id));
   }, [servers, channelStore]);
+  const applyPushPreviews = useCallback(
+    (previews: readonly PushNotificationPreview[]) => {
+      for (const preview of previews) {
+        if (removedServers.current.has(preview.serverId)) continue;
+        const channelId =
+          preview.channelId ??
+          (preview.threadId
+            ? channelForThread(channelStore.get(preview.serverId).channels, preview.threadId)?.id
+            : undefined);
+        if (channelId) {
+          const authorName =
+            agentsRef.current.find((agent) => agent.serverId === preview.serverId && agent.id === preview.agentId)
+              ?.name ?? "";
+          channelStore.applyPushPreview(preview.serverId, {
+            channelId,
+            agentId: preview.agentId,
+            authorName,
+            messageId: preview.messageId,
+            text: preview.text,
+            createdAt: preview.createdAt,
+            ...(preview.truncated ? { truncated: true } : {}),
+          });
+        } else {
+          conversationStore.applyPushPreview(preview);
+        }
+      }
+    },
+    [channelStore, conversationStore],
+  );
+  usePushNotifications({
+    servers,
+    serversReady: serverDirectoryState === "ready",
+    foreground,
+    post: postLiveActivityAction,
+    supportsPush: supportsPushNotifications,
+    supportsThreads: supportsThreadNotifications,
+    onPushPreviews: applyPushPreviews,
+  });
 
   const replaceServerAgents = useCallback(
     (serverId: string, summaries: RemoteAgent[]) => {
