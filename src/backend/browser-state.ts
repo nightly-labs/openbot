@@ -59,7 +59,7 @@ function isSafeViewportSize(width: number, height: number, deviceScaleFactor: nu
   return width * height * deviceScaleFactor * deviceScaleFactor <= MAX_PHYSICAL_VIEWPORT_PIXELS;
 }
 
-export type BrowserReducedMotion = "reduce" | "no-preference" | "system";
+type BrowserReducedMotion = "reduce" | "no-preference" | "system";
 
 export type BrowserTabEnvironment = Omit<BrowserEnvironment, "reducedMotion"> & {
   reducedMotion: BrowserReducedMotion;
