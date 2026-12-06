@@ -485,3 +485,21 @@ Troubleshooting:
   is a `write` client. Copy the MCP token of a `read` or `root` client and connect again.
 - The agent sees only one project: the token is from a `read` client. Use a `root` client to
   see all projects.
+
+## Anitilo
+
+The listing connects to Anitilo's hosted MCP server at `https://api.anitilo.ai/mcp`
+(<https://anitilo.ai/ai-apps>) with a browser sign-in. The server answers `initialize` with a 401
+and a `Bearer` challenge that names its protected-resource metadata, and the authorization server
+offers dynamic client registration and `S256`. It is also in the official MCP Registry as
+`ai.anitilo/anitilo`.
+
+The sign-in window connects one Business, and a user with no account can create a free one there.
+Owners and admins choose Read only or Can make changes: Read only exposes only the read tools.
+Members always get read access. The connection ends on Disconnect in Anitilo, after 60 days unused,
+or when the user leaves the Business or changes their password or email.
+
+Troubleshooting:
+
+- An agent sees only read tools: the user connected as Read only, or is a member. Disconnect and
+  sign in again as an owner or admin with Can make changes.

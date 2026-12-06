@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "e423176406a23b2a0df9672e107dedaeaf5e851527574af37b64a830efbe6c82",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -901,6 +901,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7e48d3086d60aa5d569b09c9edaf759eaf04dc72a3041f74547bc0206adbfd6b",
+    },
+    {
+      slug: "anitilo",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "725ffc33a94d1b4e20492823e7e7c44312bcc1e80eb21c073f55c0f8eb8dcfad",
     },
     {
       slug: "invideo",
@@ -7029,6 +7035,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.intercom.com",
     privacyPolicyUrl: "https://www.intercom.com/legal/privacy",
     termsUrl: "https://www.intercom.com/legal/terms-and-policies",
+    skills: [],
+  },
+  anitilo: {
+    slug: "anitilo",
+    name: "Anitilo",
+    tagline: "AI support agents for your website",
+    description:
+      "Anitilo lets agents set up and run the AI support and sales agents on a business website: import pages and files as Data Sources, test how the website agent would answer, correct answers, and review conversations, leads, and the questions it could not answer. Each user signs in to their own Anitilo account through the browser.",
+    category: "productivity",
+    creatorName: "Anitilo",
+    iconUrl: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-unanswered", text: "Which visitor questions did my website agent leave unanswered this week?" },
+      { id: "prompt-import", text: "Import our pricing and shipping pages into the agent's Data Sources." },
+      { id: "prompt-test", text: "How would the agent answer a visitor asking about refunds?" },
+    ],
+    apps: [
+      {
+        id: "app-anitilo-mcp",
+        name: "Anitilo",
+        description:
+          "Agent setup, Data Sources, answer testing, conversations, and leads, over Anitilo's MCP server with browser sign-in.",
+        iconUrl: "https://anitilo.ai/brand/anitilo-mark-1200.png",
+        server: {
+          name: "anitilo",
+          transport: "http",
+          url: "https://api.anitilo.ai/mcp",
+          auth: [{ id: "anitilo-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://anitilo.ai/ai-apps",
+    privacyPolicyUrl: "https://anitilo.ai/privacy",
+    termsUrl: "https://anitilo.ai/terms",
     skills: [],
   },
   invideo: {
