@@ -131,6 +131,7 @@ export interface DrainHooks {
   orphanedDeliveryRecovery(agentId: string): Effect.Effect<void> | null;
   turnRestarting(turnId: string): void;
   stopNote(threadId: string): StopNote | undefined;
+  runsAgainAfterEmptyAnswer(deliveryId: string): boolean;
   clearStopNote(threadId: string, sent: StopNote | undefined): void;
   deliveriesStarting(deliveryIds: readonly string[], start: DeliveryStart): void;
   startRequestedNewChat(agentId: string, queuedRuns?: readonly string[]): Effect.Effect<void>;
@@ -1027,10 +1028,20 @@ export class DrainScheduler {
           [...stillWorking],
         );
         const restarted = batch.filter((item) => item.restartedResult);
-        return restarted.length
+        const emptyAnswer =
+          batch.length > 0 &&
+          batch.every(
+            (item) =>
+              !item.restartedResult &&
+              !item.resumeAfterUsageLimit &&
+              !item.planContinuation &&
+              this.#hooks.runsAgainAfterEmptyAnswer(item.delivery.id),
+          );
+        return restarted.length || emptyAnswer
           ? restartedResultInput(input, {
               routine: restarted.some((item) => item.delivery.sender.kind === "routine"),
               result: restarted.some((item) => item.delivery.sender.kind !== "routine"),
+              emptyAnswer,
             })
           : input;
       };
