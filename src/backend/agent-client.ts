@@ -128,6 +128,8 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
   }
 }
 
+export class ProviderSessionOpenTimedOutError extends Error {}
+
 export class ProviderSettingsConflictError extends Error {
   constructor(readonly providerName: string) {
     super(sourceText("error.provider.acpSettingsConflict", { provider: providerName }));
