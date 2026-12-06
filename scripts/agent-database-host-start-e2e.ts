@@ -291,7 +291,11 @@ try {
     const owner = listed.value.find((table) => table.name === "b_table")?.ownerAgentId;
     assert.equal(owner, "B", "a trigger in OpenBot's own DROP TABLE reassigned the owner of another agent's table");
 
-    assert.equal(await execute("A", "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, body TEXT)"), "ok");
+    assert.equal(
+      await execute("A", "CREATE TABLE notes (id INTEGER PRIMARY KEY, code TEXT UNIQUE, title TEXT, body TEXT)"),
+      "ok",
+      "a table with a UNIQUE column was refused",
+    );
     assert.equal(await execute("A", "CREATE INDEX notes_title ON notes (title)"), "ok", "the owner could not index");
     assert.equal(await execute("A", "INSERT INTO notes (title, body) VALUES ('x', 'a')"), "ok");
     assert.match(await execute("B", "CREATE UNIQUE INDEX b_unique ON notes (title)"), new RegExp(OTHER_AGENT));
