@@ -84,6 +84,12 @@ export const messages = {
   "conversation.threads.empty": "Веток пока нет",
   "conversation.threads.waitingCount": "Ждут вас: {count}",
   "conversation.threads.allUnread": "Все ветки, новые ответы",
+  "conversation.threads.notShownCount": {
+    one: "{count} ветка",
+    few: "{count} ветки",
+    many: "{count} веток",
+    other: "Веток: {count}",
+  },
   "conversation.threads.open": "Открытые ветки",
   "conversation.threads.current": "Ветка: {title}",
   "conversation.threads.actions": "Действия с веткой",

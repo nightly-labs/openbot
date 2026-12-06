@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "Henüz mesaj dizisi yok",
   "conversation.threads.waitingCount": "Sizi bekleyen: {count}",
   "conversation.threads.allUnread": "Tüm mesaj dizileri, yeni yanıtlar",
+  "conversation.threads.notShownCount": { one: "{count} mesaj dizisi", other: "{count} mesaj dizisi" },
   "conversation.threads.open": "Açık mesaj dizileri",
   "conversation.threads.current": "Mesaj dizisi: {title}",
   "conversation.threads.actions": "Mesaj dizisi işlemleri",

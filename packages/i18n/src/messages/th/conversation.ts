@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "ยังไม่มีเธรด",
   "conversation.threads.waitingCount": "รอคุณอยู่: {count}",
   "conversation.threads.allUnread": "เธรดทั้งหมด มีคำตอบใหม่",
+  "conversation.threads.notShownCount": { other: "{count} เธรด" },
   "conversation.threads.open": "เปิดเธรด",
   "conversation.threads.current": "เธรด: {title}",
   "conversation.threads.actions": "การดำเนินการของเธรด",

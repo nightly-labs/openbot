@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "还没有话题",
   "conversation.threads.waitingCount": "等待你处理：{count}",
   "conversation.threads.allUnread": "全部话题，有新回复",
+  "conversation.threads.notShownCount": { other: "{count} 个话题" },
   "conversation.threads.open": "打开的话题",
   "conversation.threads.current": "话题：{title}",
   "conversation.threads.actions": "话题操作",

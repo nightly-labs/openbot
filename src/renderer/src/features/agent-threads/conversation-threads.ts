@@ -118,6 +118,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
   return {
     header: {
       ...lists,
+      besideIds: tabs.sideIds(agentId),
       activeId,
       canStartNew: true,
       onOpen: (id) => tabs.open(agentId, id),
