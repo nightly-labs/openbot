@@ -13,6 +13,7 @@ import {
   modelDisplayName,
   OPENCODE_FREE_MODEL_FALLBACKS,
   PREFERRED_MODEL_ORDER,
+  thinkingVariantsFirst,
 } from "./provider-models";
 import { isProviderTimeout } from "./provider-status";
 import { providerLabel } from "./thread-items";
@@ -180,7 +181,10 @@ export class ModelCatalog {
     const sorted = catalog.ownOrder
       ? models
       : [...models].sort((left, right) => rank(left) - rank(right) || compareModelVersions(left, right));
-    return { models: withPublicIds(sorted), listed: serverModels.size };
+    return {
+      models: withPublicIds(catalog.thinkingVariantFirst ? thinkingVariantsFirst(sorted) : sorted),
+      listed: serverModels.size,
+    };
   });
 
   readonly refresh = Effect.fn("ModelCatalog.refresh")(function* (this: ModelCatalog) {

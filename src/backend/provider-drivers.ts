@@ -600,6 +600,7 @@ interface ProviderModelCatalog {
   readonly slowList?: true;
   readonly hiddenWhenSignedOut?: true;
   readonly ownOrder?: true;
+  readonly thinkingVariantFirst?: true;
   readonly partialListAtStart?: true;
   readonly relistAfterStart?: true;
   readonly relistWhileRunning?: true;
@@ -1296,6 +1297,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       },
     },
     signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
+    catalog: { thinkingVariantFirst: true },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
