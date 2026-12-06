@@ -491,7 +491,9 @@ cut names separated by commas:
   a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
   such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no
   row. The event is added only when D1 still has that same `ended_at`, so a retry after a failed
-  second batch adds the event once with the first close time. A row that D1 ended before the object
+  second batch adds the event once with the first close time. The event ID is
+  `session-ended:<session>:<close time>`, and the insert skips an ID that exists. So a retry after a
+  second batch that wrote its rows but did not report it adds no second event. A row that D1 ended before the object
   queued it (`ended_at` earlier than `queued_at`) gets no event from the copy: the D1 writer that
   ended it already sent one. A normal copy is 1 statement instead of 2. The stale mark rule does not
   change.

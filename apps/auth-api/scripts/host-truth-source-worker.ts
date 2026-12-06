@@ -249,11 +249,19 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
         request.now + 1_000,
         lean,
       );
+      const replay: OutboxFlush = await flushHostTruthOutbox(env.DB, request.rows, request.now + 2_000, lean);
       const hostIds = [...new Set(request.rows.map((row) => row.host_id))];
       const ended = (await Promise.all(hostIds.map((hostId) => endedEvents(env.DB, hostId)))).flat();
       return {
         ok: true,
-        retry: { first: first.copied, retry: retry.copied, failedBatches, retryBatches, endedSessions: ended },
+        retry: {
+          first: first.copied,
+          retry: retry.copied,
+          replay: replay.copied,
+          failedBatches,
+          retryBatches,
+          endedSessions: ended,
+        },
       };
     }
     case "use-source":

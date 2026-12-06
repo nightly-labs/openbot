@@ -34,6 +34,7 @@ interface D1Call {
 interface RetryResult {
   first: boolean;
   retry: boolean;
+  replay: boolean;
   failedBatches: number[];
   retryBatches: number[];
   endedSessions: string[];
@@ -330,9 +331,10 @@ async function runSide(side: SideName): Promise<SideResult> {
     const retried = await call(OBJECT, { op: "flush-retry", rows: [retryRow], now });
     const retryRows = await sessions("h-retry");
     check(
-      "flush cut: when the end event batch fails, the retry still sends one end event",
+      "flush cut: when the end event batch fails, the retry sends one end event, and a replay of the committed flush sends no second one",
       false,
       retried.retry?.retry === true &&
+        retried.retry.replay === true &&
         once(retried.retry.endedSessions, "retry-session") &&
         retryRows.some((row) => row.session_id === "retry-session" && row.ended_at !== null),
       { retry: retried.retry, d1Sessions: retryRows },

@@ -73,14 +73,15 @@ const CLOSED_END_EVENTS = `WITH o AS (
   FROM json_each(?1)
 )
 INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
-SELECT lower(hex(randomblob(16))),
+SELECT 'session-ended:' || o.session_id || ':' || o.closed_at,
   json_object('type', 'remote-session-ended', 'hostId', o.host_id, 'sessionId', o.session_id),
   ?2, 0, ?2
 FROM o
 WHERE NOT EXISTS(
   SELECT 1 FROM remote_sessions s
    WHERE s.session_id = o.session_id AND (s.ended_at IS NULL OR s.ended_at <> o.closed_at)
-)`;
+)
+ON CONFLICT(event_id) DO NOTHING`;
 
 export function hostTruthSource(env: { readonly HOST_TRUTH_SOURCE?: string | undefined }): HostTruthSource {
   const source = env.HOST_TRUTH_SOURCE?.trim();
