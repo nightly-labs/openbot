@@ -21,6 +21,8 @@ const SKILL_ID = "00000000-0000-4000-8000-0000000a9901";
 const SKILL_VERSION_ID = "00000000-0000-4000-8000-0000000a9902";
 const SKILL_SLUG = "apps-dual-skill";
 const LINKED_SITE = "apps-dual-linked-site";
+const READDED_HOST_ID = "apps-dual-readded-host";
+const READDED_SITE = "apps-dual-readded-site";
 const BULK_AUDIT_ROWS = 40;
 const BACKFILL_ROWS = 7;
 const MAX_BACKFILL_TICKS = 300;
@@ -1364,6 +1366,57 @@ async function scenario(app: string) {
         writeRequests.every((entry) => entry.counts.main.appsReads === 0 && entry.counts.main.appsWrites === 0) &&
           sumApps(writeRequests, "appsWrites") > 0,
         writeRequests.map((entry) => ({ name: entry.name, main: entry.counts.main, apps: entry.counts.apps })),
+      );
+      const registerReadded = async () =>
+        await step("POST /v2/remote/hosts/register (second host)", "/v2/remote/hosts/register", {
+          method: "POST",
+          token: owner.token,
+          json: { hostId: READDED_HOST_ID, name: "Apps dual second host", ownerMembershipId: "apps-dual-readded" },
+        });
+      const removeReadded = async () =>
+        await step("DELETE /v2/remote/hosts/:id (second host)", `/v2/remote/hosts/${READDED_HOST_ID}`, {
+          method: "DELETE",
+          token: owner.token,
+        });
+      const readdedServer = async () =>
+        await one(worker, "apps", `SELECT server_id FROM hosted_sites WHERE id = '${READDED_SITE}'`);
+      const readdedFirst = await registerReadded();
+      const readdedNow = Date.now() - 1_000;
+      await sql(worker, "apps", [
+        `INSERT INTO hosted_sites(id, user_id, hostname, title, description, framework, spa_fallback, status,
+           current_deployment_id, created_at, updated_at, server_id)
+         VALUES ('${READDED_SITE}', '${owner.userId}', 'apps-dual-readded', 'Second host site', 'A site on the second host',
+           'vanilla', 0, 'active', NULL, ${readdedNow}, ${readdedNow}, '${READDED_HOST_ID}')`,
+      ]);
+      const readdedRemoved = await removeReadded();
+      const readdedQueued = await capture();
+      const readdedAgain = await registerReadded();
+      const readdedTick = await tick("cron */1 (removal after a new registration)");
+      const readdedKept = await readdedServer();
+      const readdedLeft = await capture();
+      check(
+        "write: a queued host removal does not unlink the sites when the owner registered the host again",
+        readdedFirst.status === 201 &&
+          readdedRemoved.status === 204 &&
+          Number(readdedQueued.host_changes) === 1 &&
+          readdedAgain.status === 201 &&
+          readdedTick.status === 204 &&
+          readdedKept.server_id === READDED_HOST_ID &&
+          Number(readdedLeft.host_changes) === 0,
+        {
+          statuses: [readdedFirst.status, readdedRemoved.status, readdedAgain.status, readdedTick.status],
+          queued: Number(readdedQueued.host_changes),
+          left: Number(readdedLeft.host_changes),
+          site: readdedKept,
+        },
+      );
+      const readdedRemovedAgain = await removeReadded();
+      const readdedFinalTick = await tick("cron */1 (removal)");
+      const readdedUnlinked = await readdedServer();
+      check(
+        "write: a queued host removal with no new registration unlinks the sites",
+        readdedRemovedAgain.status === 204 && readdedFinalTick.status === 204 && readdedUnlinked.server_id === null,
+        { statuses: [readdedRemovedAgain.status, readdedFinalTick.status], site: readdedUnlinked },
       );
       const late = await signIn(worker, LATE_CREATOR_EMAIL);
       await step("PATCH /v1/me/profile (late creator)", "/v1/me/profile", {
