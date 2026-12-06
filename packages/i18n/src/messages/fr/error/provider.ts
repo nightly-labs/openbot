@@ -459,7 +459,7 @@ export const messages = {
   "error.provider.hermesSignIn":
     "Connectez-vous avec Nous Portal ou exécutez `hermes setup` dans un terminal pour utiliser Hermes.",
   "error.provider.hermesTurnFailed":
-    "Hermes n’a pas pu terminer ce tour. Si sa réponse donne une raison, suivez-la. Sinon, un serveur MCP de cet agent est peut-être indisponible : vérifiez-le dans Marketplace, Apps, puis renvoyez votre message.",
+    "Hermes n’a pas pu terminer ce tour. Si sa réponse ci-dessus donne une raison, suivez-la. Sinon, renvoyez votre message ou choisissez un autre modèle pour cet agent.",
   "error.provider.hermesProviderFailed":
     "Hermes n’a pas pu terminer ce tour, car son fournisseur de modèle a renvoyé une erreur. Suivez le message du fournisseur ci-dessous, ou choisissez un autre modèle pour cet agent, puis renvoyez votre message.\n{detail}",
   "error.provider.hermesRefused":

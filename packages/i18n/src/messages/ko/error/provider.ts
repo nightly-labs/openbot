@@ -436,7 +436,7 @@ export const messages = {
   "error.provider.hermesSignIn":
     "Hermes를 사용하려면 Nous Portal로 로그인하거나 터미널에서 `hermes setup`을 실행하세요.",
   "error.provider.hermesTurnFailed":
-    "Hermes가 이번 턴을 완료하지 못했습니다. 응답에 이유가 있으면 그 안내를 따르세요. 없으면 이 에이전트의 MCP 서버를 사용할 수 없는 상태일 수 있습니다. 마켓플레이스, 앱에서 확인한 다음 메시지를 다시 보내세요.",
+    "Hermes가 이번 턴을 완료하지 못했습니다. 위의 응답에 이유가 있으면 그 안내를 따르세요. 없으면 메시지를 다시 보내거나 이 에이전트에 다른 모델을 선택하세요.",
   "error.provider.hermesProviderFailed":
     "모델 제공자가 오류를 반환해서 Hermes가 이번 턴을 완료하지 못했습니다. 아래 제공자 메시지의 안내를 따르거나 이 에이전트에 다른 모델을 선택한 다음 메시지를 다시 보내세요.\n{detail}",
   "error.provider.hermesRefused":

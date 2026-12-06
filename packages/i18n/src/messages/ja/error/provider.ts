@@ -455,7 +455,7 @@ export const messages = {
   "error.provider.hermesSignIn":
     "Hermes を使うには、Nous Portal でサインインするか、ターミナルで `hermes setup` を実行してください。",
   "error.provider.hermesTurnFailed":
-    "Hermes はこのターンを完了できませんでした。返信に理由が書かれている場合は、その指示に従ってください。書かれていない場合は、このエージェントの MCP サーバーが利用できない可能性があります。マーケットプレイス、アプリで確認してから、メッセージをもう一度送信してください。",
+    "Hermes はこのターンを完了できませんでした。上の返信に理由が書かれている場合は、その指示に従ってください。書かれていない場合は、メッセージをもう一度送信するか、このエージェントに別のモデルを選んでください。",
   "error.provider.hermesProviderFailed":
     "モデルプロバイダーがエラーを返したため、Hermes はこのターンを完了できませんでした。下のプロバイダーのメッセージに従うか、このエージェントに別のモデルを選んでから、メッセージをもう一度送信してください。\n{detail}",
   "error.provider.hermesRefused":

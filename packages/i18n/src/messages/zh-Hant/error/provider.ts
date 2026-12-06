@@ -387,7 +387,7 @@ export const messages = {
   "error.provider.hermesVersionUnreadable": "無法讀取 Hermes Agent 的版本。",
   "error.provider.hermesSignIn": "要使用 Hermes，請使用 Nous Portal 登入，或在終端中執行 `hermes setup`。",
   "error.provider.hermesTurnFailed":
-    "Hermes 未能完成本輪。如果它的回覆說明了原因，請按回復操作。如果沒有，此智慧體的某個 MCP 伺服器可能不可用：請在 市場、應用 中檢查，然後重新發送訊息。",
+    "Hermes 未能完成本輪。如果它在上方的回覆說明了原因，請按回復操作。如果沒有，請重新發送訊息，或為此智慧體改用其他模型。",
   "error.provider.hermesProviderFailed":
     "模型供應商返回了錯誤，因此 Hermes 未能完成本輪。請按下方供應商的訊息操作，或為此智慧體改用其他模型，然後重新發送訊息。\n{detail}",
   "error.provider.hermesRefused":

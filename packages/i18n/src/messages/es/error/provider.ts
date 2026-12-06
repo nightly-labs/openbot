@@ -446,7 +446,7 @@ export const messages = {
   "error.provider.hermesSignIn":
     "Inicia sesión con Nous Portal o ejecuta `hermes setup` en una terminal para usar Hermes.",
   "error.provider.hermesTurnFailed":
-    "Hermes no pudo terminar este turno. Si su respuesta da un motivo, haz lo que indica. Si no, puede que un servidor MCP de este agente no esté disponible: revísalo en Marketplace, Apps, y vuelve a enviar tu mensaje.",
+    "Hermes no pudo terminar este turno. Si su respuesta de arriba da un motivo, haz lo que indica. Si no, vuelve a enviar tu mensaje o elige otro modelo para este agente.",
   "error.provider.hermesProviderFailed":
     "Hermes no pudo terminar este turno porque su proveedor del modelo devolvió un error. Haz lo que indica el mensaje del proveedor de abajo, o elige otro modelo para este agente, y vuelve a enviar tu mensaje.\n{detail}",
   "error.provider.hermesRefused":
