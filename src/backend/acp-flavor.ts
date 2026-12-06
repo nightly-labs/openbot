@@ -113,7 +113,7 @@ export interface AcpFlavor {
   sessionBusy?(error: unknown): boolean;
   sessionStillActive?(error: unknown): boolean;
   configConflict?(error: unknown): boolean;
-  staleSession?(error: unknown): boolean;
+  staleSession?(error: unknown, sessionId: string): boolean;
   keepModelsOnRefreshFailure?: true;
   partialModelsAtStart?: true;
   noModelsAfterRetry?(): string;
@@ -309,6 +309,8 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
     error instanceof RequestError && error.code === -32603 && isRecord(error.data) && error.data.code === "FS_NOT_FOUND"
       ? "confirm-missing"
       : null,
+  sessionNotFound: (error, sessionId) => (error.code === -32602 ? grokSessionNotLoaded(error, sessionId) : null),
+  staleSession: grokSessionNotLoaded,
   userQuestions: {
     method: "x.ai/ask_user_question",
     reply: (questions, answers) => {
@@ -335,6 +337,15 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   openToolStallMs: 30 * 60_000,
   turnFailure: grokTurnFailure,
 };
+
+function grokSessionNotLoaded(error: unknown, sessionId: string): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    typeof error.data === "string" &&
+    error.data.startsWith(`unknown session id: session ${sessionId} is not loaded in this process;`)
+  );
+}
 
 function grokPlanReply(answer: string | undefined): DynamicRecord {
   if (!answer) return { outcome: "abandoned", feedback: PLAN_UNANSWERED };
