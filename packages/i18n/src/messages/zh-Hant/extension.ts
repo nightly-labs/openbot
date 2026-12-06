@@ -3,6 +3,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "OpenBot 無法從此瀏覽器連線到 {host}。請確認擴充功能的網站存取權限設定允許訪問 {host}，並且沒有防火牆、VPN 或公司策略阻止它。然後重試。",
+  "extension.signIn.allowAccess": "允許訪問 {host}",
   "extension.home.settings": "設定",
   "extension.browser.shareTabs": "共享瀏覽器分頁",
   "extension.browser.shareTabsDescription":

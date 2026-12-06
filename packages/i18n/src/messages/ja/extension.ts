@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.unreachable":
+    "このブラウザから OpenBot が {host} に接続できません。拡張機能の「サイトへのアクセス」設定で {host} へのアクセスが許可されていること、ファイアウォール、VPN、会社のポリシーでブロックされていないことを確認してから、もう一度お試しください。",
+  "extension.signIn.allowAccess": "{host} へのアクセスを許可",
   "extension.home.settings": "設定",
   "extension.browser.shareTabs": "ブラウザのタブを共有",
   "extension.browser.shareTabsDescription":

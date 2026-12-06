@@ -19,6 +19,7 @@ function SignIn(props: { login: CentralAuthState }) {
     <PanelFrame>
       <SignInScreen
         login={props.login}
+        apiAccessMissing={false}
         onRetry={async () => undefined}
         onRequestEmailCode={async () => undefined}
         onVerifyEmailCode={async () => undefined}
