@@ -317,7 +317,6 @@ function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null
   if (isOpenCodeSafetyRefusal(error)) return "content_blocked";
   if (NVIDIA_MODEL_NOT_SERVED.test(error.message)) return "model_not_found";
   if (NVIDIA_MODEL_DEGRADED.test(error.message)) return "provider_unavailable";
-  if (isOpenCodeStorageFailure(error)) return "provider_internal_error";
   if (!isRecord(error.data)) return null;
   const name = error.data.errorName;
   return typeof name === "string" && Object.hasOwn(OPENCODE_ERROR_CAUSES, name)
