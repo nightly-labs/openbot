@@ -642,6 +642,49 @@ try {
     assert.deepEqual([other.logins.length, other.cards.length, other.contacts.length], [1, 0, 0]);
     const own = vault.items.listForAgent("agent-3");
     assert.deepEqual([own.logins.length, own.cards.length, own.contacts.length], [2, 1, 1]);
+    assert.equal(vault.items.hiddenFromAgent(AGENT), 3);
+    assert.equal(vault.items.hiddenFromAgent("agent-3"), 0);
+    const vaultList = async (items: VaultService["items"], agentId: string) => {
+      const listing = new AttentionRegistry({ ...registryHost, apiKeys, vaultItems: items });
+      const result = await runCauseEffect(
+        listing.listVaultItems({
+          threadId: THREAD,
+          turnId: "turn-vault-list",
+          callId: "call-vault-list",
+          ownerAgentId: agentId,
+          namespace: "openbot_browser",
+          tool: "list_vault_items",
+          arguments: {},
+        }),
+      );
+      const content = result.contentItems[0];
+      assert.ok(content?.type === "inputText");
+      return content.text;
+    };
+    assert.doesNotMatch(await vaultList(vault.items, AGENT), /"next"/u);
+    const limited = new VaultService({
+      store: new VaultStore(join(root, "openbot-vault-limited.json"), REVERSING_CIPHER),
+      canPersist: () => true,
+    });
+    await Effect.runPromise(limited.load());
+    await Effect.runPromise(
+      limited.save({
+        kind: "login",
+        id: null,
+        website: site,
+        username: "chosen@example.com",
+        password: "e2e-chosen-password",
+        notes: "",
+        agents: ["agent-3"],
+      }),
+    );
+    const hiddenList = await vaultList(limited.items, AGENT);
+    assert.match(
+      hiddenList,
+      /^\{"available":true,"logins":\[\],"cards":\[\],"contacts":\[\],"next":"The Vault is connected and has 1 item that is not shared with this agent\./u,
+    );
+    assert.doesNotMatch(hiddenList, /example\.com/u);
+    assert.doesNotMatch(await vaultList(limited.items, "agent-3"), /"next"/u);
     assert.equal(vault.items.hasCards(AGENT), false);
     assert.equal(vault.items.hasContacts(AGENT), false);
     assert.equal(vault.items.hasCards("agent-3"), true);

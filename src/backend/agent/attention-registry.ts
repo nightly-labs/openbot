@@ -366,6 +366,18 @@ const VAULT_PASSWORD_EXTERNAL_REFUSED =
 const VAULT_PASSWORD_PERSON_ONLY =
   "Only a person's message, in your OpenBot chat or a thread they opened, can save a password or a two-step key. Ask the user to add it in Server settings > Vault.";
 const decodePasswordArgument = Schema.decodeUnknownOption(Schema.Struct({ password: Schema.String }));
+
+function vaultListAnswer(items: ReturnType<VaultItems["listForAgent"]>, hidden: number) {
+  const empty = items.logins.length + items.cards.length + items.contacts.length === 0;
+  if (!empty || hidden === 0) return { available: true, ...items };
+  const count = hidden === 1 ? "1 item that is" : `${hidden} items that are`;
+  return {
+    available: true,
+    ...items,
+    next: `The Vault is connected and has ${count} not shared with this agent. Do not say that the Vault is empty or disconnected. Tell the user that an owner or admin can let this agent use an item: open Server settings > Vault, open the item, and select this agent under Agents.`,
+  };
+}
+
 const VAULT_TWO_STEP_KEY_INVALID =
   "twoStepKey is not an authenticator setup key. Give the base32 key (at least 16 characters) or the otpauth://totp/ link that the site shows with its QR code.";
 const decodeTwoStepKeyArgument = Schema.decodeUnknownOption(Schema.Struct({ twoStepKey: Schema.String }));
@@ -1857,8 +1869,11 @@ export class AttentionRegistry {
     const agentId = params.ownerAgentId;
     if (this.#vaultItems && !this.#vaultItems.ready())
       return browserTakeoverError(`${vaultClosedText(this.#vaultItems.status())} Or use request_takeover.`);
+    const vault = this.#vaultItems;
     const listed = yield* Effect.result(
-      attentionStep(() => (agentId ? (this.#vaultItems?.listForAgent(agentId) ?? null) : null)),
+      attentionStep(() =>
+        agentId && vault ? { items: vault.listForAgent(agentId), hidden: vault.hiddenFromAgent(agentId) } : null,
+      ),
     );
     if (Result.isFailure(listed)) {
       logger.warn("Unable to list the Vault items", { error: toLogValue(listed.failure.cause) });
@@ -1873,7 +1888,7 @@ export class AttentionRegistry {
             contacts: [],
             next: "No Vault is available. Ask the user, or use request_takeover.",
           }
-        : { available: true, ...listed.success };
+        : vaultListAnswer(listed.success.items, listed.success.hidden);
     const result: DynamicToolResult = {
       success: true,
       contentItems: [{ type: "inputText", text: JSON.stringify(answer) }],
