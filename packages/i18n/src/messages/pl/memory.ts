@@ -11,6 +11,8 @@ export const messages = {
   "memory.new": "Nowe wspomnienie",
   "memory.newPlaceholder": "Dodaj trwały fakt lub preferencję",
   "memory.save": "Zapisz",
+  "memory.tooLong":
+    "Skróć wspomnienie do {limit} znaków lub podziel je na kilka wspomnień. Dłuższe wspomnienie nie zostanie zapisane.",
   "memory.group.always": "Zawsze używane",
   "memory.group.relevant": "Używane w razie potrzeby",
   "memory.everyChat": "Używaj w każdym czacie",

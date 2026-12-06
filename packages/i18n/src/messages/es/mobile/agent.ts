@@ -183,6 +183,8 @@ export const messages = {
   "mobile.agent.record.saveFailed": "No se pudieron guardar los cambios. Inténtalo de nuevo.",
   "mobile.agent.record.testFailed": "No se pudo iniciar la ejecución de prueba.",
   "mobile.agent.record.memory": "Recuerdo",
+  "mobile.agent.record.memoryTooLong":
+    "Acorta el recuerdo a {limit} caracteres o divídelo en varios recuerdos. Un recuerdo más largo no se guarda.",
   "mobile.agent.record.deleteMemoryTitle": "¿Eliminar el recuerdo?",
   "mobile.agent.record.deleteMemoryBody": "Este recuerdo se eliminará.",
   "mobile.agent.record.deleteMemory": "Eliminar recuerdo",

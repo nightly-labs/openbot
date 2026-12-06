@@ -11,6 +11,7 @@ export const messages = {
   "memory.new": "新记忆",
   "memory.newPlaceholder": "添加一条长期有效的事实或偏好",
   "memory.save": "保存记忆",
+  "memory.tooLong": "请将记忆缩短到 {limit} 个字符以内，或拆分为多条记忆。更长的记忆不会保存。",
   "memory.group.always": "始终使用",
   "memory.group.relevant": "需要时使用",
   "memory.everyChat": "在每个聊天中使用",

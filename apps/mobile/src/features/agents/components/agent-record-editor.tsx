@@ -49,6 +49,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useNativeLabelFont } from "@/shared/lib/native-label-font";
 import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
+import { InstructionsLimit, instructionsTooLong } from "./instructions-limit";
 import { type RoutineResultChoice, RoutineResultDestinationSection } from "./routine-result-destination";
 import { RoutineScheduleFields } from "./routine-schedule-fields";
 import { type RoutineTriggerChoice, RoutineTriggerPicker } from "./routine-trigger-picker";
@@ -164,20 +165,27 @@ export function MemoryEditor({
     if (finished) router.back();
   }, [finished]);
   const disabled = !available || action.pending || inclusion.pending || (!memory && savedText !== null);
+  const tooLong = instructionsTooLong(text.trim(), INPUT_LIMITS.agentMemoryText);
   return (
     <View className="gap-5">
-      <SheetFormField
-        label={t("mobile.agent.record.memory")}
-        appearance="soft"
-        multiline
-        value={text}
-        editable={!disabled}
-        maxLength={INPUT_LIMITS.agentMemoryText}
-        onChangeText={(value) => setEditedText(value === (memory?.text ?? "") ? undefined : value)}
-      />
+      <View className="gap-1">
+        <SheetFormField
+          label={t("mobile.agent.record.memory")}
+          appearance="soft"
+          multiline
+          value={text}
+          editable={!disabled}
+          onChangeText={(value) => setEditedText(value === (memory?.text ?? "") ? undefined : value)}
+        />
+        <InstructionsLimit
+          text={text.trim()}
+          limit={INPUT_LIMITS.agentMemoryText}
+          tooLong="mobile.agent.record.memoryTooLong"
+        />
+      </View>
       <SheetSaveAction
         dirty={dirty}
-        canSave={!disabled && Boolean(text.trim())}
+        canSave={!disabled && Boolean(text.trim()) && !tooLong}
         pending={action.pending}
         onSave={() =>
           void action.run(
