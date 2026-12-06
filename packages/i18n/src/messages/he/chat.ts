@@ -503,7 +503,7 @@ export const messages = {
   "chat.send.failed": "לא נשלחה",
   "chat.send.unconfirmed": "לא אושרה. יש לבדוק את הצ'אט לפני שליחה חוזרת.",
   "chat.send.edit": "עריכה",
-  "chat.send.dismiss": "סגירה",
+  "chat.send.dismiss": "העברה לתיבת ההודעה",
   "chat.send.waitingForFailed": "ממתין להודעה שלא נשלחה",
   "chat.history.olderFailed": "לא ניתן היה לטעון הודעות ישנות יותר.",
   "chat.messageUnavailable": "ההודעה הזו אינה זמינה עוד.",
