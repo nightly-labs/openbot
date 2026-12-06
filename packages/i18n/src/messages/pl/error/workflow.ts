@@ -59,6 +59,8 @@ export const messages = {
   "error.workflow.requestRefusedReason": 'Wybierz inny model. Dostawca nie przyjął tego kroku: "{reason}"',
   "error.workflow.providerRefused": 'Wybierz inny model albo uruchom krok ponownie. Dostawca odpowiedział: "{reason}"',
   "error.workflow.modelBusy": "Trwa inne zapytanie do modelu. Uruchom krok ponownie za chwilę.",
+  "error.workflow.modelNotOnAccount":
+    "Żadne połączone konto {provider} nie ma modelu {model}. Wybierz inny model dla tego kroku.",
   "error.workflow.mediaFailed": "Model nie mógł utworzyć obrazu ani wideo. Uruchom krok ponownie.",
   "error.workflow.mediaNotMade": "Model nie utworzył obrazu ani wideo. Odpowiedź modelu: {answer}",
   "error.workflow.pictureMissing": "Obrazu nie ma już na serwerze. Wyślij go ponownie.",

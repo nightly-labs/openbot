@@ -46,6 +46,7 @@ export const messages = {
   "error.workflow.requestRefusedReason": "เลือกโมเดลอื่น ผู้ให้บริการไม่ยอมรับขั้นตอนนี้: “{reason}”",
   "error.workflow.providerRefused": "เลือกโมเดลอื่น หรือรันขั้นตอนอีกครั้ง ผู้ให้บริการแจ้งว่า: “{reason}”",
   "error.workflow.modelBusy": "มีคำขอโมเดลอื่นกำลังทำงานอยู่ รันขั้นตอนอีกครั้งในอีกสักครู่",
+  "error.workflow.modelNotOnAccount": "ไม่มีบัญชี {provider} ที่เชื่อมต่อใดมีโมเดล {model} เลือกโมเดลอื่นสำหรับขั้นตอนนี้",
   "error.workflow.mediaFailed": "โมเดลไม่สามารถสร้างรูปภาพหรือวิดีโอได้ รันขั้นตอนอีกครั้ง",
   "error.workflow.mediaNotMade": "โมเดลไม่ได้สร้างรูปภาพหรือวิดีโอ โมเดลแจ้งว่า: {answer}",
   "error.workflow.pictureMissing": "รูปภาพไม่อยู่บนเซิร์ฟเวอร์แล้ว ส่งอีกครั้ง",

@@ -64,6 +64,8 @@ export const messages = {
     'Kies een ander model. De provider heeft deze stap niet geaccepteerd: "{reason}"',
   "error.workflow.providerRefused": 'Kies een ander model, of voer de stap opnieuw uit. De provider zei: "{reason}"',
   "error.workflow.modelBusy": "Er loopt een ander verzoek aan het model. Voer de stap zo opnieuw uit.",
+  "error.workflow.modelNotOnAccount":
+    "Geen gekoppeld {provider}-account heeft het model {model}. Kies een ander model voor deze stap.",
   "error.workflow.mediaFailed": "Het model kon de afbeelding of video niet maken. Voer de stap opnieuw uit.",
   "error.workflow.mediaNotMade": "Het model heeft de afbeelding of video niet gemaakt. Het antwoordde: {answer}",
   "error.workflow.pictureMissing": "De afbeelding staat niet meer op de server. Stuur hem opnieuw.",

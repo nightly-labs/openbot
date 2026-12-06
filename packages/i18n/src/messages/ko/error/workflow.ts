@@ -57,6 +57,8 @@ export const messages = {
   "error.workflow.requestRefusedReason": '다른 모델을 골라 주세요. 제공자가 이 단계를 받아들이지 않았어요: "{reason}"',
   "error.workflow.providerRefused": '다른 모델을 고르거나 단계를 다시 실행해 주세요. 제공자의 답: "{reason}"',
   "error.workflow.modelBusy": "다른 모델 요청이 실행 중이에요. 잠시 후 단계를 다시 실행해 주세요.",
+  "error.workflow.modelNotOnAccount":
+    "연결된 {provider} 계정 중 {model} 모델이 있는 계정이 없습니다. 이 단계에 다른 모델을 선택하세요.",
   "error.workflow.mediaFailed": "모델이 이미지나 동영상을 만들 수 없었어요. 단계를 다시 실행해 주세요.",
   "error.workflow.mediaNotMade": "모델이 이미지나 동영상을 만들지 않았어요. 모델의 답변: {answer}",
   "error.workflow.pictureMissing": "이미지가 서버에 더 이상 없어요. 다시 보내 주세요.",
