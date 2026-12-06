@@ -320,6 +320,7 @@
     "smoke:grok-agent": "bun scripts/grok-agent-smoke.ts",
     "test:antigravity-tool-filter": "bun scripts/antigravity-tool-filter-e2e.ts",
     "test:codex-prompt-trim": "bun scripts/codex-prompt-trim-e2e.ts",
+    "test:opencode-mcp-call-stall": "bun scripts/opencode-mcp-call-stall-e2e.ts",
     "test:opencode-tool-trim": "bun scripts/opencode-tool-trim-e2e.ts",
     "smoke:opencode-agent": "bun scripts/opencode-agent-smoke.ts",
     "test:muse-instructions-once": "bun scripts/muse-instructions-once-e2e.ts",
