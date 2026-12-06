@@ -1,10 +1,10 @@
 import { sourceText } from "@openbot/i18n/source";
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import type { RemoteFileUpload } from "@openbot/team-client/remote-peer";
-import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import type { AgentExportFile } from "@/features/workspace/model/workspace-types";
+import { pickDocuments } from "@/shared/lib/pick-documents";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { currentText } from "@/shared/lib/text";
 
@@ -15,7 +15,7 @@ export interface PickedZip extends AgentExportFile {
 }
 
 export async function pickZipFile(): Promise<PickedZip | null> {
-  const result = await DocumentPicker.getDocumentAsync({
+  const result = await pickDocuments({
     type: ZIP_TYPES,
     multiple: false,
     copyToCacheDirectory: true,
