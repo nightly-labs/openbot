@@ -15,6 +15,7 @@ import {
   type MockEmailSeed,
   mockEmailDemo,
   mockEmailTwoAccounts,
+  mockEmailWithoutNames,
 } from "../src/preview/mock-email";
 import { createMockOpenBot } from "./mock-openbot";
 
@@ -139,6 +140,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Inbox: Story = { render: () => <EmailStory seed={mockEmailDemo()} /> };
 export const TwoAccounts: Story = { render: () => <EmailStory seed={mockEmailTwoAccounts()} /> };
+export const AccountsWithoutNames: Story = { render: () => <EmailStory seed={mockEmailWithoutNames()} /> };
 export const LongInbox: Story = { render: () => <EmailStory seed={longInboxSeed()} /> };
 function syncSeed(): MockEmailSeed {
   const demo = mockEmailDemo();
