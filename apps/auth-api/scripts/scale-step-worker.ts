@@ -1,5 +1,6 @@
 import { env, waitUntil, withEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { Effect } from "effect";
 import "../src/routes/v1/auth/access-token";
 import "../src/routes/v1/auth/logout";
 import "../src/routes/v1/extension-sign-in/requests/index";
@@ -14,12 +15,20 @@ import "../src/routes/v2/remote/hosts/register";
 import "../src/routes/v2/remote/sessions/$sessionId/end";
 import "../src/routes/v2/remote/sessions/$sessionId/ticket";
 import "../src/routes/v2/remote/sessions/index";
+import {
+  AUTH_EVENT_STORE_HEADER,
+  AUTH_EVENT_STORE_VERSION,
+  AUTH_EVENT_STORED_HEADER,
+} from "@openbot/contracts/signal-protocol/auth-events";
 import { AccountLive } from "../src/server/account-live-object";
 import { ACTIVITY_COPY_GAP_MS } from "../src/server/activity-truth";
 import { ApnsProviderToken } from "../src/server/apns-provider-token-object";
 import { installBillingCopyNotice } from "../src/server/billing-copy";
 import { setBillingD1Defer } from "../src/server/billing-d1";
+import { HostCopySink } from "../src/server/host-copy-sink-object";
 import { HostState } from "../src/server/host-state-object";
+import { SessionCache } from "../src/server/session-cache";
+import { forgetIsolateSessionTokenOwners } from "../src/server/session-directory";
 import { TruthCounterSink } from "../src/server/truth-counter-sink-object";
 import { requireWorkerBindings, type WorkerBindings } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
@@ -194,11 +203,29 @@ function noteObjectCall(binding: string, method: string): void {
   objectCounts.set(key, { route, call, count: (objectCounts.get(key)?.count ?? 0) + 1 });
 }
 
-function blockedFetch(input: RequestInfo | URL): Promise<Response> {
-  const host = new URL(input instanceof Request ? input.url : String(input)).host;
+const SIGNAL_AUTH_EVENTS_PATH = "/internal/auth-events";
+
+function storesAuthEvent(url: URL, input: RequestInfo | URL, init: RequestInit | undefined): boolean {
+  if (url.pathname !== SIGNAL_AUTH_EVENTS_PATH) return false;
+  const request = input instanceof Request ? input : null;
+  const method = init?.method ?? request?.method ?? "GET";
+  const headers = new Headers(init?.headers ?? request?.headers);
+  return method === "POST" && headers.get(AUTH_EVENT_STORE_HEADER) === AUTH_EVENT_STORE_VERSION;
+}
+
+function blockedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  const host = url.host;
   const route = currentRoute();
-  const key = `${route}|${host}`;
-  outboundCounts.set(key, { route, host, count: (outboundCounts.get(key)?.count ?? 0) + 1 });
+  const stored = storesAuthEvent(url, input, init);
+  const target = stored ? `${host} stored auth event` : host;
+  const key = `${route}|${target}`;
+  outboundCounts.set(key, { route, host: target, count: (outboundCounts.get(key)?.count ?? 0) + 1 });
+  if (stored) {
+    return Promise.resolve(
+      new Response(null, { status: 204, headers: { [AUTH_EVENT_STORED_HEADER]: AUTH_EVENT_STORE_VERSION } }),
+    );
+  }
   return Promise.reject(new TypeError(`The scale step test blocks outbound fetch to ${host}.`));
 }
 
@@ -340,15 +367,40 @@ function countedEnv(source: WorkerBindings, origin: QueryOrigin): WorkerBindings
       APNS_PROVIDER_TOKEN: countedNamespace("ApnsProviderToken", source.APNS_PROVIDER_TOKEN),
     }),
     ...(source.TRUTH_COUNTERS && { TRUTH_COUNTERS: countedNamespace("TruthCounterSink", source.TRUTH_COUNTERS) }),
+    ...(source.HOST_COPY_SINK && { HOST_COPY_SINK: countedNamespace("HostCopySink", source.HOST_COPY_SINK) }),
   };
   countedEnvs[origin].set(source, counted);
   return counted;
 }
 
+function offlineHost(ctx: DurableObjectState): DurableObjectState {
+  ctx.storage.sql.exec(
+    "CREATE TABLE IF NOT EXISTS host_presence (slot INTEGER PRIMARY KEY CHECK (slot = 1), offline_at INTEGER NOT NULL)",
+  );
+  ctx.storage.sql.exec("INSERT OR IGNORE INTO host_presence(slot, offline_at) VALUES (1, ?)", Date.now());
+  return ctx;
+}
+
 export class ScaleHostState extends HostState {
+  #alarmCopy = false;
+
   constructor(ctx: DurableObjectState, source: WorkerBindings) {
-    super(ctx, countedEnv(source, "object"));
+    super(offlineHost(ctx), countedEnv(source, "object"));
     objectInstances.count += 1;
+  }
+
+  protected override outboxGapMs(): number {
+    return this.#alarmCopy ? 0 : super.outboxGapMs();
+  }
+
+  async scaleAlarmCopy(): Promise<void> {
+    if (this.pendingTruth().oldest_queued_at === null) return;
+    this.#alarmCopy = true;
+    try {
+      await this.alarm();
+    } finally {
+      this.#alarmCopy = false;
+    }
   }
 
   scaleAgeCopies(ms: number): void {
@@ -384,6 +436,13 @@ export class ScaleApnsProviderToken extends ApnsProviderToken {
 }
 
 export class ScaleTruthCounterSink extends TruthCounterSink {
+  constructor(ctx: DurableObjectState, source: WorkerBindings) {
+    super(ctx, countedEnv(source, "object"));
+    objectInstances.count += 1;
+  }
+}
+
+export class ScaleHostCopySink extends HostCopySink {
   constructor(ctx: DurableObjectState, source: WorkerBindings) {
     super(ctx, countedEnv(source, "object"));
     objectInstances.count += 1;
@@ -436,19 +495,34 @@ function control(path: string): Response {
   return new Response(null, { status: 404 });
 }
 
+async function forgetOwners(request: Request, source: ScaleBindings): Promise<Response> {
+  const body: { tokenHashes: string[] } = await request.json();
+  forgetIsolateSessionTokenOwners();
+  await Effect.runPromise(
+    new SessionCache(source.DB).forget(
+      { keys: body.tokenHashes.map((hash) => `token:${hash}` as const), subjects: [] },
+      Date.now(),
+    ),
+  );
+  return Response.json(snapshot());
+}
+
 interface CopyRequest {
   readonly hosts: readonly string[];
   readonly users: readonly string[];
+  readonly alarm?: boolean;
 }
 
 function isCopyRequest(value: unknown): value is CopyRequest {
   if (typeof value !== "object" || value === null || !("hosts" in value) || !("users" in value)) return false;
   const { hosts, users } = value;
+  const alarm = "alarm" in value ? value.alarm : undefined;
   return (
     Array.isArray(hosts) &&
     Array.isArray(users) &&
     hosts.every((host) => typeof host === "string") &&
-    users.every((user) => typeof user === "string")
+    users.every((user) => typeof user === "string") &&
+    (alarm === undefined || typeof alarm === "boolean")
   );
 }
 
@@ -484,7 +558,12 @@ async function runCopies(request: Request, source: ScaleBindings): Promise<Respo
   const hostState = source.HOST_STATE;
   const accountLive = source.ACCOUNT_LIVE;
   await Promise.all([
-    ...(hostState ? body.hosts.map((hostId) => hostState.get(hostState.idFromName(hostId)).flushTruth()) : []),
+    ...(hostState
+      ? body.hosts.map((hostId) => {
+          const host = hostState.get(hostState.idFromName(hostId));
+          return body.alarm ? host.scaleAlarmCopy() : host.flushTruth();
+        })
+      : []),
     ...(accountLive
       ? body.users.map((userId) => accountLive.get(accountLive.idFromName(userId)).scaleCopyActivity())
       : []),
@@ -503,6 +582,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/__scale/copy") return routes.run(COPIES_BUCKET, () => runCopies(request, source));
     if (path === "/__scale/age") return routes.run(COPIES_BUCKET, () => ageCopies(request, source));
+    if (path === "/__scale/forget-owners") return routes.run(CONTROL_BUCKET, () => forgetOwners(request, source));
     if (path.startsWith("/__scale/")) return routes.run(CONTROL_BUCKET, () => control(path));
     const route = request.headers.get(SCALE_ROUTE_HEADER) ?? "other";
     requestCounts.set(route, (requestCounts.get(route) ?? 0) + 1);

@@ -6,6 +6,7 @@ import type { AccountLive } from "./account-live-object";
 import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
+import type { HostCopySink } from "./host-copy-sink-object";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
@@ -127,6 +128,7 @@ export interface WorkerBindings {
   TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
   TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
+  HOST_COPY_SINK?: DurableObjectNamespace<HostCopySink>;
   TRUTH_COUNTER_SINK?: string;
   TRUTH_LOCAL_CACHE?: string;
   TRUTH_LOCAL_CACHE_TTL_S?: string;

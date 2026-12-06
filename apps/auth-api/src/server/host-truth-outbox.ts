@@ -137,21 +137,36 @@ function closedSessions(rows: readonly HostTruthOutboxRow[], copied: readonly Co
   });
 }
 
-async function flushLean(database: D1Database, rows: readonly HostTruthOutboxRow[], now: number): Promise<OutboxFlush> {
-  const session = database.withSession("first-primary");
-  const results = await session.batch<CopiedSession>(
-    chunks(rows, OUTBOX_STATEMENT_ROWS).map((group) => session.prepare(COPY_SESSIONS).bind(JSON.stringify(group), now)),
-  );
-  const copied = results.flatMap((result) => result.results ?? []);
-  const closed = closedSessions(rows, copied, now);
-  if (closed.length > 0) {
-    await session.batch(
-      chunks(closed, OUTBOX_STATEMENT_ROWS).map((group) =>
-        session.prepare(CLOSED_END_EVENTS).bind(JSON.stringify(group), now),
+export async function copyHostTruthGroups(
+  database: D1Database,
+  groups: readonly (readonly HostTruthOutboxRow[])[],
+  now: number,
+): Promise<OutboxFlush[]> {
+  const rows = groups
+    .flat()
+    .toSorted((left, right) => Number(left.ended_at === null) - Number(right.ended_at === null));
+  if (rows.length === 0) return groups.map(() => ({ copied: true, diverged: false, bookmark: null }));
+  try {
+    const session = database.withSession("first-primary");
+    const results = await session.batch<CopiedSession>(
+      chunks(rows, OUTBOX_STATEMENT_ROWS).map((group) =>
+        session.prepare(COPY_SESSIONS).bind(JSON.stringify(group), now),
       ),
     );
+    const copied = results.flatMap((result) => result.results ?? []);
+    const closed = closedSessions(rows, copied, now);
+    if (closed.length > 0) {
+      await session.batch(
+        chunks(closed, OUTBOX_STATEMENT_ROWS).map((group) =>
+          session.prepare(CLOSED_END_EVENTS).bind(JSON.stringify(group), now),
+        ),
+      );
+    }
+    const bookmark = session.getBookmark();
+    return groups.map((group) => ({ copied: true, diverged: diverged(group, copied), bookmark }));
+  } catch {
+    return groups.map(() => ({ copied: false }));
   }
-  return { copied: true, diverged: diverged(rows, copied), bookmark: session.getBookmark() };
 }
 
 export async function flushHostTruthOutbox(
@@ -162,11 +177,8 @@ export async function flushHostTruthOutbox(
 ): Promise<OutboxFlush> {
   if (rows.length === 0) return { copied: true, diverged: false, bookmark: null };
   if (lean) {
-    try {
-      return await flushLean(database, rows, now);
-    } catch {
-      return { copied: false };
-    }
+    const [flushed] = await copyHostTruthGroups(database, [rows], now);
+    return flushed ?? { copied: false };
   }
   try {
     const session = database.withSession("first-primary");
