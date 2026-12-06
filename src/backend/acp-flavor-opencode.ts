@@ -18,6 +18,7 @@ import {
   isRequestBodyLimitDiagnostic,
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
+  requestOverTokensPerMinute,
 } from "./agent/provider-diagnostics";
 import { isRecord } from "./protocol";
 
@@ -248,6 +249,13 @@ function openCodeRequestFailure(
   if (isContextTooSmallFailure(reason)) {
     log(`OpenCode request does not fit the model's context window: ${reason}`);
     return sourceText("error.provider.opencodeContextTooSmall");
+  }
+  const tokensPerMinute = requestOverTokensPerMinute(reason);
+  if (tokensPerMinute) {
+    logger.warn("One OpenCode request is larger than the provider's tokens-per-minute limit.", {
+      reason: redact(reason),
+    });
+    return sourceText("error.provider.opencodeTokensPerMinuteTooSmall", tokensPerMinute);
   }
   if (isRequestBodyLimitDiagnostic(reason)) return redact(reason);
   if (NVIDIA_MODEL_NOT_SERVED.test(reason)) {
