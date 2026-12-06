@@ -568,6 +568,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "mobile.server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "mobile.server.settings.signalHomePlaceSingapore": "สิงคโปร์",
+  "mobile.server.settings.signalHomePlaceTokyo": "โตเกียว",
   "mobile.server.settings.voiceModelDescription": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงจากวิดีโอที่ไม่มีคำบรรยาย",
   "mobile.server.settings.voiceModelLoading": "กำลังโหลดการรู้จำเสียงพูด…",
   "mobile.server.settings.voiceModelLoadFailed": "ไม่สามารถโหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ได้",
