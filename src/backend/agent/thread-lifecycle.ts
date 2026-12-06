@@ -1660,6 +1660,15 @@ export class ThreadLifecycle {
     return this.#runsBackgroundWork(agent.threadId, RUNTIME_RELOADED_ON_RESUME);
   }
 
+  readonly runsBackgroundWorkIn = Effect.fn("ThreadLifecycle.runsBackgroundWorkIn")(function* (
+    this: ThreadLifecycle,
+    threadIds: readonly string[],
+  ) {
+    for (const threadId of threadIds)
+      if (yield* this.#runsBackgroundWork(threadId, RUNTIME_RELOADED_ON_RESUME)) return true;
+    return false;
+  });
+
   readonly #runsBackgroundWork = Effect.fn("ThreadLifecycle.runsBackgroundWork")(function* (
     this: ThreadLifecycle,
     threadId: string,
@@ -1698,6 +1707,15 @@ export class ThreadLifecycle {
     threadId: string,
   ) {
     yield* this.#refreshThreadRuntime(threadId);
+  }, Effect.uninterruptible).bind(this);
+
+  readonly endHandedOverContext = Effect.fn("ThreadLifecycle.endHandedOverContext")(function* (
+    this: ThreadLifecycle,
+    threadId: string,
+  ) {
+    const failedTurnImages = this.#failedTurnImages.get(threadId);
+    yield* this.#refreshThreadRuntime(threadId);
+    if (failedTurnImages) this.#failedTurnImages.set(threadId, failedTurnImages);
   }, Effect.uninterruptible).bind(this);
 
   #activeTurnOf(agentId: string, threadId: string): string | null {
