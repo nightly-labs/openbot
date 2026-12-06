@@ -50,12 +50,15 @@ const agents = [lead, writer];
 const directory = await mkdtemp(join(tmpdir(), "openbot-channel-update-gate-"));
 const database = new OpenBotDatabase(directory);
 let channels: ChannelService | null = null;
+let liveAgents = agents;
+const failedOver = new Set<string>();
 
 try {
   await Effect.runPromise(database.initialize());
   const mailbox = new MailboxStore(directory, join(directory, "shared"), database);
   const service = new ChannelService(database, mailbox, new ChannelImages(join(directory, "channel-images")), {
-    agents: () => agents,
+    agents: () => liveAgents,
+    failedOver: (agentId) => failedOver.has(agentId),
     generate: () => Effect.never,
     schedule: () => {},
     interrupt: () => Effect.void,
@@ -120,9 +123,17 @@ try {
     name: string,
     tasks: (channelId: string) => ChannelTask[],
     expected: boolean,
-    options: { assignment?: boolean; archive?: boolean; waitsForLimitReset?: (agentId: string) => boolean } = {},
+    options: {
+      assignment?: boolean;
+      archive?: boolean;
+      waitsForLimitReset?: (agentId: string) => boolean;
+      liveAgents?: AgentSummary[];
+      failedOver?: string;
+    } = {},
   ) => {
     const channelId = await createChannel(`Gate ${report.cases.length + 1}`);
+    liveAgents = options.liveAgents ?? agents;
+    if (options.failedOver) failedOver.add(options.failedOver);
     const seeded = tasks(channelId);
     const assignments: ChannelAssignment[] = [];
     const [first] = seeded;
@@ -148,6 +159,8 @@ try {
     if (options.archive)
       await runCauseEffect(service.command({ type: "archive", operationId: randomUUID(), channelId }, PERSON));
     const holdsUpdate = service.hasActiveWork(options.waitsForLimitReset);
+    liveAgents = agents;
+    failedOver.clear();
     report.cases.push({ name, expected, holdsUpdate });
     service.store.update(service.store.get(channelId), {
       tasks: seeded.map((item) => ({ ...item, state: "cancelled", revision: item.revision + 1 })),
@@ -185,10 +198,63 @@ try {
       false,
     );
   await check(
-    "queued task after a running dependency",
+    "queued task after a running dependency with a live assignment",
     (channelId) => {
       const dependency = task(channelId, "running");
       return [dependency, task(channelId, "queued", { dependencies: [dependency.id] })];
+    },
+    true,
+    { assignment: true },
+  );
+  await check(
+    "queued task after a running dependency with no assignment",
+    (channelId) => {
+      const dependency = task(channelId, "running");
+      return [dependency, task(channelId, "queued", { dependencies: [dependency.id] })];
+    },
+    false,
+  );
+  await check(
+    "queued task after a waiting task whose subtask can start",
+    (channelId) => {
+      const child = task(channelId, "queued", { ownerAgentId: lead.id });
+      const waiting = task(channelId, "waiting", { dependencies: [child.id] });
+      return [waiting, task(channelId, "queued", { dependencies: [waiting.id] }), child];
+    },
+    true,
+    { waitsForLimitReset: (agentId) => agentId === lead.id },
+  );
+  await check(
+    "queued task after a waiting task whose subtasks all ended",
+    (channelId) => {
+      const child = task(channelId, "completed");
+      const waiting = task(channelId, "waiting", { dependencies: [child.id] });
+      return [waiting, task(channelId, "queued", { dependencies: [waiting.id] }), child];
+    },
+    false,
+  );
+  await check(
+    "queued task after a waiting task whose subtask is under a paused root",
+    (channelId) => {
+      const root = task(channelId, "paused");
+      const child = task(channelId, "queued", { parentTaskId: root.id, rootTaskId: root.id });
+      const waiting = task(channelId, "waiting", { dependencies: [child.id] });
+      return [root, waiting, task(channelId, "queued", { dependencies: [waiting.id] }), child];
+    },
+    false,
+  );
+  await check(
+    "queued tasks with a deep diamond of dependencies",
+    (channelId) => {
+      const layers = [task(channelId, "completed")];
+      for (let index = 0; index < 40; index++) {
+        const previous = layers.slice(-2).map((item) => item.id);
+        layers.push(
+          task(channelId, "queued", { dependencies: previous }),
+          task(channelId, "queued", { dependencies: previous }),
+        );
+      }
+      return layers;
     },
     true,
   );
@@ -240,6 +306,24 @@ try {
     (channelId) => [task(channelId, "queued", { ownerAgentId: null })],
     false,
     { waitsForLimitReset: (agentId) => agentId === lead.id },
+  );
+  await check(
+    "unowned task while the lead has failed over",
+    (channelId) => [task(channelId, "queued", { ownerAgentId: null })],
+    false,
+    { failedOver: lead.id },
+  );
+  await check(
+    "unowned task in a channel with one live member that can run",
+    (channelId) => [task(channelId, "queued", { ownerAgentId: null })],
+    true,
+    { liveAgents: [writer], waitsForLimitReset: (agentId) => agentId === lead.id },
+  );
+  await check(
+    "unowned task in a channel with one live member that waits for a usage-limit reset",
+    (channelId) => [task(channelId, "queued", { ownerAgentId: null })],
+    false,
+    { liveAgents: [writer], waitsForLimitReset: (agentId) => agentId === writer.id },
   );
   await check("queued task whose agent can still run", (channelId) => [task(channelId, "queued")], true, {
     waitsForLimitReset: (agentId) => agentId === lead.id,
