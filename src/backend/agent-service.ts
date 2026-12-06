@@ -2760,7 +2760,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }
     if (this.#routines.hasActiveRuns(queuedWorkWaits) || this.#channelRoutines.hasActiveRuns())
       reasons.push("routine-run");
-    if (this.channels.hasActiveWork()) reasons.push("channel-work");
+    if (this.channels.hasActiveWork(queuedWorkWaits)) reasons.push("channel-work");
     if (this.#providers.activeProcessCount() > 0) reasons.push("provider-process");
     return reasons;
   }

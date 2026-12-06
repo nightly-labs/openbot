@@ -1162,7 +1162,7 @@ export class ChannelService {
     assignments: readonly ChannelAssignment[],
   ): boolean {
     const root = tasks.get(task.rootTaskId);
-    if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return true;
+    if (stopped(root)) return true;
     return (
       assignments.some(
         (assignment) =>
@@ -1413,7 +1413,7 @@ export class ChannelService {
       let task = candidateTask;
       const rootId = task.rootTaskId;
       const root = yield* channelSync(() => this.store.task(channelId, rootId));
-      if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) continue;
+      if (stopped(root)) continue;
       if (!task.ownerAgentId) {
         const [onlyMember, ...otherMembers] = this.eligibleMembers(channel);
         if (onlyMember && otherMembers.length === 0) {
@@ -1987,10 +1987,17 @@ export class ChannelService {
     return !this.store.hasAgentAssignmentInState(agentId, ACTIVE_ASSIGNMENT_STATES);
   }
 
-  hasActiveWork(): boolean {
-    return (
-      this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES) || this.store.hasTaskInState(["queued", "running"])
-    );
+  hasActiveWork(waitsForLimitReset: (agentId: string) => boolean = () => false): boolean {
+    if (this.store.hasAssignmentInState(ACTIVE_ASSIGNMENT_STATES)) return true;
+    if (!this.store.hasTaskInState(["queued"])) return false;
+    const archived = this.store.archivedIds();
+    const channelIds = this.store.ids().filter((id) => !archived.has(id) && !this.#deletedChannels.has(id));
+    const tasks = new Map(channelIds.flatMap((id) => this.store.tasks(id)).map((task) => [task.id, task]));
+    return [...tasks.values()].some((task) => {
+      if (task.state !== "queued" || !mayStart(task, tasks)) return false;
+      const agentId = task.ownerAgentId ?? this.store.get(task.channelId).leadAgentId;
+      return !agentId || !waitsForLimitReset(agentId);
+    });
   }
 
   queueHold(agentId: string): QueueHold | null {
@@ -2029,7 +2036,7 @@ export class ChannelService {
       const agentId = task.ownerAgentId;
       if (task.state !== "queued" || !agentId || this.hooks.usageLimited?.(agentId)) return [];
       const root = byId.get(task.rootTaskId);
-      if (root && (root.state === "paused" || root.state === "failed" || root.state === "cancelled")) return [];
+      if (stopped(root)) return [];
       if (assignments.some((assignment) => assignment.taskId === task.id)) return [];
       if (task.dependencies.some((id) => !dependencySettled(id))) return [];
       if (assignments.some((assignment) => assignment.agentId === agentId)) {
@@ -4169,6 +4176,21 @@ export function channelResultId(assignment: ChannelAssignment): string {
 
 function settled(task: ChannelTask, state: string = task.state): boolean {
   return state === "completed" || (state === "failed" && isReplyTask(task));
+}
+
+function stopped(task: ChannelTask | null | undefined): boolean {
+  return task?.state === "paused" || task?.state === "failed" || task?.state === "cancelled";
+}
+
+function mayStart(task: ChannelTask, tasks: ReadonlyMap<string, ChannelTask>, path = new Set<string>()): boolean {
+  if (stopped(tasks.get(task.rootTaskId))) return false;
+  const through = new Set(path).add(task.id);
+  return task.dependencies.every((id) => {
+    const dependency = tasks.get(id);
+    if (!dependency || through.has(id)) return false;
+    if (settled(dependency) || dependency.state === "running" || dependency.state === "waiting") return true;
+    return dependency.state === "queued" && mayStart(dependency, tasks, through);
+  });
 }
 
 function releasedParent(tasks: readonly ChannelTask[], task: ChannelTask, state: string): ChannelTask[] {
