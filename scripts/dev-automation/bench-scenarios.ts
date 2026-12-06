@@ -1387,6 +1387,36 @@ const RETURN_FRAMES_STOP = `(() => {
   return { count: frames.length, ms: frames.reduce((sum, one) => sum + one, 0) };
 })()`;
 
+interface ReleaseFrames {
+  released: boolean;
+  frames: number;
+  minLatestGap: number;
+}
+
+function releaseFrames(deepHeight: number): string {
+  return `new Promise((resolve) => {
+    const scroller = document.querySelector(${json(CHAT_SCROLL)});
+    const started = performance.now();
+    let frames = 0;
+    let minLatestGap = Number.POSITIVE_INFINITY;
+    let releasedAt = 0;
+    const afterPaint = () => {
+      const rows = scroller.querySelectorAll("[data-chat-search-message]");
+      const latest = rows[rows.length - 1];
+      if (latest) minLatestGap = Math.min(minLatestGap, scroller.getBoundingClientRect().bottom - latest.getBoundingClientRect().bottom);
+      frames += 1;
+      if (releasedAt === 0 && scroller.scrollHeight * 4 < ${deepHeight}) releasedAt = performance.now();
+      const now = performance.now();
+      if ((releasedAt > 0 && now - releasedAt > 1000) || now - started > 30000) {
+        resolve({ released: releasedAt > 0, frames, minLatestGap: Math.round(minLatestGap) });
+        return;
+      }
+      requestAnimationFrame(() => setTimeout(afterPaint, 0));
+    };
+    requestAnimationFrame(() => setTimeout(afterPaint, 0));
+  })`;
+}
+
 function sentRowShown(token: string): string {
   return `new Promise((resolve) => {
     let pressedAt = 0;
@@ -1456,10 +1486,12 @@ function longChatReturn(): Scenario {
         if (Date.now() - returnStarted > MINUTE) throw new Error("The chat did not reach its newest message.");
       }
       const releaseStarted = Date.now();
-      await poll("the older pages to be released", 30 * SECOND, 250, async () => {
-        return (await chatScrollState(context)).height * 4 < deep.height;
-      });
-      const releaseMs = Date.now() - releaseStarted;
+      const release = await context.evaluate<ReleaseFrames>(releaseFrames(deep.height));
+      if (!release.released) throw new Error("The chat did not release its older pages within 30 s.");
+      if (release.minLatestGap < 0) {
+        throw new Error(`The newest message left the view during the release: ${release.minLatestGap} px.`);
+      }
+      const releaseMs = Date.now() - releaseStarted - SECOND;
       await context.wait(SECOND);
       const released = await chatScrollState(context);
       if (released.remaining > 80) {
@@ -1502,6 +1534,7 @@ function longChatReturn(): Scenario {
         "return.deepHeight": deep.height,
         "return.releasedHeight": released.height,
         "return.releaseMs": releaseMs,
+        "return.releaseMinLatestGap": release.minLatestGap,
         "return.remainingAfterRelease": Math.round(released.remaining),
         "return.sendMedianMs": sorted[Math.floor(sorted.length / 2)] ?? 0,
         "return.sendMaxMs": sorted.at(-1) ?? 0,
