@@ -124,6 +124,114 @@
     ${if} $0 == "1"
       StrCpy $INSTDIR "$LocalAppData\Programs\${APP_FILENAME}"
     ${endIf}
+    ${if} $openBotRegisteredInDataFolder != "1"
+    ${andIf} $1 != ""
+    ${andIf} ${FileExists} "$1\*.*"
+      Push $1
+      !insertmacro openBotStopWhenTempDriveIsFull
+    ${endIf}
+  !macroend
+
+  LangString openBotUpdateSpace 1033 "There is not enough free space on drive $R8 to update ${PRODUCT_NAME}. Free at least $R9 MB on this drive, then try again."
+  LangString openBotUpdateSpace 1031 "Auf Laufwerk $R8 ist nicht genug freier Speicherplatz, um ${PRODUCT_NAME} zu aktualisieren. Gib mindestens $R9 MB auf diesem Laufwerk frei und versuche es dann erneut."
+  LangString openBotUpdateSpace 1036 "Il n'y a pas assez d'espace libre sur le lecteur $R8 pour mettre à jour ${PRODUCT_NAME}. Libérez au moins $R9 Mo sur ce lecteur, puis réessayez."
+  LangString openBotUpdateSpace 3082 "No hay suficiente espacio libre en la unidad $R8 para actualizar ${PRODUCT_NAME}. Libera al menos $R9 MB en esta unidad y vuelve a intentarlo."
+  LangString openBotUpdateSpace 2052 "驱动器 $R8 上的可用空间不足，无法更新 ${PRODUCT_NAME}。请在此驱动器上至少释放 $R9 MB，然后重试。"
+  LangString openBotUpdateSpace 1028 "磁碟機 $R8 上的可用空間不足，無法更新 ${PRODUCT_NAME}。請在此磁碟機上至少釋放 $R9 MB，然後再試一次。"
+  LangString openBotUpdateSpace 1041 "ドライブ $R8 の空き容量が不足しているため、${PRODUCT_NAME} を更新できません。このドライブで $R9 MB 以上の空き容量を確保してから、もう一度お試しください。"
+  LangString openBotUpdateSpace 1042 "드라이브 $R8 의 여유 공간이 부족하여 ${PRODUCT_NAME} 을(를) 업데이트할 수 없습니다. 이 드라이브에서 $R9 MB 이상을 확보한 후 다시 시도하세요."
+  LangString openBotUpdateSpace 1040 "Lo spazio libero sull'unità $R8 non è sufficiente per aggiornare ${PRODUCT_NAME}. Libera almeno $R9 MB su questa unità, quindi riprova."
+  LangString openBotUpdateSpace 1043 "Er is niet genoeg vrije ruimte op station $R8 om ${PRODUCT_NAME} bij te werken. Maak ten minste $R9 MB vrij op dit station en probeer het opnieuw."
+  LangString openBotUpdateSpace 1030 "Der er ikke nok ledig plads på drevet $R8 til at opdatere ${PRODUCT_NAME}. Frigør mindst $R9 MB på dette drev, og prøv derefter igen."
+  LangString openBotUpdateSpace 1053 "Det finns inte tillräckligt med ledigt utrymme på enheten $R8 för att uppdatera ${PRODUCT_NAME}. Frigör minst $R9 MB på den här enheten och försök sedan igen."
+  LangString openBotUpdateSpace 1044 "Det er ikke nok ledig plass på stasjonen $R8 til å oppdatere ${PRODUCT_NAME}. Frigjør minst $R9 MB på denne stasjonen, og prøv deretter på nytt."
+  LangString openBotUpdateSpace 1035 "Asemalla $R8 ei ole tarpeeksi vapaata tilaa ${PRODUCT_NAME} -päivitykseen. Vapauta tältä asemalta vähintään $R9 Mt ja yritä sitten uudelleen."
+  LangString openBotUpdateSpace 1049 "На диске $R8 недостаточно свободного места для обновления ${PRODUCT_NAME}. Освободите на этом диске не менее $R9 МБ и повторите попытку."
+  LangString openBotUpdateSpace 2070 "Não existe espaço livre suficiente na unidade $R8 para atualizar o ${PRODUCT_NAME}. Liberte pelo menos $R9 MB nesta unidade e tente novamente."
+  LangString openBotUpdateSpace 1046 "Não há espaço livre suficiente na unidade $R8 para atualizar o ${PRODUCT_NAME}. Libere pelo menos $R9 MB nesta unidade e tente novamente."
+  LangString openBotUpdateSpace 1045 "Na dysku $R8 jest za mało wolnego miejsca, aby zaktualizować ${PRODUCT_NAME}. Zwolnij co najmniej $R9 MB na tym dysku, a następnie spróbuj ponownie."
+  LangString openBotUpdateSpace 1058 "На диску $R8 недостатньо вільного місця для оновлення ${PRODUCT_NAME}. Звільніть на цьому диску щонайменше $R9 МБ і спробуйте ще раз."
+  LangString openBotUpdateSpace 1029 "Na jednotce $R8 není dost volného místa pro aktualizaci aplikace ${PRODUCT_NAME}. Uvolněte na této jednotce alespoň $R9 MB a zkuste to znovu."
+  LangString openBotUpdateSpace 1051 "Na jednotke $R8 nie je dostatok voľného miesta na aktualizáciu aplikácie ${PRODUCT_NAME}. Uvoľnite na tejto jednotke aspoň $R9 MB a skúste to znova."
+  LangString openBotUpdateSpace 1038 "A(z) $R8 meghajtón nincs elég szabad hely a(z) ${PRODUCT_NAME} frissítéséhez. Szabadítson fel legalább $R9 MB helyet ezen a meghajtón, majd próbálja újra."
+  LangString openBotUpdateSpace 1025 "لا توجد مساحة خالية كافية على محرك الأقراص $R8 لتحديث ${PRODUCT_NAME}. حرّر $R9 ميغابايت على الأقل على محرك الأقراص هذا، ثم حاول مرة أخرى."
+  LangString openBotUpdateSpace 1055 "$R8 sürücüsünde ${PRODUCT_NAME} uygulamasını güncellemek için yeterli boş alan yok. Bu sürücüde en az $R9 MB yer açın ve yeniden deneyin."
+  LangString openBotUpdateSpace 1054 "พื้นที่ว่างในไดรฟ์ $R8 ไม่เพียงพอสำหรับอัปเดต ${PRODUCT_NAME} โปรดเพิ่มพื้นที่ว่างในไดรฟ์นี้อย่างน้อย $R9 MB แล้วลองอีกครั้ง"
+  LangString openBotUpdateSpace 1066 "Không đủ dung lượng trống trên ổ đĩa $R8 để cập nhật ${PRODUCT_NAME}. Hãy giải phóng ít nhất $R9 MB trên ổ đĩa này, sau đó thử lại."
+
+  !macro openBotStopWhenTempDriveIsFull
+    Exch $0
+    Push $1
+    Push $2
+    Push $3
+    Push $4
+    Push $R8
+    Push $R9
+    System::Call 'kernel32::GetVolumePathNameW(w "$TEMP", w .r1, i ${NSIS_MAX_STRLEN}) i.r3'
+    System::Call 'kernel32::GetVolumePathNameW(w "$0", w .r2, i ${NSIS_MAX_STRLEN}) i.r4'
+    ${if} $3 != 0
+    ${andIf} $4 != 0
+    ${andIf} $1 != $2
+      System::Call 'kernel32::GetDiskFreeSpaceExW(w "$TEMP", *l .r2, p 0, p 0) i.r3'
+      ${if} $3 != 0
+        System::Int64Op $2 / 1024
+        Pop $2
+        ClearErrors
+        FileOpen $3 "$EXEPATH" r
+        ${if} ${Errors}
+          StrCpy $4 0
+        ${else}
+          FileSeek $3 0 END $4
+          FileClose $3
+        ${endIf}
+        System::Int64Op $4 / 1024
+        Pop $4
+        !ifdef APP_64_UNPACKED_SIZE
+          System::Int64Op $4 + ${APP_64_UNPACKED_SIZE}
+          Pop $4
+        !endif
+        ClearErrors
+        ReadRegDWORD $3 SHCTX "${UNINSTALL_REGISTRY_KEY}" EstimatedSize
+        ${if} ${Errors}
+        ${orIf} $3 == ""
+          StrCpy $3 0
+        ${endIf}
+        System::Int64Op $3 > $4
+        Pop $R9
+        ${if} $R9 == 1
+          StrCpy $4 $3
+        ${endIf}
+        System::Int64Op $2 < $4
+        Pop $R9
+        ${if} $R9 == 1
+          System::Int64Op $4 - $2
+          Pop $R9
+          System::Int64Op $R9 + 1023
+          Pop $R9
+          System::Int64Op $R9 / 1024
+          Pop $R9
+          StrCpy $R8 $1
+          StrCpy $3 $R8 1 -1
+          ${if} $3 == "\"
+            StrCpy $R8 $R8 -1
+          ${endIf}
+          MessageBox MB_OK|MB_ICONEXCLAMATION "$(openBotUpdateSpace)" /SD IDOK
+          ${if} ${isForceRun}
+          ${andIf} ${FileExists} "$0\${APP_EXECUTABLE_FILENAME}"
+            ${StdUtils.ExecShellAsUser} $3 "$0\${APP_EXECUTABLE_FILENAME}" "open" ""
+          ${endIf}
+          SetErrorLevel 2
+          Quit
+        ${endIf}
+      ${endIf}
+    ${endIf}
+    Pop $R9
+    Pop $R8
+    Pop $4
+    Pop $3
+    Pop $2
+    Pop $1
+    Pop $0
   !macroend
 
   ; The installer runs this check before it removes the earlier version. It is the default check.
