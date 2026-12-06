@@ -1512,6 +1512,14 @@ to the pinned version. Vibe answers that `session/load` with `-31002` and "Inval
 store: …". `isUnloadableSession` in `acp-client.ts` reads it as a missing session, so the chat starts a
 new Vibe session with the history handoff, as for a damaged session database (#19447).
 
+Vibe 3.2.1 waits up to 720 s for the first output of a model call (`FIRST_OUTPUT_WAIT_SECONDS`), and
+its read timeout is 60 s more. It sends no ACP update while it waits, or while the model writes the
+arguments of a tool call. With the plain 5-minute limit, OpenBot ended these turns as stalled while
+Vibe still waited (#24417). `MISTRAL_ACP_FLAVOR`, and a custom agent whose command is `vibe-acp`,
+thus wait 15 minutes (`turnStallMs`), as Grok and Kimi wait 12. Vibe reports each model retry as
+`_session/retrying` with `sessionId`, `category` and `detail`, and no attempt numbers. `retryNotice`
+reads it as activity, and the status line shows the retry with no count.
+
 No frozen Team API protocol knows `mistral`. The host hides Mistral agents, models, status, and
 sign-in state from peers below protocol 8, and `providers-v8` carries it.
 
