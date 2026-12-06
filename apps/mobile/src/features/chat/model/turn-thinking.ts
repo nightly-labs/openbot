@@ -186,9 +186,10 @@ export function channelTurnSummaries(
   const summaries = new Map<string, TurnStepsSummary>();
   for (const [turnId, turn] of turns) {
     const agentId = authors.get(turnId);
-    if (turn.thoughts === 0 || !agentId || running(turnId, agentId)) continue;
-    const rowId = turn.answerId ? (withAnswers ? turn.answerId : null) : turn.silent ? null : turn.thoughtRowId;
-    if (rowId) summaries.set(rowId, { turnId, steps: turn.thoughts, seconds: turnSeconds(turn) });
+    if (turn.thoughts === 0 || !agentId) continue;
+    const live = running(turnId, agentId);
+    const rowId = turn.answerId ? (withAnswers ? turn.answerId : null) : turn.silent || live ? null : turn.thoughtRowId;
+    if (rowId) summaries.set(rowId, { turnId, steps: turn.thoughts, seconds: live ? null : turnSeconds(turn) });
   }
   return keptSummaries(summaries, previous);
 }
