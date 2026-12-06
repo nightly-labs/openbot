@@ -44,6 +44,5 @@ export const messages = {
   "startup.recoveryDiagnosticsSaved": "קובץ האבחון נשמר.",
   "startup.recoveryActionFailed": "OpenBot לא הצליח לבצע את הפעולה הזו.",
   "startup.databaseCheckTitle": "בודק את מסד הנתונים",
-  "startup.databaseCheckBody":
-    "OpenBot לא נסגר כראוי בפעם הקודמת, ולכן הוא בודק את הנתונים שלך לפני שהוא נפתח. במסד נתונים גדול זה עלול להימשך כמה דקות.",
+  "startup.databaseCheckBody": "OpenBot בודק את הנתונים שלך לפני שהוא נפתח. במסד נתונים גדול זה עלול להימשך כמה דקות.",
 } as const satisfies PartialTranslation<typeof source>;

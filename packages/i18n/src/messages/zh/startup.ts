@@ -39,5 +39,5 @@ export const messages = {
   "startup.recoveryDiagnosticsSaved": "诊断文件已保存。",
   "startup.recoveryActionFailed": "OpenBot 无法执行此操作。",
   "startup.databaseCheckTitle": "正在检查数据库",
-  "startup.databaseCheckBody": "OpenBot 上次没有正常退出，因此在打开前会检查你的数据。数据库较大时，这可能需要几分钟。",
+  "startup.databaseCheckBody": "OpenBot 会在打开前检查你的数据。数据库较大时，这可能需要几分钟。",
 } as const satisfies PartialTranslation<typeof source>;

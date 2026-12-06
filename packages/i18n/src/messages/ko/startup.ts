@@ -44,5 +44,5 @@ export const messages = {
   "startup.recoveryActionFailed": "OpenBot이 이 작업을 하지 못했습니다.",
   "startup.databaseCheckTitle": "데이터베이스 확인 중",
   "startup.databaseCheckBody":
-    "지난번에 OpenBot이 올바르게 종료되지 않아 열기 전에 데이터를 확인합니다. 데이터베이스가 크면 몇 분 정도 걸릴 수 있습니다.",
+    "OpenBot이 열기 전에 데이터를 확인합니다. 데이터베이스가 크면 몇 분 정도 걸릴 수 있습니다.",
 } as const satisfies PartialTranslation<typeof source>;

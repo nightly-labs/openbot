@@ -155,7 +155,7 @@ import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
 import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
-import { checkDatabaseIntegrityInHost, spawnAgentDatabaseHost } from "./agent-database-host-process";
+import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
   type AgentDefaultsPreferenceStore,
   createAgentDefaultsPreferenceStore,
@@ -509,6 +509,7 @@ import { SkillLearningPreferenceStore } from "./skill-learning-preference-store"
 import { SkillMarketplaceService } from "./skill-marketplace-service";
 import { SLACK_DEV_CALLBACK_PATH, startSlackDevCallbackServer } from "./slack-dev-callback-server";
 import { SpeechPreferenceStore } from "./speech-preference-store";
+import { takeSkippedDatabaseHostCheck } from "./start-attempts";
 import { StartupTiming } from "./startup-timing";
 import { workBlockingStuckSetupRestart } from "./stuck-setup-restart";
 import { AGENT_CERTIFICATES_FILE, agentCertificateEnvironment } from "./system-certificates";
@@ -1390,6 +1391,7 @@ export async function createApplicationServices({
   );
   await runCauseEffect(hostAgentLimitPreference.load());
   const showsStartWindows = startWindowsShow(developmentRemoteRole, developmentTestClientEnabled);
+  const usesDatabaseHostCheck = !takeSkippedDatabaseHostCheck(process.env, app.isPackaged);
   const store = new AgentStore(
     app.getPath("userData"),
     homedir(),
@@ -1402,9 +1404,9 @@ export async function createApplicationServices({
               iconPath: appIconPath,
               showWithoutFocus: windowsOpenInBackground(),
             },
-            checkDatabaseIntegrityInHost(databasePath),
+            checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
           )
-        : checkDatabaseIntegrityInHost(databasePath),
+        : checkDatabaseIntegrityOffMainThread(databasePath, usesDatabaseHostCheck),
     ),
     () => agentDefaults.get(),
     localServerChild?.agentRoot,
