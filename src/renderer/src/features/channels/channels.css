@@ -35,6 +35,7 @@
 
 .channel-email-settings {
   display: grid;
+  margin-block-end: 17px;
   gap: var(--openbot-space-2);
 }
 
