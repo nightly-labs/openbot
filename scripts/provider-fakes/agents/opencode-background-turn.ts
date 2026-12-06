@@ -187,7 +187,7 @@ serveFakeAcpAgent({
     session.prompts += 1;
     const turn = `msg_${session.prompts}`;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
-    const asked = prompt.replace(/<openbot_[a-z_]+>[\s\S]*?<\/openbot_[a-z_]+>/g, "");
+    const asked = prompt.replace(/<openbot[_-][a-z_-]+>[\s\S]*?<\/openbot[_-][a-z_-]+>/g, "");
     session.tagged = asked.includes("tagged");
     session.history.push({
       sessionUpdate: "user_message_chunk",
