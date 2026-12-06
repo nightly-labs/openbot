@@ -976,6 +976,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       hiddenWhenSignedOut: true,
       partialListAtStart: true,
       relistAfterStart: true,
+      relistWhileRunning: true,
       modelFields: steeringFields,
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
@@ -1570,6 +1571,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       }),
     authState: (account) => ({ kind: "hermes", email: account?.email ?? null }),
     validateAccount: () => undefined,
+    catalog: { relistWhileRunning: true },
   },
   {
     id: "acp",
