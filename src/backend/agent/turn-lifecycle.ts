@@ -691,7 +691,12 @@ export class TurnLifecycle {
 
   sentToTask(turnId: string, send: AgentTaskSend): void {
     if (!this.#runningTurns.has(turnId)) return;
-    this.#taskSends.set(turnId, [...(this.#taskSends.get(turnId) ?? []), send].slice(-SENT_MESSAGE_NOTE_LIMIT));
+    const kept = {
+      ...send,
+      title: redactText(send.title),
+      text: redactText(send.text).slice(0, SENT_MESSAGE_TEXT_LIMIT),
+    };
+    this.#taskSends.set(turnId, [...(this.#taskSends.get(turnId) ?? []), kept].slice(-SENT_MESSAGE_NOTE_LIMIT));
   }
 
   earliestRunningTurnStartedAt(): number | null {
@@ -836,6 +841,7 @@ export class TurnLifecycle {
         this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
         this.#noUpdateSteps.delete(turnId);
         this.#heldQuietAnswers.delete(turnId);
+        this.#taskSends.delete(turnId);
         this.#instructions.dropTurn(turn.agentId, turnId);
         this.#browser.endControl(this.#conversation.publicThreadId(turn.agentId, turn.threadId), turnId);
         const failover = this.#failoverTurns.get(turnId);
@@ -1645,10 +1651,7 @@ export class TurnLifecycle {
 
   #taskSendsNote(sends: readonly AgentTaskSend[]): string {
     if (sends.length === 0) return "";
-    const lines = sends.map(
-      ({ tool, taskId, title, text }) =>
-        `- openbot.${tool} "${redactText(title)}" (${taskId}): ${redactText(text).slice(0, SENT_MESSAGE_TEXT_LIMIT)}`,
-    );
+    const lines = sends.map(({ tool, taskId, title, text }) => `- openbot.${tool} "${title}" (${taskId}): ${text}`);
     return `OpenBot already queued these task messages and task starts of this turn. Do not send or start them again:\n${lines.join("\n")}`;
   }
 
@@ -3823,6 +3826,7 @@ export class TurnLifecycle {
     const trace = this.#traces.take(turnId, new Date().toISOString());
     this.#showFinishedReplies(this.#replyMask.finishTurn(turnId));
     this.#noUpdateSteps.delete(turnId);
+    this.#taskSends.delete(turnId);
     const deliveries = yield* turnStep(() => this.#mailbox.findDeliveriesByTurn(agentId, turnId)).pipe(
       Effect.catchCause((cause) => report(cause).pipe(Effect.as([]))),
     );
