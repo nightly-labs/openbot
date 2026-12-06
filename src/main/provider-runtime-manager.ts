@@ -467,22 +467,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         (provider) => this.#removeBlockedCopiesEffect(provider, target),
         { discard: true },
       );
-      const repairs = PROVIDERS.filter(
-        (provider) =>
-          this.#rejected.has(provider) &&
-          this.#statuses[provider].phase === "not-downloaded" &&
-          this.#cliInUse(provider) &&
-          this.#isProviderUsed(provider) &&
-          !configuredCliPath(provider),
-      );
-      for (const runtime of this.#rejected) {
-        if (isManagedToolRuntime(runtime) || this.#isProviderUsed(runtime)) this.#rejected.delete(runtime);
-      }
-      yield* Effect.forEach(
-        this.#stopping ? [] : repairs,
-        (provider) => Effect.ignore(this.#startDownload(provider, target)),
-        { discard: true },
-      );
+      yield* this.#repairRejectedEffect(target);
       this.#revision += 1;
       this.emit("status", this.getStatus());
       const now = Date.now();
@@ -495,6 +480,27 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         return yield* new ProviderRuntimeFailure({
           cause: new Error(sourceText("error.provider.releaseSourcesUnreachable")),
         });
+    });
+  }
+
+  #repairRejectedEffect(target: RuntimeTarget): Effect.Effect<void> {
+    return Effect.suspend(() => {
+      const repairs = PROVIDERS.filter(
+        (provider) =>
+          this.#rejected.has(provider) &&
+          this.#statuses[provider].phase === "not-downloaded" &&
+          this.#cliInUse(provider) &&
+          this.#isProviderUsed(provider) &&
+          !configuredCliPath(provider),
+      );
+      for (const runtime of this.#rejected) {
+        if (isManagedToolRuntime(runtime) || this.#isProviderUsed(runtime)) this.#rejected.delete(runtime);
+      }
+      return Effect.forEach(
+        this.#stopping ? [] : repairs,
+        (provider) => Effect.ignore(this.#startDownload(provider, target)),
+        { discard: true },
+      );
     });
   }
 
@@ -518,7 +524,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       !this.#systemVersions.has(provider) &&
       !configuredCliPath(provider) &&
       this.#isProviderOn(provider) &&
-      this.#isProviderUsed(provider)
+      (this.#isProviderUsed(provider) || this.#isBlocked(provider, version))
     );
   }
 
@@ -583,9 +589,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       for (const provider of PROVIDERS) {
         const executable = this.executablePath(provider);
         if (!executable || !this.#cliInUse(provider) || this.#tasks.has(provider)) continue;
-        if (yield* pathExists(executable)) {
-          yield* this.#stampInUseEffect(provider, dirname(dirname(executable))).pipe(Effect.ignore);
-        } else if (this.#statuses[provider].phase === "ready") {
+        const exists = yield* pathExists(executable);
+        if (exists) yield* this.#stampInUseEffect(provider, dirname(dirname(executable))).pipe(Effect.ignore);
+        if (this.#statuses[provider].phase === "ready" && (!exists || this.#isProviderUsed(provider))) {
           yield* this.#inspectEffect(provider).pipe(Effect.ignore);
         }
       }
@@ -596,7 +602,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           this.#awaitReleaseCheck(check).pipe(Effect.andThen(this.#startAutomaticUpdates(target))),
           this.#scope,
         );
-      } else if (target) yield* this.#startAutomaticUpdates(target);
+      } else if (target) {
+        yield* this.#startAutomaticUpdates(target);
+        if (this.#lastCheckAt !== null) yield* this.#repairRejectedEffect(target);
+      }
       this.#revision += 1;
       this.emit("status", this.getStatus());
     });
