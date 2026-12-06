@@ -7,7 +7,16 @@ export interface ProviderSignInWait {
   provider: AgentProvider;
 }
 
-export class ProviderSignInWaits extends EventEmitter<{ signInWait: [wait: ProviderSignInWait] }> {
+export interface McpSignInWait {
+  agentId: string;
+  threadId: string;
+  server: string;
+}
+
+export class ProviderSignInWaits extends EventEmitter<{
+  signInWait: [wait: ProviderSignInWait];
+  mcpSignInWait: [wait: McpSignInWait];
+}> {
   readonly #waits = new Map<string, AgentProvider>();
   readonly #agentExists: (agentId: string) => boolean;
 
@@ -20,6 +29,10 @@ export class ProviderSignInWaits extends EventEmitter<{ signInWait: [wait: Provi
     if (this.#waits.get(agentId) === provider) return;
     this.#waits.set(agentId, provider);
     this.emit("signInWait", { agentId, provider });
+  }
+
+  noteMcp(wait: McpSignInWait): void {
+    this.emit("mcpSignInWait", wait);
   }
 
   statusChanged(status: Pick<AgentStatus, "providers">): void {

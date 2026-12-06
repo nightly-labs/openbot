@@ -499,6 +499,7 @@ export interface OpenBotToolRouterHooks {
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
   searchWeb(agentId: string, query: string): Effect.Effect<string, ToolOperationFailed>;
   providerVersion(provider: AgentProvider): string | null;
+  mcpSignInRequested(agentId: string, threadId: string, server: string): void;
 }
 
 export interface OpenBotToolRouterOptions {
@@ -3357,6 +3358,7 @@ export class OpenBotToolRouter {
       eventType: "mcp.sign_in_requested",
       detail: { mcpServerId: config.id },
     });
+    this.#hooks.mcpSignInRequested(agentId, threadId, config.name);
   }
 
   #runRoutinePause(

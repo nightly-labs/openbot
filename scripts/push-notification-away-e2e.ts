@@ -166,6 +166,7 @@ const iphoneSecret = encodeLiveActivityBytes(secrets.get(IPHONE) ?? new Uint8Arr
 function openedContent(request: NotificationRelayRequest): {
   kind: string;
   agentId: string;
+  threadId: string | null;
   title: string;
   body: string;
 } {
@@ -190,7 +191,7 @@ const providerState = (state: AgentProviderState) => ({
   providers: [{ id: "codex" as const, state, version: null, message: null }],
 });
 
-function registerAndroid(away: boolean, capabilities: string[] = []): void {
+function registerAndroid(away: boolean, capabilities: string[] = [], level: "all" | "needs-me" = "all"): void {
   phones.register(
     ANDROID,
     { memberId: MEMBER, protocol: 7, capabilities: new Set(capabilities) },
@@ -202,7 +203,7 @@ function registerAndroid(away: boolean, capabilities: string[] = []): void {
         secret: androidSecret,
         locale: "en",
         away,
-        level: "all",
+        level,
         mutedUntil: null,
         preview: false,
         sound: "default",
@@ -464,6 +465,25 @@ try {
     },
   );
 
+  await step("with Needs me, an MCP server sign-in card sends a sign-in push that opens its thread", async () => {
+    registerAndroid(true, [], "needs-me");
+    const from = sent.length;
+    signInWaits.noteMcp({ agentId: AGENT_B, threadId: "routine-thread", server: "Notion" });
+    events.emit("event", failure(AGENT_A, "turn-mcp-sign-in"));
+    events.emit("event", prompt(31));
+    const said = await sendsUntil(ANDROID, from, `input ${AGENT_A}`);
+    assert.deepEqual(said, [`sign-in ${AGENT_B}`, `input ${AGENT_A}`]);
+    const content = sent
+      .slice(from)
+      .filter((request) => request.push.sessionId === ANDROID)
+      .map(openedContent)
+      .find((item) => item.kind === "sign-in");
+    assert.equal(content?.title, "Agent B");
+    assert.equal(content?.body, "Waits for Notion sign-in.");
+    assert.equal(content?.threadId, "routine-thread");
+    return { said, content };
+  });
+
   await step("a voice call keeps the replies of its agents quiet until it ends or stops renewing", async () => {
     const codec = optionalRouteCodec(PUSH_NOTIFICATION_VOICE_CALL_ROUTES.set);
     assert.ok(codec, "The route has no codec.");
@@ -515,7 +535,10 @@ try {
 } finally {
   await Effect.runPromise(phones.dispose());
   await Effect.runPromise(liveActivity.dispose());
-  const listenersRemaining = events.listenerCount("event") + signInWaits.listenerCount("signInWait");
+  const listenersRemaining =
+    events.listenerCount("event") +
+    signInWaits.listenerCount("signInWait") +
+    signInWaits.listenerCount("mcpSignInWait");
   if (listenersRemaining !== 0) passed = false;
   mkdirSync(OUT, { recursive: true });
   writeFileSync(
