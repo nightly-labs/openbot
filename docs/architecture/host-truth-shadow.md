@@ -474,6 +474,37 @@ Admin pages, crons, member lists and other D1 readers see a session start or end
 or later while a copy fails. The D1 writers that end sessions (member removal, sign-out of all
 sessions, the revoke trigger) stay on D1 and reach the object through the inline sync.
 
+### Add-back cuts
+
+`TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
+adds back. It is `off` in each environment of `wrangler.jsonc`. The value is `on`, `off`, or a list of
+cut names separated by commas:
+
+- **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
+  objects first (`TicketTruth.session`: the directory, the session change feed, HostState
+  `readTruthSession` and AccountLive `sessionTruthTicket`). When they answer, the ticket makes no
+  main D1 read: the account read on a replica and on the primary, the session host read and the
+  sign-in owner read do not run. The usual answer rules apply: a revoke in the change feed, an ended
+  session, an inactive membership or another user refuses. When the objects do not answer, the
+  ticket uses the old object path (`#signedInFromObject`).
+- **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
+  a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
+  such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no
+  row. The event is added only when D1 still has that same `ended_at`, so a retry after a failed
+  second batch adds the event once with the first close time. The event ID is
+  `session-ended:<session>:<close time>`, and the insert skips an ID that exists. So a retry after a
+  second batch that wrote its rows but did not report it adds no second event. A row that D1 ended before the object
+  queued it (`ended_at` earlier than `queued_at`) gets no event from the copy: the D1 writer that
+  ended it already sent one. A normal copy is 1 statement instead of 2. The stale mark rule does not
+  change.
+
+`apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
+checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
+copy is one statement. With the cuts off, these two budget checks fail. Both sides refuse a ticket
+after a sign-in revoke, a session end and a member removal, give one end event for a session whose
+sign-in was revoked before the copy, and give one end event after a failed end event batch and a
+retry. [Truth switch add-backs](truth-switch-add-backs.md) has the measured effect.
+
 ### Switch and rollback
 
 1. Before the switch: `HOST_TRUTH_MODE` and `TICKET_TRUTH_MODE` are `read`, the sweep has backfilled

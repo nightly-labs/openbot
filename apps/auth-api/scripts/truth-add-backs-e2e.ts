@@ -19,8 +19,16 @@ import type { D1Access, D1Session, ScaleCounts } from "./scale-step-worker";
 
 const OUT = join(ROOT, ".openbot-build", "truth-add-backs");
 const WORK = join(OUT, "work");
-const REPORT = join(OUT, "report.json");
+const REPORTS: Record<Cadence, string> = {
+  event: join(OUT, "report.json"),
+  alarm: join(OUT, "report-alarm.json"),
+};
 const DAY_MS = 86_400_000;
+const COPY_RECHECK_MS = 10 * 60_000;
+const AGE_PAST_RECHECK_MS = COPY_RECHECK_MS + 60_000;
+const ACTIVE_HOSTS = 3_650;
+const FLUSH_WINDOW_MINUTES = 5;
+const FLUSH_AFTER_EVENT: EventName = "sessionEnd";
 const GROUP_SIZE = 20;
 const MEMBERS_PER_HOST = 3;
 const SCALE = 10;
@@ -51,6 +59,7 @@ type EventName =
   | "checkAgain"
   | "hostList"
   | "hostListAgain"
+  | "hostListExpired"
   | "memberList"
   | "extensionList"
   | "extensionListAgain"
@@ -61,9 +70,10 @@ type EventName =
   | "sessionEnd"
   | "memberRole"
   | "register"
-  | "logout";
+  | "logout"
+  | "alarmFlush";
 
-type ProfileKind = "reference" | "noise" | "interim" | "switch" | "combined";
+type ProfileKind = "reference" | "noise" | "interim" | "switch" | "combined" | "cut" | "combinedCut";
 
 interface Profile {
   readonly name: string;
@@ -71,6 +81,7 @@ interface Profile {
   readonly vars: Record<string, string>;
   readonly reference: string | null;
   readonly kind: ProfileKind;
+  readonly replaces?: string;
 }
 
 const HOST_READ_VARS = { HOST_TRUTH_MODE: "read", TICKET_TRUTH_MODE: "read" };
@@ -80,6 +91,15 @@ const ACTIVITY_OBJECT_VARS = { ACTIVITY_TRUTH_MODE: "object" };
 const HOST_LIST_COPY_VARS = { HOST_LIST_COPY_MODE: "on" };
 const MEMBERSHIP_READ_VARS = { MEMBERSHIP_TRUTH_MODE: "read" };
 const EXTENSION_LIST_VARS = { EXTENSION_SIGN_IN_LIST_MODE: "object" };
+const ADD_BACK_CUT_VARS = { TRUTH_ADD_BACK_CUTS: "ticket,flush" };
+const ALL_SWITCH_VARS = {
+  ...HOST_OBJECT_VARS,
+  ...SESSION_OBJECT_VARS,
+  ...ACTIVITY_OBJECT_VARS,
+  ...HOST_LIST_COPY_VARS,
+  ...MEMBERSHIP_READ_VARS,
+  ...EXTENSION_LIST_VARS,
+};
 
 const PROFILES: readonly Profile[] = [
   { name: "baseline", label: "Production vars", vars: {}, reference: null, kind: "reference" },
@@ -136,16 +156,24 @@ const PROFILES: readonly Profile[] = [
   {
     name: "allSwitches",
     label: "All switches above together",
-    vars: {
-      ...HOST_OBJECT_VARS,
-      ...SESSION_OBJECT_VARS,
-      ...ACTIVITY_OBJECT_VARS,
-      ...HOST_LIST_COPY_VARS,
-      ...MEMBERSHIP_READ_VARS,
-      ...EXTENSION_LIST_VARS,
-    },
+    vars: ALL_SWITCH_VARS,
     reference: "baseline",
     kind: "combined",
+  },
+  {
+    name: "hostObjectCuts",
+    label: "B1 HOST_TRUTH_SOURCE=object with TRUTH_ADD_BACK_CUTS=ticket,flush",
+    vars: { ...HOST_OBJECT_VARS, ...ADD_BACK_CUT_VARS },
+    reference: "baseline",
+    kind: "cut",
+    replaces: "hostObject",
+  },
+  {
+    name: "allSwitchesCuts",
+    label: "All switches together with TRUTH_ADD_BACK_CUTS=ticket,flush",
+    vars: { ...ALL_SWITCH_VARS, ...ADD_BACK_CUT_VARS },
+    reference: "baseline",
+    kind: "combinedCut",
   },
 ];
 
@@ -168,6 +196,37 @@ const EVENT_RATES: Partial<Record<EventName, EventRate>> = {
   sessionEnd: tailRate(291, "POST /v2/remote/sessions/<id>/end"),
   register: tailRate(54, "POST /v2/remote/hosts/register"),
 };
+
+type Cadence = "event" | "alarm";
+
+const CHANGE_EVENTS: readonly EventName[] = ["sessionStart", "sessionEnd"];
+
+function alarmFlushRate(): EventRate {
+  const changes = CHANGE_EVENTS.reduce((sum, event) => sum + (EVENT_RATES[event]?.perMinute ?? 0), 0);
+  const window = changes * FLUSH_WINDOW_MINUTES;
+  const hostsWithChange = ACTIVE_HOSTS * (1 - Math.exp(-window / ACTIVE_HOSTS));
+  return {
+    perMinute: hostsWithChange / FLUSH_WINDOW_MINUTES,
+    source: `${round(changes, 0)} session starts and ends a minute spread over ${ACTIVE_HOSTS} active hosts (not confirmed), at most one flush per host each ${FLUSH_WINDOW_MINUTES} min`,
+  };
+}
+
+function alarmEventRates(): Partial<Record<EventName, EventRate>> {
+  const { hostList, ...rates } = EVENT_RATES;
+  return {
+    ...rates,
+    ...(hostList
+      ? {
+          hostListExpired: {
+            perMinute: hostList.perMinute,
+            source:
+              "GET /v2/remote/hosts/: 845 of 10355 tail events, each one on a warm object after the 10 min recheck",
+          },
+        }
+      : {}),
+    alarmFlush: alarmFlushRate(),
+  };
+}
 
 const DAY_FIRST_USES: EventRate = {
   perMinute: DAY_FIRST_USES_PER_MINUTE,
@@ -332,6 +391,7 @@ interface EventPlan {
   readonly name: EventName;
   readonly group: "check" | "remote";
   readonly expected: number;
+  readonly before?: (stack: Stack, seed: Seed) => Promise<void>;
   readonly send: (stack: Stack, seed: Seed, index: number) => Promise<Reply>;
 }
 
@@ -414,6 +474,20 @@ const EVENTS: readonly EventPlan[] = [
     expected: 200,
     send: (stack, seed, index) =>
       call(stack, "hostListAgain", "/v2/remote/hosts/", {
+        headers: bearer(userAt(seed.remoteUsers, index).accessToken),
+      }),
+  },
+  {
+    name: "hostListExpired",
+    group: "remote",
+    expected: 200,
+    before: (stack, seed) =>
+      ageCopies(
+        stack,
+        seed.hosts.map((host) => host.id),
+      ),
+    send: (stack, seed, index) =>
+      call(stack, "hostListExpired", "/v2/remote/hosts/", {
         headers: bearer(userAt(seed.remoteUsers, index).accessToken),
       }),
   },
@@ -556,7 +630,7 @@ function roleOf(session: D1Session, access: D1Access): Role {
   return access === "write" || session === "raw" || session === "first-primary" ? "primary" : "replica";
 }
 
-function fingerprint(counts: ScaleCounts): Fingerprint {
+function countsFingerprint(counts: ScaleCounts): Fingerprint {
   const result: Fingerprint = {};
   for (const row of counts.statements) {
     if (row.db !== "main") continue;
@@ -598,23 +672,36 @@ async function copyTruth(stack: Stack, hosts: readonly string[], users: readonly
   await response.arrayBuffer();
 }
 
+async function ageCopies(stack: Stack, hosts: readonly string[]): Promise<void> {
+  const response = await fetch(`${stack.origin}/__scale/age`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ hosts, ms: AGE_PAST_RECHECK_MS }),
+  });
+  if (!response.ok) throw new Error(`The age control answered ${response.status}.`);
+  await response.arrayBuffer();
+}
+
 function copyTargets(seed: Seed, group: EventPlan["group"]): { hosts: string[]; users: string[] } {
   return group === "check"
     ? { hosts: [], users: seed.checkUsers.map((user) => user.id) }
     : { hosts: seed.hosts.map((host) => host.id), users: seed.remoteUsers.map((user) => user.id) };
 }
 
-async function measure(stack: Stack, seed: Seed, plan: EventPlan): Promise<EventMeasure> {
-  const targets = copyTargets(seed, plan.group);
+async function measure(stack: Stack, seed: Seed, plan: EventPlan, cadence: Cadence): Promise<EventMeasure> {
+  const targets =
+    cadence === "alarm" && plan.group === "remote" ? { hosts: [], users: [] } : copyTargets(seed, plan.group);
+  await plan.before?.(stack, seed);
+  await settledCounts(stack);
   await control(stack, "reset");
   const replies = await Promise.all(
     Array.from({ length: GROUP_SIZE }, (_, index) =>
       plan.send(stack, seed, index).catch(() => ({ status: 0, body: "" })),
     ),
   );
-  const events = fingerprint(await settledCounts(stack));
+  const events = countsFingerprint(await settledCounts(stack));
   await copyTruth(stack, targets.hosts, targets.users);
-  const copies = subtract(fingerprint(await settledCounts(stack)), events);
+  const copies = subtract(countsFingerprint(await settledCounts(stack)), events);
   const statuses: Record<string, number> = {};
   for (const reply of replies) statuses[String(reply.status)] = (statuses[String(reply.status)] ?? 0) + 1;
   const eventsPerEvent = primaryEquivalent(events) / GROUP_SIZE;
@@ -638,7 +725,10 @@ async function measure(stack: Stack, seed: Seed, plan: EventPlan): Promise<Event
 async function prepare(stack: Stack, seed: Seed): Promise<void> {
   const replies = await Promise.all(seed.remoteUsers.map((user) => issue(stack, "prepare", user, user.tokenA)));
   const failed = replies.filter((reply) => reply.status !== 200).length;
-  if (failed > 0) throw new Error(`${failed} remote users got no access token.`);
+  if (failed > 0)
+    throw new Error(
+      `${failed} remote users got no access token: ${replies[0]?.status} ${replies[0]?.body.slice(0, 500)}`,
+    );
   await settledCounts(stack);
   await copyTruth(
     stack,
@@ -648,18 +738,39 @@ async function prepare(stack: Stack, seed: Seed): Promise<void> {
   await settledCounts(stack);
 }
 
+interface FlushMeasure {
+  readonly hosts: number;
+  readonly fingerprint: Fingerprint;
+  readonly perHost: number;
+}
+
 interface ProfileRun {
   readonly profile: string;
   readonly label: string;
   readonly modeVars: Record<string, string>;
   readonly loggedErrors: Record<string, number>;
   readonly events: EventMeasure[];
+  readonly flush: FlushMeasure | null;
+}
+
+async function measureFlush(stack: Stack, seed: Seed): Promise<FlushMeasure> {
+  const hosts = seed.hosts.map((host) => host.id);
+  await settledCounts(stack);
+  await control(stack, "reset");
+  await copyTruth(
+    stack,
+    hosts,
+    seed.remoteUsers.map((user) => user.id),
+  );
+  const fingerprint = countsFingerprint(await settledCounts(stack));
+  return { hosts: hosts.length, fingerprint, perHost: round(primaryEquivalent(fingerprint) / hosts.length) };
 }
 
 async function runProfile(
   profile: Profile,
   baseVars: Record<string, string>,
   ratelimits: string[],
+  cadence: Cadence,
 ): Promise<ProfileRun> {
   const { seed, sql } = makeSeed();
   const vars = { ...baseVars, ...profile.vars };
@@ -667,7 +778,11 @@ async function runProfile(
   try {
     await prepare(stack, seed);
     const events: EventMeasure[] = [];
-    for (const plan of EVENTS) events.push(await measure(stack, seed, plan));
+    let flush: FlushMeasure | null = null;
+    for (const plan of EVENTS) {
+      events.push(await measure(stack, seed, plan, cadence));
+      if (cadence === "alarm" && plan.name === FLUSH_AFTER_EVENT) flush = await measureFlush(stack, seed);
+    }
     const counts = await control(stack, "counts");
     console.log(
       `${profile.name}: ${events.map((event) => `${event.event} ${event.perEvent.total}${event.passed ? "" : " (FAILED)"}`).join(", ")}`,
@@ -678,6 +793,7 @@ async function runProfile(
       modeVars: Object.fromEntries(Object.entries(vars).filter(([key]) => /_(?:MODE|SOURCE|FILL)$/u.test(key))),
       loggedErrors: counts.loggedErrors,
       events,
+      flush,
     };
   } finally {
     await stack.worker.stop();
@@ -746,7 +862,28 @@ function addedClasses(phase: AddedClass["phase"], profile: Fingerprint, referenc
   return { added, addBack, addBackWithoutFloor };
 }
 
+function compareFlush(run: ProfileRun, reference: ProfileRun): Comparison[] {
+  if (!run.flush || !reference.flush) return [];
+  const copies = addedClasses("copies", run.flush.fingerprint, reference.flush.fingerprint);
+  return [
+    {
+      event: "alarmFlush",
+      valid: true,
+      addBack: round(copies.addBack),
+      eventsAddBack: 0,
+      copiesAddBack: round(copies.addBack),
+      addBackWithoutFloor: round(copies.addBackWithoutFloor),
+      net: round(run.flush.perHost - reference.flush.perHost),
+      added: copies.added.toSorted((left, right) => right.perEvent - left.perEvent),
+    },
+  ];
+}
+
 function compare(run: ProfileRun, reference: ProfileRun): Comparison[] {
+  return [...compareEvents(run, reference), ...compareFlush(run, reference)];
+}
+
+function compareEvents(run: ProfileRun, reference: ProfileRun): Comparison[] {
   return run.events.map((measured) => {
     const known = reference.events.find((event) => event.event === measured.event);
     if (!known) throw new Error(`The reference has no ${measured.event}.`);
@@ -797,14 +934,20 @@ function sessionCheckRate(baseline: ProfileRun): EventRate | null {
   };
 }
 
-function rateFor(event: EventName, checkRate: EventRate | null): EventRate | null {
+function rateFor(event: EventName, checkRate: EventRate | null, cadence: Cadence): EventRate | null {
   if (event === "checkFirst") return checkRate;
-  return EVENT_RATES[event] ?? null;
+  const rates = cadence === "alarm" ? alarmEventRates() : EVENT_RATES;
+  return rates[event] ?? null;
 }
 
-function project(profile: Profile, comparisons: Comparison[], checkRate: EventRate | null): Projection[] {
+function project(
+  profile: Profile,
+  comparisons: Comparison[],
+  checkRate: EventRate | null,
+  cadence: Cadence,
+): Projection[] {
   return comparisons.flatMap((comparison) => {
-    const rate = rateFor(comparison.event, checkRate);
+    const rate = rateFor(comparison.event, checkRate, cadence);
     if (!rate) return [];
     const copyRate = COPY_RATES[comparison.event] ?? rate;
     const addBackPerMinute = comparison.eventsAddBack * rate.perMinute + comparison.copiesAddBack * copyRate.perMinute;
@@ -831,6 +974,22 @@ function project(profile: Profile, comparisons: Comparison[], checkRate: EventRa
   });
 }
 
+function readCadence(argv: string[]): Cadence {
+  const option = argv.find((argument) => argument.startsWith("--cadence="));
+  const value = option?.slice("--cadence=".length) ?? "event";
+  if (value !== "event" && value !== "alarm") throw new Error(`Unknown cadence ${value}.`);
+  return value;
+}
+
+function afterCutsTotal(projections: readonly Projection[], profiles: readonly Profile[]): number {
+  const replaced = new Set(
+    profiles.flatMap((profile) => (profile.kind === "cut" && profile.replaces ? [profile.replaces] : [])),
+  );
+  return projections
+    .filter((row) => (row.kind === "switch" && !replaced.has(row.profile)) || row.kind === "cut")
+    .reduce((sum, row) => sum + row.addBackPerMinute, 0);
+}
+
 function readProfiles(argv: string[]): Profile[] {
   const option = argv.find((argument) => argument.startsWith("--profiles="));
   if (argv.includes("cleanup")) return [];
@@ -851,13 +1010,15 @@ async function main(): Promise<void> {
     return;
   }
   const profiles = readProfiles(process.argv.slice(2));
+  const cadence = readCadence(process.argv.slice(2));
+  const report = REPORTS[cadence];
   const config = await productionConfig();
   const ratelimits = config.ratelimits.map((limit) => limit.name);
   const production = neutralVars(config.vars);
   const baseVars = { ...production.vars, ...NO_SAMPLED_COMPARES, ...(await localVars()) };
   const startedAt = new Date().toISOString();
   const runs = new Map<string, ProfileRun>();
-  for (const profile of profiles) runs.set(profile.name, await runProfile(profile, baseVars, ratelimits));
+  for (const profile of profiles) runs.set(profile.name, await runProfile(profile, baseVars, ratelimits, cadence));
   const baseline = runs.get("baseline");
   if (!baseline) throw new Error("The baseline did not run.");
   const checkRate = sessionCheckRate(baseline);
@@ -869,13 +1030,15 @@ async function main(): Promise<void> {
     if (!run || !reference) continue;
     const compared = compare(run, reference);
     comparisons[profile.name] = compared;
-    if (profile.kind !== "noise") projections.push(...project(profile, compared, checkRate));
+    if (profile.kind !== "noise") projections.push(...project(profile, compared, checkRate, cadence));
   }
   const totalOf = (kind: ProfileKind) =>
     projections.filter((row) => row.kind === kind).reduce((sum, row) => sum + row.addBackPerMinute, 0);
   const total = totalOf("switch");
   const combined = totalOf("combined");
   const interim = totalOf("interim");
+  const afterCuts = afterCutsTotal(projections, profiles);
+  const combinedAfterCuts = totalOf("combinedCut");
   const failures = [...runs.values()].flatMap((run) =>
     run.events
       .filter((event) => !event.passed)
@@ -888,10 +1051,11 @@ async function main(): Promise<void> {
   );
   await mkdir(OUT, { recursive: true });
   await writeFile(
-    REPORT,
+    report,
     `${JSON.stringify(
       {
         mode: "local",
+        cadence,
         startedAt,
         finishedAt: new Date().toISOString(),
         method: {
@@ -899,7 +1063,9 @@ async function main(): Promise<void> {
           membersPerHost: MEMBERS_PER_HOST,
           replicaPrimaryShare: REPLICA_PRIMARY_SHARE,
           copies:
-            "After each event batch, the probe forces HostState.flushTruth() for each host and the AccountLive activity copy for each user, so each event pays one copy (upper bound).",
+            cadence === "alarm"
+              ? `Check events: after each batch, the probe forces the AccountLive activity copy for each user. Remote events: no copy after each batch; after the sessionEnd batch and before a member change forces a flush, the probe forces one HostState.flushTruth() for each host and one activity copy for each remote user, so one flush carries all queued changes of that host (alarmFlush). Its rate assumes ${ACTIVE_HOSTS} active hosts (not confirmed) and at most one flush per host each ${FLUSH_WINDOW_MINUTES} min.`
+              : "After each event batch, the probe forces HostState.flushTruth() for each host and the AccountLive activity copy for each user, so each event batch pays one HostState copy for each host and one activity copy for each user (upper bound: production copies the activity once per user per day).",
           statementClasses:
             "A write is grouped by verb, table and first SET column, so a changed text of the same write is not an add-back. A read is grouped by its full text. Each phase is compared on its own, so a write that moves from the request to a copy is an add-back.",
           noiseFloor: NOISE_FLOOR,
@@ -921,6 +1087,10 @@ async function main(): Promise<void> {
           combinedPerMinuteAt10x: Math.round(combined * SCALE),
           interimPerMinute: Math.round(interim),
           interimPerMinuteAt10x: Math.round(interim * SCALE),
+          afterCutsPerMinute: Math.round(afterCuts),
+          afterCutsPerMinuteAt10x: Math.round(afterCuts * SCALE),
+          combinedAfterCutsPerMinute: Math.round(combinedAfterCuts),
+          combinedAfterCutsPerMinuteAt10x: Math.round(combinedAfterCuts * SCALE),
         },
         projections,
         failures,
@@ -940,6 +1110,17 @@ async function main(): Promise<void> {
   console.log(
     `All switches together: ${Math.round(combined)} q/min today, ${Math.round(combined * SCALE)} q/min at 10x.`,
   );
+  if (profiles.some((profile) => profile.kind === "cut")) {
+    console.log(
+      `Sum of single switches with the cuts: ${Math.round(afterCuts)} q/min today, ${Math.round(afterCuts * SCALE)} q/min at 10x.`,
+    );
+  }
+  if (profiles.some((profile) => profile.kind === "combinedCut")) {
+    console.log(
+      `All switches together with the cuts: ${Math.round(combinedAfterCuts)} q/min today, ${Math.round(combinedAfterCuts * SCALE)} q/min at 10x.`,
+    );
+  }
+  console.log(`Cadence: ${cadence}.`);
   console.log(`Stage A3 + A6 alone: ${Math.round(interim)} q/min today, ${Math.round(interim * SCALE)} q/min at 10x.`);
   const noise = comparisons.baselineAgain ?? [];
   const noiseMax = Math.max(0, ...noise.flatMap((row) => row.added.map((added) => added.perEvent)));
@@ -947,7 +1128,7 @@ async function main(): Promise<void> {
   for (const failure of failures) {
     console.log(`FAIL ${failure.profile} ${failure.event}: ${JSON.stringify(failure.statuses)} ${failure.body ?? ""}`);
   }
-  console.log(`Report: ${REPORT}`);
+  console.log(`Report: ${report}`);
   if (failures.length > 0) process.exitCode = 1;
 }
 
