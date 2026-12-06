@@ -31,6 +31,7 @@ import {
   speechReading,
   stopSpeech,
   type UpcomingReading,
+  untilSpeechStopsPlaying,
   type VoiceRecordingSummary,
 } from "./speech-playback";
 import { speechPort } from "./speech-port";
@@ -84,6 +85,7 @@ const drops = new Map<string, number>();
 let readings: Promise<void> = Promise.resolve();
 let readingsGeneration = 0;
 const waitingReadings: UpcomingReading[] = [];
+let waitingForSpeech: SpeechSource | undefined;
 const readUpdates = new Map<string, { turnId: string; ids: Set<string> }>();
 
 type AgentSpeechVoiceLookup = (serverId: string, agentId: string) => SpeechVoice | undefined;
@@ -116,7 +118,12 @@ function readAfterReadings(
     waitingReadings.push(waiting);
     if (waitingReadings.length === 1) setUpcomingReading(waiting);
   }
-  return afterReadings(() => {
+  return afterReadings(async () => {
+    const generation = readingsGeneration;
+    waitingForSpeech = source;
+    await untilSpeechStopsPlaying();
+    if (waitingForSpeech === source) waitingForSpeech = undefined;
+    if (generation !== readingsGeneration) return;
     const index = waiting ? waitingReadings.indexOf(waiting) : -1;
     if (index >= 0) waitingReadings.splice(index, 1);
     const read = speak(markdown, source, fallback, trigger, waiting);
@@ -235,6 +242,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   followed.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
   if (isSpoken(agent)) stopSpokenReply();
+  else if (waitingForSpeech && agentKey(waitingForSpeech) === key) skipWaitingReadings();
 }
 
 function skipWaitingReadings(): void {
