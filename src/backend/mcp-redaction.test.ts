@@ -186,6 +186,7 @@ describe("mcpSecretValues", () => {
         servers: [],
         setThreadId: () => {},
         reached: () => false,
+        reachedNone: () => true,
         dropped: () => false,
         listedWithin: () => false,
         calledSince: () => false,

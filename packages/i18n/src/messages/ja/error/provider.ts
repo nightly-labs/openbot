@@ -22,6 +22,10 @@ export const messages = {
     "{provider} が OpenBot のツールを読み込まなかったため、このエージェントはツールを使えず、チームメイトにも連絡できません。{provider} のチームポリシーがローカル MCP サーバーをブロックしている可能性があります。チーム管理者に許可を依頼してから、もう一度お試しください。",
   "error.provider.acpToolsNotLoaded":
     "{provider} が OpenBot のツールなしでこのメッセージを実行したため、エージェントはチームメイトへの連絡、ブラウザの使用、ファイルの添付ができませんでした。もう一度お試しください。",
+  "error.provider.acpToolsUnreached":
+    "{provider} が OpenBot のツールに接続しなかったため、このエージェントはチームメイトへの連絡、ブラウザの使用、ファイルの添付ができません。エージェントが HTTP 経由で MCP サーバーを使えることを確認してから、新しいチャットを始めてください。",
+  "error.provider.acpToolsUnreachedWsl":
+    "{provider} は WSL 内で動いているため、OpenBot のツールに届きません。このエージェントはチームメイトへの連絡、ブラウザの使用、ファイルの添付ができません。WSL Settings を開き、Networking mode を Mirrored にして、コンピューターを再起動してから、新しいチャットを始めてください。",
   "error.provider.acpOwnMcpServerFailed":
     "{provider} が MCP サーバー {name} を起動できなかったため、応答が止まりました。このサーバーは OpenBot ではなく、ご自身の {provider} の設定にあります。そこでサーバーを削除するか修復してから、新しいチャットを始めてください。",
   "error.provider.endpointsReadOnly":

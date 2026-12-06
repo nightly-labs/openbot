@@ -413,6 +413,7 @@ interface AcpThread {
   mcpListed: boolean;
   mcpSentAt: number;
   mcpDropped: boolean;
+  toolsUnreachedShown: boolean;
   relays: Effect.Effect<void>;
   relayed: RelayedMcpServers;
   activeTurn: AcpTurn | null;
@@ -2232,6 +2233,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               mcpListed: this.#listedInTime(mcp, sentAt, openedAt - sentAt),
               mcpSentAt,
               mcpDropped,
+              toolsUnreachedShown: false,
               relays: closeRelays ?? Effect.void,
               relayed: relayedServers,
               activeTurn: null,
@@ -3153,6 +3155,28 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           listed: thread.mcpListed,
           dropped: thread.mcpDropped,
           bridge: thread.mcp.trace(thread.mcpSentAt),
+        });
+      }
+      const toolsUnreached = this.#flavor.openBotToolsUnreached;
+      if (
+        toolsUnreached &&
+        !thread.toolsUnreachedShown &&
+        !promptedAgain &&
+        !turn.wake &&
+        !turn.providerError &&
+        !turn.stopped &&
+        response.stopReason === "end_turn" &&
+        thread.mcp.servers.length > 0 &&
+        thread.mcp.reachedNone()
+      ) {
+        thread.toolsUnreachedShown = true;
+        logger.warn("A custom ACP agent finished a message and never reached OpenBot's tools.", {
+          provider: this.provider,
+          bridge: thread.mcp.trace(thread.mcpSentAt),
+        });
+        this.emit("notification", {
+          method: "warning",
+          params: { threadId: thread.id, turnId: turn.id, message: toolsUnreached(this.#label) },
         });
       }
       const textToolCallFailure =
