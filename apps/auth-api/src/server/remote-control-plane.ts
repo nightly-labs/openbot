@@ -83,6 +83,7 @@ import {
   hostListCopyOn,
   primaryBookmark,
 } from "./account-live";
+import { appsD1Mode } from "./apps-d1";
 import {
   AUTH_EVENT_RETRY_MS,
   AUTH_EVENT_SEND_CONCURRENCY,
@@ -1573,6 +1574,7 @@ export class RemoteControlPlane {
 
   readonly #database: D1Database;
   readonly #billing: D1Database;
+  readonly #appsHostChanges: boolean;
   readonly #signer: RemoteTicketSigner;
   readonly #ownAuthEvents: AuthEventLeases = { ids: [], unleased: false };
   readonly #hostCredentials: HostCredentialCache;
@@ -1629,6 +1631,8 @@ export class RemoteControlPlane {
       | "AUTH_EVENT_PUSH"
       | "SERVER_WALLET_CACHE"
       | "TOKEN_OWNER_READS"
+      | "APPS_DB"
+      | "APPS_D1_MODE"
       | "TRUTH_ADD_BACK_CUTS"
     >,
     options: {
@@ -1648,6 +1652,7 @@ export class RemoteControlPlane {
     }
     this.#database = bindings.DB;
     this.#billing = billingD1(bindings);
+    this.#appsHostChanges = appsD1Mode(bindings) !== "off";
     this.#hostCredentials = options.hostCredentials ?? isolateHostCredentials;
     this.#signer = sharedTicketSigner({
       privateJwk: bindings.REMOTE_TICKET_PRIVATE_JWK,
@@ -3120,8 +3125,19 @@ export class RemoteControlPlane {
             )
             .bind(now, hostId, fromUserId, ...applied.binds),
           ownerColumn("server_member_limits", "server_id", "owner_user_id"),
-          ownerColumn("server_site_limits", "server_id", "owner_user_id"),
-          ownerColumn("hosted_sites", "server_id", "user_id"),
+          ...(this.#appsHostChanges
+            ? [
+                dependencies.database
+                  .prepare(
+                    `INSERT INTO apps_host_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+                     SELECT ?, 'transfer', ?, ?, ?, ? WHERE ${applied.sql}`,
+                  )
+                  .bind(crypto.randomUUID(), hostId, fromUserId, user.id, now, ...applied.binds),
+              ]
+            : [
+                ownerColumn("server_site_limits", "server_id", "owner_user_id"),
+                ownerColumn("hosted_sites", "server_id", "user_id"),
+              ]),
           accountRoute("slack_workspace_routes"),
           accountRoute("discord_guild_routes"),
           accountRoute("telegram_chat_routes"),
@@ -4104,9 +4120,16 @@ export class RemoteControlPlane {
             )
             .bind(now, hostId, ownerUserId),
           this.#authEpochEventStatement(hostId, now, ownerUserId),
-          dependencies.database
-            .prepare("UPDATE hosted_sites SET server_id = NULL WHERE server_id = ? AND user_id = ?")
-            .bind(hostId, ownerUserId),
+          this.#appsHostChanges
+            ? dependencies.database
+                .prepare(
+                  `INSERT INTO apps_host_changes(change_id, kind, host_id, from_user_id, created_at)
+                   VALUES (?, 'remove', ?, ?, ?)`,
+                )
+                .bind(crypto.randomUUID(), hostId, ownerUserId, now)
+            : dependencies.database
+                .prepare("UPDATE hosted_sites SET server_id = NULL WHERE server_id = ? AND user_id = ?")
+                .bind(hostId, ownerUserId),
           dependencies.database
             .prepare(
               "UPDATE webhook_routes SET revoked_at = ? WHERE host_id = ? AND account_id = ? AND revoked_at IS NULL",
