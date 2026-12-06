@@ -48,6 +48,5 @@ export const messages = {
   "startup.recoveryDiagnosticsSaved": "تم حفظ ملف التشخيص.",
   "startup.recoveryActionFailed": "تعذّر على OpenBot تنفيذ هذا الإجراء.",
   "startup.databaseCheckTitle": "جارٍ فحص قاعدة البيانات",
-  "startup.databaseCheckBody":
-    "لم يُغلق OpenBot بشكل صحيح في المرة السابقة، لذا يفحص بياناتك قبل أن يفتح. مع قاعدة بيانات كبيرة، قد يستغرق ذلك بضع دقائق.",
+  "startup.databaseCheckBody": "يفحص OpenBot بياناتك قبل أن يفتح. مع قاعدة بيانات كبيرة، قد يستغرق ذلك بضع دقائق.",
 } as const satisfies PartialTranslation<typeof source>;

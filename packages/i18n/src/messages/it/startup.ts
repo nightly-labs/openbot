@@ -45,5 +45,5 @@ export const messages = {
   "startup.recoveryActionFailed": "OpenBot non è riuscito a eseguire questa azione.",
   "startup.databaseCheckTitle": "Controllo del database",
   "startup.databaseCheckBody":
-    "L’ultima volta OpenBot non si è chiuso correttamente, quindi controlla i tuoi dati prima di aprirsi. Con un database grande, può richiedere alcuni minuti.",
+    "OpenBot controlla i tuoi dati prima di aprirsi. Con un database grande, può richiedere alcuni minuti.",
 } as const satisfies PartialTranslation<typeof source>;
