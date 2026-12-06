@@ -597,7 +597,10 @@ const {
     return createFormat(locale, withHourCycle(locale, systemHourCycle()));
   },
   desktopNotificationsEnabled: () =>
-    !localServerChild && (services?.notificationPreference.get().desktopNotifications ?? true),
+    !localServerChild &&
+    !serverMode &&
+    !hostedServer &&
+    (services?.notificationPreference.get().desktopNotifications ?? true),
   notificationPreviewEnabled: () => services?.notificationPreference.get().messagePreview ?? true,
   ownAgentNotificationLevels: () => services?.agentNotificationLevels.levels(OWNER_NOTIFICATION_KEY) ?? new Map(),
   ownNotificationRules: () => services?.notificationRules.savedRules(OWNER_NOTIFICATION_KEY) ?? null,
