@@ -45,16 +45,33 @@ export function readOpenCodeDatabase<A>(databasePath: string, read: (database: D
   }
 }
 
-const AuthFileKey = Schema.Struct({ type: Schema.Literal("api"), key: Schema.String });
+const AuthFileKey = Schema.Union([
+  Schema.Struct({ type: Schema.Literals(["api", "key"]), key: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("oauth"), access: Schema.String }),
+]);
 const AuthFile = Schema.Struct({
   "opencode-go": Schema.optionalKey(Schema.Unknown),
   opencode: Schema.optionalKey(Schema.Unknown),
 });
-const StoredKey = Schema.Struct({
-  type: Schema.Literal("key"),
-  key: Schema.String,
-  metadata: Schema.optionalKey(Schema.NullOr(Schema.Struct({ server: Schema.optionalKey(Schema.Unknown) }))),
-});
+const StoredCredentialMetadata = Schema.optionalKey(
+  Schema.NullOr(Schema.Struct({ server: Schema.optionalKey(Schema.Unknown) })),
+);
+const StoredKey = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literals(["key", "api"]),
+    key: Schema.String,
+    metadata: StoredCredentialMetadata,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("oauth"),
+    access: Schema.String,
+    metadata: StoredCredentialMetadata,
+  }),
+]);
+
+function credentialToken(credential: typeof AuthFileKey.Type | typeof StoredKey.Type): string {
+  return credential.type === "oauth" ? credential.access : credential.key;
+}
 
 export const readOpenCodeGoUsage = Effect.fn("OpenCode.readGoUsage")(function* (apiKey: string | null) {
   const keys = apiKey ? [apiKey] : yield* readOwnKeys();
@@ -259,7 +276,7 @@ function authFileApiKey(
   const decoded = Schema.decodeUnknownOption(AuthFileKey)(entry);
   if (Option.isNone(decoded)) return undefined;
   return {
-    key: decoded.value.key,
+    key: credentialToken(decoded.value),
     servedByConsole: servedByOpenCodeConsole(getRecord(entry, "metadata")?.server),
   };
 }
@@ -292,7 +309,7 @@ export const readOpenCodeStoredKey = Effect.fn("OpenCode.readStoredKey")(functio
   return yield* Effect.try({
     try: () => {
       const stored = newestStoredKey(databasePath, integration);
-      return Option.isSome(stored) ? stored.value.key.trim() || null : null;
+      return Option.isSome(stored) ? credentialToken(stored.value).trim() || null : null;
     },
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => null));
@@ -306,7 +323,7 @@ const readConsoleServedKey = Effect.fn("OpenCode.readConsoleServedKey")(function
     try: () => {
       const stored = newestStoredKey(databasePath, integration);
       if (Option.isNone(stored) || !servedByOpenCodeConsole(stored.value.metadata?.server)) return undefined;
-      return stored.value.key.trim() || undefined;
+      return credentialToken(stored.value).trim() || undefined;
     },
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => undefined));
@@ -320,7 +337,7 @@ const readGoUsage = Effect.fn("OpenCode.readGoUsageWithKey")(function* (apiKey: 
         const response = yield* Effect.tryPromise({
           try: () =>
             fetch(OPENCODE_GO_USAGE_URL, {
-              headers: { Authorization: `Bearer ${apiKey}` },
+              headers: { Authorization: `Bearer ${apiKey}`, "User-Agent": "OpenBot" },
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(OPENCODE_GO_USAGE_TIMEOUT_MS)]),
             }),
           catch: (cause) => new OpenCodeUsageFailed({ cause }),

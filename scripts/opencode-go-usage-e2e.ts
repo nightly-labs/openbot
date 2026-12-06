@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { planLimitRows, planLimitWindowKind } from "@openbot/team-client/plan-limits";
+import { normalizeAccountUsage } from "../src/backend/agent/account-usage";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { readOpenCodeGoUsage } from "../src/backend/opencode-usage";
 import type { AccountRateLimitsReadResult } from "../src/backend/protocol";
@@ -51,7 +53,10 @@ globalThis.fetch = Object.assign(
   async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url !== USAGE_URL) throw new Error(`Unexpected request to ${url}.`);
-    const key = new Headers(init?.headers).get("authorization")?.replace(/^Bearer /u, "") ?? "";
+    const headers = new Headers(init?.headers);
+    const userAgent = headers.get("user-agent") ?? "";
+    if (!userAgent.trim()) return Response.json({ error: "missing user-agent" }, { status: 403 });
+    const key = headers.get("authorization")?.replace(/^Bearer /u, "") ?? "";
     sent.push(key);
     if (!accepted.has(key)) return Response.json({ error: "unauthorized" }, { status: 401 });
     const window = (percent: number) => ({ percent, resetsAt: RESETS_AT });
@@ -122,6 +127,55 @@ try {
   report.environmentKey = env;
   assert.deepEqual(env.sent, ["fake-env"]);
   assert.deepEqual(env.reading.rateLimits, goReading, "the environment key reads the Go quota");
+  const [limit] = normalizeAccountUsage(env.reading).limits;
+  assert.ok(limit);
+  const [row] = planLimitRows({ limits: [limit] });
+  assert.ok(row);
+  assert.deepEqual(
+    row.windows.map((w) => w.durationMins),
+    [300, 10_080],
+    "the badge shows five hours and a week",
+  );
+  assert.deepEqual(
+    row.listedWindows.map((w) => [planLimitWindowKind(w.durationMins).kind, w.remainingPercent]),
+    [
+      ["fiveHour", 88],
+      ["weekly", 70],
+      ["monthly", 45],
+    ],
+    "the stricter monthly limit keeps its own label and percentage",
+  );
+  const [missingWeek] = planLimitRows({
+    limits: [{ id: limit.id, primary: limit.primary, secondary: limit.secondary }],
+  });
+  const [other] = planLimitRows({ limits: [{ ...limit, id: "codex" }] });
+  const [grouped] = planLimitRows({
+    limits: [
+      {
+        id: limit.id,
+        primary: limit.primary,
+        secondary: limit.secondary,
+        groups: [
+          { name: "Weekly", models: [], primary: limit.secondary, secondary: null },
+          { name: "Monthly", models: [], primary: limit.tertiary ?? null, secondary: null },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(grouped?.windows, row.windows);
+  assert.deepEqual(grouped?.listedWindows, row.listedWindows, "label grouped periods by duration, not slot");
+  assert.deepEqual(
+    missingWeek?.windows.map((w) => w.durationMins),
+    [300],
+  );
+  assert.deepEqual(
+    missingWeek?.listedWindows.map((w) => w.durationMins),
+    [300, 43_200],
+  );
+  assert.deepEqual(
+    other?.windows.map((w) => w.durationMins),
+    [300, 10_080, 43_200],
+  );
 
   const saved = await readUsage("fake-saved", ["fake-saved"]);
   report.savedKey = saved;
@@ -221,11 +275,24 @@ try {
   report.selfHostedConsole = hosted;
   assert.deepEqual(hosted.sent, ["fake-auth-file"]);
   writeDatabase([
-    { id: "oauth", value: { type: "oauth", access: "a", refresh: "r", expires: 1 }, active: 1, created: 2 },
+    {
+      id: "oauth",
+      value: { type: "oauth", access: "fake-oauth-access", refresh: "r", expires: 1 },
+      active: 1,
+      created: 2,
+    },
   ]);
-  const oauth = await readUsage(null, ["fake-auth-file"]);
+  const oauth = await readUsage(null, ["fake-oauth-access"]);
   report.oauthConsole = oauth;
-  assert.deepEqual(oauth.sent, ["fake-auth-file"]);
+  assert.deepEqual(oauth.sent, ["fake-oauth-access"], "the active OAuth token reads the Go quota");
+  assert.deepEqual(oauth.reading.rateLimits, goReading);
+  const oauthFallback = await readUsage(null, ["fake-auth-file"]);
+  assert.deepEqual(
+    oauthFallback.sent,
+    ["fake-oauth-access", "fake-auth-file"],
+    "a rejected OAuth token falls back to auth.json",
+  );
+  assert.deepEqual(oauthFallback.reading.rateLimits, goReading);
 
   writeDatabase([{ id: "console", value: { type: "key", key: "fake-console" }, active: 1, created: 2 }]);
   process.env.OPENCODE_AUTH_CONTENT = JSON.stringify({ "opencode-go": { type: "api", key: "fake-inline" } });
