@@ -55,8 +55,6 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.requestRefusedReason": 'Choose a different model. The provider did not accept this step: "{reason}"',
   "error.workflow.providerRefused": 'Choose a different model, or run the step again. The provider said: "{reason}"',
   "error.workflow.modelBusy": "Another model request is running. Run the step again soon.",
-  "error.workflow.modelNotOnAccount":
-    "No connected {provider} account has the model {model}. Choose another model for this step.",
   "error.workflow.mediaFailed": "The model could not make the image or video. Run the step again.",
   "error.workflow.mediaNotMade": "The model did not make the image or video. It said: {answer}",
   "error.workflow.pictureMissing": "The picture is no longer on the server. Send it again.",

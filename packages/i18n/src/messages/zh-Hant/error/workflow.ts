@@ -44,7 +44,6 @@ export const messages = {
   "error.workflow.requestRefusedReason": "請選擇其他模型。供應商沒有接受該步驟：「{reason}」",
   "error.workflow.providerRefused": "請選擇其他模型，或再次執行該步驟。供應商的回覆：「{reason}」",
   "error.workflow.modelBusy": "另一個模型請求正在執行，請稍後再次執行該步驟。",
-  "error.workflow.modelNotOnAccount": "已連線的 {provider} 帳號都沒有模型 {model}。請為此步驟選擇其他模型。",
   "error.workflow.mediaFailed": "模型無法生成圖片或影片，請再次執行該步驟。",
   "error.workflow.mediaNotMade": "模型沒有生成圖片或影片。模型的回答：{answer}",
   "error.workflow.pictureMissing": "伺服器上已沒有這張圖片，請重新發送。",

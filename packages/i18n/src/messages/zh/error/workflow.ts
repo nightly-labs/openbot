@@ -43,7 +43,6 @@ export const messages = {
   "error.workflow.requestRefusedReason": "请选择其他模型。提供商没有接受该步骤：“{reason}”",
   "error.workflow.providerRefused": "请选择其他模型，或再次运行该步骤。提供商的回复：“{reason}”",
   "error.workflow.modelBusy": "另一个模型请求正在运行，请稍后再次运行该步骤。",
-  "error.workflow.modelNotOnAccount": "已连接的 {provider} 账号都没有模型 {model}。请为此步骤选择其他模型。",
   "error.workflow.mediaFailed": "模型无法生成图片或视频，请再次运行该步骤。",
   "error.workflow.mediaNotMade": "模型没有生成图片或视频。模型的回答：{answer}",
   "error.workflow.pictureMissing": "服务器上已没有这张图片，请重新发送。",

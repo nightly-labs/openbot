@@ -61,8 +61,6 @@ export const messages = {
   "error.workflow.requestRefusedReason": 'Выберите другую модель. Провайдер не принял этот шаг: "{reason}"',
   "error.workflow.providerRefused": 'Выберите другую модель или запустите шаг снова. Ответ провайдера: "{reason}"',
   "error.workflow.modelBusy": "Выполняется другой запрос к модели. Скоро запустите шаг снова.",
-  "error.workflow.modelNotOnAccount":
-    "Ни у одного подключённого аккаунта {provider} нет модели {model}. Выберите другую модель для этого шага.",
   "error.workflow.mediaFailed": "Модели не удалось создать изображение или видео. Запустите шаг снова.",
   "error.workflow.mediaNotMade": "Модель не создала изображение или видео. Её ответ: {answer}",
   "error.workflow.pictureMissing": "Изображения больше нет на сервере. Отправьте его снова.",

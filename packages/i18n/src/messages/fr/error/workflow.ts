@@ -65,8 +65,6 @@ export const messages = {
   "error.workflow.providerRefused":
     'Choisissez un autre modèle, ou relancez l’étape. Le fournisseur a dit : "{reason}"',
   "error.workflow.modelBusy": "Une autre requête au modèle est en cours. Relancez l’étape bientôt.",
-  "error.workflow.modelNotOnAccount":
-    "Aucun compte {provider} connecté n'a le modèle {model}. Choisissez un autre modèle pour cette étape.",
   "error.workflow.mediaFailed": "Le modèle n’a pas pu créer l’image ou la vidéo. Relancez l’étape.",
   "error.workflow.mediaNotMade": "Le modèle n’a pas créé l’image ou la vidéo. Sa réponse : {answer}",
   "error.workflow.pictureMissing": "L’image n’est plus sur le serveur. Envoyez-la de nouveau.",
