@@ -62,6 +62,7 @@ const BUILT_IN_RULES: Readonly<Record<string, PluralRule>> = {
     return "many";
   },
   tr: (count) => (count === 1 ? "one" : "other"),
+  vi: () => "other",
   zh: () => "other",
 };
 
