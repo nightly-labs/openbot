@@ -5253,6 +5253,14 @@ export class RemoteControlPlane {
     this: RemoteControlPlane,
     hostId: string,
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const truth = dependencies.membershipTruth;
+    if (truth?.mode === "read" && dependencies.addBackCuts.has("members") && pushesServerNotices(dependencies)) {
+      const now = dependencies.now();
+      const members = yield* truth.members(hostId, now);
+      if (members.state === "unavailable") return yield* hostTruthUnavailable();
+      return yield* this.#sendServersChanged(members.userIds, members.bookmark, now);
+    }
     yield* this.#serversChanged(
       "SELECT user_id FROM remote_memberships WHERE host_id = ? AND status = 'active'",
       hostId,
@@ -5275,28 +5283,13 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const now = dependencies.now();
-    if (dependencies.addBackCuts.has("notices") && dependencies.authEventPush) {
+    if (pushesServerNotices(dependencies)) {
       const read = yield* remoteCall(async () => {
         const session = dependencies.database.withSession("first-primary");
         const users = await session.prepare(usersSql).bind(bind).all<{ user_id: string }>();
         return { userIds: users.results.map((row) => row.user_id), bookmark: session.getBookmark() };
       });
-      const delivery = Effect.suspend(() =>
-        pushServersChanged({
-          database: dependencies.database,
-          webhookUrls: dependencies.webhookUrls,
-          webhookSecret: dependencies.webhookSecret,
-          accountLive: dependencies.accountLive,
-          serverWallets: dependencies.serverWallets,
-          fetch: dependencies.fetch,
-          now,
-          userIds: [...new Set(read.userIds)],
-          bookmark: read.bookmark,
-        }),
-      );
-      if (!dependencies.schedule) return yield* delivery;
-      dependencies.schedule(delivery);
-      return;
+      return yield* this.#sendServersChanged(read.userIds, read.bookmark, now);
     }
     this.#authEvents().unleased = true;
     yield* remoteCall(() =>
@@ -5310,6 +5303,29 @@ export class RemoteControlPlane {
         .run(),
     );
     yield* this.#flushAuthEvents();
+  });
+
+  readonly #sendServersChanged = Effect.fn("RemoteControlPlane.sendServersChanged")(function* (
+    userIds: readonly string[],
+    bookmark: string | null,
+    now: number,
+  ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
+    const dependencies = yield* RemoteDependencies;
+    const delivery = Effect.suspend(() =>
+      pushServersChanged({
+        database: dependencies.database,
+        webhookUrls: dependencies.webhookUrls,
+        webhookSecret: dependencies.webhookSecret,
+        accountLive: dependencies.accountLive,
+        serverWallets: dependencies.serverWallets,
+        fetch: dependencies.fetch,
+        now,
+        userIds: [...new Set(userIds)],
+        bookmark,
+      }),
+    );
+    if (!dependencies.schedule) return yield* delivery;
+    dependencies.schedule(delivery);
   });
 
   readonly #ownerLicense = Effect.fn("RemoteControlPlane.ownerLicense")(function* (
@@ -6909,6 +6925,10 @@ function authEventRetryHints() {
       dueTimes = dueTimes.filter((dueAt) => dueAt > now);
     },
   };
+}
+
+function pushesServerNotices(dependencies: { addBackCuts: ReadonlySet<TruthAddBackCut>; authEventPush: boolean }) {
+  return dependencies.addBackCuts.has("notices") && dependencies.authEventPush;
 }
 
 const pushServersChanged = Effect.fn("RemoteControlPlane.pushServersChanged")(function* (input: {

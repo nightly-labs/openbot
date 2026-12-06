@@ -529,6 +529,20 @@ cut names separated by commas:
   sink, keyed by the first sign-in ID, and writes `last_used_at` in one statement for each window.
   The same failure rules apply: a failed window copies each account alone, and a failed sink call
   copies directly. The copy does not change `revoked_at`.
+- **`members`.** With `MEMBERSHIP_TRUTH_MODE` `read` and the `notices` cut (with `AUTH_EVENT_PUSH`
+  `on`), the server list notice of a host register, rename, picture change or plan change
+  (`#activeMembersChanged`) gets the active members from HostState (`readTruthMembers`), not with the
+  `first-primary` read of `remote_memberships`. The answer has the user IDs of the `active` rows of
+  `truth_membership` and the D1 bookmark of the copy that the object applied. A register syncs the
+  host inline before it asks (see [Purge rules](#purge-rules)), so the bookmark is at or after the
+  write, and AccountLive reads a replica that is at least that new. On `unsynced` or `stale` the
+  Worker syncs the host from the D1 primary inline and asks again. When the object still does not
+  answer, the Worker does not read D1 and uses no cache: the notice is not sent, and a plan change
+  gets the retryable 503 `host_truth_unavailable` with `Retry-After: 5`. A register, rename or picture
+  change succeeds without the notice, as when the D1 member read fails today. The counters are
+  `membership.members.object` and `membership.members.unavailable`. Deploy the objects Worker with
+  `readTruthMembers` before the cut is on: an old objects Worker fails the call, so no notice is
+  sent.
 
 `apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
 checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
@@ -548,6 +562,10 @@ retry. For the other cuts, the script checks:
 - `start`: a warm start reads no owner from D1, and a revoked sign-in cannot start.
 - `owner`: a start after the directory is empty reads no owner from D1. A token hash of another user
   and a revoked sign-in stay refused after a colo hit.
+- `members`: a register reads no active member list from D1, each active member gets the notice
+  and a removed member does not. Without `MEMBERSHIP_TRUTH_MODE` `read`, the register keeps the D1
+  read. With HostState down, a register sends no notice and reads no member list from D1, and a plan
+  change gets the 503. With the cut off, both read the members from D1.
 
 Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
 the measured effect.
@@ -639,6 +657,7 @@ prefix `membership.`:
 - `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
   `stale`, `slow`, `failed`.
 - `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
+- `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
 
 The cron flushes them with the other truth counters.
 

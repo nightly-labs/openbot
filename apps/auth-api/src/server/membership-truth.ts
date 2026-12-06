@@ -1,7 +1,7 @@
 import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket";
 import { Effect, Option, Schema } from "effect";
 import type { HostState } from "./host-state-object";
-import type { HostTruthMembershipAnswer } from "./host-truth-object";
+import type { HostTruthMembersAnswer, HostTruthMembershipAnswer } from "./host-truth-object";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
 import {
   sendTruthCounts,
@@ -24,6 +24,10 @@ type MembershipTruthAnswer =
   | { readonly state: "valid"; readonly membership: ActiveMembership | null }
   | { readonly state: "unavailable" };
 
+type MembersAnswer =
+  | { readonly state: "valid"; readonly userIds: readonly string[]; readonly bookmark: string | null }
+  | { readonly state: "unavailable" };
+
 export interface MembershipTruth {
   readonly mode: MembershipTruthMode;
   readonly compare: (hostId: string, userId: string, expected: ActiveMembership | null, now: number) => void;
@@ -33,6 +37,7 @@ export interface MembershipTruth {
     now: number,
     fallback: "cache" | "none",
   ) => Effect.Effect<MembershipTruthAnswer>;
+  readonly members: (hostId: string, now: number) => Effect.Effect<MembersAnswer>;
 }
 
 interface MembershipTruthOptions {
@@ -41,7 +46,7 @@ interface MembershipTruthOptions {
   readonly cache?: TruthAnswerCache;
 }
 
-type ObjectReply = HostTruthMembershipAnswer | { readonly state: "slow" | "failed" };
+type ObjectReply<Answer = HostTruthMembershipAnswer> = Answer | { readonly state: "slow" | "failed" };
 
 type CompareKind = "unsynced" | "stale" | "slow" | "failed" | "missing" | "same" | "extra" | "diff.id" | "diff.role";
 
@@ -105,13 +110,13 @@ export function flushMembershipTruthCounts(
   return flushCounts(bindings, bindings.DB, now);
 }
 
-function objectCall(call: () => Promise<HostTruthMembershipAnswer>): Effect.Effect<ObjectReply> {
+function objectCall<Answer>(call: () => Promise<Answer>): Effect.Effect<ObjectReply<Answer>> {
   return Effect.tryPromise(call).pipe(
     Effect.timeoutOrElse({
       duration: OBJECT_CALL_LIMIT,
-      orElse: () => Effect.succeed<ObjectReply>({ state: "slow" }),
+      orElse: () => Effect.succeed<ObjectReply<Answer>>({ state: "slow" }),
     }),
-    Effect.catch(() => Effect.succeed<ObjectReply>({ state: "failed" })),
+    Effect.catch(() => Effect.succeed<ObjectReply<Answer>>({ state: "failed" })),
   );
 }
 
@@ -134,6 +139,10 @@ export function membershipTruth(
   const cache = options.cache ?? sharedCache;
   const askObject = (hostId: string, userId: string) =>
     objectCall(async () => await namespace.get(namespace.idFromName(hostId)).readTruthMembership(userId));
+  const askMembers = (hostId: string) =>
+    objectCall<HostTruthMembersAnswer>(
+      async () => await namespace.get(namespace.idFromName(hostId)).readTruthMembers(),
+    );
   const later = (work: Effect.Effect<void>): Effect.Effect<void> => {
     if (!options.schedule) return work;
     options.schedule(work);
@@ -174,5 +183,26 @@ export function membershipTruth(
     return found ?? UNAVAILABLE;
   });
 
-  return { mode, compare, read };
+  const members = Effect.fn("MembershipTruth.members")(function* (
+    hostId: string,
+    now: number,
+  ): Effect.fn.Return<MembersAnswer> {
+    const first = yield* askMembers(hostId);
+    const reply =
+      first.state === "unsynced" || first.state === "stale"
+        ? yield* options.repair(hostId, now).pipe(Effect.andThen(askMembers(hostId)))
+        : first;
+    if (reply.state === "valid") {
+      yield* count("members.object", now);
+      return { state: "valid", userIds: reply.user_ids, bookmark: reply.bookmark };
+    }
+    if (reply.state === "deleted") {
+      yield* count("members.object", now);
+      return { state: "valid", userIds: [], bookmark: null };
+    }
+    yield* count("members.unavailable", now);
+    return { state: "unavailable" };
+  });
+
+  return { mode, compare, read, members };
 }

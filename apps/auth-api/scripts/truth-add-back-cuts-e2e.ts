@@ -49,6 +49,8 @@ const HOSTS = [
   "h-revoke",
   "h-retry",
   "h-owner",
+  "h-members",
+  "h-members-down",
   BATCH_REVOKE,
   BATCH_MEMBER,
   ...BATCH_CANDIDATES,
@@ -56,7 +58,7 @@ const HOSTS = [
 
 type SideName = "cuts" | "old";
 
-const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity";
+const ALL_CUTS = "ticket,flush,notices,start,owner,batch,activity,members";
 
 const SIDES: Record<SideName, string> = { cuts: ALL_CUTS, old: "off" };
 
@@ -78,6 +80,7 @@ interface ProbeResult {
   ok: boolean;
   code?: string;
   status?: number;
+  retryAfter?: string | null;
   sessionId?: string;
   sessions?: D1Session[];
   endedSessions?: string[];
@@ -249,6 +252,21 @@ const SESSIONS_OBJECT: ProbeOptions = { ...OBJECT, sessions: "object" };
 const SIGNAL_STORES: ProbeOptions = { ...OBJECT, signal: "stored", authEventPush: "on" };
 const SIGNAL_DOWN: ProbeOptions = { ...OBJECT, signal: "down", authEventPush: "on" };
 const SIGNAL_STORES_PUSH_OFF: ProbeOptions = { ...OBJECT, signal: "stored" };
+const MEMBERS_FROM_OBJECT: ProbeOptions = { ...SIGNAL_STORES, memberships: "read", hostListCopy: "on" };
+const MEMBERS_FROM_D1: ProbeOptions = { ...SIGNAL_STORES, hostListCopy: "on" };
+const MEMBERS_OBJECT_DOWN: ProbeOptions = { ...MEMBERS_FROM_OBJECT, object: "down" };
+const ACTIVE_MEMBERS_READ = /\bSELECT user_id FROM remote_memberships WHERE host_id = \? AND status = 'active'/u;
+
+function activeMemberReads(result: ProbeResult): string[] {
+  return [...result.d1, ...result.backgroundD1].map((call) => call.sql).filter((sql) => ACTIVE_MEMBERS_READ.test(sql));
+}
+
+function serverNoticeUsers(result: ProbeResult): string[] {
+  return result.signal
+    .filter((sent) => sent.type === "account-servers-changed")
+    .map((sent) => sent.userId ?? "")
+    .sort();
+}
 
 interface ShardPick {
   hosts: string[];
@@ -652,6 +670,79 @@ async function runSide(side: SideName): Promise<SideResult> {
         notices: removedNotices,
         signal: removedHide.signal,
       },
+    );
+
+    await call(MEMBERS_FROM_OBJECT, { op: "register", hostId: "h-members", name: "h-members warm" });
+    const removedMember = await call(OBJECT, {
+      op: "remove-member",
+      hostId: "h-members",
+      membershipId: membershipId("h-members", "c"),
+    });
+    const registered = await call(MEMBERS_FROM_OBJECT, { op: "register", hostId: "h-members", name: "h-members 1" });
+    check(
+      "members cut: a host register reads no active member list from D1",
+      true,
+      registered.ok && activeMemberReads(registered).length === 0,
+      { ok: registered.ok, code: registered.code, reads: activeMemberReads(registered) },
+    );
+    const activeMembers = USERS.filter((userId) => userId !== "c").sort();
+    check(
+      "members cut: each active member gets the server list notice and a removed member does not",
+      false,
+      removedMember.ok &&
+        registered.ok &&
+        JSON.stringify(serverNoticeUsers(registered)) === JSON.stringify(activeMembers),
+      { removed: removedMember.ok, ok: registered.ok, notices: serverNoticeUsers(registered), expected: activeMembers },
+    );
+    const registeredD1 = await call(MEMBERS_FROM_D1, { op: "register", hostId: "h-members", name: "h-members 2" });
+    check(
+      "members cut: without MEMBERSHIP_TRUTH_MODE read, a host register keeps the D1 member read",
+      false,
+      registeredD1.ok &&
+        activeMemberReads(registeredD1).length === 1 &&
+        JSON.stringify(serverNoticeUsers(registeredD1)) === JSON.stringify(activeMembers),
+      { ok: registeredD1.ok, reads: activeMemberReads(registeredD1), notices: serverNoticeUsers(registeredD1) },
+    );
+    const registeredDown = await call(MEMBERS_OBJECT_DOWN, {
+      op: "register",
+      hostId: "h-members-down",
+      name: "h-members-down 1",
+    });
+    const planDown = await call(MEMBERS_OBJECT_DOWN, { op: "plan-changed", hostId: "h-members-down" });
+    const downResult = {
+      register: {
+        ok: registeredDown.ok,
+        code: registeredDown.code,
+        reads: activeMemberReads(registeredDown),
+        notices: serverNoticeUsers(registeredDown),
+      },
+      plan: {
+        ok: planDown.ok,
+        status: planDown.status,
+        code: planDown.code,
+        retryAfter: planDown.retryAfter,
+        reads: activeMemberReads(planDown),
+      },
+    };
+    check(
+      side === "cuts"
+        ? "members cut: with HostState down, a register sends no notice and reads no member list from D1, and a plan change gets the retryable 503"
+        : "members cut off: with HostState down, a register and a plan change read the members from D1",
+      false,
+      side === "cuts"
+        ? registeredDown.ok &&
+            downResult.register.reads.length === 0 &&
+            downResult.register.notices.length === 0 &&
+            !planDown.ok &&
+            planDown.status === 503 &&
+            planDown.code === "host_truth_unavailable" &&
+            planDown.retryAfter !== null &&
+            downResult.plan.reads.length === 0
+        : registeredDown.ok &&
+            planDown.ok &&
+            downResult.register.reads.length === 1 &&
+            downResult.plan.reads.length === 1,
+      downResult,
     );
 
     const startWarm = await objectStart("g");

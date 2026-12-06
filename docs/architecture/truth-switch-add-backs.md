@@ -13,18 +13,18 @@ There are two cadences:
   carries all the changes of its host in 5 min, and the object copies stay warm.
 - **Event (upper bound).** Each event pays one copy, and each host list misses the object copy.
 
-`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has seven cuts:
-`ticket`, `flush`, `notices`, `start`, `owner`, `batch` and `activity`. "ticket + flush" is the
-state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity`, with `AUTH_EVENT_PUSH` `on`,
-which the `notices` cut needs.
+`TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has eight cuts:
+`ticket`, `flush`, `notices`, `start`, `owner`, `batch`, `activity` and `members`. "ticket + flush" is the
+state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity,members`, with `AUTH_EVENT_PUSH` `on`,
+which the `notices` and `members` cuts need.
 
 | All switches together, alarm cadence (realistic) | Today | 10x |
 | --- | ---: | ---: |
 | No cuts (`allSwitches`) | 3,789 | 37,890 |
 | ticket + flush (`allSwitchesCuts`) | 1,920 | 19,200 |
-| All cuts (`allSwitchesAllCuts`) | 848 | 7,026 |
+| All cuts (`allSwitchesAllCuts`) | 780 | 6,338 |
 | ticket + flush, primary-labeled only (replica reads free) | 1,242 | 12,420 |
-| All cuts, primary-labeled only (replica reads free) | 374 | 2,290 |
+| All cuts, primary-labeled only (replica reads free) | 306 | 1,602 |
 
 | Event cadence (upper bound) | Today | 10x |
 | --- | ---: | ---: |
@@ -46,9 +46,9 @@ ticket + flush, "after" is all cuts. The source is where the statements come fro
 | `checkFirst` | 0.4: the session directory owner read on a replica (`sessionTokenOwner`, `session-directory.ts`). Copy: `UPDATE auth_sessions SET last_used_at` from the AccountLive activity copy (`#copyActivity`, `account-live-object.ts`) | `owner` (directory read on a colo hit), `activity` (copies) | 653 | 545 | 6,526 | 4,848 | Colo hit rate: the local run has 0 hits, because each check user is new |
 | `extensionList` | 0.6: primary read on an object miss of the extension sign-in list | none | 79 | 79 | 788 | 788 | Each request is a miss (upper bound) |
 | `sessionStart` | 0.4: `auth_sessions` `token_hash IN json_each` replica read (`#authSessionOwners`, `remote-control-plane.ts`) | `start` | 204 | 0 | 2,040 | 0 | The owner is in the directory of the location |
-| `register` | Before: 6 member notice statements (`#serversChanged`: 1 `INSERT remote_auth_events`, 3 delivery and 2 retry `UPDATE`s). After: 1 primary read of the active members (`SELECT user_id FROM remote_memberships`, the `usersSql` of `#serversChanged`) and 0.85 HostState resync reads | `notices` | 472 | 127 | 4,715 | 1,273 | Signal stores the notice (`OpenBot-Auth-Event-Stored: 1`); 3 members per host |
+| `register` | Before: 6 member notice statements (`#serversChanged`: 1 `INSERT remote_auth_events`, 3 delivery and 2 retry `UPDATE`s). After: 0.85 HostState resync reads. The `members` cut gets the active members from HostState (`readTruthMembers`), not with the primary read of `remote_memberships` (the `usersSql` of `#activeMembersChanged`, 1 a register before this cut) | `notices`, `members` | 472 | 59 | 4,715 | 585 | Signal stores the notice (`OpenBot-Auth-Event-Stored: 1`); 3 members per host |
 | `alarmFlush` | 1 `COPY_SESSIONS` statement for each HostState copy (`flushHostTruthOutbox`, `host-truth-outbox.ts`) | `batch` | 512 | 97 | 5,116 | 117 | 3,650 active hosts; rows per window under 100 |
-| **Total** | | | **1,920** | **848** | **19,200** | **7,026** | |
+| **Total** | | | **1,920** | **780** | **19,200** | **6,338** | |
 
 The `batch` and `activity` rows do not scale by 10. A `HostCopySink` shard writes one statement for
 each window of 2 s. With `n` copies a second on one shard, the statements per minute are
@@ -57,16 +57,14 @@ sink). Thus the 10x values are 117 (alarm copy) and 112 (activity copy in `check
 
 ### Gap to the target
 
-The target is about 6,000 q/min at 10x. All cuts give 7,026, so 1,026 stay above the target.
-4,736 of the 7,026 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
+The target is about 6,000 q/min at 10x. All cuts give 6,338, so 338 stay above the target.
+4,736 of the 6,338 is the directory owner read of the session check (0.4 × 11,840 checks a minute at
 10x). The `owner` cut removes it when the colo Cache API has the owner of the token. The local run
-has no colo hits (each check user is new), so 7,026 is the worst case. A colo hit rate of 22% or more
+has no colo hits (each check user is new), so 6,338 is the worst case. A colo hit rate of 8% or more
 reaches 6,000. The production hit rate is not measured.
 
 These steps close the gap with no dependence on the hit rate:
 
-- **Member list from HostState** (engineering, about −690 at 10x): the `register` member read moves
-  to the members that HostState already holds in `MEMBERSHIP_TRUTH_MODE` `read`.
 - **Extension list miss** (engineering, up to −788 at 10x): the object answers the list also after
   a miss, or the miss reads a replica.
 - **Product decision: an owner in the token** (about −4,736 at 10x): a session token that carries
@@ -134,8 +132,7 @@ The other cuts change these rows:
 - **HostState resync.** A member change or session end makes HostState read its members again
   (0.85 per change, about 585 at 10x). A resync from its own rows can keep a revoked member that
   the object did not see. Not changed.
-- **Member list from HostState and extension list miss.** See [Gap to the target](#gap-to-the-target).
-  Not changed in this step.
+- **Extension list miss.** See [Gap to the target](#gap-to-the-target). Not changed in this step.
 - **B2 directory read on each check.** A longer colo cache of the owner is not a risk to
   revocation, because AccountLive still checks the sign-in. The owner entry already lives 7 days, so
   more time does not add hits. Only the two product decisions in
@@ -154,7 +151,7 @@ statement text. Queries from Durable Objects, alarms and outbox flushes have the
   `SESSION_TRUTH_COMPARE_SAMPLE`, `HOST_TRUTH_SAMPLE` and `TICKET_TRUTH_SAMPLE` are `1000000` in
   each profile, so random sampled compares do not add noise. Their production cost is in the gap
   baseline. The profiles `hostObjectCuts` and `allSwitchesCuts` also set `TRUTH_ADD_BACK_CUTS` to
-  `ticket,flush`. The profile `allSwitchesAllCuts` sets all seven cuts.
+  `ticket,flush`. The profile `allSwitchesAllCuts` sets all eight cuts.
 - Each event runs for 20 users. A cold host ticket and a cold member list run first, so that the
   later events find warm HostState objects. The cold costs are in the report, with no rate.
 - Event cadence (`--cadence=event`): after each event batch, the probe forces
