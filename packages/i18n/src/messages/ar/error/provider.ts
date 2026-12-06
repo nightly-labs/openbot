@@ -595,6 +595,10 @@ export const messages = {
   "error.provider.acpSessionStale": "تعذّر على {provider} تحميل أحدث نسخة من هذه المحادثة. أرسل رسالتك مرة أخرى.",
   "error.provider.acpModelNotOffered":
     "لا يوفّر {provider} النموذج {model} الآن. اختر نموذجًا آخر لهذا الوكيل، ثم حاول مرة أخرى.",
+  "error.provider.acpModelNotFound":
+    "لم يعثر {provider} على النموذج {model}. اختر نموذجًا آخر لهذا الوكيل، ثم أرسل رسالتك مرة أخرى.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "لم يعثر {provider} على نموذج هذا الوكيل. اختر نموذجًا آخر لهذا الوكيل، ثم أرسل رسالتك مرة أخرى.\n{detail}",
   "error.provider.piStopped": "Pi لا يعمل. اربط Pi وأعد المحاولة.",
   "error.provider.piStartTimeout": "استغرق {provider} وقتًا طويلًا جدًا للبدء. أعد تشغيل {provider} لإعادة المحاولة.",
   "error.provider.piSessionMissing": "ملف جلسة Pi غير متاح على هذا الحاسوب.",

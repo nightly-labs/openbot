@@ -662,6 +662,10 @@ export const messages = {
     "{provider} konnte die neueste Version dieses Chats nicht laden. Sende deine Nachricht noch einmal.",
   "error.provider.acpModelNotOffered":
     "{provider} bietet {model} gerade nicht an. Wähle ein anderes Modell für diesen Agenten und versuche es erneut.",
+  "error.provider.acpModelNotFound":
+    "{provider} findet das Modell {model} nicht. Wähle ein anderes Modell für diesen Agenten und sende deine Nachricht erneut.\n{detail}",
+  "error.provider.acpModelNotFoundUnnamed":
+    "{provider} findet das Modell dieses Agenten nicht. Wähle ein anderes Modell für diesen Agenten und sende deine Nachricht erneut.\n{detail}",
   "error.provider.piStopped": "Pi läuft nicht. Verbinde Pi und versuche es erneut.",
   "error.provider.piStartTimeout":
     "{provider} hat zu lange zum Starten gebraucht. Starte {provider} neu, um es erneut zu versuchen.",
