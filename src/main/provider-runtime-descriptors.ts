@@ -71,6 +71,7 @@ export interface ProviderRuntimeDescriptor {
   spec(target: RuntimeTarget, lock: AgentRuntimeLock): RuntimeSpec;
   stage(context: ProviderStageContext): Effect.Effect<void, ProviderRuntimeFailure>;
   verify(root: string, spec: RuntimeSpec, lock: AgentRuntimeLock): Effect.Effect<void, ProviderRuntimeFailure>;
+  requiredFiles?(target: RuntimeTarget): readonly string[];
   readonly versionFile?: string;
   readonly versionEnvironment?: Readonly<Record<string, string>>;
   readonly legacyExecutableNames?: readonly string[];
@@ -78,6 +79,11 @@ export interface ProviderRuntimeDescriptor {
 }
 
 const CODEX_ARCHIVE_ROOTS = ["bin", "codex-package.json", "codex-path", "codex-resources"];
+
+function codexRequiredFiles(target: RuntimeTarget): readonly string[] {
+  const extension = target === "win32-x64" ? ".exe" : "";
+  return [`bin/codex-code-mode-host${extension}`, `codex-path/rg${extension}`];
+}
 
 const CURSOR_ARCHIVE_ROOT = "dist-package";
 
@@ -219,18 +225,12 @@ const PROVIDER_RUNTIME_DESCRIPTORS: Record<ManagedRuntimeId, ProviderRuntimeDesc
           cause: new Error(sourceText("error.provider.codexVersionUnexpected")),
         });
       }
-      yield* Effect.all(
-        [
-          runtimeIO(() =>
-            access(
-              join(root, "bin", spec.target === "win32-x64" ? "codex-code-mode-host.exe" : "codex-code-mode-host"),
-            ),
-          ),
-          runtimeIO(() => access(join(root, "codex-path", spec.target === "win32-x64" ? "rg.exe" : "rg"))),
-        ],
-        { concurrency: "unbounded" },
-      );
+      yield* Effect.forEach(codexRequiredFiles(spec.target), (file) => runtimeIO(() => access(join(root, file))), {
+        concurrency: "unbounded",
+        discard: true,
+      });
     }),
+    requiredFiles: codexRequiredFiles,
     parseVersion: parseCodexVersion,
   },
   claude: {
