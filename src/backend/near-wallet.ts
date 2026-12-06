@@ -3,6 +3,7 @@ import { type Effect, Schema } from "effect";
 export interface NearPaymentRequest {
   agentId: string;
   threadId: string;
+  turnId: string;
   requestId: string;
   domain: string;
   recipient: string;
@@ -24,6 +25,14 @@ export interface NearPaymentResult {
   detail: string | null;
 }
 
+export interface NearPaymentSettlement {
+  agentId: string;
+  threadId: string;
+  turnId: string;
+  requestId: string;
+  result: NearPaymentResult;
+}
+
 export class NearWalletError extends Schema.TaggedError<NearWalletError>()("NearWalletError", {
   message: Schema.String,
 }) {}
@@ -33,4 +42,5 @@ export interface NearWallet {
   prepare(request: NearPaymentRequest): Effect.Effect<NearPaymentPlan, NearWalletError>;
   pay(requestId: string): Effect.Effect<NearPaymentResult, NearWalletError>;
   drop(requestId: string): void;
+  onSettled(listener: (settlement: NearPaymentSettlement) => void): () => void;
 }

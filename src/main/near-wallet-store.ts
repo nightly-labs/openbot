@@ -60,6 +60,9 @@ const paymentSchema = z.object({
   createdAt: z.number(),
   correlationId: z.string().nullable(),
   grant: z.string().optional(),
+  threadId: z.string().optional(),
+  turnId: z.string().optional(),
+  requestId: z.string().optional(),
 });
 
 export type NearStoredPayment = z.infer<typeof paymentSchema>;

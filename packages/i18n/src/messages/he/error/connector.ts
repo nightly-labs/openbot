@@ -54,6 +54,9 @@ export const messages = {
     "OpenBot לא יודע אם התשלום נשלח. אין לשלם שוב. הבעלים יכול לבדוק את היסטוריית הארנק.",
   "error.connector.nearPaymentFailed": "התשלום נכשל: {detail}",
   "error.connector.nearPaymentUnknown": "התשלום הזה כבר לא ממתין לתשובה.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} ל־{recipient} כבר שולם. אל תשלם שוב.",
+  "error.connector.nearRepeatOpen":
+    "תשלום של {amount} {symbol} ל־{recipient} עוד לא הסתיים. אל תשלם שוב. הבעלים יכול לבדוק את היסטוריית הארנק.",
   "error.connector.nearRuleFull": "בכלל תשלום יכולים להיות לכל היותר {limit} נמענים.",
   "error.connector.nearRulesFull": "בארנק יכולים להיות לכל היותר {limit} כללי תשלום.",
   "error.connector.onePasswordCliMissing":

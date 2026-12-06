@@ -54,6 +54,9 @@ export const messages = defineMessages("error.connector", {
     "OpenBot does not know if the payment was sent. Do not pay again. The owner can check the wallet history.",
   "error.connector.nearPaymentFailed": "The payment failed: {detail}",
   "error.connector.nearPaymentUnknown": "This payment does not wait for an answer any more.",
+  "error.connector.nearRepeatPaid": "{amount} {symbol} to {recipient} is already paid. Do not pay it again.",
+  "error.connector.nearRepeatOpen":
+    "A payment of {amount} {symbol} to {recipient} is not finished yet. Do not pay it again. The owner can check the wallet history.",
   "error.connector.nearRuleFull": "A payment rule can have at most {limit} recipients.",
   "error.connector.nearRulesFull": "The wallet can have at most {limit} payment rules.",
   "error.connector.onePasswordCliMissing":
