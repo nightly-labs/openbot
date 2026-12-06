@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -230,7 +230,7 @@ try {
     steps.push({ agent, sql, result: text });
     return text;
   };
-  const OTHER_AGENT = "given a trigger";
+  const OTHER_AGENT = "only the agent that created a table";
   try {
     assert.equal(await execute("A", "CREATE TABLE item_revisions (id INTEGER PRIMARY KEY, body TEXT NOT NULL)"), "ok");
     assert.equal(
@@ -290,6 +290,40 @@ try {
     assert.ok(listed.ok, "the tables could not be listed");
     const owner = listed.value.find((table) => table.name === "b_table")?.ownerAgentId;
     assert.equal(owner, "B", "a trigger in OpenBot's own DROP TABLE reassigned the owner of another agent's table");
+
+    assert.equal(await execute("A", "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT, body TEXT)"), "ok");
+    assert.equal(await execute("A", "CREATE INDEX notes_title ON notes (title)"), "ok", "the owner could not index");
+    assert.equal(await execute("A", "INSERT INTO notes (title, body) VALUES ('x', 'a')"), "ok");
+    assert.match(await execute("B", "CREATE UNIQUE INDEX b_unique ON notes (title)"), new RegExp(OTHER_AGENT));
+    assert.match(await execute("B", "DROP INDEX notes_title"), new RegExp(OTHER_AGENT));
+    assert.equal(
+      await execute("B", "INSERT INTO notes (title, body) VALUES ('x', 'b')"),
+      "ok",
+      "another agent could not add a row, or its unique index was made",
+    );
+    assert.match(await execute("B", "CREATE VIEW b_view AS SELECT body FROM notes"), /new views/);
+    assert.match(await execute("A", "CREATE VIEW a_view AS SELECT body FROM notes"), /new views/);
+    assert.match(await execute("A", "CREATE TEMP VIEW a_temp_view AS SELECT body FROM notes"), /new views/);
+    const joined = await Effect.runPromise(
+      tables.query("SELECT count(*) FROM notes JOIN b_table ON b_table.id = notes.id", []),
+    );
+    steps.push({ agent: "B", sql: "join notes and b_table", result: joined.ok ? "ok" : joined.message });
+    assert.ok(joined.ok, "a join across the tables of two agents was refused");
+
+    execFileSync(process.platform === "win32" ? "node.exe" : "node", [
+      "--disable-warning=ExperimentalWarning",
+      "-e",
+      'new (require("node:sqlite").DatabaseSync)(process.argv[1]).exec("CREATE VIEW legacy_view AS SELECT body FROM notes")',
+      join(root, "triggers", "Data", "agent-data.db"),
+    ]);
+    assert.match(await execute("A", "ALTER TABLE notes DROP COLUMN body"), /legacy_view/);
+    assert.equal(
+      await execute("B", "DROP VIEW legacy_view"),
+      "ok",
+      "a view from an older version could not be removed",
+    );
+    assert.equal(await execute("A", "ALTER TABLE notes DROP COLUMN body"), "ok");
+    assert.equal(await execute("A", "DROP INDEX notes_title"), "ok", "the owner could not remove its index");
   } finally {
     tables.dispose();
   }
