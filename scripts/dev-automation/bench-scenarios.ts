@@ -914,6 +914,101 @@ async function wheelOver(context: ScenarioContext, selector: string, active: () 
   return steps;
 }
 
+const TOOL_CHAT_STEPS = 20;
+const TOOL_CHAT_TYPING_ROUNDS = 4;
+const TOOL_CHAT_WHEEL_STEPS = 60;
+const SHOW_AGENT_STEPS = `(() => {
+  window.localStorage.setItem("openbot:show-agent-steps", "true");
+  window.dispatchEvent(new StorageEvent("storage", { key: "openbot:show-agent-steps" }));
+  return true;
+})()`;
+const CHAT_SIZE = `(() => {
+  const scroller = document.querySelector(${json(CHAT_SCROLL)});
+  return {
+    rows: scroller ? scroller.querySelectorAll("[data-index]").length : 0,
+    chatNodes: scroller ? scroller.getElementsByTagName("*").length : 0,
+    nodes: document.getElementsByTagName("*").length,
+  };
+})()`;
+const CHAT_PAINTED = `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`;
+
+interface ChatSize {
+  rows: number;
+  chatNodes: number;
+  nodes: number;
+}
+
+async function measureChatOpen(context: ScenarioContext, agentId: string): Promise<MetricValues> {
+  await context.evaluate(SWITCH_LONG_TASKS_START);
+  const started = Date.now();
+  await openAgent(context, agentId);
+  await poll(`${agentId} rows`, MINUTE, 20, async () => (await context.evaluate<ChatSize>(CHAT_SIZE)).rows > 0);
+  await context.evaluate(CHAT_PAINTED);
+  const openMs = Date.now() - started;
+  await context.wait(2 * SECOND);
+  const longTasks = await context.evaluate<{ count: number; ms: number }>(SWITCH_LONG_TASKS_STOP);
+  const size = await context.evaluate<ChatSize>(CHAT_SIZE);
+  return {
+    "chat.open.ms": openMs,
+    "chat.open.longTaskMs": Math.round(longTasks.ms),
+    "chat.rows": size.rows,
+    "chat.nodes": size.chatNodes,
+    "chat.window.nodes": size.nodes,
+  };
+}
+
+async function measureWindowLag(
+  context: ScenarioContext,
+  prefix: string,
+  work: () => Promise<unknown>,
+): Promise<MetricValues> {
+  await context.evaluate(SWITCH_LONG_TASKS_START);
+  await context.evaluate(WINDOW_LAG_START);
+  const started = Date.now();
+  await work();
+  const ms = Date.now() - started;
+  const lag = await context.evaluate<WindowLag>(WINDOW_LAG_STOP);
+  const longTasks = await context.evaluate<{ count: number; ms: number }>(SWITCH_LONG_TASKS_STOP);
+  return {
+    [`${prefix}.ms`]: ms,
+    [`${prefix}.lagP99Ms`]: lag.p99,
+    [`${prefix}.lagMaxMs`]: lag.max,
+    [`${prefix}.longTaskMs`]: Math.round(longTasks.ms),
+  };
+}
+
+async function typeInComposer(context: ScenarioContext): Promise<void> {
+  const editor = context.page.locator(COMPOSER_EDITOR).first();
+  await editor.click();
+  for (let round = 0; round < TOOL_CHAT_TYPING_ROUNDS; round += 1) {
+    await editor.pressSequentially(TYPING_TEXT, { delay: 60 });
+    await context.page.keyboard.press("ControlOrMeta+A");
+    await context.page.keyboard.press("Backspace");
+  }
+}
+
+function toolChat(size: "small" | "large", messages: number, steps: boolean): Scenario {
+  return {
+    id: `s18-tools-${size}${steps ? "-steps" : ""}`,
+    description: `Open a ${messages}-message chat with ${TOOL_CHAT_STEPS} tool steps per turn${steps ? " and agent steps shown" : ""}, type, scroll, then idle`,
+    seed: scaled(`agents:2,messages:${messages},tools:${TOOL_CHAT_STEPS}`),
+    act: async (context) => {
+      if (steps) await context.evaluate(SHOW_AGENT_STEPS);
+      await openAgent(context, scaleAgent(2));
+      await context.wait(3 * SECOND);
+      context.record(await measureChatOpen(context, scaleAgent(1)));
+      context.record(await measureWindowLag(context, "typing", () => typeInComposer(context)));
+      await context.wait(SECOND);
+      context.record(
+        await measureWindowLag(context, "scroll", () =>
+          wheelOver(context, CHAT_SCROLL, () => true, TOOL_CHAT_WHEEL_STEPS),
+        ),
+      );
+      await context.wait(30 * SECOND);
+    },
+  };
+}
+
 const SIDEBAR_LIST = ".agent-list";
 const SIDEBAR_FILTER_BUTTON = ".sidebar-filter-button";
 const SIDEBAR_FILTER_ROUNDS = 5;
@@ -1149,6 +1244,10 @@ export const SCENARIOS: Scenario[] = [
     },
     snapshots: true,
   },
+  toolChat("small", 60, false),
+  toolChat("small", 60, true),
+  toolChat("large", 400, false),
+  toolChat("large", 400, true),
   streaming("claude"),
   streaming("opencode"),
   streaming("grok"),
