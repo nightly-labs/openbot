@@ -192,6 +192,8 @@ export const messages = {
     "Geen reservemodel kan het nu overnemen: elk model heeft zijn gebruikslimiet bereikt of is kort geleden mislukt. Modellen van één account kunnen een limiet delen. Voeg een reservemodel van een andere provider of een ander account toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
   "error.agent.backupModelsWorkspaceOnly":
     "Geen reservemodel kan het nu overnemen: op Windows en Linux werken de reservemodellen van deze agent niet met Alleen werkruimte. Zet Machtigingen op Volledige toegang in de agentinstellingen, voeg een reservemodel van Claude of ChatGPT toe om nu verder te gaan, of wacht tot de limiet wordt hersteld.",
+  "error.agent.backupModelsProviderPaused":
+    "Geen reservemodel kan het nu overnemen: de provider van een reservemodel is meerdere keren achter elkaar niet gestart. OpenBot probeert hem opnieuw te starten, en de agent gaat verder zodra hij start. Start hij niet, vernieuw dan de providers of wacht op de reset.",
   "error.agent.taskLimitLocalOnly": "De takenlimiet kun je alleen instellen op de computer waarop de agent draait.",
   "error.agent.localScriptsOff": "Deze agent staat geen lokale scripts toe.",
   "error.agent.localScriptsRateLimited":
