@@ -301,6 +301,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "Имена заголовков не могут содержать пробелы и символы вроде : ( ) /. Используйте имя вроде Authorization, а ключ или токен укажите в поле «Значение».",
   "error.backend.mcpServerNoAnswer": "Сервер не ответил за {seconds} с.",
+  "error.backend.mcpServerNoAnswerWithOutput": "Сервер не ответил за {seconds} с. Он написал: {detail}",
   "error.backend.mcpSignInNotAccepted": "Сервер не принял этот вход.",
   "error.backend.mcpSignInGrantRefused":
     "Сервер не принял вход. Войдите снова. Если проблема повторится, убедитесь, что ваш аккаунт находится на том же сайте или в том же регионе, что и это приложение.",

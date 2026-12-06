@@ -253,6 +253,7 @@ export const messages = {
   "error.backend.mcpHeaderNameInvalid":
     "标头名称不能包含空格或 : ( ) / 等符号。请使用 Authorization 这样的名称，并将密钥或令牌填入“值”。",
   "error.backend.mcpServerNoAnswer": "服务器未在 {seconds} 秒内响应。",
+  "error.backend.mcpServerNoAnswerWithOutput": "服务器未在 {seconds} 秒内响应。它输出了：{detail}",
   "error.backend.mcpSignInNotAccepted": "服务器未接受该登录。",
   "error.backend.mcpSignInGrantRefused":
     "服务器未接受此次登录。请重新登录。如果问题仍然存在，请确认你的账号与此应用位于同一站点或区域。",
