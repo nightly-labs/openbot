@@ -319,6 +319,7 @@ import type { ProviderAccountStore } from "./agent/provider-account-store";
 import { ProviderAccounts } from "./agent/provider-accounts";
 import {
   isBalanceDiagnostic,
+  isGeminiKeyCreditsDepleted,
   isGeminiLicenseRefusal,
   isPlanLimitDiagnostic,
   providerResetDelayMs,
@@ -5241,7 +5242,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (held === "spent" && left)
-        return sourceText("status.agent.modelSwitchedForSpentBalance", { previous: name(left, email), model });
+        return sourceText(
+          isGeminiKeyCreditsDepleted(left.provider, failure ?? "")
+            ? "status.agent.modelSwitchedForSpentKey"
+            : "status.agent.modelSwitchedForSpentBalance",
+          { previous: name(left, email), model },
+        );
       if (held === "unlicensed" && left)
         return sourceText("status.agent.modelSwitchedForNoLicense", { previous: name(left, email), model });
       if (reason === "model-removed")

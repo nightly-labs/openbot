@@ -540,6 +540,8 @@ export const messages = {
     "Gemini rechazó la clave de API guardada. Reemplaza o elimina la clave en Ajustes y vuelve a conectar.",
   "error.provider.geminiKeyRateLimited":
     "Gemini rechazó la solicitud porque tu clave de API de Gemini guardada alcanzó un límite de frecuencia o su cuota. La clave se usa en lugar de tu plan de Google. Espera unos minutos o elige otro modelo y vuelve a intentarlo. Para usar tu plan de Google, elimina la clave en Ajustes.\n{detail}",
+  "error.provider.geminiKeyCreditsDepleted":
+    "Tu clave de API de Gemini guardada no tiene créditos. La clave se usa en lugar de tu plan de Google. Añade créditos a la clave en AI Studio o quita la clave en Ajustes para usar tu plan de Google.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Tu clave de API de Gemini guardada no tiene cuota para este modelo. La clave se usa en lugar de tu plan de Google. Elige otro modelo o elimina la clave en Ajustes para usar tu plan de Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":

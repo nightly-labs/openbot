@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "خطأ في المزوّد. تم التبديل إلى {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "لم يتبق رصيد في {previous}. تم التبديل إلى {model}. لاستخدامه مرة أخرى، أضف رصيدًا ثم اختره.",
+  "status.agent.modelSwitchedForSpentKey":
+    "لم يتبق رصيد في مفتاح Gemini API المحفوظ. تم التبديل إلى {model}. يُستخدم المفتاح بدلًا من خطة Google. أضف رصيدًا إلى المفتاح، أو أزل المفتاح في الإعدادات لاستخدام خطة Google. ثم اختر {previous} مرة أخرى.",
   "status.agent.modelSwitchedForNoLicense":
     "تقول Google إن حسابك لا يمكنه استخدام {previous}. تم التبديل إلى {model}. لتجربته مرة أخرى، اختره.",
   "status.agent.modelReturnedAfterError": "تمت العودة إلى {model} بعد خطأ المزوّد.",

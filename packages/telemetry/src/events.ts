@@ -225,6 +225,7 @@ export function classifyFailure(error: unknown): CauseCode {
     )
   )
     return "authentication";
+  if (/\bError 402, Message: |\bprepayment credits are depleted\b/iu.test(message)) return "billing";
   if (
     /\b(?:rate[ _-]?limit(?:ed|ing|_error|_exceeded)?|too many requests|RESOURCE_EXHAUSTED|resource has been exhausted)\b/iu.test(
       message,

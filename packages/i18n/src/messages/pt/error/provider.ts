@@ -535,6 +535,8 @@ export const messages = {
     "O Gemini recusou a chave de API salva. Substitua ou remova a chave nas Configurações e conecte novamente.",
   "error.provider.geminiKeyRateLimited":
     "O Gemini recusou a solicitação porque sua chave de API do Gemini salva atingiu um limite de requisições ou a cota dela. A chave é usada no lugar do seu plano do Google. Aguarde alguns minutos ou escolha outro modelo e tente novamente. Para usar seu plano do Google, remova a chave nas Configurações.\n{detail}",
+  "error.provider.geminiKeyCreditsDepleted":
+    "Sua chave de API do Gemini salva não tem mais créditos. A chave é usada no lugar do seu plano do Google. Adicione créditos à chave no AI Studio ou remova a chave em Configurações para usar seu plano do Google.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Sua chave de API do Gemini salva não tem cota para este modelo. A chave é usada no lugar do seu plano do Google. Escolha outro modelo ou remova a chave nas Configurações para usar seu plano do Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":

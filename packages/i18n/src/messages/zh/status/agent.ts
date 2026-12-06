@@ -13,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "服务商出错，已切换到 {model}。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
+  "status.agent.modelSwitchedForSpentKey":
+    "已保存的 Gemini API 密钥额度已用完。已切换到 {model}。该密钥正在代替你的 Google 套餐使用。请为该密钥添加额度，或在设置中移除该密钥以使用 Google 套餐。然后再次选择 {previous}。",
   "status.agent.modelSwitchedForNoLicense":
     "Google 表示你的账户无法使用 {previous}。已切换到 {model}。要再次尝试，请选择它。",
   "status.agent.modelReturnedAfterError": "服务商出错后，已切回 {model}。",

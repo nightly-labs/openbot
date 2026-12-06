@@ -476,6 +476,8 @@ export const messages = {
   "error.provider.geminiKeyRefused": "Gemini 拒絕了已儲存的 API 金鑰。請在設定中更換或移除該金鑰，然後重新連線。",
   "error.provider.geminiKeyRateLimited":
     "由於已儲存的 Gemini API 金鑰觸發速率限制或用盡配額，Gemini 拒絕了該請求。該金鑰正在代替你的 Google 方案使用。請等待幾分鐘或改用其他模型後重試。如需使用 Google 方案，請在設定中移除該金鑰。\n{detail}",
+  "error.provider.geminiKeyCreditsDepleted":
+    "已儲存的 Gemini API 金鑰額度已用完。該金鑰正在代替你的 Google 方案使用。請在 AI Studio 中為該金鑰新增額度，或在設定中移除該金鑰以使用 Google 方案。\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "已儲存的 Gemini API 金鑰沒有此模型的配額。該金鑰正在代替你的 Google 方案使用。請改用其他模型，或在設定中移除該金鑰以使用 Google 方案。\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
