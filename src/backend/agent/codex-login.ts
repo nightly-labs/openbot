@@ -20,6 +20,12 @@ import { ProviderSignInError, signInReason } from "../provider-client-effects";
 import { recordRestartActivity } from "../restart-activity";
 
 const CODEX_LOGIN_TIMEOUT_MS = 10 * 60_000;
+export const CHATGPT_BROWSER_LOGIN = {
+  type: "chatgpt",
+  appBrand: "chatgpt",
+  codexStreamlinedLogin: true,
+  useHostedLoginSuccessPage: true,
+} as const;
 const UNVERIFIED_MESSAGE = "OpenBot could not verify the ChatGPT connection. Try again.";
 const CODEX_WORKSPACE_MISSING = "selected workspace missing from routing discovery";
 
@@ -88,16 +94,7 @@ export class CodexLoginFlow {
     yield* this.#withLoginClientEffect((client, cli) =>
       Effect.gen({ self: this }, function* () {
         const login = yield* client
-          .request(
-            "account/login/start",
-            {
-              type: "chatgpt",
-              appBrand: "chatgpt",
-              codexStreamlinedLogin: true,
-              useHostedLoginSuccessPage: true,
-            },
-            decodeAccountLoginStartResult,
-          )
+          .request("account/login/start", CHATGPT_BROWSER_LOGIN, decodeAccountLoginStartResult)
           .pipe(toCodexLoginFailed);
         this.#track(client, cli, login.loginId);
         const opened = yield* Effect.result(loginIo(() => openExternal(login.authUrl)));
@@ -355,7 +352,7 @@ export class CodexLoginFlow {
   }, Effect.uninterruptible);
 }
 
-function initializeLoginClient(client: AgentClient): Effect.Effect<void, CodexLoginFailed> {
+export function initializeLoginClient(client: AgentClient): Effect.Effect<void, CodexLoginFailed> {
   return Effect.gen(function* () {
     yield* loginStep(() => client.start());
     yield* client

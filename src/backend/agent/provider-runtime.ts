@@ -622,6 +622,13 @@ export class ProviderRuntime implements ProviderPort {
               interruptibleStart: true,
               ...(longStart ? { startTimeoutMs: this.#longStartWaitMs(provider) } : {}),
             }).pipe(Effect.mapError((error) => new ProviderAccountFailed({ cause: error.cause }))),
+          loginClient: (provider, cli, accountEnvironment) =>
+            this.#clientFactory
+              ? this.#clientFactory(provider, cli, undefined, accountEnvironment)
+              : requireProviderDriver(provider).createClient(cli, this.#requestTimeoutMs, {
+                  ...this.#credentials,
+                  accountEnvironment,
+                }),
           stopClient: (client) =>
             Effect.gen({ self: this }, function* () {
               yield* client.stop().pipe(Effect.ignore);
