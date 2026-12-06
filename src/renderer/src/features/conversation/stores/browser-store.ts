@@ -95,6 +95,7 @@ export interface BrowserStoreDeps {
       agentId: string | null;
       url: string;
       existingTabIds: Set<string>;
+      onTabAppeared?: (() => void) | undefined;
     }
   >;
   browserAddress: () => string;
@@ -151,6 +152,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
         if (!appearedTab) continue;
         deps.browserOpenRequests.delete(requestKey);
         deps.props.onNoticeBrowserTabs?.([appearedTab.id]);
+        if (request.onTabAppeared) queueMicrotask(request.onTabAppeared);
       }
     },
   );
@@ -537,7 +539,11 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     return control ? agentsByThreadId().get(control.threadId) : undefined;
   };
 
-  async function openBrowserAddress(address = deps.browserAddress(), newTab = false): Promise<BrowserTab | undefined> {
+  async function openBrowserAddress(
+    address = deps.browserAddress(),
+    newTab = false,
+    onTabAppeared?: () => void,
+  ): Promise<BrowserTab | undefined> {
     if (!browserInteractionAvailable()) return;
     const value = address.trim();
     if (!value) return;
@@ -597,6 +603,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       agentId,
       url: canonicalUrl,
       existingTabIds: new Set(browserTabs().map((tab) => tab.id)),
+      onTabAppeared,
     };
     deps.browserOpenRequests.set(requestKey, pendingRequestState);
     try {

@@ -77,6 +77,7 @@ interface ConversationResources {
       agentId: string | null;
       url: string;
       existingTabIds: Set<string>;
+      onTabAppeared?: (() => void) | undefined;
     }
   >;
   importTargetAgents: Map<string, { agentId: string; serverId: string }>;
