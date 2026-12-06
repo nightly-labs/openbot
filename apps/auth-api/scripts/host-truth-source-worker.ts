@@ -323,7 +323,7 @@ export default {
       TICKET_TRUTH_MODE: "read",
       TICKET_TRUTH_SAMPLE: "1000000",
       TICKET_TRUTH_READ_WAIT_MS: "2000",
-      TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS,
+      ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => Date.now() + offset,

@@ -212,14 +212,18 @@ function alarmFlushRate(): EventRate {
 }
 
 function alarmEventRates(): Partial<Record<EventName, EventRate>> {
-  const hostList = EVENT_RATES.hostList;
+  const { hostList, ...rates } = EVENT_RATES;
   return {
-    ...EVENT_RATES,
-    hostList: undefined,
-    hostListExpired: hostList && {
-      perMinute: hostList.perMinute,
-      source: "GET /v2/remote/hosts/: 845 of 10355 tail events, each one on a warm object after the 10 min recheck",
-    },
+    ...rates,
+    ...(hostList
+      ? {
+          hostListExpired: {
+            perMinute: hostList.perMinute,
+            source:
+              "GET /v2/remote/hosts/: 845 of 10355 tail events, each one on a warm object after the 10 min recheck",
+          },
+        }
+      : {}),
     alarmFlush: alarmFlushRate(),
   };
 }
