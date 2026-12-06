@@ -316,7 +316,7 @@ const isNotFocusable = (failure: BrowserOperationError) =>
   failure.cause instanceof Error && failure.cause.message.includes("Element is not focusable");
 
 const noSemanticMatch = (target: BrowserTarget) =>
-  `No element matches ${describeBrowserTarget(target)}. A hidden element does not match: click the control that shows it first.`;
+  sourceText("error.backend.browserTargetNoMatch", { target: describeBrowserTarget(target) });
 
 const SELECTION_TEXT_SCRIPT = `(max) => {${FOCUSED_SELECTION}
   const text = selected();
@@ -1255,6 +1255,7 @@ export class BrowserCdpEngine {
       Effect.gen({ self: this }, function* () {
         const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
         if (!resolved.backendNodeId) return yield* browserFailure(new Error("Typing requires an element target."));
+        const targetNodeId = resolved.backendNodeId;
         const chain = yield* this.#focusChain(send, resolved.backendNodeId, resolved.sessionId);
         const checkFocus = (
           key:
@@ -1278,20 +1279,26 @@ export class BrowserCdpEngine {
               }),
             { discard: true },
           );
-        const hidden = yield* this.#callOnNode(
-          send,
-          resolved.backendNodeId,
-          TARGET_HIDDEN_FUNCTION,
-          [],
-          resolved.sessionId,
-        ).pipe(Effect.catch(() => Effect.succeed(false)));
-        if (hidden === true)
-          return yield* browserFailure(new Error(sourceText("error.backend.browserTypingTargetHidden")));
         yield* browserSync(() => assertBeforeDeadline(deadline));
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId).pipe(
           Effect.catchIf(isNotFocusable, () =>
-            Effect.fail(browserFailure(new Error(sourceText("error.backend.browserTypingTargetNotFocusable")))),
+            Effect.gen({ self: this }, function* () {
+              const hidden = yield* this.#callOnNode(
+                send,
+                targetNodeId,
+                TARGET_HIDDEN_FUNCTION,
+                [],
+                resolved.sessionId,
+              ).pipe(Effect.catch(() => Effect.succeed(false)));
+              return yield* browserFailure(
+                new Error(
+                  hidden === true
+                    ? sourceText("error.backend.browserTypingTargetHidden")
+                    : sourceText("error.backend.browserTypingTargetNotFocusable"),
+                ),
+              );
+            }),
           ),
         );
         const useEndKey = yield* this.#callOnNode(
