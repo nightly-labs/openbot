@@ -563,7 +563,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: CREATE_WEBHOOK_ROUTINE_TOOL,
     description:
-      "Create a routine that a signed HTTP request starts, for this agent or for another local agent when agentId is provided. Use it when the user wants work to start when something happens in another system. It works only in a turn that a person's message started, not in a routine run or for an agent's message. It is active by default. The result has the webhook URL and the request format. The signing secret is not in the result; the result says where the user gets it. Never ask the user for the secret. A null url means the URL is not ready yet; the Routines settings show it when it is.",
+      "Create a routine that starts on a signed HTTP request. Omit agentId for this agent. Use only when the local owner asks in OpenBot chat, a thread they opened, or a channel. The routine is active by default. The result gives the request format, the URL when ready, and where to get the signing secret. Never ask for the secret. Find the URL in Routines settings if it is not ready.",
     shape: {
       agentId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
       name: z.string().min(1).max(INPUT_LIMITS.routineName),
@@ -584,7 +584,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: UPDATE_WEBHOOK_ROUTINE_TOOL,
     description:
-      "Change a webhook routine of this agent, or of another local agent when agentId is provided: its event type, filters, name, instruction, or pause and resume it. Get its routineId from webhookRoutines of list_routines. Fields you leave out keep their saved values; filters replaces the whole list, and an empty list removes all filters. The URL and the signing secret stay the same. It works only in a turn that a person's message started.",
+      "Update, pause or resume a webhook routine. Omit agentId for this agent. Get routineId from list_routines. Omitted fields stay the same. Filters replace the list. Pass an empty list to clear it. The URL and signing secret stay the same. Use only when the local owner asks in OpenBot chat, a thread they opened, or a channel.",
     shape: {
       agentId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
       routineId: z.string().min(1).max(INPUT_LIMITS.identifier),

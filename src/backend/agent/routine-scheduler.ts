@@ -30,7 +30,7 @@ import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { collapseMissedOccurrences, RoutineInputError } from "@openbot/team-client/routine-schedule";
-import { Effect, Schema } from "effect";
+import { Effect, References, Schema } from "effect";
 import { AgentRoutineStore } from "../agent-routine-store";
 import type { AgentStore } from "../agent-store";
 import type { AgentWaits } from "../agent-waits/agent-waits";
@@ -473,7 +473,18 @@ export class RoutineScheduler implements RoutineDueSource {
     this: RoutineScheduler,
     input: DeleteRoutineInput,
     options: RoutineMutationOptions & RoutineTriggerAccess = {},
+    mayDelete?: Effect.Effect<boolean>,
   ) {
+    const checkDeletion = mayDelete
+      ? Effect.flatMap(mayDelete, (allowed) =>
+          allowed
+            ? Effect.void
+            : new RoutineOperationFailed({
+                cause: new RoutineInputError(sourceText("error.backend.channelAssignmentChanged")),
+              }),
+        )
+      : Effect.void;
+    yield* checkDeletion;
     const routine = yield* routineStep(() => {
       this.#conversation.requireKnownAgent(input.agentId);
       const routine = this.#routines.getRecord(input.agentId, input.routineId);
@@ -492,8 +503,9 @@ export class RoutineScheduler implements RoutineDueSource {
           const interruptedRuns = yield* this.#interruptRunsEffect(
             input.agentId,
             this.#routines.activeRuns(input.agentId, input.routineId),
+            checkDeletion,
           );
-          yield* routineStep(() => {
+          const deleteRoutine = routineStep(() => {
             const activeRuns = this.#runsToCancelOnDeletion(input.agentId, input.routineId, interruptedRuns);
             if (options.recordConversationEvent === false || routine.trigger.kind !== "schedule") {
               withDatabaseTransaction(
@@ -541,6 +553,10 @@ export class RoutineScheduler implements RoutineDueSource {
             this.stateChanged(input.agentId);
             this.arm();
           });
+          yield* checkDeletion.pipe(
+            Effect.andThen(deleteRoutine),
+            Effect.provideService(References.PreventSchedulerYield, true),
+          );
         }),
       () =>
         Effect.sync(() => {
@@ -646,9 +662,10 @@ export class RoutineScheduler implements RoutineDueSource {
   handleTool(
     params: DynamicToolCallParams,
     senderAgentId: string,
-    requestedByPerson: () => boolean,
+    requestedByOwner: Effect.Effect<boolean>,
+    canWriteWebhookRoutine?: Effect.Effect<boolean>,
   ): Effect.Effect<OpenBotToolResponse | null, RoutineOperationFailed> {
-    return this.#handleTool(params, senderAgentId, requestedByPerson).pipe(
+    return this.#handleTool(params, senderAgentId, requestedByOwner, canWriteWebhookRoutine).pipe(
       Effect.catchDefect((cause) => Effect.fail(new RoutineOperationFailed({ cause }))),
       Effect.catch((failure) =>
         failure.cause instanceof RoutineInputError
@@ -656,6 +673,11 @@ export class RoutineScheduler implements RoutineDueSource {
           : Effect.fail(failure),
       ),
     );
+  }
+
+  #webhookEventTurnId(agentId: string, senderAgentId: string, params: DynamicToolCallParams): string | undefined {
+    const publicThreadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
+    if (agentId === senderAgentId && this.#conversation.channelForThread(publicThreadId) === null) return params.turnId;
   }
 
   #toolMutationOptions(agentId: string, senderAgentId: string, params: DynamicToolCallParams): RoutineMutationOptions {
@@ -680,7 +702,8 @@ export class RoutineScheduler implements RoutineDueSource {
     this: RoutineScheduler,
     params: DynamicToolCallParams,
     senderAgentId: string,
-    requestedByPerson: () => boolean,
+    requestedByOwner: Effect.Effect<boolean>,
+    canWriteWebhookRoutine?: Effect.Effect<boolean>,
   ) {
     if (params.tool === "list_routines") {
       const args = routineToolArguments(params.arguments, ["agentId", "routineId"]);
@@ -773,29 +796,32 @@ export class RoutineScheduler implements RoutineDueSource {
     if (params.tool === CREATE_WEBHOOK_ROUTINE_TOOL) {
       const args = routineToolArguments(params.arguments, CREATE_WEBHOOK_ROUTINE_ARGUMENTS);
       const agentId = this.#toolAgentId(args, senderAgentId);
-      const webhooks = this.#webhookTool(requestedByPerson);
+      const webhooks = this.#webhookTool(yield* requestedByOwner);
       const active = args.active === undefined ? true : args.active;
       if (!isBoolean(active)) throw new RoutineInputError("active must be a boolean.");
       const timezone = this.turnSenderTimezone(senderAgentId, params.turnId) ?? this.#timezone();
       const name = routineToolString(args.name, "name", INPUT_LIMITS.routineName, "A routine name is required.");
       this.#requireFreeRoutineName(agentId, name);
       const { limitPolicy } = routineToolPolicies(args);
-      const routine = yield* webhooks.save({
-        agentId,
-        name,
-        instruction: routineToolString(
-          args.instruction,
-          "instruction",
-          INPUT_LIMITS.routineInstruction,
-          "A routine instruction is required.",
-        ),
-        active,
-        timezone,
-        ...webhookToolTrigger(args),
-        ...(limitPolicy === undefined ? {} : { limitPolicy }),
-        ...routineToolRunPlace(args),
-      });
-      const turnId = agentId === senderAgentId ? params.turnId : undefined;
+      const routine = yield* webhooks.save(
+        {
+          agentId,
+          name,
+          instruction: routineToolString(
+            args.instruction,
+            "instruction",
+            INPUT_LIMITS.routineInstruction,
+            "A routine instruction is required.",
+          ),
+          active,
+          timezone,
+          ...webhookToolTrigger(args),
+          ...(limitPolicy === undefined ? {} : { limitPolicy }),
+          ...routineToolRunPlace(args),
+        },
+        canWriteWebhookRoutine,
+      );
+      const turnId = this.#webhookEventTurnId(agentId, senderAgentId, params);
       const recorded = this.#recordWebhookEvent(agentId, "created", routine, turnId);
       return openBotToolResult(webhookRoutineToolResult(routine, recorded && turnId !== undefined));
     }
@@ -803,7 +829,7 @@ export class RoutineScheduler implements RoutineDueSource {
     if (params.tool === UPDATE_WEBHOOK_ROUTINE_TOOL) {
       const args = routineToolArguments(params.arguments, UPDATE_WEBHOOK_ROUTINE_ARGUMENTS);
       const agentId = this.#toolAgentId(args, senderAgentId);
-      const webhooks = this.#webhookTool(requestedByPerson);
+      const webhooks = this.#webhookTool(yield* requestedByOwner);
       const routineId = routineToolString(
         args.routineId,
         "routineId",
@@ -824,26 +850,29 @@ export class RoutineScheduler implements RoutineDueSource {
           : routineToolString(args.name, "name", INPUT_LIMITS.routineName, "A routine name is required.");
       if (name.trim().toLowerCase() !== current.name.trim().toLowerCase()) this.#requireFreeRoutineName(agentId, name);
       const { limitPolicy } = routineToolPolicies(args);
-      const routine = yield* webhooks.save({
-        routineId,
-        agentId,
-        name,
-        instruction:
-          args.instruction === undefined
-            ? current.instruction
-            : routineToolString(
-                args.instruction,
-                "instruction",
-                INPUT_LIMITS.routineInstruction,
-                "A routine instruction is required.",
-              ),
-        active,
-        timezone: current.timezone,
-        ...webhookToolTrigger(args, current.trigger),
-        ...(limitPolicy === undefined ? {} : { limitPolicy }),
-        ...routineToolRunPlace(args),
-      });
-      const turnId = agentId === senderAgentId ? params.turnId : undefined;
+      const routine = yield* webhooks.save(
+        {
+          routineId,
+          agentId,
+          name,
+          instruction:
+            args.instruction === undefined
+              ? current.instruction
+              : routineToolString(
+                  args.instruction,
+                  "instruction",
+                  INPUT_LIMITS.routineInstruction,
+                  "A routine instruction is required.",
+                ),
+          active,
+          timezone: current.timezone,
+          ...webhookToolTrigger(args, current.trigger),
+          ...(limitPolicy === undefined ? {} : { limitPolicy }),
+          ...routineToolRunPlace(args),
+        },
+        canWriteWebhookRoutine,
+      );
+      const turnId = this.#webhookEventTurnId(agentId, senderAgentId, params);
       const recorded = this.#recordWebhookEvent(agentId, "updated", routine, turnId);
       return openBotToolResult(webhookRoutineToolResult(routine, recorded && turnId !== undefined, true));
     }
@@ -912,7 +941,7 @@ export class RoutineScheduler implements RoutineDueSource {
         "routineId is required.",
       );
       if (this.#requireToolRoutine(agentId, routineId).trigger.kind === "webhook") {
-        yield* this.#webhookTool(requestedByPerson).delete({ agentId, routineId });
+        yield* this.#webhookTool(yield* requestedByOwner).delete({ agentId, routineId }, canWriteWebhookRoutine);
       } else {
         yield* this.delete({ agentId, routineId }, agentId === senderAgentId ? { turnId: params.turnId } : {});
       }
@@ -1321,6 +1350,7 @@ export class RoutineScheduler implements RoutineDueSource {
     this: RoutineScheduler,
     agentId: string,
     runs: RoutineRun[],
+    checkDeletion: Effect.Effect<void, RoutineOperationFailed> = Effect.void,
   ) {
     const startingRun = runs.find((run) => {
       if (!run.deliveryId) return false;
@@ -1356,7 +1386,11 @@ export class RoutineScheduler implements RoutineDueSource {
     if (!this.#store.activeProviderSession(agentId) && !this.#conversation.hasRoutineSession(agentId)) {
       return yield* new RoutineOperationFailed({ cause: new Error(sourceText("error.backend.routineRunNoSession")) });
     }
-    for (const turnId of activeTurnIds) yield* this.#hooks.interrupt(agentId, turnId);
+    for (const turnId of activeTurnIds)
+      yield* checkDeletion.pipe(
+        Effect.andThen(() => this.#hooks.interrupt(agentId, turnId)),
+        Effect.provideService(References.PreventSchedulerYield, true),
+      );
     return cancellableRuns;
   });
 
@@ -1458,12 +1492,12 @@ export class RoutineScheduler implements RoutineDueSource {
     );
   }
 
-  #webhookTool(requestedByPerson: () => boolean): WebhookRoutineWriter {
+  #webhookTool(requestedByOwner: boolean): WebhookRoutineWriter {
     const webhooks = this.#webhookRoutines?.();
     if (!webhooks) throw new RoutineInputError("This server cannot create webhook routines.");
-    if (!requestedByPerson()) {
+    if (!requestedByOwner) {
       throw new RoutineInputError(
-        "Only a person's message, in your OpenBot chat or a thread they opened, can create, change or delete a webhook routine. Ask the user to request it there.",
+        "Only a person's message in your OpenBot chat, a thread they opened, or an OpenBot channel can create, change or delete a webhook routine. Ask the owner to send a new message there.",
       );
     }
     return webhooks;

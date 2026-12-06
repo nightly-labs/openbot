@@ -630,6 +630,7 @@ export interface AttentionRegistryOptions {
   linkWallet?: LinkWallet | null | undefined;
   nearWallet?: NearWallet | null | undefined;
   agentName?(agentId: string): string | undefined;
+  recordPromptResponder?(agentId: string, threadId: string, turnId: string, personId: string): boolean;
   noteVaultChange?(agentId: string, threadId: string, turnId: string, text: string): void;
   apiKeys?: AgentApiKeys | null | undefined;
   codexSubagentParent?(childThreadId: string): CodexSubagentParent | undefined;
@@ -679,6 +680,7 @@ export class AttentionRegistry {
   readonly #linkWallet: LinkWallet | null;
   readonly #nearWallet: NearWallet | null;
   readonly #agentName: (agentId: string) => string | undefined;
+  readonly #recordPromptResponder: NonNullable<AttentionRegistryOptions["recordPromptResponder"]>;
   readonly #noteVaultChange: (agentId: string, threadId: string, turnId: string, text: string) => void;
   readonly #apiKeys: AgentApiKeys | null;
   readonly #codexSubagentParent: (childThreadId: string) => CodexSubagentParent | undefined;
@@ -711,6 +713,7 @@ export class AttentionRegistry {
     this.#linkWallet = options.linkWallet ?? null;
     this.#nearWallet = options.nearWallet ?? null;
     this.#agentName = options.agentName ?? (() => undefined);
+    this.#recordPromptResponder = options.recordPromptResponder ?? (() => true);
     this.#noteVaultChange = options.noteVaultChange ?? (() => undefined);
     this.#apiKeys = options.apiKeys ?? null;
     this.#lateAnswerTarget = options.lateAnswerTarget ?? (() => null);
@@ -1012,7 +1015,6 @@ export class AttentionRegistry {
       }
       const uiBlockResponse = pending.uiBlock ? uiBlockAnswer(pending.uiBlock.spec, answers, responder) : null;
       const preview = uiBlockResponse ? edit.preview : undefined;
-      this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
 
       const result = pending.uiBlock?.apiKey
         ? apiKeyPromptResult(pending.uiBlock.blockId, saved?.key ?? null)
@@ -1035,6 +1037,12 @@ export class AttentionRegistry {
                         Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
                       ),
                     };
+      if (
+        responder?.sender &&
+        !this.#recordPromptResponder(pending.agentId, pending.publicThreadId, pending.turnId, responder.sender.id)
+      )
+        throw new InactiveAttentionRequest(sourceText("error.backend.promptInactive"));
+      this.#routines.markRunningForTurn(getString(pending.params, "turnId"));
       if (!pending.detached) pending.client.respond(pending.id, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);

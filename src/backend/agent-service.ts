@@ -1434,6 +1434,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       linkWallet: options.linkWallet ?? null,
       nearWallet: options.nearWallet ?? null,
       agentName: (agentId) => store.get(agentId)?.name,
+      recordPromptResponder: (agentId, threadId, turnId, personId) =>
+        this.channels.recordPromptResponder(agentId, threadId, turnId, personId),
       noteVaultChange: (agentId, threadId, turnId, text) => this.#tools.postVaultNote(agentId, threadId, turnId, text),
       apiKeys: options.agentApiKeys ?? null,
       codexSubagentParent: (childThreadId) => this.#turn.codexSubagentParent(childThreadId),
