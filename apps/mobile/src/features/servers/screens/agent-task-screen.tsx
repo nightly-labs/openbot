@@ -720,6 +720,7 @@ function AgentTaskChat({
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
           hasOlder={false}
+          olderCursor={null}
           olderLoading={false}
           olderError={false}
           onLoadOlder={NO_OLDER}

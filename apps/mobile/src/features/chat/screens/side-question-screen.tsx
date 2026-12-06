@@ -247,6 +247,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           messageAliases={NO_ALIASES}
           referenceMessages={NO_MESSAGES}
           hasOlder={false}
+          olderCursor={null}
           olderLoading={false}
           olderError={false}
           onLoadOlder={() => {}}

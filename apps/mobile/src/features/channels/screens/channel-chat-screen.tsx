@@ -370,6 +370,7 @@ function ChannelChat({
       markRead={markRead}
       fetchHistory={fetchHistory}
       hasOlder={page?.olderCursor != null}
+      olderCursor={page?.olderCursor ?? null}
       olderLoading={olderLoading}
       olderError={olderError}
       loadOlder={loadOlder}
