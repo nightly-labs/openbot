@@ -152,6 +152,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               label={i18n.t("settings.analytics.title")}
               description={i18n.t("settings.analytics.description")}
             />
+            <SwitchField
+              data-settings-row="settings.cloudFeatures.title"
+              checked={props.value.cloudFeatures}
+              onChange={(checked) => props.onUpdateSetting("cloudFeatures", checked)}
+              label={i18n.t("settings.cloudFeatures.title")}
+              description={i18n.t("settings.cloudFeatures.description")}
+            />
           </ItemGroup>
         </SettingsSection>
       </Show>

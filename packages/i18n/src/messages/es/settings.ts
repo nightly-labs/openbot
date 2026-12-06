@@ -407,6 +407,9 @@ export const messages = {
   "settings.analytics.title": "Vincular la analítica a mi cuenta",
   "settings.analytics.description":
     "Activado: los metadatos de uso y fiabilidad se envían al sistema de análisis alojado por OpenBot con tu ID de cuenta y correo electrónico, junto con los sitios web que visitáis tú y tus agentes, el uso de herramientas y un resumen diario de tu configuración. Desactivado: solo se envía el uso básico, como turnos y recuentos de tokens, con un ID de instalación aleatorio. Nunca se envían chats, archivos ni prompts.",
+  "settings.cloudFeatures.title": "Enable cloud features",
+  "settings.cloudFeatures.description":
+    "On: account service connects to api.openbot.run for account management, model providers, and cloud functionality. Off: local-only mode - no account required, synthetic local user, all features work offline without cloud calls.",
   "settings.analytics.webDescription":
     "Activado: los metadatos de uso y fiabilidad se envían al sistema de análisis alojado por OpenBot con tu ID de cuenta y correo electrónico. Desactivado: los mismos metadatos se envían solo con un ID de instalación aleatorio. Nunca se envían chats, archivos ni prompts. Este ajuste se aplica a este navegador.",
   "settings.tab.general.title": "General",
@@ -570,6 +573,7 @@ export const messages = {
   "settings.profile.share.copy": "Copiar imagen",
   "settings.profile.share.save": "Guardar imagen",
   "settings.profile.share.copied": "Imagen copiada",
+  "settings.profile.signIn": "Enable account",
   "settings.profile.share.copyFailed": "No se pudo copiar la imagen.",
   "settings.profile.share.createFailed": "No se pudo crear la imagen.",
   "settings.profile.share.fileName": "openbot-activity.png",
