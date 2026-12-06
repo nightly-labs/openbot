@@ -194,6 +194,8 @@ export const messages = {
 
   "agentSettings.runtime.model": "نموذج الوكيل",
   "agentSettings.runtime.modelUnavailable": "تتوفر النماذج بعد اتصال CLI لوكيل.",
+  "agentSettings.runtime.backupUntilLimitEnds": "نموذج احتياطي. يعود {name} إلى {model} عند انتهاء الحد.",
+  "agentSettings.runtime.backupAfterError": "نموذج احتياطي. يعود {name} إلى {model} بعد 10 دقائق من خطأ المزوّد.",
   "agentSettings.runtime.access": "الوصول",
   "agentSettings.runtime.accessLabel": "وصول الوكيل",
   "agentSettings.runtime.busyMessage": "أثناء العمل",

@@ -35,6 +35,7 @@ import {
   AgentBackupModelPicker,
   AgentBackupModelsPage,
   AgentBackupModelsRow,
+  useBackupModelReturnNote,
 } from "@/features/agents/components/agent-backup-models";
 import { AgentBrowserProfileRow } from "@/features/agents/components/agent-browser-profile";
 import {
@@ -172,6 +173,7 @@ function AgentForm({
     host,
     available && (page === "info" || page === "runtime"),
   );
+  const backupReturnNote = useBackupModelReturnNote({ agent, server: host, available: available && page === "info" });
   const showPermissions = canManageAgentAccess(agent.serverId) || canManageAgentHostSettings(agent.serverId);
   const showFolders = canManageAgentFolders(agent.serverId);
   const showNotificationLevel = agent.notifications !== undefined && canSetAgentNotificationLevel(agent.serverId);
@@ -527,6 +529,7 @@ function AgentForm({
             <SettingsRow
               leading={<RowIcon icon={Cpu} />}
               supportingText={savedModel}
+              description={backupReturnNote}
               onPress={() =>
                 router.push({
                   pathname: "/agent-info/[agentId]/runtime",

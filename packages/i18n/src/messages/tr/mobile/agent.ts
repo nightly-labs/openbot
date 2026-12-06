@@ -334,6 +334,9 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "API anahtarı",
   "mobile.agent.runtime.accountUnsupported": "Bu ana makine uzak bir cihazdan ajan hesabını değiştiremez.",
   "mobile.agent.runtime.model": "Model",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Yedek model. Sınır bittiğinde {name}, {model} modeline geri döner.",
+  "mobile.agent.runtime.backupAfterError":
+    "Yedek model. Sağlayıcı hatasından 10 dakika sonra {name}, {model} modeline geri döner.",
   "mobile.agent.runtime.reasoning": "Akıl yürütme",
   "mobile.agent.runtime.effort.none": "Yok",
   "mobile.agent.runtime.effort.minimal": "Minimum",

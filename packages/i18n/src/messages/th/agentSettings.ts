@@ -154,6 +154,8 @@ export const messages = {
   "agentSettings.avatar.processFailed": "ประมวลผลรูปโปรไฟล์เอเจนต์ไม่สำเร็จ",
   "agentSettings.runtime.model": "โมเดลของเอเจนต์",
   "agentSettings.runtime.modelUnavailable": "โมเดลจะใช้ได้หลังจาก CLI ของเอเจนต์เชื่อมต่อแล้ว",
+  "agentSettings.runtime.backupUntilLimitEnds": "โมเดลสำรอง {name} จะกลับไปใช้ {model} เมื่อขีดจำกัดสิ้นสุด",
+  "agentSettings.runtime.backupAfterError": "โมเดลสำรอง {name} จะกลับไปใช้ {model} 10 นาทีหลังจากข้อผิดพลาดของผู้ให้บริการ",
   "agentSettings.runtime.access": "การเข้าถึง",
   "agentSettings.runtime.accessLabel": "การเข้าถึงของเอเจนต์",
   "agentSettings.runtime.busyMessage": "ขณะทำงาน",

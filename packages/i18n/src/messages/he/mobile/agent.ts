@@ -316,6 +316,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "מפתח API",
   "mobile.agent.runtime.accountUnsupported": "המארח הזה לא יכול לשנות את חשבון הסוכן מהתקן מרוחק.",
   "mobile.agent.runtime.model": "מודל",
+  "mobile.agent.runtime.backupUntilLimitEnds": "מודל גיבוי. {name} חוזר ל-{model} כשהמגבלה מסתיימת.",
+  "mobile.agent.runtime.backupAfterError": "מודל גיבוי. {name} חוזר ל-{model} 10 דקות אחרי שגיאת הספק.",
   "mobile.agent.runtime.reasoning": "חשיבה",
   "mobile.agent.runtime.effort.none": "ללא",
   "mobile.agent.runtime.effort.minimal": "מינימלי",

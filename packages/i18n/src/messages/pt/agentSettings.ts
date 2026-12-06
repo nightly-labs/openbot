@@ -161,6 +161,9 @@ export const messages = {
   "agentSettings.avatar.processFailed": "Não foi possível processar o avatar do agente.",
   "agentSettings.runtime.model": "Modelo do agente",
   "agentSettings.runtime.modelUnavailable": "Os modelos ficam disponíveis após a conexão de uma CLI de agente.",
+  "agentSettings.runtime.backupUntilLimitEnds": "Modelo de reserva. {name} volta para {model} quando o limite termina.",
+  "agentSettings.runtime.backupAfterError":
+    "Modelo de reserva. {name} volta para {model} 10 minutos após o erro do provedor.",
   "agentSettings.runtime.access": "Acesso",
   "agentSettings.runtime.accessLabel": "Acesso do agente",
   "agentSettings.runtime.busyMessage": "Durante o trabalho",

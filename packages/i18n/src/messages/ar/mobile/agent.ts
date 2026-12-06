@@ -350,6 +350,8 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "مفتاح API",
   "mobile.agent.runtime.accountUnsupported": "لا يستطيع هذا المضيف تغيير حساب الوكيل من جهاز بعيد.",
   "mobile.agent.runtime.model": "النموذج",
+  "mobile.agent.runtime.backupUntilLimitEnds": "نموذج احتياطي. يعود {name} إلى {model} عند انتهاء الحد.",
+  "mobile.agent.runtime.backupAfterError": "نموذج احتياطي. يعود {name} إلى {model} بعد 10 دقائق من خطأ المزوّد.",
   "mobile.agent.runtime.reasoning": "الاستدلال",
   "mobile.agent.runtime.effort.none": "بلا",
   "mobile.agent.runtime.effort.minimal": "أدنى",

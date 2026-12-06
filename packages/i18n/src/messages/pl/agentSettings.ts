@@ -182,6 +182,10 @@ export const messages = {
   "agentSettings.avatar.processFailed": "Nie udało się przetworzyć awatara agenta.",
   "agentSettings.runtime.model": "Model agenta",
   "agentSettings.runtime.modelUnavailable": "Modele będą dostępne po połączeniu CLI agenta.",
+  "agentSettings.runtime.backupUntilLimitEnds":
+    "Model zapasowy. {name} wraca do modelu {model}, gdy limit się skończy.",
+  "agentSettings.runtime.backupAfterError":
+    "Model zapasowy. {name} wraca do modelu {model} 10 minut po błędzie dostawcy.",
   "agentSettings.runtime.access": "Dostęp",
   "agentSettings.runtime.accessLabel": "Dostęp agenta",
   "agentSettings.runtime.busyMessage": "Podczas pracy",

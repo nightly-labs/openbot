@@ -162,6 +162,9 @@ export const messages = {
   "agentSettings.avatar.processFailed": "Kan de avatar van de agent niet verwerken.",
   "agentSettings.runtime.model": "Agentmodel",
   "agentSettings.runtime.modelUnavailable": "Modellen zijn beschikbaar nadat een agent-CLI verbinding maakt.",
+  "agentSettings.runtime.backupUntilLimitEnds": "Reservemodel. {name} gaat terug naar {model} als de limiet afloopt.",
+  "agentSettings.runtime.backupAfterError":
+    "Reservemodel. {name} gaat terug naar {model} 10 minuten na de fout van de aanbieder.",
   "agentSettings.runtime.access": "Toegang",
   "agentSettings.runtime.accessLabel": "Toegang van agent",
   "agentSettings.runtime.busyMessage": "Tijdens werk",

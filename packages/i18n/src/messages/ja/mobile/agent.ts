@@ -325,6 +325,10 @@ export const messages = {
   "mobile.agent.runtime.accountUnsupported":
     "このホストでは、リモートデバイスからエージェントのアカウントを変更できません。",
   "mobile.agent.runtime.model": "モデル",
+  "mobile.agent.runtime.backupUntilLimitEnds":
+    "バックアップモデルです。上限が解除されると {name} は {model} に戻ります。",
+  "mobile.agent.runtime.backupAfterError":
+    "バックアップモデルです。プロバイダーのエラーから 10 分後に {name} は {model} に戻ります。",
   "mobile.agent.runtime.reasoning": "推論",
   "mobile.agent.runtime.effort.none": "なし",
   "mobile.agent.runtime.effort.minimal": "最小",

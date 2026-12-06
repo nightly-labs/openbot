@@ -319,6 +319,9 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "API 키",
   "mobile.agent.runtime.accountUnsupported": "이 호스트는 원격 기기에서 에이전트 계정을 변경할 수 없어요.",
   "mobile.agent.runtime.model": "모델",
+  "mobile.agent.runtime.backupUntilLimitEnds": "백업 모델이에요. 한도가 끝나면 {name}이(가) {model}(으)로 돌아가요.",
+  "mobile.agent.runtime.backupAfterError":
+    "백업 모델이에요. 제공자 오류 후 10분이 지나면 {name}이(가) {model}(으)로 돌아가요.",
   "mobile.agent.runtime.reasoning": "추론",
   "mobile.agent.runtime.effort.none": "없음",
   "mobile.agent.runtime.effort.minimal": "최소",

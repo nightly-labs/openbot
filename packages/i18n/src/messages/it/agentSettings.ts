@@ -163,6 +163,9 @@ export const messages = {
 
   "agentSettings.runtime.model": "Modello dell'agente",
   "agentSettings.runtime.modelUnavailable": "I modelli sono disponibili dopo la connessione di una CLI dell'agente.",
+  "agentSettings.runtime.backupUntilLimitEnds": "Modello di riserva. {name} torna a {model} quando il limite termina.",
+  "agentSettings.runtime.backupAfterError":
+    "Modello di riserva. {name} torna a {model} 10 minuti dopo l'errore del provider.",
   "agentSettings.runtime.access": "Accesso",
   "agentSettings.runtime.accessLabel": "Accesso dell'agente",
   "agentSettings.runtime.busyMessage": "Durante il lavoro",

@@ -156,6 +156,8 @@ export const messages = {
 
   "agentSettings.runtime.model": "助手模型",
   "agentSettings.runtime.modelUnavailable": "助手 CLI 連線後即可選擇模型。",
+  "agentSettings.runtime.backupUntilLimitEnds": "備用模型。額度重置後，{name} 會回到 {model}。",
+  "agentSettings.runtime.backupAfterError": "備用模型。供應商錯誤 10 分鐘後，{name} 會回到 {model}。",
   "agentSettings.runtime.access": "存取權限",
   "agentSettings.runtime.accessLabel": "助手存取權限",
   "agentSettings.runtime.busyMessage": "忙碌時",

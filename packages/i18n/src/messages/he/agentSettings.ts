@@ -169,6 +169,8 @@ export const messages = {
 
   "agentSettings.runtime.model": "מודל הסוכן",
   "agentSettings.runtime.modelUnavailable": "מודלים זמינים לאחר שה-CLI של סוכן מתחבר.",
+  "agentSettings.runtime.backupUntilLimitEnds": "מודל גיבוי. {name} חוזר ל-{model} כשהמגבלה מסתיימת.",
+  "agentSettings.runtime.backupAfterError": "מודל גיבוי. {name} חוזר ל-{model} 10 דקות אחרי שגיאת הספק.",
   "agentSettings.runtime.access": "גישה",
   "agentSettings.runtime.accessLabel": "גישת הסוכן",
   "agentSettings.runtime.busyMessage": "בזמן עבודה",

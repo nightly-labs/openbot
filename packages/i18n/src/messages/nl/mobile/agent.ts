@@ -324,6 +324,9 @@ export const messages = {
   "mobile.agent.runtime.accountApiKey": "API-sleutel",
   "mobile.agent.runtime.accountUnsupported": "Deze host kan het agentaccount niet wijzigen vanaf een extern apparaat.",
   "mobile.agent.runtime.model": "Model",
+  "mobile.agent.runtime.backupUntilLimitEnds": "Reservemodel. {name} gaat terug naar {model} als de limiet afloopt.",
+  "mobile.agent.runtime.backupAfterError":
+    "Reservemodel. {name} gaat terug naar {model} 10 minuten na de fout van de aanbieder.",
   "mobile.agent.runtime.reasoning": "Redeneren",
   "mobile.agent.runtime.effort.none": "Geen",
   "mobile.agent.runtime.effort.minimal": "Minimaal",
