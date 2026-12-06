@@ -197,6 +197,7 @@ import {
   PUSH_NOTIFICATION_THREADS_CAPABILITY,
   PUSH_NOTIFICATIONS_CAPABILITY,
   QUIET_TURN_CAPABILITY,
+  ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_FLOW_STOP_CAPABILITY,
   ROUTINE_FLOWS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_CAPABILITY,
@@ -625,6 +626,7 @@ import { routeProviders } from "./team-api/route-providers";
 import { routePushNotifications } from "./team-api/route-push-notifications";
 import { routeRemoteChatContent } from "./team-api/route-remote-chat-content";
 import { routeRemoteScreen } from "./team-api/route-remote-screen";
+import { routeRoutineCheckScripts } from "./team-api/route-routine-check-scripts";
 import { routeRoutineFlows } from "./team-api/route-routine-flows";
 import { routeRoutinePauseReasons } from "./team-api/route-routine-pause-reasons";
 import { routeRoutineResults } from "./team-api/route-routine-results";
@@ -1632,6 +1634,11 @@ export class TeamApiServer {
         return;
       if (
         (await routeRoutinePauseReasons(context, this.#options.agents, this.#options.routineRunPlaces, hidden)) ===
+        "handled"
+      )
+        return;
+      if (
+        (await routeRoutineCheckScripts(context, this.#options.agents, this.#options.routineRunPlaces, hidden)) ===
         "handled"
       )
         return;
@@ -3747,6 +3754,7 @@ export class TeamApiServer {
         if (capability === ROUTINE_RUN_COMMAND_CAPABILITY) return this.#options.admin?.routineRunCommand !== undefined;
         if (capability === ROUTINE_RUN_PLACE_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
         if (capability === ROUTINE_PAUSE_REASONS_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
+        if (capability === ROUTINE_CHECK_SCRIPTS_CAPABILITY) return this.#options.routineRunPlaces !== undefined;
         if (capability === WEBHOOK_TESTS_CAPABILITY) return this.#options.events !== undefined;
         if (capability === WEBHOOK_SENDER_SECRET_CAPABILITY) return this.#options.events !== undefined;
         if (capability === WEBHOOK_AGENT_SECRET_CAPABILITY) return this.#options.events !== undefined;
@@ -3827,14 +3835,14 @@ export class TeamApiServer {
     const rawProtocol = firstHeaderValue(request.headers[TEAM_PROTOCOL_VERSION_HEADER.toLowerCase()]);
     const clientAppVersion = firstHeaderValue(request.headers[TEAM_APP_VERSION_HEADER.toLowerCase()]);
     const protocol = rawProtocol ? Number(rawProtocol) : null;
-    const host = this.#protocolSupport();
+    const host = () => this.#protocolSupport();
     if (!rawProtocol || !clientAppVersion) {
       return {
         status: 426,
         body: {
           error: sourceText("error.team.clientUpdateRequired"),
           code: "client_update_required",
-          host,
+          host: host(),
         },
       };
     }
@@ -3847,13 +3855,13 @@ export class TeamApiServer {
     ) {
       return {
         status: 400,
-        body: { error: "Invalid Team API protocol headers.", code: "protocol_error", host },
+        body: { error: "Invalid Team API protocol headers.", code: "protocol_error", host: host() },
       };
     }
     if (protocol === TEAM_PROTOCOL_V10 && !requestCapabilityListsV10(request)) {
       return {
         status: 400,
-        body: { error: "Invalid Team API protocol headers.", code: "protocol_error", host },
+        body: { error: "Invalid Team API protocol headers.", code: "protocol_error", host: host() },
       };
     }
     if (protocol >= TEAM_PROTOCOL_V1 && protocol <= TEAM_PROTOCOL_V10) return null;
@@ -3865,7 +3873,7 @@ export class TeamApiServer {
           ? sourceText("error.team.clientUpdateRequired")
           : sourceText("error.team.hostUpdateRequired"),
         code: clientIsOlder ? "client_update_required" : "host_update_required",
-        host,
+        host: host(),
         client: { appVersion: clientAppVersion, protocol },
       },
     };

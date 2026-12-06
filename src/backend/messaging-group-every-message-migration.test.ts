@@ -2,7 +2,7 @@
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { releasedDatabaseCases } from "./migration-harness";
-import { migration as everyMessageMigration } from "./migrations/0075-messaging-group-every-message";
+import { migration as everyMessageMigration } from "./migrations/0076-messaging-group-every-message";
 import type * as Registry from "./migrations/registry";
 import { LATEST_SCHEMA_VERSION, migrateOpenBotDatabase, NewerDatabaseError } from "./openbot-database-schema";
 

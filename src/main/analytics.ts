@@ -28,10 +28,12 @@ import {
 import { OpenPanelBase, type OpenPanelOptions } from "@openpanel/web";
 import { Effect, Exit, Scope } from "effect";
 import { parse as parseDomain } from "tldts";
+import type { ContextCompactionTrigger } from "../backend/agent/context-compaction";
 import type { CreditMediaReport } from "../backend/agent/credit-media-tools";
 import type { FailureSignal } from "../backend/agent/failure-signal";
 import type { ToolUsageSignal } from "../backend/agent/thread-items";
 import type { TurnTiming } from "../backend/agent/turn-lifecycle";
+import type { AgentContextCompactionReport } from "../backend/agent-service";
 import type { BrowserSiteVisit } from "../backend/browser-host";
 import type { TurnModelUsage } from "../backend/database/agent-usage";
 import type { WorkflowRunEnd } from "../backend/workflows/workflows";
@@ -103,6 +105,20 @@ const STARTUP_PROPERTY_NAMES = [
   ...SERVICE_STEP_PROPERTY_NAMES,
 ] as const satisfies readonly (keyof StartupProperties)[];
 const MAX_TOKEN_ROWS_PER_TURN = 8;
+const MAX_CONTEXT_TOKENS = 10_000_000;
+const CONTEXT_TOKEN_PROPERTIES = [
+  "context_tokens",
+  "context_window_tokens",
+  "before_tokens",
+  "after_tokens",
+  "window_tokens",
+] as const;
+const COMPACTION_TRIGGERS = [
+  "size_limit",
+  "provider",
+  "manual",
+  "cache_expiry",
+] as const satisfies readonly ContextCompactionTrigger[];
 const TOKEN_PROPERTIES = [
   ["uncachedInput", "uncached_input_tokens"],
   ["cachedInput", "cached_input_tokens"],
@@ -223,6 +239,7 @@ type HostEventName =
   | "system_routine_run"
   | "system_workflow_run"
   | "system_credit_media"
+  | "system_context_compaction"
   | "system_webhook_delivery"
   | "system_inventory"
   | "system_resources"
@@ -335,6 +352,9 @@ const HOST_ALLOWLIST = {
     "cache_write_tokens",
     "output_tokens",
     "total_tokens",
+    "context_tokens",
+    "context_window_tokens",
+    "context_compacted",
   ],
   system_agent_input_requested: [
     ...AGENT_PROPERTY_NAMES,
@@ -390,6 +410,15 @@ const HOST_ALLOWLIST = {
     "hold_via",
     "approval",
     "approval_via",
+    "duration_ms",
+  ],
+  system_context_compaction: [
+    ...AGENT_PROPERTY_NAMES,
+    "trigger",
+    "status",
+    "before_tokens",
+    "after_tokens",
+    "window_tokens",
     "duration_ms",
   ],
   system_webhook_delivery: [
@@ -812,6 +841,19 @@ export class HostAnalytics {
           end.stepKinds.filter((kind) => kinds.some((item) => item === kind)).length,
         ]),
       ),
+    });
+  }
+
+  handleContextCompaction(report: AgentContextCompactionReport): void {
+    if (!this.#client) return;
+    this.#track("system_context_compaction", {
+      ...this.#agentProperties(report.agentId),
+      trigger: report.trigger,
+      status: report.status,
+      ...optionalProperty("before_tokens", report.beforeTokens),
+      ...optionalProperty("after_tokens", report.afterTokens),
+      ...optionalProperty("window_tokens", report.windowTokens),
+      ...optionalProperty("duration_ms", report.durationMs),
     });
   }
 
@@ -1258,19 +1300,25 @@ export class HostAnalytics {
     }
   }
 
-  #turnTiming(turnId: string): Record<string, number> {
+  #turnTiming(turnId: string): HostProperties {
     let timing: TurnTiming | null = null;
     try {
       timing = this.#resolveTurnTiming?.(turnId) ?? null;
     } catch {
       return {};
     }
-    const properties: Record<string, number> = {};
+    if (!timing) return {};
+    const properties: HostProperties = {};
     for (const [key, property] of TURN_TIMING_PROPERTIES) {
-      const value = timing?.[key];
+      const value = timing[key];
       if (isNumber(value) && Number.isFinite(value)) properties[property] = Math.max(0, Math.round(value));
     }
-    return properties;
+    return {
+      ...properties,
+      ...optionalProperty("context_tokens", timing.contextTokens),
+      ...optionalProperty("context_window_tokens", timing.contextWindowTokens),
+      ...(timing.compacted ? { context_compacted: true } : {}),
+    };
   }
 
   #pruneActiveTurns(now: number): void {
@@ -1524,6 +1572,10 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
     if (key === "computer_use_enabled") return isBoolean(value) ? value : undefined;
     return boundedCount(value, 10_000);
   }
+  if (name === "system_context_compaction") {
+    if (key === "trigger") return isOneOf(COMPACTION_TRIGGERS, value) ? value : undefined;
+    if (key === "status") return isOneOf(["completed", "failed"] as const, value) ? value : undefined;
+  }
   if (key === "provider_auth") return isOneOf(PROVIDER_AUTH_KINDS, value) ? value : undefined;
   if (key === "agent_source") return isOneOf(["curated", "community", "custom"] as const, value) ? value : undefined;
   if (key === "agent_listing") return isString(value) && LISTING_SLUG_PATTERN.test(value) ? value : undefined;
@@ -1541,6 +1593,8 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
     if (key === "total_tokens" || TOKEN_PROPERTIES.some(([, property]) => property === key))
       return boundedCount(value, MAX_TURN_TOKENS);
   }
+  if (isOneOf(CONTEXT_TOKEN_PROPERTIES, key)) return boundedCount(value, MAX_CONTEXT_TOKENS);
+  if (key === "context_compacted") return value === true ? value : undefined;
   if (key === "duration_ms") {
     return isNumber(value) && Number.isFinite(value) && value >= 0 && value <= ACTIVE_TURN_TTL_MS ? value : undefined;
   }

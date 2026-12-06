@@ -277,6 +277,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "如果计划时间服务器处于关闭状态",
   "mobile.agent.record.missedPolicy.skip": "跳过这次运行",
   "mobile.agent.record.missedPolicy.runOnce": "服务器恢复后运行一次",
+  "mobile.agent.record.checkScript": "检查脚本",
+  "mobile.agent.record.checkScript.help":
+    "每次计划运行前，OpenBot 会运行智能体 scripts 文件夹中的此脚本。如果脚本没有发现新内容，本次运行将在不使用模型的情况下结束。",
+  "mobile.agent.record.checkScript.remove": "移除脚本",
+  "mobile.agent.record.checkScript.removeFailed": "未能移除检查脚本，请重试。",
   "mobile.agent.record.resultDestination": "回答发送到",
   "mobile.agent.record.resultDestination.none": "仅该对话",
   "mobile.agent.record.resultDestination.unavailable": "{place}（已断开）",

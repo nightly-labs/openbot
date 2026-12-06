@@ -886,6 +886,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const compact = () => !phone() && layout.leftPanelCompact();
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
+  const topRowControls = () => {
+    const sidebarShown = !planScreenShown() && !paywall.server();
+    const id = server()?.id;
+    return {
+      history: false,
+      toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
+      update: sidebarShown && id !== undefined && serverUpdateBadge(id) !== null,
+    };
+  };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
   const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
   const [hostPage, setHostPage] = createSignal<{ view: HostPageView; trigger: HTMLElement | null } | null>(null);
@@ -1515,6 +1524,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const crmHost = webCrmHost({
     request: () => hostRequest(),
     onHostEvent: workspace.onHostEvent,
+    onHostResync: workspace.onHostResync,
     syncedCustomers: async () => (await workspace.runtime.syncedCrmCustomers?.()) ?? null,
   });
   const crmServerId = createMemo(() => (crmAllowed() ? server()?.id : undefined));
@@ -1552,6 +1562,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     importFiles: (data) => runtime.agent.importAttachmentData(data, server()?.id ?? ""),
     discardFile: (id) => runtime.agent.discardDraftAttachment(id, server()?.id ?? ""),
     onHostEvent: workspace.onHostEvent,
+    onHostResync: workspace.onHostResync,
   });
   const emailServerId = createMemo(() => (emailAllowed() ? server()?.id : undefined));
   const emailSwitch = createEmailEnabled(
@@ -3463,6 +3474,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 })
               }
               windowPage={page()}
+              topRowControls={topRowControls()}
               page={
                 <Show
                   when={
@@ -3673,6 +3685,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                 port={dashboardCalls}
                                 agentName={dashboardAgentName}
                                 onAskUpdate={(card) => askDashboardUpdate(serverId, card)}
+                                onOpenLink={(url) => void openWebLink(url)}
                               />
                             </Loading>
                           )}

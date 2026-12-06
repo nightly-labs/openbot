@@ -300,6 +300,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Planlanan zamanda sunucu kapalıysa",
   "mobile.agent.record.missedPolicy.skip": "Bu çalıştırmayı atla",
   "mobile.agent.record.missedPolicy.runOnce": "Sunucu geri geldiğinde bir kez çalıştır",
+  "mobile.agent.record.checkScript": "Kontrol betiği",
+  "mobile.agent.record.checkScript.help":
+    "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
+  "mobile.agent.record.checkScript.remove": "Betiği kaldır",
+  "mobile.agent.record.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
   "mobile.agent.record.resultDestination": "Yanıtları şuraya gönder",
   "mobile.agent.record.resultDestination.none": "Yalnızca bu sohbet",
   "mobile.agent.record.resultDestination.unavailable": "{place} (kapalı)",

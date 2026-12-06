@@ -282,6 +282,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "אם השרת היה כבוי בזמן המתוזמן",
   "mobile.agent.record.missedPolicy.skip": "דילוג על הריצה הזאת",
   "mobile.agent.record.missedPolicy.runOnce": "הרצה פעם אחת כשהשרת חוזר",
+  "mobile.agent.record.checkScript": "סקריפט בדיקה",
+  "mobile.agent.record.checkScript.help":
+    "לפני כל הרצה מתוזמנת, OpenBot מריץ את הסקריפט הזה מתיקיית הסקריפטים של הסוכן. אם הסקריפט לא מוצא שום דבר חדש, ההרצה מסתיימת בלי המודל.",
+  "mobile.agent.record.checkScript.remove": "הסרת הסקריפט",
+  "mobile.agent.record.checkScript.removeFailed": "סקריפט הבדיקה לא הוסר. יש לנסות שוב.",
   "mobile.agent.record.resultDestination": "שליחת תשובות אל",
   "mobile.agent.record.resultDestination.none": "רק הצ'אט הזה",
   "mobile.agent.record.resultDestination.unavailable": "{place} (כבוי)",

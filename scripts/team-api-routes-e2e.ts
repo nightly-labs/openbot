@@ -556,6 +556,10 @@ import {
   REMOTE_CHAT_CONTENT_ROUTES,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import {
+  ROUTINE_CHECK_SCRIPTS_CAPABILITY,
+  ROUTINE_CHECK_SCRIPTS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
@@ -1888,8 +1892,9 @@ const fakeAgents: TeamApiAgents = {
       (routine) => routine.ownerId === input.agentId && routine.id === input.routineId,
     );
     if (current?.trigger.kind !== "schedule") throw new RoutineInputError(sourceText("error.backend.routineGone"));
+    const { checkScript: _removedCheckScript, ...withoutCheckScript } = current;
     const saved: OwnedRoutineRecord = {
-      ...current,
+      ...(input.checkScript === null ? withoutCheckScript : current),
       ...routineChanges(input),
       ...(input.runIn ? { runIn: input.runIn } : {}),
       trigger: input.schedule ? { ...current.trigger, schedule: input.schedule } : current.trigger,
@@ -16530,6 +16535,101 @@ try {
         saves().length === savesBefore,
       [summary(viewer), summary(missing), summary(hiddenAgent), summary(resumed)],
     );
+  }
+
+  {
+    const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_CHECK_SCRIPTS_CAPABILITY];
+    const unchanged = routineRecords;
+    routineRecords = routineRecords.map((routine) =>
+      routine.id === "routine-ada" ? { ...routine, checkScript: "feed-check.sh" } : routine,
+    );
+    const updatesBefore = callsOf("updateRoutine").length;
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises routine-check-scripts-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(ROUTINE_CHECK_SCRIPTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ROUTINE_CHECK_SCRIPTS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+    });
+    const member = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    const memberRemove = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: bobToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    check(
+      "the routes without the capability get 400 routineCheckScriptsUnsupported, and a member who is not an admin gets 403 on list and remove",
+      errorIs(unsupported, 400, sourceText("error.team.routineCheckScriptsUnsupported")) &&
+        member.status === 403 &&
+        memberRemove.status === 403 &&
+        callsOf("updateRoutine").length === updatesBefore,
+      [summary(unsupported), summary(member), summary(memberRemove)],
+    );
+    const listed = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    check(
+      "an admin reads the check script of each routine that has one",
+      listed.status === 200 &&
+        isDeepStrictEqual(listed.body, { routines: [{ routineId: "routine-ada", checkScript: "feed-check.sh" }] }),
+      summary(listed),
+    );
+    const removed = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    const removeCalls = callsOf("updateRoutine").slice(updatesBefore);
+    const afterRemove = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    const again = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    check(
+      "an admin removes the script with no chat event, the list is then empty, and a second remove saves nothing",
+      removed.status === 200 &&
+        isDeepStrictEqual(removed.body, { routineId: "routine-ada" }) &&
+        isDeepStrictEqual(removeCalls, [
+          [{ agentId: "agent-ada", routineId: "routine-ada", checkScript: null }, { recordConversationEvent: false }],
+        ]) &&
+        isDeepStrictEqual(afterRemove.body, { routines: [] }) &&
+        again.status === 200 &&
+        callsOf("updateRoutine").length === updatesBefore + 1,
+      [summary(removed), summary(afterRemove), summary(again)],
+    );
+    const gone = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-none" },
+      capabilities,
+    });
+    const missing = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-none" },
+      capabilities,
+    });
+    check(
+      "a routine that the agent does not have gets 404 routineGone, and an unknown agent gets 404",
+      errorIs(gone, 404, sourceText("error.backend.routineGone")) &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")),
+      [summary(gone), summary(missing)],
+    );
+    routineRecords = unchanged;
   }
 
   {

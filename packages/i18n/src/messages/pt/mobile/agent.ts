@@ -290,6 +290,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Se o servidor estava desligado no horário agendado",
   "mobile.agent.record.missedPolicy.skip": "Pular esta execução",
   "mobile.agent.record.missedPolicy.runOnce": "Executar uma vez quando o servidor voltar",
+  "mobile.agent.record.checkScript": "Script de verificação",
+  "mobile.agent.record.checkScript.help":
+    "Antes de cada execução agendada, o OpenBot executa este script da pasta de scripts do agente. Quando o script não encontra nada novo, a execução termina sem o modelo.",
+  "mobile.agent.record.checkScript.remove": "Remover script",
+  "mobile.agent.record.checkScript.removeFailed": "O script de verificação não foi removido. Tente de novo.",
   "mobile.agent.record.resultDestination": "Enviar respostas para",
   "mobile.agent.record.resultDestination.none": "Somente este chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (desativado)",
