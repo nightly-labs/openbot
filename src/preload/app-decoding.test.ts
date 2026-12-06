@@ -143,6 +143,20 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       useGpuAtStart: null,
     },
   ],
+  [
+    "app behavior with cloud features",
+    decodeAppBehaviorPreference,
+    {
+      launchAtLogin: false,
+      keepRunningInBackground: true,
+      keepAwake: false,
+      keepAwakeOnBattery: false,
+      quitGuard: "working",
+      useGpu: true,
+      useGpuAtStart: true,
+      cloudFeatures: true,
+    },
+  ],
   ["a voice server", decodeVoiceServerSettings, voiceServer],
   ["no voice server", decodeVoiceServerSettings, null],
   [
@@ -213,6 +227,17 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
       platform: "linux",
       variant: "production",
       dynamicIslandUnavailable: true,
+    } satisfies AppInfo,
+  ],
+  [
+    "app info in local-only mode",
+    decodeAppInfo,
+    {
+      name: "OpenBot",
+      version: "1.0.0",
+      platform: "linux",
+      variant: "production",
+      localOnly: true,
     } satisfies AppInfo,
   ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
@@ -443,6 +468,20 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
       useGpuAtStart: true,
     },
   ],
+  [
+    "cloud features that are not a switch",
+    decodeAppBehaviorPreference,
+    {
+      launchAtLogin: true,
+      keepRunningInBackground: false,
+      keepAwake: null,
+      keepAwakeOnBattery: null,
+      quitGuard: null,
+      useGpu: null,
+      useGpuAtStart: null,
+      cloudFeatures: "on",
+    },
+  ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
   [
     "app info with an install ID that is not text",
@@ -468,6 +507,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     "app info with a Dynamic Island availability that is not a boolean",
     decodeAppInfo,
     { name: "OpenBot", version: "1.0.0", platform: "linux", variant: "production", dynamicIslandUnavailable: "yes" },
+  ],
+  [
+    "app info with a local-only flag that is not a boolean",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "linux", variant: "production", localOnly: "yes" },
   ],
   ["a voice server with its key", decodeVoiceServerSettings, { ...voiceServer, apiKey: "sk-secret" }],
   [

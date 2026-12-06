@@ -195,6 +195,7 @@ const Settings = createSimpleContext({
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
     let useGpuChanged = false;
+    let cloudFeaturesChanged = false;
 
     createEffect(
       () => ({
@@ -382,6 +383,15 @@ const Settings = createSimpleContext({
           settingsPort().setAppBehaviorPreference({ useGpu: value.useGpu }),
           (preference) => preference.useGpu,
         );
+      }
+      if (previous.cloudFeatures !== value.cloudFeatures) {
+        cloudFeaturesChanged = true;
+        persistField(
+          "cloudFeatures",
+          settingsPort().setAppBehaviorPreference({ cloudFeatures: value.cloudFeatures }),
+          (preference) => preference.cloudFeatures === true,
+        );
+        actionToast.warning(currentText().t("settings.useGpu.restartTitle"), { id: "cloud-features-restart" });
       }
       if (!sameExternalLinkTarget(previous.externalLinkTarget, value.externalLinkTarget)) {
         externalLinkTargetChanged = true;
@@ -645,6 +655,7 @@ const Settings = createSimpleContext({
               quitGuard: quitGuardChanged ? current.quitGuard : preference.quitGuard,
               useGpu: useGpuChanged ? current.useGpu : preference.useGpu,
               useGpuAtStart: preference.useGpuAtStart,
+              cloudFeatures: cloudFeaturesChanged ? current.cloudFeatures : preference.cloudFeatures === true,
             }));
           }),
         settingsPort()

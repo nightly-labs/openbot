@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { app, net } from "electron";
+import { APP_BEHAVIOR_PREFERENCE_FILE, readCloudFeaturesPreference } from "./app-behavior-service";
 import { CentralAuthManager, readCentralAuthApiUrl, readMobileConnectApiUrl } from "./central-auth-manager";
 import type { CompanySignInBrowser } from "./company-sign-in-browser";
 import {
@@ -49,10 +50,14 @@ export function centralAuthApiUrl(): string {
   );
 }
 
+let cloudFeaturesPreference: boolean | null = null;
+
 export function localOnlyMode(): boolean {
-  // This fork is local-only by default. Set OPENBOT_LOCAL_ONLY=0 only for
-  // development against a local account API; hosted services are never used.
-  return process.env.OPENBOT_LOCAL_ONLY !== "0";
+  const explicit = process.env.OPENBOT_LOCAL_ONLY;
+  if (explicit === "1") return true;
+  if (explicit === "0") return false;
+  cloudFeaturesPreference ??= readCloudFeaturesPreference(join(app.getPath("userData"), APP_BEHAVIOR_PREFERENCE_FILE));
+  return !cloudFeaturesPreference;
 }
 
 // Non-essential telemetry is OFF by default. It may be enabled only by an

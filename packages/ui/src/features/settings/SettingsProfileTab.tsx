@@ -39,6 +39,7 @@ interface SettingsProfileTabProps {
   account: CentralAuthUser;
   canListSessions: boolean;
   canRevokeSession: boolean;
+  localAccount?: boolean | undefined;
   onSignOut?: (() => Promise<void>) | undefined;
   activity?: ProfileActivityState | undefined;
   extensionSignIn?: ExtensionSignInSnoozeCalls | undefined;
@@ -141,15 +142,29 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
               </Show>
             </ItemContent>
             <ItemActions>
-              <Text as="span" class="settings-modal-readonly-value" variant="body">
-                {props.account.email}
-              </Text>
-              <Show when={props.onSignOut}>
-                {(onSignOut) => (
-                  <Button variant="outline" size="sm" disabled={signingOut()} onClick={() => void signOut(onSignOut())}>
-                    {signingOut() ? t("account.menu.signingOut") : t("account.menu.signOut")}
-                  </Button>
-                )}
+              <Show
+                when={!props.localAccount}
+                fallback={
+                  <Text as="span" class="settings-modal-readonly-value" variant="body">
+                    {t("settings.profile.signIn")}
+                  </Text>
+                }
+              >
+                <Text as="span" class="settings-modal-readonly-value" variant="body">
+                  {props.account.email}
+                </Text>
+                <Show when={props.onSignOut}>
+                  {(onSignOut) => (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={signingOut()}
+                      onClick={() => void signOut(onSignOut())}
+                    >
+                      {signingOut() ? t("account.menu.signingOut") : t("account.menu.signOut")}
+                    </Button>
+                  )}
+                </Show>
               </Show>
             </ItemActions>
           </Item>

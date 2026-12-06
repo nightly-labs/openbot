@@ -36,6 +36,16 @@ export type SettingsTab =
   | "updates"
   | "hosted-servers";
 
+export const LOCAL_ACCOUNT_EMAIL = "local@example.com";
+
+export function isLocalAccountEmail(email: string | undefined): boolean {
+  return email === LOCAL_ACCOUNT_EMAIL;
+}
+
+export function hostedSettingsTab(tab: SettingsTab): boolean {
+  return tab === "billing" || tab === "referral" || tab === "mobile-connect";
+}
+
 type SettingsRow = {
   titleKey: AppTextKey;
   descriptionKey?: AppTextKey;

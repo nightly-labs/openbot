@@ -74,6 +74,7 @@ import { serversPort } from "./features/servers/servers-port";
 import type { HostProviderSettings } from "./features/settings/ProviderSettingsSection";
 import { useSettings } from "./features/settings/settings-context";
 import { settingsPort } from "./features/settings/settings-port";
+import { isLocalAccountEmail } from "./features/settings/settings-tabs";
 import { useSidebar } from "./features/sidebar/sidebar-context";
 import { codexLiveAccess as codexLiveAccessOf } from "./features/speech/codex-live-access";
 import { useUpdates } from "./features/updates/updates-context";
@@ -388,6 +389,7 @@ function AddServer() {
   const { servers, addServerOpen, addServerEntryPoint, setAddServerOpen, setJoinServerOpen } = useServers();
   const { select, createLocal, installServer } = useServerActions();
   const { openAppSettings, setAppSettingsOpen } = useSettings();
+  const { signedInAccount } = useAuth();
   const windowPage = useWindowPage();
   const onCreateLocal =
     createLocal &&
@@ -401,6 +403,8 @@ function AddServer() {
       setAddServerOpen(false);
       installServer();
     });
+  const onManageServers = () =>
+    isLocalAccountEmail(signedInAccount()?.email) ? undefined : () => openAppSettings(null, "hosted-servers");
 
   return (
     <AddServerOverlay
@@ -426,7 +430,7 @@ function AddServer() {
       }}
       onCreateLocal={onCreateLocal}
       onInstallServer={onInstallServer}
-      onManageServers={() => openAppSettings(null, "hosted-servers")}
+      onManageServers={onManageServers()}
     />
   );
 }
