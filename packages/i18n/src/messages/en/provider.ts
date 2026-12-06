@@ -366,7 +366,7 @@ export const messages = defineMessages("provider", {
   "provider.settings.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "provider.settings.cacheExpiryCompaction": "Compact before the cache expires",
   "provider.settings.cacheExpiryCompactionDescription":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Use my Claude Code setup",

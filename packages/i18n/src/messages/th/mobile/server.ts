@@ -1386,7 +1386,7 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "ไม่สามารถโหลดเวลาแคชพรอมต์ของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.cacheExpiryCompaction": "บีบอัดก่อนแคชหมดอายุ",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "เมื่อแชทที่มีบริบท 200K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
+    "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":

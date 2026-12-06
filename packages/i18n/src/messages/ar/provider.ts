@@ -402,7 +402,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "تعذّر تحميل مدة ذاكرة التخزين المؤقت للموجّه لهذا الخادم.",
   "provider.settings.cacheExpiryCompaction": "الضغط قبل انتهاء ذاكرة التخزين المؤقت",
   "provider.settings.cacheExpiryCompactionDescription":
-    "عندما تكون محادثة ذات سياق من 200 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
+    "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "استخدام إعداد Claude Code الخاص بي",

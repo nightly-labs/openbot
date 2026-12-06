@@ -1263,7 +1263,7 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "No se pudo cargar el tiempo de caché de prompts de este servidor.",
   "mobile.server.providers.cacheExpiryCompaction": "Compactar antes de que caduque la caché",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Cuando un chat con 200K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
+    "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "No se pudo cargar el ajuste de compactación de este servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats en",

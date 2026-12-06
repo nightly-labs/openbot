@@ -307,7 +307,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Não foi possível carregar a duração do cache de prompts deste servidor.",
   "provider.settings.cacheExpiryCompaction": "Compactar antes de o cache expirar",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Quando um chat com 200K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
+    "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "provider.settings.claudeSetup": "Claude Code",

@@ -343,7 +343,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "無法載入該伺服器的提示快取時長。",
   "provider.settings.cacheExpiryCompaction": "在快取過期前壓縮",
   "provider.settings.cacheExpiryCompactionDescription":
-    "當上下文達到 20 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
+    "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",

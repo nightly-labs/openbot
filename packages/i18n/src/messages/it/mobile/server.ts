@@ -1244,7 +1244,7 @@ export const messages = {
     "Impossibile caricare la durata della cache dei prompt di questo server.",
   "mobile.server.providers.cacheExpiryCompaction": "Compatta prima della scadenza della cache",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Quando una chat con 200K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
+    "Quando una chat con 100K o più token di contesto è inattiva con una cache di 1 ora, l’agente compatta il contesto prima della scadenza della cache. Così il messaggio successivo non rilegge tutto il contesto senza cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossibile caricare l’impostazione di compattazione di questo server.",
   "mobile.server.providers.compactWindow": "Compatta le chat a",

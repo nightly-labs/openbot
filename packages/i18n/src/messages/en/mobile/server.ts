@@ -1483,7 +1483,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "mobile.server.providers.cacheExpiryCompaction": "Compact before the cache expires",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":

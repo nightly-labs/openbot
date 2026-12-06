@@ -1117,7 +1117,7 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "无法加载此服务器的提示缓存时长。",
   "mobile.server.providers.cacheExpiryCompaction": "在缓存过期前压缩",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "当上下文达到 20 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
+    "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":

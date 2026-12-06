@@ -1260,7 +1260,7 @@ export const messages = {
     "Não foi possível carregar o tempo de cache de prompts deste servidor.",
   "mobile.server.providers.cacheExpiryCompaction": "Compactar antes de o cache expirar",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Quando um chat com 200K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
+    "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",
