@@ -267,6 +267,12 @@ function codexServiceUnreachableFailure(failure: ProviderOperationFailed): Provi
   });
 }
 
+function withLowMemoryStop(error: Error, text: string): Error {
+  return error instanceof AgentProcessExitError
+    ? new AgentProcessExitError(text, null, { cause: error })
+    : new Error(text, { cause: error });
+}
+
 function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): ProviderOperationFailed {
   const signIn = codexWorkspaceMissing(failure.cause);
   return signIn ? new ProviderOperationFailed({ cause: signIn }) : failure;
@@ -279,6 +285,7 @@ const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
 const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;
 const CODEX_STATE_BUSY = /\btimed out waiting for state db backfill\b/u;
 const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
+const KILLED = /\bsignal SIGKILL\b/u;
 const ILLEGAL_INSTRUCTION = /\(signal SIGILL\)/u;
 const GROK_DEFAULT_MODEL_NOT_ALLOWED =
   /\(your default\) isn't allowed by allowed_models\b|\bNone of your models are allowed by allowed_models\b/u;
@@ -353,7 +360,7 @@ interface ConfinedClient {
 export interface ProviderHooks {
   bindClient(client: AgentClient): void;
   onProvidersReady(): Effect.Effect<void, ProviderOperationFailed>;
-  onProviderLost(client: AgentClient): void;
+  onProviderLost(client: AgentClient, lowMemoryStop: string | null): void;
   onClientStopped(client: AgentClient): Effect.Effect<void>;
   isStopping(): boolean;
   isProviderBusy(provider: AgentProvider): boolean;
@@ -361,7 +368,8 @@ export interface ProviderHooks {
   isAgentBusy(agentId: string): boolean;
   isProviderAssigned(provider: AgentProvider): boolean;
   afterIdleCheck?(): Effect.Effect<void>;
-  onAgentClientLost(agentId: string, client: AgentClient): Effect.Effect<void>;
+  onAgentClientLost(agentId: string, client: AgentClient, lowMemoryStop: string | null): Effect.Effect<void>;
+  lowMemoryStopText?(provider: AgentProvider): string | null;
   sharedRoot(): string;
   onProviderResumed(provider: AgentProvider): void;
   onProviderHeld?(provider: AgentProvider): void;
@@ -2949,7 +2957,7 @@ export class ProviderRuntime implements ProviderPort {
     yield* this.#hooks.onClientStopped(confined.client);
   }, Effect.uninterruptible);
 
-  #handleConfinedExit(client: AgentClient, error: Error): boolean {
+  #handleConfinedExit(client: AgentClient, error: Error, lowMemoryStop: string | null): boolean {
     const entry = [...this.#confined].find(([, confined]) => confined.client === client);
     if (!entry) return false;
     const [agentId] = entry;
@@ -2957,7 +2965,7 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isStopping()) return true;
     Effect.runFork(client.stop().pipe(Effect.ignore, Effect.forkIn(this.#scope)));
     this.#conversation.unloadClientThreads(client);
-    Effect.runFork(this.#hooks.onAgentClientLost(agentId, client).pipe(Effect.forkIn(this.#scope)));
+    Effect.runFork(this.#hooks.onAgentClientLost(agentId, client, lowMemoryStop).pipe(Effect.forkIn(this.#scope)));
     this.#emitProviderError(client.provider, "exited", new Error(this.#redactMcp(error.message)), agentId);
     return true;
   }
@@ -4343,13 +4351,24 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   #handleExit(client: AgentClient, exit: Error): void {
-    const error = this.#withExitDetail(exit);
-    if (this.#handleConfinedExit(client, error)) return;
+    const detailed = this.#withExitDetail(exit);
+    const lowMemoryStop =
+      KILLED.test(exit.message) && KILLED.test(detailed.message)
+        ? (this.#hooks.lowMemoryStopText?.(client.provider) ?? null)
+        : null;
+    if (lowMemoryStop !== null) {
+      logger.warn("A provider stopped while the server was low on memory.", {
+        provider: client.provider,
+        exit: shortenDiagnostic(this.#redactMcp(redactText(detailed.message))),
+      });
+    }
+    const error = lowMemoryStop === null ? detailed : withLowMemoryStop(detailed, lowMemoryStop);
+    if (this.#handleConfinedExit(client, error, lowMemoryStop)) return;
     if (this.#clients.get(client.provider) !== client || this.#hooks.isStopping()) return;
     this.#clients.delete(client.provider);
     Effect.runFork(client.stop().pipe(Effect.ignore, Effect.forkIn(this.#scope)));
     this.#conversation.unloadClientThreads(client);
-    this.#hooks.onProviderLost(client);
+    this.#hooks.onProviderLost(client, lowMemoryStop);
     this.#exitRecovery.add(client.provider);
     this.#emitProviderError(client.provider, "exited", error);
     const ranFor = Date.now() - (this.#activatedAt.get(client.provider) ?? 0);

@@ -360,6 +360,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} a terminé le tour sans réponse. Dans le canal, cliquez sur Continuer pour relancer la tâche, ou sur Réattribuer pour la confier à un autre membre.",
   "error.provider.acpProcessStopped": "{provider} s’est arrêté avant de répondre. Renvoyez le message.",
+  "error.provider.lowMemoryStopped":
+    "{provider} s’est arrêté pendant que ce serveur manquait de mémoire. Faites travailler moins d’agents en même temps, puis renvoyez le message.",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} s’est arrêté pendant que ce serveur manquait de mémoire. Faites travailler moins d’agents en même temps, puis renvoyez le message. Une offre supérieure donne plus de mémoire au serveur.",
   "error.provider.chatgptPageFailed": "OpenBot n’a pas pu ouvrir la page de connexion ChatGPT.",
   "error.provider.noneReady": "Aucun fournisseur d’agent n’est prêt.",
   "error.provider.claudeTurnActive": "Attendez la fin du tour Claude actif avant d’actualiser son contexte.",

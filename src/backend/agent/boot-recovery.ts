@@ -84,7 +84,7 @@ export class BootRecovery {
   readonly #planContinuation: PlanContinuation;
   readonly #hooks: BootRecoveryHooks;
   readonly #orphanedDeliveryIds = new Set<string>();
-  readonly #lostToProviderExit = new Set<string>();
+  readonly #lostToProviderExit = new Map<string, string | null>();
   readonly #unreadableHistory = new Set<string>();
   #historyCompacted = false;
   #threadEventsCompacted = false;
@@ -121,26 +121,30 @@ export class BootRecovery {
     ];
   }
 
-  orphanDeliveriesOf(provider: AgentProvider, runsOnOwnProcess: (agentId: string) => boolean): void {
+  orphanDeliveriesOf(
+    provider: AgentProvider,
+    runsOnOwnProcess: (agentId: string) => boolean,
+    lowMemoryStop: string | null = null,
+  ): void {
     const agents = this.#store.list();
     for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
       const agent = agents.find((candidate) => candidate.id === delivery.recipientAgentId);
       if (agent && providerForAgent(agent) === provider && !runsOnOwnProcess(agent.id)) {
-        this.#orphanForProviderExit(delivery.id);
+        this.#orphanForProviderExit(delivery.id, lowMemoryStop);
       }
     }
   }
 
-  orphanDeliveriesOfAgent(agentId: string): void {
+  orphanDeliveriesOfAgent(agentId: string, lowMemoryStop: string | null = null): void {
     for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
-      if (delivery.recipientAgentId === agentId) this.#orphanForProviderExit(delivery.id);
+      if (delivery.recipientAgentId === agentId) this.#orphanForProviderExit(delivery.id, lowMemoryStop);
     }
   }
 
-  #orphanForProviderExit(deliveryId: string): void {
+  #orphanForProviderExit(deliveryId: string, lowMemoryStop: string | null): void {
     if (this.#orphanedDeliveryIds.has(deliveryId)) return;
     this.#orphanedDeliveryIds.add(deliveryId);
-    this.#lostToProviderExit.add(deliveryId);
+    this.#lostToProviderExit.set(deliveryId, lowMemoryStop);
   }
 
   #personTurnWithoutAnswer(
@@ -196,7 +200,7 @@ export class BootRecovery {
     for (const id of this.#orphanedDeliveryIds) {
       if (!unresolvedIds.has(id)) this.#orphanedDeliveryIds.delete(id);
     }
-    for (const id of this.#lostToProviderExit) {
+    for (const id of this.#lostToProviderExit.keys()) {
       if (!unresolvedIds.has(id)) this.#lostToProviderExit.delete(id);
     }
     const laneOf = (delivery: { id: string; recipientAgentId: string }) =>
@@ -303,6 +307,7 @@ export class BootRecovery {
         .filter((message) => message.turnId === recoveryTurnId && message.status === "streaming");
       return { agent, threadId, turnId: recoveryTurnId, streaming };
     });
+    const lowMemoryStop = this.#lostToProviderExit.get(delivery.id) ?? null;
     const cut =
       recovered.terminal === "interrupted" &&
       target?.streaming.some((message) => message.author === "assistant" && message.text.trim() !== "") === true;
@@ -313,9 +318,10 @@ export class BootRecovery {
       target?.turnId &&
       target.threadId === target.agent.threadId &&
       this.#personTurnWithoutAnswer(delivery, target.agent.id, target.threadId, target.turnId, batchIds)
-        ? sourceText("error.provider.acpProcessStopped", {
+        ? (lowMemoryStop ??
+          sourceText("error.provider.acpProcessStopped", {
             provider: agentProviderDescriptor(providerForAgent(target.agent)).displayName,
-          })
+          }))
         : null,
     );
     const ended = cut || stoppedBeforeAnswer !== null;
@@ -349,7 +355,7 @@ export class BootRecovery {
     });
     const { terminal, reason } =
       cut && !continuation
-        ? { terminal: "failed" as const, reason: sourceText("error.agent.answerCutOff") }
+        ? { terminal: "failed" as const, reason: lowMemoryStop ?? sourceText("error.agent.answerCutOff") }
         : stoppedBeforeAnswer !== null
           ? { terminal: "failed" as const, reason: stoppedBeforeAnswer }
           : recovered;

@@ -33,7 +33,13 @@ const Probe = Schema.Struct({
   agentLimits: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
   mainLimits: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
   hog: Schema.NullOr(
-    Schema.Struct({ cgroup: Schema.String, signal: Schema.NullOr(Schema.String), oomKills: Schema.Number }),
+    Schema.Struct({
+      cgroup: Schema.String,
+      signal: Schema.NullOr(Schema.String),
+      oomKills: Schema.Number,
+      shortageBefore: Schema.Boolean,
+      shortageAfter: Schema.Boolean,
+    }),
   ),
 });
 type Probe = typeof Probe.Type;
@@ -157,6 +163,7 @@ async function runHog(memory: ServerMemory, agents: string, directory: string, c
     hog.once("exit", (_code, signal) => resolveExit(signal)),
   );
   await Effect.runPromise(memory.tick());
+  const shortageBefore = memory.recentShortage();
   const cgroup = cgroupOf(hogPid);
   if (existsSync(join(agents, "memory.swap.max"))) writeFileSync(join(agents, "memory.swap.max"), "0");
   writeFileSync(trigger, "");
@@ -166,8 +173,9 @@ async function runHog(memory: ServerMemory, agents: string, directory: string, c
     delay(HOG_DEADLINE_MS, null, { signal: timeout.signal }).catch(() => null),
   ]);
   timeout.abort();
+  const shortageAfter = memory.recentShortage();
   const oomKills = Number(/^oom_kill (\d+)$/mu.exec(readFileSync(join(agents, "memory.events"), "utf8"))?.[1] ?? 0);
-  return { cgroup, signal, oomKills };
+  return { cgroup, signal, oomKills, shortageBefore, shortageAfter };
 }
 
 function stopProcess(pid: number): void {
@@ -286,6 +294,8 @@ async function main(): Promise<void> {
     assert.equal(serverProbe.hog.cgroup, `${unitCgroup}/agents`, "the hog did not move to agents");
     assert.equal(serverProbe.hog.signal, "SIGKILL", "an agent job with no swap left was not stopped");
     assert.ok(serverProbe.hog.oomKills >= 1, "the agents cgroup has no OOM kill");
+    assert.equal(serverProbe.hog.shortageBefore, false, "the memory guard saw a shortage before the hog ran");
+    assert.equal(serverProbe.hog.shortageAfter, true, "the memory guard did not see the OOM kill of the hog");
   }
   const cpuDelegated = serverProbe.agentLimits["cpu.weight"] !== null;
   if (cpuDelegated) {

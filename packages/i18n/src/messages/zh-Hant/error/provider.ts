@@ -300,6 +300,10 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} 結束本輪對話時沒有給出回答。請在頻道中點選「繼續」再次執行任務，或點選「重新分配」將它交給其他成員。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。請重新發送訊息。",
+  "error.provider.lowMemoryStopped":
+    "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
+  "error.provider.lowMemoryStoppedHosted":
+    "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。更大的方案可為伺服器提供更多記憶體。",
   "error.provider.chatgptPageFailed": "OpenBot 無法開啟 ChatGPT 連線頁面。",
   "error.provider.noneReady": "沒有可用的助手供應商。",
   "error.provider.claudeTurnActive": "請等待目前 Claude 對話結束，再重新整理其上下文。",
