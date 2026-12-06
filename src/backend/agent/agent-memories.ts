@@ -61,6 +61,9 @@ type PendingMemoryMutation =
       expectedSelectionRevision: number;
     };
 
+const STAGED_MEMORY_EFFECT =
+  "Only if this turn completes. Until then, list_memories and search_memories show only saved memories, without this change. Do not repeat this same call because a read in this turn does not show it.";
+
 interface StagedMemoryFields {
   memoryId?: string | null;
   inclusion?: "essential" | "searchable";
@@ -455,7 +458,7 @@ export class AgentMemories {
     applied: "saved" | "forgotten",
     fields: StagedMemoryFields,
   ): OpenBotToolResponse {
-    if (turnRunning) return openBotToolResult({ status: "staged", ...fields });
+    if (turnRunning) return openBotToolResult({ status: "staged", ...fields, takesEffect: STAGED_MEMORY_EFFECT });
     const before = this.#storedState(agentId);
     this.finishTurn(turnId, "completed");
     return openBotToolResult({ status: this.#storedState(agentId) === before ? "unchanged" : applied, ...fields });
