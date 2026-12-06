@@ -7280,6 +7280,23 @@
     "zh"
   ],
   "status.agent.linkCardFill": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "status.agent.mcpAppSignInPage": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "status.agent.mcpServerAdd": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "status.agent.mcpServerChange": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "status.agent.mcpServerDisable": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
