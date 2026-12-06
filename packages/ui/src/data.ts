@@ -94,6 +94,7 @@ export interface RoutineRunMarkerModel {
   timestamp: string;
   previousTransitions?: RoutineRunMarkerTransition[];
   expanded?: boolean;
+  inGroup?: true;
 }
 
 export type ChatActionMarkerModel =
