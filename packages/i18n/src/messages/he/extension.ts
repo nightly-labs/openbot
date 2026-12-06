@@ -3,6 +3,8 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.home.settings": "הגדרות",
+  "extension.chat.queued": "בתור",
+  "extension.chat.sendNowFailed": "לא ניתן לשלוח את ההודעה עכשיו. הסוכן יקבל אותה כשיסיים.",
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":
     "אפשר לסוכנים לראות כותרות וכתובות של לשוניות פתוחות ללא פרמטרים של שאילתה, ולבקש אישור לפני שימוש בלשונית.",

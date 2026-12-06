@@ -3,6 +3,8 @@ import type { messages as source } from "../en/extension";
 
 export const messages = {
   "extension.home.settings": "Ajustes",
+  "extension.chat.queued": "En cola",
+  "extension.chat.sendNowFailed": "No se pudo enviar el mensaje ahora. El agente lo recibirá cuando termine.",
   "extension.browser.shareTabs": "Compartir pestañas del navegador",
   "extension.browser.shareTabsDescription":
     "Permite a los agentes ver los títulos y direcciones de tus pestañas abiertas sin parámetros de consulta, y preguntar antes de usar una pestaña.",
