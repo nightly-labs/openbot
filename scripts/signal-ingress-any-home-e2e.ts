@@ -788,15 +788,14 @@ try {
   const twinUrl = `ws://127.0.0.1:${aSignal}/v1/signal`;
   const idleCopy = await openReadyHost(twinUrl, [ROUTE_TWIN]);
   const olderCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED]);
-  workerHosts.push(idleCopy, olderCopy);
+  const relinkRevoked = await revokeWebhookRoute(homeA, ROUTE_TWIN_RELINKED, 1_000);
+  const newerCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED], undefined, {
+    [ROUTE_TWIN_RELINKED]: 2_000,
+  });
+  workerHosts.push(idleCopy, olderCopy, newerCopy);
 
   await check("A copy of a host that does not hold a webhook route quits, and the holder keeps the route", async () => {
-    const revoked = await revokeWebhookRoute(homeA, ROUTE_TWIN_RELINKED, 1_000);
-    expect(revoked === 204, `revoke status ${revoked}`);
-    const newerCopy = await openReadyHost(twinUrl, [ROUTE_TWIN, ROUTE_TWIN_RELINKED], undefined, {
-      [ROUTE_TWIN_RELINKED]: 2_000,
-    });
-    workerHosts.push(newerCopy);
+    expect(relinkRevoked === 204, `revoke status ${relinkRevoked}`);
     idleCopy.socket.close();
     await idleCopy.closed;
     const body = webhookBody("twin-newer");
@@ -811,14 +810,14 @@ try {
       !olderCopy.deliveries.some((delivery) => delivery.deliveryId === deliveryId),
       "The older copy got the delivery.",
     );
-    newerCopy.socket.close();
-    await newerCopy.closed;
     return "three copies of one host; the oldest copy quit; the newest copy that connected last got the webhook";
   });
 
   await check(
     "When the copy that holds a webhook route quits, the other live copy gets the route at once",
     async () => {
+      newerCopy.socket.close();
+      await newerCopy.closed;
       let attempts = 0;
       await until(async () => {
         attempts += 1;

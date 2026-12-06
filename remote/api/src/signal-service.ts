@@ -1073,11 +1073,14 @@ export class SignalService {
               this.#watchRelays.set(peer.claims.hostId, other.socket.id);
           }
         }
+        const heirs = new Set<AuthenticatedPeer>();
         for (const route of peer.webhookRoutes.keys()) {
           if (this.#webhookRoutes.get(route) !== socket.id) continue;
           const heir = this.#webhookRouteHeir(peer, route);
-          if (heir) this.#webhookRoutes.set(route, heir.socket.id);
-          else this.#webhookRoutes.delete(route);
+          if (heir) {
+            this.#webhookRoutes.set(route, heir.socket.id);
+            heirs.add(heir);
+          } else this.#webhookRoutes.delete(route);
         }
         for (const route of peer.githubRepositories) {
           const hosts = this.#githubRepositories.get(route);
@@ -1085,6 +1088,7 @@ export class SignalService {
           const heir = this.#githubRepositoryHeir(peer.claims.hostId, route);
           if (heir) {
             hosts.set(peer.claims.hostId, heir.socket.id);
+            heirs.add(heir);
             continue;
           }
           hosts.delete(peer.claims.hostId);
@@ -1094,6 +1098,7 @@ export class SignalService {
           if (this.#discordGuilds.get(guildId) === socket.id) this.#discordGuilds.delete(guildId);
         }
         if (peer.discordSession) this.#discordSessions.delete(peer.discordSession);
+        for (const heir of heirs) yield* this.#sendIngressResume(heir);
       }
       for (const connection of this.#socketConnections(socket.id)) {
         if (connection.client.id === socket.id) {
@@ -2715,21 +2720,27 @@ export class SignalService {
     return this.#indexedPeers(this.#peersByHost, hostId);
   }
 
+  #liveIngressCopies(hostId: string): AuthenticatedPeer[] {
+    const now = Date.now();
+    return this.#hostPeers(hostId).filter(
+      (peer) => peer.peer === "ingress" && peer.claims.sessionExpiresAt * 1_000 > now && !this.#isRevoked(peer.claims),
+    );
+  }
+
   #webhookRouteHeir(closing: AuthenticatedPeer, routeId: string): AuthenticatedPeer | null {
     const floor = this.#webhookRouteFloor.get(routeId) ?? 0;
-    const heirs = this.#hostPeers(closing.claims.hostId).filter(
-      (peer) => peer.peer === "ingress" && (peer.webhookRoutes.get(routeId) ?? Number.NEGATIVE_INFINITY) >= floor,
+    return (
+      this.#liveIngressCopies(closing.claims.hostId).findLast(
+        (peer) =>
+          (peer.webhookRoutes.get(routeId) ?? Number.NEGATIVE_INFINITY) >= floor &&
+          (peer.largeWebhookBodies || !closing.largeWebhookBodies) &&
+          [...closing.webhookFormats].every((format) => peer.webhookFormats.has(format)),
+      ) ?? null
     );
-    const keepsFormats = (peer: AuthenticatedPeer) =>
-      [...closing.webhookFormats].every((format) => peer.webhookFormats.has(format));
-    return heirs.findLast(keepsFormats) ?? heirs.at(-1) ?? null;
   }
 
   #githubRepositoryHeir(hostId: string, route: string): AuthenticatedPeer | null {
-    return (
-      this.#hostPeers(hostId).findLast((peer) => peer.peer === "ingress" && peer.githubRepositories.includes(route)) ??
-      null
-    );
+    return this.#liveIngressCopies(hostId).findLast((peer) => peer.githubRepositories.includes(route)) ?? null;
   }
 
   #hostConnections(hostId: string): ActiveConnection[] {
