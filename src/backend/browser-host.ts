@@ -396,8 +396,11 @@ const USES_BACKGROUND_WINDOW =
 const SHOWS_VIEWS_IN_BACKGROUND = process.platform === "linux";
 const PAGE_ALERT_ACCEPTED = "The page showed an alert. OpenBot pressed OK so the app stays usable. Alert text: ";
 
+const BACKGROUND_WINDOW_TITLE = "OpenBot background";
+
 function createBackgroundWindow(): BaseWindow {
   const window = new BaseWindow({
+    title: BACKGROUND_WINDOW_TITLE,
     show: false,
     ...(process.platform === "win32" ? { type: "toolbar" } : {}),
     frame: false,

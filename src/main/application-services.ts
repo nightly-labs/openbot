@@ -338,6 +338,7 @@ import { LicenseDesktopService } from "./license-service";
 import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
+import { hideBackgroundWindowOnHyprland } from "./linux-hyprland-overlay";
 import {
   aboveAppsWindowKind,
   ozonePlatformArguments,
@@ -1575,7 +1576,10 @@ export async function createApplicationServices({
         if (agentMemoryOn(agentId)) Effect.runFork(userBrowsing.record(agentId, step));
       },
     },
-    hideFromWindowSwitchers: hidePanelFromWindowSwitchers,
+    hideFromWindowSwitchers: (window) => {
+      hidePanelFromWindowSwitchers(window);
+      hideBackgroundWindowOnHyprland(window, process.env);
+    },
   });
   teardown.push(TEARDOWN_ORDER.browser, "the browser", () => runCauseEffect(browser.destroy()));
   await runCauseEffect(browser.restore(store.list().map((agent) => ({ id: agent.id, threadId: agent.threadId }))));
