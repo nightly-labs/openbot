@@ -1666,6 +1666,10 @@ each session runs in a Hermes process of its own, as for Mistral. Hermes keeps i
 `isVersion` does not read keeps the shared process. `bun run test:hermes-session-processes` checks
 0.21.3, 0.22.2 and 0.22.3 with a fake `hermes` agent.
 Hermes reads only one project context file: `.hermes.md` or `HERMES.md` before `AGENTS.md`. It
+reads that file only when a session starts and keeps the text for the whole session. So OpenBot
+keeps a fingerprint of the agent's instruction file for each Hermes session in `provider-toolsets`,
+and starts a new session with the chat handoff when the text changed, but not during a running turn.
+`bun scripts/hermes-instructions-change-e2e.ts` checks this with a fake `hermes` agent. Hermes
 reads project skills only in a git root that `skills.trusted_project_dirs` names. A turn that fails
 with an exception in Hermes ends as answer text `Error: …`, not as a failed turn. Team API
 protocols below 8 hide Hermes; protocol 8 and newer carry it as any other provider id.
