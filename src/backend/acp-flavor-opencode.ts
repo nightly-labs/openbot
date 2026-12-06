@@ -19,6 +19,7 @@ import {
   isUnreadableContentDiagnostic,
   isUsageLimitDiagnostic,
 } from "./agent/provider-diagnostics";
+import { refusedSessionFailure } from "./agent/thread-items";
 import { isRecord } from "./protocol";
 
 const logger = createOpenBotLogger("acp-client");
@@ -275,8 +276,18 @@ function openCodeRequestFailure(
       : errorName === "provider.no-route"
         ? "error.provider.opencodeModelUnavailable"
         : undefined);
-  if (!key) return detail;
-  return sourceText(key, { detail: shownFailureDetail(redact(reason)) });
+  if (key) return sourceText(key, { detail: shownFailureDetail(redact(reason)) });
+  if (endpoint && errorName === "provider.invalid-request" && refusedSessionFailure("opencode", detail) === null) {
+    logger.warn("A custom endpoint refused an OpenCode request.", {
+      detail,
+      status: isRecord(error.data) ? error.data.status : undefined,
+    });
+    return sourceText("error.provider.customEndpointRequestRefused", {
+      provider: endpoint.name,
+      detail: shownFailureDetail(redact(reason)),
+    });
+  }
+  return detail;
 }
 
 const OPENCODE_ERROR_CAUSES: Readonly<Record<string, CauseCode>> = {

@@ -249,6 +249,8 @@ export const messages = {
     "Endpoint „{provider}” wymaga klucza API. Dodaj klucz w Ustawieniach serwera → Dostawcy, a potem spróbuj ponownie.",
   "error.provider.customEndpointEffortRefused":
     "Endpoint „{provider}” odrzucił wysiłek rozumowania tego modelu. W Ustawieniach serwera → Dostawcy edytuj „{provider}”. W polu Wysiłek zostaw tylko poziomy, które ten model przyjmuje, albo wybierz Bez rozumowania. Potem spróbuj ponownie.",
+  "error.provider.customEndpointRequestRefused":
+    "Endpoint „{provider}” odrzucił to żądanie. Wybierz inny model lub sprawdź serwer endpointu. Potem spróbuj ponownie.\n{detail}",
   "error.provider.customEndpointNotFound":
     "OpenBot nie może znaleźć {host}, adresu endpointu „{provider}”. Sprawdź jego bazowy URL w Ustawieniach serwera → Dostawcy. Jeśli adres jest poprawny, sprawdź połączenie sieciowe komputera, na którym działa OpenBot. Potem spróbuj ponownie.\n{detail}",
   "error.provider.customEndpointRefused":
