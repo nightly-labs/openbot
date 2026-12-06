@@ -4,6 +4,11 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "無法下載語音模型，請重試。",
+  "error.voice.downloadUnreachable":
+    "OpenBot 無法連線 huggingface.co 下載語音模型。請檢查網路連線和代理設定，然後重試。",
+  "error.voice.downloadDiskSpace": "磁碟可用空間不足，無法儲存語音模型。請釋放空間後重試。",
+  "error.voice.downloadDamaged": "下載的語音模型已損壞，請重試。",
+  "error.voice.downloadUnavailable": "huggingface.co 暫時無法傳送語音模型，請稍後重試。",
   "error.voice.downloadStopped": "語音模型下載已停止。",
   "error.voice.removeBusy": "請等語音轉寫結束後再移除該模型。",
   "error.voice.removeFailed": "無法移除語音模型，請重試。",

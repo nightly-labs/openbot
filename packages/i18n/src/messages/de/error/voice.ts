@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "Das Sprachmodell konnte nicht heruntergeladen werden. Versuche es erneut.",
+  "error.voice.downloadUnreachable":
+    "OpenBot konnte keine Verbindung zu huggingface.co herstellen, um das Sprachmodell herunterzuladen. Prüfe die Internetverbindung und die Proxy-Einstellungen und versuche es dann erneut.",
+  "error.voice.downloadDiskSpace":
+    "Für das Sprachmodell ist nicht genug freier Speicherplatz vorhanden. Gib Speicherplatz frei und versuche es dann erneut.",
+  "error.voice.downloadDamaged": "Der Download des Sprachmodells ist beschädigt. Versuche es erneut.",
+  "error.voice.downloadUnavailable":
+    "huggingface.co kann das Sprachmodell gerade nicht senden. Versuche es später erneut.",
   "error.voice.downloadStopped": "Der Download des Sprachmodells wurde gestoppt.",
   "error.voice.removeBusy": "Warte, bis die Sprachtranskription endet, und entferne das Modell dann.",
   "error.voice.removeFailed": "Das Sprachmodell konnte nicht entfernt werden. Versuche es erneut.",

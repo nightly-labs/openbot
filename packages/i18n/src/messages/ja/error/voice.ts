@@ -3,6 +3,13 @@ import type { messages as source } from "../../en/error/voice";
 
 export const messages = {
   "error.voice.downloadFailed": "音声モデルをダウンロードできませんでした。もう一度お試しください。",
+  "error.voice.downloadUnreachable":
+    "音声モデルをダウンロードするために huggingface.co に接続できませんでした。インターネット接続とプロキシ設定を確認して、もう一度お試しください。",
+  "error.voice.downloadDiskSpace":
+    "音声モデルに必要な空きディスク容量が足りません。空き容量を増やして、もう一度お試しください。",
+  "error.voice.downloadDamaged": "ダウンロードした音声モデルが壊れています。もう一度お試しください。",
+  "error.voice.downloadUnavailable":
+    "huggingface.co は現在音声モデルを送信できません。しばらくしてからもう一度お試しください。",
   "error.voice.downloadStopped": "音声モデルのダウンロードを停止しました。",
   "error.voice.removeBusy": "音声文字起こしが終わってから、モデルを削除してください。",
   "error.voice.removeFailed": "音声モデルを削除できませんでした。もう一度お試しください。",
