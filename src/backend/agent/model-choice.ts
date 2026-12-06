@@ -1,7 +1,7 @@
 import { customAgentIdOfModel } from "@openbot/contracts/agent-providers";
 import { developmentStartingModel } from "@openbot/contracts/development-defaults";
 import type { AgentModelId, AgentModelOption, AgentProviderStatus, CreateAgentInput } from "@openbot/contracts/ipc";
-import { defaultProviderModel, PICKER_PROVIDERS } from "@openbot/contracts/ipc";
+import { defaultProviderModel, firstChatModel, PICKER_PROVIDERS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentProvider } from "../agent-client";
 import { DEFAULT_AGENT_PROVIDER } from "../agent-store";
@@ -26,9 +26,8 @@ export function startingModel(
 ): AgentModelOption | null {
   const listed = (id: AgentModelId) => models.find((model) => model.provider === provider && model.id === id);
   const chosen = preference.model !== null && provider === preference.provider ? listed(preference.model) : null;
-  return (
-    chosen ?? listed(defaultProviderModel(provider)) ?? models.find((model) => model.provider === provider) ?? null
-  );
+  const own = models.filter((model) => model.provider === provider);
+  return firstChatModel([chosen, listed(defaultProviderModel(provider)), ...own], (model) => model.id) ?? null;
 }
 
 const LIGHT_MODELS: Partial<Record<AgentProvider, readonly AgentModelId[]>> = {
@@ -89,10 +88,9 @@ export function creationModel(
     return { provider: model.provider, model };
   }
   if (provider === undefined) return null;
-  const model =
-    models.find((candidate) => candidate.provider === provider && candidate.id === defaultProviderModel(provider)) ??
-    models.find((candidate) => candidate.provider === provider) ??
-    null;
+  const own = models.filter((candidate) => candidate.provider === provider);
+  const usual = own.find((candidate) => candidate.id === defaultProviderModel(provider));
+  const model = firstChatModel([usual, ...own], (candidate) => candidate.id);
   if (!model) throw new Error(sourceText("error.provider.noModelNamed", { provider: providerLabel(provider) }));
   return { provider, model };
 }
