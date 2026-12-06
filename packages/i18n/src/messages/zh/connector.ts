@@ -77,6 +77,10 @@ export const messages = {
     other: "{count} 个工作区需要关注",
   },
   "connector.slack.attentionDescription": "下方状态说明了该怎么做。",
+  "connector.slack.noAgentTitle": {
+    one: "{count} 个工作区没有助手",
+    other: "{count} 个工作区没有助手",
+  },
   "connector.slack.connect": "连接 Slack",
   "connector.slack.addAgent": "添加助手",
   "connector.slack.actionFailed": "Slack 没有接受该更改",
@@ -143,6 +147,10 @@ export const messages = {
     other: "{count} 个 Discord 服务器需要关注",
   },
   "connector.discord.attentionDescription": "下方状态说明了该怎么做。",
+  "connector.discord.noAgentTitle": {
+    one: "{count} 个 Discord 服务器没有助手",
+    other: "{count} 个 Discord 服务器没有助手",
+  },
   "connector.discord.connect": "连接 Discord",
   "connector.discord.addAgent": "添加助手",
   "connector.discord.actionFailed": "Discord 没有接受该更改",
@@ -229,6 +237,10 @@ export const messages = {
     other: "{count} 个聊天需要关注",
   },
   "connector.telegram.attentionDescription": "下方状态说明了该怎么做。",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} 个聊天没有助手",
+    other: "{count} 个聊天没有助手",
+  },
   "connector.telegram.connect": "连接 Telegram",
   "connector.telegram.addAgent": "添加助手",
   "connector.telegram.actionFailed": "Telegram 没有接受该更改",
@@ -307,6 +319,10 @@ export const messages = {
     other: "{count} 个号码需要关注",
   },
   "connector.whatsapp.attentionDescription": "下方状态说明了该怎么做。",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} 个号码没有助手",
+    other: "{count} 个号码没有助手",
+  },
   "connector.whatsapp.connect": "关联 WhatsApp",
   "connector.whatsapp.addAgent": "添加助手",
   "connector.whatsapp.actionFailed": "WhatsApp 没有接受该更改",
