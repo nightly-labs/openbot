@@ -334,6 +334,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
   turnFailure: grokTurnFailure,
+  failureCause: (error) => (grokModelRefusal(error) ? "content_blocked" : null),
 };
 
 function grokPlanReply(answer: string | undefined): DynamicRecord {
@@ -343,8 +344,23 @@ function grokPlanReply(answer: string | undefined): DynamicRecord {
   return { outcome: "request_changes", feedback: answer };
 }
 
-function grokTurnFailure(error: unknown, detail: string): string {
+const GROK_MODEL_REFUSAL =
+  /\bstatus 403\b[^:\n]*:\s*permission-denied:\s*((?:I['’]m sorry|I (?:can(?:no|['’])t|won['’]t) (?:help|assist))[^\n]*)/iu;
+
+function grokModelRefusal(error: unknown): string | null {
+  if (!(error instanceof RequestError)) return null;
+  const dataMessage = isRecord(error.data) && typeof error.data.message === "string" ? error.data.message : "";
+  for (const text of [error.message, dataMessage]) {
+    const refusal = GROK_MODEL_REFUSAL.exec(text)?.[1]?.trim();
+    if (refusal) return refusal;
+  }
+  return null;
+}
+
+function grokTurnFailure(error: unknown, detail: string, redact: (text: string) => string): string {
   if (!(error instanceof RequestError)) return detail;
+  const refusal = grokModelRefusal(error);
+  if (refusal) return sourceText("error.provider.grokRefused", { detail: shownFailureDetail(redact(refusal)) });
   const cause = classifyFailure(detail);
   if (cause === "network") return sourceText("error.provider.grokConnectionFailed");
   if (cause === "provider_unavailable" || cause === "timeout") return sourceText("error.provider.grokServiceFailure");
