@@ -137,7 +137,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.channelLeadUsageLimit":
     "The lead's model reached its usage limit. Choose a member, or choose another model for the lead.",
   "error.backend.channelLeadBlocked":
-    "The lead's provider blocked this request. Change the request, or choose a member.",
+    "The lead's model blocked this request because of its safety rules. Earlier messages in this channel can also cause this. To continue, use Reassign to choose a member. Or select Cancel task, start a new conversation in Channel settings, and send the request again with different words.",
   "error.backend.channelLeadNoAnswer": "The lead's model gave no answer. Try again, or choose a member.",
   "error.backend.channelLeadProviderError":
     "The lead's provider had an error. Try again in a few minutes, or choose a member.",

@@ -152,7 +152,7 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "Le modèle du responsable a atteint sa limite d'utilisation. Choisissez un membre ou un autre modèle pour le responsable.",
   "error.backend.channelLeadBlocked":
-    "Le fournisseur du responsable a bloqué cette demande. Modifiez la demande ou choisissez un membre.",
+    "Le modèle du responsable a bloqué cette demande en raison de ses règles de sécurité. Les messages précédents de ce canal peuvent aussi en être la cause. Pour continuer, utilisez Réattribuer pour choisir un membre. Ou sélectionnez Annuler la tâche, démarrez une nouvelle conversation dans Réglages du canal, puis renvoyez la demande avec d'autres mots.",
   "error.backend.channelLeadNoAnswer":
     "Le modèle du responsable n'a donné aucune réponse. Réessayez ou choisissez un membre.",
   "error.backend.channelLeadProviderError":

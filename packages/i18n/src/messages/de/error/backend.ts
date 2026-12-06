@@ -154,7 +154,7 @@ export const messages = {
   "error.backend.channelLeadUsageLimit":
     "Das Modell der Kanalleitung hat sein Nutzungslimit erreicht. Wähle ein Mitglied, oder wähle ein anderes Modell für die Kanalleitung.",
   "error.backend.channelLeadBlocked":
-    "Der Anbieter der Kanalleitung hat diese Anfrage blockiert. Ändere die Anfrage, oder wähle ein Mitglied.",
+    "Das Modell der Kanalleitung hat diese Anfrage wegen seiner Sicherheitsregeln blockiert. Auch frühere Nachrichten in diesem Kanal können das auslösen. Wähle mit Neu zuweisen ein Mitglied. Oder wähle Aufgabe abbrechen, starte in den Kanaleinstellungen eine neue Unterhaltung und sende die Anfrage mit anderen Worten erneut.",
   "error.backend.channelLeadNoAnswer":
     "Das Modell der Kanalleitung hat keine Antwort gegeben. Versuche es erneut, oder wähle ein Mitglied.",
   "error.backend.channelLeadProviderError":
