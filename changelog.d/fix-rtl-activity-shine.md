@@ -1,0 +1,2 @@
+### Fixed
+- Fix RTL "thinking/working" shine text duplication in Arabic. The shimmer overlay on agent activity labels (e.g. "جارٍ التفكير في الأمر…") was visible as a full duplicate line in RTL because the shine layer's `left` positioning and LTR keyframes were used unmodified, and the mask gradient direction didn't flip. The shine text now sweeps right-to-left correctly with no duplicate.
