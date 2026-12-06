@@ -40,6 +40,7 @@ import { TODOIST_PLUGIN_GUIDE } from "./todoist";
 import { TRELLO_PLUGIN_GUIDE } from "./trello";
 import { TRYPOST_PLUGIN_GUIDE } from "./trypost";
 import { VERCEL_PLUGIN_GUIDE } from "./vercel";
+import { VILLAGE_PLUGIN_GUIDE } from "./village";
 
 const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   aave: AAVE_PLUGIN_GUIDE,
@@ -83,6 +84,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   neon: NEON_PLUGIN_GUIDE,
   huggingface: HUGGINGFACE_PLUGIN_GUIDE,
   atlassian: ATLASSIAN_PLUGIN_GUIDE,
+  village: VILLAGE_PLUGIN_GUIDE,
 };
 
 export function findPluginGuide(slug: string): PluginGuide | null {

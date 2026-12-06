@@ -8373,6 +8373,34 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "village",
+    name: "Village",
+    tagline: "Pregnancy classes, prices and maternity pay",
+    description:
+      "Village lets agents search a sourced directory of pregnancy and postnatal classes in London, New York and Paris: prenatal yoga and pilates, antenatal and hypnobirthing courses, postnatal fitness, mum-and-baby classes and pelvic health physio. Each listing has its published price, schedule, booking link, source page and the date it was checked. It also gives median class prices per city and enhanced maternity pay at large UK employers, quoted from each employer's own policy. Village is read-only and needs no account and no key. It is general information, not medical or financial advice.",
+    category: "research",
+    creatorName: "Village",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-prenatal-pilates", text: "Find prenatal pilates in Hackney under £30 a class." },
+      { id: "prompt-antenatal-cost", text: "What does a private antenatal course cost in London and New York?" },
+      { id: "prompt-maternity-pay", text: "How much maternity pay do the big UK law firms give on a £70k salary?" },
+    ],
+    websiteUrl: "https://getvillageapp.com/village/connect",
+    privacyPolicyUrl: "https://getvillageapp.com/app/privacy",
+    termsUrl: "https://getvillageapp.com/app/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-village-mcp",
+        name: "Village",
+        description:
+          "Class search, price medians, UK employer maternity pay and guides, over the Village MCP server with no sign-in.",
+        server: { name: "village", transport: "http", url: "https://getvillageapp.com/village/mcp" },
+      },
+    ],
+  },
+  {
     slug: "webflow",
     name: "Webflow",
     tagline: "Sites and CMS content",

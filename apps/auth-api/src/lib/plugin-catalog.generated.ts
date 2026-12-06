@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "703e91aa0749c6fd3b26e3078cca72af6b8a1a68a7dab3e3e6ea1bc59558033a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1489,6 +1489,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
+    },
+    {
+      slug: "village",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "7c8734313567544b0f7d2eb6c3da635d2532992061860ac882ccc94deedd18fe",
     },
     {
       slug: "webflow",
@@ -10480,6 +10486,36 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://vidiq.com",
     privacyPolicyUrl: "https://vidiq.com/privacy/",
     termsUrl: "https://vidiq.com/terms/",
+    skills: [],
+  },
+  village: {
+    slug: "village",
+    name: "Village",
+    tagline: "Pregnancy classes, prices and maternity pay",
+    description:
+      "Village lets agents search a sourced directory of pregnancy and postnatal classes in London, New York and Paris: prenatal yoga and pilates, antenatal and hypnobirthing courses, postnatal fitness, mum-and-baby classes and pelvic health physio. Each listing has its published price, schedule, booking link, source page and the date it was checked. It also gives median class prices per city and enhanced maternity pay at large UK employers, quoted from each employer's own policy. Village is read-only and needs no account and no key. It is general information, not medical or financial advice.",
+    category: "research",
+    creatorName: "Village",
+    iconUrl: "https://getvillageapp.com/village-icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-prenatal-pilates", text: "Find prenatal pilates in Hackney under £30 a class." },
+      { id: "prompt-antenatal-cost", text: "What does a private antenatal course cost in London and New York?" },
+      { id: "prompt-maternity-pay", text: "How much maternity pay do the big UK law firms give on a £70k salary?" },
+    ],
+    apps: [
+      {
+        id: "app-village-mcp",
+        name: "Village",
+        description:
+          "Class search, price medians, UK employer maternity pay and guides, over the Village MCP server with no sign-in.",
+        iconUrl: "https://getvillageapp.com/village-icon-512.png",
+        server: { name: "village", transport: "http", url: "https://getvillageapp.com/village/mcp" },
+      },
+    ],
+    websiteUrl: "https://getvillageapp.com/village/connect",
+    privacyPolicyUrl: "https://getvillageapp.com/app/privacy",
+    termsUrl: "https://getvillageapp.com/app/terms",
     skills: [],
   },
   webflow: {

@@ -10310,6 +10310,42 @@ const VIDIQ: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/vidiq",
 };
 
+const VILLAGE: MarketplacePluginDetail = {
+  id: "plugin-village",
+  slug: "village",
+  name: "Village",
+  tagline: "Pregnancy classes, prices and maternity pay",
+  description:
+    "Village lets agents search a sourced directory of pregnancy and postnatal classes in London, New York and Paris: prenatal yoga and pilates, antenatal and hypnobirthing courses, postnatal fitness, mum-and-baby classes and pelvic health physio. Each listing has its published price, schedule, booking link, source page and the date it was checked. It also gives median class prices per city and enhanced maternity pay at large UK employers, quoted from each employer's own policy. Village is read-only and needs no account and no key. It is general information, not medical or financial advice.",
+  category: "research",
+  creatorName: "Village",
+  iconUrl: "https://getvillageapp.com/village-icon-512.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-prenatal-pilates", text: "Find prenatal pilates in Hackney under £30 a class." },
+    { id: "prompt-antenatal-cost", text: "What does a private antenatal course cost in London and New York?" },
+    { id: "prompt-maternity-pay", text: "How much maternity pay do the big UK law firms give on a £70k salary?" },
+  ],
+  apps: [
+    {
+      id: "app-village-mcp",
+      name: "Village",
+      description:
+        "Class search, price medians, UK employer maternity pay and guides, over the Village MCP server with no sign-in.",
+      iconUrl: "https://getvillageapp.com/village-icon-512.png",
+      server: { name: "village", transport: "http", url: "https://getvillageapp.com/village/mcp" },
+    },
+  ],
+  websiteUrl: "https://getvillageapp.com/village/connect",
+  privacyPolicyUrl: "https://getvillageapp.com/app/privacy",
+  termsUrl: "https://getvillageapp.com/app/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/village",
+};
+
 const WEBFLOW: MarketplacePluginDetail = {
   id: "plugin-webflow",
   slug: "webflow",
@@ -11130,6 +11166,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   UPWORK,
   VIDEOGEN,
   VIDIQ,
+  VILLAGE,
   WEBFLOW,
   WELLNESSPROJECT,
   WHOP,

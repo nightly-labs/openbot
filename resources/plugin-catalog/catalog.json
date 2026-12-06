@@ -1473,6 +1473,12 @@
       "detailSha256": "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2"
     },
     {
+      "slug": "village",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "7c8734313567544b0f7d2eb6c3da635d2532992061860ac882ccc94deedd18fe"
+    },
+    {
       "slug": "webflow",
       "version": "1.0.0",
       "featured": false,
