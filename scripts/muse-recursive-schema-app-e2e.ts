@@ -179,11 +179,11 @@ try {
   report.sessions = await readJsonl<{ method: string; servers: string[] }>(sessionLog);
   report.appStarts = (await readFile(appLog, "utf8")).split("\n").filter(Boolean).sort();
   for (const session of report.sessions) {
-    assert.ok(!session.servers.includes("elevenlabs"), "A $defs loop keeps the app away from Muse.");
-    assert.ok(!session.servers.includes("apify"), "A path loop keeps the app away from Muse.");
-    assert.ok(session.servers.includes("notion"), "An app with refs and no loop goes to Muse.");
-    assert.ok(session.servers.includes("silent"), "An app that does not answer the check goes to Muse.");
-    assert.ok(!session.servers.includes("worker"), "An app with a working directory stays away from Muse.");
+    assert.ok(!session.servers.includes("openbot_elevenlabs"), "A $defs loop keeps the app away from Muse.");
+    assert.ok(!session.servers.includes("openbot_apify"), "A path loop keeps the app away from Muse.");
+    assert.ok(session.servers.includes("openbot_notion"), "An app with refs and no loop goes to Muse.");
+    assert.ok(session.servers.includes("openbot_silent"), "An app that does not answer the check goes to Muse.");
+    assert.ok(!session.servers.includes("openbot_worker"), "An app with a working directory stays away from Muse.");
   }
   assert.equal(report.sessions.length, 3, "All sessions start.");
   for (const drops of report.drops) {

@@ -30,6 +30,7 @@ import {
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  providerMcpServerName,
   type UsableMcpServer,
   usableMcpServers,
 } from "./mcp-provider-shapes";
@@ -539,11 +540,15 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         mcpAgentParam(params),
       ).pipe(toProviderClientOperationError);
       for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#secrets.add(secret);
-      const refused = new Set(acpMcpServers(resolved).dropped.map((drop) => drop.name));
+      const allServerNames = resolved.map((server) => providerMcpServerName(server.config.name));
+      const refused = new Set(acpMcpServers(resolved, allServerNames).dropped.map((drop) => drop.name));
       const unsupported = yield* this.#unsupportedSchemaDrops(
         resolved.filter((server) => !refused.has(server.config.name)),
       );
-      const handoff = acpMcpServers(resolved.filter((server) => !unsupported.has(server.config.id)));
+      const handoff = acpMcpServers(
+        resolved.filter((server) => !unsupported.has(server.config.id)),
+        allServerNames,
+      );
       for (const server of [...handoff.servers, ...bridge.servers]) {
         for (const entry of "headers" in server ? server.headers : server.env) {
           if (!isInheritedProfileValue(entry.name, entry.value)) this.#secrets.add(entry.value);
