@@ -280,6 +280,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "หากเซิร์ฟเวอร์ปิดอยู่ในเวลาที่กำหนด",
   "mobile.agent.record.missedPolicy.skip": "ข้ามการเรียกใช้นี้",
   "mobile.agent.record.missedPolicy.runOnce": "เรียกใช้หนึ่งครั้งเมื่อเซิร์ฟเวอร์กลับมา",
+  "mobile.agent.record.checkScript": "สคริปต์ตรวจสอบ",
+  "mobile.agent.record.checkScript.help":
+    "ก่อนการรันตามกำหนดแต่ละครั้ง OpenBot จะรันสคริปต์นี้จากโฟลเดอร์สคริปต์ของเอเจนต์ หากสคริปต์ไม่พบสิ่งใหม่ การรันจะจบโดยไม่ใช้โมเดล",
+  "mobile.agent.record.checkScript.remove": "ลบสคริปต์",
+  "mobile.agent.record.checkScript.removeFailed": "ยังไม่ได้ลบสคริปต์ตรวจสอบ ลองอีกครั้ง",
   "mobile.agent.record.resultDestination": "ส่งคำตอบไปที่",
   "mobile.agent.record.resultDestination.none": "เฉพาะแชทนี้",
   "mobile.agent.record.resultDestination.unavailable": "{place} (ปิด)",

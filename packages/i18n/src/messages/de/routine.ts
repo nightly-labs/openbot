@@ -346,6 +346,11 @@ export const messages = {
   "routine.settings.runInThread": "In einem eigenen Thread ausführen",
   "routine.settings.runInSaveFailed":
     "Die Routine ist gespeichert, die Einstellung für den eigenen Thread aber nicht. Versuche es erneut.",
+  "routine.settings.checkScript.label": "Prüfskript",
+  "routine.settings.checkScript.help":
+    "Vor jedem geplanten Lauf führt OpenBot dieses Skript aus dem Skriptordner des Agenten aus. Findet das Skript nichts Neues, endet der Lauf ohne das Modell.",
+  "routine.settings.checkScript.remove": "Skript entfernen",
+  "routine.settings.checkScript.removeFailed": "Das Prüfskript wurde nicht entfernt. Versuche es erneut.",
   "routine.settings.resultDestination": "Antworten senden an",
   "routine.settings.resultDestination.none": "Nur dieser Chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
