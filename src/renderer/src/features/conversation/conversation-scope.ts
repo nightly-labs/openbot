@@ -538,7 +538,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const ids = new Set<string>();
     const unanswered: string[] = [];
     for (const send of currentPendingSends()) {
-      if (send.starting && send.messageId) ids.add(send.messageId);
+      if ((send.starting || send.sentDuringWelcome) && send.messageId) ids.add(send.messageId);
       else if (send.state === "sending" && !send.queued) unanswered.push(send.text.trim());
     }
     if (unanswered.length === 0) return ids;
