@@ -259,6 +259,8 @@ export const messages = {
     "Le fournisseur du modèle « {provider} » a refusé la requête. OpenCode a une clé pour ce fournisseur, la cause peut donc être votre réseau : certains fournisseurs bloquent les VPN, les proxys ou certains pays. Désactivez le VPN ou utilisez un autre réseau, puis réessayez. Si l’erreur continue, la clé est peut-être incorrecte : exécutez `opencode auth login` dans un terminal et saisissez à nouveau la clé.",
   "error.provider.opencodeProviderKeyRefused":
     "Le fournisseur du modèle « {provider} » a refusé la clé d’API qu’OpenCode a pour lui. Exécutez `opencode auth login` dans un terminal et saisissez la bonne clé pour ce fournisseur. Réessayez ensuite.",
+  "error.provider.opencodeProviderKeyOutdated":
+    "Le fournisseur de modèles « {provider} » a refusé la clé que l'OpenCode téléchargé par OpenBot a pour lui. Cette clé est une ancienne copie. Votre OpenCode installé a une clé plus récente pour ce fournisseur. Si les réglages d'OpenCode affichent « Utiliser l'installée », sélectionnez-le. Puis réessayez.",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode a refusé ce modèle gratuit. Certains modèles gratuits ne sont pas disponibles dans tous les pays. Choisissez un autre modèle avec l’étiquette Gratuit, ou collez une clé OpenCode Go dans les réglages d’OpenCode et choisissez un modèle OpenCode Go.",
   "error.provider.customEndpointKeyRefused":

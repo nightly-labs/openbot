@@ -939,6 +939,15 @@ a proxy or a blocked country can be the cause. A key in an environment variable 
 not found, so the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps
 that text too, because it names the fix in OpenBot's settings for an expired Go key.
 
+OpenCode 2 copies `auth.json` into the `credential` table only once, and OpenCode 1's `opencode auth
+login` writes only `auth.json`. So after a key change with an installed OpenCode 1, OpenBot's
+downloaded OpenCode 2 keeps the old key (#24766). The client's `providerKeyOutdated` option
+(`hasNewerOpenCodeAuthFileKey` in `opencode-usage.ts`, for a managed CLI only) reads both stores
+read-only. When the `auth.json` key of the provider differs from its newest active row, and
+`auth.json` changed after the row's `time_updated`, a refusal shows
+`error.provider.opencodeProviderKeyOutdated`, which names "Use installed version". A key that only
+OpenCode 2 changed has a newer row, so it keeps the earlier texts. OpenBot does not write either store.
+
 A `credential` row for `opencode-go` wins over OpenBot's saved key, and OpenBot cannot override it
 (OpenCode issue anomalyco/opencode#58394). With a saved key, the client's `savedKeyShadowed` option
 reads the newest active row read-only (`readOpenCodeStoredKey` in `opencode-usage.ts`). When that key
