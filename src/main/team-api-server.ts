@@ -650,6 +650,7 @@ import { routeVaultImport } from "./team-api/route-vault-import";
 import { routeVoiceTranscription } from "./team-api/route-voice-transcription";
 import { routeWatchRelay } from "./team-api/route-watch-relay";
 import { routeWhatsAppConnector } from "./team-api/route-whatsapp-connector";
+import { routeWhatsAppEveryMessage } from "./team-api/route-whatsapp-every-message";
 import { routeWhatsAppReadOnly } from "./team-api/route-whatsapp-read-only";
 import { routeWhatsAppStatusReactions } from "./team-api/route-whatsapp-status-reactions";
 import { routeWhatsAppWorkingMessage } from "./team-api/route-whatsapp-working-message";
@@ -1571,6 +1572,7 @@ export class TeamApiServer {
       if ((await routeWhatsAppWorkingMessage(context, this.#options.connectors)) === "handled") return;
       if ((await routeWhatsAppStatusReactions(context, this.#options.connectors)) === "handled") return;
       if ((await routeWhatsAppReadOnly(context, this.#options.connectors)) === "handled") return;
+      if ((await routeWhatsAppEveryMessage(context, this.#options.connectors)) === "handled") return;
       if ((await routeOnePasswordConnector(context, this.#options.onePasswordConnector)) === "handled") return;
       if ((await routeBitwardenConnector(context, this.#options.bitwardenConnector)) === "handled") return;
       if ((await routePasswordManagers(context, this.#options.passwordManagers)) === "handled") return;

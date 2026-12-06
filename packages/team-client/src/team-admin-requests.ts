@@ -192,6 +192,7 @@ import {
   isNotificationRules,
   isSharedTable,
   isSidebarPinsSnapshot,
+  isWhatsAppEveryMessageList,
   isWhatsAppGroupList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
@@ -263,6 +264,7 @@ import {
   type SetProviderAccountPoolInput,
   type SetProviderApiKeyInput,
   type SetRoutineResultDestinationInput,
+  type SetWhatsAppGroupEveryMessageInput,
   type SetWhatsAppOwnNumberInput,
   type SetWhatsAppSenderReadOnlyInput,
   type SetWhatsAppStatusReactionsInput,
@@ -287,6 +289,7 @@ import {
   type VaultSaveInput,
   type VaultState,
   type VaultTwoStepCodes,
+  type WhatsAppEveryMessageList,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -466,6 +469,7 @@ import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/we
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
+import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -2906,4 +2910,27 @@ export function whatsappConnectorSetSenderReadOnly(
   input: SetWhatsAppSenderReadOnlyInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_READ_ONLY_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorEveryMessage(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppEveryMessageList, TeamAdminRequestError> {
+  return adminCall(() =>
+    request(
+      "POST",
+      WHATSAPP_EVERY_MESSAGE_ROUTES.list,
+      (value) => {
+        if (!isWhatsAppEveryMessageList(value)) throw new Error("Invalid WhatsApp every message response.");
+        return value;
+      },
+      {},
+    ),
+  );
+}
+
+export function whatsappConnectorSetGroupEveryMessage(
+  request: TeamApiRequest,
+  input: SetWhatsAppGroupEveryMessageInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, ignoreResponse, { ...input }));
 }

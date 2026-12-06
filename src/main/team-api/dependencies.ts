@@ -286,6 +286,7 @@ export interface TeamApiConnectors {
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
+    | "setWhatsAppGroupEveryMessage"
   >;
 }
 

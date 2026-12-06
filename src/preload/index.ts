@@ -1420,6 +1420,7 @@ const openbotApi: OpenBotDesktopApi = {
     setWhatsAppWorkingMessage: decodeVoid,
     setWhatsAppStatusReactions: decodeVoid,
     setWhatsAppSenderReadOnly: decodeVoid,
+    setWhatsAppGroupEveryMessage: decodeVoid,
     hostOverview: decodeTelegramOverviewReply,
     hostConnect: decodeVoid,
     hostDisconnect: decodeVoid,
@@ -1445,6 +1446,7 @@ const openbotApi: OpenBotDesktopApi = {
     hostSetWhatsAppWorkingMessage: decodeVoid,
     hostSetWhatsAppStatusReactions: decodeVoid,
     hostSetWhatsAppSenderReadOnly: decodeVoid,
+    hostSetWhatsAppGroupEveryMessage: decodeVoid,
   }),
   hostAdmin: bridgeGroup(IPC_ENDPOINTS.hostAdmin, {
     updateIdentity: decodeServer,

@@ -1084,6 +1084,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Permitir dar tareas",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Solo lectura: los agentes pueden leer este chat y OpenBot nunca escribe en él.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Cada mensaje",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Responder a cada mensaje",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Responder solo a menciones",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Cada mensaje: el agente lee cada mensaje de este grupo y responde solo cuando un mensaje es para él.",
   "mobile.server.connectors.whatsapp.addContact": "Añadir contacto",
   "mobile.server.connectors.whatsapp.addGroup": "Añadir grupo",
   "mobile.server.connectors.whatsapp.contactTitle": "Añadir un contacto",

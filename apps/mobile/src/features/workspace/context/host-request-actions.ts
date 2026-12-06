@@ -44,6 +44,7 @@ import {
   withFastServiceTiers,
   withKeptModels,
   withSteeringModels,
+  withWhatsAppEveryMessage,
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
@@ -230,6 +231,7 @@ import { VAULT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v2";
 import { VAULT_V3_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY } from "@openbot/contracts/team-protocol/vault-v4";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
+import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -388,6 +390,7 @@ import {
   whatsappConnectorAnswerRequest,
   whatsappConnectorCancelLink,
   whatsappConnectorDisconnect,
+  whatsappConnectorEveryMessage,
   whatsappConnectorGroups,
   whatsappConnectorLinkState,
   whatsappConnectorOverview,
@@ -395,6 +398,7 @@ import {
   whatsappConnectorReconnect,
   whatsappConnectorRemoveSender,
   whatsappConnectorSetEnabled,
+  whatsappConnectorSetGroupEveryMessage,
   whatsappConnectorSetOwnNumber,
   whatsappConnectorSetSenderReadOnly,
   whatsappConnectorSetStatusReactions,
@@ -681,6 +685,7 @@ type HostRequestActions = Pick<
   | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
   | "setWhatsAppSenderReadOnly"
+  | "setWhatsAppGroupEveryMessage"
   | "loadServerUpdate"
   | "checkServerUpdate"
   | "startServerUpdate"
@@ -1177,13 +1182,19 @@ export function createHostRequestActions({
               ? whatsappConnectorStatusReactions(api)
               : Effect.succeed(null),
             has(serverId, WHATSAPP_READ_ONLY_CAPABILITY) ? whatsappConnectorReadOnly(api) : Effect.succeed(null),
+            has(serverId, WHATSAPP_EVERY_MESSAGE_CAPABILITY)
+              ? whatsappConnectorEveryMessage(api)
+              : Effect.succeed(null),
           ],
           { concurrency: "unbounded" },
         ).pipe(
-          Effect.map(([overview, workingMessages, statusReactions, readOnly]) =>
-            withWhatsAppReadOnly(
-              withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
-              readOnly,
+          Effect.map(([overview, workingMessages, statusReactions, readOnly, everyMessage]) =>
+            withWhatsAppEveryMessage(
+              withWhatsAppReadOnly(
+                withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
+                readOnly,
+              ),
+              everyMessage,
             ),
           ),
         ),
@@ -1229,6 +1240,13 @@ export function createHostRequestActions({
       runTeamRequest(
         whatsappConnectorSetSenderReadOnly(
           capabilityApi(serverId, WHATSAPP_READ_ONLY_CAPABILITY, "mobile.server.connectors.unsupported"),
+          input,
+        ),
+      ),
+    setWhatsAppGroupEveryMessage: async (input, serverId) =>
+      runTeamRequest(
+        whatsappConnectorSetGroupEveryMessage(
+          capabilityApi(serverId, WHATSAPP_EVERY_MESSAGE_CAPABILITY, "mobile.server.connectors.unsupported"),
           input,
         ),
       ),

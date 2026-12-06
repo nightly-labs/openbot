@@ -63,6 +63,7 @@ import {
   isAccountUsage,
   isLocalVoiceModelId,
   isQueueSnapshot,
+  isWhatsAppEveryMessageList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
@@ -95,11 +96,13 @@ import {
   type VoiceModelStatus,
   type VoiceSettings,
   type WhatsAppAccount,
+  type WhatsAppEveryMessageList,
   type WhatsAppLinkState,
   type WhatsAppReadOnlyList,
   type WhatsAppStatusReactionsList,
   type WhatsAppWorkingMessageList,
   withHostProviderAccountModels,
+  withWhatsAppEveryMessage,
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
@@ -632,6 +635,11 @@ import {
   WHATSAPP_CONNECTOR_CODECS,
   WHATSAPP_CONNECTOR_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
+import {
+  WHATSAPP_EVERY_MESSAGE_CAPABILITY,
+  WHATSAPP_EVERY_MESSAGE_CODECS,
+  WHATSAPP_EVERY_MESSAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import {
   WHATSAPP_READ_ONLY_CAPABILITY,
   WHATSAPP_READ_ONLY_CODECS,
@@ -2831,6 +2839,13 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
       record("whatsapp.setSenderReadOnly", workspaceId, senderId, readOnly);
       whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.map((sender) =>
         sender.id === senderId ? { ...sender, readOnly } : sender,
+      );
+    }),
+  setWhatsAppGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
+    Effect.sync(() => {
+      record("whatsapp.setGroupEveryMessage", workspaceId, groupId, everyMessage);
+      whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.map((sender) =>
+        sender.id === groupId ? { ...sender, everyMessage } : sender,
       );
     }),
 };
@@ -14989,6 +15004,100 @@ try {
       off.status === 200 &&
         settingCalls().length === 2 &&
         asClient(restored).numbers[0]?.readOnly.includes(group) === false,
+      [summary(off), summary(restored)],
+    );
+    whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.filter((sender) => sender.id !== group);
+  }
+
+  {
+    const v10 = { capabilities: [WHATSAPP_EVERY_MESSAGE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const group = "120363000000000010@g.us";
+    whatsappAccount.allowedSenders = [
+      ...whatsappAccount.allowedSenders.filter((sender) => sender.id !== group),
+      { id: group, kind: "group", name: "Support", everyMessage: false },
+    ];
+    const settingCalls = () => calls.filter((entry) => entry.method === "whatsapp.setGroupEveryMessage");
+    const groupOf = (overview: { accounts: WhatsAppAccount[] }) =>
+      overview.accounts[0]?.allowedSenders.find((sender) => sender.id === group);
+    const asClient = (reply: Reply): WhatsAppEveryMessageList => {
+      const codec = WHATSAPP_EVERY_MESSAGE_CODECS.get(WHATSAPP_EVERY_MESSAGE_ROUTES.list);
+      assert(codec, WHATSAPP_EVERY_MESSAGE_ROUTES.list);
+      const value = codec.response(reply.status, reply.body);
+      assert(isWhatsAppEveryMessageList(value), "the list does not pass the client's guard");
+      return value;
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises whatsapp-every-message-v1 to a protocol 10 peer only",
+      JSON.stringify(compatibility.body).includes(WHATSAPP_EVERY_MESSAGE_CAPABILITY) &&
+        !JSON.stringify(older.body).includes(WHATSAPP_EVERY_MESSAGE_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const update = { workspaceId: WHATSAPP_NUMBER, groupId: group, everyMessage: true };
+    const unsupported = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: update,
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const memberList = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: bobToken, json: {}, ...v10 });
+    const memberUpdate = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: bobToken,
+      json: update,
+      ...v10,
+    });
+    check(
+      "a client without the capability gets 400, and a member cannot read or set the every message groups",
+      errorIs(unsupported, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(memberList, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberUpdate, 403, sourceText("error.team.adminRequired")) &&
+        settingCalls().length === 0 &&
+        groupOf({ accounts: [whatsappAccount] })?.everyMessage === false,
+      [summary(unsupported), summary(memberList), summary(memberUpdate)],
+    );
+    const before = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    const bad = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: { ...update, everyMessage: "yes" },
+      ...v10,
+    });
+    const on = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, { token: adaToken, json: update, ...v10 });
+    const after = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    const overview = await call("POST", WHATSAPP_CONNECTOR_ROUTES.overview, {
+      token: adaToken,
+      json: {},
+      capabilities: [WHATSAPP_CONNECTOR_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    const connectorCodec = WHATSAPP_CONNECTOR_CODECS.get(WHATSAPP_CONNECTOR_ROUTES.overview);
+    assert(connectorCodec, WHATSAPP_CONNECTOR_ROUTES.overview);
+    const plain = decodeHostWhatsAppOverview(connectorCodec.response(overview.status, overview.body));
+    check(
+      "an admin sets a group to every message; a bad value is refused, and the released overview does not carry the mode",
+      before.status === 200 &&
+        asClient(before).numbers[0]?.workspaceId === WHATSAPP_NUMBER &&
+        asClient(before).numbers[0]?.everyMessage.includes(group) === false &&
+        bad.status === 400 &&
+        on.status === 200 &&
+        settingCalls().length === 1 &&
+        asClient(after).numbers[0]?.everyMessage.includes(group) === true &&
+        groupOf(plain)?.everyMessage === undefined &&
+        groupOf(withWhatsAppEveryMessage(plain, asClient(after)))?.everyMessage === true &&
+        groupOf(withWhatsAppEveryMessage(plain, null))?.everyMessage === undefined,
+      [summary(before), summary(bad), summary(on), summary(after), summary(overview)],
+    );
+    const off = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: { ...update, everyMessage: false },
+      ...v10,
+    });
+    const restored = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    check(
+      "an admin sets the group back to mentions only",
+      off.status === 200 &&
+        settingCalls().length === 2 &&
+        asClient(restored).numbers[0]?.everyMessage.includes(group) === false,
       [summary(off), summary(restored)],
     );
     whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.filter((sender) => sender.id !== group);
