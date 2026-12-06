@@ -287,6 +287,8 @@ export const messages = {
     "OpenCode Go a refusé la requête. Une nouvelle clé d'API ne corrige pas ce problème. Votre forfait OpenCode Go n'est peut-être pas actif, ou OpenCode Go bloque peut-être votre réseau : certains services bloquent les VPN, les proxys ou certains pays. Vérifiez que votre forfait est actif dans OpenCode Console ou désactivez le VPN, puis réessayez. Vous pouvez aussi choisir un autre modèle.",
   "error.provider.opencodeServiceFailure":
     "OpenCode n’a pas pu terminer ce tour, car son service local a échoué. Réessayez. Si l’erreur continue, reconnectez OpenCode dans les réglages.",
+  "error.provider.opencodeStorageFailure":
+    "OpenCode n’a pas pu enregistrer ce tour dans son propre stockage, donc le tour s’est arrêté. Envoyez votre message à nouveau. Si cela arrive souvent, faites travailler moins d’agents OpenCode en même temps et vérifiez que le disque a de l’espace libre.",
   "error.provider.opencodeEventTooLarge":
     "OpenCode s’est arrêté, car un agent a ouvert un fichier trop volumineux pour lui. Cela a arrêté le travail de tous les agents OpenCode en même temps. Renvoyez votre message. Demandez à vos agents de ne pas ouvrir de fichiers de plus de 7 Mo environ.",
   "error.provider.opencodeStillStarting": "OpenCode n’a pas fini de se charger à temps. OpenBot va réessayer.",
