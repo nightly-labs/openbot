@@ -58,6 +58,9 @@ export const messages = {
   "skill.local.add": "Adicionar habilidade",
   "skill.local.loading": "Carregando habilidades locais…",
   "skill.local.empty": "Nenhuma habilidade local ainda.",
+  "skill.local.deleteDescription":
+    "Isto exclui a habilidade da biblioteca de habilidades e de cada agente que a tem, com suas alterações locais. Não é possível desfazer.",
+  "skill.local.deleteFailed": "Não foi possível excluir a habilidade. Tente novamente.",
   "skill.preview.label": "Prévia de {name}",
   "skill.preview.creator": "Por {name}",
   "skill.preview.examplePrompt": "Ajude-me a usar esta habilidade.",

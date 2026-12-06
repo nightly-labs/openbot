@@ -62,6 +62,9 @@ export const messages = {
   "skill.local.add": "Добавить навык",
   "skill.local.loading": "Загрузка локальных навыков…",
   "skill.local.empty": "Локальных навыков пока нет.",
+  "skill.local.deleteDescription":
+    "Навык будет удалён из библиотеки навыков и у каждого агента, у которого он есть, вместе с локальными изменениями. Это нельзя отменить.",
+  "skill.local.deleteFailed": "Не удалось удалить навык. Попробуйте ещё раз.",
 
   "skill.preview.label": "Превью: {name}",
   "skill.preview.creator": "Автор: {name}",

@@ -62,6 +62,9 @@ export const messages = {
   "skill.local.add": "إضافة مهارة",
   "skill.local.loading": "جارٍ تحميل المهارات المحلية…",
   "skill.local.empty": "لا توجد مهارات محلية بعد.",
+  "skill.local.deleteDescription":
+    "يحذف هذا المهارة من مكتبة المهارات ومن كل وكيل يملكها، مع تغييراتها المحلية. لا يمكن التراجع عن ذلك.",
+  "skill.local.deleteFailed": "تعذّر حذف المهارة. حاول مرة أخرى.",
 
   "skill.preview.label": "معاينة {name}",
   "skill.preview.creator": "بواسطة {name}",

@@ -60,6 +60,8 @@ export const messages = {
   "skill.local.add": "添加技能",
   "skill.local.loading": "正在加载本地技能…",
   "skill.local.empty": "还没有本地技能。",
+  "skill.local.deleteDescription": "此操作会从技能库和拥有该技能的每个助手中删除该技能，包括其本地更改，且无法撤销。",
+  "skill.local.deleteFailed": "无法删除该技能。请重试。",
 
   "skill.preview.label": "{name} 预览",
   "skill.preview.creator": "作者 {name}",

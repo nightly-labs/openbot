@@ -1,9 +1,9 @@
-import type { InstalledSkill, MarketplaceSkillDetail } from "@openbot/contracts/ipc";
-import { Button, ErrorReference, Switch } from "@openbot/ui";
+import { type InstalledSkill, LOCAL_SERVER_ID, type MarketplaceSkillDetail } from "@openbot/contracts/ipc";
+import { Button, ConfirmDialog, ErrorReference, Switch, Text } from "@openbot/ui";
 import { SkillGlyph } from "@openbot/ui/features/conversation/SkillGlyph";
 import { useText } from "@openbot/ui/text";
 import { errorReference } from "@openbot/user-errors";
-import { createEffect, createSignal, createStore, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, For, onSettled, Show } from "solid-js";
 import { SkillPreview } from "../../components/SkillPreview";
 import { skillsPort } from "../../skills-port";
 
@@ -28,6 +28,8 @@ export function LocalSkillsLibrary(props: {
     busy: boolean;
     error: string;
     reference: string | null;
+    deleteTarget: MarketplaceSkillDetail | null;
+    deleteHolders: number;
   }>({
     skills: [],
     selected: null,
@@ -35,7 +37,10 @@ export function LocalSkillsLibrary(props: {
     busy: false,
     error: "",
     reference: null,
+    deleteTarget: null,
+    deleteHolders: 0,
   });
+  let root: HTMLDivElement | undefined;
   createEffect(
     () => [props.agentId, reload(), props.initialSkillId] as const,
     () => {
@@ -124,8 +129,54 @@ export function LocalSkillsLibrary(props: {
       setState((current) => ({ ...current, busy: false }));
     }
   }
+  async function askDelete(skill: MarketplaceSkillDetail) {
+    if (state.busy || props.disabled) return;
+    setState((current) => ({ ...current, deleteTarget: skill, deleteHolders: 0 }));
+    const library = await skillsPort()
+      .agent.listLibrarySkills(LOCAL_SERVER_ID)
+      .catch(() => []);
+    const holders = library.find((entry) => entry.id === skill.id)?.agentIds.length ?? 0;
+    if (active)
+      setState((current) => (current.deleteTarget?.id === skill.id ? { ...current, deleteHolders: holders } : current));
+  }
+  async function deleteSkill(skill: MarketplaceSkillDetail) {
+    const agentId = props.agentId;
+    setState((current) => ({ ...current, busy: true, error: "", reference: null }));
+    let deleted = false;
+    try {
+      await skillsPort().agent.deleteLibrarySkills({ skillIds: [skill.id] }, LOCAL_SERVER_ID);
+      deleted = true;
+    } catch (error) {
+      if (active)
+        setState((current) => ({
+          ...current,
+          error: errorMessage(error, t("skill.local.deleteFailed")),
+          reference: errorReference(error),
+        }));
+    }
+    if (!active) return;
+    setState((current) => ({
+      ...current,
+      busy: false,
+      deleteTarget: null,
+      selected: deleted && current.selected?.id === skill.id ? null : current.selected,
+    }));
+    if (deleted) setReload((value) => value + 1);
+    if (props.agentId === agentId) await props.onInstalled();
+  }
+  const deleteFocusTarget = () => (state.selected ? undefined : root);
+  const shownDeleteTarget = createMemo(
+    (previous?: MarketplaceSkillDetail | null) => state.deleteTarget ?? previous ?? null,
+  );
+  const deleteTitle = () => t("marketplace.skills.library.confirmTitle", { name: shownDeleteTarget()?.name ?? "" });
   return (
-    <div class={["agent-local-library", state.selected && "agent-skill-detail"]}>
+    <div
+      ref={(element) => {
+        root = element;
+      }}
+      tabindex={-1}
+      class={["agent-local-library", state.selected && "agent-skill-detail"]}
+    >
       <Show when={state.selected}>
         <div class="skill-preview-toolbar">
           <Show when={state.selected}>
@@ -152,6 +203,17 @@ export function LocalSkillsLibrary(props: {
                     : installed()
                       ? t("skill.update")
                       : t("skill.local.add")}
+              </Button>
+            )}
+          </Show>
+          <Show when={state.selected}>
+            {(skill) => (
+              <Button
+                variant="destructive-ghost"
+                disabled={state.busy || props.disabled === true}
+                onClick={() => void askDelete(skill())}
+              >
+                {t("marketplace.skills.library.deleteTitle")}
               </Button>
             )}
           </Show>
@@ -263,6 +325,25 @@ export function LocalSkillsLibrary(props: {
           )}
         </Show>
       </Show>
+      <ConfirmDialog
+        open={state.deleteTarget !== null}
+        initialFocus="cancel"
+        restoreFocusTarget={deleteFocusTarget()}
+        title={deleteTitle()}
+        description={t("skill.local.deleteDescription")}
+        confirmLabel={t("marketplace.skills.library.confirm")}
+        onCancel={() => setState((current) => ({ ...current, deleteTarget: null }))}
+        onConfirm={() => {
+          const target = state.deleteTarget;
+          return target ? deleteSkill(target) : undefined;
+        }}
+      >
+        <Show when={state.deleteHolders > 0}>
+          <Text as="p" variant="label-sm" tone="muted">
+            {t("marketplace.skills.library.removedFrom", { count: state.deleteHolders })}
+          </Text>
+        </Show>
+      </ConfirmDialog>
     </div>
   );
 }
