@@ -5027,7 +5027,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (status === "failed" && error) {
       const detail = this.#redact(failureText(error));
       if (this.#flavor.notReadyAtStart?.(error))
-        logger.warn("An ACP agent was not ready for a message.", { provider: this.provider, reason: detail });
+        logger.warn("An ACP agent message failed with a start or connection error.", {
+          provider: this.provider,
+          reason: detail,
+        });
       const endpoint = this.options.customEndpoint?.(thread.currentModelId) ?? null;
       const verification =
         turn.accountVerification || this.#flavor.sdkHarness?.accountVerification?.test(detail) === true;
