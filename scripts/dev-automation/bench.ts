@@ -217,6 +217,7 @@ interface RunOptions {
   mainProfile: boolean;
   traceAct: boolean;
   cpuSlowdown: number;
+  softwareGpu: boolean;
 }
 
 async function startMainProfile(inspector: InspectorClient): Promise<() => Promise<unknown>> {
@@ -263,6 +264,7 @@ async function runOnce(
     mainProfile,
     traceAct,
     cpuSlowdown,
+    softwareGpu,
   }: RunOptions,
 ): Promise<RunResult> {
   await prepareProfile(scenario.seed);
@@ -280,6 +282,7 @@ async function runOnce(
       OPENBOT_AUTH_API_URL: authApiUrl,
     },
     logPath: join(BENCH_ROOT, "logs", `${label}-${scenario.id}-${index + 1}.log`),
+    chromiumSwitches: softwareGpu ? ["--disable-gpu"] : [],
   });
   let browser: Browser | null = null;
   let page: Page | null = null;
@@ -402,7 +405,7 @@ async function runOnce(
 const USAGE = [
   "Usage: bun run dev:bench --scenario=<id|prefix|all> [--runs=<n>] [--label=<name>] [--compare=<report.json>]",
   "                         [--cpu-profile] [--frames] [--call-counts] [--probes] [--solid-causes] [--main-profile]",
-  "                         [--trace-act] [--cpu-slowdown=<rate>]",
+  "                         [--trace-act] [--cpu-slowdown=<rate>] [--software-gpu]",
   "                         [--budget=<perf-budgets.json>]",
   "",
   "Scenarios:",
@@ -423,6 +426,7 @@ const OPTIONS = {
   "trace-act": { type: "boolean" },
   budget: { type: "string" },
   "cpu-slowdown": { type: "string" },
+  "software-gpu": { type: "boolean" },
 } as const;
 
 function selectScenarios(selector: string): Scenario[] {
@@ -460,6 +464,7 @@ async function main(): Promise<void> {
   if (!Number.isFinite(cpuSlowdown) || cpuSlowdown < 1 || cpuSlowdown > 20) {
     throw new Error("--cpu-slowdown must be a number from 1 to 20.");
   }
+  const softwareGpu = parsed.values["software-gpu"] ?? false;
   if (solidCauses && !probes) throw new Error("--solid-causes needs --probes.");
   if (probes) assertBenchBuild(PROJECT_ROOT);
   const budgetPath = parsed.values.budget;
@@ -472,7 +477,7 @@ async function main(): Promise<void> {
   const report = (): BenchReport => ({
     label,
     createdAt: new Date().toISOString(),
-    build: `${probes ? "bench bundle (out/, probes on)" : "built bundle (out/)"}, unpackaged Electron${cpuSlowdown > 1 ? `, renderer CPU ${cpuSlowdown}x slower` : ""}`,
+    build: `${probes ? "bench bundle (out/, probes on)" : "built bundle (out/)"}, unpackaged Electron${cpuSlowdown > 1 ? `, renderer CPU ${cpuSlowdown}x slower` : ""}${softwareGpu ? ", GPU off" : ""}`,
     scenarios,
   });
   await mkdir(BENCH_ROOT, { recursive: true });
@@ -497,6 +502,7 @@ async function main(): Promise<void> {
               mainProfile,
               traceAct,
               cpuSlowdown,
+              softwareGpu,
             }),
           );
         }
