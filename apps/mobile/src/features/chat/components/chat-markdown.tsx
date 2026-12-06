@@ -131,6 +131,7 @@ interface TextPresentation {
   tableFrame: ((card: ReactNode) => ReactNode) | undefined;
   align: "start" | "end";
   literalWordStars: boolean;
+  math: boolean;
 }
 
 function blockDirectionStyle(source: string, presentation: TextPresentation): TextStyle {
@@ -167,7 +168,7 @@ function textContainerStyle(source: string, presentation: TextPresentation): Tex
         reference.kind === "mcp" ||
         reference.kind === "tab",
     ) || plainMentionParts(source, presentation.agents).some((part) => part.agent);
-  const hasMath = chatMathStart(source) !== undefined;
+  const hasMath = presentation.math && chatMathStart(source) !== undefined;
   const hasChip = source.includes("`");
   return hasMention || hasMath || hasChip
     ? { ...presentation.style, paddingBottom: presentation.mentionOffset, overflow: "visible" }
@@ -1036,7 +1037,10 @@ const MarkdownBlock = memo(function MarkdownBlock({
       </Text>
     );
   }
-  if (tokenIs(token, "blockMath") || (tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")) {
+  if (
+    tokenIs(token, "blockMath") ||
+    (presentation.math && tokenIs(token, "code") && token.lang?.trim().toLowerCase() === "math")
+  ) {
     return (
       <StreamingBlock enabled={presentation.animateTail}>
         <ChatMath
@@ -1176,6 +1180,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   tableFrame,
   align = "start",
   literalWordStars = false,
+  math = true,
 }: {
   body: string;
   color: ColorValue | undefined;
@@ -1185,6 +1190,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   tableFrame?: (card: ReactNode) => ReactNode;
   align?: "start" | "end";
   literalWordStars?: boolean;
+  math?: boolean;
   fontWeight?: TextStyle["fontWeight"];
   inline?: boolean;
   compact?: boolean;
@@ -1203,12 +1209,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const tokens = useMemo(
     () =>
       inlineOnly
-        ? parseInlineChatMarkdown(body)
+        ? parseInlineChatMarkdown(body, math)
         : withChatChartTables(
-            finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body),
+            finished || !math ? parseFinishedChatMarkdown(body, math) : parseStreamingChatMarkdown(body),
             format.number,
           ),
-    [body, finished, inlineOnly, format],
+    [body, finished, inlineOnly, format, math],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
@@ -1242,6 +1248,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       tableFrame: undefined,
       align,
       literalWordStars,
+      math,
     }),
     [
       linkFavicons,
@@ -1261,6 +1268,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       chipBackground,
       align,
       literalWordStars,
+      math,
     ],
   );
   const screenPresentation = useMemo<TextPresentation>(

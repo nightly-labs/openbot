@@ -242,6 +242,7 @@ export function UiBlockPrompt(props: UiBlockPromptProps) {
           <div class="message-markdown">
             <MarkdownMessageText
               imagesAsLinks
+              math={false}
               body={markdown}
               agents={props.agents}
               onSelectAgent={props.onSelectAgent}
