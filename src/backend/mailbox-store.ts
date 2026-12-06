@@ -605,6 +605,10 @@ export class MailboxStore {
     if (changed) this.#idempotencyChanged();
   }
 
+  hasIdempotencyKey(key: string): boolean {
+    return this.#state.idempotency[key] !== undefined;
+  }
+
   receiptForKey(key: string): QueuedMessageReceipt | null {
     const messageId = this.#state.idempotency[key];
     return messageId ? this.#receipt(messageId) : null;

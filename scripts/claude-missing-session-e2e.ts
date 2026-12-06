@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -331,21 +332,103 @@ async function checkRecovery(label: string, agentId: string, lost: string) {
   );
 }
 
+const PERSON = { id: "local", name: "Alex" };
+
+async function askInChannel(channelId: string, leadId: string, text: string) {
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text,
+        recipientAgentId: leadId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      PERSON,
+    ),
+  );
+  const task = await settle(`the channel task "${text}" to end`, () =>
+    agents.channels.store
+      .tasks(channelId)
+      .find(
+        (item) =>
+          item.parentTaskId === null &&
+          agents.channels.store.message(channelId, item.requestMessageId)?.message.text === text &&
+          (item.state === "completed" || item.state === "failed" || item.state === "paused"),
+      ),
+  );
+  await settle("the channel member to be idle", () => idle(leadId));
+  return { state: task?.state ?? null, error: task?.error ?? null };
+}
+
+function channelSession(channelId: string): string | null {
+  const thread = agents.channels.store.executionThreads().find((entry) => entry.channelId === channelId);
+  return thread ? (store.database.activeProviderSession(thread.threadId, "claude")?.externalSessionId ?? null) : null;
+}
+
+async function createLostChannel(leadId: string) {
+  const channelId = randomUUID();
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "Lost session",
+          title: "",
+          instructions: "",
+          members: [{ agentId: leadId }],
+          leadAgentId: leadId,
+        },
+      },
+      PERSON,
+    ),
+  );
+  const first = await askInChannel(channelId, leadId, "First channel request.");
+  if (first.state !== "completed") throw new Error(`The first channel task ended as ${first.state}: ${first.error}`);
+  const session = await waitFor("the channel session", () => channelSession(channelId));
+  return { channelId, session };
+}
+
+async function checkChannelRecovery(label: string, channelId: string, leadId: string, lost: string) {
+  const spawnsBefore = claudeSpawns().length;
+  const outcome = await askInChannel(channelId, leadId, "A channel request after Claude Code lost the session.");
+  const spawns = claudeSpawns().slice(spawnsBefore);
+  const replacement = channelSession(channelId);
+  check(`${label}: the channel task completes without Continue`, outcome.state === "completed", outcome);
+  check(
+    `${label}: OpenBot tried to resume the lost channel session once`,
+    spawns.filter((spawn) => spawn.resume === lost).length === 1,
+    { spawns },
+  );
+  check(
+    `${label}: a new Claude session replaces the lost channel session`,
+    replacement !== null && replacement !== lost && UUID.test(replacement),
+    { replacement },
+  );
+}
+
 try {
   await runCauseEffect(agents.initialize());
   const atStart = await createLostAgent("Refused at start");
   await runCauseEffect(agents.updateAgent({ agentId: atStart, fastMode: false }));
   const inTurn = await createLostAgent("Refused in turn");
+  const channelLead = await createLostAgent("Refused in channel");
+  const lostChannel = await createLostChannel(channelLead);
   const lostAtStart = activeSession(atStart);
   const lostInTurn = activeSession(inTurn);
   if (!lostAtStart || !lostInTurn) throw new Error("An agent has no Claude session.");
-  await writeFile(missingList, `${lostAtStart}\n${lostInTurn}\n`);
+  await writeFile(missingList, `${lostAtStart}\n${lostInTurn}\n${lostChannel.session}\n`);
   await runCauseEffect(agents.stop());
   agents = startService();
   await runCauseEffect(agents.initialize());
 
   await checkRecovery("1. refusal while the turn starts", atStart, lostAtStart);
   await checkRecovery("2. refusal in the running turn", inTurn, lostInTurn);
+  await checkChannelRecovery("3. refusal in a channel turn", lostChannel.channelId, channelLead, lostChannel.session);
 
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {
