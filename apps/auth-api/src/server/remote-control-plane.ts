@@ -5252,10 +5252,16 @@ export class RemoteControlPlane {
   readonly #activeMembersChanged = Effect.fn("RemoteControlPlane.activeMembersChanged")(function* (
     this: RemoteControlPlane,
     hostId: string,
+    hostStateSynced = false,
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const truth = dependencies.membershipTruth;
-    if (truth?.mode === "read" && dependencies.addBackCuts.has("members") && pushesServerNotices(dependencies)) {
+    if (
+      hostStateSynced &&
+      truth?.mode === "read" &&
+      dependencies.addBackCuts.has("members") &&
+      pushesServerNotices(dependencies)
+    ) {
       const now = dependencies.now();
       const members = yield* truth.members(hostId, now);
       if (members.state === "unavailable") return;
@@ -6212,7 +6218,7 @@ export class RemoteControlPlane {
     const dependencies = yield* RemoteDependencies;
     if (truth) yield* this.#hostTruthChanged([hostId], true);
     if (scope === "all" && members === "notify" && dependencies.hostListCopy)
-      yield* this.#activeMembersChanged(hostId).pipe(Effect.ignore);
+      yield* this.#activeMembersChanged(hostId, truth).pipe(Effect.ignore);
     const hostState = dependencies.hostState;
     if (!hostState || (yield* hostState.invalidate(hostId, scope))) return;
     const queued = yield* Effect.result(

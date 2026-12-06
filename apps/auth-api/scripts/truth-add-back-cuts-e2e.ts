@@ -694,6 +694,15 @@ async function runSide(side: SideName): Promise<SideResult> {
         JSON.stringify(serverNoticeUsers(registered)) === JSON.stringify(activeMembers),
       { removed: removedMember.ok, ok: registered.ok, notices: serverNoticeUsers(registered), expected: activeMembers },
     );
+    const planned = await call(MEMBERS_FROM_OBJECT, { op: "plan-changed", hostId: "h-members" });
+    check(
+      "members cut: a plan change does not sync HostState first, so it keeps the D1 member read",
+      false,
+      planned.ok &&
+        activeMemberReads(planned).length === 1 &&
+        JSON.stringify(serverNoticeUsers(planned)) === JSON.stringify(activeMembers),
+      { ok: planned.ok, code: planned.code, reads: activeMemberReads(planned), notices: serverNoticeUsers(planned) },
+    );
     const registeredD1 = await call(MEMBERS_FROM_D1, { op: "register", hostId: "h-members", name: "h-members 2" });
     check(
       "members cut: without MEMBERSHIP_TRUTH_MODE read, a host register keeps the D1 member read",
@@ -726,7 +735,7 @@ async function runSide(side: SideName): Promise<SideResult> {
     };
     check(
       side === "cuts"
-        ? "members cut: with HostState down, a register and a plan change succeed, send no notice and read no member list from D1"
+        ? "members cut: with HostState down, a register succeeds, sends no notice and reads no member list from D1, and a plan change reads the members from D1"
         : "members cut off: with HostState down, a register and a plan change read the members from D1",
       false,
       side === "cuts"
@@ -734,8 +743,7 @@ async function runSide(side: SideName): Promise<SideResult> {
             downResult.register.reads.length === 0 &&
             downResult.register.notices.length === 0 &&
             planDown.ok &&
-            downResult.plan.reads.length === 0 &&
-            serverNoticeUsers(planDown).length === 0
+            downResult.plan.reads.length === 1
         : registeredDown.ok &&
             planDown.ok &&
             downResult.register.reads.length === 1 &&

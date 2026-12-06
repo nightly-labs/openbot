@@ -66,7 +66,8 @@ colo hits. The production hit rate is not measured.
 These steps closed the gap with no dependence on the hit rate. The product decisions give more room:
 
 - **Member list from HostState** (done with the `members` cut, −688 at 10x): the server list notice
-  gets the active members from HostState in `MEMBERSHIP_TRUTH_MODE` `read`. Measured on 2026-12-06.
+  of a register or rename gets the active members from HostState in `MEMBERSHIP_TRUTH_MODE` `read`.
+  A logo, appearance or plan change keeps the D1 read. Measured on 2026-12-06.
 - **Extension list miss** (done with the `list` cut, −788 at 10x): the miss reads a D1 replica from
   the bookmark of the last sign-in write. D1 stays the truth of the list, so a replica read is
   permitted. Measured on 2026-12-06.
@@ -124,8 +125,8 @@ The other cuts change these rows:
 - `batch` moves the alarm copy of 512 a minute to `HostCopySink` windows: 97 today, 117 at 10x.
 - `list` makes the extension list miss read a replica, so the `EXTENSION_SIGN_IN_LIST_MODE=object`
   row goes from 79 to 0.
-- `members` gets the active members of the notice from HostState, so the primary read of 69 a
-  minute that `notices` keeps goes to 0.
+- `members` gets the active members of the register notice from HostState, so the primary read of
+  69 a minute that `notices` keeps goes to 0. A logo, appearance or plan change keeps the D1 read.
 
 ## Cuts that were checked and not made
 
