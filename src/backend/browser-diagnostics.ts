@@ -7,6 +7,7 @@ const SNAPSHOT_DIAGNOSTICS = 20;
 const SNAPSHOT_ACTIONS = 10;
 const STATUS_ERRORS = 5;
 const MAX_ENTRY_TEXT = 500;
+export const PAGE_ALERT_ACCEPTED = "The page showed an alert. OpenBot pressed OK so the app stays usable. Alert text: ";
 
 export class BrowserDiagnostics {
   readonly #diagnostics: BrowserDiagnosticEntry[] = [];
@@ -56,11 +57,11 @@ export class BrowserDiagnostics {
     };
   }
 
-  takeStatusErrors(): BrowserDiagnosticEntry[] {
+  takeStatusEntries(): BrowserDiagnosticEntry[] {
     const undelivered = this.#addedDiagnostics - Math.max(this.#deliveredDiagnostics, this.#statusDiagnostics);
     this.#statusDiagnostics = this.#addedDiagnostics;
     return newest(this.#diagnostics, undelivered, DIAGNOSTIC_LIMIT)
-      .filter((entry) => entry.level === "error")
+      .filter((entry) => entry.level === "error" || entry.message.startsWith(PAGE_ALERT_ACCEPTED))
       .slice(-STATUS_ERRORS);
   }
 
