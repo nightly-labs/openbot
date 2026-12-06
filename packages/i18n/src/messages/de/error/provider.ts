@@ -293,6 +293,8 @@ export const messages = {
     "Der Modellanbieter von OpenCode hat eine ungültige Upload-Anfrage gemeldet. Wähle ein anderes Modell und fahre fort. Prüfe gespeicherte Routinen, bevor du sie erneut erstellst.\n{detail}",
   "error.provider.opencodeUnreadableContent":
     "Dieses Modell kann eine Datei oder ein Bild in diesem Chat nicht lesen. OpenBot hat eine neue OpenCode-Sitzung mit dem Chatverlauf gestartet. Sende deine Nachricht ohne die Datei erneut oder wähle ein Modell, das Dateien lesen kann. Wenn du dieses Modell zu einem eigenen Anbieter hinzugefügt hast, entferne in seinen Einstellungen bei „Akzeptiert“ die Auswahl „Bilder“.",
+  "error.provider.opencodeMessageFormatRefused":
+    "Der Dienst des Modells hat die Nachrichten abgelehnt, die OpenCode an ihn sendet. Eine kurze Antwort kann funktionieren, aber jeder Schritt, in dem der Agent ein Werkzeug nutzt, schlägt fehl. Die Nachricht erneut zu senden hilft daher nicht. Wähle ein anderes Modell für diesen Agenten oder füge in seinen Einstellungen ein Ersatzmodell hinzu.",
   "error.provider.opencodeOutOfMemory":
     "Dem Modellserver ist für diesen Chat der Speicher ausgegangen. Starte einen neuen Chat, oder lade das Modell mit einer kleineren Kontextlänge und trage dasselbe Fenster in OpenBot in den Einstellungen seines Anbieters ein.",
   "error.provider.opencodeContextTooSmall":
