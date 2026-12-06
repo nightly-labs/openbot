@@ -361,6 +361,21 @@ try {
   assert.equal(usageQuotaForModel(limit, "gpt-oss-120b")?.primary?.usedPercent, 0, "GPT reads the shared pool");
   assert.equal(usageQuotaForModel(limit, "gemini-3.8-flash")?.primary?.usedPercent, 50);
 
+  const clock = Date.now;
+  try {
+    let now = Date.parse(FIVE_HOUR_RESET) - 5_000;
+    Date.now = () => now;
+    process.env.GEMINI_HOME = (await signedInHome("window-reset", FIRST)).home;
+    assert.equal((await readUsage(cli, "before reset", [null])).usageRuns.length, 1);
+    now += 4_000;
+    assert.equal((await readUsage(cli, "still current", [null])).usageRuns.length, 0);
+    now += 1_000;
+    assert.equal((await readUsage(cli, "at reset", [null])).usageRuns.length, 1);
+    assert.equal((await readUsage(cli, "already refreshed", [null])).usageRuns.length, 0);
+  } finally {
+    Date.now = clock;
+  }
+
   const second = await signedInHome("second-gemini", SECOND);
   report.secondAccount = await readUsage(cli, "second account", [null, "gemini-4-argon", "claude-sonnet-5-5"], {
     ...NO_PROVIDER_CREDENTIALS,
