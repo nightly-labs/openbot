@@ -846,6 +846,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "Pulsa las teclas",
   "settings.voice.talkKey.refused": "Añade otra tecla",
   "settings.voice.talkKey.reset": "Restablecer",
+  "settings.voice.talkKey.typesNote":
+    "Esta tecla escribe texto. No empieza a hablar mientras el cursor está en un cuadro de texto. Añade otra tecla, como Ctrl, o restablécela.",
+  "settings.voice.talkKey.pressesNote":
+    "Esta tecla escribe texto y pulsa botones. No empieza a hablar mientras el cursor está en un cuadro de texto o en un botón. Añade otra tecla, como Ctrl, o restablécela.",
   "settings.tab.keyboard.title": "Teclado",
   "settings.tab.keyboard.description": "Cambia los atajos de teclado en este dispositivo.",
   "settings.shortcuts.section": "Atajos",

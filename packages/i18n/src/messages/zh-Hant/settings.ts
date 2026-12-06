@@ -779,6 +779,10 @@ export const messages = {
   "settings.voice.talkKey.recording": "請按下按鍵",
   "settings.voice.talkKey.refused": "再加一個鍵",
   "settings.voice.talkKey.reset": "重置",
+  "settings.voice.talkKey.typesNote":
+    "此鍵會輸入文字。游標在文字框中時，它不會開始說話。請再加一個鍵（例如 Ctrl），或將其重置。",
+  "settings.voice.talkKey.pressesNote":
+    "此鍵會輸入文字並按下按鈕。游標在文字框中或按鈕上時，它不會開始說話。請再加一個鍵（例如 Ctrl），或將其重置。",
   "settings.tab.keyboard.title": "鍵盤",
   "settings.tab.keyboard.description": "更改此裝置上的鍵盤快速鍵。",
   "settings.shortcuts.section": "快速鍵",
