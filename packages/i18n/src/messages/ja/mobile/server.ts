@@ -1039,6 +1039,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "仕事を頼めるようにする",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "読み取り専用: エージェントはこのチャットを読めますが、OpenBot がここに書き込むことはありません。",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · すべてのメッセージ",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "すべてのメッセージに応答",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "メンションのみに応答",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "すべてのメッセージ: エージェントはこのグループのすべてのメッセージを読み、自分宛てのメッセージにだけ応答します。",
   "mobile.server.connectors.whatsapp.addContact": "連絡先を追加",
   "mobile.server.connectors.whatsapp.addGroup": "グループを追加",
   "mobile.server.connectors.whatsapp.contactTitle": "連絡先を追加",

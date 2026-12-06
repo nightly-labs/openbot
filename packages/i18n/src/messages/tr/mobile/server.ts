@@ -1064,6 +1064,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "İş vermesine izin ver",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Salt okunur: ajanlar bu sohbeti okuyabilir ve OpenBot buraya asla yazmaz.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Her mesaj",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Her mesaja yanıt ver",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Yalnızca bahsetmelere yanıt ver",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Her mesaj: ajan bu gruptaki her mesajı okur ve yalnızca mesaj kendisine olduğunda yanıt verir.",
   "mobile.server.connectors.whatsapp.addContact": "Kişi ekle",
   "mobile.server.connectors.whatsapp.addGroup": "Grup ekle",
   "mobile.server.connectors.whatsapp.contactTitle": "Bir kişi ekleyin",
