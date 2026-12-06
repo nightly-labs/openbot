@@ -34,6 +34,8 @@ export const messages = {
   "error.skill.notFound": "Fähigkeit nicht gefunden.",
   "error.skill.disableModified":
     "Diese Fähigkeit hat lokale Änderungen. Speichere beide Anbieterkopien oder gleiche sie ab, bevor du sie deaktivierst.",
+  "error.skill.disableDifferentChanges":
+    "Diese Fähigkeit wurde auf zwei verschiedene Arten geändert. Bitte den Agenten, nur eine Version zu behalten, und deaktiviere die Fähigkeit dann erneut.",
   "error.skill.disableNeedsRepair": "Diese Fähigkeit muss repariert werden, bevor sie deaktiviert werden kann.",
   "error.skill.enableNeedsRepair": "Diese Fähigkeit muss repariert werden, bevor sie aktiviert werden kann.",
   "error.skill.providerFolderOccupied":

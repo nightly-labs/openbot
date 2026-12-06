@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Nie znaleziono umiejętności.",
   "error.skill.disableModified":
     "Ta umiejętność ma lokalne zmiany. Zapisz lub uzgodnij obie kopie dostawców, zanim ją wyłączysz.",
+  "error.skill.disableDifferentChanges":
+    "Ta umiejętność została zmieniona na dwa różne sposoby. Poproś agenta, aby zostawił tylko jedną wersję, a potem ponownie wyłącz umiejętność.",
   "error.skill.disableNeedsRepair": "Tę umiejętność trzeba naprawić, zanim będzie można ją wyłączyć.",
   "error.skill.enableNeedsRepair": "Tę umiejętność trzeba naprawić, zanim będzie można ją włączyć.",
   "error.skill.providerFolderOccupied":

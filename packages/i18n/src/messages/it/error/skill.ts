@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "Skill non trovata.",
   "error.skill.disableModified":
     "Questa skill ha modifiche locali. Salva o riconcilia entrambe le copie del provider prima di disattivarla.",
+  "error.skill.disableDifferentChanges":
+    "Questa skill è stata modificata in due modi diversi. Chiedi all'agente di tenere una sola versione, poi disattiva di nuovo la skill.",
   "error.skill.disableNeedsRepair": "Questa skill va riparata prima di poterla disattivare.",
   "error.skill.enableNeedsRepair": "Questa skill va riparata prima di poterla attivare.",
   "error.skill.providerFolderOccupied":

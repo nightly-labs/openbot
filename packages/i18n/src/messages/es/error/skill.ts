@@ -31,6 +31,8 @@ export const messages = {
   "error.skill.notFound": "No se encontró la habilidad.",
   "error.skill.disableModified":
     "Esta habilidad tiene cambios locales. Guarda o concilia ambas copias de los proveedores antes de desactivarla.",
+  "error.skill.disableDifferentChanges":
+    "Esta habilidad se cambió de dos formas distintas. Pide al agente que conserve solo una versión y vuelve a desactivar la habilidad.",
   "error.skill.disableNeedsRepair": "Esta habilidad necesita reparación antes de poder desactivarla.",
   "error.skill.enableNeedsRepair": "Esta habilidad necesita reparación antes de poder activarla.",
   "error.skill.providerFolderOccupied":
