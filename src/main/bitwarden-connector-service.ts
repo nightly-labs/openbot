@@ -14,7 +14,6 @@ import {
   PasswordVaultError,
   type VaultLogin,
   websiteMatchesOrigin,
-  websiteUrl,
 } from "../backend/password-vault";
 import { stopWindowsProcessTree } from "../backend/windows-process-tree";
 import type { BitwardenConnectorRecord, BitwardenConnectorStore } from "./bitwarden-connector-store";
@@ -216,7 +215,6 @@ function matches(item: Item, folderId: string, origin: string): boolean {
   return (
     item.login?.uris?.some((entry) => {
       if (!entry.uri || (entry.match != null && entry.match !== 0 && entry.match !== 1)) return false;
-      if (websiteUrl(entry.uri)?.protocol !== "https:") return false;
       return websiteMatchesOrigin({ url: entry.uri, autofill: entry.match === 1 ? "exact" : "anywhere" }, origin);
     }) ?? false
   );
