@@ -104,7 +104,7 @@ const MEMBERSHIP_READ_VARS = { MEMBERSHIP_TRUTH_MODE: "read" };
 const EXTENSION_LIST_VARS = { EXTENSION_SIGN_IN_LIST_MODE: "object" };
 const ADD_BACK_CUT_VARS = { TRUTH_ADD_BACK_CUTS: "ticket,flush" };
 const ALL_ADD_BACK_CUT_VARS = {
-  TRUTH_ADD_BACK_CUTS: "ticket,flush,notices,start,owner,batch,activity",
+  TRUTH_ADD_BACK_CUTS: "ticket,flush,notices,start,owner,batch,activity,list",
   AUTH_EVENT_PUSH: "on",
 };
 const ALL_SWITCH_VARS = {
@@ -192,7 +192,7 @@ const PROFILES: readonly Profile[] = [
   },
   {
     name: "allSwitchesAllCuts",
-    label: "All switches together with TRUTH_ADD_BACK_CUTS=ticket,flush,notices,start,owner,batch,activity",
+    label: "All switches together with TRUTH_ADD_BACK_CUTS=ticket,flush,notices,start,owner,batch,activity,list",
     vars: { ...ALL_SWITCH_VARS, ...ALL_ADD_BACK_CUT_VARS },
     reference: "baseline",
     kind: "combinedAllCuts",

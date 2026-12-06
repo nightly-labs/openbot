@@ -1,6 +1,6 @@
-export type TruthAddBackCut = "ticket" | "flush" | "notices" | "start" | "owner" | "batch" | "activity";
+export type TruthAddBackCut = "ticket" | "flush" | "notices" | "start" | "owner" | "batch" | "activity" | "list";
 
-const CUTS: readonly TruthAddBackCut[] = ["ticket", "flush", "notices", "start", "owner", "batch", "activity"];
+const CUTS: readonly TruthAddBackCut[] = ["ticket", "flush", "notices", "start", "owner", "batch", "activity", "list"];
 
 export interface TruthAddBackCutBindings {
   readonly TRUTH_ADD_BACK_CUTS?: string | undefined;
