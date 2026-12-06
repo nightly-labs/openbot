@@ -398,6 +398,8 @@ function hermesTurnFailure(error: unknown, detail: string, redact: (text: string
       : sourceText("error.provider.hermesTurnFailed");
   }
   if (hermesGatewayLost(error)) return sourceText("error.provider.hermesConnectionLost");
+  if (error instanceof RequestError && hermesModelUnresolved(error))
+    return sourceText("error.provider.hermesModelSwitchFailed");
   return hermesRefusal(error) ? sourceText("error.provider.hermesRefused") : detail;
 }
 
@@ -501,6 +503,7 @@ function hermesProviderReason(error: { data: DynamicRecord }, answer: string): s
 }
 
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
+  if (error instanceof RequestError && hermesModelUnresolved(error)) return "not_found";
   if (!hermesAdmittedTurnFailed(error)) return null;
   const reason = error.data.failure_reason;
   const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
