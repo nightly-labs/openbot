@@ -886,6 +886,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const compact = () => !phone() && layout.leftPanelCompact();
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
+  const topRowControls = () => {
+    const sidebarShown = !planScreenShown() && !paywall.server();
+    const id = server()?.id;
+    return {
+      history: false,
+      toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
+      update: sidebarShown && id !== undefined && serverUpdateBadge(id) !== null,
+    };
+  };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
   const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
   const [hostPage, setHostPage] = createSignal<{ view: HostPageView; trigger: HTMLElement | null } | null>(null);
@@ -3463,6 +3472,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 })
               }
               windowPage={page()}
+              topRowControls={topRowControls()}
               page={
                 <Show
                   when={

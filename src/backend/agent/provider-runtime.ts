@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { RequestError } from "@agentclientprotocol/sdk";
 import type {
@@ -199,13 +200,30 @@ function filesVersion(paths: readonly string[]): string {
     .map((path) => {
       try {
         const stats = statSync(path, { throwIfNoEntry: false });
-        return stats ? `${stats.ino}:${stats.size}:${stats.mtimeMs}` : "missing";
+        return stats ? statsVersion(stats) : "missing";
       } catch {
         return "unreadable";
       }
     })
     .join("|");
 }
+
+function statsVersion(stats: { ino: number; size: number; mtimeMs: number }): string {
+  return `${stats.ino}:${stats.size}:${stats.mtimeMs}`;
+}
+
+function missingEntry(cause: unknown): boolean {
+  const code = cause instanceof Error && "code" in cause ? cause.code : null;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
+
+const readFilesVersion = (paths: readonly string[]) =>
+  Effect.forEach(paths, (path) =>
+    Effect.tryPromise({ try: () => stat(path), catch: (cause) => cause }).pipe(
+      Effect.map(statsVersion),
+      Effect.catch((cause) => Effect.succeed(missingEntry(cause) ? "missing" : "unreadable")),
+    ),
+  ).pipe(Effect.map((versions) => versions.join("|")));
 
 function fromAnotherDevice(provider: AgentProvider, atHost: boolean): boolean {
   return !(atHost && provider === "antigravity" && process.platform === "win32");
@@ -448,6 +466,7 @@ export class ProviderRuntime implements ProviderPort {
   #idleCheck: NodeJS.Timeout | null = null;
   readonly #signInFiles = new Map<AgentProvider, { paths: readonly string[]; seen: string }>();
   #signInCheck: NodeJS.Timeout | null = null;
+  #signInChecking = false;
   #status: AgentStatus = structuredClone(INITIAL_STATUS);
   #providerRefresh: Deferred.Deferred<AgentStatus, ProviderOperationFailed> | null = null;
   readonly #codexLogin: CodexLoginFlow;
@@ -1589,23 +1608,46 @@ export class ProviderRuntime implements ProviderPort {
   }
 
   #checkSignInFiles(): void {
-    if (this.#status.phase === "starting" || this.#status.phase === "restarting" || this.#providerRefresh) return;
-    for (const [provider, file] of this.#signInFiles) {
-      const row = this.#status.providers?.find((candidate) => candidate.id === provider);
-      if (row?.state !== "sign-in-required") continue;
-      if (
-        this.#cliLogin.has(provider) ||
-        this.#providerConnectionCommands.has(provider) ||
-        (provider === "codex" && this.#codexLogin.pending)
-      )
-        continue;
-      const version = filesVersion(file.paths);
-      if (version === file.seen) continue;
+    if (this.#signInChecking) return;
+    const candidates = [...this.#signInFiles].filter(([provider]) => this.#waitsForSignInFile(provider));
+    if (candidates.length === 0) return;
+    this.#signInChecking = true;
+    Effect.runFork(
+      this.#checkSignInFileVersions(candidates).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            this.#signInChecking = false;
+          }),
+        ),
+        Effect.forkIn(this.#scope),
+      ),
+    );
+  }
+
+  readonly #checkSignInFileVersions = Effect.fn("ProviderRuntime.checkSignInFiles")(function* (
+    this: ProviderRuntime,
+    candidates: readonly (readonly [AgentProvider, { paths: readonly string[]; seen: string }])[],
+  ) {
+    for (const [provider, file] of candidates) {
+      const version = yield* readFilesVersion(file.paths);
+      if (version === file.seen || !this.#waitsForSignInFile(provider)) continue;
       file.seen = version;
-      Effect.runFork(
-        this.#startProvider(provider, { preserveCheckErrors: true }).pipe(Effect.ignore, Effect.forkIn(this.#scope)),
+      yield* this.#startProvider(provider, { preserveCheckErrors: true }).pipe(
+        Effect.ignore,
+        Effect.forkIn(this.#scope),
       );
     }
+  });
+
+  #waitsForSignInFile(provider: AgentProvider): boolean {
+    if (this.#status.phase === "starting" || this.#status.phase === "restarting" || this.#providerRefresh) return false;
+    const row = this.#status.providers?.find((candidate) => candidate.id === provider);
+    if (row?.state !== "sign-in-required") return false;
+    return !(
+      this.#cliLogin.has(provider) ||
+      this.#providerConnectionCommands.has(provider) ||
+      (provider === "codex" && this.#codexLogin.pending)
+    );
   }
 
   readonly setPreferredProvider = Effect.fn("ProviderRuntime.setPreferredProvider")(function* (
