@@ -359,7 +359,10 @@ export const messages = {
   "provider.settings.compactWindow": "채팅 압축 크기",
   "provider.settings.compactWindowDescription":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "provider.settings.compactWindowDefault": "Claude Code 기본값",
+  "provider.settings.compactWindowModelLimit": "모델 한도",
   "provider.settings.compactWindowTokens": "토큰 {size}",
   "provider.settings.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "provider.settings.environment": "환경",

@@ -144,6 +144,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "การเชื่อมต่อนี้ไม่รองรับเวลาแคชพรอมต์",
   "error.team.claudeUserSetupUnsupported": "การเชื่อมต่อนี้ไม่รองรับสวิตช์การตั้งค่า Claude Code",
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
+  "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",

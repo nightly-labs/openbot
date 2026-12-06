@@ -2,8 +2,11 @@ import { poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
+  type ContextCompactionSizeProvider,
   claudeCompactWindowSizes,
+  contextCompactionSizeOf,
   isAgentProvider,
+  isContextCompactionSizeProvider,
   isInstallerProvider,
   isKeyOnlyProvider,
   isProviderEnvironmentProvider,
@@ -483,8 +486,8 @@ export function ServerProviderScreen() {
       admin.cacheExpiryCompaction ? (
         <CacheExpiryCompactionSection serverId={serverId} setting={admin.cacheExpiryCompaction} />
       ) : null}
-      {provider === "claude" && !off && admin.compactWindow ? (
-        <CompactWindowSection serverId={serverId} setting={admin.compactWindow} />
+      {!off && admin.compactWindow?.covers(provider) && isContextCompactionSizeProvider(provider) ? (
+        <CompactWindowSection serverId={serverId} provider={provider} setting={admin.compactWindow} />
       ) : null}
       {row.apiKey ? (
         <SettingsSection
@@ -691,9 +694,11 @@ function compactWindowChoice(tokens: number | null): CompactWindowChoice {
 
 function CompactWindowSection({
   serverId,
+  provider,
   setting,
 }: {
   serverId: string;
+  provider: ContextCompactionSizeProvider;
   setting: NonNullable<ProviderAdmin["compactWindow"]>;
 }) {
   const { t, format, errorMessage } = useText();
@@ -703,13 +708,17 @@ function CompactWindowSection({
     queryKeys.providerCompactWindow(queryScope, serverId),
     setting,
   );
+  const tokens = contextCompactionSizeOf(current.data, provider);
+  const claude = provider === "claude";
   const label = t("mobile.server.providers.compactWindow");
-  const options = claudeCompactWindowSizes(current.data?.tokens ?? null).map((size) => ({
+  const options = claudeCompactWindowSizes(tokens ?? null).map((size) => ({
     value: compactWindowChoice(size),
     label:
-      size === null
-        ? t("mobile.server.providers.compactWindowDefault")
-        : t("mobile.server.providers.compactWindowTokens", { size: format.compact(size) }),
+      size !== null
+        ? t("mobile.server.providers.compactWindowTokens", { size: format.compact(size) })
+        : claude
+          ? t("mobile.server.providers.compactWindowDefault")
+          : t("mobile.server.providers.compactWindowModelLimit"),
   }));
   return (
     <SettingsSection
@@ -717,23 +726,25 @@ function CompactWindowSection({
         error ??
         (current.isError
           ? errorMessage(current.error, t("mobile.server.providers.compactWindowLoadFailed"))
-          : t("mobile.server.providers.compactWindowHint"))
+          : claude
+            ? t("mobile.server.providers.compactWindowHint")
+            : t("mobile.server.providers.compactWindowOpenBotHint"))
       }
     >
       <SettingsRow
         disclosure={false}
         leading={<RowIcon icon={Minimize2} />}
         trailing={
-          current.data ? (
+          tokens !== undefined ? (
             <SettingsPicker<CompactWindowChoice>
-              value={compactWindowChoice(current.data.tokens)}
+              value={compactWindowChoice(tokens)}
               options={options}
               enabled={!saving}
               dark={theme === "dark"}
               label={label}
               onChange={(choice) => {
-                if (choice === compactWindowChoice(current.data?.tokens ?? null)) return;
-                save(choice === "default" ? null : Number(choice));
+                if (choice === compactWindowChoice(tokens)) return;
+                save({ provider, tokens: choice === "default" ? null : Number(choice) });
               }}
             />
           ) : null

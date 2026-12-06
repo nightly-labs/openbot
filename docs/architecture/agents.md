@@ -1547,6 +1547,23 @@ for teammates and the Team API; it keeps its meaning and its 2,000-character lim
   the file name when it is not `AGENTS.md`, and the file text. A change to the file starts a new
   Codex session. Other providers read the file again when they start or resume a session.
 
+## Claude agent context in turns
+
+Claude puts the developer instructions in the system prompt (`systemPrompt.append`). The prompt
+cache holds the system prompt before the chat history, so one changed byte in it makes the next
+request write the whole history to the cache again (#20432). So for Claude, `ThreadLifecycle` sets
+`agentContextInTurns`, and `developerInstructionParts` takes the lines that depend on the agent's
+state out of the system prompt: the profile, the folders and access, the MCP app lines, the Vault,
+the hosted disk, home skills, Computer Use, automation, quick acknowledgement and the co-author
+trailer. They go in the `agentContext` thread parameter. `TurnContext` sends them in an
+`<openbot_agent_context>` block with the next user message when the text is new or changed, and
+again after a compaction or a new process that lost the turn state. The history readers remove the
+block (`isTurnContextBlock`). The fixed rules, the response style and the memory rules stay in the
+system prompt. Other providers keep all lines in their instructions.
+
+`bun run test:claude-cache` changes each of these inputs and fails when the next turn does not read
+the earlier prompt from the cache.
+
 ## Agent import
 
 Server Settings > Import moves agents from a `.zip` export into the local host, or into a remote host

@@ -11,6 +11,7 @@ import {
   type AgentMemoryLimit,
   type AgentSummary,
   type BusyMessageMode,
+  type ContextCompactionSize,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
@@ -237,6 +238,7 @@ function profile(name: string) {
     cacheExpiryCompaction: boolean;
     mediaApprovalCredits: MediaApprovalCreditsSetting;
     claudeCompactWindow: number | null;
+    contextCompactionSizes: ContextCompactionSize[];
     machineAlerts: MachineAlertSettings;
     modelVisibility: { provider: string; hidden: string[] }[];
     turnLimits: HostTurnLimitsInput;
@@ -255,6 +257,7 @@ function profile(name: string) {
     cacheExpiryCompaction: true,
     mediaApprovalCredits: DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING,
     claudeCompactWindow: null,
+    contextCompactionSizes: [],
     machineAlerts: DEFAULT_MACHINE_ALERT_SETTINGS,
     modelVisibility: [],
     turnLimits: { turnLimit: null, agentTaskLimit: null },
@@ -323,6 +326,7 @@ function profile(name: string) {
       cacheExpiryCompaction: preference("cacheExpiryCompaction"),
       mediaApprovalCredits: preference("mediaApprovalCredits"),
       claudeCompactWindow: preference("claudeCompactWindow"),
+      contextCompactionSizes: preference("contextCompactionSizes"),
       machineAlerts: preference("machineAlerts"),
       modelVisibility: preference("modelVisibility"),
       turnLimits: preference("turnLimits"),
@@ -691,6 +695,10 @@ try {
       videoModel: null,
     },
     claudeCompactWindow: 400_000,
+    contextCompactionSizes: [
+      { provider: "codex", tokens: 300_000 },
+      { provider: "pi", tokens: null },
+    ],
     machineAlerts: { diskPercent: 70, memoryPercent: 75, cpuPercent: 80, responsibleMemberId: "member-on-old-server" },
     modelVisibility: [{ provider: "codex", hidden: ["gpt-old-model"] }],
     turnLimits: { turnLimit: "unlimited", agentTaskLimit: 6 },
@@ -781,7 +789,12 @@ try {
   assert.ok(manifestBytes, "The file has no manifest.");
   const manifest: {
     agents: { name: string; preferences?: { hidden?: boolean; hiddenWorks?: boolean } }[];
-    serverPreferences?: { timezone?: unknown; promptCacheTtl?: unknown; ownerNotificationLevel?: unknown };
+    serverPreferences?: {
+      timezone?: unknown;
+      promptCacheTtl?: unknown;
+      ownerNotificationLevel?: unknown;
+      claudeCompactWindow?: unknown;
+    };
     settings?: { workflows?: { title: string; format?: unknown; graph: unknown }[] };
   } = JSON.parse(new TextDecoder().decode(manifestBytes));
   const fileWorkflows = manifest.settings?.workflows ?? [];
@@ -852,7 +865,11 @@ try {
       manifest.serverPreferences.ownerNotificationLevel === "needs-me",
     JSON.stringify(manifest.serverPreferences),
   );
-  if (manifest.serverPreferences) manifest.serverPreferences.promptCacheTtl = "9h";
+  if (manifest.serverPreferences) {
+    manifest.serverPreferences.promptCacheTtl = "9h";
+    manifest.serverPreferences.claudeCompactWindow = null;
+  }
+  target.serverPreferences.claudeCompactWindow = 200_000;
   const filePreferences = (name: string) => manifest.agents.find((agent) => agent.name === name)?.preferences;
   pass(
     "the file says that its hidden agents work",
@@ -902,17 +919,30 @@ try {
       !releasedResult.warnings.some((warning) => warning.includes("server preference")),
     JSON.stringify({ timezone: released.serverPreferences.timezone, saved: released.identity.saved.length }),
   );
-  const { promptCacheTtl: _ttl, ...movedPreferences } = {
+  const {
+    promptCacheTtl: _ttl,
+    claudeCompactWindow: _sourceClaudeSize,
+    ...movedPreferences
+  } = {
     ...source.serverPreferences,
     machineAlerts: { ...source.serverPreferences.machineAlerts, responsibleMemberId: null },
   };
-  const { promptCacheTtl: targetTtl, ...arrivedPreferences } = target.serverPreferences;
+  const {
+    promptCacheTtl: targetTtl,
+    claudeCompactWindow: targetClaudeSize,
+    ...arrivedPreferences
+  } = target.serverPreferences;
   pass(
     "the server preferences arrive",
     JSON.stringify(arrivedPreferences) === JSON.stringify(movedPreferences),
     JSON.stringify(target.serverPreferences),
   );
   pass("a server preference that is not valid is left out", targetTtl === "5m", targetTtl);
+  pass(
+    "a file from an older host with no Claude context size keeps the size of this host",
+    targetClaudeSize === 200_000,
+    String(targetClaudeSize),
+  );
   const targetSkills = await runCauseEffect(target.library.list());
   const factCheck = targetSkills.filter((skill) => skill.slug === "fact-check");
   pass(
