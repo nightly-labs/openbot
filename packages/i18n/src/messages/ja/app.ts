@@ -63,6 +63,8 @@ export const messages = {
   "app.rail.dashboard": "ダッシュボード",
   "app.rail.marketplace": "マーケットプレイス",
   "app.rail.settings": "設定",
+  "app.rail.removeBackdrop": "背景を外す",
+  "app.rail.backdropRemoved": "背景を外しました。",
   "app.rail.hideItem": "{name} を非表示",
   "app.rail.showItem": "{name} を表示",
   "app.rail.itemHidden": "{name} を非表示にしました",

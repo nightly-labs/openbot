@@ -63,6 +63,8 @@ export const messages = {
   "app.rail.dashboard": "Dashboard",
   "app.rail.marketplace": "Marktplaats",
   "app.rail.settings": "Instellingen",
+  "app.rail.removeBackdrop": "Achtergrond verwijderen",
+  "app.rail.backdropRemoved": "De achtergrond is verwijderd.",
   "app.rail.hideItem": "{name} verbergen",
   "app.rail.showItem": "{name} tonen",
   "app.rail.itemHidden": "{name} is verborgen",
