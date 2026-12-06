@@ -1805,6 +1805,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Dieser Server hat keine Agenten.",
   "mobile.server.transfer.copyNotMoved":
     "Ihre Kanäle, Routinenabläufe, Workflows und der gemeinsame Ordner werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Ihre Kanäle, Routinenabläufe und Workflows werden ebenfalls kopiert. API-Schlüssel, Anmeldungen, Connectors und der Chatverlauf werden nicht kopiert. Richte sie auf dem anderen Server neu ein.",
   "mobile.server.transfer.copySubmit": { one: "{count} Agenten kopieren", other: "{count} Agenten kopieren" },
   "mobile.server.transfer.copyDuplicatesTitle": "Doppelte Agenten kopieren?",
   "mobile.server.transfer.copyDuplicatesBody":

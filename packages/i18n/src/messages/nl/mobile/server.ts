@@ -1731,6 +1731,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Deze server heeft geen agents.",
   "mobile.server.transfer.copyNotMoved":
     "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
   "mobile.server.transfer.copySubmit": { one: "Kopieer {count} agent", other: "Kopieer {count} agents" },
   "mobile.server.transfer.copyDuplicatesTitle": "Dubbele agents kopiëren?",
   "mobile.server.transfer.copyDuplicatesBody":

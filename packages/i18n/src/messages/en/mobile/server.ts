@@ -2146,6 +2146,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.transfer.copyNoAgents": "This server has no agents.",
   "mobile.server.transfer.copyNotMoved":
     "Their channels, routine flows, workflows, and the Shared folder are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Their channels, routine flows, and workflows are copied too. API keys, sign-ins, connectors, and chat history are not copied. Set them up again on the other server.",
   "mobile.server.transfer.copySubmit": { one: "Copy {count} agent", other: "Copy {count} agents" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copy duplicate agents?",
   "mobile.server.transfer.copyDuplicatesBody":

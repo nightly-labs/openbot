@@ -1758,6 +1758,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "Questo server non ha agenti.",
   "mobile.server.transfer.copyNotMoved":
     "Vengono copiati anche i loro canali, i flussi di routine, i flussi di lavoro e la cartella condivisa. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "Vengono copiati anche i loro canali, i flussi di routine e i flussi di lavoro. Chiavi API, accessi, connettori e cronologia delle chat non vengono copiati. Configurali di nuovo sull'altro server.",
   "mobile.server.transfer.copySubmit": { one: "Copia {count} agente", other: "Copia {count} agenti" },
   "mobile.server.transfer.copyDuplicatesTitle": "Copiare gli agenti duplicati?",
   "mobile.server.transfer.copyDuplicatesBody":

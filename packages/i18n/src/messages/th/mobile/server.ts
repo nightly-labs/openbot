@@ -2016,6 +2016,8 @@ export const messages = {
   "mobile.server.transfer.copyNoAgents": "เซิร์ฟเวอร์นี้ไม่มีเอเจนต์",
   "mobile.server.transfer.copyNotMoved":
     "ช่อง โฟลว์งานประจำ เวิร์กโฟลว์ และโฟลเดอร์ Shared ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
+  "mobile.server.transfer.copyNotMovedNoFiles":
+    "ช่อง โฟลว์งานประจำ และเวิร์กโฟลว์ของเอเจนต์จะถูกคัดลอกด้วย คีย์ API การลงชื่อเข้าใช้ ตัวเชื่อมต่อ และประวัติแชทจะไม่ถูกคัดลอก ตั้งค่าอีกครั้งบนเซิร์ฟเวอร์อื่น",
   "mobile.server.transfer.copySubmit": { other: "คัดลอก {count} เอเจนต์" },
   "mobile.server.transfer.copyDuplicatesTitle": "คัดลอกเอเจนต์ที่ซ้ำกันไหม",
   "mobile.server.transfer.copyDuplicatesBody":

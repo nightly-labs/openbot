@@ -40,6 +40,7 @@ export function ServerTransferCopyScreen() {
   const target =
     chosenTarget === null ? (targets[0] ?? null) : (targets.find((server) => server.id === chosenTarget) ?? null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [files, setFiles] = useState(true);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +129,7 @@ export function ServerTransferCopyScreen() {
     try {
       const upload = copiedTransferUpload(
         await downloadInstanceTransfer(
-          { agentIds: selected.map((agent) => agent.id), includeFiles: true, includeSettings: true },
+          { agentIds: selected.map((agent) => agent.id), includeFiles: files, includeSettings: true },
           serverId,
         ),
       );
@@ -210,7 +211,7 @@ export function ServerTransferCopyScreen() {
         footer={
           destination.isError
             ? errorMessage(destination.error, t("mobile.server.transfer.loadFailed"))
-            : t("mobile.server.transfer.copyNotMoved")
+            : t(files ? "mobile.server.transfer.copyNotMoved" : "mobile.server.transfer.copyNotMovedNoFiles")
         }
       >
         {data.agents.length === 0 ? (
@@ -224,7 +225,7 @@ export function ServerTransferCopyScreen() {
             label={agent.name}
             supportingText={[
               agentContents(t, agent),
-              ...(agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
+              ...(files && agent.fileBytes > 0 ? [format.fileSize(agent.fileBytes)] : []),
               ...(usedNames.has(agent.name.toLowerCase()) ? [t("mobile.server.transfer.nameExists")] : []),
             ].join(" · ")}
             value={!excluded.has(agent.id)}
@@ -232,6 +233,14 @@ export function ServerTransferCopyScreen() {
             onValueChange={(include) => setExcluded(toggledKeys(excluded, agent.id, include))}
           />
         ))}
+      </SettingsSection>
+      <SettingsSection footer={t("mobile.server.transfer.includeFilesNote")}>
+        <IncludeRow
+          label={t("mobile.server.transfer.includeFiles")}
+          value={files}
+          disabled={busy}
+          onValueChange={setFiles}
+        />
       </SettingsSection>
       <SettingsSection footer={error ?? undefined}>
         <SettingsRow

@@ -86,6 +86,8 @@ function ServerCopy(props: { serverId: string; options: ServerCopyOptions; onClo
       progress={store.state.progress}
       result={store.state.result}
       error={store.state.error}
+      includeFiles={store.state.includeFiles}
+      onIncludeFilesChange={(includeFiles) => store.setIncludeFiles(includeFiles)}
       onCopy={(agentIds) => store.copy(agentIds)}
       onOpenServer={openServer()}
       onClose={props.onClose}

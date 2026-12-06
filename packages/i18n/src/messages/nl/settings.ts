@@ -1017,6 +1017,8 @@ export const messages = {
   "settings.transfer.copy.new": "Nieuw",
   "settings.transfer.copy.notCopied":
     "Hun kanalen, routineflows, workflows en de map Shared worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
+  "settings.transfer.copy.notCopiedNoFiles":
+    "Hun kanalen, routineflows en workflows worden ook gekopieerd. API-sleutels, aanmeldingen, connectors en chatgeschiedenis worden niet gekopieerd. Stel ze opnieuw in op de andere server.",
   "settings.transfer.copy.submit": { one: "Kopieer {count} agent", other: "Kopieer {count} agents" },
   "settings.transfer.copy.duplicatesTitle": "Dubbele agents kopiëren?",
   "settings.transfer.copy.duplicatesDescription":
