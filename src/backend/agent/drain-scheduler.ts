@@ -98,6 +98,7 @@ const OTHER_WORK_HOLDS: ReadonlySet<string> = new Set([
 ]);
 const PROVIDER_SESSION_BUSY_RETRY_MS = 15_000;
 const PROVIDER_SESSION_BUSY_RETRY_MAX_MS = 2 * 60_000;
+const STOPPED_TURN_RECHECK_MS = 5_000;
 const SESSION_RESUME_TIMEOUT_RETRIES = 3;
 
 interface SessionRetry {
@@ -136,6 +137,8 @@ export interface DrainHooks {
   startRequestedNewChat(agentId: string, queuedRuns?: readonly string[]): Effect.Effect<void>;
   dropRequestedNewChat(agentId: string): void;
   signInWait(agentId: string, provider: AgentProvider): void;
+  stoppedTurnBlocks(agentId: string): boolean;
+  waitsForStoppedTurn(agentId: string): boolean;
 }
 
 export interface TaskLanes {
@@ -218,6 +221,7 @@ export class DrainScheduler {
   readonly #settingsHolds = new Map<string, number>();
   readonly #providerTurnHolds = new Set<string>();
   readonly #busyRetries = new Map<string, SessionRetry>();
+  readonly #stoppedTurnRechecks = new Map<string, object>();
   readonly #drainCalls = new Map<string, number>();
   readonly #reportedHolds = new Map<string, string>();
   readonly #turnModels = new Map<string, { turnId: string; model: string }>();
@@ -440,6 +444,7 @@ export class DrainScheduler {
     if (!this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId)) return "usage-limit";
     if (this.#usageLimits.passesOver(agentId) && this.#hooks.mayFailOver(agentId)) return "usage-limit";
     if (this.#hooks.pendingRuntimeWaits(agentId)) return "pending-runtime";
+    if (taskId === null && this.#hooks.waitsForStoppedTurn(agentId)) return "stopped-turn";
     return null;
   }
 
@@ -447,7 +452,7 @@ export class DrainScheduler {
     const key = laneKey(lane);
     if (this.#reportedHolds.get(key) === reason || !this.#mailbox.nextQueued(lane.agentId, lane.taskId)) return;
     this.#reportedHolds.set(key, reason);
-    if (reason === "endpoint-reload") this.#mailboxSync.emitQueue(lane.agentId);
+    if (reason === "endpoint-reload" || reason === "stopped-turn") this.#mailboxSync.emitQueue(lane.agentId);
     const working =
       reason === "active-turn" && lane.taskId === null ? this.#conversation.workingSnapshot(lane.agentId) : undefined;
     const channelId = laneChannelId(lane.taskId);
@@ -547,16 +552,27 @@ export class DrainScheduler {
     if (entry.waiting) return Effect.void;
     entry.waiting = true;
     entry.refusals += 1;
-    const delay = Math.min(
-      PROVIDER_SESSION_BUSY_RETRY_MS * 2 ** (entry.refusals - 1),
-      PROVIDER_SESSION_BUSY_RETRY_MAX_MS,
-    );
+    const delay = this.#hooks.stoppedTurnBlocks(agentId)
+      ? STOPPED_TURN_RECHECK_MS
+      : Math.min(PROVIDER_SESSION_BUSY_RETRY_MS * 2 ** (entry.refusals - 1), PROVIDER_SESSION_BUSY_RETRY_MAX_MS);
     const retry = Effect.sync(() => {
       if (this.#busyRetries.get(agentId) !== entry) return;
       entry.waiting = false;
       this.scheduleDrain(agentId);
     });
     return Effect.asVoid(Effect.forkDetach(retry.pipe(Effect.delay(delay))));
+  }
+
+  #recheckStoppedTurn(agentId: string): void {
+    if (this.#stoppedTurnRechecks.has(agentId) || !this.#mailbox.nextQueued(agentId, null)) return;
+    const token = {};
+    this.#stoppedTurnRechecks.set(agentId, token);
+    const recheck = Effect.sync(() => {
+      if (this.#stoppedTurnRechecks.get(agentId) !== token) return;
+      this.#stoppedTurnRechecks.delete(agentId);
+      this.scheduleDrain(agentId);
+    });
+    Effect.runFork(recheck.pipe(Effect.delay(STOPPED_TURN_RECHECK_MS)));
   }
 
   #mayRetryResume(agentId: string, lane: string): boolean {
@@ -610,6 +626,7 @@ export class DrainScheduler {
       this.#heldBy(lane) ||
       (this.#heldByMachine(lane) && "machine");
     if (hold) this.#reportHold(lane, hold);
+    if (hold === "stopped-turn") this.#recheckStoppedTurn(lane.agentId);
     if (hold === "active-turn") this.#settleStaleTurn(lane);
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
@@ -675,12 +692,14 @@ export class DrainScheduler {
     this.#drainCalls.delete(agentId);
     this.#startRetry.forgetAgent(agentId);
     this.#busyRetries.delete(agentId);
+    this.#stoppedTurnRechecks.delete(agentId);
     this.retrySlotWaiters();
   }
 
   dispose(): void {
     this.#startRetry.dispose();
     this.#busyRetries.clear();
+    this.#stoppedTurnRechecks.clear();
     this.#drainingLanes.clear();
     this.#scheduledDrains.clear();
     this.#slotWaiters.clear();
@@ -723,6 +742,7 @@ export class DrainScheduler {
       (this.#heldByMachine(lane) && "machine");
     if (hold) {
       this.#reportHold(lane, hold);
+      if (hold === "stopped-turn") this.#recheckStoppedTurn(agentId);
       if (hold === "active-turn") this.#settleStaleTurn(lane);
       if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(agentId);
       if (hold === "machine") this.#recoverIdleLane(lane);

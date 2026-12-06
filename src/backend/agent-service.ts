@@ -2079,6 +2079,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           Boolean(this.#store.get(agentId)?.pendingRuntime) && this.#runtimeHandoverBusy(agentId),
         settleStaleTaskTurns: (agentId) => this.#settleStaleTaskTurnsOnce(agentId),
         signInWait: (agentId, provider) => this.signInWaits.note(agentId, provider),
+        stoppedTurnBlocks: (agentId) => this.#stoppedTurnBlocks(agentId),
+        waitsForStoppedTurn: (agentId) => this.#waitsForStoppedTurn(agentId),
         followUsageLimit: (agentId) => {
           if (this.#startPendingRuntime(agentId)) return true;
           if (!this.#usageLimitMove(agentId)) return this.#returnCheckPending(agentId);
@@ -7156,9 +7158,30 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #providerRestartHold(agentId: string): QueueHold | null {
     const agent = this.#store.get(agentId);
     const provider = agent ? providerForAgent(agent) : null;
-    return provider && (this.#providers.isReplacingCli(provider) || this.#drain.awaitsEndpointReload(agentId))
+    return provider &&
+      (this.#providers.isReplacingCli(provider) ||
+        this.#drain.awaitsEndpointReload(agentId) ||
+        this.#stoppedTurnBlocks(agentId))
       ? { reason: "provider-restart", provider }
       : null;
+  }
+
+  #stoppedTurnBlocks(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    const blocked = agent ? this.#providers.runningAgentClient(agent)?.blockedThreads?.() : undefined;
+    if (!blocked?.size) return false;
+    const threadId = this.#store.activeProviderSession(agentId)?.externalSessionId;
+    return threadId !== undefined && blocked.has(threadId);
+  }
+
+  #waitsForStoppedTurn(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    if (!agent || !this.#stoppedTurnBlocks(agentId)) return false;
+    const provider = providerForAgent(agent);
+    return (
+      this.#providers.runningAgentClient(agent) === this.#providers.currentClient(provider) &&
+      this.#isProviderBusyApartFrom(provider, agentId)
+    );
   }
 
   #signInHold(agentId: string): QueueHold | null {
