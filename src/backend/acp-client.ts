@@ -93,6 +93,7 @@ import {
   withCompactDiscoveryTools,
 } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
+import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import {
   AgentProcessExitError,
   type AgentProvider,
@@ -5034,6 +5035,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         ) ??
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
+      if (this.#flavor.planLimit?.(error))
+        this.emit("notification", {
+          method: USAGE_LIMIT_METHOD,
+          params: { threadId: thread.id, turnId: turn.id, resetsAt: null },
+        });
       this.emit("notification", {
         method: "error",
         params: {
