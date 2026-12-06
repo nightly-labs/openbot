@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { type BrowserBounds, type BrowserEnvironment, isBrowserProfileId } from "@openbot/contracts/ipc";
-import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { Effect } from "effect";
 import type { BrowserToolArguments } from "./browser-tools";
@@ -63,8 +63,30 @@ export function defaultBrowserEnvironment(): BrowserEnvironment {
   return {
     viewport: { mode: "fill", width: 1200, height: 800, deviceScaleFactor: 1, preset: null },
     colorScheme: "system",
-    reducedMotion: false,
+    reducedMotion: "system",
   };
+}
+
+type ReducedMotion = BrowserEnvironment["reducedMotion"];
+
+const REDUCED_MOTION_VALUES = ["reduce", "no-preference", "system"] as const;
+
+export type StoredBrowserEnvironment = Omit<BrowserEnvironment, "reducedMotion"> & {
+  reducedMotion: boolean | "no-preference";
+};
+
+export function storedBrowserEnvironment(environment: BrowserEnvironment): StoredBrowserEnvironment {
+  const { reducedMotion } = environment;
+  return {
+    ...environment,
+    reducedMotion: reducedMotion === "no-preference" ? reducedMotion : reducedMotion === "reduce",
+  };
+}
+
+function reducedMotionOf(value: unknown): ReducedMotion | null {
+  if (value === true) return "reduce";
+  if (value === false) return "system";
+  return isOneOf(REDUCED_MOTION_VALUES, value) ? value : null;
 }
 
 function browserEnvironment(value: unknown): BrowserEnvironment | null {
@@ -96,7 +118,8 @@ function browserEnvironment(value: unknown): BrowserEnvironment | null {
     return null;
   }
   if (value.colorScheme !== "light" && value.colorScheme !== "dark" && value.colorScheme !== "system") return null;
-  if (!isBoolean(value.reducedMotion)) return null;
+  const reducedMotion = reducedMotionOf(value.reducedMotion);
+  if (reducedMotion === null) return null;
   return {
     viewport: {
       mode: viewport.mode,
@@ -106,7 +129,7 @@ function browserEnvironment(value: unknown): BrowserEnvironment | null {
       preset: viewport.preset,
     },
     colorScheme: value.colorScheme,
-    reducedMotion: value.reducedMotion,
+    reducedMotion,
   };
 }
 
@@ -222,10 +245,10 @@ function legacyThreadId(agent: BrowserTabOwner): string | null {
   return agent.threadId.replace(agent.id, legacyAgentId(agent.id));
 }
 
-export interface StoredBrowserStateV2 {
+export interface StoredBrowserStateV2<Environment = BrowserEnvironment> {
   version: 2;
   activeTabId: string | null;
-  tabs: Array<StoredBrowserTab & { environment: BrowserEnvironment }>;
+  tabs: Array<Omit<StoredBrowserTab, "environment"> & { environment: Environment }>;
 }
 const BROWSER_STATE_FORMAT: VersionedJsonFormat<StoredBrowserStateV2> = {
   current: 2,
@@ -313,7 +336,7 @@ export function resolveEnvironment(
       preset: resolvedPreset,
     },
     colorScheme: value.colorScheme ?? current.colorScheme,
-    reducedMotion: value.reducedMotion ?? current.reducedMotion,
+    reducedMotion: reducedMotionOf(value.reducedMotion) ?? current.reducedMotion,
   };
 }
 

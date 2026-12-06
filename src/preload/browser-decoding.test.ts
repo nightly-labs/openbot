@@ -36,7 +36,7 @@ const fullTab = {
   environment: {
     viewport: { mode: "custom", width: 390, height: 844, deviceScaleFactor: 3, preset: "mobile" },
     colorScheme: "dark",
-    reducedMotion: true,
+    reducedMotion: "no-preference",
   },
   recording: true,
   diagnosticErrorCount: 2,
@@ -202,6 +202,11 @@ describe("browser decoders", () => {
         ...fullTab,
         environment: { ...fullTab.environment, viewport: { ...fullTab.environment.viewport, preset: "tv" } },
       },
+    ],
+    [
+      "browser tab with a boolean reduced motion",
+      decodeBrowserTab,
+      { ...fullTab, environment: { ...fullTab.environment, reducedMotion: true } },
     ],
     ["browser tab with a text error count", decodeBrowserTab, { ...tab, diagnosticErrorCount: "2" }],
     ["browser tab with a text canGoBack", decodeBrowserTab, { ...tab, canGoBack: "true" }],
