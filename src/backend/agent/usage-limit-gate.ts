@@ -118,6 +118,14 @@ export class UsageLimitGate {
     return this.isFailed(limit) && this.#tries.get(agentId) !== limitKey(limit.provider, limit.accountId, limit.model);
   }
 
+  failedOnUsageLimit(agentId: string): boolean {
+    const agent = this.#agent(agentId);
+    return (
+      agent !== undefined &&
+      this.isUsageLimitFailure({ provider: providerForAgent(agent), accountId: accountOf(agent), model: agent.model })
+    );
+  }
+
   mayTry(agentId: string): boolean {
     const agent = this.#agent(agentId);
     return (
