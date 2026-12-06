@@ -1995,10 +1995,10 @@ export class ChannelService {
       .filter((id) => !archived.has(id) && !this.#deletedChannels.has(id))
       .some((channelId) => {
         const tasks = this.store.tasks(channelId);
-        const progresses = progressesWithoutLiveWork(tasks);
-        return tasks.some(
-          (task) => task.state === "queued" && progresses(task) && !this.#startWaitsForLimit(task, waitsForLimitReset),
+        const progresses = progressesWithoutLiveWork(tasks, (task) =>
+          this.#startWaitsForLimit(task, waitsForLimitReset),
         );
+        return tasks.some((task) => task.state === "queued" && progresses(task));
       });
   }
 
@@ -4193,7 +4193,10 @@ function stopped(task: ChannelTask | null | undefined): boolean {
   return task?.state === "paused" || task?.state === "failed" || task?.state === "cancelled";
 }
 
-function progressesWithoutLiveWork(tasks: readonly ChannelTask[]): (task: ChannelTask) => boolean {
+function progressesWithoutLiveWork(
+  tasks: readonly ChannelTask[],
+  startWaitsForLimit: (task: ChannelTask) => boolean,
+): (task: ChannelTask) => boolean {
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const known = new Map<string, boolean>();
   const progresses = (task: ChannelTask): boolean => {
@@ -4210,7 +4213,8 @@ function progressesWithoutLiveWork(tasks: readonly ChannelTask[]): (task: Channe
     if (task.state !== "queued" && task.state !== "waiting") return false;
     const dependencies = task.dependencies.map((id) => byId.get(id));
     if (dependencies.some((dependency) => !dependency || !progresses(dependency))) return false;
-    return task.state === "queued" || dependencies.some((dependency) => dependency && !settled(dependency));
+    if (task.state === "queued") return !startWaitsForLimit(task);
+    return dependencies.some((dependency) => dependency && !settled(dependency));
   };
   return progresses;
 }

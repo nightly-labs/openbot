@@ -222,6 +222,24 @@ try {
       return [waiting, task(channelId, "queued", { dependencies: [waiting.id] }), child];
     },
     true,
+  );
+  await check(
+    "queued task after a waiting task whose subtask waits for a usage-limit reset",
+    (channelId) => {
+      const child = task(channelId, "queued", { ownerAgentId: lead.id });
+      const waiting = task(channelId, "waiting", { dependencies: [child.id] });
+      return [waiting, task(channelId, "queued", { dependencies: [waiting.id] }), child];
+    },
+    false,
+    { waitsForLimitReset: (agentId) => agentId === lead.id },
+  );
+  await check(
+    "queued task after a queued dependency whose agent waits for a usage-limit reset",
+    (channelId) => {
+      const dependency = task(channelId, "queued", { ownerAgentId: lead.id });
+      return [dependency, task(channelId, "queued", { dependencies: [dependency.id] })];
+    },
+    false,
     { waitsForLimitReset: (agentId) => agentId === lead.id },
   );
   await check(
