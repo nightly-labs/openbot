@@ -115,7 +115,7 @@ export const messages = {
   "sidebar.state.working": "思考中",
   "sidebar.state.responded": "已回覆",
   "sidebar.state.unread": { one: "{count} 條新回覆", other: "{count} 條新回覆" },
-  "sidebar.state.unreadThreads": "討論串中有新回覆",
+  "sidebar.state.unreadThreads": { one: "討論串中有 {count} 條新回覆", other: "討論串中有 {count} 條新回覆" },
   "sidebar.state.waitingQuestion": "等待你的回答",
   "sidebar.state.waitingApproval": "等待你的批准",
   "sidebar.state.waitingTakeover": "等待你在瀏覽器中操作",

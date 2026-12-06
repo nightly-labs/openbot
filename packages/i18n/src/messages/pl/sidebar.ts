@@ -154,7 +154,12 @@ export const messages = {
     many: "{count} nowych odpowiedzi",
     other: "{count} nowej odpowiedzi",
   },
-  "sidebar.state.unreadThreads": "Nowe odpowiedzi w wątkach",
+  "sidebar.state.unreadThreads": {
+    one: "{count} nowa odpowiedź w wątku",
+    few: "{count} nowe odpowiedzi w wątkach",
+    many: "{count} nowych odpowiedzi w wątkach",
+    other: "{count} nowej odpowiedzi w wątkach",
+  },
   "sidebar.state.waitingQuestion": "Czeka na twoją odpowiedź",
   "sidebar.state.waitingApproval": "Czeka na twoje zatwierdzenie",
   "sidebar.state.waitingTakeover": "Czeka na ciebie w przeglądarce",

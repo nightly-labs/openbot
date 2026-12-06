@@ -27,7 +27,7 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
 import { useAgentActions } from "../agents/agent-actions";
 import { createAgentActivity } from "../agents/agent-activity";
-import { createSideThreadWaitLoading, threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
+import { createSideThreadWaitLoading, sideThreadToOpen, threadWaitsOf } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useChannels } from "../channels/channels-context";
 import { useConversation } from "../conversation/conversation-context";
@@ -333,10 +333,11 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             agentId,
             agentChatShown(agentId)
               ? MAIN_THREAD_ID
-              : waitingSideThread(
+              : sideThreadToOpen(
                   agentTasks,
                   agentList().find((agent) => agent.id === agentId),
                   waits(),
+                  sidebarAgentStates()[agentId],
                 )?.id,
           )
         }

@@ -54,7 +54,13 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
     const current = wait()?.detail;
     return current ? sourceText(current) : "";
   };
-  const detail = () => hiddenDetail() || waitDetail() || rowProps.agent.preview;
+  const threadsDetail = () => {
+    const current = state();
+    return current?.kind === "unread" && current.inThreads
+      ? sidebarAgentStateLabel(current, t, format, sourceText)
+      : "";
+  };
+  const detail = () => hiddenDetail() || waitDetail() || threadsDetail() || rowProps.agent.preview;
   const labelDetail = () => (wait()?.detail ? "" : `. ${hiddenLabel()}${detail()}`);
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [rowElement, setRowElement] = createSignal<HTMLElement>();

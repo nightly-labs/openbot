@@ -106,7 +106,7 @@ export function useServerThreadReads(
   });
 }
 
-function threadReadsQuery(
+export function threadReadsQuery(
   queryScope: ReturnType<typeof useQueryScope>,
   workspace: ReturnType<typeof useMobileWorkspaceReader>,
   serverId: string,
