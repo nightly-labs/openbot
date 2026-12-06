@@ -504,7 +504,7 @@ export const messages = {
   "chat.send.failed": "Gönderilmedi",
   "chat.send.unconfirmed": "Onaylanmadı. Yeniden göndermeden önce sohbeti kontrol edin.",
   "chat.send.edit": "Düzenle",
-  "chat.send.dismiss": "Kapat",
+  "chat.send.dismiss": "Mesaj kutusuna taşı",
   "chat.send.waitingForFailed": "Gönderilemeyen mesajı bekliyor",
   "chat.history.olderFailed": "Daha eski mesajlar yüklenemedi.",
   "chat.messageUnavailable": "Bu mesaj artık kullanılamıyor.",

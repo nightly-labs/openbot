@@ -483,7 +483,7 @@ export const messages = {
   "chat.send.failed": "未傳送",
   "chat.send.unconfirmed": "未確認成功。請先檢查對話，再決定是否重發。",
   "chat.send.edit": "編輯",
-  "chat.send.dismiss": "關閉",
+  "chat.send.dismiss": "移回訊息框",
   "chat.send.waitingForFailed": "正在等待未傳送的訊息",
   "chat.history.olderFailed": "更早的訊息載入失敗。",
   "chat.messageUnavailable": "這條訊息已不可用。",
