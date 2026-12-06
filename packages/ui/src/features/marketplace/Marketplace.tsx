@@ -1,5 +1,6 @@
 import { ErrorReference, IconButton, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
+import type { SettingsPageBack } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { PageHeader, type PageHeaderParent } from "@openbot/ui/features/window/PageHeader";
 import { useText } from "@openbot/ui/text";
 import { holdFlag } from "@openbot/ui/utils";
@@ -27,6 +28,7 @@ export interface MarketplaceProps {
   nav: MarketplaceNavigation;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onBack?: ((back: SettingsPageBack | null) => void) | undefined;
 }
 
 type Translate = ReturnType<typeof useText>["t"];
@@ -102,6 +104,19 @@ function MarketplaceWindow(props: MarketplaceProps) {
     }),
   };
   const lists = createBrowseLists(scope);
+  createEffect(
+    () => {
+      const parent = nav.state.stack.at(-2);
+      const report = props.onBack;
+      if (!parent || !report) return undefined;
+      return { report, name: viewTitle(scope, parent, t(MARKETPLACE_TAB_LABEL[nav.state.tab]), t) };
+    },
+    (shown) => {
+      if (!shown) return;
+      shown.report({ name: shown.name, back: () => nav.back() });
+      return () => shown.report(null);
+    },
+  );
   let body: HTMLDivElement | undefined;
   const fades = createScrollFades();
   const frameObserver = new ResizeObserver(() => fades.measure());
@@ -274,7 +289,13 @@ function MarketplacePage(props: MarketplaceProps) {
   });
   return (
     <section ref={root} class="skills-marketplace skills-marketplace-page" aria-label={t("marketplace.title")}>
-      <MarketplaceWindow model={props.model} nav={nav} open={props.open} onOpenChange={props.onOpenChange} />
+      <MarketplaceWindow
+        model={props.model}
+        nav={nav}
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        onBack={props.onBack}
+      />
     </section>
   );
 }
