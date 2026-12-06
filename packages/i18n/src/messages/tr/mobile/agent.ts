@@ -663,6 +663,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Sohbet listesi genişliği",
   "mobile.agent.home.waiting": "Bağlantı bekleniyor",
   "mobile.agent.home.waitingBody": "Ajan listesi bu sunucu bağlandığında yüklenecektir.",
+  "mobile.agent.home.waitingOwnerBody":
+    "{name} sunucusunun bilgisayarının açık olduğundan ve üzerinde OpenBot'un açık olduğundan emin olun. Bu sunucu OpenBot masaüstü uygulamasında çalışıyorsa Sunucu ayarları → Üyeler bölümünde “Bu sunucuyu yayımla” seçeneğinin açık olduğunu da kontrol edin.",
   "mobile.agent.home.noAgents": "Bu sunucuda ajan yok",
   "mobile.agent.home.noAgentsBody": "Telefonunuzdan çalışmaya başlamak için bir ajan ekleyin.",
   "mobile.agent.home.chatOptions": "Sohbet seçenekleri",

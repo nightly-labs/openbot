@@ -712,6 +712,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "عرض قائمة الدردشات",
   "mobile.agent.home.waiting": "في انتظار الاتصال",
   "mobile.agent.home.waitingBody": "ستُحمّل قائمة الوكلاء بعد اتصال هذا الخادم.",
+  "mobile.agent.home.waitingOwnerBody":
+    "تأكد من أن حاسوب {name} يعمل وأن OpenBot مفتوح عليه. إذا كان هذا الخادم يعمل في تطبيق OpenBot لسطح المكتب، فتحقق أيضًا من تفعيل «نشر هذا الخادم» في إعدادات الخادم → الأعضاء.",
   "mobile.agent.home.noAgents": "لا وكلاء على هذا الخادم",
   "mobile.agent.home.noAgentsBody": "أضف وكيلًا لبدء العمل من هاتفك.",
   "mobile.agent.home.chatOptions": "خيارات الدردشة",

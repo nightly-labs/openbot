@@ -703,6 +703,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Szerokość listy czatów",
   "mobile.agent.home.waiting": "Oczekiwanie na połączenie",
   "mobile.agent.home.waitingBody": "Lista agentów wczyta się po połączeniu z tym serwerem.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Sprawdź, czy komputer serwera {name} jest włączony i czy jest na nim otwarty OpenBot. Jeśli ten serwer działa w aplikacji OpenBot na komputer, sprawdź też, czy opcja Opublikuj ten serwer jest włączona w Ustawienia serwera → Członkowie.",
   "mobile.agent.home.noAgents": "Brak agentów na tym serwerze",
   "mobile.agent.home.noAgentsBody": "Dodaj agenta, aby zacząć pracę z telefonu.",
   "mobile.agent.home.chatOptions": "Opcje czatu",

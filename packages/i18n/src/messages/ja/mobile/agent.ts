@@ -649,6 +649,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "チャットリストの幅",
   "mobile.agent.home.waiting": "接続を待っています",
   "mobile.agent.home.waitingBody": "このサーバーが接続されると、エージェントの一覧が読み込まれます。",
+  "mobile.agent.home.waitingOwnerBody":
+    "{name} のコンピューターの電源が入っていて、OpenBot が開いていることを確認してください。このサーバーが OpenBot デスクトップアプリで動いている場合は、「サーバーの設定」→「メンバー」で「このサーバーを公開」がオンになっていることも確認してください。",
   "mobile.agent.home.noAgents": "このサーバーにエージェントはいません",
   "mobile.agent.home.noAgentsBody": "エージェントを追加すると、スマートフォンから作業を始められます。",
   "mobile.agent.home.chatOptions": "チャットのオプション",

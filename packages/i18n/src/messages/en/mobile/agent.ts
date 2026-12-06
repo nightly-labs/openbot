@@ -635,6 +635,8 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.home.chatListWidth": "Chat list width",
   "mobile.agent.home.waiting": "Waiting for connection",
   "mobile.agent.home.waitingBody": "The agent list will load once this server is connected.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Make sure that the computer of {name} is on and OpenBot is open on it. If this server runs in the OpenBot desktop app, also check that Publish this server is on in Server settings → Members.",
   "mobile.agent.home.noAgents": "No agents on this server",
   "mobile.agent.home.noAgentsBody": "Add an agent to start working from your phone.",
   "mobile.agent.home.chatOptions": "Chat options",

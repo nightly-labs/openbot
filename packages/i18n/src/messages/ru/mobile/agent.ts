@@ -705,6 +705,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Ширина списка чатов",
   "mobile.agent.home.waiting": "Ожидание подключения",
   "mobile.agent.home.waitingBody": "Список агентов загрузится, когда сервер подключится.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Убедитесь, что компьютер сервера {name} включён и на нём открыт OpenBot. Если этот сервер работает в приложении OpenBot для компьютера, проверьте также, что «Опубликовать этот сервер» включено в «Настройки сервера» → «Участники».",
   "mobile.agent.home.noAgents": "На этом сервере нет агентов",
   "mobile.agent.home.noAgentsBody": "Добавьте агента, чтобы начать работать с телефона.",
   "mobile.agent.home.chatOptions": "Параметры чата",

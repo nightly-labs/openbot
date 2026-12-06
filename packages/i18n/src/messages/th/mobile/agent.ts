@@ -619,6 +619,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "ความกว้างรายการแชท",
   "mobile.agent.home.waiting": "กำลังรอการเชื่อมต่อ",
   "mobile.agent.home.waitingBody": "รายการเอเจนต์จะโหลดเมื่อเซิร์ฟเวอร์นี้เชื่อมต่อแล้ว",
+  "mobile.agent.home.waitingOwnerBody":
+    "ตรวจสอบว่าคอมพิวเตอร์ของ {name} เปิดอยู่และเปิด OpenBot ไว้ หากเซิร์ฟเวอร์นี้ทำงานในแอป OpenBot บนเดสก์ท็อป ให้ตรวจสอบด้วยว่าเปิด “เผยแพร่เซิร์ฟเวอร์นี้” ไว้ใน การตั้งค่าเซิร์ฟเวอร์ → สมาชิก",
   "mobile.agent.home.noAgents": "ไม่มีเอเจนต์บนเซิร์ฟเวอร์นี้",
   "mobile.agent.home.noAgentsBody": "เพิ่มเอเจนต์เพื่อเริ่มทำงานจากโทรศัพท์",
   "mobile.agent.home.chatOptions": "ตัวเลือกแชท",
