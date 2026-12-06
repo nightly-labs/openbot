@@ -17,6 +17,7 @@ const promptLog = join(bin, "prompts.jsonl");
 const release = join(bin, "release");
 
 process.env.HOME = home;
+process.env.HERMES_HOME = join(home, ".hermes");
 process.env.PATH = `${bin}${delimiter}${process.env.PATH ?? ""}`;
 mkdirSync(home, { recursive: true });
 
@@ -216,5 +217,5 @@ try {
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
-  if (report.error) process.stdout.write(`${report.error}\n`);
+  if (!report.passed) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 }
