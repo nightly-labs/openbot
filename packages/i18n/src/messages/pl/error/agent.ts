@@ -152,7 +152,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "OpenBot nie ma uprawnień do usunięcia niektórych plików w folderze tego agenta. Poproś administratora komputera, na którym działa ten agent, o ich usunięcie, a potem usuń agenta ponownie.",
   "error.agent.deleteWhenFolderFree":
-    "Praca innego agenta nadal używa folderu tego agenta. OpenBot usunie tego agenta, gdy ta praca się zakończy.",
+    "Inna praca w OpenBot nadal używa folderu tego agenta. OpenBot usunie tego agenta, gdy ta praca się zakończy. Jeśli OpenBot zostanie wcześniej zamknięty lub uruchomiony ponownie, usuń tego agenta ponownie.",
   "error.agent.duplicationBusy": "Ten agent jest już duplikowany.",
   "error.agent.waitBeforeDuplicate": "Poczekaj, aż agent skończy i opróżni kolejkę, zanim go zduplikujesz.",
   "error.agent.saveOtherAgent": "Ten zapis należy do innego agenta.",

@@ -138,7 +138,7 @@ export const messages = {
   "error.agent.deleteFolderNoPermission":
     "ל-OpenBot אין הרשאה להסיר חלק מהקבצים בתיקייה של הסוכן הזה. יש לבקש ממנהל המחשב שהסוכן הזה פועל בו להסיר אותם, ואז למחוק את הסוכן שוב.",
   "error.agent.deleteWhenFolderFree":
-    "עבודה של סוכן אחר עדיין משתמשת בתיקייה של הסוכן הזה. OpenBot ימחק את הסוכן הזה כשהעבודה הזו תסתיים.",
+    "עבודה אחרת ב-OpenBot עדיין משתמשת בתיקייה של הסוכן הזה. OpenBot ימחק את הסוכן הזה כשהעבודה הזו תסתיים. אם OpenBot נסגר או מופעל מחדש לפני כן, יש למחוק את הסוכן שוב.",
   "error.agent.duplicationBusy": "הסוכן הזה כבר משוכפל.",
   "error.agent.waitBeforeDuplicate": "יש להמתין שהסוכן יסיים ולרוקן את התור שלו לפני השכפול.",
   "error.agent.saveOtherAgent": "השמירה הזו שייכת לסוכן אחר.",
