@@ -273,7 +273,7 @@ function signInForMissingCodexWorkspace(failure: ProviderOperationFailed): Provi
 }
 const PROVIDER_RESTART_POLL_MS = 1_000;
 const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
-const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
+export const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
 const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;

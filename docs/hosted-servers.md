@@ -609,6 +609,12 @@ On a server, root runs `openbot-hosted-update`:
    start was 5 minutes ago. Reading is not use. Server Settings shows this wait as "other work",
    because `host-update-v1` has no reason for it. The automatic update switch of a hosted server
    is always on.
+   "When idle" also waits while an agent has background work after its turn, such as a background
+   subagent or a background command (`background-work`, shown as an agent turn). Claude and ACP
+   agents report this work; Codex agents do not. Each background task holds the update for at most
+   4 hours, and after the maximum wait the update ignores it. While the restart waits only for
+   background work, routines run. A process that an agent starts with `setsid` or `nohup` is not
+   background work: the restart stops it with the unit (#18631).
 
 boat saves `/opt` by the paths that change, and it does not look into a directory that a rename
 moves. After the next stop, such a directory is empty or has its old files. So a release gets to

@@ -118,11 +118,17 @@ function settingsChange(autoDownload: unknown, autoInstall: unknown): HostUpdate
   };
 }
 
+function wireWaitReason(reason: string): string {
+  if (reason === "background-work") return "agent-turn";
+  return WAIT_REASONS.has(reason) ? reason : "other";
+}
+
 function wireSnapshot(status: HostUpdateStatus): HostUpdateStatus {
   if (!status.restart) return status;
-  const waitingFor = [
-    ...new Set(status.restart.waitingFor.map((reason) => (WAIT_REASONS.has(reason) ? reason : "other"))),
-  ].slice(0, HOST_UPDATE_WAIT_REASON_LIMIT);
+  const waitingFor = [...new Set(status.restart.waitingFor.map(wireWaitReason))].slice(
+    0,
+    HOST_UPDATE_WAIT_REASON_LIMIT,
+  );
   return {
     ...status,
     restart: { ...status.restart, requestedBy: status.restart.requestedBy?.slice(0, 128) ?? null, waitingFor },
