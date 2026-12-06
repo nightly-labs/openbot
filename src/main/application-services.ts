@@ -307,7 +307,7 @@ import {
 } from "./host-events-service";
 import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
-import { HostService } from "./host-service";
+import { HostService, isHostRemovedRefusal } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
 import { HostUpdateCoordinator } from "./host-update-coordinator";
@@ -3070,19 +3070,25 @@ export async function createApplicationServices({
     account: centralAuth,
     ingress: signalIngress,
     hostId: () => teamStore.getIdentity()?.serverId ?? null,
-    ensureHost: () => {
-      const hostId = teamStore.getIdentity()?.serverId;
-      if (hostId && centralAuth.hostSiteCredential(hostId)) return Effect.void;
-      return host
-        .register()
-        .pipe(
-          Effect.catch((failure) =>
-            Effect.sync(() =>
-              logger.warn("This host could not be registered for webhooks.", toLogValue(failure.cause)),
-            ),
-          ),
-        );
+    ensureHost: (replaceCredential) => {
+      const hasCredential = () => {
+        const hostId = teamStore.getIdentity()?.serverId;
+        return hostId !== undefined && centralAuth.hostSiteCredential(hostId) !== null;
+      };
+      if (!replaceCredential && hasCredential()) return Effect.succeed("unchanged" as const);
+      return host.register().pipe(
+        Effect.map(() => (hasCredential() ? ("registered" as const) : ("unchanged" as const))),
+        Effect.catch((failure) =>
+          isHostRemovedRefusal(failure.cause)
+            ? Effect.succeed("removed" as const)
+            : Effect.sync(() => {
+                logger.warn("This host could not be registered for webhooks.", toLogValue(failure.cause));
+                return "unchanged" as const;
+              }),
+        ),
+      );
     },
+    connectAgain: () => host.refreshRegistration(),
   });
   const webhookPrincipal = (): string | null => {
     if (localServerChild) {

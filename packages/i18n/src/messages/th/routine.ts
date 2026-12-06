@@ -257,6 +257,10 @@ export const messages = {
   "routine.webhook.urlPending": "กำลังสร้างเอนด์พอยต์…",
   "routine.webhook.urlPendingOffline": "จะแสดงเมื่อโฮสต์เชื่อมต่อกับรีเลย์",
   "routine.webhook.relayOffline": "โฮสต์ออฟไลน์อยู่ คำขอไปยังเอนด์พอยต์นี้จะล้มเหลวจนกว่าโฮสต์จะเชื่อมต่อ",
+  "routine.webhook.hostRemoved":
+    "OpenBot นี้ถูกนำออกจากบัญชีของคุณแล้ว เอนด์พอยต์นี้จึงใช้งานไม่ได้ เชื่อมต่ออีกครั้งเพื่อรับเอนด์พอยต์ใหม่ แล้วส่งให้ผู้ส่ง",
+  "routine.webhook.connectAgain": "เชื่อมต่ออีกครั้ง",
+  "routine.webhook.connectAgainFailed": "เชื่อมต่อ OpenBot นี้อีกครั้งไม่สำเร็จ ลองอีกครั้ง",
   "routine.webhook.events": "เหตุการณ์",
   "routine.webhook.filterEvents": "กรองเหตุการณ์",
   "routine.webhook.eventsAll": "เหตุการณ์ทั้งหมด",

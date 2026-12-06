@@ -274,6 +274,10 @@ export const messages = {
   "routine.webhook.urlPendingOffline": "Wordt getoond als de host verbinding maakt met de relay.",
   "routine.webhook.relayOffline":
     "De host is offline. Verzoeken aan dit endpoint mislukken tot de host verbinding maakt.",
+  "routine.webhook.hostRemoved":
+    "Deze OpenBot is uit je account verwijderd, dus dit endpoint werkt niet meer. Verbind hem opnieuw voor een nieuw endpoint en geef dat aan de afzender.",
+  "routine.webhook.connectAgain": "Opnieuw verbinden",
+  "routine.webhook.connectAgainFailed": "Deze OpenBot kon niet opnieuw verbinden. Probeer het opnieuw.",
   "routine.webhook.events": "Events",
   "routine.webhook.filterEvents": "Events filteren",
   "routine.webhook.eventsAll": "Alle events",

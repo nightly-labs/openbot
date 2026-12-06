@@ -290,6 +290,10 @@ export const messages = {
   "routine.webhook.urlPending": "Creazione dell'endpoint…",
   "routine.webhook.urlPendingOffline": "Verrà mostrato quando l'host si connette al relay.",
   "routine.webhook.relayOffline": "L'host è offline. Le richieste a questo endpoint falliscono finché non si connette.",
+  "routine.webhook.hostRemoved":
+    "Questo OpenBot è stato rimosso dal tuo account, quindi questo endpoint non funziona più. Ricollegalo per ottenere un nuovo endpoint e dallo al mittente.",
+  "routine.webhook.connectAgain": "Ricollega",
+  "routine.webhook.connectAgainFailed": "Impossibile ricollegare questo OpenBot. Riprova.",
   "routine.webhook.events": "Eventi",
   "routine.webhook.filterEvents": "Filtra gli eventi",
   "routine.webhook.eventsAll": "Tutti gli eventi",

@@ -213,6 +213,8 @@ function profile(name: string) {
       setAccountActive: () => {},
       refresh: () => {},
       ensureHost: () => Effect.void,
+      removed: () => false,
+      connectAgain: () => Effect.void,
       registerRoute: (routeId) => Effect.succeed(`https://signal.example.test/v1/webhooks/${routeId}`),
       revokeRoute: () => Effect.void,
     },

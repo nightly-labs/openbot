@@ -29,6 +29,7 @@ export type EventScalar = string | number | boolean | null;
 export interface EventStatus {
   supported: boolean;
   connected: boolean;
+  removed?: boolean;
 }
 
 export interface EventFilter {
@@ -158,7 +159,12 @@ export interface WebhookTestResult {
 }
 
 function isEventStatus(value: unknown): value is EventStatus {
-  return isDynamicRecord(value) && typeof value.supported === "boolean" && typeof value.connected === "boolean";
+  return (
+    isDynamicRecord(value) &&
+    typeof value.supported === "boolean" &&
+    typeof value.connected === "boolean" &&
+    (value.removed === undefined || typeof value.removed === "boolean")
+  );
 }
 
 export function isEventJsonValue(

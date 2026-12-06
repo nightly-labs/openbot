@@ -98,5 +98,8 @@ export function createMockEvents(
       if (!findRoutine(input.routineId, input.owner)) throw new Error("Routine not found.");
       return listRuns(input);
     },
+    connectAgain: async () => {
+      delete status.removed;
+    },
   };
 }

@@ -299,6 +299,10 @@ export const messages = {
   "routine.webhook.urlPending": "יוצר את נקודת הקצה…",
   "routine.webhook.urlPendingOffline": "יוצג כשהמארח יתחבר לממסר.",
   "routine.webhook.relayOffline": "המארח לא מחובר. בקשות לנקודת הקצה הזו ייכשלו עד שיתחבר.",
+  "routine.webhook.hostRemoved":
+    "ה-OpenBot הזה הוסר מהחשבון שלך, ולכן נקודת הקצה הזו הפסיקה לעבוד. יש לחבר אותו שוב כדי לקבל נקודת קצה חדשה ולמסור אותה לשולח.",
+  "routine.webhook.connectAgain": "חיבור מחדש",
+  "routine.webhook.connectAgainFailed": "לא ניתן לחבר שוב את ה-OpenBot הזה. יש לנסות שוב.",
   "routine.webhook.events": "אירועים",
   "routine.webhook.filterEvents": "סינון אירועים",
   "routine.webhook.eventsAll": "כל האירועים",
