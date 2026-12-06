@@ -6,10 +6,10 @@ import { Typography } from "heroui-native";
 import AudioLines from "lucide-react-native/icons/audio-lines";
 import { useState } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
-import { useAgentAccessLevel } from "@/features/servers/model/use-server-roles";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
-import { ChoiceRow } from "@/features/voice/screens/voice-settings-screen";
+import { ChoiceRow, gptLiveVoiceLabel } from "@/features/voice/screens/voice-settings-screen";
 import {
   type MobileAgent,
   useMobileWorkspaceActions,
@@ -34,11 +34,16 @@ function useAgentLiveVoice(agent: MobileAgent) {
     staleTime: 0,
   });
   const live = voices.data ? (voices.data.find((entry) => entry.agentId === agent.id)?.live ?? null) : undefined;
-  return { supported, live, failed: voices.isError, queryKey: queryKeys.agentVoices(queryScope, agent.serverId) };
+  return {
+    supported,
+    live,
+    failed: voices.isError && live === undefined,
+    queryKey: queryKeys.agentVoices(queryScope, agent.serverId),
+  };
 }
 
 function agentVoiceLabel(voice: CodexLiveVoice | null, t: MobileTranslate): string {
-  return voice ? voice.charAt(0).toUpperCase() + voice.slice(1) : t("mobile.agent.voice.default");
+  return voice ? gptLiveVoiceLabel(voice, t) : t("mobile.agent.voice.default");
 }
 
 export function AgentLiveVoiceRow({ agent }: { agent: MobileAgent }) {
@@ -67,8 +72,11 @@ export function AgentLiveVoicePage({ agent, available }: { agent: MobileAgent; a
   const { t, errorMessage } = useText();
   const { setAgentLiveVoice } = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
-  const { live, failed, queryKey } = useAgentLiveVoice(agent);
-  const manages = useAgentAccessLevel(agent.serverId, agent.id) === "manage";
+  const { supported, live, failed, queryKey } = useAgentLiveVoice(agent);
+  const access = useAgentAccessLevels(agent.serverId);
+  const level = access.level(agent.id);
+  const manages = !access.limited || level === "manage";
+  const readOnly = access.limited && level !== null && level !== "manage";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const editable = manages && available && live !== undefined && !saving;
@@ -80,6 +88,7 @@ export function AgentLiveVoicePage({ agent, available }: { agent: MobileAgent; a
     setError(null);
     try {
       queryClient.setQueryData(queryKey, await setAgentLiveVoice(agent.id, voice, agent.serverId));
+      void queryClient.invalidateQueries({ queryKey });
     } catch (cause) {
       setError(errorMessage(cause, t("mobile.agent.voice.saveFailed")));
     } finally {
@@ -87,11 +96,10 @@ export function AgentLiveVoicePage({ agent, available }: { agent: MobileAgent; a
     }
   }
 
-  const footer = t("mobile.agent.voice.footer", { name: agent.name });
   return (
     <>
       <SettingsSection
-        footer={manages ? footer : `${footer} ${t("mobile.agent.voice.readOnly", { name: agent.name })}`}
+        footer={t(readOnly ? "mobile.agent.voice.footerReadOnly" : "mobile.agent.voice.footer", { name: agent.name })}
       >
         {[null, ...CODEX_LIVE_VOICES].map((voice) => (
           <ChoiceRow
@@ -103,7 +111,12 @@ export function AgentLiveVoicePage({ agent, available }: { agent: MobileAgent; a
           />
         ))}
       </SettingsSection>
-      <SaveError error={error ?? (failed ? t("mobile.agent.voice.loadFailed") : null)} />
+      <SaveError
+        error={
+          error ??
+          (!supported ? t("mobile.agent.voice.unsupported") : failed ? t("mobile.agent.voice.loadFailed") : null)
+        }
+      />
     </>
   );
 }

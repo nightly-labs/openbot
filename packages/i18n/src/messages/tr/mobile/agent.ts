@@ -449,7 +449,8 @@ export const messages = {
   "mobile.agent.voice.default": "Varsayılan",
   "mobile.agent.voice.footer":
     "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar.",
-  "mobile.agent.voice.readOnly": "Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
   "mobile.agent.voice.loadFailed": "Ses yüklenemedi.",
   "mobile.agent.voice.saveFailed": "Ses değiştirilemedi. Yeniden deneyin.",
   "mobile.agent.voice.unsupported":

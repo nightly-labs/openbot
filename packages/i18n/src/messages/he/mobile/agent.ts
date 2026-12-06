@@ -431,7 +431,8 @@ export const messages = {
   "mobile.agent.voice.default": "ברירת מחדל",
   "mobile.agent.voice.footer":
     "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו.",
-  "mobile.agent.voice.readOnly": "רק מי שיכול לנהל את {name} יכול לשנות אותו.",
+  "mobile.agent.voice.footerReadOnly":
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. רק מי שיכול לנהל את {name} יכול לשנות אותו.",
   "mobile.agent.voice.loadFailed": "לא ניתן לטעון את הקול.",
   "mobile.agent.voice.saveFailed": "לא ניתן לשנות את הקול. נסו שוב.",
   "mobile.agent.voice.unsupported": "המארח הזה לא תומך בקולות של סוכנים. עדכנו את OpenBot במארח.",

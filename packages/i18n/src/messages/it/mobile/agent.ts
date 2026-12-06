@@ -437,7 +437,8 @@ export const messages = {
   "mobile.agent.voice.default": "Predefinita",
   "mobile.agent.voice.footer":
     "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni.",
-  "mobile.agent.voice.readOnly": "Solo chi può gestire {name} può cambiarla.",
+  "mobile.agent.voice.footerReadOnly":
+    "Tutti quelli che hanno una conversazione vocale con {name} sentono questa voce. Con Predefinita, ognuno sente la GPT Live Voice scelta nelle proprie impostazioni. Solo chi può gestire {name} può cambiarla.",
   "mobile.agent.voice.loadFailed": "Impossibile caricare la voce.",
   "mobile.agent.voice.saveFailed": "Impossibile cambiare la voce. Riprova.",
   "mobile.agent.voice.unsupported": "Questo host non supporta le voci degli agenti. Aggiorna OpenBot sull’host.",

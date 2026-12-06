@@ -440,7 +440,8 @@ export const messages = {
   "mobile.agent.voice.default": "デフォルト",
   "mobile.agent.voice.footer":
     "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。",
-  "mobile.agent.voice.readOnly": "{name} を管理できる人だけが変更できます。",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。{name} を管理できる人だけが変更できます。",
   "mobile.agent.voice.loadFailed": "声を読み込めませんでした。",
   "mobile.agent.voice.saveFailed": "声を変更できませんでした。もう一度お試しください。",
   "mobile.agent.voice.unsupported":

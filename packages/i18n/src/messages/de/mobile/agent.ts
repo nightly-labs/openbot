@@ -447,7 +447,8 @@ export const messages = {
   "mobile.agent.voice.default": "Standard",
   "mobile.agent.voice.footer":
     "Alle, die mit {name} ein Sprachgespräch führen, hören diese Stimme. Bei „Standard“ hört jede Person die GPT Live Voice aus ihren eigenen Einstellungen.",
-  "mobile.agent.voice.readOnly": "Nur wer {name} verwalten darf, kann sie ändern.",
+  "mobile.agent.voice.footerReadOnly":
+    "Alle, die mit {name} ein Sprachgespräch führen, hören diese Stimme. Bei „Standard“ hört jede Person die GPT Live Voice aus ihren eigenen Einstellungen. Nur wer {name} verwalten darf, kann sie ändern.",
   "mobile.agent.voice.loadFailed": "Die Stimme konnte nicht geladen werden.",
   "mobile.agent.voice.saveFailed": "Die Stimme konnte nicht geändert werden. Versuche es erneut.",
   "mobile.agent.voice.unsupported": "Dieser Host unterstützt keine Agentenstimmen. Aktualisiere OpenBot auf dem Host.",

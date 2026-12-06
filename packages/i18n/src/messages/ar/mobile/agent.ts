@@ -468,7 +468,8 @@ export const messages = {
   "mobile.agent.voice.default": "افتراضي",
   "mobile.agent.voice.footer":
     "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته.",
-  "mobile.agent.voice.readOnly": "يمكن فقط لمن يستطيع إدارة {name} تغييره.",
+  "mobile.agent.voice.footerReadOnly":
+    "كل من يجري محادثة صوتية مع {name} يسمع هذا الصوت. مع «افتراضي» يسمع كل شخص صوت GPT Live Voice الذي اختاره في إعداداته. يمكن فقط لمن يستطيع إدارة {name} تغييره.",
   "mobile.agent.voice.loadFailed": "تعذر تحميل الصوت.",
   "mobile.agent.voice.saveFailed": "تعذر تغيير الصوت. حاول مرة أخرى.",
   "mobile.agent.voice.unsupported": "هذا المضيف لا يدعم أصوات الوكلاء. حدّث OpenBot على المضيف.",

@@ -419,7 +419,8 @@ export const messages = {
   "mobile.agent.voice.default": "預設",
   "mobile.agent.voice.footer":
     "與 {name} 進行語音對話的每個人都會聽到此聲音。選擇「預設」時，每個人聽到自己在設定中選擇的 GPT Live Voice。",
-  "mobile.agent.voice.readOnly": "只有可以管理 {name} 的人才能更改。",
+  "mobile.agent.voice.footerReadOnly":
+    "與 {name} 進行語音對話的每個人都會聽到此聲音。選擇「預設」時，每個人聽到自己在設定中選擇的 GPT Live Voice。只有可以管理 {name} 的人才能更改。",
   "mobile.agent.voice.loadFailed": "無法載入聲音。",
   "mobile.agent.voice.saveFailed": "無法更改聲音。請重試。",
   "mobile.agent.voice.unsupported": "此主機不支援智慧體聲音。請在主機上更新 OpenBot。",
