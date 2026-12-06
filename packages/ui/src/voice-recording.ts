@@ -92,6 +92,16 @@ const VOICE_NOISE_RISE_DB = 0.1;
 const VOICE_NOISE_MARGIN_DB = 6;
 const VOICE_PEAK_FALL_DB = 0.05;
 const VOICE_MIN_RANGE_DB = 12;
+const VOICE_DIGITAL_SILENCE_PEAK = 10 ** (VOICE_DIGITAL_SILENCE_DB / 20);
+
+export async function isDigitallySilent(recording: Blob): Promise<boolean> {
+  try {
+    const samples = await recordingToSamples(recording);
+    return samples.length > 0 && samples.every((sample) => Math.abs(sample) <= VOICE_DIGITAL_SILENCE_PEAK);
+  } catch {
+    return false;
+  }
+}
 
 export function startVoiceMeter(stream: MediaStream, onLevels: (levels: number[]) => void): (() => void) | null {
   let levels: number[] = new Array(VOICE_LEVEL_COUNT).fill(0);

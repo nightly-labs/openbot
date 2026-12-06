@@ -149,6 +149,12 @@ export const messages = {
   "composer.voice.prepareFailed": "تعذّر تجهيز النموذج الصوتي. حاول مرة أخرى.",
   "composer.voice.noSpeechRecorded": "لم يتم تسجيل أي كلام.",
   "composer.voice.noSpeechDetected": "لم يتم اكتشاف أي كلام.",
+  "composer.voice.silentMicrophone": "لم يرسل الميكروفون “{microphone}” أي صوت.",
+  "composer.voice.silentMicrophoneUnnamed": "لم يرسل الميكروفون أي صوت.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "افتح إعدادات النظام ← الصوت، واختر الميكروفون تحت الإدخال. وتأكد أيضًا من السماح باستخدام الميكروفون في إعدادات النظام ← الخصوصية والأمن ← الميكروفون.",
+  "composer.voice.silentMicrophoneHelp.windows": "افتح الإعدادات ← النظام ← الصوت، واختر الميكروفون تحت الإدخال.",
+  "composer.voice.silentMicrophoneHelp.linux": "افتح إعدادات الصوت في الكمبيوتر، واختر الميكروفون كجهاز إدخال.",
   "composer.voice.readFailed": "تعذّرت قراءة الرد بصوت عالٍ.",
   "composer.voice.languageUnsupported": "تعذّرت قراءة الرد بصوت عالٍ. هذه اللغة غير متاحة بعد.",
   "composer.error.saveEditTryAgain": "تعذّر حفظ هذا التعديل على هذا الحاسوب. حاول مرة أخرى.",
