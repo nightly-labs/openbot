@@ -476,6 +476,8 @@ export const messages = {
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels: {reason} Als {provider} ook je volgende berichten blokkeert, start dan een nieuwe chat.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} kon deze lange chat niet samenvatten, omdat zijn veiligheidsregels inhoud in eerdere berichten hebben gemarkeerd. Je laatste bericht blijft in de chat. Anders formuleren helpt niet, omdat {provider} bij elk nieuw bericht dezelfde geschiedenis opnieuw samenvat. Start een nieuwe chat om verder te gaan.",
   "error.provider.claudeSafetyBlocked":
     "{provider} heeft dit bericht geblokkeerd vanwege zijn veiligheidsregels. De agent ziet dit bericht nu niet meer, dus het houdt je volgende berichten niet tegen. Stuur je verzoek opnieuw met andere woorden.",
   "error.provider.claudeSafetyBlockedKept":

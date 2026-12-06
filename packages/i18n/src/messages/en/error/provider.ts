@@ -462,6 +462,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} blocked this message because of its safety rules: {reason} The agent does not see this message now, so it does not stop your next messages. Send your request again with different words.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} blocked this message because of its safety rules: {reason} If {provider} also blocks your next messages, start a new chat.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} could not summarize this long chat, because its safety rules flagged content in the earlier messages. Your last message stays in the chat. Rewording it does not help, because each new message makes {provider} summarize the same history again. Start a new chat to continue.",
   "error.provider.claudeSafetyBlocked":
     "{provider} blocked this message because of its safety rules. The agent does not see this message now, so it does not stop your next messages. Send your request again with different words.",
   "error.provider.claudeSafetyBlockedKept":

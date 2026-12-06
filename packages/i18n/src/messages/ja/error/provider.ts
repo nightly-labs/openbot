@@ -491,6 +491,8 @@ export const messages = {
     "{provider} が安全ルールによりこのメッセージをブロックしました: {reason} エージェントにはこのメッセージが見えなくなったため、次のメッセージは止まりません。別の言葉でもう一度リクエストを送ってください。",
   "error.provider.codexSafetyBlockedKept":
     "{provider} が安全ルールによりこのメッセージをブロックしました: {reason} 次のメッセージも {provider} にブロックされる場合は、新しいチャットを開始してください。",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} はこの長いチャットを要約できませんでした。以前のメッセージの内容が安全ルールで検出されたためです。最後のメッセージはチャットに残っています。新しいメッセージを送るたびに {provider} が同じ履歴を再び要約するため、言い換えても解決しません。続けるには新しいチャットを開始してください。",
   "error.provider.claudeSafetyBlocked":
     "{provider} が安全ルールによりこのメッセージをブロックしました。エージェントにはこのメッセージが見えなくなったため、次のメッセージは止まりません。別の言葉でもう一度リクエストを送ってください。",
   "error.provider.claudeSafetyBlockedKept":

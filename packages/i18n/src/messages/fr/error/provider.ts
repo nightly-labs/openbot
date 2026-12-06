@@ -495,6 +495,8 @@ export const messages = {
     "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} L'agent ne voit plus ce message, il ne bloque donc pas vos prochains messages. Renvoyez votre demande avec d'autres mots.",
   "error.provider.codexSafetyBlockedKept":
     "{provider} a bloqué ce message à cause de ses règles de sécurité : {reason} Si {provider} bloque aussi vos prochains messages, démarrez une nouvelle discussion.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider} n’a pas pu résumer cette longue conversation, car ses règles de sécurité ont signalé du contenu dans les messages précédents. Votre dernier message reste dans la conversation. Le reformuler n’aide pas, car chaque nouveau message fait résumer à {provider} le même historique. Démarrez une nouvelle conversation pour continuer.",
   "error.provider.claudeSafetyBlocked":
     "{provider} a bloqué ce message à cause de ses règles de sécurité. L'agent ne voit plus ce message, il ne bloque donc pas vos prochains messages. Renvoyez votre demande avec d'autres mots.",
   "error.provider.claudeSafetyBlockedKept":

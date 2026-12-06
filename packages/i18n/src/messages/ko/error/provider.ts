@@ -472,6 +472,8 @@ export const messages = {
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다: {reason} 에이전트가 이제 이 메시지를 보지 않으므로 다음 메시지는 막히지 않습니다. 다른 표현으로 요청을 다시 보내세요.",
   "error.provider.codexSafetyBlockedKept":
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다: {reason} {provider}이(가) 다음 메시지도 차단하면 새 채팅을 시작하세요.",
+  "error.provider.codexCompactionSafetyBlocked":
+    "{provider}이(가) 안전 규칙에 따라 이전 메시지의 내용을 표시해서 이 긴 채팅을 요약하지 못했습니다. 마지막 메시지는 채팅에 남아 있습니다. 새 메시지를 보낼 때마다 {provider}이(가) 같은 기록을 다시 요약하므로 다른 표현으로 바꿔도 해결되지 않습니다. 계속하려면 새 채팅을 시작하세요.",
   "error.provider.claudeSafetyBlocked":
     "{provider}이(가) 안전 규칙 때문에 이 메시지를 차단했습니다. 에이전트가 이제 이 메시지를 보지 않으므로 다음 메시지는 막히지 않습니다. 다른 표현으로 요청을 다시 보내세요.",
   "error.provider.claudeSafetyBlockedKept":
