@@ -247,4 +247,6 @@ export const messages = {
   "error.agent.terminalFailed": "Le terminal n’a pas pu démarrer.",
   "error.agent.retryUnavailable": "Ce tour ne peut pas être relancé maintenant.",
   "error.agent.retryModelUnavailable": "Ce modèle n’est pas disponible pour cet agent en ce moment.",
+  "error.agent.deliveryProviderStopped": "{provider} s’est arrêté avant de finir ce travail. Relancez-le.",
+  "error.agent.deliveryRestarted": "OpenBot a redémarré avant la fin de ce travail. Relancez-le.",
 } as const satisfies PartialTranslation<typeof source>;

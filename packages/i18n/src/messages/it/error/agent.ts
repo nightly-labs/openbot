@@ -243,4 +243,6 @@ export const messages = {
   "error.agent.terminalFailed": "Impossibile avviare il terminale.",
   "error.agent.retryUnavailable": "Questo turno non può essere ripetuto ora.",
   "error.agent.retryModelUnavailable": "Questo modello ora non è disponibile per questo agente.",
+  "error.agent.deliveryProviderStopped": "{provider} si è fermato prima di finire questo lavoro. Eseguilo di nuovo.",
+  "error.agent.deliveryRestarted": "OpenBot si è riavviato prima che questo lavoro finisse. Eseguilo di nuovo.",
 } as const satisfies PartialTranslation<typeof source>;

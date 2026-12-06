@@ -210,4 +210,6 @@ export const messages = {
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
   "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",
   "error.agent.retryModelUnavailable": "โมเดลนี้ใช้กับเอเจนต์นี้ไม่ได้ในตอนนี้",
+  "error.agent.deliveryProviderStopped": "{provider} หยุดก่อนทำงานนี้เสร็จ เรียกใช้อีกครั้ง",
+  "error.agent.deliveryRestarted": "OpenBot รีสตาร์ตก่อนงานนี้เสร็จ เรียกใช้อีกครั้ง",
 } as const satisfies PartialTranslation<typeof source>;

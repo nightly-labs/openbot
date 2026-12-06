@@ -224,4 +224,6 @@ export const messages = {
   "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
   "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",
   "error.agent.retryModelUnavailable": "המודל הזה לא זמין עכשיו לסוכן הזה.",
+  "error.agent.deliveryProviderStopped": "{provider} נעצר לפני שסיים את העבודה הזו. הפעל אותה שוב.",
+  "error.agent.deliveryRestarted": "OpenBot הופעל מחדש לפני שהעבודה הזו הסתיימה. הפעל אותה שוב.",
 } as const satisfies PartialTranslation<typeof source>;

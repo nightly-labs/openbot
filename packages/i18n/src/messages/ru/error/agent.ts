@@ -232,4 +232,6 @@ export const messages = {
   "error.agent.terminalFailed": "Не удалось запустить терминал.",
   "error.agent.retryUnavailable": "Этот ход сейчас нельзя повторить.",
   "error.agent.retryModelUnavailable": "Эта модель сейчас недоступна для этого агента.",
+  "error.agent.deliveryProviderStopped": "{provider} остановился, не закончив эту работу. Запустите её снова.",
+  "error.agent.deliveryRestarted": "OpenBot перезапустился до того, как эта работа завершилась. Запустите её снова.",
 } as const satisfies PartialTranslation<typeof source>;
