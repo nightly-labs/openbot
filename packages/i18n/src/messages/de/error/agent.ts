@@ -205,7 +205,7 @@ export const messages = {
   "error.agent.backupModelsWorkspaceOnly":
     "Kein Ersatzmodell kann übernehmen: Unter Windows und Linux laufen die Ersatzmodelle dieses Agenten nicht mit „Nur Arbeitsbereich“. Stelle in den Agenteneinstellungen „Zugriff“ auf „Voller Zugriff“, füge ein Ersatzmodell von Claude oder ChatGPT hinzu, oder warte auf das Zurücksetzen.",
   "error.agent.backupModelsProviderPaused":
-    "Kein Ersatzmodell kann jetzt übernehmen: Der Anbieter eines Ersatzmodells ist mehrmals hintereinander nicht gestartet. OpenBot startet ihn erneut, und der Agent macht weiter, sobald er läuft. Startet er nicht, aktualisiere die Anbieter oder warte auf das Zurücksetzen.",
+    "Kein Ersatzmodell kann jetzt übernehmen: Der Anbieter eines Ersatzmodells ist mehrmals hintereinander nicht gestartet. OpenBot startet ihn erneut. Sobald er läuft, sende deine Nachricht noch einmal. Startet er nicht, aktualisiere die Anbieter oder warte auf das Zurücksetzen.",
   "error.agent.taskLimitLocalOnly":
     "Das Aufgabenlimit lässt sich nur auf dem Computer festlegen, auf dem der Agent läuft.",
   "error.agent.localScriptsOff": "Dieser Agent erlaubt keine lokalen Skripte.",

@@ -190,7 +190,7 @@ export const messages = {
   "error.agent.backupModelsWorkspaceOnly":
     "Nessun modello di riserva può subentrare: su Windows e Linux, quelli di questo agente non funzionano con Solo workspace. Imposta Permessi su Accesso completo nelle impostazioni dell'agente, aggiungi un modello di riserva di Claude o ChatGPT, oppure attendi il ripristino.",
   "error.agent.backupModelsProviderPaused":
-    "Nessun modello di riserva può subentrare ora: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo, e l’agente continua quando si avvia. Se non si avvia, aggiorna i provider o attendi il ripristino.",
+    "Nessun modello di riserva può subentrare ora: il provider di un modello di riserva non si è avviato più volte di seguito. OpenBot prova ad avviarlo di nuovo. Quando si avvia, invia di nuovo il messaggio. Se non si avvia, aggiorna i provider o attendi il ripristino.",
   "error.agent.taskLimitLocalOnly": "Il limite di attività si può impostare solo sul computer che esegue l'agente.",
   "error.agent.localScriptsOff": "Questo agente non consente gli script locali.",
   "error.agent.localScriptsRateLimited":

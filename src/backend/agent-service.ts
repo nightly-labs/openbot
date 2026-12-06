@@ -2198,7 +2198,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
-        blockedBackups: (agentId) => this.#blockedBackups(agentId),
+        blockedBackups: (agentId) => {
+          const blocked = this.#blockedBackups(agentId);
+          if (blocked === "provider-paused") this.#startPausedBackups([agentId]);
+          return blocked;
+        },
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),
         poolMovesOffAccount: (agentId) => this.#poolMovesOffAccount(agentId),
         mayContinueOnBackup: (agentId) => this.#mayContinueStoppedWork(agentId),
@@ -4898,7 +4902,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         )
           continue;
         this.#startingPausedBackups.add(provider);
-        logger.info("An agent waits at a usage limit, so OpenBot starts its paused backup provider again.", {
+        logger.info("A usage limit stopped an agent, so OpenBot starts its paused backup provider again.", {
           agentId,
           provider,
         });
