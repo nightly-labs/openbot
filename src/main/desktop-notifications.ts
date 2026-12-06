@@ -10,6 +10,13 @@ import { Effect } from "effect";
 import type { Notification } from "electron";
 import type { NotificationPreferenceStore } from "./notification-preference-store";
 import { notificationRulesAllowMutableKind } from "./notification-rule-filters";
+import {
+  callNotificationService,
+  notificationServiceBroken,
+  notificationServiceReady,
+  recheckNotificationService,
+  whenNotificationServiceUsable,
+} from "./notification-service-health";
 
 export function desktopShowsAgentEvent(
   event: AgentEvent,
@@ -63,6 +70,7 @@ export function desktopRulesAgentEventLevel(
 
 export const RETAINED_NOTIFICATION_LIMIT = 50;
 const retained = new Set<Notification>();
+const waitingForService = new Set<Notification>();
 
 export function releaseWhenNotificationGone(notification: Notification, release: () => void): void {
   notification.on("click", release);
@@ -80,7 +88,21 @@ export function showRetainedNotification(notification: Notification): void {
     if (retained.size <= RETAINED_NOTIFICATION_LIMIT) break;
     retained.delete(oldest);
   }
-  notification.show();
+  if (notificationServiceReady()) {
+    showNow(notification);
+    return;
+  }
+  waitingForService.add(notification);
+  void whenNotificationServiceUsable().then((usable) => {
+    if (!waitingForService.delete(notification)) return;
+    if (usable) showNow(notification);
+    else notification.emit("failed");
+  });
+}
+
+function showNow(notification: Notification): void {
+  notification.on("failed", recheckNotificationService);
+  callNotificationService(() => notification.show());
 }
 
 export function forgetRetainedNotifications(): boolean {
@@ -91,7 +113,14 @@ export function forgetRetainedNotifications(): boolean {
 
 export function closeRetainedNotification(notification: Notification): void {
   retained.delete(notification);
-  notification.close();
+  if (waitingForService.delete(notification) || notificationServiceBroken()) return;
+  if (notificationServiceReady()) {
+    callNotificationService(() => notification.close());
+    return;
+  }
+  void whenNotificationServiceUsable().then((usable) => {
+    if (usable) callNotificationService(() => notification.close());
+  });
 }
 
 export type NotificationChat = { agentId: string } | { channelId: string };
