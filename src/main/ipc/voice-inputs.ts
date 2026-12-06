@@ -31,6 +31,7 @@ import {
   type VoiceSettings,
   type VoiceStream,
   type VoiceStreamAudio,
+  type VoiceStreamFinish,
   type VoiceTranscriptionInput,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
@@ -129,6 +130,13 @@ export function parseVoiceStream(input: unknown): VoiceStream {
   if (!isObject(input) || typeof input.streamId !== "string" || !input.streamId || input.streamId.length > 64)
     throw new Error("A voice stream is required.");
   return { streamId: input.streamId };
+}
+
+export function parseVoiceStreamFinish(input: unknown): VoiceStreamFinish {
+  const { streamId } = parseVoiceStream(input);
+  if (!isObject(input) || input.allSegments === undefined) return { streamId };
+  if (typeof input.allSegments !== "boolean") throw new Error("The voice stream finish option is not valid.");
+  return { streamId, allSegments: input.allSegments };
 }
 
 export function parseVoiceStreamAudio(input: unknown): VoiceStreamAudio {

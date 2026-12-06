@@ -25,6 +25,7 @@ import {
   type VoiceSettingsState,
   type VoiceStream,
   type VoiceStreamAudio,
+  type VoiceStreamFinish,
   type VoiceStreamTranscript,
   type VoiceTranscriptionResult,
 } from "@openbot/contracts/ipc";
@@ -363,12 +364,13 @@ export class VoiceTranscriptionService extends EventEmitter<VoiceTranscriptionEv
 
   readonly finishStream = Effect.fn("VoiceTranscription.finishStream")(function* (
     this: VoiceTranscriptionService,
-    { streamId }: VoiceStream,
+    { streamId, allSegments = false }: VoiceStreamFinish,
   ) {
     const stream = yield* this.#activeStream(streamId);
-    const text = yield* Effect.tryPromise({ try: () => stream.session.finish(), catch: streamError }).pipe(
-      Effect.ensuring(Effect.sync(() => this.#endStream(streamId))),
-    );
+    const text = yield* Effect.tryPromise({
+      try: () => stream.session.finish({ allSegments }),
+      catch: streamError,
+    }).pipe(Effect.ensuring(Effect.sync(() => this.#endStream(streamId))));
     if (text.length > INPUT_LIMITS.messageText)
       return yield* new VoiceOperationError({ cause: new Error("The voice transcript is too long.") });
     return { text } satisfies VoiceTranscriptionResult;
