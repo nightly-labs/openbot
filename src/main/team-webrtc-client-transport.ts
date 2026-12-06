@@ -506,20 +506,38 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       Effect.gen({ self: this }, function* () {
         const checked = this.#active.get(hostId);
         if (checked) this.#checkHostHomeOnRetry(hostId, checked);
-        if (checked?.connected) {
-          const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
-          if (Result.isSuccess(answer)) return;
-          const timedOut =
-            answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
-          if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
-            this.#onDisconnected(hostId);
-            yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
-          }
-        }
+        if (checked?.connected && (yield* this.#probeLink(hostId, checked))) return;
         yield* this.#ensureConnected(hostId, true);
       }),
     );
   }
+
+  checkLink(hostId: string): Effect.Effect<boolean, RemoteWorkflowError> {
+    return this.#owned(
+      Effect.gen({ self: this }, function* () {
+        const checked = this.#active.get(hostId);
+        if (!checked?.connected) return false;
+        const answered = yield* this.#probeLink(hostId, checked);
+        return answered && checked.connected && this.#active.get(hostId) === checked;
+      }),
+    );
+  }
+
+  readonly #probeLink = Effect.fn("TeamWebRtcClient.probeLink")(function* (
+    this: TeamWebRtcClientTransport,
+    hostId: string,
+    checked: ActiveHost,
+  ) {
+    const answer = yield* this.requestResponse(hostId, "/v1/compatibility").pipe(Effect.result);
+    if (Result.isSuccess(answer)) return true;
+    const timedOut =
+      answer.failure.cause instanceof TeamWebRtcRequestError && answer.failure.cause.code === "remote_timeout";
+    if (timedOut && checked.connected && this.#active.get(hostId) === checked) {
+      this.#onDisconnected(hostId);
+      yield* TeamClientBridge.use((bridge) => bridge.disconnect(hostId)).pipe(Effect.ignore);
+    }
+    return false;
+  });
 
   isConnected(hostId: string): boolean {
     return this.#active.get(hostId)?.connected === true;
