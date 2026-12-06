@@ -257,6 +257,17 @@ function openSteps(plan: ConversationPlan, earlierSteps: ReadonlySet<string>): C
   return plan.steps.filter((step) => step.status !== "completed" && !earlierSteps.has(stepKey(step)));
 }
 
+export type TurnPlanMark = "cleared" | "untracked";
+
+const NO_OPEN_STEPS: ConversationPlan = { explanation: null, steps: [] };
+
+export function continuationPlan(
+  plan: ConversationPlan | null,
+  mark: TurnPlanMark | undefined,
+): ConversationPlan | null {
+  return mark === "untracked" || (mark === "cleared" && plan === null) ? NO_OPEN_STEPS : plan;
+}
+
 export function earlierPlanOf(messages: readonly ConversationMessage[], turnId: string): ConversationPlan | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
