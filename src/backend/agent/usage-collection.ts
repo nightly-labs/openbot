@@ -77,7 +77,7 @@ export function collectProviderUsage(
         counterId: `${session.id}:${counterId}:${model}`,
         previousTokens: turnModels && earlier(tokens, claudeTurnTokens(turnModel ?? null)),
         requestTokens: Array.isArray(turnModel?.requests)
-          ? turnModel.requests.filter(isDynamicRecord).map(claudeTurnTokens)
+          ? turnModel.requests.filter(isDynamicRecord).map(claudeRequestTokens)
           : null,
         baseline: false,
         tokens,
@@ -236,6 +236,14 @@ function claudeTurnTokens(value: DynamicRecord | null): UsageTokens {
   };
 }
 
+function claudeRequestTokens(value: DynamicRecord): UsageTokens {
+  return {
+    uncachedInput: count(value.inputTokens),
+    cachedInput: count(value.cacheReadInputTokens),
+    cacheCreation: count(value.cacheCreationInputTokens),
+    output: count(value.outputTokens),
+  };
+}
 function earlier(total: UsageTokens, recent: UsageTokens): UsageTokens {
   const result = { ...total };
   for (const key of ["uncachedInput", "cachedInput", "cacheCreation", "output"] as const) {

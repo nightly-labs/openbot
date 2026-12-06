@@ -221,7 +221,13 @@ export function estimateUsageCost(
     return { cost: null, basis: null };
   const input = tokens.uncachedInput + tokens.cachedInput + tokens.cacheCreation;
   const long = price.long;
-  const context = !long || input < long.from ? "short" : input === lastRequestInputTokens ? "long" : null;
+  const allRequestsLong =
+    long !== undefined &&
+    requests !== null &&
+    requests.length > 0 &&
+    requests.every((request) => (requestInput(request) ?? 0) >= long.from);
+  const context =
+    !long || input < long.from ? "short" : input === lastRequestInputTokens || allRequestsLong ? "long" : null;
   if (context === null && requests) return estimateEachRequest(provider, model, tokens, requests, occurredAt);
   const changed = price.change && occurredAt >= price.change.on ? price.change : null;
   const rates = context === "short" ? (changed?.short ?? price.short) : context === "long" ? long : null;
