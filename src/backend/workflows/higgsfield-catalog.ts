@@ -22,6 +22,7 @@ export interface HiggsfieldPlan {
   end: boolean;
   total?: number;
   exclusive?: boolean;
+  framesOnly?: boolean;
   endNeedsStart?: boolean;
   mode?: { text: string; frames: string | null; references: string | null };
   modes?: Readonly<Record<string, readonly WorkflowMediaInput[]>>;
@@ -45,6 +46,17 @@ const DEFAULT_CLIPS = 3;
 const DEFAULT_REFERENCES = 16;
 const SIZE_OPTION = /^\d+(?:\.\d+)?k$|^\d+p$/iu;
 const NEEDS_INPUT = /exactly one(?![^.|]*\bfor (?:edit|extend)\b)/iu;
+const FRAME_ROLES = ["start_image", "end_image"] as const;
+const conflictWith = (other: string) =>
+  new RegExp(
+    `(?:can ?not|can't) be (?:combined|used)(?: together)? with\\b[^.|]*(?:${other})|mutually exclusive with\\b[^.|]*(?:${other})`,
+    "iu",
+  );
+const CONFLICTS_WITH_REFERENCES = conflictWith("reference");
+const FRAME_WORDS = "start_image|end_image|\\b(?:start|end|first|last) frames?\\b";
+const CONFLICTS_WITH_FRAMES = conflictWith(FRAME_WORDS);
+const MENTIONS_FRAMES = new RegExp(FRAME_WORDS, "iu");
+const FRAMES_OR_REFERENCES_MODELS: ReadonlySet<string> = new Set(["magi_2"]);
 
 const KNOWN_LIMITS: Readonly<
   Record<string, Partial<Pick<HiggsfieldPlan, "references" | "total"> & { videos: number; audios: number }>>
@@ -57,6 +69,10 @@ const KNOWN_LIMITS: Readonly<
   seedance_2_0_mini: { videos: 3, audios: 3 },
   kling4_0: { references: 10, total: 10 },
 };
+
+export const framesConflictWithReferences = (value: string) =>
+  (CONFLICTS_WITH_REFERENCES.test(value) && MENTIONS_FRAMES.test(value)) ||
+  (CONFLICTS_WITH_FRAMES.test(value) && /reference/iu.test(value));
 
 export const text = (value: unknown) => (typeof value === "string" ? value : "");
 const records = (value: unknown): DynamicRecord[] => (Array.isArray(value) ? value.filter(isDynamicRecord) : []);
@@ -339,8 +355,14 @@ export function higgsfieldCatalogEntry(item: DynamicRecord): HiggsfieldCatalogEn
         takes,
       )
     : [];
-  const startText = texts.get("start_image") ?? "";
   const endText = texts.get("end_image") ?? "";
+  const referenceRoles = [referenceRole, videos?.role, audios?.role].filter(
+    (role): role is string => typeof role === "string",
+  );
+  const framesOrReferences =
+    FRAMES_OR_REFERENCES_MODELS.has(id) ||
+    FRAME_ROLES.some((role) => CONFLICTS_WITH_REFERENCES.test(texts.get(role) ?? "")) ||
+    referenceRoles.some((role) => CONFLICTS_WITH_FRAMES.test(texts.get(role) ?? ""));
   const resolution = resolutionChoice(parameters);
   const background = parameters.find((entry) => entry.name === "background");
   const removesBackground = parameters.some((entry) => entry.name === "remove_bg");
@@ -368,7 +390,8 @@ export function higgsfieldCatalogEntry(item: DynamicRecord): HiggsfieldCatalogEn
     start: roles.has("start_image") && (!mode || mode.frames !== null),
     end: roles.has("end_image") && (!mode || mode.frames !== null),
     ...(total === undefined ? {} : { total }),
-    ...(/cannot be combined with reference/iu.test(startText) ||
+    ...(framesOrReferences ? { framesOnly: true } : {}),
+    ...(framesOrReferences ||
     (mode?.text === "text-to-video" && referenceText !== undefined && !/image-to-video/iu.test(referenceText))
       ? { exclusive: true }
       : {}),

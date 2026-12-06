@@ -111,6 +111,8 @@ export const messages = {
     "โมเดล Higgsfield นี้ต้องใช้แพ็กเกจ Higgsfield ซื้อแพ็กเกจที่ higgsfield.ai/pricing หรือเลือกโมเดลอื่น",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield ไม่ได้สร้างไฟล์เพราะการตรวจสอบเนื้อหาหยุดไว้ เปลี่ยนพรอมต์หรือรูปภาพอินพุต แล้วรันขั้นตอนอีกครั้ง",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "โมเดล Higgsfield นี้ใช้เฟรมเริ่มต้นหรือเฟรมสุดท้ายร่วมกับสื่ออ้างอิงไม่ได้ นำเฟรมหรือสื่ออ้างอิงออก แล้วเรียกใช้ขั้นตอนอีกครั้ง",
   "error.workflow.higgsfieldFailed": "Higgsfield ไม่สามารถสร้างไฟล์ได้: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield สร้างไฟล์ไม่เสร็จภายในเวลาที่กำหนด ตรวจดูในประวัติของคุณบน higgsfield.ai ก่อนรันขั้นตอนอีกครั้ง",

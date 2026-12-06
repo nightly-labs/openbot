@@ -140,6 +140,8 @@ export const messages = {
     "Este modelo do Higgsfield precisa de um plano do Higgsfield. Escolha um plano em higgsfield.ai/pricing ou selecione outro modelo.",
   "error.workflow.higgsfieldBlocked":
     "O Higgsfield não criou o arquivo porque a verificação de conteúdo o bloqueou. Altere o prompt ou as imagens de entrada e execute a etapa novamente.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Este modelo do Higgsfield não pode usar quadros inicial ou final junto com mídia de referência. Remova os quadros ou as referências e execute a etapa novamente.",
   "error.workflow.higgsfieldFailed": "O Higgsfield não conseguiu criar o arquivo: {reason}",
   "error.workflow.higgsfieldTimeout":
     "O Higgsfield não terminou o arquivo a tempo. Veja seu histórico em higgsfield.ai antes de executar a etapa novamente.",

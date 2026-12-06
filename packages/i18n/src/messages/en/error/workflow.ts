@@ -138,6 +138,8 @@ export const messages = defineMessages("error.workflow", {
     "This Higgsfield model needs a Higgsfield plan. Get a plan at higgsfield.ai/pricing, or select a different model.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield did not make the file because its content check stopped it. Change the prompt or the input pictures, then run the step again.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "This Higgsfield model cannot use start or end frames together with reference media. Remove the frames or the references, then run the step again.",
   "error.workflow.higgsfieldFailed": "Higgsfield could not make the file: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield did not finish the file in time. Look in your history on higgsfield.ai before you run the step again.",

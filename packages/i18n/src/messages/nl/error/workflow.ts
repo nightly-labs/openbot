@@ -143,6 +143,8 @@ export const messages = {
     "Dit Higgsfield-model heeft een Higgsfield-abonnement nodig. Kies een abonnement op higgsfield.ai/pricing of selecteer een ander model.",
   "error.workflow.higgsfieldBlocked":
     "Higgsfield heeft het bestand niet gemaakt, omdat de inhoudscontrole het heeft gestopt. Wijzig de prompt of de invoerafbeeldingen en voer de stap daarna opnieuw uit.",
+  "error.workflow.higgsfieldFramesWithReferences":
+    "Dit Higgsfield-model kan begin- of eindframes niet samen met referentiemedia gebruiken. Verwijder de frames of de referenties en voer de stap daarna opnieuw uit.",
   "error.workflow.higgsfieldFailed": "Higgsfield kon het bestand niet maken: {reason}",
   "error.workflow.higgsfieldTimeout":
     "Higgsfield heeft het bestand niet op tijd afgemaakt. Kijk in je geschiedenis op higgsfield.ai voordat je de stap opnieuw uitvoert.",
