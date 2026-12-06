@@ -285,6 +285,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "예정된 시간에 서버가 꺼져 있었다면",
   "mobile.agent.record.missedPolicy.skip": "이번 실행 건너뛰기",
   "mobile.agent.record.missedPolicy.runOnce": "서버가 다시 켜지면 한 번 실행",
+  "mobile.agent.record.checkScript": "확인 스크립트",
+  "mobile.agent.record.checkScript.help":
+    "예약된 실행 전마다 OpenBot이 에이전트의 scripts 폴더에서 이 스크립트를 실행해요. 스크립트가 새로운 것을 찾지 못하면 모델 없이 실행이 끝나요.",
+  "mobile.agent.record.checkScript.remove": "스크립트 제거",
+  "mobile.agent.record.checkScript.removeFailed": "확인 스크립트를 제거하지 못했어요. 다시 시도해 주세요.",
   "mobile.agent.record.resultDestination": "답변 보낼 곳",
   "mobile.agent.record.resultDestination.none": "이 채팅만",
   "mobile.agent.record.resultDestination.unavailable": "{place} (꺼짐)",
