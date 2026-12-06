@@ -54,8 +54,16 @@ export interface FirstAgentSuggestion {
   animationOffset: number;
 }
 
+export type FirstAgentHost = { kind: "server"; name: string } | { kind: "thisComputer" } | { kind: "thisMac" };
+
+const HOST_LABEL_KEY = {
+  thisComputer: "agent.setup.runsOnThisComputer",
+  thisMac: "agent.setup.runsOnThisMac",
+} as const satisfies Record<Exclude<FirstAgentHost["kind"], "server">, AppTextKey>;
+
 export interface FirstAgentSetupProps {
   value: FirstAgentDraft;
+  host?: FirstAgentHost | undefined;
   suggestions: FirstAgentSuggestion[];
   mode?: "first" | "additional";
   submitting?: boolean;
@@ -196,6 +204,8 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
   const [canScrollSuggestionsBack, setCanScrollSuggestionsBack] = createSignal(false);
   const [canScrollSuggestionsForward, setCanScrollSuggestionsForward] = createSignal(false);
   const [draggingSuggestions, setDraggingSuggestions] = createSignal(false);
+  const hostLabel = (host: FirstAgentHost) =>
+    host.kind === "server" ? t("agent.setup.runsOn", { name: host.name }) : t(HOST_LABEL_KEY[host.kind]);
   const canSubmit = () =>
     Boolean(props.value.name.trim()) && !instructionsTooLong(props.value.purpose) && !props.submitting;
   const displayName = () => props.value.name.trim() || t("agent.setup.nameFallback");
@@ -570,6 +580,7 @@ export function FirstAgentSetup(props: FirstAgentSetupProps) {
               {t("agent.setup.create")}
             </Button>
           </div>
+          <Show when={props.host}>{(host) => <p class="first-agent-host">{hostLabel(host())}</p>}</Show>
         </form>
 
         <section class="first-agent-suggestions" aria-labelledby="first-agent-suggestions-title">
