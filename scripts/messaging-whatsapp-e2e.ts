@@ -1225,6 +1225,49 @@ try {
       },
     );
 
+    await step("personal number quiet turn: a contact's message ends with no reaction (#24433)", async () => {
+      const strangerJid = `${STRANGER}@s.whatsapp.net`;
+      const link = agents.messaging.store.linkByKey(connectionId(agents), strangerJid, "dm");
+      assert.ok(link, "No conversation for the allowed person.");
+      const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+      assert.ok(request, "No request waits in the allowed person's chat.");
+      const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
+      assert.ok(requestId, "The request has no WhatsApp message.");
+      const reactions = (text: string) =>
+        phone.sent.filter(
+          (sent) =>
+            "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === text,
+        ).length;
+      await until(() => reactions("👀") === 1, "the received reaction of the contact's message");
+      await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, true));
+      try {
+        await runCauseEffect(mailbox.markStarting(request.delivery.id));
+        const scope = Effect.runSync(Scope.make());
+        const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-personal-no-reply" };
+        agents.messaging.event({ type: "turn-started", ...turn }, scope);
+        const snapshot = database.readConversation(link.agentId, link.threadId);
+        snapshot.messages.push({
+          id: `${turn.turnId}:answer`,
+          turnId: turn.turnId,
+          author: "assistant",
+          text: "NO_REPLY",
+          createdAt: new Date().toISOString(),
+          status: "completed",
+        });
+        database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+        await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+        agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+        await until(() => reactions("") === 1, "the removed reaction of the quiet turn");
+        const marker = message({ chat: OWNER_JID, fromMe: true, text: "personal quiet marker" });
+        phone.current().receive([marker]);
+        await until(() => phone.reactedTo(marker.key.id), "the marker after the quiet turn");
+        assert.equal(reactions("✅"), 0, "The contact's message got a done reaction for a turn with no answer.");
+      } finally {
+        await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, false));
+      }
+      return { received: 1, removed: 1, done: 0 };
+    });
+
     await step("pairing limit: at most three requests wait, and the fourth person gets no answer", async () => {
       for (const suffix of ["01", "02", "03", "04"])
         phone.current().receive([message({ chat: `486009999${suffix}@s.whatsapp.net`, text: "hi" })]);

@@ -2080,11 +2080,11 @@ export class MessagingService {
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
+      const platformMessageId = key.slice(key.indexOf(":") + 1);
       if (final.reaction) {
-        const platformMessageId = key.slice(key.indexOf(":") + 1);
         yield* this.#react(live, post.target, platformMessageId, "received", false);
         yield* this.#react(live, post.target, platformMessageId, final.reaction, true);
-      }
+      } else if (final.clearsReaction) yield* this.#react(live, post.target, platformMessageId, "received", false);
       if (final.answer) {
         const messageId = yield* adapter
           .postAnswer(post.target, final.text, placeholder)
@@ -2656,10 +2656,11 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
-  if (
-    activity.answer &&
-    (isQuietAnswer(activity.answer) || (activity.teammateRequest && RESULT_REPORT.test(activity.answer)))
-  )
+  if (activity.answer && isQuietAnswer(activity.answer))
+    return quiet && reacts
+      ? { answer: false, text: "", reaction: null, clearsReaction: true }
+      : { answer: false, text: "", reaction };
+  if (activity.answer && activity.teammateRequest && RESULT_REPORT.test(activity.answer))
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
