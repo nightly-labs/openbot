@@ -101,6 +101,7 @@ export interface AcpFlavor {
   ): string | null;
   emptyAnswerError?: RegExp;
   textToolCallFailure?(answer: string): string | null;
+  answerToolCall?: { mayStart(prefix: string): boolean; whole(answer: string): boolean };
   restoreFailure?(
     error: unknown,
     method: "load" | "resume",
