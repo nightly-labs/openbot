@@ -46,6 +46,7 @@ import { ComposerAddMenu } from "@openbot/ui/features/conversation/ComposerAddMe
 import {
   ComposerAttachmentRow,
   type ComposerPendingImage,
+  type ComposerUploadFile,
 } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
 import {
   ComposerEditor,
@@ -223,6 +224,10 @@ export interface AgentThreadViewProps {
   draftAttachments?: DraftAttachment[] | undefined;
   rowAttachments?: readonly DraftAttachment[] | undefined;
   pendingImages?: readonly ComposerPendingImage[] | undefined;
+  uploads?: readonly ComposerUploadFile[] | undefined;
+  uploadFailed?: boolean | undefined;
+  onRemoveUpload?: ((uploadId: string) => void) | undefined;
+  onRetryUpload?: ((uploadId: string) => void) | undefined;
   onRemoveAttachment?: ((attachment: DraftAttachment) => void) | undefined;
   mediaSource?: AttachmentMediaSource | undefined;
   imageCopies?: ImageCopies | undefined;
@@ -587,7 +592,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       return;
     }
     const text = props.draft.trim();
-    if (draftEmpty() || sending() || voiceBusy()) return;
+    if (draftEmpty() || sending() || voiceBusy() || props.uploadFailed) return;
     setSending(true);
     try {
       await props.onSend(text);
@@ -862,14 +867,16 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   const draftRows = createComposerRowsResize(() => props.task?.id ?? "");
   const hasRow = () =>
     Boolean(props.onRemoveAttachment) &&
-    ((props.rowAttachments?.length ?? 0) > 0 || (props.pendingImages?.length ?? 0) > 0);
+    ((props.rowAttachments?.length ?? 0) > 0 ||
+      (props.pendingImages?.length ?? 0) > 0 ||
+      (props.uploads?.length ?? 0) > 0);
   const draftEmpty = () => props.draft.trim().length === 0 && (props.rowAttachments?.length ?? 0) === 0;
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
       onStop={() => props.onStop()}
       label={sendLabel()}
-      disabled={sending() || voiceBusy() || (!recording() && draftEmpty())}
+      disabled={sending() || voiceBusy() || (!recording() && (draftEmpty() || Boolean(props.uploadFailed)))}
       busy={sending()}
     />
   );
@@ -1273,6 +1280,9 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               <ComposerAttachmentRow
                 attachments={props.rowAttachments ?? []}
                 pending={props.pendingImages}
+                uploads={props.uploads}
+                onRemoveUpload={props.onRemoveUpload}
+                onRetryUpload={props.onRetryUpload}
                 removeDisabled={sending() || voicePhase() === "transcribing"}
                 onRemove={(attachment) => remove()(attachment)}
                 macWindowControls={props.macWindowControls}

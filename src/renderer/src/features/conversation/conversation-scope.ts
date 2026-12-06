@@ -528,6 +528,7 @@ export function createConversationViewScope(props: ConversationProps) {
   });
   const removeUpload = (requestId: string) => {
     attachmentUploads.remove(requestId);
+    threadComposer.releaseImport(requestId);
     resources.importTargetAgents.delete(requestId);
     syncAttachmentImports();
     conversationRuntime(props).agent.discardAttachmentImport?.(requestId);
@@ -1112,6 +1113,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setPastePreviews,
     draftLocked: threadQueue.draftLocked,
     keepsAttachment: threadQueue.keepsAttachment,
+    uploadFailed: (key) => attachmentUploads.hasFailed(key),
   });
   const messagePins = createMessagePinsStore({ props });
   const [threadFocusRequest, setThreadFocusRequest] = createSignal(0);
@@ -1169,8 +1171,7 @@ export function createConversationViewScope(props: ConversationProps) {
         const destination = besideId === null ? threads : threads.side.thread(besideId);
         if (!destination || (besideId === null && threadComposer.openDraftKey() !== key)) return;
         if (threadQueue.editsDraft(key)) {
-          await threadComposer.importsEnded(key);
-          await threadQueue.save(key);
+          if (await threadComposer.uploadsReady(key)) await threadQueue.save(key);
         } else await threadComposer.send(destination, threadComposer.draft(key).text.trim(), key);
         requestDraftFocus(key);
       },
@@ -1818,8 +1819,16 @@ export function createConversationViewScope(props: ConversationProps) {
       const retried = event.type === "started" ? attachmentUploads.get(event.requestId) : undefined;
       const threadKey = event.type === "started" ? undefined : threadComposer.releaseImport(event.requestId);
       if (event.type === "started") {
-        if (!retried && threadComposer.openDraftKey() !== undefined) {
-          if (threadComposer.claimImport(event.requestId, event.serverId)) importSounds.started(event.requestId);
+        const threadRetry = retried && retried.draftKey !== composerDraftKey(retried.target) ? retried : undefined;
+        if (threadRetry || (!retried && threadComposer.openDraftKey() !== undefined)) {
+          const key = threadComposer.claimImport(event.requestId, event.serverId, threadRetry?.draftKey);
+          if (key === undefined) {
+            if (threadRetry) removeUpload(event.requestId);
+            return;
+          }
+          importSounds.started(event.requestId);
+          const target = threadRetry?.target ?? currentTarget();
+          if (target && event.files.length > 0) attachmentUploads.start(event.requestId, target, event.files, key);
           return;
         }
         const target = retried?.target ?? currentTarget();
@@ -1833,11 +1842,18 @@ export function createConversationViewScope(props: ConversationProps) {
         setScopedComposerError(null);
       } else if (threadKey !== undefined) {
         if (event.type === "error") {
-          importSounds.cancel(event.requestId);
-          conversationRuntime(props).agent.discardAttachmentImport?.(event.requestId);
           const { t, errorMessage } = currentText();
-          actionToast.error(errorMessage(event.message, t("composer.upload.failed")));
+          const message = errorMessage(event.message, t("composer.upload.failed"));
+          if (attachmentUploads.get(event.requestId)) {
+            importSounds.finished(event.requestId, "error");
+            attachmentUploads.fail(event.requestId, message);
+          } else {
+            importSounds.cancel(event.requestId);
+            conversationRuntime(props).agent.discardAttachmentImport?.(event.requestId);
+            actionToast.error(message);
+          }
         } else {
+          attachmentUploads.remove(event.requestId);
           if (event.attachments.length > 0) importSounds.finished(event.requestId, "success");
           else importSounds.cancel(event.requestId);
           threadComposer.addFiles(threadKey, event.serverId, event.attachments);
@@ -2971,6 +2987,8 @@ export function createConversationViewScope(props: ConversationProps) {
     attachmentBusy,
     uploadFailed,
     currentUploads,
+    threadUploads: (key: string | undefined) => (key ? attachmentUploads.list(key) : []),
+    threadUploadFailed: (key: string | undefined) => key !== undefined && attachmentUploads.hasFailed(key),
     removeUpload,
     retryUpload,
     browserAddress,
