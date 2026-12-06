@@ -34,6 +34,8 @@ export const messages = {
   "provider.status.off": "已關閉",
   "provider.gemini.hostSignIn":
     "要連線 Gemini，請在主機上開啟 OpenBot，然後在「伺服器設定 > 供應商」中選擇「連線」。Google 登入需要該主機上有瀏覽器，不支援遠端登入。",
+  "provider.devin.hostSignIn":
+    "要連線 Devin，請在伺服器的電腦上開啟 OpenBot，然後在「伺服器設定 > 供應商」中選擇「連線」。",
 
   "provider.key.free": "免費",
 

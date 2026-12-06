@@ -53,6 +53,8 @@ export const messages = {
   "provider.status.off": "متوقف",
   "provider.gemini.hostSignIn":
     "لتوصيل Gemini، افتح OpenBot على المضيف واختر «اتصال» في إعدادات الخادم > المزوّدون. يحتاج تسجيل الدخول عبر Google إلى متصفح على ذلك المضيف. تسجيل الدخول عن بُعد غير مدعوم.",
+  "provider.devin.hostSignIn":
+    "لتوصيل Devin، افتح OpenBot على حاسوب الخادم واختر «اتصال» في إعدادات الخادم > المزوّدون.",
   "provider.key.free": "مجاني",
   "provider.action.connect": "اتصال",
   "provider.action.reconnect": "إعادة الاتصال",
