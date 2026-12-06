@@ -421,6 +421,15 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.week": "本週排程了哪些貼文？",
   "marketplace.plugin.trypost.prompt.draft": "起草一篇關於我們新版本的 LinkedIn 貼文，但不要排程。",
   "marketplace.plugin.trypost.prompt.analytics": "上個月我的哪些貼文互動最多？",
+  "marketplace.plugin.postsyncer.tagline": "社群媒體排程",
+  "marketplace.plugin.postsyncer.description":
+    "PostSyncer 讓智慧體列出你的工作區和已連線的帳戶，並在 Instagram、TikTok、Facebook、X、LinkedIn、YouTube、Threads、Pinterest、Bluesky、Google Business Profile、Mastodon、Telegram、Slack 和 Discord 上起草、排程和發布貼文。智慧體還可以上傳媒體、回覆評論和 Google 評價，並檢視分析資料。在瀏覽器中登入你的 PostSyncer 帳戶，或貼上 PostSyncer 中 Settings › API 裡的 API 金鑰。智慧體可以立即發布貼文，因此請在批准前檢查每篇貼文。",
+  "marketplace.plugin.postsyncer.app":
+    "透過 PostSyncer 的 MCP 伺服器，用瀏覽器登入或 API 金鑰處理工作區、帳戶、貼文、媒體、評論、評價和分析。",
+  "marketplace.plugin.postsyncer.prompt.accounts": "哪些社群媒體帳戶已連線到 PostSyncer？",
+  "marketplace.plugin.postsyncer.prompt.draft":
+    "寫一篇關於我們新版本的 Instagram 貼文和一篇 LinkedIn 貼文，並把兩篇都儲存為草稿。",
+  "marketplace.plugin.postsyncer.prompt.week": "按天列出 PostSyncer 中下週排程的貼文。",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub 等 1000 多款應用",
   "marketplace.plugin.composio.description":
     "Composio 透過一個 MCP 伺服器把你的助手連線到 Gmail、Slack、GitHub 等 1000 多款應用。使用 Composio 帳號登入。助手需要某個應用時，會請你連線該應用。",
