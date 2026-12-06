@@ -246,7 +246,8 @@ export const messages = {
   },
   "agentSettings.runtime.workspaceNote":
     "„Nur Arbeitsbereich“ beschränkt Schreibzugriffe auf den Arbeitsbereich dieses Agenten, den gemeinsamen Ordner und temporäre Ordner. Lesen und Netzwerkzugriff bleiben verfügbar.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Ein Befehl, der außerhalb schreiben muss, fragt dich zuerst.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Ein Befehl, der außerhalb schreiben muss oder auf einem Mac die GPU braucht, fragt dich zuerst. Wenn du zustimmst, läuft nur dieser Befehl außerhalb der Sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Eine Dateibearbeitung außerhalb fragt dich zuerst. Ein Befehl kann nicht außerhalb schreiben.",
   "agentSettings.runtime.workspaceUnlimited":

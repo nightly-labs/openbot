@@ -239,7 +239,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { one: "{count} configurata", other: "{count} configurate" },
   "agentSettings.runtime.workspaceNote":
     "«Solo workspace» limita le scritture al workspace di questo agente, alla cartella condivisa e alle cartelle temporanee. Lettura e rete restano disponibili.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "Un comando che deve scrivere all'esterno te lo chiede prima.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "Un comando che deve scrivere all'esterno, o che su un Mac usa la GPU, te lo chiede prima. Se accetti, solo quel comando viene eseguito fuori dalla sandbox.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Una modifica a un file all'esterno te la chiede prima. Un comando non può scrivere all'esterno.",
   "agentSettings.runtime.workspaceUnlimited":

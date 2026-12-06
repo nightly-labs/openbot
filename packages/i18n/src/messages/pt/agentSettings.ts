@@ -234,7 +234,7 @@ export const messages = {
   "agentSettings.runtime.workspaceNote":
     "Somente o espaço de trabalho limita a gravação ao espaço de trabalho deste agente, à pasta compartilhada e às pastas temporárias. A leitura e a rede continuam disponíveis.",
   "agentSettings.runtime.workspaceEnforcedCommand":
-    "Um comando que precise gravar fora desses locais pede sua aprovação.",
+    "Um comando que precise gravar fora desses locais, ou usar a GPU em um Mac, pede sua aprovação. Se você aprovar, só esse comando é executado fora do ambiente isolado.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "A edição de um arquivo fora desses locais pede sua aprovação. Um comando não pode gravar fora desses locais.",
   "agentSettings.runtime.workspaceUnlimited":

@@ -224,7 +224,8 @@ export const messages = {
   "agentSettings.links.routinesCount": { other: "{count}개 설정됨" },
   "agentSettings.runtime.workspaceNote":
     "워크스페이스만 선택하면 쓰기가 이 에이전트의 워크스페이스, 공유 폴더, 임시 폴더로 제한돼요. 읽기와 네트워크는 계속 사용할 수 있어요.",
-  "agentSettings.runtime.workspaceEnforcedCommand": "밖에 써야 하는 명령은 먼저 물어봐요.",
+  "agentSettings.runtime.workspaceEnforcedCommand":
+    "밖에 써야 하거나 Mac에서 GPU가 필요한 명령은 먼저 물어봐요. 허용하면 그 명령 하나만 샌드박스 밖에서 실행돼요.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "밖에 있는 파일을 편집할 때는 먼저 물어봐요. 명령은 밖에 쓸 수 없어요.",
   "agentSettings.runtime.workspaceUnlimited":

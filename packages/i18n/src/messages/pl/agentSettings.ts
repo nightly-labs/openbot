@@ -273,7 +273,7 @@ export const messages = {
   "agentSettings.runtime.workspaceNote":
     "Tryb „Tylko obszar roboczy” ogranicza zapis do obszaru roboczego tego agenta, folderu współdzielonego i folderów tymczasowych. Odczyt i sieć pozostają dostępne.",
   "agentSettings.runtime.workspaceEnforcedCommand":
-    "Polecenie, które musi zapisać poza tymi folderami, najpierw zapyta cię o zgodę.",
+    "Polecenie, które musi zapisać poza tymi folderami lub na Macu potrzebuje GPU, najpierw zapyta cię o zgodę. Jeśli się zgodzisz, tylko to polecenie działa poza piaskownicą.",
   "agentSettings.runtime.workspaceEnforcedClaude":
     "Edycja pliku poza tymi folderami najpierw zapyta cię o zgodę. Polecenie nie może zapisać poza nimi.",
   "agentSettings.runtime.workspaceUnlimited":
