@@ -562,6 +562,50 @@ try {
     reset.text,
   );
 
+  const byEmail = await callTool("account by email", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    providerAccountEmail: "  Team-B@Example.com ",
+  });
+  pass(
+    "update_profile finds the account by the email that the user names, and does not show the email",
+    byEmail.success &&
+      storedAgent(worker.id).providerAccountId === second.id &&
+      byEmail.body?.providerAccountId === second.id &&
+      !byEmail.text.includes("@"),
+    byEmail.text,
+  );
+  const unknownEmail = await callTool("unknown account email", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    name: "Renamed",
+    providerAccountEmail: "nobody@example.com",
+  });
+  const emailAndId = await callTool("account email and id", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    name: "Renamed",
+    providerAccountId: null,
+    providerAccountEmail: "codex@example.com",
+  });
+  const afterEmailFailures = storedAgent(worker.id);
+  pass(
+    "An unknown account email, or an email with an id, is a tool failure that changes nothing and shows no saved email",
+    refused(unknownEmail, "No account of this provider has this email.") &&
+      refused(emailAndId, "Use providerAccountId or providerAccountEmail, not both.") &&
+      !unknownEmail.text.includes("team-b@") &&
+      !unknownEmail.text.includes("codex@") &&
+      afterEmailFailures.name === "Worker" &&
+      afterEmailFailures.providerAccountId === second.id,
+    [unknownEmail, emailAndId].map((call) => call.text).join("\n"),
+  );
+  const backToOwnSignIn = await callTool("own sign-in again", coordinator.id, "update_profile", {
+    agentId: worker.id,
+    providerAccountId: null,
+  });
+  pass(
+    "The agent goes back to the own sign-in",
+    backToOwnSignIn.success && storedAgent(worker.id).providerAccountId === undefined,
+    backToOwnSignIn.text,
+  );
+
   const ownSignIn = await callTool("account model on the own sign-in", coordinator.id, "update_profile", {
     agentId: worker.id,
     model: ACCOUNT_MODEL,

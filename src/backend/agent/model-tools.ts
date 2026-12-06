@@ -397,6 +397,17 @@ function listedAccountId(
   return rows.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey)?.id ?? accountId;
 }
 
+export function providerAccountIdForEmail(rows: readonly ProviderAccountStatus[] | undefined, email: string): string {
+  const wanted = email.trim().toLowerCase();
+  const matches = (rows ?? []).filter((account) => account.email?.trim().toLowerCase() === wanted);
+  const [match, ...others] = matches;
+  if (!match) throw new Error("No account of this provider has this email. Ask the user which account to use.");
+  if (others.length > 0) {
+    throw new Error("More than one account of this provider has this email. Ask the user which one to use.");
+  }
+  return match.id;
+}
+
 export function requestedBackupModels(
   request: AgentBackupModels | null,
   modelsOf: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[],
