@@ -212,6 +212,13 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 ]);
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
+const CODEX_USAGE_POLICY_REFUSAL = /\bflagged as potentially violating our usage policy\b/iu;
+
+function isCodexSafetyBlock(errorInfo: unknown, message: string): boolean {
+  return (
+    (typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) || CODEX_USAGE_POLICY_REFUSAL.test(message)
+  );
+}
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 
 function failedTurnImages(deliveries: readonly DeliveryContext[]): string[] {
@@ -2407,9 +2414,8 @@ export class TurnLifecycle {
             this.#openBotStops.set(errorTurnId, causeCode === "turn_limit" ? "toolLoop" : "stalled");
           if (isRecord(params) && params.freshSession === true) this.#freshSessionTurns.add(errorTurnId);
           if (refusedSessionFailure(source.provider, message) !== null) return;
-          const errorInfo = error?.codexErrorInfo;
           if (
-            (source.provider === "codex" && typeof errorInfo === "string" && CODEX_SAFETY_BLOCKS.has(errorInfo)) ||
+            (source.provider === "codex" && isCodexSafetyBlock(error?.codexErrorInfo, message)) ||
             (source.provider === "claude" && isRecord(params) && params.contentBlocked === true)
           ) {
             this.#safetyBlockedTurns.set(errorTurnId, source.provider);
