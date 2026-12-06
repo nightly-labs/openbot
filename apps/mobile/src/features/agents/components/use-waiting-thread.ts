@@ -9,7 +9,7 @@ import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import type { MobileAgentActivity } from "@/features/workspace/model/agent-activity";
+import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 
 export function useWaitingThreadTaskId(agent: MobileAgent, activity: MobileAgentActivity | undefined): string | null {
@@ -37,7 +37,7 @@ export function useWaitingThreadTaskId(agent: MobileAgent, activity: MobileAgent
   );
 }
 
-export function useUnreadThreadTaskId(agent: MobileAgent, wanted: boolean): string | null {
+function useUnreadThreadTaskId(agent: MobileAgent, wanted: boolean): string | null {
   const queryScope = useQueryScope();
   const workspace = useMobileWorkspaceReader();
   const reads = useQuery({
@@ -73,6 +73,22 @@ export function useUnreadThreadTaskId(agent: MobileAgent, wanted: boolean): stri
   }).data;
   if (!wanted) return null;
   return newest ?? unreadTaskIds[0] ?? null;
+}
+
+export function useAgentOpenThread(
+  agent: MobileAgent,
+  activity: MobileAgentActivity | undefined,
+  unreadCount: number,
+  unreadThreads: number,
+): { taskId: string | null; unreadInThreads: boolean } {
+  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
+  const unreadInThreads =
+    activity?.phase !== "waiting" &&
+    agentActivityMood(activity) !== "working" &&
+    unreadCount === 0 &&
+    unreadThreads > 0;
+  const unreadThreadTaskId = useUnreadThreadTaskId(agent, unreadInThreads);
+  return { taskId: waitingThreadTaskId ?? unreadThreadTaskId, unreadInThreads };
 }
 
 export function agentOpenHref(agent: MobileAgent, waitingThreadTaskId: string | null): Href {

@@ -18,11 +18,7 @@ import { useChatRowDormant } from "@/features/agents/components/chat-row-activat
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
 import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
-import {
-  agentOpenHref,
-  useUnreadThreadTaskId,
-  useWaitingThreadTaskId,
-} from "@/features/agents/components/use-waiting-thread";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
@@ -80,15 +76,12 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const unreadTotal = unreadCount + unreadThreads;
   const waitReason = agentListWaitReason(activity);
   const mood = agentActivityMood(activity);
-  const unreadInThreads = !waitReason && mood !== "working" && unreadCount === 0 && unreadThreads > 0;
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
   const previewLine = waitingChannel
     ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
     : unreadInThreads
       ? t("mobile.agent.list.unreadThreads", { count: unreadThreads })
       : lastMessage;
-  const waitingThreadTaskId = useWaitingThreadTaskId(agent, activity);
-  const unreadThreadTaskId = useUnreadThreadTaskId(agent, unreadInThreads && !waitingChannel);
-  const openThreadTaskId = waitingThreadTaskId ?? unreadThreadTaskId;
   const opensMainChat = !waitingChannel && !openThreadTaskId;
   const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
