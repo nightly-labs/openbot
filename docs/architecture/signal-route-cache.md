@@ -2,7 +2,7 @@
 
 `SIGNAL_ROUTE_CACHE` `on` puts a cache of the Workers Cache API (`signal-routes`) in front of the
 D1 reads of the account Worker for the Signal home of a host and for the chat route of an ingress
-event. Production uses `on` from 2026-12-08, and the test environment uses `off`.
+event. Production uses `on` from 2026-12-06, and the test environment uses `off`.
 `SIGNAL_ROUTE_CACHE_TTL_S` sets the life of an entry (default 30 s, at most 60 s). The cache uses
 the same helper as the [local answer cache](host-truth-shadow.md#local-answer-cache)
 (`truth-local-cache.ts`).
