@@ -237,7 +237,10 @@ export const messages = {
   "error.provider.cliNewVersionNotStarted": "La nuova versione non si è avviata.",
   "error.provider.cliBusyReconnect":
     "La CLI di {provider} sta lavorando a un turno. Attendi che finisca, poi riconnetti.",
-  "error.provider.cliBusySignOut": "La CLI {provider} sta elaborando un turno. Attendi che finisca, poi disconnetti.",
+  "error.provider.signOutBusyAgents":
+    "Questi agenti usano ancora {provider}: {agents}. Ferma il loro lavoro o attendi che finisca, poi disconnetti. Un agente non può disconnettere il provider che usa.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot usa ancora {provider} per un lavoro in background. Attendi un momento, poi disconnetti.",
   "error.provider.opencodeCredentialsRejected":
     "Il provider del modello ha rifiutato la chiave API. Correggi la chiave di OpenCode in Impostazioni, oppure la chiave del provider con `opencode auth login`. Poi riprova o scegli un altro modello.\n{detail}",
   "error.provider.opencodeAuthRequired":

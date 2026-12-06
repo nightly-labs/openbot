@@ -214,7 +214,9 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "ל-{provider} אין התחברות עבור סין היבשתית.",
   "error.provider.cliNewVersionNotStarted": "הגרסה החדשה לא התחילה.",
   "error.provider.cliBusyReconnect": "ה-CLI של {provider} עובד על פעולה. יש להמתין לסיומה ואז להתחבר מחדש.",
-  "error.provider.cliBusySignOut": "ה-CLI של {provider} עובד על פעולה. יש להמתין לסיומה ואז להתנתק.",
+  "error.provider.signOutBusyAgents":
+    "הסוכנים האלה עדיין משתמשים ב-{provider}: {agents}. יש לעצור את העבודה שלהם או להמתין לסיומה ואז להתנתק. סוכן לא יכול לנתק את הספק שהוא משתמש בו.",
+  "error.provider.signOutBusyBackground": "OpenBot עדיין משתמש ב-{provider} לעבודה ברקע. יש להמתין רגע ואז להתנתק.",
   "error.provider.opencodeCredentialsRejected":
     "ספק המודלים דחה את מפתח ה-API. יש לתקן את מפתח OpenCode בהגדרות, או את מפתח הספק באמצעות `opencode auth login`. לאחר מכן אפשר לנסות שוב או לבחור מודל אחר.\n{detail}",
   "error.provider.opencodeAuthRequired":

@@ -1229,6 +1229,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         releasePersonWaits: (provider) => this.#attention.detachPromptsOf(provider),
         endDroppedTurns: (provider) => this.#endDroppedTurns(provider),
         isProviderBusyApartFrom: (provider, agentId) => this.#isProviderBusyApartFrom(provider, agentId),
+        busyAgentNames: (provider) => this.#busyAgentNames(provider),
         isAgentBusy: (agentId) => this.#runsTurn(agentId),
         isProviderAssigned: (provider) => this.#store.list().some((agent) => providerForAgent(agent) === provider),
         afterIdleCheck: () => this.#deleteReleasedFolders(),
@@ -6714,6 +6715,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             (this.#runsTurn(agent.id) || this.#mailbox.startingDeliveriesForAgent(agent.id).length > 0),
         )
     );
+  }
+
+  #busyAgentNames(provider: AgentProvider): string[] {
+    const starting = new Set(this.#drain.startingAgentIds(provider));
+    return this.#store
+      .list()
+      .filter(
+        (agent) =>
+          starting.has(agent.id) ||
+          (providerForAgent(agent) === provider &&
+            (this.#runsTurn(agent.id) || this.#mailbox.startingDeliveriesForAgent(agent.id).length > 0)),
+      )
+      .map((agent) => agent.name);
   }
 
   #runsTurn(agentId: string): boolean {

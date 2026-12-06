@@ -230,8 +230,10 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider}에는 중국 본토용 로그인이 없습니다.",
   "error.provider.cliNewVersionNotStarted": "새 버전이 시작되지 않았어요.",
   "error.provider.cliBusyReconnect": "{provider} CLI가 턴을 처리하는 중이에요. 끝날 때까지 기다린 후 다시 연결하세요.",
-  "error.provider.cliBusySignOut":
-    "{provider} CLI가 턴을 처리하고 있습니다. 끝날 때까지 기다린 다음 연결을 해제하세요.",
+  "error.provider.signOutBusyAgents":
+    "다음 에이전트가 아직 {provider}를 사용하고 있습니다: {agents}. 작업을 중지하거나 끝날 때까지 기다린 다음 연결을 해제하세요. 에이전트는 자신이 사용하는 제공업체의 연결을 해제할 수 없습니다.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot이 아직 백그라운드 작업에 {provider}를 사용하고 있습니다. 잠시 기다린 다음 연결을 해제하세요.",
   "error.provider.opencodeCredentialsRejected":
     "모델 제공자가 API 키를 거부했어요. 설정에서 OpenCode 키를 수정하거나 `opencode auth login`으로 제공자 키를 수정하세요. 그런 다음 다시 시도하거나 다른 모델을 선택하세요.\n{detail}",
   "error.provider.opencodeAuthRequired":

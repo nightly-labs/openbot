@@ -223,7 +223,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.noMainlandChinaSignIn": "{provider} has no sign-in for mainland China.",
   "error.provider.cliNewVersionNotStarted": "The new version did not start.",
   "error.provider.cliBusyReconnect": "The {provider} CLI is working on a turn. Wait for it to finish, then reconnect.",
-  "error.provider.cliBusySignOut": "The {provider} CLI is working on a turn. Wait for it to finish, then disconnect.",
+  "error.provider.signOutBusyAgents":
+    "These agents still use {provider}: {agents}. Stop their work or wait until it ends, then disconnect. An agent cannot disconnect the provider that it uses.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot still uses {provider} for background work. Wait a moment, then disconnect.",
   "error.provider.opencodeCredentialsRejected":
     "The model provider rejected the API key. Fix the OpenCode key in Settings, or the provider's key with `opencode auth login`. Then try again or choose another model.\n{detail}",
   "error.provider.opencodeAuthRequired":

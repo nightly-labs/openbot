@@ -197,7 +197,9 @@ export const messages = {
   "error.provider.noMainlandChinaSignIn": "{provider} 没有中国大陆的登录方式。",
   "error.provider.cliNewVersionNotStarted": "新版本未能启动。",
   "error.provider.cliBusyReconnect": "{provider} CLI 正在处理对话，请等它结束后再重新连接。",
-  "error.provider.cliBusySignOut": "{provider} CLI 正在处理一轮对话。请等待其完成，然后断开连接。",
+  "error.provider.signOutBusyAgents":
+    "以下智能体仍在使用 {provider}：{agents}。请停止它们的工作或等待其完成，然后断开连接。智能体无法断开它正在使用的提供方。",
+  "error.provider.signOutBusyBackground": "OpenBot 仍在使用 {provider} 执行后台工作。请稍候，然后断开连接。",
   "error.provider.opencodeCredentialsRejected":
     "模型服务商拒绝了该 API 密钥。请在设置中修正 OpenCode 密钥，或用 `opencode auth login` 修正服务商密钥，然后重试或改用其他模型。\n{detail}",
   "error.provider.opencodeAuthRequired":

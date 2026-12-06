@@ -232,8 +232,10 @@ export const messages = {
   "error.provider.cliNewVersionNotStarted": "De nieuwe versie is niet gestart.",
   "error.provider.cliBusyReconnect":
     "De {provider} CLI werkt aan een beurt. Wacht tot die klaar is en verbind dan opnieuw.",
-  "error.provider.cliBusySignOut":
-    "De {provider}-CLI verwerkt een beurt. Wacht tot die klaar is en verbreek dan de verbinding.",
+  "error.provider.signOutBusyAgents":
+    "Deze agents gebruiken {provider} nog: {agents}. Stop hun werk of wacht tot het klaar is en verbreek dan de verbinding. Een agent kan de provider die hij gebruikt niet loskoppelen.",
+  "error.provider.signOutBusyBackground":
+    "OpenBot gebruikt {provider} nog voor werk op de achtergrond. Wacht even en verbreek dan de verbinding.",
   "error.provider.opencodeCredentialsRejected":
     "De modelaanbieder heeft de API-sleutel geweigerd. Corrigeer de OpenCode-sleutel in Instellingen, of de sleutel van de aanbieder met `opencode auth login`. Probeer het daarna opnieuw of kies een ander model.\n{detail}",
   "error.provider.opencodeAuthRequired":
