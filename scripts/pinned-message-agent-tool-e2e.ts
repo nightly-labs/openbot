@@ -77,9 +77,17 @@ const answer = (message) => {
       const calls = text.includes(${JSON.stringify(CALL_MARK)}) ? [...text.matchAll(/<<ARGS([\\s\\S]*?)ARGS>>/g)] : [];
       const match = calls.at(-1);
       if (!match) return setTimeout(() => finish(params.threadId, turnId), 20);
+      const { __tool, __thought, __narration, ...args } = JSON.parse(match[1].replace(/\\\\"/g, '"'));
+      const comment = (id, encoded) => {
+        const text = Buffer.from(encoded, "base64").toString("utf8");
+        const item = { type: "agentMessage", id, text, phase: "commentary" };
+        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+      };
+      if (__thought) comment("thought-" + turnId, __thought);
+      if (__narration) comment("msg_" + Buffer.from(turnId).toString("hex"), __narration);
+      if (!__tool) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
       waiting.set(id, { threadId: params.threadId, turnId });
-      const { __tool, ...args } = JSON.parse(match[1].replace(/\\\\"/g, '"'));
       return write({
         id,
         method: "item/tool/call",
@@ -310,6 +318,37 @@ try {
       task !== undefined &&
       pins(agent.id).some((pin) => pin.taskId === task.id && pin.text.startsWith("Thread note.")),
     `${inThread.text} ${JSON.stringify(pins(agent.id))}`,
+  );
+
+  const plan = "Launch the beta in March.";
+  await say(agent.id, plan);
+  const thought = Buffer.from("The beta in March plan is a key decision. I will pin it.").toString("base64");
+  await say(agent.id, `What do you think? ${CALL_MARK} <<ARGS${JSON.stringify({ __thought: thought })}ARGS>>`);
+  const behindThought = await call(
+    "pin past a hidden thought",
+    agent.id,
+    `Pin "beta in March". ${callText({ quote: "beta in March" })}`,
+  );
+  pass(
+    "A quote pins the message in the chat, not a newer hidden thought that repeats it",
+    behindThought.success &&
+      pins(agent.id).some((pin) => pin.text === plan && pin.pinnedBy.kind === "agent") &&
+      !pins(agent.id).some((pin) => pin.text.startsWith("The beta in March plan")),
+    `${behindThought.text} ${JSON.stringify(pins(agent.id))}`,
+  );
+
+  const venue = "Next step: book the venue for June.";
+  const narration = Buffer.from(venue).toString("base64");
+  await say(agent.id, `Plan the venue. ${CALL_MARK} <<ARGS${JSON.stringify({ __narration: narration })}ARGS>>`);
+  const shownNote = await call(
+    "pin a narration note in the chat",
+    agent.id,
+    `Pin "venue for June". ${callText({ quote: "venue for June" })}`,
+  );
+  pass(
+    "A quote still pins a narration note that shows in the chat",
+    shownNote.success && pins(agent.id).some((pin) => pin.text === venue && pin.pinnedBy.kind === "agent"),
+    `${shownNote.text} ${JSON.stringify(pins(agent.id))}`,
   );
 
   report.passed = true;
