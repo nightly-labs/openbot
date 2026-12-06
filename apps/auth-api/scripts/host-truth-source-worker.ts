@@ -1,9 +1,15 @@
 import { Effect } from "effect";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
-import type { HostTruthAnswer, HostTruthPending, HostTruthSessionAnswer } from "../src/server/host-truth-object";
-import type { HostTruthSource } from "../src/server/host-truth-outbox";
+import type {
+  HostTruthAnswer,
+  HostTruthOutboxRow,
+  HostTruthPending,
+  HostTruthSessionAnswer,
+} from "../src/server/host-truth-object";
+import { flushHostTruthOutbox, type HostTruthSource, type OutboxFlush } from "../src/server/host-truth-outbox";
 import { RemoteControlPlane, type RemoteFailure } from "../src/server/remote-control-plane";
 import { remoteControlPlaneErrorResponse } from "../src/server/request-auth";
+import { truthAddBackCuts } from "../src/server/truth-add-back-cuts";
 import { countedDatabase, type D1Call, type D1Count, MeasuredHostState } from "./host-state-object-worker";
 import { MeasuredAccountLive } from "./measured-account-live";
 
@@ -21,7 +27,52 @@ export interface ProbeObjectState {
   sessions: string[];
 }
 
+function batchCountingDatabase(database: D1Database, batches: number[], failBatch: number | null): D1Database {
+  const counted =
+    (target: D1Database | D1DatabaseSession) =>
+    <T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> => {
+      batches.push(statements.length);
+      if (failBatch !== null && batches.length === failBatch) return Promise.reject(new Error("probe batch failed"));
+      return target.batch<T>(statements);
+    };
+  return {
+    prepare: (sql) => database.prepare(sql),
+    batch: counted(database),
+    exec: (sql) => database.exec(sql),
+    withSession: (constraint) => {
+      const session = database.withSession(constraint);
+      return {
+        prepare: (sql: string) => session.prepare(sql),
+        batch: counted(session),
+        getBookmark: () => session.getBookmark(),
+      };
+    },
+    dump: () => database.dump(),
+  };
+}
+
+export interface ProbeFlush {
+  pending: HostTruthPending;
+  batches: number[];
+  rowsWritten: number;
+}
+
 export class SourceHostState extends MeasuredHostState {
+  readonly #batches: number[];
+
+  constructor(ctx: DurableObjectState, env: ConstructorParameters<typeof MeasuredHostState>[1]) {
+    const batches: number[] = [];
+    super(ctx, { ...env, DB: batchCountingDatabase(env.DB, batches, null) });
+    this.#batches = batches;
+  }
+
+  async probeFlush(): Promise<ProbeFlush> {
+    this.#batches.splice(0);
+    const before = this.rowsWritten();
+    const pending = await this.flushTruth();
+    return { pending, batches: this.#batches.splice(0), rowsWritten: this.rowsWritten() - before };
+  }
+
   async probeState(): Promise<ProbeObjectState> {
     const truth = this.truthCopy();
     return {
@@ -77,6 +128,7 @@ interface ProbeEnv {
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
+  TRUTH_ADD_BACK_CUTS?: string;
 }
 
 export type ProbeRequest =
@@ -87,6 +139,8 @@ export type ProbeRequest =
   | { op: "host"; hostId: string; token: string }
   | { op: "object"; hostId: string }
   | { op: "flush"; hostId: string }
+  | { op: "flush-counted"; hostId: string }
+  | { op: "flush-retry"; rows: HostTruthOutboxRow[]; now: number }
   | { op: "use-source"; hostId: string; source: HostTruthSource }
   | { op: "d1-sessions"; hostId: string }
   | { op: "revoke-sign-in"; userId: string }
@@ -181,6 +235,35 @@ async function run(plane: RemoteControlPlane, request: ProbeRequest, env: ProbeE
       return { ok: true, object: await stub(request.hostId).probeState() };
     case "flush":
       return { ok: true, pending: await stub(request.hostId).flushTruth() };
+    case "flush-counted":
+      return { ok: true, flush: await stub(request.hostId).probeFlush() };
+    case "flush-retry": {
+      const lean = truthAddBackCuts(env).has("flush");
+      const failedBatches: number[] = [];
+      const failing = batchCountingDatabase(env.DB, failedBatches, 2);
+      const first: OutboxFlush = await flushHostTruthOutbox(failing, request.rows, request.now, lean);
+      const retryBatches: number[] = [];
+      const retry: OutboxFlush = await flushHostTruthOutbox(
+        batchCountingDatabase(env.DB, retryBatches, null),
+        request.rows,
+        request.now + 1_000,
+        lean,
+      );
+      const replay: OutboxFlush = await flushHostTruthOutbox(env.DB, request.rows, request.now + 2_000, lean);
+      const hostIds = [...new Set(request.rows.map((row) => row.host_id))];
+      const ended = (await Promise.all(hostIds.map((hostId) => endedEvents(env.DB, hostId)))).flat();
+      return {
+        ok: true,
+        retry: {
+          first: first.copied,
+          retry: retry.copied,
+          replay: replay.copied,
+          failedBatches,
+          retryBatches,
+          endedSessions: ended,
+        },
+      };
+    }
     case "use-source":
       await env.SWITCH_HOST_STATE.get(env.SWITCH_HOST_STATE.idFromName(request.hostId)).useSource(request.source);
       return { ok: true };
@@ -240,6 +323,7 @@ export default {
       TICKET_TRUTH_MODE: "read",
       TICKET_TRUTH_SAMPLE: "1000000",
       TICKET_TRUTH_READ_WAIT_MS: "2000",
+      ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
     };
     const plane = new RemoteControlPlane(bindings, {
       now: () => Date.now() + offset,

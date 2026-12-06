@@ -350,6 +350,14 @@ export class ScaleHostState extends HostState {
     super(ctx, countedEnv(source, "object"));
     objectInstances.count += 1;
   }
+
+  scaleAgeCopies(ms: number): void {
+    const copies = this.ctx.storage.sql
+      .exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'host_copy'")
+      .toArray();
+    if (copies.length === 0) return;
+    this.ctx.storage.sql.exec("UPDATE host_copy SET checked_at = checked_at - ?", ms);
+  }
 }
 
 export class ScaleAccountLive extends AccountLive {
@@ -446,6 +454,28 @@ function isCopyRequest(value: unknown): value is CopyRequest {
 
 interface ScaleBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE?: DurableObjectNamespace<ScaleAccountLive>;
+  readonly HOST_STATE?: DurableObjectNamespace<ScaleHostState>;
+}
+
+interface AgeRequest {
+  readonly hosts: readonly string[];
+  readonly ms: number;
+}
+
+function isAgeRequest(value: unknown): value is AgeRequest {
+  if (typeof value !== "object" || value === null || !("hosts" in value) || !("ms" in value)) return false;
+  const { hosts, ms } = value;
+  return Array.isArray(hosts) && hosts.every((host) => typeof host === "string") && typeof ms === "number";
+}
+
+async function ageCopies(request: Request, source: ScaleBindings): Promise<Response> {
+  const body = await request.json();
+  if (!isAgeRequest(body)) return new Response(null, { status: 400 });
+  const hostState = source.HOST_STATE;
+  if (hostState) {
+    await Promise.all(body.hosts.map((hostId) => hostState.get(hostState.idFromName(hostId)).scaleAgeCopies(body.ms)));
+  }
+  return Response.json({ hosts: body.hosts.length });
 }
 
 async function runCopies(request: Request, source: ScaleBindings): Promise<Response> {
@@ -472,6 +502,7 @@ export default {
   async fetch(request: Request, source: ScaleBindings, context: ExecutionContext): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/__scale/copy") return routes.run(COPIES_BUCKET, () => runCopies(request, source));
+    if (path === "/__scale/age") return routes.run(COPIES_BUCKET, () => ageCopies(request, source));
     if (path.startsWith("/__scale/")) return routes.run(CONTROL_BUCKET, () => control(path));
     const route = request.headers.get(SCALE_ROUTE_HEADER) ?? "other";
     requestCounts.set(route, (requestCounts.get(route) ?? 0) + 1);

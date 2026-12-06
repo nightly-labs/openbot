@@ -66,6 +66,23 @@ WHERE NOT EXISTS(
    WHERE s.session_id = o.session_id AND (s.ended_at IS NULL OR s.ended_at <> ?2)
 )`;
 
+const CLOSED_END_EVENTS = `WITH o AS (
+  SELECT json_extract(value, '$.session_id') AS session_id,
+    json_extract(value, '$.host_id') AS host_id,
+    json_extract(value, '$.closed_at') AS closed_at
+  FROM json_each(?1)
+)
+INSERT INTO remote_auth_events(event_id, payload, created_at, attempts, next_attempt_at)
+SELECT 'session-ended:' || o.session_id || ':' || o.closed_at,
+  json_object('type', 'remote-session-ended', 'hostId', o.host_id, 'sessionId', o.session_id),
+  ?2, 0, ?2
+FROM o
+WHERE NOT EXISTS(
+  SELECT 1 FROM remote_sessions s
+   WHERE s.session_id = o.session_id AND (s.ended_at IS NULL OR s.ended_at <> o.closed_at)
+)
+ON CONFLICT(event_id) DO NOTHING`;
+
 export function hostTruthSource(env: { readonly HOST_TRUTH_SOURCE?: string | undefined }): HostTruthSource {
   const source = env.HOST_TRUTH_SOURCE?.trim();
   return source === "object" || source === "drain" ? source : "d1";
@@ -93,28 +110,78 @@ export type OutboxFlush =
   | { readonly copied: false }
   | { readonly copied: true; readonly diverged: boolean; readonly bookmark: string | null };
 
+type CopiedSession = { session_id: string; ended_at: number | null };
+
+interface ClosedSession {
+  readonly session_id: string;
+  readonly host_id: string;
+  readonly closed_at: number;
+}
+
+function diverged(rows: readonly HostTruthOutboxRow[], copied: readonly CopiedSession[]): boolean {
+  const open = new Set(copied.flatMap((row) => (row.ended_at === null ? [row.session_id] : [])));
+  return rows.some((row) => row.ended_at === null && !open.has(row.session_id));
+}
+
+function closedAt(row: HostTruthOutboxRow, copiedEnd: number | null | undefined, now: number): number | null {
+  if (row.ended_at !== null || copiedEnd === null) return null;
+  if (copiedEnd === undefined) return now;
+  return copiedEnd >= row.queued_at ? copiedEnd : null;
+}
+
+function closedSessions(rows: readonly HostTruthOutboxRow[], copied: readonly CopiedSession[], now: number) {
+  const endedAt = new Map(copied.map((row) => [row.session_id, row.ended_at]));
+  return rows.flatMap((row): ClosedSession[] => {
+    const closed = closedAt(row, endedAt.get(row.session_id), now);
+    return closed === null ? [] : [{ session_id: row.session_id, host_id: row.host_id, closed_at: closed }];
+  });
+}
+
+async function flushLean(database: D1Database, rows: readonly HostTruthOutboxRow[], now: number): Promise<OutboxFlush> {
+  const session = database.withSession("first-primary");
+  const results = await session.batch<CopiedSession>(
+    chunks(rows, OUTBOX_STATEMENT_ROWS).map((group) => session.prepare(COPY_SESSIONS).bind(JSON.stringify(group), now)),
+  );
+  const copied = results.flatMap((result) => result.results ?? []);
+  const closed = closedSessions(rows, copied, now);
+  if (closed.length > 0) {
+    await session.batch(
+      chunks(closed, OUTBOX_STATEMENT_ROWS).map((group) =>
+        session.prepare(CLOSED_END_EVENTS).bind(JSON.stringify(group), now),
+      ),
+    );
+  }
+  return { copied: true, diverged: diverged(rows, copied), bookmark: session.getBookmark() };
+}
+
 export async function flushHostTruthOutbox(
   database: D1Database,
   rows: readonly HostTruthOutboxRow[],
   now: number,
+  lean = false,
 ): Promise<OutboxFlush> {
   if (rows.length === 0) return { copied: true, diverged: false, bookmark: null };
+  if (lean) {
+    try {
+      return await flushLean(database, rows, now);
+    } catch {
+      return { copied: false };
+    }
+  }
   try {
     const session = database.withSession("first-primary");
-    const results = await session.batch<{ session_id: string; ended_at: number | null }>(
+    const results = await session.batch<CopiedSession>(
       chunks(rows, OUTBOX_STATEMENT_ROWS).flatMap((group) => {
         const values = JSON.stringify(group);
         return [session.prepare(COPY_SESSIONS).bind(values, now), session.prepare(END_EVENTS).bind(values, now)];
       }),
     );
-    const open = new Set(
-      results
-        .flatMap((result) => result.results ?? [])
-        .flatMap((row) => (row.ended_at === null ? [row.session_id] : [])),
-    );
     return {
       copied: true,
-      diverged: rows.some((row) => row.ended_at === null && !open.has(row.session_id)),
+      diverged: diverged(
+        rows,
+        results.flatMap((result) => result.results ?? []),
+      ),
       bookmark: session.getBookmark(),
     };
   } catch {
