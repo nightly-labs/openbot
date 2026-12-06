@@ -42,6 +42,7 @@ export interface CliLoginFlowOptions {
   setConnecting(provider: AgentProvider): void;
   clearConnectionState(provider: AgentProvider): void;
   setFailure(provider: AgentProvider, error: unknown, version?: string | null): void;
+  signedIn(provider: AgentProvider): Effect.Effect<void>;
 }
 
 export class CliLoginFlow {
@@ -199,6 +200,7 @@ export class CliLoginFlow {
       });
       if (this.#pending.get(provider) !== pending) return false;
       this.#pending.delete(provider);
+      yield* this.#options.signedIn(provider);
       return true;
     }).pipe(Effect.catch((failure) => this.#fail(provider, pending, failure.cause).pipe(Effect.as(false))));
   }, Effect.uninterruptible);

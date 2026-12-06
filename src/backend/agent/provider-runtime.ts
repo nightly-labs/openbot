@@ -570,6 +570,7 @@ export class ProviderRuntime implements ProviderPort {
         this.#status.providers?.find((provider) => provider.id === "codex")?.connectionState === "connecting",
       clearConnectionState: () => this.#clearProviderConnectionState("codex"),
       setFailure: (error, version) => this.#setProviderConnectionFailure("codex", error, version),
+      signedIn: () => this.#hooks.onAccountSignedIn?.("codex", DEFAULT_PROVIDER_ACCOUNT_ID) ?? Effect.void,
     });
     this.#cliLogin = new CliLoginFlow({
       scope: () => this.#scope,
@@ -583,6 +584,7 @@ export class ProviderRuntime implements ProviderPort {
       setConnecting: (provider) => this.#setProviderConnectionState(provider, "connecting", true),
       clearConnectionState: (provider) => this.#clearProviderConnectionState(provider),
       setFailure: (provider, error, version) => this.#setProviderConnectionFailure(provider, error, version),
+      signedIn: (provider) => this.#hooks.onAccountSignedIn?.(provider, DEFAULT_PROVIDER_ACCOUNT_ID) ?? Effect.void,
     });
     this.#providerAccounts = options.accounts
       ? new ProviderAccounts(options.accounts, {

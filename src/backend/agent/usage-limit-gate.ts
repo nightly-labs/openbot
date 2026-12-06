@@ -407,6 +407,18 @@ export class UsageLimitGate {
         yield* this.#releaseFailure(key);
   }).bind(this);
 
+  readonly signedIn = Effect.fn("UsageLimitGate.signedIn")(function* (
+    this: UsageLimitGate,
+    provider: AgentProvider,
+    accountId: string | null,
+  ) {
+    const account = limitKey(provider, accountId, "");
+    for (const [key, failure] of [...this.#failures])
+      if (failure.usageLimit && !failure.spent && key.startsWith(account)) yield* this.#releaseFailure(key);
+    yield* this.accountReset(provider, accountId);
+    yield* this.credentialChanged(provider, accountId);
+  }).bind(this);
+
   readonly dispose = Effect.fn("UsageLimitGate.dispose")(function* (this: UsageLimitGate) {
     for (const limit of this.#limits.values()) if (limit.timer) clearTimeout(limit.timer);
     this.#limits.clear();
