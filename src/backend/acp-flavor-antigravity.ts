@@ -5,7 +5,7 @@ import { RequestError } from "@agentclientprotocol/sdk";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import type { CauseCode } from "@openbot/telemetry";
-import { type AcpFlavor, shownFailureDetail } from "./acp-flavor";
+import { type AcpFlavor, antigravityModelRefused, shownFailureDetail } from "./acp-flavor";
 import {
   GEMINI_INVALID_ARGUMENT,
   GEMINI_INVALID_CREDENTIALS,
@@ -159,12 +159,6 @@ function geminiTurnFailureCause(answer: string, reachedModel: boolean): CauseCod
   const { key } = geminiAnswerFailure(answer);
   if (key) return GEMINI_FAILURE_CAUSES[key] ?? null;
   return reachedModel && GEMINI_NOT_FOUND.test(answer) ? "provider_unavailable" : null;
-}
-
-const GEMINI_UNKNOWN_MODEL_ID = /^Unknown model ID: \S+$/u;
-
-function antigravityModelRefused(error: RequestError): boolean {
-  return error.code === -32602 && GEMINI_UNKNOWN_MODEL_ID.test(error.message.trim());
 }
 
 const GEMINI_INTERNAL_ERROR_PREFIX = /^(?:RequestError:\s*)?Internal error:\s*/u;
