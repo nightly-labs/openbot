@@ -164,6 +164,8 @@ export const messages = {
     "Questa connessione non supporta l’interruttore della configurazione di Claude Code.",
   "error.team.claudeCompactWindowUnsupported":
     "Questa connessione non supporta la dimensione di compattazione di Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
   "error.team.mediaApprovalCreditsUnsupported":

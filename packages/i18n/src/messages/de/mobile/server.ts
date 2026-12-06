@@ -1284,13 +1284,16 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Die Prompt-Cache-Dauer dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.cacheExpiryCompaction": "Vor Ablauf des Caches komprimieren",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Wenn ein Chat mit 200K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
+    "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
   "mobile.server.providers.compactWindowHint":
     "Claude Code fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
   "mobile.server.providers.compactWindowDefault": "Claude Code-Standard",
+  "mobile.server.providers.compactWindowModelLimit": "Modellgrenze",
   "mobile.server.providers.compactWindowTokens": "{size} Tokens",
   "mobile.server.providers.compactWindowLoadFailed":
     "Die Komprimierungsgröße dieses Servers konnte nicht geladen werden.",

@@ -86,13 +86,13 @@ const answer = (message) => {
       const turnId = "turn-" + (++turns);
       const { editMemory } = control();
       const memoryWasEdited = editMemory && fs.existsSync(memorySaved);
-      const usedTokens = memoryWasEdited ? 16000 : 90000;
+      const usedTokens = memoryWasEdited ? 16000 : (control().usedTokens ?? 90000);
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const count = (threadTurns.get(params.threadId) ?? 0) + 1;
       threadTurns.set(params.threadId, count);
       const used = control().growUsage ? 84000 + 6000 * (count - 1) : usedTokens;
-      write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: { totalTokens: used }, last: { totalTokens: used }, modelContextWindow: 100000 } } });
+      write({ method: "thread/tokenUsage/updated", params: { threadId: params.threadId, turnId, tokenUsage: { total: { totalTokens: used }, last: { totalTokens: used }, modelContextWindow: control().contextWindow ?? 100000 } } });
       const finish = () => {
         const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
@@ -265,6 +265,7 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+let compactionSize: number | null = null;
 const agents = new AgentService({
   store,
   mailbox,
@@ -272,6 +273,7 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   contextCompactionTimeoutMs: COMPACTION_TIMEOUT_MS,
+  contextCompactionSize: () => compactionSize,
 });
 let stopped = false;
 agents.on("event", (event: AgentEvent) => {
@@ -622,6 +624,54 @@ try {
   assert.equal(ineffectiveCompactions.turns, 4, "ineffective compactions: not every message ran");
   assert.equal(ineffectiveCompactions.compactStarts, 2, "ineffective compactions: OpenBot did not stop after 2");
   assert.equal(ineffectiveCompactions.notices, 1, "ineffective compactions: one notice");
+
+  await writeFile(
+    controlPath,
+    JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, contextWindow: 1_000_000, usedTokens: 110_000 }),
+  );
+  const sizeCase = async (size: number | null) => {
+    compactionSize = size;
+    const sized = await runCauseEffect(
+      agents.createAgent({
+        name: `Context size ${size ?? "model limit"}`,
+        description: "Checks the OpenBot context size.",
+        avatarSeed: `compaction-size-${size ?? "model"}`,
+        avatarHue: null,
+        initialMessage: "First message.",
+      }),
+    );
+    const sizedIdle = () =>
+      !agents
+        .listQueue(sized.id)
+        .deliveries.some((delivery) => ["queued", "starting", "running"].includes(delivery.status));
+    const sizedSession = await waitFor("the first turn of the sized chat", () => {
+      const session = store.activeProviderSession(sized.id)?.externalSessionId;
+      return session && sizedIdle() ? session : null;
+    });
+    await runCauseEffect(agents.sendMessage({ agentId: sized.id, text: "Second message." }));
+    await waitFor(
+      "the second message of the sized chat to end",
+      () =>
+        sizedIdle() &&
+        protocol().filter((line) => line.method === "turn/start" && line.threadId === sizedSession).length === 2,
+    );
+    const usage = agents.getRuntimeSnapshot().contextStates?.find((state) => state.agentId === sized.id)?.usage;
+    return {
+      size,
+      compactStarts: protocol().filter(
+        (line) => line.method === "thread/compact/start" && line.threadId === sizedSession,
+      ).length,
+      usedTokens: usage?.usedTokens ?? null,
+      autoCompactAt: usage?.autoCompactAt ?? null,
+    };
+  };
+  const contextSizes = { modelLimit: await sizeCase(null), capped: await sizeCase(100_000) };
+  compactionSize = null;
+  Object.assign(report, { contextSizes });
+  assert.equal(contextSizes.modelLimit.compactStarts, 0, "context size: 11% of the model limit started a compaction");
+  assert.equal(contextSizes.modelLimit.autoCompactAt, 0.8, "context size: the model limit share");
+  assert.ok(contextSizes.capped.compactStarts > 0, "context size: 110K of a 100K size started no compaction");
+  assert.equal(contextSizes.capped.autoCompactAt, 0.1, "context size: the capped share");
 
   await writeFile(controlPath, JSON.stringify({ compactionMs: 200, ignoreInterrupt: false, usageOnStop: true }));
   const lateErrors: string[] = [];
