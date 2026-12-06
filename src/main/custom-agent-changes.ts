@@ -9,7 +9,7 @@ import type {
 import { isNewCustomAgentId } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Semaphore } from "effect";
-import { checkAcpAgent } from "../backend/acp-agent-check";
+import { type AgentCheckTemp, checkAcpAgent } from "../backend/acp-agent-check";
 import { assertAgentArgs, assertWindowsScriptArgs, resolveAgentCommand } from "../backend/acp-agent-command";
 import { AgentLifecycleFailed, type AgentService } from "../backend/agent-service";
 import { agentLaunchPath } from "../backend/cli";
@@ -21,6 +21,7 @@ export interface CustomAgentChangeDependencies {
   customAgents: Pick<CustomAgentStore, "list" | "save" | "remove" | "checkEnv" | "assertWritable">;
   resolve?: typeof resolveAgentCommand;
   check?: typeof checkAcpAgent;
+  checkTemp?: AgentCheckTemp | undefined;
 }
 
 export interface CustomAgentChanges {
@@ -40,6 +41,7 @@ export function createCustomAgentChanges({
   customAgents,
   resolve = resolveAgentCommand,
   check = checkAcpAgent,
+  checkTemp,
 }: CustomAgentChangeDependencies): CustomAgentChanges {
   const gate = Semaphore.makeUnsafe(1);
   function serialize<T>(run: () => Effect.Effect<T, ProviderRuntimeFailure>): Effect.Effect<T, ProviderRuntimeFailure> {
@@ -134,7 +136,7 @@ export function createCustomAgentChanges({
           });
         yield* runtimeSync(() => assertWindowsScriptArgs(executable, input.args));
         const path = yield* agentLaunchPath().pipe(toProviderRuntimeFailure);
-        return yield* check({ executable, args: input.args, env, path, listModels: true }).pipe(
+        return yield* check({ executable, args: input.args, env, path, listModels: true, privateTemp: checkTemp }).pipe(
           toProviderRuntimeFailure,
         );
       })().pipe(Effect.uninterruptible),
