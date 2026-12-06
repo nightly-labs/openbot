@@ -2404,6 +2404,94 @@ textarea {
   transition: none;
 }
 
+.sidebar:not(.sidebar-compact) .sidebar-pinned-group:not(.sidebar-pinned-group-empty-target) > .sidebar-pinned-list {
+  --pinned-columns: 4;
+  --pinned-column-gap: 4px;
+
+  width: min(280px, 100%);
+  gap: 6px var(--pinned-column-gap);
+}
+
+@container (max-width: 219px) {
+  .sidebar:not(.sidebar-compact) .sidebar-pinned-group:not(.sidebar-pinned-group-empty-target) > .sidebar-pinned-list {
+    --pinned-columns: 3;
+  }
+}
+
+@container (max-width: 163px) {
+  .sidebar:not(.sidebar-compact) .sidebar-pinned-group:not(.sidebar-pinned-group-empty-target) > .sidebar-pinned-list {
+    --pinned-columns: 2;
+  }
+}
+
+.sidebar:not(.sidebar-compact) .sidebar-pinned-list > .sidebar-pinned-item {
+  /* Keep the existing flex centering for the final incomplete row. */
+  width: calc((100% - (var(--pinned-columns, 4) - 1) * var(--pinned-column-gap, 4px)) / var(--pinned-columns, 4));
+  min-width: 0;
+  flex: none;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview) {
+  container: pinned-sidebar-tile / inline-size;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview) .sidebar-pinned-row.agent-row {
+  --sidebar-pinned-avatar-size: min(48px, calc(100cqi - 6px));
+
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  gap: 3px;
+  padding: 3px 1px;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview) .sidebar-pinned-copy {
+  min-height: 30px;
+  gap: 1px;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview) .sidebar-pinned-name {
+  font-size: var(--openbot-text-xs);
+  line-height: 15px;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview) .sidebar-pinned-title {
+  height: 15px;
+  min-height: 15px;
+  flex: 0 0 15px;
+  padding-inline: 2px;
+  font-size: var(--openbot-text-xs);
+  line-height: 13px;
+}
+
+:is(.sidebar:not(.sidebar-compact) .sidebar-pinned-item, .sidebar-pinned-drag-preview)
+  .sidebar-pinned-row
+  .agent-row-agent-status {
+  inset-inline-end: -2px;
+}
+
+@container pinned-sidebar-tile (max-width: 40px) {
+  .sidebar-pinned-row .agent-row-agent-status-unread {
+    --sidebar-felt-box: 13px;
+    --sidebar-felt-ring-border: 2px;
+    --sidebar-felt-ring-width: 2.5px;
+
+    padding-inline: 1px;
+    font-size: var(--openbot-text-xs);
+    line-height: 13px;
+  }
+
+  .sidebar-pinned-row .agent-row-agent-status-working {
+    width: 24px;
+  }
+
+  .sidebar-pinned-row .agent-row-agent-status-working .agent-row-thinking-dots i {
+    width: 5px;
+    height: 5px;
+  }
+}
+
 .person-avatar {
   position: relative;
   display: grid;
@@ -2902,7 +2990,7 @@ textarea {
 }
 
 .sidebar:not(.sidebar-compact) .sidebar-pinned-row.agent-row {
-  width: 72px;
+  width: 100%;
   margin-inline: 0;
 }
 
