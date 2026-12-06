@@ -816,6 +816,61 @@ function streamAgents(count: number): Scenario {
   });
 }
 
+const SEND_LATENCY_TURNS = 8;
+const SEND_LATENCY_DELTAS = 20;
+
+async function streamStartTimes(logPath: string): Promise<number[]> {
+  return (await fakeLogEntries(logPath))
+    .filter((entry) => isString(entry.streamStarted))
+    .map((entry) => numberField(entry, "at"));
+}
+
+function sendLatency(): Scenario {
+  const agentId = scaleAgent(1);
+  let logPath = "";
+  return {
+    id: "s19-send-latency",
+    description: `One agent sends ${SEND_LATENCY_TURNS} short turns to a fake Codex; time from sendMessage to the provider turn start`,
+    seed: scaled("agents:1,messages:20"),
+    prepare: async (scenarioDirectory) => {
+      const codex = await writeFakeCodex(join(scenarioDirectory, "fake-codex"), {
+        deltaMs: STREAM_DELTA_MS,
+        deltas: SEND_LATENCY_DELTAS,
+      });
+      logPath = codex.logPath;
+      return codex.environment;
+    },
+    act: async (context) => {
+      await useProvider(context, [agentId], "codex", PREFERRED_MODELS.codex);
+      await openAgent(context, agentId);
+      await context.wait(5 * SECOND);
+      const latencies: number[] = [];
+      for (let turn = 0; turn < SEND_LATENCY_TURNS; turn += 1) {
+        const before = (await streamStartTimes(logPath)).length;
+        const sentAt = Date.now();
+        const deliveryIds = await context.evaluate<string[]>(
+          `window.openbot.agent.sendMessage(${json({ agentId, text: SHORT_REPLY_PROMPT })}).then((receipt) => receipt.deliveries.map((one) => one.id))`,
+        );
+        let startedAt = 0;
+        await poll("the fake turn to start", MINUTE, 10, async () => {
+          startedAt = (await streamStartTimes(logPath))[before] ?? 0;
+          return startedAt > 0;
+        });
+        latencies.push(startedAt - sentAt);
+        const sent = deliveryIds.map((id) => ({ agentId, id }));
+        await poll("the fake turn to end", 2 * MINUTE, 200, () => turnsEnded(context, sent));
+        await context.wait(SECOND);
+      }
+      const warm = latencies.slice(1).sort((a, b) => a - b);
+      context.record({
+        "send.firstMs": latencies[0] ?? 0,
+        "send.warmMedianMs": warm[Math.floor(warm.length / 2)] ?? 0,
+        "send.warmMaxMs": warm.at(-1) ?? 0,
+      });
+    },
+  };
+}
+
 const CHAT_WINDOW_URL = "window=chat";
 
 async function chatWindowPage(context: ScenarioContext, agentId: string): Promise<Page> {
@@ -1327,6 +1382,7 @@ export const SCENARIOS: Scenario[] = [
   streamAgents(1),
   streamAgents(5),
   streamAgents(20),
+  sendLatency(),
   fakeStream({
     id: "s15-stream-long-md",
     description: `One agent streams ${LONG_STREAM_DELTAS} Markdown deltas (headings, a table, 8 code blocks), chat open`,
