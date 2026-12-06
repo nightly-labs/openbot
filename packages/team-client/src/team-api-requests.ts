@@ -1020,7 +1020,7 @@ export function teamAgentRoutinesApi(
       pauseReasons() ? listRoutinePauseReasons(request, agentId) : Promise.resolve([]),
       once() ? listOnceAgentRoutines(send, agentId) : Promise.resolve([]),
       checkScripts()
-        ? request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, { agentId })
+        ? request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, { agentId }).catch(() => [])
         : Promise.resolve([]),
     ]);
     return withRoutineCheckScripts(

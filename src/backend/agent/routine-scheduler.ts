@@ -1143,7 +1143,16 @@ export class RoutineScheduler implements RoutineDueSource {
       run.kind === "scheduled" &&
       (yield* this.#hooks.checkScriptSkips(run, record.checkScript).pipe(Effect.interruptible))
     ) {
-      const quiet = yield* routineStep(() => this.#routines.updateRunStatus(run.id, "succeeded", null));
+      const quiet = yield* routineStep(() => {
+        if (!this.#routines.activeRuns(run.agentId, run.routineId).some((entry) => entry.id === run.id))
+          return (
+            this.#routines.listRuns(run.agentId, run.routineId).find((entry) => entry.id === run.id) ?? {
+              ...run,
+              status: "cancelled" as const,
+            }
+          );
+        return this.#routines.updateRunStatus(run.id, "succeeded", null);
+      });
       this.stateChanged(run.agentId);
       return quiet;
     }

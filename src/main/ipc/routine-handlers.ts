@@ -217,10 +217,12 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
     remoteServers.supportsCapability(serverId, ROUTINE_CHECK_SCRIPTS_CAPABILITY) &&
     canAdministerServer(remoteServers.list().find((server) => server.id === serverId)?.role)
       ? runCauseEffect(
-          remoteServers.request(serverId, ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, {
-            method: "POST",
-            body: { agentId },
-          }),
+          remoteServers
+            .request(serverId, ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, {
+              method: "POST",
+              body: { agentId },
+            })
+            .pipe(Effect.catch(() => Effect.succeed([]))),
         )
       : Promise.resolve([]),
   ]);

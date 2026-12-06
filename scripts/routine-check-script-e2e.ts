@@ -458,6 +458,34 @@ async function slowScriptDoesNotHoldOtherRoutines(): Promise<CaseDetails> {
   }
 }
 
+async function stopWhileScriptRuns(): Promise<CaseDetails> {
+  const fixture = await openFixture();
+  try {
+    const gate = join(fixture.root, "check-may-finish");
+    await writeScript(
+      scriptsFolder(fixture),
+      "slow-check.sh",
+      [`while [ ! -f '${gate}' ]; do sleep 0.05; done`, `echo '${SKIP_LINE}'`].join("\n"),
+    );
+    const routine = everyFiveMinutes(fixture, "slow-check.sh");
+    await runCauseEffect(fixture.scheduler.processDue(new Date(routine.trigger.nextRunAt)));
+    const waiting = latestRun(fixture, routine);
+    assert.equal(waiting.status, "queued", "The run waits while its script runs.");
+    await runCauseEffect(
+      fixture.scheduler.stopRun({ agentId: fixture.agentId, routineId: routine.id, runId: waiting.id }),
+    );
+    await writeFile(gate, "");
+    await fixture.settleForkedRuns();
+    const run = latestRun(fixture, routine);
+    assert.equal(run.status, "cancelled", "A skip after a stop keeps the run cancelled.");
+    assert.equal(run.deliveryId, null);
+    assert.deepEqual(fixture.errors, []);
+    return details(fixture, run, "The person stopped the run while its script ran; it stays cancelled.");
+  } finally {
+    fixture.close();
+  }
+}
+
 async function testRunAlwaysWakes(): Promise<CaseDetails> {
   const fixture = await openFixture();
   try {
@@ -534,6 +562,7 @@ const CASES: [string, () => Promise<CaseDetails>][] = [
   ["the agent tool sets and removes the script", agentToolSetsAndRemoves],
   ["another agent cannot set a check script", otherAgentCannotSetScript],
   ["a slow script does not hold other routines", slowScriptDoesNotHoldOtherRoutines],
+  ["a stop while the script runs keeps the run cancelled", stopWhileScriptRuns],
   ["a test run always wakes the agent", testRunAlwaysWakes],
   ["a workspace-only agent's script is confined", workspaceOnlyAgent],
 ];
