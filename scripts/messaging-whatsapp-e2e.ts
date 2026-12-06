@@ -5,8 +5,17 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Boom } from "@hapi/boom";
-import { type MessagingConnection, NO_ANSWER_NOTICE_ITEM_TYPE, type WhatsAppLinkState } from "@openbot/contracts/ipc";
+import {
+  decodeHostWhatsAppOverview,
+  type MessagingConnection,
+  NO_ANSWER_NOTICE_ITEM_TYPE,
+  type WhatsAppLinkState,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import {
+  WHATSAPP_CONNECTOR_CODECS,
+  WHATSAPP_CONNECTOR_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
   newStoreKey,
@@ -52,6 +61,7 @@ import { RoutineResultStore } from "../src/backend/routine-results/routine-resul
 import { createRoutineResults, resultText } from "../src/backend/routine-results/routine-results";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { parseStartWhatsAppLinkInput, parseWhatsAppSenderInput } from "../src/main/ipc/messaging-inputs";
+import { decodeWhatsAppOverviewReply } from "../src/preload/messaging-decoding";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-whatsapp-e2e");
 const REPORT = join(OUT, "report.json");
@@ -2464,6 +2474,61 @@ try {
       assert.equal(phone.reactedTo(quiet.key.id), false, "A number with reactions off got a reaction.");
       return { busyPosts: busy() - posts };
     });
+
+    await step(
+      "overview: a long profile name and a saved sender out of the limits keep the number and its Disconnect (#22774)",
+      async () => {
+        const id = connectionId(agents);
+        const store = agents.messaging.store;
+        const before = store.connection(id);
+        assert.ok(before, "No WhatsApp connection row.");
+        const longName = "Ł".repeat(400);
+        const lidSender = "999124@lid";
+        const longSender = "48600100999";
+        const emojiName = `${"a".repeat(255)}😀`;
+        store.updateConnection(id, {
+          workspaceName: `${longName} (+•••••••0200)`,
+          orchestratorAgentId: null,
+          lastErrorCode: "invalid_token",
+        });
+        store.addAllowedSender(id, { id: lidSender, kind: "contact", name: "LID contact" });
+        store.addAllowedSender(id, { id: longSender, kind: "contact", name: emojiName });
+        try {
+          const overview = messaging.whatsappOverview();
+          const codec = WHATSAPP_CONNECTOR_CODECS.get(WHATSAPP_CONNECTOR_ROUTES.overview);
+          assert.ok(codec, "No Team API codec for the WhatsApp overview.");
+          const views = {
+            desktop: decodeWhatsAppOverviewReply(overview),
+            teamApi: decodeHostWhatsAppOverview(codec.response(200, overview)),
+          };
+          for (const [surface, view] of Object.entries(views)) {
+            const row = view.connections.find((candidate) => candidate.workspaceId === OWNER);
+            assert.ok(row, `${surface}: the number is not in the overview, so Disconnect does not show.`);
+            assert.ok(row.workspaceName.length <= 256, `${surface}: the number name is not cut.`);
+            assert.ok(row.workspaceName.startsWith("ŁŁŁ"), `${surface}: the number name was lost.`);
+            const senders = view.accounts.find((account) => account.workspaceId === OWNER)?.allowedSenders ?? [];
+            assert.ok(!senders.some((sender) => sender.id === lidSender), `${surface}: a sender with a bad id shows.`);
+            assert.equal(
+              senders.find((sender) => sender.id === longSender)?.name,
+              "a".repeat(255),
+              `${surface}: a long name is not cut before its emoji.`,
+            );
+          }
+          return {
+            name: views.desktop.connections[0]?.workspaceName.length,
+            senders: views.teamApi.accounts[0]?.allowedSenders.length,
+          };
+        } finally {
+          store.removeAllowedSender(id, lidSender);
+          store.removeAllowedSender(id, longSender);
+          store.updateConnection(id, {
+            workspaceName: before.workspaceName,
+            orchestratorAgentId: before.orchestratorAgentId,
+            lastErrorCode: before.lastErrorCode,
+          });
+        }
+      },
+    );
 
     await step(
       "saved history: the messages stay after a restart, and one older than 90 days goes with its file",
