@@ -420,6 +420,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "แชท",
   "mobile.agent.notifications.failed": "เปลี่ยนการแจ้งเตือนไม่สำเร็จ",
   "mobile.agent.notifications.failedBody": "โฮสต์บันทึกการเปลี่ยนแปลงนี้ไม่สำเร็จ",
+  "mobile.agent.voice.title": "บทสนทนาด้วยเสียง",
+  "mobile.agent.voice.default": "ค่าเริ่มต้น",
+  "mobile.agent.voice.footer":
+    "ทุกคนที่สนทนาด้วยเสียงกับ {name} จะได้ยินเสียงนี้ เมื่อเลือก ค่าเริ่มต้น แต่ละคนจะได้ยินเสียงสด GPT ที่ตนเลือกไว้ในการตั้งค่าของตนเอง",
+  "mobile.agent.voice.footerReadOnly":
+    "ทุกคนที่สนทนาด้วยเสียงกับ {name} จะได้ยินเสียงนี้ เมื่อเลือก ค่าเริ่มต้น แต่ละคนจะได้ยินเสียงสด GPT ที่ตนเลือกไว้ในการตั้งค่าของตนเอง เฉพาะผู้ที่จัดการ {name} ได้เท่านั้นที่เปลี่ยนได้",
+  "mobile.agent.voice.loadFailed": "โหลดเสียงไม่ได้",
+  "mobile.agent.voice.saveFailed": "เปลี่ยนเสียงไม่ได้ ลองอีกครั้ง",
+  "mobile.agent.voice.unsupported": "โฮสต์นี้ไม่รองรับเสียงของเอเจนต์ อัปเดต OpenBot บนโฮสต์",
   "mobile.agent.notificationLevel.title": "แจ้งเตือนฉันเกี่ยวกับ",
   "mobile.agent.notificationLevel.server": "การตั้งค่าเซิร์ฟเวอร์",
   "mobile.agent.notificationLevel.serverValue": "การตั้งค่าเซิร์ฟเวอร์ ({level})",

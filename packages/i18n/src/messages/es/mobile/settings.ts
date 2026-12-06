@@ -603,7 +603,7 @@ export const messages = {
     "En una conversación de voz con un agente, GPT Live Voice escucha y habla en lugar de este teléfono. Usa la sesión de Codex (ChatGPT) del ordenador que ejecuta el servidor. Tu voz va entre este teléfono y OpenAI, y OpenAI dice las respuestas del agente. Necesita un servidor compatible; los demás servidores usan la voz de este teléfono.",
   "mobile.settings.voice.gptLive.automatic": "Automática",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI habla con esta voz en tu próxima conversación de voz. Con Automática, OpenAI elige la voz.",
+    "OpenAI habla con esta voz en tu próxima conversación de voz. Con Automática, OpenAI elige la voz. Un agente con su propia voz en Conversación de voz usa esa voz.",
   "mobile.settings.voice.gptLive.serversTitle": "Servidores",
   "mobile.settings.voice.gptLive.serversFooter":
     "Toca un servidor que necesite iniciar sesión para conectar Codex con una cuenta de ChatGPT. Solo un propietario o administrador ve la sesión de un servidor.",

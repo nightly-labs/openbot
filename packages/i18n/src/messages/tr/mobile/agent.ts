@@ -450,6 +450,16 @@ export const messages = {
   "mobile.agent.advanced.chat": "Sohbet",
   "mobile.agent.notifications.failed": "Bildirimler değiştirilemedi",
   "mobile.agent.notifications.failedBody": "Ana makine bu değişikliği kaydedemedi.",
+  "mobile.agent.voice.title": "Sesli konuşma",
+  "mobile.agent.voice.default": "Varsayılan",
+  "mobile.agent.voice.footer":
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar.",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} ile sesli konuşma yapan herkes bu sesi duyar. Varsayılan seçeneğinde herkes kendi ayarlarında seçtiği GPT Live Voice sesini duyar. Bunu yalnızca {name} ajanını yönetebilen biri değiştirebilir.",
+  "mobile.agent.voice.loadFailed": "Ses yüklenemedi.",
+  "mobile.agent.voice.saveFailed": "Ses değiştirilemedi. Yeniden deneyin.",
+  "mobile.agent.voice.unsupported":
+    "Bu ana bilgisayar ajan seslerini desteklemiyor. Ana bilgisayardaki OpenBot’u güncelleyin.",
   "mobile.agent.notificationLevel.title": "Şunun hakkında bildir",
   "mobile.agent.notificationLevel.server": "Sunucu ayarı",
   "mobile.agent.notificationLevel.serverValue": "Sunucu ayarı ({level})",

@@ -434,6 +434,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "채팅",
   "mobile.agent.notifications.failed": "알림을 변경할 수 없어요",
   "mobile.agent.notifications.failedBody": "호스트가 이 변경 사항을 저장하지 못했어요.",
+  "mobile.agent.voice.title": "음성 대화",
+  "mobile.agent.voice.default": "기본값",
+  "mobile.agent.voice.footer":
+    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다.",
+  "mobile.agent.voice.footerReadOnly":
+    "{name}와(과) 음성 대화를 하는 모든 사람이 이 음성을 듣습니다. 기본값이면 각자 자기 설정에서 고른 GPT Live Voice를 듣습니다. {name}을(를) 관리할 수 있는 사람만 바꿀 수 있습니다.",
+  "mobile.agent.voice.loadFailed": "음성을 불러오지 못했습니다.",
+  "mobile.agent.voice.saveFailed": "음성을 바꾸지 못했습니다. 다시 시도하세요.",
+  "mobile.agent.voice.unsupported": "이 호스트는 에이전트 음성을 지원하지 않습니다. 호스트의 OpenBot을 업데이트하세요.",
   "mobile.agent.notificationLevel.title": "알림 받을 항목",
   "mobile.agent.notificationLevel.server": "서버 설정",
   "mobile.agent.notificationLevel.serverValue": "서버 설정({level})",

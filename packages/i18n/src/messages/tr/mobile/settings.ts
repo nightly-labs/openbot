@@ -587,7 +587,7 @@ export const messages = {
     "Bir ajanla sesli konuşmada GPT Live Voice bu telefonun yerine dinler ve konuşur. Sunucuyu çalıştıran bilgisayarın Codex (ChatGPT) oturumunu kullanır. Sesiniz bu telefon ile OpenAI arasında gider ve OpenAI ajanın yanıtlarını seslendirir. Bunu destekleyen bir sunucu gerekir; diğer sunucular bu telefonun sesini kullanır.",
   "mobile.settings.voice.gptLive.automatic": "Otomatik",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer.",
+    "OpenAI bir sonraki sesli konuşmanızda bu sesle konuşur. Otomatik seçeneğinde sesi OpenAI seçer. Sesli konuşma ayarında kendi sesi olan bir ajan o sesi kullanır.",
   "mobile.settings.voice.gptLive.serversTitle": "Sunucular",
   "mobile.settings.voice.gptLive.serversFooter":
     "Codex'i bir ChatGPT hesabına bağlamak için oturum açması gereken bir sunucuya dokunun. Bir sunucunun oturumunu yalnızca sahip veya yönetici görür.",

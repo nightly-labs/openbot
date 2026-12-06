@@ -444,6 +444,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "Não foi possível alterar as notificações",
   "mobile.agent.notifications.failedBody": "O computador anfitrião não conseguiu salvar esta alteração.",
+  "mobile.agent.voice.title": "Conversa por voz",
+  "mobile.agent.voice.default": "Padrão",
+  "mobile.agent.voice.footer":
+    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes.",
+  "mobile.agent.voice.footerReadOnly":
+    "Todos que fazem uma conversa por voz com {name} ouvem esta voz. Com Padrão, cada pessoa ouve a GPT Live Voice que escolheu nos próprios ajustes. Só quem pode gerenciar {name} pode mudá-la.",
+  "mobile.agent.voice.loadFailed": "Não foi possível carregar a voz.",
+  "mobile.agent.voice.saveFailed": "Não foi possível mudar a voz. Tente de novo.",
+  "mobile.agent.voice.unsupported": "Este host não oferece vozes de agentes. Atualize o OpenBot no host.",
   "mobile.agent.notificationLevel.title": "Notificar sobre",
   "mobile.agent.notificationLevel.server": "Configuração do servidor",
   "mobile.agent.notificationLevel.serverValue": "Configuração do servidor ({level})",

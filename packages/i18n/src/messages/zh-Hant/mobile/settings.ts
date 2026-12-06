@@ -554,7 +554,7 @@ export const messages = {
     "在與智慧體的語音對話中，GPT Live Voice 代替這部手機聆聽和說話。它使用執行伺服器的電腦上的 Codex（ChatGPT）登入。你的聲音在這部手機和 OpenAI 之間傳輸，由 OpenAI 說出智慧體的回覆。需要支援它的伺服器；其他伺服器使用這部手機的語音。",
   "mobile.settings.voice.gptLive.automatic": "自動",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI 會在你的下一次語音對話中使用此聲音。選擇「自動」時由 OpenAI 選擇聲音。",
+    "OpenAI 會在你的下一次語音對話中使用此聲音。選擇「自動」時由 OpenAI 選擇聲音。在「語音對話」中有自己聲音的智慧體會使用該聲音。",
   "mobile.settings.voice.gptLive.serversTitle": "伺服器",
   "mobile.settings.voice.gptLive.serversFooter":
     "點按需要登入的伺服器，即可將 Codex 連線到 ChatGPT 帳戶。只有所有者或管理員能看到伺服器的登入狀態。",
