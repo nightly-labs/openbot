@@ -30,6 +30,7 @@ export class AppBehaviorService {
   readonly #offersGpuChoice: boolean;
   readonly #useGpuAtStart: () => boolean;
   #keepRunningInBackground = false;
+  #closeChoiceAsked = false;
   #keepAwake = false;
   #keepAwakeOnBattery = false;
   #quitGuard: QuitGuard = DEFAULT_QUIT_GUARD;
@@ -67,6 +68,7 @@ export class AppBehaviorService {
                 keepRunningInBackground: this.#menuBar
                   ? parsed.menuBar !== false
                   : parsed.keepRunningInBackground === true,
+                closeChoiceAsked: parsed.closeChoiceAsked === true,
                 keepAwake: parsed.keepAwake === true,
                 keepAwakeOnBattery: parsed.keepAwakeOnBattery === true,
                 quitGuard: isOneOf(QUIT_GUARDS, parsed.quitGuard) ? parsed.quitGuard : DEFAULT_QUIT_GUARD,
@@ -78,6 +80,7 @@ export class AppBehaviorService {
       if (Result.isSuccess(loaded)) {
         if (loaded.success !== null) {
           this.#keepRunningInBackground = loaded.success.keepRunningInBackground;
+          this.#closeChoiceAsked = loaded.success.closeChoiceAsked;
           this.#keepAwake = loaded.success.keepAwake;
           this.#keepAwakeOnBattery = loaded.success.keepAwakeOnBattery;
           this.#quitGuard = loaded.success.quitGuard;
@@ -90,6 +93,10 @@ export class AppBehaviorService {
 
   get keepRunningInBackground(): boolean {
     return this.#offersBackground && this.#keepRunningInBackground;
+  }
+
+  get asksCloseChoice(): boolean {
+    return this.#offersBackground && !this.#menuBar && !this.#keepRunningInBackground && !this.#closeChoiceAsked;
   }
 
   get keepAwake(): boolean {
@@ -154,19 +161,21 @@ export class AppBehaviorService {
           Effect.suspend(() => {
             const next = {
               keepRunningInBackground: keepRunningInBackground ?? this.#keepRunningInBackground,
+              closeChoiceAsked: keepRunningInBackground !== undefined || this.#closeChoiceAsked,
               keepAwake: keepAwake ?? this.#keepAwake,
               keepAwakeOnBattery: keepAwakeOnBattery ?? this.#keepAwakeOnBattery,
               quitGuard: quitGuard ?? this.#quitGuard,
               useGpu: useGpu ?? this.#useGpu,
             };
-            const { keepRunningInBackground: running, ...others } = next;
+            const { keepRunningInBackground: running, closeChoiceAsked, ...others } = next;
             const file = this.#menuBar
               ? { menuBar: running, ...others }
-              : { keepRunningInBackground: running, ...others };
+              : { keepRunningInBackground: running, closeChoiceAsked, ...others };
             return writePreferenceFile(this.#path, { version: 1, ...file }).pipe(
               Effect.tap(() =>
                 Effect.sync(() => {
                   this.#keepRunningInBackground = next.keepRunningInBackground;
+                  this.#closeChoiceAsked = next.closeChoiceAsked;
                   this.#keepAwake = next.keepAwake;
                   this.#keepAwakeOnBattery = next.keepAwakeOnBattery;
                   this.#quitGuard = next.quitGuard;

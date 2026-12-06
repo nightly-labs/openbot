@@ -20,6 +20,9 @@ export const messages = {
   "menu.closeWorkingBody":
     "Als je OpenBot stopt, stoppen de agents. Laat OpenBot draaien, zodat ze klaar worden. Open OpenBot om het venster weer te tonen.",
   "menu.closeKeepRunning": "Laat draaien",
+  "menu.closeChoiceTitle": "OpenBot laten draaien nadat je het venster sluit?",
+  "menu.closeChoiceBody":
+    "Agents, routines en toegang op afstand gaan dan door, en het OpenBot-pictogram in het systeemvak opent het venster weer. Als je stopt, stoppen zij tot je OpenBot weer opent. Je kunt dit later wijzigen in Instellingen > Gedrag van de app.",
   "menu.trayOpen": "Open OpenBot",
   "menu.trayQuit": "Stop OpenBot",
   "menu.trayTooltip": "OpenBot",

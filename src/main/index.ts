@@ -623,6 +623,10 @@ const windows = createMainWindowController({
   stopsFirstRenderer: forcedRendererStop === "first-load",
   isQuitting: () => isQuitting,
   keepRunningInBackground: () => services?.appBehavior.keepRunningInBackground ?? false,
+  asksCloseChoice: () => services?.appBehavior.asksCloseChoice ?? false,
+  saveCloseChoice: async (keepRunning) => {
+    if (services) await runCauseEffect(services.appBehavior.set({ keepRunningInBackground: keepRunning }));
+  },
   getServices: () => services,
   getTranslate: () => services?.language.translate ?? translateFor(resolveLocale("system", app.getLocale())),
   getLayoutDirection: () => localeDirection(services?.language.locale ?? resolveLocale("system", app.getLocale())),

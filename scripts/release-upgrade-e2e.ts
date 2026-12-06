@@ -458,6 +458,16 @@ async function rendererCalledMain(): Promise<boolean> {
   }
 }
 
+async function answerCloseChoiceWithQuit(): Promise<void> {
+  const path = join(userDataPath, "openbot-app-behavior-preference-v1.json");
+  const saved = await readFile(path, "utf8").then(
+    (text): unknown => JSON.parse(text),
+    () => null,
+  );
+  const preference = saved !== null && typeof saved === "object" ? saved : {};
+  await writeFile(path, JSON.stringify({ version: 1, ...preference, closeChoiceAsked: true }));
+}
+
 async function quit(app: RunningApp, byWindowClose = process.platform === "win32"): Promise<QuitResult> {
   if (byWindowClose) {
     await app.page.evaluate(() => {
@@ -904,6 +914,7 @@ try {
   before.close();
 
   await installNew(newBuild);
+  await answerCloseChoiceWithQuit();
   const newApp = await launch();
   report.installedVersion = await readAppVersion(newApp.page);
   report.afterUpgrade = await readSeed(newApp.page, seeded);

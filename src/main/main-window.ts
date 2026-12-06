@@ -135,6 +135,8 @@ export interface MainWindowContext {
   stopsFirstRenderer: boolean;
   isQuitting: () => boolean;
   keepRunningInBackground: () => boolean;
+  asksCloseChoice: () => boolean;
+  saveCloseChoice: (keepRunning: boolean) => Promise<void>;
   getServices: () => MainWindowApplicationServices | null;
   getTranslate: () => AppTranslate;
   getLayoutDirection: () => LayoutDirection;
@@ -177,6 +179,8 @@ export function createMainWindowController({
   stopsFirstRenderer,
   isQuitting,
   keepRunningInBackground,
+  asksCloseChoice,
+  saveCloseChoice,
   getServices,
   getTranslate,
   getLayoutDirection,
@@ -256,30 +260,46 @@ export function createMainWindowController({
       });
   }
 
-  function confirmCloseWhileWorking(window: BrowserWindow): void {
+  function hideWhileRunning(window: BrowserWindow): void {
+    rememberMainWindowBounds(window.getNormalBounds());
+    getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
+    onHiddenWhileWorking(true);
+    window.hide();
+  }
+
+  function quitFromClose(window: BrowserWindow): void {
+    closeConfirmed = true;
+    window.close();
+  }
+
+  function askBeforeClose(window: BrowserWindow): void {
     const translate = getTranslate();
+    const choosing = asksCloseChoice();
+    const working = workingAgents().length;
     closeConfirmationOpen = true;
     void dialog
       .showMessageBox(window, {
         type: "question",
-        message: translate("menu.closeWorkingTitle", { count: workingAgents().length }),
-        detail: translate("menu.closeWorkingBody"),
+        message:
+          choosing && working === 0
+            ? translate("menu.closeChoiceTitle")
+            : translate("menu.closeWorkingTitle", { count: working }),
+        detail: translate(choosing ? "menu.closeChoiceBody" : "menu.closeWorkingBody"),
         buttons: [translate("menu.closeKeepRunning"), translate("menu.quitConfirm"), translate("common.cancel")],
         defaultId: 0,
         cancelId: 2,
         noLink: true,
       })
-      .then(({ response }) => {
+      .then(async ({ response }) => {
+        if (response === 2) return;
+        const keepRunning = response === 0;
+        if (choosing)
+          await saveCloseChoice(keepRunning).catch((error: unknown) =>
+            reportError("Unable to save the choice for the main window close:", error),
+          );
         if (window.isDestroyed()) return;
-        if (response === 0) {
-          rememberMainWindowBounds(window.getNormalBounds());
-          getServices()?.browser.releaseUserControlHeldBy({ kind: "local" });
-          onHiddenWhileWorking(true);
-          window.hide();
-        } else if (response === 1) {
-          closeConfirmed = true;
-          window.close();
-        }
+        if (keepRunning) hideWhileRunning(window);
+        else quitFromClose(window);
       })
       .catch((error: unknown) => reportError("Unable to ask before the main window closes:", error))
       .finally(() => {
@@ -349,10 +369,10 @@ export function createMainWindowController({
         !keepRunningInBackground() &&
         !isQuitting() &&
         !closeConfirmed &&
-        workingAgents().length > 0
+        (asksCloseChoice() || workingAgents().length > 0)
       ) {
         event.preventDefault();
-        if (!closeConfirmationOpen) confirmCloseWhileWorking(window);
+        if (!closeConfirmationOpen) askBeforeClose(window);
         return;
       }
       rememberMainWindowBounds(window.getNormalBounds());
