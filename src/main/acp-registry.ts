@@ -15,6 +15,7 @@ import { isNewCustomAgentId } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
+import type { AgentCheckTemp } from "../backend/acp-agent-check";
 import { type RegistryAgent, readAcpRegistry } from "./acp-registry-catalog";
 import { prepareRegistryAgent, type RegistryPrepared, registryDistributions } from "./acp-registry-install";
 import type { CustomAgentChanges } from "./custom-agent-changes";
@@ -45,6 +46,7 @@ export interface AcpRegistryDependencies {
   ) => Effect.Effect<void, ProviderRuntimeFailure>;
   catalog?: () => Effect.Effect<RegistryAgent[], ProviderRuntimeFailure>;
   prepare?: typeof prepareRegistryAgent;
+  checkTemp?: AgentCheckTemp | undefined;
 }
 
 export class AcpRegistry {
@@ -221,7 +223,7 @@ export class AcpRegistry {
     yield* runtimeIO(() => mkdir(folder, { recursive: true, mode: 0o700 }));
     let activated = false;
     return yield* Effect.gen({ self: this }, function* () {
-      const prepared = yield* this.#prepare(entry, distribution, folder).pipe(
+      const prepared = yield* this.#prepare(entry, distribution, folder, this.dependencies.checkTemp).pipe(
         Effect.mapError((failure) => {
           let message =
             failure.cause instanceof Error ? failure.cause.message : sourceText("error.provider.registryInstallFailed");
