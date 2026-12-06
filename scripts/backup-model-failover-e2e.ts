@@ -1593,7 +1593,17 @@ try {
     assert.equal(agentOf(agent.id).usageLimitReturn?.provider, "codex", "The agent goes back at the reset.");
     assert.deepEqual(errorsFor(agent.id, since), []);
     assert.deepEqual(usageLimitNotices(agent.id, since), [], "No notice says that the agent waits.");
-    return { outcome, backups: backups.map((turn) => turn.model) };
+    const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    assert.deepEqual(
+      notes,
+      [
+        sourceText("status.agent.modelSwitchedForLimitStartedWork", {
+          model: `Claude · ${modelName(agentOf(agent.id).model)}`,
+        }),
+      ],
+      "The note says that the started work continued on the first available backup model.",
+    );
+    return { outcome, backups: backups.map((turn) => turn.model), notes };
   });
 
   await check("an exhausted backup chain waits for a reset without cycling", async () => {

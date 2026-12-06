@@ -4376,6 +4376,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     initiatingAgentId?: string,
     move: ModelMove | null = null,
     queueWhileBusy = false,
+    continuesStartedWork = false,
   ) {
     const returning = move === "return";
     const failingOver = move === "provider-error";
@@ -4658,6 +4659,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         previousChoice,
         !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
         leaving && failingOver,
+        leaving && continuesStartedWork,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
@@ -4713,7 +4715,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return agent;
   }, Effect.uninterruptible);
 
-  #usageLimitMove(agentId: string): { input: UpdateAgentInput; move: ModelMove | null } | null {
+  #usageLimitMove(
+    agentId: string,
+  ): { input: UpdateAgentInput; move: ModelMove | null; continuesStartedWork?: boolean } | null {
     const agent = this.#store.get(agentId);
     if (!agent) return null;
     const pooled =
@@ -4757,6 +4761,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ? {
           input: { ...move(next, backupEffort(agent, next)), leaveUsageLimit: true },
           move: failed ? "provider-error" : null,
+          continuesStartedWork: !failed && agent.backupModels?.automatic === false,
         }
       : null;
   }
@@ -5161,7 +5166,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             logger.info("A pool move waits: the agent's Claude session still runs background work.", { agentId });
             return false;
           }
-          yield* this.#applyAgentUpdate(move.input, undefined, move.move);
+          yield* this.#applyAgentUpdate(move.input, undefined, move.move, false, move.continuesStartedWork === true);
           if (move.move === "pool" && move.input.provider) this.#refreshPoolInUse(move.input.provider);
           return true;
         }),
@@ -5219,6 +5224,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     left: AgentModelChoice | undefined,
     held: "spent" | "unlicensed" | null,
     failedOver: boolean,
+    continuedStartedWork = false,
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
@@ -5249,6 +5255,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           previous: name(left ?? joined, email),
           model,
         });
+      if (reason === "usage-limit" && continuedStartedWork)
+        return sourceText("status.agent.modelSwitchedForLimitStartedWork", { model });
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);

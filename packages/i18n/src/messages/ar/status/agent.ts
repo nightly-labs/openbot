@@ -7,6 +7,8 @@ export const messages = {
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",
   "status.agent.instructionsChanged": "حدّث تعليماته",
   "status.agent.modelSwitchedForLimit": "تم بلوغ حد الاستخدام. تم التبديل إلى {model}.",
+  "status.agent.modelSwitchedForLimitStartedWork":
+    "تم بلوغ حد الاستخدام بعد بدء العمل، لذلك استمر العمل على {model}، أول نموذج متاح في ترتيب النماذج الاحتياطية.",
   "status.agent.modelReturnedAfterLimit": "انتهى حد الاستخدام. تمت العودة إلى {model}.",
   "status.agent.routineSkippedRunOpen": "تشغيل متخطى: لم يكن التشغيل السابق قد انتهى",
   "status.agent.routineSkippedUsageLimit": "تشغيل متخطى: تم بلوغ حد الاستخدام",
