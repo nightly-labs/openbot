@@ -35,6 +35,8 @@ export type UpdateCheckOutcome = {
   readonly cancellationToken?: UpdateCancellationToken;
 };
 
+type DownloadedUpdateInfo = UpdateInfo & { readonly downloadedFile?: string };
+
 export type UpdateAdapter = {
   allowPrerelease: boolean;
   autoDownload: boolean;
@@ -45,7 +47,7 @@ export type UpdateAdapter = {
   on(event: "update-available", listener: (info: UpdateInfo) => void): unknown;
   on(event: "update-not-available", listener: (info: UpdateInfo) => void): unknown;
   on(event: "download-progress", listener: (progress: ProgressInfo) => void): unknown;
-  on(event: "update-downloaded", listener: (info: UpdateInfo) => void): unknown;
+  on(event: "update-downloaded", listener: (info: DownloadedUpdateInfo) => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
   quitAndInstall: (isSilent?: boolean, isForceRunAfter?: boolean) => void;
   isUserWithinRollout?: (info: UpdateInfo) => boolean | Promise<boolean>;
@@ -208,6 +210,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #autoDownload: boolean;
   #earlyAccess: boolean;
   #downloadedVersion: string | null = null;
+  #downloadedFile: { readonly path: string; size: number | null } | null = null;
+  #downloadedAgainVersion: string | null = null;
   #managedByHost = false;
   #scheduledRestart: ScheduledUpdateRestart | null = null;
   #idleRestart: IdleRestart | null = null;
@@ -292,9 +296,10 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#isDownloadLive()) return;
       this.#setStatus({ phase: "downloading", progress: clampProgress(progress.percent), errorCode: null });
     });
-    this.#updater.on("update-downloaded", (info: UpdateInfo) => {
+    this.#updater.on("update-downloaded", (info: DownloadedUpdateInfo) => {
       if (!this.#isDownloadLive()) return;
       this.#activeDownload = null;
+      this.#keepDownloadedFile(info.downloadedFile);
       this.#markReady(info.version);
     });
     this.#updater.on("error", (error: Error) => {
@@ -583,6 +588,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      if (yield* this.#downloadAgainIfMissing()) return;
       yield* this.#install();
     });
   }
@@ -615,6 +621,8 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (!this.#canInstall() || this.#installStarted)
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
+      if (yield* this.#downloadAgainIfMissing())
+        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
       const stage = this.#stage().pipe(
         Effect.mapError(
           () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
@@ -636,6 +644,49 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
           }),
         ),
       );
+    });
+  }
+
+  #keepDownloadedFile(path: string | undefined): void {
+    if (path === undefined) {
+      this.#downloadedFile = null;
+      return;
+    }
+    const file: { readonly path: string; size: number | null } = { path, size: null };
+    this.#downloadedFile = file;
+    this.#fork(
+      updateIO(() => stat(path)).pipe(
+        Effect.match({
+          onFailure: () => undefined,
+          onSuccess: ({ size }) => {
+            file.size = size;
+          },
+        }),
+      ),
+    );
+  }
+
+  #downloadAgainIfMissing(): Effect.Effect<boolean> {
+    return Effect.gen({ self: this }, function* () {
+      const file = this.#downloadedFile;
+      const version = this.#downloadedVersion;
+      if (!this.#options.stageInstall || !file || version === null) return false;
+      if (this.#staging?.version === version || this.#downloadedAgainVersion === version) return false;
+      const found = yield* Effect.result(updateIO(() => stat(file.path)));
+      if (Result.isSuccess(found) && found.success.size > 0 && (file.size === null || found.success.size === file.size))
+        return false;
+      if (this.#downloadedFile !== file || this.#downloadedVersion !== version || !this.#canInstall()) return false;
+      if (this.#installStarted || this.#staging?.version === version) return false;
+      logUpdateFailure(
+        `The downloaded update ${version} is missing or incomplete, so OpenBot downloads it again.`,
+        Result.isFailure(found) ? found.failure.cause : { code: "size_changed" },
+      );
+      this.#downloadedAgainVersion = version;
+      this.#downloadedVersion = null;
+      this.#downloadedFile = null;
+      this.#markAvailable(version);
+      yield* Effect.forkIn(this.downloadUpdate(), this.#workScope, { startImmediately: true });
+      return true;
     });
   }
 
