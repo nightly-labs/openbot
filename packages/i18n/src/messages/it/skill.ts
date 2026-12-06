@@ -63,6 +63,9 @@ export const messages = {
   "skill.local.add": "Aggiungi skill",
   "skill.local.loading": "Caricamento delle skill locali…",
   "skill.local.empty": "Ancora nessuna skill locale.",
+  "skill.local.deleteDescription":
+    "La skill viene eliminata dalla libreria delle skill e da ogni agente che la ha, con le sue modifiche locali. Non si può annullare.",
+  "skill.local.deleteFailed": "Impossibile eliminare la skill. Riprova.",
 
   "skill.preview.label": "Anteprima di {name}",
   "skill.preview.creator": "Di {name}",

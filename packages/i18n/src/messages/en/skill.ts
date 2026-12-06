@@ -62,6 +62,9 @@ export const messages = defineMessages("skill", {
   "skill.local.add": "Add skill",
   "skill.local.loading": "Loading local skills…",
   "skill.local.empty": "No local skills yet.",
+  "skill.local.deleteDescription":
+    "This deletes the skill from the skill library and from each agent that has it, with its local changes. You can't undo this.",
+  "skill.local.deleteFailed": "Could not delete the skill. Try again.",
 
   "skill.preview.label": "{name} preview",
   "skill.preview.creator": "By {name}",

@@ -58,6 +58,9 @@ export const messages = {
   "skill.local.add": "Fähigkeit hinzufügen",
   "skill.local.loading": "Lokale Fähigkeiten werden geladen…",
   "skill.local.empty": "Noch keine lokalen Fähigkeiten.",
+  "skill.local.deleteDescription":
+    "Die Fähigkeit wird aus der Fähigkeiten-Bibliothek und von jedem Agenten gelöscht, der sie hat, mit ihren lokalen Änderungen. Das lässt sich nicht rückgängig machen.",
+  "skill.local.deleteFailed": "Die Fähigkeit konnte nicht gelöscht werden. Versuche es noch einmal.",
   "skill.preview.label": "Vorschau von {name}",
   "skill.preview.creator": "Von {name}",
   "skill.preview.examplePrompt": "Hilf mir, diese Fähigkeit zu nutzen.",

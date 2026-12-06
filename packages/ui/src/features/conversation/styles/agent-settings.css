@@ -1340,6 +1340,10 @@
   display: none;
 }
 
+.agent-local-library:focus {
+  outline: 0;
+}
+
 .agent-memories-modal[data-expanded] {
   animation: agent-dialog-content-in var(--openbot-duration-dialog) ease;
 }
