@@ -7106,6 +7106,30 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "rpa-sandbox",
+    name: "RPA Sandbox",
+    tagline: "Recorded desktop workflows",
+    description:
+      "List and inspect local workflows. Record or replay desktop actions on a configured VNC target. Install the launcher on the computer that runs OpenBot first. Give access only to trusted agents.",
+    category: "productivity",
+    creatorName: "RPA Sandbox contributors",
+    version: "1.0.0",
+    prompts: [{ id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." }],
+    websiteUrl:
+      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/84c62bac03a27cfaf64be846d2eba8e65e10bad2/docs/integrations/openbot/README.md",
+    privacyPolicyUrl: null,
+    termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
+    featured: false,
+    apps: [
+      {
+        id: "app-rpa-sandbox",
+        name: "RPA Sandbox",
+        description: "Inspect and replay recorded desktop workflows on a local host.",
+        server: { name: "rpa_sandbox", transport: "stdio", command: "~/.local/bin/rpa-sandbox-mcp", args: [] },
+      },
+    ],
+  },
+  {
     slug: "runpod",
     name: "Runpod",
     tagline: "GPU pods and serverless",

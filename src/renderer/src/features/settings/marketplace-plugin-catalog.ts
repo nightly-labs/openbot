@@ -8738,6 +8738,40 @@ const ROAM: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/roam",
 };
 
+const RPA_SANDBOX: MarketplacePluginDetail = {
+  id: "plugin-rpa-sandbox",
+  slug: "rpa-sandbox",
+  name: "RPA Sandbox",
+  tagline: "Recorded desktop workflows",
+  description:
+    "List and inspect local workflows. Record or replay desktop actions on a configured VNC target. Install the launcher on the computer that runs OpenBot first. Give access only to trusted agents.",
+  category: "productivity",
+  creatorName: "RPA Sandbox contributors",
+  iconUrl:
+    "https://raw.githubusercontent.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/main/integrations/rpa-mcp/media/icon.png",
+  version: "1.0.0",
+  prompts: [{ id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." }],
+  apps: [
+    {
+      id: "app-rpa-sandbox",
+      name: "RPA Sandbox",
+      description: "Inspect and replay recorded desktop workflows on a local host.",
+      iconUrl:
+        "https://raw.githubusercontent.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/main/integrations/rpa-mcp/media/icon.png",
+      server: { name: "rpa_sandbox", transport: "stdio", command: "~/.local/bin/rpa-sandbox-mcp", args: [] },
+    },
+  ],
+  websiteUrl:
+    "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/84c62bac03a27cfaf64be846d2eba8e65e10bad2/docs/integrations/openbot/README.md",
+  privacyPolicyUrl: null,
+  termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/rpa-sandbox",
+};
+
 const RUNPOD: MarketplacePluginDetail = {
   id: "plugin-runpod",
   slug: "runpod",
@@ -11092,6 +11126,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RESTREAM,
   RIVERSIDE,
   ROAM,
+  RPA_SANDBOX,
   RUNPOD,
   RUNWAY,
   RYZE,

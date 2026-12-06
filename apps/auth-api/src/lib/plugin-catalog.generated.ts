@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "2d345d8b3ab3da85fbe7506252910b425e07de5917c90802ebe236ddcfa9457d",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1261,6 +1261,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "054477e20e84722b9533080de3934bd0ceabb20d894fa92347d8e9aa6cf75a15",
+    },
+    {
+      slug: "rpa-sandbox",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "9ae45c9396660c372d3b56ae74a7de8cdb177c642b1255a657bb1be84aeafadf",
     },
     {
       slug: "runpod",
@@ -9129,6 +9135,34 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://roamresearch.com",
     privacyPolicyUrl: "https://roamresearch.com/#/app/help/page/bnQcAUM0i",
     termsUrl: "https://roamresearch.com/#/app/help/page/MHRK1dgTE",
+    skills: [],
+  },
+  "rpa-sandbox": {
+    slug: "rpa-sandbox",
+    name: "RPA Sandbox",
+    tagline: "Recorded desktop workflows",
+    description:
+      "List and inspect local workflows. Record or replay desktop actions on a configured VNC target. Install the launcher on the computer that runs OpenBot first. Give access only to trusted agents.",
+    category: "productivity",
+    creatorName: "RPA Sandbox contributors",
+    iconUrl:
+      "https://raw.githubusercontent.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/main/integrations/rpa-mcp/media/icon.png",
+    version: "1.0.0",
+    prompts: [{ id: "prompt-list", text: "List my saved workflows without starting a desktop or running a recording." }],
+    apps: [
+      {
+        id: "app-rpa-sandbox",
+        name: "RPA Sandbox",
+        description: "Inspect and replay recorded desktop workflows on a local host.",
+        iconUrl:
+          "https://raw.githubusercontent.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/main/integrations/rpa-mcp/media/icon.png",
+        server: { name: "rpa_sandbox", transport: "stdio", command: "~/.local/bin/rpa-sandbox-mcp", args: [] },
+      },
+    ],
+    websiteUrl:
+      "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/84c62bac03a27cfaf64be846d2eba8e65e10bad2/docs/integrations/openbot/README.md",
+    privacyPolicyUrl: null,
+    termsUrl: "https://github.com/wayfarer6/RPA-SANDBOX-for-AI-Agent/blob/main/LICENSE",
     skills: [],
   },
   runpod: {
