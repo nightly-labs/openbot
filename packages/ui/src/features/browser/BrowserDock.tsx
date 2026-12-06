@@ -52,6 +52,10 @@ function asksForPage(island: BrowserIslandContent | null | undefined): boolean {
   return island?.kind === "activity" && island.control === "request";
 }
 
+function userHoldsPage(island: BrowserIslandContent | null | undefined): boolean {
+  return island?.kind === "activity" && (island.control === "request" || island.control === "user");
+}
+
 function px(value: number): string {
   return `${value}px`;
 }
@@ -183,7 +187,7 @@ export function BrowserDock(props: BrowserDockProps) {
       }, ISLAND_DURATION_MS);
     },
   );
-  let foldedForStep = untrack(() => asksForPage(props.island) && !props.value.trim());
+  let foldedForStep = untrack(() => userHoldsPage(props.island) && !props.value.trim());
   const [phase, setPhase] = createSignal<DockPhase>(foldedForStep ? "hidden" : "open");
   const tucked = () => phase() === "hidden";
   let tab: HTMLDivElement | undefined;
@@ -213,7 +217,7 @@ export function BrowserDock(props: BrowserDockProps) {
     },
   );
   createEffect(
-    () => asksForPage(props.island),
+    () => userHoldsPage(props.island),
     (asks) => {
       if (!asks) {
         if (foldedForStep) {
@@ -223,7 +227,7 @@ export function BrowserDock(props: BrowserDockProps) {
         return;
       }
       queueMicrotask(() => {
-        if (untrack(phase) !== "open" || untrack(() => !asksForPage(props.island) || props.value.trim())) return;
+        if (untrack(phase) !== "open" || untrack(() => !userHoldsPage(props.island) || props.value.trim())) return;
         foldedForStep = true;
         void tuck(false);
       });
@@ -390,7 +394,7 @@ export function BrowserDock(props: BrowserDockProps) {
     }
   };
   const agentActs = () => props.island?.kind === "activity" && props.island.control === "agent";
-  const stepDone = () => (asksForPage(props.island) ? props.onHandoff : undefined);
+  const stepDone = () => (userHoldsPage(props.island) ? props.onHandoff : undefined);
   const unread = () => props.island?.kind === "reply" || needsAnswer(props.island) || asksForPage(props.island);
 
   let tabWidth = 0;
