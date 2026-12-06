@@ -126,6 +126,7 @@ interface ProviderRuntimeManagerEvents {
 
 export interface ProviderRuntimeManagerOptions {
   isProviderOn?: (provider: AgentProviderId) => boolean;
+  isProviderUsed?: (provider: ManagedProviderId) => boolean;
   root: string;
   downloadRoot?: string;
   platform?: NodeJS.Platform;
@@ -153,6 +154,7 @@ export function providerRuntimeRoot(input: { appData: string; userDataOverride: 
 
 export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerEvents> {
   readonly #isProviderOn: (provider: AgentProviderId) => boolean;
+  readonly #isProviderUsed: (provider: ManagedProviderId) => boolean;
   readonly #root: string;
   readonly #downloads: string;
   readonly #target: RuntimeTarget | null;
@@ -197,6 +199,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   constructor(options: ProviderRuntimeManagerOptions) {
     super();
     this.#isProviderOn = options.isProviderOn ?? (() => true);
+    this.#isProviderUsed = options.isProviderUsed ?? (() => true);
     this.#root = options.root;
     this.#downloads = options.downloadRoot ?? join(options.root, ".downloads");
     this.#updateRuntime = options.updateRuntime ?? ((_runtime, install) => install().pipe(Effect.asVoid));
@@ -265,7 +268,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           missingCopy || (installed !== null && installed !== undefined && olderVersion(installed, version));
         const automatic = this.#updatesAutomatically(provider, this.#target);
         providers[provider].availableVersion =
-          offer && !configuredCliPath(provider) && !automatic && this.#isProviderOn(provider) ? version : null;
+          offer &&
+          !configuredCliPath(provider) &&
+          !automatic &&
+          this.#isProviderOn(provider) &&
+          this.#isProviderUsed(provider)
+            ? version
+            : null;
       }
     }
     const hermes = this.#hermesInstaller?.status();
@@ -412,6 +421,9 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #runsHere = (provider: ManagedProviderId): boolean =>
     this.#isProviderOn(provider) || (provider === "pi" && this.#keyProviderOn());
 
+  readonly #runsUnattended = (provider: ManagedProviderId): boolean =>
+    this.#runsHere(provider) && this.#isProviderUsed(provider);
+
   #removalRetentionMs(): number {
     return this.#lastCheckAt !== null && Date.now() - this.#lastCheckAt < this.#checkIntervalMs
       ? this.#checkRetentionMs
@@ -460,9 +472,12 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           this.#rejected.has(provider) &&
           this.#statuses[provider].phase === "not-downloaded" &&
           this.#cliInUse(provider) &&
+          this.#isProviderUsed(provider) &&
           !configuredCliPath(provider),
       );
-      this.#rejected.clear();
+      for (const runtime of this.#rejected) {
+        if (isManagedToolRuntime(runtime) || this.#isProviderUsed(runtime)) this.#rejected.delete(runtime);
+      }
       yield* Effect.forEach(
         this.#stopping ? [] : repairs,
         (provider) => Effect.ignore(this.#startDownload(provider, target)),
@@ -502,7 +517,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       (olderVersion(version, offered) || (version !== offered && this.#isBlocked(provider, version))) &&
       !this.#systemVersions.has(provider) &&
       !configuredCliPath(provider) &&
-      this.#isProviderOn(provider)
+      this.#isProviderOn(provider) &&
+      this.#isProviderUsed(provider)
     );
   }
 
@@ -882,7 +898,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           installRoot,
           spec,
           this.#lock,
-          this.#runsHere,
+          this.#runsUnattended,
           this.#launchProcess,
         ).pipe(
           Effect.as(null),
