@@ -482,11 +482,6 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                       <p class="agent-memory-state">
                                         {filter() === "enabled" ? t("skill.emptyEnabled") : t("skill.emptyAssigned")}
                                       </p>
-                                      <Show when={canAdd()}>
-                                        <Button size="sm" onClick={addFromMarketplace}>
-                                          {t("skill.addFromMarketplace")}
-                                        </Button>
-                                      </Show>
                                     </div>
                                   }
                                 >
