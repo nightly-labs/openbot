@@ -7,11 +7,13 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import {
   CallToolRequestSchema,
+  ErrorCode,
   GetPromptRequestSchema,
   ListPromptsRequestSchema,
   ListResourcesRequestSchema,
   ListResourceTemplatesRequestSchema,
   ListToolsRequestSchema,
+  McpError,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -31,6 +33,7 @@ import { GitHubOperationError, githubCall, toGitHubOperationError } from "./gith
 const logger = createOpenBotLogger("github-mcp-proxy");
 
 const UPSTREAM_TIMEOUT_MS = 5 * 60_000;
+const UPSTREAM_CONNECT_TIMEOUT_MS = 20_000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MISSING_PERMISSION = "Resource not accessible by integration";
 const REPOSITORY_CREATION_HINT =
@@ -321,7 +324,7 @@ export class GitHubMcpProxy {
       const transport = new StreamableHTTPClientTransport(new URL(this.#options.upstreamUrl), {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
       });
-      upstream = { client, ready: yield* Effect.cached(githubCall(() => client.connect(transport))) };
+      upstream = { client, ready: yield* Effect.cached(connectUpstream(client, transport)) };
       this.#upstreams.set(token, upstream);
     }
     const current = upstream;
@@ -350,6 +353,27 @@ export class GitHubMcpProxy {
     const secret = Buffer.from(this.#options.secret());
     return candidate.length === secret.length && timingSafeEqual(candidate, secret);
   }
+}
+
+class GitHubToolServerNoAnswer extends Error {
+  readonly code = "ETIMEDOUT";
+}
+
+function connectUpstream(
+  client: Client,
+  transport: StreamableHTTPClientTransport,
+): Effect.Effect<void, GitHubOperationError> {
+  return githubCall(() => client.connect(transport, { timeout: UPSTREAM_CONNECT_TIMEOUT_MS })).pipe(
+    Effect.mapError((failure) =>
+      failure.cause instanceof McpError && failure.cause.code === ErrorCode.RequestTimeout
+        ? new GitHubOperationError({
+            cause: new GitHubToolServerNoAnswer("GitHub's MCP server did not answer in time.", {
+              cause: failure.cause,
+            }),
+          })
+        : failure,
+    ),
+  );
 }
 
 function isModelVisible(tool: Awaited<ReturnType<Client["listTools"]>>["tools"][number]): boolean {
