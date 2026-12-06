@@ -2,13 +2,19 @@ import {
   PROVIDER_SIGN_OUT_CAPABILITY,
   PROVIDER_SIGN_OUT_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseProviderId } from "../ipc/app-inputs";
 import type { TeamApiProviderSignOut } from "./dependencies";
 import { HttpError } from "./http-error";
 import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
-import { readJson, requireAdmin } from "./request-helpers";
+import { readJson, requireAdmin, rethrowRefusal } from "./request-helpers";
+
+const SIGN_OUT_REFUSALS: ReadonlySet<string> = new Set<keyof SourceMessages>([
+  "error.provider.off",
+  "error.provider.cliBusySignOut",
+  "error.provider.signOutUnsupported",
+]);
 
 export async function routeProviderSignOut(
   context: TeamApiRequestContext,
@@ -20,6 +26,10 @@ export async function routeProviderSignOut(
     throw new HttpError(400, sourceText("error.team.providersUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
-  await runCauseEffect(signOut.signOutProvider(parseProviderId(body.provider)));
+  try {
+    await runCauseEffect(signOut.signOutProvider(parseProviderId(body.provider)));
+  } catch (error) {
+    rethrowRefusal(error, SIGN_OUT_REFUSALS);
+  }
   return json(200, {});
 }
