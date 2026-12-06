@@ -1521,7 +1521,8 @@ export class ChannelService {
               .pipe(Effect.mapError(channelFailure)),
           );
           const timedOut = Result.isFailure(generated) && routingTimedOut(generated.failure.cause);
-          const response = timedOut ? "" : channelResult(generated);
+          const usedTool = Result.isFailure(generated) && routingUsedTool(generated.failure.cause);
+          const response = timedOut || usedTool ? "" : channelResult(generated);
           if (this.#deletedChannels.has(channelId)) return;
           if (this.routingState(channelId) !== revision) {
             this.#wakeAgain.add(channelId);
@@ -1532,6 +1533,13 @@ export class ChannelService {
           let keys: string[] | null = null;
           if (timedOut) {
             logger.warn("A routing turn did not answer in time, so the lead takes the request.", {
+              channelId,
+              provider: lead.provider,
+              model: lead.model,
+            });
+            decision = { agentId: lead.id };
+          } else if (usedTool) {
+            logger.warn("A routing turn tried to use a tool, so the lead takes the request.", {
               channelId,
               provider: lead.provider,
               model: lead.model,
@@ -4071,6 +4079,10 @@ function routingRequest(text: string): string {
 
 function routingTimedOut(error: unknown): boolean {
   return error instanceof Error && error.message === sourceText("error.agent.profileTimedOut");
+}
+
+function routingUsedTool(error: unknown): boolean {
+  return error instanceof Error && error.message === sourceText("error.agent.profileToolUse");
 }
 
 const CHANNEL_LEAD_FAILURE_KEYS = [
