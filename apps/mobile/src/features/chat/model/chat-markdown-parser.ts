@@ -7,9 +7,93 @@ import {
 } from "@openbot/contracts/chat-math";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
 import { replaceEqualDeep } from "@tanstack/react-query";
-import { Marked, type Token, type TokensList } from "marked";
+import { Marked, type Token, type TokenizerExtension, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { nextPhoneNumberIndex, phoneNumberAtStart } from "./chat-phone-number";
+
+const mathExtensions: TokenizerExtension[] = [
+  {
+    name: "blockMath",
+    level: "block",
+    start: chatMathBlockStart,
+    tokenizer(source) {
+      const math = blockChatMath(source);
+      if (math) return { type: "blockMath", raw: math.raw, text: math.tex, display: true };
+    },
+  },
+  {
+    name: "inlineMath",
+    level: "inline",
+    start: chatMathStart,
+    tokenizer(source) {
+      const math = inlineChatMath(source);
+      if (math) return { type: "inlineMath", raw: math.raw, text: math.tex, display: math.display };
+    },
+  },
+];
+
+const chatExtensions: TokenizerExtension[] = [
+  {
+    name: "agentMention",
+    level: "inline",
+    start: (source) => source.indexOf("@["),
+    tokenizer(source) {
+      const reference = chatTagReferences(source)[0];
+      if (reference?.start === 0 && reference.kind === "agent")
+        return { type: "agentMention", raw: source.slice(0, reference.end) };
+    },
+  },
+  {
+    name: "chatQuote",
+    level: "inline",
+    start: (source) => source.indexOf("@["),
+    tokenizer(source) {
+      const reference = chatTagReferences(source)[0];
+      if (reference?.start === 0 && reference.kind === "quote")
+        return { type: "text", raw: source.slice(0, reference.end), text: `“${reference.name}”` };
+      if (reference?.start === 0 && reference.kind === "thread")
+        return { type: "text", raw: source.slice(0, reference.end), text: reference.name };
+    },
+  },
+  {
+    name: "skillReference",
+    level: "inline",
+    start: (source) => source.indexOf("@["),
+    tokenizer(source) {
+      const reference = chatTagReferences(source)[0];
+      if (reference?.start === 0 && (reference.kind === "skill" || reference.kind === "mcp"))
+        return { type: "skillMention", raw: source.slice(0, reference.end) };
+    },
+  },
+  {
+    name: "phoneNumber",
+    level: "inline",
+    start: nextPhoneNumberIndex,
+    tokenizer(source, tokens) {
+      if (this.lexer.state.inLink) return;
+      const phone = phoneNumberAtStart(source, tokens.at(-1)?.raw.at(-1) ?? "");
+      if (!phone) return;
+      return {
+        type: "link",
+        raw: phone.text,
+        href: phone.href,
+        title: null,
+        text: phone.text,
+        tokens: [{ type: "text", raw: phone.text, text: phone.text, escaped: false }],
+      };
+    },
+  },
+  {
+    name: "tabReference",
+    level: "inline",
+    start: (source) => source.indexOf("@["),
+    tokenizer(source) {
+      const reference = chatTagReferences(source)[0];
+      if (reference?.start === 0 && reference.kind === "tab")
+        return { type: "tabMention", raw: source.slice(0, reference.end) };
+    },
+  },
+];
 
 const markdown = new Marked({
   gfm: true,
@@ -20,95 +104,19 @@ const markdown = new Marked({
       return heading && chatMathBlockInterrupts(source, heading[0].length) ? undefined : false;
     },
   },
-  extensions: [
-    {
-      name: "blockMath",
-      level: "block",
-      start: chatMathBlockStart,
-      tokenizer(source) {
-        const math = blockChatMath(source);
-        if (math) return { type: "blockMath", raw: math.raw, text: math.tex, display: true };
-      },
-    },
-    {
-      name: "inlineMath",
-      level: "inline",
-      start: chatMathStart,
-      tokenizer(source) {
-        const math = inlineChatMath(source);
-        if (math) return { type: "inlineMath", raw: math.raw, text: math.tex, display: math.display };
-      },
-    },
-    {
-      name: "agentMention",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "agent")
-          return { type: "agentMention", raw: source.slice(0, reference.end) };
-      },
-    },
-    {
-      name: "chatQuote",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "quote")
-          return { type: "text", raw: source.slice(0, reference.end), text: `“${reference.name}”` };
-        if (reference?.start === 0 && reference.kind === "thread")
-          return { type: "text", raw: source.slice(0, reference.end), text: reference.name };
-      },
-    },
-    {
-      name: "skillReference",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && (reference.kind === "skill" || reference.kind === "mcp"))
-          return { type: "skillMention", raw: source.slice(0, reference.end) };
-      },
-    },
-    {
-      name: "phoneNumber",
-      level: "inline",
-      start: nextPhoneNumberIndex,
-      tokenizer(source, tokens) {
-        if (this.lexer.state.inLink) return;
-        const phone = phoneNumberAtStart(source, tokens.at(-1)?.raw.at(-1) ?? "");
-        if (!phone) return;
-        return {
-          type: "link",
-          raw: phone.text,
-          href: phone.href,
-          title: null,
-          text: phone.text,
-          tokens: [{ type: "text", raw: phone.text, text: phone.text, escaped: false }],
-        };
-      },
-    },
-    {
-      name: "tabReference",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source) {
-        const reference = chatTagReferences(source)[0];
-        if (reference?.start === 0 && reference.kind === "tab")
-          return { type: "tabMention", raw: source.slice(0, reference.end) };
-      },
-    },
-  ],
+  extensions: [...mathExtensions, ...chatExtensions],
 });
 markdown.use(markedCjkFriendly());
 
-function parseChatMarkdown(body: string): TokensList {
-  return markdown.lexer(body);
+const markdownWithoutMath = new Marked({ gfm: true, breaks: true, extensions: chatExtensions });
+markdownWithoutMath.use(markedCjkFriendly());
+
+function parseChatMarkdown(body: string, math = true): TokensList {
+  return (math ? markdown : markdownWithoutMath).lexer(body);
 }
 
-export function parseChatMarkdownDocument(body: string): TokensList {
-  return parseChatMarkdown(body);
+export function parseChatMarkdownDocument(body: string, math = true): TokensList {
+  return parseChatMarkdown(body, math);
 }
 
 const MAX_STREAMING_BODIES = 8;
@@ -179,23 +187,26 @@ function continueParse(body: string, previous: { body: string; tokens: TokensLis
 
 const MAX_CACHED_BODIES = 600;
 const parsedBodies = new Map<string, ReturnType<typeof parseChatMarkdown>>();
+const parsedBodiesWithoutMath = new Map<string, ReturnType<typeof parseChatMarkdown>>();
 
-export function parseFinishedChatMarkdown(body: string) {
-  const cached = parsedBodies.get(body);
+export function parseFinishedChatMarkdown(body: string, math = true) {
+  const bodies = math ? parsedBodies : parsedBodiesWithoutMath;
+  const cached = bodies.get(body);
   if (cached) {
-    parsedBodies.delete(body);
-    parsedBodies.set(body, cached);
+    bodies.delete(body);
+    bodies.set(body, cached);
     return cached;
   }
-  const tokens = parseChatMarkdown(body);
-  const oldest = parsedBodies.keys().next().value;
-  if (parsedBodies.size >= MAX_CACHED_BODIES && oldest !== undefined) parsedBodies.delete(oldest);
-  parsedBodies.set(body, tokens);
+  const tokens = parseChatMarkdown(body, math);
+  const oldest = bodies.keys().next().value;
+  if (bodies.size >= MAX_CACHED_BODIES && oldest !== undefined) bodies.delete(oldest);
+  bodies.set(body, tokens);
   return tokens;
 }
 
-export function parseInlineChatMarkdown(body: string): Token[] {
-  const tokens = new markdown.Lexer(markdown.defaults).inlineTokens(body);
+export function parseInlineChatMarkdown(body: string, math = true): Token[] {
+  const parser = math ? markdown : markdownWithoutMath;
+  const tokens = new parser.Lexer(parser.defaults).inlineTokens(body);
   return [{ type: "paragraph", raw: body, text: body, tokens }];
 }
 

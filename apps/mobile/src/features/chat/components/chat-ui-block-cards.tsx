@@ -158,6 +158,7 @@ function ConfirmPreview({ markdown, title }: { markdown: string; title: string }
             color={undefined}
             compact
             finished
+            math={false}
             animationEnabled={false}
             linkFavicons={false}
           />
@@ -170,7 +171,7 @@ function ConfirmPreview({ markdown, title }: { markdown: string; title: string }
             size="sm"
             className="px-0"
             onPress={() => {
-              const previewId = storeCodePreview({ kind: "markdown", source: markdown, title });
+              const previewId = storeCodePreview({ kind: "markdown", source: markdown, title, math: false });
               router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
             }}
           >
