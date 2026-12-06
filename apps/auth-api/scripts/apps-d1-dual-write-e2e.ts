@@ -16,6 +16,7 @@ const OWNER_EMAIL = "apps-dual-owner@example.test";
 const RECIPIENT_EMAIL = "apps-dual-recipient@example.test";
 const CREATOR_EMAIL = "apps-dual-creator@example.test";
 const LATE_CREATOR_EMAIL = "apps-dual-late@example.test";
+const ROLLBACK_CREATOR_EMAIL = "apps-dual-rollback@example.test";
 const SKILL_ID = "00000000-0000-4000-8000-0000000a9901";
 const SKILL_VERSION_ID = "00000000-0000-4000-8000-0000000a9902";
 const SKILL_SLUG = "apps-dual-skill";
@@ -1434,6 +1435,31 @@ async function scenario(app: string) {
 
       phase = "rollback";
       await switchMode("read");
+      const rollbackCreator = await signIn(worker, ROLLBACK_CREATOR_EMAIL);
+      await step("PATCH /v1/me/profile (rollback creator)", "/v1/me/profile", {
+        method: "PATCH",
+        token: rollbackCreator.token,
+        json: { name: "Rollback Creator" },
+      });
+      const rollbackPublished = await publishTemplate(
+        rollbackCreator,
+        "apps-dual-rollback",
+        "A rollback template",
+        "POST /v1/agent-templates/ (read, before the drain)",
+      );
+      const rollbackTemplate =
+        rollbackPublished.status === 201 ? decodeTemplate(JSON.stringify(rollbackPublished.body)).id : "";
+      const rollbackCreatorRead = await step(
+        "GET /v1/agent-templates/:id (read, before the drain)",
+        `/v1/agent-templates/${rollbackTemplate}`,
+      );
+      check(
+        "rollback: in read before the drain, a new creator's profile is copied to APPS_DB, and the template shows the name",
+        rollbackPublished.status === 201 &&
+          rollbackCreatorRead.status === 200 &&
+          decodeCreator(JSON.stringify(rollbackCreatorRead.body)).creatorName === "Rollback Creator",
+        { publish: rollbackPublished.status, read: rollbackCreatorRead.body },
+      );
       const rollback = await burst("rollback", "Rollback burst");
       const rollbackState = await truthState();
       truthDatabase = "main";

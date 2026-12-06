@@ -92,8 +92,17 @@ export const copyAppsCreatorProfile = Effect.fn("AppsD1.copyCreatorProfile")(fun
   bindings: AppsD1Bindings,
   userId: string,
 ) {
+  const mode = appsD1Mode(bindings);
+  if (mode === "write") return yield* copyCreatorProfile(bindings, userId);
+  if (mode === "read") yield* copyCreatorProfile(bindings, userId).pipe(Effect.ignore);
+});
+
+const copyCreatorProfile = Effect.fn("AppsD1.copyCreatorProfileRow")(function* (
+  bindings: AppsD1Bindings,
+  userId: string,
+) {
   const split = bindings.APPS_DB;
-  if (appsD1Mode(bindings) !== "write" || !split) return;
+  if (!split) return;
   const profile = yield* appsCall("profile", () =>
     primaryD1(bindings.DB).prepare(CREATOR_PROFILE_SQL).bind(userId).first<CreatorProfileRow>(),
   );
