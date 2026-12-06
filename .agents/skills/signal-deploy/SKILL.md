@@ -178,6 +178,13 @@ keep about 300 hosts per minute or less (the defaults above), and watch D1 as st
 until `openbot_remote_peer_connections` stops falling, then restart the home. The drain stays on
 until the restart: a host that connects to this home again gets go-away at once.
 
+To move only the hosts for which another home is now nearer, and keep the others, first set the
+account service variable `REMOTE_SIGNAL_REBALANCE_HOMES` to the home ID (a deploy). Then the drain
+ticket does not mark the home as failed while its `/health/ready` answers in 2 s: each host gets the
+home that the normal rules give, and a host that gets the same home keeps its socket. Keep the
+variable set until the next restart of that home, because the drain stays on until then. Example:
+`sg` on 2026-12-06, after `jp` was added, to move the hosts in Japan and Korea from `sg` to `jp`.
+
 ### Ingress backup in Nginx
 
 `remote/nginx/signal.openbot.run.conf` sends the Slack, GitHub, Telegram, Discord and webhook

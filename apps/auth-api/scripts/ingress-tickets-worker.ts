@@ -39,6 +39,7 @@ const ShimBody = Schema.Struct({
   signalHomes: Schema.optional(Schema.String),
   signalHomeCountries: Schema.optional(Schema.String),
   signalSpreadHomes: Schema.optional(Schema.String),
+  signalRebalanceHomes: Schema.optional(Schema.String),
 });
 type ShimBody = typeof ShimBody.Type;
 const decodeShimBody = Schema.decodeUnknownSync(Schema.fromJsonString(ShimBody));
@@ -170,6 +171,7 @@ const signalHomes = {
   REMOTE_SIGNAL_HOMES: process.env.INGRESS_E2E_SIGNAL_HOMES ?? "",
   REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
   REMOTE_SIGNAL_SPREAD_HOMES: process.env.INGRESS_E2E_SIGNAL_SPREAD_HOMES ?? "",
+  REMOTE_SIGNAL_REBALANCE_HOMES: process.env.INGRESS_E2E_SIGNAL_REBALANCE_HOMES ?? "",
   SIGNAL_INGRESS_HOME_MODE: process.env.INGRESS_E2E_INGRESS_HOME_MODE ?? "off",
 };
 if (!signalUrl || !telegramBotId)
@@ -267,6 +269,7 @@ async function control(path: string, body: ShimBody): Promise<Response> {
     if (body.signalHomes !== undefined) signalHomes.REMOTE_SIGNAL_HOMES = body.signalHomes;
     if (body.signalHomeCountries !== undefined) signalHomes.REMOTE_SIGNAL_HOME_COUNTRIES = body.signalHomeCountries;
     if (body.signalSpreadHomes !== undefined) signalHomes.REMOTE_SIGNAL_SPREAD_HOMES = body.signalSpreadHomes;
+    if (body.signalRebalanceHomes !== undefined) signalHomes.REMOTE_SIGNAL_REBALANCE_HOMES = body.signalRebalanceHomes;
     planes = buildPlanes();
     return Response.json({});
   }
