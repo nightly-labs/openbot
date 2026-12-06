@@ -6,13 +6,14 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
+import { nativeImage } from "electron";
 import { causeHelpers } from "../backend/effect-boundary";
 
 const logger = createOpenBotLogger("linux-desktop-entry");
 
 const DESKTOP_FILE_NAME = "openbot.desktop";
 const ICON_NAME = "openbot";
-const THEME_ICON_SIZE = "256x256";
+const THEME_ICON_PIXELS = 256;
 const WM_CLASS = "openbot";
 const LAUNCHER_READ_CONCURRENCY = 16;
 const GSETTINGS_TIMEOUT_MS = 2_000;
@@ -197,11 +198,11 @@ const installThemeIcon = Effect.fn("LinuxDesktopEntry.installThemeIcon")(functio
   iconPath: string,
 ) {
   const themeDirectory = join(dataDirectory, "icons", "hicolor");
-  const directory = join(themeDirectory, THEME_ICON_SIZE, "apps");
+  const directory = join(themeDirectory, `${THEME_ICON_PIXELS}x${THEME_ICON_PIXELS}`, "apps");
   const path = join(directory, `${ICON_NAME}.png`);
   const result = yield* Effect.result(
     Effect.gen(function* () {
-      const icon = yield* desktopEntryIO(() => readFile(iconPath));
+      const icon = yield* desktopEntrySync(() => themeIconPng(iconPath));
       if (icon.equals(yield* readIcon(path))) return;
       yield* desktopEntryIO(() => mkdir(directory, { recursive: true }));
       yield* desktopEntryIO(() => writeFile(path, icon, { mode: 0o644 }));
@@ -232,6 +233,12 @@ const refreshStaleIconCache = Effect.fn("LinuxDesktopEntry.refreshStaleIconCache
   Effect.catch(() => Effect.void),
 );
 
+function themeIconPng(iconPath: string): Buffer {
+  const image = nativeImage.createFromPath(iconPath);
+  if (image.isEmpty()) throw new Error(`Unable to read the launcher icon at ${iconPath}.`);
+  return image.resize({ width: THEME_ICON_PIXELS, height: THEME_ICON_PIXELS, quality: "best" }).toPNG();
+}
+
 function readIcon(path: string): Effect.Effect<Buffer> {
   return desktopEntryIO(() => readFile(path)).pipe(Effect.catch(() => Effect.sync(() => Buffer.alloc(0))));
 }
@@ -244,7 +251,7 @@ class DesktopEntryFailure extends Schema.TaggedError<DesktopEntryFailure>()("Des
   cause: Schema.Defect(),
 }) {}
 
-const { io: desktopEntryIO } = causeHelpers(DesktopEntryFailure);
+const { io: desktopEntryIO, sync: desktopEntrySync } = causeHelpers(DesktopEntryFailure);
 
 function quoteExecutable(path: string): string {
   return `"${path.replace(/(["`$\\])/gu, "\\$1")}"`;
