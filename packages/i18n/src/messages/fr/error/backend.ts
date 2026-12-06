@@ -539,6 +539,8 @@ export const messages = {
     "Le serveur a répondu {status}. Vérifiez l’URL. Le lien est peut-être erroné, expiré ou supprimé.",
   "error.backend.mcpServerTemporaryFailure":
     "{host} rencontre un problème en ce moment. Réessayez dans quelques minutes.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloque les connexions depuis le réseau de l’ordinateur qui exécute OpenBot. Se reconnecter ne sert à rien. Réessayez plus tard ou utilisez un autre réseau.",
   "error.backend.mcpServerBearerKey":
     "Ce serveur utilise une clé d’API, pas une connexion. Dans En-têtes, mettez Authorization comme clé et, comme valeur, Bearer, une espace, puis votre clé d’API.",
   "error.backend.mcpSignInAppUrl": "L’app de connexion nécessite une URL de serveur valide.",

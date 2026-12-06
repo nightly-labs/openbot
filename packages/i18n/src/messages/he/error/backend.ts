@@ -480,6 +480,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
   "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} חוסם חיבורים מהרשת של המחשב שמריץ את OpenBot. התחברות מחדש לא תעזור. יש לנסות שוב מאוחר יותר או להשתמש ברשת אחרת.",
   "error.backend.mcpServerBearerKey":
     "השרת הזה משתמש במפתח API, לא בהתחברות. בכותרות, הגדר את המפתח ל-Authorization ואת הערך ל-Bearer, רווח, ומפתח ה-API שלך.",
   "error.backend.mcpSignInAppUrl": "אפליקציית ההתחברות דורשת כתובת שרת תקינה.",

@@ -492,6 +492,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "أجاب الخادم بـ {status}. تحقق من URL. قد يكون الرابط خاطئًا أو منتهي الصلاحية أو محذوفًا.",
   "error.backend.mcpServerTemporaryFailure": "يواجه {host} مشكلة الآن. حاول مرة أخرى بعد بضع دقائق.",
+  "error.backend.mcpServerBlocksNetwork":
+    "يحظر {host} الاتصالات من شبكة الكمبيوتر الذي يشغّل OpenBot. لن يفيد تسجيل الدخول مرة أخرى. حاول مرة أخرى لاحقًا، أو استخدم شبكة أخرى.",
   "error.backend.mcpServerBearerKey":
     "يستخدم هذا الخادم مفتاح API، وليس تسجيل الدخول. في الترويسات، اجعل المفتاح Authorization والقيمة Bearer ثم مسافة ثم مفتاح API.",
   "error.backend.mcpSignInAppUrl": "يحتاج تطبيق تسجيل الدخول إلى URL خادم صالح.",

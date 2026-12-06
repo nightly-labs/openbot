@@ -525,6 +525,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",
   "error.backend.mcpServerTemporaryFailure": "{host} has a problem now. Try again in a few minutes.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} blocks connections from the network of the computer that runs OpenBot. Signing in again does not help. Try again later, or use a different network.",
   "error.backend.mcpServerBearerKey":
     "This server takes an API key, not a sign-in. Under Headers, set the key to Authorization and the value to Bearer, a space, and your API key.",
   "error.backend.mcpSignInAppUrl": "The sign-in app needs a valid server URL.",

@@ -531,6 +531,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "El servidor respondió {status}. Comprueba la URL. El enlace puede ser incorrecto, haber caducado o haberse eliminado.",
   "error.backend.mcpServerTemporaryFailure": "{host} tiene un problema ahora. Vuelve a intentarlo en unos minutos.",
+  "error.backend.mcpServerBlocksNetwork":
+    "{host} bloquea las conexiones desde la red del equipo que ejecuta OpenBot. Iniciar sesión de nuevo no sirve. Vuelve a intentarlo más tarde o usa otra red.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa una clave de API, no un inicio de sesión. En los encabezados, pon Authorization como clave y, como valor, Bearer, un espacio y tu clave de API.",
   "error.backend.mcpSignInAppUrl": "La app de inicio de sesión necesita una URL de servidor válida.",
