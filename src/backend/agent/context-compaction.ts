@@ -80,6 +80,22 @@ const CONTEXT_COMPACTION_RUN_FACTOR = 10;
 const CONTEXT_COMPACTION_RETRY_FACTOR = 5;
 export const USAGE_CHANGE_DELAY_MS = 250;
 
+export type ContextCompactionTrigger = "size_limit" | "provider" | "manual" | "cache_expiry";
+
+export interface ContextCompactionReport {
+  trigger: ContextCompactionTrigger;
+  status: "completed" | "failed";
+  beforeTokens: number | null;
+  afterTokens: number | null;
+  windowTokens: number | null;
+  durationMs: number | null;
+}
+
+export interface ContextUsageAtTurnEnd {
+  contextTokens: number;
+  contextWindowTokens: number;
+}
+
 export interface ContextCompactionOptions {
   timeoutMs?: number | undefined;
   cacheExpiryDelayMs?: number | undefined;
@@ -100,6 +116,7 @@ export interface ContextCompactionOptions {
   isStopping(): boolean;
   changed?(): void;
   compacted?(threadId: string): void;
+  reported?(threadId: string, report: ContextCompactionReport): void;
   compactBeforeCacheExpiry?(agentId: string, threadId: string): void;
 }
 
@@ -158,6 +175,9 @@ export class ContextCompaction {
   readonly #durations = new Map<string, number>();
   readonly #changed: () => void;
   readonly #compacted: (threadId: string) => void;
+  readonly #reported: (threadId: string, report: ContextCompactionReport) => void;
+  readonly #triggers = new Map<string, { trigger: ContextCompactionTrigger; startedAt: number | null }>();
+  readonly #pendingReports = new Map<string, ContextCompactionReport>();
   readonly #timers = new Map<string, NodeJS.Timeout>();
   readonly #deadlines = new Map<string, number>();
   readonly #retriedThreads = new Set<string>();
@@ -168,6 +188,7 @@ export class ContextCompaction {
   constructor(options: ContextCompactionOptions) {
     this.#changed = options.changed ?? (() => {});
     this.#compacted = options.compacted ?? (() => {});
+    this.#reported = options.reported ?? (() => {});
     this.#timeoutMs = options.timeoutMs ?? CONTEXT_COMPACTION_TIMEOUT_MS;
     this.#runTimeoutMs = this.#timeoutMs * CONTEXT_COMPACTION_RUN_FACTOR;
     this.#retryTimeoutMs = this.#timeoutMs * CONTEXT_COMPACTION_RETRY_FACTOR;
@@ -261,6 +282,7 @@ export class ContextCompaction {
     if (display.compaction?.status === "running") this.#usageWhileCompacting.set(threadId, display.usage);
     const after = display.compaction?.status === "completed" && this.#awaitingPostCompaction.delete(threadId);
     if (after && display.compaction) display.compaction.afterTokens = usedTokens;
+    if (after) this.#sendPendingReport(threadId, usedTokens);
     this.#display.set(threadId, display);
     if (after || JSON.stringify(previous) !== JSON.stringify(display.usage)) this.#scheduleUsageChange();
   }
@@ -294,6 +316,8 @@ export class ContextCompaction {
           : null
         : display.compaction;
     const startedAt = previous ? previous.startedAt : Date.now();
+    if ((status === "running" || previous?.status !== "running") && !this.#triggers.has(threadId))
+      this.#triggers.set(threadId, { trigger: "provider", startedAt: status === "running" ? Date.now() : null });
     const expectedMs = this.#durations.get(threadId);
     const reason = previous ? previous.reason : this.#reasons.get(threadId);
     const compaction: NonNullable<typeof display.compaction> = {
@@ -318,9 +342,45 @@ export class ContextCompaction {
       this.#awaitingPostCompaction.add(threadId);
     if (status === "completed" && previous?.status === "running")
       this.#durations.set(threadId, Math.max(1, Date.now() - startedAt));
+    if (status !== "running") this.#finishReport(threadId, compaction, display.usage?.windowTokens ?? null);
     this.#display.set(threadId, display);
     this.#emitChanged();
     if (status === "completed") this.#compacted(threadId);
+  }
+
+  contextUsage(threadId: string): ContextUsageAtTurnEnd | null {
+    const usage = this.#display.get(threadId)?.usage;
+    return usage && !usage.estimated
+      ? { contextTokens: usage.usedTokens, contextWindowTokens: usage.windowTokens }
+      : null;
+  }
+
+  #finishReport(
+    threadId: string,
+    compaction: NonNullable<AgentContextState["compaction"]>,
+    windowTokens: number | null,
+  ): void {
+    const started = this.#triggers.get(threadId);
+    this.#triggers.delete(threadId);
+    if (!started || compaction.status === "running") return;
+    this.#sendPendingReport(threadId, null);
+    const report: ContextCompactionReport = {
+      trigger: started.trigger,
+      status: compaction.status,
+      beforeTokens: compaction.beforeTokens ?? null,
+      afterTokens: compaction.afterTokens ?? null,
+      windowTokens,
+      durationMs: started.startedAt === null ? null : Math.max(0, Date.now() - started.startedAt),
+    };
+    if (this.#awaitingPostCompaction.has(threadId)) this.#pendingReports.set(threadId, report);
+    else this.#reported(threadId, report);
+  }
+
+  #sendPendingReport(threadId: string, afterTokens: number | null): void {
+    const report = this.#pendingReports.get(threadId);
+    if (!report) return;
+    this.#pendingReports.delete(threadId);
+    this.#reported(threadId, afterTokens === null ? report : { ...report, afterTokens });
   }
 
   abandonCompaction(threadId: string): void {
@@ -328,6 +388,7 @@ export class ContextCompaction {
   }
 
   beginTurn(threadId: string): void {
+    this.#sendPendingReport(threadId, null);
     this.#awaitingPostCompaction.delete(threadId);
     this.#cacheExpiry.cancel(threadId);
   }
@@ -526,6 +587,10 @@ export class ContextCompaction {
     budget.phase = "requested";
     this.#compacting.set(threadId, { agentId, client: null, turnId });
     if (reason) this.#reasons.set(threadId, reason);
+    this.#triggers.set(threadId, {
+      trigger: reason === "cacheExpiry" ? "cache_expiry" : manual ? "manual" : "size_limit",
+      startedAt: Date.now(),
+    });
     this.observeCompaction(threadId, "running");
     return true;
   }
@@ -749,6 +814,8 @@ export class ContextCompaction {
   dispose(): void {
     this.#cacheExpiry.dispose();
     this.#reasons.clear();
+    this.#triggers.clear();
+    this.#pendingReports.clear();
     if (this.#usageTimer) clearTimeout(this.#usageTimer);
     this.#usageTimer = null;
     for (const timer of this.#timers.values()) clearTimeout(timer);
@@ -805,6 +872,13 @@ export class ContextCompaction {
       ),
     );
     if (next && compaction) {
+      const beforeTokens = compaction.beforeTokens ?? compactedTokens ?? undefined;
+      const windowTokens = this.#display.get(threadId)?.usage?.windowTokens ?? null;
+      this.#finishReport(
+        threadId,
+        { ...compaction, status: "completed", ...(beforeTokens === undefined ? {} : { beforeTokens }) },
+        windowTokens,
+      );
       const { id, startedAt, expectedMs } = compaction;
       this.#display.set(next, {
         usage: null,

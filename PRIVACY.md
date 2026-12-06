@@ -443,6 +443,12 @@ when there is no install ID.
   that the usage is unknown, not a count of 0. A count that the provider did not report is not sent.
   The host also sends the same counts for each provider and model that the turn used, with that
   provider and model name. The turn's messages and the provider's raw response are not sent.
+- **Context size and compaction.** When a turn completes, the host sends the size of the agent's
+  context at the end of the turn, the model's context window, and whether the context was compacted
+  during the turn. When a compaction of an agent's context ends, the host sends what started it (the
+  size limit, the provider, the user, or an idle chat before its prompt cache expires), whether it
+  worked, the context sizes before and after, and how long it took. The chat text and the summary are
+  not sent.
 - **Agent source.** Turn events say whether the agent came from a curated listing, a community
   listing, or neither, and name only a curated listing. Marketplace events name only a curated
   skill, agent or catalog plugin.

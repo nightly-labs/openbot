@@ -238,7 +238,7 @@ import type { ChatVisualPreviewHost } from "./agent/chat-visual-preview";
 import type { ClientBrowser } from "./agent/client-browser-tools";
 import { CodexIdleSessions } from "./agent/codex-idle-sessions";
 import type { SetCommitCoAuthor } from "./agent/commit-co-author-tool";
-import { ContextCompaction, compactsOnRequest } from "./agent/context-compaction";
+import { ContextCompaction, type ContextCompactionReport, compactsOnRequest } from "./agent/context-compaction";
 import { ConversationReader } from "./agent/conversation-reader";
 import { ConversationRuntime } from "./agent/conversation-runtime";
 import {
@@ -331,6 +331,7 @@ import {
 } from "./agent/provider-runtime";
 import { ProviderSignInWaits } from "./agent/provider-sign-in-waits";
 import { QueueControls } from "./agent/queue-controls";
+import { runRoutineCheckScript } from "./agent/routine-check-script";
 import {
   type FollowsUpOwnAnswer,
   quietRoutineRun,
@@ -481,12 +482,17 @@ export type { TestMcpServerOptions } from "./agent/mcp-gateway";
 export type { RoutineMutationOptions } from "./agent/routine-scheduler";
 export type { ResolvedSharedFile } from "./workspace-paths";
 
+export interface AgentContextCompactionReport extends ContextCompactionReport {
+  agentId: string;
+}
+
 interface AgentServiceEvents {
   failure: [failure: FailureSignal];
   event: [event: AgentEvent, memberId?: string];
   toolUsage: [usage: ToolUsageSignal];
   workflowRun: [end: WorkflowRunEnd];
   creditMedia: [report: CreditMediaReport];
+  contextCompaction: [report: AgentContextCompactionReport];
   liveVoice: [event: VoiceLiveEvent, memberId: string | null];
 }
 
@@ -1002,6 +1008,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         waitThread: (agentId, taskId) => this.#tasks.waitThread(agentId, taskId),
         queueHold: (agentId, taskId) =>
           taskId === null ? this.#drain.ownChatHold(agentId) : this.#drain.taskHold(agentId, taskId),
+        checkScriptSkips: (run, checkScript) => {
+          const agent = this.listAgents().find((entry) => entry.id === run.agentId);
+          if (!agent) return Effect.succeed(false);
+          return runRoutineCheckScript({
+            agent,
+            sharedRoot: this.#store.sharedRoot,
+            checkScript,
+            routineId: run.routineId,
+            scheduledFor: run.scheduledFor,
+          }).pipe(Effect.map((outcome) => outcome === "skip"));
+        },
+        forkRun: (run) => {
+          if (this.#scope.state._tag === "Closed") return;
+          Effect.runFork(run.pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+        },
         routineDeleted: (agentId, routineId) => {
           const keys = options.agentApiKeys;
           const removeKey = keys ? removeWebhookSecretKey(keys, agentId, routineId) : Effect.void;
@@ -1368,6 +1389,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       runningCompactionMode: (agent) =>
         this.#providers.agentClientRunning(agent) ? this.#compactionMode(agent) : undefined,
       isStopping: () => this.#stopping,
+      reported: (threadId, report) => {
+        const agentId = this.#conversation.agentForThread(threadId);
+        if (agentId) this.emit("contextCompaction", { ...report, agentId });
+      },
       compacted: (threadId) => {
         this.channels.contextCompacted(threadId);
         this.messaging.contextCompacted(threadId);

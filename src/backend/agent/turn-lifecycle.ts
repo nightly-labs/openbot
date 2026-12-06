@@ -375,6 +375,9 @@ export interface TurnTiming {
   startMs: number | null;
   providerStartMs: number | null;
   firstOutputMs: number | null;
+  contextTokens: number | null;
+  contextWindowTokens: number | null;
+  compacted: boolean;
 }
 
 const TURN_TIMING_LIMIT = 64;
@@ -664,10 +667,14 @@ export class TurnLifecycle {
 
   #keepTurnTiming(
     turnId: string,
-    running: { startedAt: number; sentAt: number | null; start: DeliveryStart | null; firstOutputAt: number | null },
+    running: Pick<RunningTurn, "threadId" | "startedAt" | "sentAt" | "start" | "firstOutputAt" | "compacted">,
   ): void {
     const { start } = running;
+    const context = this.#compaction.contextUsage(running.threadId);
     keepBounded(this.#turnTimings, turnId, {
+      contextTokens: context?.contextTokens ?? null,
+      contextWindowTokens: context?.contextWindowTokens ?? null,
+      compacted: running.compacted,
       queueWaitMs: start === null || running.sentAt === null ? null : Math.max(0, start.pickedAt - running.sentAt),
       startMs: start === null ? null : Math.max(0, running.startedAt - start.pickedAt),
       providerStartMs: start?.providerStartMs ?? null,
