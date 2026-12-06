@@ -535,7 +535,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "set_environment",
     description:
-      "Set a memory-bounded viewport, color scheme, and reduced-motion emulation without changing browser identity or user agent.",
+      "Set the viewport, color scheme, and reduced motion; the user agent stays. reducedMotion false or system follows the OS.",
     shape: {
       tabId,
       preset: z.enum(["fill", "desktop", "tablet", "mobile", "custom"]).optional(),
@@ -543,7 +543,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
       height: z.number().int().min(240).max(INPUT_LIMITS.browserDimension).optional(),
       deviceScaleFactor: z.number().min(0.5).max(4).optional(),
       colorScheme: z.enum(["light", "dark", "system"]).optional(),
-      reducedMotion: z.boolean().optional(),
+      reducedMotion: z.union([z.boolean(), z.enum(["reduce", "no-preference", "system"])]).optional(),
     },
   }),
   browserTool({
