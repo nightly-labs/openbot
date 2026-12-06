@@ -669,6 +669,7 @@
     "test:mobile-ota-notes": "bun scripts/mobile-ota-release-notes-e2e.ts",
     "test:mobile-release-announcement": "bun scripts/mobile-release-announcement-e2e.ts",
     "test:composer-lists": "bun scripts/composer-markdown-lists-e2e.ts",
+    "test:nested-markdown-fence": "bun scripts/nested-markdown-fence-e2e.ts",
     "test:reply-quote": "bun scripts/reply-quote-markdown-e2e.ts",
     "codex:doctor": "bun scripts/codex-doctor.ts",
     "cua-driver:doctor": "bun scripts/cua-driver-doctor.ts",

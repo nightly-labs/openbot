@@ -291,6 +291,46 @@ export const StreamingCodeBlock: Story = {
   render: (storyArgs) => <MessageBodySurface args={storyArgs} variant="ghost" width="460px" />,
 };
 
+export const NestedMarkdownCodeBlock: Story = {
+  args: {
+    message: {
+      ...message,
+      id: "message-nested-markdown-code-block",
+      body: [
+        "Here is the README:",
+        "",
+        "```markdown",
+        "# Setup",
+        "",
+        "```bash",
+        "npm install",
+        "```",
+        "",
+        "Then run it.",
+        "```",
+        "",
+        "Done.",
+      ].join("\n"),
+      status: undefined,
+      attachments: [],
+    },
+  },
+  render: (storyArgs) => <MessageBodySurface args={storyArgs} variant="ghost" width="460px" />,
+};
+
+export const MarkdownCodeBlockThenCode: Story = {
+  args: {
+    message: {
+      ...message,
+      id: "message-markdown-code-block-then-code",
+      body: ["```md", "```bash", "```", "", "Between the blocks.", "", "```js", "run();", "```"].join("\n"),
+      status: undefined,
+      attachments: [],
+    },
+  },
+  render: (storyArgs) => <MessageBodySurface args={storyArgs} variant="ghost" width="460px" />,
+};
+
 export const DataTable: Story = {
   args: {
     message: {

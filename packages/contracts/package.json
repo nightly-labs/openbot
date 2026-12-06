@@ -35,6 +35,7 @@
     "./first-touch": "./src/first-touch.ts",
     "./promotion-code": "./src/promotion-code.ts",
     "./referral": "./src/referral.ts",
+    "./chat-code-fence": "./src/chat-code-fence.ts",
     "./chat-math": "./src/chat-math.ts",
     "./chat-chart": "./src/chat-chart.ts",
     "./chat-preview": "./src/chat-preview.ts",
