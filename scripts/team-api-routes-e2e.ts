@@ -664,6 +664,7 @@ import { fixedContextCompaction } from "../src/backend/agent-client";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentThreadLimitError } from "../src/backend/agent-tasks/agent-tasks";
 import { AgentWaitError } from "../src/backend/agent-waits/agent-wait-store";
+import { BrowserHttpSignInInactiveError, browserFailure } from "../src/backend/browser-effects";
 import { BrowserProfileStore } from "../src/backend/browser-profiles/browser-profile-store";
 import { BrowserProxyStore } from "../src/backend/browser-profiles/browser-proxy-store";
 import type { BrowserTabSession } from "../src/backend/browser-state";
@@ -2528,6 +2529,10 @@ const browser: TeamApiBrowser = {
     return Effect.succeed({ cookies: cookies.length, storage: storage?.entries.length ?? 0 });
   },
   answerHttpSignIn: (input) => {
+    if (!browserTabs.some((tab) => tab.id === input.tabId && tab.httpSignIn))
+      return Effect.fail(
+        browserFailure(new BrowserHttpSignInInactiveError(sourceText("error.backend.browserHttpSignInInactive"))),
+      );
     if ("cancel" in input) record("answerHttpSignIn", input.tabId, "cancel");
     else record("answerHttpSignIn", input.tabId, "answer", input.username.length, input.password.length);
     browserTabs = browserTabs.map((tab) => {
@@ -9726,6 +9731,18 @@ try {
         isDeepStrictEqual(callsOf("answerHttpSignIn").at(-1), ["tab-site", "cancel"]) &&
         isDeepStrictEqual(cancelled.body, { tabs: [] }),
       summary(cancelled),
+    );
+    const callsBeforeLate = callsOf("answerHttpSignIn").length;
+    const late = await call("POST", BROWSER_HTTP_SIGN_IN_ROUTES.answer, {
+      token: bobToken,
+      json: { tabId: "tab-site", username: "bob", password: "e2e-password" },
+      ...v10,
+    });
+    check(
+      "an answer that arrives after the site sign-in prompt is gone gets 409 browserHttpSignInInactive, not a server failure",
+      errorIs(late, 409, sourceText("error.backend.browserHttpSignInInactive")) &&
+        callsOf("answerHttpSignIn").length === callsBeforeLate,
+      summary(late),
     );
     browserTabs = savedTabs;
   }
