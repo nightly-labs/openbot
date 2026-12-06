@@ -142,7 +142,11 @@ export const messages = {
   "error.provider.headerNameDuplicate": "Due header hanno lo stesso nome.",
   "error.provider.headerValueInvalid": "Il valore di un header manca o è troppo lungo.",
   "error.provider.headerValueMissing": "Inserisci un valore per l'header {name}.",
+  "error.provider.headerValueCharacter":
+    "Il valore dell'header {name} contiene un carattere nascosto o speciale. Digita di nuovo il valore.",
   "error.provider.apiKeyTooLong": "La chiave API è troppo lunga.",
+  "error.provider.apiKeyCharacter":
+    "La chiave API contiene un carattere nascosto o speciale. Digita di nuovo la chiave.",
   "error.provider.localOnly": "I provider si possono modificare solo sul computer che esegue gli agenti.",
   "error.provider.keyRequired": "Serve una chiave del provider.",
   "error.provider.keyTooLong": "La chiave del provider è troppo lunga.",

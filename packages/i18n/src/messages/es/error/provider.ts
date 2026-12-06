@@ -145,7 +145,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "Dos cabeceras tienen el mismo nombre.",
   "error.provider.headerValueInvalid": "Falta el valor de una cabecera o es demasiado largo.",
   "error.provider.headerValueMissing": "Introduce un valor para la cabecera {name}.",
+  "error.provider.headerValueCharacter":
+    "El valor de la cabecera {name} tiene un carácter oculto o especial. Vuelve a escribir el valor.",
   "error.provider.apiKeyTooLong": "La clave de API es demasiado larga.",
+  "error.provider.apiKeyCharacter": "La clave de API tiene un carácter oculto o especial. Vuelve a escribir la clave.",
   "error.provider.localOnly": "Los proveedores solo se pueden cambiar en el equipo que ejecuta los agentes.",
   "error.provider.keyRequired": "Se requiere una clave de proveedor.",
   "error.provider.keyTooLong": "La clave del proveedor es demasiado larga.",

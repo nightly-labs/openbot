@@ -140,7 +140,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "Dwa nagłówki mają tę samą nazwę.",
   "error.provider.headerValueInvalid": "Brak wartości nagłówka lub jest ona za długa.",
   "error.provider.headerValueMissing": "Wpisz wartość nagłówka {name}.",
+  "error.provider.headerValueCharacter":
+    "Wartość nagłówka {name} zawiera ukryty lub specjalny znak. Wpisz wartość ponownie.",
   "error.provider.apiKeyTooLong": "Klucz API jest za długi.",
+  "error.provider.apiKeyCharacter": "Klucz API zawiera ukryty lub specjalny znak. Wpisz klucz ponownie.",
   "error.provider.localOnly": "Dostawców można zmieniać tylko na komputerze, na którym działają agenci.",
   "error.provider.keyRequired": "Klucz dostawcy jest wymagany.",
   "error.provider.keyTooLong": "Klucz dostawcy jest za długi.",
