@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Skrzynka niedostępna",
   "channel.settings.emailMailboxMode": "Skrzynka pocztowa",
   "channel.settings.emailAgentMode": "Agent",
-  "channel.settings.emailAgentMailbox": "Skrzynka pocztowa {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Z której skrzynki mogą korzystać agenci tego kanału. Osoba musi zatwierdzić każdą wysłaną wiadomość.",
   "channel.settings.memoryCount": {

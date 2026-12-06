@@ -36,11 +36,11 @@
 .channel-email-settings {
   display: grid;
   margin-block-end: 17px;
-  gap: var(--openbot-space-2);
+  gap: var(--openbot-space-3);
 }
 
 .channel-email-modes {
-  margin-block-start: var(--openbot-space-1);
+  margin-block-start: var(--openbot-space-2);
 }
 
 .channel-editor {

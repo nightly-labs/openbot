@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Postfach nicht verfügbar",
   "channel.settings.emailMailboxMode": "Postfach",
   "channel.settings.emailAgentMode": "Agent",
-  "channel.settings.emailAgentMailbox": "Postfach von {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Welches Postfach die Agenten dieses Kanals verwenden dürfen. Eine Person muss jede gesendete E-Mail genehmigen.",
   "channel.settings.memoryCount": {

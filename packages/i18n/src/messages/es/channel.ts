@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Buzón no disponible",
   "channel.settings.emailMailboxMode": "Buzón",
   "channel.settings.emailAgentMode": "Agente",
-  "channel.settings.emailAgentMailbox": "Buzón de {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Qué buzón pueden usar los agentes de este canal. Una persona debe aprobar cada correo enviado.",
   "channel.settings.memoryCount": {

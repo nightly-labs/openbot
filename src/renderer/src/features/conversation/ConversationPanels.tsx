@@ -867,7 +867,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             <AgentSettingsPanel
               remoteClient={Boolean(props.runtime)}
               emailMailboxSupported={
-                props.server?.kind === "local" ||
+                !props.runtime ||
                 (props.server !== undefined && serverCanAdminister(props.server, AGENT_EMAIL_CAPABILITY))
               }
               localHost={props.server?.kind === "local"}

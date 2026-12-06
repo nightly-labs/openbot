@@ -42,7 +42,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "メールボックスを利用できません",
   "channel.settings.emailMailboxMode": "メールボックス",
   "channel.settings.emailAgentMode": "エージェント",
-  "channel.settings.emailAgentMailbox": "{agent} のメールボックス",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "このチャンネルのエージェントが使用できるメールボックスです。送信するメールごとに人の承認が必要です。",
   "channel.settings.memoryCount": { other: "{count} 件保存済み" },

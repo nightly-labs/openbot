@@ -41,7 +41,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "תיבת דואר לא זמינה",
   "channel.settings.emailMailboxMode": "תיבת דואר",
   "channel.settings.emailAgentMode": "סוכן",
-  "channel.settings.emailAgentMailbox": "תיבת הדואר של {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription": "איזו תיבת דואר סוכני הערוץ הזה יכולים להשתמש. אדם חייב לאשר כל דואר שנשלח.",
   "channel.settings.memoryCount": {
     one: "זיכרון אחד שמור",

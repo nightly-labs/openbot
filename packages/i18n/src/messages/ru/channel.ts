@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Почтовый ящик недоступен",
   "channel.settings.emailMailboxMode": "Почтовый ящик",
   "channel.settings.emailAgentMode": "Агент",
-  "channel.settings.emailAgentMailbox": "Почтовый ящик {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Какой почтовый ящик могут использовать агенты этого канала. Человек должен одобрить каждое отправленное письмо.",
   "channel.settings.memoryCount": {

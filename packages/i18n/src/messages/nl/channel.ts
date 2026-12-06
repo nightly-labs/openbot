@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Mailbox niet beschikbaar",
   "channel.settings.emailMailboxMode": "Mailbox",
   "channel.settings.emailAgentMode": "Agent",
-  "channel.settings.emailAgentMailbox": "Mailbox van {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Welke mailbox de agenten van dit kanaal mogen gebruiken. Een persoon moet elke verzonden e-mail goedkeuren.",
   "channel.settings.memoryCount": { one: "{count} opgeslagen", other: "{count} opgeslagen" },

@@ -324,8 +324,11 @@ export function ChannelEditor(props: ChannelEditorProps) {
     if (value.startsWith("agent:")) {
       const agentId = value.slice("agent:".length);
       const agent = agentList().find((item) => item.id === agentId);
-      return t("channel.settings.emailAgentMailbox", {
+      const accountId = agent?.emailAccountId;
+      const account = accountId ? mailboxes().find((entry) => entry.id === accountId) : undefined;
+      return t("channel.settings.emailAgentChoice", {
         agent: agent?.name ?? t("channel.members.unavailable", { id: agentId }),
+        mailbox: account ? account.name.trim() || account.address : t("channel.settings.emailDefault"),
       });
     }
     const accountId = value.slice("account:".length);

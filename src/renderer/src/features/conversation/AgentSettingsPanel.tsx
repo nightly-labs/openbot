@@ -7,6 +7,7 @@ import {
   type BrowserProxySummary,
   DEFAULT_AGENT_DEFAULTS,
   type FilePreview,
+  LOCAL_SERVER_ID,
   type ServerNotificationLevel,
   type TestRoutineInput,
   userAssignedSkills,
@@ -166,8 +167,9 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   });
   const emailMailbox = createMemo(() => {
     const agent = props.agent;
-    const serverId = props.skillsServerId;
-    if (!agent || !serverId || !props.emailMailboxSupported) return undefined;
+    if (!agent || !props.emailMailboxSupported) return undefined;
+    const serverId = props.skillsServerId ?? (props.remoteClient ? undefined : LOCAL_SERVER_ID);
+    if (!serverId) return undefined;
     return {
       current: agent.emailAccountId ?? null,
       accounts: async () => {

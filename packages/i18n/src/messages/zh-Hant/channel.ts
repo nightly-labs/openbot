@@ -40,7 +40,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "電子郵件不可用",
   "channel.settings.emailMailboxMode": "電子郵件",
   "channel.settings.emailAgentMode": "代理",
-  "channel.settings.emailAgentMailbox": "{agent} 的電子郵件",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription": "此頻道的智慧體可以使用哪個電子郵件。每封傳送的郵件都需要人工批准。",
   "channel.settings.memoryCount": { one: "已儲存 {count} 條", other: "已儲存 {count} 條" },
   "channel.settings.newConversation.title": "新對話",

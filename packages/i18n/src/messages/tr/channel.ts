@@ -43,7 +43,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "Posta kutusu kullanılamıyor",
   "channel.settings.emailMailboxMode": "Posta kutusu",
   "channel.settings.emailAgentMode": "Ajan",
-  "channel.settings.emailAgentMailbox": "{agent} posta kutusu",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "Bu kanalın ajanlarının hangi posta kutusunu kullanabileceği. Her gönderilen e-postayı bir kişi onaylamalıdır.",
   "channel.settings.memoryCount": { one: "{count} kayıtlı", other: "{count} kayıtlı" },

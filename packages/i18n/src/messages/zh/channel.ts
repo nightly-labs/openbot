@@ -39,7 +39,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "邮箱不可用",
   "channel.settings.emailMailboxMode": "邮箱",
   "channel.settings.emailAgentMode": "代理",
-  "channel.settings.emailAgentMailbox": "{agent} 的邮箱",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription": "此频道的智能体可以使用哪个邮箱。每封发送的邮件都需要人工批准。",
   "channel.settings.memoryCount": { one: "已保存 {count} 条", other: "已保存 {count} 条" },
   "channel.settings.newConversation.title": "新对话",

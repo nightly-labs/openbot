@@ -41,7 +41,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "صندوق البريد غير متاح",
   "channel.settings.emailMailboxMode": "صندوق البريد",
   "channel.settings.emailAgentMode": "وكيل",
-  "channel.settings.emailAgentMailbox": "صندوق بريد {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription":
     "صندوق البريد الذي يمكن لوكلاء هذه القناة استخدامه. يجب أن يوافق شخص على كل بريد يُرسل.",
   "channel.settings.memoryCount": {

@@ -39,7 +39,7 @@ export const messages = {
   "channel.settings.emailUnavailable": "ไม่พร้อมใช้กล่องจดหมาย",
   "channel.settings.emailMailboxMode": "กล่องจดหมาย",
   "channel.settings.emailAgentMode": "เอเจนต์",
-  "channel.settings.emailAgentMailbox": "กล่องจดหมายของ {agent}",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
   "channel.settings.emailDescription": "กล่องจดหมายที่เอเจนต์ของช่องนี้ใช้ได้ ต้องมีบุคคลอนุมัติทุกอีเมลที่ส่ง",
   "channel.settings.memoryCount": { other: "บันทึกแล้ว {count} รายการ" },
   "channel.settings.newConversation.title": "บทสนทนาใหม่",
