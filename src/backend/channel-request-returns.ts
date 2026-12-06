@@ -100,6 +100,7 @@ export class ChannelRequestReturns {
       if (this.#handled.has(key)) return [];
       this.#handled.add(key);
       if (task.state === "paused" && this.#noted.has(task.id)) return [];
+      if (task.state === "failed" && this.#failureReturnedBefore(task)) return [];
       this.#noted.add(task.id);
       const routed = this.#channels.store.message(channelId, task.requestMessageId);
       if (routed && movedToOpenTask(task, routed)) return [];
@@ -108,6 +109,12 @@ export class ChannelRequestReturns {
       if (!request || !requesterId) return [];
       return [{ key, task, request, requesterId }];
     });
+  }
+
+  #failureReturnedBefore(task: ChannelTask): boolean {
+    for (let revision = 0; revision < task.revision; revision += 1)
+      if (this.#mailbox.hasIdempotencyKey(returnKey({ ...task, revision }))) return true;
+    return false;
   }
 
   #handoffRequest(channelId: string, task: ChannelTask): ChannelMessage | null {
@@ -196,17 +203,26 @@ function returnText(task: ChannelTask, channelId: string, channelName: string, a
       answer?.message.text.trim().slice(0, ANSWER_CHARACTERS) || "The member finished without a written result.",
     ].join("\n");
   const reason = (task.error ?? "").trim().slice(0, ERROR_CHARACTERS);
+  const continueNext =
+    "Next: Do not send the request again. A person can continue the task in the channel, and its result then comes back here.";
   if (task.state === "paused")
     return [
       origin,
       "Status: paused",
       `Result: OpenBot note, not written by this member: the channel task stopped before it finished. ${reason}`.trim(),
-      "Next: Do not send the request again. A person can continue the task in the channel, and its result then comes back here.",
+      continueNext,
+    ].join("\n");
+  if (task.state === "failed")
+    return [
+      origin,
+      "Status: blocked",
+      `Result: OpenBot note, not written by this member: the channel task failed before it finished. ${reason}`.trim(),
+      continueNext,
     ].join("\n");
   return [
     origin,
     "Status: blocked",
-    `Result: OpenBot note, not written by this member: the channel task ${task.state === "failed" ? "failed" : "was cancelled"} before it finished. ${reason}`.trim(),
+    `Result: OpenBot note, not written by this member: the channel task was cancelled before it finished. ${reason}`.trim(),
     "Unblock: Read the channel, then send the request again if you still need the result.",
   ].join("\n");
 }
