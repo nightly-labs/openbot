@@ -1,6 +1,6 @@
 import { Effect, Result, Schema } from "effect";
 import { primaryD1, replicaD1 } from "./observed-d1";
-import { sessionTokenOwner } from "./session-directory";
+import { type SessionOwnerSharing, sessionTokenOwner } from "./session-directory";
 import type { SessionTruth } from "./session-truth";
 
 class TokenOwnerReadError extends Schema.TaggedError<TokenOwnerReadError>()("TokenOwnerReadError", {}) {}
@@ -55,8 +55,9 @@ const objectOwner = Effect.fn("TokenOwnerReads.objectOwner")(function* (
   truth: SessionAnswers,
   tokenHash: string,
   now: number,
+  sharing: SessionOwnerSharing,
 ) {
-  const owner = yield* sessionTokenOwner(database, "auth", tokenHash);
+  const owner = yield* sessionTokenOwner(database, "auth", tokenHash, sharing);
   if (!owner) return { tokenHash, userId: null };
   const valid = yield* truth.answer({
     userId: owner.userId,
@@ -73,6 +74,7 @@ export const liveTokenOwners = Effect.fn("TokenOwnerReads.liveOwners")(function*
   readonly sessionTruth: SessionAnswers | null;
   readonly hashes: readonly string[];
   readonly now: number;
+  readonly ownerSharing?: SessionOwnerSharing;
 }): Effect.fn.Return<Map<string, string>, TokenOwnerReadError> {
   const owners = new Map<string, string>();
   let pending = [...new Set(input.hashes)].filter((hash) => !deadTokens.has(hash));
@@ -80,7 +82,7 @@ export const liveTokenOwners = Effect.fn("TokenOwnerReads.liveOwners")(function*
   if (truth && pending.length > 0) {
     const answers = yield* Effect.forEach(
       pending,
-      (hash) => Effect.result(objectOwner(input.database, truth, hash, input.now)),
+      (hash) => Effect.result(objectOwner(input.database, truth, hash, input.now, input.ownerSharing ?? "isolate")),
       { concurrency: "unbounded" },
     );
     const answered = new Set<string>();
