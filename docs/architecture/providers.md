@@ -806,6 +806,20 @@ With a stored key, `clearedInheritedOpenCodeKeyEnv` sets an inherited `OPENCODE_
 value, which OpenCode treats as no key: the `opencode-go` provider uses the stored key, and the free
 tier keeps its anonymous key as #7550 requires. A paid Zen model that used only that variable is not
 listed while a key is stored.
+OpenBot cannot put its config key before a `credential` row (anomalyco/opencode#58394, an intended
+order upstream), and a system `opencode auth logout` of OpenCode 1 edits only `auth.json` (#22487).
+So before a start of OpenCode 2, `prepareStart` (`activateSavedOpenCodeGoKey`) compares the newest
+active `opencode-go` row with the stored key. When they differ, it runs the same OpenCode CLI with
+`--standalone auth import` (the key on stdin, never in argv) and `--standalone auth switch`, which adds
+the stored key as the credential `cred_openbot_<sha256 prefix>` and makes it active. When that copy is
+already in the store, for example after the user switched back to their own key, only the switch runs. `--standalone` uses a
+private OpenCode server, not the shared background service. The old row stays, inactive, so
+`opencode auth switch` can select it again; OpenBot then switches back at its next start. Each start
+also runs `--standalone auth logout` for each `cred_openbot_*` row that is not the stored key: after a
+key change only the newest copy stays, and after the key is removed in Settings no copy stays, so
+OpenCode makes its own newest row active again. The step runs one at a time (a semaphore), so starts at
+the same time do not run the commands twice. A failed command logs a warning, and the start continues
+with the earlier behavior and its error text.
 Only a status (`missing`, `saved` or `unreadable`) crosses IPC; no getter returns the key. A file the store cannot read does not stop
 startup: OpenCode runs keyless, Settings reports the key as unreadable, and the file stays until the
 user saves or removes a key. The store writes a change to disk before it changes memory, so a

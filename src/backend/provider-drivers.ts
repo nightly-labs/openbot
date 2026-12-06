@@ -123,6 +123,7 @@ import {
   openCodeModelName,
   openCodeSignInMessage,
 } from "./opencode-config";
+import { activateSavedOpenCodeGoKey } from "./opencode-credential";
 import {
   hasOpenCodeMediaSignIn,
   hasOpenCodeProviderKey,
@@ -633,6 +634,7 @@ export interface BuiltInProviderDriver {
     bundledExecutable?: string | null | undefined;
     launchProcess?: ProcessLaunch | undefined;
   }): Effect.Effect<AgentCliInfo, ProviderClientOperationError>;
+  prepareStart?(cli: AgentCliInfo, context: ProviderClientContext): Effect.Effect<void>;
   createClient(
     cli: AgentCliInfo,
     requestTimeoutMs: number,
@@ -980,6 +982,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       fallback: modelsAfterOpenCodeDiscoveryFailure,
     },
     resolveCli: resolveOpencodeCli,
+    prepareStart: (cli, context) =>
+      activateSavedOpenCodeGoKey(
+        cli,
+        context.apiKey("opencode"),
+        { ...process.env, ...context.agentEnvironment?.(), ...opencodeEnv(cli) },
+        context.launchProcess,
+      ),
     createClient: (cli, timeout, context, confinement) =>
       new AcpAgentClient(cli, timeout, {
         launchProcess: context.launchProcess,
