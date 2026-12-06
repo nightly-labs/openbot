@@ -305,6 +305,7 @@ export function createMockSkills(options: MockSkillsOptions, onChanged: (agentId
       name: skill.name,
       description: skill.description,
       agentIds: holders(skill.id),
+      ...(skill.iconUrl ? { iconUrl: skill.iconUrl } : {}),
     }));
   }
 

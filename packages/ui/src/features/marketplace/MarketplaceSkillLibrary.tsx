@@ -20,8 +20,6 @@ import { SkillMark } from "./MarketplaceParts";
 import type { MarketplaceAgent, MarketplaceModel } from "./marketplace-model";
 import { matches } from "./marketplace-skill-state";
 
-const NO_ICON = { iconUrl: null };
-
 export function libraryEntry(model: MarketplaceModel, skillId: string): LibrarySkill | undefined {
   return model.librarySkills?.()?.find((skill) => skill.id === skillId);
 }
@@ -63,7 +61,7 @@ function SkillsToDelete(props: { skills: readonly LibrarySkill[] }) {
         <For each={props.skills} keyed={(skill) => skill.id}>
           {(skill) => (
             <li>
-              <SkillMark skill={NO_ICON} size="sm" />
+              <SkillMark skill={{ iconUrl: skill().iconUrl ?? null }} size="sm" />
               <span class="marketplace-library-list-name">{skill().name}</span>
             </li>
           )}
@@ -197,7 +195,7 @@ export function UnusedLibrarySkills(props: { model: MarketplaceModel; query: str
               <For each={unused()} keyed={(skill) => skill.id}>
                 {(skill) => (
                   <li class="marketplace-app-row marketplace-skill-row">
-                    <SkillMark skill={NO_ICON} size="md" />
+                    <SkillMark skill={{ iconUrl: skill().iconUrl ?? null }} size="md" />
                     <span class="marketplace-app-row-copy">
                       <span class="marketplace-skill-name">
                         <span class="marketplace-app-row-name">{skill().name}</span>

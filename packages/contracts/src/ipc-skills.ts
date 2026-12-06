@@ -174,6 +174,15 @@ export interface LibrarySkill {
   name: string;
   description: string;
   agentIds: string[];
+  iconUrl?: string;
+}
+
+export const LIBRARY_SKILL_ICON_MAX_LENGTH = 700_000;
+
+export function libraryIconUrl(value: unknown): string | undefined {
+  return isString(value) && value.startsWith("data:image/png;base64,") && value.length <= LIBRARY_SKILL_ICON_MAX_LENGTH
+    ? value
+    : undefined;
 }
 
 export const LIBRARY_SKILL_DELETE_LIMIT = 100;
@@ -232,8 +241,14 @@ export function decodeLibrarySkills(value: unknown): LibrarySkill[] {
       name: requiredString(skill, "name"),
       description: isString(skill.description) ? skill.description : "",
       agentIds: [...skill.agentIds],
+      ...withLibraryIcon(skill.iconUrl),
     };
   });
+}
+
+export function withLibraryIcon(value: unknown): Pick<LibrarySkill, "iconUrl"> {
+  const iconUrl = libraryIconUrl(value);
+  return iconUrl ? { iconUrl } : {};
 }
 
 export function decodeLibrarySkillList(value: unknown): LibrarySkill[] {

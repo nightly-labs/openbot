@@ -8,12 +8,15 @@ export const SKILL_LIBRARY_ROUTES = {
 } as const;
 
 const skillId = string(256);
-const librarySkill = fields({
-  id: skillId,
-  name: string(256),
-  description: string(1024),
-  agentIds: list(identifier, 10_000),
-});
+const librarySkill = fields(
+  {
+    id: skillId,
+    name: string(256),
+    description: string(1024),
+    agentIds: list(identifier, 10_000),
+  },
+  { iconUrl: string(700_000) },
+);
 
 export const SKILL_LIBRARY_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [SKILL_LIBRARY_ROUTES.list, adminRoute(empty, fields({ skills: list(librarySkill, 1_000) }))],
