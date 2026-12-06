@@ -353,7 +353,7 @@ retry did not fix. The route then records the overload in its own isolate, so th
 The response body does not change. The socket `hosts-request` path and the browser route
 `/api/browser/v2/remote/hosts` do not use the copy yet.
 
-Switch and rollback: `HOST_LIST_COPY_MODE` is `on` in production from 2026-12-08, and `off` in
+Switch and rollback: `HOST_LIST_COPY_MODE` is `on` in production from 2026-12-06, and `off` in
 `env.preview` and in `env.test`. It needs `ACCOUNT_LIVE_MODE` set to `on`. To roll back, set it to
 `off` and deploy. No data changes.
 
