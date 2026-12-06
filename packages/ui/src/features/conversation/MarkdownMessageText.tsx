@@ -8,6 +8,7 @@ import {
   inlineChatMath,
 } from "@openbot/contracts/chat-math";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { mailLinkAddress } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
 import { Dynamic } from "@solidjs/web";
@@ -39,6 +40,7 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  mailLinks?: boolean | undefined;
 };
 
 type MarkdownContentProps = Omit<
@@ -274,6 +276,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       onOpenTag: props.onOpenTag,
       linkFavicons: props.linkFavicons,
       remoteContent: props.remoteContent,
+      mailLinks: props.mailLinks,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -314,6 +317,7 @@ export function MarkdownInlineText(
     onOpenTag: props.onOpenTag,
     linkFavicons: props.linkFavicons,
     remoteContent: props.remoteContent,
+    mailLinks: props.mailLinks,
     fileDirectory: messageFileDirectory(props.body),
   });
   return <MarkdownInline tokens={tokens()} content={contentProps()} />;
@@ -731,7 +735,9 @@ function MarkdownInline(props: {
             if (item.semanticTag) {
               return <RichText body={item.semanticTag} content={props.content} streamingTailAfter={after()} />;
             }
-            const url = safeBrowserUrl(token.href);
+            const url =
+              (props.content.mailLinks === true && /mailto:/iu.test(token.raw) ? mailLinkAddress(token.href) : null) ??
+              safeBrowserUrl(token.href);
             const written = writtenLinkTarget(token);
             const linked = withoutLinkFragment(written);
             const linkedAsWritten = linked === written ? undefined : written;

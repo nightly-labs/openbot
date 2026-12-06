@@ -321,6 +321,7 @@ export function ConversationThread() {
             }}
             onStop={() => current().threads.onStop()}
             onOpenLink={(url) => void openExternalMessageUrl(url)}
+            mailLinks
             onOpenFile={openThreadFile}
             onSelectAgent={props.onSelectAgent}
             changeMarkerActions={changeMarkerActions}

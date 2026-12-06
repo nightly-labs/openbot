@@ -1,6 +1,7 @@
 import {
   type McpSignInRelayPage,
   type McpTestResult,
+  mailLinkAddress,
   type OpenBotDesktopApi,
   relayableSignInLink,
   withOpenBotSource,
@@ -16,6 +17,11 @@ export type WebMessageLinks = Pick<
 >;
 
 export function openWebMessageLink(url: string): Promise<void> {
+  const mail = mailLinkAddress(url);
+  if (mail) {
+    window.location.assign(mail);
+    return Promise.resolve();
+  }
   return openWebLink(withOpenBotSource(url));
 }
 
