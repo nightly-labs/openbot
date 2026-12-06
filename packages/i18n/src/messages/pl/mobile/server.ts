@@ -543,6 +543,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokio",
   "mobile.server.settings.voiceModelDescription":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
   "mobile.server.settings.voiceModelLoading": "Wczytywanie rozpoznawania mowy…",
