@@ -47,6 +47,10 @@
   font-weight: var(--openbot-weight-semibold);
 }
 
+.credits-hold-move .credits-hold-amount {
+  color: inherit;
+}
+
 .credits-hold-amount > .credit-icon {
   display: inline-block;
   margin-inline-end: 0.2em;

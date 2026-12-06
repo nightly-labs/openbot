@@ -221,6 +221,7 @@ export function CreditsHoldCard(props: { approval: AgentApproval; hold: CreditsH
               <Button
                 size="sm"
                 type="button"
+                class="credits-hold-move"
                 disabled={moving() || phase() !== "held"}
                 onClick={() => void move(credits())}
               >
