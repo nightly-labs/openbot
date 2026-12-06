@@ -40,6 +40,7 @@ import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient } from "../agent-client";
 import type { AgentStore } from "../agent-store";
+import type { AgentTaskSend } from "../agent-tasks/agent-tasks";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
 import { newAssistantMessage, normalizeCompletionStatus } from "../conversation-snapshots";
@@ -509,6 +510,7 @@ export class TurnLifecycle {
   readonly #noUpdateTurns = new Set<string>();
   readonly #heldQuietAnswers = new Map<string, Map<string, HeldQuietAnswer>>();
   readonly #taskStartTurns = new Set<string>();
+  readonly #taskSends = new Map<string, AgentTaskSend[]>();
   readonly #noUpdateSteps = new Map<string, Set<string>>();
   readonly #quietTurns = new Set<string>();
   readonly #followUpTurns = new Set<string>();
@@ -687,6 +689,11 @@ export class TurnLifecycle {
     if (this.#runningTurns.has(turnId)) this.#taskStartTurns.add(turnId);
   }
 
+  sentToTask(turnId: string, send: AgentTaskSend): void {
+    if (!this.#runningTurns.has(turnId)) return;
+    this.#taskSends.set(turnId, [...(this.#taskSends.get(turnId) ?? []), send].slice(-SENT_MESSAGE_NOTE_LIMIT));
+  }
+
   earliestRunningTurnStartedAt(): number | null {
     let earliest: number | null = null;
     for (const turn of this.#runningTurns.values()) earliest = Math.min(earliest ?? turn.startedAt, turn.startedAt);
@@ -763,6 +770,7 @@ export class TurnLifecycle {
     this.#noUpdateTurns.clear();
     this.#heldQuietAnswers.clear();
     this.#taskStartTurns.clear();
+    this.#taskSends.clear();
     this.#quietChannelTurns.clear();
     this.#quietEmptyAnswers.clear();
     this.#heldNoAnswerNotices.clear();
@@ -1633,6 +1641,15 @@ export class TurnLifecycle {
       return `- To ${names}: ${redactText(text).slice(0, SENT_MESSAGE_TEXT_LIMIT)}`;
     });
     return `Messages that this turn already sent with openbot.send_message. Do not send them again:\n${lines.join("\n")}`;
+  }
+
+  #taskSendsNote(sends: readonly AgentTaskSend[]): string {
+    if (sends.length === 0) return "";
+    const lines = sends.map(
+      ({ tool, taskId, title, text }) =>
+        `- openbot.${tool} "${redactText(title)}" (${taskId}): ${redactText(text).slice(0, SENT_MESSAGE_TEXT_LIMIT)}`,
+    );
+    return `OpenBot already queued these task messages and task starts of this turn. Do not send or start them again:\n${lines.join("\n")}`;
   }
 
   #carriesWork(agentId: string, turnId: string, running: { acted: boolean } | undefined): boolean {
@@ -2989,6 +3006,8 @@ export class TurnLifecycle {
       this.#noUpdateSteps.delete(turnId);
       const noUpdateCalled = this.#noUpdateTurns.delete(turnId);
       const taskStarted = this.#taskStartTurns.delete(turnId);
+      const taskSends = this.#taskSends.get(turnId) ?? [];
+      this.#taskSends.delete(turnId);
       const quietChannelRun = this.#quietChannelTurns.has(turnId);
       this.#quietEmptyAnswers.delete(turnId);
       this.#clearQuietEnd(turnId);
@@ -3061,7 +3080,8 @@ export class TurnLifecycle {
       const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork =
-        failedOnProvider && (sentMessages.length > 0 || this.#carriesWork(agentId, turnId, running));
+        failedOnProvider &&
+        (sentMessages.length > 0 || taskSends.length > 0 || this.#carriesWork(agentId, turnId, running));
       const spentAfterWork = stoppedAfterWork && failover.context.causeCode === "usage_limit";
       const failedAfterWork = stoppedAfterWork && CONTINUE_CAUSES.has(failover.context.causeCode);
       const mayContinue = spentAfterWork || failedAfterWork;
@@ -3220,7 +3240,9 @@ export class TurnLifecycle {
         return {
           turnId,
           previousTurnIds: [turnId],
-          workSteps: this.#hooks.redactMcp([steps, this.#sentMessagesNote(sentMessages)].filter(Boolean).join("\n\n")),
+          workSteps: this.#hooks.redactMcp(
+            [steps, this.#sentMessagesNote(sentMessages), this.#taskSendsNote(taskSends)].filter(Boolean).join("\n\n"),
+          ),
         };
       });
       const subagents = snapshot.messages.find((message) => message.id === `${turnId}:subagents`);
@@ -3297,7 +3319,8 @@ export class TurnLifecycle {
           turnId,
           snapshot,
           runAgain,
-          (failedOver && (mayContinue || sentMessages.length > 0)) || (runsAgainHere && !mayRunAgain)
+          (failedOver && (mayContinue || sentMessages.length > 0 || taskSends.length > 0)) ||
+            (runsAgainHere && !mayRunAgain)
             ? yield* continuedWork
             : undefined,
           running?.failureReports,
