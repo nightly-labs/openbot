@@ -200,6 +200,10 @@ export const messages = {
   "error.provider.codexModelProvider":
     "Codex บนคอมพิวเตอร์เครื่องนี้ใช้ผู้ให้บริการโมเดลอื่น และผู้ให้บริการนั้นไม่ใช้การลงชื่อเข้าใช้ ChatGPT หรือ OpenAI API key ตอนนี้เอเจนต์ ChatGPT ใช้ผู้ให้บริการนั้นได้ หากต้องการใช้บัญชี ChatGPT ของคุณ ให้ตั้งผู้ให้บริการโมเดลของ Codex กลับเป็น OpenAI",
   "error.provider.signInExpired": "การลงชื่อเข้าใช้ {provider} ของคุณหมดอายุ ลงชื่อเข้าใช้อีกครั้งเพื่อดำเนินการต่อ",
+  "error.provider.claudeFolderUnavailable":
+    "Claude ต่ออายุการลงชื่อเข้าใช้ไม่ได้ เพราะโฟลเดอร์ {path} ของ Claude ใช้งานไม่ได้ เชื่อมต่อไดรฟ์ที่มีโฟลเดอร์นี้ หรือเปลี่ยนชื่อลิงก์เพื่อให้ Claude สร้างโฟลเดอร์ใหม่ได้ จากนั้นลองอีกครั้ง",
+  "error.provider.claudeFolderReadOnly":
+    "Claude ต่ออายุการลงชื่อเข้าใช้ไม่ได้ เพราะเขียนลงในโฟลเดอร์ {path} ของ Claude ไม่ได้ ให้สิทธิ์เขียนโฟลเดอร์นี้แก่บัญชีผู้ใช้ของคุณ แล้วส่งข้อความอีกครั้ง",
   "error.provider.cliActivateFailed": "OpenBot ไม่สามารถเปิดใช้งาน CLI ที่จัดการโดย OpenBot ได้",
   "error.provider.noMainlandChinaSignIn": "{provider} ไม่มีการลงชื่อเข้าใช้สำหรับจีนแผ่นดินใหญ่",
   "error.provider.cliNewVersionNotStarted": "เวอร์ชันใหม่เริ่มทำงานไม่ได้",
