@@ -164,4 +164,6 @@ export const messages = {
     "La connexion s’est interrompue pendant que l’agent compactait son contexte. L’agent continue.",
   "status.agent.providerExitContinues": "L’agent s’est arrêté avant de finir sa réponse. L’agent continue.",
   "status.agent.branchTitle": "Chat dérivé",
+  "status.agent.channelAssignedTo": "Attribué à {name}.",
+  "status.agent.channelContinuedWith": "{name} poursuit le travail en cours.",
 } as const satisfies PartialTranslation<typeof source>;

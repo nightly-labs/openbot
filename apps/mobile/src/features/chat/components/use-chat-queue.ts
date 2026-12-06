@@ -19,6 +19,7 @@ import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory-agents";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { addStartedTask } from "@/features/workspace/model/task-cache";
 import { withUploadCancel } from "@/features/workspace/model/upload-cancels";
@@ -171,14 +172,16 @@ export function useChatQueue(
   const replies = useMemo(() => orderedQueue((query.data?.deliveries ?? []).filter(isQueuedAgentReply)), [query.data]);
   const { hiddenReplyIds, hideReplies } = useHiddenReplies();
   const waits = useAgentWaits(serverId, online);
+  const agents = useMobileWorkspaceSelector((current) => current.agents, sameAgentsApartFromMessage);
   const lastWaiting = useRef<AwaitingReply[]>([]);
   const waiting = useMemo(() => {
-    const rows = awaitingReplies(messages, replies, waits).filter(
+    const agentName = (id: string) => agents.find((agent) => agent.serverId === serverId && agent.id === id)?.name;
+    const rows = awaitingReplies(messages, replies, waits, agentName).filter(
       (row) => !(hiddenReplyIds.has(row.id) && (row.state === "replied" || row.state === "failed")),
     );
     lastWaiting.current = replaceEqualDeep(lastWaiting.current, rows);
     return lastWaiting.current;
-  }, [messages, replies, waits, hiddenReplyIds]);
+  }, [messages, replies, waits, agents, serverId, hiddenReplyIds]);
   useEffect(() => {
     if (!edit) return;
     const timer = setTimeout(() => {

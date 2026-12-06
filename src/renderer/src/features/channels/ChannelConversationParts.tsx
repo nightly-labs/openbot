@@ -1,3 +1,4 @@
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import type { ChannelPage, ChannelTaskWait } from "@openbot/contracts/ipc";
 import { Button, buttonVariants, DropdownMenu, ErrorReference, Hourglass } from "@openbot/ui";
 import { SettingsPanel, SettingsPanelContent, SettingsPanelHeader } from "@openbot/ui/components/SettingsPanel";
@@ -150,6 +151,7 @@ export function ChannelAboveComposer(props: { channelId: string }) {
   const page = useOpenChannel(props.channelId);
   const name = (id: string | null) =>
     channels.agents().find((agent) => agent.id === id)?.name ?? t("sidebar.section.unassigned");
+  const currentName = (id: string) => channels.agents().find((agent) => agent.id === id)?.name;
   const resumeTask = (taskId: string, recipientAgentId: string | null) =>
     channels.command({
       type: recipientAgentId ? "reassign" : "resume",
@@ -191,7 +193,10 @@ export function ChannelAboveComposer(props: { channelId: string }) {
             )}
           </For>
           <ChannelStoppedTasks
-            tasks={stoppedChannelTasks(current())}
+            tasks={stoppedChannelTasks(current()).map((task) => ({
+              ...task,
+              instruction: withCurrentAgentNames(task.instruction, currentName),
+            }))}
             members={current().channel.members}
             name={name}
             onResume={resumeTask}

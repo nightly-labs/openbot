@@ -4669,6 +4669,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (previous && workspaceAccessEnforced(previous) && !workspaceAccessEnforced(agent))
       this.#attention.answerGrantedRequests();
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
+    if (previous && previous.name !== agent.name) this.channels.agentRenamed(agent.id);
     if (
       providerChanged ||
       (previous &&

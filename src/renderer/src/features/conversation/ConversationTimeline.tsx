@@ -1,4 +1,5 @@
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
+import { withCurrentAgentNames } from "@openbot/contracts/chat-tag-references";
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   type AgentApproval,
@@ -732,10 +733,13 @@ export function ConversationTimeline() {
     header?.scrollIntoView({ block: "nearest" });
     header?.focus({ preventScroll: true });
   };
+  const currentAgentName = (agentId: string) => props.agents.find((agent) => agent.id === agentId)?.name;
   const rail = createChatScrollRail({
     rows: timelineMessages,
     question: (message) =>
-      message.author === "you" && !message.actionMarker && !otherSender(message) ? message.body : undefined,
+      message.author === "you" && !message.actionMarker && !otherSender(message)
+        ? withCurrentAgentNames(message.body, currentAgentName)
+        : undefined,
     reply: (message) =>
       countableTimelineMessage(message) && REPLY_KINDS.has(message.kind ?? "text") ? message.body : undefined,
     storedCount: () => props.messages.length,

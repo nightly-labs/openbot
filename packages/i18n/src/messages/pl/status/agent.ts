@@ -162,4 +162,6 @@ export const messages = {
   "status.agent.compactionContinues": "Połączenie przerwało się, gdy agent kompaktował kontekst. Agent kontynuuje.",
   "status.agent.providerExitContinues": "Agent zatrzymał się, zanim skończył odpowiedź. Agent kontynuuje.",
   "status.agent.branchTitle": "Odgałęziony czat",
+  "status.agent.channelAssignedTo": "Przypisano do: {name}.",
+  "status.agent.channelContinuedWith": "{name} kontynuuje istniejącą pracę.",
 } as const satisfies PartialTranslation<typeof source>;

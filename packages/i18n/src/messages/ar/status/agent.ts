@@ -195,4 +195,6 @@ export const messages = {
   "status.agent.compactionContinues": "توقف الاتصال أثناء ضغط الوكيل لسياقه. يتابع الوكيل.",
   "status.agent.providerExitContinues": "توقف الوكيل قبل أن يكمل إجابته. يتابع الوكيل.",
   "status.agent.branchTitle": "دردشة متفرعة",
+  "status.agent.channelAssignedTo": "تم الإسناد إلى {name}.",
+  "status.agent.channelContinuedWith": "يتابع {name} العمل الحالي.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -179,4 +179,6 @@ export const messages = {
   "status.agent.compactionContinues": "助手压缩上下文时连接中断。助手将继续工作。",
   "status.agent.providerExitContinues": "助手在完成回答前停止了。助手将继续工作。",
   "status.agent.branchTitle": "分支聊天",
+  "status.agent.channelAssignedTo": "已分配给 {name}。",
+  "status.agent.channelContinuedWith": "{name} 继续进行现有工作。",
 } as const satisfies PartialTranslation<typeof source>;

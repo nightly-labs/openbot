@@ -187,4 +187,6 @@ export const messages = {
   "status.agent.compactionContinues": "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו. הסוכן ממשיך.",
   "status.agent.providerExitContinues": "הסוכן נעצר לפני שסיים את התשובה שלו. הסוכן ממשיך.",
   "status.agent.branchTitle": "צ'אט מסועף",
+  "status.agent.channelAssignedTo": "הוקצה ל{name}.",
+  "status.agent.channelContinuedWith": "{name} ממשיך את העבודה הקיימת.",
 } as const satisfies PartialTranslation<typeof source>;

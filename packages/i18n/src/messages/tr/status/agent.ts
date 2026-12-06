@@ -157,4 +157,6 @@ export const messages = {
   "status.agent.compactionContinues": "Ajan bağlamını sıkıştırırken bağlantı kesildi. Ajan devam ediyor.",
   "status.agent.providerExitContinues": "Ajan yanıtını bitirmeden durdu. Ajan devam ediyor.",
   "status.agent.branchTitle": "Dallandırılmış sohbet",
+  "status.agent.channelAssignedTo": "{name} adlı ajana atandı.",
+  "status.agent.channelContinuedWith": "{name} mevcut işe devam ediyor.",
 } as const satisfies PartialTranslation<typeof source>;

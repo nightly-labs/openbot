@@ -62,6 +62,19 @@ export function serializeChatTagReference(kind: ChatTagKind, name: string, id: s
   return `@[${encodeChatTagComponent(name)}](${kind}+uri:${encodeChatTagComponent(id)})`;
 }
 
+export function withCurrentAgentNames(value: string, agentName: (agentId: string) => string | undefined): string {
+  if (!value.includes("@[")) return value;
+  return value.replace(
+    CHAT_TAG_REFERENCE_PATTERN,
+    (marker, _name: string, kind: string, encoding: string | undefined, encodedId: string) => {
+      if (kind !== "agent") return marker;
+      const id = decodeChatTagComponent(encodedId, encoding !== undefined);
+      const name = agentName(id);
+      return name ? serializeChatTagReference("agent", name, id) : marker;
+    },
+  );
+}
+
 export function chatTagReferences(value: string): ChatTagReference[] {
   return [...value.matchAll(CHAT_TAG_REFERENCE_PATTERN)].map((match) => ({
     kind: chatTagKind(match[2]),

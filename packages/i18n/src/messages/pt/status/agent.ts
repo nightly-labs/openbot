@@ -159,4 +159,6 @@ export const messages = {
   "status.agent.compactionContinues": "A conexão parou enquanto o agente compactava o contexto. O agente continua.",
   "status.agent.providerExitContinues": "O agente parou antes de terminar a resposta. O agente continua.",
   "status.agent.branchTitle": "Chat ramificado",
+  "status.agent.channelAssignedTo": "Atribuído a {name}.",
+  "status.agent.channelContinuedWith": "{name} continua o trabalho existente.",
 } as const satisfies PartialTranslation<typeof source>;

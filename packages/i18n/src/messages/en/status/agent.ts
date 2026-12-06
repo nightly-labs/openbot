@@ -208,4 +208,6 @@ export const messages = defineMessages("status.agent", {
     "I finished the browser takeover in tab {tabId}. Take a fresh snapshot and continue.",
   "status.agent.takeoverLateCancelled":
     "I cancelled the browser takeover in tab {tabId}. Do not try it again until I ask.",
+  "status.agent.channelAssignedTo": "Assigned to {name}.",
+  "status.agent.channelContinuedWith": "Continuing existing work with {name}.",
 });

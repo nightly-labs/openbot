@@ -197,4 +197,6 @@ export const messages = {
     "De verbinding viel weg terwijl de agent zijn context comprimeerde. De agent gaat verder.",
   "status.agent.providerExitContinues": "De agent stopte voordat zijn antwoord klaar was. De agent gaat verder.",
   "status.agent.branchTitle": "Afgetakte chat",
+  "status.agent.channelAssignedTo": "Toegewezen aan {name}.",
+  "status.agent.channelContinuedWith": "{name} gaat verder met het bestaande werk.",
 } as const satisfies PartialTranslation<typeof source>;

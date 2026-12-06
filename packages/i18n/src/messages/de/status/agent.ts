@@ -165,4 +165,6 @@ export const messages = {
   "status.agent.providerExitContinues":
     "Der Agent hat aufgehört, bevor seine Antwort fertig war. Der Agent macht weiter.",
   "status.agent.branchTitle": "Abgezweigter Chat",
+  "status.agent.channelAssignedTo": "{name} zugewiesen.",
+  "status.agent.channelContinuedWith": "{name} setzt die laufende Arbeit fort.",
 } as const satisfies PartialTranslation<typeof source>;
