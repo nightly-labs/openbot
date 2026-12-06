@@ -36,6 +36,7 @@ import {
   type InstanceTransferResult,
   type InstanceTransferSummary,
   isAgentImportKey,
+  isAgentMarketplaceSource,
   isAvatarColor,
   isChannelBrowser,
   isChannelDraft,
@@ -202,6 +203,7 @@ interface InstanceTransferAgents extends TransferPreferenceAgents, TransferHisto
     input: Omit<CreateAgentInput, "initialMessage"> & { title?: string },
   ): Effect.Effect<AgentSummary, unknown>;
   updateAgent(input: UpdateAgentInput): Effect.Effect<AgentSummary, unknown>;
+  setMarketplaceSource(agentId: string, source: NonNullable<AgentSummary["marketplaceSource"]>): AgentSummary;
   createRoutine(input: CreateRoutineInput, options?: { recordConversationEvent?: boolean }): Pick<Routine, "id">;
   listRoutineRuns(input: ListRoutineRunsInput, withSkipped?: boolean): RoutineRunFields[];
   importRoutineRuns(agentId: string, routineId: string, runs: readonly ImportedRoutineRun[]): string[];
@@ -501,6 +503,7 @@ export class InstanceTransferService {
         ...(preferences ? { preferences } : {}),
         ...(history ? { history } : {}),
         ...(webhookRoutines.length > 0 ? { webhookRoutines } : {}),
+        ...(agent.marketplaceSource ? { marketplaceSource: agent.marketplaceSource } : {}),
       });
     }
 
@@ -1833,6 +1836,18 @@ export class InstanceTransferService {
             fallbackTimezone,
             routinesOff,
           );
+
+          const marketplaceSource = source.marketplaceSource;
+          if (isAgentMarketplaceSource(marketplaceSource))
+            agent = yield* archiveSync(() =>
+              this.options.agents.setMarketplaceSource(agent.id, {
+                listingId: marketplaceSource.listingId,
+                versionId: marketplaceSource.versionId,
+                version: marketplaceSource.version,
+                skillIds: [...marketplaceSource.skillIds],
+                routineIds: marketplaceSource.routineIds.flatMap((key) => routineIds.get(key) ?? []),
+              }),
+            );
 
           const memoryLimit = this.options.agents.memoryLimit();
           if (source.memories.length > memoryLimit)
