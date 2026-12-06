@@ -76,6 +76,7 @@ function agentKey(agent: SpeechAgent): string {
 
 const dictated = new Map<string, DictatedMessage>();
 const followed = new Map<string, DictatedMessage>();
+const calls = new Map<string, DictatedMessage>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
 const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
@@ -145,7 +146,7 @@ export function noteDictatedMessage(
 ): void {
   const key = agentKey(agent);
   followed.delete(key);
-  dictated.set(key, {
+  const message: DictatedMessage = {
     dictatedAt: Date.now(),
     language: speechLanguageOf(transcript, "en") ?? "en",
     turnId: undefined,
@@ -156,7 +157,9 @@ export function noteDictatedMessage(
     always: options?.always ?? false,
     progressUpdate: options?.progressUpdate,
     channel: options?.channel ?? false,
-  });
+  };
+  dictated.set(key, message);
+  if (message.always && !message.channel) calls.set(key, message);
   followSpeechModel();
   void warmSpeech(options?.always ?? false);
 }
@@ -233,6 +236,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   releaseSpeech(agent, false);
   dictated.delete(key);
   followed.delete(key);
+  calls.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
   if (isSpoken(agent)) stopSpokenReply();
 }
@@ -318,6 +322,7 @@ export function readDictatedReplies(
     return;
   }
   if (readFollowedTurn(agent, event)) return;
+  if (readCallAnswer(agent, event, isMainThread)) return;
   const message = dictated.get(key);
   if (!message || message.turnId !== event.turnId) return;
   if (event.status === "completed" && event.continues) {
@@ -355,6 +360,26 @@ function readFollowedTurn(agent: SpeechAgent, event: AgentTurnCompletedEvent): b
     for (const listener of replyStartListeners) listener(agent);
     void readReply(agent, event.turnId, message);
   }
+  return true;
+}
+
+function readCallAnswer(
+  agent: SpeechAgent,
+  event: AgentTurnCompletedEvent,
+  isMainThread: (agentId: string, threadId: string) => boolean,
+): boolean {
+  const message = calls.get(agentKey(agent));
+  if (
+    !message ||
+    event.answersUser !== true ||
+    event.status !== "completed" ||
+    event.quiet ||
+    event.continues ||
+    !isMainThread(event.agentId, event.threadId)
+  )
+    return false;
+  for (const listener of replyStartListeners) listener(agent);
+  void readReply(agent, event.turnId, message);
   return true;
 }
 
