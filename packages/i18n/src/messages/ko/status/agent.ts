@@ -16,6 +16,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google에 따르면 이 계정은 {previous}을(를) 사용할 수 없습니다. {model}(으)로 전환했습니다. 다시 시도하려면 선택하세요.",
   "status.agent.modelReturnedAfterError": "제공자 오류 후 {model}(으)로 다시 전환했어요.",
+  "status.agent.modelReturnedWhenListed": "{model}을(를) 다시 사용할 수 있어요. 다시 전환했어요.",
   "status.agent.modelSwitchedForRemovedModel": "{previous}을(를) 더 이상 사용할 수 없어요. {model}(으)로 전환했어요.",
   "status.agent.marketplaceSuggested": "마켓플레이스 앱을 추천했어요: {app}.",
   "status.agent.settingShown": "설정을 표시했어요: {setting}.",

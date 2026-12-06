@@ -27,6 +27,7 @@ export const messages = {
   "status.agent.modelSwitchedForNoLicense":
     "Google แจ้งว่าบัญชีของคุณใช้ {previous} ไม่ได้ สลับไปใช้ {model} หากต้องการลองอีกครั้ง ให้เลือกโมเดลนั้น",
   "status.agent.modelReturnedAfterError": "สลับกลับไปใช้ {model} หลังจากผู้ให้บริการเกิดข้อผิดพลาด",
+  "status.agent.modelReturnedWhenListed": "{model} ใช้งานได้อีกครั้ง สลับกลับไปใช้แล้ว",
   "status.agent.modelSwitchedForRemovedModel": "{previous} ไม่มีให้ใช้แล้ว สลับไปใช้ {model}",
   "status.agent.marketplaceSuggested": "แนะนำแอปในมาร์เก็ตเพลส: {app}",
   "status.agent.settingShown": "แสดงการตั้งค่า: {setting}",
