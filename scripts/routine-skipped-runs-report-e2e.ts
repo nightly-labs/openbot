@@ -23,6 +23,7 @@ const OUT = join(ROOT, ".openbot-build", "routine-skipped-runs-report-e2e");
 const STEP = 5 * 60_000;
 const NOTE_START = "OpenBot note, not from the user:";
 const RUN_OPEN_REASON = sourceText("status.agent.routineSkippedRunOpen");
+const USAGE_LIMIT_REASON = sourceText("status.agent.routineSkippedUsageLimit");
 const UNKNOWN_CAUSE_REASON =
   "Skipped: OpenBot did not start the routine at the scheduled time. OpenBot does not know why.";
 
@@ -44,14 +45,14 @@ interface CaseDetails {
 interface CaseResult {
   name: string;
   passed: boolean;
-  details?: CaseDetails;
+  details?: CaseDetails | Pick<RoutineRun, "status" | "error" | "deliveryId">;
   error?: string;
 }
 
 const ownedRoots: string[] = [];
 const cases: CaseResult[] = [];
 
-async function openFixture(): Promise<Fixture> {
+async function openFixture(usageLimited = false): Promise<Fixture> {
   const root = await mkdtemp(join(tmpdir(), "openbot-routine-skipped-"));
   ownedRoots.push(root);
   const database = new OpenBotDatabase(join(root, "state"));
@@ -107,7 +108,7 @@ async function openFixture(): Promise<Fixture> {
       listAgents: () => store.list(),
       excludedAgents: () => new Set(),
       isRunning: () => false,
-      usageLimited: () => false,
+      usageLimited: () => usageLimited,
       routineThread: () => null,
       waitThread: () => null,
       queueHold: () => null,
@@ -234,13 +235,42 @@ async function skippedAtStartup(): Promise<CaseDetails> {
   }
 }
 
+async function manualRunSkippedAtUsageLimit(): Promise<Pick<RoutineRun, "status" | "error" | "deliveryId">> {
+  const fixture = await openFixture(true);
+  try {
+    const routine = fixture.scheduler.create(
+      {
+        agentId: fixture.agentId,
+        name: "Check the build",
+        instruction: "Check the build.",
+        active: false,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "0 9 * * *" },
+        limitPolicy: "skip",
+      },
+      { recordConversationEvent: false },
+    );
+    const run = await runCauseEffect(fixture.scheduler.test({ agentId: fixture.agentId, routineId: routine.id }));
+    assert.equal(run.status, "cancelled", "A routine that skips at the usage limit drops the manual run.");
+    assert.equal(run.deliveryId, null, "The dropped run sends nothing to the agent.");
+    assert.equal(run.error, USAGE_LIMIT_REASON, "The dropped run gives the reason.");
+    const [saved] = fixture.runs.listRuns(fixture.agentId, routine.id, 1, true);
+    assert.equal(saved?.id, run.id);
+    assert.equal(saved.error, USAGE_LIMIT_REASON, "The run history keeps the reason.");
+    assert.deepEqual(fixture.errors, []);
+    return { status: run.status, error: run.error, deliveryId: run.deliveryId };
+  } finally {
+    fixture.close();
+  }
+}
+
 function safe(value: string): string {
   let result = redactText(value);
   for (const root of [...ownedRoots, ROOT, homedir()]) result = result.replaceAll(root, "[private-root]");
   return result;
 }
 
-async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<void> {
+async function runCase(name: string, work: () => Promise<NonNullable<CaseResult["details"]>>): Promise<void> {
   const row: CaseResult = { name, passed: false };
   cases.push(row);
   try {
@@ -255,9 +285,10 @@ async function runCase(name: string, work: () => Promise<CaseDetails>): Promise<
 try {
   await runCase("skipped while the last run was open", skippedWhileRunOpen);
   await runCase("skipped runs found at start-up", skippedAtStartup);
+  await runCase("a manual run skipped at the usage limit keeps the reason", manualRunSkippedAtUsageLimit);
 } finally {
   for (const root of ownedRoots) await rm(root, { recursive: true, force: true });
-  const passed = cases.length === 2 && cases.every((row) => row.passed);
+  const passed = cases.length === 3 && cases.every((row) => row.passed);
   await mkdir(OUT, { recursive: true });
   await writeFile(join(OUT, "report.json"), `${safe(JSON.stringify({ passed, cases }, null, 2))}\n`);
   process.stdout.write(`${passed ? "PASS" : "FAIL"}: report in ${join(OUT, "report.json")}\n`);
