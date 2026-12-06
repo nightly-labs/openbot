@@ -618,6 +618,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "Hors ligne",
   "mobile.settings.voice.gptLive.status.update": "Nécessite un OpenBot plus récent sur son ordinateur",
   "mobile.settings.voice.gptLive.status.signIn": "Connectez-vous à Codex avec ChatGPT",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "Indisponible : Codex utilise un autre serveur de modèles",
   "mobile.settings.voice.server.title": "Serveur vocal",
   "mobile.settings.voice.server.footer":
     "Votre propre serveur avec les routes /v1/audio d’OpenAI, comme Speaches ou Kokoro-FastAPI, comme sur l’ordinateur. OpenBot envoie vos enregistrements et le texte des réponses uniquement à son adresse, et le téléphone doit pouvoir la joindre, par exemple sur le même réseau.",

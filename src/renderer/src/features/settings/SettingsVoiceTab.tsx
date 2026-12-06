@@ -569,14 +569,18 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
       <SettingsSection title={t("settings.voice.live.section")}>
         <ItemGroup class="settings-modal-card">
           <Show
-            when={props.codexLiveAccess !== "signIn"}
+            when={props.codexLiveAccess !== "signIn" && props.codexLiveAccess !== "otherModelServer"}
             fallback={
               <Item data-settings-row="settings.voice.speech.codexLive.title" class="settings-modal-row">
                 <ItemContent>
                   <ItemTitle>{t("settings.voice.speech.codexLive.title")}</ItemTitle>
-                  <ItemDescription>{t("settings.voice.live.signIn")}</ItemDescription>
+                  <ItemDescription>
+                    {props.codexLiveAccess === "otherModelServer"
+                      ? t("settings.voice.live.otherModelServer")
+                      : t("settings.voice.live.signIn")}
+                  </ItemDescription>
                 </ItemContent>
-                <Show when={props.onConnectCodex}>
+                <Show when={props.codexLiveAccess === "signIn" && props.onConnectCodex}>
                   {(connect) => (
                     <ItemActions>
                       <Button variant="outline" size="sm" type="button" onClick={() => connect()()}>

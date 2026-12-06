@@ -883,6 +883,8 @@ export const messages = {
   "settings.shortcuts.reset": "إعادة تعيين",
   "settings.shortcuts.resetAll": "إعادة تعيين الكل",
   "settings.voice.live.signIn": "سجّل الدخول إلى Codex بحساب ChatGPT لاستخدام الصوت المباشر.",
+  "settings.voice.live.otherModelServer":
+    "لا يعمل الصوت المباشر عندما يستخدم Codex خادم نماذج آخر. تستخدم المحادثات الصوتية الإملاء وتقرأ الردود بصوت عالٍ.",
   "settings.voice.live.account": "الحساب",
   "settings.voice.live.accountAutomatic": "تلقائي",
   "settings.voice.live.accountDescription": "حساب ChatGPT الذي يستخدمه الصوت المباشر. اختر حسابًا تتضمن خطته الصوت.",

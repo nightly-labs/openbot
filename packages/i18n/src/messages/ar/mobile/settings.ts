@@ -616,6 +616,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "غير متصل",
   "mobile.settings.voice.gptLive.status.update": "يحتاج إلى إصدار أحدث من OpenBot على الكمبيوتر الخاص به",
   "mobile.settings.voice.gptLive.status.signIn": "سجّل الدخول إلى Codex باستخدام ChatGPT",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "غير متاح: يستخدم Codex خادم نماذج آخر",
   "mobile.settings.voice.server.title": "خادم الصوت",
   "mobile.settings.voice.server.footer":
     "خادمك الخاص بمسارات /v1/audio من OpenAI، مثل Speaches أو Kokoro-FastAPI، كما على سطح المكتب. يرسل OpenBot تسجيلاتك ونص الردود إلى عنوانه فقط، ويجب أن يصل الهاتف إليه، على سبيل المثال على الشبكة نفسها.",

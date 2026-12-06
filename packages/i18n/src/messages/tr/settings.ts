@@ -859,6 +859,8 @@ export const messages = {
   "settings.shortcuts.reset": "Sıfırla",
   "settings.shortcuts.resetAll": "Tümünü sıfırla",
   "settings.voice.live.signIn": "Canlı sesi kullanmak için ChatGPT hesabınızla Codex'e giriş yapın.",
+  "settings.voice.live.otherModelServer":
+    "Codex farklı bir model sunucusu kullandığında canlı ses çalışmaz. Sesli konuşmalar dikte kullanır ve yanıtları sesli okur.",
   "settings.voice.live.account": "Hesap",
   "settings.voice.live.accountAutomatic": "Otomatik",
   "settings.voice.live.accountDescription": "Canlı sesin kullandığı ChatGPT hesabı. Planı sesi içeren bir hesap seçin.",

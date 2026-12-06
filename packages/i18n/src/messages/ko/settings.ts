@@ -842,6 +842,8 @@ export const messages = {
   "settings.shortcuts.reset": "재설정",
   "settings.shortcuts.resetAll": "모두 재설정",
   "settings.voice.live.signIn": "라이브 음성을 사용하려면 ChatGPT 계정으로 Codex에 로그인하세요.",
+  "settings.voice.live.otherModelServer":
+    "Codex가 다른 모델 서버를 사용하면 라이브 음성이 작동하지 않습니다. 음성 대화는 받아쓰기를 사용하고 답장을 소리 내어 읽습니다.",
   "settings.voice.live.account": "계정",
   "settings.voice.live.accountAutomatic": "자동",
   "settings.voice.live.accountDescription":

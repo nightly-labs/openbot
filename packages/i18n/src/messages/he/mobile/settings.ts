@@ -584,6 +584,7 @@ export const messages = {
   "mobile.settings.voice.gptLive.status.offline": "לא מחובר",
   "mobile.settings.voice.gptLive.status.update": "נדרשת גרסה חדשה יותר של OpenBot במחשב שלו",
   "mobile.settings.voice.gptLive.status.signIn": "היכנסו ל-Codex עם ChatGPT",
+  "mobile.settings.voice.gptLive.status.otherModelServer": "לא זמין: Codex משתמש בשרת מודלים אחר",
   "mobile.settings.voice.server.title": "שרת קול",
   "mobile.settings.voice.server.footer":
     "השרת שלכם עם מסלולי ‎/v1/audio של OpenAI, כמו Speaches או Kokoro-FastAPI, כמו בשולחן העבודה. OpenBot שולח את ההקלטות ואת טקסט התשובות רק לכתובת שלו, והטלפון צריך להגיע אליה, למשל באותה רשת.",

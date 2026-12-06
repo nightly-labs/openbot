@@ -729,6 +729,7 @@ export class ProviderRuntime implements ProviderPort {
           ...(lastError ? { lastError: lastError.message, lastErrorAt: lastError.at } : {}),
           ...(row.id === "antigravity" && this.#credentials.apiKey("antigravity") ? { apiKeyInUse: true } : {}),
           ...(row.id === "codex" && this.#accounts.get("codex")?.type === "apiKey" ? { apiKeyInUse: true } : {}),
+          ...(row.id === "codex" && this.#codexRoutesOutsideOpenai() ? { routesOutsideOpenai: true } : {}),
           ...(row.id === "muse" && this.#credentials.apiKey("muse") ? { apiKeyInUse: true } : {}),
           ...(modelSource ? { modelSource } : {}),
         };
@@ -2013,9 +2014,14 @@ export class ProviderRuntime implements ProviderPort {
     return this.#providerAccounts?.modelsRevision() ?? 0;
   }
 
-  codexPlanAccountInPlaceOfKey(): string | undefined {
-    if (this.#accounts.get("codex")?.type !== "apiKey") return undefined;
+  codexLiveVoicePlanAccount(): string | undefined {
+    if (this.#accounts.get("codex")?.type !== "apiKey" && !this.#codexRoutesOutsideOpenai()) return undefined;
     return this.#providerAccounts?.planAccounts("codex")[0];
+  }
+
+  #codexRoutesOutsideOpenai(): boolean {
+    const client = this.#clients.get("codex");
+    return client !== undefined && this.#codexRoutesToOpenai.get(client) === false;
   }
 
   otherCodexAccounts(inUse: string): boolean {
@@ -4904,7 +4910,13 @@ export class ProviderRuntime implements ProviderPort {
 
   #readCodexRoute(client: AgentClient) {
     return readCodexRoutesToOpenai(client, providerCheckTimeoutMs(5_000)).pipe(
-      Effect.tap((routesToOpenai) => Effect.sync(() => this.#codexRoutesToOpenai.set(client, routesToOpenai))),
+      Effect.tap((routesToOpenai) =>
+        Effect.sync(() => {
+          const routedOutside = this.#codexRoutesOutsideOpenai();
+          this.#codexRoutesToOpenai.set(client, routesToOpenai);
+          if (this.#codexRoutesOutsideOpenai() !== routedOutside) this.#setStatus({});
+        }),
+      ),
       Effect.catch(() =>
         Effect.sync(() => {
           logger.warn("Codex did not give its model route. OpenBot reads the ChatGPT usage.");

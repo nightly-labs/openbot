@@ -878,6 +878,8 @@ export const messages = {
   "settings.shortcuts.reset": "Zurücksetzen",
   "settings.shortcuts.resetAll": "Alle zurücksetzen",
   "settings.voice.live.signIn": "Melde dich mit deinem ChatGPT-Konto bei Codex an, um Live-Sprache zu nutzen.",
+  "settings.voice.live.otherModelServer":
+    "Live-Sprache funktioniert nicht, wenn Codex einen anderen Modellserver nutzt. Sprachgespräche nutzen dann Diktat und lesen die Antworten vor.",
   "settings.voice.live.account": "Konto",
   "settings.voice.live.accountAutomatic": "Automatisch",
   "settings.voice.live.accountDescription":
