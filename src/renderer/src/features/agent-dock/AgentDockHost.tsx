@@ -206,7 +206,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         )
       : [];
   };
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const channels = useChannels();
   const {
     approvals,
@@ -241,6 +241,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           sidebarAgentOrder(agentList(), {
             layout: sidebarLayout(),
             pinnedItems: pinnedSidebarItems(),
+            folderPinnedItems: folderPinnedSidebarItems(),
             hiddenAgentIds: userHiddenAgentIds(),
           }).map((agent) => agent.id),
         userHiddenAgentIds(),
