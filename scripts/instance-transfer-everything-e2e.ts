@@ -281,7 +281,7 @@ function profile(name: string) {
   });
   const transfer = new InstanceTransferService({
     agents,
-    skills: { library: () => library, installLocal: () => Effect.void },
+    skills: { library: () => library, installLocal: () => Effect.void, restoreInstalled: () => Effect.succeed(false) },
     sharedSkills: {
       list: () =>
         library.listWithUnreadable().pipe(
