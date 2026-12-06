@@ -11,7 +11,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
 import { Button, Checkbox, Image as ImageIcon } from "@openbot/ui";
 import { Dynamic } from "@solidjs/web";
-import { Marked, type Token, type Tokens, type TokensList } from "marked";
+import { Marked, type Token, type TokenizerExtension, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
@@ -39,6 +39,7 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   onOpenImage?: ((image: HTMLImageElement) => void) | undefined;
   excerpt?: boolean | undefined;
   document?: boolean | undefined;
+  math?: boolean | undefined;
 };
 
 type MarkdownContentProps = Omit<
@@ -85,6 +86,22 @@ interface MathToken extends Tokens.Generic {
   display: boolean;
 }
 
+const attachmentTagExtension: TokenizerExtension = {
+  name: "attachmentTag",
+  level: "inline",
+  start: (source) => source.indexOf("@["),
+  tokenizer(source): AttachmentTagToken | undefined {
+    const reference = attachmentReferenceAt(source);
+    if (!reference) return undefined;
+    return {
+      type: "attachmentTag",
+      raw: reference.marker,
+      text: reference.name,
+      attachmentId: reference.attachmentId,
+    };
+  },
+};
+
 const markdown = new Marked({
   gfm: true,
   breaks: true,
@@ -113,24 +130,17 @@ const markdown = new Marked({
         if (math) return { type: "inlineMath", raw: math.raw, text: math.tex, display: math.display };
       },
     },
-    {
-      name: "attachmentTag",
-      level: "inline",
-      start: (source) => source.indexOf("@["),
-      tokenizer(source): AttachmentTagToken | undefined {
-        const reference = attachmentReferenceAt(source);
-        if (!reference) return undefined;
-        return {
-          type: "attachmentTag",
-          raw: reference.marker,
-          text: reference.name,
-          attachmentId: reference.attachmentId,
-        };
-      },
-    },
+    attachmentTagExtension,
   ],
 });
 markdown.use(markedCjkFriendly());
+
+const markdownWithoutMath = new Marked({ gfm: true, breaks: true, extensions: [attachmentTagExtension] });
+markdownWithoutMath.use(markedCjkFriendly());
+
+function markdownParser(math: boolean): Marked {
+  return math ? markdown : markdownWithoutMath;
+}
 
 const VOID_HTML_ELEMENTS = new Set([
   "area",
@@ -188,13 +198,17 @@ class LexerCache<T> {
 
 const lexerCache = new LexerCache<TokensList>();
 const inlineLexerCache = new LexerCache<Token[]>();
+const lexerCacheWithoutMath = new LexerCache<TokensList>();
+const inlineLexerCacheWithoutMath = new LexerCache<Token[]>();
 
-function lexBlockTokens(body: string, cache: boolean): TokensList {
-  if (!cache) return markdown.lexer(body);
-  const cached = lexerCache.get(body);
+function lexBlockTokens(body: string, cache: boolean, math = true): TokensList {
+  const parser = markdownParser(math);
+  if (!cache) return parser.lexer(body);
+  const entries = math ? lexerCache : lexerCacheWithoutMath;
+  const cached = entries.get(body);
   if (cached) return cached;
-  const tokens = markdown.lexer(body);
-  lexerCache.set(body, tokens);
+  const tokens = parser.lexer(body);
+  entries.set(body, tokens);
   return tokens;
 }
 
@@ -227,11 +241,13 @@ function lexStreamingTokens(body: string, previous: StreamedTokens | undefined):
   return Object.assign([...settled, ...tail], { links: tail.links });
 }
 
-function lexInlineTokens(body: string): Token[] {
-  const cached = inlineLexerCache.get(body);
+function lexInlineTokens(body: string, math = true): Token[] {
+  const parser = markdownParser(math);
+  const entries = math ? inlineLexerCache : inlineLexerCacheWithoutMath;
+  const cached = entries.get(body);
   if (cached) return cached;
-  const tokens = markdown.Lexer.lexInline(body, markdown.defaults);
-  inlineLexerCache.set(body, tokens);
+  const tokens = parser.Lexer.lexInline(body, parser.defaults);
+  entries.set(body, tokens);
   return tokens;
 }
 
@@ -239,9 +255,9 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   let streamed: StreamedTokens | undefined;
   const tokens = createMemo(() => {
     const body = props.body;
-    if (props.streaming !== true) {
+    if (props.streaming !== true || props.math === false) {
       streamed = undefined;
-      return lexBlockTokens(body, true);
+      return lexBlockTokens(body, true, props.math !== false);
     }
     const tokens = lexStreamingTokens(body, streamed);
     streamed = { body, tokens };
@@ -274,6 +290,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       onOpenTag: props.onOpenTag,
       linkFavicons: props.linkFavicons,
       remoteContent: props.remoteContent,
+      math: props.math,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -297,7 +314,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
 export function MarkdownInlineText(
   props: Omit<MarkdownMessageTextProps, "showCitationFooter" | "streaming" | "streamingTailAfter">,
 ) {
-  const tokens = createMemo(() => lexInlineTokens(props.body));
+  const tokens = createMemo(() => lexInlineTokens(props.body, props.math !== false));
   const contentProps = (): MarkdownContentProps => ({
     imagesAsLinks: props.imagesAsLinks,
     onOpenImage: props.onOpenImage,
@@ -314,6 +331,7 @@ export function MarkdownInlineText(
     onOpenTag: props.onOpenTag,
     linkFavicons: props.linkFavicons,
     remoteContent: props.remoteContent,
+    math: props.math,
     fileDirectory: messageFileDirectory(props.body),
   });
   return <MarkdownInline tokens={tokens()} content={contentProps()} />;
@@ -454,7 +472,8 @@ function MarkdownBlock(props: {
           </pre>
         );
       const language = token.lang?.trim().split(/\s+/u)[0] ?? "";
-      if (language.toLowerCase() === "math") return <MathFormula tex={token.text} raw={token.raw} display block />;
+      if (props.content.math !== false && language.toLowerCase() === "math")
+        return <MathFormula tex={token.text} raw={token.raw} display block />;
       const block: MessageCodeBlock = { type: "code", code: token.text, language };
       const preview = codePreviewKind(language);
       if (preview)
@@ -646,7 +665,7 @@ function MarkdownInline(props: {
   streamingTailAfter?: number | undefined;
 }) {
   const { t } = useText();
-  const tokens = createMemo(() => repairEscapedLocalFileLinkTokens(props.tokens));
+  const tokens = createMemo(() => repairEscapedLocalFileLinkTokens(props.tokens, props.content.math !== false));
   const tailAfter = createTailOffsets(tokens, () => props.streamingTailAfter);
   const renderedTokens = createMemo(() => {
     const values = tokens();
@@ -1218,7 +1237,7 @@ function sharedFileTarget(value: string): string | null {
     : null;
 }
 
-function repairEscapedLocalFileLinkTokens(tokens: Token[]): Token[] {
+function repairEscapedLocalFileLinkTokens(tokens: Token[], math: boolean): Token[] {
   const raw = tokens.map((token) => token.raw).join("");
   if (!raw.includes("\\(<")) return tokens;
   const result: Token[] = [];
@@ -1229,7 +1248,8 @@ function repairEscapedLocalFileLinkTokens(tokens: Token[]): Token[] {
     const source = candidates.map((token) => token.raw).join("");
     const maskedSource = candidates.map(maskProtectedMarkdownToken).join("");
     const repaired = normalizeEscapedLocalFileLinkCandidate(source, maskedSource);
-    result.push(...(repaired === source ? candidates : markdown.Lexer.lexInline(repaired, markdown.defaults)));
+    const parser = markdownParser(math);
+    result.push(...(repaired === source ? candidates : parser.Lexer.lexInline(repaired, parser.defaults)));
     candidates = [];
   };
   for (const token of tokens) {
