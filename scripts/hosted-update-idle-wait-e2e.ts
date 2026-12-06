@@ -6,6 +6,7 @@ import type { ScheduledUpdateRestart, UpdatePreference, UpdateStatus } from "@op
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
+import { IdleRestart } from "../src/main/idle-restart";
 import { RequestedUpdate } from "../src/main/requested-update";
 import { checkRestartReadiness, type RestartReadinessInput } from "../src/main/update-readiness";
 
@@ -63,6 +64,8 @@ class StagedReleaseUpdater extends EventEmitter {
   getEarlyAccess = () => false;
   setEarlyAccess = () => Effect.void;
   followsStagedRollout = () => false;
+  installHandedOff = () => false;
+  setIdleRestart = () => {};
 }
 
 interface HostState {
@@ -269,6 +272,41 @@ await until("the install that ignores background work past the maximum wait", ()
 assert.equal(endlessBackground.updater.installs, 1);
 await Effect.runPromise(endlessBackground.requested.dispose());
 
+const idleRestartState: HostState = { ...backgroundState, backgroundWork: true };
+let idleRestartChecks = 0;
+let routinesHeld = false;
+let relaunches = 0;
+let routinesHeldAtRelaunch = false;
+const idleRestart = new IdleRestart({
+  updater: new StagedReleaseUpdater(),
+  describeReadiness: () => {
+    idleRestartChecks += 1;
+    return checkRestartReadiness(readinessInput(idleRestartState));
+  },
+  holdRoutines: () => {
+    routinesHeld = true;
+  },
+  releaseRoutines: () => {
+    routinesHeld = false;
+  },
+  recordHold: () => {},
+  relaunch: () => {
+    relaunches += 1;
+    routinesHeldAtRelaunch = routinesHeld;
+  },
+  log: () => {},
+  pollMs: POLL_MS,
+});
+idleRestart.request("relaunch");
+const idleRestartTarget = idleRestartChecks + POLLS_PAST_MAXIMUM;
+await until("more idle restart checks", () => idleRestartChecks >= idleRestartTarget);
+assert.equal(relaunches, 0, "The restart when idle did not wait for background work.");
+assert.equal(routinesHeld, false, "Routines stayed held while only background work waited.");
+idleRestartState.backgroundWork = false;
+await until("the restart after the background work", () => relaunches === 1);
+assert.equal(routinesHeldAtRelaunch, true, "Routines were not held again before the restart.");
+idleRestart.dispose();
+
 const unlimitedState: HostState = { ...providerState, providerOperation: false, browserView: true };
 const unlimited = hostedServer(unlimitedState, null);
 await until("the logged wait without a maximum", () => hasLine(unlimited.log, "waits for: browser-view."));
@@ -311,6 +349,7 @@ const report = {
     installs: background.updater.installs,
     log: background.log,
     pastMaximum: { installs: endlessBackground.updater.installs, log: endlessBackground.log },
+    idleRestart: { relaunches, routinesHeldAtRelaunch },
   },
   withoutMaximum: { installs: unlimited.updater.installs, log: unlimited.log },
   spread: { spreadMs: SPREAD_MS, installs: spread.updater.installs, log: spread.log },
