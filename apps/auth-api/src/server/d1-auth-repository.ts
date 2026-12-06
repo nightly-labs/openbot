@@ -16,10 +16,10 @@ import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject 
 import { sessionDirectoryEntry, sessionTokenOwner } from "./session-directory";
 import { laterUtcDay, SESSION_ACTIVITY_UPDATE_INTERVAL_MS, SESSION_IDLE_TIMEOUT_MS } from "./session-policy";
 import type { SessionActivity, SessionTruth, SessionTruthValid } from "./session-truth";
+import { SigninStore } from "./signin-d1";
 import type {
   AuthRepository,
   AuthUser,
-  EmailChallengeDeliveryState,
   EmailChallengeRecord,
   EmailVerificationResult,
   MobileAuthDevice,
@@ -103,16 +103,7 @@ export interface D1AuthRepositoryOptions {
   sessionTruth?: SessionTruth | null;
   activity?: SessionActivity | null;
   remoteSessionEnds?: RemoteSessionEndPush | null;
-}
-
-interface ChallengeRow {
-  email: string;
-  code_hash: string;
-  expires_at: number;
-  failed_attempts: number;
-  max_attempts: number;
-  consumed_at: number | null;
-  delivery_state: EmailChallengeDeliveryState;
+  signin?: SigninStore;
 }
 
 interface HostBindingRow {
@@ -147,6 +138,10 @@ function revokedSessionUsers(rows: readonly RevokeBatchRow[]): { id: string; use
 
 function revokedSessionIds(rows: readonly RevokeBatchRow[]): { id: string }[] {
   return rows.flatMap(({ id }) => (id !== undefined ? [{ id }] : []));
+}
+
+function signinStoreFailure(): AuthStoreError {
+  return new AuthStoreError({ message: "Account store operation failed." });
 }
 
 function storeCall<A>(operation: () => Promise<A>): Effect.Effect<A, AuthStoreError> {
@@ -244,12 +239,14 @@ export class D1AuthRepository implements AuthRepository {
   readonly #sessionTruth: SessionTruth | null;
   readonly #activity: SessionActivity | null;
   readonly #remoteSessionEnds: RemoteSessionEndPush | null;
+  readonly #signin: SigninStore;
   constructor(database: D1Database, options: D1AuthRepositoryOptions = {}) {
     this.#layer = Layer.succeed(AuthDatabase, database);
     this.#sessionCache = options.sessionCache ?? null;
     this.#sessionTruth = options.sessionTruth ?? null;
     this.#activity = options.activity ?? options.sessionTruth?.activity ?? null;
     this.#remoteSessionEnds = options.remoteSessionEnds ?? null;
+    this.#signin = options.signin ?? new SigninStore(database);
   }
 
   readonly #revokeEndingRemoteSessions = Effect.fn("D1AuthRepository.revokeEndingRemoteSessions")(function* (
@@ -451,127 +448,52 @@ export class D1AuthRepository implements AuthRepository {
     if (this.#sessionCache) yield* this.#sessionCache.forget(changed, now);
   });
 
-  readonly latestEmailChallengeAt = Effect.fn("D1AuthRepository.latestEmailChallengeAt")(
-    function* (this: D1AuthRepository, email: string): Effect.fn.Return<number | null, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT created_at FROM email_login_challenges
-         WHERE email = ? AND delivery_state IN ('pending', 'sent')
-         ORDER BY created_at DESC LIMIT 1`,
-          )
-          .bind(email)
-          .first<{ created_at: number }>(),
-      );
-      return row?.created_at ?? null;
-    },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
-  ).bind(this);
+  readonly latestEmailChallengeAt = Effect.fn("D1AuthRepository.latestEmailChallengeAt")(function* (
+    this: D1AuthRepository,
+    email: string,
+  ): Effect.fn.Return<number | null, AuthStoreError> {
+    return yield* this.#signin.latestChallengeAt(email).pipe(Effect.mapError(signinStoreFailure));
+  }).bind(this);
 
-  readonly findEmailChallenge = Effect.fn("D1AuthRepository.findEmailChallenge")(
-    function* (
-      this: D1AuthRepository,
-      idHash: string,
-    ): Effect.fn.Return<EmailChallengeRecord | null, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT email, created_at, expires_at, consumed_at, delivery_state
-         FROM email_login_challenges WHERE id_hash = ?`,
-          )
-          .bind(idHash)
-          .first<{
-            email: string;
-            created_at: number;
-            expires_at: number;
-            consumed_at: number | null;
-            delivery_state: EmailChallengeDeliveryState;
-          }>(),
-      );
-      return row
-        ? {
-            email: row.email,
-            createdAt: row.created_at,
-            expiresAt: row.expires_at,
-            consumedAt: row.consumed_at,
-            deliveryState: row.delivery_state,
-          }
-        : null;
-    },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
-  ).bind(this);
+  readonly findEmailChallenge = Effect.fn("D1AuthRepository.findEmailChallenge")(function* (
+    this: D1AuthRepository,
+    idHash: string,
+  ): Effect.fn.Return<EmailChallengeRecord | null, AuthStoreError> {
+    const row = yield* this.#signin.findChallenge(idHash).pipe(Effect.mapError(signinStoreFailure));
+    return row
+      ? {
+          email: row.email,
+          createdAt: row.created_at,
+          expiresAt: row.expires_at,
+          consumedAt: row.consumed_at,
+          deliveryState: row.delivery_state,
+        }
+      : null;
+  }).bind(this);
 
-  readonly createEmailChallenge = Effect.fn("D1AuthRepository.createEmailChallenge")(
-    function* (
-      this: D1AuthRepository,
-      input: {
-        idHash: string;
-        email: string;
-        codeHash: string;
-        sourceIpHash: string;
-        createdAt: number;
-        expiresAt: number;
-        maxAttempts: number;
-      },
-    ): Effect.fn.Return<boolean, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const result = yield* storeCall(() =>
-        database
-          .prepare(
-            `INSERT INTO email_login_challenges(
-          id_hash, email, code_hash, source_ip_hash, created_at, expires_at, max_attempts, delivery_state
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
-        ON CONFLICT(id_hash) DO NOTHING`,
-          )
-          .bind(
-            input.idHash,
-            input.email,
-            input.codeHash,
-            input.sourceIpHash,
-            input.createdAt,
-            input.expiresAt,
-            input.maxAttempts,
-          )
-          .run(),
-      );
-      return result.meta.changes === 1;
+  readonly createEmailChallenge = Effect.fn("D1AuthRepository.createEmailChallenge")(function* (
+    this: D1AuthRepository,
+    input: {
+      idHash: string;
+      email: string;
+      codeHash: string;
+      sourceIpHash: string;
+      createdAt: number;
+      expiresAt: number;
+      maxAttempts: number;
     },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
-  ).bind(this);
+  ): Effect.fn.Return<boolean, AuthStoreError> {
+    return yield* this.#signin.createChallenge(input).pipe(Effect.mapError(signinStoreFailure));
+  }).bind(this);
 
-  readonly completeEmailChallengeDelivery = Effect.fn("D1AuthRepository.completeEmailChallengeDelivery")(
-    function* (
-      this: D1AuthRepository,
-      idHash: string,
-      state: "sent" | "failed",
-      now: number,
-    ): Effect.fn.Return<void, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      if (state === "sent") {
-        yield* storeCall(() =>
-          database
-            .prepare(
-              "UPDATE email_login_challenges SET delivery_state = 'sent' WHERE id_hash = ? AND delivery_state = 'pending'",
-            )
-            .bind(idHash)
-            .run(),
-        );
-        return;
-      }
-      yield* storeCall(() =>
-        database
-          .prepare(
-            `UPDATE email_login_challenges SET delivery_state = 'failed', consumed_at = COALESCE(consumed_at, ?)
-         WHERE id_hash = ? AND delivery_state = 'pending'`,
-          )
-          .bind(now, idHash)
-          .run(),
-      );
-    },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
-  ).bind(this);
+  readonly completeEmailChallengeDelivery = Effect.fn("D1AuthRepository.completeEmailChallengeDelivery")(function* (
+    this: D1AuthRepository,
+    idHash: string,
+    state: "sent" | "failed",
+    now: number,
+  ): Effect.fn.Return<void, AuthStoreError> {
+    yield* this.#signin.completeDelivery(idHash, state, now).pipe(Effect.mapError(signinStoreFailure));
+  }).bind(this);
 
   readonly verifyEmailChallenge = Effect.fn("D1AuthRepository.verifyEmailChallenge")(
     function* (
@@ -585,49 +507,10 @@ export class D1AuthRepository implements AuthRepository {
       },
     ): Effect.fn.Return<EmailVerificationResult, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const challenge = yield* storeCall(() =>
-        database
-          .prepare(
-            `SELECT email, code_hash, expires_at, failed_attempts, max_attempts, consumed_at, delivery_state
-         FROM email_login_challenges WHERE id_hash = ?`,
-          )
-          .bind(input.idHash)
-          .first<ChallengeRow>(),
-      );
-      if (!challenge || challenge.delivery_state === "failed" || challenge.consumed_at !== null) {
-        return { status: "invalid" };
-      }
-      if (challenge.expires_at <= input.now) return { status: "expired" };
-      if (challenge.failed_attempts >= challenge.max_attempts) {
-        return { status: "too_many_attempts" };
-      }
-      if (!constantTimeEqual(challenge.code_hash, input.codeHash)) {
-        const result = yield* storeCall(() =>
-          database
-            .prepare(
-              `UPDATE email_login_challenges
-           SET failed_attempts = failed_attempts + 1
-           WHERE id_hash = ? AND delivery_state != 'failed' AND consumed_at IS NULL AND failed_attempts < max_attempts`,
-            )
-            .bind(input.idHash)
-            .run(),
-        );
-        return result.meta.changes > 0 && challenge.failed_attempts + 1 >= challenge.max_attempts
-          ? { status: "too_many_attempts" }
-          : { status: "invalid" };
-      }
-
-      const consumed = yield* storeCall(() =>
-        database
-          .prepare(
-            `UPDATE email_login_challenges SET consumed_at = ?
-         WHERE id_hash = ? AND delivery_state != 'failed' AND consumed_at IS NULL
-           AND expires_at > ? AND failed_attempts < max_attempts`,
-          )
-          .bind(input.now, input.idHash, input.now)
-          .run(),
-      );
-      if (consumed.meta.changes !== 1) return { status: "invalid" };
+      const challenge = yield* this.#signin
+        .verifyChallenge({ idHash: input.idHash, codeHash: input.codeHash, now: input.now })
+        .pipe(Effect.mapError(signinStoreFailure));
+      if (challenge.status !== "consumed") return { status: challenge.status };
 
       const { user, created } = yield* this.#upsertEmailUserEffect(challenge.email, input.now);
       const tokenHash = yield* sha256(input.session.token).pipe(
@@ -665,29 +548,17 @@ export class D1AuthRepository implements AuthRepository {
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
 
-  readonly incrementRateLimit = Effect.fn("D1AuthRepository.incrementRateLimit")(
-    function* (
-      this: D1AuthRepository,
-      keyHash: string,
-      windowStart: number,
-      limit: number,
-    ): Effect.fn.Return<{ allowed: boolean; count: number; windowStart: number }, AuthStoreError, AuthDatabase> {
-      const database = yield* AuthDatabase;
-      const row = yield* storeCall(() =>
-        database
-          .prepare(
-            `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
-         ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
-         RETURNING attempts`,
-          )
-          .bind(keyHash, windowStart)
-          .first<{ attempts: number }>(),
-      );
-      const count = row?.attempts ?? limit + 1;
-      return { allowed: count <= limit, count, windowStart };
-    },
-    (operation) => operation.pipe(Effect.provide(this.#layer)),
-  ).bind(this);
+  readonly incrementRateLimit = Effect.fn("D1AuthRepository.incrementRateLimit")(function* (
+    this: D1AuthRepository,
+    keyHash: string,
+    windowStart: number,
+    limit: number,
+  ): Effect.fn.Return<{ allowed: boolean; count: number; windowStart: number }, AuthStoreError> {
+    const count = yield* this.#signin
+      .incrementRateLimit(keyHash, windowStart, limit)
+      .pipe(Effect.mapError(signinStoreFailure));
+    return { allowed: count <= limit, count, windowStart };
+  }).bind(this);
 
   readonly authenticate = Effect.fn("D1AuthRepository.authenticate")(
     function* (
@@ -1698,13 +1569,4 @@ function mapUser(row: UserRow): AuthUser {
     analyticsEnabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
     chatColor: isAvatarColor(row.chat_color) ? row.chat_color : null,
   };
-}
-
-function constantTimeEqual(left: string, right: string): boolean {
-  const length = Math.max(left.length, right.length);
-  let difference = left.length ^ right.length;
-  for (let index = 0; index < length; index += 1) {
-    difference |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
-  }
-  return difference === 0;
 }

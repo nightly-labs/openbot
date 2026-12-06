@@ -94,6 +94,9 @@
     "BILLING_D1_COMPARE_SAMPLE": "4",
     "BILLING_D1_BACKFILL_ROWS": "2000",
     "BILLING_D1_REPLICA_READS": "off",
+    "SIGNIN_D1_MODE": "off",
+    "SIGNIN_D1_MAIN_READS": "on",
+    "SIGNIN_D1_COMPARE_SAMPLE": "100",
     "BILLING_OBJECT_MODE": "off",
     "BILLING_OBJECT_COMPARE_SAMPLE": "10",
     "SESSION_TRUTH_MODE": "read",
@@ -164,6 +167,12 @@
       "database_name": "openbot-billing",
       "database_id": "8c184820-1d86-43e4-9a6d-72b416465d85",
       "migrations_dir": "migrations-billing"
+    },
+    {
+      "binding": "SIGNIN_DB",
+      "database_name": "openbot-signin",
+      "database_id": "734f8ec4-0ef5-40cb-878a-ec5e031638fb",
+      "migrations_dir": "migrations-signin"
     }
   ],
   "r2_buckets": [
@@ -290,6 +299,9 @@
         "HOST_LIST_COPY_MODE": "off",
         "BILLING_D1_MODE": "off",
         "BILLING_D1_REPLICA_READS": "off",
+        "SIGNIN_D1_MODE": "off",
+        "SIGNIN_D1_MAIN_READS": "on",
+        "SIGNIN_D1_COMPARE_SAMPLE": "100",
         "BILLING_OBJECT_MODE": "off",
         "SESSION_TRUTH_MODE": "off",
         "SESSION_TRUTH_SOURCE": "d1",
@@ -325,6 +337,12 @@
           "database_name": "openbot-billing-test",
           "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
           "migrations_dir": "migrations-billing"
+        },
+        {
+          "binding": "SIGNIN_DB",
+          "database_name": "openbot-signin-test",
+          "database_id": "7702c75e-098e-4082-996a-e20f4e4ff90f",
+          "migrations_dir": "migrations-signin"
         }
       ],
       "r2_buckets": [
@@ -463,6 +481,9 @@
         "SESSION_START_TICKET": "on",
         "BILLING_D1_MODE": "off",
         "BILLING_D1_REPLICA_READS": "off",
+        "SIGNIN_D1_MODE": "off",
+        "SIGNIN_D1_MAIN_READS": "on",
+        "SIGNIN_D1_COMPARE_SAMPLE": "100",
         "BILLING_OBJECT_MODE": "compare",
         "BILLING_OBJECT_COMPARE_SAMPLE": "1",
         "SESSION_TRUTH_MODE": "off",
@@ -510,6 +531,12 @@
           "database_name": "openbot-billing-test",
           "database_id": "c65cbc47-5ffc-467f-8d35-cac7950c6b02",
           "migrations_dir": "migrations-billing"
+        },
+        {
+          "binding": "SIGNIN_DB",
+          "database_name": "openbot-signin-test",
+          "database_id": "7702c75e-098e-4082-996a-e20f4e4ff90f",
+          "migrations_dir": "migrations-signin"
         }
       ],
       "r2_buckets": [

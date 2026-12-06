@@ -647,6 +647,7 @@
     "test:host-list-copy": "node apps/auth-api/scripts/host-list-copy-e2e.ts",
     "test:worker-cost": "bun apps/auth-api/scripts/worker-cost-e2e.ts --no-build",
     "test:billing-d1-split": "bun apps/auth-api/scripts/billing-d1-split-e2e.ts --no-build",
+    "test:signin-d1": "bun apps/auth-api/scripts/signin-d1-e2e.ts --no-build",
     "test:billing-d1-dual-write": "bun apps/auth-api/scripts/billing-d1-dual-write-e2e.ts --no-build",
     "test:activity-truth": "bun apps/auth-api/scripts/activity-truth-e2e.ts --no-build",
     "test:billing-object": "bun apps/auth-api/scripts/billing-object-e2e.ts --no-build",
