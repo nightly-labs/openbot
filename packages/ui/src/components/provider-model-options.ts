@@ -54,6 +54,8 @@ const KNOWN_PROVIDER_LABELS: Record<string, string> = {
   github: "GitHub",
   "github-copilot": "GitHub Copilot",
   openai: "OpenAI",
+  "opencode-go": "OpenCode Go",
+  xai: "xAI",
 };
 
 function providerLabel(id: string): string {
@@ -158,6 +160,8 @@ export function pickerModels(
         if (endpoint) {
           service = endpoint;
           piEndpointModel = true;
+        } else if (separator > 0) {
+          service = providerLabel(model.id.slice(0, separator));
         }
       }
       if (model.provider === "openrouter") {
