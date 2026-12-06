@@ -223,8 +223,10 @@ without `administration`: GitHub limits a user token to what its user can do, bu
 installation token, so a user with push access would get admin access through one. The app asks
 for `administration: write` only because GitHub needs it to create a repository. Creation uses the
 user token, so a user creates only where GitHub lets that user create. When an installation has not
-granted the permission, the proxy adds an explanation to the `create_repository` error that the
-agent can give to the user. With no key it answers 503, and the desktop keeps the user token.
+granted the permission, or the app is not installed on the account, the proxy adds an explanation to
+the `create_repository` error that the agent can give to the user. It names both fixes: install the
+app from Marketplace > Apps > GitHub > Choose repositories, or approve its pending permission
+request. With no key it answers 503, and the desktop keeps the user token.
 `src/main/github-bot-tokens.ts` renews the set ten minutes before the first token expires.
 - `git`: the helper runs with `useHttpPath`, and takes the bot token for the repository from
   `provider-state/github/repositories`, or else the computer's own git login,

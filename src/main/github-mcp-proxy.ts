@@ -33,10 +33,12 @@ const logger = createOpenBotLogger("github-mcp-proxy");
 const UPSTREAM_TIMEOUT_MS = 5 * 60_000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MISSING_PERMISSION = "Resource not accessible by integration";
-const REPOSITORY_CREATION_HINT =
-  'OpenBot cannot create repositories for this owner. GitHub needs the "Administration: write" permission of the ' +
-  "OpenBotGit app on that account. An owner of the account installs OpenBotGit there, or approves its pending " +
-  "permission request, in GitHub settings: Applications > Installed GitHub Apps (for an organization, in the " +
+const repositoryCreationHint = (account: string) =>
+  `OpenBot cannot create repositories for ${account}. GitHub needs the "Administration: write" permission of the ` +
+  "OpenBotGit app on that account. When OpenBotGit is not installed on that account, GitHub shows it only under " +
+  "Authorized GitHub Apps, and an owner of the account installs it from OpenBot: Marketplace > Apps > GitHub > " +
+  "Choose repositories, then selects that account. When OpenBotGit is installed there, an owner approves its pending " +
+  "permission request in GitHub settings: Applications > Installed GitHub Apps (for an organization, in the " +
   "organization settings). Organization policy can also block repository creation. Tell the user this, and do " +
   "not try another credential. The user can also create the repository on github.com.";
 const NOT_FOUND_OR_REFUSED = /\b40[34]\b|Not Found/u;
@@ -251,7 +253,7 @@ export class GitHubMcpProxy {
             ),
           );
           if (result === null) return unreachableToolResult();
-          if (params.name === "create_repository") addRepositoryCreationHint(result);
+          if (params.name === "create_repository") addRepositoryCreationHint(result, repositoryAccount(args));
           const singleSignOn = owner !== null && isSingleSignOnRefused(result);
           if (singleSignOn) addHint(result, singleSignOnHint(owner));
           const unseen =
@@ -362,12 +364,17 @@ function isRefused(error: unknown): boolean {
   return error instanceof StreamableHTTPError && error.code === 401;
 }
 
-function addRepositoryCreationHint(result: Awaited<ReturnType<Client["callTool"]>>): void {
+function repositoryAccount(args: unknown): string {
+  const organization = isDynamicRecord(args) && isString(args.organization) ? args.organization : "";
+  return organization ? `the organization ${organization}` : "the personal account of the user";
+}
+
+function addRepositoryCreationHint(result: Awaited<ReturnType<Client["callTool"]>>, account: string): void {
   if (result.isError !== true || !Array.isArray(result.content)) return;
   const refused = result.content.some(
     (item) => isDynamicRecord(item) && isString(item.text) && item.text.includes(MISSING_PERMISSION),
   );
-  if (refused) result.content.push({ type: "text", text: REPOSITORY_CREATION_HINT });
+  if (refused) result.content.push({ type: "text", text: repositoryCreationHint(account) });
 }
 
 function errorTexts(result: Awaited<ReturnType<Client["callTool"]>>): string[] {
