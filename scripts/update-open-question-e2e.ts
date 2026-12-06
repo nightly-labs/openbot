@@ -67,9 +67,11 @@ interface Report {
     managedHostSafeToRestart?: boolean;
   };
   idleRestart?: {
+    routinesHeldWhileAnAgentWorks?: boolean;
     routinesHeldWhileOnlyACardWaits?: boolean;
     relaunchesWhileOpen?: number;
     routinesHeldAtRelaunch?: boolean;
+    routineHolds?: number;
     relaunchesAfterAnswer?: number;
   };
   installRequest?: {
@@ -442,17 +444,21 @@ try {
   turn = "turn-4";
   await askUntilTheCardDetaches();
   let routinesHeld = false;
+  let routineHolds = 0;
   let relaunches = 0;
   let routinesHeldAtRelaunch = false;
   let idleChecks = 0;
+  let agentWorks = true;
   const idleRestart = new IdleRestart({
     updater: new StagedReleaseUpdater(),
     describeReadiness: () => {
       idleChecks += 1;
-      return readiness();
+      const ready = readiness();
+      return agentWorks ? { safeToRestart: false, reasons: [...ready.reasons, "agent-turn"] } : ready;
     },
     holdRoutines: () => {
       routinesHeld = true;
+      routineHolds += 1;
     },
     releaseRoutines: () => {
       routinesHeld = false;
@@ -466,6 +472,11 @@ try {
     pollMs: POLL_MS,
   });
   idleRestart.request("relaunch");
+  const workTarget = idleChecks + POLLS_WHILE_HELD;
+  await until("idle restart checks while an agent works", () => idleChecks >= workTarget);
+  report.idleRestart.routinesHeldWhileAnAgentWorks = routinesHeld;
+  assert.equal(routinesHeld, false, "Routines were held while the restart waited for an agent turn.");
+  agentWorks = false;
   const target = idleChecks + POLLS_WHILE_HELD;
   await until("more idle restart checks", () => idleChecks >= target);
   report.idleRestart.routinesHeldWhileOnlyACardWaits = routinesHeld;
@@ -478,7 +489,9 @@ try {
   await until("the restart after the answer", () => relaunches === 1);
   report.idleRestart.relaunchesAfterAnswer = relaunches;
   report.idleRestart.routinesHeldAtRelaunch = routinesHeldAtRelaunch;
-  assert.equal(routinesHeldAtRelaunch, true, "Routines were not held again before the restart.");
+  assert.equal(routinesHeldAtRelaunch, true, "Routines were not held before the restart.");
+  report.idleRestart.routineHolds = routineHolds;
+  assert.equal(routineHolds, 1, "Routines were held while the restart waited for idle agents.");
   idleRestart.dispose();
 
   report.installRequest = {};

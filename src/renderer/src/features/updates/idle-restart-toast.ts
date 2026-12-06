@@ -31,15 +31,15 @@ export function createIdleRestartToast(options: {
       const waiting =
         restart.waitingFor.length === 0
           ? ""
-          : ` ${t("update.idleRestart.waitingFor", {
+          : t("update.idleRestart.waitingFor", {
               reasons: format.list(restart.waitingFor.map((reason) => t(restartReasonKey(reason)))),
-            })}`;
+            });
       return {
         failed: false,
         wait: restart.target,
         title:
           restart.target === "update" ? t("update.idleRestart.updateTitle") : t("update.idleRestart.relaunchTitle"),
-        description: `${t("update.idleRestart.description")}${waiting}`,
+        description: waiting,
         action: t("update.idleRestart.openSettings"),
       };
     },

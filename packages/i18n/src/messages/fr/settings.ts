@@ -680,10 +680,8 @@ export const messages = {
   "settings.updates.autoInstall.description":
     "OpenBot redémarre sur une mise à jour téléchargée quand les agents sont inactifs. Les membres de vos serveurs sont déconnectés brièvement.",
   "settings.updates.idleRestart.title": "Redémarrer OpenBot",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot redémarre quand aucun agent ne travaille. Les nouvelles exécutions de routines attendent jusque-là.",
-  "settings.updates.idleRestart.updateDescription":
-    "OpenBot installe {target} quand aucun agent ne travaille. Les nouvelles exécutions de routines attendent jusque-là.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot redémarre quand aucun agent ne travaille.",
+  "settings.updates.idleRestart.updateDescription": "OpenBot installe {target} quand aucun agent ne travaille.",
   "settings.updates.idleRestart.relaunch": "Redémarrer si inactif",
   "settings.updates.idleRestart.update": "Installer si inactif",
   "settings.updates.allowRemote.title": "Autoriser les mises à jour par les membres du serveur",

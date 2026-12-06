@@ -681,9 +681,9 @@ export const messages = {
     "OpenBot uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie twoich serwerów zostają na krótko rozłączeni.",
   "settings.updates.idleRestart.title": "Uruchom ponownie OpenBot",
   "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot uruchomi się ponownie, gdy żaden agent nie będzie pracować. Nowe uruchomienia rutyn czekają do tego czasu.",
+    "OpenBot uruchomi się ponownie, gdy żaden agent nie będzie pracować.",
   "settings.updates.idleRestart.updateDescription":
-    "OpenBot zainstaluje {target}, gdy żaden agent nie będzie pracować. Nowe uruchomienia rutyn czekają do tego czasu.",
+    "OpenBot zainstaluje {target}, gdy żaden agent nie będzie pracować.",
   "settings.updates.idleRestart.relaunch": "Uruchom ponownie, gdy bezczynny",
   "settings.updates.idleRestart.update": "Zainstaluj, gdy bezczynny",
   "settings.updates.allowRemote.title": "Zezwalaj członkom serwera na aktualizacje",

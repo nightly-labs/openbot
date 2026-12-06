@@ -653,10 +653,8 @@ export const messages = defineMessages("settings", {
   "settings.updates.autoInstall.description":
     "OpenBot restarts into a downloaded update when the agents are idle. Members of your servers are disconnected for a short time.",
   "settings.updates.idleRestart.title": "Restart OpenBot",
-  "settings.updates.idleRestart.relaunchDescription":
-    "OpenBot restarts when no agent works. New routine runs wait until then.",
-  "settings.updates.idleRestart.updateDescription":
-    "OpenBot installs {target} when no agent works. New routine runs wait until then.",
+  "settings.updates.idleRestart.relaunchDescription": "OpenBot restarts when no agent works.",
+  "settings.updates.idleRestart.updateDescription": "OpenBot installs {target} when no agent works.",
   "settings.updates.idleRestart.relaunch": "Restart when idle",
   "settings.updates.idleRestart.update": "Install when idle",
   "settings.updates.allowRemote.title": "Allow updates from server members",
