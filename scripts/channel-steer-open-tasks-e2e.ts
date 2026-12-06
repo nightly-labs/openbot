@@ -22,10 +22,11 @@ const runningTaskOf = (channel: ChannelPage, ownerAgentId: string, exclude: stri
   channel.tasks.find((task) => task.ownerAgentId === ownerAgentId && task.state === "running" && task.id !== exclude);
 
 try {
-  const agents = (await client.agents()).filter((agent) => agentProviderDescriptor(agent.provider).steer === "native");
-  assert.ok(agents.length >= 2, "This check needs two visible agents whose provider steers a running turn.");
-  const [lead, member] = agents;
-  assert.ok(lead && member);
+  const agents = await client.agents();
+  const lead = agents.find((agent) => agentProviderDescriptor(agent.provider).steer === "native");
+  assert.ok(lead, "This check needs a visible agent whose provider steers a running turn.");
+  const member = agents.find((agent) => agent.id !== lead.id);
+  assert.ok(member, "This check needs a second visible agent.");
   report.lead = { agentId: lead.id, provider: lead.provider };
   const channel = await client.create("E2E steer with open tasks", [lead.id, member.id], lead.id);
 

@@ -793,26 +793,31 @@ export class ChannelService {
           recipients.length
             ? recipients.every((recipient) => recipient === agentId)
             : current.leadAgentId === agentId || eligible.every((member) => member === agentId);
-        const ownRunning: ChannelTask[] = [];
+        const ownOpen: ChannelTask[] = [];
         for (const task of open) {
-          const owner = task.ownerAgentId;
-          if (
-            task.state !== "running" ||
-            owner === null ||
-            (task.parentTaskId !== null && open.length > 1) ||
-            open.some((child) => child.parentTaskId === task.id) ||
-            !addressed(owner)
-          )
-            continue;
+          if (task.state !== "running" && !(task.state === "queued" && task.parentTaskId === null)) continue;
           const request = yield* channelSync(() => this.store.message(current.id, task.requestMessageId));
-          if (request?.author.kind === "member" && request.author.id === actor.id) ownRunning.push(task);
+          if (request?.author.kind === "member" && request.author.id === actor.id) ownOpen.push(task);
         }
-        const [steerCandidate, ...otherCandidates] = ownRunning;
+        const [steerCandidate, ...otherCandidates] = ownOpen.filter(
+          (task) =>
+            task.state === "running" &&
+            task.ownerAgentId !== null &&
+            (task.parentTaskId === null || open.length === 1) &&
+            !open.some((child) => child.parentTaskId === task.id) &&
+            addressed(task.ownerAgentId),
+        );
+        const ownQueued = ownOpen.some(
+          (task) =>
+            task.state === "queued" &&
+            (task.ownerAgentId === null || task.ownerAgentId === steerCandidate?.ownerAgentId),
+        );
         const steerTarget =
           !referenced &&
           !committed &&
           steerCandidate?.ownerAgentId &&
           !otherCandidates.length &&
+          !ownQueued &&
           this.hooks.steersWhenBusy?.(steerCandidate.ownerAgentId) === true
             ? steerCandidate
             : undefined;
