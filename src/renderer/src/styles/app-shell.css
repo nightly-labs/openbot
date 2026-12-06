@@ -1219,6 +1219,13 @@ textarea {
   white-space: nowrap;
 }
 
+.server-menu-location {
+  flex: 0 0 auto;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  white-space: nowrap;
+}
+
 .server-menu-muted {
   flex: 0 0 auto;
   color: var(--openbot-text-secondary);
