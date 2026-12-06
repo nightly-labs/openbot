@@ -50,6 +50,7 @@ const UNSIGNED = 'Error 400, Message: {"type":"error","error":{"type":"invalid_r
 const MODIFIED = "INVALID_ARGUMENT (code 400): invalid_request_error: messages.187.content.1: \\u0060thinking\\u0060 or \\u0060redacted_thinking\\u0060 blocks in the latest assistant message cannot be modified. These blocks must remain as they were in the original response.";
 const UNLINKED = "Agent execution error: agent executor error: generating and executing: Error 400, Message: The referenced name #/$defs/ModelInputLimits in function_response.response does not match to a display_name in the function_response.parts., Status: INVALID_ARGUMENT, Details: []";
 const COUNTED = "At most 3 images may be provided in one request.";
+const DUPLICATE = "Error 400, Message: Duplicate function_call_output for call_id call_7. Each function_call must have exactly one matching function_call_output (invalid_request_error) [param=call_id], Status: INVALID_ARGUMENT, Details: []";
 const answer = (failure) => (failure.startsWith("Agent execution error: ") ? failure : NL + "\\u26A0 " + failure);
 let sessions = 0;
 let tools = 0;
@@ -70,6 +71,7 @@ function handle(message) {
     if (prompt.includes("MODIFIED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, MODIFIED);
     if (prompt.includes("UNLINKED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNLINKED);
     if (prompt.includes("IMAGES") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, COUNTED);
+    if (prompt.includes("DUPLICATE") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, DUPLICATE);
     if (prompt.includes("STUBBORN")) poisoned.set(params.sessionId, COUNTED);
     const refused = poisoned.has(params.sessionId);
     const tool = refused && prompt.includes("TOOL") && !prompt.includes("PELICAN");
@@ -392,6 +394,36 @@ try {
     unlinkedTool.prompts[0]?.sessionId,
     "The next message runs on a new session.",
   );
+  const duplicate = await send(agent.id, "DUPLICATE tool result in this session.");
+  assert.equal(
+    duplicate.status,
+    "completed",
+    `A history with two results for one tool call runs again and answers: ${duplicate.error ?? ""}`,
+  );
+  assert.deepEqual(
+    duplicate.prompts.map(({ refused }) => refused),
+    [true, false],
+    "The message ran two times: refused on the old session, then answered.",
+  );
+  assert.notEqual(duplicate.prompts[0]?.sessionId, duplicate.prompts[1]?.sessionId, "It ran on a new session.");
+
+  const duplicateTool = await send(agent.id, "DUPLICATE tool result with a TOOL step.");
+  assert.equal(duplicateTool.status, "failed", "A duplicate tool result after a tool step fails the message.");
+  assert.equal(
+    duplicateTool.error,
+    sourceText("error.provider.duplicateToolResult", { provider: providerLabel("antigravity") }),
+    "The message shows the duplicate-tool-result text.",
+  );
+  const afterDuplicate = await send(agent.id, "Are you with me again?");
+  assert.equal(afterDuplicate.status, "completed", `The next message answers: ${afterDuplicate.error ?? ""}`);
+  assert.notEqual(
+    afterDuplicate.prompts[0]?.sessionId,
+    duplicateTool.prompts[0]?.sessionId,
+    "The next message runs on a new session.",
+  );
+  const duplicateHandoff =
+    prompts().find((prompt) => prompt.sessionId === afterDuplicate.prompts[0]?.sessionId)?.text ?? "";
+  assert.ok(duplicateHandoff.includes("PELICAN"), "The new session gets the conversation so far.");
   for (const attempt of ["first", "second"]) {
     const counted = await send(agent.id, `IMAGES with a TOOL step, ${attempt} request.`);
     assert.equal(

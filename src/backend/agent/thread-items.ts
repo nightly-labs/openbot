@@ -138,6 +138,10 @@ function isBlankHistoryText(message: string): boolean {
   return /\btext content blocks must (?:contain non-whitespace text|be non-empty)\b/i.test(message);
 }
 
+function isDuplicateToolResult(message: string): boolean {
+  return /\bDuplicate function_call_output\b/i.test(message);
+}
+
 function isCodexUnstoredItem(provider: AgentProvider, message: string): boolean {
   return provider === "codex" && /\bItems are not persisted when `?store`? is set to false\b/i.test(message);
 }
@@ -271,6 +275,8 @@ export function refusedSessionFailure(
     return sourceText("error.provider.foreignReasoning", { provider: providerLabel(provider) });
   if (isBlankHistoryText(message))
     return sourceText("error.provider.blankHistoryText", { provider: providerLabel(provider) });
+  if (isDuplicateToolResult(message))
+    return sourceText("error.provider.duplicateToolResult", { provider: providerLabel(provider) });
   if (isCodexUnstoredItem(provider, message)) return sourceText("error.provider.codexHistoryItemMissing");
   if (isCodexBareBadRequest(provider, message))
     return sourceText("error.provider.codexRequestRefused", { provider: providerLabel(provider) });

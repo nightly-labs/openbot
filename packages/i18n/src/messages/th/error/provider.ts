@@ -418,6 +418,8 @@ export const messages = {
     "{provider} ไม่ยอมรับการใช้เหตุผลก่อนหน้าในแชทนี้ เพราะบัญชีหรือ API key อื่นเป็นผู้รับ OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.blankHistoryText":
     "โมเดลไม่ยอมรับแชทนี้ เพราะประวัติที่บันทึกไว้มีข้อความว่าง OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.duplicateToolResult":
+    "โมเดลไม่ยอมรับแชทนี้ เพราะประวัติที่บันทึกไว้มีผลลัพธ์สองรายการสำหรับการเรียกเครื่องมือครั้งเดียว OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.codexHistoryItemMissing":
     "Codex ทำแชทนี้ต่อไม่ได้ เพราะรายการหนึ่งในประวัติที่บันทึกไว้หายไป OpenBot เริ่มเซสชัน Codex ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
   "error.provider.codexRequestRefused":
