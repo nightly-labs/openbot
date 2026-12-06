@@ -173,6 +173,9 @@ const MAXIMUM_BUFFERED_EVENT_CHARACTERS = 32 * 1024 * 1024;
 const MAXIMUM_KEPT_RESPONSES = 1_000;
 const MAXIMUM_KEPT_RESPONSE_CHARACTERS = 4 * 1024 * 1024;
 const MAXIMUM_DESKTOP_STREAMS = 6;
+const EARLY_AUTHENTICATION_HOLD_MS = 30_000;
+
+type AuthenticationInit = Extract<TeamProtocolV2AuthFrame, { type: "auth-init" }>;
 
 export interface TeamWebRtcHostPeerOptions {
   bridge: TeamWebRtcBridge;
@@ -253,6 +256,7 @@ export class TeamWebRtcHostPeer {
     clientNonce: string;
     hostNonce: string;
   } | null = null;
+  #heldAuthentication: { frame: AuthenticationInit; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(options: TeamWebRtcHostPeerOptions, input: { peerId: string; hostId: string; localApiPort: number }) {
     this.#peerId = input.peerId;
@@ -329,6 +333,7 @@ export class TeamWebRtcHostPeer {
     this.#bridge.off("disconnected", this.#onDisconnected);
     this.#bridge.off("pathLost", this.#onPathLost);
     this.#bridge.off("pathRestored", this.#onPathRestored);
+    this.#dropHeldAuthentication();
     yield* this.#closeLocalSession(false);
     this.#forgetResponses();
     this.#peerId = null;
@@ -357,11 +362,13 @@ export class TeamWebRtcHostPeer {
     }
     yield* this.#closeLocalSession();
     this.#pendingConnection = connection;
+    this.#releaseHeldAuthentication(this.#peerId);
   }).bind(this);
 
   readonly #onConnected = (peerId: string, binding?: { localFingerprint: string; remoteFingerprint: string }): void => {
     if (peerId !== this.#peerId) return;
     this.#peerBinding = binding ?? null;
+    this.#releaseHeldAuthentication(peerId);
     if (
       !this.#pendingConnection ||
       this.#pendingConnection.sessionId !== this.#localSessionId ||
@@ -426,17 +433,12 @@ export class TeamWebRtcHostPeer {
     if (peerId !== this.#peerId) return;
     const authFrame = channel === "rpc" && isString(data) ? authenticationFrame(data) : null;
     if (authFrame?.type === "auth-init") {
-      this.#dispatch(
-        this.#handleAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) =>
-            this.#closeAfterFailure(
-              peerId,
-              cause,
-              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
-            ),
-          ),
-        ),
-      );
+      if (this.#mayHoldAuthentication() && !this.#heldAuthentication) {
+        this.#holdAuthentication(peerId, authFrame);
+        return;
+      }
+      this.#dropHeldAuthentication();
+      this.#authenticate(peerId, authFrame);
       return;
     }
     if (authFrame?.type === "auth-complete") {
@@ -483,8 +485,58 @@ export class TeamWebRtcHostPeer {
     );
   }
 
+  #authenticate(peerId: string, frame: AuthenticationInit): void {
+    this.#dispatch(
+      this.#handleAuthentication(peerId, frame).pipe(
+        Effect.catchCause((cause) =>
+          this.#closeAfterFailure(
+            peerId,
+            cause,
+            (reason) => `A remote client did not pass the ${frame.type} sign-in step (${reason}).`,
+          ),
+        ),
+      ),
+    );
+  }
+
+  #authenticationInputMissing(): boolean {
+    return !this.#pendingConnection || !this.#peerBinding;
+  }
+
+  #mayHoldAuthentication(): boolean {
+    return (
+      this.#authenticationInputMissing() &&
+      !this.#localSessionToken &&
+      !this.#authenticationCompletion &&
+      !this.#sessionPreparation
+    );
+  }
+
+  #holdAuthentication(peerId: string, frame: AuthenticationInit): void {
+    const timer = setTimeout(() => {
+      if (this.#heldAuthentication?.timer !== timer) return;
+      this.#heldAuthentication = null;
+      this.#authenticate(peerId, frame);
+    }, EARLY_AUTHENTICATION_HOLD_MS);
+    timer.unref?.();
+    this.#heldAuthentication = { frame, timer };
+  }
+
+  #releaseHeldAuthentication(peerId: string | null): void {
+    const held = this.#heldAuthentication;
+    if (!held || !peerId || peerId !== this.#peerId || this.#authenticationInputMissing()) return;
+    this.#dropHeldAuthentication();
+    this.#authenticate(peerId, held.frame);
+  }
+
+  #dropHeldAuthentication(): void {
+    if (this.#heldAuthentication) clearTimeout(this.#heldAuthentication.timer);
+    this.#heldAuthentication = null;
+  }
+
   readonly #onDisconnected = (peerId: string): void => {
     if (peerId === this.#peerId) {
+      this.#dropHeldAuthentication();
       this.#setPeerAuthenticated(peerId, false);
       this.#sessionPreparation = null;
       this.#pendingConnection = null;
@@ -1170,6 +1222,7 @@ export class TeamWebRtcHostPeer {
 
   readonly #failProtocol = Effect.fn("TeamHostPeer.failProtocol")(function* (this: TeamWebRtcHostPeer, peerId: string) {
     if (peerId !== this.#peerId) return;
+    this.#dropHeldAuthentication();
     this.#setPeerAuthenticated(peerId, false);
     yield* this.#closeLocalSession();
     yield* this.#bridge.disconnectPeer(peerId).pipe(Effect.catch(() => Effect.void));
