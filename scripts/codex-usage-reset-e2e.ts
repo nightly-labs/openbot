@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -415,6 +416,19 @@ try {
   assert.ok(refused?.includes("cannot reset usage limits"), `Another provider is refused: ${refused}`);
   assert.equal(consumed().length, 2, "A refused reset sends nothing to Codex.");
   report.cases.push({ name: "another provider is refused", details: { refused }, passed: true });
+
+  const blind = spawnSync(process.execPath, [join(import.meta.dirname, "usage-limit-blind-recheck-e2e.ts")], {
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  assert.equal(blind.status, 0, `A hold that the reading cannot see is read again: ${blind.stdout}${blind.stderr}`);
+  report.cases.push({
+    name: "a hold that the reading cannot see is read again, and a reset outside OpenBot ends it",
+    details: JSON.parse(
+      readFileSync(resolve(import.meta.dirname, "../.openbot-build/usage-limit-blind-recheck-e2e/report.json"), "utf8"),
+    ).cases,
+    passed: true,
+  });
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
