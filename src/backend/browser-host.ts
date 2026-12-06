@@ -1885,7 +1885,7 @@ export class BrowserHost {
             let shown = false;
             let leaked = false;
             let stopWaiting = () => {};
-            let submitSent = false;
+            let valuesTyped = false;
             const contents = tab.contents;
             const blockLeak = (event: ElectronEvent<WebContentsWillFrameNavigateEventParams>) => {
               if (!secrets.some((value) => urlCarriesSecret(event.url, value))) return;
@@ -1893,6 +1893,29 @@ export class BrowserHost {
               event.preventDefault();
               stopWaiting();
             };
+            const waitForNewDocument = Effect.callback<void>((resume) => {
+              const cleanup = () => {
+                clearTimeout(timer);
+                stopWaiting = () => {};
+                contents.off("did-navigate", finish);
+                contents.off("destroyed", finish);
+              };
+              const finish = () => {
+                cleanup();
+                resume(Effect.void);
+              };
+              const timer = setTimeout(finish, 5_000);
+              stopWaiting = finish;
+              contents.once("did-navigate", finish);
+              contents.once("destroyed", finish);
+              return Effect.sync(cleanup);
+            });
+            const signedInOnNewDocument = (error: BrowserOperationError) =>
+              (protection.replaced || leaked || contents.isDestroyed() ? Effect.void : waitForNewDocument).pipe(
+                Effect.andThen(
+                  Effect.suspend(() => (protection.replaced && !leaked ? Effect.void : Effect.fail(error))),
+                ),
+              );
             if (vault) contents.on("will-frame-navigate", blockLeak);
             yield* Effect.gen({ self: this }, function* () {
               yield* this.#enqueue(
@@ -1902,38 +1925,13 @@ export class BrowserHost {
                     yield* boundEngineOperation(
                       tab,
                       entry.enter(values, vault, () => {
-                        submitSent = true;
+                        valuesTyped = true;
                       }),
                       10_000,
                       "Authentication submission timed out.",
                       keepQueueBlocked,
-                    ).pipe(
-                      Effect.catch((error) =>
-                        submitSent && protection.replaced && isTimeoutError(error.cause)
-                          ? Effect.void
-                          : Effect.fail(error),
-                      ),
-                    );
-                    if (!protection.replaced && !leaked) {
-                      yield* Effect.callback<void>((resume) => {
-                        const contents = tab.contents;
-                        const cleanup = () => {
-                          clearTimeout(timer);
-                          stopWaiting = () => {};
-                          contents.off("did-navigate", finish);
-                          contents.off("destroyed", finish);
-                        };
-                        const finish = () => {
-                          cleanup();
-                          resume(Effect.void);
-                        };
-                        const timer = setTimeout(finish, 5_000);
-                        stopWaiting = finish;
-                        contents.once("did-navigate", finish);
-                        contents.once("destroyed", finish);
-                        return Effect.sync(cleanup);
-                      });
-                    }
+                    ).pipe(Effect.catch((error) => (valuesTyped ? signedInOnNewDocument(error) : Effect.fail(error))));
+                    if (!protection.replaced && !leaked) yield* waitForNewDocument;
                     if (!protection.replaced) {
                       const cleared = yield* boundEngineOperation(
                         tab,

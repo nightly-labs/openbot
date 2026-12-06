@@ -263,6 +263,62 @@ async function runStuckSubmitScenario(browser: BrowserHost): Promise<void> {
     throw new Error(`A tab stayed stuck after its sign-in page stopped answering: ${JSON.stringify(report)}`);
 }
 
+async function runPasscodeSignsInCase(browser: BrowserHost): Promise<void> {
+  const results: Record<string, { passed: boolean; outcome: string; url: string }> = {};
+  for (const delayMs of [300, 2_500]) {
+    const tab = await runCauseEffect(
+      browser.open(
+        `https://authentication.openbot.test/passcode-signs-in?after=${delayMs}`,
+        "secret-thread",
+        "secret-agent",
+      ),
+    );
+    try {
+      const contents = webContents.getAllWebContents().find((candidate) => candidate.getURL() === tab.url);
+      if (!contents) throw new Error("Missing passcode fixture.");
+      await waitForPresentedFrame(contents);
+      const handoff = await runCauseEffect(
+        browser.prepareSecret({
+          namespace: "openbot_browser",
+          tool: "submit_secret",
+          threadId: "secret-thread",
+          ownerAgentId: "secret-agent",
+          turnId: "secret-turn",
+          callId: `passcode-signs-in-${delayMs}`,
+          arguments: {
+            tabId: tab.id,
+            method: "password",
+            targets: [{ kind: "css", selector: "#passcode" }],
+            submission: "click",
+            submitTarget: { kind: "css", selector: "#sign-in" },
+          },
+        }),
+      );
+      const outcome = await runCauseEffect(handoff.submit("4821", true)).then(
+        (value) => value,
+        (error: unknown) => `failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      const snapshot = await runCauseEffect(browser.snapshot(tab.id));
+      results[`after${delayMs}ms`] = {
+        passed:
+          outcome === "submitted" && snapshot.url.endsWith("/complete") && !JSON.stringify(snapshot).includes("4821"),
+        outcome,
+        url: snapshot.url,
+      };
+    } finally {
+      await runCauseEffect(browser.close(tab.id));
+    }
+  }
+  const report = {
+    status: Object.values(results).every((result) => result.passed) ? "passed" : "issues_found",
+    ...results,
+  };
+  await mkdir(".openbot-build", { recursive: true });
+  await writeFile(".openbot-build/browser-secret-passcode-signs-in.json", JSON.stringify(report, null, 2));
+  if (report.status !== "passed")
+    throw new Error(`A page that signed in by itself after the fill went to the user: ${JSON.stringify(report)}`);
+}
+
 async function runLiveViewScenario(browser: BrowserHost): Promise<void> {
   const tab = await runCauseEffect(
     browser.open("https://authentication.openbot.test/long-form", "secret-thread", "secret-agent"),
@@ -408,6 +464,13 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         `<!doctype html><title>Stuck sign in</title><body>
         <label>Password<input id="password" type="password"></label>
         <button id="sign-in" type="button" onclick="while (true) {}">Sign in</button></body>`,
+        { headers: { "Content-Type": "text/html" } },
+      );
+    if (url.pathname === "/passcode-signs-in")
+      return new Response(
+        `<!doctype html><title>Passcode</title><body>
+        <label>Passcode<input id="passcode" type="password" maxlength="4" oninput="if (this.value.length === 4) setTimeout(() => { location.href = '/complete'; }, ${Number(url.searchParams.get("after") ?? 300)})"></label>
+        <button id="sign-in" type="button" disabled>Sign in</button></body>`,
         { headers: { "Content-Type": "text/html" } },
       );
     if (url.pathname === "/stuck") stuckPageLoads += 1;
@@ -595,6 +658,7 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
         await runCauseEffect(browser.close(tab.id));
       }
     }
+    await runPasscodeSignsInCase(browser);
     for (const { selector, submission, vault } of [
       { selector: "#real-password", submission: "enter", vault: true },
       { selector: "#real-password", submission: "click", vault: true },
