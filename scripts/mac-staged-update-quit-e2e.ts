@@ -3,6 +3,8 @@ import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { UpdateStatus } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
@@ -26,9 +28,12 @@ class ProbeUpdater implements UpdateAdapter {
   readonly events: string[];
   readonly installed = Promise.withResolvers<void>();
   readonly #emitter = new EventEmitter();
+  readonly #downloadedFile: string | undefined;
+  downloads = 0;
 
-  constructor(events: string[]) {
+  constructor(events: string[], downloadedFile?: string) {
     this.events = events;
+    this.#downloadedFile = downloadedFile;
   }
 
   on(event: string, listener: (value: ProgressInfo & UpdateInfo & Error) => void): this {
@@ -45,7 +50,14 @@ class ProbeUpdater implements UpdateAdapter {
   }
 
   async downloadUpdate(): Promise<unknown> {
-    this.#emitter.emit("update-downloaded", { version: RELEASE });
+    this.downloads += 1;
+    if (this.#downloadedFile === undefined) {
+      this.#emitter.emit("update-downloaded", { version: RELEASE });
+      return [];
+    }
+    await writeFile(this.#downloadedFile, "zip");
+    this.events.push(`download ${this.downloads}`);
+    this.#emitter.emit("update-downloaded", { version: RELEASE, downloadedFile: this.#downloadedFile });
     return [];
   }
 
@@ -145,7 +157,77 @@ async function runScenario(name: string, platform: NodeJS.Platform, staged: bool
   return { name, platform, events, preparation, recordsAtShutdown };
 }
 
-const results: ScenarioResult[] = [];
+interface MissingDownloadResult {
+  name: string;
+  events: string[];
+  phases: string[];
+  firstAttempt: string;
+  downloads: number;
+}
+
+function phaseReached(service: UpdateService, phase: UpdateStatus["phase"]): Promise<void> {
+  const reached = Promise.withResolvers<void>();
+  const listener = (status: UpdateStatus) => {
+    if (status.phase !== phase) return;
+    service.off("status", listener);
+    reached.resolve();
+  };
+  service.on("status", listener);
+  return reached.promise;
+}
+
+async function runMissingDownloadScenario(name: string, entry: "install" | "stage"): Promise<MissingDownloadResult> {
+  const events: string[] = [];
+  const directory = await mkdtemp(join(tmpdir(), "openbot-missing-update-"));
+  const downloadedFile = join(directory, `OpenBot-${RELEASE}-arm64-mac.zip`);
+  const updater = new ProbeUpdater(events, downloadedFile);
+  const phases: string[] = [];
+  const service = new UpdateService(updater, {
+    currentVersion: CURRENT,
+    enabled: true,
+    autoDownload: true,
+    platform: "darwin",
+    initialCheckDelayMs: 3_600_000,
+    checkIntervalMs: 3_600_000,
+    beforeInstall: async () => {
+      events.push("beforeInstall");
+    },
+    stageInstall: () =>
+      Effect.tryPromise({
+        try: async () => {
+          await readFile(downloadedFile);
+          events.push("staged");
+        },
+        catch: (cause) => new UpdateOperationFailure({ cause }),
+      }),
+  });
+  service.on("status", (status: UpdateStatus) => {
+    if (phases.at(-1) !== status.phase) phases.push(status.phase);
+  });
+  service.start();
+  const downloaded = phaseReached(service, "ready");
+  await Effect.runPromise(service.checkForUpdates());
+  await downloaded;
+  await rm(downloadedFile);
+  phases.length = 0;
+  phases.push(service.getStatus().phase);
+
+  const readyAgain = phaseReached(service, "ready");
+  const attempt = await Effect.runPromise(
+    Effect.result(entry === "install" ? service.installUpdate() : service.stageUpdate()),
+  );
+  const firstAttempt = attempt._tag === "Success" ? "succeeded" : `failed: ${String(attempt.failure.cause)}`;
+  await readyAgain;
+  assert.equal(service.getStatus().availableVersion, RELEASE, `${name}: the same release is ready again`);
+
+  await Effect.runPromise(service.installUpdate());
+  await updater.installed.promise;
+  await Effect.runPromise(service.stop());
+  await rm(directory, { recursive: true, force: true });
+  return { name, events, phases, firstAttempt, downloads: updater.downloads };
+}
+
+const results: Array<ScenarioResult | MissingDownloadResult> = [];
 
 {
   const result = await runScenario("a macOS update is staged before the shutdown", "darwin", true);
@@ -165,6 +247,30 @@ const results: ScenarioResult[] = [];
   assert.deepEqual(result.events, ["beforeInstall staged=false", "quitAndInstall"]);
   assert.deepEqual(result.preparation, { staged: false });
   assert.deepEqual(result.recordsAtShutdown, { handover: null, install: null });
+  results.push(result);
+}
+
+{
+  const result = await runMissingDownloadScenario(
+    "a click on a macOS update whose download is gone downloads it again",
+    "install",
+  );
+  assert.equal(result.firstAttempt, "succeeded", "the click reports no restart failure");
+  assert.deepEqual(result.phases, ["ready", "available", "downloading", "ready", "installing"]);
+  assert.deepEqual(result.events, ["download 1", "download 2", "staged", "beforeInstall", "quitAndInstall"]);
+  assert.equal(result.downloads, 2);
+  results.push(result);
+}
+
+{
+  const result = await runMissingDownloadScenario(
+    "a restart when idle on a macOS update whose download is gone downloads it again",
+    "stage",
+  );
+  assert.equal(result.firstAttempt, `failed: Error: ${sourceText("error.update.notReady")}`);
+  assert.deepEqual(result.phases, ["ready", "available", "downloading", "ready", "installing"]);
+  assert.deepEqual(result.events, ["download 1", "download 2", "staged", "beforeInstall", "quitAndInstall"]);
+  assert.equal(result.downloads, 2);
   results.push(result);
 }
 
