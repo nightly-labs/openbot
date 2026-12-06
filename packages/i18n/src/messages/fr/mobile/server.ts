@@ -1259,13 +1259,16 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Impossible de charger la durée du cache des prompts de ce serveur.",
   "mobile.server.providers.cacheExpiryCompaction": "Compacter avant l’expiration du cache",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Quand une discussion avec 200K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
+    "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Impossible de charger le réglage de compactage de ce serveur.",
   "mobile.server.providers.compactWindow": "Compacter les chats à",
   "mobile.server.providers.compactWindowHint":
     "Claude Code résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
   "mobile.server.providers.compactWindowDefault": "Défaut de Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Limite du modèle",
   "mobile.server.providers.compactWindowTokens": "{size} jetons",
   "mobile.server.providers.compactWindowLoadFailed": "Impossible de charger la taille de compactage de ce serveur.",
   "mobile.server.environment.row": "Variables",

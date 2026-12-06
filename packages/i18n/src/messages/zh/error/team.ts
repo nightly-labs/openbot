@@ -139,6 +139,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "当前连接不支持提示缓存时间。",
   "error.team.claudeUserSetupUnsupported": "当前连接不支持 Claude Code 配置开关。",
   "error.team.claudeCompactWindowUnsupported": "此连接不支持 Claude 压缩大小。",
+  "error.team.contextCompactionSizesUnsupported": "此连接不支持此提供商的压缩大小。",
   "error.team.cacheExpiryCompactionUnsupported": "此连接不支持在缓存过期前压缩。",
   "error.team.mediaApprovalCreditsUnsupported": "此连接不支持积分审批额度。",
   "error.team.mediaApprovalCreditsInvalid": "请输入 0 到 100,000 之间的整数积分。",

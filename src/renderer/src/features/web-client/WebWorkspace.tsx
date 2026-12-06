@@ -74,6 +74,7 @@ import {
 } from "@openbot/contracts/team-protocol/claude-user-setup-v1";
 import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "@openbot/contracts/team-protocol/context-compact-v1";
+import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CONTEXT_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/context-reset-v1";
 import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
@@ -146,7 +147,7 @@ import {
   getHostAuditLog,
   getHostBrowsingMemory,
   getHostCacheExpiryCompaction,
-  getHostClaudeCompactWindow,
+  getHostContextCompactionSizes,
   getHostMediaApprovalCredits,
   getHostMemoryReview,
   getHostModelVisibility,
@@ -167,7 +168,7 @@ import {
   setHostAgentMemoryLimit,
   setHostBrowsingMemory,
   setHostCacheExpiryCompaction,
-  setHostClaudeCompactWindow,
+  setHostContextCompactionSize,
   setHostMediaApprovalCredits,
   setHostMemoryReview,
   setHostModelVisibility,
@@ -389,8 +390,8 @@ import {
   showServerUpdate,
 } from "../servers/server-update-flow";
 import { licenseContactUs, trackLicenseEvent } from "../settings/license-analytics";
-import type { HostClaudeCompactWindowCalls } from "../settings/provider-claude-compact-window";
 import type { HostClaudeUserSetupCalls } from "../settings/provider-claude-user-setup";
+import type { HostContextCompactionSizesCalls } from "../settings/provider-context-compaction-sizes";
 import type { HostProviderEnvironmentCalls } from "../settings/provider-environment";
 import type { HostModelVisibilityCalls } from "../settings/provider-model-visibility";
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
@@ -2068,12 +2069,19 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setClaudeUserSetup: (enabled, serverId) =>
       hostRequest(serverId)("POST", CLAUDE_USER_SETUP_ROUTES.update, decodeClaudeUserSetupResponse, { enabled }),
   };
-  const hostClaudeCompactWindowCalls: HostClaudeCompactWindowCalls = {
-    getClaudeCompactWindow: async (serverId) =>
-      runTeamEffect(getHostClaudeCompactWindow(hostRequest(serverId)).pipe(Effect.mapError((error) => error.cause))),
-    setClaudeCompactWindow: async (tokens, serverId) =>
+  const perProviderCompactionSizes = () => workspace.state.capabilities.includes(CONTEXT_COMPACTION_SIZES_CAPABILITY);
+  const hostContextCompactionSizesCalls: HostContextCompactionSizesCalls = {
+    getContextCompactionSizes: async (serverId) =>
       runTeamEffect(
-        setHostClaudeCompactWindow(hostRequest(serverId), tokens).pipe(Effect.mapError((error) => error.cause)),
+        getHostContextCompactionSizes(hostRequest(serverId), perProviderCompactionSizes()).pipe(
+          Effect.mapError((error) => error.cause),
+        ),
+      ),
+    setContextCompactionSize: async (update, serverId) =>
+      runTeamEffect(
+        setHostContextCompactionSize(hostRequest(serverId), update, perProviderCompactionSizes()).pipe(
+          Effect.mapError((error) => error.cause),
+        ),
       ),
   };
   const hostProviderEnvironmentCalls: HostProviderEnvironmentCalls = {
@@ -4116,7 +4124,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browsingMemory={{ calls: hostBrowsingMemoryCalls }}
                         hostPromptCacheTtl={{ calls: hostPromptCacheTtlCalls }}
                         claudeUserSetup={{ calls: hostClaudeUserSetupCalls }}
-                        claudeCompactWindow={{ calls: hostClaudeCompactWindowCalls }}
+                        compactionSizes={{ calls: hostContextCompactionSizesCalls }}
                         providerEnvironment={{ calls: hostProviderEnvironmentCalls }}
                         hostModelVisibility={{ calls: hostModelVisibilityCalls }}
                         hostDefaultProvider={{ calls: providerAdmin.hostDefaultProviderCalls }}

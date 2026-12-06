@@ -318,7 +318,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "No se pudo cargar la duración de la caché de prompts de este servidor.",
   "provider.settings.cacheExpiryCompaction": "Compactar antes de que caduque la caché",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Cuando un chat con 200K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
+    "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "No se pudo cargar el ajuste de compactación de este servidor.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Usar mi configuración de Claude Code",
@@ -331,7 +331,10 @@ export const messages = {
   "provider.settings.compactWindow": "Compactar chats en",
   "provider.settings.compactWindowDescription":
     "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "provider.settings.compactWindowDefault": "Predeterminado de Claude Code",
+  "provider.settings.compactWindowModelLimit": "Límite del modelo",
   "provider.settings.compactWindowTokens": "{size} tokens",
   "provider.settings.compactWindowLoadFailed": "No se pudo cargar el tamaño de compactación de este servidor.",
   "provider.settings.environment": "Entorno",

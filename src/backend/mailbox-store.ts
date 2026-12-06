@@ -2307,6 +2307,47 @@ export class MailboxStore {
     return this.#contexts(run);
   }
 
+  ownTaskReportsToStartWith(deliveryId: string): DeliveryContext[] {
+    const next = this.#deliveryById(deliveryId);
+    if (!next) return [];
+    const messages = this.#messagesById();
+    if (!this.#plainOwnTaskReport(next, messages)) return [];
+    const lane = this.#laneOf(next, messages);
+    const queued = this.#queuedFor(next.recipientAgentId).filter(
+      (candidate) => this.#laneOf(candidate, messages) === lane && !this.#isHeldReply(candidate, messages),
+    );
+    const start = queued.findIndex((candidate) => candidate.id === next.id);
+    if (start < 0) return [];
+    const run: StoredDelivery[] = [];
+    for (const candidate of queued.slice(start + 1)) {
+      if (
+        !this.#mayStart(candidate) ||
+        candidate.resumeAfterUsageLimit?.turnId !== next.resumeAfterUsageLimit?.turnId ||
+        !this.#plainOwnTaskReport(candidate, messages)
+      )
+        break;
+      run.push(candidate);
+    }
+    return this.#contexts(run);
+  }
+
+  #plainOwnTaskReport(delivery: StoredDelivery, messages: ReadonlyMap<string, StoredMessage>): boolean {
+    const message = this.#requireMessage(delivery.messageId, messages);
+    return (
+      message.senderTaskId !== undefined &&
+      message.sender.kind === "agent" &&
+      message.sender.agentId === delivery.recipientAgentId &&
+      message.channelId === undefined &&
+      message.messaging === undefined &&
+      message.expectsReply === false &&
+      message.replyToMessageId === null &&
+      (message.heldRequestIds?.length ?? 0) === 0 &&
+      (message.requesterIds?.length ?? 0) === 0 &&
+      delivery.planContinuation === undefined &&
+      this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] === undefined
+    );
+  }
+
   planContinuationsToStartWith(deliveryId: string): DeliveryContext[] {
     const next = this.#deliveryById(deliveryId);
     if (!next || !waitsForPlanContinuation(next)) return [];

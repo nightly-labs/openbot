@@ -165,6 +165,8 @@ const decide = (text, model) => {
   if (text.includes("ended its turn without a reply")) return { kind: "empty", calls: [], empty: true, reply: "" };
   if (text.includes("SELF-START-NARRATION")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "narration" };
   if (text.includes("SELF-START-THEN-EMPTY")) return { kind: "chat", calls: [], empty: false, reply: "Started.", selfStart: "empty" };
+  const startTasks = /ASK-LEAD-TASKS mode:([a-z-]+)/.exec(text);
+  if (startTasks) return { kind: "start", mode: startTasks[1], calls: ["first", "second"].map((name) => ({ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTasks[1] + " " + name, brief: "REPORT-SILENT mode:" + startTasks[1] } })), empty: false, hold: RELEASE + "-" + startTasks[1], reply: "Started." };
   const startTask = /ASK-LEAD-TASK mode:([a-z-]+)/.exec(text);
   if (startTask) return { kind: "start", mode: startTask[1], calls: [{ tool: "start_task", arguments: { title: "REPORT-SILENT mode:" + startTask[1], brief: "REPORT-SILENT mode:" + startTask[1] } }], empty: false, reply: "Started." };
   if (text.includes("STEP-THEN-EMPTY")) return { kind: "step-empty", calls: [], empty: true, step: true, reply: "" };
@@ -1366,6 +1368,43 @@ try {
       `The waiting teammate gets the OpenBot note: ${JSON.stringify(outcome)}`,
     );
     return outcome;
+  });
+
+  await check("two task reports that wait for the busy lead start one quiet turn", async () => {
+    const mode = "report-batch";
+    const before = new Set(agents.listQueue(lead.id).deliveries.map((delivery) => delivery.id));
+    const waitingReports = () =>
+      agents
+        .listQueue(lead.id)
+        .deliveries.filter(
+          (delivery) =>
+            delivery.sender.kind === "agent" && delivery.sender.agentId === lead.id && !before.has(delivery.id),
+        );
+    const outcome = await taskReportTurn(lead.id, mode, async () => {
+      await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: `ASK-LEAD-TASKS mode:${mode}` }));
+      await waitFor("both task reports to wait for the lead", () => {
+        const reports = waitingReports();
+        return reports.length === 2 && reports.every((delivery) => delivery.status === "queued");
+      });
+      writeFileSync(`${releaseFile}-${mode}`, "");
+    });
+    const reports = waitingReports();
+    assert.equal(outcome.turns.length, 1, `One turn reads both reports: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(
+      reports.map((delivery) => [delivery.status, delivery.turnId]),
+      [
+        ["completed", outcome.completed.turnId],
+        ["completed", outcome.completed.turnId],
+      ],
+      `Both reports complete in that turn: ${JSON.stringify(reports)}`,
+    );
+    assert.ok(
+      outcome.completed.status === "completed" && outcome.completed.quiet === true,
+      `The report turn completes quietly: ${JSON.stringify(outcome)}`,
+    );
+    assert.deepEqual(outcome.errors, [], `No error shows: ${JSON.stringify(outcome)}`);
+    assert.deepEqual(outcome.rows, [], `The main chat gets no new row: ${JSON.stringify(outcome)}`);
+    return { ...outcome, reports: reports.map((delivery) => delivery.id) };
   });
 
   report.passed = true;
