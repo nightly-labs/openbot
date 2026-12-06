@@ -78,11 +78,17 @@ function authorize(
       return tableOwnedByAnother(first);
     case constants.SQLITE_ALTER_TABLE:
       return tableOwnedByAnother(second);
+    case constants.SQLITE_CREATE_INDEX:
+    case constants.SQLITE_DROP_INDEX:
+    case constants.SQLITE_CREATE_TEMP_INDEX:
+    case constants.SQLITE_DROP_TEMP_INDEX:
     case constants.SQLITE_CREATE_TRIGGER:
     case constants.SQLITE_DROP_TRIGGER:
     case constants.SQLITE_DROP_TEMP_TRIGGER:
       return tableOwnedByAnother(second);
     case constants.SQLITE_CREATE_TEMP_TRIGGER:
+    case constants.SQLITE_CREATE_VIEW:
+    case constants.SQLITE_CREATE_TEMP_VIEW:
       return constants.SQLITE_DENY;
     default:
       return constants.SQLITE_OK;
@@ -271,7 +277,7 @@ function toFailure(error: unknown, request: AgentDatabaseStatement): AgentDataba
     return {
       kind: "not-authorized",
       message:
-        "SQLite refused part of this statement. ATTACH, DETACH, PRAGMA, VACUUM, extensions, and TEMP triggers are not available, and a table another agent created cannot be dropped, altered, or given a trigger.",
+        "SQLite refused part of this statement. ATTACH, DETACH, PRAGMA, VACUUM, extensions, new views, and TEMP triggers are not available, and only the agent that created a table can drop or alter it, or add or remove its triggers and indexes.",
       ...(code === undefined ? {} : { sqliteCode: code }),
     };
   }
