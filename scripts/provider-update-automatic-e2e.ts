@@ -13,6 +13,7 @@ const OLD_VERSION = "0.0.1";
 const MANAGED: ManagedProviderId = "opencode";
 const SYSTEM: ManagedProviderId = "claude";
 const OFF: ManagedProviderId = "grok";
+const UNUSED: ManagedProviderId = "kimi";
 
 interface Report {
   passed: boolean;
@@ -21,15 +22,18 @@ interface Report {
     offeredBeforeUpdate: boolean;
     systemOffer: string | null;
     offerAfterFailure: string | null;
+    unusedOffer: string | null;
   };
   laterCheck?: { phases: Record<string, string[]> };
   turnedOn?: { phases: Record<string, string[]>; offerAfterOff: string | null };
+  startedUse?: { phases: Record<string, string[]> };
   cancelled?: { phases: Record<string, string[]>; offer: string | null };
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-update-automatic-e2e-"));
 const report: Report = { passed: false };
 let offTurnedOn = false;
+let unusedStartsUse = false;
 
 function nextStatus(
   manager: ProviderRuntimeManager,
@@ -56,6 +60,7 @@ async function startManager(
   const manager = new ProviderRuntimeManager({
     root: join(root, name),
     isProviderOn: (provider) => provider !== OFF || offTurnedOn,
+    isProviderUsed: (provider) => provider !== UNUSED || unusedStartsUse,
     availableDiskBytes,
     fetchImpl: async () => {
       throw new TypeError("fetch failed");
@@ -76,7 +81,7 @@ async function startManager(
 
 function phases(snapshots: ProviderRuntimeSnapshot[]): Record<string, string[]> {
   const result: Record<string, string[]> = {};
-  for (const provider of [MANAGED, SYSTEM, OFF]) {
+  for (const provider of [MANAGED, SYSTEM, OFF, UNUSED]) {
     result[provider] = snapshots
       .map((snapshot) => snapshot.providers[provider].phase)
       .filter((phase, index, all) => phase !== all[index - 1]);
@@ -90,7 +95,7 @@ function offer(manager: ProviderRuntimeManager, provider: ManagedProviderId): st
 
 const managers: ProviderRuntimeManager[] = [];
 try {
-  const automatic = await startManager("automatic", [MANAGED, SYSTEM, OFF]);
+  const automatic = await startManager("automatic", [MANAGED, SYSTEM, OFF, UNUSED]);
   managers.push(automatic.manager);
   assert.equal(automatic.manager.getStatus().providers[MANAGED].version, OLD_VERSION);
   automatic.manager.setSystemVersion(SYSTEM, OLD_VERSION);
@@ -116,6 +121,7 @@ try {
       .some((snapshot) => (snapshot.providers[MANAGED].availableVersion ?? null) !== null),
     systemOffer: offer(automatic.manager, SYSTEM),
     offerAfterFailure: offer(automatic.manager, MANAGED),
+    unusedOffer: offer(automatic.manager, UNUSED),
   };
   report.firstCheck = firstCheck;
   assert.notEqual(firstDownload, -1, "the managed CLI update starts on its own");
@@ -124,6 +130,8 @@ try {
   assert.ok(!firstCheck.phases[OFF]?.includes("downloading"), "an off provider is left alone");
   assert.notEqual(firstCheck.systemOffer, null, "a CLI the user installed keeps its offer");
   assert.notEqual(firstCheck.offerAfterFailure, null, "a failed update is offered again");
+  assert.ok(!firstCheck.phases[UNUSED]?.includes("downloading"), "a provider that no agent uses is left alone");
+  assert.equal(firstCheck.unusedOffer, null, "a provider that no agent uses gets no offer");
 
   automatic.snapshots.length = 0;
   await runCauseEffect(automatic.manager.checkForUpdates()).catch(() => undefined);
@@ -146,6 +154,22 @@ try {
   report.turnedOn = turnedOn;
   assert.ok(turnedOn.phases[OFF]?.includes("downloading"), "turning a provider on starts its update at once");
   assert.equal(turnedOn.offerAfterOff, null, "turning it off again takes the offer back at once");
+
+  automatic.snapshots.length = 0;
+  const useEnded = nextStatus(
+    automatic.manager,
+    "the update of the provider that an agent starts to use to end",
+    (snapshot) => snapshot.providers[UNUSED].phase === "download-error",
+  );
+  unusedStartsUse = true;
+  await runCauseEffect(automatic.manager.providerUseChanged());
+  await useEnded;
+  const startedUse = { phases: phases(automatic.snapshots) };
+  report.startedUse = startedUse;
+  assert.ok(
+    startedUse.phases[UNUSED]?.includes("downloading"),
+    "an agent that starts to use a provider starts its update",
+  );
 
   let releaseDisk: () => void = () => undefined;
   const diskHeld = new Promise<void>((resolve) => {
