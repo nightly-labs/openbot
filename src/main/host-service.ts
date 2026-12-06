@@ -1845,8 +1845,14 @@ export class HostService extends EventEmitter<HostEvents> {
       if (this.#directoryRecheck) return Effect.void;
       const recheck = Effect.suspend(() =>
         this.#webRtcOnline && this.#api.connectedClientCount() > 0
-          ? this.#refreshAccountDirectory(() => this.#directoryReadWithin(CONNECTED_DIRECTORY_RECHECK_MS))
+          ? this.#refreshAccountDirectory(() => this.#directoryReadWithin(CONNECTED_DIRECTORY_RECHECK_MS / 2))
           : Effect.void,
+      ).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            logger.warn("The account directory check stopped with a defect.", toLogValue(Cause.squash(cause))),
+          ),
+        ),
       );
       return Effect.forkIn(
         Effect.forever(Effect.andThen(Effect.sleep(CONNECTED_DIRECTORY_RECHECK_MS), recheck)),
@@ -1877,6 +1883,7 @@ export class HostService extends EventEmitter<HostEvents> {
       .withPermit(
         Effect.gen({ self: this }, function* () {
           if (fresh()) return;
+          this.#directoryReadAt = Date.now();
           const members = yield* listRemoteMembers(hostId);
           if (!this.#isActiveHost(hostId)) return;
           yield* this.#syncRemoteDirectory(hostId, members);
@@ -2137,6 +2144,7 @@ export class HostService extends EventEmitter<HostEvents> {
 
   readonly #stopRuntime = Effect.fn("HostService.stopRuntime")(function* (this: HostService) {
     this.#webRtcOnline = false;
+    this.#directoryReadAt = 0;
     const pendingPushes = yield* Effect.forkChild(
       Effect.all([this.#liveActivityPush?.dispose() ?? Effect.void, this.#pushNotifications?.dispose() ?? Effect.void]),
     );
