@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
-import { access, mkdir, readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, readdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import { causeHelpers } from "../backend/effect-boundary";
+import { isNixStoreInstall } from "./update-service";
 
 const logger = createOpenBotLogger("linux-desktop-entry");
 
@@ -135,6 +136,35 @@ const anotherInstallOwnsEntry = Effect.fn("LinuxDesktopEntry.anotherInstallOwnsE
   );
 });
 
+const removeEntryThatStartsNixStoreProgram = Effect.fn("LinuxDesktopEntry.removeEntryThatStartsNixStoreProgram")(
+  function* (path: string) {
+    const isRegularFile = yield* desktopEntryIO(() => lstat(path)).pipe(
+      Effect.map((stats) => stats.isFile()),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+    if (!isRegularFile) return;
+    const entry = yield* readEntry(path);
+    if (entry === null) return;
+    const keys = desktopEntryKeys(entry);
+    const program = execProgram(keys.get("Exec") ?? "");
+    if (!isNixStoreInstall(program)) return;
+    const iconPath = keys.get("Icon") ?? "";
+    const writtenByOpenBot = [true, false].some(
+      (ownsWindow) => entry === linuxDesktopEntry(program, iconPath, ownsWindow),
+    );
+    if (!writtenByOpenBot) return;
+    const result = yield* Effect.result(desktopEntryIO(() => unlink(path)));
+    if (result._tag === "Success") {
+      logger.info(`Removed the desktop entry at ${path}, because the Nix package entry starts OpenBot.`);
+      return;
+    }
+    logger.warn(
+      "Unable to remove the desktop entry that starts a Nix store program.",
+      toLogValue(result.failure.cause),
+    );
+  },
+);
+
 function runDesktopTool(program: string, args: readonly string[]) {
   return desktopEntryIO(() => execFileAsync(program, args, { timeout: DESKTOP_TOOL_TIMEOUT_MS }));
 }
@@ -160,6 +190,10 @@ export const installLinuxDesktopEntry = Effect.fn("LinuxDesktopEntry.install")(f
   const dataDirectory = dataHome || join(options.homeDirectory ?? homedir(), ".local", "share");
   const directory = join(dataDirectory, "applications");
   const path = join(directory, DESKTOP_FILE_NAME);
+  if (!appImagePath && isNixStoreInstall(executablePath)) {
+    yield* removeEntryThatStartsNixStoreProgram(path);
+    return null;
+  }
   if (!appImagePath && (yield* anotherInstallOwnsEntry(path, executablePath))) {
     logger.info(`Kept the desktop entry at ${path}, because it starts another installed OpenBot.`);
     return null;
