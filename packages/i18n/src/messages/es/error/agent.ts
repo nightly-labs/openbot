@@ -104,6 +104,7 @@ export const messages = {
   "error.agent.waitBeforeDeleteHistory":
     "Espera a que terminen el turno activo y la cola antes de eliminar el historial.",
   "error.agent.compactContextUnavailable": "Este agente no puede compactar su contexto ahora.",
+  "error.agent.compactContextNoSession": "El agente no tiene contexto que compactar en este chat ahora.",
   "error.agent.unknown": "Agente desconocido: {id}",
   "error.agent.onlyUserWidensSettings":
     "Solo el usuario puede dar acceso completo a un agente o activar el uso del equipo. Pide al usuario que lo cambie en los ajustes del agente.",

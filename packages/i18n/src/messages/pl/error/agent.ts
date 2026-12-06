@@ -98,6 +98,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "Zanim skompaktujesz kontekst, poczekaj na koniec aktywnej tury i kolejki.",
   "error.agent.waitBeforeDeleteHistory": "Poczekaj, aż bieżąca tura i kolejka się zakończą, zanim usuniesz historię.",
   "error.agent.compactContextUnavailable": "Ten agent nie może teraz skompaktować kontekstu.",
+  "error.agent.compactContextNoSession": "Agent nie ma teraz w tym czacie kontekstu do skompaktowania.",
   "error.agent.unknown": "Nieznany agent: {id}",
   "error.agent.onlyUserWidensSettings":
     "Tylko użytkownik może dać agentowi pełny dostęp lub włączyć Sterowanie komputerem. Poproś użytkownika o zmianę w ustawieniach agenta.",

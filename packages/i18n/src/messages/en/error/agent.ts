@@ -96,6 +96,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.waitBeforeCompactContext": "Wait for the active turn and queue to finish before compacting the context.",
   "error.agent.waitBeforeDeleteHistory": "Wait for the active turn and queue to finish before deleting the history.",
   "error.agent.compactContextUnavailable": "This agent cannot compact its context now.",
+  "error.agent.compactContextNoSession": "The agent has no context to compact in this chat now.",
   "error.agent.unknown": "Unknown agent: {id}",
   "error.agent.onlyUserWidensSettings":
     "Only the user can give an agent Full access or turn Computer Use on. Ask the user to change it in the agent's settings.",

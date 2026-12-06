@@ -94,6 +94,7 @@ export function ContextUsageMeter(props: {
       }
     | undefined;
   compact?: (() => Promise<void>) | undefined;
+  busy?: boolean | undefined;
 }) {
   const { t, format, errorMessage } = useText();
   const [open, setOpen] = createSignal(false);
@@ -105,6 +106,7 @@ export function ContextUsageMeter(props: {
     const current = compaction();
     return current.phase === "refused" ? current.message : null;
   };
+  const waitsForTurn = () => Boolean(props.busy && compact() && !props.usage.compacting && !compactError());
   const requestCompaction = async (start: () => Promise<void>) => {
     setCompaction({ phase: "requesting" });
     try {
@@ -230,6 +232,9 @@ export function ContextUsageMeter(props: {
                 </p>
               )}
             </Show>
+            <Show when={waitsForTurn()}>
+              <p class="context-meter-note">{t("composer.context.compactWaitTurn")}</p>
+            </Show>
             <Show when={props.newChat || compact()}>
               <footer class="context-meter-footer">
                 <Show when={compact()}>
@@ -238,7 +243,7 @@ export function ContextUsageMeter(props: {
                       variant="ghost"
                       type="button"
                       class="context-meter-action"
-                      disabled={props.usage.compacting || compaction().phase === "requesting"}
+                      disabled={props.usage.compacting || props.busy || compaction().phase === "requesting"}
                       onClick={() => void requestCompaction(start())}
                     >
                       <Minimize2 aria-hidden="true" />

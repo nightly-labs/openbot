@@ -195,6 +195,7 @@ export const messages = {
   "composer.newChat.action": "Yeni sohbet",
   "composer.context.compact": "Şimdi sıkıştır",
   "composer.context.compactFailed": "Bağlam sıkıştırılamadı. Tekrar deneyin.",
+  "composer.context.compactWaitTurn": "Ajan çalışıyor. Bitirdiğinde bağlamı sıkıştırabilirsiniz.",
   "composer.picker.option.tab": "{name} tarayıcı sekmesi",
   "composer.picker.option.thread": "{name} mesaj dizisi",
   "composer.picker.section.agents": "Ajanlar",

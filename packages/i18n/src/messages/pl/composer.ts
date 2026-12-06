@@ -197,6 +197,7 @@ export const messages = {
   "composer.newChat.action": "Nowy czat",
   "composer.context.compact": "Kompaktuj",
   "composer.context.compactFailed": "Nie udało się skompaktować kontekstu. Spróbuj ponownie.",
+  "composer.context.compactWaitTurn": "Agent pracuje. Kontekst możesz skompaktować, gdy skończy.",
   "composer.picker.option.tab": "Karta przeglądarki {name}",
   "composer.picker.option.thread": "Wątek {name}",
   "composer.picker.section.agents": "Agenci",
