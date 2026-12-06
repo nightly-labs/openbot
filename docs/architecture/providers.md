@@ -1171,8 +1171,11 @@ The ACP server reports no plan usage. The CLI's headless `/usage` command does, 
 terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
 1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
 and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
-(`src/backend/antigravity-usage.ts`) runs
-`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. The command ignores
+(`src/backend/antigravity-usage.ts`) runs the CLI's read-only `agy usage --json` on CLI 1.5.22 and
+later (`antigravityHasUsageCommand`). CLI 1.5.16 to 1.5.21 run
+`agy -p /usage --output-format json --print-timeout 20s --log-file <private home>/agy-usage.log`. The
+log file is not the null device: on Windows the CLI cannot make a folder for `\\.\nul`, so the read
+gave no usage. A signed-out `agy usage` exits with "Please sign in", which is a sign-in prompt too. The command ignores
 `GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
 `USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
 is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
