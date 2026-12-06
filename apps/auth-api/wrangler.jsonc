@@ -90,7 +90,7 @@
     "HOST_LIST_COPY_MODE": "off",
     "SESSION_START_TICKET": "off",
     "HOST_LIVE_MODE": "on",
-    "BILLING_D1_MODE": "compare",
+    "BILLING_D1_MODE": "read",
     "BILLING_D1_COMPARE_SAMPLE": "4",
     "BILLING_D1_BACKFILL_ROWS": "2000",
     "BILLING_D1_REPLICA_READS": "off",
