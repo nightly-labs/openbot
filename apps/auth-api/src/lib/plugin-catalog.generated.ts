@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "cf874a19f505a76e7e78fac83a3cb31d235f8b2cb6a1cc0514964afc348504e1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -277,6 +277,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "tokportal",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "ffebfd9e8b57830d4c5cabb6434016f3062488f846af45bc33c7a9f39a9d3ff5",
     },
     {
       slug: "trypost",
@@ -3336,6 +3342,39 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  tokportal: {
+    slug: "tokportal",
+    name: "TokPortal",
+    tagline: "Managed TikTok and Instagram accounts",
+    description:
+      "Schedule posts and track results on TikTok and Instagram accounts operated by human managers. Sign in to your TokPortal workspace to check your credit balance and follow post delivery. Preview a supported order and review its cost before placing it.",
+    category: "automation",
+    creatorName: "TokPortal",
+    iconUrl: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-balance", text: "What is my TokPortal credit balance?" },
+      { id: "prompt-posts", text: "Show me the delivery status of my recent posts." },
+    ],
+    apps: [
+      {
+        id: "app-tokportal-mcp",
+        name: "TokPortal",
+        description: "Schedule posts and track results on TikTok and Instagram accounts operated by human managers.",
+        iconUrl: "https://raw.githubusercontent.com/tokportal/tokportal-mcp/main/assets/logo-400.png",
+        server: {
+          name: "tokportal",
+          transport: "http",
+          url: "https://app.tokportal.com/api/ext/mcp",
+          auth: [{ id: "tokportal-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://developers.tokportal.com/mcp",
+    privacyPolicyUrl: "https://www.tokportal.com/privacy-policy",
+    termsUrl: "https://www.tokportal.com/terms-of-service",
     skills: [],
   },
   trypost: {
