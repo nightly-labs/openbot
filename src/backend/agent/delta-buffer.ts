@@ -198,13 +198,7 @@ export class DeltaBuffer {
   }
 
   #keep(key: string, message: StreamingMessage): void {
-    const newer = this.#messages.get(key);
-    if (newer) {
-      newer.text = message.text + newer.text;
-      newer.bytes += message.bytes;
-      newer.unsavedBytes += message.unsavedBytes;
-      newer.unsent ||= message.unsent;
-    } else this.#messages.set(key, message);
+    this.#messages.set(key, message);
     this.#scheduleSave();
   }
 

@@ -7207,6 +7207,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readTaskPage(input: ReadAgentTaskPageInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskPage {
     const { threadId } = this.#tasks.require(input.agentId, input.taskId);
+    this.#deltas.saveAgent(input.agentId);
     const database = this.#store.database;
     const none = (hasOlder: boolean): AgentTaskPage => ({
       conversation: { agentId: input.agentId, threadId, activeTurnId: null, revision: 0, messages: [] },
@@ -7237,6 +7238,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readTaskAround(input: ReadAgentTaskAroundInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskWindow {
     const { threadId } = this.#tasks.require(input.agentId, input.taskId);
+    this.#deltas.saveAgent(input.agentId);
     const database = this.#store.database;
     const page = database.readConversationPage(
       input.agentId,
