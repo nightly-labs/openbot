@@ -310,6 +310,8 @@ export const messages = {
     "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Hesabınız bunun nedeni değildir. Bağlanmak için bu sunucuyu Pazaryeri, Uygulamalar bölümünde kaydedin, ardından ona bir oturum açma uygulaması ekleyin.",
   "error.backend.mcpSignInAppNeeded":
     "Oturum açma sunucusu OpenBot'u uygulama olarak kaydedemiyor. Hesabınız bunun nedeni değildir. Bağlanmak için bu sunucuyu Pazaryeri, Uygulamalar bölümünde açın, Bağlantıyı test et'e tıklayın, ardından bir oturum açma uygulaması ekleyin.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Bu GitHub sunucusu OpenBot'un GitHub bağlantısını kullanamıyor ve GitHub, OpenBot'un uygulama olarak kaydedilmesine izin vermiyor. Hesabınız bunun nedeni değildir. Ajanlar GitHub araçlarını Pazaryeri, Uygulamalar, GitHub bölümündeki GitHub bağlantısından alır. Bağlı değilse GitHub'ı orada bağlayın, ardından bu sunucuyu kaldırın.",
   "error.backend.mcpSignInAbandonedGeneric": "Oturum açma yarıda bırakıldı.",
   "error.backend.mcpSignInForgotten": "MCP oturum açma işlemi çalışırken unutuldu.",
   "error.backend.mcpSignInAbandoned": "MCP oturum açma işlemi yarıda bırakıldı.",

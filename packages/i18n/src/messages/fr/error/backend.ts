@@ -333,6 +333,8 @@ export const messages = {
     "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Pour vous connecter, enregistrez ce serveur dans Marketplace, Apps, puis ajoutez-lui une app de connexion.",
   "error.backend.mcpSignInAppNeeded":
     "Le serveur de connexion ne peut pas enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Pour vous connecter, ouvrez ce serveur dans Marketplace, Apps, cliquez sur Tester la connexion, puis ajoutez une app de connexion.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Ce serveur GitHub ne peut pas utiliser la connexion GitHub d’OpenBot, et GitHub ne permet pas d’enregistrer OpenBot comme application. Votre compte n’en est pas la cause. Les agents obtiennent les outils GitHub par la connexion GitHub dans Marketplace, Apps, GitHub. Connectez GitHub à cet endroit s’il n’est pas connecté, puis supprimez ce serveur.",
   "error.backend.mcpSignInAbandonedGeneric": "La connexion a été abandonnée.",
   "error.backend.mcpSignInForgotten": "La connexion MCP a été oubliée pendant son exécution.",
   "error.backend.mcpSignInAbandoned": "La connexion MCP a été abandonnée.",

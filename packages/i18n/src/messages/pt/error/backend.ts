@@ -326,6 +326,8 @@ export const messages = {
     "O servidor de login não consegue registrar o OpenBot como aplicativo. Sua conta não é a causa. Para conectar, salve este servidor na Loja, Apps, e depois adicione um app de login a ele.",
   "error.backend.mcpSignInAppNeeded":
     "O servidor de login não consegue registrar o OpenBot como aplicativo. Sua conta não é a causa. Para conectar, abra este servidor na Loja, Apps, clique em Testar conexão e depois adicione um app de login.",
+  "error.backend.mcpGitHubToolServerSignIn":
+    "Este servidor do GitHub não pode usar a conexão do GitHub do OpenBot, e o GitHub não permite registrar o OpenBot como aplicativo. Sua conta não é a causa. Os agentes recebem as ferramentas do GitHub da conexão do GitHub na Loja, Apps, GitHub. Conecte o GitHub lá se ele não estiver conectado e depois remova este servidor.",
   "error.backend.mcpSignInAbandonedGeneric": "O login foi abandonado.",
   "error.backend.mcpSignInForgotten": "O login MCP foi esquecido enquanto estava em andamento.",
   "error.backend.mcpSignInAbandoned": "O login MCP foi abandonado.",
