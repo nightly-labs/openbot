@@ -75,6 +75,7 @@ const tasks = new AgentTasks({
     defaultTaskLimit: () => 4,
     hold: () => null,
     queued: () => {},
+    sentToTask: () => {},
     turnActive: () => false,
     archived: () => Effect.void,
     turnAnswer: () => null,

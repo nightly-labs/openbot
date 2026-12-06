@@ -77,12 +77,20 @@ export const closeTaskToolSchema = z.strictObject({
   taskId: taskIdSchema,
 });
 
+export interface AgentTaskSend {
+  tool: typeof START_TASK_TOOL | typeof MESSAGE_TASK_TOOL;
+  taskId: string;
+  title: string;
+  text: string;
+}
+
 export interface AgentTasksHooks {
   emit(event: AgentEvent): void;
   agent(agentId: string): AgentSummary | undefined;
   defaultTaskLimit(): number;
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
+  sentToTask(turnId: string, send: AgentTaskSend): void;
   turnActive(agentId: string, threadId: string): boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
@@ -599,6 +607,12 @@ export class AgentTasks implements TaskLanes {
     if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
+    this.#hooks.sentToTask(params.turnId, {
+      tool: MESSAGE_TASK_TOOL,
+      taskId: task.taskId,
+      title: task.title,
+      text: input.text,
+    });
     return messagedTaskResult(task, running);
   });
 
@@ -676,6 +690,12 @@ export class AgentTasks implements TaskLanes {
     }
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
+    this.#hooks.sentToTask(params.turnId, {
+      tool: START_TASK_TOOL,
+      taskId: task.taskId,
+      title: task.title,
+      text: input.brief,
+    });
     return this.#startedResult(task);
   });
 
