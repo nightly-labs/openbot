@@ -41,6 +41,7 @@ import {
   type HostTruthEnded,
   type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthMembersAnswer,
   type HostTruthMembershipAnswer,
   type HostTruthOutboxRow,
   type HostTruthPending,
@@ -646,6 +647,10 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   readTruthMembership(userId: string): HostTruthMembershipAnswer {
     return this.#truth.readMembership(userId);
+  }
+
+  readTruthMembers(): HostTruthMembersAnswer {
+    return this.#truth.readMembers();
   }
 
   readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {
