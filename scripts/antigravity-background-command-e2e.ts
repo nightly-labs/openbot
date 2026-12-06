@@ -23,6 +23,15 @@ interface Seen {
   running?: boolean;
   status?: string | null;
   text?: string;
+  message?: string | null;
+  causeCode?: string | null;
+}
+
+interface BlockedCase {
+  events: Seen[];
+  failedBeforeCommandEnds: boolean;
+  waitsAfterBlock: boolean;
+  prompts: number;
 }
 
 interface Report {
@@ -37,6 +46,10 @@ interface Report {
   otherTurn?: { events: Seen[]; turnsStarted: number; listedWhileOpen: boolean };
   answeredInNextTurn?: { events: Seen[]; waitsAfterTurn: boolean };
   ownReply?: { events: Seen[]; prompts: number; waitsAfterReply: boolean };
+  safetyBlock?: Record<string, BlockedCase>;
+  quotedSafetyBlock?: { events: Seen[] };
+  safetyBlockRequestError?: { events: Seen[] };
+  rateLimitQuotingBlock?: { events: Seen[] };
   failure?: string;
 }
 
@@ -66,6 +79,8 @@ function record(client: AgentClient, thread: string): Seen[] {
       seen.push({ method: "background-work", running: params.running === true });
     if (notification.method === "turn/completed")
       seen.push({ method: "turn/completed", status: getString(getRecord(params, "turn"), "status") });
+    if (notification.method === "error")
+      seen.push({ method: "error", message: getString(params, "message"), causeCode: getString(params, "causeCode") });
     if (notification.method === "item/completed") {
       const text = getString(params.item, "text");
       if (text) seen.push({ method: "item/completed", text });
@@ -124,6 +139,27 @@ const completions = (seen: Seen[]) => seen.filter((entry) => entry.method === "t
 const waits = (client: AgentClient, thread: string) =>
   client.wakesAfterBackgroundWork ? runCauseEffect(client.wakesAfterBackgroundWork(thread)) : Promise.resolve(false);
 const lists = async (log: string) => (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "list").length;
+const prompted = async (log: string) => (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "prompt");
+const SAFETY_BLOCK = "This request was blocked by Gemini's filters. Try again with a different request.";
+
+async function blockedTurn(name: string, chunks: string[], wakeAfterCommands: boolean): Promise<BlockedCase> {
+  const blocked = await open(name, { FAKE_ANSWER: JSON.stringify(chunks) });
+  const events = record(blocked.client, blocked.thread);
+  await startTurn(blocked.client, blocked.thread, wakeAfterCommands);
+  await waitFor(() => completions(events) === 1, `the blocked turn ${name} ends`);
+  const failedBeforeCommandEnds = (await prompted(blocked.log)).length === 1;
+  assert.ok(failedBeforeCommandEnds, "A blocked turn must not wait for its command or prompt again.");
+  assert.equal(events.find((entry) => entry.method === "turn/completed")?.status, "failed");
+  const error = events.find((entry) => entry.method === "error");
+  assert.equal(error?.causeCode, "content_blocked");
+  assert.match(error?.message ?? "", /^Gemini blocked this message because of its safety rules\./u);
+  const waitsAfterBlock = await waits(blocked.client, blocked.thread);
+  assert.equal(waitsAfterBlock, false, "A blocked turn must not wake when its command ends.");
+  const prompts = (await prompted(blocked.log)).length;
+  assert.equal(prompts, 1);
+  assert.equal(events.filter((entry) => entry.method === "turn/started").length, 1);
+  return { events, failedBeforeCommandEnds, waitsAfterBlock, prompts };
+}
 
 try {
   const own = await open("own-chat");
@@ -232,6 +268,47 @@ try {
   const waitsAfterReply = await waits(replying.client, replying.thread);
   assert.equal(waitsAfterReply, false);
   report.ownReply = { events: replyEvents, prompts, waitsAfterReply };
+
+  report.safetyBlock = {
+    channelTurn: await blockedTurn("blocked-channel", [SAFETY_BLOCK], false),
+    splitNotice: await blockedTurn("blocked-split", ["This request was blocked by Gem", SAFETY_BLOCK.slice(31)], false),
+    ownChat: await blockedTurn("blocked-own-chat", [SAFETY_BLOCK], true),
+  };
+
+  const quoting = await open("quoted-block", { FAKE_ANSWER: JSON.stringify([`Gemini said: "${SAFETY_BLOCK}"`]) });
+  const quoteEvents = record(quoting.client, quoting.thread);
+  await startTurn(quoting.client, quoting.thread, false);
+  const quoteSession = await (async () => {
+    await waitFor(async () => (await prompted(quoting.log)).length > 0, "the quoting turn reaches the agent");
+    return (await prompted(quoting.log))[0]?.sessionId ?? "";
+  })();
+  await waitFor(async () => (await lists(quoting.log)) > 0, "the quoting turn checks the session");
+  assert.equal(completions(quoteEvents), 0, "A quoted notice must not end the turn.");
+  await writeFile(join(finishDir, quoteSession), "");
+  await waitFor(() => completions(quoteEvents) === 1, "the quoting turn continues after the command");
+  assert.equal(quoteEvents.find((entry) => entry.method === "turn/completed")?.status, "completed");
+  assert.ok(!quoteEvents.some((entry) => entry.method === "error"), "A quoted notice must not fail the turn.");
+  report.quotedSafetyBlock = { events: quoteEvents };
+
+  const refused = await open("blocked-request-error", { FAKE_PROMPT_ERROR: `Internal error: ${SAFETY_BLOCK}` });
+  const refusedEvents = record(refused.client, refused.thread);
+  await startTurn(refused.client, refused.thread, false);
+  await waitFor(() => completions(refusedEvents) === 1, "the refused turn ends");
+  const refusedError = refusedEvents.find((entry) => entry.method === "error");
+  assert.equal(refusedError?.causeCode, "content_blocked", "A refused request must not move to a backup model.");
+  assert.match(refusedError?.message ?? "", /^Gemini blocked this message because of its safety rules\./u);
+  report.safetyBlockRequestError = { events: refusedEvents };
+
+  const limited = await open("rate-limit-quoting-block", {
+    FAKE_PROMPT_ERROR: `Internal error: RESOURCE_EXHAUSTED after the model wrote "${SAFETY_BLOCK}"`,
+  });
+  const limitedEvents = record(limited.client, limited.thread);
+  await startTurn(limited.client, limited.thread, false);
+  await waitFor(() => completions(limitedEvents) === 1, "the rate-limited turn ends");
+  const limitedError = limitedEvents.find((entry) => entry.method === "error");
+  assert.equal(limitedError?.causeCode, "rate_limit", "A rate limit that quotes the notice must keep its cause.");
+  assert.doesNotMatch(limitedError?.message ?? "", /safety rules/u);
+  report.rateLimitQuotingBlock = { events: limitedEvents };
 
   report.passed = true;
 } catch (error) {
