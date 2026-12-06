@@ -1325,7 +1325,7 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative":
     "Ou entre com uma chave de API da OpenAI. A OpenAI cobra cada solicitação na chave.",
   "mobile.server.providers.museKeyInUse":
-    "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
+    "O Muse Code usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "mobile.server.providers.sectionUse": "Uso",
   "mobile.server.providers.useProvider": "Usar {name}",
   "mobile.server.providers.turnOnToUse": "Ative {name} para usá-lo.",

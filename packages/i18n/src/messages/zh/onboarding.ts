@@ -44,6 +44,7 @@ export const messages = {
   "onboarding.provider.copilotAccount": "使用 Copilot 套餐的多种模型",
   "onboarding.provider.mistralAccount": "使用 Mistral 账户的 Mistral 模型",
   "onboarding.provider.hermesNous": "Nous Portal 套餐或你的 Hermes 设置",
+  "onboarding.provider.museCodePlan": "Muse Code 套餐或 Meta API 密钥",
   "onboarding.provider.inceptionKey": "使用 Inception API 密钥的 Mercury 模型",
   "onboarding.provider.deepseekKey": "使用 DeepSeek API 密钥的 DeepSeek 模型",
   "onboarding.provider.openrouterKey": "使用 OpenRouter API 密钥的众多模型",

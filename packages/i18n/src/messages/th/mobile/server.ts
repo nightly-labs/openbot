@@ -1445,7 +1445,7 @@ export const messages = {
   "mobile.server.providers.codexKeyInUse":
     "ChatGPT ใช้คีย์นี้ ไม่ใช่แพ็กเกจ ChatGPT ของคุณ OpenAI เรียกเก็บแต่ละคำขอจากคีย์ ระบบจะไม่แสดงการใช้งานของแพ็กเกจ",
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",
-  "mobile.server.providers.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
+  "mobile.server.providers.museKeyInUse": "Muse Code ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
   "mobile.server.providers.sectionUse": "การใช้งาน",
   "mobile.server.providers.useProvider": "ใช้ {name}",
   "mobile.server.providers.turnOnToUse": "เปิด {name} เพื่อใช้งาน",

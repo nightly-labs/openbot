@@ -1309,7 +1309,7 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative":
     "Oppure accedi con una chiave API di OpenAI. OpenAI addebita ogni richiesta alla chiave.",
   "mobile.server.providers.museKeyInUse":
-    "Muse usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
+    "Muse Code usa questa chiave, non il tuo accesso. Per usare il tuo accesso, rimuovi la chiave.",
   "mobile.server.providers.sectionUse": "Utilizzo",
   "mobile.server.providers.useProvider": "Usa {name}",
   "mobile.server.providers.turnOnToUse": "Attiva {name} per usarlo.",

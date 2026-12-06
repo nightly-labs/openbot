@@ -29,7 +29,7 @@ const KEY_TEXT = {
     label: "provider.openCodeKey.label",
   },
   muse: {
-    name: "Muse",
+    name: "Muse Code",
     title: "provider.museKey.title",
     description: "provider.museKey.description",
     label: "provider.museKey.label",

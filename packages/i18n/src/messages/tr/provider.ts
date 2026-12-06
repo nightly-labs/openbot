@@ -134,7 +134,7 @@ export const messages = {
   "provider.picker.endpointModelsInCustom": "{name} özel uç noktalarınızı çalıştırıyor. Modelleri Özel sekmesinde.",
   "provider.picker.showCustomModels": "Modelleri göster",
   "provider.picker.museNoModels":
-    "Muse bu hesap için model göndermedi. Muse, bu ajanın çalıştığı ülkede kullanılamıyor olabilir. Başka bir sağlayıcıdan model seçin.",
+    "Muse Code bu hesap için model göndermedi. Muse Code, bu ajanın çalıştığı ülkede kullanılamıyor olabilir. Başka bir sağlayıcıdan model seçin.",
   "provider.picker.customEmpty":
     "OpenAI uyumlu bir uç nokta ekleyin — bu bilgisayardaki bir model sunucusu veya bir temel URL ve anahtara sahip herhangi bir hizmet.",
   "provider.picker.customPending":
@@ -176,9 +176,9 @@ export const messages = {
   "provider.effort.max": "Maksimum",
   "provider.effort.ultra": "Ultra",
 
-  "provider.museKey.title": "Muse için Meta API anahtarı",
+  "provider.museKey.title": "Muse Code için Meta API anahtarı",
   "provider.museKey.description":
-    "Ana makineye bir Meta API anahtarı kaydedin veya oturum açmak için Muse CLI'yi kullanın.",
+    "Ana makineye bir Meta API anahtarı kaydedin veya oturum açmak için Muse Code CLI'yi kullanın.",
   "provider.museKey.label": "Meta API anahtarı",
   "provider.geminiKey.title": "Gemini API anahtarı",
   "provider.geminiKey.description":
@@ -296,7 +296,7 @@ export const messages = {
   "provider.settings.geminiKeyReplacesAccount":
     "Google oturumu yerine kayıtlı bir Gemini API anahtarı kullanılıyor. Bir Google planını ve modellerini kullanmak için anahtarı kaldır.",
   "provider.settings.museKeyInUse":
-    "Muse oturum açmanızı değil, bu anahtarı kullanır. Oturum açmanızı kullanmak için anahtarı kaldırın.",
+    "Muse Code oturum açmanızı değil, bu anahtarı kullanır. Oturum açmanızı kullanmak için anahtarı kaldırın.",
   "provider.settings.versionInstalledByUser": "{version} · senin yüklediğin",
   "provider.settings.versionDownloaded": "{version} · OpenBot tarafından indirildi",
   "provider.settings.otherVersionInstalledByUser": "Kullanılmıyor: {version} · senin yüklediğin",

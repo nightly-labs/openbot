@@ -1545,7 +1545,8 @@ export const messages = defineMessages("mobile.server", {
     "ChatGPT uses this key, not your ChatGPT plan. OpenAI bills each request to the key. The plan's usage is not shown.",
   "mobile.server.providers.codexKeyAlternative":
     "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
-  "mobile.server.providers.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
+  "mobile.server.providers.museKeyInUse":
+    "Muse Code uses this key, not your sign-in. To use your sign-in, remove the key.",
   "mobile.server.providers.sectionUse": "Use",
   "mobile.server.providers.useProvider": "Use {name}",
   "mobile.server.providers.turnOnToUse": "Turn {name} on to use it.",

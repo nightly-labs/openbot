@@ -1414,7 +1414,7 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative":
     "Или войдите с API-ключом OpenAI. OpenAI списывает оплату за каждый запрос с ключа.",
   "mobile.server.providers.museKeyInUse":
-    "Muse использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
+    "Muse Code использует этот ключ, а не ваш вход. Чтобы использовать вход, удалите ключ.",
   "mobile.server.providers.sectionUse": "Использование",
   "mobile.server.providers.useProvider": "Использовать {name}",
   "mobile.server.providers.turnOnToUse": "Включите {name}, чтобы использовать его.",

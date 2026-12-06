@@ -1612,7 +1612,7 @@ export const messages = {
     "يستخدم ChatGPT هذا المفتاح، لا خطة ChatGPT. تحتسب OpenAI كل طلب على المفتاح. لا يُعرض استخدام الخطة.",
   "mobile.server.providers.codexKeyAlternative": "أو سجّل الدخول بمفتاح OpenAI API. تحتسب OpenAI كل طلب على المفتاح.",
   "mobile.server.providers.museKeyInUse":
-    "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
+    "يستخدم Muse Code هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "mobile.server.providers.sectionUse": "الاستخدام",
   "mobile.server.providers.useProvider": "استخدام {name}",
   "mobile.server.providers.turnOnToUse": "شغّل {name} لاستخدامه.",

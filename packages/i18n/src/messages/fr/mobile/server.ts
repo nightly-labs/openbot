@@ -1322,7 +1322,7 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative":
     "Ou connectez-vous avec une clé API OpenAI. OpenAI facture chaque requête sur la clé.",
   "mobile.server.providers.museKeyInUse":
-    "Muse utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
+    "Muse Code utilise cette clé, pas votre connexion. Pour utiliser votre connexion, supprimez la clé.",
   "mobile.server.providers.sectionUse": "Utilisation",
   "mobile.server.providers.useProvider": "Utiliser {name}",
   "mobile.server.providers.turnOnToUse": "Activez {name} pour l'utiliser.",
