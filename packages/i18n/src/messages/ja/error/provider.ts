@@ -145,7 +145,10 @@ export const messages = {
   "error.provider.headerNameDuplicate": "2 つのヘッダーの名前が同じです。",
   "error.provider.headerValueInvalid": "ヘッダーの値がないか、長すぎます。",
   "error.provider.headerValueMissing": "ヘッダー {name} の値を入力してください。",
+  "error.provider.headerValueCharacter":
+    "ヘッダー {name} の値に見えない文字か特殊な文字が含まれています。値を入力し直してください。",
   "error.provider.apiKeyTooLong": "API キーが長すぎます。",
+  "error.provider.apiKeyCharacter": "API キーに見えない文字か特殊な文字が含まれています。キーを入力し直してください。",
   "error.provider.localOnly": "プロバイダーは、エージェントを実行しているコンピューターでのみ変更できます。",
   "error.provider.keyRequired": "プロバイダーキーが必要です。",
   "error.provider.keyTooLong": "プロバイダーキーが長すぎます。",

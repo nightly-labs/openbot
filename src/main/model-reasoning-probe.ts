@@ -48,13 +48,21 @@ export type ReasoningProbe = (
   models: readonly string[],
 ) => Effect.Effect<readonly string[] | null | typeof UNREACHABLE>;
 
-const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {
-  const root = ollamaRoot(target.baseUrl);
-  if (root === null) return null;
+function probeHeaders(target: Pick<CustomProviderConfig, "apiKey" | "headers">): Headers {
   const headers = new Headers({ Accept: "application/json", "Content-Type": "application/json" });
   for (const header of target.headers) headers.set(header.name, header.value);
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
+  return headers;
+}
+
+const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {
+  const root = ollamaRoot(target.baseUrl);
+  if (root === null) return null;
   return yield* Effect.gen(function* () {
+    const headers = yield* Effect.try({
+      try: () => probeHeaders(target),
+      catch: () => new ReasoningUnknown({ unreachable: false }),
+    });
     const version = yield* readJson(`${root}/api/version`, headers, null);
     if (!isString(version.version)) return null;
     const found = yield* Effect.forEach(

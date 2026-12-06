@@ -133,9 +133,27 @@ function parseHeaderList<T extends string | null>(
     const lower = entry.name.toLowerCase();
     if (seen.has(lower)) throw new Error(sourceText("error.provider.headerNameDuplicate"));
     seen.add(lower);
-    headers.push({ name: entry.name, value: parseValue(entry.value) });
+    const headerValue = parseValue(entry.value);
+    if (headerValue !== null && !fitsInHeader(headerValue)) {
+      throw new Error(sourceText("error.provider.headerValueCharacter", { name: entry.name }));
+    }
+    headers.push({ name: entry.name, value: headerValue });
   }
   return headers;
+}
+
+const HTTP_EDGE_WHITESPACE = /^[\t\n\r ]+|[\t\n\r ]+$/gu;
+const NUL = 0x00;
+const LINE_FEED = 0x0a;
+const CARRIAGE_RETURN = 0x0d;
+const LATIN1_LAST = 0xff;
+
+function fitsInHeader(value: string): boolean {
+  for (const character of value.replace(HTTP_EDGE_WHITESPACE, "")) {
+    const code = character.codePointAt(0) ?? NUL;
+    if (code > LATIN1_LAST || code === NUL || code === LINE_FEED || code === CARRIAGE_RETURN) return false;
+  }
+  return true;
 }
 
 export function parseApiKey(value: unknown): string | null {
@@ -144,6 +162,7 @@ export function parseApiKey(value: unknown): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.length > CUSTOM_PROVIDER_LIMITS.apiKey) throw new Error(sourceText("error.provider.apiKeyTooLong"));
+  if (!fitsInHeader(trimmed)) throw new Error(sourceText("error.provider.apiKeyCharacter"));
   return trimmed;
 }
 
