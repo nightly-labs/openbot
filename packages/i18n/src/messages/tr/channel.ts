@@ -39,9 +39,11 @@ export const messages = {
   "channel.settings.browserEveryone": "Tüm üyeler",
   "channel.settings.browserNone": "Hiç kimse",
   "channel.settings.email": "E-posta",
-  "channel.settings.emailOff": "Kapalı",
   "channel.settings.emailDefault": "Sunucu varsayılan posta kutusu",
   "channel.settings.emailUnavailable": "Posta kutusu kullanılamıyor",
+  "channel.settings.emailMailboxMode": "Posta kutusu",
+  "channel.settings.emailAgentMode": "Ajan",
+  "channel.settings.emailAgentMailbox": "{agent} posta kutusu",
   "channel.settings.emailDescription":
     "Bu kanalın ajanlarının hangi posta kutusunu kullanabileceği. Her gönderilen e-postayı bir kişi onaylamalıdır.",
   "channel.settings.memoryCount": { one: "{count} kayıtlı", other: "{count} kayıtlı" },

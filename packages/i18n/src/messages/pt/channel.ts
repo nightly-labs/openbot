@@ -40,9 +40,11 @@ export const messages = {
   "channel.settings.browserEveryone": "Todos os membros",
   "channel.settings.browserNone": "Ninguém",
   "channel.settings.email": "E-mail",
-  "channel.settings.emailOff": "Desativado",
   "channel.settings.emailDefault": "Caixa de correio predefinida do servidor",
   "channel.settings.emailUnavailable": "Caixa de correio indisponível",
+  "channel.settings.emailMailboxMode": "Caixa de correio",
+  "channel.settings.emailAgentMode": "Agente",
+  "channel.settings.emailAgentMailbox": "Caixa de correio de {agent}",
   "channel.settings.emailDescription":
     "Qual caixa de correio os agentes deste canal podem usar. Uma pessoa tem de aprovar cada e-mail enviado.",
   "channel.settings.memoryCount": { one: "{count} salva", other: "{count} salvas" },

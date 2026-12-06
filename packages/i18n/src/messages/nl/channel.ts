@@ -39,9 +39,11 @@ export const messages = {
   "channel.settings.browserEveryone": "Alle leden",
   "channel.settings.browserNone": "Niemand",
   "channel.settings.email": "E-mail",
-  "channel.settings.emailOff": "Uit",
   "channel.settings.emailDefault": "Standaardmailbox van de server",
   "channel.settings.emailUnavailable": "Mailbox niet beschikbaar",
+  "channel.settings.emailMailboxMode": "Mailbox",
+  "channel.settings.emailAgentMode": "Agent",
+  "channel.settings.emailAgentMailbox": "Mailbox van {agent}",
   "channel.settings.emailDescription":
     "Welke mailbox de agenten van dit kanaal mogen gebruiken. Een persoon moet elke verzonden e-mail goedkeuren.",
   "channel.settings.memoryCount": { one: "{count} opgeslagen", other: "{count} opgeslagen" },

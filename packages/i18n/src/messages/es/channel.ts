@@ -39,9 +39,11 @@ export const messages = {
   "channel.settings.browserEveryone": "Todos los miembros",
   "channel.settings.browserNone": "Nadie",
   "channel.settings.email": "Correo",
-  "channel.settings.emailOff": "Desactivado",
   "channel.settings.emailDefault": "Buzón predeterminado del servidor",
   "channel.settings.emailUnavailable": "Buzón no disponible",
+  "channel.settings.emailMailboxMode": "Buzón",
+  "channel.settings.emailAgentMode": "Agente",
+  "channel.settings.emailAgentMailbox": "Buzón de {agent}",
   "channel.settings.emailDescription":
     "Qué buzón pueden usar los agentes de este canal. Una persona debe aprobar cada correo enviado.",
   "channel.settings.memoryCount": {

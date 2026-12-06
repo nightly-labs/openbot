@@ -38,9 +38,11 @@ export const messages = defineMessages("channel", {
   "channel.settings.browserEveryone": "Every member",
   "channel.settings.browserNone": "No one",
   "channel.settings.email": "Email",
-  "channel.settings.emailOff": "Off",
   "channel.settings.emailDefault": "Server default mailbox",
   "channel.settings.emailUnavailable": "Mailbox unavailable",
+  "channel.settings.emailMailboxMode": "Mailbox",
+  "channel.settings.emailAgentMode": "Agent",
+  "channel.settings.emailAgentMailbox": "Mailbox of {agent}",
   "channel.settings.emailDescription":
     "Which mailbox the agents of this channel can use. A person must approve each sent email.",
   "channel.settings.memoryCount": { one: "{count} saved", other: "{count} saved" },

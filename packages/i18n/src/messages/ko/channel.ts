@@ -39,9 +39,11 @@ export const messages = {
   "channel.settings.browserEveryone": "모든 멤버",
   "channel.settings.browserNone": "없음",
   "channel.settings.email": "이메일",
-  "channel.settings.emailOff": "사용 안 함",
   "channel.settings.emailDefault": "서버 기본 사서함",
   "channel.settings.emailUnavailable": "사서함을 사용할 수 없음",
+  "channel.settings.emailMailboxMode": "사서함",
+  "channel.settings.emailAgentMode": "에이전트",
+  "channel.settings.emailAgentMailbox": "{agent}의 사서함",
   "channel.settings.emailDescription":
     "이 채널의 에이전트가 사용할 수 있는 사서함입니다. 보내는 이메일마다 사람의 승인이 필요합니다.",
   "channel.settings.memoryCount": { other: "{count}개 저장됨" },
