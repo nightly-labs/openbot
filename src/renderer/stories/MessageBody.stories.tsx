@@ -189,6 +189,33 @@ export const Markdown: Story = {
   render: (storyArgs) => <MessageBodySurface args={storyArgs} width="460px" />,
 };
 
+export const ArabicLatinFirstLines: Story = {
+  args: {
+    message: {
+      ...message,
+      id: "message-arabic-latin-first-lines",
+      body: [
+        "OpenBot يعمل الآن، ولكن هذا السطر يبدأ من اليسار لليمين.",
+        "",
+        "API v2 هو الإصدار المطلوب لتشغيل `npm run build` هنا.",
+        "",
+        "Run npm install first.",
+        "",
+        "مرحبا، هذا السطر يبدأ بالعربية مع API.",
+        "",
+        "- [x] OpenBot يعمل الآن على ويندوز",
+        "",
+        "| الأداة | الحالة |",
+        "| --- | --- |",
+        "| API v2 هو الإصدار المطلوب | جاهز |",
+      ].join("\n"),
+      status: undefined,
+      attachments: [],
+    },
+  },
+  render: (storyArgs) => <MessageBodySurface args={storyArgs} width="460px" />,
+};
+
 export const WorkspaceFileLinks: Story = {
   args: {
     message: {

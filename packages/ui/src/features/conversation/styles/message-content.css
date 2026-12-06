@@ -97,6 +97,11 @@
   min-width: 0;
 }
 
+.message-markdown :is(p, li, h1, h2, h3, h4, h5, h6, th, td)[dir="rtl"],
+.message-markdown li[dir="rtl"] > .message-markdown-task-body {
+  unicode-bidi: isolate;
+}
+
 .message-markdown-checkbox {
   margin-top: var(--openbot-space-1);
   opacity: 1;
@@ -1015,6 +1020,10 @@
   text-align: start;
   vertical-align: top;
   unicode-bidi: plaintext;
+}
+
+.message-data-table :is(th, td)[dir="rtl"] {
+  unicode-bidi: isolate;
 }
 
 .message-data-table thead th {
