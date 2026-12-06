@@ -44,7 +44,7 @@ import {
 import { downloadWhatsAppMedia } from "./whatsapp-media";
 import { whatsAppChunks, whatsAppText } from "./whatsapp-render";
 import type { WhatsAppConnectionHandle, WhatsAppRuntime } from "./whatsapp-runtime";
-import { allowsContact, isReadOnlyChat, whatsAppNumberForms } from "./whatsapp-senders";
+import { allowsContact, isReadOnlyChat, lacksCountryCode, whatsAppNumberForms } from "./whatsapp-senders";
 import type { WhatsAppSocket } from "./whatsapp-session";
 import { WhatsAppTransport } from "./whatsapp-transport";
 
@@ -542,6 +542,7 @@ class WhatsAppAdapter implements MessagingAdapter {
   }
 
   #checkAccount(number: string): Effect.Effect<void, MessagingAdapterError> {
+    if (lacksCountryCode(number)) return Effect.fail(new MessagingAdapterError({ cause: new Error("no_account") }));
     const socket = this.#session().socket();
     if (!socket) return Effect.void;
     if (this.#accounts?.socket !== socket) this.#accounts = { socket, numbers: new Set() };

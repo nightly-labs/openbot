@@ -18,7 +18,12 @@ import type { WhatsAppHistory } from "./whatsapp-archive";
 import { maskedNumber, whatsAppCredentials, whatsAppIdentity } from "./whatsapp-driver";
 import { userJid } from "./whatsapp-events";
 import type { WhatsAppConnectionHandle, WhatsAppPolicy, WhatsAppRuntime } from "./whatsapp-runtime";
-import { WhatsAppPairingRequests, type WhatsAppSenderRules, whatsAppNumberForms } from "./whatsapp-senders";
+import {
+  lacksCountryCode,
+  WhatsAppPairingRequests,
+  type WhatsAppSenderRules,
+  whatsAppNumberForms,
+} from "./whatsapp-senders";
 
 export class WhatsAppConnectFailed extends Schema.TaggedError<WhatsAppConnectFailed>()("WhatsAppConnectFailed", {
   cause: Schema.Defect(),
@@ -200,6 +205,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     number: string,
     typed: boolean,
   ): Effect.Effect<string, WhatsAppConnectFailed> {
+    if (typed && lacksCountryCode(number)) return failure("error.messaging.whatsappNumberNotFound");
     const session = this.#handle(connectionId)?.session;
     const forms = whatsAppNumberForms(number);
     if (!session || (!typed && forms.length === 1)) return Effect.succeed(number);
