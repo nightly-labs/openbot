@@ -69,6 +69,10 @@
   background: var(--openbot-bg-control);
 }
 
+.result-wave[data-media][data-moving] > .result-wave-card:has(.image-generation-window-fitted) {
+  background: transparent;
+}
+
 .result-wave[data-media][data-moving] > .result-wave-card .media-generation-meta,
 .result-wave-caption :is(.image-generation-stage, .media-generation-stage) {
   visibility: hidden;

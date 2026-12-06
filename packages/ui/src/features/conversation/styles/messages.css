@@ -1497,6 +1497,10 @@ button.chat-action-target:active,
   isolation: isolate;
 }
 
+.image-generation-window-fitted .image-generation-stage {
+  width: max(88px, min(var(--image-generation-width), clamp(14rem, 48dvh, 420px) * var(--image-generation-shape)));
+}
+
 .image-generation-canvas,
 .image-generation-preview {
   position: absolute;
