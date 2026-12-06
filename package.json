@@ -334,6 +334,7 @@
     "test:claude:login-path": "bun scripts/claude-session-login-path-e2e.ts",
     "test:claude:windows-cmd": "bun scripts/claude-windows-cmd-e2e.ts",
     "test:home-skills": "bun scripts/home-agent-skills-e2e.ts",
+    "test:skill-load-config-dir": "bun scripts/skill-load-claude-config-dir-e2e.ts",
     "test:codex:login-path": "bun scripts/codex-login-path-e2e.ts",
     "test:antigravity:login-path": "bun scripts/antigravity-login-path-e2e.ts",
     "test:antigravity-mcp-load-failure": "bun scripts/antigravity-mcp-load-failure-e2e.ts",
