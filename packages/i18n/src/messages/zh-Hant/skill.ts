@@ -61,6 +61,8 @@ export const messages = {
   "skill.local.add": "新增技能",
   "skill.local.loading": "正在載入本機技能…",
   "skill.local.empty": "還沒有本機技能。",
+  "skill.local.deleteDescription": "此操作會從技能庫和擁有該技能的每個助手中刪除該技能，包括其本機更改，且無法撤銷。",
+  "skill.local.deleteFailed": "無法刪除該技能。請重試。",
 
   "skill.preview.label": "{name} 預覽",
   "skill.preview.creator": "作者 {name}",

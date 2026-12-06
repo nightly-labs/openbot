@@ -63,6 +63,9 @@ export const messages = {
   "skill.local.add": "스킬 추가",
   "skill.local.loading": "로컬 스킬을 불러오는 중…",
   "skill.local.empty": "아직 로컬 스킬이 없어요.",
+  "skill.local.deleteDescription":
+    "스킬 라이브러리와 이 스킬이 있는 모든 에이전트에서 로컬 변경 사항까지 스킬을 삭제해요. 되돌릴 수 없어요.",
+  "skill.local.deleteFailed": "스킬을 삭제할 수 없어요. 다시 시도해 주세요.",
 
   "skill.preview.label": "{name} 미리보기",
   "skill.preview.creator": "만든 사람: {name}",

@@ -58,6 +58,9 @@ export const messages = {
   "skill.local.add": "Vaardigheid toevoegen",
   "skill.local.loading": "Lokale vaardigheden laden…",
   "skill.local.empty": "Nog geen lokale vaardigheden.",
+  "skill.local.deleteDescription":
+    "De vaardigheid wordt uit de vaardighedenbibliotheek en van elke agent die haar heeft verwijderd, met haar lokale wijzigingen. Dit kun je niet ongedaan maken.",
+  "skill.local.deleteFailed": "Kan de vaardigheid niet verwijderen. Probeer het opnieuw.",
   "skill.preview.label": "Voorvertoning van {name}",
   "skill.preview.creator": "Door {name}",
   "skill.preview.examplePrompt": "Help me deze vaardigheid te gebruiken.",
