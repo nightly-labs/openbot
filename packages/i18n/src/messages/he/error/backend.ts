@@ -478,6 +478,10 @@ export const messages = {
     "הדף העביר את המוקד לפני שכל הטקסט הוקלד. רק החלק הראשון של הטקסט נמצא בשדה. יש לצלם snapshot חדש ולבדוק את השדה לפני הקלדה נוספת.",
   "error.backend.browserTypingSubmitSkipped":
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
+  "error.backend.browserTypingTargetHidden":
+    "השדה מוסתר, ולכן לא הוקלד דבר. יש ללחוץ על השדה או על התווית שלו כדי להציג אותו, לצלם snapshot חדש ואז להקליד שוב.",
+  "error.backend.browserTypingTargetNotFocusable":
+    "השדה לא יכול לקבל מוקד כעת, ולכן לא הוקלד דבר. ייתכן שהוא מושבת או מאחורי חלון דו-שיח פתוח. יש לצלם snapshot חדש.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",
   "error.backend.mcpServerHttpUrl": "השרת ענה {status}. יש לבדוק את ה-URL. ייתכן שהקישור שגוי, פג תוקפו או נמחק.",
   "error.backend.mcpServerTemporaryFailure": "ל-{host} יש בעיה כרגע. יש לנסות שוב בעוד כמה דקות.",

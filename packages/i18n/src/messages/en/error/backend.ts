@@ -523,6 +523,10 @@ export const messages = defineMessages("error.backend", {
     "The page moved focus away before all the text was typed. Only the first part of the text is in the field. Take a fresh snapshot and check the field before you type again.",
   "error.backend.browserTypingSubmitSkipped":
     "The text is in the field, but the page moved focus away, so Enter was not sent. Do not type the text again. Take a fresh snapshot.",
+  "error.backend.browserTypingTargetHidden":
+    "The field is hidden, so nothing was typed. Click the field or its label to show it, take a fresh snapshot, then type again.",
+  "error.backend.browserTypingTargetNotFocusable":
+    "The field cannot take focus now, so nothing was typed. It can be disabled or behind an open dialog. Take a fresh snapshot.",
   "error.backend.mcpServerHttpCredentials": "The server answered {status}. Check the API key or other credentials.",
   "error.backend.mcpServerHttpUrl":
     "The server answered {status}. Check the URL. The link may be wrong, expired, or deleted.",

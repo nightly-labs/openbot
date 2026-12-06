@@ -308,6 +308,16 @@ const HOLDS_FOCUS_FUNCTION = `function() {
   }
 }`;
 
+const TARGET_HIDDEN_FUNCTION = `function() {
+  return this.isConnected && typeof this.checkVisibility === 'function' && !this.checkVisibility({ visibilityProperty: true });
+}`;
+
+const isNotFocusable = (failure: BrowserOperationError) =>
+  failure.cause instanceof Error && failure.cause.message.includes("Element is not focusable");
+
+const noSemanticMatch = (target: BrowserTarget) =>
+  `No element matches ${describeBrowserTarget(target)}. A hidden element does not match: click the control that shows it first.`;
+
 const SELECTION_TEXT_SCRIPT = `(max) => {${FOCUSED_SELECTION}
   const text = selected();
   return text.length > max ? null : text;
@@ -1268,9 +1278,22 @@ export class BrowserCdpEngine {
               }),
             { discard: true },
           );
+        const hidden = yield* this.#callOnNode(
+          send,
+          resolved.backendNodeId,
+          TARGET_HIDDEN_FUNCTION,
+          [],
+          resolved.sessionId,
+        ).pipe(Effect.catch(() => Effect.succeed(false)));
+        if (hidden === true)
+          return yield* browserFailure(new Error(sourceText("error.backend.browserTypingTargetHidden")));
         yield* browserSync(() => assertBeforeDeadline(deadline));
         onDispatch?.();
-        yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
+        yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId).pipe(
+          Effect.catchIf(isNotFocusable, () =>
+            Effect.fail(browserFailure(new Error(sourceText("error.backend.browserTypingTargetNotFocusable")))),
+          ),
+        );
         const useEndKey = yield* this.#callOnNode(
           send,
           resolved.backendNodeId,
@@ -3581,17 +3604,13 @@ export class BrowserCdpEngine {
       const chosen = candidates[target.nth];
       if (!chosen) {
         return yield* browserFailure(
-          new Error(
-            candidates.length
-              ? nthMissing(target, candidates.length)
-              : `No element matches ${describeBrowserTarget(target)}.`,
-          ),
+          new Error(candidates.length ? nthMissing(target, candidates.length) : noSemanticMatch(target)),
         );
       }
       candidates.splice(0, candidates.length, chosen);
     }
     const [found] = candidates;
-    if (!found) return yield* browserFailure(new Error(`No element matches ${describeBrowserTarget(target)}.`));
+    if (!found) return yield* browserFailure(new Error(noSemanticMatch(target)));
     if (candidates.length > 1) {
       const summary = `Target is ambiguous (at least ${candidates.length} matches): ${describeBrowserTarget(target)}`;
       if (!describeAmbiguity) return yield* browserFailure(new Error(summary));
