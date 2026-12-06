@@ -178,7 +178,7 @@ interface AuthenticatedPeer {
   telegramChats: string[];
   discordGuilds: string[];
   discordSession: string | null;
-  webhookRoutes: string[];
+  webhookRoutes: Map<string, number>;
   webhookFormats: ReadonlySet<string>;
   githubRepositories: string[];
   watchRelay: boolean;
@@ -1073,12 +1073,20 @@ export class SignalService {
               this.#watchRelays.set(peer.claims.hostId, other.socket.id);
           }
         }
-        for (const route of peer.webhookRoutes) {
-          if (this.#webhookRoutes.get(route) === socket.id) this.#webhookRoutes.delete(route);
+        for (const route of peer.webhookRoutes.keys()) {
+          if (this.#webhookRoutes.get(route) !== socket.id) continue;
+          const heir = this.#webhookRouteHeir(peer, route);
+          if (heir) this.#webhookRoutes.set(route, heir.socket.id);
+          else this.#webhookRoutes.delete(route);
         }
         for (const route of peer.githubRepositories) {
           const hosts = this.#githubRepositories.get(route);
           if (hosts?.get(peer.claims.hostId) !== socket.id) continue;
+          const heir = this.#githubRepositoryHeir(peer.claims.hostId, route);
+          if (heir) {
+            hosts.set(peer.claims.hostId, heir.socket.id);
+            continue;
+          }
           hosts.delete(peer.claims.hostId);
           if (hosts.size === 0) this.#githubRepositories.delete(route);
         }
@@ -2229,7 +2237,7 @@ export class SignalService {
           telegramChats: [],
           discordGuilds: discordRoute.guilds.map((guild) => guild.id),
           discordSession: null,
-          webhookRoutes: webhookRoute.routes.map((route) => route.id),
+          webhookRoutes: new Map(webhookRoute.routes.map((route) => [route.id, route.linkedAt])),
           webhookFormats: new Set(message.peer === "ingress" ? (message.webhookFormats ?? []) : []),
           githubRepositories: githubRoute.repositories.map((repository) =>
             githubRepositoryKey(repository.installationId, repository.id),
@@ -2473,7 +2481,7 @@ export class SignalService {
           if (route.linkedAt < (this.#webhookRouteFloor.get(route.id) ?? 0)) continue;
           this.#webhookRouteFloor.set(route.id, route.linkedAt);
           this.#webhookRoutes.set(route.id, socket.id);
-          if (!peer.webhookRoutes.includes(route.id)) peer.webhookRoutes.push(route.id);
+          peer.webhookRoutes.set(route.id, route.linkedAt);
           resume?.webhook?.set(route.id, route);
         }
         for (const repository of githubRoute.repositories) {
@@ -2705,6 +2713,23 @@ export class SignalService {
 
   #hostPeers(hostId: string): AuthenticatedPeer[] {
     return this.#indexedPeers(this.#peersByHost, hostId);
+  }
+
+  #webhookRouteHeir(closing: AuthenticatedPeer, routeId: string): AuthenticatedPeer | null {
+    const floor = this.#webhookRouteFloor.get(routeId) ?? 0;
+    const heirs = this.#hostPeers(closing.claims.hostId).filter(
+      (peer) => peer.peer === "ingress" && (peer.webhookRoutes.get(routeId) ?? Number.NEGATIVE_INFINITY) >= floor,
+    );
+    const keepsFormats = (peer: AuthenticatedPeer) =>
+      [...closing.webhookFormats].every((format) => peer.webhookFormats.has(format));
+    return heirs.findLast(keepsFormats) ?? heirs.at(-1) ?? null;
+  }
+
+  #githubRepositoryHeir(hostId: string, route: string): AuthenticatedPeer | null {
+    return (
+      this.#hostPeers(hostId).findLast((peer) => peer.peer === "ingress" && peer.githubRepositories.includes(route)) ??
+      null
+    );
   }
 
   #hostConnections(hostId: string): ActiveConnection[] {
