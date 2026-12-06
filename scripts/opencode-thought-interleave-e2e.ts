@@ -113,17 +113,28 @@ try {
     retried.thoughts.every((text) => !text?.includes("<think>") && !text?.includes("Partial")),
     "The cut thinking block of a retried attempt shows nowhere.",
   );
-  const reconnected = await turnItems(client, thread, "reconnected");
-  report.turns.reconnected = reconnected;
-  const shown = new Map<string | null, CompletedItem>();
-  for (const item of reconnected) shown.set(item.id, item);
+  const shownItems = async (prompt: string) => {
+    const items = await turnItems(client, thread, prompt);
+    report.turns[prompt] = items;
+    const shown = new Map<string | null, CompletedItem>();
+    for (const item of items) shown.set(item.id, item);
+    return [...shown.values()].map((item) => ({ phase: item.phase, text: item.text }));
+  };
   assert.deepEqual(
-    [...shown.values()].map((item) => ({ phase: item.phase, text: item.text })),
+    await shownItems("reconnected"),
     [
       { phase: "commentary", text: "The model stopped before it finished. OpenCode tried again." },
       { phase: "final_answer", text: "Yes, I work normally." },
     ],
     "The note replaces the text of the retried attempt, so the answer shows once.",
+  );
+  assert.deepEqual(
+    await shownItems("dropped"),
+    [
+      { phase: "commentary", text: "I will check the logs." },
+      { phase: "commentary", text: "The model stopped before it finished. OpenCode tried again." },
+    ],
+    "A retry that writes no text keeps the cut text and adds the note.",
   );
   const broken = await answers("broken");
   assert.deepEqual(broken.answers, ["Full answer."], "The retried answer has no reasoning in it.");

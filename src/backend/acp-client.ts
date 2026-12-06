@@ -4231,7 +4231,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const cutItemId = turn.itemId;
     this.#completeMessage(thread, turn, "commentary");
     if (turn.messages.some((item) => item.id === cutItemId)) turn.retriedAttemptItemId = cutItemId;
+    else this.#showRetryNote(thread, turn);
     turn.repeatedTexts.delete("commentary");
+  }
+
+  #showRetryNote(thread: AcpThread, turn: AcpTurn): void {
+    turn.text = sourceText("status.provider.modelAttemptRetried", { provider: this.#label });
+    this.#completeMessage(thread, turn, "commentary");
   }
 
   #replaceRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
@@ -5028,6 +5034,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#emitSubagents(endSubagentTurn(this.#subagents, turn.id, new Date().toISOString()));
     if (!this.#subagents.turns.has(turn.id)) this.#subagentThreads.delete(turn.id);
     this.#dropStreamedCopy(turn);
+    if (turn.retriedAttemptItemId !== null && !turn.text) this.#showRetryNote(thread, turn);
+    turn.retriedAttemptItemId = null;
     const answer = turn.text;
     const failureReport = status === "failed" && this.#flavor.failureReport?.test(answer) === true;
     this.#completeMessage(thread, turn, "final_answer", failureReport);
