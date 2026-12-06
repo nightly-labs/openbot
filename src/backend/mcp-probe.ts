@@ -584,8 +584,12 @@ async function refuseBotProtection(response: Response, input: string | URL): Pro
 
 function isBotProtectionReply(response: Response): boolean {
   if (response.status !== 403 && response.status !== 429) return false;
-  if (response.headers.get("x-vercel-mitigated")) return true;
-  return response.headers.get("cf-mitigated")?.trim().toLowerCase() === "challenge";
+  const vercel = mitigation(response, "x-vercel-mitigated");
+  return vercel === "challenge" || vercel === "deny" || mitigation(response, "cf-mitigated") === "challenge";
+}
+
+function mitigation(response: Response, header: string): string | undefined {
+  return response.headers.get(header)?.trim().toLowerCase();
 }
 
 class McpBotProtection extends Error {
