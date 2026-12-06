@@ -597,13 +597,15 @@ export function createRemoteTeamPeer(
         peerCall(() => write({ ref, base64, append })).pipe(Effect.mapError(fileTransferError)),
     };
   };
-  const downloads = createRemoteFileReceiver((data) =>
-    Effect.suspend(() => {
-      const state = peer;
-      if (!state || !isPeerOnline(state))
-        return Effect.fail(new RemotePeerError({ message: sourceText("error.remote.selectedServerOffline") }));
-      return sendPayload(state, "files", data);
-    }),
+  const downloads = createRemoteFileReceiver(
+    (data) =>
+      Effect.suspend(() => {
+        const state = peer;
+        if (!state || !isPeerOnline(state))
+          return Effect.fail(new RemotePeerError({ message: sourceText("error.remote.selectedServerOffline") }));
+        return sendPayload(state, "files", data);
+      }),
+    (requestId) => pendingRequests.has(requestId),
   );
   const closingSessions = new Map<string, Deferred.Deferred<void>>();
   let retainedSession: { hostId: string; sessionId: string } | null = null;
@@ -1998,6 +2000,7 @@ export function createRemoteTeamPeer(
       else if (state.hostProtocol === undefined && state.hostProtocolRead)
         yield* Deferred.await(state.hostProtocolRead);
       const delivery = upload && onUploadProgress ? trackUploadDelivery(state, onUploadProgress) : null;
+      const requestId = createTeamRequestId((size) => crypto.getRandomValues(new Uint8Array(size)));
       const releaseDownload =
         largeDownload === undefined
           ? null
@@ -2005,8 +2008,9 @@ export function createRemoteTeamPeer(
               Math.min(largeDownload.maxBytes, TEAM_PROTOCOL_V2_MAX_FILE_BYTES),
               largeDownload.mimeType,
               downloadTarget(largeDownload.file),
+              requestId,
             );
-      const stopDownloadWatch = download ? downloads.watch(download.size, download.onProgress) : null;
+      const stopDownloadWatch = download ? downloads.watch(download.size, download.onProgress, requestId) : null;
       return yield* Effect.gen(function* () {
         const bodyTransferId = upload ? yield* files.upload(upload, delivery?.queued) : null;
         if (peer !== state || !isPeerOnline(state))
@@ -2031,7 +2035,6 @@ export function createRemoteTeamPeer(
                   agentCreateModel: true,
                 }),
               );
-        const requestId = createTeamRequestId((size) => crypto.getRandomValues(new Uint8Array(size)));
         const capabilityProtocol =
           !checksConnection || (state.hostProtocol !== undefined && state.hostProtocol >= TEAM_PROTOCOL_V10)
             ? state.hostProtocol
