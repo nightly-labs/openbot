@@ -209,11 +209,29 @@ function ChannelChat({
   const [freshPage, setFreshPage] = useState<"waiting" | "loaded" | "failed">("waiting");
   const hasUnread = (summary?.unreadCount ?? 0) > 0;
   const store = state.store;
+  const [catchingUp, setCatchingUp] = useState(() => online && Boolean(page));
+  useEffect(() => {
+    if (!online || !store.get(serverId).pages.has(channelId)) {
+      setCatchingUp(false);
+      return;
+    }
+    let active = true;
+    setCatchingUp(true);
+    void store
+      .refreshHistory(serverId, channelId, undefined, { reuseInFlight: true })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCatchingUp(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [online, store, serverId, channelId]);
   const readsPage = online && hasUnread && unreadLine === null;
   useEffect(() => {
     if (!readsPage) return;
     let active = true;
-    void store.refreshHistory(serverId, channelId).then(
+    void store.refreshHistory(serverId, channelId, undefined, { reuseInFlight: true }).then(
       () => active && setFreshPage("loaded"),
       () => active && setFreshPage("failed"),
     );
@@ -365,6 +383,7 @@ function ChannelChat({
       }
       focusUnread={!opensAtQuestion}
       holdOpening={opensAtQuestion || opensAtUnread}
+      catchingUp={catchingUp}
       onFocusPlaced={placeOpening}
       readBoundary={throughSequence ? String(throughSequence) : null}
       markRead={markRead}
