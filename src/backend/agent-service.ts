@@ -3439,18 +3439,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       wanted === null || accountId === undefined
         ? undefined
         : this.#providers.accountModels(provider, accountId).find((option) => option.id === wanted);
-    if (
-      wanted !== null &&
-      !named &&
-      !routed &&
-      input.light !== true &&
-      this.#noAccountLists(provider, accounts, wanted)
-    )
-      return yield* new ProfileGenerationFailed({
-        cause: new Error(
-          sourceText("error.workflow.modelNotOnAccount", { provider: providerLabel(provider), model: wanted }),
-        ),
-      });
+    if (wanted !== null && !named && !routed && input.light !== true && this.#accountModelsKnown(provider, accounts))
+      return yield* new ProfileGenerationFailed({ cause: new Error(sourceText("error.workflow.modelUnavailable")) });
     const model =
       named ??
       routed ??
@@ -3473,14 +3463,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
-  #noAccountLists(provider: AgentProvider, accounts: readonly string[], model: string): boolean {
-    return (
-      accounts.length > 0 &&
-      accounts.every((id) => {
-        const listed = this.#providers.listedAccountModels(provider, id);
-        return listed !== null && !listed.some((option) => option.id === model);
-      })
-    );
+  #accountModelsKnown(provider: AgentProvider, accounts: readonly string[]): boolean {
+    return accounts.length > 0 && accounts.every((id) => this.#providers.listedAccountModels(provider, id) !== null);
   }
 
   readonly chooseWorkflowModel = Effect.fn("AgentService.chooseWorkflowModel")(

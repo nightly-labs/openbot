@@ -51,8 +51,6 @@ export const messages = {
   "error.workflow.requestRefusedReason": 'اختر نموذجًا آخر. لم يقبل المزوّد هذه الخطوة: "{reason}"',
   "error.workflow.providerRefused": 'اختر نموذجًا آخر، أو شغّل الخطوة مرة أخرى. قال المزوّد: "{reason}"',
   "error.workflow.modelBusy": "يجري تنفيذ طلب نموذج آخر. شغّل الخطوة مرة أخرى بعد قليل.",
-  "error.workflow.modelNotOnAccount":
-    "لا يوجد حساب {provider} متصل يحتوي على النموذج {model}. اختر نموذجًا آخر لهذه الخطوة.",
   "error.workflow.mediaFailed": "تعذّر على النموذج إنشاء الصورة أو الفيديو. شغّل الخطوة مرة أخرى.",
   "error.workflow.mediaNotMade": "لم يُنشئ النموذج الصورة أو الفيديو. قال: {answer}",
   "error.workflow.pictureMissing": "الصورة لم تعد على الخادم. أرسلها مرة أخرى.",
