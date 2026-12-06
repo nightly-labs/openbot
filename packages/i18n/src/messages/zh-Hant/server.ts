@@ -416,6 +416,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "聖何塞 2",
   "server.settings.signalHomePlaceSydney": "悉尼",
   "server.settings.signalHomePlaceSingapore": "新加坡",
+  "server.settings.signalHomePlaceTokyo": "東京",
   "server.settings.voiceModel.section": "語音識別",
   "server.settings.voiceModel.description": "此伺服器上的助手使用此模型轉寫沒有字幕的影片中的聲音。",
   "server.settings.voiceModel.loadFailed": "無法載入伺服器的語音識別模型。",

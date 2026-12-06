@@ -426,6 +426,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "San José 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapura",
+  "server.settings.signalHomePlaceTokyo": "Tóquio",
   "server.settings.voiceModel.section": "Reconhecimento de fala",
   "server.settings.voiceModel.description":
     "Os agentes deste servidor usam este modelo para transcrever o som de vídeos que não têm legendas.",

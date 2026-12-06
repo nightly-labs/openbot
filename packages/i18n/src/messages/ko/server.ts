@@ -423,6 +423,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "산호세 2",
   "server.settings.signalHomePlaceSydney": "시드니",
   "server.settings.signalHomePlaceSingapore": "싱가포르",
+  "server.settings.signalHomePlaceTokyo": "도쿄",
   "server.settings.voiceModel.section": "음성 인식",
   "server.settings.voiceModel.description": "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
   "server.settings.voiceModel.loadFailed": "서버의 음성 인식 모델을 불러오지 못했어요.",
