@@ -17,6 +17,7 @@ import {
   type ProviderModelSource,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
 import {
@@ -174,7 +175,7 @@ interface ProviderCliCommand {
   readonly closeInput?: true;
   readonly acpLogout?: true | AcpExtensionMethod;
   readonly pageByOpenBotOn?: readonly NodeJS.Platform[];
-  readonly failureText?: (output: string) => string | null;
+  readonly failureText?: (output: string, exited: boolean) => string | null;
 }
 
 interface ProviderSignInCommand extends Omit<ProviderCliCommand, "argv" | "env"> {
@@ -254,8 +255,20 @@ const GROK_CODE_SIGN_IN: ProviderCliCommand = {
   env: () => ({ GROK_OAUTH2_REFERRER: "openbot" }),
   timeoutMs: CLI_LOGIN_TIMEOUT_MS,
 };
-function claudeSignInFailure(output: string): string | null {
-  return /couldn.t save your login/iu.test(output) ? sourceText("error.provider.claudeLoginNotSaved") : null;
+const signInLogger = createOpenBotLogger("provider-sign-in");
+const SIGN_IN_REASON_LIMIT = 300;
+
+function lastOutputLine(output: string): string {
+  const lines = output.split(/\r?\n/u).map((line) => line.trim());
+  const line = lines.findLast((candidate) => candidate.length > 0) ?? "";
+  return line.replace(/\bhttps?:\/\/\S+/giu, "<link>").slice(-SIGN_IN_REASON_LIMIT);
+}
+
+function claudeSignInFailure(output: string, exited: boolean): string | null {
+  if (/couldn.t save your login/iu.test(output)) return sourceText("error.provider.claudeLoginNotSaved");
+  if (!exited) return null;
+  signInLogger.warn(`Claude sign-in stopped: ${lastOutputLine(output) || "no output"}`);
+  return sourceText("error.provider.hostSignInEnded", { provider: "Claude" });
 }
 const CLAUDE_SIGN_IN: ProviderCliCommand = {
   argv: ["auth", "login", "--claudeai"],

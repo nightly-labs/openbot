@@ -58,6 +58,7 @@ export function providerFailureStatus(
 
 export class ProviderProcessFailed extends Schema.TaggedError<ProviderProcessFailed>()("ProviderProcessFailed", {
   cause: Schema.Defect(),
+  exited: Schema.optional(Schema.Boolean),
 }) {}
 
 export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
@@ -80,7 +81,10 @@ export const waitForSuccessfulProcess = Effect.fnUntraced(function* (
     const failed = (cause: Error) => finish(Effect.fail(new ProviderProcessFailed({ cause })));
     const exited = (code: number | null, signal: NodeJS.Signals | null) => {
       if (code === 0 && signal === null) finish(Effect.void);
-      else failed(new Error(`${description} stopped with ${signal ?? `code ${String(code)}`}.`));
+      else {
+        const cause = new Error(`${description} stopped with ${signal ?? `code ${String(code)}`}.`);
+        finish(Effect.fail(new ProviderProcessFailed({ cause, exited: true })));
+      }
     };
     child.once("error", failed);
     child.once("exit", exited);
@@ -103,7 +107,10 @@ const SIGN_IN_OUTPUT_DRAIN_MS = 1_000;
 
 export const waitForSignInProcess = Effect.fnUntraced(function* (
   child: ChildProcess,
-  command: { readonly timeoutMs: number; readonly failureText?: ((output: string) => string | null) | undefined },
+  command: {
+    readonly timeoutMs: number;
+    readonly failureText?: ((output: string, exited: boolean) => string | null) | undefined;
+  },
 ) {
   const { failureText } = command;
   if (!failureText) return yield* waitForSuccessfulProcess(child, command.timeoutMs);
@@ -128,7 +135,7 @@ export const waitForSignInProcess = Effect.fnUntraced(function* (
     Effect.catch((failure) =>
       Effect.gen(function* () {
         yield* outputEnded;
-        const message = failureText(output);
+        const message = failureText(output, failure.exited === true);
         return yield* new ProviderProcessFailed({
           cause: message ? new ProviderSignInError({ message }) : failure.cause,
         });
