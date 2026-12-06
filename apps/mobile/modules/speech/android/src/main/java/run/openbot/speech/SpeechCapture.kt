@@ -234,8 +234,8 @@ internal class SpeechCapture(
   private var spoke = false
   private var framesSinceInterim = 0
   private var interimRunning = false
-  /** Each start, finish and cancel makes the work of the session before it stale. */
   @Volatile private var session = 0
+  @Volatile private var reading = 0
   var mode: String? = null
     private set
 
@@ -312,21 +312,21 @@ internal class SpeechCapture(
     created.startRecording()
     record = created
     if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
-    val own = session
+    val own = reading
     reader = Thread({
       val frame = FloatArray(FRAME_SAMPLES)
       var filled = 0
-      while (own == session) {
+      while (own == reading) {
         val count = created.read(frame, filled, FRAME_SAMPLES - filled, AudioRecord.READ_BLOCKING)
         if (count < 0) {
-          executor.execute { if (own == session) fail("interrupted") }
+          executor.execute { if (own == reading) fail("interrupted") }
           break
         }
         filled += count
         if (filled == FRAME_SAMPLES) {
           val copy = frame.copyOf()
           filled = 0
-          executor.execute { if (own == session) handle(copy) }
+          executor.execute { if (own == reading) handle(copy) }
         }
       }
     }, "openbot-speech-capture").apply { start() }
@@ -346,16 +346,16 @@ internal class SpeechCapture(
     watch = InterruptionWatch()
     external = car
     if (conversation && mode != "monitor" && interrupted.isNotEmpty()) replay(interrupted)
-    val own = session
+    val own = reading
     reader = Thread({
       val bytes = ByteArray(CAR_READ_BYTES)
       val frame = FloatArray(FRAME_SAMPLES)
       var filled = 0
       var odd: Int? = null
-      while (own == session) {
+      while (own == reading) {
         val count = car.read(bytes, 0, bytes.size)
         if (count < 0) {
-          executor.execute { if (own == session) fail("interrupted") }
+          executor.execute { if (own == reading) fail("interrupted") }
           break
         }
         for (index in 0 until count) {
@@ -371,7 +371,7 @@ internal class SpeechCapture(
           if (filled == FRAME_SAMPLES) {
             val copy = frame.copyOf()
             filled = 0
-            executor.execute { if (own == session) handle(copy) }
+            executor.execute { if (own == reading) handle(copy) }
           }
         }
       }
@@ -466,16 +466,15 @@ internal class SpeechCapture(
     val car = external
     if (car != null) {
       external = null
-      session += 1
+      reading += 1
       car.stop()
       reader?.join(500)
       reader = null
       return
     }
-    // The reader sees the new session, or a read error from the stopped record, and ends.
     val current = record ?: return
     record = null
-    session += 1
+    reading += 1
     try {
       current.stop()
     } catch (error: IllegalStateException) {
