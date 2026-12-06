@@ -530,7 +530,7 @@ function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): 
 }
 
 export function requestedRuntime(
-  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort">,
+  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort" | "pendingRuntime">,
   request: ModelRequest,
   models: AgentModelOption[],
   statuses: readonly ProviderStatusRow[],
@@ -544,8 +544,12 @@ export function requestedRuntime(
     statuses,
   );
   if (requested) {
-    const keptEffort = requested.supportedReasoningEfforts.includes(target.reasoningEffort)
-      ? target.reasoningEffort
+    const nextEffort =
+      target.pendingRuntime?.provider === requested.provider
+        ? target.pendingRuntime.reasoningEffort
+        : target.reasoningEffort;
+    const keptEffort = requested.supportedReasoningEfforts.includes(nextEffort)
+      ? nextEffort
       : requested.defaultReasoningEffort;
     return {
       provider: requested.provider,

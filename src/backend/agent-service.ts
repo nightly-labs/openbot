@@ -4522,8 +4522,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               : undefined,
           );
     const pin = pinnedAccountId === undefined ? {} : { pinnedAccountId };
-    const queue = (pendingRuntime: AgentPendingRuntime) =>
-      this.#store.updateAgent({ agentId: input.agentId, pendingRuntime, ...pin }, initiatingAgentId).pipe(
+    const queue = (pendingRuntime: AgentPendingRuntime, pinUpdate: typeof pin = pin) =>
+      this.#store.updateAgent({ agentId: input.agentId, pendingRuntime, ...pinUpdate }, initiatingAgentId).pipe(
         Effect.tap(() =>
           Effect.sync(() => {
             this.#emit({ type: "agents-changed", agents: this.listAgents() });
@@ -4533,6 +4533,46 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) =>
       model && !model.supportedReasoningEfforts.includes(effort) ? model.defaultReasoningEffort : effort;
+    const queued = previous?.pendingRuntime;
+    if (
+      queueable &&
+      previous &&
+      queued &&
+      runtimeFields &&
+      input.providerAccountId === undefined &&
+      (input.provider === undefined || input.provider === queued.provider) &&
+      (!requestedModel || requestedModel.provider === queued.provider) &&
+      (!providerBound || queued.provider === providerForAgent(previous))
+    ) {
+      const queuedModels = this.#agentModels(queued);
+      const listedOnQueuedAccount = queuedModels.find(
+        (model) => model.provider === queued.provider && model.id === (requestedModel?.id ?? queued.model),
+      );
+      const poolServesModel = !queued.providerAccountId && this.#pooled(queued) && poolAccount !== undefined;
+      const queuedModel = listedOnQueuedAccount ?? (poolServesModel ? requestedModel : undefined);
+      if (requestedModel && !queuedModel)
+        yield* lifecycleStep("validate agent update", () => {
+          throw modelUnavailableError(
+            requestedModel.id,
+            queued.provider,
+            queuedModels,
+            this.#providers.status().providers ?? [],
+          );
+        });
+      if (input.provider || input.model) {
+        yield* this.#providers.ensureProvider(queued.provider);
+        yield* lifecycleStep("check provider switch", () => this.#providers.requireProviderOn(queued.provider));
+      }
+      if (!runtimeOnly) yield* this.#applyFieldsNow(input, initiatingAgentId);
+      return yield* queue(
+        {
+          ...queued,
+          ...(requestedModel ? { model: requestedModel.id } : {}),
+          reasoningEffort: queuedEffort(input.reasoningEffort ?? queued.reasoningEffort, queuedModel),
+        },
+        queuedModel === listedOnQueuedAccount ? {} : pin,
+      );
+    }
     if (
       queueable &&
       !providerBound &&
@@ -4553,25 +4593,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           input.reasoningEffort ?? previous.pendingRuntime?.reasoningEffort ?? previous.reasoningEffort,
         ),
         ...(requestedAccount ? { providerAccountId: requestedAccount } : {}),
-      });
-    }
-    const queued = previous?.pendingRuntime;
-    if (
-      queueable &&
-      runtimeOnly &&
-      queued &&
-      !handoverNeeded &&
-      input.provider === undefined &&
-      input.providerAccountId === undefined &&
-      (requestedModel ? requestedModel.provider === queued.provider : input.reasoningEffort !== undefined)
-    ) {
-      const queuedModel =
-        requestedModel ??
-        this.#agentModels(queued).find((model) => model.provider === queued.provider && model.id === queued.model);
-      return yield* queue({
-        ...queued,
-        ...(requestedModel ? { model: requestedModel.id } : {}),
-        reasoningEffort: queuedEffort(input.reasoningEffort ?? queued.reasoningEffort, queuedModel),
       });
     }
     const wasHeld = !this.#usageLimits.mayDrain(input.agentId);
