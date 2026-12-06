@@ -1572,6 +1572,12 @@ async function main(): Promise<void> {
         errorsBeforeEnvironment,
       "the environment diagnostic error",
     );
+    const readMotion = () =>
+      v2Contents.executeJavaScript(
+        "[matchMedia('(prefers-reduced-motion: reduce)').matches, matchMedia('(prefers-reduced-motion: no-preference)').matches].join(':')",
+        true,
+      );
+    const baselineMotion = await readMotion();
     const environment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "mobile",
@@ -1597,6 +1603,20 @@ async function main(): Promise<void> {
       persistentEnvironment.reduced !== true
     ) {
       throw new Error("V2 environment emulation did not persist between CDP operations.");
+    }
+    const motionOverride = await callBrowserTool(browser, "set_environment", {
+      tabId: v2Tab.id,
+      reducedMotion: "no-preference",
+    });
+    if (!motionOverride.success || (await readMotion()) !== "false:true") {
+      throw new Error(`V2 environment did not emulate no motion preference: ${toolError(motionOverride)}`);
+    }
+    if (browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.environment?.reducedMotion !== false) {
+      throw new Error("V2 tab list changed the released boolean reducedMotion value.");
+    }
+    const motionReset = await callBrowserTool(browser, "set_environment", { tabId: v2Tab.id, reducedMotion: "system" });
+    if (!motionReset.success || (await readMotion()) !== baselineMotion) {
+      throw new Error(`V2 environment did not return motion to the system setting: ${toolError(motionReset)}`);
     }
     if (!Array.isArray(environmentSnapshot.diagnostics) || environmentSnapshot.diagnostics.length === 0) {
       throw new Error("V2 snapshot omitted diagnostics.");

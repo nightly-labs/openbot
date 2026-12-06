@@ -27,7 +27,7 @@ const recorderStartErrorSchema = Schema.Struct({
 
 export type RecordingFrameSize = { width: number; height: number } | null;
 
-export function recordingFrameSize(environment: BrowserEnvironment): RecordingFrameSize {
+export function recordingFrameSize(environment: Pick<BrowserEnvironment, "viewport">): RecordingFrameSize {
   const { mode, width, height, deviceScaleFactor } = environment.viewport;
   if (mode !== "custom") return null;
   return { width: Math.round(width * deviceScaleFactor), height: Math.round(height * deviceScaleFactor) };

@@ -2,7 +2,6 @@ import type {
   BrowserElementNote,
   BrowserElementNotes,
   BrowserElementPickerLabels,
-  BrowserEnvironment,
   BrowserPermissionRequest,
   BrowserPreview,
   BrowserTab,
@@ -14,7 +13,12 @@ import type { BrowserCdpEngine } from "./browser-cdp";
 import type { BrowserDiagnostics } from "./browser-diagnostics";
 import type { BrowserOperationError } from "./browser-effects";
 import type { DeliveredSnapshot } from "./browser-snapshot-delivery";
-import { type BrowserTabSession, isPersistableBrowserUrl } from "./browser-state";
+import {
+  type BrowserTabEnvironment,
+  type BrowserTabSession,
+  isPersistableBrowserUrl,
+  publicBrowserEnvironment,
+} from "./browser-state";
 
 export interface BrowserHostElementNotes {
   picking: boolean;
@@ -79,7 +83,7 @@ export interface BrowserHostTab {
   focusOnVisible: boolean;
   focusOnCommit?: boolean | undefined;
   focusedAtPageClose?: boolean | undefined;
-  environment: BrowserEnvironment;
+  environment: BrowserTabEnvironment;
   engine: BrowserCdpEngine;
   diagnostics: BrowserDiagnostics;
   recording: boolean;
@@ -142,7 +146,7 @@ export function toPublicTab(tab: BrowserHostTab): BrowserTab {
     loading: tab.contents.isLoading(),
     ownerThreadId: tab.ownerThreadId,
     ownerAgentId: tab.ownerAgentId,
-    environment,
+    environment: publicBrowserEnvironment(environment),
     recording: tab.recording,
     diagnosticErrorCount: tab.diagnostics.errorCount,
     canGoBack: hasHistoryEntry(tab.contents, -1),
