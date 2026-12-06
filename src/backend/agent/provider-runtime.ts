@@ -114,7 +114,7 @@ import { CodexLoginFlow, codexWorkspaceMissing, toCodexLoginFailed } from "./cod
 import { readCodexRoutesToOpenai } from "./codex-model-source";
 import type { ConversationRuntime } from "./conversation-runtime";
 import type { FailureContext } from "./failure-signal";
-import { ModelCatalog } from "./model-catalog";
+import { ModelCatalog, type ModelRefreshScope } from "./model-catalog";
 import { startMuseDeviceLogin } from "./muse-login";
 import type { PoolCandidate } from "./provider-account-pool";
 import type { ProviderAccountStore, StoredProviderAccount } from "./provider-account-store";
@@ -164,6 +164,7 @@ const USAGE_RESET_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex"]);
 const accountReadDecoder = (provider: AgentProvider) =>
   provider === "codex" ? decodeCodexAccountReadResult : decodeAccountReadResult;
 const LONG_START_TIMEOUT_MS = 180_000;
+const CUSTOM_AGENTS_FIRST_LIST_MS = 5_000;
 const PROVIDER_IDLE_RELEASE_MS = 10 * 60_000;
 const SLOW_WAKE_IDLE_RELEASE_MS = 30 * 60_000;
 const SLOW_WAKE_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex", "devin"]);
@@ -2450,7 +2451,11 @@ export class ProviderRuntime implements ProviderPort {
       return this.#clients.has("acp") ? "restarted" : "not-running";
     }
     if (this.#hooks.isProviderBusy("acp")) return "skipped-busy";
-    const result = yield* Effect.result(this.#runProviderConnectionCommand("acp", () => this.#reprobeProvider("acp")));
+    const result = yield* Effect.result(
+      this.#runProviderConnectionCommand("acp", () =>
+        this.#reprobeProvider("acp", { models: { provider: "acp", firstReadMs: CUSTOM_AGENTS_FIRST_LIST_MS } }),
+      ),
+    );
     if (Result.isFailure(result)) {
       if (this.#hooks.isProviderBusy("acp")) return "skipped-busy";
       if (savedCustomAgents(this.#credentials).length === 0) yield* this.#stopProviderClient("acp");
@@ -3497,7 +3502,7 @@ export class ProviderRuntime implements ProviderPort {
     client: AgentClient,
     cli: AgentCliInfo,
     account: NonNullable<AccountReadResult["account"]>,
-    options: { isCurrent?: () => boolean; notifyReady?: boolean; disposals?: number } = {},
+    options: { isCurrent?: () => boolean; notifyReady?: boolean; disposals?: number; models?: ModelRefreshScope } = {},
   ) {
     const disposals = options.disposals ?? this.#disposals;
     const disposed = () => this.#hooks.isStopping() || disposals !== this.#disposals;
@@ -3534,7 +3539,7 @@ export class ProviderRuntime implements ProviderPort {
         });
         const updated = yield* Effect.result(
           Effect.gen({ self: this }, function* () {
-            const freshCatalogs = yield* this.#refreshModelCatalog();
+            const freshCatalogs = yield* this.#refreshModelCatalog(options.models);
             if (disposed()) return null;
             if (isCurrent && !isCurrent()) return false;
             yield* providerStep(() => {
@@ -3778,7 +3783,7 @@ export class ProviderRuntime implements ProviderPort {
   readonly #reprobeProvider = Effect.fn("ProviderRuntime.reprobeProvider")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,
-    options: { releaseOldClientOnFailure?: boolean } = {},
+    options: { releaseOldClientOnFailure?: boolean; models?: ModelRefreshScope } = {},
   ) {
     if (this.#hooks.isProviderBusy(provider)) {
       return yield* new ProviderOperationFailed({
@@ -3804,6 +3809,7 @@ export class ProviderRuntime implements ProviderPort {
           yield* this.#activateProviderClient(provider, candidate.client, resolved, candidate.account, {
             notifyReady: false,
             disposals,
+            ...(options.models ? { models: options.models } : {}),
           }).pipe(toProviderOperationFailed);
           yield* providerStep(() => this.#clearProviderConnectionState(provider));
           return this.status();
@@ -4618,10 +4624,13 @@ export class ProviderRuntime implements ProviderPort {
     return true;
   }
 
-  readonly #refreshModelCatalog = Effect.fn("ProviderRuntime.refreshModelCatalog")(function* (this: ProviderRuntime) {
-    this.#modelsReadAt = Date.now();
+  readonly #refreshModelCatalog = Effect.fn("ProviderRuntime.refreshModelCatalog")(function* (
+    this: ProviderRuntime,
+    scope?: ModelRefreshScope,
+  ) {
+    if (!scope) this.#modelsReadAt = Date.now();
     const errorSerialAtStart = this.#errorSerial;
-    const { fresh, timedOut, failed, sourceChanged } = yield* this.#modelCatalog.refresh();
+    const { fresh, timedOut, failed, sourceChanged } = yield* this.#modelCatalog.refresh(scope);
     let changed = false;
     for (const provider of fresh) {
       const lastError = this.#lastErrors.get(provider);
