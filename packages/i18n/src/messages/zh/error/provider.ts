@@ -208,6 +208,8 @@ export const messages = {
     "模型服务商“{provider}”拒绝了请求。OpenCode 已有该服务商的密钥，因此原因可能是你的网络：部分服务商会屏蔽 VPN、代理或部分国家和地区。请关闭 VPN 或换用其他网络，然后重试。如果错误仍然出现，密钥可能不正确：在终端中运行 `opencode auth login` 并重新输入密钥。",
   "error.provider.opencodeProviderKeyRefused":
     "模型服务商“{provider}”拒绝了 OpenCode 为其保存的 API 密钥。请在终端中运行 `opencode auth login`，并输入该服务商的正确密钥。然后重试。",
+  "error.provider.opencodeProviderKeyOutdated":
+    "模型服务商“{provider}”拒绝了 OpenBot 下载的 OpenCode 为其保存的密钥。该密钥是旧副本。你安装的 OpenCode 有该服务商的较新密钥。如果 OpenCode 设置中显示“使用已安装的版本”，请选择它。然后重试。",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode 拒绝了这个免费模型。部分免费模型并非在所有国家/地区都可用。请选择其他带“免费”标签的模型，或在 OpenCode 设置中粘贴 OpenCode Go 密钥并选择 OpenCode Go 模型。",
   "error.provider.customEndpointKeyRefused":

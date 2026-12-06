@@ -225,6 +225,8 @@ export const messages = {
     'ספק המודל "{provider}" דחה את הבקשה. ל-OpenCode יש מפתח לספק הזה, ולכן ייתכן שהרשת היא הסיבה: חלק מהספקים חוסמים VPN, שרתי proxy או מדינות מסוימות. יש לכבות את ה-VPN או להשתמש ברשת אחרת, ואז לנסות שוב. אם השגיאה נמשכת, ייתכן שהמפתח שגוי: יש להריץ `opencode auth login` בטרמינל ולהזין את המפתח שוב.',
   "error.provider.opencodeProviderKeyRefused":
     'ספק המודל "{provider}" דחה את מפתח ה-API ש-OpenCode שומר עבורו. יש להריץ `opencode auth login` בטרמינל ולהזין את המפתח הנכון לספק הזה. ואז לנסות שוב.',
+  "error.provider.opencodeProviderKeyOutdated":
+    'ספק המודלים "{provider}" דחה את המפתח שיש ל-OpenCode ש-OpenBot הוריד עבורו. המפתח הזה הוא עותק ישן. ל-OpenCode המותקן אצלך יש מפתח חדש יותר לספק הזה. אם בהגדרות OpenCode מופיע "השתמש בגרסה המותקנת", בחר בו. לאחר מכן נסה שוב.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode דחה את המודל החינמי הזה. חלק מהמודלים החינמיים אינם זמינים בכל מדינה. יש לבחור מודל אחר עם התווית Free, או להדביק מפתח OpenCode Go בהגדרות OpenCode ולבחור מודל של OpenCode Go.",
   "error.provider.customEndpointKeyRefused":

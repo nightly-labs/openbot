@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -125,6 +125,46 @@ export const hasOpenCodeProviderKey = Effect.fn("OpenCode.hasProviderKey")(funct
 ) {
   if ((yield* readAuthFileProviders(env)).includes(provider)) return true;
   return yield* hasStoredCredential(env, PROVIDER_CREDENTIAL_QUERY, provider);
+});
+
+const StoredKeyRow = Schema.Struct({ value: Schema.fromJsonString(StoredKey), time_updated: Schema.Number });
+
+function newestStoredKeyRow(databasePath: string, integration: string) {
+  const row = readOpenCodeDatabase(databasePath, (database) =>
+    database
+      .prepare(
+        `SELECT value, time_updated FROM credential
+         WHERE integration_id = ? AND active IS NOT 0
+         ORDER BY active DESC, time_created DESC, id DESC LIMIT 1`,
+      )
+      .get(integration),
+  );
+  return Schema.decodeUnknownOption(StoredKeyRow)(row);
+}
+
+export const hasNewerOpenCodeAuthFileKey = Effect.fn("OpenCode.hasNewerAuthFileKey")(function* (
+  provider: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const databasePath = openCodeDatabasePath(env);
+  if (env.OPENCODE_AUTH_CONTENT || !databasePath) return false;
+  const authPath = join(openCodeDataDirectory(env), "auth.json");
+  return yield* Effect.try({
+    try: () => {
+      const entries = Schema.decodeUnknownOption(Schema.fromJsonString(AuthFileEntries))(
+        readFileSync(authPath, "utf8"),
+      );
+      const fileKey = Option.flatMap(entries, (all) => Schema.decodeUnknownOption(AuthFileKey)(all[provider]));
+      if (Option.isNone(fileKey)) return false;
+      const stored = newestStoredKeyRow(databasePath, provider);
+      if (Option.isNone(stored)) return false;
+      return (
+        stored.value.value.key.trim() !== fileKey.value.key.trim() &&
+        statSync(authPath).mtimeMs > stored.value.time_updated
+      );
+    },
+    catch: (cause) => new OpenCodeUsageFailed({ cause }),
+  }).pipe(Effect.orElseSucceed(() => false));
 });
 
 const readStoredCredentialProviders = Effect.fn("OpenCode.readStoredCredentialProviders")(function* (

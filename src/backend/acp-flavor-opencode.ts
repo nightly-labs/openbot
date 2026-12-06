@@ -144,6 +144,7 @@ function openCodeAuthRequired(
   providerKeyStored: (provider: string) => boolean,
   refusalStatus: () => number | null,
   savedKeyShadowed: () => boolean,
+  providerKeyOutdated: (provider: string) => boolean,
 ): string | null {
   if (!(error instanceof RequestError)) return null;
   if (error.code !== -32000 && !isKeylessEndpointRefusal(error, endpoint)) return null;
@@ -166,6 +167,7 @@ function openCodeAuthRequired(
   if (!provider) return sourceText("error.provider.opencodeAuthRequiredUnknown");
   if (provider.toLowerCase() === "opencode-go" || !providerKeyStored(provider))
     return sourceText("error.provider.opencodeAuthRequired", { provider });
+  if (providerKeyOutdated(provider)) return sourceText("error.provider.opencodeProviderKeyOutdated", { provider });
   if (refusalStatus() === 401) return sourceText("error.provider.opencodeProviderKeyRefused", { provider });
   return sourceText("error.provider.opencodeProviderRefused", { provider });
 }
@@ -336,6 +338,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     _label,
     refusalStatus,
     savedKeyShadowed,
+    _answer,
+    providerKeyOutdated,
   ) => {
     const authRequired = openCodeAuthRequired(
       error,
@@ -345,6 +349,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       providerKeyStored,
       refusalStatus,
       savedKeyShadowed,
+      providerKeyOutdated,
     );
     if (authRequired) return authRequired;
     if (/invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i.test(detail))

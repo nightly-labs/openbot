@@ -575,6 +575,7 @@ export interface AcpProviderOptions {
   providerKeyStored?: (provider: string) => boolean;
   providerRefusalStatus?: (sessionId: string) => number | null;
   savedKeyShadowed?: () => boolean;
+  providerKeyOutdated?: (provider: string) => boolean;
   redactValues?: () => readonly string[];
   profileGeneration?: boolean;
   mediaGeneration?: boolean;
@@ -5031,6 +5032,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           () => this.options.providerRefusalStatus?.(thread.id) ?? null,
           () => this.options.savedKeyShadowed?.() ?? false,
           answer,
+          (provider) => this.options.providerKeyOutdated?.(provider) ?? false,
         ) ??
         detail;
       const causeCode = turn.failureCause ?? acpFailureCause(error, this.#flavor, message, answer, endpoint);
