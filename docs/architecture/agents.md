@@ -1117,7 +1117,7 @@ result, so the turn completes quietly, with no error, no toast and no new row, a
 empty turn for a background completion. This applies to the empty completion and to an `empty_answer`
 error from the provider. A report that a teammate still waits for keeps the error, so
 `endedTaskReportNote` still tells it: its message holds a request that has no reply and that no other
-running task holds, the same rule as `taskReportWaiting`. The `requesterIds` of a report do not count
+running task holds, the same request filter as `taskReportWaiting`. The `requesterIds` of a report do not count
 (#24570). They name the remote members whose access applies to the task, and every report of a task
 that a member started on a joined server has them, also when nobody waits.
 
