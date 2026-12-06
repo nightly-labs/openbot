@@ -524,6 +524,10 @@ export const messages = {
     "שירות המודל דחה את הבקשה. יש לבחור מודל אחר, או לבדוק את הגישה שלך למודל הזה בשירות.",
   "error.provider.modelServiceRefusedReason":
     "שירות המודל דחה את הבקשה: {reason}. יש לבחור מודל אחר, או לבדוק את הגישה שלך למודל הזה בשירות.",
+  "error.provider.openrouterGuardrailBlocked":
+    "ההגנה של OpenRouter מפני הזרקת הנחיות חסמה את הבקשה. המפתח שלך תקין. ב-openrouter.ai, הגדר את Prompt injection detection ל-Flag או Off. הצ'אט הזה שומר את הטקסט החסום, לכן התחל צ'אט חדש בהגדרות הסוכן.",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "ההגנה של OpenRouter מפני הזרקת הנחיות חסמה את הבקשה. המפתח שלך תקין. ב-openrouter.ai, הגדר את Prompt injection detection ל-Flag או Off. הצ'אט הזה שומר את הטקסט החסום, לכן התחל צ'אט חדש בהגדרות הסוכן.\nדפוסים: {patterns}",
   "error.provider.messageTooLarge": "OpenBot עצר את {provider} כי הוא שלח הודעה גדולה מ-{limit} MB.",
   "error.provider.customAgentIdInvalid":
     "מזהה סוכן חייב להכיל אותיות קטנות באנגלית, ספרות או `-`, ולא יכול להיות המזהה של ספק מובנה.",

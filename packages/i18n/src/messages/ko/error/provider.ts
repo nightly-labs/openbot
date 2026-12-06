@@ -548,6 +548,10 @@ export const messages = {
     "모델 서비스가 요청을 거부했어요. 다른 모델을 선택하거나 서비스에서 이 모델에 대한 접근 권한을 확인하세요.",
   "error.provider.modelServiceRefusedReason":
     "모델 서비스가 요청을 거부했어요: {reason}. 다른 모델을 선택하거나 서비스에서 이 모델에 대한 접근 권한을 확인하세요.",
+  "error.provider.openrouterGuardrailBlocked":
+    "OpenRouter의 프롬프트 인젝션 방지 기능이 이 요청을 차단했습니다. 키는 정상입니다. openrouter.ai에서 Prompt injection detection을 Flag 또는 Off로 설정하세요. 이 채팅에는 차단된 텍스트가 남아 있으므로 에이전트 설정에서 새 채팅을 시작하세요.",
+  "error.provider.openrouterGuardrailBlockedPatterns":
+    "OpenRouter의 프롬프트 인젝션 방지 기능이 이 요청을 차단했습니다. 키는 정상입니다. openrouter.ai에서 Prompt injection detection을 Flag 또는 Off로 설정하세요. 이 채팅에는 차단된 텍스트가 남아 있으므로 에이전트 설정에서 새 채팅을 시작하세요.\n패턴: {patterns}",
   "error.provider.messageTooLarge":
     "{provider}이(가) {limit}MB보다 큰 메시지를 보내서 OpenBot이 {provider}을(를) 중지했어요.",
   "error.provider.customAgentIdInvalid":
