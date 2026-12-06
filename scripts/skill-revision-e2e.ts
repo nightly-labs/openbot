@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,7 +40,6 @@ const skillFile = (body: string) =>
 const V1 = skillFile("1. Collect the numbers.\n2. Write a long summary.");
 const V2 = skillFile("1. Collect the numbers.\n2. Write three bullets, no summary.");
 const V3 = skillFile("1. Collect the numbers from the CSV column `total_eur`.\n2. Write three bullets, no summary.");
-const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function agent(id: string, workspacePath: string): AgentSummary {
   return {
@@ -152,16 +150,15 @@ async function main(): Promise<void> {
       assert.deepEqual(await installed(callerWorkspace), { version: 3, texts: [V3, V3] });
     });
 
-    await scenario("a user's edit of the installed copy is kept", async () => {
+    await scenario("a user's edit of the installed copy is kept as its own revision", async () => {
       const edited = `${V3}\nMy own note.\n`;
       await writeFile(join(callerWorkspace, ".claude/skills", SLUG, "SKILL.md"), edited);
       await writeSkill(callerWorkspace, "drafts/v4", V2);
       const revised = await run("caller", "revise_skill", { skillId, expectedRevision: 3, sourcePath: "drafts/v4" });
-      assert.ok(Exit.isFailure(revised));
-      assert.ok(String(revised.cause).includes("was saved as revision 4"));
-      assert.equal((await Effect.runPromise(library.get(skillId))).version, 4);
-      assert.equal(await readFile(join(callerWorkspace, ".claude/skills", SLUG, "SKILL.md"), "utf8"), edited);
-      assert.equal(hash(await readFile(join(callerWorkspace, ".agents/skills", SLUG, "SKILL.md"), "utf8")), hash(V3));
+      assert.ok(Exit.isSuccess(revised));
+      assert.ok((await Effect.runPromise(library.get(skillId, 4))).instructions.endsWith("My own note."));
+      assert.equal((await Effect.runPromise(library.get(skillId))).version, 5);
+      assert.deepEqual(await installed(callerWorkspace), { version: 5, texts: [V2, V2] });
     });
 
     await scenario("create quotes an unquoted colon in the frontmatter", async () => {

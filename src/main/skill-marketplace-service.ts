@@ -443,9 +443,11 @@ export class SkillMarketplaceService {
     return this.serialize(agent.id, this.writeResolvedEffect(agent, detail, bundle, replaceModified));
   }
 
-  private savedRevisionFolders(
-    detail: MarketplaceSkillDetail,
-  ): Effect.Effect<Map<string, Record<string, Uint8Array>>[]> {
+  private savedRevisionFolders(detail: {
+    id: string;
+    slug: string;
+    version?: number;
+  }): Effect.Effect<Map<string, Record<string, Uint8Array>>[]> {
     return Effect.gen({ self: this }, function* () {
       const library = this.localLibrary;
       if (!library || !detail.id.startsWith("local-skill-")) return [];
@@ -462,6 +464,28 @@ export class SkillMarketplaceService {
         );
         if (Result.isSuccess(files))
           result.push(skillFolders(detail.slug, files.success, packChildren(detail.slug, files.success)));
+      }
+      return result;
+    });
+  }
+
+  unsavedCopies(agentId: string, skillId: string): Effect.Effect<string[], SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<string[], SkillMarketplaceFailure> {
+      const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const entry = (yield* readLock(agent.workspacePath)).skills[skillId];
+      if (!entry || entry.enabled === false || entry.folders?.length) return [];
+      if ((yield* installedState(agent.workspacePath, entry)) !== "modified") return [];
+      const saved = (yield* this.savedRevisionFolders({ id: skillId, slug: entry.slug })).flatMap((folders) => {
+        const files = folders.get(entry.slug);
+        return files ? [fileHashes(files)] : [];
+      });
+      const result: string[] = [];
+      for (const folder of MANAGED_SKILL_FOLDERS) {
+        const target = join(agent.workspacePath, folder, entry.slug);
+        if (!(yield* pathExists(target))) continue;
+        let kept = false;
+        for (const hashes of [entry.files, ...saved]) kept ||= yield* copyHas(target, hashes);
+        if (!kept) result.push(`${folder}/${entry.slug}`);
       }
       return result;
     });
