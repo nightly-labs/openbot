@@ -25,6 +25,11 @@ interface Report {
   canceledReject?: CanceledTurn;
   canceledRecovered?: TurnResult;
   internal?: TurnResult;
+  emptyMain?: TurnResult;
+  emptySide?: TurnResult;
+  emptyOptional?: TurnResult;
+  noiseOnly?: TurnResult;
+  toolOnly?: TurnResult;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-cursor-stream-closed-e2e-"));
@@ -88,6 +93,28 @@ try {
 
   report.internal = await runTurn(client, thread, { text: "internal-case" });
   assert.equal(report.internal.reply.trim(), INTERNAL_FAILURE, "An internal Cursor failure keeps its text.");
+
+  const noAnswer = sourceText("error.provider.acpNoAnswer", { provider: "Cursor" });
+  report.emptyMain = await runTurn(client, thread, { text: "empty-case" });
+  assert.equal(report.emptyMain.status, "failed", "A Cursor turn with no answer fails.");
+  assert.equal(report.emptyMain.error, noAnswer, "The error says that Cursor ended the turn with no answer.");
+
+  const sideThread = await startThread(client, { cwd: workspace });
+  report.emptySide = await runTurn(client, sideThread, { text: "empty-case" });
+  assert.equal(report.emptySide.status, "failed", "A side thread turn with no answer fails.");
+  assert.equal(report.emptySide.error, noAnswer, "The side thread shows the same no-answer error.");
+
+  report.emptyOptional = await runTurn(client, thread, { text: "empty-case", answerOptional: true });
+  assert.equal(report.emptyOptional.status, "completed", "A turn that needs no answer completes quietly.");
+  assert.equal(report.emptyOptional.error, null, "A turn that needs no answer reports no error.");
+
+  report.noiseOnly = await runTurn(client, thread, { text: "noise-only-case" });
+  assert.equal(report.noiseOnly.reply, "", "The Cursor stream noise is not the answer.");
+  assert.equal(report.noiseOnly.error, noAnswer, "A turn with only stream noise has no answer.");
+
+  report.toolOnly = await runTurn(client, thread, { text: "tool-only-case" });
+  assert.equal(report.toolOnly.status, "completed", "A turn that only ran a tool completes.");
+  assert.equal(report.toolOnly.error, null, "A turn that only ran a tool reports no error.");
 
   report.passed = true;
 } finally {
