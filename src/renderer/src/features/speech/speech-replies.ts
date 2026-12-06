@@ -141,6 +141,11 @@ function isSpoken(agent: SpeechAgent): boolean {
   return spoken?.serverId === agent.serverId && spoken.agentId === agent.agentId;
 }
 
+function stopReplyOf(agent: SpeechAgent): void {
+  if (isSpoken(agent)) stopSpokenReply();
+  else if (waitingForSpeech && agentKey(waitingForSpeech) === agentKey(agent)) skipWaitingReadings();
+}
+
 export function noteDictatedMessage(
   agent: SpeechAgent,
   transcript: string,
@@ -241,8 +246,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   dictated.delete(key);
   followed.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
-  if (isSpoken(agent)) stopSpokenReply();
-  else if (waitingForSpeech && agentKey(waitingForSpeech) === key) skipWaitingReadings();
+  stopReplyOf(agent);
 }
 
 function skipWaitingReadings(): void {
@@ -316,7 +320,7 @@ export function readDictatedReplies(
       else if (event.origin === "user") followed.delete(key);
     }
     if (event.origin === "routine" || event.origin === "agent" || event.origin === "unknown") return;
-    if (isSpoken(agent) && isMainThread(event.agentId, event.threadId)) stopSpokenReply();
+    if (isMainThread(event.agentId, event.threadId)) stopReplyOf(agent);
     const message = dictated.get(key);
     if (!message || message.turnId) return;
     if (Date.now() - message.dictatedAt > DICTATION_LIFETIME_MS) {
