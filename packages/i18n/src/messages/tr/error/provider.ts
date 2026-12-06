@@ -410,6 +410,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Cursor'ı kullanmak için Cursor ile oturum açın veya CURSOR_API_KEY ayarlayın.",
   "error.provider.cursorSignInUnusable":
     "Cursor, oturum bilgilerinizle sunucusuna bağlanamadı. İnternet bağlantınızı kontrol edin, ardından Cursor'da yeniden oturum açın.",
+  "error.provider.copilotAccountRefused":
+    "GitHub bu hesabın Copilot CLI kullanmasına izin vermiyor. Yeniden oturum açmak işe yaramaz. GitHub kuruluşunuzun yöneticisinden Copilot CLI ilkesini açmasını isteyin veya Copilot planınızı kontrol edin.",
   "error.provider.cursorNoModels":
     'Cursor model listesini göndermedi. Cursor’a yeniden giriş yapmak için "Bağlan"ı seçin. Bu mesaj kalırsa Cursor planınızın modelleri içerdiğini kontrol edin.',
   "error.provider.geminiNoModels":

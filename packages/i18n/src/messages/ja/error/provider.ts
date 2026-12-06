@@ -421,6 +421,8 @@ export const messages = {
   "error.provider.cursorSignIn": "Cursor を使うには Cursor でサインインするか、CURSOR_API_KEY を設定してください。",
   "error.provider.cursorSignInUnusable":
     "Cursor がサインイン情報でサーバーに接続できませんでした。インターネット接続を確認してから、もう一度 Cursor にサインインしてください。",
+  "error.provider.copilotAccountRefused":
+    "GitHub はこのアカウントでの Copilot CLI の使用を許可していません。もう一度サインインしても解決しません。GitHub 組織の管理者に Copilot CLI のポリシーを有効にするよう依頼するか、Copilot のプランを確認してください。",
   "error.provider.cursorNoModels":
     "Cursor からモデルの一覧が届きませんでした。「接続」を選んで、もう一度 Cursor にサインインしてください。このメッセージが消えない場合は、Cursor のプランでモデルを使えるか確認してください。",
   "error.provider.geminiNoModels":
