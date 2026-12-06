@@ -11,6 +11,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "דולגה ריצה: הריצה הקודמת עוד לא הסתיימה",
   "status.agent.routineSkippedUsageLimit": "דולגה ריצה: הגעת למכסת השימוש",
   "status.agent.modelSwitchedForError": "שגיאת ספק. עבר אל {model}.",
+  "status.agent.modelSwitchedForErrorReason": "עבר אל {model} אחרי שגיאת ספק: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot לא הצליח להתחבר לספק.",
+  "status.agent.providerFailureTimeout": "הספק לא ענה בזמן.",
+  "status.agent.providerFailureRateLimit": "הספק קיבל יותר מדי בקשות.",
+  "status.agent.providerFailureService": "השירות של הספק לא היה זמין.",
+  "status.agent.providerFailureAuth": "הספק לא קיבל את ההתחברות.",
+  "status.agent.providerFailurePermission": "הספק דחה את הבקשה.",
   "status.agent.modelSwitchedForSpentBalance":
     "ל-{previous} לא נשארו קרדיטים. עבר ל-{model}. כדי להשתמש בו שוב, הוסף קרדיטים ואז בחר בו.",
   "status.agent.modelSwitchedForNoLicense":

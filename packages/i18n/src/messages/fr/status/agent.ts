@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "Non exécutée : la dernière exécution n’était pas terminée",
   "status.agent.routineSkippedUsageLimit": "Non exécutée : limite d’utilisation atteinte",
   "status.agent.modelSwitchedForError": "Erreur du fournisseur. Passage à {model}.",
+  "status.agent.modelSwitchedForErrorReason": "Passage à {model} après une erreur du fournisseur : {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot n’a pas pu se connecter au fournisseur.",
+  "status.agent.providerFailureTimeout": "Le fournisseur n’a pas répondu à temps.",
+  "status.agent.providerFailureRateLimit": "Le fournisseur a reçu trop de requêtes.",
+  "status.agent.providerFailureService": "Le service du fournisseur n’était pas disponible.",
+  "status.agent.providerFailureAuth": "Le fournisseur n’a pas accepté la connexion.",
+  "status.agent.providerFailurePermission": "Le fournisseur a refusé la requête.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} n’a plus de crédits. Passage à {model}. Pour l’utiliser à nouveau, ajoutez des crédits, puis sélectionnez-le.",
   "status.agent.modelSwitchedForNoLicense":

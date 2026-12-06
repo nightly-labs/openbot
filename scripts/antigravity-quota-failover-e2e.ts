@@ -553,12 +553,14 @@ try {
     result.passed = true;
   }
 
-  for (const [name, model, text] of [
-    ["dropped connection before work", "gemini-net", "NET-NOW"],
-    ["unknown model before work", "gemini-gone", "GONE-NOW"],
-    ["unavailable model before work", "gemini-gone-b", "GONE-NOW"],
-    ["410 Gone model before work", "gemini-gone-c", "GONE-NOW"],
-    ["retired model before work", "gemini-gone-d", "GONE-NOW"],
+  const modelName = (model: string) =>
+    agents.listModels().find((option) => option.provider === "antigravity" && option.id === model)?.name ?? model;
+  for (const [name, model, text, reason] of [
+    ["dropped connection before work", "gemini-net", "NET-NOW", "status.agent.providerFailureNetwork"],
+    ["unknown model before work", "gemini-gone", "GONE-NOW", null],
+    ["unavailable model before work", "gemini-gone-b", "GONE-NOW", null],
+    ["410 Gone model before work", "gemini-gone-c", "GONE-NOW", null],
+    ["retired model before work", "gemini-gone-d", "GONE-NOW", null],
   ] as const) {
     const moved = await runCase(name, model, true, text);
     assert.deepEqual(
@@ -568,6 +570,23 @@ try {
         [BACKUP, false],
       ],
       `${name}: the message runs again on the backup.`,
+    );
+    const movedAgent = store.list().find((candidate) => candidate.name === moved.name);
+    assert.ok(movedAgent, `${name}: the agent exists`);
+    const switchNotes = (await runCauseEffect(agents.readConversation(movedAgent.id))).messages
+      .filter((message) => message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"])
+      .map((message) => message.text);
+    assert.deepEqual(
+      switchNotes,
+      [
+        reason
+          ? sourceText("status.agent.modelSwitchedForErrorReason", {
+              model: modelName(BACKUP),
+              reason: sourceText(reason),
+            })
+          : sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) }),
+      ],
+      `${name}: the switch note gives the cause in plain words, or no cause when it has no short text.`,
     );
     moved.passed = true;
   }
@@ -588,8 +607,6 @@ try {
     null,
     "license refusal before work: the agent does not go back by itself to a model that Google does not license.",
   );
-  const modelName = (model: string) =>
-    agents.listModels().find((option) => option.provider === "antigravity" && option.id === model)?.name ?? model;
   const licenseNotes = (await runCauseEffect(agents.readConversation(unlicensed.id))).messages
     .filter((message) => message.itemType === MODEL_SWITCH_ITEM_TYPES["provider-error"])
     .map((message) => message.text);

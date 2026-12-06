@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AccountUsage, AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
+import type { CauseCode } from "@openbot/telemetry";
 import { Effect, Exit, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
@@ -52,7 +53,7 @@ interface ProviderFailure extends UsageLimitKey {
   refused: boolean;
   notOffered: boolean;
   unlicensed: boolean;
-  reason: { agentId: string; text: string } | null;
+  reason: { agentId: string; text: string; cause: CauseCode | null } | null;
   usageLimit: boolean;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -118,6 +119,14 @@ export class UsageLimitGate {
     return this.isFailed(limit) && this.#tries.get(agentId) !== limitKey(limit.provider, limit.accountId, limit.model);
   }
 
+  failedOnUsageLimit(agentId: string): boolean {
+    const agent = this.#agent(agentId);
+    return (
+      agent !== undefined &&
+      this.isUsageLimitFailure({ provider: providerForAgent(agent), accountId: accountOf(agent), model: agent.model })
+    );
+  }
+
   mayTry(agentId: string): boolean {
     const agent = this.#agent(agentId);
     return (
@@ -169,6 +178,11 @@ export class UsageLimitGate {
     return reason?.agentId === agentId ? reason.text : null;
   }
 
+  failureCause(limit: UsageLimitKey, agentId: string): CauseCode | null {
+    const reason = this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.reason;
+    return reason?.agentId === agentId ? reason.cause : null;
+  }
+
   isSpent(limit: UsageLimitKey): boolean {
     return this.#failures.get(limitKey(limit.provider, limit.accountId, limit.model))?.spent === true;
   }
@@ -209,6 +223,7 @@ export class UsageLimitGate {
     reason: string | null = null,
     unlicensed = false,
     usageLimit = false,
+    cause: CauseCode | null = null,
   ): void {
     const agent = this.#agent(agentId);
     if (!agent) return;
@@ -237,7 +252,7 @@ export class UsageLimitGate {
       refused: refused || previous?.refused === true,
       notOffered: notOffered || previous?.notOffered === true,
       unlicensed: unlicensed || previous?.unlicensed === true,
-      reason: reason ? { agentId, text: reason } : null,
+      reason: reason ? { agentId, text: reason, cause } : null,
       usageLimit,
       timer: this.#armFailure(key, endsAt),
     });

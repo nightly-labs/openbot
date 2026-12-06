@@ -12,6 +12,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "スキップ: 前回の実行がまだ終わっていませんでした",
   "status.agent.routineSkippedUsageLimit": "スキップ: 使用量の上限に達しました",
   "status.agent.modelSwitchedForError": "プロバイダーのエラーが発生しました。{model} に切り替えました。",
+  "status.agent.modelSwitchedForErrorReason": "プロバイダーのエラーのため {model} に切り替えました: {reason}",
+  "status.agent.providerFailureNetwork": "OpenBot はプロバイダーに接続できませんでした。",
+  "status.agent.providerFailureTimeout": "プロバイダーが時間内に応答しませんでした。",
+  "status.agent.providerFailureRateLimit": "プロバイダーへのリクエストが多すぎました。",
+  "status.agent.providerFailureService": "プロバイダーのサービスを利用できませんでした。",
+  "status.agent.providerFailureAuth": "プロバイダーがサインインを受け付けませんでした。",
+  "status.agent.providerFailurePermission": "プロバイダーがリクエストを拒否しました。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} のクレジットがなくなりました。{model} に切り替えました。再び使うには、クレジットを追加してから選択してください。",
   "status.agent.modelSwitchedForNoLicense":

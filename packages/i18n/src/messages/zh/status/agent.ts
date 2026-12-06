@@ -11,6 +11,13 @@ export const messages = {
   "status.agent.routineSkippedRunOpen": "已跳过：上一次运行尚未结束",
   "status.agent.routineSkippedUsageLimit": "已跳过：已达到使用额度上限",
   "status.agent.modelSwitchedForError": "服务商出错，已切换到 {model}。",
+  "status.agent.modelSwitchedForErrorReason": "服务商出错，已切换到 {model}：{reason}",
+  "status.agent.providerFailureNetwork": "OpenBot 无法连接到服务商。",
+  "status.agent.providerFailureTimeout": "服务商没有及时响应。",
+  "status.agent.providerFailureRateLimit": "服务商收到的请求过多。",
+  "status.agent.providerFailureService": "服务商的服务不可用。",
+  "status.agent.providerFailureAuth": "服务商不接受登录。",
+  "status.agent.providerFailurePermission": "服务商拒绝了请求。",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} 的额度已用完。已切换到 {model}。要再次使用它，请添加额度，然后选择它。",
   "status.agent.modelSwitchedForNoLicense":

@@ -850,7 +850,11 @@ try {
     assert.ok(providerErrorText, "The error has a text.");
     return outcome;
   });
-  const switchedForError = () => sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+  const switchedForError = () =>
+    sourceText("status.agent.modelSwitchedForErrorReason", {
+      model: modelName(BACKUP),
+      reason: sourceText("status.agent.providerFailureService"),
+    });
   const switchErrorsFor = (agentId: string, since: number) =>
     events.slice(since).filter((event) => event.type === "model-switch-error" && event.agentId === agentId);
 
@@ -871,7 +875,7 @@ try {
     assert.equal(agent.usageLimitReturn?.cause, "provider-error", "The return names the provider error.");
     assert.deepEqual(errorsFor(mover.id, since), [], "No error shows for the moved turn.");
     const notes = await markers(mover.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
-    assert.deepEqual(notes, [switchedForError()], "The switch note stays as before.");
+    assert.deepEqual(notes, [switchedForError()], "The switch note names the provider error in plain words.");
     const switchErrors = switchErrorsFor(mover.id, since);
     assert.deepEqual(
       switchErrors,
@@ -1177,7 +1181,7 @@ try {
       .map((turn) => turn.model);
     assert.deepEqual(ran, [PRIMARY, BACKUP], "The thread ran on the own model, then on the backup.");
     assert.equal(agentOf(threader.id).model, BACKUP, "The agent is on the backup model.");
-    const switched = sourceText("status.agent.modelSwitchedForError", { model: modelName(BACKUP) });
+    const switched = switchedForError();
     const taskNotes = taskMarkers(threader.id, task.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
     assert.deepEqual(taskNotes, [switched], "The stopped thread shows the switch.");
     assert.deepEqual(await markers(threader.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]), [switched]);
