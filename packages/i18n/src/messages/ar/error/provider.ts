@@ -307,6 +307,8 @@ export const messages = {
   "error.provider.opencodeNoAnswer": "أنهى نموذج OpenCode الدور بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "أنهى نموذج OpenCode الدور بعد الاستدلال، بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "بدأ OpenCode الأمر، لكنه لم يرسل إجابته إلى OpenBot. لا ترسل الأمر مرة أخرى. اطلب من الوكيل النتيجة بكلماتك.",
   "error.provider.opencodeToolCallsAsText":
     "كتب نموذج OpenCode إجراءاته كنص ولم ينفّذها. أعد المحاولة، أو اختر نموذجًا آخر.",
   "error.provider.acpNoAnswer": "أنهى {provider} الدور بدون إجابة. أرسل الرسالة مرة أخرى، أو ابدأ دردشة جديدة.",

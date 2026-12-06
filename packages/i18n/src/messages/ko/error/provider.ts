@@ -328,6 +328,8 @@ export const messages = {
   "error.provider.opencodeNoAnswer": "OpenCode 모델이 답변 없이 턴을 끝냈어요. 다시 시도하거나 다른 모델을 선택하세요.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode 모델이 추론만 하고 답변 없이 턴을 끝냈어요. 다시 시도하거나 다른 모델을 선택하세요.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode가 명령을 시작했지만 그 답변을 OpenBot에 보내지 않았습니다. 명령을 다시 보내지 마세요. 결과를 에이전트에게 직접 말로 물어보세요.",
   "error.provider.opencodeToolCallsAsText":
     "OpenCode 모델이 작업을 텍스트로만 쓰고 실행하지 않았어요. 다시 시도하거나 다른 모델을 선택하세요.",
   "error.provider.acpNoAnswer":

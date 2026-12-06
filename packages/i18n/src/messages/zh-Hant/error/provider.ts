@@ -289,6 +289,8 @@ export const messages = {
   "error.provider.opencodeNoAnswer": "OpenCode 模型結束本輪對話時沒有給出回答。請重試或改用其他模型。",
   "error.provider.opencodeReasoningWithoutAnswer":
     "OpenCode 模型給出推理過程後結束本輪對話，但沒有回答。請重試或改用其他模型。",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode 已啟動該命令，但沒有將其回答傳送給 OpenBot。請不要再次傳送該命令。請用你自己的話向智慧體詢問結果。",
   "error.provider.opencodeToolCallsAsText": "OpenCode 模型把操作寫成了文字，沒有實際執行。請重試或改用其他模型。",
   "error.provider.acpNoAnswer": "{provider} 結束本輪對話時沒有給出回答。請重新發送訊息，或開始新對話。",
   "error.provider.teammateResultsNoAnswer":

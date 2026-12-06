@@ -341,6 +341,8 @@ export const messages = {
     "Das OpenCode-Modell hat den Durchlauf ohne Antwort beendet. Versuche es erneut oder wähle ein anderes Modell.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "Das OpenCode-Modell hat den Durchlauf nach seinem Nachdenken ohne Antwort beendet. Versuche es erneut oder wähle ein anderes Modell.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode hat den Befehl gestartet, aber seine Antwort nicht an OpenBot gesendet. Sende den Befehl nicht erneut. Frage den Agenten in eigenen Worten nach dem Ergebnis.",
   "error.provider.opencodeToolCallsAsText":
     "Das OpenCode-Modell hat seine Aktionen als Text geschrieben und nicht ausgeführt. Versuche es erneut oder wähle ein anderes Modell.",
   "error.provider.acpNoAnswer":

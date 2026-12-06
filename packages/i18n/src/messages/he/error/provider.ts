@@ -309,6 +309,8 @@ export const messages = {
   "error.provider.opencodeNoAnswer": "מודל OpenCode סיים את הפעולה בלי תשובה. יש לנסות שוב, או לבחור מודל אחר.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "מודל OpenCode סיים את הפעולה אחרי החשיבה שלו, בלי תשובה. יש לנסות שוב, או לבחור מודל אחר.",
+  "error.provider.opencodeCommandAnswerUnsent":
+    "OpenCode הפעיל את הפקודה, אבל לא שלח את התשובה שלה ל-OpenBot. אל תשלח את הפקודה שוב. בקש מהסוכן את התוצאה במילים שלך.",
   "error.provider.opencodeToolCallsAsText":
     "מודל OpenCode כתב את הפעולות שלו כטקסט ולא ביצע אותן. יש לנסות שוב, או לבחור מודל אחר.",
   "error.provider.acpNoAnswer": "{provider} סיים את התור בלי תשובה. יש לשלוח את ההודעה שוב, או להתחיל צ'אט חדש.",
