@@ -54,6 +54,7 @@ export function serverSupportsCapability(
       capability === "whatsapp-connector-v1" ||
       capability === "vault-v1" ||
       capability === "crm-v1" ||
+      capability === "agent-email-v1" ||
       capability === "email-v1" ||
       capability === "email-multi-account-v1" ||
       capability === "email-default-mailbox-v1" ||
