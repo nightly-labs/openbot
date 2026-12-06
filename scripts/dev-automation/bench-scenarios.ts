@@ -1220,6 +1220,7 @@ const IDLE_SAMPLE_MS = 10 * SECOND;
 const NEW_AGENT_PANEL = ".first-agent-setup-panel";
 const NEW_AGENT_COLOR = ".first-agent-color-choice";
 const COLOR_PRESS_TIMEOUT_MS = 2 * SECOND;
+const NEW_AGENT_IDLE_WAIT_MS = 7 * SECOND;
 
 async function idleTaskMs(context: ScenarioContext): Promise<{ taskMs: number; frames: number }> {
   const session = await context.page.context().newCDPSession(context.page);
@@ -1280,7 +1281,8 @@ async function pressColors(context: ScenarioContext): Promise<{ median: number; 
 function newAgentPage(): Scenario {
   return {
     id: "s20-new-agent",
-    description: "Idle 10 s on a chat, then on the New agent page, then pick each agent colour",
+    description:
+      "Idle 10 s on a chat, then 10 s on the New agent page after 7 s with no input, then pick each agent colour",
     seed: scaled("agents:3,messages:5"),
     act: async (context) => {
       await openAgent(context, scaleAgent(1));
@@ -1288,7 +1290,7 @@ function newAgentPage(): Scenario {
       const chat = await idleTaskMs(context);
       await context.page.keyboard.press("ControlOrMeta+Shift+E");
       await context.page.locator(NEW_AGENT_PANEL).first().waitFor();
-      await context.wait(3 * SECOND);
+      await context.wait(NEW_AGENT_IDLE_WAIT_MS);
       const page = await idleTaskMs(context);
       const avatars = await context.evaluate<number>(
         `document.querySelectorAll("${NEW_AGENT_PANEL} .agent-avatar").length`,
