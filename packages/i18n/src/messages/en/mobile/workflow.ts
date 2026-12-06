@@ -235,6 +235,7 @@ export const messages = defineMessages("mobile.workflow", {
   "mobile.workflow.run.hideOutput": "Hide output",
   "mobile.workflow.run.answerYes": "Answer: yes",
   "mobile.workflow.run.answerNo": "Answer: no",
+  "mobile.workflow.run.inputShortened": "The input was too long. This step did not get all of it.",
   "mobile.workflow.run.approve": "Approve",
   "mobile.workflow.run.decline": "Decline",
   "mobile.workflow.run.retry": "Retry step",

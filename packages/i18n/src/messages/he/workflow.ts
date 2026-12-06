@@ -81,6 +81,7 @@ export const messages = {
   "workflow.node.place.choose": "בחירת ערוץ",
   "workflow.node.result.title": "תוצאה",
   "workflow.node.result.copy": "העתקת התוצאה",
+  "workflow.node.result.inputShortened": "הקלט היה ארוך מדי. השלב הזה לא קיבל את כולו.",
   "workflow.node.result.yes": "כן",
   "workflow.node.result.no": "לא",
   "workflow.node.result.list": "תוצאות",

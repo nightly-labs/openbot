@@ -99,6 +99,7 @@ export const messages = {
   "workflow.node.place.choose": "اختيار قناة",
   "workflow.node.result.title": "النتيجة",
   "workflow.node.result.copy": "نسخ النتيجة",
+  "workflow.node.result.inputShortened": "كان الإدخال طويلاً جداً. لم تحصل هذه الخطوة عليه كاملاً.",
   "workflow.node.result.yes": "نعم",
   "workflow.node.result.no": "لا",
   "workflow.node.result.list": "النتائج",
