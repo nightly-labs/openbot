@@ -15,7 +15,8 @@ There are two cadences:
 
 `TRUTH_ADD_BACK_CUTS` (see [Add-back cuts](host-truth-shadow.md#add-back-cuts)) has seven cuts:
 `ticket`, `flush`, `notices`, `start`, `owner`, `batch` and `activity`. "ticket + flush" is the
-state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity`.
+state of PR #24473. "All cuts" is the value `ticket,flush,notices,start,owner,batch,activity`, with `AUTH_EVENT_PUSH` `on`,
+which the `notices` cut needs.
 
 | All switches together, alarm cadence (realistic) | Today | 10x |
 | --- | ---: | ---: |

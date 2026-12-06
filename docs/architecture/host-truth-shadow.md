@@ -506,7 +506,8 @@ cut names separated by commas:
   Signal home that does not answer `OpenBot-Auth-Event-Stored: 1`, and a retry row only for a user
   that AccountLive did not reach. The notice is not critical: it only makes a client read its server
   list sooner, and the D1 row stays for each home that did not store it. A member removal keeps its
-  own event row, so this cut does not change removal.
+  own event row, so this cut does not change removal. The cut also needs `AUTH_EVENT_PUSH` `on`. When push is off,
+  the old path writes the event row.
 - **`start`.** With `SESSION_TRUTH_SOURCE` `object`, a session start finds the owners of the session
   tokens in the session directory and AccountLive (`#liveTokenOwners`), not with the replica
   `auth_sessions` read. AccountLive still refuses a revoked sign-in.
@@ -543,7 +544,7 @@ retry. For the other cuts, the script checks:
 - `activity`: 4 accounts on one shard write 1 statement, only their use times change, and a revoked
   sign-in stays revoked. A failed copy stays queued, and an account on the same shard is copied.
 - `notices`: a stored notice writes no D1 row and goes to the members of the host only. When Signal
-  is down, one row with a retry is written. A removed member cannot hide the host and gets no notice.
+  is down, one row with a retry is written. With `AUTH_EVENT_PUSH` off, the notice keeps its D1 row. A removed member cannot hide the host and gets no notice.
 - `start`: a warm start reads no owner from D1, and a revoked sign-in cannot start.
 - `owner`: a start after the directory is empty reads no owner from D1. A token hash of another user
   and a revoked sign-in stay refused after a colo hit.

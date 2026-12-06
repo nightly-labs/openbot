@@ -246,8 +246,9 @@ function ownerReads(result: ProbeResult): string[] {
 }
 
 const SESSIONS_OBJECT: ProbeOptions = { ...OBJECT, sessions: "object" };
-const SIGNAL_STORES: ProbeOptions = { ...OBJECT, signal: "stored" };
-const SIGNAL_DOWN: ProbeOptions = { ...OBJECT, signal: "down" };
+const SIGNAL_STORES: ProbeOptions = { ...OBJECT, signal: "stored", authEventPush: "on" };
+const SIGNAL_DOWN: ProbeOptions = { ...OBJECT, signal: "down", authEventPush: "on" };
+const SIGNAL_STORES_PUSH_OFF: ProbeOptions = { ...OBJECT, signal: "stored" };
 
 interface ShardPick {
   hosts: string[];
@@ -612,6 +613,20 @@ async function runSide(side: SideName): Promise<SideResult> {
       hidden.signal.some((sent) => sent.type === "account-servers-changed" && sent.userId === "a") &&
         hidden.signal.filter((sent) => sent.type === "account-servers-changed").every((sent) => sent.userId === "a"),
       { signal: hidden.signal },
+    );
+
+    const pushOff = await call(SIGNAL_STORES_PUSH_OFF, {
+      op: "hide-host",
+      userId: "a",
+      hostId: "h-ticket",
+      hidden: false,
+    });
+    const pushOffNotices = (await call(OBJECT, { op: "d1-notices", userId: "a" })).notices ?? [];
+    check(
+      "notices cut: with AUTH_EVENT_PUSH off, the notice keeps its D1 row",
+      false,
+      pushOff.ok && pushOffNotices.length === hiddenNotices.length + 1,
+      { ok: pushOff.ok, code: pushOff.code, before: hiddenNotices, notices: pushOffNotices, signal: pushOff.signal },
     );
 
     const down = await call(SIGNAL_DOWN, { op: "hide-host", userId: "b", hostId: "h-ticket", hidden: true });

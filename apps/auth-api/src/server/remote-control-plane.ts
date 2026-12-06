@@ -5252,7 +5252,7 @@ export class RemoteControlPlane {
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     const dependencies = yield* RemoteDependencies;
     const now = dependencies.now();
-    if (dependencies.addBackCuts.has("notices")) {
+    if (dependencies.addBackCuts.has("notices") && dependencies.authEventPush) {
       const read = yield* remoteCall(async () => {
         const session = dependencies.database.withSession("first-primary");
         const users = await session.prepare(usersSql).bind(bind).all<{ user_id: string }>();

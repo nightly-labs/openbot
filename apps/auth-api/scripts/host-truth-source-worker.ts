@@ -247,6 +247,7 @@ export interface ProbeOptions {
   clockOffsetMs?: number;
   sessions?: "object";
   signal?: "stored" | "down";
+  authEventPush?: "on";
 }
 
 export interface ProbeAlarmCopy {
@@ -554,6 +555,7 @@ export default {
       ...(env.HOST_COPY_SINK === undefined ? {} : { HOST_COPY_SINK: env.HOST_COPY_SINK }),
       ...(env.TRUTH_ADD_BACK_CUTS === undefined ? {} : { TRUTH_ADD_BACK_CUTS: env.TRUTH_ADD_BACK_CUTS }),
       ...(body.options.sessions ? { SESSION_TRUTH_SOURCE: body.options.sessions } : {}),
+      ...(body.options.authEventPush ? { AUTH_EVENT_PUSH: body.options.authEventPush } : {}),
       ...webhook,
     };
     const plane = new RemoteControlPlane(bindings, {

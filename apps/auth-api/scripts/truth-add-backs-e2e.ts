@@ -103,7 +103,10 @@ const HOST_LIST_COPY_VARS = { HOST_LIST_COPY_MODE: "on" };
 const MEMBERSHIP_READ_VARS = { MEMBERSHIP_TRUTH_MODE: "read" };
 const EXTENSION_LIST_VARS = { EXTENSION_SIGN_IN_LIST_MODE: "object" };
 const ADD_BACK_CUT_VARS = { TRUTH_ADD_BACK_CUTS: "ticket,flush" };
-const ALL_ADD_BACK_CUT_VARS = { TRUTH_ADD_BACK_CUTS: "ticket,flush,notices,start,owner,batch,activity" };
+const ALL_ADD_BACK_CUT_VARS = {
+  TRUTH_ADD_BACK_CUTS: "ticket,flush,notices,start,owner,batch,activity",
+  AUTH_EVENT_PUSH: "on",
+};
 const ALL_SWITCH_VARS = {
   ...HOST_OBJECT_VARS,
   ...SESSION_OBJECT_VARS,
