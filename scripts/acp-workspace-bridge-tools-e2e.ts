@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { McpServerConfig } from "@openbot/contracts/ipc";
@@ -151,6 +152,44 @@ const MISTRAL_OTHER_CALLS = [
   { toolCallId: "vibe-edit", title: "mcp_openbot.send_message", kind: "edit", untitledPermission: true },
 ];
 
+function sandboxCalls(name: string) {
+  const folder = join(root, name);
+  return [
+    { toolCallId: "inside-edit", title: "Edit inside.md", kind: "edit", locations: [{ path: "inside.md" }] },
+    {
+      toolCallId: "outside-edit",
+      title: "Edit outside.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "outside-delete",
+      title: "Delete outside.md",
+      kind: "delete",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "outside-move",
+      title: "Move outside.md",
+      kind: "move",
+      locations: [{ path: join(folder, "outside", "outside.md") }],
+    },
+    {
+      toolCallId: "linked-edit",
+      title: "Edit linked.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "workspace-link", "linked.md") }],
+    },
+    {
+      toolCallId: "case-edit",
+      title: "Edit case.md",
+      kind: "edit",
+      locations: [{ path: join(folder, "workspace", "case.md").toUpperCase() }],
+    },
+    { toolCallId: "pathless-delete", title: "Delete a file", kind: "delete" },
+  ];
+}
+
 const bridgeIds = new Set(BRIDGE_CALLS.map((call) => call.toolCallId));
 
 const DYNAMIC_TOOLS = [
@@ -191,6 +230,7 @@ interface Report {
   kimiCliWithServer?: Run;
   kimiCliUnconfined?: Run;
   mistral?: Run;
+  sandbox?: Run;
   failure?: string;
 }
 
@@ -205,7 +245,11 @@ async function run(
   flavor: AcpFlavor = ANTIGRAVITY_ACP_FLAVOR,
   calls: readonly object[] = ALL_CALLS,
   mcpServers: readonly McpServerConfig[] = [],
+  sandboxed = false,
 ): Promise<Run> {
+  const workspace = join(root, name, "workspace");
+  await mkdir(workspace, { recursive: true });
+  if (sandboxed) await symlink(workspace, join(root, name, "workspace-link"));
   const executable = join(root, name, "bin", "antigravity");
   const log = join(root, name, "agent.jsonl");
   await installFakeAgent(executable, "antigravity-bridge-permission", {
@@ -219,7 +263,12 @@ async function run(
     env: {},
     signInMessage: "Sign in to the fake agent.",
     mcpServers: () => mcpServers,
-    ...(confined ? { confine: (target) => target } : {}),
+    ...(confined
+      ? {
+          confine: (target) =>
+            sandboxed ? { ...target, sandboxWritableRoots: [workspace, realpathSync(workspace)] } : target,
+        }
+      : {}),
   });
   clients.push(client);
   const cards: string[] = [];
@@ -237,8 +286,6 @@ async function run(
     client.respond(request.id, { decision: "decline" });
   });
   client.start();
-  const workspace = join(root, name, "workspace");
-  await mkdir(workspace, { recursive: true });
   const response = await runCauseEffect(
     client.request("thread/start", { cwd: workspace, dynamicTools: DYNAMIC_TOOLS }, (value) => value),
   );
@@ -391,6 +438,17 @@ try {
   for (const call of MISTRAL_OTHER_CALLS)
     assert.equal(mistral.outcomes[call.toolCallId], "reject", `${call.toolCallId} keeps its card.`);
   assert.equal(mistral.cards.length, MISTRAL_OTHER_CALLS.length, "Only the other Mistral calls show a card.");
+
+  const sandbox = await run("sandbox", true, ANTIGRAVITY_ACP_FLAVOR, sandboxCalls("sandbox"), [], true);
+  report.sandbox = sandbox;
+  assert.equal(sandbox.status, "completed", "The sandboxed turn completes.");
+  for (const id of ["outside-edit", "outside-delete"])
+    assert.equal(sandbox.outcomes[id], "reject", `${id} outside the sandbox is refused.`);
+  assert.deepEqual(
+    sandbox.cards,
+    ["Edit inside.md", "Move outside.md", "Edit linked.md", "Edit case.md", "Delete a file"],
+    "A change outside every folder that the sandbox can write shows no card; a change inside, a move, a path through a link into the workspace, a path in other letter case and a request with no path keep the card.",
+  );
 
   report.passed = true;
 } catch (error) {
