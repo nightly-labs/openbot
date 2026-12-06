@@ -61,10 +61,14 @@ stored home; the [home check](signal-restart.md#home-check) then moves each host
 1. Measure the weekday peak.
 2. Add homes on machines that have no CPU steal, next to `us` and `sg`. Since 2026-12-05 the home
    `sfo` (San Jose, 6 cores, no steal at the test) takes new hosts near the US west coast and the
-   hosts in China with `us`. A new home is one Worker deploy, and a Worker deploy also removes it.
-   The hosts of `us` keep their home. To move some of them, set `REMOTE_SIGNAL_SPREAD_HOMES=us`.
+   hosts in China with `us`. Since 2026-12-06 the home `jp` (Tokyo, 6 cores, no steal at the test)
+   takes new hosts near Japan and East Asia. A new home is one Worker deploy, and a Worker deploy
+   also removes it. The hosts of `us` keep their home. To move some of them, set `REMOTE_SIGNAL_SPREAD_HOMES=us`.
    To retire `us`, remove it from the Worker variables. The `sg` replacement waits for its machine.
 3. Until then, do not restart `us` or `sg` while steal is above 10%: the handoff script refuses.
+   Leaseweb says (ticket 1991862, 2026-12-05) that the steal on `us` is an automatic Fair Use limit
+   for sustained high CPU use, not a busy host. The limit stops after the CPU use stays low for
+   some time. Thus a VPS home must not run near full CPU for long; add homes before that.
 
 ### 10 times (ready by 2026-12-22)
 

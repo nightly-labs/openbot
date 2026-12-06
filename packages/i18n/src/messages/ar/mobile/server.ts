@@ -566,6 +566,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "سان خوسيه 2",
   "mobile.server.settings.signalHomePlaceSydney": "سيدني",
   "mobile.server.settings.signalHomePlaceSingapore": "سنغافورة",
+  "mobile.server.settings.signalHomePlaceTokyo": "طوكيو",
   "mobile.server.settings.voiceModelDescription":
     "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",
   "mobile.server.settings.voiceModelLoading": "جارٍ تحميل التعرّف على الكلام…",

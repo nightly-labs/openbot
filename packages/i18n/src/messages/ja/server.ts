@@ -417,6 +417,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "サンノゼ 2",
   "server.settings.signalHomePlaceSydney": "シドニー",
   "server.settings.signalHomePlaceSingapore": "シンガポール",
+  "server.settings.signalHomePlaceTokyo": "東京",
   "server.settings.voiceModel.section": "音声認識",
   "server.settings.voiceModel.description":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",

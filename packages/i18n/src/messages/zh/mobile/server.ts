@@ -461,6 +461,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "圣何塞 2",
   "mobile.server.settings.signalHomePlaceSydney": "悉尼",
   "mobile.server.settings.signalHomePlaceSingapore": "新加坡",
+  "mobile.server.settings.signalHomePlaceTokyo": "东京",
   "mobile.server.settings.voiceModelDescription": "此服务器上的助手使用此模型转写没有字幕的视频中的声音。",
   "mobile.server.settings.voiceModelLoading": "正在加载语音识别…",
   "mobile.server.settings.voiceModelLoadFailed": "无法加载服务器的语音识别模型。",
