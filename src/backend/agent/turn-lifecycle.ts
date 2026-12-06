@@ -332,6 +332,7 @@ export interface TurnHooks {
   emitToolUsage(usage: ToolUsageSignal): void;
   turnModel(agentId: string, turnId: string): string | null;
   mayFailOver(agentId: string): boolean;
+  runsOnBackup(agentId: string, model: string | null): boolean;
   backupReadyAt(agentId: string): number | null;
   blockedBackups(agentId: string): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
@@ -2551,17 +2552,18 @@ export class TurnLifecycle {
           this.#turnErrors.set(errorTurnId, reason);
           return;
         }
-        if (
+        const runningFailure =
           notification.method === "error" &&
-          agentId &&
+          agentId !== undefined &&
           errorTurnId !== null &&
-          this.#runningTurns.has(errorTurnId) &&
+          this.#runningTurns.has(errorTurnId);
+        const passedOver =
+          runningFailure &&
           POOL_PASS_OVER_CAUSES.has(context.causeCode) &&
           !isRefusedGeminiToken(source.provider, message) &&
           ((context.causeCode === "authentication" && this.#hooks.mayFailOver(agentId)) ||
-            this.#hooks.poolHasOtherAccount(agentId))
-        )
-          yield* this.#markFailed(agentId, context.model, { message, context }, null);
+            this.#hooks.poolHasOtherAccount(agentId));
+        if (passedOver) yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (
           notification.method === "error" &&
           agentId &&
@@ -2576,6 +2578,15 @@ export class TurnLifecycle {
           this.#failoverTurns.set(errorTurnId, { message: shownMessage, context, ...(link ? { link } : {}) });
           return;
         }
+        if (
+          runningFailure &&
+          !passedOver &&
+          !this.#limitedTurns.has(errorTurnId) &&
+          context.causeCode !== "empty_answer" &&
+          FAILOVER_CAUSES.has(context.causeCode) &&
+          this.#hooks.runsOnBackup(agentId, context.model)
+        )
+          yield* this.#markFailed(agentId, context.model, { message, context }, null);
         if (notification.method === "warning" && userErrorMessage(message, "") === "") {
           logger.info("A provider warning has no text to show.", {
             provider: source.provider,
