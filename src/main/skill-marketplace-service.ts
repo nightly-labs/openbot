@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
-import { MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
+import { agentSkillFolders, MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentSummary,
@@ -99,6 +99,7 @@ export class SkillMarketplaceService {
       Effect.void,
     readonly localLibrary?: LocalSkillLibrary,
     private readonly github?: GithubSkillSourceReader,
+    private readonly customAgents: () => readonly { readonly id: string; readonly command: string }[] = () => [],
   ) {}
 
   readGithub(link: string): Effect.Effect<GithubSkillSource, SkillMarketplaceFailure> {
@@ -230,7 +231,11 @@ export class SkillMarketplaceService {
           ),
         );
       }
-      installed.push(...(yield* listFolderSkills(agent, lockedSlugs(lock)).pipe(toSkillMarketplaceFailure)));
+      installed.push(
+        ...(yield* listFolderSkills(agent, lockedSlugs(lock), this.#skillFolders(agent)).pipe(
+          toSkillMarketplaceFailure,
+        )),
+      );
       return installed.sort((a, b) => a.name.localeCompare(b.name));
     });
   }
@@ -264,7 +269,9 @@ export class SkillMarketplaceService {
       const lock = yield* readLock(agent.workspacePath);
       const installed: InstalledSkill[] = yield* listManagedSkillsForChat(agent).pipe(toSkillMarketplaceFailure);
       const parents = new Set(Object.values(lock.skills).map((entry) => entry.slug));
-      for (const skill of yield* listFolderSkills(agent, parents).pipe(toSkillMarketplaceFailure))
+      for (const skill of yield* listFolderSkills(agent, parents, this.#skillFolders(agent)).pipe(
+        toSkillMarketplaceFailure,
+      ))
         if (!skill.problem || options.problems) installed.push(skill);
       for (const entry of Object.values(lock.skills)) {
         if (entry.enabled === false) continue;
@@ -370,7 +377,9 @@ export class SkillMarketplaceService {
           result.push(yield* embeddedSkill(join(directory, "SKILL.md"), entry.name));
         } else result.push({ kind: "marketplace", ...(yield* this.publishedReferenceEffect(agent, entry)) });
       }
-      for (const skill of yield* listFolderSkills(agent, lockedSlugs(lock)).pipe(toSkillMarketplaceFailure)) {
+      for (const skill of yield* listFolderSkills(agent, lockedSlugs(lock), this.#skillFolders(agent)).pipe(
+        toSkillMarketplaceFailure,
+      )) {
         if (skill.problem || !skill.location || MANAGED_SKILL_SLUGS.has(skill.slug)) continue;
         result.push(yield* embeddedSkill(join(agent.workspacePath, skill.location, "SKILL.md"), skill.name));
       }
@@ -740,6 +749,10 @@ export class SkillMarketplaceService {
         yield* installedSkillDescription(agent.workspacePath, entry),
       );
     });
+  }
+
+  #skillFolders(agent: AgentSummary): readonly [string, ...string[]] {
+    return agentSkillFolders(agent, this.customAgents());
   }
 
   private requireAgent(agentId: string): AgentSummary {

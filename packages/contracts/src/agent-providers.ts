@@ -642,6 +642,38 @@ export function customAgentIdOfModel(model: string): string | null {
   return isCustomAgentId(id) ? id : null;
 }
 
+const CUSTOM_AGENT_SKILL_FOLDERS: Readonly<Partial<Record<string, readonly [string, ...string[]]>>> = {
+  omp: [".agents/skills", ".agent/skills", ".claude/skills", ".codex/skills", ".opencode/skills", ".omp/skills"],
+};
+
+export const CUSTOM_AGENT_SKILL_FOLDER_NAMES: readonly string[] = Object.values(CUSTOM_AGENT_SKILL_FOLDERS).flatMap(
+  (folders) => folders ?? [],
+);
+
+export function customAgentCommandName(command: string): string {
+  const base =
+    command
+      .split(/[\\/]/u)
+      .filter((part) => part.length > 0)
+      .at(-1) ?? "";
+  return base
+    .replace(/^[A-Za-z]:/u, "")
+    .toLowerCase()
+    .replace(/\.(?:exe|cmd|bat)$/u, "");
+}
+
+export function agentSkillFolders(
+  agent: { readonly provider: AgentProviderId; readonly model: string },
+  customAgents: readonly { readonly id: string; readonly command: string }[],
+): readonly [string, ...string[]] {
+  const agentId = agent.provider === "acp" ? customAgentIdOfModel(agent.model) : null;
+  const command = agentId === null ? undefined : customAgents.find((config) => config.id === agentId)?.command;
+  return (
+    (command === undefined ? undefined : CUSTOM_AGENT_SKILL_FOLDERS[customAgentCommandName(command)]) ??
+    agentProviderDescriptor(agent.provider).skillFolders
+  );
+}
+
 export const INSTALLER_PROVIDERS = ["hermes"] as const satisfies readonly AgentProviderId[];
 export type InstallerProviderId = (typeof INSTALLER_PROVIDERS)[number];
 

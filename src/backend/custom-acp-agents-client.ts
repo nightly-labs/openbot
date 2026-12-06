@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { CUSTOM_AGENT_DEFAULT_MODEL, customAgentIdOfModel } from "@openbot/contracts/agent-providers";
+import {
+  agentSkillFolders,
+  CUSTOM_AGENT_DEFAULT_MODEL,
+  customAgentIdOfModel,
+} from "@openbot/contracts/agent-providers";
 import { type AgentSessionSettingsSnapshot, type AgentSessionSettingValue, isAgentModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
@@ -329,6 +333,9 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
 
   readonly openCodeExecute = (model: string): boolean =>
     this.#flavorOf(customAgentIdOfModel(model))?.openCodeExecute === true;
+
+  readonly skillFolders = (model: string): readonly string[] =>
+    agentSkillFolders({ provider: this.provider, model }, this.#source());
 
   #flavorOf(agentId: string | null): AcpFlavor | undefined {
     const config = agentId ? this.#source().find((candidate) => candidate.id === agentId) : undefined;

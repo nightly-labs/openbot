@@ -1,4 +1,3 @@
-import { win32 } from "node:path";
 import {
   type LoadSessionResponse,
   type NewSessionRequest,
@@ -6,7 +5,7 @@ import {
   RequestError,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
-import { agentProviderName } from "@openbot/contracts/agent-providers";
+import { agentProviderName, customAgentCommandName } from "@openbot/contracts/agent-providers";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
@@ -768,11 +767,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
 };
 
 export function customAgentFlavor(command: string): AcpFlavor {
-  const name = win32
-    .basename(command)
-    .toLowerCase()
-    .replace(/\.(?:exe|cmd|bat)$/u, "");
-  return CUSTOM_AGENT_FLAVORS[name] ?? CUSTOM_ACP_FLAVOR;
+  return CUSTOM_AGENT_FLAVORS[customAgentCommandName(command)] ?? CUSTOM_ACP_FLAVOR;
 }
 
 const FAILURE_DETAIL_LIMIT = 200;

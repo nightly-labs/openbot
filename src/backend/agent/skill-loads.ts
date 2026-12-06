@@ -64,6 +64,7 @@ export interface SkillLoadPlace {
   cwd: string | null;
   workspace: string | null;
   provider: string;
+  skillFolders?: readonly string[] | undefined;
 }
 
 export const skillLoadTokens = Effect.fn("SkillLoads.tokens")(function* (load: SkillLoad, place: SkillLoadPlace) {
@@ -85,7 +86,8 @@ function skillFileCandidates(load: SkillLoad, place: SkillLoadPlace): string[] {
     return base ? [join(base, path)] : [];
   }
   if (load.skill.includes(":")) return [];
-  const folders = isAgentProvider(place.provider) ? agentProviderDescriptor(place.provider).skillFolders : [];
+  const folders =
+    place.skillFolders ?? (isAgentProvider(place.provider) ? agentProviderDescriptor(place.provider).skillFolders : []);
   return [
     ...(place.workspace ? folders.map((folder) => join(place.workspace ?? "", folder, load.skill, "SKILL.md")) : []),
     join(homeSkillRoot(), load.skill, "SKILL.md"),

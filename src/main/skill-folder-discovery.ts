@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   AGENT_PROVIDER_DESCRIPTORS,
   agentProviderCliName,
-  agentProviderDescriptor,
+  CUSTOM_AGENT_SKILL_FOLDER_NAMES,
 } from "@openbot/contracts/agent-providers";
 import { type AgentSummary, type InstalledSkill, SKILL_DESCRIPTION_MAX_LENGTH } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
@@ -15,7 +15,10 @@ import { type ArchiveOperationError, archiveCall, archiveResult } from "./archiv
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
 
 const WORKSPACE_SKILL_FOLDERS = [
-  ...new Set(AGENT_PROVIDER_DESCRIPTORS.flatMap((descriptor) => descriptor.skillFolders)),
+  ...new Set([
+    ...AGENT_PROVIDER_DESCRIPTORS.flatMap((descriptor) => descriptor.skillFolders),
+    ...CUSTOM_AGENT_SKILL_FOLDER_NAMES,
+  ]),
 ];
 const MAX_SKILLS_PER_FOLDER = 200;
 const MAX_SKILL_FILE_BYTES = 256 * 1024;
@@ -23,8 +26,8 @@ const MAX_SKILL_FILE_BYTES = 256 * 1024;
 export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(function* (
   agent: Pick<AgentSummary, "provider" | "workspacePath">,
   exclude: ReadonlySet<string>,
+  reads: readonly [string, ...string[]],
 ): Effect.fn.Return<InstalledSkill[], ArchiveOperationError> {
-  const reads = agentProviderDescriptor(agent.provider).skillFolders;
   const skills: InstalledSkill[] = [];
   for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude)) {
     const readable = folders.find((folder) => reads.includes(folder));
