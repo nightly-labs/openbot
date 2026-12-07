@@ -1561,10 +1561,18 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     }
   }
 
-  #machineState(machine: Vps): MachineState | null {
+  async #passwordMachineState(machine: Vps) {
+    if (machine.provider !== "leaseweb") return null;
+    const password = await this.#rootPassword(machine);
+    this.#forgetHostKeys(machine);
+    const state = this.#machineState(machine, password);
+    return state === null ? null : { state, password };
+  }
+
+  #machineState(machine: Vps, password?: string): MachineState | null {
     let output: string;
     try {
-      output = this.#remote(machine, MACHINE_STATE, { capture: true, quiet: true });
+      output = this.#remote(machine, MACHINE_STATE, { capture: true, quiet: true, password });
     } catch {
       return null;
     }
@@ -1703,14 +1711,14 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
-  async #bootstrapMachine(machine: Vps, keys: string) {
-    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
+  async #bootstrapMachine(machine: Vps, keys: string, password?: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys), password });
     await this.#restartMachine(machine);
   }
 
-  #upgradeMachine(machine: Vps, release: Release) {
+  #upgradeMachine(machine: Vps, release: Release, password?: string) {
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
-    this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi) });
+    this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi), password });
   }
 
   async #restartMachine(machine: Vps) {
@@ -1789,7 +1797,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const release = await this.#release();
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
-      const state = this.#machineState(machine);
+      const keyState = this.#machineState(machine);
+      const passwordState =
+        keyState === null && !reinstall && this.#apply ? await this.#passwordMachineState(machine) : null;
+      const state = keyState ?? passwordState?.state ?? null;
+      const password = passwordState?.password;
       const otherService = Boolean(state?.user && state.authApi && state.authApi !== this.#authApiUrl());
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
@@ -1829,8 +1841,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
-      else if (upgrade) this.#upgradeMachine(machine, release);
-      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
+      else if (upgrade) this.#upgradeMachine(machine, release, password);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys, password);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }
