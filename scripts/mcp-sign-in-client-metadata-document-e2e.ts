@@ -78,7 +78,7 @@ function json(response: ServerResponse, status: number, value: unknown, headers:
   response.end(JSON.stringify(value));
 }
 
-type Refusal = false | "access" | "redirect";
+type Refusal = false | "access" | "page" | "redirect";
 
 async function fakeServer(registration: boolean, refused: Refusal = false, document = true): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = {
@@ -114,6 +114,10 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
             error: "invalid_redirect_uri",
             error_description: "Redirect URI is not an allowed MCP client",
           });
+        if (refused === "page") {
+          response.writeHead(403, { "content-type": "text/html" });
+          return response.end("<html><head><title>403 Forbidden</title></head></html>");
+        }
         if (refused)
           return json(response, 403, {
             error: "access_denied",
@@ -491,6 +495,17 @@ async function main(): Promise<void> {
     );
     check(noDocument, !noDocument.signedIn, "a token is stored after a refused registration");
     report.cases.push(noDocument);
+
+    const page = await runCase("registration-refused-by-page", true, "page");
+    check(
+      page,
+      page.attempts[0]?.error?.startsWith("The sign-in server does not accept OpenBot as an app yet.") ?? false,
+      `the sign-in said: ${page.attempts[0]?.error}`,
+    );
+    check(page, page.pageClientIds.length === 0, `the pages named ${page.pageClientIds.join()}`);
+    check(page, page.storedClient === null, `the stored client is ${JSON.stringify(page.storedClient)}`);
+    check(page, !page.signedIn, "a token is stored after a refused registration");
+    report.cases.push(page);
 
     for (const document of [true, false]) {
       const redirect = await runCase(

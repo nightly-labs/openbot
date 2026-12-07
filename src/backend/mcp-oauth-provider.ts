@@ -1051,7 +1051,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       this.#registrationStatus = response.status;
       const redirectRefused = (await registrationErrorCode(response)) === "invalid_redirect_uri";
       this.#redirectRefused = redirectRefused;
-      if (!this.#documentReplacesRefusal(response.status)) return withoutNullFields(response);
+      if (!(await this.#documentReplacesRefusal(response))) return withoutNullFields(response);
       this.#redirectRefused = false;
       await response.body?.cancel();
       return Response.json(
@@ -1079,12 +1079,13 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     return other ? { ...init, body: JSON.stringify({ ...body, redirect_uris: [other] }) } : null;
   }
 
-  #documentReplacesRefusal(status: number): boolean {
-    if (status !== 401 && status !== 403) return false;
+  async #documentReplacesRefusal(response: Response): Promise<boolean> {
+    if (response.status !== 401 && response.status !== 403) return false;
     const metadata = this.#discoveryState?.authorizationServerMetadata;
     return (
       metadata?.client_id_metadata_document_supported === true &&
-      (metadata.token_endpoint_auth_methods_supported?.includes("none") ?? false)
+      (metadata.token_endpoint_auth_methods_supported?.includes("none") ?? false) &&
+      (await oauthErrorCode(response)) !== null
     );
   }
 
@@ -1643,7 +1644,10 @@ async function withoutNullFields(response: Response): Promise<Response> {
 }
 
 async function registrationErrorCode(response: Response): Promise<string | null> {
-  if (response.status !== 400) return null;
+  return response.status === 400 ? oauthErrorCode(response) : null;
+}
+
+async function oauthErrorCode(response: Response): Promise<string | null> {
   const body = registrationErrorSchema.safeParse(
     await response
       .clone()
