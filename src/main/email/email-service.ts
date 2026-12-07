@@ -682,6 +682,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* restartWatcher();
     yield* changed;
     yield* templatesChanged;
+    options.onAccountRemoved?.(ref.accountId);
     return { ok: true, id: null, refs: [] } satisfies EmailApplyResult;
   });
 
