@@ -2,7 +2,10 @@ import { Effect, Schema } from "effect";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, importHmacSha256Key } from "./crypto";
 
 const ACCESS_TOKEN_PREFIX = "oba1.";
-const ACCESS_TOKEN_LIFETIME_MS = 10 * 60_000;
+const MINUTE_MS = 60_000;
+const DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES = 10;
+const MAX_ACCESS_TOKEN_LIFETIME_MINUTES = 30;
+export const DEFAULT_ACCESS_TOKEN_LIFETIME_MS = DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES * MINUTE_MS;
 export const ACCESS_TOKEN_ROUTE = "/v1/auth/access-token";
 const ACCESS_TOKEN_KEY_LABEL = "openbot/auth-access-token/v1";
 const ACCESS_TOKEN_MAX_LENGTH = 512;
@@ -38,6 +41,15 @@ const accessTokenKey = Effect.fn("AccessTokens.key")(function* (secret: string, 
   return key;
 });
 
+export function accessTokenLifetimeMs(minutes: string | undefined): number {
+  const value = minutes?.trim() ?? "";
+  if (!/^\d{1,3}$/u.test(value)) return DEFAULT_ACCESS_TOKEN_LIFETIME_MS;
+  const parsed = Number(value);
+  return parsed >= DEFAULT_ACCESS_TOKEN_LIFETIME_MINUTES && parsed <= MAX_ACCESS_TOKEN_LIFETIME_MINUTES
+    ? parsed * MINUTE_MS
+    : DEFAULT_ACCESS_TOKEN_LIFETIME_MS;
+}
+
 export function isAccessToken(token: string): boolean {
   return token.startsWith(ACCESS_TOKEN_PREFIX);
 }
@@ -46,11 +58,12 @@ export const issueAccessToken = Effect.fn("AccessTokens.issue")(function* (
   secret: string,
   session: { sessionId: string; userId: string; expiresAt: number },
   now: number,
+  lifetimeMs: number = DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
 ) {
   const payload: AccessTokenPayload = {
     sid: session.sessionId,
     uid: session.userId,
-    exp: Math.min(now + ACCESS_TOKEN_LIFETIME_MS, session.expiresAt),
+    exp: Math.min(now + lifetimeMs, session.expiresAt),
     iat: now,
   };
   const body = encodeBase64Url(new TextEncoder().encode(JSON.stringify(payload)));

@@ -1,5 +1,6 @@
 import type { ConversationMemoryChange } from "@openbot/contracts/ipc";
 import { countConversationMemoryChanges } from "@openbot/contracts/ipc";
+import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Badge } from "../../badge";
@@ -59,6 +60,7 @@ export function AgentStepList(props: {
       class="agent-steps-viewport"
       aria-label={t("chat.steps.list")}
       data-capped={capped() ? "" : undefined}
+      data-live={props.live ? "" : undefined}
       data-scrolls={scrolls() ? "" : undefined}
       tabindex={scrolls() ? 0 : undefined}
     >
@@ -110,9 +112,8 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
   }
   if (step.kind === "thinking") {
     return (
-      <span class={["agent-step-text", { "agent-activity-label": newest }]} dir="auto">
-        {step.text}
-        {newest && <ActivityShine text={step.text} />}
+      <span class="agent-step-text" dir="auto">
+        {markdownPreviewText(step.text)}
       </span>
     );
   }

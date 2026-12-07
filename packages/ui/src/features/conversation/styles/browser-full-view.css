@@ -65,7 +65,7 @@ body[data-browser-full-view] .app-frame {
 }
 
 .browser-full-view-mac-controls .browser-full-top {
-  padding-inline-start: calc(82px - var(--browser-full-edge));
+  padding-inline-start: calc(82px * var(--window-buttons-scale, 1) - var(--browser-full-edge));
 }
 
 .browser-full-card {
@@ -323,6 +323,11 @@ body[data-browser-full-view] .app-frame {
 .browser-full-address-row svg {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
+}
+
+.browser-full-address-row .browser-element-notes-toggle[aria-pressed="true"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
 }
 
 .browser-full-capsule-anchor {

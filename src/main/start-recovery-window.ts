@@ -1,9 +1,10 @@
 import type { AppTextKey, AppTranslate, TranslatedLocale } from "@openbot/i18n";
 import { localeDirection } from "@openbot/i18n";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
-import { app, BrowserWindow, dialog, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { DOWNLOAD_URL, RELEASES_URL } from "./download-url";
+import { escapeHtml, lockedDataPagePreferences } from "./locked-data-page";
 import { exportStartDiagnostics } from "./maintenance-service";
 import type { StartAttemptsSummary } from "./start-attempts";
 import { recoveryPlushSvg } from "./start-recovery-plush";
@@ -50,12 +51,6 @@ export interface StartRecovery {
 }
 
 export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRecovery {
-  const recoverySession = session.fromPartition(PARTITION);
-  recoverySession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
-  recoverySession.setPermissionCheckHandler(() => false);
-  recoverySession.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !details.url.startsWith("data:") }),
-  );
   const window = new BrowserWindow({
     width: 520,
     height: 640,
@@ -68,15 +63,7 @@ export function openStartRecoveryWindow(options: StartRecoveryOptions): StartRec
     icon: options.iconPath,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1c1e" : "#ffffff",
     autoHideMenuBar: true,
-    webPreferences: {
-      session: recoverySession,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true,
-      spellcheck: false,
-      devTools: !app.isPackaged,
-    },
+    webPreferences: lockedDataPagePreferences(PARTITION),
   });
   window.setMenuBarVisibility(false);
 
@@ -254,15 +241,6 @@ function readAction(url: string, previousRelease: string | null): RecoveryAction
 
 function actionUrl(action: RecoveryAction): string {
   return `${ACTION_ORIGIN}/recovery/${action}`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
 }
 
 function recoveryPage(options: StartRecoveryOptions, plush: string | null, notice: Notice | null): string {

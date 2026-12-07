@@ -43,9 +43,17 @@ export interface MessageCacheScope {
 }
 
 export function mailboxKey(scope: MessageCacheScope, mailbox: MailboxObject): string {
-  return [scope.accountId, scope.folderPath, String(mailbox.uidValidity)].join(SEPARATOR);
+  return validityKey(scope, String(mailbox.uidValidity));
+}
+
+export function validityKey(scope: MessageCacheScope, uidValidity: string): string {
+  return [scope.accountId, scope.folderPath, uidValidity].join(SEPARATOR);
 }
 
 export function messageKey(mailbox: string, uid: number): string {
   return `${mailbox}${SEPARATOR}${uid}`;
+}
+
+export function listedKey(scope: MessageCacheScope, uid: number): string {
+  return [scope.accountId, scope.folderPath, uid].join(SEPARATOR);
 }

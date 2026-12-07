@@ -4,9 +4,10 @@ import type { EmailServer } from "@openbot/contracts/ipc";
 import { type Cause, Effect } from "effect";
 import { ImapFlow, type ImapFlowOptions, type MailboxObject } from "imapflow";
 import type { StoredEmailAccount } from "./email-account-store";
-import { emailError, type MailFailureContext, mailFailure } from "./email-errors";
+import { emailError, imapReplyLogger, type MailFailureContext, mailFailure, requestRefused } from "./email-errors";
 import type { EmailError } from "./email-operations";
 import { isLoopbackHost, isMicrosoftHost, presetById, presetForHost } from "./email-presets";
+import type { EmailThrottle } from "./email-throttle";
 
 export const CONNECT_TIMEOUT_MS = 20_000;
 export const OPERATION_TIMEOUT_MS = 60_000;
@@ -17,11 +18,12 @@ export interface MailAccess {
   password: string;
 }
 
-export function failureContext(account: StoredEmailAccount): MailFailureContext {
+export function failureContext(account: StoredEmailAccount, throttle?: EmailThrottle): MailFailureContext {
   const preset = presetById(account.providerId) ?? presetForHost(account.imap.host);
   return {
     auth: preset?.auth ?? "password",
     microsoft: account.providerId === "outlook" || isMicrosoftHost(account.imap.host),
+    ...(throttle ? { throttled: (hintMs: number) => throttle.hit(account.id, hintMs) } : {}),
   };
 }
 
@@ -33,7 +35,7 @@ export function tlsOptions(server: EmailServer): ConnectionOptions {
   };
 }
 
-function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
+function imapOptions(access: MailAccess, watcher: boolean, context: MailFailureContext): ImapFlowOptions {
   const { imap } = access.account;
   return {
     host: imap.host,
@@ -41,7 +43,7 @@ function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
     secure: imap.security === "tls",
     ...(imap.security === "starttls" ? { doSTARTTLS: true } : {}),
     auth: { user: access.account.username, pass: access.password },
-    logger: false,
+    logger: imapReplyLogger(context),
     emitLogs: false,
     tls: tlsOptions(imap),
     connectionTimeout: CONNECT_TIMEOUT_MS,
@@ -51,10 +53,14 @@ function imapOptions(access: MailAccess, watcher: boolean): ImapFlowOptions {
   };
 }
 
-export const connectImap = Effect.fn("EmailImap.connect")(function* (access: MailAccess, watcher: boolean) {
-  const context = failureContext(access.account);
+export const connectImap = Effect.fn("EmailImap.connect")(function* (
+  access: MailAccess,
+  watcher: boolean,
+  throttle?: EmailThrottle,
+) {
+  const context = failureContext(access.account, throttle);
   const client = yield* Effect.try({
-    try: () => new ImapFlow(imapOptions(access, watcher)),
+    try: () => new ImapFlow(imapOptions(access, watcher, context)),
     catch: (cause) => mailFailure(cause, context),
   });
   client.on("error", () => undefined);
@@ -105,6 +111,10 @@ export function imapSession(client: ImapFlow, context: MailFailureContext): Imap
 }
 
 const CLIENTS_PER_ACCOUNT = 3;
+
+function selectedPath(client: ImapFlow): string | null {
+  return client.mailbox ? client.mailbox.path : null;
+}
 const SPARE_CLIENT_IDLE_MS = 90_000;
 const GROWTH_PAUSE_MS = 120_000;
 
@@ -126,13 +136,22 @@ interface AccountClients {
 
 export class ImapPool {
   readonly #accounts = new Map<string, AccountClients>();
+  readonly #throttle: EmailThrottle;
 
-  use<A>(access: MailAccess, operation: (session: ImapSession) => Effect.Effect<A, EmailError>) {
-    const context = failureContext(access.account);
+  constructor(throttle: EmailThrottle) {
+    this.#throttle = throttle;
+  }
+
+  use<A>(
+    access: MailAccess,
+    operation: (session: ImapSession) => Effect.Effect<A, EmailError>,
+    mailbox: string | null = null,
+  ) {
+    const context = failureContext(access.account, this.#throttle);
     return Effect.suspend(() => {
       const clients = this.#clients(access);
       return Effect.acquireUseRelease(
-        this.#take(clients),
+        this.#take(clients, mailbox),
         (pooled) => {
           const client = pooled.client;
           const expire = Effect.sleep(OPERATION_TIMEOUT_MS).pipe(
@@ -140,6 +159,7 @@ export class ImapPool {
             Effect.andThen(Effect.fail(emailError("timeout"))),
           );
           return Effect.raceFirst(operation(imapSession(client, context)), expire).pipe(
+            Effect.tap(() => Effect.sync(() => this.#throttle.passed(access.account.id))),
             Effect.tapError((error) =>
               error.code === "network" || error.code === "timeout" || !client.usable
                 ? Effect.sync(() => this.#drop(clients, pooled))
@@ -187,9 +207,9 @@ export class ImapPool {
     return created;
   }
 
-  #take(clients: AccountClients): Effect.Effect<PooledClient, EmailError> {
+  #take(clients: AccountClients, mailbox: string | null): Effect.Effect<PooledClient, EmailError> {
     return Effect.suspend(() => {
-      const free = this.#free(clients);
+      const free = this.#free(clients, mailbox);
       if (free) return Effect.succeed(this.#claim(free));
       return Effect.callback<PooledClient, EmailError>((resume) => {
         clients.waiters.push(resume);
@@ -206,9 +226,16 @@ export class ImapPool {
     const size = clients.pooled.length + clients.connecting;
     if (size >= CLIENTS_PER_ACCOUNT || clients.waiters.length <= clients.connecting) return;
     if (clients.pooled.length > 0 && Date.now() < clients.growthPausedUntil) return;
+    if (this.#throttle.cooling(clients.access.account.id)) {
+      if (clients.pooled.length === 0 && clients.connecting === 0) {
+        const cooling = requestRefused("throttle-cooldown");
+        for (const waiter of clients.waiters.splice(0)) waiter(Effect.fail(cooling));
+      }
+      return;
+    }
     clients.connecting += 1;
     Effect.runFork(
-      connectImap(clients.access, false).pipe(
+      connectImap(clients.access, false, this.#throttle).pipe(
         Effect.exit,
         Effect.flatMap((exit) => {
           clients.connecting -= 1;
@@ -239,12 +266,16 @@ export class ImapPool {
     for (const waiter of clients.waiters.splice(0)) waiter(Effect.failCause(cause));
   }
 
-  #free(clients: AccountClients): PooledClient | undefined {
+  #free(clients: AccountClients, mailbox: string | null): PooledClient | undefined {
+    let first: PooledClient | undefined;
     for (const pooled of [...clients.pooled]) {
       if (!pooled.client.usable) this.#drop(clients, pooled);
-      else if (!pooled.active) return pooled;
+      else if (!pooled.active) {
+        if (mailbox === null || selectedPath(pooled.client) === mailbox) return pooled;
+        first ??= pooled;
+      }
     }
-    return undefined;
+    return first;
   }
 
   #claim(pooled: PooledClient): PooledClient {

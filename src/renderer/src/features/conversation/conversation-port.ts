@@ -9,6 +9,7 @@ export interface ConversationPort {
     | "listAgentNotificationLevels"
     | "askSideQuestion"
     | "saveSkillSuggestion"
+    | "retryTurn"
     | "setAgentSessionSetting"
     | "resetAgentSessionSetting"
     | "onScopedEvent"

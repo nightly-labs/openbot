@@ -3,7 +3,6 @@ import {
   fileReferenceBadge,
   fileReferenceName,
   fileReferenceTone,
-  isFileReference,
 } from "@openbot/brand/file-reference";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
@@ -41,6 +40,7 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -59,13 +59,14 @@ import {
   textDirectionStyle,
 } from "@/shared/lib/text-direction";
 import type { BubbleTone } from "../model/bubble-tone";
+import { closedChatChart, withChatChartTables } from "../model/chat-chart-table";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
   parseStreamingChatMarkdown,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
-import { isMessageFileLink, messageLinkFilePath, webLink } from "../model/message-file-target";
+import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
 import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
@@ -258,7 +259,7 @@ function LinkFileReference({
       text
     );
   }
-  const label = markdownInlinePlainText(token.text) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
   return (
     <FileReference
       name={fileReferenceName(messageLinkFilePath(href))}
@@ -344,7 +345,7 @@ function FileBadge({ name, color, soft }: { name: string; color: string; soft: s
           {badge}
         </Text>
       ) : (
-        <FileText size={11} color={color} strokeWidth={2} />
+        <FileText size={11} color={color} />
       )}
     </View>
   );
@@ -366,7 +367,7 @@ function codePieces(text: string): string[] {
 
 function CodeSpan({ text, presentation, row }: { text: string; presentation: TextPresentation; row?: TextDirection }) {
   const inRow = row !== undefined;
-  if (isFileReference(text.trim())) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
+  if (isMessageFileReference(text)) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
   const pieces = codePieces(text);
   const chipStyle = inlineChipStyle(presentation, codeChipHeight(presentation), inRow);
   const chips = sourceEntries(pieces, (piece) => piece).map(({ value: piece, offset }, index) => (
@@ -453,7 +454,6 @@ function SkillMention({ name, app, presentation }: { name: string; app: boolean;
       <Mark
         color={presentation.style.color === undefined ? undefined : String(presentation.style.color)}
         size={chip.mark - 2 * presentation.fontScale}
-        strokeWidth={2}
       />
       <Text style={chip.label}>{name}</Text>
     </View>
@@ -468,7 +468,6 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
       <Globe
         color={presentation.style.color === undefined ? undefined : String(presentation.style.color)}
         size={chip.mark - 2 * presentation.fontScale}
-        strokeWidth={2}
       />
       <Text style={chip.label}>{name}</Text>
     </>
@@ -494,8 +493,12 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
   );
 }
 
-function openMessageLink(url: string): void {
+export function openMessageLink(url: string): void {
   void haptics.impact("soft");
+  openLinkUrl(url);
+}
+
+export function openLinkUrl(url: string): void {
   void Linking.openURL(url).catch((error: unknown) => {
     void haptics.notification("error");
     const { t } = currentText();
@@ -566,9 +569,10 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     }
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
+      const text = decodeHtmlEntities(token.text);
       return (
         <Fragment key={offset}>
-          {sourceEntries(plainMentionParts(token.text, presentation.agents), (part) => part.text).map(
+          {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
             ({ value: part, offset: partOffset }) =>
               part.agent ? (
                 <AgentMention key={partOffset} agent={part.agent} presentation={presentation} />
@@ -609,7 +613,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
       const label = tokenIs(token, "image")
-        ? token.text || presentation.t("mobile.chat.markdown.image")
+        ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
         if (isFileLink(token))
@@ -746,7 +750,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     () =>
       token.header.map((_, column) => {
         const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(row[column]?.text ?? "").length),
+          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
         );
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
@@ -1009,7 +1013,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         ]}
       >
         {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : token.text}
+        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
       </Text>
     );
   }
@@ -1129,9 +1133,9 @@ const MarkdownBlock = memo(function MarkdownBlock({
 const NO_AGENTS: readonly MobileAgent[] = [];
 
 export function chatMarkdownHasTable(body: string, finished: boolean): boolean {
-  if (!body.includes("|")) return false;
+  if (!body.includes("|") && !body.includes("```") && !body.includes("~~~")) return false;
   return (finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body)).some(
-    (token) => token.type === "table",
+    (token) => token.type === "table" || closedChatChart(token) !== null,
   );
 }
 
@@ -1195,14 +1199,16 @@ export const ChatMarkdown = memo(function ChatMarkdown({
 }) {
   const textReveal = useMotionPreference("textReveal");
   const fontScale = useFontScale();
+  const { t, format } = useText();
   const tokens = useMemo(
     () =>
       inlineOnly
         ? parseInlineChatMarkdown(body)
-        : finished
-          ? parseFinishedChatMarkdown(body)
-          : parseStreamingChatMarkdown(body),
-    [body, finished, inlineOnly],
+        : withChatChartTables(
+            finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body),
+            format.number,
+          ),
+    [body, finished, inlineOnly, format],
   );
   const reveal = useMemo(
     () => (finished ? finishedReplyReveal(tokens) : createReplyReveal(tokens)),
@@ -1213,7 +1219,6 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const textColor = String(useCSSVariable("--openbot-text-primary"));
   const chipBackground = tone?.chip ?? withAlpha(textColor, "14");
   const codeColor = tone?.foreground ?? themeForeground;
-  const { t } = useText();
   const animateTail = (streaming || playing) && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(
     () => ({

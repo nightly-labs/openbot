@@ -27,7 +27,7 @@ Object.assign(globalThis, {
       groupId: null,
       allow: async () => undefined,
       addToGroup: async () => undefined,
-      watchDownloads: async (_url, _allowed, action) => { await action(); return []; },
+      watchDownloads: async (_url, _allowed, action) => ({ value: await action(), downloads: [] }),
       workingLabel: "Dialog test",
     }).then(
       (result) => ({ ok: true, text: result.text }),

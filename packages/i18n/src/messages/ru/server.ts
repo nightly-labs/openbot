@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} не запустился вовремя",
   "server.connection.sleeping": "{name} в спящем режиме",
   "server.connection.waking": "Запуск {name}",
+  "server.connection.moving": "Перенос {name} на {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Облачный провайдер сейчас ограничивает новые запуски. OpenBot скоро повторит попытку.",
@@ -179,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Добавление одноразового ключа входа",
   "server.hosted.detail.start.boot": "Включение машины",
   "server.hosted.detail.start.restore": "Восстановление данных",
+  "server.hosted.detail.start.moveSave": "Сохранение данных",
+  "server.hosted.detail.start.moveCopy": "Копирование данных на новую машину",
   "server.hosted.detail.start.app": "Запуск OpenBot",
   "server.hosted.detail.start.wait": "Ожидание ответа OpenBot",
   "server.hosted.detail.connect.signIn": "Вход от вашего имени",
@@ -426,9 +429,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Нет ответа",
   "server.settings.signalHomePlaceHelsinki1": "Хельсинки 1",
   "server.settings.signalHomePlaceHelsinki2": "Хельсинки 2",
-  "server.settings.signalHomePlaceSanJose": "Сан-Хосе",
+  "server.settings.signalHomePlaceSanJose1": "Сан-Хосе 1",
+  "server.settings.signalHomePlaceSanJose2": "Сан-Хосе 2",
   "server.settings.signalHomePlaceSydney": "Сидней",
   "server.settings.signalHomePlaceSingapore": "Сингапур",
+  "server.settings.signalHomePlaceTokyo": "Токио",
   "server.settings.voiceModel.section": "Распознавание речи",
   "server.settings.voiceModel.description":
     "Агенты на этом сервере используют эту модель, чтобы расшифровывать звук видео без субтитров.",
@@ -708,6 +713,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Устанавливать обновления автоматически",
   "server.update.autoInstallDescription":
     "{name} перезапустится со скачанным обновлением, когда его агенты простаивают. Участники ненадолго отключатся и подключатся снова автоматически.",
+  "server.update.earlyAccessTitle": "Ранний доступ",
+  "server.update.earlyAccessDescription":
+    "{name} получает каждый выпуск во время поэтапного выпуска, раньше большинства серверов.",
+  "server.update.earlyAccessUnstable": "Может работать нестабильно",
   "server.update.waitingFor": "Ожидание: {reasons}.",
   "server.update.disabledTitle": "Удалённые обновления отключены",
   "server.update.disabledDescription":
@@ -771,6 +780,7 @@ export const messages = {
   "server.update.reason.browserControl": "управление браузером агентом",
   "server.update.reason.updateOperation": "другой шаг обновления",
   "server.update.reason.initialization": "запуск OpenBot",
+  "server.update.reason.openQuestion": "ответ на вопрос агента",
   "server.update.reason.other": "другая работа",
   "server.restartNotice.waitingTitle": "{name} перезапустится, чтобы установить обновление",
   "server.restartNotice.waitingVersionTitle": "{name} перезапустится, чтобы установить OpenBot {version}",

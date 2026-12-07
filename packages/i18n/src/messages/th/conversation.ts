@@ -170,6 +170,7 @@ export const messages = {
   "conversation.voice.end": "จบบทสนทนาด้วยเสียง",
   "conversation.voice.error": "เริ่มบทสนทนาด้วยเสียงไม่สำเร็จ",
   "conversation.voice.notSent": "ส่งข้อความไม่สำเร็จ พูดอีกครั้ง",
+  "conversation.voice.replyFailed": "เอเจนต์ตอบไม่ได้ ดูสาเหตุได้ในแชท",
   "conversation.voice.offline": "เซิร์ฟเวอร์ไม่ได้เชื่อมต่อ บทสนทนาจะดำเนินต่อเมื่อเชื่อมต่ออีกครั้ง",
   "conversation.speech.label": "{name} กำลังอ่านคำตอบออกเสียง",
   "conversation.speech.stop": "หยุดอ่าน",

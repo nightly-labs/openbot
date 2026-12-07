@@ -45,6 +45,30 @@ If no key is available, stop and ask the developer. Never print the token, a key
 - Profiles contain email addresses and account IDs. Do not copy them into issues, pull requests,
   commits or logs. Use counts, or an ID only when the developer asks for one.
 
+## Reports and dashboards
+
+- In `create_report` and `update_report`, each series needs `"type": "event"`. A custom property in a
+  breakdown, a series filter, `globalFilters` or `property` needs the `properties.` prefix
+  (`properties.kind`). With a bare key the report saves, but the breakdown does nothing or
+  `get_report_data` fails with "Unknown expression". A correct breakdown gives series names such as
+  `<event> / <value>`.
+- `update_report` replaces the whole report: send each field of the stored report.
+- `list_reports` and `get_report_data` do not show `globalFilters`. When a dashboard looks wrong,
+  read them first (`get_dashboard`) and compare with a SQL count. Filter `event_schema_version` with
+  `gte`, never with a list of values: a list hides each newer generation after the next release.
+- On a dashboard, the date picker replaces the saved range and interval of each report. Do not put a
+  period ("weekly", "30 days") in a report name. Link `<dashboard_url>?range=6m&overrideInterval=week`
+  for a fixed view.
+- `query_events`: filter custom properties with `"properties": {"<key>": "<value>"}`; a `filters`
+  array is ignored. `limit` is at most 100.
+- `get_report_data` `average` divides by each day of the range, also days with no events. Use the sum
+  divided by the active days.
+- A retention report reads each event name from `series[i].filters[0]`, not from the series name.
+  `get_report_data` gives a time series for it, not the cohort table: read the cohorts in the UI.
+- There is no "last value" metric and no 5-minute interval. A gauge event that is sent each minute
+  needs `interval: "minute"`; an hour bucket adds about 60 values.
+- `find_profiles` accepts `email`.
+
 ## SQL and percentiles
 
 The MCP tools have no percentiles, and `query_events` returns about 12 rows. For p50, p90, p99 and
@@ -82,8 +106,41 @@ SQL query "SELECT properties['model'] AS model, count() AS n FROM events
   the column name, so do not rename an identifier column with `AS`, and do not select the whole
   `properties` map. Use `--show-identifiers` only when the developer asks for one ID, and never paste
   identifiers into issues, pull requests or commits.
+- `system_main_loop_profile`: the share of busy time of a frame is `sum(top_<n>_self_pct) / sum(busy_pct)`
+  over the profiles. Use `arrayJoin` over the five frames, then group. Only five frames are sent, so a
+  share is a lower limit. Platform and version are `properties['platform']` and `properties['app_version']`.
 - With a tunnel that is already open, set `OPENPANEL_CLICKHOUSE_URL=http://127.0.0.1:<port>/`.
   The script reads the container IP for each run, because Docker can change it.
+
+## Erase a person's data
+
+When a person asks to remove their data, use `scripts/openpanel-erase.ts`. It finds their account
+IDs in D1 (`openbot-auth`) and their OpenPanel profiles by email. Then it deletes the profiles, the
+backup profile tables and the per-profile summary tables, and makes their events and sessions
+anonymous (`profile_id = device_id`), so counts and charts stay the same. A table with `profile_id`
+in its sorting key (an old backup) cannot be changed, so it loses these rows. It also deletes the
+Redis profile cache keys. It finds the tables from `system.tables`, so new tables are included.
+
+It runs over SSH on `sui-alexandria` as the app ClickHouse user, and needs the production env file
+for D1. Ask the developer before `--apply`: the change cannot be undone.
+
+```sh
+MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+ERASE() { ./node_modules/.bin/dotenvx run -q -f apps/auth-api/.env.production -fk "$MAIN/.env.keys" -- bun scripts/openpanel-erase.ts "$@"; }
+D="$(mktemp -d)"; pbpaste > "$D/emails.txt"   # one email in each line
+ERASE --emails-file "$D/emails.txt"           # dry run: counts per table
+ERASE --emails-file "$D/emails.txt" --apply   # change the data, wait, verify
+rm -rf "$D"
+```
+
+- The output has counts only. Keep the email file in a temporary directory and delete it after.
+- `--delete-events` deletes the events and sessions instead. `--no-d1` uses the emails only.
+- ClickHouse mutations are asynchronous. The script waits up to 180 minutes (`--timeout-minutes`).
+  When it stops before the end, the mutations continue: run it again without `--apply` to check.
+  `--apply` refuses to start while mutations of an earlier erase still run.
+- Exit code 1 after `--apply` means rows still match. Run it again without `--apply` after a few
+  minutes.
+- It cleans up past data only. It does not stop new events from the person's apps.
 
 ## Release regression report
 
@@ -130,10 +187,16 @@ the two units and the script.
 ## Release health check
 
 `scripts/release-health.ts <version | latest>` compares a new release with the release before it over
-the same hours after each GitHub Release: finished starts (starts with start kind `unknown`, the first start after an install, are left out), the share of the computers with a crash,
+the same hours after each GitHub Release: finished starts, the share of the computers with a crash,
 a startup crash or a quit hang (each computer counts once, and an exit before a version change is
 skipped), and update arrivals, per platform and for
-servers. Crashes per 100 starts show only for information. It is the check before a staged rollout goes to 100%
+servers. Only computers that were seen in the 60 days before the window can fail the check: a new
+install, whose number and region mix change with each release, has its own crash row that shows
+only "?". Finished starts weight the new release by the start kinds of the previous one. Each
+computer counts for the same hours after its first start of the release (half the window, 1 to
+12 hours), and the previous release is scaled by how much the same share changed for the computers
+that ran neither release in those hours, so a rollout that goes faster or a problem that hits all
+versions at once does not count. A row marked `*` is not scaled (fewer than 200 other computers). Crashes per 100 starts show only for information. It is the check before a staged rollout goes to 100%
 (`docs/RELEASING.md`). Exit code 1 means a metric is clearly worse, and 3 means not enough data yet.
 `.github/workflows/release-health.yml` runs it every two hours in the first 72 hours of a release
 with `--quiet`, and posts worse rows once to the same private channel as the regression report, with

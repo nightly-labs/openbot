@@ -85,6 +85,7 @@ import { createEffect, createMemo, createSignal, createStore, For, onCleanup, Sh
 import { ProviderAccountRenameField } from "../../components/ProviderAccountList";
 import type { ProviderPickerOption } from "../../components/ProviderPicker";
 import {
+  accountApiKeySignInOffered,
   accountCodeSignInOffered,
   earlierAccountWithSameEmail,
   hasKeyAccounts,
@@ -140,7 +141,7 @@ export interface ProviderCacheExpiryCompaction {
   onChange: (enabled: boolean) => void;
 }
 
-export interface ProviderClaudeCompactWindow {
+export interface ProviderCompactionSize {
   value: ClaudeCompactWindowSetting | null;
   pending: boolean;
   error: string | null;
@@ -196,7 +197,7 @@ export interface ProviderSettingsPageProps extends ProviderRowHost {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
-  claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
+  compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
   footer?: JSX.Element;
@@ -581,9 +582,14 @@ function ProviderPage(props: PageProps) {
   };
   const accountsShown = () =>
     Boolean(props.accountActions) && (props.option.accounts?.length ?? 0) > 0 && row.available() && !row.off();
+  const keyInAccounts = () =>
+    accountsShown() &&
+    props.option.keyStatus !== "saved" &&
+    accountApiKeySignInOffered(props.option.id, props.accountActions);
   const keyShown = () =>
     Boolean(props.onSignInProvider) &&
-    (props.option.id === "opencode" || props.option.id === "muse" || row.apiKeyOffered());
+    (props.option.id === "opencode" || props.option.id === "muse" || row.apiKeyOffered()) &&
+    !keyInAccounts();
   const provider = createMemo(() => props.option.id);
   const runtimeMissing = () => {
     const runtime = props.option.runtimeStatus;
@@ -600,6 +606,8 @@ function ProviderPage(props: PageProps) {
   const models = createMemo(() => modelVisibility()?.(provider()));
   const environmentControl = createMemo(() => props.environment);
   const environment = createMemo(() => environmentControl()?.(provider()));
+  const compactionSizeControl = createMemo(() => props.compactionSize);
+  const compactionSize = createMemo(() => compactionSizeControl()?.(provider()));
   return (
     <>
       <DetailHeader
@@ -630,9 +638,14 @@ function ProviderPage(props: PageProps) {
         >
           {(cache) => <PromptCacheSection cache={cache()} disabled={props.disabled} menuMount={props.menuMount} />}
         </Show>
-        <Show when={props.option.id === "claude" && props.claudeCompactWindow}>
+        <Show when={compactionSize()}>
           {(compaction) => (
-            <CompactWindowSection compaction={compaction()} disabled={props.disabled} menuMount={props.menuMount} />
+            <CompactWindowSection
+              compaction={compaction()}
+              claudeCode={props.option.id === "claude"}
+              disabled={props.disabled}
+              menuMount={props.menuMount}
+            />
           )}
         </Show>
         <Show when={props.option.id === "claude" && props.claudeUserSetup}>
@@ -749,11 +762,42 @@ const ACCOUNT_KEY_TEXT: Partial<Record<AgentProviderId, KeyDialogText>> = {
   },
 };
 
+const API_KEY_ACCOUNT_TEXT: Partial<Record<AgentProviderId, KeyDialogText>> = {
+  codex: {
+    name: "Codex",
+    title: "provider.codexKey.title",
+    description: "provider.codexAccountKey.description",
+    descriptionHost: "provider.codexAccountKey.descriptionHost",
+    label: "provider.codexKey.label",
+  },
+  claude: {
+    name: "Claude",
+    title: "provider.claudeKey.title",
+    description: "provider.claudeAccountKey.description",
+    descriptionHost: "provider.claudeAccountKey.descriptionHost",
+    label: "provider.claudeKey.label",
+  },
+  antigravity: {
+    name: "Gemini",
+    title: "provider.geminiKey.title",
+    description: "provider.geminiAccountKey.description",
+    descriptionHost: "provider.geminiAccountKey.descriptionHost",
+    label: "provider.geminiKey.label",
+  },
+};
+
 function AccountsSection(props: SectionProps) {
   const { t, format, errorMessage, sourceText } = useText();
   const accounts = () => props.option.accounts ?? [];
-  const keyText = () => (hasKeyAccounts(props.option.id) ? ACCOUNT_KEY_TEXT[props.option.id] : undefined);
-  const keyOffered = () => Boolean(keyText() && props.accountActions?.connectKey);
+  const apiKeyAccountOffered = () => accountApiKeySignInOffered(props.option.id, props.accountActions);
+  const keyText = () =>
+    hasKeyAccounts(props.option.id)
+      ? ACCOUNT_KEY_TEXT[props.option.id]
+      : apiKeyAccountOffered()
+        ? API_KEY_ACCOUNT_TEXT[props.option.id]
+        : undefined;
+  const keyOffered = () => Boolean(hasKeyAccounts(props.option.id) && keyText() && props.accountActions?.connectKey);
+  const addMenuOffered = () => !keyOffered() && (props.row.accountCodeOffered() || apiKeyAccountOffered());
   const [keyTarget, setKeyTarget] = createSignal<string | null | undefined>(undefined);
   const keyApi = (accountId: string | null): ProviderKeyApi => ({
     onHost: !props.accountActions?.local,
@@ -822,7 +866,12 @@ function AccountsSection(props: SectionProps) {
   };
   const adding = () => accounts().some((account) => account.state === "connecting" && account.email == null);
   const pool = () => (props.accountActions?.setPool ? props.option.accountPool : undefined);
-  const planAccounts = () => accounts().filter((account) => !isApiKeyAccount(account.id, props.option.id));
+  const planAccounts = () =>
+    accounts().filter(
+      (account) =>
+        !isApiKeyAccount(account.id, props.option.id) &&
+        (account.id === DEFAULT_PROVIDER_ACCOUNT_ID || !account.usesApiKey),
+    );
   const poolOffered = () =>
     Boolean(props.accountActions?.setPool) &&
     (Boolean(pool()) || (poolsProviderAccounts(props.option.id) && planAccounts().length > 1));
@@ -864,7 +913,7 @@ function AccountsSection(props: SectionProps) {
             <UserRoundPlus aria-hidden="true" />
             {t("provider.account.add")}
           </Button>
-          <Show when={!keyOffered() && props.row.accountCodeOffered()}>
+          <Show when={addMenuOffered()}>
             <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
               <MenuTrigger
                 label={t("provider.account.moreActions", { name: t("provider.account.add") })}
@@ -872,10 +921,18 @@ function AccountsSection(props: SectionProps) {
               />
               <DropdownMenu.Portal mount={props.menuMount ?? document.body}>
                 <DropdownMenu.Content>
-                  <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
-                    <Smartphone aria-hidden="true" />
-                    {t("provider.account.addWithCode")}
-                  </DropdownMenu.Item>
+                  <Show when={props.row.accountCodeOffered()}>
+                    <DropdownMenu.Item onSelect={props.row.addAccountWithCode}>
+                      <Smartphone aria-hidden="true" />
+                      {t("provider.account.addWithCode")}
+                    </DropdownMenu.Item>
+                  </Show>
+                  <Show when={apiKeyAccountOffered()}>
+                    <DropdownMenu.Item onSelect={() => setKeyTarget(null)}>
+                      <KeyRound aria-hidden="true" />
+                      {t("provider.account.addWithKey")}
+                    </DropdownMenu.Item>
+                  </Show>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -942,7 +999,7 @@ function AccountsSection(props: SectionProps) {
               }
               resetsLeft={props.accountActions?.resetUsage ? resetsLeft(account().id) : 0}
               onResetUsage={() => setResetting({ ...account() })}
-              onChangeKey={keyOffered() ? () => setKeyTarget(account().id) : undefined}
+              onChangeKey={keyOffered() || apiKeyAccountOffered() ? () => setKeyTarget(account().id) : undefined}
             />
           )}
         </For>
@@ -1127,7 +1184,8 @@ function AccountRow(
   };
   const own = () => props.account.id === DEFAULT_PROVIDER_ACCOUNT_ID;
   const apiKey = () => isApiKeyAccount(props.account.id);
-  const keyAccount = () => isProviderKeyAccount(props.option.id, props.account.id);
+  const keyAccount = () =>
+    isProviderKeyAccount(props.option.id, props.account.id) || (!own() && props.account.usesApiKey === true);
   const keyReplacesOwn = () => own() && props.option.id === "antigravity" && props.option.keyStatus === "saved";
   const state = (): ProviderAccountState =>
     Object.hasOwn(ACCOUNT_STATE_TEXT, props.account.state) ? props.account.state : "error";
@@ -1975,7 +2033,8 @@ function compactWindowChoice(tokens: number | null): CompactWindowChoice {
 }
 
 function CompactWindowSection(props: {
-  compaction: ProviderClaudeCompactWindow;
+  compaction: ProviderCompactionSize;
+  claudeCode: boolean;
   disabled: boolean | undefined;
   menuMount: HTMLElement | undefined;
 }) {
@@ -1984,7 +2043,7 @@ function CompactWindowSection(props: {
     claudeCompactWindowSizes(props.compaction.value?.tokens ?? null).map(compactWindowChoice);
   const label = (choice: CompactWindowChoice) =>
     choice === "default"
-      ? t("provider.settings.compactWindowDefault")
+      ? t(props.claudeCode ? "provider.settings.compactWindowDefault" : "provider.settings.compactWindowModelLimit")
       : t("provider.settings.compactWindowTokens", { size: format.compact(Number(choice)) });
   return (
     <SettingsSection title={t("provider.settings.context")}>
@@ -1994,7 +2053,15 @@ function CompactWindowSection(props: {
             <ItemTitle id="provider-settings-compact-window-label">{t("provider.settings.compactWindow")}</ItemTitle>
             <Show
               when={props.compaction.error}
-              fallback={<ItemDescription>{t("provider.settings.compactWindowDescription")}</ItemDescription>}
+              fallback={
+                <ItemDescription>
+                  {t(
+                    props.claudeCode
+                      ? "provider.settings.compactWindowDescription"
+                      : "provider.settings.compactWindowOpenBotDescription",
+                  )}
+                </ItemDescription>
+              }
             >
               {(message) => (
                 <ItemDescription class="provider-settings-error" role="alert">

@@ -17,6 +17,14 @@ const FAR_FUTURE = 4_102_444_800_000;
 const RETRY_WAIT_MS = 31_000;
 const BACKOFF_WAIT_MS = 2 * 60_000;
 const SWEEP_LIMIT = 3;
+const READ_OPTIONS = { sample: "1000000" };
+const MARK_CLEAR_DEADLINE_MS = 20_000;
+const MARK_POLL_MS = 250;
+const REPAIR_GAP_MS = 61_000;
+const LOCAL_CACHE_TTL_MS = 30_000;
+const CUT_HOSTS = Array.from({ length: 8 }, (_, index) => `h-cut-${index}`);
+const CUT_USER = "cutter";
+const CUT_OPTIONS = { object: "slow" as const, syncLimitMs: "500", backgroundCutMs: 1_000 };
 
 interface D1Call {
   session: string;
@@ -31,16 +39,27 @@ interface ProbeResult {
   sessionId?: string;
   hostId?: string | null;
   equal?: boolean;
-  source?: { memberships: { membership_id: string; user_id: string }[] };
+  authEpoch?: number | null;
+  source?: {
+    host: { auth_epoch: number; machine_token_hash: string | null } | null;
+    memberships: { membership_id: string; user_id: string }[];
+  };
   copy?: unknown;
   applied?: { applied: boolean; refused?: string[] };
-  raw?: { host: { deleted: number } | null; differences: Record<string, number> };
+  raw?: {
+    host: { deleted: number; machine_token_hash: string | null } | null;
+    differences: Record<string, number>;
+    stale_at: number | null;
+  };
   rows?: Record<string, number>;
   counts?: Record<string, number>;
   days?: string[];
   sweep?: { cursor: string; passes: number } | null;
   pending?: { host_id: string; attempts: number }[];
   background: number;
+  valid?: boolean;
+  name?: string | null;
+  objectCalls?: number;
   d1Calls?: D1Call[];
 }
 
@@ -126,6 +145,7 @@ async function startProbe(vars: Record<string, string>) {
       main: ENTRY,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: "host-truth-shadow", migrations_dir: MIGRATIONS },
       ],
@@ -133,9 +153,27 @@ async function startProbe(vars: Record<string, string>) {
         bindings: [
           { name: "HOST_STATE", class_name: "MeasuredHostState" },
           { name: "BROKEN_HOST_STATE", class_name: "BrokenTruthHostState" },
+          { name: "SLOW_TRUTH_HOST_STATE", class_name: "SlowTruthHostState" },
+          { name: "STALE_TRUTH_HOST_STATE", class_name: "StaleTruthHostState" },
+          { name: "ACCOUNT_LIVE", class_name: "CountedAccountLive" },
+          { name: "TRUTH_COUNTERS", class_name: "ProbeTruthCounterSink" },
+          { name: "BROKEN_TRUTH_COUNTERS", class_name: "BrokenTruthCounterSink" },
         ],
       },
-      migrations: [{ tag: "host-truth-v1", new_sqlite_classes: ["MeasuredHostState", "BrokenTruthHostState"] }],
+      migrations: [
+        {
+          tag: "host-truth-v1",
+          new_sqlite_classes: [
+            "MeasuredHostState",
+            "BrokenTruthHostState",
+            "SlowTruthHostState",
+            "StaleTruthHostState",
+            "CountedAccountLive",
+            "ProbeTruthCounterSink",
+            "BrokenTruthCounterSink",
+          ],
+        },
+      ],
       vars,
     }),
   );
@@ -184,6 +222,25 @@ const truthWrites = (result: ProbeResult) =>
   (result.d1Calls ?? []).filter(
     (call) => call.sql.includes("host_truth_") || call.sql.includes("'host-truth-sync'") || call.sql.includes("<<"),
   );
+const PRIMARY_SESSIONS = ["primary", "first-primary"];
+const primaryHostReads = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter(
+    (call) => PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
+  );
+const primaryCalls = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter((call) => PRIMARY_SESSIONS.includes(call.session));
+const replicaHostReads = (result: ProbeResult) =>
+  (result.d1Calls ?? []).filter(
+    (call) => !PRIMARY_SESSIONS.includes(call.session) && /FROM remote_hosts\b/.test(call.sql),
+  );
+const d1Summary = (result: ProbeResult) => ({
+  ok: result.ok,
+  code: result.code,
+  primary: primaryCalls(result).length,
+  primaryHostReads: primaryHostReads(result).length,
+  replicaHostReads: replicaHostReads(result).length,
+  total: (result.d1Calls ?? []).length,
+});
 const differenceKinds = (counts: Record<string, number> = {}) =>
   Object.keys(counts).filter(
     (kind) => kind.startsWith("compare.") || kind.startsWith("stale.") || kind.startsWith("check."),
@@ -204,15 +261,45 @@ const budget: {
 const report: {
   outbox?: { queueD1Writes: number; retryAttemptsBeforeRepair: number | null };
   budget?: typeof budget;
+  read?: {
+    d1PerHostTicket: { compare: ReturnType<typeof d1Summary>; read: ReturnType<typeof d1Summary> };
+    rows: Record<string, number>;
+    counts: Record<string, number>;
+    markClearedAfterMs: number | null;
+  };
+  sink?: {
+    host: { beforeFlush: Record<string, number>; afterFlush: Record<string, number>; broken: Record<string, number> };
+    session: {
+      beforeFlush: Record<string, number>;
+      afterFlush: Record<string, number>;
+      broken: Record<string, number>;
+    };
+  };
+  laneCut?: {
+    queued: string[];
+    counts: Record<string, number>;
+    unequalBeforeRetry: string[];
+    unequalAfterRetry: string[];
+  };
+  localCache?: {
+    off: Record<string, number>;
+    on: Record<string, number>;
+    tickets: Record<string, ReturnType<typeof d1Summary>>;
+    session?: {
+      off: Record<string, number>;
+      on: Record<string, number>;
+      reads: Record<string, { valid: boolean | undefined; objectCalls: number | undefined }>;
+    };
+  };
 } = {};
 
-async function rows(hostId: string): Promise<number> {
-  const result = await call("off", { op: "writes", hostIds: [hostId] });
+async function rows(hostId: string, object: ProbeOptions["object"] = "healthy"): Promise<number> {
+  const result = await call("off", { op: "writes", hostIds: [hostId] }, { object });
   return result.rows?.[hostId] ?? -1;
 }
 
-async function truth(hostId: string) {
-  return call("off", { op: "truth", hostId });
+async function truth(hostId: string, object: ProbeOptions["object"] = "healthy") {
+  return call("off", { op: "truth", hostId }, { object });
 }
 
 async function measured(action: string, expected: number, hostId: string, mode: string, request: ProbeRequest) {
@@ -261,6 +348,7 @@ try {
       (offCounters.pending ?? []).length === 0,
     { offRows, results: off.map((result) => ({ ok: result.ok, code: result.code })), counters: offCounters },
   );
+  await call("shadow", { op: "deliver" });
 
   const shadowChecks: { action: string; equal: boolean }[] = [];
   const shadowEqual = async (action: string, hostId = "h-shadow") => {
@@ -332,7 +420,7 @@ try {
     authSessionHash: tokenHash(signInToken("guest")),
   });
   const guestMembership = (await truth("h-shadow")).source?.memberships.find((row) => row.user_id === "guest");
-  await measured("membership removed with an open session", 3, "h-shadow", "shadow", {
+  await measured("membership removed with an open session", 2, "h-shadow", "shadow", {
     op: "revoke-member",
     hostId: "h-shadow",
     actorUserId: "owner",
@@ -549,6 +637,59 @@ try {
     { counts: injected.counts, days: injected.days, objectCounts: injectedCopy.raw?.differences },
   );
 
+  await call("compare", {
+    op: "inject",
+    sql: "UPDATE remote_hosts SET auth_epoch = auth_epoch + 1, updated_at = ? WHERE host_id = ?",
+    binds: [clock.now - 1_000, "h-compare"],
+  });
+  const freshTicket = await call("compare", { op: "ticket", hostId: "h-compare", token: hostToken("h-compare") });
+  const fresh = await call("compare", { op: "counters" });
+  const freshCopy = await truth("h-compare");
+  check(
+    "flag compare: a difference from a host change of the last minute counts as lag, not as a difference",
+    freshTicket.ok &&
+      fresh.counts?.["lag.host.auth_epoch"] === 1 &&
+      fresh.counts?.["compare.host.auth_epoch"] === 1 &&
+      fresh.counts?.["place.host-ticket"] === 1 &&
+      differenceKinds(fresh.counts).length === 2 &&
+      freshCopy.equal === true,
+    { counts: fresh.counts },
+  );
+
+  const renameSession = (sessionId: string, startedAt: number) =>
+    call("compare", {
+      op: "inject",
+      sql: "UPDATE remote_sessions SET session_id = ?, started_at = ? WHERE host_id = ? AND user_id = ? AND ended_at IS NULL",
+      binds: [sessionId, startedAt, "h-compare", "member"],
+    });
+  const startMember = () =>
+    call("compare", {
+      op: "session-start",
+      userId: "member",
+      hostId: "h-compare",
+      authSessionHash: tokenHash(signInToken("member")),
+    });
+  await renameSession("s-compare-old", clock.now - 120_000);
+  const oldStart = await startMember();
+  const oldSession = await call("compare", { op: "counters" });
+  await renameSession("s-compare-new", clock.now - 1_000);
+  const newStart = await startMember();
+  const newSession = await call("compare", { op: "counters" });
+  const newSessionCopy = await truth("h-compare");
+  check(
+    "flag compare: a session missing from the copy is a difference, but a session of the last minute counts as lag",
+    oldStart.ok &&
+      newStart.ok &&
+      oldSession.counts?.["compare.session.missing"] === 1 &&
+      oldSession.counts?.["place.start-session"] === 2 &&
+      newSession.counts?.["compare.session.missing"] === 1 &&
+      newSession.counts?.["lag.session.missing"] === 1 &&
+      newSession.counts?.["place.start-session"] === 2 &&
+      differenceKinds(newSession.counts).length === 3 &&
+      newSessionCopy.equal === true,
+    { before: oldSession.counts, after: newSession.counts },
+  );
+
   await call("shadow", {
     op: "session-start",
     userId: "member",
@@ -623,6 +764,616 @@ try {
     { budget },
   );
   report.budget = budget;
+
+  const seedHost = async (hostId: string) => {
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (?, 'owner', ?, ?, ?, 1, 1, 1)",
+      binds: [hostId, hostId, tokenHash(hostToken(hostId)), `key-${hostId}`],
+    });
+    for (const member of [
+      { userId: "owner", role: "owner" },
+      { userId: "member", role: "member" },
+    ]) {
+      await call("off", {
+        op: "inject",
+        sql: "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', 1, 1)",
+        binds: [`${hostId}:${member.userId}`, hostId, member.userId, member.role],
+      });
+    }
+  };
+  const readCall = (request: ProbeRequest, extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {}) =>
+    call("read", request, { ...READ_OPTIONS, ...extra });
+  const readRows: Record<string, number> = {};
+  const readMeasured = async (
+    action: string,
+    hostId: string,
+    request: ProbeRequest,
+    extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {},
+  ) => {
+    const before = await rows(hostId, extra.object);
+    const result = await readCall(request, extra);
+    readRows[action] = (await rows(hostId, extra.object)) - before;
+    return result;
+  };
+  for (const hostId of ["h-read", "h-read-stale", "h-read-slow", "h-read-delete"]) await seedHost(hostId);
+  await call("read", { op: "retry" });
+  const flushed = async () => {
+    await call("read", { op: "retry" });
+    return (await call("read", { op: "counters" })).counts ?? {};
+  };
+  const baseCounts = await flushed();
+  const countDelta = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts)
+        .map(([kind, count]): [string, number] => [kind, count - (baseCounts[kind] ?? 0)])
+        .filter(([, count]) => count > 0),
+    );
+
+  const readToken = hostToken("h-read");
+  const unsynced = await readMeasured("unsynced read falls back and repairs", "h-read", {
+    op: "ticket",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const unsyncedCopy = await truth("h-read");
+  check(
+    "flag read: an empty copy answers unsynced, the check falls back to the D1 primary, and the copy is filled in the background",
+    unsynced.ok && primaryHostReads(unsynced).length > 0 && unsyncedCopy.equal === true,
+    { unsynced: d1Summary(unsynced), copy: unsyncedCopy.equal },
+  );
+
+  const compareTicket = await call(
+    "compare",
+    { op: "ticket", hostId: "h-read", token: readToken },
+    { sample: READ_OPTIONS.sample },
+  );
+  const validTicket = await readMeasured("valid read (host ticket)", "h-read", {
+    op: "ticket",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const validAssert = await readMeasured("valid read (credential check)", "h-read", {
+    op: "assert",
+    hostId: "h-read",
+    token: readToken,
+  });
+  const wrongToken = await readCall({ op: "ticket", hostId: "h-read", token: "wrong" });
+  check(
+    "flag read: a synced copy answers the host check with no D1 primary host read and no object write, and a wrong token goes to D1 with no replica read",
+    compareTicket.ok &&
+      validTicket.ok &&
+      validAssert.ok &&
+      primaryHostReads(compareTicket).length === 1 &&
+      primaryHostReads(validTicket).length === 0 &&
+      primaryHostReads(validAssert).length === 0 &&
+      replicaHostReads(validTicket).length === 1 &&
+      readRows["valid read (host ticket)"] === 0 &&
+      readRows["valid read (credential check)"] === 0 &&
+      wrongToken.code === "host_unauthorized" &&
+      primaryHostReads(wrongToken).length > 0 &&
+      replicaHostReads(wrongToken).length === 0,
+    {
+      compare: d1Summary(compareTicket),
+      read: d1Summary(validTicket),
+      assert: d1Summary(validAssert),
+      wrongToken: d1Summary(wrongToken),
+    },
+  );
+
+  const verified = await readMeasured(
+    "valid read with a verify sample",
+    "h-read",
+    {
+      op: "ticket",
+      hostId: "h-read",
+      token: readToken,
+    },
+    { sample: "1" },
+  );
+  check(
+    "flag read: a sampled valid answer is verified against the D1 primary in the background with no difference",
+    verified.ok &&
+      (verified.d1Calls ?? []).some(
+        (call) => call.session === "first-primary" && call.sql.startsWith("SELECT owner_user_id, auth_epoch"),
+      ) &&
+      readRows["valid read with a verify sample"] === 0,
+    { verified: d1Summary(verified) },
+  );
+
+  const slowOptions = { object: "slow" as const, readWaitMs: "150" };
+  const slow = await readCall({ op: "ticket", hostId: "h-read-slow", token: hostToken("h-read-slow") }, slowOptions);
+  readRows["slow read falls back"] = await rows("h-read-slow", "slow");
+  check(
+    "flag read: a slow object answer falls back to the D1 primary after the read wait",
+    slow.ok && primaryHostReads(slow).length > 0 && readRows["slow read falls back"] === 0,
+    { slow: d1Summary(slow) },
+  );
+
+  const stale = { object: "stale" as const };
+  const staleFirst = await readCall({ op: "ticket", hostId: "h-read-stale", token: hostToken("h-read-stale") }, stale);
+  const staleFilled = await truth("h-read-stale", "stale");
+  const staleRotation = await readMeasured(
+    "failed sync marks the copy stale",
+    "h-read-stale",
+    {
+      op: "rotate",
+      hostId: "h-read-stale",
+      token: hostToken("h-read-stale"),
+      user: OWNER,
+      ownerMembershipId: "h-read-stale:owner",
+    },
+    stale,
+  );
+  const staleToken = staleRotation.machineToken ?? "";
+  const staleCopy = await truth("h-read-stale", "stale");
+  const staleOld = await readCall({ op: "ticket", hostId: "h-read-stale", token: hostToken("h-read-stale") }, stale);
+  const staleNew = await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+  check(
+    "flag read: a failed sync marks the copy stale, the old token is refused and the new token is accepted from D1",
+    staleFirst.ok &&
+      staleFilled.equal === true &&
+      staleRotation.ok &&
+      staleCopy.equal === false &&
+      typeof staleCopy.raw?.stale_at === "number" &&
+      staleOld.code === "host_unauthorized" &&
+      staleNew.ok &&
+      primaryHostReads(staleNew).length > 0,
+    { staleCopy: staleCopy.raw, old: d1Summary(staleOld), new: d1Summary(staleNew) },
+  );
+
+  const markStarted = Date.now();
+  let markClearedAfterMs: number | null = null;
+  let staleRepairs = 0;
+  while (Date.now() - markStarted < MARK_CLEAR_DEADLINE_MS) {
+    clock.now += REPAIR_GAP_MS;
+    await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+    staleRepairs += 1;
+    const copy = await truth("h-read-stale", "stale");
+    if (copy.raw?.stale_at === null && copy.equal === true) {
+      markClearedAfterMs = Date.now() - markStarted;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, MARK_POLL_MS));
+  }
+  const clearedRead = await readCall({ op: "ticket", hostId: "h-read-stale", token: staleToken }, stale);
+  check(
+    "flag read: a later repair that read D1 more than the slack after the mark clears it, and the copy answers again",
+    markClearedAfterMs !== null && clearedRead.ok && primaryHostReads(clearedRead).length === 0,
+    { markClearedAfterMs, staleRepairs, cleared: d1Summary(clearedRead) },
+  );
+
+  const rotated = await call(
+    "read",
+    { op: "rotate", hostId: "h-read", token: readToken, user: OWNER, ownerMembershipId: "h-read:owner" },
+    READ_OPTIONS,
+  );
+  const rotatedToken = rotated.machineToken ?? "";
+  const oldAfterRotation = await readCall({ op: "ticket", hostId: "h-read", token: readToken });
+  const newAfterRotation = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+
+  const ownerSession = await readCall({
+    op: "session-start",
+    userId: "owner",
+    hostId: "h-read",
+    authSessionHash: tokenHash(signInToken("owner")),
+  });
+  await readCall({ op: "end-session", userId: "owner", sessionId: ownerSession.sessionId ?? "" });
+  const endedTicket = await readCall({
+    op: "session-ticket",
+    sessionId: ownerSession.sessionId ?? "",
+    signedInTokenHash: tokenHash(signInToken("owner")),
+  });
+
+  const epochBefore = (await truth("h-read")).source?.host?.auth_epoch ?? null;
+  await readCall({ op: "revoke-member", hostId: "h-read", actorUserId: "owner", membershipId: "h-read:member" });
+  const epochAfter = (await truth("h-read")).source?.host?.auth_epoch ?? null;
+  const epochTicket = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+  const revokedStart = await readCall({
+    op: "session-start",
+    userId: "member",
+    hostId: "h-read",
+    authSessionHash: tokenHash(signInToken("member")),
+  });
+  const membershipRevocation = {
+    epochBefore,
+    epochAfter,
+    ticketEpoch: epochTicket.authEpoch,
+    ticket: d1Summary(epochTicket),
+    sessionStart: d1Summary(revokedStart),
+  };
+
+  const revokedCredential = await readCall({
+    op: "revoke-credential",
+    hostId: "h-read",
+    token: rotatedToken,
+    user: OWNER,
+  });
+  const afterCredential = await readCall({ op: "ticket", hostId: "h-read", token: rotatedToken });
+
+  await readCall({ op: "ticket", hostId: "h-read-delete", token: hostToken("h-read-delete") });
+  const deletedHost = await readCall({ op: "delete-host", ownerUserId: "owner", hostId: "h-read-delete" });
+  const afterDelete = await readCall({ op: "ticket", hostId: "h-read-delete", token: hostToken("h-read-delete") });
+  const deletedCopy = await truth("h-read-delete");
+  check(
+    "flag read: each revocation is refused on the next request, with no retry or event delivery between",
+    rotated.ok &&
+      oldAfterRotation.code === "host_unauthorized" &&
+      newAfterRotation.ok &&
+      primaryHostReads(newAfterRotation).length === 0 &&
+      ownerSession.ok &&
+      !endedTicket.ok &&
+      epochBefore !== null &&
+      epochAfter === epochBefore &&
+      epochTicket.ok &&
+      epochTicket.authEpoch === epochAfter &&
+      primaryHostReads(epochTicket).length === 0 &&
+      !revokedStart.ok &&
+      revokedCredential.ok &&
+      afterCredential.code === "host_unauthorized" &&
+      deletedHost.ok &&
+      afterDelete.code === "host_unauthorized" &&
+      deletedCopy.raw?.host?.deleted === 1,
+    {
+      rotation: { old: d1Summary(oldAfterRotation), new: d1Summary(newAfterRotation) },
+      sessionEnd: d1Summary(endedTicket),
+      membership: membershipRevocation,
+      credential: { revoke: d1Summary(revokedCredential), ticket: d1Summary(afterCredential) },
+      hostDelete: { delete: d1Summary(deletedHost), ticket: d1Summary(afterDelete), raw: deletedCopy.raw },
+    },
+  );
+
+  const readCounts = countDelta(await flushed());
+  check(
+    "flag read: the read counters are written once per flush and name each answer",
+    (readCounts["read.valid"] ?? 0) >= 4 &&
+      (readCounts["read.fallback.unsynced"] ?? 0) >= 1 &&
+      (readCounts["read.fallback.stale"] ?? 0) >= 2 &&
+      (readCounts["read.fallback.deleted"] ?? 0) >= 1 &&
+      readCounts["read.slow"] === 1 &&
+      readCounts["read.fallback.slow"] === 1 &&
+      readCounts["read.verified"] === 1 &&
+      readCounts["mark.set"] === 1 &&
+      readCounts["sync.failed"] === 1 &&
+      differenceKinds(readCounts).length === 0,
+    { counts: readCounts },
+  );
+  check(
+    "flag read: a stale mark writes 3 object rows (lazy table 2, mark 1), and reads write none",
+    readRows["failed sync marks the copy stale"] === 3 &&
+      readRows["valid read (host ticket)"] === 0 &&
+      readRows["valid read (credential check)"] === 0 &&
+      readRows["valid read with a verify sample"] === 0 &&
+      readRows["slow read falls back"] === 0,
+    { rows: readRows },
+  );
+  report.read = {
+    d1PerHostTicket: { compare: d1Summary(compareTicket), read: d1Summary(validTicket) },
+    rows: readRows,
+    counts: readCounts,
+    markClearedAfterMs,
+  };
+
+  const objectSink = { counterSink: "object" } as const;
+  const brokenSink = { counterSink: "broken" } as const;
+  const sinkBase = await flushed();
+  const sinkDelta = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts)
+        .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0)])
+        .filter(([, count]) => count > 0),
+    );
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, objectSink);
+  await readCall({ op: "assert", hostId: "h-read", token: readToken }, objectSink);
+  await call("read", { op: "retry" }, objectSink);
+  const hostBeforeFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  await call("off", { op: "sink-flush" });
+  const hostAfterFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  check(
+    "sink object: an isolate flush sends the read counters to the sink, and the sink writes them to D1 only at its flush",
+    Object.keys(hostBeforeFlush).length === 0 &&
+      Object.values(hostAfterFlush).reduce((total, count) => total + count, 0) >= 2 &&
+      Object.keys(hostAfterFlush).every((kind) => kind.startsWith("read.")) &&
+      differenceKinds(hostAfterFlush).length === 0,
+    { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush },
+  );
+
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, brokenSink);
+  await call("read", { op: "retry" }, brokenSink);
+  const afterBroken = (await call("read", { op: "counters" })).counts ?? {};
+  const hostBroken = Object.fromEntries(
+    Object.entries(afterBroken)
+      .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0) - (hostAfterFlush[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "sink object: when the sink call fails, the isolate writes the read counters to D1 directly",
+    Object.values(hostBroken).reduce((total, count) => total + count, 0) >= 1,
+    { broken: hostBroken },
+  );
+
+  const sessionCounts = async () => (await call("off", { op: "session-counters" })).counts ?? {};
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  const sessionBeforeFlush = await sessionCounts();
+  await call("off", { op: "sink-flush" });
+  const sessionAfterFlush = await sessionCounts();
+  check(
+    "sink object: the session counters go to the sink every 60 s and reach D1 with the exact count at the sink flush",
+    sessionBeforeFlush["probe.sink"] === undefined && sessionAfterFlush["probe.sink"] === 2,
+    { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush },
+  );
+
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.direct" }, brokenSink);
+  const sessionBroken = await sessionCounts();
+  check(
+    "sink object: when the sink call fails, the session counters are written to D1 directly",
+    sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 2,
+    { broken: sessionBroken },
+  );
+  report.sink = {
+    host: { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush, broken: hostBroken },
+    session: { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush, broken: sessionBroken },
+  };
+
+  const cacheOn = { localCache: "on", localCacheTtl: String(LOCAL_CACHE_TTL_MS / 1000) };
+  const brokenObject = { object: "broken" as const };
+  const cacheKinds = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts).filter(([kind]) => kind.startsWith("cache.") || kind.startsWith("read.")),
+    );
+  const ticketOf = (hostId: string, token = hostToken(hostId)): ProbeRequest => ({ op: "ticket", hostId, token });
+  for (const hostId of ["h-cache", "h-cache-off"]) await seedHost(hostId);
+  await readCall(ticketOf("h-cache-off"));
+  await readCall(ticketOf("h-cache"));
+  clock.now += REPAIR_GAP_MS;
+
+  const offBase = await flushed();
+  const offFill = await readCall(ticketOf("h-cache-off"));
+  const offBroken = await readCall(ticketOf("h-cache-off"), brokenObject);
+  const offCounts = await flushed();
+  const offDelta = Object.fromEntries(
+    Object.entries(offCounts)
+      .map(([kind, count]): [string, number] => [kind, count - (offBase[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "local cache off: no answer is cached, and a check with no object answer reads the D1 primary",
+    offFill.ok &&
+      primaryHostReads(offFill).length === 0 &&
+      offBroken.ok &&
+      primaryHostReads(offBroken).length > 0 &&
+      Object.keys(offDelta).every((kind) => !kind.startsWith("cache.")),
+    { fill: d1Summary(offFill), broken: d1Summary(offBroken), counts: cacheKinds(offDelta) },
+  );
+
+  const onBase = offCounts;
+  const cacheFill = await readCall(ticketOf("h-cache"), cacheOn);
+  const cacheHit = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  clock.now += LOCAL_CACHE_TTL_MS;
+  const cacheExpired = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const cacheRefill = await readCall(ticketOf("h-cache"), cacheOn);
+  const cacheRefillHit = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const cacheRevoke = await readCall(
+    { op: "revoke-credential", hostId: "h-cache", token: hostToken("h-cache"), user: OWNER },
+    cacheOn,
+  );
+  const cacheAfterRevoke = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const onCounts = await flushed();
+  const onDelta = Object.fromEntries(
+    Object.entries(onCounts)
+      .map(([kind, count]): [string, number] => [kind, count - (onBase[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "local cache on: a valid answer is cached, and a check inside the TTL is answered with no object answer and no D1 primary read",
+    cacheFill.ok &&
+      primaryHostReads(cacheFill).length === 0 &&
+      cacheHit.ok &&
+      primaryHostReads(cacheHit).length === 0 &&
+      cacheRefillHit.ok &&
+      primaryHostReads(cacheRefillHit).length === 0,
+    { fill: d1Summary(cacheFill), hit: d1Summary(cacheHit), refillHit: d1Summary(cacheRefillHit) },
+  );
+  check(
+    "local cache on: after the TTL the cached answer is not used, and the check reads the D1 primary",
+    cacheExpired.ok && primaryHostReads(cacheExpired).length > 0,
+    { expired: d1Summary(cacheExpired) },
+  );
+  check(
+    "local cache on: a credential revoke purges the cached answer, and the next check is refused",
+    cacheRefill.ok && cacheRevoke.ok && cacheAfterRevoke.code === "host_unauthorized",
+    { revoke: d1Summary(cacheRevoke), afterRevoke: d1Summary(cacheAfterRevoke) },
+  );
+  check(
+    "local cache on: the counters name each cache hit (3, the revoke reads the host too) and miss (4)",
+    onDelta["cache.hit"] === 3 && onDelta["cache.miss"] === 4 && onDelta["read.valid"] === 2,
+    { counts: cacheKinds(onDelta) },
+  );
+  report.localCache = {
+    off: cacheKinds(offDelta),
+    on: cacheKinds(onDelta),
+    tickets: {
+      offFill: d1Summary(offFill),
+      offBroken: d1Summary(offBroken),
+      fill: d1Summary(cacheFill),
+      hit: d1Summary(cacheHit),
+      expired: d1Summary(cacheExpired),
+      refill: d1Summary(cacheRefill),
+      refillHit: d1Summary(cacheRefillHit),
+      revoke: d1Summary(cacheRevoke),
+      afterRevoke: d1Summary(cacheAfterRevoke),
+    },
+  };
+
+  const cacheUser = "cache-user";
+  const cacheSessionToken = "sign-in-cache-on";
+  await call("off", {
+    op: "inject",
+    sql: "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    binds: [cacheUser, `email:${cacheUser}@example.test`, `${cacheUser}@example.test`, cacheUser, clock.now, clock.now],
+  });
+  const cacheSessions: [string, string][] = [
+    ["auth-cache-off", "sign-in-cache-off"],
+    ["auth-cache-on", cacheSessionToken],
+  ];
+  for (const [sessionId, token] of cacheSessions) {
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+      binds: [sessionId, cacheUser, tokenHash(token), FAR_FUTURE, clock.now, clock.now],
+    });
+  }
+  await call("off", { op: "session-sync", userId: cacheUser });
+  const sessionRead = (sessionId: string, extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {}) =>
+    call("off", { op: "session-read", userId: cacheUser, sessionId }, extra);
+  const sessionFlushed = async () => {
+    clock.now += 300_000;
+    await call("off", { op: "session-count", kind: "probe.cache" });
+    return (await call("off", { op: "session-counters" })).counts ?? {};
+  };
+  const sessionDelta = (after: Record<string, number>, before: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(after)
+        .map(([kind, count]): [string, number] => [kind, count - (before[kind] ?? 0)])
+        .filter(([kind, count]) => count > 0 && kind !== "probe.cache"),
+    );
+  const sessionBase = await sessionFlushed();
+  const sessionOffFill = await sessionRead("auth-cache-off");
+  const sessionOffAgain = await sessionRead("auth-cache-off");
+  const sessionOffCounts = await sessionFlushed();
+  const sessionOffDelta = sessionDelta(sessionOffCounts, sessionBase);
+  check(
+    "session local cache off: each session check asks the account object, and no cache counter is written",
+    sessionOffFill.valid === true &&
+      sessionOffFill.objectCalls === 1 &&
+      sessionOffAgain.valid === true &&
+      sessionOffAgain.objectCalls === 1 &&
+      sessionOffDelta["read.valid"] === 2 &&
+      Object.keys(sessionOffDelta).every((kind) => !kind.startsWith("cache.")),
+    { fill: sessionOffFill, again: sessionOffAgain, counts: sessionOffDelta },
+  );
+
+  const sessionFill = await sessionRead("auth-cache-on", cacheOn);
+  const sessionHit = await sessionRead("auth-cache-on", cacheOn);
+  clock.now += LOCAL_CACHE_TTL_MS;
+  const sessionExpired = await sessionRead("auth-cache-on", cacheOn);
+  const sessionExpiredHit = await sessionRead("auth-cache-on", cacheOn);
+  await call("off", { op: "session-rename", userId: cacheUser, name: "cache-user-renamed" }, cacheOn);
+  const sessionAfterRename = await sessionRead("auth-cache-on", cacheOn);
+  clock.now += 1_000;
+  const sessionRefill = await sessionRead("auth-cache-on", cacheOn);
+  const sessionRefillHit = await sessionRead("auth-cache-on", cacheOn);
+  await call("off", { op: "session-revoke", userId: cacheUser, token: cacheSessionToken }, cacheOn);
+  const sessionAfterRevoke = await sessionRead("auth-cache-on", cacheOn);
+  const sessionOnDelta = sessionDelta(await sessionFlushed(), sessionOffCounts);
+  check(
+    "session local cache on: a valid answer is cached, and a check inside the TTL does not ask the account object",
+    sessionFill.valid === true &&
+      sessionFill.objectCalls === 1 &&
+      sessionHit.valid === true &&
+      sessionHit.objectCalls === 0 &&
+      sessionExpiredHit.valid === true &&
+      sessionExpiredHit.objectCalls === 0 &&
+      sessionRefillHit.valid === true &&
+      sessionRefillHit.objectCalls === 0,
+    { fill: sessionFill, hit: sessionHit, expiredHit: sessionExpiredHit, refillHit: sessionRefillHit },
+  );
+  check(
+    "session local cache on: after the TTL the cached answer is not used, and the check asks the account object",
+    sessionExpired.valid === true && sessionExpired.objectCalls === 1,
+    { expired: sessionExpired },
+  );
+  check(
+    "session local cache on: a user change purges the cached answers of the user, and the next check gets the new name",
+    sessionAfterRename.valid === true &&
+      sessionAfterRename.objectCalls === 1 &&
+      sessionAfterRename.name === "cache-user-renamed" &&
+      sessionRefill.objectCalls === 1,
+    { afterRename: sessionAfterRename, refill: sessionRefill },
+  );
+  check(
+    "session local cache on: a session revoke purges the cached answer, and the next check is refused",
+    sessionAfterRevoke.valid === false && sessionAfterRevoke.objectCalls === 1,
+    { afterRevoke: sessionAfterRevoke },
+  );
+  check(
+    "session local cache on: the counters name each cache hit (3) and miss (5)",
+    sessionOnDelta["cache.hit"] === 3 &&
+      sessionOnDelta["cache.miss"] === 5 &&
+      sessionOnDelta["read.valid"] === 4 &&
+      sessionOnDelta["read.fallback.invalid"] === 1,
+    { counts: sessionOnDelta },
+  );
+  const readSummary = (result: ProbeResult) => ({ valid: result.valid, objectCalls: result.objectCalls });
+  report.localCache.session = {
+    off: sessionOffDelta,
+    on: sessionOnDelta,
+    reads: {
+      offFill: readSummary(sessionOffFill),
+      offAgain: readSummary(sessionOffAgain),
+      fill: readSummary(sessionFill),
+      hit: readSummary(sessionHit),
+      expired: readSummary(sessionExpired),
+      expiredHit: readSummary(sessionExpiredHit),
+      afterRename: readSummary(sessionAfterRename),
+      refill: readSummary(sessionRefill),
+      refillHit: readSummary(sessionRefillHit),
+      afterRevoke: readSummary(sessionAfterRevoke),
+    },
+  };
+
+  await call("off", {
+    op: "inject",
+    sql: "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
+    binds: [CUT_USER, `email:${CUT_USER}@example.test`, `${CUT_USER}@example.test`, CUT_USER],
+  });
+  for (const hostId of CUT_HOSTS) {
+    await seedHost(hostId);
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, ?, 'member', 'active', 1, 1)",
+      binds: [`${hostId}:${CUT_USER}`, hostId, CUT_USER],
+    });
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, ?, ?, ?, 1, ?, ?)",
+      binds: [`s-${hostId}`, hostId, CUT_USER, `${hostId}:${CUT_USER}`, FAR_FUTURE, tokenHash(signInToken(CUT_USER))],
+    });
+  }
+  const cutBase = (await call("shadow", { op: "counters" })).counts ?? {};
+  const cutEnded = await call("shadow", { op: "end-user-sessions", userId: CUT_USER }, CUT_OPTIONS);
+  const cutQueued = await call("shadow", { op: "counters" });
+  const unequalCopies = async () => {
+    const unequal: string[] = [];
+    for (const hostId of CUT_HOSTS) if ((await truth(hostId, "slow")).equal !== true) unequal.push(hostId);
+    return unequal;
+  };
+  const unequalBeforeRetry = await unequalCopies();
+  clock.now += RETRY_WAIT_MS;
+  const cutRetried = await call("shadow", { op: "retry" }, { object: "slow" });
+  const unequalAfterRetry = await unequalCopies();
+  const queuedCutHosts = (cutQueued.pending ?? []).map((row) => row.host_id).filter((id) => CUT_HOSTS.includes(id));
+  const cutCounts = Object.fromEntries(
+    Object.entries(cutQueued.counts ?? {})
+      .map(([kind, count]): [string, number] => [kind, count - (cutBase[kind] ?? 0)])
+      .filter(([, count]) => count !== 0),
+  );
+  check(
+    "lane cut: a sync round that runs past its limit sends each of its hosts to the outbox before the platform cuts the background work",
+    cutEnded.ok &&
+      [...queuedCutHosts].sort().join(",") === CUT_HOSTS.join(",") &&
+      cutCounts["sync.timeout"] === CUT_HOSTS.length,
+    { ended: { ok: cutEnded.ok, code: cutEnded.code }, queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry },
+  );
+  check(
+    "lane cut: the outbox retry copies each host of the cut round, so the sweep has nothing to repair",
+    unequalAfterRetry.length === 0 && (cutRetried.pending ?? []).every((row) => !CUT_HOSTS.includes(row.host_id)),
+    { unequalAfterRetry, pending: cutRetried.pending },
+  );
+  report.laneCut = { queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry, unequalAfterRetry };
 } finally {
   await worker.stop();
 }

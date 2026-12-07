@@ -1,31 +1,37 @@
-import type { EmailErrorCode, EmailRule } from "@openbot/contracts/ipc";
+import type { EmailDomainRule, EmailErrorCode, EmailRule } from "@openbot/contracts/ipc";
+import { emailDomainCovers } from "@openbot/contracts/ipc";
 import { Effect, Exit, Result, Scope } from "effect";
 import type { ImapFlow } from "imapflow";
 import { refsByFolder } from "./email-apply";
 import { emailError } from "./email-errors";
 import { closeImap, connectImap, failureContext, type ImapSession, imapSession, type MailAccess } from "./email-imap";
 import type { EmailError } from "./email-operations";
+import type { EmailThrottle } from "./email-throttle";
 
 const INBOX = "INBOX";
 const FIRST_BACKOFF_MS = 30_000;
 const LAST_BACKOFF_MS = 5 * 60_000;
 const POLL_MS = 2 * 60_000;
+const SETTLE_MS = 1_000;
 const FIRST_PASS_MESSAGES = 100;
 
 export interface EmailWatcherOptions {
   rules: (accountId: string) => readonly EmailRule[];
+  domainRules: (accountId: string) => readonly EmailDomainRule[];
   onMail: (accountId: string) => void;
   onState: (accountId: string, error: EmailErrorCode | null) => void;
+  throttle: EmailThrottle;
 }
 
 interface Signals {
   pending: boolean;
+  arrived: boolean;
   closed: boolean;
   wake: (() => void) | null;
 }
 
 function listen(client: ImapFlow): Signals {
-  const signals: Signals = { pending: false, closed: false, wake: null };
+  const signals: Signals = { pending: false, arrived: false, closed: false, wake: null };
   const wake = () => {
     const resume = signals.wake;
     signals.wake = null;
@@ -35,7 +41,10 @@ function listen(client: ImapFlow): Signals {
     signals.pending = true;
     wake();
   };
-  client.on("exists", changed);
+  client.on("exists", () => {
+    signals.arrived = true;
+    changed();
+  });
   client.on("expunge", changed);
   client.on("flags", changed);
   client.on("close", () => {
@@ -58,9 +67,23 @@ function nextSignal(signals: Signals): Effect.Effect<void> {
   });
 }
 
-function senderMatches(rules: readonly EmailRule[]) {
-  const byAddress = new Map(rules.map((rule) => [rule.address.toLowerCase(), rule.folderPath]));
-  return (address: string | undefined) => (address ? byAddress.get(address.toLowerCase()) : undefined);
+interface SenderRules {
+  exact: readonly EmailRule[];
+  domains: readonly EmailDomainRule[];
+}
+
+function senderMatches(rules: SenderRules) {
+  const byAddress = new Map(rules.exact.map((rule) => [rule.address.toLowerCase(), rule.folderPath]));
+  const longestFirst = [...rules.domains].sort((left, right) => right.domain.length - left.domain.length);
+  return (address: string | undefined) => {
+    if (!address) return undefined;
+    const lower = address.toLowerCase();
+    return byAddress.get(lower) ?? longestFirst.find((rule) => emailDomainCovers(rule.domain, lower))?.folderPath;
+  };
+}
+
+function rulesFor(options: EmailWatcherOptions, accountId: string): SenderRules {
+  return { exact: options.rules(accountId), domains: options.domainRules(accountId) };
 }
 
 interface SeenInbox {
@@ -82,20 +105,22 @@ function batches(uids: readonly number[]): number[][] {
 
 const applyRules = Effect.fn("EmailWatcher.applyRules")(function* (
   session: ImapSession,
-  rules: readonly EmailRule[],
+  rules: SenderRules,
   seen: SeenInbox | null,
 ) {
   return yield* session.withMailbox(INBOX, (mailbox) =>
     Effect.gen(function* () {
       const validity = String(mailbox.uidValidity);
       const afterUid = seen?.validity === validity ? seen.uid : 0;
+      const empty = rules.exact.length === 0 && rules.domains.length === 0;
+      if (empty && afterUid === 0) return { validity, uid: mailbox.uidNext - 1 } satisfies SeenInbox;
       const found = yield* session.call((client) =>
         client.search(afterUid > 0 ? { uid: `${afterUid + 1}:*` } : { all: true }, { uid: true }),
       );
       const uids = newUids(found || [], afterUid);
       const reached: SeenInbox = { validity, uid: Math.max(afterUid, uids[0] ?? 0, mailbox.uidNext - 1) };
       const destinationOf = senderMatches(rules);
-      if (uids.length === 0 || rules.length === 0) return reached;
+      if (uids.length === 0 || empty) return reached;
       for (const batch of batches(uids)) {
         const fetched = yield* session.call((client) =>
           client.fetchAll(batch, { uid: true, envelope: true }, { uid: true }),
@@ -120,13 +145,13 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
 ) {
   const accountId = access.account.id;
   return yield* Effect.acquireUseRelease(
-    connectImap(access, true),
+    connectImap(access, true, options.throttle),
     (client) =>
       Effect.gen(function* () {
-        const session = imapSession(client, failureContext(access.account));
+        const session = imapSession(client, failureContext(access.account, options.throttle));
         const signals = listen(client);
         options.onState(accountId, null);
-        inbox.seen = yield* applyRules(session, options.rules(accountId), inbox.seen);
+        inbox.seen = yield* applyRules(session, rulesFor(options, accountId), inbox.seen);
         while (!signals.closed) {
           const woke = yield* Effect.raceFirst(
             Effect.as(nextSignal(signals), true),
@@ -137,8 +162,12 @@ const watchConnection = Effect.fn("EmailWatcher.connection")(function* (
             yield* session.call((current) => current.noop());
             continue;
           }
+          yield* Effect.sleep(SETTLE_MS);
+          if (signals.closed) break;
+          const arrived = signals.arrived;
           signals.pending = false;
-          inbox.seen = yield* applyRules(session, options.rules(accountId), inbox.seen);
+          signals.arrived = false;
+          if (arrived) inbox.seen = yield* applyRules(session, rulesFor(options, accountId), inbox.seen);
           options.onMail(accountId);
         }
         return yield* Effect.fail<EmailError>(emailError("network"));
@@ -157,7 +186,7 @@ function watchAccount(access: MailAccess, options: EmailWatcherOptions): Effect.
         const result = yield* Effect.result(watchConnection(access, options, inbox));
         if (Result.isFailure(result)) options.onState(access.account.id, result.failure.code);
         if (Date.now() - started > LAST_BACKOFF_MS) backoff = FIRST_BACKOFF_MS;
-        yield* Effect.sleep(backoff);
+        yield* Effect.sleep(Math.max(backoff, options.throttle.remaining(access.account.id)));
         backoff = Math.min(backoff * 2, LAST_BACKOFF_MS);
       }),
     );

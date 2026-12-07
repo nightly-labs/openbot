@@ -64,6 +64,7 @@ const OWNER = "48600100200";
 const OWNER_JID = `${OWNER}@s.whatsapp.net`;
 const OWNER_LID = "777001";
 const FRIEND = "48600100300";
+const UNCONFIRMED_CONTACT = "48600117557";
 const STRANGER = "48600100400";
 const LID_FRIEND = "48600100500";
 const LID_FRIEND_CHAT = "999123@lid";
@@ -72,6 +73,8 @@ const OTHER_LEAD = "48600100700";
 const NO_COUNTRY_CODE = "600100800";
 const BRAZIL_TYPED = "5531988887777";
 const BRAZIL_ACCOUNT = "553188887777";
+const MEXICO_TYPED = "525512345678";
+const MEXICO_ACCOUNT = "5215512345678";
 const GROUP = "120363000000000001@g.us";
 const OTHER_GROUP = "120363000000000002@g.us";
 const PAIRING_CODE: string = "ABCD1234";
@@ -256,7 +259,7 @@ class FakeSocket implements WhatsAppSocket {
     this.#phone.lookups.push(...phoneNumbers);
     if (this.#phone.lookupFails) throw new Error("usync failed");
     return phoneNumbers.map((number) => ({
-      jid: `${number === BRAZIL_TYPED ? BRAZIL_ACCOUNT : number}@s.whatsapp.net`,
+      jid: `${number === BRAZIL_TYPED ? BRAZIL_ACCOUNT : number === MEXICO_TYPED ? MEXICO_ACCOUNT : number}@s.whatsapp.net`,
       exists: !this.#phone.noAccount.has(number),
     }));
   }
@@ -498,7 +501,14 @@ function received(agents: AgentService, chat: string, id: string): boolean {
 }
 
 interface HistoryRead {
-  messages: { author: string; sentAt: string; text: string; files?: { name: string; path?: string }[] }[];
+  messages: {
+    id: string;
+    author: string;
+    sentAt: string;
+    text: string;
+    files?: { name: string; path?: string }[];
+    direction?: "incoming" | "outgoing";
+  }[];
   note: string;
 }
 
@@ -1226,6 +1236,7 @@ try {
       return { pending: 3 };
     });
 
+    let groupThreadKey = "";
     await step(
       "groups: only an allowed group, only a mention starts a conversation, and a reply continues it",
       async () => {
@@ -1296,9 +1307,51 @@ try {
           false,
           "A group that is not allowed started work.",
         );
+        groupThreadKey = link.threadKey;
         return { threadKey: link.threadKey };
       },
     );
+
+    await step("group quiet turn: a dedicated number posts and deletes no status message (#20308)", async () => {
+      const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, groupThreadKey);
+      assert.ok(link, "No conversation for the group mention.");
+      const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+      assert.ok(request, "No request waits in the group.");
+      const requestId = mailbox.messagingOrigin(request.delivery.id)?.platformMessageId;
+      assert.ok(requestId, "The group request has no WhatsApp message.");
+      const sentBefore = phone.sent.length;
+      await runCauseEffect(mailbox.markStarting(request.delivery.id));
+      const scope = Effect.runSync(Scope.make());
+      const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "turn-group-no-reply" };
+      agents.messaging.event({ type: "turn-started", ...turn }, scope);
+      const snapshot = database.readConversation(link.agentId, link.threadId);
+      snapshot.messages.push({
+        id: `${turn.turnId}:answer`,
+        turnId: turn.turnId,
+        author: "assistant",
+        text: "NO_REPLY",
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      });
+      database.persistStreamingMessage({ snapshot, messageId: `${turn.turnId}:answer`, eventType: "item.completed" });
+      await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+      agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+      await until(
+        () =>
+          phone.sent.some(
+            (sent) =>
+              "react" in sent.content && sent.content.react.key?.id === requestId && sent.content.react.text === "✅",
+          ),
+        "the done reaction of the quiet group turn",
+      );
+      const toGroup = phone.sent.slice(sentBefore).filter((sent) => sent.jid === GROUP);
+      assert.ok(
+        !toGroup.some((sent) => "text" in sent.content),
+        "The group got a text post for a turn with no answer.",
+      );
+      assert.ok(!toGroup.some((sent) => "delete" in sent.content), "OpenBot deleted a message in the group.");
+      return { groupSends: toGroup.length };
+    });
 
     await step(
       "posts: one file takes the text as its caption, and a post lost with its socket goes again (#12211)",
@@ -1705,6 +1758,96 @@ try {
     );
 
     await step(
+      "every message: a group set to every message gives each message to one conversation, with no reaction (#6241)",
+      async () => {
+        const id = connectionId(agents);
+        const group = () =>
+          (messaging.whatsappOverview().accounts[0]?.allowedSenders ?? []).find((sender) => sender.id === GROUP);
+        assert.equal(group()?.everyMessage, false, "A group answers every message by default.");
+        await runCauseEffect(messaging.setWhatsAppGroupEveryMessage(OWNER, GROUP, true));
+        assert.equal(group()?.everyMessage, true, "The group does not answer every message.");
+        const refused = await Effect.runPromiseExit(messaging.setWhatsAppGroupEveryMessage(OWNER, STRANGER, true));
+        assert.equal(refused._tag, "Failure", "A contact was set to every message.");
+        const from = phone.sent.length;
+        const first = message({
+          chat: GROUP,
+          participant: "48600100901@s.whatsapp.net",
+          text: "does anyone know when the shop opens?",
+          pushName: "Ewa",
+        });
+        const second = message({
+          chat: GROUP,
+          participant: "48600100902@s.whatsapp.net",
+          text: "I think at nine",
+          pushName: "Ola",
+        });
+        phone.current().receive([first]);
+        phone.current().receive([second]);
+        await until(() => received(agents, GROUP, first.key.id ?? ""), "the first unmentioned group message");
+        await until(() => received(agents, GROUP, second.key.id ?? ""), "the second unmentioned group message");
+        const link = agents.messaging.store.linkByKey(id, GROUP, "dm");
+        assert.ok(link, "The group messages are not in one group conversation.");
+        const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+        assert.ok(request, "No request waits in the group conversation.");
+        const prompt =
+          (await runCauseEffect(agents.messaging.prepare({ delivery: request.delivery, managedAttachments: [] })))
+            ?.text ?? "";
+        assert.ok(prompt.includes("Every message of this group reaches you"), "The prompt does not say why it came.");
+        assert.ok(prompt.includes("NO_REPLY"), "The prompt does not let the agent stay quiet.");
+        const toGroup = phone.sent.slice(from).filter((sent) => sent.jid === GROUP);
+        assert.deepEqual(toGroup, [], "OpenBot reacted or posted in the group before an answer.");
+        const stopChatter = message({
+          chat: GROUP,
+          participant: "48600100901@s.whatsapp.net",
+          text: "stop",
+          pushName: "Ewa",
+        });
+        phone.current().receive([stopChatter]);
+        await until(() => received(agents, GROUP, stopChatter.key.id ?? ""), "the unmentioned stop message");
+        assert.ok(
+          received(agents, GROUP, first.key.id ?? "") &&
+            mailbox
+              .unresolvedMessagingDeliveries(link.linkId)
+              .some((context) => mailbox.messagingOrigin(context.delivery.id)?.platformMessageId === first.key.id),
+          "An unmentioned stop in the group cancelled the author's request.",
+        );
+
+        await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, true));
+        assert.equal(group()?.everyMessage, false, "A read-only group still answers every message.");
+        await runCauseEffect(messaging.setWhatsAppSenderReadOnly(OWNER, GROUP, false));
+        await runCauseEffect(messaging.setWhatsAppGroupEveryMessage(OWNER, GROUP, true));
+        await runCauseEffect(messaging.setWhatsAppGroupEveryMessage(OWNER, GROUP, false));
+        assert.deepEqual(
+          { readOnly: group()?.readOnly, everyMessage: group()?.everyMessage },
+          { readOnly: false, everyMessage: false },
+        );
+        const unmentioned = message({
+          chat: GROUP,
+          participant: `${FRIEND}@s.whatsapp.net`,
+          text: "see you there",
+          pushName: "Ewa",
+        });
+        phone.current().receive([unmentioned]);
+        await until(
+          () => agents.messaging.history.recent(id, GROUP, null, 200).some((entry) => entry.id === unmentioned.key.id),
+          "the saved unmentioned message",
+        );
+        assert.equal(
+          received(agents, GROUP, unmentioned.key.id ?? ""),
+          false,
+          "A group that needs a mention again started work without one.",
+        );
+        for (const author of ["48600100901", "48600100902"])
+          await runCauseEffect(agents.messaging.stop(link.linkId, author));
+        await until(
+          () => mailbox.unresolvedMessagingDeliveries(link.linkId).length === 0,
+          "the stopped group requests",
+        );
+        return { conversation: link.threadKey, groupSends: toGroup.length };
+      },
+    );
+
+    await step(
       "LID mention: with no saved LID, a mention of the linked number's LID starts work (#15921)",
       async () => {
         const context = {
@@ -1716,6 +1859,7 @@ try {
             contacts: new Map<string, string>(),
             groups: new Set([GROUP]),
             readOnly: new Set<string>(),
+            everyMessage: new Set<string>(),
           },
           chats: new WhatsAppChatState(),
           isOwnPost: () => false,
@@ -1793,7 +1937,13 @@ try {
         0,
         "The owner's message to a contact that is not allowed was saved.",
       );
-      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true };
+      const read = await readHistory(agents, { place: `${LID_FRIEND}@s.whatsapp.net` });
+      const directionOf = (messageId: string | null | undefined) =>
+        read.messages.find((entry) => entry.id === messageId)?.direction;
+      assert.equal(directionOf(direct.key.id), "incoming", "The contact's message is not marked incoming.");
+      assert.equal(directionOf(ownerReply.key.id), "outgoing", "The owner's message is not marked outgoing.");
+      assert.equal(read.note.includes("are not saved"), false, "The history note says the owner's messages are lost.");
+      return { chat: `${LID_FRIEND}@s.whatsapp.net`, ownerReplySaved: true, directions: true };
     });
 
     await step("LID contacts: posts, edits and reactions to a contact with a LID go to the LID chat", async () => {
@@ -1879,6 +2029,81 @@ try {
       },
     );
 
+    await step(
+      "Mexican numbers: a contact typed as +52 gets work from the +521 form that WhatsApp sends (#20471)",
+      async () => {
+        const accountJid = `${MEXICO_ACCOUNT}@s.whatsapp.net`;
+        const probe = async (readOnly: boolean) => {
+          const chats = new WhatsAppChatState();
+          const inbound = await whatsAppInbound(message({ chat: accountJid, text: "hola" }), {
+            me: { number: OWNER, lid: null },
+            openedAt: Date.now(),
+            now: Date.now(),
+            rules: {
+              ownNumber: true,
+              contacts: new Map([[MEXICO_TYPED, "Ada"]]),
+              groups: new Set<string>(),
+              readOnly: new Set(readOnly ? [MEXICO_TYPED] : []),
+              everyMessage: new Set<string>(),
+            },
+            chats,
+            isOwnPost: () => false,
+            threadOf: () => null,
+            numberForLid: async () => null,
+          });
+          return { inbound, saved: chats.recent(accountJid, null, 10).length };
+        };
+        const readOnly = await probe(true);
+        assert.equal(readOnly.inbound, null, "A read-only contact in the other form started work.");
+        assert.equal(readOnly.saved, 1, "A read-only contact in the other form was not saved.");
+        agents.messaging.store.addAllowedSender(connectionId(agents), {
+          id: MEXICO_TYPED,
+          kind: "contact",
+          name: "Ada",
+        });
+        const saved = message({ chat: accountJid, text: "hola, ¿cómo estás?" });
+        phone.current().receive([saved]);
+        await until(() => received(agents, accountJid, saved.key.id ?? ""), "the message of the saved contact");
+        const values = credentials.get(connectionId(agents));
+        assert.ok(values);
+        const adapter = whatsAppDriver({ runtime }).createAdapter(values, {
+          connectionId: "whatsapp-e2e",
+          rateLimited: () => {},
+        });
+        await runCauseEffect(adapter.identify());
+        await runCauseEffect(
+          adapter.postAnswer({ platformChannelId: accountJid, replyThreadId: null }, "Respuesta", null),
+        );
+        await until(() => phone.textsTo(accountJid).includes("Respuesta"), "the answer to the saved contact");
+        agents.messaging.store.removeAllowedSender(connectionId(agents), MEXICO_TYPED);
+        const input = parseWhatsAppSenderInput({
+          workspaceId: OWNER,
+          sender: { id: "+52 55 1234 5678", kind: "contact", name: "Ada" },
+        });
+        await runCauseEffect(messaging.addWhatsAppSender(input.workspaceId, input.sender));
+        const ids = messaging.whatsappOverview().accounts[0]?.allowedSenders.map((sender) => sender.id) ?? [];
+        assert.ok(ids.includes(MEXICO_ACCOUNT), "The contact was not saved in the form that WhatsApp has.");
+        assert.ok(!ids.includes(MEXICO_TYPED), "The contact was saved as typed.");
+        const history = await readHistory(agents, { place: accountJid });
+        assert.ok(
+          history.messages.some((entry) => entry.text === "hola, ¿cómo estás?"),
+          "The history of the contact does not show the message.",
+        );
+        const posted = await runCauseEffect(
+          agents.messaging.outboundTool(
+            "agent-whatsapp-e2e",
+            { threadId: "thread-whatsapp-e2e", turnId: "turn-whatsapp-e2e" },
+            "messaging_post",
+            { connection: connectionId(agents), place: "+52 55 1234 5678", text: "Recordatorio" },
+            () => Effect.succeed([]),
+          ),
+        );
+        assert.ok(posted.success, posted.contentItems[0]?.text);
+        await until(() => phone.textsTo(accountJid).includes("Recordatorio"), "the post to the typed number");
+        return { saved: MEXICO_ACCOUNT, postedTo: accountJid, readOnlySaved: readOnly.saved };
+      },
+    );
+
     await step("burst: short messages of one person within 1.5 s become one request", async () => {
       const strangerJid = `${STRANGER}@s.whatsapp.net`;
       const first = message({ chat: strangerJid, text: "one more thing" });
@@ -1891,7 +2116,7 @@ try {
     });
 
     await step(
-      "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons",
+      "numbered answers: 1 approves the quoted menu, 2 denies the newest one, only for its buttons; in an every-message group only a quoted answer counts",
       async () => {
         const chats = new WhatsAppChatState();
         chats.rememberMenu("MENU1", {
@@ -1911,6 +2136,7 @@ try {
             contacts: new Map<string, string>(),
             groups: new Set<string>(),
             readOnly: new Set<string>(),
+            everyMessage: new Set<string>(),
           },
           chats,
           isOwnPost: () => false,
@@ -1929,7 +2155,60 @@ try {
         );
         const plain = await whatsAppInbound(message({ chat: `${STRANGER}@s.whatsapp.net`, text: "1" }), context);
         assert.equal(plain, null, "A stranger's 1 counted on a personal number.");
-        return { approved: true };
+        chats.rememberMenu("GROUPMENU", {
+          chatJid: GROUP,
+          threadKey: "dm",
+          buttons: [
+            { action: "accept", label: "Approve", token: "g-accept" },
+            { action: "decline", label: "Deny", token: "g-decline" },
+          ],
+        });
+        const everyGroup = {
+          ...context,
+          rules: { ...context.rules, groups: new Set([GROUP]), everyMessage: new Set([GROUP]) },
+          isOwnPost: (messageId: string) => messageId === "GROUPMENU",
+        };
+        const chatter = await whatsAppInbound(
+          message({ chat: GROUP, participant: `${FRIEND}@s.whatsapp.net`, text: "yes" }),
+          everyGroup,
+        );
+        assert.equal(chatter?.type, "message", "An unquoted yes in an every-message group answered the menu.");
+        assert.ok(chatter?.type === "message");
+        assert.equal(chatter.message.mentioned, undefined, "Group chatter counted as a mention.");
+        const answer = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: "1",
+            quotedId: "GROUPMENU",
+            quotedParticipant: OWNER_JID,
+          }),
+          everyGroup,
+        );
+        assert.ok(
+          answer?.type === "action" && answer.action.type === "approval" && answer.action.token === "g-accept",
+          "A quoted 1 in an every-message group did not answer the menu.",
+        );
+        const mention = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: `@${OWNER} what time is it?`,
+            mentions: [OWNER_JID],
+          }),
+          everyGroup,
+        );
+        assert.ok(mention?.type === "message" && mention.message.mentioned === true, "A mention was not marked.");
+        const otherOpenBot = await whatsAppInbound(
+          message({
+            chat: GROUP,
+            participant: `${FRIEND}@s.whatsapp.net`,
+            text: sourceText("status.messaging.busy"),
+          }),
+          everyGroup,
+        );
+        assert.equal(otherOpenBot, null, "A post of another OpenBot number in an every-message group started work.");
+        return { approved: true, groupChatter: chatter.message.text };
       },
     );
 
@@ -2034,6 +2313,91 @@ try {
       assert.deepEqual(answer.content.mentions, [`${FRIEND}@s.whatsapp.net`], "The answer did not list the person.");
       return { mentions: answer.content.mentions };
     });
+
+    await step(
+      "unconfirmed post: messaging_post fails, its files still go, the chat history keeps it, a reply finds it (#17557)",
+      async () => {
+        const sales = agents.listAgents().find((agent) => agent.name === "Sales");
+        assert.ok(sales, "No Sales agent.");
+        const jid = `${UNCONFIRMED_CONTACT}@s.whatsapp.net`;
+        await runCauseEffect(
+          messaging.addWhatsAppSender(OWNER, { id: UNCONFIRMED_CONTACT, kind: "contact", name: "Ola" }),
+        );
+        try {
+          await postAs(agents, sales.id, jid, "CONFIRMED-17557");
+          const folder = await mkdtemp(join(tmpdir(), "openbot-wa-unconfirmed-"));
+          const attached = ["first.txt", "second.txt"].map((name) => {
+            const path = join(folder, name);
+            writeFileSync(path, `${name} of the unconfirmed post`);
+            return { name, path, mimeType: "text/plain" };
+          });
+          const documents = () => phone.sent.filter((sent) => sent.jid === jid && "document" in sent.content).length;
+          const documentsBefore = documents();
+          const socket = phone.current();
+          phone.holdAcks = true;
+          const unconfirmed = await runCauseEffect(
+            agents.messaging.outboundTool(
+              sales.id,
+              { threadId: `thread-${sales.id}`, turnId: `turn-${sales.id}` },
+              "messaging_post",
+              {
+                connection: connectionId(agents),
+                place: jid,
+                text: "UNCONFIRMED-17557",
+                files: attached.map((file) => file.name),
+              },
+              () => Effect.succeed(attached),
+            ),
+          );
+          phone.holdAcks = false;
+          await rm(folder, { recursive: true, force: true });
+          const text = unconfirmed.contentItems[0]?.text ?? "";
+          assert.equal(unconfirmed.success, false, `An unconfirmed post counted as sent: ${text}`);
+          assert.ok(text.includes("WhatsApp did not confirm the message"), `The agent was not told: ${text}`);
+          assert.ok(text.includes("check the chat"), `The agent was not told to have the chat checked: ${text}`);
+          assert.ok(phone.textsTo(jid).includes("UNCONFIRMED-17557"), "The unconfirmed post never reached the server.");
+          assert.equal(documents() - documentsBefore, 2, "The files of an unconfirmed post were not sent.");
+          assert.ok(
+            text.includes("The files of this post were sent."),
+            `The agent was not told about the files: ${text}`,
+          );
+          await until(
+            () => socket.ended && connection(messaging)?.state === "connected",
+            "connected again after the unconfirmed post",
+            20_000,
+          );
+          const history = (await readHistory(agents, { place: jid })).messages.map((entry) => entry.text);
+          assert.ok(
+            history.some((entry) => entry.includes("CONFIRMED-17557")),
+            "The confirmed post is not in the history.",
+          );
+          assert.ok(
+            history.some((entry) => entry.includes("UNCONFIRMED-17557")),
+            "A post that can arrive late is missing from the chat history.",
+          );
+          const reply = message({ chat: jid, text: "Got both, thanks." });
+          phone.current().receive([reply]);
+          await until(() => received(agents, jid, reply.key.id ?? ""), "the contact's reply in a mailbox");
+          const link = agents.messaging.store.linkByKey(connectionId(agents), jid, "dm");
+          assert.ok(link, "No conversation for the contact's reply.");
+          const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
+          assert.ok(request, "No request waits in the contact's chat.");
+          const prepared = await runCauseEffect(
+            agents.messaging.prepare({ delivery: request.delivery, managedAttachments: [] }),
+          );
+          assert.ok(
+            prepared?.text.includes("UNCONFIRMED-17557"),
+            "The reply to an unconfirmed post that arrived does not show that post.",
+          );
+          await runCauseEffect(mailbox.markStarting(request.delivery.id));
+          await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+          return { unconfirmed: "not_confirmed", history: history.length, replySeesPost: true };
+        } finally {
+          phone.holdAcks = false;
+          await runCauseEffect(messaging.removeWhatsAppSender(OWNER, UNCONFIRMED_CONTACT));
+        }
+      },
+    );
 
     await step("routine result: a post that WhatsApp does not confirm is uncertain, not sent (#18541)", async () => {
       const sales = agents.listAgents().find((agent) => agent.name === "Sales");
@@ -2421,6 +2785,7 @@ try {
         [`${STRANGER}@s.whatsapp.net`]: STRANGER,
         [`${LID_FRIEND}@s.whatsapp.net`]: LID_FRIEND,
         [`${BRAZIL_ACCOUNT}@s.whatsapp.net`]: BRAZIL_ACCOUNT,
+        [`${MEXICO_ACCOUNT}@s.whatsapp.net`]: MEXICO_ACCOUNT,
         [`${OTHER_LEAD}@s.whatsapp.net`]: OTHER_LEAD,
         [GROUP]: FRIEND,
       };

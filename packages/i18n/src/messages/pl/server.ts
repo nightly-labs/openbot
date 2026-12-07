@@ -7,6 +7,7 @@ export const messages = {
   "server.connection.startTimeout": "{name} nie uruchomił się na czas",
   "server.connection.sleeping": "{name} jest uśpiony",
   "server.connection.waking": "Uruchamianie: {name}",
+  "server.connection.moving": "Przenoszenie {name} na {plan}",
   "server.connection.startProgress": "{step} · {time}",
   "server.connection.providerLimit":
     "Dostawca chmury ogranicza teraz nowe uruchomienia. OpenBot wkrótce spróbuje ponownie.",
@@ -179,6 +180,8 @@ export const messages = {
   "server.hosted.detail.create.key": "Dodawanie jednorazowego klucza logowania",
   "server.hosted.detail.start.boot": "Włączanie maszyny",
   "server.hosted.detail.start.restore": "Przywracanie danych",
+  "server.hosted.detail.start.moveSave": "Zapisywanie danych",
+  "server.hosted.detail.start.moveCopy": "Kopiowanie danych na nową maszynę",
   "server.hosted.detail.start.app": "Uruchamianie OpenBot",
   "server.hosted.detail.start.wait": "Oczekiwanie na odpowiedź OpenBot",
   "server.hosted.detail.connect.signIn": "Logowanie na twoje konto",
@@ -427,9 +430,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Brak odpowiedzi",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.signalHomePlaceTokyo": "Tokio",
   "server.settings.voiceModel.section": "Rozpoznawanie mowy",
   "server.settings.voiceModel.description":
     "Agenci na tym serwerze używają tego modelu, aby transkrybować dźwięk filmów bez napisów.",
@@ -741,6 +746,10 @@ export const messages = {
   "server.update.autoInstallTitle": "Instaluj aktualizacje automatycznie",
   "server.update.autoInstallDescription":
     "{name} uruchamia się ponownie z pobraną aktualizacją, gdy agenci są bezczynni. Członkowie zostają na chwilę rozłączeni i łączą się ponownie automatycznie.",
+  "server.update.earlyAccessTitle": "Wczesny dostęp",
+  "server.update.earlyAccessDescription":
+    "{name} otrzymuje każde wydanie w trakcie wdrażania, przed większością serwerów.",
+  "server.update.earlyAccessUnstable": "Może być niestabilny",
   "server.update.waitingFor": "Oczekiwanie na: {reasons}.",
   "server.update.disabledTitle": "Zdalne aktualizacje są wyłączone",
   "server.update.disabledDescription":
@@ -806,6 +815,7 @@ export const messages = {
   "server.update.reason.browserControl": "sterowanie przeglądarką przez agenta",
   "server.update.reason.updateOperation": "inny krok aktualizacji",
   "server.update.reason.initialization": "uruchomienie OpenBot",
+  "server.update.reason.openQuestion": "odpowiedź na pytanie agenta",
   "server.update.reason.other": "inną pracę",
   "server.restartNotice.waitingTitle": "{name} uruchomi się ponownie, aby zainstalować aktualizację",
   "server.restartNotice.waitingVersionTitle": "{name} uruchomi się ponownie, aby zainstalować OpenBot {version}",
