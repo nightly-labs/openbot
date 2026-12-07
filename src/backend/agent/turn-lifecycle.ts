@@ -170,7 +170,11 @@ const CAPACITY_CAUSE: CauseCode = "provider_unavailable";
 const MODEL_AT_CAPACITY = /\bmodel is at capacity\b/iu;
 
 function modelAtCapacity(error: DynamicRecord | null, details: string | null): boolean {
-  return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
+  return (
+    error?.codexErrorInfo === "serverOverloaded" ||
+    error?.modelAtCapacity === true ||
+    (details !== null && MODEL_AT_CAPACITY.test(details))
+  );
 }
 const ENDED_TURN_LIMIT = 256;
 const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
