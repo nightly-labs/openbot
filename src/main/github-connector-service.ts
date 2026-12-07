@@ -42,6 +42,7 @@ const REFRESH_MARGIN_MS = 10 * 60_000;
 const REFRESH_CHECK_MS = 60_000;
 const GIT_CREDENTIAL_KEY = "credential.https://github.com.helper";
 const GIT_USE_HTTP_PATH_KEY = "credential.https://github.com.useHttpPath";
+const CONNECTOR_TOKEN_MARKER = "-";
 const githubUserSchema = z.object({
   login: z.string().min(1),
   id: z.number(),
@@ -108,6 +109,7 @@ export class GitHubConnectorService {
   #renewingBotTokens: Deferred.Deferred<void, GitHubOperationError> | null = null;
   #repositoriesWritten: string | null = null;
   #listedRepositories: string | null = null;
+  #connectorRepositories: readonly string[] = [];
   #mcpProxy: GitHubMcpProxy | null = null;
   #mcpProxySecret = randomBytes(32).toString("base64url");
   #publicRepositoriesCache: {
@@ -263,6 +265,7 @@ export class GitHubConnectorService {
         Effect.gen({ self: this }, function* () {
           yield* this.#store.clear();
           this.#botTokens.clear();
+          this.#connectorRepositories = [];
           if (this.#mcpProxy) yield* this.#mcpProxy.retain(new Set());
           yield* this.#removeToolFiles();
         }),
@@ -447,7 +450,7 @@ export class GitHubConnectorService {
       "c=$(printf '%s\\n' \"$o\" | while IFS= read -r l; do case $l in (username=?*|password=?*) printf '%s\\n' \"$l\";; esac; done)",
       "case $c in (*password=*) printf '%s\\n' \"$c\"; exit 0;; esac; }",
       "echo username=x-access-token; printf 'password='",
-      `if test -n "$t"; then printf '%s' "$t"; else cat ${tokenFile}; fi; echo; }; f`,
+      `if test -n "$t" && test "$t" != ${CONNECTOR_TOKEN_MARKER}; then printf '%s' "$t"; else cat ${tokenFile}; fi; echo; }; f`,
     ].join("; ");
     const settings: readonly (readonly [string, string])[] = [
       [GIT_CREDENTIAL_KEY, ""],
@@ -502,6 +505,7 @@ export class GitHubConnectorService {
     this.#statusListeners.clear();
     this.#accessListeners.clear();
     this.#botTokens.clear();
+    this.#connectorRepositories = [];
     const proxy = this.#mcpProxy;
     if (proxy) yield* proxy.stop();
     yield* this.#serialize(() => this.#removeToolFiles());
@@ -544,6 +548,7 @@ export class GitHubConnectorService {
           this.#expired = false;
           this.#error = null;
           this.#botTokens.clear();
+          this.#connectorRepositories = [];
           yield* this.#writeToolFilesEffect(record).pipe(
             Effect.catch(({ cause: error }) =>
               Effect.sync(() => {
@@ -632,6 +637,8 @@ export class GitHubConnectorService {
       if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
     }
     const listed = new Set(repositories.map((repository) => repository.fullName.toLowerCase()));
+    if (this.#store.read()?.accessToken === token)
+      this.#connectorRepositories = [...listed].slice(0, MAX_LISTED_REPOSITORIES);
     for (const repository of publicRepositories) {
       if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
       const events = eventsByInstallation.get(repository.installationId);
@@ -772,6 +779,7 @@ export class GitHubConnectorService {
     const generation = this.#generation;
     const userToken = yield* this.accessToken();
     if (!userToken) return;
+    yield* this.#installationRepositories(userToken).pipe(Effect.catch(() => Effect.void));
     if (yield* this.#botTokens.renew(userToken)) yield* this.#refused(userToken);
     const current = yield* this.#serialize(() =>
       Effect.gen({ self: this }, function* () {
@@ -890,6 +898,7 @@ export class GitHubConnectorService {
     this.#expired = true;
     this.#error = sourceText("error.connector.githubExpired");
     this.#botTokens.clear();
+    this.#connectorRepositories = [];
     if (this.#mcpProxy) yield* this.#mcpProxy.retain(new Set());
     yield* this.#removeToolFiles();
     this.#emitStatus();
@@ -915,8 +924,12 @@ export class GitHubConnectorService {
   readonly #writeRepositoriesFileEffect = Effect.fn("GitHubConnector.writeRepositoriesFile")(function* (
     this: GitHubConnectorService,
   ): Effect.fn.Return<void, GitHubOperationError, GitHubPlatform> {
-    const content = this.#botTokens
-      .entries()
+    const botEntries = this.#botTokens.entries();
+    const withBotToken = new Set(botEntries.map(([repository]) => repository));
+    const connectorEntries = this.#connectorRepositories
+      .filter((repository) => !withBotToken.has(repository))
+      .map((repository): [string, string] => [repository, CONNECTOR_TOKEN_MARKER]);
+    const content = [...botEntries, ...connectorEntries]
       .map(([repository, token]) => `${repository}\t${token}\n`)
       .join("");
     if (content === this.#repositoriesWritten) return;
