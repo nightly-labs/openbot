@@ -91,6 +91,10 @@ export const messages = {
     other: "{count} espacios de trabajo requieren atención",
   },
   "connector.slack.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} espacio de trabajo sin agente",
+    other: "{count} espacios de trabajo sin agente",
+  },
   "connector.slack.connect": "Conectar Slack",
   "connector.slack.addAgent": "Añadir agente",
   "connector.slack.actionFailed": "Slack no aceptó el cambio",
@@ -171,6 +175,10 @@ export const messages = {
     other: "{count} servidores de Discord requieren atención",
   },
   "connector.discord.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} servidor de Discord sin agente",
+    other: "{count} servidores de Discord sin agente",
+  },
   "connector.discord.connect": "Conectar Discord",
   "connector.discord.addAgent": "Añadir agente",
   "connector.discord.actionFailed": "Discord no aceptó el cambio",
@@ -269,6 +277,10 @@ export const messages = {
     other: "{count} chats requieren atención",
   },
   "connector.telegram.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} chat sin agente",
+    other: "{count} chats sin agente",
+  },
   "connector.telegram.connect": "Conectar Telegram",
   "connector.telegram.addAgent": "Añadir agente",
   "connector.telegram.actionFailed": "Telegram no aceptó el cambio",
@@ -355,6 +367,10 @@ export const messages = {
     other: "{count} números requieren atención",
   },
   "connector.whatsapp.attentionDescription": "El estado que aparece abajo indica qué hacer.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} número sin agente",
+    other: "{count} números sin agente",
+  },
   "connector.whatsapp.connect": "Vincular WhatsApp",
   "connector.whatsapp.addAgent": "Añadir agente",
   "connector.whatsapp.actionFailed": "WhatsApp no aceptó el cambio",

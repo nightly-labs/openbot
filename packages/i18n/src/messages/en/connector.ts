@@ -79,6 +79,10 @@ export const messages = defineMessages("connector", {
     other: "{count} workspaces need attention",
   },
   "connector.slack.attentionDescription": "The status below says what to do.",
+  "connector.slack.noAgentTitle": {
+    one: "{count} workspace has no agent",
+    other: "{count} workspaces have no agent",
+  },
   "connector.slack.connect": "Connect Slack",
   "connector.slack.addAgent": "Add agent",
   "connector.slack.actionFailed": "Slack did not accept the change",
@@ -158,6 +162,10 @@ export const messages = defineMessages("connector", {
     other: "{count} Discord servers need attention",
   },
   "connector.discord.attentionDescription": "The status below says what to do.",
+  "connector.discord.noAgentTitle": {
+    one: "{count} Discord server has no agent",
+    other: "{count} Discord servers have no agent",
+  },
   "connector.discord.connect": "Connect Discord",
   "connector.discord.addAgent": "Add agent",
   "connector.discord.actionFailed": "Discord did not accept the change",
@@ -255,6 +263,10 @@ export const messages = defineMessages("connector", {
     other: "{count} chats need attention",
   },
   "connector.telegram.attentionDescription": "The status below says what to do.",
+  "connector.telegram.noAgentTitle": {
+    one: "{count} chat has no agent",
+    other: "{count} chats have no agent",
+  },
   "connector.telegram.connect": "Connect Telegram",
   "connector.telegram.addAgent": "Add agent",
   "connector.telegram.actionFailed": "Telegram did not accept the change",
@@ -338,6 +350,10 @@ export const messages = defineMessages("connector", {
     other: "{count} numbers need attention",
   },
   "connector.whatsapp.attentionDescription": "The status below says what to do.",
+  "connector.whatsapp.noAgentTitle": {
+    one: "{count} number has no agent",
+    other: "{count} numbers have no agent",
+  },
   "connector.whatsapp.connect": "Link WhatsApp",
   "connector.whatsapp.addAgent": "Add agent",
   "connector.whatsapp.actionFailed": "WhatsApp did not accept the change",
