@@ -178,6 +178,7 @@ export async function routeEmail(
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
+  if (path === EMAIL_ROUTES.apply && body.kind === "default-account") requireAdmin(member);
   switch (path) {
     case EMAIL_ROUTES.settings:
       return json(200, await run(email.settings()));
