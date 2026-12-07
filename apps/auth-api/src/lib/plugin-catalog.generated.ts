@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "52ec8fe935c4941cfc589799c7eeb841762cccd97a7d2839251b1327d7c6632c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -487,6 +487,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "bfb11d5db75b91c9af3097590644a61a8358eb6ef3d5f6be08a36cf9b49e80ac",
+    },
+    {
+      slug: "brevo",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1a9d9fc80ade384be2514c7d5f7e2d2b37aefeaaf2c025873c7f3cdf912a48c3",
     },
     {
       slug: "brex",
@@ -4561,6 +4567,58 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.blotato.com",
     privacyPolicyUrl: "https://www.blotato.com/privacy-policy",
     termsUrl: "https://www.blotato.com/terms-of-service",
+    skills: [],
+  },
+  brevo: {
+    slug: "brevo",
+    name: "Brevo",
+    tagline: "Email, SMS, WhatsApp marketing and CRM",
+    description:
+      "Brevo lets agents manage contacts and lists, email, SMS and WhatsApp campaigns and templates, CRM deals, companies and tasks, senders and domains, and account settings. The agent can create, change, and send, within the rights of the MCP key. Each user connects with an MCP key from their own Brevo account.",
+    category: "productivity",
+    creatorName: "Brevo",
+    iconUrl: "https://www.brevo.com/favicon.ico",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-contacts", text: "How many contacts do I have, and how many joined this month?" },
+      { id: "prompt-campaign-stats", text: "Compare the open and click rates of my last three email campaigns." },
+      { id: "prompt-deals", text: "Show the deals in the Negotiation stage without changing anything." },
+    ],
+    apps: [
+      {
+        id: "app-brevo-mcp",
+        name: "Brevo",
+        description:
+          "Contacts, campaigns, templates, CRM and account settings, over Brevo's MCP server with an MCP key.",
+        iconUrl: "https://www.brevo.com/favicon.ico",
+        server: {
+          name: "brevo",
+          transport: "http",
+          url: "https://mcp.brevo.com/v1/brevo/mcp",
+          auth: [
+            {
+              id: "brevo-key",
+              kind: "key",
+              label: "MCP key",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Brevo Account → SMTP & API → API Keys: generate a new key and turn on Create MCP server API key.",
+                },
+              ],
+              docsUrl: "https://developers.brevo.com/docs/mcp-protocol",
+              docsLabel: "Get an MCP key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.brevo.com/ai/mcp-server/",
+    privacyPolicyUrl: "https://www.brevo.com/legal/privacypolicy/",
+    termsUrl: "https://www.brevo.com/legal/termsofuse/",
     skills: [],
   },
   brex: {
