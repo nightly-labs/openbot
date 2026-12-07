@@ -8,6 +8,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { parse as parseToml } from "smol-toml";
 import { AcpAgentClient, type AcpHistoryPersistence } from "./acp-client";
+import { isMethodNotFound } from "./acp-configuration";
 import { GROK_ACP_FLAVOR } from "./acp-flavor";
 import type { ImageFitter } from "./agent/image-reader";
 import type { GrokCliInfo } from "./cli";
@@ -110,7 +111,7 @@ export class GrokAgentClient extends AcpAgentClient {
       readRateLimits: (connection) =>
         providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(
           Effect.map(isGrokTeamAccount),
-          Effect.orElseSucceed(() => false),
+          Effect.catch((failure) => (isMethodNotFound(failure.cause) ? Effect.succeed(false) : Effect.fail(failure))),
           Effect.flatMap((team) =>
             team
               ? Effect.succeed(teamManagedRateLimits())

@@ -38,7 +38,8 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return;
   }
   if (message.method === "_x.ai/auth/info") {
-    if (authInfo === null) write({ id: message.id, error: { code: -32601, message: "Method not found" } });
+    if (authInfo === "unknown-method") write({ id: message.id, error: { code: -32601, message: "Method not found" } });
+    else if (authInfo === "internal-error") write({ id: message.id, error: { code: -32603, message: "Internal error" } });
     else write({ id: message.id, result: authInfo });
     return;
   }
@@ -51,6 +52,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 `;
 
 interface Reading {
+  readFailed: boolean;
   usedPercent: number | null;
   limitShown: boolean;
   billingRead: boolean;
@@ -73,11 +75,12 @@ async function readUsage(name: string, authInfo: unknown, creditUsagePercent: nu
     await runCauseEffect(client.request("initialize", {}, decodeRecordResponse));
     const reading = await runCauseEffect(
       client.request("account/rateLimits/read", { model: "grok-4.6" }, decodeAccountRateLimitsReadResult),
-    );
+    ).catch(() => null);
     const usage = normalizeAccountUsage(reading);
     const methods = (await readFile(log, "utf8")).split("\n");
     const result = {
-      usedPercent: reading.rateLimits?.secondary?.usedPercent ?? null,
+      readFailed: reading === null,
+      usedPercent: reading?.rateLimits?.secondary?.usedPercent ?? null,
       limitShown: spentUsageWindow(usage.limits, "grok", DEFAULT_PROVIDER_ACCOUNT_ID, "grok-4.6", READ_AT) !== null,
       billingRead: methods.includes("_x.ai/billing"),
     };
@@ -102,8 +105,12 @@ try {
   assert.equal(spent.usedPercent, 100, "an empty team name is a personal account");
   assert.equal(spent.limitShown, true, "a used-up personal account still gets the usage limit message");
 
-  const noAuthInfo = await readUsage("authInfoFailed", null, 7);
-  assert.equal(noAuthInfo.usedPercent, 7, "a failed account read keeps the personal billing reading");
+  const olderCli = await readUsage("authInfoUnknownMethod", "unknown-method", 7);
+  assert.equal(olderCli.usedPercent, 7, "a Grok CLI with no account read keeps the personal billing reading");
+
+  const failedAccountRead = await readUsage("authInfoFailed", "internal-error", 100);
+  assert.equal(failedAccountRead.readFailed, true, "a failed account read fails the usage read");
+  assert.equal(failedAccountRead.billingRead, false, "a failed account read does not read the billing");
 
   report.passed = true;
 } finally {
