@@ -1359,6 +1359,11 @@ hover card lists the Cursor reading too, and the ring draws the reading with the
 `readCursorUsage` directly, as it does for OpenCode, so it does not start the CLI for a reading.
 `scripts/cursor-usage-e2e.ts` covers it.
 
+The Grok reading comes from `_x.ai/billing`, the personal billing of the signed-in account. When
+`_x.ai/auth/info` gives a `teamName`, the team sets the limits and that billing does not apply, so the
+Grok client gives no reading, as the Grok CLI shows no usage for a team account.
+`scripts/grok-team-usage-e2e.ts` covers it.
+
 Team API v1–v5 do not know `cursor`. The host hides Cursor agents, models, status, and sign-in
 state from peers on those versions, and the `providers-v1` to `providers-v3` routes omit it. A route
 that reads an agent ID from the body answers 404 for a hidden agent (`requireVisibleBodyAgent`). A

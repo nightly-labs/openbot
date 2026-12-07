@@ -108,7 +108,15 @@ export class GrokAgentClient extends AcpAgentClient {
       readAccount: (connection) =>
         providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(Effect.map(grokAccount)),
       readRateLimits: (connection) =>
-        providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(Effect.map(grokRateLimits)),
+        providerCall(() => connection.extMethod("_x.ai/auth/info", {})).pipe(
+          Effect.map(isGrokTeamAccount),
+          Effect.orElseSucceed(() => false),
+          Effect.flatMap((team) =>
+            team
+              ? Effect.succeed(teamManagedRateLimits())
+              : providerCall(() => connection.extMethod("_x.ai/billing", {})).pipe(Effect.map(grokRateLimits)),
+          ),
+        ),
       steer,
     });
   }
@@ -239,6 +247,14 @@ const steer = Effect.fn("Grok.steer")(function* (
 function grokAccount(value: unknown): { email: string | null } {
   const email = getString(value, "email");
   return { email: email && email.length <= INPUT_LIMITS.email ? email : null };
+}
+
+function isGrokTeamAccount(value: unknown): boolean {
+  return Boolean(getString(value, "teamName")?.trim());
+}
+
+function teamManagedRateLimits(): AccountRateLimitsReadResult {
+  return { rateLimits: null, rateLimitsByLimitId: null };
 }
 
 function grokRateLimits(value: unknown): AccountRateLimitsReadResult {
