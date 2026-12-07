@@ -7,7 +7,6 @@ export const messages = {
     "Installeer agents op deze server. Runtime verwijderen behoudt agentinstellingen, inloggegevens en gesprekken.",
   "customProvider.registry.search": "Register doorzoeken",
   "customProvider.registry.empty": "Geen agents gevonden voor deze zoekopdracht.",
-  "customProvider.registry.agentId": "ID van eigen agent",
   "customProvider.registry.install": "Installeren",
   "customProvider.registry.update": "Updaten",
   "customProvider.registry.remove": "Runtime verwijderen",
