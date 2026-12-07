@@ -42,7 +42,7 @@ OpenBot does not show the home-directory folders in the Skills panel. They hold 
 skills, which are the same for every agent, and each provider CLI changes its home-folder rules
 without notice. `~/.agents/skills` is the one exception, because it is the folder that the Agent
 Skills tools share, so every provider gets it. `src/backend/home-skills.ts` reads it and never writes
-to it; it lists each folder with a valid `SKILL.md`, at most 200. `homeSkills` in the provider
+to it; it lists each folder with a valid `SKILL.md`, at most 500. `homeSkills` in the provider
 descriptor says how each CLI gets these skills:
 
 - `native`: the CLI reads the folder by itself. OpenBot gives it nothing.
