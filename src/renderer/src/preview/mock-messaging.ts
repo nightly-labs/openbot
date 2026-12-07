@@ -209,6 +209,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
           orchestratorAgentId: telegramOrchestrator,
         });
       }, TELEGRAM_LINK_MS);
+      return `https://t.me/meetOpenBot?${place === "group" ? "startgroup" : "start"}=preview${count}`;
     },
     disconnectTelegramChat: async ({ workspaceId }) => {
       chats.delete(workspaceId);
@@ -350,12 +351,11 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
   return {
     ...api,
     hostOverview: ({ platform }) => overview[platform](),
-    hostConnect: ({ platform, place }) =>
-      platform === "slack"
-        ? api.connectSlackWorkspace()
-        : platform === "discord"
-          ? api.connectDiscordGuild()
-          : api.connectTelegramChat({ place: place ?? "group" }),
+    hostConnect: async ({ platform, place }) => {
+      if (platform === "telegram") return api.connectTelegramChat({ place: place ?? "group" });
+      await (platform === "slack" ? api.connectSlackWorkspace() : api.connectDiscordGuild());
+      return null;
+    },
     hostDisconnect: ({ platform, workspaceId }) =>
       platform === "slack"
         ? api.disconnectSlackWorkspace({ workspaceId })

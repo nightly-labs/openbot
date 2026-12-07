@@ -335,10 +335,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Połącz czat Telegram",
   "connector.telegram.connectDescription":
     "Dodaj bota OpenBot do grupy lub otwórz z nim czat prywatny. Jeden bot obsługuje wszystkie twoje czaty.",
-  "connector.telegram.connectStepBrowser": "Telegram otworzy się w przeglądarce",
+  "connector.telegram.connectStepBrowser": "Przeglądarka otworzy link do Telegrama",
   "connector.telegram.connectStepPick": "Wybierz grupę lub naciśnij Start w czacie prywatnym",
   "connector.telegram.connectStepReturn": "To okno przejdzie dalej, gdy czat zostanie połączony",
   "connector.telegram.connectWaiting": "Czekanie na Telegram. Wybierz czat w Telegramie.",
+  "connector.telegram.qrLabel": "Kod QR linku do Telegrama",
+  "connector.telegram.linkScan": "Telegram się nie otworzył? Zeskanuj ten kod aplikacją Telegram w telefonie.",
+  "connector.telegram.copyLink": "Kopiuj link",
+  "connector.telegram.openAgain": "Otwórz ponownie",
+  "connector.telegram.linkExpired": "Link wygasł. Wybierz przycisk poniżej, aby dostać nowy link.",
   "connector.telegram.agentStepTitle": "Dodaj Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
     "Ten nowy agent odpowiada na wiadomości do OpenBot w czacie {chat} i w każdym czacie, który połączysz później.",

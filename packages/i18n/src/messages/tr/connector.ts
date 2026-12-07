@@ -305,10 +305,16 @@ export const messages = {
   "connector.telegram.connectTitle": "Bir Telegram sohbeti bağlayın",
   "connector.telegram.connectDescription":
     "OpenBot botunu bir gruba ekleyin veya botla doğrudan bir sohbet açın. Tek bir bot tüm sohbetlerinize hizmet eder.",
-  "connector.telegram.connectStepBrowser": "Telegram tarayıcınızda açılır",
+  "connector.telegram.connectStepBrowser": "Tarayıcınız Telegram bağlantısını açar",
   "connector.telegram.connectStepPick": "Grubu seçin veya doğrudan sohbette Başlat'a dokunun",
   "connector.telegram.connectStepReturn": "Sohbet bağlandığında bu iletişim kutusu devam eder",
   "connector.telegram.connectWaiting": "Telegram bekleniyor. Telegram'da sohbeti seçin.",
+  "connector.telegram.qrLabel": "Telegram bağlantısının QR kodu",
+  "connector.telegram.linkScan": "Telegram açılmadı mı? Bu kodu telefonunuzdaki Telegram uygulamasıyla tarayın.",
+  "connector.telegram.copyLink": "Bağlantıyı kopyala",
+  "connector.telegram.openAgain": "Yeniden aç",
+  "connector.telegram.linkExpired":
+    "Bağlantının süresi doldu. Yeni bir bağlantı için aşağıdaki düğmelerden birini seçin.",
   "connector.telegram.agentStepTitle": "Telegram Düzenleyicisini ekleyin",
   "connector.telegram.agentStepDescription":
     "Bu yeni ajan, {chat} içinde ve daha sonra bağladığınız her sohbette OpenBot'a gelen mesajları yanıtlar.",

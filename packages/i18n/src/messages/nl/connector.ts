@@ -301,10 +301,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Koppel een Telegram-chat",
   "connector.telegram.connectDescription":
     "Voeg de OpenBot-bot toe aan een groep, of open een directe chat ermee. Eén bot bedient al je chats.",
-  "connector.telegram.connectStepBrowser": "Telegram opent in je browser",
+  "connector.telegram.connectStepBrowser": "Je browser opent de Telegram-link",
   "connector.telegram.connectStepPick": "Kies de groep, of druk op Start in de directe chat",
   "connector.telegram.connectStepReturn": "Dit venster gaat verder als de chat is gekoppeld",
   "connector.telegram.connectWaiting": "Wachten op Telegram. Kies de chat in Telegram.",
+  "connector.telegram.qrLabel": "QR-code van de Telegram-link",
+  "connector.telegram.linkScan": "Opende Telegram niet? Scan deze code met de Telegram-app op je telefoon.",
+  "connector.telegram.copyLink": "Link kopiëren",
+  "connector.telegram.openAgain": "Opnieuw openen",
+  "connector.telegram.linkExpired": "De link is verlopen. Kies hieronder een knop voor een nieuwe link.",
   "connector.telegram.agentStepTitle": "Voeg de Telegram Orchestrator toe",
   "connector.telegram.agentStepDescription":
     "Deze nieuwe agent beantwoordt de berichten voor OpenBot in {chat} en in elke chat die je later koppelt.",

@@ -295,10 +295,15 @@ export const messages = defineMessages("connector", {
   "connector.telegram.connectTitle": "Link a Telegram chat",
   "connector.telegram.connectDescription":
     "Add the OpenBot bot to a group, or open a direct chat with it. One bot serves all your chats.",
-  "connector.telegram.connectStepBrowser": "Telegram opens in your browser",
+  "connector.telegram.connectStepBrowser": "Your browser opens the Telegram link",
   "connector.telegram.connectStepPick": "Select the group, or press Start in the direct chat",
   "connector.telegram.connectStepReturn": "This dialog continues when the chat is linked",
   "connector.telegram.connectWaiting": "Waiting for Telegram. Select the chat in Telegram.",
+  "connector.telegram.qrLabel": "QR code of the Telegram link",
+  "connector.telegram.linkScan": "Telegram did not open? Scan this code with the Telegram app on your phone.",
+  "connector.telegram.copyLink": "Copy link",
+  "connector.telegram.openAgain": "Open again",
+  "connector.telegram.linkExpired": "The link expired. Select a button below to get a new link.",
   "connector.telegram.agentStepTitle": "Add the Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
     "This new agent answers the messages for OpenBot in {chat} and in each chat that you link later.",
