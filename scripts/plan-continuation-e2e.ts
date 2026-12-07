@@ -41,6 +41,7 @@ type StepStatus = "pending" | "inProgress" | "completed";
 
 interface FakeTurn {
   steps: [string, StepStatus][];
+  planUpdate?: "cleared" | "untracked";
   answer?: string;
   noAnswer?: boolean;
   cutOff?: string;
@@ -88,7 +89,8 @@ const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n")
 const finish = (turn) => {
   timers.delete(turn.turnId);
   const plan = (turn.script.steps || []).map(([step, status]) => ({ step, status }));
-  if (plan.length > 0) write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
+  if (plan.length > 0 || turn.script.planUpdate === "cleared") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, plan } });
+  if (turn.script.planUpdate === "untracked") write({ method: "turn/plan/updated", params: { threadId: turn.threadId, turnId: turn.turnId, untracked: true } });
   (turn.script.commands || []).forEach((command, index) => {
     const step = { type: "commandExecution", id: "command-" + turn.turnId + "-" + index, command, cwd: "/tmp", status: "completed", aggregatedOutput: "", exitCode: 0 };
     write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: step } });
@@ -523,6 +525,42 @@ try {
     assert.equal(stopLines(agent.id).length, 0, "The chat does not say that the agent stopped.");
     return { turns: turnsSince(mark).length };
   });
+
+  for (const planUpdate of ["cleared", "untracked"] as const)
+    await check(`a continuation whose plan is ${planUpdate} does not name the old step again`, async () => {
+      const agent = await createAgent(planUpdate === "cleared" ? "Clearing" : "Untracked");
+      const mark = loggedTurns().length;
+      const id = await send(
+        agent.id,
+        `Fix it. ${plan(
+          {
+            steps: [
+              ["Read", "completed"],
+              ["Fix", "inProgress"],
+            ],
+            answer: "I read the code.",
+          },
+          {
+            steps: planUpdate === "untracked" ? [["Fix", "pending"]] : [],
+            planUpdate,
+            commands: ["fix part.ts"],
+            answer: "I fixed it.",
+          },
+          { steps: [], commands: ["fix again.ts"], answer: "I fixed it again." },
+        )}`,
+      );
+      assert.equal(await settled(id), "completed");
+      const turns = turnsSince(mark);
+      assert.deepEqual(
+        turns.map((turn) => turn.note),
+        [false, true],
+        "Only the first continuation turn runs.",
+      );
+      assert.ok(turns[1]?.text.includes("[in progress] Fix"), "The first note names the open step.");
+      assert.equal(continuationLines(agent.id).length, 1, "One continuation line shows.");
+      assert.equal(stopLines(agent.id).length, 0, "The chat does not say that the agent stopped with open steps.");
+      return { turns: turns.length, checks: loggedChecks().length };
+    });
 
   await check("a continuation that works but repeats its answer and open steps stops the chain", async () => {
     const agent = await createAgent("Repeating");
