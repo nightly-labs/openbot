@@ -39,6 +39,18 @@ export const messages = {
   "channel.settings.browser": "Navegador",
   "channel.settings.browserEveryone": "Todos os membros",
   "channel.settings.browserNone": "Ninguém",
+  "channel.settings.email": "E-mail",
+  "channel.settings.emailDefault": "Caixa de correio predefinida do servidor",
+  "channel.settings.emailDefaultWith": "Predefinida: {account}",
+  "channel.settings.emailUnavailable": "Caixa de correio indisponível",
+  "channel.settings.emailMailboxMode": "Caixa de correio",
+  "channel.settings.emailAgentMode": "Agente",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Caixa de correio do agente",
+  "channel.settings.emailAgentMailboxNote": "Esta caixa pertence ao agente e também é usada nos chats diretos.",
+  "channel.settings.emailAgentMailboxAdmin": "Só um administrador pode mudar a caixa do agente.",
+  "channel.settings.emailDescription":
+    "Qual caixa de correio os agentes deste canal podem usar. Uma pessoa tem de aprovar cada e-mail enviado.",
   "channel.settings.memoryCount": { one: "{count} salva", other: "{count} salvas" },
   "channel.settings.newConversation.title": "Nova conversa",
   "channel.settings.newConversation.description":

@@ -38,6 +38,18 @@ export const messages = {
   "channel.settings.browser": "Browser",
   "channel.settings.browserEveryone": "Tutti i membri",
   "channel.settings.browserNone": "Nessuno",
+  "channel.settings.email": "Email",
+  "channel.settings.emailDefault": "Casella predefinita del server",
+  "channel.settings.emailDefaultWith": "Predefinita: {account}",
+  "channel.settings.emailUnavailable": "Casella non disponibile",
+  "channel.settings.emailMailboxMode": "Casella di posta",
+  "channel.settings.emailAgentMode": "Agente",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Casella dell'agente",
+  "channel.settings.emailAgentMailboxNote": "Questa casella appartiene all'agente ed è usata anche nelle chat dirette.",
+  "channel.settings.emailAgentMailboxAdmin": "Solo un amministratore può cambiare la casella dell'agente.",
+  "channel.settings.emailDescription":
+    "Quale casella possono usare gli agenti di questo canale. Una persona deve approvare ogni email inviata.",
   "channel.settings.memoryCount": { one: "{count} salvata", other: "{count} salvate" },
   "channel.settings.newConversation.title": "Nuova conversazione",
   "channel.settings.newConversation.description":

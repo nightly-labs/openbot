@@ -6,6 +6,7 @@ import {
   type ChannelTask,
   type ConversationMessageSender,
   channelBrowserAgent,
+  channelEmailSetting,
   channelRoutingConversationEvent,
   isChannelChangeMarker,
   mcpSignInEvent,
@@ -53,6 +54,17 @@ const CHANNEL_FOLDERS_RULE =
 const NO_CHANNEL_FOLDERS_RULE =
   "This channel no longer shares folders. Do not change files in the folders that it shared before.";
 const EVERY_MEMBER_BROWSER_RULE = "Every member of this channel can use the browser again.";
+
+function channelEmailRule(channel: Pick<ChannelDraft, "email">): string {
+  const email = channelEmailSetting(channel);
+  if (email.kind === "account")
+    return `In this channel, use only the mailbox with accountId ${email.accountId} with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.`;
+  if (email.kind === "agent")
+    return `In this channel, use the mailbox of the member with agentId ${email.agentId} with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.`;
+  if (email.kind === "default")
+    return "In this channel, use the server default mailbox with openbot.email. Do not paste mailbox content into the channel unless the person asked for it.";
+  return "No member can use the mailbox in this channel. Do not call openbot.email here; do the work without it, or tell the person that email is off in this channel.";
+}
 
 function channelBrowserRule(channel: Pick<ChannelDraft, "browser">, agentId: string): string | null {
   const browser = channelBrowserAgent(channel);
@@ -649,6 +661,7 @@ export class ChannelHistory {
         leadAgentId: channel.leadAgentId,
         ...(channel.folders?.length ? { folders: channel.folders } : {}),
         ...(channel.browser && channel.browser.kind !== "members" ? { browser: channel.browser } : {}),
+        ...(channel.email && channel.email.kind !== "off" ? { email: channel.email } : {}),
         ...(channel.isolated ? { isolated: true } : {}),
       };
       const channelFacts = JSON.stringify(channelBlock);
@@ -665,6 +678,7 @@ export class ChannelHistory {
         const hadBrowserRule = update && delivered?.channelFacts?.includes('"browser":{') === true;
         const hadFolders = update && delivered?.channelFacts?.includes('"folders":[') === true;
         const browserRule = channelBrowserRule(channel, agent.id);
+        const emailRule = channelEmailRule(channel);
         const unread =
           seen === null
             ? recent
@@ -722,6 +736,7 @@ export class ChannelHistory {
               ...(!channel.folders?.length && hadFolders ? [NO_CHANNEL_FOLDERS_RULE] : []),
               ...(browserRule && factsChanged ? [browserRule] : []),
               ...(!browserRule && hadBrowserRule ? [EVERY_MEMBER_BROWSER_RULE] : []),
+              ...(factsChanged ? [emailRule] : []),
               ...(memoriesChanged
                 ? [
                     ...(memories.length > 0 ? [MEMORY_ID_RULE] : []),

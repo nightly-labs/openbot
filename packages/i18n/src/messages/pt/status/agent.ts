@@ -145,6 +145,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Memórias: {saved} salvas, {updated} atualizadas, {forgotten} esquecidas, {notChanged} não alteradas porque outro tópico as alterou antes.",
   "status.agent.mcpToolCall": "Executar a ferramenta {tool} do servidor MCP {name}.",
+  "status.agent.emailSend": "Enviar este e-mail de {address}?",
   "status.agent.uiBlockClosedByMessage": "Fechado por uma nova mensagem",
   "status.agent.location.field": "A sua localização",
   "status.agent.location.placeholder": "Cidade, morada ou local",

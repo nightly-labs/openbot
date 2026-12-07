@@ -45,6 +45,7 @@ import { AGENT_BUILTIN_MEMORY_CAPABILITY } from "@openbot/contracts/team-protoco
 import { AGENT_COLORS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
 import { AGENT_DEFAULTS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-email-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
@@ -135,6 +136,7 @@ import {
   BROWSING_MEMORY_CAPABILITY,
   CHANNEL_BROWSER_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_EMAIL_CAPABILITY,
   CHANNEL_ISOLATION_CAPABILITY,
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
@@ -269,6 +271,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_SUGGEST_CAPABILITY,
@@ -499,6 +502,7 @@ import {
   routeAgentBackupModels,
   routeAgentBuiltinMemory,
   routeAgentDefaults,
+  routeAgentEmail,
   routeAgentFastMode,
   routeAgentHostSettings,
   routeAgentNewChat,
@@ -1624,6 +1628,7 @@ export class TeamApiServer {
       if ((await routeAgentAdmin(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentHostSettings(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentBackupModels(context, this.#options.admin, hidden)) === "handled") return;
+      if ((await routeAgentEmail(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentTaskLimit(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentNewChat(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentPlanCard(context, this.#options.admin, hidden)) === "handled") return;
@@ -3150,6 +3155,7 @@ export class TeamApiServer {
       channelIsolation: route.capabilities.has(CHANNEL_ISOLATION_CAPABILITY),
       channelPicture: route.capabilities.has(CHANNEL_PICTURE_CAPABILITY),
       channelBrowser: route.capabilities.has(CHANNEL_BROWSER_CAPABILITY),
+      channelEmail: route.capabilities.has(CHANNEL_EMAIL_CAPABILITY),
       channelSeenSubtasks: route.capabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
       channelTaskWaits: route.capabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
       channelTaskWaitsV2: route.capabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
@@ -3556,6 +3562,8 @@ export class TeamApiServer {
     return teamCapabilitiesVisibleToProtocol(TEAM_CURRENT_CAPABILITIES, protocol ?? TEAM_PROTOCOL_V1).filter(
       (capability) => {
         if (!expanded && !legacyTeamCapabilities([capability]).length) return false;
+        if (capability === CHANNEL_EMAIL_CAPABILITY)
+          return this.#options.channels !== undefined && this.#options.email !== undefined;
         if (
           capability === "channel-chats-v1" ||
           capability === CHANNEL_DELETE_CAPABILITY ||
@@ -3675,6 +3683,8 @@ export class TeamApiServer {
         if (capability === AGENT_ARCHIVED_THREADS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_HOST_SETTINGS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_BACKUP_MODELS_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
+        if (capability === AGENT_EMAIL_CAPABILITY)
+          return this.#options.admin?.agentHost !== undefined && this.#options.email !== undefined;
         if (capability === AGENT_BACKUP_MODEL_EFFORT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_TASK_LIMIT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_NEW_CHAT_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
@@ -3798,6 +3808,7 @@ export class TeamApiServer {
         if (capability === CRM_CAPABILITY) return this.#options.crm !== undefined;
         if (
           capability === EMAIL_CAPABILITY ||
+          capability === EMAIL_MULTI_ACCOUNT_CAPABILITY ||
           capability === EMAIL_SYNC_CAPABILITY ||
           capability === EMAIL_DRAFTS_CAPABILITY ||
           capability === EMAIL_ORDER_CAPABILITY ||

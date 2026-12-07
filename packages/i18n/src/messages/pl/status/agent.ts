@@ -148,6 +148,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Wspomnienia: zapisane {saved}, zaktualizowane {updated}, zapomniane {forgotten}, niezmienione {notChanged}, bo inny wątek zmienił je wcześniej.",
   "status.agent.mcpToolCall": "Uruchomić narzędzie {tool} serwera MCP {name}.",
+  "status.agent.emailSend": "Wysłać tę wiadomość z {address}?",
   "status.agent.uiBlockClosedByMessage": "Zamknięto po nowej wiadomości",
   "status.agent.location.field": "Twoja lokalizacja",
   "status.agent.location.placeholder": "Miasto, adres lub miejsce",

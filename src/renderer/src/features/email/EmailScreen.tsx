@@ -12,6 +12,8 @@ import { senderPictures } from "./sender-pictures";
 export function EmailScreen(props: {
   host: EmailHost;
   canManage: () => boolean;
+  multiAccount: () => boolean;
+  defaultMailbox: () => boolean;
   canReorder: () => boolean;
   features: () => EmailFeatures;
   drafts: () => boolean;
@@ -34,7 +36,14 @@ export function EmailScreen(props: {
     return {
       model: createEmailController(
         host,
-        { canManage: props.canManage, canReorder: props.canReorder, drafts: props.drafts, templates: props.templates },
+        {
+          canManage: props.canManage,
+          multiAccount: props.multiAccount,
+          defaultMailbox: props.defaultMailbox,
+          canReorder: props.canReorder,
+          drafts: props.drafts,
+          templates: props.templates,
+        },
         props.features,
         props.serverId,
       ),

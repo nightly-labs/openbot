@@ -24,7 +24,7 @@ function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
 }
 
 import type { ChannelFoldersMode } from "./channel-folders-port";
-import type { ChannelsPort } from "./channels-port";
+import type { ChannelEmailAccounts, ChannelsPort } from "./channels-port";
 
 interface ChannelsState {
   channels: ChannelSummary[];
@@ -54,6 +54,9 @@ export interface ChannelsEnvironment {
   taskCancelSupported: () => boolean;
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
+  emailSupported: () => boolean;
+  agentMailboxSupported: () => boolean;
+  emailAccounts: () => Promise<ChannelEmailAccounts>;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
   foldersMode: () => ChannelFoldersMode | null;
@@ -701,6 +704,10 @@ export function createChannelsController(env: ChannelsEnvironment) {
     taskCancelSupported: () => supported() && env.taskCancelSupported(),
     isolationSupported: () => supported() && env.isolationSupported(),
     browserSupported: () => supported() && env.browserSupported(),
+    emailSupported: () => supported() && env.emailSupported(),
+    agentMailboxSupported: () =>
+      supported() && env.agentMailboxSupported() && env.port().agent.updateAgent !== undefined,
+    emailAccounts: () => env.emailAccounts(),
     messageDeletionSupported,
     deletesAnyMessage: env.deletesAnyMessage,
     deleteMessage,

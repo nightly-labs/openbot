@@ -837,6 +837,12 @@ export function parseUpdateAgent(value: unknown): UpdateAgentInput {
       throw new Error("Invalid provider account.");
     result.providerAccountId = value.providerAccountId;
   }
+  if (value.emailAccountId !== undefined) {
+    result.emailAccountId =
+      value.emailAccountId === null
+        ? null
+        : requireString(value.emailAccountId, "emailAccountId", INPUT_LIMITS.identifier);
+  }
   if (value.busyMessageMode !== undefined) {
     if (value.busyMessageMode !== null && !isBusyMessageMode(value.busyMessageMode)) {
       throw new Error("Invalid busy message mode.");

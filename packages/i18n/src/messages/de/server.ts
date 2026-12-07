@@ -369,6 +369,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-Mail",
   "server.settings.experimentalEmailDescription":
     "Die E-Mail-Seite allen Mitgliedern zeigen und die Postfächer auf neue Mails prüfen. Beim Ausschalten bleiben die Konten erhalten.",
+  "server.settings.experimentalEmailDefault": "Standardpostfach",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Agenten und Kanäle verwenden dieses Postfach, wenn sie kein anderes wählen.",
+  "server.settings.experimentalMailboxEmpty": "Verbinde zuerst ein Postfach.",
   "server.settings.agentDefaultsTitle": "Standardwerte für Agenten",
   "server.settings.threadsCard": "Threads und Zeitzone",
   "server.settings.creditsCard": "Credits",

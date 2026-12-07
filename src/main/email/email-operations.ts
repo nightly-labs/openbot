@@ -101,6 +101,7 @@ export interface EmailServiceOptions {
   onChanged: () => void;
   onTemplatesChanged: () => void;
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
+  onAccountRemoved?: (accountId: string) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;
 }

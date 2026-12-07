@@ -372,6 +372,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Почта",
   "server.settings.experimentalEmailDescription":
     "Показывать страницу «Почта» всем участникам и проверять ящики на новые письма. При выключении учётные записи сохраняются.",
+  "server.settings.experimentalEmailDefault": "Почтовый ящик по умолчанию",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Агенты и каналы используют этот ящик, если не выбрали другой.",
+  "server.settings.experimentalMailboxEmpty": "Сначала подключите почтовый ящик.",
   "server.settings.agentDefaultsTitle": "Настройки агентов по умолчанию",
   "server.settings.threadsCard": "Ветки и часовой пояс",
   "server.settings.creditsCard": "Кредиты",

@@ -11,6 +11,7 @@ export interface AgentsPort {
     | "updateAgentHostSettings"
     | "getAgentBackupModels"
     | "updateAgentBackupModels"
+    | "updateAgentEmail"
     | "getAgentNewChat"
     | "updateAgentNewChat"
     | "getAgentPlanCard"
@@ -36,6 +37,7 @@ export interface AgentsPort {
     | "updateAgent"
     | "updateAgentAdminSettings"
   >;
+  email: Pick<OpenBotDesktopApi["email"], "overview">;
   providerAdmin: Pick<OpenBotDesktopApi["providerAdmin"], "accounts" | "accountUsage">;
 }
 

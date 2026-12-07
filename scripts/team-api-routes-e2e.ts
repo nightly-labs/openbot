@@ -130,6 +130,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COLORS_CAPABILITY, AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colors-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
+import { AGENT_EMAIL_CAPABILITY, AGENT_EMAIL_ROUTES } from "@openbot/contracts/team-protocol/agent-email-v1";
 import {
   AGENT_FAST_MODE_CAPABILITY,
   AGENT_FAST_MODE_ROUTES,
@@ -270,6 +271,7 @@ import {
   CHANNEL_COMPACT_AVAILABILITY_ROUTE,
   decodeChannelCompactAvailability,
 } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
+import { CHANNEL_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/channel-email-v1";
 import {
   CHANNEL_FOLDERS_CAPABILITY,
   CHANNEL_FOLDERS_ROUTES,
@@ -352,6 +354,7 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
@@ -3436,6 +3439,8 @@ try {
               if (!target) throw new Error("Agent not found.");
               if (input.backupModels === null) delete target.backupModels;
               else if (input.backupModels) target.backupModels = input.backupModels;
+              if (input.emailAccountId === null) delete target.emailAccountId;
+              else if (input.emailAccountId !== undefined) target.emailAccountId = input.emailAccountId;
               if (input.taskLimit === null) delete target.taskLimit;
               else if (input.taskLimit !== undefined) target.taskLimit = input.taskLimit;
               if (input.allowNewChat === null) delete target.allowNewChat;
@@ -4915,6 +4920,46 @@ try {
   }
 
   {
+    const emailCapabilities = [AGENT_EMAIL_CAPABILITY];
+    const emailAccountId = "11111111-1111-4111-8111-111111111111";
+    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const emailOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const emailUnsupported = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+    });
+    const emailMember = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailSet = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId },
+      capabilities: emailCapabilities,
+    });
+    const emailClear = await call("POST", AGENT_EMAIL_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", emailAccountId: null },
+      capabilities: emailCapabilities,
+    });
+    check(
+      "the host advertises agent-email-v1 to a protocol 10 peer only, and an admin sets and clears an agent mailbox",
+      list(field(emailCompatibility.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        !list(field(emailOlder.body, "capabilities")).includes(AGENT_EMAIL_CAPABILITY) &&
+        errorIs(emailUnsupported, 400, sourceText("error.team.agentSettingsUnsupported")) &&
+        errorIs(emailMember, 403, sourceText("error.team.adminRequired")) &&
+        emailSet.status === 200 &&
+        isDeepStrictEqual(emailSet.body, { emailAccountId }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-2), [{ agentId: "agent-ada", emailAccountId }]) &&
+        emailClear.status === 200 &&
+        isDeepStrictEqual(emailClear.body, { emailAccountId: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [{ agentId: "agent-ada", emailAccountId: null }]),
+      [summary(emailCompatibility), summary(emailSet), summary(emailClear)],
+    );
+  }
+
+  {
     const limitCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_TASK_LIMIT_CAPABILITY];
     const writes = callsOf("updateAgent").length;
     const adminRead = await call("POST", AGENT_TASK_LIMIT_ROUTES.settings, {
@@ -5241,8 +5286,8 @@ try {
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
     check(
-      "the host advertises email-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
-      [EMAIL_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
+      "the host advertises email-v1, email-multi-account-v1, email-sync-v1 and email-order-v1 to a protocol 10 peer only",
+      [EMAIL_CAPABILITY, EMAIL_MULTI_ACCOUNT_CAPABILITY, EMAIL_SYNC_CAPABILITY, EMAIL_ORDER_CAPABILITY].every(
         (capability) =>
           list(field(compatibility.body, "capabilities")).includes(capability) &&
           !list(field(older.body, "capabilities")).includes(capability),
@@ -13554,6 +13599,7 @@ try {
       mailbox,
       browser,
       channels: pictures,
+      email: emailService,
       now: () => clock,
       logger: createOpenBotLogger("team-api-e2e-channels", (line) => logged.push(line)),
     });
@@ -13650,6 +13696,58 @@ try {
         isDeepStrictEqual(field(removed.body, "icon"), icon) &&
         errorIs(staleRead, 404, sourceText("error.team.avatarNotFound")),
       [summary(saved), summary(savedOld), summary(removed), summary(staleRead)],
+    );
+
+    const emailUse = {
+      ...use,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [CHANNEL_CHATS_CAPABILITY, CHANNEL_EMAIL_CAPABILITY],
+    };
+    const emailPolicy = { kind: "account", accountId: "a1" };
+    const savedEmail = await call("POST", CHANNEL_ROUTES.command, {
+      ...emailUse,
+      json: {
+        type: "save",
+        operationId: "channel-email",
+        channelId,
+        update: true,
+        draft: { ...draft, email: emailPolicy },
+      },
+    });
+    const savedEmailOld = await call("POST", CHANNEL_ROUTES.command, {
+      ...use,
+      json: { type: "save", operationId: "channel-email-old", channelId, update: true, draft },
+    });
+    const listedEmail = await call("GET", CHANNEL_ROUTES.list, emailUse);
+    const listedEmailOld = await call("GET", CHANNEL_ROUTES.list, use);
+    const emailRow = list(listedEmail.body).find((row) => field(row, "id") === channelId);
+    const oldEmailRow = list(listedEmailOld.body).find((row) => field(row, "id") === channelId);
+    const emailCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: at,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const emailCompatibilityOld = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: at,
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    check(
+      "channel-email-v1 carries the mailbox only to a protocol 10 peer, and an old peer save keeps the stored mailbox",
+      list(field(emailCompatibility.body, "capabilities")).includes(CHANNEL_EMAIL_CAPABILITY) &&
+        !list(field(emailCompatibilityOld.body, "capabilities")).includes(CHANNEL_EMAIL_CAPABILITY) &&
+        savedEmail.status === 200 &&
+        isDeepStrictEqual(field(savedEmail.body, "email"), emailPolicy) &&
+        savedEmailOld.status === 200 &&
+        !objectKeys(savedEmailOld.body).includes("email") &&
+        isDeepStrictEqual(field(emailRow, "email"), emailPolicy) &&
+        !objectKeys(oldEmailRow).includes("email") &&
+        isDeepStrictEqual(pictures.store.get(channelId).email, emailPolicy),
+      [
+        summary(savedEmail),
+        summary(savedEmailOld),
+        objectKeys(emailRow),
+        objectKeys(oldEmailRow),
+        summary(emailCompatibility),
+      ],
     );
 
     const invalid = await put(new Uint8Array(Buffer.from("not an image")));

@@ -38,6 +38,19 @@ export const messages = {
   "channel.settings.browser": "Browser",
   "channel.settings.browserEveryone": "Alle Mitglieder",
   "channel.settings.browserNone": "Niemand",
+  "channel.settings.email": "E-Mail",
+  "channel.settings.emailDefault": "Standardpostfach des Servers",
+  "channel.settings.emailDefaultWith": "Standard: {account}",
+  "channel.settings.emailUnavailable": "Postfach nicht verfügbar",
+  "channel.settings.emailMailboxMode": "Postfach",
+  "channel.settings.emailAgentMode": "Agent",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Postfach des Agenten",
+  "channel.settings.emailAgentMailboxNote":
+    "Dieses Postfach gehört dem Agenten und wird auch in direkten Chats verwendet.",
+  "channel.settings.emailAgentMailboxAdmin": "Nur ein Administrator kann das Postfach des Agenten ändern.",
+  "channel.settings.emailDescription":
+    "Welches Postfach die Agenten dieses Kanals verwenden dürfen. Eine Person muss jede gesendete E-Mail genehmigen.",
   "channel.settings.memoryCount": {
     one: "{count} gespeichert",
     other: "{count} gespeichert",

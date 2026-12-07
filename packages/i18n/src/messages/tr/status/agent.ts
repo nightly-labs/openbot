@@ -143,6 +143,7 @@ export const messages = {
   "status.agent.memoryChangesWithConflicts":
     "Bellek: {saved} kaydedildi, {updated} güncellendi, {forgotten} unutuldu, {notChanged} değiştirilmedi çünkü önce başka bir mesaj dizisi değiştirdi.",
   "status.agent.mcpToolCall": "{name} MCP sunucusunun {tool} aracını çalıştır.",
+  "status.agent.emailSend": "Bu e-postayı {address} adresinden gönder?",
   "status.agent.uiBlockClosedByMessage": "Yeni bir mesajla kapatıldı",
   "status.agent.location.field": "Konumun",
   "status.agent.location.placeholder": "Şehir, adres veya yer",

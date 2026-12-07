@@ -72,6 +72,7 @@ export interface EmailSender {
 interface EmailViewStore {
   filter: EmailFilter;
   sender: string | null;
+  scope: string | null;
   composing: boolean;
   draft: EmailComposeDraft | null;
   searching: boolean;
@@ -126,6 +127,7 @@ export function createEmailView(
   const [state, setState] = createStore<EmailViewStore>({
     filter: "all",
     sender: null,
+    scope: model.data.accountScope,
     composing: false,
     draft: null,
     searching: false,
@@ -149,6 +151,22 @@ export function createEmailView(
   const tagById = (tagId: string): EmailTag | undefined => overview()?.tags.find((tag) => tag.id === tagId);
   const tagsOf = (item: { tagIds: readonly string[] }) => tags().filter((tag) => item.tagIds.includes(tag.id));
   const account = (accountId: string) => accountById(overview(), accountId);
+  const scope = () => {
+    const accountId = state.scope;
+    return accountId !== null && accounts().some((entry) => entry.id === accountId) ? accountId : null;
+  };
+  const scopeAccount = () => {
+    const accountId = scope();
+    return accountId === null ? undefined : accountById(overview(), accountId);
+  };
+  const scopeAccounts = createMemo(() => {
+    const current = scope();
+    return current === null ? accounts() : accounts().filter((entry) => entry.id === current);
+  });
+  const inScope = (accountId: string) => {
+    const current = scope();
+    return current === null || current === accountId;
+  };
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
   const folderIndexes = createMemo(() => {
@@ -172,14 +190,17 @@ export function createEmailView(
     inboxOf(item.accountId)?.path === item.folderPath;
 
   const fromAnyone = createMemo(() =>
-    data.threads.filter((item) => filterMatches(state.filter, item, data.keptUnread)),
+    data.threads.filter((item) => inScope(item.accountId) && filterMatches(state.filter, item, data.keptUnread)),
   );
   const bySender = (item: EmailListItem) => state.sender === null || item.from.address.toLowerCase() === state.sender;
   const visible = createMemo(() => fromAnyone().filter(bySender));
   const senders = createMemo(() => sendersOf(fromAnyone()));
   const filterCount = (filter: EmailFilter) =>
     data.threads.filter(
-      (item) => bySender(item) && filterMatches(filter, item, filter === state.filter ? data.keptUnread : null),
+      (item) =>
+        inScope(item.accountId) &&
+        bySender(item) &&
+        filterMatches(filter, item, filter === state.filter ? data.keptUnread : null),
     ).length;
   const selected = createMemo(() =>
     state.composing ? null : (data.threads.find((item) => item.key === data.selectedKey) ?? null),
@@ -190,10 +211,12 @@ export function createEmailView(
     return found ? senderName(found.from) : address;
   };
   const inboxUnread = () =>
-    (overview()?.folders ?? []).filter((entry) => entry.role === "inbox").reduce((sum, entry) => sum + entry.unread, 0);
+    (overview()?.folders ?? [])
+      .filter((entry) => entry.role === "inbox" && inScope(entry.accountId))
+      .reduce((sum, entry) => sum + entry.unread, 0);
   const starredCount = () =>
     (overview()?.folders ?? [])
-      .filter((entry) => entry.role === "flagged")
+      .filter((entry) => entry.role === "flagged" && inScope(entry.accountId))
       .reduce((sum, entry) => sum + entry.total, 0);
   const viewedFolder = () => {
     const place = data.place;
@@ -208,7 +231,11 @@ export function createEmailView(
     return t(EMAIL_PLACE_NAMES[place.kind]);
   };
   const draftCount = () =>
-    accounts().reduce((sum, entry) => sum + (emailDraftsFolder(overview()?.folders ?? [], entry.id)?.total ?? 0), 0);
+    accounts().reduce(
+      (sum, entry) =>
+        sum + (inScope(entry.id) ? (emailDraftsFolder(overview()?.folders ?? [], entry.id)?.total ?? 0) : 0),
+      0,
+    );
   const isDraft = (item: { accountId: string; folderPath: string }) =>
     model.drafts && isDraftsFolder(overview(), item.accountId, item.folderPath);
   const isPlace = (place: EmailPlace) => data.query === "" && samePlace(data.place, place);
@@ -267,8 +294,16 @@ export function createEmailView(
       draft.searching = false;
       draft.composing = false;
       draft.sender = null;
+      if (place.kind === "folder") draft.scope = place.accountId;
     });
     model.setPlace(place);
+  };
+  const setScope = (accountId: string | null) => {
+    setState((draft) => {
+      draft.scope = accountId;
+      draft.sender = null;
+    });
+    model.setAccountScope(accountId);
   };
   const setFilter = (filter: EmailFilter) =>
     setState((draft) => {
@@ -406,7 +441,7 @@ export function createEmailView(
   };
   const unreadSources = (place: EmailPlace) => {
     const current = overview();
-    return current ? placeSources(current, place).filter((entry) => entry.unread > 0) : [];
+    return current ? placeSources(current, place).filter((entry) => inScope(entry.accountId) && entry.unread > 0) : [];
   };
   const canMarkRead = (place: EmailPlace) => unreadSources(place).length > 0;
   const markRead = (place: EmailPlace) => {
@@ -570,6 +605,9 @@ export function createEmailView(
     tagById,
     tagsOf,
     account,
+    scope,
+    scopeAccount,
+    scopeAccounts,
     folder,
     tree,
     childrenOf,
@@ -598,6 +636,7 @@ export function createEmailView(
     toggleStar,
     toggleTag,
     setPlace,
+    setScope,
     setFilter,
     setSender,
     setSearching,

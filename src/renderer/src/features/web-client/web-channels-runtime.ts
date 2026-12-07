@@ -2,7 +2,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { AgentEvent, AttachmentSummary, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
 import { onCleanup } from "solid-js";
-import type { ChannelsPort } from "../channels/channels-port";
+import type { ChannelEmailAccounts, ChannelsPort } from "../channels/channels-port";
 import { webEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { webChannelFoldersApi } from "./web-agent-settings";
 import { createWebAttachmentMedia } from "./web-attachment-media";
@@ -34,6 +34,7 @@ export function createWebChannelsPort(
   webhookTestsEnabled: () => boolean,
   webhookSenderSecretEnabled: () => boolean,
   routinesOnceEnabled: () => boolean,
+  emailAccounts: () => Promise<ChannelEmailAccounts>,
 ): ChannelsPort {
   const attachmentMedia = createWebAttachmentMedia(remote, hostId);
   onCleanup(() => attachmentMedia.dispose());
@@ -106,6 +107,7 @@ export function createWebChannelsPort(
       return eventsEnabled() ? eventRoutines : undefined;
     },
     browser: { capturePreview: remote.browserPreview ?? unavailable },
+    emailAccounts,
     openUrl: openWebLink,
     fileActions: "browser",
     previewAttachment: files.preview,

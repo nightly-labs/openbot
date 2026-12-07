@@ -247,6 +247,7 @@ export interface AgentProfile {
   model: AgentModelId;
   reasoningEffort: AgentReasoningEffort;
   providerAccountId?: string | undefined;
+  emailAccountId?: string | undefined;
   access?: AgentAccess | undefined;
   computerUse?: boolean | undefined;
   allowAutomation?: boolean | undefined;

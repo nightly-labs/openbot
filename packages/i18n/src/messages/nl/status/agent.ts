@@ -155,6 +155,7 @@ export const messages = {
   "status.agent.mcpServerDisable": "De MCP-server {name} uitzetten voor elke agent op deze server.",
   "status.agent.mcpServerRemove": "De MCP-server {name} en de inlog ervan verwijderen bij elke agent op deze server.",
   "status.agent.mcpToolCall": "De tool {tool} van de MCP-server {name} uitvoeren.",
+  "status.agent.emailSend": "Deze e-mail vanaf {address} verzenden?",
   "status.agent.mcpSignInRequested":
     "De MCP-server {name} vraagt om in te loggen. Log in via Marktplaats, Apps, {name}.",
   "status.agent.uiBlockClosedByMessage": "Gesloten door een nieuw bericht",

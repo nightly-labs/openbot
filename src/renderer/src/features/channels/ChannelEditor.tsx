@@ -1,5 +1,12 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { Channel, ChannelBrowser, ChannelDraft, ChannelIcon } from "@openbot/contracts/ipc";
+import type {
+  Channel,
+  ChannelBrowser,
+  ChannelDraft,
+  ChannelEmail,
+  ChannelIcon,
+  EmailAccount,
+} from "@openbot/contracts/ipc";
 import {
   Button,
   buttonVariants,
@@ -16,6 +23,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SlidingTabs,
   SwitchField,
   Tooltip,
 } from "@openbot/ui";
@@ -31,6 +39,7 @@ import { ChannelPictureEditor } from "@openbot/ui/features/channels/ChannelPictu
 import { ContentExitMotion } from "@openbot/ui/menu-motion";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, For, onSettled, Show } from "solid-js";
+import { actionToast } from "../../action-toast";
 import { useChannels } from "./channels-context";
 import { matchesAgentSearch, toggleChannelMember } from "./channels-draft";
 
@@ -45,7 +54,7 @@ interface ChannelEditorProps {
 
 export function ChannelEditor(props: ChannelEditorProps) {
   const channels = useChannels();
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const agentList = channels.agents;
   const channel = () => channels.state.page?.channel;
   function deleteHistoryAction(channelId: string): (() => Promise<void>) | undefined {
@@ -53,6 +62,20 @@ export function ChannelEditor(props: ChannelEditorProps) {
     return () => channels.deleteHistory(channelId);
   }
   const [compactBlocked, setCompactBlocked] = createSignal<string | null>(null);
+  const [mailboxes, setMailboxes] = createSignal<readonly EmailAccount[]>([]);
+  const [defaultAccountId, setDefaultAccountId] = createSignal<string | null>(null);
+  const [emailAvailable, setEmailAvailable] = createSignal(false);
+  onSettled(() => {
+    if (!channels.emailSupported()) return;
+    void channels
+      .emailAccounts()
+      .then((overview) => {
+        setMailboxes(overview.accounts);
+        setDefaultAccountId(overview.defaultAccountId);
+        setEmailAvailable(overview.enabled);
+      })
+      .catch(() => setMailboxes([]));
+  });
   let compactSignature = "";
   createEffect(
     () => {
@@ -280,6 +303,141 @@ export function ChannelEditor(props: ChannelEditorProps) {
     });
   }
 
+  const emailEnabled = () => {
+    const kind = channel()?.email?.kind;
+    return kind !== undefined && kind !== "off";
+  };
+  const [emailModeChoice, setEmailModeChoice] = createSignal<"mailbox" | "agent" | null>(null);
+  const [agentMailboxChoice, setAgentMailboxChoice] = createSignal<string | null>(null);
+  const emailMode = () => emailModeChoice() ?? (channel()?.email?.kind === "agent" ? "agent" : "mailbox");
+  const emailMailboxValue = () => {
+    const email = channel()?.email;
+    return email?.kind === "account" ? `account:${email.accountId}` : "kind:default";
+  };
+  const emailAgentValue = () => {
+    const email = channel()?.email;
+    return email?.kind === "agent" ? `agent:${email.agentId}` : "";
+  };
+  const emailMailboxOptions = createMemo(() => {
+    const values = ["kind:default", ...mailboxes().map((account) => `account:${account.id}`)];
+    const current = emailMailboxValue();
+    return values.includes(current) ? values : [...values, current];
+  });
+  const emailAgentOptions = createMemo(() => {
+    const values = (channel()?.members ?? []).map((member) => `agent:${member.agentId}`);
+    const current = emailAgentValue();
+    return current && !values.includes(current) ? [...values, current] : values;
+  });
+  function defaultMailboxLabel(): string {
+    const account = defaultAccountId() ? mailboxes().find((entry) => entry.id === defaultAccountId()) : undefined;
+    return account
+      ? t("channel.settings.emailDefaultWith", { account: account.name.trim() || account.address })
+      : t("channel.settings.emailDefault");
+  }
+  function emailLabel(value: string): string {
+    if (value === "kind:default") return defaultMailboxLabel();
+    if (value.startsWith("agent:")) {
+      const agentId = value.slice("agent:".length);
+      const agent = agentList().find((item) => item.id === agentId);
+      const accountId = agent?.emailAccountId;
+      const account = accountId ? mailboxes().find((entry) => entry.id === accountId) : undefined;
+      return t("channel.settings.emailAgentChoice", {
+        agent: agent?.name ?? t("channel.members.unavailable", { id: agentId }),
+        mailbox: account ? account.name.trim() || account.address : defaultMailboxLabel(),
+      });
+    }
+    const accountId = value.slice("account:".length);
+    const account = mailboxes().find((entry) => entry.id === accountId);
+    return account ? account.name.trim() || account.address : t("channel.settings.emailUnavailable");
+  }
+  const [lastEmail, setLastEmail] = createSignal<ChannelEmail | null>(null);
+  function emailKey(email: ChannelEmail | undefined): string {
+    if (!email) return "off";
+    if (email.kind === "account") return `account:${email.accountId}`;
+    if (email.kind === "agent") return `agent:${email.agentId}`;
+    return email.kind;
+  }
+  function plainEmail(email: ChannelEmail): ChannelEmail {
+    if (email.kind === "account") return { kind: "account", accountId: email.accountId };
+    if (email.kind === "agent") return { kind: "agent", agentId: email.agentId };
+    return { kind: email.kind };
+  }
+  const emailAgent = createMemo(() => {
+    const value = emailAgentValue();
+    return value ? agentList().find((item) => item.id === value.slice("agent:".length)) : undefined;
+  });
+  createEffect(
+    () => emailAgent()?.emailAccountId,
+    () => {
+      setAgentMailboxChoice(null);
+    },
+  );
+  const agentMailboxValue = () => agentMailboxChoice() ?? emailAgent()?.emailAccountId ?? "default";
+  const agentMailboxOptions = createMemo(() => ["default", ...mailboxes().map((account) => account.id)]);
+  function agentMailboxLabel(value: string): string {
+    if (value === "default") return defaultMailboxLabel();
+    const account = mailboxes().find((entry) => entry.id === value);
+    return account ? account.name.trim() || account.address : t("channel.settings.emailUnavailable");
+  }
+  async function applyEmail(email: ChannelEmail): Promise<boolean> {
+    const next = plainEmail(email);
+    if (emailKey(channel()?.email) === emailKey(next)) return true;
+    if (next.kind !== "off") setLastEmail(next);
+    const saved = await commit((draft) => {
+      draft.email = next;
+    });
+    if (!saved) actionToast.error(t("channel.error.update"));
+    return saved;
+  }
+  async function setEmailEnabled(enabled: boolean): Promise<void> {
+    if (enabled) {
+      setEmailModeChoice(null);
+      await applyEmail(lastEmail() ?? { kind: "default" });
+      return;
+    }
+    const current = channel()?.email;
+    if (current && current.kind !== "off") setLastEmail(plainEmail(current));
+    await applyEmail({ kind: "off" });
+  }
+  async function setEmailMode(mode: string): Promise<void> {
+    const next = mode === "agent" ? "agent" : "mailbox";
+    if (next === emailMode()) return;
+    setEmailModeChoice(next);
+    const first = (channel()?.members ?? [])[0];
+    const saved =
+      next === "agent"
+        ? first
+          ? await applyEmail({ kind: "agent", agentId: first.agentId })
+          : false
+        : await applyEmail({ kind: "default" });
+    if (!saved) setEmailModeChoice(null);
+  }
+  async function chooseAgentMailbox(value: string | null): Promise<void> {
+    const agent = emailAgent();
+    if (!agent || !value) return;
+    const accountId = value === "default" ? null : value;
+    if ((agent.emailAccountId ?? "default") === (accountId ?? "default")) return;
+    setAgentMailboxChoice(value);
+    try {
+      await channels.port().agent.updateAgent?.({ agentId: agent.id, emailAccountId: accountId });
+    } catch (error) {
+      setAgentMailboxChoice(null);
+      actionToast.error(errorMessage(error, t("channel.error.update")));
+    }
+  }
+  function chooseEmail(value: string | null): void {
+    if (!value) return;
+    if (value === "kind:default") {
+      void applyEmail({ kind: "default" });
+      return;
+    }
+    void applyEmail(
+      value.startsWith("agent:")
+        ? { kind: "agent", agentId: value.slice("agent:".length) }
+        : { kind: "account", accountId: value.slice("account:".length) },
+    );
+  }
+
   const pictureChannel = () => (channels.pictureSupported() ? channel() : undefined);
 
   async function selectIcon(icon: ChannelIcon): Promise<void> {
@@ -394,6 +552,101 @@ export function ChannelEditor(props: ChannelEditorProps) {
             <SelectContent />
           </Select>
         </SettingsField>
+      </Show>
+      <Show when={channels.emailSupported() && emailAvailable()}>
+        <div class="channel-email-settings">
+          <SwitchField
+            label={t("channel.settings.email")}
+            description={t("channel.settings.emailDescription")}
+            checked={emailEnabled()}
+            disabled={channel()?.archived === true}
+            onChange={setEmailEnabled}
+          />
+          <Show when={emailEnabled()}>
+            <SlidingTabs.Root value={emailMode()} onChange={setEmailMode} disabled={channel()?.archived === true}>
+              <SlidingTabs.List aria-label={t("channel.settings.email")}>
+                <SlidingTabs.Trigger value="mailbox">{t("channel.settings.emailMailboxMode")}</SlidingTabs.Trigger>
+                <Show when={emailAgentOptions().length > 0}>
+                  <SlidingTabs.Trigger value="agent">{t("channel.settings.emailAgentMode")}</SlidingTabs.Trigger>
+                </Show>
+              </SlidingTabs.List>
+              <SlidingTabs.ContentSlot class="channel-email-modes">
+                <SlidingTabs.Content value="mailbox">
+                  <Select<string>
+                    options={emailMailboxOptions()}
+                    value={emailMailboxValue()}
+                    onChange={chooseEmail}
+                    disabled={channel()?.archived === true}
+                    itemComponent={(selectProps) => (
+                      <SelectItem item={selectProps.item}>{emailLabel(selectProps.item.rawValue)}</SelectItem>
+                    )}
+                  >
+                    <SelectTrigger aria-label={t("channel.settings.emailMailboxMode")}>
+                      <SelectValue<string>>
+                        {(state) => {
+                          const value = state.selectedOption();
+                          return value && emailLabel(value);
+                        }}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent />
+                  </Select>
+                </SlidingTabs.Content>
+                <Show when={emailAgentOptions().length > 0}>
+                  <SlidingTabs.Content value="agent">
+                    <div class="channel-email-agent">
+                      <Select<string>
+                        options={emailAgentOptions()}
+                        value={emailAgentValue()}
+                        onChange={chooseEmail}
+                        disabled={channel()?.archived === true}
+                        itemComponent={(selectProps) => (
+                          <SelectItem item={selectProps.item}>{emailLabel(selectProps.item.rawValue)}</SelectItem>
+                        )}
+                      >
+                        <SelectTrigger aria-label={t("channel.settings.emailAgentMode")}>
+                          <SelectValue<string>>
+                            {(state) => {
+                              const value = state.selectedOption();
+                              return value && emailLabel(value);
+                            }}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent />
+                      </Select>
+                      <Show when={emailAgent()}>
+                        <span class="channel-email-agent-label">{t("channel.settings.emailAgentMailboxTitle")}</span>
+                        <Select<string>
+                          options={agentMailboxOptions()}
+                          value={agentMailboxValue()}
+                          onChange={(value) => void chooseAgentMailbox(value)}
+                          disabled={channel()?.archived === true || !channels.agentMailboxSupported()}
+                          itemComponent={(selectProps) => (
+                            <SelectItem item={selectProps.item}>
+                              {agentMailboxLabel(selectProps.item.rawValue)}
+                            </SelectItem>
+                          )}
+                        >
+                          <SelectTrigger aria-label={t("channel.settings.emailAgentMailboxTitle")}>
+                            <SelectValue<string>>
+                              {(state) => agentMailboxLabel(state.selectedOption() ?? "default")}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent />
+                        </Select>
+                        <p class="channel-email-agent-note">
+                          {channels.agentMailboxSupported()
+                            ? t("channel.settings.emailAgentMailboxNote")
+                            : t("channel.settings.emailAgentMailboxAdmin")}
+                        </p>
+                      </Show>
+                    </div>
+                  </SlidingTabs.Content>
+                </Show>
+              </SlidingTabs.ContentSlot>
+            </SlidingTabs.Root>
+          </Show>
+        </div>
       </Show>
       <Show when={channels.isolationSupported()}>
         <SwitchField

@@ -63,6 +63,7 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   server: 502,
   keywords: 400,
   duplicate: 400,
+  limit: 400,
   missing: 404,
   "too-large": 413,
   "files-gone": 409,
@@ -177,6 +178,7 @@ export async function routeEmail(
     throw new HttpError(400, sourceText("error.email.serverTooOld"));
   if (EMAIL_ADMIN_ROUTES.has(path)) requireAdmin(member);
   const body = await readJson(request);
+  if (path === EMAIL_ROUTES.apply && body.kind === "default-account") requireAdmin(member);
   switch (path) {
     case EMAIL_ROUTES.settings:
       return json(200, await run(email.settings()));

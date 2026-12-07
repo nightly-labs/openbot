@@ -36,6 +36,18 @@ export const messages = {
   "channel.settings.browser": "المتصفح",
   "channel.settings.browserEveryone": "كل الأعضاء",
   "channel.settings.browserNone": "لا أحد",
+  "channel.settings.email": "البريد الإلكتروني",
+  "channel.settings.emailDefault": "صندوق البريد الافتراضي للخادم",
+  "channel.settings.emailDefaultWith": "الافتراضي: {account}",
+  "channel.settings.emailUnavailable": "صندوق البريد غير متاح",
+  "channel.settings.emailMailboxMode": "صندوق البريد",
+  "channel.settings.emailAgentMode": "وكيل",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "صندوق بريد الوكيل",
+  "channel.settings.emailAgentMailboxNote": "صندوق البريد هذا يخص الوكيل ويُستخدم أيضًا في المحادثات المباشرة.",
+  "channel.settings.emailAgentMailboxAdmin": "يمكن لمسؤول فقط تغيير صندوق بريد الوكيل.",
+  "channel.settings.emailDescription":
+    "صندوق البريد الذي يمكن لوكلاء هذه القناة استخدامه. يجب أن يوافق شخص على كل بريد يُرسل.",
   "channel.settings.memoryCount": {
     zero: "لا شيء محفوظ",
     one: "عنصر واحد محفوظ",

@@ -31,6 +31,7 @@ import {
   agentBrowserProfile,
   agentMemoryEnabled,
   type ChannelCommand,
+  type ChannelDraft,
   DEFAULT_APP_LANGUAGE,
   DEFAULT_DYNAMIC_ISLAND_PREFERENCE,
   decodeChannel,
@@ -2363,6 +2364,7 @@ export async function createApplicationServices({
   teardown.push(TEARDOWN_ORDER.conversationSearch, "the conversation search worker", () =>
     Effect.runPromise(conversationSearch.close()),
   );
+  let emailServiceForAgents: EmailService | null = null;
   const service: AgentService = new AgentService({
     store,
     mailbox,
@@ -2377,6 +2379,7 @@ export async function createApplicationServices({
     visualPreview: new ChatVisualPreviewer(),
     remoteChatContent: () => remoteChatContent.get().enabled,
     avatarDecoder: (bytes) => !nativeImage.createFromBuffer(Buffer.from(bytes)).isEmpty(),
+    email: () => emailServiceForAgents,
     setCommitCoAuthor: (enabled) => agentDefaultsSettings.update({ commitCoAuthor: enabled }),
     clearPictureBackground: (bytes) => {
       const picture = nativeImage.createFromBuffer(Buffer.from(bytes));
@@ -2888,6 +2891,32 @@ export async function createApplicationServices({
     onChanged: () => service.notifyEmailChanged(),
     onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
+    onAccountRemoved: (accountId) => {
+      void Effect.runPromise(
+        Effect.gen(function* () {
+          for (const agent of service.listAgents().filter((entry) => entry.emailAccountId === accountId)) {
+            yield* service.updateAgent({ agentId: agent.id, emailAccountId: null }).pipe(Effect.ignore);
+          }
+          for (const summary of service.channels.store.list(host.channelActor().id, true)) {
+            const channel = service.channels.store.get(summary.id);
+            if (channel.email?.kind !== "account" || channel.email.accountId !== accountId) continue;
+            const draft: ChannelDraft = { ...channel, email: { kind: "default" } };
+            yield* service.channels
+              .command(
+                {
+                  type: "save",
+                  operationId: `email-account-removed:${accountId}:${channel.id}`,
+                  channelId: channel.id,
+                  draft,
+                  update: true,
+                },
+                host.channelActor(),
+              )
+              .pipe(Effect.ignore);
+          }
+        }),
+      ).catch(() => undefined);
+    },
     generateText: (request) =>
       service.generateWorkflowText({ ...request, effort: null, images: [], light: true }).pipe(
         Effect.mapError((failure) => ({
@@ -2899,6 +2928,7 @@ export async function createApplicationServices({
       discard: (ids) => Effect.forEach(ids, (id) => Effect.ignore(mailbox.discardDraft(id)), { discard: true }),
     },
   });
+  emailServiceForAgents = email;
   teardown.push(TEARDOWN_ORDER.email, "the email service", () => email.dispose());
   const routineResultRuntime = await Effect.runPromise(
     createRoutineResults({

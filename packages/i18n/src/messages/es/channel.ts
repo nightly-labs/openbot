@@ -38,6 +38,18 @@ export const messages = {
   "channel.settings.browser": "Navegador",
   "channel.settings.browserEveryone": "Todos los miembros",
   "channel.settings.browserNone": "Nadie",
+  "channel.settings.email": "Correo",
+  "channel.settings.emailDefault": "Buzón predeterminado del servidor",
+  "channel.settings.emailDefaultWith": "Predeterminada: {account}",
+  "channel.settings.emailUnavailable": "Buzón no disponible",
+  "channel.settings.emailMailboxMode": "Buzón",
+  "channel.settings.emailAgentMode": "Agente",
+  "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Buzón del agente",
+  "channel.settings.emailAgentMailboxNote": "Este buzón pertenece al agente y también se usa en los chats directos.",
+  "channel.settings.emailAgentMailboxAdmin": "Solo un administrador puede cambiar el buzón del agente.",
+  "channel.settings.emailDescription":
+    "Qué buzón pueden usar los agentes de este canal. Una persona debe aprobar cada correo enviado.",
   "channel.settings.memoryCount": {
     one: "{count} guardado",
     other: "{count} guardados",

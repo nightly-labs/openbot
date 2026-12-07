@@ -254,6 +254,7 @@ export interface AgentSummary {
   busyMessageMode?: BusyMessageMode;
   taskLimit?: number;
   providerAccountId?: string;
+  emailAccountId?: string;
   backupModels?: AgentBackupModels;
   usageLimitReturn?: AgentUsageLimitReturn;
   pendingRuntime?: AgentPendingRuntime;
@@ -315,6 +316,7 @@ function hasAgentSummaryFields(value: DynamicRecord): boolean {
     (value.busyMessageMode === undefined || isBusyMessageMode(value.busyMessageMode)) &&
     (value.taskLimit === undefined || isAgentTaskLimit(value.taskLimit)) &&
     (value.providerAccountId === undefined || isProviderAccountId(value.providerAccountId)) &&
+    (value.emailAccountId === undefined || isIdentifier(value.emailAccountId)) &&
     (value.backupModels === undefined || isAgentBackupModels(value.backupModels)) &&
     (value.usageLimitReturn === undefined || isAgentUsageLimitReturn(value.usageLimitReturn)) &&
     (value.pendingRuntime === undefined || isAgentPendingRuntime(value.pendingRuntime)) &&
@@ -369,6 +371,7 @@ export interface UpdateAgentInput {
   busyMessageMode?: BusyMessageMode | null;
   taskLimit?: number | null;
   providerAccountId?: string | null;
+  emailAccountId?: string | null;
   backupModels?: AgentBackupModels | null;
   leaveUsageLimit?: boolean;
   avatarSeed?: string;
