@@ -10,7 +10,7 @@ import {
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
-import { For, onSettled, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { ThreadStatusMark, ThreadStatusText, ThreadTabIcon, threadAttention } from "./ThreadStatusMark";
 import { ThreadTabMenuItems } from "./ThreadTabMenuItems";
 import { ThreadTitle } from "./ThreadTitle";
@@ -128,12 +128,16 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
   const { t, format } = useText();
   let archivedMenu: HTMLDivElement | undefined;
   let actionsAnchor: HTMLElement | undefined;
+  const [listOpen, setListOpen] = createSignal(false);
+  const [actionsId, setActionsId] = createSignal("");
   const openActions = (clientX: number, clientY: number) => {
+    setListOpen(false);
+    setActionsId(props.activeId);
     actionsAnchor?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
   };
   return (
     <>
-      <DropdownMenu.Root placement="bottom-start" gutter={4}>
+      <DropdownMenu.Root open={listOpen()} onOpenChange={setListOpen} placement="bottom-start" gutter={4}>
         <ThreadMenuTrigger {...props} onActions={openActions} />
         <DropdownMenu.Portal>
           <DropdownMenu.Content class="agent-threads-menu">
@@ -202,7 +206,7 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
             class="agent-threads-tab-menu"
             aria-label={props.tabText?.actions ?? t("conversation.threads.actions")}
           >
-            <ThreadTabMenuItems header={props} threadId={props.activeId} />
+            <ThreadTabMenuItems header={props} threadId={actionsId()} />
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu.Root>
