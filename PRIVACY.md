@@ -262,7 +262,7 @@ account** setting in account settings is off, these events and the error reports
 carry only the random install ID that "Install ID" describes, and no name, email or account. When the
 setting is on, they are linked to your account.
 
-The configured production mobile app records app opens and foreground returns, sign-in QR pairing
+The configured production mobile app records app opens and foreground returns, how long a cold start took until the first screen shows, sign-in QR pairing
 and camera-permission outcomes, host connection attempts and losses, conversation-load outcomes,
 message and prompt-answer submissions, attachment operations, agent/routine/memory actions,
 server selection/join/leave, search result counts, pin/unpin, hide/unhide, Usage views and sign-out.
@@ -443,6 +443,12 @@ when there is no install ID.
   that the usage is unknown, not a count of 0. A count that the provider did not report is not sent.
   The host also sends the same counts for each provider and model that the turn used, with that
   provider and model name. The turn's messages and the provider's raw response are not sent.
+- **Context size and compaction.** When a turn completes, the host sends the size of the agent's
+  context at the end of the turn, the model's context window, and whether the context was compacted
+  during the turn. When a compaction of an agent's context ends, the host sends what started it (the
+  size limit, the provider, the user, or an idle chat before its prompt cache expires), whether it
+  worked, the context sizes before and after, and how long it took. The chat text and the summary are
+  not sent.
 - **Agent source.** Turn events say whether the agent came from a curated listing, a community
   listing, or neither, and name only a curated listing. Marketplace events name only a curated
   skill, agent or catalog plugin.
@@ -782,6 +788,15 @@ never sent anywhere. The app replaces it with what the server and the account se
 deletes a server's copy when the account no longer has that server. Sign-out and an expired or
 disconnected session delete all copies and the key. Attachments and files are not in the copy.
 
+The mobile app also keeps the chat and Library files that it downloaded (pictures, the smaller
+picture copies that the server makes, videos, audio and other files), so that it does not download
+them again after a start. They are in the phone's system cache (`Library/Caches` on iOS), in the
+app's private storage, not encrypted by the app, not in a device backup, and the system can delete
+them when the phone is low on storage. The app keeps up to 512 MB and deletes the files that it downloaded
+earliest first. It deletes the files of a server when the account no longer has that server,
+and all of them at sign-out and when the session expires or is disconnected. They are never sent
+anywhere.
+
 The mobile app keeps a support log of up to 5,000 events in the phone's system cache: app version,
 system and device model, app state changes, the route name of each screen that opens (such as
 `chat/[agentId]`, never an ID), the steps of the notification setup (the setting, the permission,
@@ -1004,9 +1019,11 @@ the mail client shows images. The image address is the same in every message and
 recipient.
 
 When the SMTP provider surely did not send a message, for example because its hourly sending limit
-is spent, Cloudflare Email Service sends the same message instead. It then receives the same
-recipient address and message content as the SMTP provider. OpenBot does not use it after an
-unconfirmed SMTP send, so you do not get the same message twice.
+is spent, Cloudflare Email Service sends the same message instead. When you ask for a new sign-in
+code less than 10 minutes after the last one, Cloudflare Email Service sends the new code first, and
+the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
+recipient address and message content as the SMTP provider. OpenBot does not use the other service
+after an unconfirmed send, so you do not get the same message twice.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and
@@ -1329,6 +1346,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
   sets only their own levels, and the host applies them to the desktop notifications of this computer
   and to the notifications that it sends to that member's phones. A removed member's levels are
   deleted. It is never sent to the OpenBot account service.
+- `~/Library/Application Support/OpenBot/openbot-notification-rules-v1.json` holds the notification
+  rules that the owner and each member of this host saved: which kinds of notification they get, on which
+  devices, the mute of the server, of each agent and of each channel, and when the phone waits for them
+  to be away, by member ID, agent ID and channel ID. Each member reads and sets only their own rules, and
+  the host applies them as it applies the levels. A removed member's rules are deleted. It is never sent
+  to the OpenBot account service.
 - `~/Library/Application Support/OpenBot/openbot-sidebar-pins-v1.json` holds the agents and channels
   that the owner and each member of this host pinned, in their order, by member ID, with agent and
   channel IDs only. Each member reads and sets only their own list, so their desktop app, web client
@@ -2118,6 +2141,10 @@ as a shared team inbox.
   a different host. The request carries no address and no message. Shared mail domains such as `gmail.com`
   and `outlook.com`, IP addresses and local network names are not asked. While the setting is off,
   the list shows initials only.
+- **Pictures in HTML mail.** OpenBot shows HTML mail with no scripts and does not load its remote
+  pictures, so a sender cannot learn when you read it. Only when you press "Show pictures" on a
+  message does the device that shows it load that message's pictures from the sender's servers, over
+  HTTPS and with no referrer. Pictures that are inside the mail come from the mail server.
 - **Not sent elsewhere.** Apart from dictation cleanup and reply suggestions, OpenBot sends no mail content to its account
   service, to Signal, to a provider or to analytics. On a joined server, the mail goes from the server to the member's app over
   the encrypted Team API connection. Agents cannot read or send mail through the Email page.

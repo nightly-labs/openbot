@@ -218,6 +218,14 @@ export const messages = {
     "端点“{provider}”需要 API 密钥。请在“服务器设置 → 服务商”中添加密钥，然后重试。",
   "error.provider.customEndpointEffortRefused":
     "端点“{provider}”拒绝了此模型的推理强度。请在“服务器设置 → 服务商”中编辑“{provider}”。在“推理强度”中只保留此模型接受的强度，或选择“不推理”。然后重试。",
+  "error.provider.customEndpointNotFound":
+    "OpenBot 找不到端点“{provider}”的地址 {host}。请在“服务器设置 → 服务商”中检查它的基础 URL。如果地址正确，请检查运行 OpenBot 的电脑的网络连接。然后重试。\n{detail}",
+  "error.provider.customEndpointRefused":
+    "{host} 上的端点“{provider}”没有接受连接，或关闭了连接。请确认它的服务器正在运行，且没有防火墙或代理阻止它。然后重试。\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "运行 OpenBot 的电脑不信任 {host} 上的端点“{provider}”的安全证书。请在“服务器设置 → 服务商”中使用带有受信任证书的地址，或将该证书添加到这台电脑。然后重试。\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot 无法连接到 {host} 上的端点“{provider}”。请在“服务器设置 → 服务商”中检查它的基础 URL，并检查运行 OpenBot 的电脑的网络连接。然后重试。\n{detail}",
   "error.provider.opencodeKeyExpired":
     "你的 OpenCode API 密钥已过期。请在 OpenCode Console 中创建新密钥，粘贴到 OpenCode 设置中，然后重试。",
   "error.provider.opencodeKeyRefused":
@@ -349,6 +357,8 @@ export const messages = {
   "error.provider.cursorSignIn": "请使用 Cursor 登录，或设置 CURSOR_API_KEY 以使用 Cursor。",
   "error.provider.cursorSignInUnusable":
     "Cursor 无法使用你的登录信息连接到其服务器。请检查网络连接，然后重新登录 Cursor。",
+  "error.provider.copilotAccountRefused":
+    "GitHub 不允许此帐户使用 Copilot CLI。重新登录无法解决。请让你的 GitHub 组织管理员开启 Copilot CLI 策略，或检查你的 Copilot 方案。",
   "error.provider.cursorNoModels":
     "Cursor 没有发送模型列表。请选择“连接”，重新登录 Cursor。如果此消息仍然存在，请确认你的 Cursor 套餐包含模型。",
   "error.provider.geminiNoModels":
@@ -391,6 +401,10 @@ export const messages = {
   "error.provider.usageLimitReached": "该账号已达到用量上限。",
   "error.provider.claudeContextFull":
     "此聊天对 Claude 来说已经太长。OpenBot 已带着聊天记录开启新的 Claude Code 会话，请重试。",
+  "error.provider.codexContextFull":
+    "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话。请重新发送你的消息。如果此提示再次出现，请打开智能体设置并开始新聊天。",
+  "error.provider.codexContextRestarted":
+    "此聊天对 {provider} 来说已经太长。OpenBot 已使用最近的聊天记录启动新的 {provider} 会话，并重新发送了你的消息。",
   "error.provider.claudeApiKeyNoCredit":
     "该 Anthropic API 密钥没有 API 额度。Claude 套餐不支付使用 API 密钥的请求。请在 Anthropic Console 中充值，或在设置中登录 Claude，并在智能体的模型菜单中选择 Claude 账号。",
   "error.provider.claudeAccountNoCredit":

@@ -39,6 +39,8 @@ export const messages = {
   "error.agent.addLocalOnly": "Les agents ne peuvent être ajoutés que sur l’ordinateur qui les exécute.",
   "error.agent.joinedServerUpdate": "Un agent d’un serveur rejoint ne peut pas être modifié d’ici.",
   "error.agent.searchQueryRequired": "Une requête de recherche est requise.",
+  "error.agent.searchTimedOut": "La recherche a pris trop de temps. Utilisez des mots plus précis et réessayez.",
+  "error.agent.searchBusy": "Trop de recherches sont en cours. Réessayez dans un instant.",
   "error.agent.messageTooLong": "Le message est trop long.",
   "error.agent.messageOrAttachmentRequired": "Un message ou une pièce jointe est requis.",
   "error.agent.promptAnswersTooLong": "Les réponses sont trop longues.",
@@ -81,6 +83,9 @@ export const messages = {
   "error.agent.modelNotListed": "Le modèle « {model} » n’est pas disponible. Modèles disponibles : {models}.",
   "error.agent.providerNotListed":
     "Aucun modèle {provider} n’est disponible pour le moment. Appelez list_models pour voir les modèles disponibles.",
+  "error.agent.providerNotReady":
+    "{provider} ne peut pas fonctionner pour le moment : {reason} L’utilisateur corrige cela dans {settings}.",
+  "error.agent.providerOff": "{provider} est désactivé. L’utilisateur l’active dans {settings}.",
   "error.agent.creatorModelNotListed":
     "Votre modèle « {model} » n’est pas dans la liste des modèles pour le moment, donc le nouvel agent ne peut pas démarrer avec. Réessayez dans quelques secondes, ou indiquez dans provider et model un modèle que list_models affiche.",
   "error.agent.reasoningEffortUnsupported":
@@ -125,6 +130,8 @@ export const messages = {
   "error.agent.promptCancelled": "{provider} a annulé ce message avant son début. Renvoyez le message.",
   "error.agent.toolLoopStopped":
     "{provider} a répété de nombreuses fois une étape en échec, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
+  "error.agent.repeatedStepStopped":
+    "{provider} a répété de nombreuses fois la même étape, donc OpenBot a arrêté ce tour. Renvoyez le message ou choisissez un autre modèle.",
   "error.agent.answerCutOff":
     "L’agent s’est arrêté avant de terminer sa réponse, donc la réponse n’est pas complète. Renvoyez le message.",
   "error.agent.compactionConnectionLost":
@@ -132,7 +139,9 @@ export const messages = {
   "error.agent.compactionConnectionLostAddress":
     "La connexion s’est interrompue pendant que l’agent compactait son contexte, la tâche s’est donc arrêtée. Vérifiez votre connexion internet et que {variable}, sous Variables dans les réglages de {provider}, est l’adresse API de votre service de modèles (souvent en /v1). Puis envoyez un message.",
   "error.agent.compactionLoopStopped":
-    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Désactivez les serveurs MCP ou l'utilisation de l'ordinateur dont cet agent n'a pas besoin, puis envoyez un message. Si vous ou l'agent avez changé le moment où {provider} compacte, annulez ce changement.",
+    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Choisissez un modèle avec une fenêtre de contexte plus grande. Si vous ou l'agent avez changé le moment où {provider} compacte, annulez ce changement.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} a compacté le contexte encore et encore, et il restait chaque fois trop plein pour continuer : OpenBot a donc arrêté ce tour. Votre prochain message démarre une nouvelle session {provider} dans ce chat. L'agent peut oublier certains détails de son travail précédent : répétez ce qui est important.",
   "error.agent.compactionRepeatStopped":
     "{provider} a dû raccourcir ce chat encore et encore pendant un même tour, car un fichier ou le résultat d'un outil ne tient pas dans la fenêtre de contexte du modèle. OpenBot a arrêté ce tour. Demande à l'agent de lire une partie plus petite du fichier, ou choisis un modèle avec une fenêtre de contexte plus grande.",
   "error.agent.selectedGone": "L’agent sélectionné n’existe plus.",
@@ -186,6 +195,8 @@ export const messages = {
     "Les modèles de secours ne peuvent être réglés que sur l’ordinateur qui exécute l’agent.",
   "error.agent.backupModelsAtLimit":
     "Aucun modèle de secours ne peut prendre le relais : chacun a atteint sa limite d’utilisation ou a échoué il y a peu. Les modèles d’un même compte peuvent partager une limite. Pour continuer, ajoutez un modèle de secours d’un autre fournisseur ou d’un autre compte, ou attendez la réinitialisation.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "Aucun modèle de secours ne peut prendre le relais : sous Windows et Linux, ceux de cet agent ne fonctionnent pas avec Espace de travail seul. Passez Accès à Accès complet dans les réglages de l’agent, ajoutez un secours de Claude ou ChatGPT, ou attendez la réinitialisation.",
   "error.agent.taskLimitLocalOnly": "La limite de tâches se règle uniquement sur l’ordinateur qui exécute l’agent.",
   "error.agent.localScriptsOff": "Cet agent n’autorise pas les scripts locaux.",
   "error.agent.localScriptsRateLimited":
@@ -236,4 +247,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "La capture d’écran a échoué. Réessayez.",
   "error.agent.terminalNoAgent": "Le dossier de cet agent n’est pas sur cet ordinateur.",
   "error.agent.terminalFailed": "Le terminal n’a pas pu démarrer.",
+  "error.agent.retryUnavailable": "Ce tour ne peut pas être relancé maintenant.",
+  "error.agent.retryModelUnavailable": "Ce modèle n’est pas disponible pour cet agent en ce moment.",
 } as const satisfies PartialTranslation<typeof source>;

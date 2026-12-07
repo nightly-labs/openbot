@@ -30,10 +30,10 @@ cat > "$WORK/user-data" <<EOF
 apt:
   primary:
     - arches: [default]
-      uri: http://mirror.hetzner.com/ubuntu/packages
+      uri: ${APT_MIRROR:-http://mirror.hetzner.com/ubuntu/packages}
   security:
     - arches: [default]
-      uri: http://mirror.hetzner.com/ubuntu/security
+      uri: ${APT_SECURITY_MIRROR:-http://mirror.hetzner.com/ubuntu/security}
 write_files:
   - path: /usr/local/sbin/openbot-ci-boot
     permissions: "0755"

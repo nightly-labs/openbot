@@ -166,6 +166,22 @@ interface PendingPrompt {
   subagent?: true;
 }
 
+function closesForUserMessage(
+  pending: PendingPrompt,
+  agentId: string,
+  publicThreadId: string,
+  turnId: string,
+): boolean {
+  return (
+    pending.agentId === agentId &&
+    pending.publicThreadId === publicThreadId &&
+    pending.turnId === turnId &&
+    !pending.saving &&
+    !pending.detached &&
+    pending.responseKind !== "mcp-elicitation"
+  );
+}
+
 function outlivesTurn(pending: PendingPrompt): boolean {
   return pending.detached !== undefined || pending.subagent === true;
 }
@@ -945,6 +961,18 @@ export class AttentionRegistry {
     }));
   }
 
+  pendingAttention(): {
+    prompts: RuntimeAttention["pendingPrompts"];
+    approvals: AgentApproval[];
+    takeovers: BrowserTakeoverRequest[];
+  } {
+    return {
+      prompts: this.pendingPrompts(),
+      approvals: [...this.#approvals.values()].map((pending) => structuredClone(pending.approval)),
+      takeovers: [...this.#takeovers.values()].map((pending) => structuredClone(pending.request)),
+    };
+  }
+
   runtimeAttention(): RuntimeAttention {
     const attentionComplete =
       this.#prompts.size + this.#approvals.size + this.#takeovers.size <= AGENT_RUNTIME_ATTENTION_LIMIT;
@@ -1447,6 +1475,11 @@ export class AttentionRegistry {
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
+
+  lateNoteSender(agentId: string, publicThreadId: string): ((text: string) => void) | null {
+    const target = this.#lateAnswerTarget(agentId, publicThreadId);
+    return target ? (text) => this.#sendLateAnswer(agentId, target, text, undefined) : null;
+  }
 
   readonly awaitMediaApproval = Effect.fn("AttentionRegistry.awaitMediaApproval")(function* (
     this: AttentionRegistry,
@@ -2552,12 +2585,16 @@ export class AttentionRegistry {
     }
   }
 
+  asksUserInTurn(agentId: string, publicThreadId: string, turnId: string): boolean {
+    return [...this.#prompts.values()].some((pending) =>
+      closesForUserMessage(pending, agentId, publicThreadId, turnId),
+    );
+  }
+
   releaseForUserMessage(agentId: string, publicThreadId: string, turnId: string): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
-      if (pending.agentId !== agentId || pending.publicThreadId !== publicThreadId || pending.turnId !== turnId)
-        continue;
-      if (pending.saving || pending.detached || pending.responseKind === "mcp-elicitation") continue;
+      if (!closesForUserMessage(pending, agentId, publicThreadId, turnId)) continue;
       this.#routines.markRunningForTurn(turnId);
       this.#closeForUserMessage(requestId, pending);
       changed = true;

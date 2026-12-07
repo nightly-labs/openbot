@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} konumuna yaz.",
   "status.agent.contextCleared": "Bağlam temizlendi. Yeni bir sohbet burada başlıyor.",
@@ -108,6 +109,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "Belleklerini güncelliyor…",
   "status.agent.skillUsing": "{name} becerisini kullanıyor…",
   "status.agent.backdropSetting": "Arka plan değiştiriliyor…",
+  "status.agent.dashboardUpdating": "Pano güncelleniyor…",
   "status.agent.skillReading": "Bir beceri okuyor…",
   "status.agent.toolStepFailed":
     "Bir araç adımı başarısız oldu; sonucu inceliyor ve sırada neyi deneyeceğine karar veriyor…",

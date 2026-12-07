@@ -1,10 +1,10 @@
 {
-  "version": "0.82.0",
+  "version": "0.85.0",
   "highlights": [
-    "Update each joined server to this version too, and sign in again once to the websites that you use in the built-in browser.",
-    "Open a Terminal in the side panel of a local agent.",
-    "Dictate in the message box of the web app.",
-    "Set up the NEAR crypto wallet of a joined server.",
-    "Change the plan of a hosted server in Billing."
+    "Update each joined server to this version too, so that the new request card, the retry card and many fixes work there.",
+    "Agent questions and approvals now show in one card above the message box, and you can answer them with the keyboard.",
+    "Agents click, type and open pages faster in the browser and in your Chrome, and use fewer tokens when they read a page again.",
+    "When a Claude provider is busy, a card lets you retry the same turn or move it to another model.",
+    "Servers with many agents respond faster, and a long message search no longer stops the app."
   ]
 }

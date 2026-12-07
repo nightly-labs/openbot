@@ -61,6 +61,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: () => undefined,
           };
@@ -313,6 +314,7 @@ try {
       desktopNotificationsEnabled: () => true,
       notificationPreviewEnabled: () => false,
       ownAgentNotificationLevels: () => new Map(),
+      ownNotificationRules: () => null,
     }).forwardAgentEvent(LOCAL_SERVER_ID, {
       type: "turn-completed",
       agentId: setup.agentId,

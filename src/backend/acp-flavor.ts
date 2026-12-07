@@ -12,6 +12,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
+import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
 import { enableCursorMcpServers } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
 import { grokMcpServerName } from "./mcp-provider-shapes";
@@ -28,11 +29,19 @@ export interface AcpRetryNotice {
   readonly unreachable: boolean;
 }
 
+export interface AcpCompactionNotice {
+  readonly sessionId: string;
+  readonly status: "running" | "completed" | "failed";
+}
+
 export type AcpRetryCause = "unreachable" | "outOfMemory" | "serverError";
+
+export type AcpConnectionFailure = "notFound" | "refused" | "certificate" | "unknown";
 
 interface AcpRetryUpdate {
   readonly attempt: number;
   readonly cause: AcpRetryCause;
+  readonly connection?: AcpConnectionFailure;
 }
 
 export interface AcpReplyEvent {
@@ -43,6 +52,7 @@ export interface AcpReplyEvent {
 
 export interface AcpCustomEndpoint {
   readonly name: string;
+  readonly host?: string;
   readonly hasCredentials: boolean;
   readonly stallMs?: number;
   readonly contextWindow?: number;
@@ -87,7 +97,7 @@ export interface AcpFlavor {
     savedKeyShadowed: () => boolean,
     answer: string,
   ): string;
-  failureCause?(error: unknown, answer: string): CauseCode | null;
+  failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   failureReport?: RegExp;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
@@ -165,6 +175,7 @@ export interface AcpFlavor {
   childSessionUpdates?: true;
   planTool?: string;
   retryNotice?: (method: string, params: DynamicRecord) => AcpRetryNotice | null;
+  compactionNotice?: (method: string, params: DynamicRecord) => AcpCompactionNotice | null;
   clientMeta?: DynamicRecord;
   replyEvent?: (method: string, params: DynamicRecord) => AcpReplyEvent | null;
   retryUpdate?: (update: SessionUpdate) => AcpRetryUpdate | null;
@@ -199,6 +210,7 @@ export interface AcpFlavor {
   signInUnusable?(error: RequestError): string | null;
   planUsedUpChunk?: RegExp;
   connectionLostChunk?: RegExp;
+  emptyReplyChunk?: RegExp;
   approvedEditSweep?: RegExp;
   mcpCallInputNamesServer?: true;
   bridgeToolsWithoutCard?: true;
@@ -229,6 +241,8 @@ export const DEFAULT_ACP_FLAVOR: AcpFlavor = {};
 const COPILOT_PLAN_USED_UP =
   /^\s*(?:Add a payment method to continue\.?|Error: You have exceeded your monthly quota\b[^\n]*)\s*$/u;
 const COPILOT_PLAN_USED_UP_TEXT = /\bAdd a payment method to continue\b|\bexceeded your monthly quota\b/u;
+const COPILOT_ACCOUNT_REFUSED =
+  /\bnot authorized to use this Copilot feature\b|\brequires an enterprise or organization policy to be enabled\b/u;
 
 export const CLINE_ACP_FLAVOR: AcpFlavor = {
   subagentTools: ["spawn_agent"],
@@ -243,6 +257,8 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   turnFailure: copilotTurnFailure,
   planUsedUpChunk: COPILOT_PLAN_USED_UP,
   failureCause: (error) => (COPILOT_PLAN_USED_UP_TEXT.test(errorText(error)) ? "usage_limit" : null),
+  signInUnusable: (error) =>
+    COPILOT_ACCOUNT_REFUSED.test(errorText(error)) ? sourceText("error.provider.copilotAccountRefused") : null,
   compactsItself: true,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
@@ -289,6 +305,7 @@ function grokMcpServerFailure(method: string, params: DynamicRecord): AcpMcpServ
 }
 
 export const GROK_ACP_FLAVOR: AcpFlavor = {
+  reopenKeepsPrompts: true,
   mediaTools: { kind: grokMediaKind, item: grokMediaItem, permitted: grokMediaToolKind },
   promptUsage: (response) => (isRecord(response._meta) && isRecord(response._meta.usage) ? response._meta.usage : null),
   emptyAnswerError: /\bempty response from model\b/u,
@@ -320,6 +337,7 @@ export const GROK_ACP_FLAVOR: AcpFlavor = {
     reply: (questions, answers) => grokPlanReply(answers[questions[0]?.id ?? ""]?.[0]?.trim()),
   },
   retryNotice: grokRetryNotice,
+  compactionNotice: grokCompactionNotice,
   holdsTurnWhileAsking: true,
   turnStallMs: 12 * 60_000,
   openToolStallMs: 30 * 60_000,
@@ -357,6 +375,21 @@ function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   if (unreachable === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
   return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
+}
+
+const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
+  ["auto_compact_started", "running"],
+  ["auto_compact_completed", "completed"],
+  ["auto_compact_failed", "failed"],
+  ["auto_compact_cancelled", "failed"],
+]);
+
+function grokCompactionNotice(method: string, params: DynamicRecord): AcpCompactionNotice | null {
+  if (method.replace(/^_/u, "") !== "x.ai/session_notification") return null;
+  const { sessionId, update } = params;
+  if (typeof sessionId !== "string" || !isRecord(update) || typeof update.sessionUpdate !== "string") return null;
+  const status = GROK_COMPACTION_STATUS.get(update.sessionUpdate);
+  return status ? { sessionId, status } : null;
 }
 
 const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
@@ -461,9 +494,18 @@ function lastProviderSaid(text: string): string | null {
   return said || null;
 }
 
+function planLimitLastLine(answer: string): string | null {
+  const line = answer.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  return isPlanLimitDiagnostic(line) ? line : null;
+}
+
 function hermesProviderReason(error: { data: DynamicRecord }, answer: string): string | null {
   const { message } = error.data;
-  return (typeof message === "string" ? lastProviderSaid(message) : null) ?? lastProviderSaid(answer);
+  return (
+    (typeof message === "string" ? lastProviderSaid(message) : null) ??
+    lastProviderSaid(answer) ??
+    planLimitLastLine(answer)
+  );
 }
 
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
@@ -472,6 +514,7 @@ function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
   const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
   if (named) return named;
   const said = hermesProviderReason(error, answer);
+  if (said && isPlanLimitDiagnostic(said)) return "usage_limit";
   const cause = said ? classifyFailure(said) : "unknown";
   return cause === "unknown" ? null : cause;
 }
@@ -484,12 +527,15 @@ function hermesSessionNotFound(error: RequestError): boolean | null {
   return error.code === -32603 && isRecord(error.data) && error.data.details === "not_found" ? true : null;
 }
 
+const HERMES_EMPTY_REPLY_NOTICE = /^\s*⚠[^\n]*`continue`[^\n]*\/model[^\n]*\s*$/u;
+
 const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
 export const HERMES_ACP_FLAVOR: AcpFlavor = {
   loadInsteadOfResume: { missing: (response) => response.modes == null },
+  reopenKeepsPrompts: true,
   sessionNotFound: hermesSessionNotFound,
   lostTurns: HERMES_LOST_TURNS,
   refusesUntilRestart: hermesRefusal,
@@ -505,6 +551,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
+  emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
 };
@@ -547,9 +594,22 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+function kimiUnknownSession(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    isRecord(error.data) &&
+    typeof error.data.sessionId === "string" &&
+    error.message.includes("Unknown sessionId")
+  );
+}
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
-  sessionNotFound: (error) =>
-    error.code === -32602 ? isRecord(error.data) && error.data.session_id === "Session not found" : null,
+  sessionNotFound: (error, sessionId) =>
+    error.code === -32602
+      ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
+      : null,
+  restoreFailure: (error) => (kimiUnknownSession(error) ? "confirm-missing" : null),
   modelSetUnsaved: (error) =>
     error.code === -32603 &&
     isRecord(error.data) &&
@@ -692,6 +752,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   "agy-acp-server": CUSTOM_ANTIGRAVITY_FLAVOR,
   hermes: {
     ...CUSTOM_ACP_FLAVOR,
+    reopenKeepsPrompts: true,
     sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
     lostTurns: HERMES_LOST_TURNS,
     refusesUntilRestart: hermesRefusal,
@@ -719,6 +780,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
+    emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     catalogAsMcpTools: true,
     quietAnswerMarker: true,
   },

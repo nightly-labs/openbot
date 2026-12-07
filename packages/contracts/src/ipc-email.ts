@@ -17,6 +17,10 @@ export const EMAIL_LIMITS = {
   subject: 1_000,
   preview: 300,
   text: 200_000,
+  html: 300_000,
+  inlinePictures: 50,
+  inlinePictureBytes: 5 * 1024 * 1024,
+  contentId: 255,
   dictation: 20_000,
   instruction: 2_000,
   suggestions: 3,
@@ -135,6 +139,12 @@ export interface EmailRule {
   folderPath: string;
 }
 
+export interface EmailDomainRule {
+  accountId: string;
+  domain: string;
+  folderPath: string;
+}
+
 export interface EmailSettings {
   enabled: boolean;
 }
@@ -163,6 +173,7 @@ export interface EmailOverview {
   folders: EmailFolder[];
   tags: EmailTag[];
   rules: EmailRule[];
+  domainRules?: EmailDomainRule[];
   order?: EmailOrder;
   sync?: EmailSyncStatus[];
 }
@@ -234,6 +245,20 @@ export interface EmailAttachmentInput {
   part: string;
 }
 
+export interface EmailInlinePart {
+  contentId: string;
+  part: string;
+  size: number;
+}
+
+export const EMAIL_INLINE_PICTURE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp"] as const;
+export type EmailInlinePictureType = (typeof EMAIL_INLINE_PICTURE_TYPES)[number];
+
+export interface EmailInlinePicture {
+  type: EmailInlinePictureType;
+  data: string;
+}
+
 export interface EmailMessage {
   ref: EmailMessageRef;
   from: EmailPerson;
@@ -247,6 +272,8 @@ export interface EmailMessage {
   starred: boolean;
   outgoing: boolean;
   attachments: EmailAttachment[];
+  html?: string;
+  inline?: EmailInlinePart[];
   template?: EmailTemplateStyle;
   draft?: boolean;
 }
@@ -310,7 +337,8 @@ export type EmailChange =
   | { kind: "tag-delete"; tagId: string }
   | { kind: "tag-order"; tagIds: string[] }
   | { kind: "folder-order"; accountId: string; paths: string[] }
-  | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null };
+  | { kind: "rule-set"; accountId: string; address: string; folderPath: string | null }
+  | { kind: "domain-rule-set"; accountId: string; domain: string; folderPath: string | null };
 
 export type EmailChangeKind = EmailChange["kind"];
 
@@ -333,6 +361,13 @@ export const EMAIL_TEMPLATE_LIMITS = {
   pictureSide: 10_000,
   unusedPictures: 20,
   libraryBytes: 1_000_000,
+} as const;
+
+export const EMAIL_SIGNATURE_CARD_LIMITS = {
+  field: 200,
+  lines: 6,
+  links: 4,
+  url: 2_000,
 } as const;
 
 export const EMAIL_TEMPLATE_DEFAULT_COLOR = "#7c5cbf";
@@ -376,6 +411,35 @@ export interface EmailSignature {
   name: string;
   text: string;
   updatedAt: number;
+}
+
+export interface EmailSignatureLink {
+  label: string;
+  url: string;
+}
+
+export interface EmailSignatureCard {
+  color: string;
+  logo: EmailTemplatePicture | null;
+  fullName: string;
+  jobTitle: string;
+  lines: string[];
+  links: EmailSignatureLink[];
+}
+
+export interface EmailSignatureCardInput {
+  id: string | null;
+  name: string;
+  card: EmailSignatureCard;
+}
+
+export interface EmailSignatureCardEntry {
+  signatureId: string;
+  card: EmailSignatureCard;
+}
+
+export interface EmailSignatureCardList {
+  cards: EmailSignatureCardEntry[];
 }
 
 export interface EmailSignatureDefault {
@@ -425,6 +489,7 @@ export interface EmailSendInput {
   text: string;
   replyTo: EmailMessageRef | null;
   template?: EmailTemplateStyle;
+  signature?: string;
   attachments?: string[];
   draft?: EmailMessageRef;
 }
@@ -500,6 +565,7 @@ export interface EmailSuggestResult {
 export const EMAIL_EMPTY_OVERVIEW: EmailOverview = { accounts: [], folders: [], tags: [], rules: [] };
 
 const ADDRESS_PATTERN = /^[^\s@<>()",;:\\[\]]+@[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/u;
+const DOMAIN_PATTERN = /^[^\s@<>()",;:\\[\]]+\.[^\s@<>()",;:\\[\]]+$/u;
 const HOST_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/u;
 const HELP_URL_PATTERN = /^https:\/\/[^\s]+$/u;
 
@@ -529,6 +595,16 @@ function isFilledText(value: unknown, maximum: number): value is string {
 
 export function isEmailAddress(value: unknown): value is string {
   return isBoundedString(value, EMAIL_LIMITS.address) && ADDRESS_PATTERN.test(value);
+}
+
+export function isEmailDomain(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_LIMITS.address) && DOMAIN_PATTERN.test(value);
+}
+
+export function emailDomainCovers(domain: string, address: string): boolean {
+  const own = emailDomainOf(address);
+  const wanted = domain.toLowerCase();
+  return own === wanted || own.endsWith(`.${wanted}`);
 }
 
 export function isEmailHue(value: unknown): value is number {
@@ -653,6 +729,19 @@ export function isEmailRule(value: unknown): value is EmailRule {
   );
 }
 
+export function isEmailDomainRule(value: unknown): value is EmailDomainRule {
+  return (
+    isDynamicRecord(value) &&
+    isIdentifier(value.accountId) &&
+    isEmailDomain(value.domain) &&
+    isFolderPath(value.folderPath)
+  );
+}
+
+function isEmailDomainRuleList(value: unknown): value is EmailDomainRule[] {
+  return isListOf(value, EMAIL_LIMITS.rules, isEmailDomainRule);
+}
+
 export function isEmailSettings(value: unknown): value is EmailSettings {
   return isDynamicRecord(value) && hasOnly(value, ["enabled"]) && isBoolean(value.enabled);
 }
@@ -702,6 +791,7 @@ export function isEmailOverview(value: unknown): value is EmailOverview {
     isListOf(value.folders, EMAIL_LIMITS.folders * EMAIL_LIMITS.accounts, isEmailFolder) &&
     isListOf(value.tags, EMAIL_LIMITS.tags, isEmailTag) &&
     isListOf(value.rules, EMAIL_LIMITS.rules, isEmailRule) &&
+    isOptional(value.domainRules, isEmailDomainRuleList) &&
     isOptional(value.order, isEmailOrder) &&
     isOptional(value.sync, isEmailSyncStatusList)
   );
@@ -799,6 +889,50 @@ function isAttachment(value: unknown): value is EmailAttachment {
   );
 }
 
+const CONTENT_ID_PATTERN = /^[^\s<>]+$/u;
+
+function isInlinePart(value: unknown): value is EmailInlinePart {
+  return (
+    isDynamicRecord(value) &&
+    isBoundedString(value.contentId, EMAIL_LIMITS.contentId) &&
+    CONTENT_ID_PATTERN.test(value.contentId) &&
+    isPart(value.part) &&
+    value.part.length > 0 &&
+    isCount(value.size)
+  );
+}
+
+const INLINE_PICTURE_SIGNATURES: ReadonlyArray<{ type: EmailInlinePictureType; offset: number; bytes: number[] }> = [
+  { type: "image/png", offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { type: "image/jpeg", offset: 0, bytes: [0xff, 0xd8, 0xff] },
+  { type: "image/gif", offset: 0, bytes: [0x47, 0x49, 0x46, 0x38] },
+  { type: "image/webp", offset: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
+  { type: "image/bmp", offset: 0, bytes: [0x42, 0x4d] },
+];
+
+export function emailInlinePictureType(bytes: Uint8Array): EmailInlinePictureType | null {
+  if (bytes.byteLength === 0 || bytes.byteLength > EMAIL_LIMITS.inlinePictureBytes) return null;
+  const match = INLINE_PICTURE_SIGNATURES.find((signature) =>
+    signature.bytes.every((byte, index) => bytes[signature.offset + index] === byte),
+  );
+  if (
+    match?.type === "image/webp" &&
+    !(bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46)
+  )
+    return null;
+  return match?.type ?? null;
+}
+
+export function isEmailInlinePicture(value: unknown): value is EmailInlinePicture {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["type", "data"]) &&
+    isOneOf(EMAIL_INLINE_PICTURE_TYPES, value.type) &&
+    isBoundedString(value.data, Math.ceil(EMAIL_LIMITS.inlinePictureBytes / 3) * 4) &&
+    BASE64_PATTERN.test(value.data)
+  );
+}
+
 export function isEmailAttachmentInput(value: unknown): value is EmailAttachmentInput {
   return (
     isDynamicRecord(value) &&
@@ -825,6 +959,10 @@ function isMessage(value: unknown): value is EmailMessage {
     isBoolean(value.starred) &&
     isBoolean(value.outgoing) &&
     isListOf(value.attachments, EMAIL_LIMITS.attachments, isAttachment) &&
+    isOptional(value.html, (html): html is string => isBoundedString(html, EMAIL_LIMITS.html)) &&
+    isOptional(value.inline, (inline): inline is EmailInlinePart[] =>
+      isListOf(inline, EMAIL_LIMITS.inlinePictures, isInlinePart),
+    ) &&
     isOptional(value.draft, isBoolean) &&
     isOptional(value.template, isEmailTemplateStyle)
   );
@@ -927,6 +1065,7 @@ const CHANGE_KEYS: Record<EmailChangeKind, readonly string[]> = {
   "tag-order": ["tagIds"],
   "folder-order": ["accountId", "paths"],
   "rule-set": ["accountId", "address", "folderPath"],
+  "domain-rule-set": ["accountId", "domain", "folderPath"],
 };
 
 const CHANGE_KINDS: readonly EmailChangeKind[] = [
@@ -946,6 +1085,7 @@ const CHANGE_KINDS: readonly EmailChangeKind[] = [
   "tag-order",
   "folder-order",
   "rule-set",
+  "domain-rule-set",
 ];
 
 function isFolderName(value: unknown): value is string {
@@ -997,6 +1137,8 @@ function isChangeBody(value: DynamicRecord, kind: EmailChangeKind): boolean {
       return (
         isIdentifier(value.accountId) && isEmailAddress(value.address) && isNullable(value.folderPath, isFolderPath)
       );
+    case "domain-rule-set":
+      return isIdentifier(value.accountId) && isEmailDomain(value.domain) && isNullable(value.folderPath, isFolderPath);
   }
 }
 
@@ -1107,6 +1249,65 @@ export function isEmailSignature(value: unknown): value is EmailSignature {
   );
 }
 
+const LINK_URL_PATTERN = /^(?:https?:\/\/[^\s<>"']+|mailto:[^\s<>"']+|tel:\+?[0-9 ().-]+)$/iu;
+
+function isCardText(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_SIGNATURE_CARD_LIMITS.field);
+}
+
+export function isEmailSignatureLinkUrl(value: unknown): value is string {
+  return isBoundedString(value, EMAIL_SIGNATURE_CARD_LIMITS.url) && LINK_URL_PATTERN.test(value);
+}
+
+export function isEmailSignatureLink(value: unknown): value is EmailSignatureLink {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["label", "url"]) &&
+    isFilledText(value.label, EMAIL_SIGNATURE_CARD_LIMITS.field) &&
+    isEmailSignatureLinkUrl(value.url)
+  );
+}
+
+export function isEmailSignatureCard(value: unknown): value is EmailSignatureCard {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["color", "logo", "fullName", "jobTitle", "lines", "links"]) &&
+    isEmailTemplateColor(value.color) &&
+    isNullable(value.logo, isEmailTemplatePicture) &&
+    isCardText(value.fullName) &&
+    isCardText(value.jobTitle) &&
+    isListOf(value.lines, EMAIL_SIGNATURE_CARD_LIMITS.lines, isCardText) &&
+    isListOf(value.links, EMAIL_SIGNATURE_CARD_LIMITS.links, isEmailSignatureLink)
+  );
+}
+
+export function isEmailSignatureCardInput(value: unknown): value is EmailSignatureCardInput {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["id", "name", "card"]) &&
+    isNullable(value.id, isIdentifier) &&
+    isFilledText(value.name, EMAIL_TEMPLATE_LIMITS.name) &&
+    isEmailSignatureCard(value.card)
+  );
+}
+
+export function isEmailSignatureCardEntry(value: unknown): value is EmailSignatureCardEntry {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["signatureId", "card"]) &&
+    isIdentifier(value.signatureId) &&
+    isEmailSignatureCard(value.card)
+  );
+}
+
+export function isEmailSignatureCardList(value: unknown): value is EmailSignatureCardList {
+  return (
+    isDynamicRecord(value) &&
+    hasOnly(value, ["cards"]) &&
+    isListOf(value.cards, EMAIL_TEMPLATE_LIMITS.signatures, isEmailSignatureCardEntry)
+  );
+}
+
 export function isEmailSignatureDefault(value: unknown): value is EmailSignatureDefault {
   return (
     isDynamicRecord(value) &&
@@ -1203,6 +1404,7 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
       "attachments",
       "draft",
       "template",
+      "signature",
     ]) &&
     isIdentifier(value.accountId) &&
     isEmailAddress(value.from) &&
@@ -1214,7 +1416,8 @@ export function isEmailSendInput(value: unknown): value is EmailSendInput {
     isNullable(value.replyTo, isEmailMessageRef) &&
     (value.attachments === undefined || isFileIds(value.attachments)) &&
     isOptional(value.draft, isEmailMessageRef) &&
-    isOptional(value.template, isEmailTemplateStyle)
+    isOptional(value.template, isEmailTemplateStyle) &&
+    isOptional(value.signature, isIdentifier)
   );
 }
 

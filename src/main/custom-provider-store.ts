@@ -23,7 +23,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { replaceSecretValueGroup } from "@openbot/logging";
 import { Effect, Schema, Semaphore } from "effect";
 import { z } from "zod";
-import { writeFileAtomically } from "../backend/atomic-json-file";
+import { withoutByteOrderMark, writeFileAtomically } from "../backend/atomic-json-file";
 import { causeHelpers } from "../backend/effect-boundary";
 import { type CustomProviderConfig, customProviderSecretValues } from "../backend/opencode-config";
 
@@ -324,7 +324,7 @@ function mergeHeaders(
 
 function parseProviderFile(contents: string): ProviderFile | null {
   try {
-    return fileSchema.parse(JSON.parse(contents));
+    return fileSchema.parse(JSON.parse(withoutByteOrderMark(contents)));
   } catch {
     return null;
   }

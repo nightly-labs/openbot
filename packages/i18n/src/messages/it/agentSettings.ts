@@ -84,7 +84,7 @@ export const messages = {
   "agentSettings.backupModels.intro":
     "Quando {model} raggiunge il limite di utilizzo prima che {name} inizi a scrivere, {name} ti chiede quale modello usare.",
   "agentSettings.backupModels.introAutomatic":
-    "Quando {model} raggiunge il limite di utilizzo, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
+    "Quando {model} raggiunge il limite di utilizzo o di spesa, {name} passa al primo modello disponibile nell'ordine. {name} cambia modello anche quando {model} fallisce per un errore del provider prima che {name} inizi a scrivere.",
   "agentSettings.backupModels.ask": "Chiedi prima di cambiare",
   "agentSettings.backupModels.order": "Ordine",
   "agentSettings.backupModels.listLabel": "Modelli di riserva, in ordine",
@@ -96,6 +96,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "Rimuovi {model}",
   "agentSettings.backupModels.limited": "Limite di utilizzo raggiunto · saltato",
   "agentSettings.backupModels.unavailable": "Non disponibile ora · saltato",
+  "agentSettings.backupModels.workspaceOnly": "Non funziona con Solo workspace · saltato",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":
@@ -105,6 +106,18 @@ export const messages = {
   "agentSettings.groups.does": "Cosa fa",
   "agentSettings.groups.rules": "Regole",
   "agentSettings.saveFailed": "Impossibile salvare le impostazioni dell'agente.",
+  "agentSettings.voice.title": "Voce",
+  "agentSettings.voice.default": "Predefinita",
+  "agentSettings.voice.female": "Femminile",
+  "agentSettings.voice.male": "Maschile",
+  "agentSettings.voice.other": "Altre",
+  "agentSettings.voice.liveFor": "Conversazione vocale di {name}",
+  "agentSettings.voice.spokenFor": "Risposte vocali di {name}",
+  "agentSettings.voice.list.title": "Voci degli agenti",
+  "agentSettings.voice.list.search": "Cerca agenti",
+  "agentSettings.voice.list.distinct": "Dai a ogni agente una voce diversa",
+  "agentSettings.voice.list.noMatch": "Nessun agente corrisponde.",
+  "agentSettings.voice.list.saveFailed": "Impossibile salvare le voci degli agenti. Riprova.",
 
   "agentSettings.name": "Nome",
   "agentSettings.nameLabel": "Nome dell'agente",

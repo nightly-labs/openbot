@@ -142,6 +142,13 @@ export function isRustLogBelowErrorDiagnostic(message: string): boolean {
   return RUST_LOG_RECORD.test(message);
 }
 
+const NODE_PROCESS_WARNING_RECORD =
+  /^\(node:\d+\) (?:\[[\w-]+\] )?\w*Warning: |^\(Use `[^`\n]+ --trace-(?:warnings|deprecation) \.\.\.` to show where the warning was created\)$/u;
+
+export function isNodeProcessWarningDiagnostic(message: string): boolean {
+  return NODE_PROCESS_WARNING_RECORD.test(message);
+}
+
 const PI_WARNING_RECORD = /^Warning: /u;
 
 export function isPiWarningDiagnostic(message: string): boolean {
@@ -183,7 +190,7 @@ export function isPlanLimitDiagnostic(message: string): boolean {
   if (GOOGLE_TIMED_QUOTA.test(message)) return true;
   if (isBalanceDiagnostic(message) && !/\b(?:try again at|limit · resets)\b/iu.test(message)) return false;
   return (
-    /\bhit your (?:(?:session|weekly|usage|plan|opus|sonnet|fable|\d+-hour) )*limit\b/iu.test(message) ||
+    /\bhit your (?:(?:session|daily|weekly|usage|plan|opus|sonnet|fable|\d+-hour) )*limit\b/iu.test(message) ||
     /\b(?:hit|reached) your (?:session|weekly|\d+-hour) (?!(?:spend|rate|context|tokens?|requests?)\b)[\w-]+ limit\b/iu.test(
       message,
     ) ||
