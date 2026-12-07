@@ -2347,10 +2347,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     if (from === null || from === olderCursor) return;
     const frame = requestAnimationFrame(() => {
       olderPageFrom.current = null;
-      if (startListRef.current?.getState().isNearStart) startReached.current();
+      onStartReached();
     });
     return () => cancelAnimationFrame(frame);
-  }, [olderLoading, olderCursor, startListRef, startReached]);
+  }, [olderLoading, olderCursor, onStartReached]);
   const sizedFontScale = useRef(screen.fontScale);
   useLayoutEffect(() => {
     if (sizedFontScale.current === screen.fontScale) return;
