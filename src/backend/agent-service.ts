@@ -605,11 +605,16 @@ const OWN_CHAT_WORK_HOLDS: ReadonlyMap<string, QueueWorkHold> = new Map([
   ["usage-limit", "usage-limit"],
   ["machine", "server-busy"],
   ["one-turn", "one-turn"],
-  ["channel", "agent-busy"],
-  ["routine", "agent-busy"],
-  ["profile-save", "agent-busy"],
-  ["duplication", "agent-busy"],
-  ["pending-runtime", "agent-busy"],
+]);
+const OWN_CHAT_UNSHOWN_HOLDS: ReadonlySet<string> = new Set([
+  "active-turn",
+  "drain-running",
+  "deleting",
+  "providers-not-ready",
+  "provider-start",
+  "provider-cli-replaced",
+  "endpoint-reload",
+  "sign-in",
 ]);
 const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
@@ -7178,8 +7183,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #ownChatWorkHold(agentId: string): QueueHold | null {
     const held = this.#drain.ownChatQueueHold(agentId);
-    const reason = held === null ? undefined : OWN_CHAT_WORK_HOLDS.get(held);
-    if (!reason) return null;
+    if (held === null || OWN_CHAT_UNSHOWN_HOLDS.has(held)) return null;
+    const reason = OWN_CHAT_WORK_HOLDS.get(held) ?? "agent-busy";
     const limited =
       reason === "server-busy" && this.#memoryHold.mayDrain(agentId) && this.#memoryHold.turnLimitChosen();
     return { reason: limited ? "turn-limit" : reason };

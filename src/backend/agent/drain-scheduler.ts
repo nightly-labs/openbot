@@ -446,9 +446,13 @@ export class DrainScheduler {
 
   #reportHold(lane: Lane, reason: string): void {
     const key = laneKey(lane);
-    if (this.#reportedHolds.get(key) === reason || !this.#mailbox.nextQueued(lane.agentId, lane.taskId)) return;
-    this.#reportedHolds.set(key, reason);
-    if (reason === "endpoint-reload" || (lane.taskId === null && !OWN_LANE_HOLDS.has(reason)))
+    const reported = reason === "machine" ? `machine:${this.#memory.mayDrain(lane.agentId)}` : reason;
+    const previous = this.#reportedHolds.get(key);
+    if (previous === reported || !this.#mailbox.nextQueued(lane.agentId, lane.taskId)) return;
+    this.#reportedHolds.set(key, reported);
+    const shownHoldMayChange =
+      !OWN_LANE_HOLDS.has(reported) || (previous !== undefined && !OWN_LANE_HOLDS.has(previous));
+    if (reason === "endpoint-reload" || (lane.taskId === null && shownHoldMayChange))
       this.#mailboxSync.emitQueue(lane.agentId);
     const working =
       reason === "active-turn" && lane.taskId === null ? this.#conversation.workingSnapshot(lane.agentId) : undefined;
