@@ -708,40 +708,24 @@ export class BrowserCdpEngine {
                 const holdsFocus = Effect.gen({ self: this }, function* () {
                   if (generation !== this.#documentGeneration)
                     return yield* browserFailure(new Error("Authentication page changed."));
-                  for (const link of chain) {
-                    const focused = yield* this.#callOnNode(
-                      send,
-                      link.backendNodeId,
-                      HOLDS_FOCUS_FUNCTION,
-                      [],
-                      link.sessionId,
-                      link.contextId,
-                    ).pipe(Effect.catch(() => Effect.succeed(false)));
-                    if (focused !== true) return yield* browserFailure(new Error("Authentication target changed."));
-                  }
+                  yield* this.#requireFocus(send, chain, "Authentication target changed.");
                 });
                 yield* holdsFocus;
-                yield* dispatchKeyedText(send, text, node.sessionId, {
-                  keyArrived: this.#callOnNode(
+                yield* Effect.gen({ self: this }, function* () {
+                  yield* dispatchKeyedText(send, text, node.sessionId, {
+                    ...this.#typedKeyChecks(send, node.backendNodeId, 1, node.sessionId, node.contextId),
+                    beforeNext: () => holdsFocus,
+                  });
+                  const kept = yield* this.#callOnNode(
                     send,
                     node.backendNodeId,
-                    TYPED_KEY_ARRIVED_FUNCTION,
-                    [1],
+                    `function(text) { return this.value === text; }`,
+                    [text],
                     node.sessionId,
                     node.contextId,
-                  ).pipe(
-                    Effect.map((arrived) => arrived !== false),
-                    Effect.catch(() => Effect.succeed(true)),
-                  ),
-                  saveText: this.#callOnNode(
-                    send,
-                    node.backendNodeId,
-                    SAVE_TYPED_TEXT_FUNCTION,
-                    [],
-                    node.sessionId,
-                    node.contextId,
-                  ).pipe(Effect.asVoid),
-                  beforeNext: () => holdsFocus,
+                  );
+                  if (kept !== true)
+                    return yield* browserFailure(new Error("Authentication field did not keep the value."));
                 }).pipe(
                   Effect.tapError(() =>
                     this.#callOnNode(
@@ -1308,23 +1292,7 @@ export class BrowserCdpEngine {
             | "error.backend.browserTypingFocusMoved"
             | "error.backend.browserTypingFocusMovedWhileTyping"
             | "error.backend.browserTypingSubmitSkipped",
-        ) =>
-          Effect.forEach(
-            chain,
-            (link) =>
-              Effect.gen({ self: this }, function* () {
-                const focused = yield* this.#callOnNode(
-                  send,
-                  link.backendNodeId,
-                  HOLDS_FOCUS_FUNCTION,
-                  [],
-                  link.sessionId,
-                  link.contextId,
-                ).pipe(Effect.catch(() => Effect.succeed(false)));
-                if (focused !== true) return yield* browserFailure(new Error(sourceText(key)));
-              }),
-            { discard: true },
-          );
+        ) => this.#requireFocus(send, chain, sourceText(key));
         yield* browserSync(() => assertBeforeDeadline(deadline));
         onDispatch?.();
         yield* send("DOM.focus", { backendNodeId: resolved.backendNodeId }, resolved.sessionId);
@@ -1361,15 +1329,11 @@ export class BrowserCdpEngine {
         }
         yield* checkFocus("error.backend.browserTypingFocusMoved");
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        const keyArrived = this.#callOnNode(
+        const keyChecks = this.#typedKeyChecks(
           send,
           resolved.backendNodeId,
-          TYPED_KEY_ARRIVED_FUNCTION,
-          [useEndKey === true ? 2 : 1],
+          useEndKey === true ? 2 : 1,
           resolved.sessionId,
-        ).pipe(
-          Effect.map((arrived) => arrived !== false),
-          Effect.catch(() => Effect.succeed(true)),
         );
         const multiline = /[\n\r]/.test(text);
         const pasted =
@@ -1382,14 +1346,7 @@ export class BrowserCdpEngine {
         }
         if (!pasted)
           yield* dispatchText(send, text, resolved.sessionId, {
-            keyArrived,
-            saveText: this.#callOnNode(
-              send,
-              resolved.backendNodeId,
-              SAVE_TYPED_TEXT_FUNCTION,
-              [],
-              resolved.sessionId,
-            ).pipe(Effect.asVoid),
+            ...keyChecks,
             beforeNext: (typed, total) =>
               browserSync(() => assertTypingProgressBeforeDeadline(deadline, typed, total)).pipe(
                 Effect.andThen(checkFocus("error.backend.browserTypingFocusMovedWhileTyping")),
@@ -3084,6 +3041,50 @@ export class BrowserCdpEngine {
     }
     return yield* browserFailure(new Error(sourceText("error.backend.browserTypingFocusMoved")));
   });
+
+  readonly #requireFocus = Effect.fn("BrowserCdp.requireFocus")(function* (
+    this: BrowserCdpEngine,
+    send: SendCommand,
+    chain: ReadonlyArray<{ backendNodeId: number; sessionId: string | undefined; contextId: number }>,
+    message: string,
+  ) {
+    for (const link of chain) {
+      const focused = yield* this.#callOnNode(
+        send,
+        link.backendNodeId,
+        HOLDS_FOCUS_FUNCTION,
+        [],
+        link.sessionId,
+        link.contextId,
+      ).pipe(Effect.catch(() => Effect.succeed(false)));
+      if (focused !== true) return yield* browserFailure(new Error(message));
+    }
+  });
+
+  #typedKeyChecks(
+    send: SendCommand,
+    backendNodeId: number,
+    expectedKeys: number,
+    sessionId: string | undefined,
+    contextId?: number,
+  ) {
+    return {
+      keyArrived: this.#callOnNode(
+        send,
+        backendNodeId,
+        TYPED_KEY_ARRIVED_FUNCTION,
+        [expectedKeys],
+        sessionId,
+        contextId,
+      ).pipe(
+        Effect.map((arrived) => arrived !== false),
+        Effect.catch(() => Effect.succeed(true)),
+      ),
+      saveText: this.#callOnNode(send, backendNodeId, SAVE_TYPED_TEXT_FUNCTION, [], sessionId, contextId).pipe(
+        Effect.asVoid,
+      ),
+    };
+  }
 
   releaseViewButton(): void {
     this.#viewButton = null;
