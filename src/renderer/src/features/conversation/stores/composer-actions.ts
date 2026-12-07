@@ -60,10 +60,6 @@ function contextHeading(context: string): string {
 }
 
 function withContext(text: string, context: string): string {
-  const footer = context.slice(context.lastIndexOf("\n") + 1);
-  const start = text.indexOf(contextHeading(context));
-  const end = start < 0 ? -1 : text.indexOf(footer, start);
-  if (end >= 0) return `${text.slice(0, start)}${context}${text.slice(end + footer.length)}`;
   return text.trim() ? `${text.trimEnd()}\n\n${context}` : context;
 }
 
@@ -932,6 +928,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     });
   }
 
+  const sentContexts = new Set<string>();
+
   function retryPendingSend(clientMessageId: string): void {
     const target = deps.currentTarget();
     if (target) deps.pendingSends.retry(target, clientMessageId);
@@ -945,7 +943,12 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const removed = deps.pendingSends.remove(target, clientMessageId);
     if (!removed) return;
     discardVoiceRecording(removed);
-    deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: removed.draft }));
+    const context = [...sentContexts].find((entry) => removed.draft.text.includes(entry));
+    if (context) sentContexts.delete(context);
+    const draft = context
+      ? { ...removed.draft, text: removed.draft.text.replace(context, "").trimEnd() }
+      : removed.draft;
+    deps.setDrafts((drafts) => ({ ...drafts, [composerDraftKey(target)]: draft }));
     deps.setComposerFocusRequest((value) => value + 1);
   }
 
@@ -1039,7 +1042,11 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
     }
-    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, onSettled);
+    sentContexts.add(context);
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, (delivered) => {
+      if (delivered) sentContexts.delete(context);
+      onSettled(delivered);
+    });
     return true;
   }
 
