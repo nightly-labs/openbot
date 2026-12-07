@@ -183,6 +183,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "已暂停",
   "mobile.server.routines.status.failed": "失败",
   "mobile.server.routines.status.completed": "已完成",
+  "mobile.server.routines.zoneTime": "{city}时间",
   "mobile.server.threads.unsupported": "此主机不支持话题。请在主机上更新 OpenBot。",
   "mobile.server.threads.ask": "你想让助手做什么？",
   "mobile.server.threads.chooseAgent": "发起话题给",

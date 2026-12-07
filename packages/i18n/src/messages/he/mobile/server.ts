@@ -302,6 +302,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "מושהית",
   "mobile.server.routines.status.failed": "נכשלה",
   "mobile.server.routines.status.completed": "הושלמה",
+  "mobile.server.routines.zoneTime": "שעון {city}",
   "mobile.server.threads.unsupported": "המארח הזה לא תומך בשרשורים. יש לעדכן את OpenBot במארח.",
   "mobile.server.threads.ask": "מה לעשות?",
   "mobile.server.threads.chooseAgent": "התחלת השרשור עם",

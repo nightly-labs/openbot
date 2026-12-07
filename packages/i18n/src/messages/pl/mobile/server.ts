@@ -224,6 +224,7 @@ export const messages = {
   "mobile.server.routines.status.paused": "Wstrzymana",
   "mobile.server.routines.status.failed": "Niepowodzenie",
   "mobile.server.routines.status.completed": "Ukończona",
+  "mobile.server.routines.zoneTime": "Czas: {city}",
   "mobile.server.threads.unsupported": "Ten host nie obsługuje wątków. Zaktualizuj OpenBot na hoście.",
   "mobile.server.threads.ask": "Co ma zostać zrobione?",
   "mobile.server.threads.chooseAgent": "Rozpocznij wątek z",
