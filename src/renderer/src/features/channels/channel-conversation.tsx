@@ -5,6 +5,7 @@ import {
   type BrowserTakeoverRequest,
   type CreditsHoldAction,
   channelBrowserAgent,
+  channelHandoffSenderAgentId,
 } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { unloadedHistory } from "@openbot/ui/features/conversation/ChatScrollRail";
@@ -83,7 +84,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   });
   const agentName = (agentId: string | null | undefined) => {
     const agent = channels.agents().find((candidate) => candidate.id === agentId);
-    const authored = page()?.messages.find((entry) => entry.author.id === agentId);
+    const authored = page()?.messages.find(
+      (entry) => entry.author.id === agentId || channelHandoffSenderAgentId(entry) === agentId,
+    );
     return agent?.name ?? authored?.author.name ?? t("chat.message.agentFallback");
   };
 
