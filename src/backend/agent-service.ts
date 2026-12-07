@@ -408,7 +408,7 @@ import {
 import type { CrmHandle } from "./crm/crm";
 import type { ProviderSession } from "./database/provider-sessions";
 import { readUsageReportInWorker } from "./database/usage-report-reader";
-import { reportOriginalFailure } from "./effect-boundary";
+import { reportOriginalFailure, runCauseEffect } from "./effect-boundary";
 import type { HostMemory } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
 import type { LinkWallet } from "./link-wallet";
@@ -419,6 +419,11 @@ import {
   type TeammateRequestSender,
 } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
+import {
+  type McpElicitationRequest,
+  type McpElicitationResponse,
+  mcpElicitationServerRequestParams,
+} from "./mcp-elicitation";
 import type { McpSignInAddressOutcome, McpSignInOpener } from "./mcp-oauth-provider";
 import { McpServerStore } from "./mcp-server-store";
 import type { MessageDeleteAccess, MessageDeleteRefused } from "./message-delete";
@@ -792,6 +797,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       computerUseMcpServer,
       githubConnector,
       agents: () => store.list(),
+      elicit: ({ agentId, serverName, request, signal }) =>
+        this.#elicitMcpFromProxy(agentId, serverName, request, signal),
       logger,
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
@@ -8728,6 +8735,34 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#conversation.forgetExecutionThread(threadId);
     this.#turn.fileHistory.forgetThread(threadId);
   }, Effect.uninterruptible);
+
+  async #elicitMcpFromProxy(
+    agentId: string | null,
+    serverName: string,
+    request: McpElicitationRequest,
+    signal: AbortSignal,
+  ): Promise<McpElicitationResponse> {
+    if (signal.aborted) return { action: "cancel" };
+    const snapshot = agentId
+      ? this.#conversation.anyWorkingSnapshot(agentId)
+      : [...this.#conversation.activeSnapshots()].find(([, item]) => item.activeTurnId)?.[1];
+    const turnId = snapshot?.activeTurnId ?? null;
+    const externalThreadId = turnId ? this.#turn.turnSession(turnId) : undefined;
+    const client = externalThreadId ? (this.#conversation.openClientFor(externalThreadId) ?? null) : null;
+    if (!turnId || !externalThreadId || !client) return { action: "cancel" };
+    return runCauseEffect(
+      this.#attention.awaitMcpElicitation(
+        client,
+        mcpElicitationServerRequestParams({
+          threadId: externalThreadId,
+          turnId,
+          serverName,
+          request,
+        }),
+        signal,
+      ),
+    );
+  }
 }
 
 export class AgentLifecycleFailed extends Schema.TaggedError<AgentLifecycleFailed>()("AgentLifecycleFailed", {

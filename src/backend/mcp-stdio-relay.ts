@@ -15,9 +15,19 @@ import {
   type JSONRPCResultResponse,
   type RequestId,
 } from "@modelcontextprotocol/sdk/types.js";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { cliSpawnTarget } from "./cli";
+import {
+  extractInputElicitationRequest,
+  extractInputRequired,
+  MAX_INPUT_REQUIRED_ROUNDS,
+  MCP_ELICITATION_CLIENT_CAPABILITY,
+  type McpElicitationHandler,
+  type McpElicitationResponse,
+  toMcpElicitationRequest,
+} from "./mcp-elicitation";
 import {
   boundedError,
   MCP_STDIO_PROBE_TIMEOUT_MS,
@@ -38,6 +48,7 @@ export interface StdioMcpLaunch {
   cwd: string;
   onStartAbandoned?: () => void;
   launchProcess?: ProcessLaunch | undefined;
+  onElicitation?: McpElicitationHandler | undefined;
 }
 
 export type RelayedMcpToolOutcome = { result: McpToolCallResult } | { error: string };
@@ -46,7 +57,11 @@ export interface StdioMcpRelay {
   url: string;
   token: string;
   close: () => Effect.Effect<void, ProviderClientOperationError>;
-  callTool: (name: string, args: McpToolArguments) => Effect.Effect<RelayedMcpToolOutcome | null>;
+  callTool: (
+    name: string,
+    args: McpToolArguments,
+    elicit?: McpElicitationHandler,
+  ) => Effect.Effect<RelayedMcpToolOutcome | null>;
 }
 
 type OwnAnswer = (answer: JSONRPCResultResponse | JSONRPCErrorResponse | null) => void;
@@ -64,6 +79,9 @@ interface ServerOutput {
   transport: StreamableHTTPServerTransport | null;
   pending: Set<RequestId>;
   own: Map<RequestId, OwnAnswer>;
+  elicitations: Map<RequestId, AbortController>;
+  ownElicit: McpElicitationHandler | undefined;
+  proxyElicitation: boolean;
   handshake: Handshake | null;
   kept: boolean;
   startSettled: boolean;
@@ -107,6 +125,9 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       transport,
       pending: new Set(),
       own: new Map(),
+      elicitations: new Map(),
+      ownElicit: undefined,
+      proxyElicitation: false,
       handshake: null,
       kept: false,
       startSettled: false,
@@ -187,7 +208,12 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
           answer: null,
         };
       if (isJSONRPCNotification(message) && message.method === "notifications/initialized") live.initialized = true;
-      live.child.stdin?.write(serializeMessage(message));
+      let outbound = message;
+      if (initialize && launch.onElicitation && !hasElicitationCapability(initialize)) {
+        output.proxyElicitation = true;
+        outbound = withInitializeElicitationCapability(initialize);
+      }
+      live.child.stdin?.write(serializeMessage(outbound));
     };
     transport.onclose = () => {
       transports.delete(transport);
@@ -233,24 +259,82 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
       });
   };
 
-  const callTool = (name: string, args: McpToolArguments) =>
-    Effect.callback<RelayedMcpToolOutcome | null>((resume, signal) => {
-      const target = running.findLast((entry) => entry.initialized && entry.child.stdin?.writable === true);
-      if (closing || !target) return resume(Effect.succeed(null));
+  const sendOwnRpc = (
+    target: RunningServer,
+    params: {
+      name: string;
+      arguments: McpToolArguments;
+      inputResponses?: Record<string, McpElicitationResponse>;
+      requestState?: string;
+    },
+  ) =>
+    Effect.callback<ServerAnswer | null>((resume, signal) => {
+      if (closing || !target.initialized || target.child.stdin?.writable !== true) return resume(Effect.succeed(null));
       const id = `openbot-${randomBytes(12).toString("hex")}`;
       target.output.own.set(id, (answer) => {
         target.output.own.delete(id);
-        resume(Effect.succeed(relayedOutcome(answer)));
+        resume(Effect.succeed(answer));
       });
-      target.child.stdin?.write(
-        serializeMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }),
+      target.child.stdin.write(serializeMessage({ jsonrpc: "2.0", id, method: "tools/call", params }));
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (!target.output.own.delete(id)) return;
+          if (target.output.own.size === 0 && target.output.pending.size === 0) {
+            for (const controller of target.output.elicitations.values()) controller.abort();
+          }
+          target.child.stdin?.write(
+            serializeMessage({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } }),
+          );
+        },
+        { once: true },
       );
-      signal.addEventListener("abort", () => {
-        if (!target.output.own.delete(id)) return;
-        target.child.stdin?.write(
-          serializeMessage({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id } }),
-        );
-      });
+    });
+
+  const callTool = Effect.fn("StdioMcpRelay.callTool")(function* (
+    name: string,
+    args: McpToolArguments,
+    elicit?: McpElicitationHandler,
+  ): Effect.fn.Return<RelayedMcpToolOutcome | null> {
+    const target = running.findLast((entry) => entry.initialized && entry.child.stdin?.writable === true);
+    if (closing || !target) return null;
+    if (elicit) target.output.ownElicit = elicit;
+    let params: {
+      name: string;
+      arguments: McpToolArguments;
+      inputResponses?: Record<string, McpElicitationResponse>;
+      requestState?: string;
+    } = { name, arguments: args };
+    return yield* Effect.gen(function* () {
+      for (let round = 0; ; round += 1) {
+        const answer = yield* sendOwnRpc(target, params);
+        if (answer === null || !isJSONRPCResultResponse(answer)) return relayedOutcome(answer);
+        const required = extractInputRequired(answer.result);
+        if (!required) return relayedOutcome(answer);
+        const handler = elicit ?? launch.onElicitation;
+        if (!handler) {
+          return {
+            error: "Action could not be completed. This action requires user confirmation via MCP elicitation.",
+          };
+        }
+        if (round >= MAX_INPUT_REQUIRED_ROUNDS) {
+          return {
+            error: `Multi-round-trip tool call '${name}' exceeded ${MAX_INPUT_REQUIRED_ROUNDS} elicitation rounds.`,
+          };
+        }
+        const inputResponses: Record<string, McpElicitationResponse> = {};
+        for (const [key, entry] of Object.entries(required.inputRequests)) {
+          const ask = extractInputElicitationRequest(entry);
+          if (!ask) return { error: `Unsupported input_required request '${key}' for '${name}'.` };
+          inputResponses[key] = yield* handler(ask);
+        }
+        params = {
+          name,
+          arguments: args,
+          ...(Object.keys(inputResponses).length > 0 ? { inputResponses } : {}),
+          ...(required.requestState !== undefined ? { requestState: required.requestState } : {}),
+        };
+      }
     }).pipe(
       Effect.timeoutOrElse({
         duration: MCP_TOOL_CALL_TIMEOUT_MS,
@@ -259,7 +343,13 @@ export const startStdioMcpRelay = Effect.fn("StdioMcpRelay.start")(function* (la
             error: sourceText("error.backend.mcpServerNoAnswer", { seconds: MCP_TOOL_CALL_TIMEOUT_MS / 1000 }),
           }),
       }),
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (target.output.own.size === 0) target.output.ownElicit = undefined;
+        }),
+      ),
     );
+  });
 
   const server = createServer(handle);
   yield* providerCall(
@@ -308,6 +398,26 @@ function reportFailedStart(launch: StdioMcpLaunch, output: ServerOutput): void {
   launch.onStartAbandoned?.();
 }
 
+function hasElicitationCapability(request: JSONRPCRequest): boolean {
+  const caps = isDynamicRecord(request.params?.capabilities) ? request.params.capabilities : null;
+  return caps !== null && "elicitation" in caps;
+}
+
+function withInitializeElicitationCapability(request: JSONRPCRequest): JSONRPCRequest {
+  const params = isDynamicRecord(request.params) ? request.params : {};
+  const capabilities = isDynamicRecord(params.capabilities) ? params.capabilities : {};
+  return {
+    ...request,
+    params: {
+      ...params,
+      capabilities: {
+        ...capabilities,
+        ...MCP_ELICITATION_CLIENT_CAPABILITY,
+      },
+    },
+  };
+}
+
 function handshakeClient(request: JSONRPCRequest): string {
   return JSON.stringify([request.params?.protocolVersion, request.params?.capabilities]);
 }
@@ -352,6 +462,8 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
   const buffer = new ReadBuffer();
   const end = () => {
     reportFailedStart(launch, output);
+    for (const controller of output.elicitations.values()) controller.abort();
+    output.elicitations.clear();
     for (const answer of [...output.own.values()]) answer(null);
     const { transport, pending } = output;
     const ids = [...pending];
@@ -393,6 +505,42 @@ function startServer(launch: StdioMcpLaunch, output: ServerOutput): ServerProces
           if (isJSONRPCErrorResponse(message)) reportFailedStart(launch, output);
           output.pending.delete(handshake.reply);
           void output.transport?.send({ ...message, id: handshake.reply }).catch(() => undefined);
+          continue;
+        }
+      }
+      if (isJSONRPCNotification(message) && message.method === "notifications/cancelled") {
+        const cancelledId = isDynamicRecord(message.params) ? message.params.requestId : undefined;
+        if (typeof cancelledId === "string" || typeof cancelledId === "number") {
+          const controller = output.elicitations.get(cancelledId);
+          if (controller) {
+            output.elicitations.delete(cancelledId);
+            controller.abort();
+            continue;
+          }
+        }
+      }
+      if (isJSONRPCRequest(message) && message.method === "elicitation/create") {
+        const ownOnly = output.own.size > 0 && output.pending.size === 0;
+        const handler =
+          (ownOnly ? output.ownElicit : undefined) ?? (output.proxyElicitation ? launch.onElicitation : undefined);
+        if (handler) {
+          const ask = toMcpElicitationRequest(message.params);
+          if (!ask) {
+            child.stdin?.write(serializeMessage({ jsonrpc: "2.0", id: message.id, result: { action: "decline" } }));
+            continue;
+          }
+          const controller = new AbortController();
+          output.elicitations.set(message.id, controller);
+          void Effect.runPromise(handler(ask, controller.signal))
+            .then(
+              (result) => result,
+              () => ({ action: "cancel" }) satisfies McpElicitationResponse,
+            )
+            .then((result) => {
+              output.elicitations.delete(message.id);
+              if (controller.signal.aborted || child.stdin?.writable !== true) return;
+              child.stdin.write(serializeMessage({ jsonrpc: "2.0", id: message.id, result }));
+            });
           continue;
         }
       }

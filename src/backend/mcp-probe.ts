@@ -19,7 +19,13 @@ import {
   UnauthorizedClientError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { type CallToolRequest, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import {
+  type CallToolRequest,
+  CallToolResultSchema,
+  ElicitRequestSchema,
+  ErrorCode,
+  McpError,
+} from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -27,6 +33,17 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
 import { z } from "zod";
 import { causeHelpers } from "./effect-boundary";
+import {
+  extractInputElicitationRequest,
+  extractInputRequired,
+  extractJsonRpcErrorMessage,
+  MAX_INPUT_REQUIRED_ROUNDS,
+  MCP_ELICITATION_CLIENT_CAPABILITY,
+  type McpElicitationHandler,
+  type McpElicitationResponse,
+  toMcpElicitationRequest,
+  withClientElicitationMeta,
+} from "./mcp-elicitation";
 import {
   type AuthorizationServerLookup,
   isLoopback,
@@ -133,6 +150,7 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   args: McpToolArguments,
   tools: McpToolRuntimes,
   oauth?: Pick<McpOAuthAuthority, "accessToken">,
+  elicit?: McpElicitationHandler,
 ): Effect.fn.Return<{ result: McpToolCallResult } | { error: string; refusedScope?: string | null }, McpShapeFailed> {
   const server = yield* usableMcpServer(
     config,
@@ -147,37 +165,165 @@ export const callMcpServerTool = Effect.fnUntraced(function* (
   if (server.error !== undefined) return { error: boundedError(server.error) };
   const timeoutMs = probeTimeoutMs(config);
   const seen: { challenge: McpChallenge | null } = { challenge: null };
-  const called = yield* Effect.result(
-    Effect.acquireUseRelease(
-      Effect.try({
-        try: () => ({
-          client: new Client({ name: "openbot", version: "1" }, { capabilities: {} }),
-          transport: createTransport(server, null, (challenge) => {
-            seen.challenge = challenge;
-          }),
-        }),
-        catch: (cause) => new McpProbeFailure({ cause }),
-      }),
-      ({ client, transport }) =>
-        probeIo((signal) => client.connect(transport, { signal })).pipe(
-          Effect.timeoutOrElse({
-            duration: timeoutMs,
-            orElse: () => Effect.fail(new McpProbeFailure({ cause: new McpTimeout(timeoutMs) })),
-          }),
-          Effect.andThen(
-            probeIo((signal) =>
-              client.callTool({ name, arguments: args }, undefined, { signal, timeout: MCP_TOOL_CALL_TIMEOUT_MS }),
-            ),
-          ),
-        ),
-      ({ client, transport }) => closeQuietlyEffect(client, transport),
-    ),
-  );
+  let called = yield* Effect.result(callOverSdkEffect(server, name, args, timeoutMs, seen, elicit));
+  if (Result.isFailure(called) && config.transport === "http" && httpStatus(called.failure.cause) === 400) {
+    const modern = yield* Effect.result(callModernToolEffect(server, name, args, timeoutMs, seen, elicit));
+    if (Result.isSuccess(modern) || !isModernNegotiationFailure(modern.failure.cause)) {
+      called = modern;
+    }
+  }
   if (Result.isSuccess(called)) return { result: called.success };
   const described = describeMcpError(called.failure.cause, config);
   const error = boundedError(redactMcpValues(described, probeSecrets(server, null)));
   const scope = seen.challenge?.scope;
   return scope === undefined ? { error } : { error, refusedScope: scope };
+});
+
+const callOverSdkEffect = Effect.fnUntraced(function* (
+  server: ResolvedMcpServer,
+  name: string,
+  args: McpToolArguments,
+  timeoutMs: number,
+  seen: { challenge: McpChallenge | null },
+  elicit?: McpElicitationHandler,
+) {
+  return yield* Effect.acquireUseRelease(
+    Effect.try({
+      try: () => {
+        const client = new Client(
+          { name: "openbot", version: "1" },
+          { capabilities: elicit ? MCP_ELICITATION_CLIENT_CAPABILITY : {} },
+        );
+        if (elicit) {
+          client.setRequestHandler(ElicitRequestSchema, async (request, extra) => {
+            const parsed = toMcpElicitationRequest(request.params);
+            if (!parsed) return { action: "decline" };
+            return await Effect.runPromise(elicit(parsed, extra.signal));
+          });
+        }
+        return {
+          client,
+          transport: createTransport(server, null, (challenge) => {
+            seen.challenge = challenge;
+          }),
+        };
+      },
+      catch: (cause) => new McpProbeFailure({ cause }),
+    }),
+    ({ client, transport }) =>
+      probeIo((signal) => client.connect(transport, { signal })).pipe(
+        Effect.timeoutOrElse({
+          duration: timeoutMs,
+          orElse: () => Effect.fail(new McpProbeFailure({ cause: new McpTimeout(timeoutMs) })),
+        }),
+        Effect.andThen(
+          probeIo((signal) => callToolWithInputRequired(client, server.config.transport, name, args, signal, elicit)),
+        ),
+      ),
+    ({ client, transport }) => closeQuietlyEffect(client, transport),
+  );
+});
+
+async function callToolWithInputRequired(
+  client: Client,
+  transport: McpServerConfig["transport"],
+  name: string,
+  args: McpToolArguments,
+  signal: AbortSignal,
+  elicit?: McpElicitationHandler,
+): Promise<McpToolCallResult> {
+  const baseParams =
+    elicit && transport === "http" ? withClientElicitationMeta({ name, arguments: args }) : { name, arguments: args };
+  let params: CallToolRequest["params"] & {
+    inputResponses?: Record<string, McpElicitationResponse>;
+    requestState?: string;
+  } = { ...baseParams, name, arguments: args };
+  for (let round = 0; ; round += 1) {
+    const raw = await client.request({ method: "tools/call", params }, CallToolResultSchema, {
+      signal,
+      timeout: MCP_TOOL_CALL_TIMEOUT_MS,
+    });
+    const required = extractInputRequired(raw);
+    if (!required) return raw;
+    if (!elicit) {
+      throw new Error("Action could not be completed. This action requires user confirmation via MCP elicitation.");
+    }
+    if (round >= MAX_INPUT_REQUIRED_ROUNDS) {
+      throw new Error(`Multi-round-trip tool call '${name}' exceeded ${MAX_INPUT_REQUIRED_ROUNDS} elicitation rounds.`);
+    }
+    const inputResponses: Record<string, McpElicitationResponse> = {};
+    for (const [key, entry] of Object.entries(required.inputRequests)) {
+      const ask = extractInputElicitationRequest(entry);
+      if (!ask) throw new Error(`Unsupported input_required request '${key}' for '${name}'.`);
+      inputResponses[key] = await Effect.runPromise(elicit(ask, signal));
+    }
+    params = {
+      ...baseParams,
+      name,
+      arguments: args,
+      ...(Object.keys(inputResponses).length > 0 ? { inputResponses } : {}),
+      ...(required.requestState !== undefined ? { requestState: required.requestState } : {}),
+    };
+  }
+}
+
+const callModernToolEffect = Effect.fnUntraced(function* (
+  server: ResolvedMcpServer,
+  name: string,
+  args: McpToolArguments,
+  timeoutMs: number,
+  seen: { challenge: McpChallenge | null },
+  elicit?: McpElicitationHandler,
+) {
+  return yield* Effect.acquireUseRelease(
+    Effect.try({
+      try: () => {
+        const client = new ModernClient(
+          { name: "openbot", version: "1" },
+          {
+            capabilities: elicit ? MCP_ELICITATION_CLIENT_CAPABILITY : {},
+            versionNegotiation: { mode: { pin: MODERN_PROTOCOL_VERSION } },
+          },
+        );
+        if (elicit) {
+          client.setRequestHandler("elicitation/create", async (request, ctx) => {
+            const parsed = toMcpElicitationRequest(request.params);
+            if (!parsed) return { action: "decline" };
+            return await Effect.runPromise(elicit(parsed, ctx.mcpReq.signal));
+          });
+        }
+        const transport = new ModernHttpTransport(new URL(server.url || server.config.url), {
+          fetch: challengeRecordingFetch((challenge) => {
+            seen.challenge = challenge;
+          }),
+          requestInit: { headers: mcpHandoffHeaders(server) },
+        });
+        return { client, transport };
+      },
+      catch: (cause) => new McpProbeFailure({ cause }),
+    }),
+    ({ client, transport }) =>
+      probeIo((signal) => client.connect(transport, { signal })).pipe(
+        Effect.timeoutOrElse({
+          duration: timeoutMs,
+          orElse: () => Effect.fail(new McpProbeFailure({ cause: new McpTimeout(timeoutMs) })),
+        }),
+        Effect.andThen(
+          probeIo(async (signal) =>
+            CallToolResultSchema.parse(
+              await client.callTool(
+                { name, arguments: args },
+                {
+                  signal,
+                  timeout: MCP_TOOL_CALL_TIMEOUT_MS,
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    ({ client, transport }) => closeQuietlyEffect(client, transport),
+  );
 });
 
 interface McpChallenge {
@@ -697,6 +843,10 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
   if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && isGitHubToolServerUnreachable(error))
     return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
+  if (status === 400 && error instanceof Error) {
+    const rpcMessage = extractJsonRpcErrorMessage(error.message);
+    if (rpcMessage) return rpcMessage;
+  }
   if (status !== null) return httpStatusMessage(status, host);
   if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
   if (config.transport === "http" && error instanceof McpInitializeUnreadable)
@@ -838,6 +988,13 @@ function httpStatusMessage(status: number, host: string | null): string {
 
 function mcpServerHost(config: McpServerConfig): string | null {
   return config.transport === "http" ? (URL.parse(config.url)?.hostname ?? null) : null;
+}
+
+function isModernNegotiationFailure(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "EraNegotiationFailed" || error.message.includes("Version negotiation failed"))
+  );
 }
 
 function httpStatus(error: unknown): number | null {

@@ -68,6 +68,7 @@ import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
 import { causeHelpers } from "../effect-boundary";
 import { LINK_CARD_ID_PREFIX, type LinkWallet } from "../link-wallet";
+import { type McpElicitationResponse, normalizeMcpElicitationResponse } from "../mcp-elicitation";
 import type { NearPaymentResult, NearWallet } from "../near-wallet";
 import {
   isWebProtocol,
@@ -84,6 +85,7 @@ import {
   getRecord,
   getString,
   isRecord,
+  PROVIDER_STOPPED_WAITING,
   type RequestId,
 } from "../protocol";
 import {
@@ -156,6 +158,7 @@ interface PendingPrompt {
   turnId: string;
   messageId: string;
   questions: AgentPromptQuestion[];
+  respond?: (result: unknown) => void;
   uiBlock?: SurfacedUiBlock;
   saving?: boolean;
   autoAnswer?: { state: UiBlockAutoAnswer; timer: ReturnType<typeof setTimeout> };
@@ -1113,7 +1116,7 @@ export class AttentionRegistry {
                         Object.entries(answers).map(([id, values]) => [id, { answers: values }]),
                       ),
                     };
-      if (!pending.detached) pending.client.respond(pending.id, result);
+      if (!pending.detached) this.#respondPrompt(pending, result);
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
       clearTimeout(pending.detach?.timer);
@@ -2627,9 +2630,21 @@ export class AttentionRegistry {
     });
   }
 
-  #answerMcpToolConsentWithoutAsking(client: AgentClient, request: AppServerRequest, agentId: string): boolean {
+  #respondPrompt(pending: PendingPrompt, result: unknown): void {
+    if (pending.respond) pending.respond(result);
+    else pending.client.respond(pending.id, result);
+  }
+
+  #answerMcpToolConsentWithoutAsking(
+    client: AgentClient,
+    request: AppServerRequest,
+    agentId: string,
+    respond?: (result: unknown) => void,
+  ): boolean {
     if (!this.#answersMcpToolConsent(request.params, agentId)) return false;
-    client.respond(request.id, { action: "accept", content: {}, _meta: null });
+    const reply = { action: "accept", content: {}, _meta: null };
+    if (respond) respond(reply);
+    else client.respond(request.id, reply);
     return true;
   }
 
@@ -2655,19 +2670,54 @@ export class AttentionRegistry {
     };
   }
 
+  readonly awaitMcpElicitation = Effect.fn("AttentionRegistry.awaitMcpElicitation")(function* (
+    this: AttentionRegistry,
+    client: AgentClient,
+    params: DynamicRecord,
+    signal?: AbortSignal,
+  ): Effect.fn.Return<McpElicitationResponse> {
+    if (signal?.aborted) return { action: "cancel" };
+    const id: RequestId = randomUUID();
+    const answer = Deferred.makeUnsafe<McpElicitationResponse>();
+    const settle = (value: unknown) => {
+      Deferred.doneUnsafe(answer, Effect.succeed(normalizeMcpElicitationResponse(value)));
+    };
+    const onAbort = () => {
+      this.cancelRequest(client, id, signal?.reason === PROVIDER_STOPPED_WAITING);
+      settle({ action: "cancel" });
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    this.#surfaceMcpElicitation(
+      client,
+      { id, method: "mcpServer/elicitation/request", params, ...(signal ? { signal } : {}) },
+      settle,
+    );
+    return yield* Deferred.await(answer).pipe(
+      Effect.onInterrupt(() => Effect.sync(() => this.cancelRequest(client, id, false))),
+      Effect.ensuring(Effect.sync(() => signal?.removeEventListener("abort", onAbort))),
+    );
+  }).bind(this);
+
   surfaceMcpElicitation(client: AgentClient, request: AppServerRequest): void {
+    this.#surfaceMcpElicitation(client, request);
+  }
+
+  #surfaceMcpElicitation(client: AgentClient, request: AppServerRequest, respond?: (result: unknown) => void): void {
+    const reply = (value: unknown) => {
+      if (respond) respond(value);
+      else client.respond(request.id, value);
+    };
     const owner = this.#requestOwner(request.params);
     const questions = mcpElicitationQuestions(request.params);
     if (!owner || !questions) {
-      client.respond(request.id, { action: "decline", content: null, _meta: null });
+      reply({ action: "decline", content: null, _meta: null });
       this.#emitError("mcp_safety_handoff", declinedMcpElicitationText(request.params), owner?.agentId);
       return;
     }
     const { agentId, publicThreadId, turnId, params } = owner;
-    if (this.#answerMcpToolConsentWithoutAsking(client, request, agentId)) return;
+    if (this.#answerMcpToolConsentWithoutAsking(client, request, agentId, respond)) return;
     if (this.#messagingThread(publicThreadId) || this.#messagingRequestTurn(agentId, turnId)) {
-      client.respond(
-        request.id,
+      reply(
         mcpToolCallConsent(params) ? MCP_TOOL_CONSENT_UNANSWERABLE : { action: "cancel", content: null, _meta: null },
       );
       return;
@@ -2685,6 +2735,7 @@ export class AttentionRegistry {
       turnId,
       messageId,
       questions,
+      ...(respond ? { respond } : {}),
     });
     this.#routines.markNeedsAttention(turnId);
     this.#emit({
@@ -2884,9 +2935,9 @@ export class AttentionRegistry {
     pending.detached = target;
     pending.detachedAt = Date.now();
     this.#routines.markRunningForTurn(pending.turnId);
-    if (pending.client.running) {
+    if (pending.respond || pending.client.running) {
       try {
-        pending.client.respond(pending.id, detachedPromptResult(pending.responseKind));
+        this.#respondPrompt(pending, detachedPromptResult(pending.responseKind));
       } catch (error) {
         logger.warn("Unable to answer a detached prompt", { error: toLogValue(error) });
       }
@@ -2919,9 +2970,9 @@ export class AttentionRegistry {
     clearTimeout(pending.detach?.timer);
     clearTimeout(pending.expireTimer);
     this.#emitInputResolved("prompt", requestId, pending.agentId);
-    if (pending.client.running && !pending.detached) {
+    if ((pending.respond || pending.client.running) && !pending.detached) {
       try {
-        pending.client.respond(pending.id, result);
+        this.#respondPrompt(pending, result);
       } catch (error) {
         logger.warn("Unable to answer a closed prompt", { error: toLogValue(error) });
       }

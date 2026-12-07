@@ -101,6 +101,7 @@ import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
 import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
+import { type McpElicitationHandler, mcpElicitationServerRequestParams } from "../mcp-elicitation";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
@@ -1207,8 +1208,21 @@ export class OpenBotToolRouter {
       })
       .pipe(Effect.catch(() => Effect.succeed("cancel" as const)));
     if (decision !== "accept") return openBotToolFailure(sourceText("error.agent.mcpToolDeclined"));
+    const elicit: McpElicitationHandler = (elicitRequest, elicitSignal) =>
+      this.#attention.awaitMcpElicitation(
+        client,
+        mcpElicitationServerRequestParams({
+          threadId: params.threadId,
+          turnId: params.turnId,
+          serverName: found.config.name,
+          request: elicitRequest,
+          toolCallId: params.callId,
+        }),
+        elicitSignal ?? request.signal,
+      );
     const relayed =
-      client.callRelayedMcpTool?.(params.threadId, found.config, found.tool, call.arguments) ?? Effect.succeed(null);
+      client.callRelayedMcpTool?.(params.threadId, found.config, found.tool, call.arguments, elicit) ??
+      Effect.succeed(null);
     const outcome = yield* Effect.result(
       relayed.pipe(
         Effect.flatMap((answer) =>
@@ -1216,7 +1230,7 @@ export class OpenBotToolRouter {
             ? Effect.succeed(answer)
             : computerUse
               ? Effect.succeed({ error: sourceText("error.backend.mcpServerStoppedDuringCall") })
-              : servers.callTool(found.config, found.tool, call.arguments),
+              : servers.callTool(found.config, found.tool, call.arguments, elicit),
         ),
       ),
     ).pipe(Effect.raceFirst(requestAborted(request.signal)));

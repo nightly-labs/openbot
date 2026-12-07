@@ -8,7 +8,6 @@ import {
   type ContentBlock,
   type CreateElicitationRequest,
   type CreateElicitationResponse,
-  type ElicitationContentValue,
   type InitializeResponse,
   type LoadSessionRequest,
   type LoadSessionResponse,
@@ -72,7 +71,6 @@ import {
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import type { ImageFitter } from "./agent/image-reader";
 import { acpPlanSteps, acpToolPlanSteps, PLAN_UPDATED_METHOD, type PlanUpdateStep } from "./agent/plan-updates";
-import { elicitationFieldQuestions, elicitationValue } from "./agent/prompts";
 import {
   isMcpSessionClosingDiagnostic,
   MCP_PROVIDER_FAILURE_TEXT,
@@ -112,6 +110,13 @@ import {
 import { IdleThreadPool } from "./idle-thread-pool";
 import { LeadingThoughtSplitter, splitLeadingThought } from "./leading-thought";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
+import {
+  type McpElicitationHandler,
+  type McpElicitationRequest,
+  type McpElicitationResponse,
+  mcpElicitationServerRequestParams,
+  normalizeMcpElicitationResponse,
+} from "./mcp-elicitation";
 import type { McpToolArguments } from "./mcp-probe";
 import {
   type AcpMcpServer,
@@ -1159,8 +1164,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     config: McpServerConfig,
     tool: string,
     args: McpToolArguments,
+    elicit?: McpElicitationHandler,
   ): Effect.Effect<RelayedMcpToolOutcome | null> {
-    return this.#relayFor(externalThreadId, config)?.callTool(tool, args) ?? Effect.succeed(null);
+    return this.#relayFor(externalThreadId, config)?.callTool(tool, args, elicit) ?? Effect.succeed(null);
   }
 
   relaysMcpServer(externalThreadId: string, config: McpServerConfig): boolean {
@@ -2367,6 +2373,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               env: { ...environment(), ...Object.fromEntries(server.env.map(({ name, value }) => [name, value])) },
               cwd: server.cwd ? resolve(cwd, server.cwd) : cwd,
               launchProcess: this.options.launchProcess,
+              onElicitation: (elicitRequest, signal) => this.#elicitRelayedMcp(server.name, elicitRequest, signal),
               onStartAbandoned: () =>
                 this.#reportFailedMcpServer(
                   cwd,
@@ -5467,16 +5474,54 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     });
   });
 
-  readonly #requestMcpElicitation = Effect.fn("AcpAgentClient.requestMcpElicitation")(function* (
+  #elicitRelayedMcp(
+    serverName: string,
+    request: McpElicitationRequest,
+    signal?: AbortSignal,
+  ): Effect.Effect<McpElicitationResponse> {
+    if (signal?.aborted) return Effect.succeed({ action: "cancel" });
+    const entries = [...this.#threads.ids()].flatMap((id) => {
+      const state = this.#threads.get(id);
+      return state ? [[id, state] as const] : [];
+    });
+    const active =
+      entries.find(([, state]) =>
+        state.activeTurn
+          ? [...state.activeTurn.toolItems.values()].some(
+              (item) => isString(item.name) && item.name.startsWith(`${serverName}__`),
+            )
+          : false,
+      ) ??
+      entries.find(([, state]) => Boolean(state.activeTurn)) ??
+      entries[0];
+    if (!active) return Effect.succeed({ action: "cancel" });
+    const [sessionId, state] = active;
+    const params: DynamicRecord = {
+      sessionId,
+      ...mcpElicitationServerRequestParams({
+        threadId: sessionId,
+        turnId: state.activeTurn?.id ?? randomUUID(),
+        serverName,
+        request,
+      }),
+    };
+    return this.#awaitMcpElicitation(params, signal).pipe(
+      Effect.catch(() => Effect.succeed({ action: "cancel" as const })),
+    );
+  }
+
+  readonly #awaitMcpElicitation = Effect.fn("AcpAgentClient.awaitMcpElicitation")(function* (
     this: AcpAgentClient,
     params: DynamicRecord,
-  ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
+    signal?: AbortSignal,
+  ): Effect.fn.Return<McpElicitationResponse, ProviderClientOperationError> {
+    if (signal?.aborted) return { action: "cancel" };
     const sessionId = getString(params, "sessionId") ?? [...this.#threads.ids()][0];
-    if (sessionId && this.#historyReplays.has(sessionId)) return { outcome: "cancel" };
+    if (sessionId && this.#historyReplays.has(sessionId)) return { action: "cancel" };
     const turn = sessionId ? this.#threads.get(sessionId)?.activeTurn : undefined;
-    const serverName = getString(params, "serverName");
+    const serverName = getString(params, "serverName") ?? this.#label;
     const openServerCalls =
-      sessionId && turn && serverName
+      sessionId && turn && getString(params, "serverName")
         ? [...turn.toolItems]
             .filter(([, item]) => isString(item.name) && item.name.startsWith(`${serverName}__`))
             .map(([toolCallId]) => toolCallKey(sessionId, toolCallId))
@@ -5486,17 +5531,18 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const toolCallEnded = new AbortController();
     toolCallEnded.signal.addEventListener("abort", () => stoppedWaiting.abort(), { once: true });
     for (const call of serverToolCalls) this.#openQuestionToolCalls.set(call, toolCallEnded);
+    const signals = [stoppedWaiting.signal, ...(turn ? [turn.stop.signal] : []), ...(signal ? [signal] : [])];
     const result = yield* this.#waitForUser(
       turn,
       this.#serverRequests.call(
         "mcpServer/elicitation/request",
-        { ...params, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
-        turn ? AbortSignal.any([turn.stop.signal, stoppedWaiting.signal]) : stoppedWaiting.signal,
+        { ...params, serverName, threadId: sessionId, turnId: turn?.id ?? randomUUID() },
+        AbortSignal.any(signals),
       ),
     ).pipe(
       toProviderClientOperationError,
       Effect.catchIf(
-        () => turn?.stopped === true || stoppedWaiting.signal.aborted,
+        () => turn?.stopped === true || stoppedWaiting.signal.aborted || Boolean(signal?.aborted),
         () => Effect.succeed(null),
       ),
       Effect.ensuring(
@@ -5506,44 +5552,36 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }),
       ),
     );
-    const action = getString(result, "action");
-    const content = getRecord(result, "content");
-    if (action === "accept") return content ? { outcome: action, content } : { outcome: action };
-    return { outcome: action === "decline" ? action : "cancel" };
+    return normalizeMcpElicitationResponse(result);
+  });
+
+  readonly #requestMcpElicitation = Effect.fn("AcpAgentClient.requestMcpElicitation")(function* (
+    this: AcpAgentClient,
+    params: DynamicRecord,
+  ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
+    const response = yield* this.#awaitMcpElicitation(params);
+    if (response.action === "accept") {
+      return response.content ? { outcome: response.action, content: response.content } : { outcome: response.action };
+    }
+    return { outcome: response.action };
   });
 
   readonly #createElicitation = Effect.fn("AcpAgentClient.createElicitation")(function* (
     this: AcpAgentClient,
     params: CreateElicitationRequest,
   ): Effect.fn.Return<CreateElicitationResponse, ProviderClientOperationError> {
-    const properties = getRecord(getRecord(params, "requestedSchema"), "properties") ?? {};
-    const fields = elicitationFieldQuestions(params, "ACP");
-    const choices = new Set(fields.filter(({ options }) => options?.length).map(({ id }) => id));
-    const required = new Set(getArray(getRecord(params, "requestedSchema"), "required").filter(isString));
-    const questions = fields.filter(
-      ({ id }) => required.has(id) || !(id.endsWith("_custom") && choices.has(id.slice(0, -"_custom".length))),
-    );
-    if (questions.length === 0) {
-      questions.push({
-        id: "response",
-        header: "ACP",
-        question: getString(params, "message") ?? "ACP needs confirmation.",
-        isSecret: false,
-        options: null,
-      });
+    const mode = getString(params, "mode") ?? (isString(getString(params, "url")) ? "url" : "form");
+    const requestedSchema = getRecord(params, "requestedSchema");
+    const elicitationParams: DynamicRecord = {
+      ...params,
+      mode,
+      ...(mode === "form" && !requestedSchema ? { requestedSchema: { type: "object", properties: {} } } : {}),
+    };
+    const response = yield* this.#awaitMcpElicitation(elicitationParams);
+    if (response.action === "accept") {
+      return response.content !== undefined ? { action: "accept", content: response.content } : { action: "accept" };
     }
-    const result = yield* this.#requestUserInput("session/elicitation", { ...params, questions });
-    const answers = isRecord(result.answers) ? result.answers : null;
-    if (!answers) return { action: "decline" };
-    const content: Record<string, ElicitationContentValue> = {};
-    for (const [id, answerValue] of Object.entries(answers)) {
-      const answer = isRecord(answerValue) ? getArray(answerValue, "answers").filter(isString) : [];
-      if (answer.length === 0) continue;
-      content[id] = elicitationValue(isRecord(properties[id]) ? properties[id] : undefined, answer);
-    }
-    return yield* providerCall(() =>
-      Object.keys(content).length > 0 ? { action: "accept", content } : { action: "decline" },
-    );
+    return { action: response.action };
   });
 
   readonly #callDynamicTool = Effect.fn("AcpAgentClient.callDynamicTool")(function* (

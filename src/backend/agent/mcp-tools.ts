@@ -19,6 +19,7 @@ import { isSecretName, registerSecretValues } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentClient } from "../agent-client";
+import type { McpElicitationHandler } from "../mcp-elicitation";
 import type { McpSignInOffer } from "../mcp-oauth-provider";
 import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
@@ -133,6 +134,7 @@ export interface AgentMcpServers {
     config: McpServerConfig,
     name: string,
     args: McpToolArguments,
+    elicit?: McpElicitationHandler,
   ): Effect.Effect<{ result: McpToolCallResult } | { error: string }, ToolOperationFailed>;
 }
 
@@ -219,8 +221,8 @@ export function mcpServersFromGateway(
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
-    callTool: (config, name, args) =>
-      prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args).pipe(toToolFailure))),
+    callTool: (config, name, args, elicit) =>
+      prepared(config).pipe(Effect.andThen(gateway.callTool(config, name, args, elicit).pipe(toToolFailure))),
   };
 }
 

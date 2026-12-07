@@ -29,6 +29,12 @@ import { encodedModelId, providerModelValue } from "./encoded-model-id";
 import { isMissingFileError } from "./file-errors";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
 import {
+  type McpElicitationRequest,
+  type McpElicitationResponse,
+  mcpElicitationServerRequestParams,
+  normalizeMcpElicitationResponse,
+} from "./mcp-elicitation";
+import {
   agentMcpServers,
   claudeMcpServers,
   computerUseParam,
@@ -712,7 +718,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       );
       this.options.reportMcpDrops?.(this.provider, handoff.dropped);
       const relay =
-        this.options.confine && !this.options.profileGeneration ? { environment: this.#environment(), cwd } : undefined;
+        this.options.confine && !this.options.profileGeneration
+          ? {
+              environment: this.#environment(),
+              cwd,
+              onElicitation: (serverName: string, request: McpElicitationRequest, signal?: AbortSignal) =>
+                this.#elicitRelayedMcp(() => thread, serverName, request, signal),
+            }
+          : undefined;
       extension = yield* createPiMcpExtension(handoff.servers, mcp, this.options.providerStateDirectory, relay);
       for (const secret of extension.secrets) this.#secrets.add(secret);
       keyExtension = yield* this.#keyExtension();
@@ -1454,6 +1467,40 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const value = withSafeModelText(withOwnIds(redactMcpRecord(item, values), item), item, values);
       return isRecord(value) && isString(value.type) ? [{ ...value, type: value.type }] : [];
     });
+  }
+
+  #elicitRelayedMcp(
+    getThread: () => PiThread | null,
+    serverName: string,
+    request: McpElicitationRequest,
+    signal?: AbortSignal,
+  ): Effect.Effect<McpElicitationResponse> {
+    const current = getThread();
+    if (!current || current.closed || signal?.aborted) return Effect.succeed({ action: "cancel" });
+    const turn = current.turn;
+    if (turn) turn.waitingOnUser += 1;
+    return this.#requests
+      .call(
+        "mcpServer/elicitation/request",
+        mcpElicitationServerRequestParams({
+          threadId: current.id,
+          turnId: turn?.id ?? randomUUID(),
+          serverName,
+          request,
+        }),
+        signal,
+      )
+      .pipe(
+        Effect.catch(() => Effect.succeed(null)),
+        Effect.map((result) => normalizeMcpElicitationResponse(result)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (!turn) return;
+            turn.waitingOnUser -= 1;
+            turn.lastActivityAt = Date.now();
+          }),
+        ),
+      );
   }
 }
 

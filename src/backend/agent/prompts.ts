@@ -223,7 +223,9 @@ export function mcpElicitationQuestions(params: unknown): AgentPromptQuestion[] 
   const serverName = elicitationServerName(params);
   const mode = getString(params, "mode") ?? "form";
   const requestedSchema = getRecord(params, "requestedSchema");
-  const properties = getRecord(requestedSchema, "properties");
+  const properties =
+    getRecord(requestedSchema, "properties") ??
+    (requestedSchema && getString(requestedSchema, "type") === "object" ? {} : null);
   if (mode === "url") {
     const question = mcpSignInPageQuestion(params, serverName);
     return question && validPromptQuestions([question]) ? [question] : null;

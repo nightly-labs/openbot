@@ -20,6 +20,7 @@ import { Effect, Exit, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
 import type { McpOperationError } from "../mcp-effects";
+import type { McpElicitationHandler, McpElicitationRequest, McpElicitationResponse } from "../mcp-elicitation";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
   type McpOAuthAuthority,
@@ -86,12 +87,22 @@ export interface GitHubConnectorSource {
   mcpAuthorization(): Effect.Effect<string | null, McpGatewayFailed>;
 }
 
+export interface McpGatewayElicitInput {
+  agentId: string | null;
+  serverName: string;
+  request: McpElicitationRequest;
+  signal: AbortSignal;
+}
+
+export type McpGatewayElicit = (input: McpGatewayElicitInput) => Promise<McpElicitationResponse>;
+
 export interface McpGatewayOptions {
   servers: McpServerStore;
   credentials: ProviderClientContext;
   computerUseMcpServer: (agentId?: string) => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
   agents?: () => ReadonlyArray<{ id: string; name: string }>;
+  elicit?: McpGatewayElicit;
   logger: Logger;
   hooks: McpGatewayHooks;
 }
@@ -126,6 +137,7 @@ export class McpGateway {
     this.#hooks = options.hooks;
     const oauth = this.#oauth;
     const agents = options.agents;
+    const elicit = options.elicit;
     this.#proxy = new McpOAuthProxy({
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
@@ -138,6 +150,17 @@ export class McpGateway {
               version: credentials.appVersion,
               agentName: (agentKey) =>
                 agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.name ?? null,
+            },
+          }
+        : {}),
+      ...(elicit
+        ? {
+            elicit: ({ route, agentKey, request, signal }) => {
+              const agentId = agentKey
+                ? (agents?.().find((agent) => mcpOAuthProxyAgentKey(agent.id) === agentKey)?.id ?? null)
+                : null;
+              const serverName = this.#proxiedServer(route)?.name ?? "MCP server";
+              return elicit({ agentId, serverName, request, signal });
             },
           }
         : {}),
@@ -221,11 +244,15 @@ export class McpGateway {
     return this.#proxied(config) && this.#oauth?.needsSignIn(config.url) === true;
   }
 
-  #proxyTarget(route: string): Effect.Effect<McpOAuthProxyTarget | null, McpOperationError> {
-    const oauth = this.#oauth;
-    const config = this.#servers
+  #proxiedServer(route: string): McpServerConfig | undefined {
+    return this.#servers
       .listEnabled()
       .find((row) => this.#proxied(row) && mcpOAuthProxyRoute(row.id, row.url) === route);
+  }
+
+  #proxyTarget(route: string): Effect.Effect<McpOAuthProxyTarget | null, McpOperationError> {
+    const oauth = this.#oauth;
+    const config = this.#proxiedServer(route);
     if (!config || !oauth) return Effect.succeed(null);
     return oauth
       .accessToken(config.url)
@@ -430,6 +457,7 @@ export class McpGateway {
     config: McpServerConfig,
     name: string,
     args: McpToolArguments,
+    elicit?: McpElicitationHandler,
   ) {
     const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
@@ -453,6 +481,7 @@ export class McpGateway {
                 ),
             }
           : undefined,
+      elicit,
     ).pipe(toMcpGatewayFailed);
     const refusedScope = "refusedScope" in outcome ? outcome.refusedScope : undefined;
     if (refusedScope === undefined || !stored || sent.token === null) return outcome;

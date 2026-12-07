@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { COMPUTER_USE_MCP_SERVER_NAME } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { LocalMcpSession } from "./local-mcp-bridge";
+import type { McpElicitationRequest, McpElicitationResponse } from "./mcp-elicitation";
 import type { ClaudeMcpServer } from "./mcp-provider-shapes";
 import { isInheritedProfileValue } from "./mcp-redaction";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
@@ -91,6 +92,11 @@ export interface PiMcpExtension {
 export interface PiStdioRelayOptions {
   environment: Record<string, string>;
   cwd: string;
+  onElicitation?: (
+    serverName: string,
+    request: McpElicitationRequest,
+    signal?: AbortSignal,
+  ) => Effect.Effect<McpElicitationResponse>;
 }
 
 export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function* (
@@ -130,11 +136,18 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
           name: piMcpServerName("external", name),
           config: { ...server, env: values(server.env), exposure: "deferred", description: name },
         };
+      const onElicitation = relay.onElicitation;
       const started = yield* startStdioMcpRelay({
         command: server.command,
         args: server.args,
         env: { ...relay.environment, ...server.env },
         cwd: server.cwd ?? relay.cwd,
+        ...(onElicitation
+          ? {
+              onElicitation: (request: McpElicitationRequest, signal?: AbortSignal) =>
+                onElicitation(name, request, signal),
+            }
+          : {}),
       });
       relays.push(started);
       return {
