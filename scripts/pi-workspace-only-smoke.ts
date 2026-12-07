@@ -3,18 +3,16 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { confineSpawnTarget, piStatePaths } from "../src/backend/process-confinement";
+import { confineSpawnTarget, piStatePaths, WORKSPACE_ONLY_HINT } from "../src/backend/process-confinement";
 import { getArray, getString } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-workspace-only-smoke");
 const SANDBOX_FAILURE = /Credential store read failed|EPERM|Operation not permitted|\.lock/u;
-const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
 
 interface TurnCase {
   authJson: string | null;
@@ -32,6 +30,7 @@ interface Probe {
 
 interface ExtensionCase {
   confined: boolean;
+  write: "atLoad" | "later";
   startError: string | null;
   stateWritten: boolean;
 }
@@ -72,33 +71,29 @@ async function listedModels(client: AgentClient): Promise<string[]> {
   return getArray(listed, "data").flatMap((model) => getString(model, "model") ?? []);
 }
 
-function stateStoreExtension(statePath: string): string {
+function stateStoreExtension(statePath: string, write: ExtensionCase["write"]): string {
+  const store = `writeFileSync(${JSON.stringify(statePath)}, "state")`;
   return `import { writeFileSync } from "node:fs";
 export default function () {
-  try {
-    writeFileSync(${JSON.stringify(statePath)}, "state");
-  } catch (error) {
-    console.error(String(error));
-    process.exit(1);
-  }
+  ${write === "atLoad" ? `${store};` : `setTimeout(() => ${store}, 0);`}
 }
 `;
 }
 
-async function runStateStoreExtension(confined: boolean): Promise<void> {
+async function runStateStoreExtension(confined: boolean, write: ExtensionCase["write"]): Promise<void> {
   const statePath = join(root, "extension-state", "store.db");
-  const result: ExtensionCase = { confined, startError: null, stateWritten: false };
+  const result: ExtensionCase = { confined, write, startError: null, stateWritten: false };
   report.extensionCases.push(result);
   await rm(agentDirectory, { recursive: true, force: true });
   await rm(dirname(statePath), { recursive: true, force: true });
   await mkdir(join(agentDirectory, "extensions"), { recursive: true });
   await mkdir(dirname(statePath), { recursive: true });
   await writeFile(join(agentDirectory, "settings.json"), "{}\n");
-  await writeFile(join(agentDirectory, "extensions", "state-store.ts"), stateStoreExtension(statePath));
+  await writeFile(join(agentDirectory, "extensions", "state-store.ts"), stateStoreExtension(statePath, write));
   const client = await startDeepSeekClient(confined);
-  const [model] = await listedModels(client);
-  assert.ok(model, "The deepseek row lists no models.");
   try {
+    const [model] = await listedModels(client);
+    assert.ok(model, "The deepseek row lists no models.");
     await startThread(client, { cwd: workspace, model });
   } catch (error) {
     result.startError = error instanceof Error ? error.message : String(error);
@@ -152,8 +147,9 @@ try {
   process.env.PI_CODING_AGENT_DIR = agentDirectory;
   await runPi({ authJson: "{}", errors: [] });
   await runPi({ authJson: null, errors: [] });
-  await runStateStoreExtension(true);
-  await runStateStoreExtension(false);
+  await runStateStoreExtension(true, "atLoad");
+  await runStateStoreExtension(true, "later");
+  await runStateStoreExtension(false, "atLoad");
 
   const state = piStatePaths({ PI_CODING_AGENT_DIR: agentDirectory });
   const lock = join(agentDirectory, "auth.json.lock");

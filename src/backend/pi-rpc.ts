@@ -37,6 +37,16 @@ function piRecord(line: string): DynamicRecord | null {
 const PI_EXTENSION_FAILURE = /^(?:Error:\s*)?(Failed to load extension\b.*)$/u;
 const PI_FAILURE_DETAIL_LIMIT = 500;
 
+function piExitFailure(extensionFailure: string | null, deniedWrite: string | null): string | null {
+  if (extensionFailure !== null) {
+    const text = sourceText("error.provider.piExtensionFailed", {
+      detail: extensionFailure.slice(0, PI_FAILURE_DETAIL_LIMIT),
+    });
+    return deniedWrite !== null && isDeniedWriteLine(extensionFailure) ? withWorkspaceOnlyHint(text) : text;
+  }
+  return deniedWrite === null ? null : withWorkspaceOnlyHint(deniedWrite.slice(0, PI_FAILURE_DETAIL_LIMIT));
+}
+
 export class PiProcessClosedError extends Error {}
 
 export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [string]; exit: [Error] }> {
@@ -94,17 +104,11 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
     child.once("error", fail);
     child.once("close", (code, signal) => {
       diagnostics.flush();
-      const failedOnItsOwn = code !== 0 && signal === null;
+      const failure = code !== 0 && signal === null ? piExitFailure(extensionFailure, deniedWrite) : null;
       fail(
-        extensionFailure !== null && failedOnItsOwn
-          ? new Error(
-              sourceText("error.provider.piExtensionFailed", {
-                detail: extensionFailure.slice(0, PI_FAILURE_DETAIL_LIMIT),
-              }),
-            )
-          : deniedWrite !== null && failedOnItsOwn
-            ? new Error(withWorkspaceOnlyHint(deniedWrite.slice(0, PI_FAILURE_DETAIL_LIMIT)))
-            : new PiProcessClosedError(`Pi process closed (${signal ?? code ?? "unknown"}).`),
+        failure === null
+          ? new PiProcessClosedError(`Pi process closed (${signal ?? code ?? "unknown"}).`)
+          : new Error(failure),
       );
       if (this.#child === child) this.#child = null;
     });

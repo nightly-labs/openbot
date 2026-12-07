@@ -17,7 +17,7 @@ import {
 import { agentLaunchPath } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { encodedModelId, providerModelValue } from "./encoded-model-id";
-import { isDeniedWriteLine, withWorkspaceOnlyHint } from "./process-confinement";
+import { isDeniedWriteLine, WORKSPACE_ONLY_HINT, withWorkspaceOnlyHint } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -57,8 +57,6 @@ export type CustomAgentChildFactory = (
 ) => AgentClient;
 
 const MODEL_LIST_TIMEOUT_MS = 5_000;
-
-const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
 
 interface ClientEvents {
   notification: [notification: AppServerNotification];
