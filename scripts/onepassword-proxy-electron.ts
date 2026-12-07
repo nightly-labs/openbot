@@ -43,25 +43,28 @@ async function main(): Promise<void> {
   await session.defaultSession.setProxy({ proxyRules: `127.0.0.1:${address.port}` });
   const original = globalThis.fetch;
   const restore = routeOnePasswordFetchThroughSession();
-  const sdkCore = createRequire(join(process.cwd(), "package.json"))("@1password/sdk-core");
-  assert.ok(typeof sdkCore === "object" && sdkCore !== null);
-  const sdkFetch = Object.entries(sdkCore).find(
-    ([name, binding]) => name.startsWith("__wbg_fetch_") && typeof binding === "function" && binding.length === 1,
-  )?.[1];
-  assert.ok(typeof sdkFetch === "function", "The 1Password SDK fetch binding was not found.");
+  const sdk = createRequire(join(process.cwd(), "package.json"))("@1password/sdk");
+  const signIn = (signInAddress: string) =>
+    sdk.createClient({
+      auth: unusableServiceAccountToken(signInAddress),
+      integrationName: "OpenBot",
+      integrationVersion: "0.0.0",
+    });
 
-  const sdkRequest = new Request("https://my.1password.com/api/v3/auth/start", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: new TextEncoder().encode("{}"),
-  });
-  await assert.rejects(Promise.resolve(sdkFetch(sdkRequest)));
+  await assert.rejects(signIn("my.1password.com"), /error sending request/);
   assert.ok(proxied.includes("CONNECT my.1password.com:443"), `Proxy saw: ${proxied.join(", ")}`);
-  cases.push("sdk-request-uses-session-proxy");
+  cases.push("sdk-sign-in-uses-session-proxy");
 
-  await assert.rejects(globalThis.fetch(new URL("https://b5n.1password.eu/api/v1/ping")));
-  assert.ok(proxied.includes("CONNECT b5n.1password.eu:443"), `Proxy saw: ${proxied.join(", ")}`);
-  cases.push("regional-host-uses-session-proxy");
+  await assert.rejects(signIn("my.1password.eu"), /error sending request/);
+  assert.ok(proxied.includes("CONNECT my.1password.eu:443"), `Proxy saw: ${proxied.join(", ")}`);
+  cases.push("regional-sdk-sign-in-uses-session-proxy");
+
+  const sdkConnects = proxied.length;
+  await globalThis.fetch("https://www.1password.com/", { redirect: "manual" }).catch(() => undefined);
+  await globalThis.fetch(new Request("https://my.1password.com/signin")).catch(() => undefined);
+  const laterOnePassword = proxied.slice(sdkConnects).filter((line) => line.includes("1password"));
+  assert.deepEqual(laterOnePassword, []);
+  cases.push("other-onepassword-calls-keep-node-fetch");
 
   await assert.rejects(globalThis.fetch("https://my.1password.com.openbot-check.invalid/"));
   await assert.rejects(globalThis.fetch("https://openbot-check.invalid/1password.com"));
@@ -73,11 +76,7 @@ async function main(): Promise<void> {
     answered.push(`${request.method} ${request.url}`);
     return new Response("{}", { status: 500, headers: { "content-type": "application/json" } });
   });
-  const sdk = createRequire(join(process.cwd(), "package.json"))("@1password/sdk");
-  await assert.rejects(
-    sdk.createClient({ auth: unusableServiceAccountToken(), integrationName: "OpenBot", integrationVersion: "0.0.0" }),
-    /authentication error: internal server error/,
-  );
+  await assert.rejects(signIn("my.1password.com"), /authentication error: internal server error/);
   assert.deepEqual(answered, ["POST https://my.1password.com/api/v3/auth/start"]);
   protocol.unhandle("https");
   cases.push("sdk-sign-in-reads-session-answer");
@@ -91,11 +90,11 @@ async function main(): Promise<void> {
   app.exit(0);
 }
 
-function unusableServiceAccountToken(): string {
+function unusableServiceAccountToken(signInAddress: string): string {
   const hex = "ab".repeat(32);
   const key = "q2LHqGfuGxx4BbCqaRWeKq2LHqGfuGxx4BbCqaRWeKg";
   const credentials = {
-    signInAddress: "my.1password.com",
+    signInAddress,
     userAuth: { method: "SRPg-4096", alg: "PBES2g-HS256", iterations: 650000, salt: "q2LHqGfuGxx4BbCqaRWeKg" },
     email: "openbot-e2e@1passwordserviceaccounts.com",
     srpX: hex,

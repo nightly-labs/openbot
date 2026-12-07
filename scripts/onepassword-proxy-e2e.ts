@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
-const CASES = 5;
+const CASES = 6;
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const buildRoot = await mkdtemp(join(tmpdir(), "openbot-onepassword-proxy-"));
