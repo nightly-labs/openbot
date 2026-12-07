@@ -80,6 +80,7 @@ import { customProviderRestartMessage } from "../custom-providers/custom-provide
 import { speechReading } from "../speech/speech-playback";
 import { stopSpokenReply } from "../speech/speech-replies";
 import { ConversationBrowserTabNotice } from "./ConversationBrowserTabNotice";
+import { ConversationWaitingThreadNotice } from "./ConversationWaitingThreadNotice";
 import { copyComposerSelection, readComposerCopy } from "./composer-clipboard";
 import { createComposerResize } from "./composer-resize";
 import { useConversationController } from "./conversation-controller-context";
@@ -726,6 +727,7 @@ export function ConversationComposer() {
               setRequestsInboxBody((current) => (attached ? element : current === element ? undefined : current))
             }
           />
+          <ConversationWaitingThreadNotice mainChatWaits={openRequests() > 0} />
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
               <AwaitingReplies
