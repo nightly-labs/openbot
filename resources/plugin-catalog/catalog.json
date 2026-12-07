@@ -1089,6 +1089,12 @@
       "detailSha256": "36c2739f30f64c79d8df0130264a80408d588e220a9e26a72198366c35765fed"
     },
     {
+      "slug": "ohspotted",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ba08897b5fe810c7d5bfe0ec60458ba9dca9de82c54d688d55260e64728f8305"
+    },
+    {
       "slug": "omneky",
       "version": "1.0.0",
       "featured": false,

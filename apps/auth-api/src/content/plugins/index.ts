@@ -21,6 +21,7 @@ import { LINEAR_PLUGIN_GUIDE } from "./linear";
 import { NEON_PLUGIN_GUIDE } from "./neon";
 import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
 import { NOTION_PLUGIN_GUIDE } from "./notion";
+import { OHSPOTTED_PLUGIN_GUIDE } from "./ohspotted";
 import { OMNISEND_PLUGIN_GUIDE } from "./omnisend";
 import { PAPER_PLUGIN_GUIDE } from "./paper";
 import type { PluginGuide } from "./plugin-guide";
@@ -71,6 +72,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   revenuecat: REVENUECAT_PLUGIN_GUIDE,
   vercel: VERCEL_PLUGIN_GUIDE,
   todoist: TODOIST_PLUGIN_GUIDE,
+  ohspotted: OHSPOTTED_PLUGIN_GUIDE,
   ticktick: TICKTICK_PLUGIN_GUIDE,
   trello: TRELLO_PLUGIN_GUIDE,
   clickup: CLICKUP_PLUGIN_GUIDE,
