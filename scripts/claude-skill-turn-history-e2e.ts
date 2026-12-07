@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
+import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
 import { claudeHistoryReader } from "../src/backend/claude-history";
@@ -164,6 +165,7 @@ async function run(): Promise<void> {
           findDelivery: () => null,
           findMessageDelivery: () => null,
           quietRoutineDelivery: () => false,
+          redactModelText: redactPostText,
         }),
       );
       const rows = database.readConversation(agent.id, threadId).messages;
