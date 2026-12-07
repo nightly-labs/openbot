@@ -727,7 +727,9 @@ change (access narrowed, a server turned off or removed), `AgentService` asks `P
 restart each provider that still holds a server none of those agents may use, with
 `restartProviderWhenIdle`: running turns finish, new turns wait, and the new process gets only the
 allowed servers (#25191). An agent with its own process (Workspace only on macOS, or its own provider
-account) loses that process when it is idle, or before its next turn, so that turn starts a new one.
+account) gets a new process at its next turn (`ensureAgentClient`). While another turn of that agent
+runs or starts, the drain holds its new turns (`retiredAgentProcessInUse`), so no turn uses the old
+process and no running turn loses it.
 Added access does not restart. `scripts/opencode-mcp-access-narrow-e2e.ts`
 drives the real OpenCode CLI.
 
