@@ -9,7 +9,10 @@
   "version": "1.0.0",
   "prompts": [
     { "id": "prompt-diagnosis", "text": "Diagnose the comments on my Instagram with ChatFyre." },
-    { "id": "prompt-new-automation", "text": "Create a ChatFyre automation that sends my link to everyone who comments GUIDE on my latest reel." },
+    {
+      "id": "prompt-new-automation",
+      "text": "Create a ChatFyre automation that sends my link to everyone who comments GUIDE on my latest reel."
+    },
     { "id": "prompt-metrics", "text": "How are my ChatFyre automations doing this week?" }
   ],
   "apps": [
