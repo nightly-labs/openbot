@@ -240,7 +240,9 @@ export class RoutineScheduler implements RoutineDueSource {
 
   skippedBefore(run: RoutineRun): SkippedRoutineRuns | null {
     if (run.kind !== "scheduled" || run.source !== undefined) return null;
-    const { rows, complete } = this.#routines.skippedBefore(run);
+    const { rows: skippedRows, complete } = this.#routines.skippedBefore(run);
+    const runOpenReason = sourceText("status.agent.routineSkippedRunOpen");
+    const rows = skippedRows.filter((row) => row.error !== runOpenReason);
     if (rows.length === 0) return null;
     return {
       count: rows.reduce((total, row) => total + row.count, 0),
