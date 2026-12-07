@@ -306,12 +306,14 @@ const listed: EmailListInput[] = [];
 const read: EmailThreadInput[] = [];
 const sent: EmailSendInput[] = [];
 const applied: EmailChange[] = [];
+let defaultAccountId = ACCOUNT_ID;
 
 const email: AgentEmailOperations = {
   settings: () => Effect.succeed({ enabled: true }),
   overview: () =>
     Effect.succeed({
       accounts: [ACCOUNT, MAILBOX_ACCOUNT],
+      defaultAccountId,
       folders: [...FOLDERS, ...MAILBOX_FOLDERS],
       tags: [],
       rules: [],
@@ -577,6 +579,13 @@ try {
     "the agent uses the server default when no mailbox is set",
     agentDefault.success && JSON.parse(agentDefault.text).accountId === ACCOUNT_ID,
   );
+  defaultAccountId = MAILBOX_ID;
+  const chosenDefault = await call("agent-chosen-default-mailbox", agent.id, { action: "list", folder: "inbox" });
+  pass(
+    "the agent uses the chosen server default mailbox",
+    chosenDefault.success && JSON.parse(chosenDefault.text).accountId === MAILBOX_ID,
+  );
+  defaultAccountId = ACCOUNT_ID;
   await runCauseEffect(agents.updateAgent({ agentId: agent.id, emailAccountId: MISSING_MAILBOX_ID }));
   const agentMissing = await call("agent-missing-mailbox", agent.id, { action: "list", folder: "inbox" });
   pass(

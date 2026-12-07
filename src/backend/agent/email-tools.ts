@@ -191,7 +191,8 @@ export const runAgentEmailTool = Effect.fn("AgentEmailTools.run")(function* (
   if (Result.isFailure(overview)) return emailFailure(overview.failure);
   const account =
     context.allowedAccountId === undefined
-      ? overview.success.accounts[0]
+      ? (overview.success.accounts.find((entry) => entry.id === overview.success.defaultAccountId) ??
+        overview.success.accounts[0])
       : overview.success.accounts.find((entry) => entry.id === context.allowedAccountId);
   if (account === undefined)
     return openBotToolFailure(
