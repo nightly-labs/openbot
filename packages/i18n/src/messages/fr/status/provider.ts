@@ -17,6 +17,14 @@ export const messages = {
     "Le fournisseur du modèle est occupé ou en erreur. {provider} réessaie : tentative {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Le serveur du modèle manque de mémoire pour cette conversation. {provider} réessaie : tentative {attempt}. Une nouvelle conversation demande moins de mémoire.",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot ne trouve pas {host}, l’adresse de « {provider} ». Nouvel essai : tentative {attempt}.",
+  "status.provider.endpointRetryRefused":
+    "« {provider} » sur {host} n’accepte pas la connexion. OpenBot réessaie : tentative {attempt}.",
+  "status.provider.endpointRetryCertificate":
+    "Le certificat de sécurité de « {provider} » sur {host} n’est pas approuvé. OpenBot réessaie : tentative {attempt}.",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot ne peut pas se connecter à « {provider} » sur {host}. Nouvel essai : tentative {attempt}.",
   "status.provider.modelRetryRecovered": "Le fournisseur du modèle répond de nouveau.",
   "status.provider.modelAttemptRetried": "Le modèle s’est arrêté avant de terminer. {provider} a réessayé.",
   "status.provider.retryRecovered": "{provider} reçoit de nouveau des réponses de son serveur.",

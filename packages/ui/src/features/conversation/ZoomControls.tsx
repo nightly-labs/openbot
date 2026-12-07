@@ -17,6 +17,8 @@ export function ZoomControls(props: {
   levelClass: string;
   buttonClass?: string;
   zoom: number;
+  canZoomIn?: boolean;
+  canZoomOut?: boolean;
   onZoomOut: () => void;
   onFit: () => void;
   onZoomIn: () => void;
@@ -32,6 +34,7 @@ export function ZoomControls(props: {
         class={props.buttonClass}
         aria-label={t("chat.preview.zoomOut")}
         title={t("chat.preview.zoomOut")}
+        disabled={props.canZoomOut === false}
         onClick={() => props.onZoomOut()}
       >
         <Minus aria-hidden="true" />
@@ -54,6 +57,7 @@ export function ZoomControls(props: {
         class={props.buttonClass}
         aria-label={t("chat.preview.zoomIn")}
         title={t("chat.preview.zoomIn")}
+        disabled={props.canZoomIn === false}
         onClick={() => props.onZoomIn()}
       >
         <Plus aria-hidden="true" />

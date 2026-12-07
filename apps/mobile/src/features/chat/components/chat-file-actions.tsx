@@ -1,11 +1,14 @@
 import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
+import { matchingSourceKeys } from "@openbot/i18n/source";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { showWarningAlert } from "@/features/analytics/failure-reports";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import { attachmentPreviewKind } from "../model/attachment-file-preview";
+import { noteChatMediaWritten } from "../model/chat-media-folder";
 import { largeDownloadOf } from "../model/large-files";
 import type { MessageFileTarget } from "../model/message-file-target";
 import { attachmentTypeLabel, shareLocalAttachment, showFileFailure } from "./attachment-preview";
@@ -33,6 +36,25 @@ interface LocalFile {
 
 type WorkspaceActions = ReturnType<typeof useMobileWorkspaceActions>;
 
+const FOLDER_REFUSALS = new Set<string>([
+  "error.backend.pathIsFolder",
+  "error.backend.sharedPathIsFolder",
+  "error.backend.workspacePathNotFile",
+]);
+
+const MISSING_FILE_REFUSALS = new Set<string>([
+  "error.backend.workspacePathMissing",
+  "error.backend.workspacePathMissingForMember",
+]);
+
+function refusedFor(error: unknown, refusals: ReadonlySet<string>): boolean {
+  return error instanceof Error && matchingSourceKeys(error.message).some((key) => refusals.has(key));
+}
+
+function isFolderRefusal(error: unknown): boolean {
+  return refusedFor(error, FOLDER_REFUSALS);
+}
+
 async function localMessageFile(
   serverId: string,
   target: MessageFileTarget,
@@ -50,6 +72,7 @@ async function localMessageFile(
   const copy = messageFileCopy(serverId, JSON.stringify(source), data.name);
   copy.parentDirectory.create({ intermediates: true, idempotent: true });
   copy.writeSync(data.base64, { encoding: "base64" });
+  noteChatMediaWritten(copy.size);
   return { uri: copy.uri, name: data.name, mimeType, size: copy.size };
 }
 
@@ -68,7 +91,8 @@ async function localAttachment(
       undefined,
       true,
     );
-    if (!data.file) await writeMediaFile(copy, data.base64);
+    if (data.file) noteChatMediaWritten(attachment.size);
+    else await writeMediaFile(copy, data.base64);
   }
   const mimeType = attachment.mimeType || attachmentMimeTypeForName(attachment.name);
   return { uri: copy.uri, name: attachment.name, mimeType, size: attachment.size };
@@ -82,20 +106,33 @@ export function useMessageFileOpener(serverId: string) {
   const opening = useRef(false);
 
   const open = useCallback(
-    async (target: MessageFileTarget, written: MessageFileTarget | null, attachment?: AttachmentSummary) => {
+    async (
+      target: MessageFileTarget,
+      written: MessageFileTarget | null,
+      attachment?: AttachmentSummary,
+      missingFileAttachment?: AttachmentSummary,
+    ) => {
       if (opening.current) return;
       opening.current = true;
       void haptics.selection();
       try {
         const file = attachment
           ? await localAttachment(serverId, attachment, downloadAttachment)
-          : await localMessageFile(serverId, target, written, downloadMessageFile);
+          : await localMessageFile(serverId, target, written, downloadMessageFile).catch((error: unknown) => {
+              if (!missingFileAttachment || !refusedFor(error, MISSING_FILE_REFUSALS)) throw error;
+              return localAttachment(serverId, missingFileAttachment, downloadAttachment);
+            });
         const kind = attachmentPreviewKind(file);
         if (file.mimeType.startsWith("image/")) setImage(file);
         else if (kind) await openFilePreview(kind, file, remoteContent);
         else await shareLocalAttachment(file);
       } catch (error) {
-        showFileFailure(error, t("mobile.chat.markdown.openFileFailed"), { t, sourceText });
+        if (isFolderRefusal(error)) {
+          void haptics.notification("warning");
+          showWarningAlert("turn", t("mobile.chat.markdown.openFileFailed"), t("mobile.chat.markdown.folderLink"));
+        } else {
+          showFileFailure(error, t("mobile.chat.markdown.openFileFailed"), { t, sourceText });
+        }
       } finally {
         opening.current = false;
       }

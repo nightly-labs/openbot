@@ -4,6 +4,7 @@ import type {
   EmailAccountRef,
   EmailAccountResult,
   EmailApplyResult,
+  EmailAttachmentInput,
   EmailChange,
   EmailDetectInput,
   EmailDetectResult,
@@ -15,10 +16,25 @@ import type {
   EmailListInput,
   EmailListPage,
   EmailOverview,
+  EmailPictureData,
+  EmailPictureResult,
+  EmailPictureUpload,
+  EmailSaveResult,
   EmailSendInput,
   EmailSendResult,
   EmailSettings,
+  EmailSignatureCardInput,
+  EmailSignatureCardList,
+  EmailSignatureDefault,
+  EmailSignatureInput,
+  EmailSignatureResult,
+  EmailSuggestInput,
+  EmailSuggestResult,
   EmailSyncStatus,
+  EmailTemplateInput,
+  EmailTemplateLibrary,
+  EmailTemplateRef,
+  EmailTemplateResult,
   EmailThread,
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
@@ -47,14 +63,46 @@ export interface EmailOperations {
   saveDraft(input: EmailDraftInput): Effect.Effect<EmailDraftResult, EmailError>;
   deleteDraft(input: EmailDraftRef): Effect.Effect<EmailSendResult, EmailError>;
   enhance(input: EmailEnhanceInput): Effect.Effect<EmailEnhanceResult, EmailError>;
+  templates(): Effect.Effect<EmailTemplateLibrary, EmailError>;
+  saveTemplate(input: EmailTemplateInput): Effect.Effect<EmailTemplateResult, EmailError>;
+  removeTemplate(ref: EmailTemplateRef): Effect.Effect<EmailSaveResult, EmailError>;
+  saveSignature(input: EmailSignatureInput): Effect.Effect<EmailSignatureResult, EmailError>;
+  removeSignature(ref: EmailTemplateRef): Effect.Effect<EmailSaveResult, EmailError>;
+  setDefaultSignature(input: EmailSignatureDefault): Effect.Effect<EmailSaveResult, EmailError>;
+  signatureCards(): Effect.Effect<EmailSignatureCardList, EmailError>;
+  saveSignatureCard(input: EmailSignatureCardInput): Effect.Effect<EmailSignatureResult, EmailError>;
+  addPicture(upload: EmailPictureUpload): Effect.Effect<EmailPictureResult, EmailError>;
+  picture(ref: EmailTemplateRef): Effect.Effect<EmailPictureData, EmailError>;
+  suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;
+  attachment(input: EmailAttachmentInput): Effect.Effect<EmailFile, EmailError>;
+}
+
+export interface EmailFile {
+  name: string;
+  type: string;
+  bytes: Uint8Array;
+}
+
+interface EmailDraftFile {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
+interface EmailDraftFiles {
+  read(id: string): Effect.Effect<EmailDraftFile | null, unknown>;
+  discard(ids: readonly string[]): Effect.Effect<void>;
 }
 
 export interface EmailServiceOptions {
   directory: string;
   cipher: SecretStorageCipher;
   onChanged: () => void;
+  onTemplatesChanged: () => void;
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
+  drafts: EmailDraftFiles;
 }
 
 export interface EmailService extends EmailOperations {

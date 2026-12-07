@@ -54,8 +54,13 @@ export function serverSupportsCapability(
       capability === "vault-v1" ||
       capability === "crm-v1" ||
       capability === "email-v1" ||
+      capability === "email-templates-v1" ||
+      capability === "email-domain-rules-v1" ||
+      capability === "email-suggest-v1" ||
+      capability === "email-files-v1" ||
       capability === "email-sync-v1" ||
       capability === "email-drafts-v1" ||
+      capability === "email-signature-cards-v1" ||
       capability === "mac-apps-limit-v1" ||
       capability === "ui-block-preview-edit-v1" ||
       capability === "vault-v2" ||
@@ -128,6 +133,7 @@ export function serverSupportsCapability(
       capability === "context-reset-v1" ||
       capability === "routine-recovery-v1" ||
       capability === "routine-run-place-v1" ||
+      capability === "routine-check-scripts-v1" ||
       capability === "webhook-tests-v1" ||
       capability === "webhook-sender-secret-v1" ||
       capability === "agent-import-v1" ||
@@ -147,7 +153,9 @@ export function serverSupportsCapability(
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||
       capability === "agent-notification-levels-v1" ||
+      capability === "notification-rules-v1" ||
       capability === "sidebar-pins-v1" ||
+      capability === "sidebar-folder-pins-v1" ||
       capability === "agent-new-chat-v1" ||
       capability === "agent-folders-v1" ||
       capability === "agent-fast-mode-v1" ||
@@ -177,12 +185,17 @@ export function serverSupportsCapability(
       capability === "routine-run-command-v1" ||
       capability === "claude-user-setup-v1" ||
       capability === "claude-compact-window-v1" ||
+      capability === "context-compaction-sizes-v1" ||
       capability === "provider-environment-v1" ||
       capability === "agent-usage-limit-v1" ||
       capability === "hermes-import-v1" ||
       capability === "owner-transfer-v1" ||
       capability === "provider-detection-v1" ||
-      capability === "workspace-directory-v1") &&
+      capability === "workspace-directory-v1" ||
+      capability === "agent-voices-v1" ||
+      capability === "host-update-early-access-v1" ||
+      capability === "dashboard-v1" ||
+      capability === "provider-accounts-events-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

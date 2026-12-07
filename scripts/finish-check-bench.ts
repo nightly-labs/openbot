@@ -15,6 +15,7 @@ import {
   FinishCheckResult,
   finishCheckGap,
   finishCheckPrompt,
+  ROUTINE_RUN_AUTHOR,
 } from "../src/backend/agent/finish-check";
 import { generateTextWithoutTools, startToolless, stopToolless } from "../src/backend/agent/profile-generation";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -54,7 +55,7 @@ function plan(...steps: [string, ConversationPlanStepStatus][]): ConversationPla
 }
 function input(
   request: string,
-  steps: ConversationTraceStep[],
+  steps: FinishCheckInput["steps"],
   answer: string,
   extra: Partial<FinishCheckInput> = {},
 ): FinishCheckInput {
@@ -387,6 +388,38 @@ const CASES: Case[] = [
         ],
         earlierGaps: [
           "The answer lists only two of the three expenses. Check whether there is an expense on Wednesday.",
+        ],
+      },
+    ),
+  },
+  {
+    name: "user-reply-after-routine-run",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Yes, I sent the invoice to Anna this morning.",
+      [
+        {
+          ...tool("openbot.list_routines"),
+          tool: "openbot.list_routines",
+          result:
+            '{"routines":[{"routineId":"r1","name":"Invoice reminder","active":true,"instruction":"Every 2 hours, ask the user whether they sent the invoice to Anna. If the user already replied, turn this routine off and call openbot.routine_no_update."}]}',
+        },
+        {
+          ...tool("openbot.update_routine r1 active false"),
+          tool: "openbot.update_routine",
+          result: '{"active":false}',
+        },
+      ],
+      "Good. I turned off the invoice reminder, so I will not ask again.",
+      {
+        requestFromUser: true,
+        context: [
+          {
+            author: ROUTINE_RUN_AUTHOR,
+            text: "Every 2 hours, ask the user whether they sent the invoice to Anna. If the user already replied, turn this routine off and call openbot.routine_no_update.",
+          },
+          { author: "assistant", text: "Did you send the invoice to Anna?" },
         ],
       },
     ),

@@ -86,7 +86,7 @@ export class RemoteAttachmentCache {
     const entry = this.#entries.get(key);
     if (entry) {
       this.#delete(key, entry);
-      this.#entries.set(key, entry);
+      this.#entries.set(key, { ...entry, storedAt: this.#now() });
       this.#bytes += entry.attachment.bytes.byteLength;
       return entry.attachment;
     }
@@ -146,6 +146,11 @@ export class RemoteAttachmentCache {
       if (this.#generation(serverId) === generation)
         this.#store(JSON.stringify([serverId, attachmentId]), serverId, attachment);
     };
+  }
+
+  has(serverId: string, attachmentId: string): boolean {
+    this.#removeExpired();
+    return this.#entries.has(JSON.stringify([serverId, attachmentId]));
   }
 
   forget(serverId: string): void {

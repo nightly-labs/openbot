@@ -103,6 +103,7 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
       main: entry,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: `host-state-${name}`, migrations_dir: MIGRATIONS },
       ],
@@ -315,8 +316,12 @@ try {
   });
   const afterRevoke = await callCurrent("read", { op: "ticket", hostId: "h-epoch", token: epochToken });
   check(
-    "flag read: an epoch bump from a member removal is seen at once",
-    cachedEpoch.d1.length === 0 && removal.ok && afterEpoch.authEpoch === (beforeEpoch.authEpoch ?? 0) + 1,
+    "flag read: a member removal keeps the host auth epoch and the host credential",
+    cachedEpoch.d1.length === 0 &&
+      removal.ok &&
+      afterEpoch.ok &&
+      beforeEpoch.authEpoch !== undefined &&
+      afterEpoch.authEpoch === beforeEpoch.authEpoch,
     { beforeEpoch: summary(beforeEpoch), cachedEpoch: summary(cachedEpoch), removal, afterEpoch: summary(afterEpoch) },
   );
   check(

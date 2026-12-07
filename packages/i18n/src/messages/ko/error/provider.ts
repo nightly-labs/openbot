@@ -196,6 +196,8 @@ export const messages = {
     "{provider}이(가) 서비스에 연결할 수 없어요. 인터넷 연결을 확인해 주세요. OpenBot이 다시 시도할게요.",
   "error.provider.serviceUnreachableRefresh":
     "{provider}이(가) 서비스에 연결할 수 없어요. 인터넷 연결을 확인한 다음 제공자를 새로 고쳐 주세요.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider}이(가) 서비스에 연결할 수 없어요. 인터넷 연결을 확인한 다음 다시 시도해 주세요.",
   "error.provider.acpStartTimedOut":
     "{provider}이(가) {seconds}초 안에 시작을 마치지 못했어요. 컴퓨터가 바쁜 것 같아요.",
   "error.provider.acpModelsTimedOut":
@@ -238,6 +240,8 @@ export const messages = {
     "OpenCode에 이 모델 제공자의 로그인 정보가 없어요. 무료 라벨이 있는 모델을 선택하거나 제공자를 연결하세요. OpenCode 설정에 OpenCode Go 키를 붙여넣거나 터미널에서 `opencode auth login`을 실행하면 돼요. 그런 다음 다시 시도해 주세요.",
   "error.provider.opencodeProviderRefused":
     '모델 제공자 "{provider}"이(가) 요청을 거부했어요. OpenCode에 이 제공자의 키가 있으므로 네트워크가 원인일 수 있어요. 일부 제공자는 VPN, 프록시 또는 일부 국가를 차단해요. VPN을 끄거나 다른 네트워크를 사용한 다음 다시 시도해 주세요. 오류가 계속되면 키가 올바르지 않을 수 있어요. 터미널에서 `opencode auth login`을 실행하고 키를 다시 입력하세요.',
+  "error.provider.opencodeProviderKeyRefused":
+    '모델 제공자 "{provider}"이(가) OpenCode에 저장된 API 키를 거부했어요. 터미널에서 `opencode auth login`을 실행하고 이 제공자의 올바른 키를 입력하세요. 그런 다음 다시 시도해 주세요.',
   "error.provider.opencodeFreeModelRefused":
     "OpenCode가 이 무료 모델을 거부했어요. 일부 무료 모델은 국가에 따라 사용할 수 없어요. 무료 라벨이 있는 다른 모델을 선택하거나, OpenCode 설정에 OpenCode Go 키를 붙여넣고 OpenCode Go 모델을 선택하세요.",
   "error.provider.customEndpointKeyRefused":
@@ -248,6 +252,14 @@ export const messages = {
     '엔드포인트 "{provider}"에는 API 키가 필요해요. 서버 설정 → 제공자에서 키를 추가한 다음 다시 시도해 주세요.',
   "error.provider.customEndpointEffortRefused":
     '엔드포인트 "{provider}"가 이 모델의 추론 강도를 거부했어요. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 모델이 받는 강도만 남기거나, 추론 안 함을 선택해 주세요. 그런 다음 다시 시도해 주세요.',
+  "error.provider.customEndpointNotFound":
+    'OpenBot이 엔드포인트 "{provider}"의 주소 {host}을(를) 찾을 수 없어요. 서버 설정 → 제공자에서 기본 URL을 확인해 주세요. 주소가 맞다면 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointRefused":
+    '{host}의 엔드포인트 "{provider}"이(가) 연결을 받지 않았거나 연결을 닫았어요. 서버가 실행 중인지, 방화벽이나 프록시가 막고 있지 않은지 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointCertificate":
+    'OpenBot을 실행하는 컴퓨터가 {host}의 엔드포인트 "{provider}" 보안 인증서를 신뢰하지 않아요. 서버 설정 → 제공자에서 신뢰할 수 있는 인증서가 있는 주소를 사용하거나, 그 컴퓨터에 인증서를 추가해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointUnreachable":
+    'OpenBot이 {host}의 엔드포인트 "{provider}"에 연결하지 못했어요. 서버 설정 → 제공자에서 기본 URL을 확인하고, OpenBot을 실행하는 컴퓨터의 네트워크 연결도 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.opencodeKeyExpired":
     "OpenCode API 키가 만료되었어요. OpenCode Console에서 새 키를 만들어 OpenCode 설정에 붙여넣은 후 다시 시도해 주세요.",
   "error.provider.opencodeKeyRefused":
@@ -258,6 +270,8 @@ export const messages = {
     "OpenCode Go가 요청을 거부했습니다. 새 API 키로는 해결되지 않습니다. OpenCode Go 플랜이 활성 상태가 아니거나 OpenCode Go가 네트워크를 차단했을 수 있습니다. 일부 서비스는 VPN, 프록시 또는 일부 국가를 차단합니다. OpenCode Console에서 플랜이 활성 상태인지 확인하거나 VPN을 끈 다음 다시 시도하세요. 다른 모델을 선택할 수도 있습니다.",
   "error.provider.opencodeServiceFailure":
     "로컬 서비스 오류로 OpenCode가 이 턴을 완료하지 못했어요. 다시 시도해 주세요. 오류가 계속되면 설정에서 OpenCode를 다시 연결하세요.",
+  "error.provider.opencodeEventTooLarge":
+    "에이전트가 OpenCode에서 처리하기에 너무 큰 파일을 열어서 OpenCode가 멈췄어요. 이 때문에 모든 OpenCode 에이전트의 작업이 동시에 멈췄어요. 메시지를 다시 보내 주세요. 에이전트에게 약 7MB보다 큰 파일은 열지 말라고 알려 주세요.",
   "error.provider.opencodeStillStarting": "OpenCode가 제시간에 로드를 마치지 못했습니다. OpenBot이 다시 시도합니다.",
   "error.provider.opencodeRateLimited":
     "모델 제공자가 속도 제한 때문에 요청을 거부했어요. 몇 분 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
@@ -563,6 +577,7 @@ export const messages = {
   "error.provider.customAgentNotSaved":
     "이 사용자 지정 에이전트는 저장되지 않았어요. 목록을 새로 고친 후 다시 시도해 주세요.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. '워크스페이스만'이 이를 막습니다. '전체 접근'을 사용해 보세요.",
+  "error.provider.customAgentModelsNotListed": "{agent}이(가) 모델 목록을 보여 주지 않았어요. {reason}",
   "error.provider.customAgentTooMany": "사용자 지정 에이전트는 최대 {count}개까지 저장할 수 있어요.",
   "error.provider.customAgentEnvValueMissing": "{name}의 값을 입력하세요.",
   "error.provider.off": "OpenBot에서 {provider}이(가) 꺼져 있어요. 먼저 제공자 설정에서 켜세요.",

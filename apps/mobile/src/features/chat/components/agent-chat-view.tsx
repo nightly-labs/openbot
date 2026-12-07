@@ -15,6 +15,7 @@ import { useAgentViewOnly } from "@/features/servers/model/use-server-roles";
 import { useChatPullPreference, useChatSwipePreference } from "@/features/settings/model/chat-swipe";
 import { useAgentActivity } from "@/features/workspace/components/use-agent-activity";
 import {
+  useAgentError,
   useAgentFirstUnreadMessageId,
   useApprovalRequests,
   useThreadWaits,
@@ -210,9 +211,10 @@ export function MobileChatView({
     );
     return live.length > 0 ? [...projected, ...live] : projected;
   }, [online, threadId, projected, threadWaits, agent.id]);
+  const agentError = useAgentError(agent.serverId, agent.id);
   const messages = useMemo(
-    () => withFailureReasons(withLiveQuestions, queue.deliveries),
-    [withLiveQuestions, queue.deliveries],
+    () => withFailureReasons(withLiveQuestions, queue.deliveries, agentError),
+    [withLiveQuestions, queue.deliveries, agentError],
   );
   const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [catchingUp, setCatchingUp] = useState(false);

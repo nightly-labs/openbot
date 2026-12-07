@@ -29,7 +29,7 @@ lines.on("line", (line) => {
   const reply = (result) => send({ jsonrpc: "2.0", id: message.id, result });
   if (message.method === "initialize") return reply({ protocolVersion: 1,
     agentInfo: { name: "audio-fixture", version: "1" },
-    agentCapabilities: { promptCapabilities: { image: true, audio: audio === "audio" } } });
+    agentCapabilities: { promptCapabilities: { image: audio === "audio", audio: audio === "audio" } } });
   if (message.method === "session/new") return reply({ sessionId: "fixture-" + (++sessions) });
   if (message.method === "session/prompt") {
     log({ event: "prompt", blocks: message.params.prompt.map((block) => {
@@ -58,6 +58,7 @@ interface CaseResult {
   agent: "audio" | "plain";
   files: { name: string; size: number; sha256: string }[];
   expectedAudio: string[];
+  expectedImages: string[];
   observed: Block[];
   passed: boolean;
 }
@@ -133,7 +134,9 @@ async function turn(client: AgentClient, threadId: string, model: string, paths:
             model,
             input: [
               { type: "text", text: "Listen to the attached files." },
-              ...paths.map((path) => ({ type: "mention", name: path, path })),
+              ...paths.map((path) =>
+                path.endsWith(".png") ? { type: "localImage", path } : { type: "mention", name: path, path },
+              ),
             ],
           },
           (value) => value,
@@ -183,7 +186,13 @@ try {
     threads[agent] = id;
   }
 
-  const cases: { name: string; agent: "audio" | "plain"; files: [string, number][]; audio: string[] }[] = [
+  const cases: {
+    name: string;
+    agent: "audio" | "plain";
+    files: [string, number][];
+    audio: string[];
+    images?: string[];
+  }[] = [
     { name: "mp3 to an audio agent", agent: "audio", files: [["voice.mp3", 4096]], audio: ["voice.mp3"] },
     { name: "uppercase MP3 extension", agent: "audio", files: [["VOICE.MP3", 2048]], audio: ["VOICE.MP3"] },
     { name: "mp3 to an agent with no audio input", agent: "plain", files: [["voice.mp3", 4096]], audio: [] },
@@ -198,6 +207,14 @@ try {
       ],
       audio: ["first.mp3"],
     },
+    {
+      name: "png to an agent with image input",
+      agent: "audio",
+      files: [["shot.png", 4096]],
+      audio: [],
+      images: ["shot.png"],
+    },
+    { name: "png to an agent with no image input", agent: "plain", files: [["shot.png", 4096]], audio: [] },
   ];
   for (const item of cases) {
     const files: CaseResult["files"] = [];
@@ -216,8 +233,12 @@ try {
     const observed = prompts.at(-1) ?? [];
     const audio = observed.filter((block) => block.type === "audio");
     const expected = item.audio.map((name) => files.find((file) => file.name === name));
+    const images = item.images ?? [];
     const passed =
-      paths.every((path) => observed.some((block) => block.type === "text" && block.text?.includes(path))) &&
+      paths
+        .filter((path) => !images.some((name) => path.endsWith(name)))
+        .every((path) => observed.some((block) => block.type === "text" && block.text?.includes(path))) &&
+      observed.filter((block) => block.type === "image").length === images.length &&
       audio.length === expected.length &&
       expected.every(
         (file, index) =>
@@ -225,7 +246,15 @@ try {
           audio[index]?.size === file?.size &&
           audio[index]?.sha256 === file?.sha256,
       );
-    report.cases.push({ name: item.name, agent: item.agent, files, expectedAudio: item.audio, observed, passed });
+    report.cases.push({
+      name: item.name,
+      agent: item.agent,
+      files,
+      expectedAudio: item.audio,
+      expectedImages: images,
+      observed,
+      passed,
+    });
   }
 } catch (error) {
   report.errors.push(error instanceof Error ? error.message : String(error));
@@ -238,7 +267,7 @@ try {
   report.cleanup = (await childPids(Object.values(logs))).map((pid) => ({ pid, stopped: !running(pid) }));
   const cleaned = report.cleanup.every((child) => child.stopped);
   if (!cleaned) report.errors.push("Owned child cleanup was not confirmed.");
-  report.passed = report.errors.length === 0 && report.cases.length === 6 && report.cases.every((item) => item.passed);
+  report.passed = report.errors.length === 0 && report.cases.length === 8 && report.cases.every((item) => item.passed);
   if (cleaned) await rm(root, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await writeFile(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

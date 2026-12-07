@@ -19,6 +19,7 @@ import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
+import { USER_LANGUAGE_LINE } from "./developer-instructions";
 import type { LiveVoiceRelayed } from "./live-voice";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
@@ -48,18 +49,19 @@ export function visualReplyFileName(title: string): string {
   );
 }
 
+export function conversationMessageHash(messageJson: string): string {
+  return createHash("sha256").update(messageJson).digest("hex");
+}
+
 export function conversationContentSignature(
   snapshot: ConversationSnapshot,
-  messageJson: (message: ConversationMessage) => string = (message) => JSON.stringify(message),
+  messageHash: (message: ConversationMessage) => string = (message) => conversationMessageHash(JSON.stringify(message)),
 ): string {
   const hash = createHash("sha256").update(
-    `{"agentId":${JSON.stringify(snapshot.agentId)},"threadId":${JSON.stringify(snapshot.threadId)},"activeTurnId":${JSON.stringify(snapshot.activeTurnId)},"messages":[`,
+    JSON.stringify([snapshot.agentId, snapshot.threadId, snapshot.activeTurnId, snapshot.messages.length]),
   );
-  snapshot.messages.forEach((message, index) => {
-    if (index > 0) hash.update(",");
-    hash.update(messageJson(message));
-  });
-  return hash.update("]}").digest("base64");
+  for (const message of snapshot.messages) hash.update(messageHash(message));
+  return hash.digest("base64");
 }
 
 export function routineStatusForDelivery({ status, error }: Pick<QueueDelivery, "status" | "error">) {
@@ -110,6 +112,7 @@ export interface DeliveryPromptSources {
   routineRun: Pick<RoutineRun, "kind" | "source" | "agentId"> | null;
   skippedRoutineRuns?: SkippedRoutineRuns | null;
   workflowRunSource?: WorkflowRunSource | null;
+  workflowStepFeedsWork?: boolean;
   routineTimezone?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
@@ -215,8 +218,8 @@ const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
 const NO_ANSWER_FROM = "No answer comes from ";
-const USER_LANGUAGE_LINE =
-  "Write each line for the user in the language of the user's chat messages, not in the language of OpenBot notes or other agents.";
+const TEAMMATE_REQUEST_LANGUAGE_LINE =
+  "Write each line that the user sees, such as progress lines and questions, in the reply language that your instructions name, else in the language of the user's chat messages. Keep the result format for the teammate.";
 const ROUTINE_LANGUAGE_LINE =
   "Write each line for the user, also the first one, in the language that the routine task names, else the language that your instructions name, else the language of the user's chat messages, else the language of the routine task. Do not use the language of this OpenBot note.";
 const RESULT_FORMAT =
@@ -332,9 +335,9 @@ function userFramedTeammateText(
     ].join("\n");
   if (delivery.expectsReply === false)
     return [
-      `${teammate} sent you this message through OpenBot. It needs no answer: send no reply or acknowledgement.`,
+      `${teammate} sent you this message through OpenBot. It needs no answer: send the teammate no reply or acknowledgement, but tell the user each new result or finding for their work.`,
       steersQuietTurn
-        ? `When nothing in it is for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`
+        ? `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`
         : null,
       USER_LANGUAGE_LINE,
       displayText,
@@ -345,6 +348,7 @@ function userFramedTeammateText(
     `${teammate} sent you this request through OpenBot:`,
     displayText,
     `Do it, then send the result to ${senderName} with openbot.send_message: recipientAgentIds ["${senderAgentId}"], replyToMessageId "${delivery.messageId}", expectsReply false. ${RESULT_FORMAT}`,
+    TEAMMATE_REQUEST_LANGUAGE_LINE,
   ].join("\n");
 }
 
@@ -501,10 +505,10 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       : delivery.expectsReply === false
         ? [
             NO_ANSWER_LINE,
-            "Use it if it changes your work, and continue. Send no reply, acknowledgement or result: OpenBot sends the sender nothing back.",
+            "Use it if it changes your work, and continue. Send the sender no reply, acknowledgement or result: OpenBot sends it nothing back. Tell the user each new result or finding for their work.",
             sources.externalChat
-              ? `OpenBot posts your written answer in the external chat of this turn. When nothing in it is for the people in that chat, answer only ${QUIET_ANSWER}: nothing is posted.`
-              : `When nothing in it is for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
+              ? `OpenBot posts your written answer in the external chat of this turn. When nothing in it is new for the people in that chat, answer only ${QUIET_ANSWER}: nothing is posted.`
+              : `When nothing in it is new for the user, call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
             USER_LANGUAGE_LINE,
           ]
         : [
@@ -515,6 +519,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             sources.externalChat
               ? EXTERNAL_CHAT_ANSWER
               : "The user does not see your written answer to this request. When only the user can give what you need, call openbot.ask_user (Claude: AskUserQuestion) and wait; never ask the user in a written answer.",
+            TEAMMATE_REQUEST_LANGUAGE_LINE,
           ];
     text = [
       `${TEAMMATE_HEADER} ${senderName} (${senderAgentId}).`,
@@ -577,10 +582,12 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       "A task can tell you to remind the user or to send the user a message. When it names no other place, write that message as your final answer. OpenBot shows your final answer to the user in this chat. openbot.send_message sends to other agents, not to the user.",
       testRun
         ? "This is a manual Test run. Report the action and result even when a normal scheduled run would suppress a notification because there is no change."
-        : sources.skippedRoutineRuns
-          ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
-          : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
-      ...(testRun || run?.source === "script"
+        : sources.workflowStepFeedsWork
+          ? `This is a ${runKind}. A later workflow step reads your answer: always write your full result as your final answer, also when it has nothing new, and do not call the ${ROUTINE_NO_UPDATE_TOOL} tool.`
+          : sources.skippedRoutineRuns
+            ? `This is a ${runKind}. Report the skipped runs also when the task has nothing new: do not call the ${ROUTINE_NO_UPDATE_TOOL} tool in this run.`
+            : `This is a ${runKind}. Follow the notification conditions in the routine task. When they give nothing to report, call the ${ROUTINE_NO_UPDATE_TOOL} tool and write no text, also none before it. A requested reminder or message is a report, also when there is no new information. Do not call ${ROUTINE_NO_UPDATE_TOOL} for it unless the notification conditions of the task say to send nothing.`,
+      ...(testRun || run?.source === "script" || sources.workflowStepFeedsWork
         ? []
         : [
             `A stop that the user asked for is not a failure. When the user paused this routine, or asked to stop or skip this run, and did not turn it on again, do not do the task and do not call the ${ROUTINE_REPORT_FAILURE_TOOL} tool: call the ${ROUTINE_NO_UPDATE_TOOL} tool instead of a written answer.`,
@@ -758,7 +765,7 @@ export function compactionContinuationPrompt(): string {
 
 export function providerExitContinuationPrompt(): string {
   return [
-    "OpenBot note, not a message from the user. Your last turn stopped because your provider process exited while you wrote your answer, so the user got only its first part.",
+    "OpenBot note, not a message from the user. Your last turn stopped before you finished your answer, so the user got only its first part.",
     "Continue now: give the complete answer to the user's last message. Do not repeat finished work. An action that you started before the stop possibly finished or possibly still runs: check its result before you do it again, and if you cannot tell, say so instead of doing it again. This note does not approve a risky action. If you must wait, need the user's input or approval, or are blocked, say so in one short line and end your turn.",
     USER_LANGUAGE_LINE,
   ].join("\n");

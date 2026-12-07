@@ -34,6 +34,8 @@ export const messages = {
   "error.agent.addLocalOnly": "เพิ่มเอเจนต์ได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.joinedServerUpdate": "อัปเดตเอเจนต์บนเซิร์ฟเวอร์ที่เข้าร่วมจากที่นี่ไม่ได้",
   "error.agent.searchQueryRequired": "ต้องระบุคำค้นหา",
+  "error.agent.searchTimedOut": "การค้นหาใช้เวลานานเกินไป ใช้คำที่เจาะจงมากขึ้นแล้วลองอีกครั้ง",
+  "error.agent.searchBusy": "มีการค้นหาที่ทำงานอยู่มากเกินไป ลองอีกครั้งในอีกสักครู่",
   "error.agent.messageTooLong": "ข้อความยาวเกินไป",
   "error.agent.messageOrAttachmentRequired": "ต้องมีข้อความหรือไฟล์แนบ",
   "error.agent.promptAnswersTooLong": "คำตอบของพรอมต์ยาวเกินไป",
@@ -49,6 +51,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "ตั้งค่าเอเจนต์ไม่สำเร็จ และนำเอเจนต์ที่ไม่สมบูรณ์ออกไม่ได้",
   "error.agent.modelUnavailable": "โมเดลของเอเจนต์ที่เลือกใช้ไม่ได้",
   "error.agent.modelProviderNotConnected": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ไม่ได้เชื่อมต่อ",
+  "error.agent.modelProviderFailed": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ {provider} มีข้อผิดพลาด: {detail}",
+  "error.agent.modelProviderFailedCheck":
+    "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้ ตรวจสอบ {provider} ใน การตั้งค่าเซิร์ฟเวอร์ > ผู้ให้บริการ แล้วลองอีกครั้ง ข้อผิดพลาดล่าสุด: {detail}",
   "error.agent.modelProviderSignInRequired":
     "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ต้องลงชื่อเข้าใช้ ลงชื่อเข้าใช้ {provider} แล้วลองอีกครั้ง",
   "error.agent.modelProviderNotInstalled": "โมเดลของเอเจนต์ที่เลือก “{model}” ใช้ไม่ได้: {provider} ยังไม่ได้ติดตั้ง",
@@ -62,6 +67,8 @@ export const messages = {
   "error.agent.modelProviderMismatch": "โมเดลที่เลือกไม่ได้เป็นของผู้ให้บริการนั้น",
   "error.agent.modelNotListed": "โมเดล “{model}” ใช้ไม่ได้ โมเดลที่ใช้ได้: {models}",
   "error.agent.providerNotListed": "ตอนนี้ไม่มีโมเดลของ {provider} ที่ใช้ได้ เรียก list_models เพื่อดูโมเดลที่ใช้ได้",
+  "error.agent.providerNotReady": "{provider} ทำงานไม่ได้ในขณะนี้: {reason} ผู้ใช้แก้ไขได้ใน {settings}",
+  "error.agent.providerOff": "{provider} ปิดอยู่ ผู้ใช้เปิดได้ใน {settings}",
   "error.agent.creatorModelNotListed":
     "โมเดล “{model}” ของคุณไม่อยู่ในรายการโมเดลตอนนี้ เอเจนต์ใหม่จึงเริ่มด้วยโมเดลนี้ไม่ได้ ลองอีกครั้งในอีกไม่กี่วินาที หรือตั้ง provider และ model เป็นโมเดลที่ list_models แสดง",
   "error.agent.reasoningEffortUnsupported": "โมเดล “{model}” ไม่รองรับระดับการใช้เหตุผล “{effort}” ระดับที่รองรับ: {efforts}",
@@ -93,13 +100,16 @@ export const messages = {
   "error.agent.stepStalled": "ขั้นตอน “{detail}” ไม่มีความคืบหน้าเป็นเวลานาน OpenBot จึงจบรอบนี้ ส่งข้อความอีกครั้ง",
   "error.agent.promptCancelled": "{provider} ยกเลิกข้อความนี้ก่อนที่จะเริ่ม ส่งข้อความอีกครั้ง",
   "error.agent.toolLoopStopped": "{provider} ทำขั้นตอนที่ล้มเหลวซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
+  "error.agent.repeatedStepStopped": "{provider} ทำขั้นตอนเดิมซ้ำหลายครั้ง OpenBot จึงหยุดรอบนี้ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่น",
   "error.agent.answerCutOff": "เอเจนต์หยุดก่อนตอบเสร็จ คำตอบจึงไม่สมบูรณ์ ส่งข้อความอีกครั้ง",
   "error.agent.compactionConnectionLost":
     "การเชื่อมต่อหยุดลงระหว่างที่เอเจนต์ย่อบริบท งานจึงหยุด ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ แล้วส่งข้อความเพื่อดำเนินการต่อ",
   "error.agent.compactionConnectionLostAddress":
     "การเชื่อมต่อหยุดลงระหว่างที่เอเจนต์ย่อบริบท งานจึงหยุด ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคุณ และตรวจสอบด้วยว่า {variable} ในส่วนตัวแปรของการตั้งค่า {provider} เป็นที่อยู่ API ของบริการโมเดลของคุณ ซึ่งมักลงท้ายด้วย /v1 แล้วส่งข้อความ",
   "error.agent.compactionLoopStopped":
-    "{provider} ย่อบริบทซ้ำแล้วซ้ำอีก และทุกครั้งบริบทยังเต็มเกินกว่าจะทำงานต่อได้ OpenBot จึงหยุดรอบนี้ ปิดเซิร์ฟเวอร์ MCP หรือการควบคุมคอมพิวเตอร์ที่เอเจนต์นี้ไม่ต้องใช้ แล้วส่งข้อความ หากคุณหรือเอเจนต์ได้เปลี่ยนเวลาที่ {provider} ย่อบริบท ให้เลิกทำการเปลี่ยนแปลงนั้น",
+    "{provider} ย่อบริบทซ้ำแล้วซ้ำอีก และทุกครั้งบริบทยังเต็มเกินกว่าจะทำงานต่อได้ OpenBot จึงหยุดรอบนี้ เลือกโมเดลที่มีหน้าต่างบริบทใหญ่กว่า หากคุณหรือเอเจนต์ได้เปลี่ยนเวลาที่ {provider} ย่อบริบท ให้เลิกทำการเปลี่ยนแปลงนั้น",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} ย่อบริบทซ้ำแล้วซ้ำอีก และทุกครั้งบริบทยังเต็มเกินกว่าจะทำงานต่อได้ OpenBot จึงหยุดรอบนี้ ข้อความถัดไปของคุณจะเริ่มเซสชัน {provider} ใหม่ในแชตนี้ เอเจนต์อาจลืมรายละเอียดบางอย่างของงานก่อนหน้า จึงควรบอกสิ่งที่สำคัญอีกครั้ง",
   "error.agent.compactionRepeatStopped":
     "{provider} ต้องย่อแชตนี้ซ้ำแล้วซ้ำอีกในรอบเดียว เพราะไฟล์หรือผลลัพธ์ของเครื่องมือไม่พอดีกับหน้าต่างบริบทของโมเดล OpenBot จึงหยุดรอบนี้ ขอให้เอเจนต์อ่านไฟล์ทีละส่วนที่เล็กลง หรือเลือกโมเดลที่มีหน้าต่างบริบทใหญ่กว่า",
   "error.agent.selectedGone": "เอเจนต์ที่เลือกไม่มีอยู่แล้ว",
@@ -142,6 +152,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "ตั้งค่าโมเดลสำรองได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.backupModelsAtLimit":
     "ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะแต่ละโมเดลถึงขีดจำกัดการใช้งานหรือเพิ่งล้มเหลวไปไม่นาน โมเดลในบัญชีเดียวกันอาจใช้ขีดจำกัดร่วมกัน หากต้องการทำงานต่อตอนนี้ ให้เพิ่มโมเดลสำรองจากผู้ให้บริการอื่นหรือบัญชีอื่น หรือรอให้ขีดจำกัดรีเซ็ต",
+  "error.agent.backupModelsWorkspaceOnly":
+    'ตอนนี้ไม่มีโมเดลสำรองที่ทำงานแทนได้ เพราะบน Windows และ Linux โมเดลสำรองของเอเจนต์นี้ใช้กับ "เฉพาะเวิร์กสเปซ" ไม่ได้ หากต้องการทำงานต่อตอนนี้ ให้เปลี่ยนสิทธิ์เป็น "เข้าถึงเต็มรูปแบบ" ในการตั้งค่าเอเจนต์ เพิ่มโมเดลสำรองจาก Claude หรือ ChatGPT หรือรอให้ขีดจำกัดรีเซ็ต',
   "error.agent.taskLimitLocalOnly": "ตั้งค่าขีดจำกัดงานได้เฉพาะบนคอมพิวเตอร์ที่เรียกใช้เอเจนต์เท่านั้น",
   "error.agent.localScriptsOff": "เอเจนต์นี้ไม่อนุญาตสคริปต์ในเครื่อง",
   "error.agent.localScriptsRateLimited":
@@ -198,4 +210,6 @@ export const messages = {
   "error.agent.screenCaptureFailed": "จับภาพหน้าจอไม่สำเร็จ ลองอีกครั้ง",
   "error.agent.terminalNoAgent": "โฟลเดอร์ของเอเจนต์นี้ไม่ได้อยู่บนคอมพิวเตอร์เครื่องนี้",
   "error.agent.terminalFailed": "เริ่มเทอร์มินัลไม่สำเร็จ",
+  "error.agent.retryUnavailable": "ลองเทิร์นนี้ใหม่ตอนนี้ไม่ได้",
+  "error.agent.retryModelUnavailable": "โมเดลนี้ใช้กับเอเจนต์นี้ไม่ได้ในตอนนี้",
 } as const satisfies PartialTranslation<typeof source>;

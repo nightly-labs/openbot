@@ -1,5 +1,13 @@
-import { type EmailAccount, type EmailFolder, type EmailTag, emailDraftsFolder } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createStore } from "solid-js";
+import {
+  type DraftAttachment,
+  EMAIL_FOLDER_NAME_WILDCARDS,
+  type EmailAccount,
+  type EmailFolder,
+  type EmailTag,
+  emailDraftsFolder,
+  emailFolderNameAllowed,
+} from "@openbot/contracts/ipc";
+import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
 import { useText } from "../../text";
 import { toast } from "../../toast";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -7,11 +15,16 @@ import type { EmailVoice } from "./EmailDictation";
 import {
   accountById,
   EMAIL_PLACE_NAMES,
+  type EmailChosenTemplate,
   type EmailFilter,
+  type EmailFolderEntry,
+  type EmailFolderIndex,
   type EmailListItem,
   type EmailModel,
   type EmailPlace,
   filterMatches,
+  folderDelimiter,
+  folderIndex,
   folderLabel,
   folderTree,
   freeTagHue,
@@ -25,6 +38,8 @@ import {
   senderName,
   sortedTags,
 } from "./email-model";
+
+const NO_FOLDERS: readonly EmailFolderEntry[] = [];
 
 export type EmailFolderNaming =
   | { kind: "new"; accountId: string; parentPath: string | null; key?: string | undefined; sender?: boolean }
@@ -41,8 +56,11 @@ export interface EmailComposeDraft {
   accountId: string;
   from: string;
   to: string[];
+  cc: string[];
   subject: string;
   text: string;
+  template: EmailChosenTemplate | null;
+  attachments: DraftAttachment[];
 }
 
 export interface EmailSender {
@@ -66,6 +84,8 @@ interface EmailViewStore {
   orderTarget: string | null;
   orderNote: { text: string } | null;
   replies: Record<string, string>;
+  replyFiles: Record<string, DraftAttachment[]>;
+  replyCc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -118,6 +138,8 @@ export function createEmailView(
     orderTarget: null,
     orderNote: null,
     replies: {},
+    replyFiles: {},
+    replyCc: {},
   });
 
   const data = model.data;
@@ -129,9 +151,18 @@ export function createEmailView(
   const account = (accountId: string) => accountById(overview(), accountId);
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
-  const tree = (accountId: string) => folderTree(overview(), accountId, model.drafts);
-  const childrenOf = (accountId: string, parent: string | null) =>
-    tree(accountId).filter((entry) => entry.parent === parent);
+  const folderIndexes = createMemo(() => {
+    const found = overview();
+    const withDrafts = model.drafts;
+    const indexes = new Map<string, EmailFolderIndex>();
+    for (const entry of found?.accounts ?? []) {
+      indexes.set(entry.id, folderIndex(folderTree(found, entry.id, withDrafts)));
+    }
+    return indexes;
+  });
+  const tree = (accountId: string): readonly EmailFolderEntry[] => folderIndexes().get(accountId)?.list ?? NO_FOLDERS;
+  const childrenOf = (accountId: string, parent: string | null): readonly EmailFolderEntry[] =>
+    folderIndexes().get(accountId)?.children.get(parent) ?? NO_FOLDERS;
   const pathLabel = (accountId: string, path: string) => folderLabel(overview(), accountId, path);
   const inboxOf = (accountId: string) => {
     const found = overview();
@@ -192,7 +223,7 @@ export function createEmailView(
     (current) => {
       if (current.loading || current.composing) return;
       if (current.selectedKey !== null && current.keys.includes(current.selectedKey)) return;
-      model.select(current.keys[0] ?? null);
+      model.preview(current.keys[0] ?? null);
     },
   );
 
@@ -217,7 +248,7 @@ export function createEmailView(
     return list[index + 1]?.key ?? list[index - 1]?.key ?? null;
   };
   const leaving = (key: string) => {
-    if (data.selectedKey === key) model.select(neighborOf(key));
+    if (data.selectedKey === key) model.preview(neighborOf(key));
   };
   const move = (key: string, folderPath: string) => {
     leaving(key);
@@ -269,9 +300,25 @@ export function createEmailView(
     setState((draft) => {
       draft.replies[key] = text;
     });
+  const setReplyFiles = (key: string, files: readonly DraftAttachment[]) =>
+    setState((draft) => {
+      if (files.length === 0) delete draft.replyFiles[key];
+      else draft.replyFiles[key] = [...files];
+    });
+  const setReplyCc = (key: string, cc: readonly string[]) =>
+    setState((draft) => {
+      if (cc.length === 0) delete draft.replyCc[key];
+      else draft.replyCc[key] = [...cc];
+    });
+  onCleanup(() => {
+    const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
+    if (ids.length > 0) model.discardFiles(ids);
+  });
   const clearReply = (key: string) =>
     setState((draft) => {
       delete draft.replies[key];
+      delete draft.replyFiles[key];
+      delete draft.replyCc[key];
     });
   const toggleCollapsedId = (id: string) =>
     setState((draft) => {
@@ -310,6 +357,14 @@ export function createEmailView(
         entry.path !== except &&
         sameName(entry.name, name),
     );
+  const nameRefused = (accountId: string, name: string) => {
+    const delimiter = folderDelimiter(overview(), accountId);
+    if (emailFolderNameAllowed(name, delimiter)) return false;
+    warnTaken(
+      t("email.folders.badName", { characters: [...EMAIL_FOLDER_NAME_WILDCARDS, delimiter].filter(Boolean).join(" ") }),
+    );
+    return true;
+  };
   const commitNaming = (raw: string) => {
     const naming = state.naming;
     const name = raw.trim();
@@ -324,6 +379,7 @@ export function createEmailView(
         cancelNaming();
         return true;
       }
+      if (nameRefused(naming.accountId, name)) return false;
       if (siblingTaken(naming.accountId, current?.parentPath ?? null, name, naming.path)) {
         warnTaken(t("email.folders.taken", { name }));
         return false;
@@ -332,6 +388,7 @@ export function createEmailView(
       model.renameFolder(naming.accountId, naming.path, name);
       return true;
     }
+    if (nameRefused(naming.accountId, name)) return false;
     if (siblingTaken(naming.accountId, naming.parentPath, name)) {
       warnTaken(t("email.folders.taken", { name }));
       return false;
@@ -357,7 +414,7 @@ export function createEmailView(
   };
 
   const folderDeletable = (entry: EmailFolder) =>
-    entry.total === 0 && !tree(entry.accountId).some((item) => item.parent === entry.path);
+    entry.total === 0 && childrenOf(entry.accountId, entry.path).length === 0;
 
   const startNewTag = (key?: string) =>
     setState((draft) => {
@@ -547,6 +604,8 @@ export function createEmailView(
     setComposing,
     openDraft,
     setReply,
+    setReplyFiles,
+    setReplyCc,
     clearReply,
     toggleCollapsed,
     isCollapsed,
