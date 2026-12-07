@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, watch, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Effect } from "effect";
@@ -86,6 +86,20 @@ function fill(home: string, path: string): { username: string | null; password: 
   return { username: value("username"), password: value("password") };
 }
 
+async function repositoriesFileWith(repository: string): Promise<string> {
+  const path = join(toolDirectory, "repositories");
+  const read = () => readFile(path, "utf8").catch(() => "");
+  const listed = (content: string) => content.split(NL).some((line) => line.startsWith(`${repository}\t`));
+  const events = watch(toolDirectory, { signal: AbortSignal.timeout(30_000) });
+  const current = await read();
+  if (listed(current)) return current;
+  for await (const _event of events) {
+    const content = await read();
+    if (listed(content)) return content;
+  }
+  throw new Error(`The repositories file never listed ${repository}.`);
+}
+
 try {
   await mkdir(savedHome, { recursive: true });
   await mkdir(emptyHome, { recursive: true });
@@ -118,7 +132,7 @@ try {
   await Effect.runPromise(service.load());
   await Effect.runPromise(service.repositoryTokens("acme/writable"));
 
-  const repositoriesFile = await readFile(join(toolDirectory, "repositories"), "utf8");
+  const repositoriesFile = await repositoriesFileWith("acme/read-only");
   assert.ok(!repositoriesFile.includes(CONNECTOR_TOKEN), "the repositories file must not hold the connector token");
 
   const cases = [

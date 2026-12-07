@@ -599,21 +599,41 @@ export class GitHubConnectorService {
   readonly #installationRepositories = Effect.fn("GitHubConnector.installationRepositories")(function* (
     this: GitHubConnectorService,
     token: string,
+  ): Effect.fn.Return<{ repositories: InstallationRepository[]; total: number }, GitHubOperationError, GitHubPlatform> {
+    const [reached, publicRepositories] = yield* Effect.all(
+      [this.#userInstallationRepositories(token), this.#publicRepositories(token).pipe(Effect.orElseSucceed(() => []))],
+      { concurrency: "unbounded" },
+    );
+    const { repositories, eventsByInstallation } = reached;
+    let total = reached.total;
+    const listed = new Set(repositories.map((repository) => repository.fullName.toLowerCase()));
+    for (const repository of publicRepositories) {
+      if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
+      const events = eventsByInstallation.get(repository.installationId);
+      if (events === undefined || listed.has(repository.fullName.toLowerCase())) continue;
+      listed.add(repository.fullName.toLowerCase());
+      repositories.push({ fullName: repository.fullName, private: false, events });
+      total += 1;
+    }
+    repositories.sort((left, right) => left.fullName.localeCompare(right.fullName, "en", { sensitivity: "base" }));
+    return {
+      repositories: repositories.slice(0, MAX_LISTED_REPOSITORIES),
+      total: Math.max(total, repositories.length),
+    };
+  });
+
+  readonly #userInstallationRepositories = Effect.fn("GitHubConnector.userInstallationRepositories")(function* (
+    this: GitHubConnectorService,
+    token: string,
   ): Effect.fn.Return<
-    { repositories: InstallationRepository[]; total: number; reached: readonly string[] },
+    { repositories: InstallationRepository[]; total: number; eventsByInstallation: ReadonlyMap<number, boolean> },
     GitHubOperationError,
     GitHubPlatform
   > {
-    const [{ installations }, publicRepositories] = yield* Effect.all(
-      [
-        this.#getGitHubEffect(
-          `https://api.github.com/user/installations?per_page=${GITHUB_PAGE_SIZE}`,
-          token,
-          githubInstallationsSchema,
-        ),
-        this.#publicRepositories(token).pipe(Effect.orElseSucceed(() => [])),
-      ],
-      { concurrency: "unbounded" },
+    const { installations } = yield* this.#getGitHubEffect(
+      `https://api.github.com/user/installations?per_page=${GITHUB_PAGE_SIZE}`,
+      token,
+      githubInstallationsSchema,
     );
     const repositories: InstallationRepository[] = [];
     const eventsByInstallation = new Map(
@@ -640,22 +660,7 @@ export class GitHubConnectorService {
       }
       if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
     }
-    const listed = new Set(repositories.map((repository) => repository.fullName.toLowerCase()));
-    const reached = [...listed].slice(0, MAX_LISTED_REPOSITORIES);
-    for (const repository of publicRepositories) {
-      if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
-      const events = eventsByInstallation.get(repository.installationId);
-      if (events === undefined || listed.has(repository.fullName.toLowerCase())) continue;
-      listed.add(repository.fullName.toLowerCase());
-      repositories.push({ fullName: repository.fullName, private: false, events });
-      total += 1;
-    }
-    repositories.sort((left, right) => left.fullName.localeCompare(right.fullName, "en", { sensitivity: "base" }));
-    return {
-      repositories: repositories.slice(0, MAX_LISTED_REPOSITORIES),
-      total: Math.max(total, repositories.length),
-      reached,
-    };
+    return { repositories, total, eventsByInstallation };
   });
 
   readonly #publicRepositories = Effect.fn("GitHubConnector.publicRepositories")(function* (
@@ -783,21 +788,14 @@ export class GitHubConnectorService {
     const generation = this.#generation;
     const userToken = yield* this.accessToken();
     if (!userToken) return;
-    const [reached, refused] = yield* Effect.all(
-      [
-        this.#installationRepositories(userToken).pipe(
-          Effect.map((listing) => listing.reached),
-          Effect.orElseSucceed(() => null),
-        ),
-        this.#botTokens.renew(userToken),
-      ],
-      { concurrency: "unbounded" },
+    yield* Effect.forkIn(
+      this.#owned(this.#refreshConnectorRepositories(userToken, generation)).pipe(Effect.catch(() => Effect.void)),
+      this.#scope,
     );
-    if (refused) yield* this.#refused(userToken);
+    if (yield* this.#botTokens.renew(userToken)) yield* this.#refused(userToken);
     const current = yield* this.#serialize(() =>
       Effect.gen({ self: this }, function* () {
         if (this.#disposed || this.#generation !== generation || !this.#agentConnected()) return false;
-        if (reached) this.#connectorRepositories = reached;
         yield* this.#writeRepositoriesFileEffect();
         return true;
       }),
@@ -805,6 +803,25 @@ export class GitHubConnectorService {
     if (!current) return;
     if (this.#mcpProxy)
       yield* this.#mcpProxy.retain(new Set([userToken, ...this.#botTokens.entries().map(([, token]) => token)]));
+  });
+
+  readonly #refreshConnectorRepositories = Effect.fn("GitHubConnector.refreshConnectorRepositories")(function* (
+    this: GitHubConnectorService,
+    userToken: string,
+    generation: number,
+  ): Effect.fn.Return<void, GitHubOperationError, GitHubPlatform> {
+    const { repositories } = yield* this.#userInstallationRepositories(userToken);
+    const reached = [...new Set(repositories.map((repository) => repository.fullName.toLowerCase()))].slice(
+      0,
+      MAX_LISTED_REPOSITORIES,
+    );
+    yield* this.#serialize(() =>
+      Effect.gen({ self: this }, function* () {
+        if (this.#disposed || this.#generation !== generation || !this.#agentConnected()) return;
+        this.#connectorRepositories = reached;
+        yield* this.#writeRepositoriesFileEffect();
+      }),
+    );
   });
 
   readonly #refused = Effect.fn("GitHubConnector.refused")(function* (this: GitHubConnectorService, token: string) {
