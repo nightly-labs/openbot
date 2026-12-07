@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "في الانتظار - هذا الوكيل يعمل في {channel}",
   "queue.hold.providerRestart": "في الانتظار - يُعاد تشغيل {provider} بعد انتهاء مهامه الجارية",
   "queue.hold.signIn": "في الانتظار - يحتاج {provider} إلى تسجيل الدخول",
+  "queue.hold.turnLimit": "في الانتظار. يشغّل هذا الخادم أكبر عدد من السلاسل يسمح به حدّه.",
   "queue.item.label": "الرسالة المنتظرة {position}: {preview}",
   "queue.item.labelEditing": "الرسالة المنتظرة {position}، قيد التعديل: {preview}",
   "queue.item.editing": "قيد التعديل",

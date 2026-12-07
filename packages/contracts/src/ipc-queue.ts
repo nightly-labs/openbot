@@ -120,7 +120,17 @@ function isQueueSender(value: unknown): value is QueueDelivery["sender"] {
   );
 }
 
-export const QUEUE_HOLD_REASONS = ["channel-task", "provider-restart", "sign-in"] as const;
+export const QUEUE_WORK_HOLDS = [
+  "agent-restarting",
+  "usage-limit",
+  "server-busy",
+  "turn-limit",
+  "agent-busy",
+  "one-turn",
+] as const;
+export type QueueWorkHold = (typeof QUEUE_WORK_HOLDS)[number];
+
+export const QUEUE_HOLD_REASONS = ["channel-task", "provider-restart", "sign-in", ...QUEUE_WORK_HOLDS] as const;
 export type QueueHoldReason = (typeof QUEUE_HOLD_REASONS)[number];
 
 export type QueueHold =
@@ -131,10 +141,16 @@ export type QueueHold =
       agentId: string;
     }
   | { reason: "provider-restart"; provider: AgentProviderRef }
-  | { reason: "sign-in"; provider: AgentProviderRef };
+  | { reason: "sign-in"; provider: AgentProviderRef }
+  | { reason: QueueWorkHold };
+
+export function isQueueWorkHold(value: unknown): value is QueueWorkHold {
+  return isOneOf(QUEUE_WORK_HOLDS, value);
+}
 
 export function isQueueHold(value: unknown): value is QueueHold {
   if (!isDynamicRecord(value) || !isOneOf(QUEUE_HOLD_REASONS, value.reason)) return false;
+  if (isQueueWorkHold(value.reason)) return true;
   if (value.reason !== "channel-task") return isAgentProviderRef(value.provider);
   return (
     isIdentifier(value.channelId) &&

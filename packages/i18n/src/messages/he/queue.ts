@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "ממתין - הסוכן הזה עובד ב-{channel}",
   "queue.hold.providerRestart": "ממתין - {provider} יופעל מחדש אחרי שהמשימות שרצות בו יסתיימו",
   "queue.hold.signIn": "ממתין - נדרשת התחברות ל-{provider}",
+  "queue.hold.turnLimit": "ממתין. השרת הזה מריץ כמה שרשורים שהמגבלה שלו מאפשרת.",
   "queue.item.label": "הודעה בתור {position}: {preview}",
   "queue.item.labelEditing": "הודעה בתור {position}, בעריכה: {preview}",
   "queue.item.editing": "בעריכה",

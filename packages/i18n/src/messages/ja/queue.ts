@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "待機中 - このエージェントは {channel} で作業しています",
   "queue.hold.providerRestart": "待機中 - {provider} は実行中のタスクが終わると再起動します",
   "queue.hold.signIn": "待機中 - {provider} へのサインインが必要です",
+  "queue.hold.turnLimit": "待機中。このサーバーは上限いっぱいのスレッドを実行しています。",
   "queue.item.label": "キューのメッセージ {position}: {preview}",
   "queue.item.labelEditing": "キューのメッセージ {position}、編集中: {preview}",
   "queue.item.editing": "編集中",
