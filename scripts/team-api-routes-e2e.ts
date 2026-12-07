@@ -10052,6 +10052,33 @@ try {
         [summary(workless), summary(workOlder)],
       );
     }
+    const workEvent = {
+      type: "queue-changed",
+      snapshot: { ...queueSnapshot("agent-ada"), hold: { reason: "server-busy" } },
+    } as const;
+    const workEventWith = encodeTeamProtocolV8BaseCurrentEvent(workEvent, {
+      queueHold: true,
+      queueHoldSignIn: true,
+      queueHoldWork: true,
+    });
+    const workEventWithout = encodeTeamProtocolV8BaseCurrentEvent(workEvent, {
+      queueHold: true,
+      queueHoldSignIn: true,
+    });
+    const decodedWorkEvent = workEventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(workEventWith)) : null;
+    const decodedWorkEventWithout = workEventWithout
+      ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(workEventWithout))
+      : null;
+    check(
+      "a queue-changed event keeps the main chat work hold only for a client with queue-hold-work-v1",
+      decodedWorkEvent?.kind === "known" &&
+        decodedWorkEvent.event.type === "queue-changed" &&
+        isDeepStrictEqual(decodedWorkEvent.event.snapshot.hold, { reason: "server-busy" }) &&
+        decodedWorkEventWithout?.kind === "known" &&
+        decodedWorkEventWithout.event.type === "queue-changed" &&
+        decodedWorkEventWithout.event.snapshot.hold === undefined,
+      [workEventWith, workEventWithout],
+    );
     queueSnapshotHold = null;
   }
 
