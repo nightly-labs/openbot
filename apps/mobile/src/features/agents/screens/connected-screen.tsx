@@ -473,6 +473,11 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const mutedAgentIds = useMutedAgentIds(activeServer.id);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
+  const showsPublishHint =
+    activeServer.role === "owner" &&
+    activeServer.hosted === false &&
+    !activeServer.initialConnectionPending &&
+    (activeServer.state === "offline" || activeServer.state === "connecting");
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
@@ -1126,7 +1131,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
                           <Typography.Paragraph align="center" className="text-text-secondary">
-                            {t("mobile.agent.home.waitingBody")}
+                            {showsPublishHint
+                              ? t("mobile.agent.home.waitingOwnerBody", { name: activeServer.name })
+                              : t("mobile.agent.home.waitingBody")}
                           </Typography.Paragraph>
                         </View>
                       </View>
