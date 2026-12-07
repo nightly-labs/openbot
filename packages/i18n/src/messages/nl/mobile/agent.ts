@@ -440,6 +440,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "Kan meldingen niet wijzigen",
   "mobile.agent.notifications.failedBody": "De host kan deze wijziging niet opslaan.",
+  "mobile.agent.voice.title": "Spraakgesprek",
+  "mobile.agent.voice.default": "Standaard",
+  "mobile.agent.voice.footer":
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos.",
+  "mobile.agent.voice.footerReadOnly":
+    "Iedereen die een spraakgesprek met {name} voert, hoort deze stem. Met Standaard hoort iedereen de GPT Live Voice die die persoon in de eigen instellingen koos. Alleen iemand die {name} mag beheren, kan dit wijzigen.",
+  "mobile.agent.voice.loadFailed": "Kan de stem niet laden.",
+  "mobile.agent.voice.saveFailed": "Kan de stem niet wijzigen. Probeer het opnieuw.",
+  "mobile.agent.voice.unsupported": "Deze host ondersteunt geen agentstemmen. Werk OpenBot op de host bij.",
   "mobile.agent.notificationLevel.title": "Meld mij over",
   "mobile.agent.notificationLevel.server": "Serverinstelling",
   "mobile.agent.notificationLevel.serverValue": "Serverinstelling ({level})",

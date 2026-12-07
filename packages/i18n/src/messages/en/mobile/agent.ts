@@ -431,6 +431,15 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "Could not change notifications",
   "mobile.agent.notifications.failedBody": "The host could not save this change.",
+  "mobile.agent.voice.title": "Voice conversation",
+  "mobile.agent.voice.default": "Default",
+  "mobile.agent.voice.footer":
+    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings.",
+  "mobile.agent.voice.footerReadOnly":
+    "Everyone who has a voice conversation with {name} hears this voice. With Default, each person hears the GPT Live Voice that they chose in their own settings. Only a person who can manage {name} can change it.",
+  "mobile.agent.voice.loadFailed": "Could not load the voice.",
+  "mobile.agent.voice.saveFailed": "Could not change the voice. Try again.",
+  "mobile.agent.voice.unsupported": "This host does not support agent voices. Update OpenBot on the host.",
   "mobile.agent.notificationLevel.title": "Notify me about",
   "mobile.agent.notificationLevel.server": "Server setting",
   "mobile.agent.notificationLevel.serverValue": "Server setting ({level})",

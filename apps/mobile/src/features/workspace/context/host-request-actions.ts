@@ -116,6 +116,7 @@ import {
   AGENT_USAGE_LIMIT_ROUTES,
   isAgentUsageLimits,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { AGENT_VOICES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-voices-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { ATTENTION_QUEUE_CAPABILITY } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import {
@@ -342,6 +343,7 @@ import {
   publishAgentTemplate,
   readAgentFolders,
   readAgentSessionSettings,
+  readAgentVoices,
   readChannelFolders,
   readNotificationRules,
   removeAgentFolder,
@@ -360,6 +362,7 @@ import {
   setAgentProviderAccount,
   setAgentSessionSetting,
   setAgentSkillEnabled,
+  setAgentVoices,
   setHostAgentAccess,
   setHostAgentLimit,
   setHostAgentMemoryLimit,
@@ -581,6 +584,8 @@ type HostRequestActions = Pick<
   | "loadPlanLimits"
   | "setAgentProviderAccount"
   | "startNewChat"
+  | "loadAgentVoices"
+  | "setAgentLiveVoice"
   | "startLiveVoice"
   | "stopLiveVoice"
   | "compactContext"
@@ -843,6 +848,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canDeleteMessages: (serverId) => has(serverId, MESSAGE_DELETE_CAPABILITY),
     canMarkUnreadFrom: (serverId) => has(serverId, CONVERSATION_UNREAD_FROM_CAPABILITY),
     canUseLiveVoice: (serverId) => has(serverId, LIVE_VOICE_CAPABILITY),
+    canUseAgentVoices: (serverId) => has(serverId, AGENT_VOICES_CAPABILITY),
     attachmentSupport: (serverId) => {
       const advertised = capabilities.get(serverId) ?? [];
       return {
@@ -1849,6 +1855,20 @@ export function createHostRequestActions({
       requireCapability(capabilities, serverId, CONTEXT_RESET_CAPABILITY, "mobile.agent.newChat.unsupported");
       await runTeamRequest(clearAgentContext(teamApi(serverId), agentId));
     },
+    loadAgentVoices: async (serverId) =>
+      (
+        await runTeamRequest(
+          readAgentVoices(capabilityApi(serverId, AGENT_VOICES_CAPABILITY, "mobile.agent.voice.unsupported")),
+        )
+      ).agents,
+    setAgentLiveVoice: async (agentId, live, serverId) =>
+      (
+        await runTeamRequest(
+          setAgentVoices(capabilityApi(serverId, AGENT_VOICES_CAPABILITY, "mobile.agent.voice.unsupported"), {
+            agents: [{ agentId, live }],
+          }),
+        )
+      ).agents,
     startLiveVoice: async (input, serverId) =>
       runTeamRequest(
         startLiveVoice(capabilityApi(serverId, LIVE_VOICE_CAPABILITY, "mobile.chat.liveVoice.gptUnsupported"), input),

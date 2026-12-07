@@ -441,6 +441,16 @@ export const messages = {
   "mobile.agent.advanced.chat": "チャット",
   "mobile.agent.notifications.failed": "通知を変更できませんでした",
   "mobile.agent.notifications.failedBody": "ホストはこの変更を保存できませんでした。",
+  "mobile.agent.voice.title": "音声会話",
+  "mobile.agent.voice.default": "デフォルト",
+  "mobile.agent.voice.footer":
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。",
+  "mobile.agent.voice.footerReadOnly":
+    "{name} と音声会話をするすべての人にこの声が聞こえます。「デフォルト」では、各自が自分の設定で選んだ GPT Live Voice が聞こえます。{name} を管理できる人だけが変更できます。",
+  "mobile.agent.voice.loadFailed": "声を読み込めませんでした。",
+  "mobile.agent.voice.saveFailed": "声を変更できませんでした。もう一度お試しください。",
+  "mobile.agent.voice.unsupported":
+    "このホストはエージェントの声に対応していません。ホストの OpenBot を更新してください。",
   "mobile.agent.notificationLevel.title": "通知する内容",
   "mobile.agent.notificationLevel.server": "サーバーの設定",
   "mobile.agent.notificationLevel.serverValue": "サーバーの設定（{level}）",
