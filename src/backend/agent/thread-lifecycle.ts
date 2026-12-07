@@ -101,6 +101,7 @@ import {
   codexSandboxMode,
   existingAgentFolders,
   providerWorkspace,
+  unwritableAgentFolders,
   workspaceExcludedFolders,
 } from "./workspace-sandbox";
 
@@ -815,7 +816,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...new Set([...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)])],
       ),
       serviceName: "openbot",
       dynamicTools: visibleDynamicTools(client.provider),
@@ -1110,6 +1111,7 @@ export class ThreadLifecycle {
     legacySection: SectionTeammates | null = null,
   ): string {
     const folders = existingAgentFolders(agent);
+    const unwritable = unwritableAgentFolders(agent);
     const excluded = workspaceExcludedFolders(agent);
     const catalogCommands = configs.flatMap((config) => {
       const command = toolRuntimes.catalogCommand?.(config) ?? null;
@@ -1130,6 +1132,7 @@ export class ThreadLifecycle {
             agent.description,
             ...(workspaceAccessEnforced(agent) ? ["workspace"] : []),
             ...(folders.length ? [["folders", ...folders]] : []),
+            ...(unwritable.length ? [["unwritable-folders", ...unwritable]] : []),
             ...(excluded.length ? [["excluded", ...excluded]] : []),
             ...(agentAutomationAllowed(agent, this.#store.agentDefaults()) ? ["automation"] : []),
             ...(agentQuickAcknowledgementEnabled(agent, this.#store.agentDefaults()) ? ["quick-acknowledgement"] : []),
@@ -1532,7 +1535,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...new Set([...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)])],
       ),
       ...(client.provider === "codex" ? {} : { dynamicTools: visibleDynamicTools(client.provider) }),
       ...(yield* this.codexConfigEffect(
