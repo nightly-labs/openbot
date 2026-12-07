@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "3722288df5e40ea6097fefb10d86599f57d80e9a2af7d21a612a95c175767a2c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -529,6 +529,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f",
+    },
+    {
+      slug: "checkoutpage",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "9d0fdfaba4a13bba2b2c190ad34493237719b6cbae2faf20ffc7aee6e64d0b04",
     },
     {
       slug: "circleback",
@@ -4807,6 +4813,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.cartesia.ai",
     privacyPolicyUrl: "https://www.cartesia.ai/legal/privacy",
     termsUrl: "https://www.cartesia.ai/legal/terms",
+    skills: [],
+  },
+  checkoutpage: {
+    slug: "checkoutpage",
+    name: "Checkout Page",
+    tagline: "Checkout pages, events and forms",
+    description:
+      "Checkout Page lets agents create and edit checkout pages, events, ticket types, forms and coupons, and look up payments, customers and subscriptions, in the store the signed-in user picks. Payments go to the seller's own Stripe account. Each user signs in to their own Checkout Page account through the browser.",
+    category: "other",
+    creatorName: "Checkout Page",
+    iconUrl: "https://checkoutpage.com/img/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-event", text: "Create an event for a 2-hour workshop on 14 March, 30 tickets at 45." },
+      { id: "prompt-payments", text: "Show last week's payments and the top 5 customers by spend." },
+      { id: "prompt-coupon", text: "Add a 20% coupon called SPRING20 that ends on 31 March." },
+    ],
+    apps: [
+      {
+        id: "app-checkoutpage-mcp",
+        name: "Checkout Page",
+        description:
+          "Checkout page, event, form, coupon, payment, and customer tools, over Checkout Page's MCP server with browser sign-in.",
+        iconUrl: "https://checkoutpage.com/img/apple-touch-icon.png",
+        server: {
+          name: "checkoutpage",
+          transport: "http",
+          url: "https://mcp.checkoutpage.com",
+          auth: [{ id: "checkoutpage-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://checkoutpage.com/mcp?utm_source=openbot&utm_medium=listing",
+    privacyPolicyUrl: "https://checkoutpage.com/privacy-policy",
+    termsUrl: "https://checkoutpage.com/terms-of-service",
     skills: [],
   },
   circleback: {
