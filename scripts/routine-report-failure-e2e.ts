@@ -98,6 +98,7 @@ const finish = (turn) => {
   }
   if (turn.silentFail) return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "failed" } } });
   if (turn.quietHang) return;
+  if (turn.quietEmptyRetry) return write({ method: "openbot/quiet-turn-empty-answer", params: { threadId, turnId } });
   if (turn.noFinal) return write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
   if (turn.emptyAnswer) {
     write({ method: "error", params: { threadId, turnId, message: ${JSON.stringify(NO_ANSWER_ERROR)}, causeCode: "empty_answer" } });
@@ -173,7 +174,7 @@ const answer = (message) => {
       }
       const answerOverride = answered ? null : /<<ANSWER([\\s\\S]*?)ANSWER>>/.exec(task);
       const reply = answerOverride ? answerOverride[1] : next ? "Relay report <<CALLS" + next[1] + "CALLS>>" : filler ? filler : textOnly ? "The result went to the teammate." : turnCalls.length ? ${JSON.stringify(FAILED_ANSWER)} : "All good.";
-      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
+      return callNext({ threadId: params.threadId, turnId, calls: turnCalls, reply, providerFail: task.includes("PROVIDER-FAIL"), silentFail: task.includes("SILENT-FAIL"), emptyAnswer: task.includes("EMPTY-ANSWER"), quietHang: task.includes("QUIET-HANG"), quietEmptyRetry: task.includes("QUIET-EMPTY-RETRY"), quietLoop: task.includes("QUIET-LOOP"), noFinal: task.includes("NO-FINAL"), loops: 0 });
     }
     case "turn/interrupt": {
       log({ method: "turn/interrupt", threadId: params.threadId, turnId: params.turnId });
@@ -411,6 +412,11 @@ try {
   const quietOk = createRoutine(checker.id, "Quiet ok", `Check quietly. NOTICE ${calls(noUpdate)}`);
   const quietEmpty = createRoutine(checker.id, "Quiet empty", `Check quietly. EMPTY-ANSWER ${calls(noUpdate)}`);
   const quietHang = createRoutine(checker.id, "Quiet hang", `Check quietly. QUIET-HANG ${calls(noUpdate)}`);
+  const quietEmptyRetry = createRoutine(
+    checker.id,
+    "Quiet empty retry",
+    `Check quietly. QUIET-EMPTY-RETRY ${calls(noUpdate)}`,
+  );
   const quietLoop = createRoutine(checker.id, "Quiet loop", "Check quietly. QUIET-LOOP");
   const quietSteps = createRoutine(
     checker.id,
@@ -812,6 +818,25 @@ try {
       quietHangRun.delivery.status === "completed" &&
       fakeEntries().some((entry) => entry.method === "turn/interrupt" && entry.turnId === quietHangRun.delivery.turnId),
     quietHangRun.run,
+  );
+  const quietEmptyRetryStarted = Date.now();
+  const quietEmptyRetryRun = await settledRun(
+    "Quiet empty retry",
+    await runCauseEffect(
+      agents.runRoutineFromAutomation({ agentId: checker.id, routineId: quietEmptyRetry.id, payload: "" }),
+    ),
+    20_000,
+  );
+  pass(
+    "A script run whose provider retries an empty reply after routine_no_update ends as succeeded at once",
+    quietEmptyRetryRun.run.status === "succeeded" &&
+      !quietEmptyRetryRun.run.error &&
+      quietEmptyRetryRun.delivery.status === "completed" &&
+      Date.now() - quietEmptyRetryStarted < 15_000 &&
+      fakeEntries().some(
+        (entry) => entry.method === "turn/interrupt" && entry.turnId === quietEmptyRetryRun.delivery.turnId,
+      ),
+    { run: quietEmptyRetryRun.run, ms: Date.now() - quietEmptyRetryStarted },
   );
   const quietLoopStarted = Date.now();
   const quietLoopRun = await settledRun(

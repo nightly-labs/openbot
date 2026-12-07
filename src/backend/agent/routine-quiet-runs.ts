@@ -24,6 +24,8 @@ export const ROUTINE_NO_UPDATE_TOOL = "routine_no_update";
 
 export const ROUTINE_REPORT_FAILURE_TOOL = "routine_report_failure";
 
+export const QUIET_TURN_EMPTY_ANSWER_METHOD = "openbot/quiet-turn-empty-answer";
+
 export function isNoUpdateToolCall(item: ThreadItem): boolean {
   if (bridgedToolName(item) === `openbot.${ROUTINE_NO_UPDATE_TOOL}`) return true;
   if (item.type === "toolCall") return getString(item, "name") === `mcp__openbot__${ROUTINE_NO_UPDATE_TOOL}`;

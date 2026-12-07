@@ -26,8 +26,10 @@ interface AcpRetryAttempts {
 export interface AcpRetryNotice {
   readonly sessionId: string;
   readonly attempts: AcpRetryAttempts | null;
-  readonly unreachable: boolean;
+  readonly cause: AcpAgentRetryCause;
 }
+
+export type AcpAgentRetryCause = "unreachable" | "serverError" | "emptyAnswer";
 
 export interface AcpCompactionNotice {
   readonly sessionId: string;
@@ -359,22 +361,22 @@ function grokTurnFailure(error: unknown, detail: string): string {
   return detail;
 }
 
-const GROK_RETRY_TYPES: ReadonlyMap<string, boolean> = new Map([
-  ["api", false],
-  ["idle_timeout", false],
-  ["empty_response", false],
-  ["http", true],
+const GROK_RETRY_TYPES: ReadonlyMap<string, AcpAgentRetryCause> = new Map([
+  ["api", "serverError"],
+  ["idle_timeout", "serverError"],
+  ["empty_response", "emptyAnswer"],
+  ["http", "unreachable"],
 ]);
 
 function grokRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
   if (method.replace(/^_/u, "") !== "x.ai/session_notification") return null;
   const { sessionId, update } = params;
   if (!isRecord(update) || update.sessionUpdate !== "retry_state" || update.type !== "retrying") return null;
-  const unreachable = typeof update.error_type === "string" ? GROK_RETRY_TYPES.get(update.error_type) : undefined;
+  const cause = typeof update.error_type === "string" ? GROK_RETRY_TYPES.get(update.error_type) : undefined;
   const { attempt, max_retries: maxAttempts } = update;
-  if (unreachable === undefined || typeof sessionId !== "string") return null;
+  if (cause === undefined || typeof sessionId !== "string") return null;
   if (typeof attempt !== "number" || typeof maxAttempts !== "number") return null;
-  return { sessionId, attempts: { attempt, maxAttempts }, unreachable };
+  return { sessionId, attempts: { attempt, maxAttempts }, cause };
 }
 
 const GROK_COMPACTION_STATUS: ReadonlyMap<string, AcpCompactionNotice["status"]> = new Map([
@@ -658,7 +660,7 @@ function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
   if (method.replace(/^_/u, "") !== "session/retrying") return null;
   const { sessionId, category } = params;
   if (typeof sessionId !== "string") return null;
-  return { sessionId, attempts: null, unreachable: category === "connection" };
+  return { sessionId, attempts: null, cause: category === "connection" ? "unreachable" : "serverError" };
 }
 
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {

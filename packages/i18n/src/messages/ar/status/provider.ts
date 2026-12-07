@@ -11,6 +11,8 @@ export const messages = {
   "status.provider.retryServerError": "خادم {provider} مشغول أو به خطأ. المحاولة {attempt} من {maxAttempts}.",
   "status.provider.retryUnreachableAgain": "لا يستطيع {provider} الاتصال بخادمه ويحاول مرة أخرى.",
   "status.provider.retryServerErrorAgain": "خادم {provider} مشغول أو به خطأ. يحاول {provider} مرة أخرى.",
+  "status.provider.retryEmptyAnswer": "أرسل النموذج إلى {provider} ردًا فارغًا. المحاولة {attempt} من {maxAttempts}.",
+  "status.provider.retryEmptyAnswerAgain": "أرسل النموذج إلى {provider} ردًا فارغًا. يحاول {provider} مرة أخرى.",
   "status.provider.modelRetryUnreachable":
     "لا يستطيع {provider} الاتصال بمزود النموذج. يحاول مرة أخرى: المحاولة {attempt}.",
   "status.provider.modelRetryServerError":
