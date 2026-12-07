@@ -247,6 +247,7 @@ export class TeamWebRtcHostPeer {
   #sessionExpirationTimer: ReturnType<typeof setTimeout> | null = null;
   #sessionPreparation: Deferred.Deferred<void, RemoteWorkflowError> | null = null;
   #pendingConnection: IncomingConnection | null = null;
+  #earlyAuthentication: Extract<TeamProtocolV2AuthFrame, { type: "auth-init" }> | null = null;
   #peerBinding: { localFingerprint: string; remoteFingerprint: string } | null = null;
   #sessionBinding: { localFingerprint: string; remoteFingerprint: string } | null = null;
   #authenticationCompletion: {
@@ -334,6 +335,7 @@ export class TeamWebRtcHostPeer {
     this.#forgetResponses();
     this.#peerId = null;
     this.#pendingConnection = null;
+    this.#earlyAuthentication = null;
     this.#peerBinding = null;
     const disposal = yield* Effect.forkDetach(
       Effect.gen({ self: this }, function* () {
@@ -363,6 +365,13 @@ export class TeamWebRtcHostPeer {
   readonly #onConnected = (peerId: string, binding?: { localFingerprint: string; remoteFingerprint: string }): void => {
     if (peerId !== this.#peerId) return;
     this.#peerBinding = binding ?? null;
+    this.#resumeBoundSession(peerId, binding);
+    const early = this.#earlyAuthentication;
+    this.#earlyAuthentication = null;
+    if (early) this.#beginAuthentication(peerId, early);
+  };
+
+  #resumeBoundSession(peerId: string, binding?: { localFingerprint: string; remoteFingerprint: string }): void {
     if (
       !this.#pendingConnection ||
       this.#pendingConnection.sessionId !== this.#localSessionId ||
@@ -380,7 +389,7 @@ export class TeamWebRtcHostPeer {
       return;
     }
     this.#dispatch(this.#closeLocalSession(false));
-  };
+  }
 
   readonly #openIncomingSession = Effect.fn("TeamHostPeer.openIncomingSession")(function* (
     this: TeamWebRtcHostPeer,
@@ -427,17 +436,8 @@ export class TeamWebRtcHostPeer {
     if (peerId !== this.#peerId) return;
     const authFrame = channel === "rpc" && isString(data) ? authenticationFrame(data) : null;
     if (authFrame?.type === "auth-init") {
-      this.#dispatch(
-        this.#handleAuthentication(peerId, authFrame).pipe(
-          Effect.catchCause((cause) =>
-            this.#closeAfterFailure(
-              peerId,
-              cause,
-              (reason) => `A remote client did not pass the ${authFrame.type} sign-in step (${reason}).`,
-            ),
-          ),
-        ),
-      );
+      if (this.#pendingConnection && !this.#peerBinding) this.#earlyAuthentication = authFrame;
+      else this.#beginAuthentication(peerId, authFrame);
       return;
     }
     if (authFrame?.type === "auth-complete") {
@@ -476,6 +476,20 @@ export class TeamWebRtcHostPeer {
       );
   };
 
+  #beginAuthentication(peerId: string, frame: Extract<TeamProtocolV2AuthFrame, { type: "auth-init" }>): void {
+    this.#dispatch(
+      this.#handleAuthentication(peerId, frame).pipe(
+        Effect.catchCause((cause) =>
+          this.#closeAfterFailure(
+            peerId,
+            cause,
+            (reason) => `A remote client did not pass the ${frame.type} sign-in step (${reason}).`,
+          ),
+        ),
+      ),
+    );
+  }
+
   #failFrame(peerId: string, channel: "rpc" | "events", cause: Cause.Cause<RemoteWorkflowError>) {
     return this.#closeAfterFailure(
       peerId,
@@ -489,6 +503,7 @@ export class TeamWebRtcHostPeer {
       this.#setPeerAuthenticated(peerId, false);
       this.#sessionPreparation = null;
       this.#pendingConnection = null;
+      this.#earlyAuthentication = null;
       this.#peerBinding = null;
       this.#peerCapabilities.clear();
       this.#authenticationCompletion = null;
