@@ -22,6 +22,7 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     props,
     activeBrowserTab,
     activateBrowserTab,
+    yieldedBrowserTab,
     browserControlForTab,
     browserControllerForTab,
     browserExpandedOpen,
@@ -58,7 +59,13 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   };
   const nativePageShownElsewhere = createMemo(() => {
     const tab = activeBrowserTab();
-    return !props.runtime && props.server?.kind === "local" && tab !== undefined && tab.id !== props.activeBrowserTabId;
+    return (
+      !props.runtime &&
+      props.server?.kind === "local" &&
+      tab !== undefined &&
+      tab.id !== props.activeBrowserTabId &&
+      yieldedBrowserTab() === (props.activeBrowserTabId ?? "")
+    );
   });
 
   async function saveTeach() {
