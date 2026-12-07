@@ -4,6 +4,7 @@ import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
 import { CANVA_PLUGIN_GUIDE } from "./canva";
+import { CAPTUREKIT_PLUGIN_GUIDE } from "./capturekit";
 import { CLICKUP_PLUGIN_GUIDE } from "./clickup";
 import { COBRAIN_PLUGIN_GUIDE } from "./cobrain";
 import { COINBASE_PLUGIN_GUIDE } from "./coinbase";
@@ -53,6 +54,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   context7: CONTEXT7_PLUGIN_GUIDE,
   figma: FIGMA_PLUGIN_GUIDE,
   firecrawl: FIRECRAWL_PLUGIN_GUIDE,
+  capturekit: CAPTUREKIT_PLUGIN_GUIDE,
   linear: LINEAR_PLUGIN_GUIDE,
   notion: NOTION_PLUGIN_GUIDE,
   paper: PAPER_PLUGIN_GUIDE,
