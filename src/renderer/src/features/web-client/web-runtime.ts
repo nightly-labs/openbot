@@ -222,6 +222,10 @@ import {
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
+import {
+  MEMBER_ACCOUNT_USAGE_CAPABILITY,
+  MEMBER_ACCOUNT_USAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/member-account-usage-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import {
   decodeMessagePinsResponse,
@@ -2066,8 +2070,13 @@ export function createWebWorkspaceRuntime(
     },
     modelSources: readModelSources,
     async accountUsage() {
-      const [value, credits] = await Promise.all([
+      const [value, accounts, credits] = await Promise.all([
         request("GET", TEAM_API_ROUTES.agents.usage),
+        capabilities.includes(MEMBER_ACCOUNT_USAGE_CAPABILITY)
+          ? request("POST", MEMBER_ACCOUNT_USAGE_ROUTES.list, {})
+              .then((reading) => (isAccountUsage(reading) ? reading.limits : []))
+              .catch(() => [])
+          : [],
         capabilities.includes(USAGE_CREDITS_CAPABILITY)
           ? request("POST", USAGE_CREDITS_ROUTES.list, {})
               .then((rows) => decodeUsageCredits(isDynamicRecord(rows) ? rows.accounts : null))
@@ -2075,7 +2084,7 @@ export function createWebWorkspaceRuntime(
           : [],
       ]);
       if (!isAccountUsage(value)) throw new Error(currentText().t("error.remote.invalidData"));
-      return withUsageCredits(value, credits);
+      return withUsageCredits({ limits: [...value.limits, ...accounts] }, credits);
     },
     async createAgent(input) {
       const { avatarColor, providerAccountId, ...profile } = input;

@@ -185,6 +185,7 @@ import {
   MEDIA_APPROVAL_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
+import { MEMBER_ACCOUNT_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/member-account-usage-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/memory-review-v1";
 import { MESSAGE_DELETE_CAPABILITY, MESSAGE_DELETE_ROUTES } from "@openbot/contracts/team-protocol/message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/message-pins-v1";
@@ -1841,7 +1842,14 @@ export function createHostRequestActions({
       };
     },
     loadPlanLimits: (serverId, accounts) =>
-      runTeamRequest(readPlanLimits(teamApi(serverId), accounts, has(serverId, USAGE_CREDITS_CAPABILITY))),
+      runTeamRequest(
+        readPlanLimits(
+          teamApi(serverId),
+          accounts,
+          has(serverId, USAGE_CREDITS_CAPABILITY),
+          has(serverId, MEMBER_ACCOUNT_USAGE_CAPABILITY),
+        ),
+      ),
     setAgentProviderAccount: async (input, serverId) => {
       requireCapability(
         capabilities,

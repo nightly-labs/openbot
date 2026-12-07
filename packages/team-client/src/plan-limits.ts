@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { decodeRecord } from "@openbot/contracts/ipc-decoding";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
+import { MEMBER_ACCOUNT_USAGE_ROUTES } from "@openbot/contracts/team-protocol/member-account-usage-v1";
 import { USAGE_CREDITS_ROUTES } from "@openbot/contracts/team-protocol/usage-credits-v1";
 import { Effect, Schema } from "effect";
 import { listProviderAccounts, providerAccountUsage } from "./team-admin-requests";
@@ -174,6 +175,31 @@ export function withSignInUsage(current: AccountUsage | null | undefined, signIn
   };
 }
 
+export interface AgentAccountChoice {
+  provider: string;
+  providerAccountId?: string | undefined;
+}
+
+export function agentAccountsKey(agents: readonly AgentAccountChoice[]): string {
+  return [...new Set(agents.map((agent) => `${agent.provider}/${agent.providerAccountId ?? ""}`))].sort().join(",");
+}
+
+export function usageLimitAccounts(usage: AccountUsage | null | undefined): HostProviderAccounts["providers"] {
+  const ids = new Map<AgentProviderId, string[]>();
+  for (const limit of usage?.limits ?? []) {
+    if (!isAgentProvider(limit.id)) continue;
+    const listed = ids.get(limit.id) ?? [DEFAULT_PROVIDER_ACCOUNT_ID];
+    const accountId = limit.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+    ids.set(limit.id, listed.includes(accountId) ? listed : [...listed, accountId]);
+  }
+  return [...ids]
+    .filter(([, accounts]) => accounts.length > 1)
+    .map(([provider, accounts]) => ({
+      provider,
+      accounts: accounts.map((id) => ({ id, label: null, email: null, state: "connected", message: null })),
+    }));
+}
+
 function usageLimitKey(limit: AccountUsageLimit): string {
   return JSON.stringify([limit.id, limit.accountId ?? null]);
 }
@@ -220,6 +246,7 @@ export const readPlanLimits = Effect.fn("TeamClient.readPlanLimits")(function* (
   request: TeamApiRequest,
   accounts: boolean,
   credits = false,
+  memberAccounts = false,
 ): Effect.fn.Return<PlanLimits, PlanLimitsRequestError> {
   const signIns = Effect.tryPromise({
     try: () => request("GET", TEAM_API_ROUTES.agents.usage, decodeAccountUsage),
@@ -227,8 +254,16 @@ export const readPlanLimits = Effect.fn("TeamClient.readPlanLimits")(function* (
   });
   const creditRows = credits ? readUsageCredits(request) : Effect.succeed([]);
   if (!accounts) {
-    const [signInUsage, rows] = yield* Effect.all([signIns, creditRows], { concurrency: "unbounded" });
-    return { usage: withUsageCredits(withSignInUsage(null, signInUsage), rows), accounts: null };
+    const memberRows = memberAccounts
+      ? Effect.tryPromise(() => request("POST", MEMBER_ACCOUNT_USAGE_ROUTES.list, decodeAccountUsage, {})).pipe(
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null);
+    const [signInUsage, rows, members] = yield* Effect.all([signIns, creditRows, memberRows], {
+      concurrency: "unbounded",
+    });
+    const usage = withSignInUsage(members, signInUsage);
+    return { usage: withUsageCredits(usage, rows), accounts: members ? usageLimitAccounts(usage) : null };
   }
   const [signInUsage, extra, rows] = yield* Effect.all(
     [
