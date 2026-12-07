@@ -1,5 +1,6 @@
 import { AAVE_PLUGIN_GUIDE } from "./aave";
 import { AIRTABLE_PLUGIN_GUIDE } from "./airtable";
+import { ASIN_PLUGIN_GUIDE } from "./asin";
 import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
@@ -58,6 +59,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   paper: PAPER_PLUGIN_GUIDE,
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,
   sunra: SUNRA_PLUGIN_GUIDE,
+  asin: ASIN_PLUGIN_GUIDE,
   elevenlabs: ELEVENLABS_PLUGIN_GUIDE,
   posthog: POSTHOG_PLUGIN_GUIDE,
   resend: RESEND_PLUGIN_GUIDE,

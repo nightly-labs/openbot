@@ -3059,6 +3059,47 @@ const ARTIE: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/artie",
 };
 
+const ASIN: MarketplacePluginDetail = {
+  id: "plugin-asin",
+  slug: "asin",
+  name: "Asin",
+  tagline: "Amazon price tracking",
+  description:
+    "Asin lets agents keep a watchlist of Amazon products on 11 Amazon marketplaces, read every price that Asin recorded for an ASIN, and see who sells a product and at what price. Agents can search Amazon to find an ASIN, track a product by its link, set a target price or drop alerts, and ask for a check right away. Shoppers buy at the right moment, and sellers and brands follow competitors' prices and offers. Sign in to your Asin account through the browser. Checks and alerts use credits from your Asin account.",
+  category: "data-analytics",
+  creatorName: "Asin",
+  iconUrl: "https://www.asin.dev/brands/asin/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-track", text: "Track the Amazon product at this link and email me when it drops below $70." },
+    { id: "prompt-find", text: "Find the ASIN of the Kindle Paperwhite on amazon.co.uk." },
+    { id: "prompt-offers", text: "Who sells this product on Amazon right now, cheapest first?" },
+    { id: "prompt-lowest", text: "Which products on my Asin watchlist are at their lowest price since I added them?" },
+  ],
+  apps: [
+    {
+      id: "app-asin-mcp",
+      name: "Asin",
+      description: "Amazon watchlist, price history, offers and alerts, over Asin's MCP server with browser sign-in.",
+      iconUrl: "https://www.asin.dev/brands/asin/apple-touch-icon.png",
+      server: {
+        name: "asin",
+        transport: "http",
+        url: "https://www.asin.dev/api/mcp",
+        auth: [{ id: "asin-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.asin.dev",
+  privacyPolicyUrl: "https://www.asin.dev/privacy-policy",
+  termsUrl: "https://www.asin.dev/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/asin",
+};
+
 const ATLAN: MarketplacePluginDetail = {
   id: "plugin-atlan",
   slug: "atlan",
@@ -10954,6 +10995,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   APIFY,
   APOLLO,
   ARTIE,
+  ASIN,
   ATLAN,
   ATTIO,
   AWS_KNOWLEDGE,
