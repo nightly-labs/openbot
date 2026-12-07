@@ -561,6 +561,7 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "เปิดแชทที่ปักหมุดกับ {name}, {title}",
   "mobile.agent.list.withState": "{label} {state}",
   "mobile.agent.list.unread": { other: "ข้อความที่ยังไม่อ่าน {count} ข้อความ" },
+  "mobile.agent.list.unreadThreads": { other: "ข้อความที่ยังไม่อ่านในเธรด {count} ข้อความ" },
   "mobile.agent.list.waiting.title": "รอคุณอยู่",
   "mobile.agent.list.waiting.label": { other: "รอคุณอยู่, เอเจนต์ {count} ตัว" },
   "mobile.agent.list.unreadGroup.title": "ยังไม่อ่าน",
