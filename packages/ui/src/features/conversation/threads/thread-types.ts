@@ -33,6 +33,7 @@ export function threadBusy(status: ThreadStatus): boolean {
 export interface ThreadHeaderProps {
   threads: readonly ThreadItem[];
   tabs: readonly ThreadItem[];
+  besideIds?: readonly string[] | undefined;
   archived: readonly ThreadItem[];
   activeId: string;
   canStartNew: boolean;

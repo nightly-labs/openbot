@@ -84,6 +84,12 @@ export const messages = {
   "conversation.threads.empty": "Nie ma jeszcze wątków",
   "conversation.threads.waitingCount": "Czekają na ciebie: {count}",
   "conversation.threads.allUnread": "Wszystkie wątki, nowe odpowiedzi",
+  "conversation.threads.notShownCount": {
+    one: "{count} wątek",
+    few: "{count} wątki",
+    many: "{count} wątków",
+    other: "Wątki: {count}",
+  },
   "conversation.threads.open": "Otwarte wątki",
   "conversation.threads.current": "Wątek: {title}",
   "conversation.threads.actions": "Działania wątku",

@@ -84,6 +84,7 @@ export const messages = {
   "conversation.threads.empty": "Aucun fil pour l’instant",
   "conversation.threads.waitingCount": "Attendent votre réponse : {count}",
   "conversation.threads.allUnread": "Tous les fils, nouvelles réponses",
+  "conversation.threads.notShownCount": { one: "{count} fil", other: "{count} fils" },
   "conversation.threads.open": "Fils ouverts",
   "conversation.threads.current": "Fil : {title}",
   "conversation.threads.actions": "Actions du fil",
