@@ -40,7 +40,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { app, type BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
+import { app, BrowserWindow, dialog, type OpenDialogOptions, shell } from "electron";
 import { type Zippable, zip } from "fflate";
 import type { AgentService } from "../../backend/agent-service";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
@@ -67,7 +67,7 @@ import {
   parsePreviewSharedFile,
   parsePreviewWorkspaceFile,
 } from "./agent-inputs";
-import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { eventPayloadHandler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
 import { scopedHandler } from "./scoped-handler";
 
@@ -126,15 +126,16 @@ export function attachmentIpcHandlers({
   async function deliverRemoteFile(
     directory: string,
     cacheKey: string,
-    downloaded: { name: string; bytes: Uint8Array },
+    remotePath: string,
+    download: () => Promise<{ name: string; bytes: Uint8Array }>,
     action: FileAction | undefined,
   ) {
     if (action === "download") {
-      const filePath = await chooseSavePath(getMainWindow(), translate, basename(downloaded.name) || "file");
-      if (filePath) await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
+      const filePath = await chooseSavePath(getMainWindow(), translate, safeFileName(remotePath) || "file");
+      if (filePath) await writeFile(filePath, (await download()).bytes, { mode: 0o600 });
       return;
     }
-    const cached = await cacheRemoteFile(directory, cacheKey, downloaded);
+    const cached = await cacheRemoteFile(directory, cacheKey, await download());
     if (action === "reveal") shell.showItemInFolder(cached);
     else await openOrRevealPath(cached);
   }
@@ -233,8 +234,17 @@ export function attachmentIpcHandlers({
           ),
         );
       }),
-      openAttachment: payloadHandler(agentRequest(parseOpenAttachment), (scoped) =>
-        openAttachmentForServer({ mailbox, remoteServers, getMainWindow, translate }, scoped.serverId, scoped.payload),
+      openAttachment: eventPayloadHandler(agentRequest(parseOpenAttachment), (event, scoped) =>
+        openAttachmentForServer(
+          {
+            mailbox,
+            remoteServers,
+            getMainWindow: () => BrowserWindow.fromWebContents(event.sender) ?? getMainWindow(),
+            translate,
+          },
+          scoped.serverId,
+          scoped.payload,
+        ),
       ),
       stopAttachmentDownload: scopedHandler(parseAttachmentId, {
         local: async () => undefined,
@@ -250,8 +260,13 @@ export function attachmentIpcHandlers({
           );
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId));
-          await deliverRemoteFile("remote-shared-files", `${serverId}:${parsed.path}`, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-shared-files",
+            `${serverId}:${parsed.path}`,
+            parsed.path,
+            () => runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       openWorkspaceFile: scopedHandler(parseOpenWorkspaceFile, {
@@ -263,11 +278,14 @@ export function attachmentIpcHandlers({
           });
         },
         remote: async (parsed, serverId) => {
-          const downloaded = await runCauseEffect(
-            remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId),
-          );
           const key = `${serverId}:${parsed.agentId}:${parsed.path}`;
-          await deliverRemoteFile("remote-workspace-files", key, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-workspace-files",
+            key,
+            parsed.path,
+            () => runCauseEffect(remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId)),
+            parsed.action,
+          );
         },
       }),
       listWorkspaceDirectory: scopedHandler(parseOpenWorkspaceFile, {
@@ -360,6 +378,11 @@ export function openAttachmentForServer(
       await openOrRevealPath(attachment.path);
     },
     remote: async (target) => {
+      const chosenPath =
+        input.action === "download" && input.name !== undefined
+          ? await chooseSavePath(getMainWindow(), translate, safeFileName(input.name) || "attachment")
+          : null;
+      if (chosenPath === undefined) return;
       const downloaded = await runCauseEffect(
         remoteServers.downloadAttachment(input.attachmentId, target, false, input.size),
       ).catch((error: unknown) => {
@@ -373,7 +396,7 @@ export function openAttachmentForServer(
         return;
       }
       if (input.action === "download") {
-        const filePath = await chooseSavePath(getMainWindow(), translate, suggestedName);
+        const filePath = chosenPath ?? (await chooseSavePath(getMainWindow(), translate, suggestedName));
         if (!filePath) return;
         await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
         return;

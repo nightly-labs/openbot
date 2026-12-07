@@ -92,6 +92,7 @@ export interface OpenAttachmentInput {
   attachmentId: string;
   action: "open" | "reveal" | "download";
   size?: number;
+  name?: string;
 }
 
 export interface AttachmentDownloadProgress {

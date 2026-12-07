@@ -61,7 +61,8 @@ export function createAttachmentDownloads<Target>(options: {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
       });
     }
-    calls.open({ attachmentId: attachment.id, action, ...(shows ? { size: attachment.size } : {}) }).then(
+    const input = { attachmentId: attachment.id, action, name: attachment.name };
+    calls.open({ ...input, ...(shows ? { size: attachment.size } : {}) }).then(
       () => {
         if (!shows) return;
         setTracked((draft) => {
