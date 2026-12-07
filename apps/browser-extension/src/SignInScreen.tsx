@@ -135,8 +135,10 @@ export function SignInScreen(props: SignInScreenProps) {
     try {
       if (step.block === "access" && !(await requestAccountApiAccess())) return;
       const startup = step.retry === props.onRetry;
-      setIssue(startup ? undefined : null);
-      setBlocked(startup ? undefined : null);
+      if (startup) {
+        setIssue(undefined);
+        setBlocked(undefined);
+      }
       await step.retry();
       setConnected(startup && blocked() === null && issue() === null);
     } finally {
