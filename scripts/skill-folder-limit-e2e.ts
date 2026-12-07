@@ -39,7 +39,9 @@ async function fillSkillFolder(folder: string, prefix = "skill", count = VALID_S
   }
 }
 
-const report: { passed: boolean; workspace?: object; home?: object; error?: string } = { passed: false };
+const report: { passed: boolean; workspace?: object; claude?: object; home?: object; error?: string } = {
+  passed: false,
+};
 try {
   const workspace = join(root, "workspace");
   await fillSkillFolder(join(workspace, ".agents", "skills"));
@@ -56,6 +58,13 @@ try {
   assert.equal(listed.length, 500, "The workspace limit counts only skills, for all skill folders together.");
   assert.equal(listed.at(-1)?.slug, "skill-499");
   assert.ok(listed.every((skill) => skill.problem === undefined));
+
+  const claude = await runCauseEffect(listFolderSkills({ provider: "claude", workspacePath: workspace }, new Set()));
+  const claudeReadable = claude.filter((skill) => skill.problem === undefined).map((skill) => skill.slug);
+  report.claude = { listed: claude.length, readable: claudeReadable.length };
+  assert.equal(claude.length, 500);
+  assert.equal(claudeReadable.length, 100, "The folders that the provider reads get places first.");
+  assert.ok(claudeReadable.every((slug) => slug.startsWith("extra-")));
 
   const home = await runCauseEffect(listHomeSkills());
   report.home = { valid: VALID_SKILLS, otherEntries: OTHER_ENTRIES * 2, listed: home.length, last: home.at(-1)?.slug };

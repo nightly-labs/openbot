@@ -26,7 +26,7 @@ export const listFolderSkills = Effect.fn("SkillFolder.listFolderSkills")(functi
 ): Effect.fn.Return<InstalledSkill[], ArchiveOperationError> {
   const reads = agentProviderDescriptor(agent.provider).skillFolders;
   const skills: InstalledSkill[] = [];
-  for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude)) {
+  for (const [slug, folders] of yield* skillFoldersEffect(agent.workspacePath, exclude, reads)) {
     const readable = folders.find((folder) => reads.includes(folder));
     const folder = readable ?? folders[0] ?? reads[0];
     const skill = yield* readFolderSkillEffect(agent.workspacePath, folder, slug);
@@ -70,9 +70,10 @@ export const listHomeFolderSkills = Effect.fn("SkillFolder.listHomeFolderSkills"
 const skillFoldersEffect = Effect.fn("SkillFolder.skillFolders")(function* (
   root: string,
   exclude: ReadonlySet<string>,
+  readFolders: readonly string[],
 ): Effect.fn.Return<Map<string, string[]>, ArchiveOperationError> {
   const found = new Map<string, string[]>();
-  for (const folder of WORKSPACE_SKILL_FOLDERS) {
+  for (const folder of new Set([...readFolders, ...WORKSPACE_SKILL_FOLDERS])) {
     let entries: Dirent[];
     try {
       entries = archiveResult(
