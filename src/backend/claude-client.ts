@@ -842,6 +842,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #userSetupDirectory: (() => string | null) | undefined;
   readonly #launchProcess: ProcessLaunch | undefined;
   readonly #waitsForPerson: (threadId: string, turnId: string) => boolean;
+  readonly #waitsForApproval: (threadId: string, turnId: string) => boolean;
   #onApiKey = false;
   #cliApiKey = false;
   #accountRead = false;
@@ -883,6 +884,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     launchProcess?: ProcessLaunch,
     waitsForPerson: (threadId: string, turnId: string) => boolean = () => false,
     userSetupDirectory?: () => string | null,
+    waitsForApproval: (threadId: string, turnId: string) => boolean = () => false,
   ) {
     super();
     this.#cli = cli;
@@ -901,6 +903,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this.#userSetupDirectory = userSetupDirectory;
     this.#launchProcess = launchProcess;
     this.#waitsForPerson = waitsForPerson;
+    this.#waitsForApproval = waitsForApproval;
     const historyEnvironment = agentEnvironment?.();
     const resolvedHistoryIndexDirectory = historyIndexDirectory ?? stateDirectory;
     const historyOptions: ClaudeHistoryOptions = {
@@ -2503,7 +2506,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: runtime.activeTurn.id });
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
     const stopsRunningTools =
-      !waitsForRunningTools && runtime.activeTurn.toolCalls.size > 0 && runtime.activeTurn.personRequests === 0;
+      !waitsForRunningTools &&
+      runtime.activeTurn.toolCalls.size > 0 &&
+      runtime.activeTurn.personRequests === 0 &&
+      !this.#waitsForApproval(threadId, runtime.activeTurn.id);
     if (stopsRunningTools) runtime.activeTurn.untakenSteerIds.add(messageId);
     runtime.input.push({
       type: "user",

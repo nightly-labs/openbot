@@ -709,7 +709,9 @@ export class CreditMediaTools {
       };
       if (!approval.accepted) {
         run.facts.outcome = approval.via === null ? "stopped" : "declined";
-        return failure(sourceText("error.agent.creditMediaDeclined"));
+        return failure(
+          sourceText(approval.via === null ? "error.agent.creditMediaStopped" : "error.agent.creditMediaDeclined"),
+        );
       }
       if (approval.choice) {
         const chosen = plannedJob(models, kind, argumentsOf(args.prompt, approval.choice), inputs, defaultModels);
@@ -920,6 +922,7 @@ export class CreditMediaTools {
     hold.via = answer.via ?? null;
     if (answer.action === "continue") return null;
     run.facts.outcome = answer.stopped ? "stopped" : answer.action === "skip" ? "skipped" : "muted";
+    if (answer.stopped) return sourceText("error.agent.creditMediaStopped");
     if (answer.action === "skip") return `The user skipped this step. ${NOT_AGAIN}`;
     const person = answer.responder?.person ?? null;
     yield* this.#options.muteAsks(person).pipe(Effect.ignore);
