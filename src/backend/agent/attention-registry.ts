@@ -162,7 +162,6 @@ interface PendingPrompt {
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
   detached?: LateAnswerTarget;
   detachedAt?: number;
-  expireTimer?: ReturnType<typeof setTimeout>;
   subagent?: true;
 }
 
@@ -1117,7 +1116,6 @@ export class AttentionRegistry {
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
       clearTimeout(pending.detach?.timer);
-      clearTimeout(pending.expireTimer);
       this.#emitInputResolved("prompt", input.requestId, pending.agentId);
       try {
         if (pending.uiBlock) {
@@ -2854,15 +2852,6 @@ export class AttentionRegistry {
 
   #limitQuestion(request: AppServerRequest, pending: PendingPrompt): void {
     if (!pending.questions.some((question) => question.isSecret)) this.#scheduleDetach(request, pending);
-    if (pending.detach) return;
-    pending.expireTimer = setTimeout(() => this.#expireUnanswered(request.id, pending), this.#userAnswerLimitMs);
-  }
-
-  #expireUnanswered(requestId: RequestId, pending: PendingPrompt): void {
-    if (this.#prompts.get(requestId) !== pending || pending.saving) return;
-    this.#routines.markRunningForTurn(pending.turnId);
-    this.#expirePrompt(requestId, pending);
-    this.#emitRuntimeSnapshot();
   }
 
   detachPromptsOf(provider: AgentProvider): void {
@@ -2917,7 +2906,6 @@ export class AttentionRegistry {
     this.#prompts.delete(requestId);
     clearTimeout(pending.autoAnswer?.timer);
     clearTimeout(pending.detach?.timer);
-    clearTimeout(pending.expireTimer);
     this.#emitInputResolved("prompt", requestId, pending.agentId);
     if (pending.client.running && !pending.detached) {
       try {
