@@ -655,7 +655,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ten serwer nie może pokazać spraw, które czekają na ciebie. Zaktualizuj serwer do najnowszej wersji.",
   "mobile.agent.attention.label": "Czeka na ciebie: {total}",
-  "mobile.agent.attention.loading": "Sprawdzanie, co czeka na ciebie",
   "mobile.agent.attention.loadFailed": "Nie udało się wczytać spraw, które czekają na ciebie.",
   "mobile.agent.attention.offline": "Zapisana kopia. Połącz się z serwerem, aby działać.",
   "mobile.agent.attention.state.reply": "Nowa odpowiedź w wątku",
