@@ -475,6 +475,7 @@
     "test:token-usage": "bun scripts/token-usage-e2e.ts",
     "test:backup-model-failover": "bun scripts/backup-model-failover-e2e.ts",
     "test:codex-empty-lead-turn": "bun scripts/codex-empty-lead-turn-e2e.ts",
+    "test:no-update-marker": "bun scripts/no-update-marker-e2e.ts",
     "test:zip-attachments": "bun scripts/zip-attachment-e2e.ts",
     "test:mp4-attachments": "bun scripts/mp4-attachment-e2e.ts",
     "test:svg-attachments": "bun scripts/svg-attachment-e2e.ts",
@@ -509,6 +510,7 @@
     "test:signal-cross-home": "bun scripts/signal-cross-home-e2e.ts",
     "test:signal-host-home-check": "bun scripts/signal-host-home-check-e2e.ts",
     "test:client-home-watch": "bun scripts/client-home-watch-e2e.ts",
+    "test:remote-connect-timeout-text": "bun scripts/remote-connect-timeout-text-e2e.ts",
     "test:web-hidden-host-peers": "bun scripts/web-hidden-host-peers-e2e.ts",
     "test:remote-peer-signal-home": "bun scripts/remote-peer-signal-home-e2e.ts",
     "test:browser-extension-reconnect-backoff": "bun scripts/browser-extension-reconnect-backoff-e2e.ts",
@@ -850,7 +852,8 @@
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
-    "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch"
+    "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",

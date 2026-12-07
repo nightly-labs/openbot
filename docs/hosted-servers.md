@@ -1551,7 +1551,11 @@ The Worker cannot connect to a machine, and it has no Leaseweb key. So the machi
    (root only) and starts `openbot-pool-wait.service`. When a machine has OpenBot and no
    `/etc/openbot/bootstrapped`, `prepare` runs the bootstrap again and restarts the machine before the
    offer: an earlier run stopped, or ran before the bootstrap wrote this mark. `prepare` does not
-   change a machine that is ready, also when it has no mark.
+   change a machine that is ready, also when it has no mark. When no key of this computer signs in
+   to a Leaseweb VPS, `prepare --apply` removes the saved host key of its address from
+   `~/.ssh/known_hosts` and reads the state of the machine with the key again. When that also
+   fails, it reads the state with the root password from the Leaseweb API. A reinstall on another computer or in the Leaseweb panel gives the VPS a new host
+   key, and the saved key then stopped each run. The checks for the data of a server stay the same.
 2. The unit sends `POST /v2/hosting/pool/assignment` with `{hostId, token}` each 10 seconds. The Worker
    compares the hash, stores the time in `operator_hosts.seen_at` (at most one write each 60 seconds)
    and answers `{"state":"waiting"}`. A wrong token gets `401 hosted_pool_token_invalid`; the unit then

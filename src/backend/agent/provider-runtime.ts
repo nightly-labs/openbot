@@ -4058,11 +4058,13 @@ export class ProviderRuntime implements ProviderPort {
                 if (stage === "initialize") this.#countSlowStart(provider, startTimeoutMs);
                 if (this.#countStartFailure(provider)) return this.#showStartStopped(provider);
                 const message = this.#retryAfterTimeout(provider, !disposed());
+                const retryWaits = this.#restartTimers.has(provider);
                 this.#setStatus({
                   providers: updateProviderStatus(this.#status.providers, provider, {
                     state: "error",
                     version: cli?.version ?? previousVersions.get(provider) ?? null,
                     message,
+                    ...(retryWaits ? { connectionState: "connecting" as const, signInPending: false } : {}),
                   }),
                 });
                 return message;

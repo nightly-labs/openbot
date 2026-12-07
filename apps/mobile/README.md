@@ -567,7 +567,17 @@ stays in the input. When enabled, the native menu on the plus button opens Files
 no separate paste button. The native multiline input grows to five lines, then scrolls internally;
 its height limit follows the system font scale. Large text pasted into the input becomes a text attachment.
 Photos, videos and other files pasted into the input become attachments through the local
-`modules/composer-paste` native module; Expo Go does not have it and pastes text only. Mobile uploads
+`modules/composer-paste` native module; Expo Go does not have it and pastes text only. On iPhone, the chat camera
+scans paper documents in its own preview: a patch of `expo-camera` finds the page in the preview with
+Vision (`documentDetection`, `onDocumentDetected`) and straightens each photo
+(`CameraView.correctDocumentAsync`). Android uses `CameraView.scanDocumentAsync` (the ML Kit document
+scanner of Google Play services). The same patch adds `zoomFactor`, `exposureBias` and
+`onCameraRangeChanged` for the dial. On iPhone it also adds Camera Control: `cameraControls` gives the
+system zoom and exposure sliders and the pickers, `onCameraControlChanged` sends their changes, and
+`captureButton` with `onCaptureButton` takes a photo when Camera Control or a volume button is pressed
+(`AVCaptureEventInteraction`). The iOS build uses precompiled Expo modules (`EXPO_USE_PRECOMPILED_MODULES`), which ignore a
+patch, so `expo.autolinking.ios.buildFromSource` and `expo.autolinking.android.buildFromSource` in
+`package.json` list `expo-camera`. Add each Expo module that a native patch changes to both lists. Mobile uploads
 use the released file-transfer protocol and are limited to 10 MB per file. Sending dismisses the
 keyboard. The gesture area covers the chat and uses the measured composer height for dismissal.
 The installed Keyboard Controller content-inset hit-test workaround enables scrolling in blank space.
