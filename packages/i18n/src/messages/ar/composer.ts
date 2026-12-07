@@ -125,6 +125,8 @@ export const messages = {
   "composer.send.voice": "إرسال رسالة صوتية",
   "composer.send.message": "إرسال الرسالة",
   "composer.send.answer": "إرسال الإجابة",
+  "composer.send.nextQuestion": "السؤال التالي",
+  "composer.send.answers": "إرسال الإجابات",
   "composer.send.stop": "إيقاف الوكيل",
   "composer.send.hint.enter": "إرسال (Enter). يضيف Shift+Enter سطرًا جديدًا.",
   "composer.send.hint.modEnterMac": "إرسال (⌘Enter). يضيف Enter سطرًا جديدًا.",

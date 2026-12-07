@@ -127,6 +127,8 @@ export const messages = {
   "composer.send.voice": "Invia messaggio vocale",
   "composer.send.message": "Invia messaggio",
   "composer.send.answer": "Invia risposta",
+  "composer.send.nextQuestion": "Domanda successiva",
+  "composer.send.answers": "Invia risposte",
   "composer.send.stop": "Ferma l'agente",
   "composer.send.hint.enter": "Invia (Invio). Maiusc+Invio va a capo.",
   "composer.send.hint.modEnterMac": "Invia (⌘Invio). Invio va a capo.",
