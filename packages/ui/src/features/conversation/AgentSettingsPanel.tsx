@@ -1341,6 +1341,19 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   onBlur={saveTitle}
                 />
               </SettingsField>
+              <SettingsField label={t("agentSettings.emailMailbox.title")}>
+                <Select<string>
+                  options={mailboxOptions()}
+                  value={mailboxValue()}
+                  onChange={chooseMailbox}
+                  itemComponent={(item) => <SelectItem item={item.item}>{mailboxLabel(item.item.rawValue)}</SelectItem>}
+                >
+                  <SelectTrigger aria-label={t("agentSettings.emailMailbox.title")}>
+                    <SelectValue<string>>{(state) => mailboxLabel(state.selectedOption() ?? "default")}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent />
+                </Select>
+              </SettingsField>
               <SettingsField label={t("agentSettings.description")}>
                 <ResizableTextarea
                   class="settings-instructions-input settings-description-input"
@@ -1611,26 +1624,6 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                       onCreate={options().onCreate}
                     />
                   )}
-                </Show>
-                <Show when={props.emailMailbox}>
-                  <Select<string>
-                    class="agent-settings-runtime-select"
-                    options={mailboxOptions()}
-                    value={mailboxValue()}
-                    onChange={chooseMailbox}
-                    itemComponent={(item) => (
-                      <SelectItem item={item.item}>{mailboxLabel(item.item.rawValue)}</SelectItem>
-                    )}
-                  >
-                    <SelectTrigger
-                      class="agent-settings-runtime-row"
-                      aria-label={t("agentSettings.emailMailbox.title")}
-                    >
-                      <span class="agent-settings-runtime-label">{t("agentSettings.emailMailbox.title")}</span>
-                      <SelectValue<string>>{(state) => mailboxLabel(state.selectedOption() ?? "default")}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent />
-                  </Select>
                 </Show>
                 <div class="agent-settings-runtime-path">
                   <span class="agent-settings-runtime-label">{t("agentSettings.runtime.workingDirectory")}</span>
