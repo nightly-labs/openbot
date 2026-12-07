@@ -476,6 +476,17 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Schrijf een concept voor een LinkedIn-post over onze nieuwe release, maar plan hem niet in.",
   "marketplace.plugin.trypost.prompt.analytics": "Welke van mijn posts van vorige maand hadden de meeste interactie?",
+  "marketplace.plugin.didit.tagline": "Identiteitsverificatie en KYC",
+  "marketplace.plugin.didit.description":
+    "Met Didit kunnen agents sessies voor identiteitsverificatie maken (identiteitsbewijs, NFC, passieve liveness en gezichtsvergelijking) en de beslissingen daarvan lezen. Agents kunnen ook bedrijven verifiëren (KYB), personen en bedrijven screenen op AML-risico's, de leeftijd controleren, telefoonnummers en e-mailadressen verifiëren, transacties monitoren en accounts en workflows beheren in de Didit-console. Elke gebruiker meldt zich via de browser aan bij zijn eigen Didit-account en de agent werkt met de consolerol van dat account. Er is een testmodus beschikbaar. Sessies bevatten persoonsgegevens, dus controleer wat een agent maakt en leest.",
+  "marketplace.plugin.didit.app":
+    "Verificatiesessies, beslissingen, KYB, AML-screening en consolebeheer, via de MCP-server van Didit met aanmelden in de browser.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Maak een KYC-verificatielink voor een nieuwe klant en meld de beslissing als die klaar is.",
+  "marketplace.plugin.didit.prompt.review":
+    "Toon de verificatiesessies van vandaag die handmatig beoordeeld moeten worden.",
+  "marketplace.plugin.didit.prompt.screen":
+    "Screen een bedrijf op AML-risico. Vraag me eerst naar de naam en het land.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub en meer dan 1000 andere apps",
   "marketplace.plugin.composio.description":
     "Composio koppelt je agents via één MCP-server met Gmail, Slack, GitHub en meer dan 1000 andere apps. Log in met je Composio-account. Als een agent een app nodig heeft, vraagt hij je die app te koppelen.",

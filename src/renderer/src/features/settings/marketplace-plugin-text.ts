@@ -373,6 +373,18 @@ const PLUGIN_TEXT = {
       "prompt-analytics": "marketplace.plugin.trypost.prompt.analytics",
     },
   },
+  didit: {
+    tagline: "marketplace.plugin.didit.tagline",
+    description: "marketplace.plugin.didit.description",
+    apps: {
+      "app-didit-mcp": "marketplace.plugin.didit.app",
+    },
+    prompts: {
+      "prompt-kyc-link": "marketplace.plugin.didit.prompt.kycLink",
+      "prompt-review": "marketplace.plugin.didit.prompt.review",
+      "prompt-screen": "marketplace.plugin.didit.prompt.screen",
+    },
+  },
   composio: {
     tagline: "marketplace.plugin.composio.tagline",
     description: "marketplace.plugin.composio.description",

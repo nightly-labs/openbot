@@ -477,6 +477,15 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.trypost.prompt.week": "Which posts are scheduled for this week?",
   "marketplace.plugin.trypost.prompt.draft": "Draft a LinkedIn post about our new release, but do not schedule it.",
   "marketplace.plugin.trypost.prompt.analytics": "Which of my posts from last month had the most engagement?",
+  "marketplace.plugin.didit.tagline": "Identity verification and KYC",
+  "marketplace.plugin.didit.description":
+    "Didit lets agents create identity verification sessions (ID document, NFC, passive liveness and face match) and read their decisions. Agents can also verify businesses (KYB), screen people and companies for AML, check age, verify phone numbers and emails, monitor transactions, and manage accounts and workflows in the Didit console. Each user signs in to their own Didit account through the browser, and the agent works with that account's console role. Test mode is available. Sessions hold personal data, so review what an agent creates and reads.",
+  "marketplace.plugin.didit.app":
+    "Verification sessions, decisions, KYB, AML screening and console management, over Didit's MCP server with browser sign-in.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Create a KYC verification link for a new customer and report its decision when it is done.",
+  "marketplace.plugin.didit.prompt.review": "List today's verification sessions that need manual review.",
+  "marketplace.plugin.didit.prompt.screen": "Screen a company for AML risk. Ask me for its name and country first.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub and 1,000+ more apps",
   "marketplace.plugin.composio.description":
     "Composio connects your agents to Gmail, Slack, GitHub and more than 1,000 other apps through one MCP server. Sign in with your Composio account. When an agent needs an app, it asks you to connect that app.",

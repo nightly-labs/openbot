@@ -489,6 +489,16 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Redacta un post de LinkedIn sobre nuestra nueva versión, pero no lo programes.",
   "marketplace.plugin.trypost.prompt.analytics": "¿Cuáles de mis posts del mes pasado tuvieron más interacción?",
+  "marketplace.plugin.didit.tagline": "Verificación de identidad y KYC",
+  "marketplace.plugin.didit.description":
+    "Didit permite a los agentes crear sesiones de verificación de identidad (documento de identidad, NFC, prueba de vida pasiva y comparación facial) y leer sus decisiones. Los agentes también pueden verificar empresas (KYB), analizar personas y empresas por riesgo AML, comprobar la edad, verificar teléfonos y correos electrónicos, supervisar transacciones y gestionar cuentas y flujos de trabajo en la consola de Didit. Cada usuario inicia sesión en su propia cuenta de Didit desde el navegador, y el agente trabaja con el rol de consola de esa cuenta. Hay un modo de prueba disponible. Las sesiones contienen datos personales, así que revisa lo que un agente crea y lee.",
+  "marketplace.plugin.didit.app":
+    "Sesiones de verificación, decisiones, KYB, análisis AML y gestión de la consola, mediante el servidor MCP de Didit con inicio de sesión en el navegador.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Crea un enlace de verificación KYC para un cliente nuevo e infórmame de la decisión cuando termine.",
+  "marketplace.plugin.didit.prompt.review":
+    "Muestra las sesiones de verificación de hoy que necesitan revisión manual.",
+  "marketplace.plugin.didit.prompt.screen": "Analiza el riesgo AML de una empresa. Pídeme primero su nombre y país.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub y más de 1000 aplicaciones",
   "marketplace.plugin.composio.description":
     "Composio conecta tus agentes con Gmail, Slack, GitHub y más de 1000 aplicaciones más mediante un único servidor MCP. Inicia sesión con tu cuenta de Composio. Cuando un agente necesita una aplicación, te pide que la conectes.",

@@ -484,6 +484,17 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "新しいリリースについての LinkedIn 投稿を下書きしてください。ただし予約はしないでください。",
   "marketplace.plugin.trypost.prompt.analytics": "先月の投稿のうち、エンゲージメントが最も高かったのはどれですか？",
+  "marketplace.plugin.didit.tagline": "本人確認と KYC",
+  "marketplace.plugin.didit.description":
+    "Didit を使うと、エージェントが本人確認セッション（身分証明書、NFC、パッシブライブネス、顔照合）を作成し、その判定を読み取れます。さらに、法人確認（KYB）、個人と企業の AML スクリーニング、年齢確認、電話番号とメールアドレスの確認、取引モニタリング、Didit コンソールでのアカウントとワークフローの管理も行えます。各ユーザーはブラウザーで自分の Didit アカウントにサインインし、エージェントはそのアカウントのコンソールロールで動作します。テストモードも利用できます。セッションには個人データが含まれるため、エージェントが作成・読み取る内容を確認してください。",
+  "marketplace.plugin.didit.app":
+    "確認セッション、判定、KYB、AML スクリーニング、コンソール管理を、ブラウザーでサインインする Didit の MCP サーバー経由で利用します。",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "新規顧客向けの KYC 確認リンクを作成し、完了したら判定結果を教えてください。",
+  "marketplace.plugin.didit.prompt.review":
+    "今日の確認セッションのうち、手動レビューが必要なものを一覧にしてください。",
+  "marketplace.plugin.didit.prompt.screen":
+    "企業の AML リスクをスクリーニングしてください。まず会社名と国を私に聞いてください。",
   "marketplace.plugin.composio.tagline": "Gmail、Slack、GitHub など 1,000 以上のアプリ",
   "marketplace.plugin.composio.description":
     "Composio は、1 つの MCP サーバーでエージェントを Gmail、Slack、GitHub など 1,000 以上のアプリに接続します。Composio アカウントでサインインしてください。エージェントがアプリを必要とすると、そのアプリの接続を求めます。",

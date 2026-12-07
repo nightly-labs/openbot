@@ -499,6 +499,17 @@ export const messages = {
   "marketplace.plugin.trypost.prompt.draft":
     "Rédige un post LinkedIn sur notre nouvelle version, mais ne le planifie pas.",
   "marketplace.plugin.trypost.prompt.analytics": "Lesquels de mes posts du mois dernier ont eu le plus d'engagement ?",
+  "marketplace.plugin.didit.tagline": "Vérification d'identité et KYC",
+  "marketplace.plugin.didit.description":
+    "Didit permet aux agents de créer des sessions de vérification d'identité (pièce d'identité, NFC, détection de vivacité passive et comparaison faciale) et d'en lire les décisions. Les agents peuvent aussi vérifier des entreprises (KYB), filtrer des personnes et des entreprises pour le risque LCB-FT (AML), contrôler l'âge, vérifier des numéros de téléphone et des e-mails, surveiller des transactions et gérer les comptes et les workflows dans la console Didit. Chaque utilisateur se connecte à son propre compte Didit depuis le navigateur, et l'agent travaille avec le rôle de console de ce compte. Un mode test est disponible. Les sessions contiennent des données personnelles : vérifiez ce qu'un agent crée et lit.",
+  "marketplace.plugin.didit.app":
+    "Sessions de vérification, décisions, KYB, filtrage AML et gestion de la console, via le serveur MCP de Didit avec connexion dans le navigateur.",
+  "marketplace.plugin.didit.prompt.kycLink":
+    "Crée un lien de vérification KYC pour un nouveau client et donne-moi la décision une fois la vérification terminée.",
+  "marketplace.plugin.didit.prompt.review":
+    "Liste les sessions de vérification du jour qui nécessitent une revue manuelle.",
+  "marketplace.plugin.didit.prompt.screen":
+    "Analyse le risque AML d'une entreprise. Demande-moi d'abord son nom et son pays.",
   "marketplace.plugin.composio.tagline": "Gmail, Slack, GitHub et plus de 1 000 autres apps",
   "marketplace.plugin.composio.description":
     "Composio connecte vos agents à Gmail, Slack, GitHub et plus de 1 000 autres apps via un seul serveur MCP. Connectez-vous avec votre compte Composio. Quand un agent a besoin d’une app, il vous demande de la connecter.",

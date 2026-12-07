@@ -1743,6 +1743,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "didit",
+    name: "Didit",
+    tagline: "Identity verification and KYC",
+    description:
+      "Didit lets agents create identity verification sessions (ID document, NFC, passive liveness and face match) and read their decisions. Agents can also verify businesses (KYB), screen people and companies for AML, check age, verify phone numbers and emails, monitor transactions, and manage accounts and workflows in the Didit console. Each user signs in to their own Didit account through the browser, and the agent works with that account's console role. Test mode is available. Sessions hold personal data, so review what an agent creates and reads.",
+    category: "other",
+    creatorName: "Didit",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-kyc-link",
+        text: "Create a KYC verification link for a new customer and report its decision when it is done.",
+      },
+      { id: "prompt-review", text: "List today's verification sessions that need manual review." },
+      { id: "prompt-screen", text: "Screen a company for AML risk. Ask me for its name and country first." },
+    ],
+    websiteUrl: "https://didit.me",
+    privacyPolicyUrl: "https://didit.me/terms/privacy-policy/",
+    termsUrl: "https://didit.me/terms/business/",
+    featured: false,
+    apps: [
+      {
+        id: "app-didit-mcp",
+        name: "Didit",
+        description:
+          "Verification sessions, decisions, KYB, AML screening and console management, over Didit's MCP server with browser sign-in.",
+        server: {
+          name: "didit",
+          transport: "http",
+          url: "https://mcp.didit.me/mcp",
+          auth: [{ id: "didit-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "bulkpublish",
     name: "BulkPublish",
     tagline: "Social media scheduling",
