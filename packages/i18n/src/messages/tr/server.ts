@@ -418,9 +418,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Yanıt yok",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San Jose",
+  "server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "server.settings.signalHomePlaceSydney": "Sidney",
   "server.settings.signalHomePlaceSingapore": "Singapur",
+  "server.settings.signalHomePlaceTokyo": "Tokyo",
   "server.settings.voiceModel.section": "Konuşma tanıma",
   "server.settings.voiceModel.description":
     "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",
@@ -683,6 +685,9 @@ export const messages = {
   "server.update.autoInstallTitle": "Güncellemeleri otomatik olarak yükle",
   "server.update.autoInstallDescription":
     "{name}, ajanları boşta olduğunda indirilen güncellemeyle yeniden başlar. Üyelerin bağlantısı kısa bir süre için kesilir ve otomatik olarak tekrar bağlanır.",
+  "server.update.earlyAccessTitle": "Erken erişim",
+  "server.update.earlyAccessDescription": "{name}, her sürümü dağıtılırken sunucuların çoğundan önce alır.",
+  "server.update.earlyAccessUnstable": "Kararsız olabilir",
   "server.update.waitingFor": "{reasons} bekleniyor.",
   "server.update.disabledTitle": "Uzaktan güncellemeler kapalı",
   "server.update.disabledDescription":

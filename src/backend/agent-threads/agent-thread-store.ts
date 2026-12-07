@@ -18,6 +18,7 @@ import {
   optionalStringColumn,
   requiredStringColumn,
 } from "../database/database-rows";
+import { cachedStatement } from "../database/statement-cache";
 import { refreshThreadOrder } from "../database/thread-message-order";
 import type { OpenBotDatabase } from "../openbot-database";
 
@@ -83,9 +84,10 @@ export class AgentThreadStore {
 
   task(taskId: string): AgentThreadRecord | null {
     const row = databaseRow(
-      this.#database.connection
-        .prepare(`${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`)
-        .get(taskId, taskId),
+      cachedStatement(
+        this.#database.connection,
+        `${SELECT_THREAD} WHERE legacy_task_id = ? OR (legacy_task_id IS NULL AND thread_id = ?)`,
+      ).get(taskId, taskId),
     );
     return row ? decodeThread(row) : null;
   }
@@ -165,12 +167,11 @@ export class AgentThreadStore {
 
   openTaskIds(agentId: string): string[] {
     return databaseRows(
-      this.#database.connection
-        .prepare(
-          `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
+      cachedStatement(
+        this.#database.connection,
+        `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
            WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at, thread_id`,
-        )
-        .all(agentId),
+      ).all(agentId),
     ).map((row) => requiredStringColumn(row, "task_id"));
   }
 

@@ -14,13 +14,17 @@
           "expo-background-task",
           "expo-task-manager",
           "unimodules-app-loader"
+        ],
+        "buildFromSource": [
+          "expo-camera"
         ]
       },
       "android": {
         "buildFromSource": [
           "expo-splash-screen",
           "expo-ui",
-          "expo-image"
+          "expo-image",
+          "expo-camera"
         ]
       }
     }

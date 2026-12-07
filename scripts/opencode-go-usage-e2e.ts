@@ -34,6 +34,8 @@ interface Report {
   oauthConsole?: UsageCase;
   inlineAuth?: UsageCase;
   allRejected?: UsageCase;
+  storedGoKey?: UsageCase;
+  storedGoKeyAfterConsole?: UsageCase;
 }
 
 const report: Report = { passed: false };
@@ -61,7 +63,15 @@ globalThis.fetch = Object.assign(
 process.env.XDG_DATA_HOME = join(root, "data");
 for (const name of ["OPENCODE_API_KEY", "OPENCODE_AUTH_CONTENT", "OPENCODE_DB"]) delete process.env[name];
 
-function writeDatabase(rows: readonly { id: string; value: unknown; active: number | null; created: number }[]) {
+interface CredentialRow {
+  readonly id: string;
+  readonly value: unknown;
+  readonly active: number | null;
+  readonly created: number;
+  readonly integration?: string;
+}
+
+function writeDatabase(rows: readonly CredentialRow[]) {
   const database = new DatabaseSync(databaseFile);
   try {
     database.exec("PRAGMA journal_mode = WAL");
@@ -70,9 +80,17 @@ function writeDatabase(rows: readonly { id: string; value: unknown; active: numb
       connector_id text, method_id text, active integer, time_created integer NOT NULL, time_updated integer NOT NULL)`);
     database.exec("DELETE FROM credential");
     const insert = database.prepare(
-      "INSERT INTO credential (id, integration_id, label, value, active, time_created, time_updated) VALUES (?, 'opencode', 'OpenCode', ?, ?, ?, ?)",
+      "INSERT INTO credential (id, integration_id, label, value, active, time_created, time_updated) VALUES (?, ?, 'OpenCode', ?, ?, ?, ?)",
     );
-    for (const row of rows) insert.run(row.id, JSON.stringify(row.value), row.active, row.created, row.created);
+    for (const row of rows)
+      insert.run(
+        row.id,
+        row.integration ?? "opencode",
+        JSON.stringify(row.value),
+        row.active,
+        row.created,
+        row.created,
+      );
   } finally {
     database.close();
   }
@@ -220,6 +238,31 @@ try {
   report.allRejected = rejected;
   assert.deepEqual(rejected.sent, ["fake-console", "fake-auth-file"]);
   assert.equal(rejected.reading.rateLimits, null, "rejected keys give no reading");
+
+  delete process.env.OPENCODE_API_KEY;
+  await writeFile(authFile, JSON.stringify({}));
+  const storedGoRow = {
+    id: "go",
+    value: { type: "key", key: "fake-go-stored" },
+    active: 1,
+    created: 3,
+    integration: "opencode-go",
+  };
+  writeDatabase([storedGoRow]);
+  const storedGo = await readUsage(null, ["fake-go-stored"]);
+  report.storedGoKey = storedGo;
+  assert.deepEqual(storedGo.sent, ["fake-go-stored"], "the opencode-go row of OpenCode 2 reads the Go quota");
+  assert.deepEqual(storedGo.reading.rateLimits, goReading);
+
+  writeDatabase([{ id: "console", value: { type: "key", key: "fake-console" }, active: 1, created: 2 }, storedGoRow]);
+  const storedGoAfterConsole = await readUsage(null, ["fake-go-stored"]);
+  report.storedGoKeyAfterConsole = storedGoAfterConsole;
+  assert.deepEqual(
+    storedGoAfterConsole.sent,
+    ["fake-console", "fake-go-stored"],
+    "a refused Console key tries the stored opencode-go key",
+  );
+  assert.deepEqual(storedGoAfterConsole.reading.rateLimits, goReading);
 
   report.passed = true;
 } finally {

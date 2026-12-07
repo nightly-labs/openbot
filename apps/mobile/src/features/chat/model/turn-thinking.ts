@@ -107,7 +107,7 @@ function tallyTurns<T>(
     if (thought) {
       if (turn.thoughts === 0) turn.thoughtRowId = entry.rowId;
       turn.thoughts += 1;
-    } else if (answer) turn.answerId ??= message.id;
+    } else if (answer) turn.answerId ??= entry.rowId;
     else if (silentAnswer(message)) turn.silent = true;
     const at = messageTime(message.createdAt);
     if (!Number.isFinite(at)) continue;
@@ -171,9 +171,10 @@ export function answerlessTurnSummaries(
   return new Map([...summaries].filter(([rowId, summary]) => rowId === thinkingRowId(summary.turnId)));
 }
 
-export function unansweredChannelTurnSummaries(
+export function channelTurnSummaries(
   messages: readonly ChannelMessage[],
   running: (turnId: string, agentId: string) => boolean,
+  withAnswers: boolean,
   previous?: ReadonlyMap<string, TurnStepsSummary>,
 ): ReadonlyMap<string, TurnStepsSummary> {
   const authors = new Map<string, string>();
@@ -185,8 +186,10 @@ export function unansweredChannelTurnSummaries(
   const summaries = new Map<string, TurnStepsSummary>();
   for (const [turnId, turn] of turns) {
     const agentId = authors.get(turnId);
-    if (turn.thoughts === 0 || turn.answerId || turn.silent || !agentId || running(turnId, agentId)) continue;
-    summaries.set(turn.thoughtRowId, { turnId, steps: turn.thoughts, seconds: turnSeconds(turn) });
+    if (turn.thoughts === 0 || !agentId) continue;
+    const live = running(turnId, agentId);
+    const rowId = turn.answerId ? (withAnswers ? turn.answerId : null) : turn.silent || live ? null : turn.thoughtRowId;
+    if (rowId) summaries.set(rowId, { turnId, steps: turn.thoughts, seconds: live ? null : turnSeconds(turn) });
   }
   return keptSummaries(summaries, previous);
 }

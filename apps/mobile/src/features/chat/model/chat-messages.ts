@@ -28,6 +28,7 @@ import type {
   RoutineConversationEventAction,
   RoutineRunStatus,
   SkillConversationEvent,
+  TurnRetryOffer,
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import {
@@ -144,6 +145,7 @@ export type ChatMessage =
       id: string;
       kind: "message";
       author: "agent" | "user";
+      turnId?: string;
       speaker?: ChannelMessage["author"];
       sender?: ConversationMessageSender;
       mine?: boolean;
@@ -157,6 +159,8 @@ export type ChatMessage =
       imageGeneration?: ImageGenerationInfo | undefined;
       videoGeneration?: VideoGenerationInfo | undefined;
       failureReason?: string;
+      failureLink?: string;
+      failureRetry?: TurnRetryOffer;
       createdAt?: string;
       reactions?: readonly ConversationReaction[] | undefined;
       progress?: true;
@@ -850,6 +854,7 @@ function projectBubble(message: ConversationMessage, reader: Reader, replaced: b
       id: message.id,
       kind: "message",
       author: message.author === "user" ? "user" : "agent",
+      ...(message.turnId ? { turnId: message.turnId } : {}),
       ...(otherMember ? { sender } : {}),
       ...(ownSender ? { mine: true } : {}),
       body: message.exchange ? "" : message.text,
@@ -1215,19 +1220,37 @@ function exchangeGroup(first: ExchangeMarker, exchanges: ExchangeMarker[]): Exch
 
 const failedBubbles = new WeakMap<ChatMessage, ChatMessage>();
 
-export function withFailureReasons(messages: ChatMessage[], deliveries: readonly QueueDelivery[]): ChatMessage[] {
-  const reasons = new Map<string, string>();
+export function withFailureReasons(
+  messages: ChatMessage[],
+  deliveries: readonly QueueDelivery[],
+  agentError?: { message: string; link?: string; retry?: TurnRetryOffer },
+): ChatMessage[] {
+  const failures = new Map<string, { reason: string; turnId: string | null }>();
   for (const delivery of deliveries) {
-    if (delivery.status === "failed" && delivery.error) reasons.set(delivery.id, delivery.error);
+    if (delivery.status === "failed" && delivery.error)
+      failures.set(delivery.id, { reason: delivery.error, turnId: delivery.turnId });
   }
-  if (reasons.size === 0) return messages;
+  if (failures.size === 0) return messages;
   return messages.map((message) => {
     if (message.kind !== "message" || message.author !== "user" || message.status !== "failed") return message;
-    const failureReason = reasons.get(message.id);
-    if (!failureReason) return message;
+    const failure = failures.get(message.id);
+    if (!failure) return message;
+    const failureReason = failure.reason;
+    const failureLink = agentError?.message === failureReason ? agentError.link : undefined;
+    const failureRetry = failure.turnId && agentError?.retry?.turnId === failure.turnId ? agentError.retry : undefined;
     let failed = failedBubbles.get(message);
-    if (failed?.kind !== "message" || failed.failureReason !== failureReason) {
-      failed = { ...message, failureReason };
+    if (
+      failed?.kind !== "message" ||
+      failed.failureReason !== failureReason ||
+      failed.failureLink !== failureLink ||
+      failed.failureRetry !== failureRetry
+    ) {
+      failed = {
+        ...message,
+        failureReason,
+        ...(failureLink ? { failureLink } : {}),
+        ...(failureRetry ? { failureRetry } : {}),
+      };
       failedBubbles.set(message, failed);
     }
     return failed;
@@ -1338,6 +1361,7 @@ function projectChannelMessage(
     id: entry.id,
     kind: "message",
     author: self ? "user" : "agent",
+    ...(entry.message.turnId ? { turnId: entry.message.turnId } : {}),
     ...(self ? { mine: true } : {}),
     speaker: entry.author,
     superseded: entry.superseded,

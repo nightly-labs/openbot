@@ -125,6 +125,8 @@ export const messages = {
   "composer.send.voice": "Enviar mensaje de voz",
   "composer.send.message": "Enviar mensaje",
   "composer.send.answer": "Enviar respuesta",
+  "composer.send.nextQuestion": "Siguiente pregunta",
+  "composer.send.answers": "Enviar respuestas",
   "composer.send.stop": "Detener agente",
   "composer.send.hint.enter": "Enviar (Enter). Shift+Enter añade una línea.",
   "composer.send.hint.modEnterMac": "Enviar (⌘Enter). Enter añade una línea.",
@@ -151,6 +153,14 @@ export const messages = {
   "composer.voice.prepareFailed": "No se pudo preparar el modelo de voz. Vuelve a intentarlo.",
   "composer.voice.noSpeechRecorded": "No se grabó ninguna voz.",
   "composer.voice.noSpeechDetected": "No se detectó ninguna voz.",
+  "composer.voice.silentMicrophone": "El micrófono «{microphone}» no envió sonido.",
+  "composer.voice.silentMicrophoneUnnamed": "El micrófono no envió sonido.",
+  "composer.voice.silentMicrophoneHelp.mac":
+    "Abre Ajustes del Sistema → Sonido y elige tu micrófono en Entrada. Comprueba también que el micrófono está permitido en Ajustes del Sistema → Privacidad y seguridad → Micrófono.",
+  "composer.voice.silentMicrophoneHelp.windows":
+    "Abre Configuración → Sistema → Sonido y elige tu micrófono en Entrada.",
+  "composer.voice.silentMicrophoneHelp.linux":
+    "Abre la configuración de sonido del ordenador y elige tu micrófono como dispositivo de entrada.",
   "composer.voice.readFailed": "No se pudo leer la respuesta en voz alta.",
   "composer.voice.languageUnsupported": "No se pudo leer la respuesta en voz alta. Este idioma aún no está disponible.",
   "composer.error.saveEditTryAgain": "No se pudo guardar esta edición en este equipo. Vuelve a intentarlo.",

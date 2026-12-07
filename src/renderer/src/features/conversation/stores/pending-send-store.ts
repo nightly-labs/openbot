@@ -22,6 +22,7 @@ export interface PendingSend {
   unconfirmed: boolean;
   voiceRecordingDraftId: string | null;
   queued: boolean;
+  sentDuringWelcome: boolean;
   late: boolean;
   starting: boolean;
 }
@@ -104,13 +105,14 @@ export function createPendingSendStore() {
   function add(
     target: ConversationTarget,
     input: Pick<PendingSend, "draft" | "text" | "retrySafe"> &
-      Partial<Pick<PendingSend, "voiceRecordingDraftId" | "queued">>,
+      Partial<Pick<PendingSend, "voiceRecordingDraftId" | "queued" | "sentDuringWelcome">>,
     deliver: DeliverPendingSend,
   ): void {
     const key = composerDraftKey(target);
     const send: PendingSend = {
       voiceRecordingDraftId: null,
       queued: false,
+      sentDuringWelcome: false,
       ...input,
       starting: false,
       late: false,
@@ -146,6 +148,18 @@ export function createPendingSendStore() {
     send.state = "waiting";
     send.error = null;
     send.errorReference = null;
+    publish(key);
+    pump(key);
+  }
+
+  function confirm(target: ConversationTarget, clientMessageId: string, messageId: string): void {
+    const key = composerDraftKey(target);
+    const send = find(key, clientMessageId);
+    if (send?.state !== "failed" || !send.unconfirmed) return;
+    deliverers.delete(clientMessageId);
+    send.state = "sent";
+    send.unconfirmed = false;
+    send.messageId = messageId;
     publish(key);
     pump(key);
   }
@@ -192,6 +206,7 @@ export function createPendingSendStore() {
     unsentTexts,
     add,
     retry,
+    confirm,
     remove,
     settle,
   };

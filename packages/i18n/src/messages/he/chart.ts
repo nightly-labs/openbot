@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "נתח",
   "chart.ring.limit": "מגבלה",
   "chart.gauge.value": "ערך",
+  "chart.gauge.remaining": "נותר",
   "chart.gauge.minimum": "מינימום",
   "chart.gauge.maximum": "מקסימום",
   "chart.gauge.threshold": "סף",

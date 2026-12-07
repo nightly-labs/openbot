@@ -7,7 +7,6 @@ export const messages = {
     "Instale agentes neste servidor. Remover o runtime mantém as configurações, as credenciais e as conversas do agente.",
   "customProvider.registry.search": "Buscar no registro",
   "customProvider.registry.empty": "Nenhum agente corresponde a esta busca.",
-  "customProvider.registry.agentId": "ID do agente personalizado",
   "customProvider.registry.install": "Instalar",
   "customProvider.registry.update": "Atualizar",
   "customProvider.registry.remove": "Remover runtime",

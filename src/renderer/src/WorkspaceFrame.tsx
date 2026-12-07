@@ -10,6 +10,10 @@ import { LEFT_PANEL_COMPACT } from "./layout-constants";
 import { usePlatform } from "./platform";
 import { WorkspaceLeftPanelResizer } from "./WorkspaceLeftPanelResizer";
 
+type TopRowControls = { history: boolean; toggle: boolean; update: boolean };
+
+const flag = (shown: boolean) => (shown ? "" : undefined);
+
 type WorkspaceFrameProps = ParentProps<
   {
     compact: boolean;
@@ -21,6 +25,7 @@ type WorkspaceFrameProps = ParentProps<
     onRenewPlan?: ((serverId: string) => Promise<void>) | undefined;
     left: JSX.Element;
     windowPage: WindowPage;
+    topRowControls: TopRowControls;
     page?: JSX.Element;
     connection?: JSX.Element;
     initialLoading?: boolean;
@@ -43,6 +48,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
     "onRenewPlan",
     "left",
     "windowPage",
+    "topRowControls",
     "page",
     "after",
     "children",
@@ -88,6 +94,9 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
       ref={platform.setAppFrameElement}
       data-window-page={props.windowPage}
       data-window-page-kind={windowPageKind(props.windowPage)}
+      data-top-row-history={flag(props.topRowControls.history)}
+      data-top-row-toggle={flag(props.topRowControls.toggle)}
+      data-top-row-update={flag(props.topRowControls.update)}
       class={[
         "app-frame",
         props.class,

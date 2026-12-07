@@ -3,7 +3,6 @@ import {
   fileReferenceBadge,
   fileReferenceName,
   fileReferenceTone,
-  isFileReference,
 } from "@openbot/brand/file-reference";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
@@ -41,6 +40,7 @@ import {
   StreamingTailText,
   StreamRevealProvider,
 } from "@/features/chat/components/streaming-tail-text";
+import { decodeHtmlEntities } from "@/features/chat/model/html-entities";
 import { PLAIN_BUBBLE_SHARE } from "@/features/settings/model/message-color";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useFontScale } from "@/shared/lib/font-scale";
@@ -66,7 +66,7 @@ import {
   parseStreamingChatMarkdown,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
-import { isMessageFileLink, messageLinkFilePath, webLink } from "../model/message-file-target";
+import { isMessageFileLink, isMessageFileReference, messageLinkFilePath, webLink } from "../model/message-file-target";
 import { createReplyReveal, finishedReplyReveal } from "../model/reply-reveal";
 import { tableCsv } from "../model/table-copy";
 import { useSolidChatFill } from "./chat-bubble-fill";
@@ -259,7 +259,7 @@ function LinkFileReference({
       text
     );
   }
-  const label = markdownInlinePlainText(token.text) || token.href;
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
   return (
     <FileReference
       name={fileReferenceName(messageLinkFilePath(href))}
@@ -367,7 +367,7 @@ function codePieces(text: string): string[] {
 
 function CodeSpan({ text, presentation, row }: { text: string; presentation: TextPresentation; row?: TextDirection }) {
   const inRow = row !== undefined;
-  if (isFileReference(text.trim())) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
+  if (isMessageFileReference(text)) return <CodeFileReference text={text} presentation={presentation} inRow={inRow} />;
   const pieces = codePieces(text);
   const chipStyle = inlineChipStyle(presentation, codeChipHeight(presentation), inRow);
   const chips = sourceEntries(pieces, (piece) => piece).map(({ value: piece, offset }, index) => (
@@ -493,7 +493,7 @@ function TabMention({ id, name, presentation }: { id: string; name: string; pres
   );
 }
 
-function openMessageLink(url: string): void {
+export function openMessageLink(url: string): void {
   void haptics.impact("soft");
   openLinkUrl(url);
 }
@@ -569,9 +569,10 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     }
     if (tokenIs(token, "text")) {
       if (token.tokens) return inline(token.tokens, presentation);
+      const text = decodeHtmlEntities(token.text);
       return (
         <Fragment key={offset}>
-          {sourceEntries(plainMentionParts(token.text, presentation.agents), (part) => part.text).map(
+          {sourceEntries(plainMentionParts(text, presentation.agents), (part) => part.text).map(
             ({ value: part, offset: partOffset }) =>
               part.agent ? (
                 <AgentMention key={partOffset} agent={part.agent} presentation={presentation} />
@@ -612,7 +613,7 @@ function inline(tokens: Token[], parentPresentation: TextPresentation): ReactNod
     if (tokenIs(token, "link") || tokenIs(token, "image")) {
       const url = webLink(token.href);
       const label = tokenIs(token, "image")
-        ? token.text || presentation.t("mobile.chat.markdown.image")
+        ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
         : inline(token.tokens, { ...presentation, agents: [] });
       if (!url) {
         if (isFileLink(token))
@@ -749,7 +750,7 @@ function MarkdownTable({ token, presentation }: { token: Tokens.Table; presentat
     () =>
       token.header.map((_, column) => {
         const longest = Math.max(
-          ...[token.header, ...token.rows].map((row) => graphemes(row[column]?.text ?? "").length),
+          ...[token.header, ...token.rows].map((row) => graphemes(decodeHtmlEntities(row[column]?.text ?? "")).length),
         );
         return Math.min(
           TABLE_COLUMN_MAX_WIDTH,
@@ -1012,7 +1013,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
         ]}
       >
         {blockDirectionMark(token.raw, presentation)}
-        {token.tokens ? inline(token.tokens, presentation) : token.text}
+        {token.tokens ? inline(token.tokens, presentation) : decodeHtmlEntities(token.text)}
       </Text>
     );
   }

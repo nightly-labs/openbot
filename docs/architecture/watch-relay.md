@@ -58,7 +58,8 @@ Decided by the developer on 2026-11-25:
 `POST /v1/watch/request` (`WATCH_RELAY_PATH`), header `Authorization: Bearer <watch ticket>`,
 JSON body `WatchRelayHttpRequest { v: 1, ts, sealed, proof }`, at most `WATCH_RELAY_BODY_BYTES_LIMIT`.
 
-1. Signal checks the ticket (signature, `aud`, `exp`, revoked auth epoch), the clock, and the proof:
+1. Signal checks the ticket (signature, `aud`, `exp`, revoked auth epoch, revoked membership), the
+   clock, and the proof:
    ECDSA P-256 SHA-256 (IEEE P1363, 64 bytes) by `clientPublicKey` over
    `watchProofMessage(hostId, jti, watchSealedDigest(sealed), ts)`.
 2. Rate limits: 60 requests per minute for each watch session, 120 for each IP address.

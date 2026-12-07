@@ -92,7 +92,7 @@ export const messages = {
   "mcp.panel.key": "מפתח",
   "mcp.panel.value": "ערך",
   "mcp.panel.testTitle": "בדיקה",
-  "mcp.panel.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומדווח אילו כלים הוא מציע. שום דבר לא נשמר.",
+  "mcp.panel.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומדווח אילו כלים הוא מציע. הגדרות השרת לא נשמרות.",
   "mcp.panel.testConnection": "בדיקת חיבור",
   "mcp.panel.notTested": "עדיין לא נבדק.",
   "mcp.panel.signIn": "התחברות",

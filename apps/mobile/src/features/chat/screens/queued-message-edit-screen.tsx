@@ -28,7 +28,7 @@ import {
 import { useChatAttachments } from "../components/use-chat-attachments";
 import type { ChatQueueController } from "../components/use-chat-queue";
 import { useQueuedChat } from "../context/queued-messages-context";
-import { useComposerDraft } from "../model/composer-drafts";
+import { useComposerDraftSetter } from "../model/composer-drafts";
 
 export function QueuedMessageEditScreen() {
   const { t } = useText();
@@ -44,7 +44,7 @@ export function QueuedMessageEditScreen() {
   const dirty = edit
     ? text !== edit.delivery.text || edit.keepAttachmentIds.length !== edit.delivery.attachments.length || added > 0
     : false;
-  const [, setChatDraft] = useComposerDraft({
+  const setChatDraft = useComposerDraftSetter({
     kind: "agent",
     serverId: queue?.serverId ?? "",
     id: queue?.agentId ?? "",

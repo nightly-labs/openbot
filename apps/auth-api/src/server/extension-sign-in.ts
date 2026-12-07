@@ -1,3 +1,4 @@
+import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import {
   EXTENSION_SIGN_IN_POLL_INTERVAL_MS,
   EXTENSION_SIGN_IN_SNOOZE_MS,
@@ -15,7 +16,10 @@ import {
 } from "@openbot/contracts/extension-sign-in";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
+import { type SignInListCache, type SignInListMissReads, type SignInNotice, silentSignInNotice } from "./account-live";
 import { randomToken, sha256 } from "./crypto";
+import { clientBookmarkD1, observedD1Session, primaryD1, requestBookmarkD1 } from "./observed-d1";
+import { type SigninD1Settings, type SigninStore, signinStore } from "./signin-d1";
 import { allowEverySourceIp, SOURCE_IP_RETRY_AFTER_SECONDS, type SourceIpAllowance } from "./source-ip-rate-limit";
 import type { WorkerBindings } from "./types";
 
@@ -77,6 +81,10 @@ interface RequestRow {
   created_at: number;
   expires_at: number;
 }
+
+type ListedRow =
+  | (RequestRow & { snoozed_until: null })
+  | { id: null; choices: null; platform: null; created_at: null; expires_at: null; snoozed_until: number };
 
 function storeCall<A>(operation: () => Promise<A>): Effect.Effect<A, ExtensionSignInStoreError> {
   return Effect.tryPromise({ try: operation, catch: () => new ExtensionSignInStoreError() });
@@ -159,25 +167,29 @@ function listedRequest(row: RequestRow): ExtensionSignInRequest | null {
 
 export class ExtensionSignInService {
   readonly #database: D1Database;
+  readonly #signin: SigninStore;
   readonly #development: boolean;
   readonly #extensionIds: ReadonlySet<string>;
   readonly #now: () => number;
   readonly #allowStartIp: SourceIpAllowance;
   readonly #allowPollIp: SourceIpAllowance;
-  readonly #notify: (userId: string) => Effect.Effect<void>;
+  readonly #notify: SignInNotice;
   readonly #issueCode: IssueCode;
+  readonly #listCache: SignInListCache | null;
 
   constructor(
-    bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS">,
+    bindings: Pick<WorkerBindings, "DB" | "AUTH_EXPOSE_DEVELOPMENT_CODE" | "BROWSER_EXTENSION_IDS"> & SigninD1Settings,
     options: {
       issueCode: IssueCode;
       now?: () => number;
       allowStartIp?: SourceIpAllowance;
       allowPollIp?: SourceIpAllowance;
-      notify?: (userId: string) => Effect.Effect<void>;
+      notify?: SignInNotice;
+      listCache?: SignInListCache | null;
     },
   ) {
     this.#database = bindings.DB;
+    this.#signin = signinStore(bindings);
     this.#development = bindings.AUTH_EXPOSE_DEVELOPMENT_CODE === "true";
     this.#extensionIds = new Set(
       (bindings.BROWSER_EXTENSION_IDS ?? "")
@@ -188,8 +200,9 @@ export class ExtensionSignInService {
     this.#now = options.now ?? Date.now;
     this.#allowStartIp = options.allowStartIp ?? allowEverySourceIp;
     this.#allowPollIp = options.allowPollIp ?? allowEverySourceIp;
-    this.#notify = options.notify ?? (() => Effect.void);
+    this.#notify = options.notify ?? silentSignInNotice;
     this.#issueCode = options.issueCode;
+    this.#listCache = options.listCache ?? null;
   }
 
   readonly #enforceRateLimit = Effect.fn("ExtensionSignIn.enforceRateLimit")(function* (
@@ -200,17 +213,10 @@ export class ExtensionSignInService {
     const now = this.#now();
     const windowStart = Math.floor(now / RATE_WINDOW_MS) * RATE_WINDOW_MS;
     const keyHash = yield* hashed(key);
-    const row = yield* storeCall(() =>
-      this.#database
-        .prepare(
-          `INSERT INTO auth_rate_limits(key_hash, window_start, attempts) VALUES (?, ?, 1)
-           ON CONFLICT(key_hash, window_start) DO UPDATE SET attempts = attempts + 1
-           RETURNING attempts`,
-        )
-        .bind(keyHash, windowStart)
-        .first<{ attempts: number }>(),
-    );
-    if ((row?.attempts ?? limit + 1) > limit) {
+    const attempts = yield* this.#signin
+      .incrementRateLimit(keyHash, windowStart, limit)
+      .pipe(Effect.mapError(() => new ExtensionSignInStoreError({})));
+    if (attempts > limit) {
       return yield* tooManyRequests(Math.max(1, Math.ceil((windowStart + RATE_WINDOW_MS - now) / 1000)));
     }
   });
@@ -312,7 +318,7 @@ export class ExtensionSignInService {
           insert,
         ]),
       );
-      yield* this.#notify(userId);
+      yield* this.#notify.started(userId, requestBookmarkD1(this.#database));
     }
     return { pollToken, number: match, expiresAt, pollIntervalMs: EXTENSION_SIGN_IN_POLL_INTERVAL_MS };
   });
@@ -367,30 +373,52 @@ export class ExtensionSignInService {
     userId: string,
   ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
     const now = this.#now();
-    const [requests, snooze] = yield* Effect.all(
-      [
-        storeCall(() =>
-          this.#database
-            .prepare(
-              `SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
-               WHERE user_id = ? AND status = 'pending' AND expires_at > ?
-               ORDER BY created_at DESC LIMIT ?`,
-            )
-            .bind(userId, now, LISTED_REQUESTS)
-            .all<RequestRow>(),
-        ),
-        storeCall(() =>
-          this.#database
-            .prepare("SELECT snoozed_until FROM extension_sign_in_snoozes WHERE user_id = ? AND snoozed_until > ?")
-            .bind(userId, now)
-            .first<{ snoozed_until: number }>(),
-        ),
-      ],
-      { concurrency: 2 },
+    const cache = this.#listCache;
+    const cached = cache ? yield* cache.read(userId, now) : null;
+    if (cached?.listed) return cached.listed;
+    if (!cache || !cached) return yield* this.#readList(this.#database, userId, now);
+    const listed = yield* this.#readList(this.#missDatabase(cache.missReads, cached.bookmark), userId, now);
+    yield* cache.remember(userId, cached.version, listed, now);
+    return listed;
+  });
+
+  #missDatabase(reads: SignInListMissReads, changedAt: string | null): D1Database | D1DatabaseSession {
+    if (reads === "primary") return primaryD1(this.#database);
+    const client = clientBookmarkD1(this.#database);
+    const newest = newerAccountBookmark(client, changedAt);
+    return newest === null || newest === client ? this.#database : observedD1Session(this.#database, newest);
+  }
+
+  readonly #readList = Effect.fn("ExtensionSignIn.readList")(function* (
+    this: ExtensionSignInService,
+    database: D1Database | D1DatabaseSession,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<ExtensionSignInRequests, ExtensionSignInFailure> {
+    const rows = yield* storeCall(() =>
+      database
+        .prepare(
+          `SELECT id, choices, platform, created_at, expires_at, NULL AS snoozed_until FROM (
+             SELECT id, choices, platform, created_at, expires_at FROM extension_sign_in_requests
+             WHERE user_id = ?1 AND status = 'pending' AND expires_at > ?2
+             ORDER BY created_at DESC LIMIT ?3
+           )
+           UNION ALL
+           SELECT NULL, NULL, NULL, NULL, NULL, snoozed_until FROM extension_sign_in_snoozes
+           WHERE user_id = ?1 AND snoozed_until > ?2`,
+        )
+        .bind(userId, now, LISTED_REQUESTS)
+        .all<ListedRow>(),
     );
+    const requests: RequestRow[] = [];
+    let snoozedUntil: number | null = null;
+    for (const row of rows.results) {
+      if (row.id === null) snoozedUntil = row.snoozed_until;
+      else requests.push(row);
+    }
     return {
-      requests: requests.results.map(listedRequest).filter((request) => request !== null),
-      snoozedUntil: snooze?.snoozed_until ?? null,
+      requests: requests.map(listedRequest).filter((request) => request !== null),
+      snoozedUntil,
     };
   });
 
@@ -416,7 +444,7 @@ export class ExtensionSignInService {
         .first<{ status: "approved" | "blocked" }>(),
     );
     if (!row) return yield* requestGone();
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId, requestBookmarkD1(this.#database));
     return { status: row.status };
   });
 
@@ -437,7 +465,7 @@ export class ExtensionSignInService {
     if (input.snooze === null) {
       const row = yield* storeCall(() => denied.first<{ id: string }>());
       if (!row) return yield* requestGone();
-      yield* this.#notify(userId);
+      yield* this.#notify.changed(userId, requestBookmarkD1(this.#database));
       return { snoozedUntil: null };
     }
     const snoozedUntil =
@@ -453,7 +481,7 @@ export class ExtensionSignInService {
           .bind(userId, snoozedUntil),
       ]),
     );
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId, requestBookmarkD1(this.#database));
     return { snoozedUntil };
   });
 
@@ -465,7 +493,7 @@ export class ExtensionSignInService {
     yield* storeCall(() =>
       this.#database.prepare("DELETE FROM extension_sign_in_snoozes WHERE user_id = ?").bind(userId).run(),
     );
-    yield* this.#notify(userId);
+    yield* this.#notify.changed(userId, requestBookmarkD1(this.#database));
   });
 }
 
