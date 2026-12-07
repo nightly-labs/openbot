@@ -558,8 +558,12 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     const entries = accounts.list();
     const folders = yield* Effect.forEach(entries, accountFolders, { concurrency: "unbounded" });
     const prefs = preferences.get();
+    const defaultAccountId = entries.some((entry) => entry.account.id === prefs.defaultAccountId)
+      ? prefs.defaultAccountId
+      : (entries[0]?.account.id ?? null);
     return {
       accounts: entries.map((entry) => view(entry.account)),
+      defaultAccountId,
       folders: folders.flat().map((folder) => ({ ...folder, icon: folderIcon(prefs.icons, folder) })),
       tags: prefs.tags,
       rules: prefs.rules,
@@ -668,6 +672,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* forget(ref.accountId);
     yield* preferences.update((current) => ({
       ...current,
+      defaultAccountId: current.defaultAccountId === ref.accountId ? null : current.defaultAccountId,
       rules: current.rules.filter((rule) => rule.accountId !== ref.accountId),
       domainRules: current.domainRules.filter((rule) => rule.accountId !== ref.accountId),
       icons: current.icons.filter((entry) => entry.accountId !== ref.accountId),
@@ -1203,6 +1208,14 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
         return yield* ruleChange(change.accountId, change.folderPath, (current, folders) =>
           setDomainRule(current, folders, change.accountId, change.domain, change.folderPath),
         );
+      case "default-account":
+        if (change.accountId !== null && !accounts.get(change.accountId))
+          return { ok: false, error: "missing" } satisfies EmailApplyResult;
+        return yield* changePreferences((current) => ({
+          ok: true,
+          preferences: { ...current, defaultAccountId: change.accountId },
+          id: change.accountId,
+        }));
     }
   });
 
