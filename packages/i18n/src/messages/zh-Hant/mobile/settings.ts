@@ -348,9 +348,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "以原始畫質傳送照片",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "關閉時，應用會發送每張照片的較小副本，長邊最多 2048 畫素，在慢速連線上更快送達。開啟後傳送原始照片。",
-  "mobile.settings.conversations.fullScreenCamera": "使用全螢幕相機",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "開啟後，「相機」會開啟系統相機，可使用變焦和所有鏡頭。關閉後，會在聊天中開啟一個小相機。",
   "mobile.settings.profile.nameUnsafe": "請去掉名稱中的換行和控制字元。",
   "mobile.settings.profile.nameLength": "顯示名稱請使用 3–20 個字元。",
   "mobile.settings.profile.saveFailed": "無法儲存更改，請重試。",
