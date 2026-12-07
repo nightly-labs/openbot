@@ -132,10 +132,19 @@ export function createActivityStore(deps: ActivityStoreDeps) {
       deps.props.activityDetail?.trim() === STEP_RESULT_PROGRESS &&
       lastStepProgress() === UNNAMED_STEP_PROGRESS,
   );
-  const thinkingAfterStep = createMemo(() => {
-    const streaming = streamingAgentMessage();
-    return reviewingUnnamedStep() && !(streaming && streaming.itemType !== "commentary");
+  const turnAnswerShown = createMemo(() => {
+    const turnId = deps.props.activeTurnId;
+    if (!turnId) return false;
+    const messages = deps.props.messages;
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const message = messages[index];
+      if (message?.turnId !== turnId || message.author !== "agent") continue;
+      if (message.kind === "plan" || message.kind === "subagents" || message.kind === "thinking") continue;
+      return message.itemType !== "commentary" && message.body.trim().length > 0;
+    }
+    return false;
   });
+  const thinkingAfterStep = createMemo(() => reviewingUnnamedStep() && !turnAnswerShown());
   const activeActivityDetail = createMemo(() => {
     if (deps.props.prompt) return currentText().t("chat.activity.waitingForAnswer");
     if (deps.props.approval) return currentText().t("chat.activity.waitingForApproval");
