@@ -189,7 +189,10 @@ export function ChatAttachmentPanel({
     ),
   );
   const rise = openBottom - anchor.bottom;
-  const cameraMaxHeight = Math.max(MIN_CAMERA_HEIGHT, roomTop - NATIVE_BAR_HEIGHT - openBottom);
+  const cameraMaxHeight = Math.max(
+    Math.min(MIN_CAMERA_HEIGHT, roomTop - openBottom),
+    roomTop - NATIVE_BAR_HEIGHT - openBottom,
+  );
   const cameraMinHeight = Math.min(MIN_RESIZED_CAMERA_HEIGHT, cameraMaxHeight);
   const [cameraInitialHeight] = useState(() =>
     Math.min(
@@ -218,6 +221,10 @@ export function ChatAttachmentPanel({
   const [listWidth, setListWidth] = useState<number | null>(null);
   const listHeight = useSharedValue(optionsHeight(rowCount, Boolean(context)));
   const openedRef = useRef(false);
+
+  const keepScannedPages = useCallback((pages: ScannedPage[]) => {
+    scannedPages.current = pages;
+  }, []);
 
   const finish = useCallback(() => {
     const uri = captured.current;
@@ -459,6 +466,8 @@ export function ChatAttachmentPanel({
                   scannedPages.current = pages;
                   dismiss();
                 }}
+                onScanPagesChange={keepScannedPages}
+                restoredPages={scannedPages.current}
                 pageRoom={INPUT_LIMITS.attachments - attachments.items.length}
               />
             ) : null}

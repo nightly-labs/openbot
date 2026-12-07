@@ -159,8 +159,10 @@ export function ChatCameraContent({
   onResizeEnd,
   onScan,
   onScanned,
+  onScanPagesChange,
   pageRoom,
   previewHeight,
+  restoredPages,
 }: {
   initialHeight: number;
   liquidGlassAvailable: boolean;
@@ -172,8 +174,10 @@ export function ChatCameraContent({
   onResizeEnd: (height: number) => void;
   onScan?: () => void;
   onScanned: (pages: ScannedPage[]) => void;
+  onScanPagesChange: (pages: ScannedPage[]) => void;
   pageRoom: number;
   previewHeight: SharedValue<number>;
+  restoredPages: ScannedPage[];
 }) {
   const camera = useRef<CameraView>(null);
   const busyRef = useRef(false);
@@ -187,8 +191,8 @@ export function ChatCameraContent({
   const [dialShowsExposure, setDialShowsExposure] = useState(false);
   const [range, setRange] = useState<CameraRange | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [pages, setPages] = useState<ScannedPage[]>([]);
+  const [scanning, setScanning] = useState(restoredPages.length > 0);
+  const [pages, setPages] = useState<ScannedPage[]>(restoredPages);
   const [corners, setCorners] = useState<number[][]>([]);
   const pageOutline = useRef<number[][] | undefined>(undefined);
   const previewWidth = useRef(0);
@@ -204,6 +208,9 @@ export function ChatCameraContent({
       mounted.current = false;
     };
   }, []);
+  useEffect(() => {
+    onScanPagesChange(pages);
+  }, [onScanPagesChange, pages]);
   const previewStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (maxHeight - previewHeight.get()) / 2 }],
   }));
@@ -327,7 +334,7 @@ export function ChatCameraContent({
   function chooseAutoScan(next: boolean) {
     void haptics.selection();
     autoPage.reset();
-    void saveAutoScan(next);
+    void saveAutoScan(next).catch(() => undefined);
   }
 
   function detectDocument({ corners: next, quad }: DocumentDetection) {
