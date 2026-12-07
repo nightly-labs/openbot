@@ -169,6 +169,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Operacja na wspomnieniach nie powiodła się. Spróbuj ponownie.",
   "error.backend.memoryGone": "To wspomnienie już nie istnieje.",
   "error.backend.routineGone": "Ta rutyna już nie istnieje.",
+  "error.backend.routineCheckScriptInvalid": "Skrypt sprawdzający musi być nazwą pliku w folderze skryptów agenta.",
   "error.backend.routineRunGone": "To uruchomienie rutyny już nie istnieje.",
   "error.backend.routineRunFailedNoReason":
     "Uruchomienie zatrzymało się z błędem, ale bez podanego powodu. Otwórz uruchomienie, aby zobaczyć, co zrobił agent.",
@@ -195,7 +196,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Zachowaj maksymalnie {limit} załączników wersji roboczej.",
   "error.backend.recipientRequired": "Wymagany jest co najmniej jeden odbiorca.",
   "error.backend.recipientLimit": "Wiadomość może mieć maksymalnie {limit} odbiorców.",
-  "error.backend.attachmentDraftGone": "Wersja robocza załącznika już nie istnieje: {id}",
+  "error.backend.attachmentDraftGone": "Załączony plik nie jest już dostępny. Usuń go i załącz ponownie.",
   "error.backend.attachmentInQueueEdit": "Załącznik należy do edycji w kolejce.",
   "error.backend.messageEmpty": "Wiadomość nie może być pusta.",
   "error.backend.attachLimit": "Załącz maksymalnie {limit} plików.",
@@ -306,6 +307,8 @@ export const messages = {
     "Serwer logowania nie zaakceptował OpenBot przy kończeniu logowania. Zaloguj się ponownie: OpenBot zarejestruje się ponownie na serwerze.",
   "error.backend.mcpSignInAppRefused":
     "Serwer logowania nie zaakceptował aplikacji logowania tego serwera. Sprawdź identyfikator klienta i sekret klienta aplikacji logowania, a potem zaloguj się ponownie.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Serwer logowania wymaga sekretu klienta. Wpisz sekret klienta w aplikacji logowania tego serwera, a potem zaloguj się ponownie.",
   "error.backend.mcpCommandNotFound": "Nie znaleziono polecenia: {command}",
   "error.backend.mcpProviderLimit":
     "Ten agent może używać tylko ograniczonej liczby serwerów MCP. Aby użyć tego serwera, wyłącz serwer MCP, którego agent nie potrzebuje.",

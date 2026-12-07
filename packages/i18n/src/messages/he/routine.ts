@@ -368,6 +368,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "להריץ פעם אחת כש-OpenBot נפתח",
   "routine.settings.runInThread": "הרצה בשרשור נפרד",
   "routine.settings.runInSaveFailed": "השגרה נשמרה, אבל ההגדרה של השרשור הנפרד לא נשמרה. יש לנסות שוב.",
+  "routine.settings.checkScript.label": "סקריפט בדיקה",
+  "routine.settings.checkScript.help":
+    "לפני כל הרצה מתוזמנת, OpenBot מריץ את הסקריפט הזה מתיקיית הסקריפטים של הסוכן. אם הסקריפט לא מוצא שום דבר חדש, ההרצה מסתיימת בלי המודל.",
+  "routine.settings.checkScript.remove": "הסרת הסקריפט",
+  "routine.settings.checkScript.removeFailed": "סקריפט הבדיקה לא הוסר. יש לנסות שוב.",
   "routine.settings.resultDestination": "שליחת תשובות אל",
   "routine.settings.resultDestination.none": "הצ'אט הזה בלבד",
   "routine.settings.resultDestination.place": "{connection} · {place}",

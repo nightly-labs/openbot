@@ -192,6 +192,18 @@ export const messages = {
   "provider.codexKey.descriptionHost":
     "Codex שומר את המפתח במארח. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT שלך. כדי לחזור להשתמש בתוכנית, יש לנתק את החשבון ולחבר את ChatGPT.",
   "provider.codexKey.label": "מפתח OpenAI API",
+  "provider.codexAccountKey.description":
+    "Codex שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex שומר את המפתח במארח עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.description":
+    "Claude שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude שומר את המפתח במארח עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.description":
+    "Gemini שומר את המפתח במחשב הזה עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini שומר את המפתח במארח עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. שאר החשבונות שלך לא משתנים.",
   "provider.cursorKey.title": "מפתח Cursor API",
   "provider.cursorKey.description":
     "כל חשבון Cursor אחרי הראשון משתמש במפתח API. יש ליצור מפתח בלוח הבקרה של Cursor, תחת Integrations, ולהדביק אותו כאן. המפתח נשמר במחשב הזה.",
@@ -231,8 +243,10 @@ export const messages = {
   "provider.account.add": "הוספת חשבון",
   "provider.account.addLabel": "הוספת חשבון {name} נוסף",
   "provider.account.addWithCode": "הוספת חשבון עם קוד",
+  "provider.account.addWithKey": "הוספת חשבון עם מפתח API",
   "provider.account.count": { one: "חשבון אחד", two: "שני חשבונות", other: "{count} חשבונות" },
   "provider.account.numbered": "חשבון {number}",
+  "provider.account.apiKeyNumbered": "מפתח API {number}",
   "provider.account.apiKey": "מפתח API",
   "provider.account.listLabel": "חשבונות {name}",
   "provider.account.usedBy": "בשימוש של {agents}",
@@ -353,7 +367,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "לא ניתן לטעון את זמן מטמון ההנחיות של השרת הזה.",
   "provider.settings.cacheExpiryCompaction": "לכווץ לפני שהמטמון פג",
   "provider.settings.cacheExpiryCompactionDescription":
-    "כשצ׳אט עם הקשר של 200K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
+    "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "שימוש בהגדרות Claude Code שלי",
@@ -366,7 +380,10 @@ export const messages = {
   "provider.settings.compactWindow": "כיווץ צ׳אטים ב־",
   "provider.settings.compactWindowDescription":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "provider.settings.compactWindowDefault": "ברירת המחדל של Claude Code",
+  "provider.settings.compactWindowModelLimit": "מגבלת המודל",
   "provider.settings.compactWindowTokens": "{size} טוקנים",
   "provider.settings.compactWindowLoadFailed": "לא ניתן לטעון את גודל הכיווץ של השרת הזה.",
   "provider.settings.environment": "סביבה",

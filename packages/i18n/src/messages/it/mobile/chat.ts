@@ -214,6 +214,7 @@ export const messages = {
   "mobile.chat.attachment.tooLarge": "{name} supera i {limit}.",
   "mobile.chat.attachment.cameraPermission":
     "Consenti l'accesso alla fotocamera nelle Impostazioni per scattare una foto.",
+  "mobile.chat.attachment.cameraUnavailable": "Questo dispositivo non ha una fotocamera.",
   "mobile.chat.attachment.photoNotLoaded":
     "La foto non è stata caricata. Aprila nell’app Foto finché non si vede per intero, poi riprova.",
   "mobile.chat.composer.send": "Invia messaggio",
@@ -253,6 +254,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Il server non è connesso. La conversazione riprende quando si riconnette.",
   "mobile.chat.liveVoice.speakFailed": "Non è stato possibile leggere la risposta ad alta voce.",
   "mobile.chat.liveVoice.voiceNotReady": "Scegli una voce in Impostazioni > Voce.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "La voce di risposta non è pronta",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Per avviare una conversazione vocale, scarica il modello vocale in Impostazioni > Voce.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 non legge questa lingua. Scegli un'altra voce in Impostazioni > Voce.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs non ha accettato la chiave API.",
@@ -511,6 +515,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "L'agente si è fermato prima di poter rispondere. Invia di nuovo il messaggio per riprovare.",
   "mobile.chat.failure.verifyAccount": "Verifica account",
+  "mobile.chat.failure.retryOn": "Riprova con…",
+  "mobile.chat.failure.retryFailed": "Impossibile avviare il nuovo tentativo.",
   "mobile.chat.reply.to": "In risposta a: {text}",
   "mobile.chat.reply.attachment": "Allegato",
   "mobile.chat.reply.unavailable": "Messaggio non disponibile",

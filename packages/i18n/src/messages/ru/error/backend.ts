@@ -170,6 +170,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Операция с памятью не удалась. Повторите попытку.",
   "error.backend.memoryGone": "Этой записи памяти больше нет.",
   "error.backend.routineGone": "Этой регулярной задачи больше нет.",
+  "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",
@@ -197,7 +198,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Оставьте не более {limit} вложений в черновике.",
   "error.backend.recipientRequired": "Нужен хотя бы один получатель.",
   "error.backend.recipientLimit": "В сообщении может быть не более {limit} получателей.",
-  "error.backend.attachmentDraftGone": "Черновика вложения больше нет: {id}",
+  "error.backend.attachmentDraftGone": "Прикреплённый файл больше недоступен. Удалите его и прикрепите снова.",
   "error.backend.attachmentInQueueEdit": "Вложение относится к изменению очереди.",
   "error.backend.messageEmpty": "Сообщение не может быть пустым.",
   "error.backend.attachLimit": "Прикрепите не более {limit} файлов.",
@@ -310,6 +311,8 @@ export const messages = {
     "Сервер входа не принял OpenBot при завершении входа. Войдите снова: OpenBot заново зарегистрируется на сервере.",
   "error.backend.mcpSignInAppRefused":
     "Сервер входа не принял приложение входа этого сервера. Проверьте ID клиента и секрет клиента приложения входа, затем войдите снова.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Серверу входа нужен секрет клиента. Введите секрет клиента в приложении входа этого сервера, затем войдите снова.",
   "error.backend.mcpCommandNotFound": "Команда не найдена: {command}",
   "error.backend.mcpProviderLimit":
     "Этот агент может использовать только ограниченное число серверов MCP. Чтобы использовать этот сервер, выключите сервер MCP, который агенту не нужен.",

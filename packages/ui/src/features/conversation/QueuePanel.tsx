@@ -22,6 +22,7 @@ interface QueuePanelProps {
   onSteer?: ((deliveryId: string) => void) | undefined;
   sendsNow?: boolean | undefined;
   routineRuns?: boolean | undefined;
+  agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
   onEdit: (delivery: QueueDelivery) => void;
@@ -37,7 +38,13 @@ interface DragSlot {
 export function QueuePanel(props: QueuePanelProps) {
   const { t } = useText();
   const steerFailedReason = () =>
-    t(props.routineRuns ? "queue.item.steerFallback.routineRun" : "queue.item.steerFallback.steerFailed");
+    t(
+      props.routineRuns
+        ? "queue.item.steerFallback.routineRun"
+        : props.agentRequestRuns
+          ? "queue.item.steerFallback.agentRequest"
+          : "queue.item.steerFallback.steerFailed",
+    );
   const [deleteHeldId, setDeleteHeldId] = createSignal<string | null>(null);
   const [draggedId, setDraggedId] = createSignal<string | null>(null);
   const [dragOverId, setDragOverId] = createSignal<string | null>(null);

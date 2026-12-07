@@ -9,6 +9,7 @@ export interface WhatsAppSenderRules {
   contacts: ReadonlyMap<string, string>;
   groups: ReadonlySet<string>;
   readOnly: ReadonlySet<string>;
+  everyMessage: ReadonlySet<string>;
 }
 
 export type SenderDecision = { type: "allow" } | { type: "pair" } | { type: "save" } | { type: "ignore" };
@@ -35,6 +36,10 @@ export function senderDecision(rules: WhatsAppSenderRules, facts: SenderFacts): 
     return readOnlyContact(rules, facts.authorNumber) ? { type: "save" } : { type: "allow" };
   if (rules.ownNumber || !facts.authorNumber) return { type: "ignore" };
   return { type: "pair" };
+}
+
+export function answersEveryMessage(rules: WhatsAppSenderRules, groupJid: string): boolean {
+  return rules.everyMessage.has(groupJid) && !rules.readOnly.has(groupJid);
 }
 
 export function isReadOnlyChat(rules: WhatsAppSenderRules, chatJid: string): boolean {

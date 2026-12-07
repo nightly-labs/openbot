@@ -1,4 +1,6 @@
 import { Typography } from "heroui-native";
+import { useThemeColor } from "heroui-native/hooks";
+import Pin from "lucide-react-native/icons/pin";
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useTextScale } from "@/features/settings/model/text-size-store";
@@ -9,10 +11,21 @@ export const PINNED_AVATAR_SIZE = 70;
 const TITLE_MIN_WIDTH = 64;
 const NAME_TITLE_GAP = 6;
 
-export function ChatRowHeading({ name, title, trailing }: { name: string; title: string; trailing: ReactNode }) {
+export function ChatRowHeading({
+  name,
+  title,
+  trailing,
+  folderPinned = false,
+}: {
+  name: string;
+  title: string;
+  trailing: ReactNode;
+  folderPinned?: boolean;
+}) {
   const textScale = useWindowDimensions().fontScale * useTextScale();
   return (
     <View className="flex-row items-center gap-2">
+      {folderPinned ? <FolderPinMark /> : null}
       <View
         style={{
           flex: 1,
@@ -45,6 +58,11 @@ export function ChatRowHeading({ name, title, trailing }: { name: string; title:
       {trailing}
     </View>
   );
+}
+
+function FolderPinMark() {
+  const muted = useThemeColor("muted");
+  return <Pin color={String(muted)} size={13} style={{ marginEnd: -2 }} />;
 }
 
 export function ChatRowTime({ label }: { label: string }) {

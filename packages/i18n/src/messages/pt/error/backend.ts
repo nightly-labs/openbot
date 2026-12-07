@@ -174,6 +174,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "A operação de memória falhou. Tente de novo.",
   "error.backend.memoryGone": "Esta memória não existe mais.",
   "error.backend.routineGone": "Esta rotina não existe mais.",
+  "error.backend.routineCheckScriptInvalid":
+    "O script de verificação deve ser o nome de um arquivo na pasta de scripts do agente.",
   "error.backend.routineRunGone": "Esta execução da rotina não existe mais.",
   "error.backend.routineRunFailedNoReason":
     "A execução parou com um erro, mas nenhum motivo foi informado. Abra a execução para ver o que o agente fez.",
@@ -201,7 +203,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantenha no máximo {limit} anexos de rascunho.",
   "error.backend.recipientRequired": "É necessário informar pelo menos um destinatário.",
   "error.backend.recipientLimit": "Uma mensagem pode ter no máximo {limit} destinatários.",
-  "error.backend.attachmentDraftGone": "O rascunho de anexo não existe mais: {id}",
+  "error.backend.attachmentDraftGone": "Um arquivo anexado não está mais disponível. Remova-o e anexe-o novamente.",
   "error.backend.attachmentInQueueEdit": "Um anexo pertence a uma edição da fila.",
   "error.backend.messageEmpty": "A mensagem não pode estar vazia.",
   "error.backend.attachLimit": "Anexe no máximo {limit} arquivos.",
@@ -315,6 +317,8 @@ export const messages = {
     "O servidor de login não aceitou o OpenBot ao concluir o login. Entre de novo: o OpenBot se registra outra vez no servidor.",
   "error.backend.mcpSignInAppRefused":
     "O servidor de login não aceitou o app de login deste servidor. Confira o ID do cliente e o segredo do cliente do app de login e entre de novo.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "O servidor de login precisa de um segredo do cliente. Informe o segredo do cliente no app de login deste servidor e entre de novo.",
   "error.backend.mcpCommandNotFound": "Comando não encontrado: {command}",
   "error.backend.mcpProviderLimit":
     "Este agente só pode usar um número limitado de servidores MCP. Para usar este servidor, desative um servidor MCP de que o agente não precisa.",

@@ -98,7 +98,7 @@ export const messages = {
   "mcp.panel.value": "Waarde",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. Er wordt niets opgeslagen of bewaard.",
+    "Verbindt één keer met deze instellingen en toont de tools die worden aangeboden. De serverinstellingen worden niet opgeslagen.",
   "mcp.panel.testConnection": "Verbinding testen",
   "mcp.panel.notTested": "Nog niet getest.",
   "mcp.panel.signIn": "Inloggen",

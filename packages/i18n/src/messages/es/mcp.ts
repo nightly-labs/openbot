@@ -101,7 +101,7 @@ export const messages = {
   "mcp.panel.value": "Valor",
   "mcp.panel.testTitle": "Prueba",
   "mcp.panel.testDescription":
-    "Se conecta una vez con estos ajustes e informa de las herramientas que ofrece. No se guarda ni conserva nada.",
+    "Se conecta una vez con estos ajustes e informa de las herramientas que ofrece. No guarda los ajustes del servidor.",
   "mcp.panel.testConnection": "Probar conexión",
   "mcp.panel.notTested": "Aún sin probar.",
   "mcp.panel.signIn": "Iniciar sesión",

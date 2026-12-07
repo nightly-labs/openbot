@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Mettez aussi à jour vers cette version chaque serveur que vous avez rejoint. La carte des demandes, la carte de nouvelle tentative pour un fournisseur Claude occupé, les vidéos plus rapides dans les discussions et de nombreuses corrections ci-dessous ne fonctionnent sur un serveur que si celui-ci a cette version."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Pendant qu’un fournisseur Claude est occupé, la discussion indique quand OpenBot réessaie. Quand OpenBot arrête de réessayer, une carte vous permet de relancer le même tour, ou de le relancer avec un autre modèle de l’agent.",
+          "Le menu de la zone de notification ou de la barre des menus affiche chaque agent qui utilise Computer Use, avec un élément qui l’arrête. Seul Computer Use s’arrête : l’agent, son tour et sa discussion restent.",
+          "La visionneuse d’images a un nouveau design. Balayez horizontalement sur le trackpad pour changer de photo, tirez vers le bas pour fermer la visionneuse, et double-cliquez sur une photo pour zoomer.",
+          "Le rapport d’utilisation affiche le taux de succès du cache de prompt, pour l’ensemble de l’utilisation et pour chaque modèle et agent.",
+          "Sous Windows, Réglages › Comportement de l’application contient un interrupteur « Utiliser la carte graphique ». Désactivez-le si l’îlot dynamique ou le dock des agents affiche des taches noires, puis redémarrez OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Quand un agent pose une question, demande une approbation ou a besoin de vous dans son navigateur, la demande apparaît désormais dans une seule carte au-dessus de la zone de message. Appuyez sur 1–9 pour choisir une réponse et sur Enter pour envoyer.",
+          "Les agents cliquent, tapent et ouvrent les pages plus vite dans le navigateur OpenBot et dans votre Chrome. Quand un agent relit la même page, il n’obtient que les parties modifiées, et consomme donc moins de jetons.",
+          "Sur un serveur rejoint, une vidéo dans une discussion commence à se lire avant que le fichier complet ne soit téléchargé.",
+          "Chaque agent qui utilise Computer Use en même temps reçoit son propre contour de fenêtre et son propre curseur."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Quand le tour d’un agent échoue avant qu’il n’écrive une réponse, la discussion conserve désormais une ligne qui indique la raison.",
+          "Un serveur avec beaucoup d’agents ne cesse plus de répondre pendant quelques secondes quand il ouvre des discussions, envoie des mises à jour de discussion ou choisit le tour suivant. Une longue recherche de messages ne bloque plus l’application.",
+          "Un message que vous envoyez pendant qu’un agent traite une demande d’un autre agent attend désormais dans la file d’attente et reçoit sa propre réponse.",
+          "Un agent OpenCode, ou un autre agent qui passe par ACP, ne répète plus la même étape des centaines de fois. OpenBot arrête le tour après 8 étapes identiques.",
+          "Sur un serveur rejoint, les fichiers que vous joignez à un message restent joints quand le serveur redémarre.",
+          "Sous Windows, la souris ne saccade plus pendant qu’un agent utilise une app sur votre ordinateur.",
+          "Une longue réponse de Claude s’affiche désormais en une seule réponse complète. Avant, elle pouvait se couper en deux au milieu d’un mot.",
+          "Les commandes d’un agent ChatGPT (Codex) font de nouveau confiance aux certificats racines de votre ordinateur, par exemple derrière un réseau d’entreprise."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

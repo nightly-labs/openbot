@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Katıldığınız her sunucuyu da bu sürüme güncelleyin. İstek kartı, meşgul bir Claude sağlayıcısı için yeniden deneme kartı, sohbetlerde daha hızlı videolar ve aşağıdaki birçok düzeltme, yalnızca sunucu bu sürümdeyse bir sunucuda çalışır."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Bir Claude sağlayıcısı meşgulken sohbet, OpenBot'un ne zaman yeniden denediğini gösterir. OpenBot denemeyi bıraktığında bir kart, aynı turu yeniden denemenizi veya ajanın başka bir modeliyle denemenizi sağlar.",
+          "Sistem tepsisi veya menü çubuğu menüsü, Bilgisayar Kullanımı'nı kullanan her ajanı, onu durduran bir öğeyle birlikte gösterir. Yalnızca Bilgisayar Kullanımı durur: ajan, turu ve sohbeti kalır.",
+          "Görsel görüntüleyicinin yeni bir tasarımı var. Fotoğrafları değiştirmek için izleme dörtgeninde yana kaydırın, görüntüleyiciyi kapatmak için aşağı çekin ve bir fotoğrafı yakınlaştırmak için çift tıklayın.",
+          "Kullanım raporu, tüm kullanım için ve her model ve ajan için istem önbelleği isabet oranını gösterir.",
+          "Windows'ta Ayarlar › Uygulama davranışı bölümünde \"Ekran kartını kullan\" anahtarı var. Dynamic Island veya ajan yuvasında siyah lekeler görünürse kapatın, sonra OpenBot'u yeniden başlatın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Bir ajan soru sorduğunda, onay istediğinde veya tarayıcısında sizin ilginizi beklediğinde, istek artık mesaj kutusunun üstündeki tek bir kartta görünür. Bir yanıt seçmek için 1–9 tuşlarına, göndermek için Enter tuşuna basın.",
+          "Ajanlar OpenBot tarayıcısında ve Chrome'unuzda tıklama, yazma ve sayfa açma işlemlerini daha hızlı yapar. Bir ajan aynı sayfayı yeniden okuduğunda yalnızca değişen kısımları alır; böylece daha az token kullanır.",
+          "Katıldığınız bir sunucuda, sohbetteki bir video dosyanın tamamı inmeden oynamaya başlar.",
+          "Aynı anda Bilgisayar Kullanımı'nı kullanan her ajan, kendi pencere çerçevesini ve imlecini alır."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Bir ajanın turu yanıt yazmadan önce başarısız olursa, sohbet artık nedenini açıklayan bir satır tutar.",
+          "Çok sayıda ajanı olan bir sunucu, sohbetleri açarken, sohbet güncellemelerini gönderirken veya sonraki turu seçerken artık birkaç saniye yanıt vermemeyi bırakmaz. Uzun bir mesaj araması da uygulamayı durdurmaz.",
+          "Bir ajan başka bir ajanın isteği üzerinde çalışırken gönderdiğiniz mesaj artık kuyrukta bekler ve kendi yanıtını alır.",
+          "Bir OpenCode ajanı veya ACP üzerinden çalışan başka bir ajan, aynı adımı yüzlerce kez tekrarlamaz. OpenBot, turu 8 aynı adımdan sonra durdurur.",
+          "Katıldığınız bir sunucuda, mesaja eklediğiniz dosyalar sunucu yeniden başlatıldığında da eklenmiş kalır.",
+          "Windows'ta bir ajan bilgisayarınızdaki bir uygulamayı kullanırken fare artık gecikmez.",
+          "Uzun bir Claude yanıtı artık tek bir tam yanıt olarak görünür. Önceden bir kelimenin ortasında iki parçaya bölünebiliyordu.",
+          "ChatGPT (Codex) ajanının komutları, örneğin bir şirket ağının arkasında, bilgisayarınızın kök sertifikalarına yeniden güvenir."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

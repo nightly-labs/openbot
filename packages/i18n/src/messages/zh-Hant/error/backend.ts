@@ -140,6 +140,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "記憶操作失敗，請重試。",
   "error.backend.memoryGone": "該記憶已不存在。",
   "error.backend.routineGone": "該自動化任務已不存在。",
+  "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
   "error.backend.turnNotStarted": "供應商未啟動本輪對話。",
@@ -163,7 +164,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "草稿附件最多保留 {limit} 個。",
   "error.backend.recipientRequired": "至少需要一個收件人。",
   "error.backend.recipientLimit": "一條訊息最多可有 {limit} 個收件人。",
-  "error.backend.attachmentDraftGone": "附件草稿已不存在：{id}",
+  "error.backend.attachmentDraftGone": "某個附件已不可用。請將其移除後重新新增。",
   "error.backend.attachmentInQueueEdit": "有附件屬於某次佇列編輯。",
   "error.backend.messageEmpty": "訊息不能為空。",
   "error.backend.attachLimit": "最多附加 {limit} 個檔案。",
@@ -265,6 +266,8 @@ export const messages = {
     "完成登入時，登入伺服器未接受 OpenBot。請重新登入，OpenBot 會重新向伺服器註冊。",
   "error.backend.mcpSignInAppRefused":
     "登入伺服器未接受該伺服器的登入應用。請檢查登入應用的用戶端 ID 和用戶端金鑰，然後重新登入。",
+  "error.backend.mcpSignInAppSecretMissing":
+    "登入伺服器需要用戶端金鑰。請在該伺服器的登入應用中輸入用戶端金鑰，然後重新登入。",
   "error.backend.mcpCommandNotFound": "未找到命令：{command}",
   "error.backend.mcpProviderLimit":
     "此智慧體只能使用有限數量的 MCP 伺服器。要使用此伺服器，請關閉智慧體不需要的 MCP 伺服器。",

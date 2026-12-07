@@ -10,6 +10,7 @@ import {
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   type RoutineRun,
   routineQuietStepsItemId,
+  isTeammateRequest as teammateRequest,
 } from "@openbot/contracts/ipc";
 import { bridgedToolName, getString, type ThreadItem } from "../protocol";
 
@@ -53,14 +54,7 @@ export function answeredRequestId(delivery: QueueDelivery): string | null {
     : null;
 }
 
-export function teammateRequest(delivery: QueueDelivery): boolean {
-  return (
-    delivery.sender.kind === "agent" &&
-    delivery.sender.agentId !== delivery.recipientAgentId &&
-    delivery.expectsReply !== false &&
-    !delivery.replyToMessageId
-  );
-}
+export { teammateRequest };
 
 export function quietTeammateTurnDelivery(
   delivery: QueueDelivery,

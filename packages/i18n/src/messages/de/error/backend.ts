@@ -178,6 +178,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Der Vorgang für die Erinnerung ist fehlgeschlagen. Versuche es erneut.",
   "error.backend.memoryGone": "Diese Erinnerung existiert nicht mehr.",
   "error.backend.routineGone": "Diese Routine existiert nicht mehr.",
+  "error.backend.routineCheckScriptInvalid":
+    "Das Prüfskript muss der Name einer Datei im Skriptordner des Agenten sein.",
   "error.backend.routineRunGone": "Dieser Routinelauf existiert nicht mehr.",
   "error.backend.routineRunFailedNoReason":
     "Der Lauf wurde mit einem Fehler beendet, aber ohne Grund. Öffne den Lauf, um zu sehen, was der Agent getan hat.",
@@ -207,7 +209,8 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Behalte höchstens {limit} Anhangsentwürfe.",
   "error.backend.recipientRequired": "Mindestens ein Empfänger ist erforderlich.",
   "error.backend.recipientLimit": "Eine Nachricht kann höchstens {limit} Empfänger haben.",
-  "error.backend.attachmentDraftGone": "Der Anhangsentwurf existiert nicht mehr: {id}",
+  "error.backend.attachmentDraftGone":
+    "Eine angehängte Datei ist nicht mehr verfügbar. Entferne sie und hänge sie erneut an.",
   "error.backend.attachmentInQueueEdit": "Ein Anhang gehört zu einer Bearbeitung der Warteschlange.",
   "error.backend.messageEmpty": "Die Nachricht darf nicht leer sein.",
   "error.backend.attachLimit": "Hänge höchstens {limit} Dateien an.",
@@ -331,6 +334,8 @@ export const messages = {
     "Der Anmeldeserver hat OpenBot beim Abschluss der Anmeldung nicht akzeptiert. Melde dich erneut an: OpenBot registriert sich erneut beim Server.",
   "error.backend.mcpSignInAppRefused":
     "Der Anmeldeserver hat die Anmelde-App dieses Servers nicht akzeptiert. Prüfe die Client-ID und das Client-Secret der Anmelde-App und melde dich dann erneut an.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Der Anmeldeserver braucht ein Client-Secret. Gib das Client-Secret in der Anmelde-App dieses Servers ein und melde dich dann erneut an.",
   "error.backend.mcpCommandNotFound": "Befehl nicht gefunden: {command}",
   "error.backend.mcpProviderLimit":
     "Dieser Agent kann nur eine begrenzte Anzahl von MCP-Servern nutzen. Um diesen Server zu nutzen, schalte einen MCP-Server aus, den der Agent nicht braucht.",

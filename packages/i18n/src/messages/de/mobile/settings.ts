@@ -607,7 +607,7 @@ export const messages = {
     "In einem Sprachgespräch mit einem Agenten hört und spricht GPT Live Voice anstelle dieses Telefons. Es verwendet die Codex-Anmeldung (ChatGPT) des Computers, auf dem der Server läuft. Deine Stimme geht zwischen diesem Telefon und OpenAI hin und her, und OpenAI spricht die Antworten des Agenten. Es braucht einen Server, der es unterstützt; andere Server verwenden die Stimme dieses Telefons.",
   "mobile.settings.voice.gptLive.automatic": "Automatisch",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI spricht im nächsten Sprachgespräch mit dieser Stimme. Bei „Automatisch“ wählt OpenAI die Stimme.",
+    "OpenAI spricht im nächsten Sprachgespräch mit dieser Stimme. Bei „Automatisch“ wählt OpenAI die Stimme. Ein Agent mit eigener Stimme unter „Sprachgespräch“ verwendet diese Stimme.",
   "mobile.settings.voice.gptLive.serversTitle": "Server",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tippe auf einen Server, der eine Anmeldung braucht, um Codex mit einem ChatGPT-Konto zu verbinden. Nur ein Eigentümer oder Admin sieht die Anmeldung eines Servers.",

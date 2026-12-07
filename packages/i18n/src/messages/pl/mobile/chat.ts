@@ -279,6 +279,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "Załącznik jest uszkodzony. Wybierz go ponownie.",
   "mobile.chat.attachment.tooLarge": "{name} ma ponad {limit}.",
   "mobile.chat.attachment.cameraPermission": "Zezwól na dostęp do aparatu w Ustawieniach, aby zrobić zdjęcie.",
+  "mobile.chat.attachment.cameraUnavailable": "To urządzenie nie ma aparatu.",
   "mobile.chat.attachment.photoNotLoaded":
     "Zdjęcie się nie wczytało. Otwórz je w aplikacji Zdjęcia, aż wyświetli się w całości, i spróbuj ponownie.",
   "mobile.chat.composer.send": "Wyślij wiadomość",
@@ -318,6 +319,8 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Serwer nie jest połączony. Rozmowa będzie kontynuowana po ponownym połączeniu.",
   "mobile.chat.liveVoice.speakFailed": "Nie udało się odczytać odpowiedzi na głos.",
   "mobile.chat.liveVoice.voiceNotReady": "Wybierz głos odpowiedzi w Ustawienia > Głos.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "Głos odpowiedzi nie jest gotowy",
+  "mobile.chat.liveVoice.voiceModelMissing": "Aby rozpocząć rozmowę głosową, pobierz model głosu w Ustawienia > Głos.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 nie czyta tego języka. Wybierz inny głos odpowiedzi w Ustawienia > Głos.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs nie przyjął klucza API.",
@@ -595,6 +598,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "Agent zatrzymał się, zanim odpowiedział. Wyślij wiadomość ponownie, aby spróbować jeszcze raz.",
   "mobile.chat.failure.verifyAccount": "Zweryfikuj konto",
+  "mobile.chat.failure.retryOn": "Ponów z…",
+  "mobile.chat.failure.retryFailed": "Nie udało się ponowić próby.",
   "mobile.chat.reply.to": "Odpowiedź na: {text}",
   "mobile.chat.reply.attachment": "Załącznik",
   "mobile.chat.reply.unavailable": "Wiadomość niedostępna",

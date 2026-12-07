@@ -37,7 +37,7 @@ import {
   normalizeResource,
   secureOAuthFetch,
 } from "./mcp-oauth-provider";
-import { insufficientScopeChallenge } from "./mcp-oauth-proxy";
+import { insufficientScopeChallenge, notConnected } from "./mcp-oauth-proxy";
 import {
   clearMcpCommandCache,
   type McpShapeFailed,
@@ -241,7 +241,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     if (unexplained.status === 401 && !unexplained.bearer)
       seen.challenge = {
         ...unexplained,
-        bearer: (yield* advertisesOAuth(config.url, lookupMs, ORIGIN_METADATA)) === true,
+        bearer: (yield* advertisesOAuth(config.url, lookupMs, resourceMetadata(config.url))) === true,
       };
     else if (unexplained.status === 401 && !unexplained.resourceMetadata)
       seen.challenge = {
@@ -551,7 +551,7 @@ function createTransport(
 
 function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {
   return async (input, init) => {
-    const response = await fetch(input, init);
+    const response = await fetchAgainWhenNotConnected(input, init);
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
@@ -570,12 +570,24 @@ function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void)
   };
 }
 
+async function fetchAgainWhenNotConnected(input: string | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch (error) {
+    if (init?.signal?.aborted || !notConnected(error)) throw error;
+    return await fetch(input, init);
+  }
+}
+
 const ORIGIN_METADATA = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 
-function signInMetadata(url: string): string[] {
+function resourceMetadata(url: string): string[] {
   const path = new URL(url).pathname.replace(/\/+$/u, "");
-  const resource = path ? [`/.well-known/oauth-protected-resource${path}`] : [];
-  return [...resource, ...ORIGIN_METADATA, "/.well-known/openid-configuration"];
+  return path ? [`/.well-known/oauth-protected-resource${path}`, ...ORIGIN_METADATA] : ORIGIN_METADATA;
+}
+
+function signInMetadata(url: string): string[] {
+  return [...resourceMetadata(url), "/.well-known/openid-configuration"];
 }
 
 const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: number, paths: readonly string[]) {

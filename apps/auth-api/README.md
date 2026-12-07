@@ -86,6 +86,11 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
+When the server wallet does not have enough credits for a model with a welcome route, the hold uses
+the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
+member who asked, so each active member can use them. A user who is not an active member gets
+`credits_spend_member`.
+
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
@@ -323,7 +328,9 @@ set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the adm
 one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
 `vars` only after the Access application exists. Development keeps them empty. The Access policy
 allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
-security key). No policy accepts a service token. Before a script calls an admin route of
+security key). Use the independent MFA setting of Access for that step. Do not write a policy rule
+that needs the `amr` claim: a sign-in with an email code has no such claim, so the rule refuses
+everyone. No policy accepts a service token. Before a script calls an admin route of
 `api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
 The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
 (`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
@@ -497,6 +504,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   places, a host gets one of the homes at most 1000 km farther from it than the nearest home, from the
   Cloudflare request location. A host keeps its home while that home is near; otherwise it moves at its
   next ticket. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `REMOTE_SIGNAL_REBALANCE_HOMES`: home IDs, as `id,id`. When a host sends a listed home as
+  `failedSignalUrl` and that home answers `/health/ready` in 2 seconds, the ticket ignores the failure
+  and the normal rules choose the home. Use it with a go-away drain to move hosts to a new near home
+  and keep the others. Empty means each `failedSignalUrl` is a failure, as before. An unknown ID is
+  ignored.
 - `REMOTE_SIGNAL_HOME_COUNTRIES`: the homes of the hosts in a country, as `CC=id+id,...` with the
   Cloudflare country code (`request.cf.country`), for example `CN=us+au`. A host in a listed country
   gets one of its homes by the same hash, and the distance rule does not apply to it. When its home
@@ -506,13 +518,6 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   country. Each ID must be a home of `REMOTE_SIGNAL_HOMES`, or each ticket request fails with
   `503 remote_not_configured`, so remove a home from this list in the same deploy. Use it where the
   network routes do not follow the map. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
-- `SIGNAL_INGRESS_HOME_MODE`: where the desktop ingress socket connects. Absent, empty or an unknown
-  value means `off`: each ingress ticket names `REMOTE_SIGNAL_URL`, as before. `on` gives a host
-  with a home a ticket for that home with the `signal` claim, keeps the home in
-  `remote_hosts.ingress_signal_home`, and makes `/v2/remote/route-wake` answer it. A desktop that asks
-  for `entry`, and a released desktop, get the entry. `drain` gives new tickets the entry and clears
-  the stored home, but route-wake still answers a stored home. Deploy Signal on each home before `on`
-  ([Ingress socket on the host home](../../docs/remote-session-deployment.md#ingress-socket-on-the-host-home)).
 - `REMOTE_AUTH_WEBHOOK_URLS`: each Signal that gets the auth events, as `url,url`. Empty means
   `REMOTE_AUTH_WEBHOOK_URL` only. The outbox deletes an event when each URL accepted it, and sends it
   again only to the URLs that failed.

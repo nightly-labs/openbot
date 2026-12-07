@@ -158,6 +158,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.memoryOperationFailed": "The memory operation failed. Try again.",
   "error.backend.memoryGone": "This memory no longer exists.",
   "error.backend.routineGone": "This routine no longer exists.",
+  "error.backend.routineCheckScriptInvalid":
+    "The check script must be the name of a file in the agent's scripts folder.",
   "error.backend.routineRunGone": "This routine run no longer exists.",
   "error.backend.routineRunFailedNoReason":
     "The run stopped with an error, but no reason came with it. Open the run to see what the agent did.",
@@ -183,7 +185,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.draftAttachmentLimit": "Keep at most {limit} draft attachments.",
   "error.backend.recipientRequired": "At least one recipient is required.",
   "error.backend.recipientLimit": "A message can have at most {limit} recipients.",
-  "error.backend.attachmentDraftGone": "Attachment draft no longer exists: {id}",
+  "error.backend.attachmentDraftGone": "An attached file is no longer available. Remove it and attach it again.",
   "error.backend.attachmentInQueueEdit": "An attachment belongs to a queue edit.",
   "error.backend.messageEmpty": "Message cannot be empty.",
   "error.backend.attachLimit": "Attach at most {limit} files.",
@@ -295,6 +297,8 @@ export const messages = defineMessages("error.backend", {
     "The sign-in server did not accept OpenBot when it completed the sign-in. Sign in again: OpenBot registers with the server again.",
   "error.backend.mcpSignInAppRefused":
     "The sign-in server did not accept the sign-in app of this server. Check the client ID and the client secret of the sign-in app, then sign in again.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "The sign-in server needs a client secret. Enter the client secret in the sign-in app of this server, then sign in again.",
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",

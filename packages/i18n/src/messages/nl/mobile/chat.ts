@@ -206,6 +206,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "De bijlage is beschadigd. Selecteer de bijlage opnieuw.",
   "mobile.chat.attachment.tooLarge": "{name} is groter dan {limit}.",
   "mobile.chat.attachment.cameraPermission": "Sta cameratoegang toe in Instellingen om een foto te maken.",
+  "mobile.chat.attachment.cameraUnavailable": "Dit apparaat heeft geen camera.",
   "mobile.chat.attachment.photoNotLoaded":
     "De foto is niet geladen. Open hem in de Foto’s-app tot hij helemaal zichtbaar is en probeer het opnieuw.",
   "mobile.chat.composer.send": "Verstuur bericht",
@@ -226,6 +227,9 @@ export const messages = {
   "mobile.chat.composer.messageAgent": "Bericht aan {name}",
   "mobile.chat.composer.pasteFailed": "Kan geplakte tekst niet bijvoegen",
   "mobile.chat.voice.listening": "Luisteren…",
+  "mobile.chat.liveVoice.voiceMissingTitle": "De antwoordstem is niet klaar",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Download het spraakmodel in Instellingen > Stem om een spraakgesprek te starten.",
   "mobile.chat.liveVoice.gptFailedTitle": "GPT Live Voice kon niet starten",
   "mobile.chat.liveVoice.gptEndedTitle": "GPT Live Voice is gestopt",
   "mobile.chat.liveVoice.gptCodexMissingTitle": "GPT Live Voice is niet beschikbaar op deze server",
@@ -474,6 +478,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "De agent is gestopt voordat die kon antwoorden. Verstuur het bericht opnieuw om het nog eens te proberen.",
   "mobile.chat.failure.verifyAccount": "Account verifiëren",
+  "mobile.chat.failure.retryOn": "Opnieuw met…",
+  "mobile.chat.failure.retryFailed": "De nieuwe poging kon niet starten.",
   "mobile.chat.reply.to": "Antwoord op: {text}",
   "mobile.chat.reply.attachment": "Bijlage",
   "mobile.chat.reply.unavailable": "Bericht niet beschikbaar",

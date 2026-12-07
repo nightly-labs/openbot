@@ -211,6 +211,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "첨부 파일이 손상됐어요. 다시 선택해 주세요.",
   "mobile.chat.attachment.tooLarge": "{name} 파일이 {limit}보다 커요.",
   "mobile.chat.attachment.cameraPermission": "사진을 찍으려면 설정에서 카메라 접근을 허용해 주세요.",
+  "mobile.chat.attachment.cameraUnavailable": "이 기기에는 카메라가 없습니다.",
   "mobile.chat.attachment.photoNotLoaded":
     "사진을 불러오지 못했습니다. 사진 앱에서 사진이 완전히 표시될 때까지 연 다음 다시 시도해 주세요.",
   "mobile.chat.composer.send": "메시지 보내기",
@@ -250,6 +251,8 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "서버에 연결되지 않았어요. 다시 연결되면 대화를 이어갈게요.",
   "mobile.chat.liveVoice.speakFailed": "답변을 소리 내어 읽지 못했어요.",
   "mobile.chat.liveVoice.voiceNotReady": "설정 > 음성에서 답변 목소리를 선택하세요.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "답변 목소리가 준비되지 않았습니다",
+  "mobile.chat.liveVoice.voiceModelMissing": "음성 대화를 시작하려면 설정 > 음성에서 음성 모델을 다운로드하세요.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3는 이 언어를 읽을 수 없어요. 설정 > 음성에서 다른 답변 목소리를 선택하세요.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs가 API 키를 받아들이지 않았어요.",
@@ -497,6 +500,8 @@ export const messages = {
   "mobile.chat.failure.title": "답변하지 못함",
   "mobile.chat.failure.fallback": "에이전트가 답변하기 전에 멈췄어요. 메시지를 다시 보내 보세요.",
   "mobile.chat.failure.verifyAccount": "계정 인증",
+  "mobile.chat.failure.retryOn": "다른 모델로 다시 시도…",
+  "mobile.chat.failure.retryFailed": "다시 시도를 시작할 수 없습니다.",
   "mobile.chat.reply.to": "답장 대상: {text}",
   "mobile.chat.reply.attachment": "첨부 파일",
   "mobile.chat.reply.unavailable": "메시지를 사용할 수 없음",

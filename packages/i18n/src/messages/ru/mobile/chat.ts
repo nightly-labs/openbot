@@ -276,6 +276,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "Вложение повреждено. Выберите его заново.",
   "mobile.chat.attachment.tooLarge": "{name} больше {limit}.",
   "mobile.chat.attachment.cameraPermission": "Чтобы сделать фото, разрешите доступ к камере в настройках.",
+  "mobile.chat.attachment.cameraUnavailable": "На этом устройстве нет камеры.",
   "mobile.chat.attachment.photoNotLoaded":
     "Фото не загрузилось. Откройте его в приложении «Фото», пока оно не отобразится полностью, и повторите попытку.",
   "mobile.chat.composer.send": "Отправить сообщение",
@@ -315,6 +316,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "Сервер не подключён. Разговор продолжится, когда он снова подключится.",
   "mobile.chat.liveVoice.speakFailed": "Не удалось прочитать ответ вслух.",
   "mobile.chat.liveVoice.voiceNotReady": "Выберите голос ответов в Настройки > Голос.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "Голос ответов не готов",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Чтобы начать голосовой разговор, скачайте голосовую модель в Настройки > Голос.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 не читает этот язык. Выберите другой голос ответов в Настройки > Голос.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs не принял ключ API.",
@@ -592,6 +596,8 @@ export const messages = {
   "mobile.chat.failure.title": "Нет ответа",
   "mobile.chat.failure.fallback": "Агент остановился, не успев ответить. Отправьте сообщение снова, чтобы повторить.",
   "mobile.chat.failure.verifyAccount": "Подтвердить аккаунт",
+  "mobile.chat.failure.retryOn": "Повторить на…",
+  "mobile.chat.failure.retryFailed": "Не удалось начать повтор.",
   "mobile.chat.reply.to": "Ответ на: {text}",
   "mobile.chat.reply.attachment": "Вложение",
   "mobile.chat.reply.unavailable": "Сообщение недоступно",

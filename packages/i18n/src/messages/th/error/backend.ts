@@ -138,6 +138,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "การดำเนินการกับความจำล้มเหลว ลองอีกครั้ง",
   "error.backend.memoryGone": "ความจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineGone": "งานประจำนี้ไม่มีอยู่แล้ว",
+  "error.backend.routineCheckScriptInvalid": "สคริปต์ตรวจสอบต้องเป็นชื่อไฟล์ในโฟลเดอร์สคริปต์ของเอเจนต์",
   "error.backend.routineRunGone": "การรันงานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineRunFailedNoReason": "การรันหยุดพร้อมข้อผิดพลาด แต่ไม่มีเหตุผลแจ้งมา เปิดการรันเพื่อดูว่าเอเจนต์ทำอะไรไปบ้าง",
   "error.backend.turnNotStarted": "ผู้ให้บริการไม่ได้เริ่มรอบนี้",
@@ -161,7 +162,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "เก็บไฟล์แนบฉบับร่างได้ไม่เกิน {limit} ไฟล์",
   "error.backend.recipientRequired": "ต้องมีผู้รับอย่างน้อยหนึ่งราย",
   "error.backend.recipientLimit": "ข้อความหนึ่งมีผู้รับได้ไม่เกิน {limit} ราย",
-  "error.backend.attachmentDraftGone": "ไม่มีไฟล์แนบฉบับร่างนี้แล้ว: {id}",
+  "error.backend.attachmentDraftGone": "ไฟล์แนบไม่พร้อมใช้งานแล้ว นำออกแล้วแนบใหม่อีกครั้ง",
   "error.backend.attachmentInQueueEdit": "ไฟล์แนบเป็นของการแก้ไขในคิว",
   "error.backend.messageEmpty": "ข้อความต้องไม่ว่างเปล่า",
   "error.backend.attachLimit": "แนบไฟล์ได้ไม่เกิน {limit} ไฟล์",
@@ -265,6 +266,8 @@ export const messages = {
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับ OpenBot ตอนทำการลงชื่อเข้าใช้ให้เสร็จ ลงชื่อเข้าใช้อีกครั้ง: OpenBot จะลงทะเบียนกับเซิร์ฟเวอร์ใหม่",
   "error.backend.mcpSignInAppRefused":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ไม่ยอมรับแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ ตรวจสอบ client ID และ client secret ของแอปลงชื่อเข้าใช้ แล้วลงชื่อเข้าใช้อีกครั้ง",
+  "error.backend.mcpSignInAppSecretMissing":
+    "เซิร์ฟเวอร์ลงชื่อเข้าใช้ต้องใช้ client secret ป้อน client secret ในแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpCommandNotFound": "ไม่พบคำสั่ง: {command}",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",

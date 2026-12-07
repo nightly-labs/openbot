@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Actualiza también a esta versión cada servidor al que te has unido. La tarjeta de solicitudes, la tarjeta de reintento para un proveedor de Claude ocupado, los vídeos más rápidos en los chats y muchas de las correcciones de abajo solo funcionan en un servidor que tenga esta versión."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mientras un proveedor de Claude está ocupado, el chat muestra cuándo OpenBot vuelve a intentarlo. Cuando OpenBot deja de intentarlo, una tarjeta te permite reintentar el mismo turno o hacerlo con otro modelo del agente.",
+          "El menú de la bandeja del sistema o de la barra de menús muestra cada agente que usa Uso del equipo, con un elemento que lo detiene. Solo se detiene Uso del equipo: el agente, su turno y su chat se mantienen.",
+          "El visor de imágenes tiene un nuevo diseño. Desliza el dedo hacia los lados en el trackpad para cambiar de foto, arrastra hacia abajo para cerrar el visor y haz doble clic en una foto para acercarla.",
+          "El informe de uso muestra la tasa de aciertos de la caché de prompts, para todo el uso y para cada modelo y agente.",
+          "En Windows, Ajustes › Comportamiento de la aplicación tiene un interruptor «Usar la tarjeta gráfica». Desactívalo si la Dynamic Island o el dock de agentes muestra manchas negras, y luego reinicia OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Cuando un agente hace una pregunta, pide aprobación o necesita que actúes en su navegador, la solicitud aparece ahora en una sola tarjeta encima del cuadro de mensaje. Pulsa 1–9 para elegir una respuesta y Enter para enviar.",
+          "Los agentes hacen clic, escriben y abren páginas más rápido en el navegador de OpenBot y en tu Chrome. Cuando un agente vuelve a leer la misma página, recibe solo las partes que cambiaron, así que usa menos tokens.",
+          "En un servidor al que te has unido, un vídeo del chat empieza a reproducirse antes de que termine de descargarse el archivo completo.",
+          "Cada agente que usa Uso del equipo al mismo tiempo tiene su propio borde de ventana y su propio cursor."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Cuando el turno de un agente falla antes de escribir una respuesta, el chat ahora mantiene una fila que indica el motivo.",
+          "Un servidor con muchos agentes ya no deja de responder durante unos segundos al abrir chats, enviar actualizaciones del chat o elegir el siguiente turno. Una búsqueda larga de mensajes ya no detiene la app.",
+          "Un mensaje que envías mientras un agente trabaja en una solicitud de otro agente ahora espera en la cola y recibe su propia respuesta.",
+          "Un agente de OpenCode, u otro agente que funcione con ACP, ya no repite el mismo paso cientos de veces. OpenBot detiene el turno después de 8 pasos idénticos.",
+          "En un servidor al que te has unido, los archivos que adjuntas a un mensaje siguen adjuntos cuando el servidor se reinicia.",
+          "En Windows, el ratón ya no se retrasa mientras un agente usa una app de tu equipo.",
+          "Una respuesta larga de Claude se muestra ahora como una única respuesta completa. Antes, podía dividirse en dos partes a mitad de una palabra.",
+          "Los comandos de un agente de ChatGPT (Codex) vuelven a confiar en los certificados raíz de tu equipo, por ejemplo detrás de una red corporativa."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

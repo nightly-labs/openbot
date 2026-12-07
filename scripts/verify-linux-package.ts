@@ -322,6 +322,8 @@ async function verifyLaunch(executable: string): Promise<void> {
 function launchEnvironment(userDataPath: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
+    XDG_DATA_HOME: join(userDataPath, "xdg-data"),
+    XDG_CONFIG_HOME: join(userDataPath, "xdg-config"),
     CODEX_HOME: join(userDataPath, "codex-home"),
     CLAUDE_CONFIG_DIR: join(userDataPath, "claude-home"),
     OPENBOT_CODEX_PATH: join(userDataPath, "missing-codex"),

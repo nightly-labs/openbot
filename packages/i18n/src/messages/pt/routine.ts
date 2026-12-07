@@ -326,6 +326,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Executar uma vez quando o OpenBot abrir",
   "routine.settings.runInThread": "Executar em um tópico separado",
   "routine.settings.runInSaveFailed": "A rotina foi salva, mas a configuração de tópico separado não. Tente de novo.",
+  "routine.settings.checkScript.label": "Script de verificação",
+  "routine.settings.checkScript.help":
+    "Antes de cada execução agendada, o OpenBot executa este script da pasta de scripts do agente. Quando o script não encontra nada novo, a execução termina sem o modelo.",
+  "routine.settings.checkScript.remove": "Remover script",
+  "routine.settings.checkScript.removeFailed": "O script de verificação não foi removido. Tente de novo.",
   "routine.settings.resultDestination": "Enviar respostas para",
   "routine.settings.resultDestination.none": "Somente este chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
