@@ -55,6 +55,18 @@ export interface VoiceSend {
   onFailed: () => void;
 }
 
+function contextHeading(context: string): string {
+  return context.split("\n", 1)[0] ?? context;
+}
+
+function withContext(text: string, context: string): string {
+  const footer = context.slice(context.lastIndexOf("\n") + 1);
+  const start = text.indexOf(contextHeading(context));
+  const end = start < 0 ? -1 : text.indexOf(footer, start);
+  if (end >= 0) return `${text.slice(0, start)}${context}${text.slice(end + footer.length)}`;
+  return text.trim() ? `${text.trimEnd()}\n\n${context}` : context;
+}
+
 export interface PastePreview {
   id: string;
   draftKey: string;
@@ -995,13 +1007,14 @@ export function createComposerActions(deps: ComposerActionsDeps) {
 
   function pendingContextSend(context: string): PendingSend | undefined {
     const target = deps.currentTarget();
+    const heading = contextHeading(context);
     if (!target) return undefined;
     return deps.pendingSends
       .list(target)
       .find(
         (send) =>
           pendingSendHoldsQueue(send) &&
-          send.text.includes(context) &&
+          send.text.includes(heading) &&
           (send.state !== "failed" || pendingSendRetrySafe(send)),
       );
   }
@@ -1021,11 +1034,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSettled, true)))
       return true;
     const draft = copyComposerDraft(deps.currentDraft());
-    const text = draft.text.includes(context)
-      ? draft.text
-      : draft.text.trim()
-        ? `${draft.text.trimEnd()}\n\n${context}`
-        : context;
+    const text = withContext(draft.text, context);
     if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
