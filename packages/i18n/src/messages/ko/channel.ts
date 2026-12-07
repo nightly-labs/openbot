@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "없음",
   "channel.settings.email": "이메일",
   "channel.settings.emailDefault": "서버 기본 사서함",
+  "channel.settings.emailDefaultWith": "기본: {account}",
   "channel.settings.emailUnavailable": "사서함을 사용할 수 없음",
   "channel.settings.emailMailboxMode": "사서함",
   "channel.settings.emailAgentMode": "에이전트",

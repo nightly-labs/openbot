@@ -41,6 +41,7 @@ export const messages = {
   "channel.settings.browserNone": "Personne",
   "channel.settings.email": "E-mail",
   "channel.settings.emailDefault": "Boîte aux lettres par défaut du serveur",
+  "channel.settings.emailDefaultWith": "Par défaut : {account}",
   "channel.settings.emailUnavailable": "Boîte aux lettres indisponible",
   "channel.settings.emailMailboxMode": "Boîte aux lettres",
   "channel.settings.emailAgentMode": "Agent",

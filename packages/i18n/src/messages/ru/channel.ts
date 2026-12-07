@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "Никто",
   "channel.settings.email": "Электронная почта",
   "channel.settings.emailDefault": "Почтовый ящик сервера по умолчанию",
+  "channel.settings.emailDefaultWith": "По умолчанию: {account}",
   "channel.settings.emailUnavailable": "Почтовый ящик недоступен",
   "channel.settings.emailMailboxMode": "Почтовый ящик",
   "channel.settings.emailAgentMode": "Агент",

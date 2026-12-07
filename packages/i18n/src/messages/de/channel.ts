@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "Niemand",
   "channel.settings.email": "E-Mail",
   "channel.settings.emailDefault": "Standardpostfach des Servers",
+  "channel.settings.emailDefaultWith": "Standard: {account}",
   "channel.settings.emailUnavailable": "Postfach nicht verfügbar",
   "channel.settings.emailMailboxMode": "Postfach",
   "channel.settings.emailAgentMode": "Agent",

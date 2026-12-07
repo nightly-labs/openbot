@@ -62,11 +62,17 @@ export function ChannelEditor(props: ChannelEditorProps) {
   }
   const [compactBlocked, setCompactBlocked] = createSignal<string | null>(null);
   const [mailboxes, setMailboxes] = createSignal<readonly EmailAccount[]>([]);
+  const [defaultAccountId, setDefaultAccountId] = createSignal<string | null>(null);
+  const [emailAvailable, setEmailAvailable] = createSignal(false);
   onSettled(() => {
     if (!channels.emailSupported()) return;
     void channels
       .emailAccounts()
-      .then((accounts) => setMailboxes(accounts))
+      .then((overview) => {
+        setMailboxes(overview.accounts);
+        setDefaultAccountId(overview.defaultAccountId);
+        setEmailAvailable(overview.enabled);
+      })
       .catch(() => setMailboxes([]));
   });
   let compactSignature = "";
@@ -319,8 +325,14 @@ export function ChannelEditor(props: ChannelEditorProps) {
     const current = emailAgentValue();
     return current && !values.includes(current) ? [...values, current] : values;
   });
+  function defaultMailboxLabel(): string {
+    const account = defaultAccountId() ? mailboxes().find((entry) => entry.id === defaultAccountId()) : undefined;
+    return account
+      ? t("channel.settings.emailDefaultWith", { account: account.name.trim() || account.address })
+      : t("channel.settings.emailDefault");
+  }
   function emailLabel(value: string): string {
-    if (value === "kind:default") return t("channel.settings.emailDefault");
+    if (value === "kind:default") return defaultMailboxLabel();
     if (value.startsWith("agent:")) {
       const agentId = value.slice("agent:".length);
       const agent = agentList().find((item) => item.id === agentId);
@@ -328,7 +340,7 @@ export function ChannelEditor(props: ChannelEditorProps) {
       const account = accountId ? mailboxes().find((entry) => entry.id === accountId) : undefined;
       return t("channel.settings.emailAgentChoice", {
         agent: agent?.name ?? t("channel.members.unavailable", { id: agentId }),
-        mailbox: account ? account.name.trim() || account.address : t("channel.settings.emailDefault"),
+        mailbox: account ? account.name.trim() || account.address : defaultMailboxLabel(),
       });
     }
     const accountId = value.slice("account:".length);
@@ -495,7 +507,7 @@ export function ChannelEditor(props: ChannelEditorProps) {
           </Select>
         </SettingsField>
       </Show>
-      <Show when={channels.emailSupported()}>
+      <Show when={channels.emailSupported() && emailAvailable()}>
         <div class="channel-email-settings">
           <SwitchField
             label={t("channel.settings.email")}

@@ -5,7 +5,6 @@ import {
   type ChannelPage,
   type ChannelSummary,
   closedChannelTaskSequences,
-  type EmailAccount,
   mergeChannelTasks,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -25,7 +24,7 @@ function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
 }
 
 import type { ChannelFoldersMode } from "./channel-folders-port";
-import type { ChannelsPort } from "./channels-port";
+import type { ChannelEmailAccounts, ChannelsPort } from "./channels-port";
 
 interface ChannelsState {
   channels: ChannelSummary[];
@@ -56,7 +55,7 @@ export interface ChannelsEnvironment {
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
   emailSupported: () => boolean;
-  emailAccounts: () => Promise<readonly EmailAccount[]>;
+  emailAccounts: () => Promise<ChannelEmailAccounts>;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
   foldersMode: () => ChannelFoldersMode | null;

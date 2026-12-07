@@ -39,6 +39,7 @@ export const messages = {
   "channel.settings.browserNone": "なし",
   "channel.settings.email": "メール",
   "channel.settings.emailDefault": "サーバーの既定のメールボックス",
+  "channel.settings.emailDefaultWith": "既定: {account}",
   "channel.settings.emailUnavailable": "メールボックスを利用できません",
   "channel.settings.emailMailboxMode": "メールボックス",
   "channel.settings.emailAgentMode": "エージェント",

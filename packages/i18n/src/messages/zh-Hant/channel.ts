@@ -37,6 +37,7 @@ export const messages = {
   "channel.settings.browserNone": "無人",
   "channel.settings.email": "電子郵件",
   "channel.settings.emailDefault": "伺服器預設電子郵件",
+  "channel.settings.emailDefaultWith": "預設: {account}",
   "channel.settings.emailUnavailable": "電子郵件不可用",
   "channel.settings.emailMailboxMode": "電子郵件",
   "channel.settings.emailAgentMode": "代理",

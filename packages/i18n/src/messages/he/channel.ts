@@ -38,6 +38,7 @@ export const messages = {
   "channel.settings.browserNone": "אף אחד",
   "channel.settings.email": "דואר אלקטרוני",
   "channel.settings.emailDefault": "תיבת הדואר המוגדרת כברירת מחדל בשרת",
+  "channel.settings.emailDefaultWith": "ברירת מחדל: {account}",
   "channel.settings.emailUnavailable": "תיבת דואר לא זמינה",
   "channel.settings.emailMailboxMode": "תיבת דואר",
   "channel.settings.emailAgentMode": "סוכן",

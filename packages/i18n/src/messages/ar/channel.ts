@@ -38,6 +38,7 @@ export const messages = {
   "channel.settings.browserNone": "لا أحد",
   "channel.settings.email": "البريد الإلكتروني",
   "channel.settings.emailDefault": "صندوق البريد الافتراضي للخادم",
+  "channel.settings.emailDefaultWith": "الافتراضي: {account}",
   "channel.settings.emailUnavailable": "صندوق البريد غير متاح",
   "channel.settings.emailMailboxMode": "صندوق البريد",
   "channel.settings.emailAgentMode": "وكيل",

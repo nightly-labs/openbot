@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "Hiç kimse",
   "channel.settings.email": "E-posta",
   "channel.settings.emailDefault": "Sunucu varsayılan posta kutusu",
+  "channel.settings.emailDefaultWith": "Varsayılan: {account}",
   "channel.settings.emailUnavailable": "Posta kutusu kullanılamıyor",
   "channel.settings.emailMailboxMode": "Posta kutusu",
   "channel.settings.emailAgentMode": "Ajan",

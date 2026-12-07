@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "Nikt",
   "channel.settings.email": "E-mail",
   "channel.settings.emailDefault": "Domyślna skrzynka serwera",
+  "channel.settings.emailDefaultWith": "Domyślna: {account}",
   "channel.settings.emailUnavailable": "Skrzynka niedostępna",
   "channel.settings.emailMailboxMode": "Skrzynka pocztowa",
   "channel.settings.emailAgentMode": "Agent",

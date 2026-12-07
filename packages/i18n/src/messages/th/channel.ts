@@ -36,6 +36,7 @@ export const messages = {
   "channel.settings.browserNone": "ไม่มีใคร",
   "channel.settings.email": "อีเมล",
   "channel.settings.emailDefault": "กล่องจดหมายเริ่มต้นของเซิร์ฟเวอร์",
+  "channel.settings.emailDefaultWith": "ค่าเริ่มต้น: {account}",
   "channel.settings.emailUnavailable": "ไม่พร้อมใช้กล่องจดหมาย",
   "channel.settings.emailMailboxMode": "กล่องจดหมาย",
   "channel.settings.emailAgentMode": "เอเจนต์",

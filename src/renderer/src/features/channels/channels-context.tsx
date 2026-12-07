@@ -87,7 +87,8 @@ export function ChannelsProvider(props: ParentProps) {
     isolationSupported: () => activeServerSupportsCapability(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => activeServerSupportsCapability(CHANNEL_BROWSER_CAPABILITY),
     emailSupported: () => activeServerSupportsCapability(CHANNEL_EMAIL_CAPABILITY),
-    emailAccounts: () => port().emailAccounts?.() ?? Promise.resolve([]),
+    emailAccounts: () =>
+      port().emailAccounts?.() ?? Promise.resolve({ accounts: [], defaultAccountId: null, enabled: false }),
     messageDeletionSupported: () => activeServerSupportsCapability(MESSAGE_DELETE_CAPABILITY),
     deletesAnyMessage: () => activeServer()?.kind === "local" || serverRoleCanAdminister(activeServer()),
     pictureSupported: () =>

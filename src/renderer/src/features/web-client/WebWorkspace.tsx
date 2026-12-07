@@ -2291,7 +2291,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     webhookTestsEnabled,
     webhookSenderSecretEnabled,
     routinesOnceEnabled,
-    async () => (await emailHost.overview()).accounts,
+    async () => {
+      const [overview, settings] = await Promise.all([emailHost.overview(), emailHost.settings()]);
+      return {
+        accounts: overview.accounts,
+        defaultAccountId: overview.defaultAccountId ?? null,
+        enabled: settings.enabled,
+      };
+    },
   );
   const channelsSupported = () =>
     workspace.state.status === "online" &&
@@ -2341,7 +2348,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     emailSupported: () => workspace.state.capabilities.includes(CHANNEL_EMAIL_CAPABILITY),
-    emailAccounts: () => channelsPort.emailAccounts?.() ?? Promise.resolve([]),
+    emailAccounts: () =>
+      channelsPort.emailAccounts?.() ?? Promise.resolve({ accounts: [], defaultAccountId: null, enabled: false }),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
     deletesAnyMessage: () => canAdministerServer(workspace.state.host?.role),
     pictureSupported: () => workspace.state.capabilities.includes(CHANNEL_PICTURE_CAPABILITY),

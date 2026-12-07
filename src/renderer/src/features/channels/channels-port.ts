@@ -5,6 +5,12 @@ import type { EventRoutinesApi } from "../conversation/routine-webhooks-api";
 import type { ChannelRoutinesApi } from "../conversation/routines-port";
 import type { ChannelFoldersApi } from "./channel-folders-port";
 
+export interface ChannelEmailAccounts {
+  accounts: readonly EmailAccount[];
+  defaultAccountId: string | null;
+  enabled: boolean;
+}
+
 export interface ChannelsPort {
   agent: Pick<
     OpenBotDesktopApi["agent"],
@@ -38,7 +44,7 @@ export interface ChannelsPort {
     >;
   eventRoutines?: EventRoutinesApi | undefined;
   browser: Pick<OpenBotDesktopApi["browser"], "capturePreview">;
-  emailAccounts?: () => Promise<readonly EmailAccount[]>;
+  emailAccounts?: () => Promise<ChannelEmailAccounts>;
   openUrl: OpenBotDesktopApi["openUrl"];
   fileActions: "native" | "browser";
   previewAttachment?: (attachment: AttachmentSummary) => Promise<FilePreview>;
@@ -53,7 +59,14 @@ export function channelsPort(): ChannelsPort {
   return {
     agent: api.agent,
     browser: api.browser,
-    emailAccounts: async () => (await api.email.overview()).accounts,
+    emailAccounts: async () => {
+      const [overview, settings] = await Promise.all([api.email.overview(), api.email.settings()]);
+      return {
+        accounts: overview.accounts,
+        defaultAccountId: overview.defaultAccountId ?? null,
+        enabled: settings.enabled,
+      };
+    },
     openUrl: (url) => api.openUrl(url),
     fileActions: "native",
     onAttachmentImport: (listener) => api.agent.onAttachmentImport(listener),

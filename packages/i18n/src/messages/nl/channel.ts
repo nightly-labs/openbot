@@ -40,6 +40,7 @@ export const messages = {
   "channel.settings.browserNone": "Niemand",
   "channel.settings.email": "E-mail",
   "channel.settings.emailDefault": "Standaardmailbox van de server",
+  "channel.settings.emailDefaultWith": "Standaard: {account}",
   "channel.settings.emailUnavailable": "Mailbox niet beschikbaar",
   "channel.settings.emailMailboxMode": "Mailbox",
   "channel.settings.emailAgentMode": "Agent",

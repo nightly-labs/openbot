@@ -39,6 +39,7 @@ export const messages = defineMessages("channel", {
   "channel.settings.browserNone": "No one",
   "channel.settings.email": "Email",
   "channel.settings.emailDefault": "Server default mailbox",
+  "channel.settings.emailDefaultWith": "Server default: {account}",
   "channel.settings.emailUnavailable": "Mailbox unavailable",
   "channel.settings.emailMailboxMode": "Mailbox",
   "channel.settings.emailAgentMode": "Agent",
