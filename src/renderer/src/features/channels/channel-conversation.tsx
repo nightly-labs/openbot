@@ -54,6 +54,7 @@ export interface ChannelConversationEnvironment {
   takeovers: () => readonly BrowserTakeoverRequest[];
   prompts: () => readonly Extract<AgentEvent, { type: "prompt" }>[];
   pausedAgentIds: () => ReadonlySet<string>;
+  usageLimits: () => Record<string, number | null>;
 }
 
 export function createChannelConversation(env: ChannelConversationEnvironment) {
@@ -277,6 +278,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         tasks: current.tasks,
         agents: channels.agents(),
         name: (id) => (id ? agentName(id) : t("sidebar.section.unassigned")),
+        usageLimits: env.usageLimits(),
       });
     },
     stopAwaitingReply: (taskId) => {

@@ -125,17 +125,19 @@ export interface ChannelAwaitingInput {
   tasks: readonly ChannelTask[];
   agents: readonly AgentProfile[];
   name: (agentId: string | null) => string;
+  usageLimits?: Record<string, number | null> | undefined;
 }
 
 export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingReplyItem[] {
   const { t } = currentText();
   const waiting = new Map(input.tasks.filter((task) => task.state === "waiting").map((task) => [task.id, task]));
-  return input.tasks.flatMap((task) => {
+  return input.tasks.flatMap((task): AwaitingReplyItem[] => {
     const parent = task.parentTaskId ? waiting.get(task.parentTaskId) : undefined;
     if (!parent) return [];
     const state = channelTaskState(task.state);
     const finished = state === "replied" || state === "failed";
     if (!state || (finished && parent.seenDependencies?.includes(task.id))) return [];
+    const resetsAt = state === "asked" && task.ownerAgentId ? input.usageLimits?.[task.ownerAgentId] : undefined;
     return [
       {
         id: task.id,
@@ -143,6 +145,7 @@ export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingRep
         name: input.name(task.ownerAgentId),
         state,
         preview: previewText(task.instruction),
+        ...(resetsAt === undefined ? {} : { wait: { kind: "limited", resetsAt } }),
         ...(state === "replied" && parent.ownerAgentId
           ? { detail: t("chat.awaiting.readsNext", { name: input.name(parent.ownerAgentId) }) }
           : {}),

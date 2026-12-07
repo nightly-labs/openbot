@@ -108,6 +108,7 @@ function DesktopChannelConversation(props: { channelId: string; account: () => C
     takeovers,
     prompts,
     pausedAgentIds: userPausedAgentIds,
+    usageLimits,
   });
   const usageLimitAskFor = useUsageLimitAsk();
   const usageLimitAsk = createMemo(() => {
