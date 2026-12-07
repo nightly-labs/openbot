@@ -208,6 +208,8 @@ export const messages = {
     "{provider} başlamak için en az 1 GB boş disk alanı gerektirir. Yer açın, ardından sağlayıcıları yenileyin.",
   "error.provider.noCodeSignIn": "{provider} için kodla oturum açılamaz.",
   "error.provider.codeLoginNoLink": "Sağlayıcı bir oturum açma bağlantısı göstermedi. Tekrar deneyin.",
+  "error.provider.codeLoginNoAnswer":
+    "Sağlayıcı yanıt vermedi. OpenBot'u çalıştıran bilgisayarın internet bağlantısını ve VPN'ini ya da proxy'sini kontrol edin, sonra tekrar deneyin.",
   "error.provider.hostSignInEnded": "{provider} oturum açma işlemi tamamlanmadı. Tekrar deneyin.",
   "error.provider.codeLoginNotWaiting": "Hiçbir oturum açma işlemi bir kod beklemiyor. Oturum açmayı tekrar başlatın.",
   "error.provider.codeLoginBadCode": "Oturum açma sayfasının gösterdiği kodu yapıştırın.",

@@ -203,6 +203,8 @@ export const messages = defineMessages("error.provider", {
     "{provider} needs at least 1 GB of free disk space to start. Free up space, then refresh the providers.",
   "error.provider.noCodeSignIn": "{provider} cannot be signed in with a code.",
   "error.provider.codeLoginNoLink": "The provider did not show a sign-in link. Try again.",
+  "error.provider.codeLoginNoAnswer":
+    "The provider did not answer. Check the internet connection of the computer that runs OpenBot, and its VPN or proxy, then try again.",
   "error.provider.hostSignInEnded": "{provider} did not finish signing in. Try again.",
   "error.provider.codeLoginNotWaiting": "No sign-in is waiting for a code. Start the sign-in again.",
   "error.provider.codeLoginBadCode": "Paste the code that the sign-in page shows.",

@@ -227,6 +227,8 @@ export const messages = {
     "{provider} a besoin d’au moins 1 Go d’espace disque libre pour démarrer. Libérez de l’espace, puis actualisez les fournisseurs.",
   "error.provider.noCodeSignIn": "{provider} ne permet pas de se connecter avec un code.",
   "error.provider.codeLoginNoLink": "Le fournisseur n’a pas affiché de lien de connexion. Réessayez.",
+  "error.provider.codeLoginNoAnswer":
+    "Le fournisseur n’a pas répondu. Vérifiez la connexion internet de l’ordinateur qui exécute OpenBot, ainsi que son VPN ou son proxy, puis réessayez.",
   "error.provider.hostSignInEnded": "La connexion à {provider} n’a pas abouti. Réessayez.",
   "error.provider.codeLoginNotWaiting": "Aucune connexion n’attend de code. Relancez la connexion.",
   "error.provider.codeLoginBadCode": "Collez le code affiché par la page de connexion.",
