@@ -24,9 +24,9 @@ if (!process.env[ROOT_VARIABLE]) {
 
 const root = process.env[ROOT_VARIABLE] ?? "";
 
-async function fillSkillFolder(folder: string): Promise<void> {
-  for (let index = 0; index < VALID_SKILLS; index += 1) {
-    const slug = `skill-${String(index).padStart(3, "0")}`;
+async function fillSkillFolder(folder: string, prefix = "skill", count = VALID_SKILLS): Promise<void> {
+  for (let index = 0; index < count; index += 1) {
+    const slug = `${prefix}-${String(index).padStart(3, "0")}`;
     await mkdir(join(folder, slug), { recursive: true });
     await writeFile(
       join(folder, slug, "SKILL.md"),
@@ -43,16 +43,17 @@ const report: { passed: boolean; workspace?: object; home?: object; error?: stri
 try {
   const workspace = join(root, "workspace");
   await fillSkillFolder(join(workspace, ".agents", "skills"));
+  await fillSkillFolder(join(workspace, ".claude", "skills"), "extra", 100);
   await fillSkillFolder(join(root, "home", ".agents", "skills"));
 
   const listed = await runCauseEffect(listFolderSkills({ provider: "codex", workspacePath: workspace }, new Set()));
   report.workspace = {
-    valid: VALID_SKILLS,
-    otherEntries: OTHER_ENTRIES * 2,
+    valid: VALID_SKILLS + 100,
+    otherEntries: OTHER_ENTRIES * 4,
     listed: listed.length,
     last: listed.at(-1)?.slug,
   };
-  assert.equal(listed.length, 500, "Entries that are not skills do not use places in the workspace limit.");
+  assert.equal(listed.length, 500, "The workspace limit counts only skills, for all skill folders together.");
   assert.equal(listed.at(-1)?.slug, "skill-499");
   assert.ok(listed.every((skill) => skill.problem === undefined));
 
