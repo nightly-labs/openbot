@@ -676,6 +676,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "أدخل اسمًا لهذا الوكيل.",
   "mobile.agent.edit.loading": "جارٍ تحميل الوكيل…",
   "mobile.agent.edit.gone": "لم يعد هذا الوكيل متاحًا على هذا المضيف.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "تعذّر على OpenBot تحديث هذا الوكيل.",
   "mobile.agent.edit.appearance": "تعديل المظهر",
   "mobile.agent.edit.title": "العنوان",

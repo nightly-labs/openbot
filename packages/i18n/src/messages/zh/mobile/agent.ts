@@ -581,6 +581,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "请为该助手输入名称。",
   "mobile.agent.edit.loading": "正在加载助手…",
   "mobile.agent.edit.gone": "该助手在这台主机上已不可用。",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot 无法更新该助手。",
   "mobile.agent.edit.appearance": "编辑外观",
   "mobile.agent.edit.title": "标题",

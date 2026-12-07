@@ -7,7 +7,7 @@ import {
   type UpdateAgentInput,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
@@ -56,13 +56,18 @@ import { AgentInformation } from "@/features/agents/components/agent-information
 import { AgentInstructionsFileEditor } from "@/features/agents/components/agent-instructions-file";
 import { type AgentPhotoDraft, AgentPhotoPicker } from "@/features/agents/components/agent-photo-picker";
 import { AgentPublish } from "@/features/agents/components/agent-publish";
-import { AgentRuntimeFields, useProviderAccounts } from "@/features/agents/components/agent-runtime-fields";
+import {
+  AgentRuntimeFields,
+  EFFORT_LABELS,
+  useProviderAccounts,
+} from "@/features/agents/components/agent-runtime-fields";
 import { AgentSessionSettingsSection } from "@/features/agents/components/agent-session-settings";
 import { AgentSharedTables } from "@/features/agents/components/agent-shared-tables";
 import { AgentTasksRow } from "@/features/agents/components/agent-tasks-row";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
 import { poolAccountModels } from "@/features/agents/model/agent-model-picker";
+import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useAgentAccessLevel } from "@/features/servers/model/use-server-roles";
 import { SettingsGroupRow, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -70,7 +75,9 @@ import {
   type MobileAgent,
   type MobileServer,
   useMobileWorkspace,
+  useMobileWorkspaceActions,
 } from "@/features/workspace/context/mobile-workspace-context";
+import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
@@ -195,11 +202,29 @@ function AgentForm({
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const { queryKey: accountsKey, accounts: hostAccounts } = useProviderAccounts(agent, available && page === "runtime");
+  const queryScope = useQueryScope();
+  const workspaceActions = useMobileWorkspaceActions();
+  const catalogModels = useQuery({
+    queryKey: queryKeys.agentModels(queryScope, agent.serverId),
+    queryFn: () => workspaceActions.loadAgentModels(agent.serverId),
+    enabled: available && page === "info",
+    retry: false,
+  });
   const [account, setAccount] = useState<string | undefined>();
   const queued = agent.pendingRuntime;
   const savedProvider = queued?.provider ?? agent.provider;
   const savedModel = queued?.model ?? agent.model;
   const savedEffort = queued?.reasoningEffort ?? agent.reasoningEffort;
+  const modelName =
+    catalogModels.data?.find((option) => option.provider === savedProvider && option.id === savedModel)?.name ??
+    savedModel;
+  const effortName = savedEffort === undefined ? undefined : t(EFFORT_LABELS[savedEffort]);
+  const modelSummary =
+    modelName === undefined
+      ? undefined
+      : effortName === undefined
+        ? modelName
+        : t("mobile.agent.edit.modelEffort", { model: modelName, effort: effortName });
   const provider = edits.provider ?? savedProvider;
   const providerAccounts = hostAccounts?.providers.find((entry) => entry.provider === provider)?.accounts ?? [];
   const savedAccount =
@@ -526,7 +551,7 @@ function AgentForm({
           <SettingsSection title={t("mobile.agent.groups.brain")}>
             <SettingsRow
               leading={<RowIcon icon={Cpu} />}
-              supportingText={savedModel}
+              supportingText={modelSummary}
               onPress={() =>
                 router.push({
                   pathname: "/agent-info/[agentId]/runtime",

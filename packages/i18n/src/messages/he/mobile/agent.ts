@@ -612,6 +612,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "יש להזין שם לסוכן הזה.",
   "mobile.agent.edit.loading": "טוען סוכן…",
   "mobile.agent.edit.gone": "הסוכן הזה כבר לא זמין במארח הזה.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot לא הצליח לעדכן את הסוכן הזה.",
   "mobile.agent.edit.appearance": "עריכת מראה",
   "mobile.agent.edit.title": "כותרת",

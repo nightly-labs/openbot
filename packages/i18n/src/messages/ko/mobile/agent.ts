@@ -601,6 +601,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "에이전트 이름을 입력해 주세요.",
   "mobile.agent.edit.loading": "에이전트 불러오는 중…",
   "mobile.agent.edit.gone": "이 에이전트는 이 호스트에서 더 이상 사용할 수 없어요.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot이 이 에이전트를 업데이트하지 못했어요.",
   "mobile.agent.edit.appearance": "외형 편집",
   "mobile.agent.edit.title": "제목",

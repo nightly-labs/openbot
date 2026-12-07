@@ -598,6 +598,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.add.nameRequired": "Enter a name for this agent.",
   "mobile.agent.edit.loading": "Loading agent…",
   "mobile.agent.edit.gone": "This agent is no longer available on this host.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot could not update this agent.",
   "mobile.agent.edit.appearance": "Edit appearance",
   "mobile.agent.edit.title": "Title",

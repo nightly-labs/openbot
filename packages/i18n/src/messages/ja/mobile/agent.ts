@@ -611,6 +611,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "このエージェントの名前を入力してください。",
   "mobile.agent.edit.loading": "エージェントを読み込んでいます…",
   "mobile.agent.edit.gone": "このエージェントは、このホストで利用できなくなりました。",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot はこのエージェントを更新できませんでした。",
   "mobile.agent.edit.appearance": "外観を編集",
   "mobile.agent.edit.title": "タイトル",

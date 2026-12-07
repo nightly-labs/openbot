@@ -583,6 +583,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "ป้อนชื่อสำหรับเอเจนต์นี้",
   "mobile.agent.edit.loading": "กำลังโหลดเอเจนต์…",
   "mobile.agent.edit.gone": "เอเจนต์นี้ไม่พร้อมใช้งานบนโฮสต์นี้แล้ว",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot อัปเดตเอเจนต์นี้ไม่สำเร็จ",
   "mobile.agent.edit.appearance": "แก้ไขรูปลักษณ์",
   "mobile.agent.edit.title": "หัวข้อ",

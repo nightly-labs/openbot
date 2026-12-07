@@ -620,6 +620,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "Digite um nome para este agente.",
   "mobile.agent.edit.loading": "Carregando agente…",
   "mobile.agent.edit.gone": "Este agente não está mais disponível neste computador anfitrião.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "O OpenBot não conseguiu atualizar este agente.",
   "mobile.agent.edit.appearance": "Editar aparência",
   "mobile.agent.edit.title": "Título",

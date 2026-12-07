@@ -627,6 +627,7 @@ export const messages = {
   "mobile.agent.add.nameRequired": "Bu ajan için bir ad girin.",
   "mobile.agent.edit.loading": "Ajan yükleniyor…",
   "mobile.agent.edit.gone": "Bu ajan bu ana makinede artık mevcut değil.",
+  "mobile.agent.edit.modelEffort": "{model} · {effort}",
   "mobile.agent.edit.failed": "OpenBot bu ajanı güncelleyemedi.",
   "mobile.agent.edit.appearance": "Görünümü düzenle",
   "mobile.agent.edit.title": "Başlık",
