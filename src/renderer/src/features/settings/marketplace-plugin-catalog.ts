@@ -1991,6 +1991,55 @@ const POSTIZ: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/postiz",
 };
 
+const MAEVE_SOCIAL: MarketplacePluginDetail = {
+  id: "plugin-maeve-social",
+  slug: "maeve-social",
+  name: "Maeve Social",
+  tagline: "Organic and paid social management",
+  description:
+    "Sign in to Maeve in your browser and choose the workspaces and permissions to share. Check your content calendar, compare posts, find media and request a review. With the right permissions, you can also schedule or publish content and manage paid ad campaigns.",
+  category: "automation",
+  creatorName: "Lily Dia Pty Ltd",
+  iconUrl: "https://maevesocial.com/android-chrome-512x512.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-performance",
+      text: "How did my Maeve Social workspace perform over the last 30 days, and which posts had the highest engagement?",
+    },
+    {
+      id: "prompt-calendar",
+      text: "What is on the content calendar next week, and which drafts are waiting for approval?",
+    },
+    {
+      id: "prompt-draft",
+      text: "Create a draft LinkedIn post from our best-performing content, but do not schedule or publish it.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-maeve-social-mcp",
+      name: "Maeve Social",
+      description: "Workspace analytics, social drafts, review requests and publishing with browser sign-in.",
+      iconUrl: "https://maevesocial.com/android-chrome-512x512.png",
+      server: {
+        name: "maeve",
+        transport: "http",
+        url: "https://api.maevesocial.com/mcp",
+        auth: [{ id: "maeve-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://maevesocial.com",
+  privacyPolicyUrl: "https://maevesocial.com/privacy",
+  termsUrl: "https://maevesocial.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/maeve-social",
+};
+
 const TRYPOST: MarketplacePluginDetail = {
   id: "plugin-trypost",
   slug: "trypost",
@@ -10928,6 +10977,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RESEND,
   OMNISEND,
   POSTIZ,
+  MAEVE_SOCIAL,
   TRYPOST,
   BULKPUBLISH,
   COMPOSIO,

@@ -1711,6 +1711,47 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "maeve-social",
+    name: "Maeve Social",
+    tagline: "Organic and paid social management",
+    description:
+      "Sign in to Maeve in your browser and choose the workspaces and permissions to share. Check your content calendar, compare posts, find media and request a review. With the right permissions, you can also schedule or publish content and manage paid ad campaigns.",
+    category: "automation",
+    creatorName: "Lily Dia Pty Ltd",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-performance",
+        text: "How did my Maeve Social workspace perform over the last 30 days, and which posts had the highest engagement?",
+      },
+      {
+        id: "prompt-calendar",
+        text: "What is on the content calendar next week, and which drafts are waiting for approval?",
+      },
+      {
+        id: "prompt-draft",
+        text: "Create a draft LinkedIn post from our best-performing content, but do not schedule or publish it.",
+      },
+    ],
+    websiteUrl: "https://maevesocial.com",
+    privacyPolicyUrl: "https://maevesocial.com/privacy",
+    termsUrl: "https://maevesocial.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-maeve-social-mcp",
+        name: "Maeve Social",
+        description: "Workspace analytics, social drafts, review requests and publishing with browser sign-in.",
+        server: {
+          name: "maeve",
+          transport: "http",
+          url: "https://api.maevesocial.com/mcp",
+          auth: [{ id: "maeve-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "trypost",
     name: "TryPost",
     tagline: "Social media scheduling",
