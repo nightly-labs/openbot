@@ -2,6 +2,7 @@ import { MAX_PROVIDER_ACCOUNTS } from "../ipc-agent-status";
 import {
   type AdminDecoder,
   adminRoute,
+  boolean,
   count,
   empty,
   fields,
@@ -34,12 +35,15 @@ export const MEMBER_ACCOUNT_USAGE_CODECS: ReadonlyMap<string, OptionalRouteCodec
       empty,
       fields({
         limits: list(
-          fields({
-            id: string(PROVIDER_LIMIT),
-            accountId: PROVIDER_ACCOUNT_ID,
-            primary: nullable(window),
-            secondary: nullable(window),
-          }),
+          fields(
+            {
+              id: string(PROVIDER_LIMIT),
+              accountId: PROVIDER_ACCOUNT_ID,
+              primary: nullable(window),
+              secondary: nullable(window),
+            },
+            { creditsAvailable: boolean },
+          ),
           PROVIDER_LIMIT * MAX_PROVIDER_ACCOUNTS,
         ),
       }),

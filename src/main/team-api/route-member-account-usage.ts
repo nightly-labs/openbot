@@ -41,8 +41,10 @@ function agentAccounts(agents: readonly AgentAccountChoice[], status: AgentStatu
   const used = new Set<string>();
   const pooled = new Set<string>();
   for (const agent of agents) {
-    for (const accountId of [agent.providerAccountId, agentNextProviderAccountId(agent)])
-      used.add(`${agent.provider}\n${accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}`);
+    used.add(`${agent.provider}\n${agent.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID}`);
+    used.add(
+      `${agent.pendingRuntime?.provider ?? agent.provider}\n${agentNextProviderAccountId(agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID}`,
+    );
     if (leftOut.has(agent.provider) && agent.providerAccountId !== CLAUDE_API_KEY_ACCOUNT_ID)
       pooled.add(agent.provider);
   }

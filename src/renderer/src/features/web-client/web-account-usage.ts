@@ -89,14 +89,14 @@ export function createWebAccountUsage(options: {
     else if (resets === usageResets && read === usageReads)
       setAccountUsage((current) =>
         current
-          ? {
+          ? withSignInUsage(usage, {
               limits: current.limits.map((limit) =>
                 withReadCredits(
                   usage.limits.find((read) => read.id === limit.id && read.accountId === limit.accountId),
                   limit,
                 ),
               ),
-            }
+            })
           : current,
       );
     return usage;
