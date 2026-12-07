@@ -8,10 +8,12 @@ export const ACCOUNT_API_URL = import.meta.env.VITE_OPENBOT_API_URL;
 const REQUEST_TIMEOUT_MS = 20_000;
 const DEVICE_NAME = "Chrome extension";
 
+export type ConnectionBlock = "access" | "network";
+
 export class SignInIssue extends Error {
   constructor(
     readonly issue: CentralAuthIssue,
-    readonly accessMissing = false,
+    readonly block: ConnectionBlock | null = null,
   ) {
     super(issue.message);
   }
@@ -30,13 +32,13 @@ export function requestAccountApiAccess(): Promise<boolean> {
 }
 
 async function unreachable(): Promise<SignInIssue> {
-  const accessMissing = !(await chrome.permissions.contains(accountApiAccess()).catch(() => true));
+  const hasAccess = await chrome.permissions.contains(accountApiAccess()).catch(() => true);
   return new SignInIssue(
     {
       code: "auth_api_unavailable",
       message: currentText().t("extension.signIn.unreachable", { host: accountApiHost() }),
     },
-    accessMissing,
+    hasAccess ? "network" : "access",
   );
 }
 
