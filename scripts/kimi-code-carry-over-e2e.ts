@@ -240,6 +240,15 @@ try {
     mode: fileMode(kimiCodeSignIn),
   });
 
+  const failureSwitch = join(state, "migrate-fails");
+  await writeFile(failureSwitch, "");
+  const beforeFailure = kimiLog().length;
+  const failed = await send(carried, "Open the session while migration is unavailable.");
+  check("a failed migration ends the turn", failed.status === "failed", failed);
+  check("a failed migration keeps the original session active", activeSession(carried) === oldCarried);
+  check("a failed migration creates no session", newSessions(kimiLog().slice(beforeFailure)).length === 0);
+  await rm(failureSwitch);
+
   const beforeCarried = kimiLog().length;
   const first = await send(carried, "A message after the update to Kimi Code.");
   const carriedEntries = kimiLog().slice(beforeCarried);

@@ -89,6 +89,7 @@ if (args.includes("--version")) {
 
 if (args[0] === "migrate") {
   if (!kimiCode || args[1] !== "--run") process.exit(2);
+  if (existsSync(join(state, "migrate-fails"))) process.exit(1);
   migrate();
   process.exit(0);
 }
