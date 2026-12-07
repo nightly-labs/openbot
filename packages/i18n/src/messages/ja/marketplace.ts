@@ -456,6 +456,16 @@ export const messages = {
   "marketplace.plugin.resend.prompt.send": "ローンチのお知らせの下書きをベータリストに送信してください。",
   "marketplace.plugin.resend.prompt.status": "請求書のメールは顧客に届きましたか？",
   "marketplace.plugin.resend.prompt.template": "新しいフロー用のパスワードリセットメールの下書きを作成してください。",
+  "marketplace.plugin.smsportal.tagline": "自分の Android スマートフォンから SMS を送信",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app を使うと、エージェントはユーザー自身の Android スマートフォンと電話番号から SMS を送信し、配信状況を確認し、スマートフォンが受信した返信を読み取れます。各ユーザーは自分の SMS Portal|app アカウントでサインインするか、その API キーを入力します。エージェントは SMS 履歴を読み取れます。送信した SMS は取り消せず、携帯電話会社の料金がかかる場合があります。",
+  "marketplace.plugin.smsportal.app":
+    "SMS Portal|app の MCP サーバー (サインインまたは API キー) による送信、履歴、配信状況、スマートフォンの確認。",
+  "marketplace.plugin.smsportal.prompt.draftReminder": "明日の SMS リマインダーの下書きを作り、送信前に見せて。",
+  "marketplace.plugin.smsportal.prompt.replies": "今日届いた SMS の返信を要約して。",
+  "marketplace.plugin.smsportal.prompt.delivery": "今週のメッセージのうち、配信されなかったものはどれ？",
+  "marketplace.plugin.smsportal.hint.apiKey":
+    "SMS Portal|app のダッシュボードで API キーを作成し、ここに貼り付けてください。",
   "marketplace.plugin.omnisend.tagline": "メールとSMSのマーケティング",
   "marketplace.plugin.omnisend.description":
     "Omnisend を使うと、エージェントはキャンペーンとフォームのレポートを読み、連絡先とセグメントを探し、キャンペーン、オートメーション、メールテンプレート、フォーム、商品を作成・編集できます。各ユーザーは自分の Omnisend アカウントの API キーで接続します。エージェントはキーが許可する操作ができ、キャンペーンの送信やデータの削除も含まれる場合があります。",

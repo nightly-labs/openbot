@@ -469,6 +469,17 @@ export const messages = {
   "marketplace.plugin.resend.prompt.status": "L’e-mail de facture est-il arrivé chez le client ?",
   "marketplace.plugin.resend.prompt.template":
     "Rédigez un e-mail de réinitialisation du mot de passe pour le nouveau parcours.",
+  "marketplace.plugin.smsportal.tagline": "SMS depuis votre téléphone Android",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app permet aux agents d'envoyer des SMS depuis le téléphone Android et le numéro de l'utilisateur, de vérifier la remise et de lire les réponses reçues par le téléphone. Chaque utilisateur se connecte avec son propre compte SMS Portal|app ou saisit une clé API de ce compte. Les agents peuvent lire l'historique des SMS, et un SMS envoyé ne peut pas être annulé ; l'opérateur mobile peut le facturer.",
+  "marketplace.plugin.smsportal.app":
+    "Envoi, historique, état de remise et téléphones, via le serveur MCP de SMS Portal|app avec une connexion ou une clé API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Rédige un rappel par SMS pour demain et montre-le-moi avant de l'envoyer.",
+  "marketplace.plugin.smsportal.prompt.replies": "Résume les réponses par SMS arrivées aujourd'hui.",
+  "marketplace.plugin.smsportal.prompt.delivery": "Lesquels de mes messages de cette semaine n'ont pas été remis ?",
+  "marketplace.plugin.smsportal.hint.apiKey":
+    "Dans le tableau de bord SMS Portal|app, créez une clé API et collez-la ici.",
   "marketplace.plugin.omnisend.tagline": "Marketing par e-mail et SMS",
   "marketplace.plugin.omnisend.description":
     "Omnisend permet aux agents de lire les rapports des campagnes et des formulaires, de trouver des contacts et des segments, et de créer et modifier des campagnes, des automatisations, des modèles d'e-mail, des formulaires et des produits. Chaque utilisateur se connecte avec une clé API de son propre compte Omnisend. Les agents peuvent faire ce que la clé autorise, ce qui peut inclure l'envoi de campagnes et la suppression de données.",

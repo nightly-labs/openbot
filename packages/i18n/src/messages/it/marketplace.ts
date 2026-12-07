@@ -456,6 +456,17 @@ export const messages = {
   "marketplace.plugin.resend.prompt.status": "L'email della fattura è arrivata al cliente?",
   "marketplace.plugin.resend.prompt.template":
     "Prepara una bozza di email per reimpostare la password nel nuovo flusso.",
+  "marketplace.plugin.smsportal.tagline": "SMS dal tuo telefono Android",
+  "marketplace.plugin.smsportal.description":
+    "SMS Portal|app consente agli agenti di inviare SMS dal telefono Android e dal numero dell'utente, controllare la consegna e leggere le risposte ricevute dal telefono. Ogni utente accede con il proprio account SMS Portal|app o inserisce una chiave API di quell'account. Gli agenti possono leggere la cronologia SMS e un SMS inviato non può essere annullato; l'operatore mobile può addebitarlo.",
+  "marketplace.plugin.smsportal.app":
+    "Invio, cronologia, stato di consegna e telefoni, tramite il server MCP di SMS Portal|app con accesso o chiave API.",
+  "marketplace.plugin.smsportal.prompt.draftReminder":
+    "Prepara un promemoria SMS per domani e mostramelo prima di inviarlo.",
+  "marketplace.plugin.smsportal.prompt.replies": "Riassumi le risposte SMS arrivate oggi.",
+  "marketplace.plugin.smsportal.prompt.delivery":
+    "Quali dei miei messaggi di questa settimana non sono stati consegnati?",
+  "marketplace.plugin.smsportal.hint.apiKey": "Nella dashboard di SMS Portal|app, crea una chiave API e incollala qui.",
   "marketplace.plugin.omnisend.tagline": "Marketing via email e SMS",
   "marketplace.plugin.omnisend.description":
     "Omnisend permette agli agenti di leggere i report di campagne e moduli, trovare contatti e segmenti, e creare e modificare campagne, automazioni, modelli email, moduli e prodotti. Ogni utente si collega con una chiave API del proprio account Omnisend. Gli agenti possono fare ciò che la chiave consente, compreso inviare campagne ed eliminare dati.",
