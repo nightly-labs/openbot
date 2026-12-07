@@ -850,7 +850,8 @@
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "app-builder-lib@26.18.0": "patches/app-builder-lib@26.18.0.patch",
     "lucide-solid@1.84.0": "patches/lucide-solid@1.84.0.patch",
-    "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch"
+    "lucide-react-native@1.84.0": "patches/lucide-react-native@1.84.0.patch",
+    "expo-camera@58.0.14": "patches/expo-camera@58.0.14.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
