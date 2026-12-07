@@ -42,6 +42,16 @@ function agent(id: string, name: string): AgentDockAgent {
 }
 
 const AGENTS = [agent("agent-1", "Ada"), agent("agent-2", "Grace"), agent("agent-3", "Linus")];
+const CHART_REPLY = [
+  "```chart",
+  "type: bar",
+  "title: Dock chart",
+  "unit: tasks",
+  "Day,Done",
+  "Mon,3",
+  "Tue,5",
+  "```",
+].join("\n");
 const PRESENTATION: AgentDockPresentation = {
   serverId: "local",
   display: { kind: "primary" },
@@ -64,6 +74,15 @@ const PRESENTATION: AgentDockPresentation = {
         senderMember: null,
         kind: "text",
         body: `Hello from ${item.name}.`,
+        attachments: [],
+      },
+      {
+        id: `${item.id}-m2`,
+        author: "agent",
+        senderAgentId: item.id,
+        senderMember: null,
+        kind: "text",
+        body: CHART_REPLY,
         attachments: [],
       },
     ],
