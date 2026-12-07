@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "400c0ac7961d9d58048931d10fa007656d10da107f89bda3b370de34d1d9b58e",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1183,6 +1183,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "013cd122b6f561231faffc412bd6cd40c00325ccf51b3b27e15dfd78fa8ab8b7",
+    },
+    {
+      slug: "pricebell",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "230bb5c40a808539748c14c09cdd9a4989cfa71284feab2ea44a8c79c2a708dc",
     },
     {
       slug: "profound",
@@ -8677,6 +8683,49 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.postman.com",
     privacyPolicyUrl: "https://www.postman.com/legal/privacy-policy/",
     termsUrl: "https://www.postman.com/legal/terms/",
+    skills: [],
+  },
+  pricebell: {
+    slug: "pricebell",
+    name: "PriceBell",
+    tagline: "Google Shopping price tracking",
+    description:
+      "PriceBell lets agents follow the prices that Google Shopping shows, in 33 countries. Agents can search Google Shopping to find a product ID, track a product by its ID or a Google Shopping link, and read what PriceBell recorded at each check: the lowest price, the cheapest seller and how many merchants offer the product. They can list the merchants' offers at the latest check, and track the same product in several countries to see where it is cheapest in one currency. PriceBell emails you when the price drops, reaches your target or the product is offered again. Sign in to your PriceBell account through the browser. Checks and alerts use credits from your PriceBell account.",
+    category: "data-analytics",
+    creatorName: "PriceBell",
+    iconUrl: "https://www.pricebell.dev/brands/pricebell/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-find",
+        text: "Find the Google Shopping product ID of the Sony WH-1000XM5 in the US and track it daily.",
+      },
+      { id: "prompt-sellers", text: "Which merchants sell the product I track on Google Shopping, cheapest first?" },
+      {
+        id: "prompt-countries",
+        text: "Track these headphones in Germany, France and Spain, and tell me which country is cheapest in euros.",
+      },
+      { id: "prompt-target", text: "Email me when the product at this Google Shopping link drops below $200." },
+      { id: "prompt-credits", text: "How many PriceBell credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-pricebell-mcp",
+        name: "PriceBell",
+        description:
+          "Google Shopping watchlist, merchants, price history and alerts, over PriceBell's MCP server with browser sign-in.",
+        iconUrl: "https://www.pricebell.dev/brands/pricebell/apple-touch-icon.png",
+        server: {
+          name: "pricebell",
+          transport: "http",
+          url: "https://www.pricebell.dev/api/mcp",
+          auth: [{ id: "pricebell-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.pricebell.dev",
+    privacyPolicyUrl: "https://www.pricebell.dev/privacy-policy",
+    termsUrl: "https://www.pricebell.dev/terms",
     skills: [],
   },
   profound: {

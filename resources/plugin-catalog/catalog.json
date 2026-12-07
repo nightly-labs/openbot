@@ -1167,6 +1167,12 @@
       "detailSha256": "013cd122b6f561231faffc412bd6cd40c00325ccf51b3b27e15dfd78fa8ab8b7"
     },
     {
+      "slug": "pricebell",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "230bb5c40a808539748c14c09cdd9a4989cfa71284feab2ea44a8c79c2a708dc"
+    },
+    {
       "slug": "profound",
       "version": "1.0.0",
       "featured": false,

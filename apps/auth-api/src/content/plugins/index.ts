@@ -26,6 +26,7 @@ import { PAPER_PLUGIN_GUIDE } from "./paper";
 import type { PluginGuide } from "./plugin-guide";
 import { POSTHOG_PLUGIN_GUIDE } from "./posthog";
 import { POSTIZ_PLUGIN_GUIDE } from "./postiz";
+import { PRICEBELL_PLUGIN_GUIDE } from "./pricebell";
 import { PRISMA_PLUGIN_GUIDE } from "./prisma";
 import { RAILWAY_PLUGIN_GUIDE } from "./railway";
 import { RENDER_PLUGIN_GUIDE } from "./render";
@@ -66,6 +67,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   trypost: TRYPOST_PLUGIN_GUIDE,
   bulkpublish: BULKPUBLISH_PLUGIN_GUIDE,
   sentry: SENTRY_PLUGIN_GUIDE,
+  pricebell: PRICEBELL_PLUGIN_GUIDE,
   gitlab: GITLAB_PLUGIN_GUIDE,
   stripe: STRIPE_PLUGIN_GUIDE,
   revenuecat: REVENUECAT_PLUGIN_GUIDE,
