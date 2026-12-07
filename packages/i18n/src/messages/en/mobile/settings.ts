@@ -686,7 +686,7 @@ export const messages = defineMessages("mobile.settings", {
     "In a voice conversation with an agent, GPT live voice listens and speaks instead of this phone. It uses the Codex (ChatGPT) sign-in of the computer that runs the server. Your voice goes between this phone and OpenAI, and OpenAI speaks the agent's replies. It needs a server that supports it; other servers use the voice of this phone.",
   "mobile.settings.voice.gptLive.automatic": "Automatic",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice.",
+    "OpenAI speaks with this voice in your next voice conversation. With Automatic, OpenAI chooses the voice. An agent that has its own voice in Voice conversation uses that voice.",
   "mobile.settings.voice.gptLive.serversTitle": "Servers",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tap a server that needs a sign-in to connect Codex with a ChatGPT account. Only an owner or admin sees the sign-in of a server.",
