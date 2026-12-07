@@ -779,7 +779,7 @@ export const messages = {
   "mobile.settings.invite.unavailable": "Ссылки-приглашения недоступны на этом сервере учётных записей.",
   "mobile.settings.voice.cues.title": "Звуки начала и конца",
   "mobile.settings.voice.cues.footer":
-    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается.",
+    "Воспроизводить короткий звук, когда голосовой разговор начинается и заканчивается, а также каждый раз, когда ваша очередь говорить.",
   "mobile.settings.voice.profile.title": "Только мой голос",
   "mobile.settings.voice.profile.on": "Вкл.",
   "mobile.settings.voice.profile.off": "Выкл.",

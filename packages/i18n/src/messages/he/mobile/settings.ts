@@ -727,7 +727,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "לא ניתן לטעון את קישור ההזמנה.",
   "mobile.settings.invite.unavailable": "קישורי הזמנה אינם זמינים בשרת החשבונות הזה.",
   "mobile.settings.voice.cues.title": "צלילי התחלה וסיום",
-  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה וכשהיא מסתיימת.",
+  "mobile.settings.voice.cues.footer": "השמעת צליל קצר כששיחה קולית מתחילה, כשהיא מסתיימת ובכל פעם שתורך לדבר.",
   "mobile.settings.voice.profile.title": "רק הקול שלי",
   "mobile.settings.voice.profile.on": "פועל",
   "mobile.settings.voice.profile.off": "כבוי",

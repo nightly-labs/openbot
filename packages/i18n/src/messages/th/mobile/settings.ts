@@ -808,7 +808,7 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "โหลดลิงก์คำเชิญของคุณไม่สำเร็จ",
   "mobile.settings.invite.unavailable": "เซิร์ฟเวอร์บัญชีนี้ไม่มีลิงก์คำเชิญ",
   "mobile.settings.voice.cues.title": "เสียงเริ่มและเสียงจบ",
-  "mobile.settings.voice.cues.footer": "เล่นเสียงสั้น ๆ เมื่อการสนทนาด้วยเสียงเริ่มและเมื่อจบ",
+  "mobile.settings.voice.cues.footer": "เล่นเสียงสั้น ๆ เมื่อการสนทนาด้วยเสียงเริ่มและเมื่อจบ และทุกครั้งที่ถึงตาคุณพูด",
   "mobile.settings.voice.profile.title": "เฉพาะเสียงของฉัน",
   "mobile.settings.voice.profile.on": "เปิด",
   "mobile.settings.voice.profile.off": "ปิด",

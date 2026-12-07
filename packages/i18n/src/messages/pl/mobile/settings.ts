@@ -779,7 +779,8 @@ export const messages = {
   "mobile.settings.invite.loadFailed": "Nie udało się wczytać linku z zaproszeniem.",
   "mobile.settings.invite.unavailable": "Linki z zaproszeniem nie są dostępne na tym serwerze kont.",
   "mobile.settings.voice.cues.title": "Dźwięki rozpoczęcia i zakończenia",
-  "mobile.settings.voice.cues.footer": "Odtwarza krótki dźwięk, gdy rozmowa głosowa się zaczyna i gdy się kończy.",
+  "mobile.settings.voice.cues.footer":
+    "Odtwarza krótki dźwięk, gdy rozmowa głosowa się zaczyna, gdy się kończy i za każdym razem, gdy jest Twoja kolej.",
   "mobile.settings.voice.profile.title": "Tylko mój głos",
   "mobile.settings.voice.profile.on": "Włączone",
   "mobile.settings.voice.profile.off": "Wyłączone",
