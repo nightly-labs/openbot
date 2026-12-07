@@ -513,6 +513,12 @@
       "detailSha256": "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f"
     },
     {
+      "slug": "chartquery",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "c6e99eea7e26dba64cc6857182043e7aff2342a944c3961101b9d789bed19eff"
+    },
+    {
       "slug": "circleback",
       "version": "1.0.0",
       "featured": false,

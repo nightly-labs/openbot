@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "94ea1cae3137b5051266a3982f14d0be1df8ab7feba3a9ee941d74baaccb4f7f",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -529,6 +529,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "8e513a9e86438a204d08a4964ffb1bb42ee394e99fd4e172ed1a5f3e0482649f",
+    },
+    {
+      slug: "chartquery",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "c6e99eea7e26dba64cc6857182043e7aff2342a944c3961101b9d789bed19eff",
     },
     {
       slug: "circleback",
@@ -4807,6 +4813,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.cartesia.ai",
     privacyPolicyUrl: "https://www.cartesia.ai/legal/privacy",
     termsUrl: "https://www.cartesia.ai/legal/terms",
+    skills: [],
+  },
+  chartquery: {
+    slug: "chartquery",
+    name: "ChartQuery",
+    tagline: "Charts, diagrams and QR codes",
+    description:
+      "ChartQuery lets agents turn data into chart images, render Mermaid, D2 and other diagrams, and make QR codes, barcodes and thermal printer labels, as PNG, SVG or PDF. Agents can also describe a chart or a diagram in plain English and get it drawn. Sign in to your ChartQuery account through the browser. Renders use credits from your ChartQuery account.",
+    category: "design",
+    creatorName: "ChartQuery",
+    iconUrl: "https://www.chartquery.com/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-chart", text: "Make a bar chart of our monthly sign-ups: January 120, February 180, March 240." },
+      { id: "prompt-diagram", text: "Draw a sequence diagram of a user signing in with OAuth." },
+      { id: "prompt-qr", text: "Create a QR code for https://openbot.run." },
+      { id: "prompt-credits", text: "How many ChartQuery credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-chartquery-mcp",
+        name: "ChartQuery",
+        description:
+          "Charts, diagrams, QR codes, barcodes and labels, over ChartQuery's MCP server with browser sign-in.",
+        iconUrl: "https://www.chartquery.com/icon.png",
+        server: {
+          name: "chartquery",
+          transport: "http",
+          url: "https://mcp.chartquery.com/",
+          auth: [{ id: "chartquery-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.chartquery.com",
+    privacyPolicyUrl: "https://www.chartquery.com/privacy",
+    termsUrl: "https://www.chartquery.com/terms",
     skills: [],
   },
   circleback: {
