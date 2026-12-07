@@ -864,6 +864,14 @@ export class BrowserHost {
     );
   }
 
+  #tabWatched(tab: BrowserHostTab): boolean {
+    return (this.#activeTabId === tab.id && this.#viewShown(tab.view)) || tab.viewInvalidations.size > 0;
+  }
+
+  #pageWatched(): boolean {
+    return [...this.#tabs.values()].some((tab) => this.#tabWatched(tab));
+  }
+
   #tabInUse(tab: BrowserHostTab): boolean {
     return (this.#activeTabId === tab.id && this.#viewShown(tab.view)) || this.#tabBusy(tab);
   }
@@ -1047,7 +1055,7 @@ export class BrowserHost {
     ownerAgentId: string | null = null,
     focus = false,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
-    return yield* this.#open(url, ownerThreadId, ownerAgentId, focus, false, null);
+    return yield* this.#open(url, ownerThreadId, ownerAgentId, focus, false, null, "person");
   }).bind(this);
 
   readonly openPrivate = Effect.fn("BrowserHost.openPrivate")(function* (
@@ -1056,7 +1064,7 @@ export class BrowserHost {
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     const privateSession = session.fromPartition(`openbot-private-${randomUUID()}`, { cache: false });
     this.#configureSession(privateSession, false);
-    return yield* this.#open(url, null, null, false, true, null, privateSession);
+    return yield* this.#open(url, null, null, false, true, null, "person", privateSession);
   }).bind(this);
 
   readonly #open = Effect.fn("BrowserHost.openTab")(function* (
@@ -1067,6 +1075,7 @@ export class BrowserHost {
     focus: boolean,
     closeOnFailure: boolean,
     firstLoadTimeoutMs: number | null,
+    openedBy: "person" | "agent",
     privateSession?: Session,
   ): Effect.fn.Return<BrowserTab, BrowserOperationError> {
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
@@ -1095,7 +1104,7 @@ export class BrowserHost {
 
     this.#tabs.set(tab.id, tab);
     this.#bindTabEvents(tab);
-    this.#activeTabId = tab.id;
+    if (openedBy === "person" || !this.#pageWatched()) this.#activeTabId = tab.id;
     tab.focusOnVisible = focus;
     tab.focusOnCommit = focus;
     this.#syncAttachedView();
@@ -2627,6 +2636,7 @@ export class BrowserHost {
           false,
           true,
           AGENT_OPEN_LOAD_TIMEOUT_MS,
+          "agent",
         );
         this.#controls.updateTab(params, tab.id);
         let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
@@ -4306,7 +4316,7 @@ export class BrowserHost {
           this.#tabs.set(popup.id, popup);
           this.#bindTabEvents(popup);
           tab.popupFailure = undefined;
-          this.#activeTabId = popup.id;
+          if (this.#tabWatched(tab) || !this.#pageWatched()) this.#activeTabId = popup.id;
           popup.focusOnVisible = this.#tabHasFocus();
           this.#syncAttachedView();
           this.#emitChanged();
