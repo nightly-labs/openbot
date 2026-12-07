@@ -45,6 +45,8 @@ const PROVIDER_ERROR =
 const CONNECTION_ERROR = "API Error: Connection error.";
 const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
+const RATE_LIMITED =
+  'API Error: 429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}';
 const REFUSED_REQUEST =
   'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"This model requires Responses for tool calls; this account only supports Chat Completions"}}';
 const defaultClaudeConfig = join(home, ".claude");
@@ -236,6 +238,10 @@ const turn = (message) => {
       content: [{ type: "text", text: ${JSON.stringify(MODEL_NOT_OFFERED)} }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
       parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
     result({ is_error: true, result: ${JSON.stringify(MODEL_NOT_OFFERED)} });
+    return;
+  }
+  if (input.includes("rate-limit-hold") && model === ${JSON.stringify(PRIMARY)}) {
+    result({ is_error: true, result: ${JSON.stringify(RATE_LIMITED)} });
     return;
   }
   if (input.includes("refused-request") && model === ${JSON.stringify(PRIMARY)}) {
@@ -1162,6 +1168,60 @@ try {
     assert.deepEqual(switchErrorsFor(follower.id, since), [], "The other agent gets no error of the failed agent.");
     await restart();
     return { failer: switchErrorsFor(failer.id, since), follower: switchErrorsFor(follower.id, since) };
+  });
+
+  await check("a rate limit that waits for a held backup names a provider error and its reason", async () => {
+    const holder = await create("Holder");
+    await waitFor("the first turn of Holder to end", () =>
+      service.listQueue(holder.id).deliveries.every((delivery) => delivery.status === "completed"),
+    );
+    await runCauseEffect(
+      service.updateAgent({
+        agentId: holder.id,
+        provider: "claude",
+        model: BACKUP,
+        backupModels: { automatic: true, order: [{ provider: "claude", model: PRIMARY }] },
+      }),
+    );
+    failing([BACKUP]);
+    const held = await send(holder.id, "work");
+    assert.equal(held.status, "completed", `The message completes: ${held.error}`);
+    assert.equal(agentOf(holder.id).model, PRIMARY, "The provider error put the backup model on hold.");
+    failing([]);
+    const waiter = await withBackup("Waiter");
+    const receipt = await runCauseEffect(service.sendMessage({ agentId: waiter.id, text: "rate-limit-hold" }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, "The message has a delivery.");
+    await waitFor(
+      "the rate limit to hold the message for the backup",
+      () =>
+        mailbox.getDelivery(deliveryId)?.delivery.status === "queued" &&
+        service.getRuntimeSnapshot().usageLimits?.some((limit) => limit.agentId === waiter.id),
+    );
+    const since = events.length;
+    await runCauseEffect(
+      service.updateAgent({ agentId: waiter.id, provider: "claude", model: BACKUP, leaveUsageLimit: true }),
+    );
+    const agent = agentOf(waiter.id);
+    assert.equal(agent.model, BACKUP, "The agent is on its backup model.");
+    assert.equal(agent.usageLimitReturn?.model, PRIMARY, "The agent keeps its own model to go back to.");
+    assert.equal(agent.usageLimitReturn?.cause, "provider-error", "The return names the provider error.");
+    const notes = await markers(waiter.id, MODEL_SWITCH_ITEM_TYPES["provider-error"]);
+    assert.deepEqual(notes, [switchedForError()], "The note names a provider error, not a usage limit.");
+    assert.deepEqual(await markers(waiter.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]), []);
+    const switchErrors = switchErrorsFor(waiter.id, since);
+    assert.equal(switchErrors.length, 1, "The switch sends the rate limit for the toast.");
+    const switchError = switchErrors[0];
+    assert.ok(
+      switchError?.type === "model-switch-error" && switchError.reason.includes("rate limit"),
+      `The toast event has the provider text: ${JSON.stringify(switchError)}`,
+    );
+    const status = await waitFor("the held message to end", () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" ? value : null;
+    });
+    await restart();
+    return { notes, switchErrors, status };
   });
 
   await check("a thread turn moves to the backup model", async () => {

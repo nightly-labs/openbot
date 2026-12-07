@@ -4632,11 +4632,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       failingOver && previousChoice !== undefined && this.#usageLimits.isSpent(usageLimitOf(previousChoice));
     const unlicensed =
       failingOver && previousChoice !== undefined && this.#usageLimits.isUnlicensed(usageLimitOf(previousChoice));
+    const rateLimitHold =
+      !failingOver && previousChoice !== undefined && this.#usageLimits.isRateLimitHold(usageLimitOf(previousChoice));
     const providerErrorSwitch =
-      failingOver &&
-      (spentBalance ||
-        unlicensed ||
-        !(previousChoice !== undefined && this.#usageLimits.isUsageLimitFailure(usageLimitOf(previousChoice))));
+      rateLimitHold ||
+      (failingOver &&
+        (spentBalance ||
+          unlicensed ||
+          !(previousChoice !== undefined && this.#usageLimits.isUsageLimitFailure(usageLimitOf(previousChoice)))));
     const returnTo =
       leaving && previous && previousChoice
         ? (previous.usageLimitReturn ??
@@ -4685,7 +4688,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : "usage-limit-ended",
         previousChoice,
         !leaving ? null : spentBalance ? "spent" : unlicensed ? "unlicensed" : null,
-        leaving && failingOver,
+        leaving,
       );
     const profileChanged = standingProfileChanged(previous, agent, this.#store.agentDefaults());
     const activeSession = this.#store.activeProviderSession(agent.id);
@@ -5246,7 +5249,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     reason: ModelSwitchReason,
     left: AgentModelChoice | undefined,
     held: "spent" | "unlicensed" | null,
-    failedOver: boolean,
+    leftForProvider: boolean,
   ): void {
     const joined = agentModelChoice(agent);
     const accountOnly = left !== undefined && left.provider === joined.provider && left.model === joined.model;
@@ -5264,7 +5267,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const accountName = account?.label || (email ? account?.email : null);
       return accountName ? `${accountName} · ${model}` : model;
     };
-    const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
+    const failure = leftForProvider && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
     const note = (email: boolean) => {
       const model = name(joined, email);
