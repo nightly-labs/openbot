@@ -101,7 +101,6 @@ export function decodeTeamProtocolV8BaseCurrentEvent(value: unknown): TeamProtoc
       ),
       value,
     );
-    current = withQueueEventWelcome(current, value);
   } catch {
     return { kind: "invalid", type: decoded.event.type };
   }

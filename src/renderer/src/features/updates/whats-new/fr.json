@@ -1,5 +1,29 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": [
+      "Mettez à jour le serveur que vous avez rejoint vers la version 0.86.0 pour utiliser les nouvelles fonctions du serveur."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ajoutez un compte Codex, Claude ou Gemini avec une clé API dans les Réglages.",
+          "Épinglez un agent ou un canal en haut de son dossier dans la barre latérale.",
+          "Une routine planifiée peut exécuter un script de vérification et ignorer l’appel au modèle lorsqu’il n’y a rien à faire."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Une routine qui devait s’exécuter pendant qu’OpenBot redémarrait pour une mise à jour s’exécute désormais après le redémarrage.",
+          "Le transfert de serveur conserve désormais les sous-dossiers et les canaux qu’ils contiennent."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [
