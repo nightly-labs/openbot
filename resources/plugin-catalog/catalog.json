@@ -429,6 +429,12 @@
       "detailSha256": "9422e58247f644abf234503f9c4a3b340dc040d6900b44fbabeb788309d33b33"
     },
     {
+      "slug": "autom",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "74e191d7ee6ee39807103a921cb2eb90f0400510385624e2d97e0adf18255f9b"
+    },
+    {
       "slug": "aws-knowledge",
       "version": "1.0.0",
       "featured": false,
