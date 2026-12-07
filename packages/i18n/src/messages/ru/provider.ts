@@ -204,6 +204,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Сохраните API-ключ Anthropic на хосте. Anthropic списывает каждый запрос с кредитов API ключа, а не с тарифа Claude. Чтобы использовать его для агента, выберите аккаунт «API-ключ» в меню моделей агента. Если в Claude не выполнен вход, все агенты используют ключ.",
   "provider.claudeKey.label": "Ключ API Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex сохраняет ключ на этом компьютере только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex сохраняет ключ на хосте только для этого аккаунта. OpenAI списывает оплату за каждый запрос с ключа, а не с тарифа ChatGPT. Другие аккаунты не меняются.",
+  "provider.claudeAccountKey.description":
+    "Claude сохраняет ключ на этом компьютере только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Другие аккаунты не меняются.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude сохраняет ключ на хосте только для этого аккаунта. Anthropic списывает оплату за каждый запрос с ключа, а не с тарифа Claude. Другие аккаунты не меняются.",
+  "provider.geminiAccountKey.description":
+    "Gemini сохраняет ключ на этом компьютере только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Другие аккаунты не меняются.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini сохраняет ключ на хосте только для этого аккаунта. Google списывает оплату за каждый запрос с ключа, а не с тарифа Google AI. Другие аккаунты не меняются.",
   "provider.cursorKey.title": "Ключ API Cursor",
   "provider.cursorKey.description":
     "Каждый аккаунт Cursor после первого использует ключ API. Создайте ключ в панели Cursor в разделе Integrations и вставьте его сюда. Ключ сохраняется на этом компьютере.",
@@ -244,6 +256,7 @@ export const messages = {
   "provider.account.add": "Добавить аккаунт",
   "provider.account.addLabel": "Добавить ещё один аккаунт {name}",
   "provider.account.addWithCode": "Добавить аккаунт по коду",
+  "provider.account.addWithKey": "Добавить аккаунт по API-ключу",
   "provider.account.count": {
     one: "{count} аккаунт",
     few: "{count} аккаунта",
@@ -251,6 +264,7 @@ export const messages = {
     other: "{count} аккаунта",
   },
   "provider.account.numbered": "Аккаунт {number}",
+  "provider.account.apiKeyNumbered": "API-ключ {number}",
   "provider.account.apiKey": "API-ключ",
   "provider.account.listLabel": "Аккаунты {name}",
   "provider.account.usedBy": "Используют: {agents}",
@@ -319,7 +333,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Не удалось загрузить время кэша промптов этого сервера.",
   "provider.settings.cacheExpiryCompaction": "Сжимать до истечения кэша",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Когда чат с контекстом от 200K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
+    "Когда чат с контекстом от 100K токенов простаивает с кэшем на 1 час, агент сжимает контекст до истечения кэша. Тогда следующее сообщение не читает весь контекст заново без кэша.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Не удалось загрузить настройку сжатия этого сервера.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Использовать мою настройку Claude Code",
@@ -332,7 +346,10 @@ export const messages = {
   "provider.settings.compactWindow": "Сжимать чаты при",
   "provider.settings.compactWindowDescription":
     "Claude Code кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot кратко излагает старые ходы чата, когда чат достигает этого размера. Меньше — ходы быстрее и дешевле. Больше — сохраняется больше деталей. Модель с меньшим окном сжимает на своём пределе.",
   "provider.settings.compactWindowDefault": "По умолчанию Claude Code",
+  "provider.settings.compactWindowModelLimit": "Лимит модели",
   "provider.settings.compactWindowTokens": "{size} токенов",
   "provider.settings.compactWindowLoadFailed": "Не удалось загрузить размер сжатия этого сервера.",
   "provider.settings.environment": "Окружение",

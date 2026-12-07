@@ -44,6 +44,7 @@ jobs:
     outputs:
       runtime: ${{ steps.updates.outputs.runtime }}
       build: ${{ steps.updates.outputs.build }}
+      uploaded: ${{ steps.play.outcome }}
     env:
       CI: "1"
       FASTLANE_SKIP_UPDATE_CHECK: "1"
@@ -185,6 +186,7 @@ jobs:
         run: bun scripts/mobile-ota.ts verify-build --platform android --artifact "$AAB_PATH" --runtime "$RUNTIME"
 
       - name: Upload to Google Play
+        id: play
         if: inputs.upload
         working-directory: apps/mobile
         env:
@@ -234,7 +236,7 @@ jobs:
   apk:
     name: Stage the APK
     needs: release
-    if: inputs.upload
+    if: ${{ !cancelled() && needs.release.outputs.uploaded == 'success' }}
     uses: ./.github/workflows/release-android-apk.yml
     with:
       version_code: ${{ needs.release.outputs.build }}
@@ -249,6 +251,7 @@ jobs:
   record:
     name: Record the store build
     needs: release
+    if: ${{ !cancelled() && needs.release.outputs.build != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

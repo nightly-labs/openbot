@@ -19,6 +19,7 @@ export const messages = {
   "usage.column.cost": "עלות",
   "usage.column.share": "חלק",
   "usage.column.tokens": "אסימונים",
+  "usage.column.cacheHitRate": "שיעור פגיעות במטמון",
   "usage.column.date": "תאריך",
   "usage.column.costUsd": "עלות · USD",
   "usage.column.loads": "טעינות",
@@ -28,6 +29,7 @@ export const messages = {
   "usage.sessions": { one: "סשן אחד", two: "שני סשנים", other: "{sessions} סשנים" },
   "usage.costEstimate": "הערכת API · USD",
   "usage.knownTokens": "אסימונים ידועים ללא קריאות מטמון",
+  "usage.cacheHitRate.summary": "שיעור פגיעות במטמון {rate}",
   "usage.missingUsage": "לחלק מהתורות עם {providers} אין נתוני אסימונים. הסכומים האלה לא כוללים אותן.",
   "usage.provider.shareOfCost": "{share} מהעלות הידועה",
   "usage.provider.shareOfTokens": "{share} מהאסימונים הידועים",
@@ -40,6 +42,7 @@ export const messages = {
   "usage.viewDailyData": "הצגת נתונים יומיים",
   "usage.totals.title": "סיכומים",
   "usage.totals.tokens": "אסימונים ללא קריאות מטמון",
+  "usage.totals.cacheHitRate": "שיעור פגיעות במטמון",
   "usage.totals.processedTokens": "אסימונים שעובדו, כולל קריאות מטמון",
   "usage.totals.cachedInput": "קלט ממטמון",
   "usage.totals.uncachedInput": "קלט ללא מטמון",
@@ -66,6 +69,8 @@ export const messages = {
     "עלות אסימונים שוות ערך ל-API ב-USD. זו הערכה ולא חיוב של מנוי. עמלות נפרדות של כלים ומדיה אינן מחושבות. מחירים לא ידועים ושימוש לא שלם נשארים כלא זמינים. החלקים מחושבים לפי סכומים ידועים בלבד; נתונים חלקיים עלולים להציג סיכומים נמוכים מדי.",
   "usage.about.tokens":
     "ספירת האסימונים אינה כוללת קריאות מטמון. כל בקשה למודל בתוך תור קוראת שוב את השיחה השמורה במטמון, ולכן קריאות המטמון יכולות להיות גדולות פי כמה מהאסימונים האחרים. הסיכומים מציגים אותן כקלט ממטמון.",
+  "usage.about.cacheHitRate":
+    "שיעור הפגיעות במטמון הוא הקלט מהמטמון חלקי כל הקלט: קלט ממטמון, קלט ללא מטמון ויצירת מטמון.",
   "usage.panel.label": "שימוש של סוכנים",
   "usage.panel.title": "שימוש",
   "usage.panel.allAgents": "כל הסוכנים",

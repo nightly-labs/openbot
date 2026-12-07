@@ -86,11 +86,11 @@ export const ChatQueueButton = memo(function ChatQueueButton({
         liquidGlassAvailable={liquidGlassAvailable}
         onPress={() => openSheet(queue.chatId)}
       >
-        <Clock color={String(muted)} size={16} strokeWidth={2} />
+        <Clock color={String(muted)} size={16} />
         <Typography.Paragraph type="body-sm" weight="semibold">
           {label}
         </Typography.Paragraph>
-        <ChevronUp color={String(muted)} size={16} strokeWidth={2} />
+        <ChevronUp color={String(muted)} size={16} />
       </ChatGlassButton>
     </View>
   );
@@ -130,9 +130,11 @@ function ChatQueueCard({
     ? t("mobile.chat.queue.providerRestart", { provider: providerDisplayName(queue.restartingProvider) })
     : queue.signInProvider
       ? t("mobile.chat.queue.signIn", { provider: providerDisplayName(queue.signInProvider) })
-      : queue.usageLimit
-        ? usageLimitLabel(queue.usageLimit, text)
-        : null;
+      : queue.compacting
+        ? t("mobile.chat.context.labelCompacting")
+        : queue.usageLimit
+          ? usageLimitLabel(queue.usageLimit, text)
+          : null;
   const more = rest > 0 || waiting || holdLabel !== null;
   const moreLabel =
     holdLabel ??
@@ -178,7 +180,7 @@ function ChatQueueCard({
             style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}
             onPress={() => openSheet(queue.chatId)}
           >
-            <Clock color={muted} size={16} strokeWidth={2} />
+            <Clock color={muted} size={16} />
             <Typography.Paragraph
               type="body-sm"
               numberOfLines={1}
@@ -199,7 +201,7 @@ function ChatQueueCard({
               }}
             >
               <View className="flex-row items-center gap-1 px-1">
-                <CornerDownRight color={foreground} size={18} strokeWidth={2} style={MIRROR_IN_RTL} />
+                <CornerDownRight color={foreground} size={18} style={MIRROR_IN_RTL} />
                 <Typography.Paragraph type="body-sm" weight="semibold">
                   {t(queue.steers ? "mobile.chat.queue.steer" : "mobile.chat.queue.sendNow")}
                 </Typography.Paragraph>
@@ -215,7 +217,7 @@ function ChatQueueCard({
               router.push({ pathname: "/queued-messages/edit", params: { chat: queue.chatId, deliveryId: next.id } });
             }}
           >
-            <Pencil color={foreground} size={18} strokeWidth={2} />
+            <Pencil color={foreground} size={18} />
           </CardAction>
           {queue.canRunAsThread ? (
             <CardAction
@@ -234,7 +236,7 @@ function ChatQueueCard({
                 });
               }}
             >
-              <GitBranch color={foreground} size={18} strokeWidth={2} />
+              <GitBranch color={foreground} size={18} />
             </CardAction>
           ) : null}
           <CardAction
@@ -247,7 +249,7 @@ function ChatQueueCard({
               ])
             }
           >
-            <Trash2 color={danger} size={18} strokeWidth={2} />
+            <Trash2 color={danger} size={18} />
           </CardAction>
         </View>
         <Animated.View
@@ -269,7 +271,7 @@ function ChatQueueCard({
             <Typography.Paragraph type="body-xs" weight="semibold" className="text-muted">
               {shownMoreLabel}
             </Typography.Paragraph>
-            <ChevronUp color={muted} size={14} strokeWidth={2} />
+            <ChevronUp color={muted} size={14} />
           </Pressable>
         </Animated.View>
       </Animated.View>

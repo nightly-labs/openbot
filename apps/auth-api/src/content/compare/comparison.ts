@@ -43,6 +43,7 @@ export const OPENBOT_PLANS: readonly OpenBotPlan[] = [
   },
   { provider: "grok", name: "Grok", plan: "Your Grok account or an xAI API key." },
   { provider: "cursor", name: "Cursor", plan: "Your Cursor plan, or a Cursor API key." },
+  { provider: "copilot", name: "GitHub Copilot", plan: "Your GitHub Copilot plan." },
   { provider: "opencode", name: "OpenCode", plan: "Free models, or an OpenCode Go key." },
   { provider: "cline", name: "Cline", plan: "Your Cline account, or a Cline API key." },
   { provider: "muse", name: "Muse Code", plan: "Your Meta account, or a Meta API key." },
@@ -55,11 +56,11 @@ export const OPENBOT_PLANS: readonly OpenBotPlan[] = [
 export const OPENBOT_LANGUAGE_COUNT = APP_LANGUAGES.filter((language) => language !== "system").length;
 
 const OPENBOT_PLANS_TEXT =
-  "OpenBot runs the provider tools you already use, with the plans you already pay for: Codex with your ChatGPT plan, Claude Code with your Claude plan, Gemini with your Google AI Pro or Ultra plan, Grok CLI with your Grok account or an xAI API key, Cursor CLI with your Cursor plan or a Cursor API key, Cline with your Cline account, and Muse Code with your Meta account or a Meta API key. OpenCode runs free models, or your own model on any OpenAI-compatible server, also one on your computer. Pi runs the providers you sign in to with /login, and Inception's Mercury models run with an Inception API key. Any agent that speaks the Agent Client Protocol, such as Goose, Qwen Code or Oh My Pi, runs as a custom agent. You choose the provider, the model and the reasoning effort for each agent.";
+  "OpenBot runs the provider tools you already use, with the plans you already pay for: Codex with your ChatGPT plan, Claude Code with your Claude plan, Gemini with your Google AI Pro or Ultra plan, Grok CLI with your Grok account or an xAI API key, Cursor CLI with your Cursor plan or a Cursor API key, GitHub Copilot CLI with your Copilot plan, Cline with your Cline account, and Muse Code with your Meta account or a Meta API key. OpenCode runs free models, or your own model on any OpenAI-compatible server, also one on your computer. Pi runs the providers you sign in to with /login, and Inception's Mercury models run with an Inception API key. Any agent that speaks the Agent Client Protocol, such as Goose, Qwen Code or Oh My Pi, runs as a custom agent. You choose the provider, the model and the reasoning effort for each agent.";
 
 const OPENBOT_MONTHLY_HOSTING = "Hosted servers start at €30 or $36 with monthly billing.";
 const OPENBOT_HOSTING_REGIONS =
-  "Hosted servers can start on Leaseweb in Amsterdam or near Washington, D.C. The U.S. location is available for purchases in US dollars or Brazilian reais, with Amsterdam as the fallback. If no Leaseweb server is available, the server starts in a boat sandbox.";
+  "Hosted servers can start on Leaseweb in Amsterdam or near Washington, D.C., or on Contabo in Germany. The U.S. location is available for purchases in US dollars or Brazilian reais, with Amsterdam and Germany as the fallback. If no such server is available, the server starts in a boat sandbox.";
 const OPENBOT_STORAGE =
   "The computer or server running OpenBot stores conversations and app data. Agents save their files in workspace folders.";
 const OPENBOT_PROVIDER_DATA = "External AI providers receive the messages, files and context they need for a task.";
@@ -69,7 +70,7 @@ export const OPENBOT_TEXT = {
   privacySection: `${OPENBOT_STORAGE} The mobile app keeps an encrypted copy of recent chats it has loaded. ${OPENBOT_PROVIDER_DATA} OpenBot's account service stores information needed for sign-in, server access and billing. Product analytics do not include chat content.`,
   hostingRegions: OPENBOT_HOSTING_REGIONS,
   models:
-    "Use the plans you already have: ChatGPT, Claude, Gemini, Grok, Cursor, Cline or Muse Code. Or run OpenCode's free models, Pi, Inception's Mercury models, your own model, or any agent that speaks the Agent Client Protocol. Choose one for each agent, and change it later.",
+    "Use the plans you already have: ChatGPT, Claude, Gemini, Grok, Cursor, GitHub Copilot, Cline or Muse Code. Or run OpenCode's free models, Pi, Inception's Mercury models, your own model, or any agent that speaks the Agent Client Protocol. Choose one for each agent, and change it later.",
   offline: `Agents and routines run on the computer or server that hosts OpenBot. On macOS and Windows, Keep this computer awake prevents sleep while the computer is plugged in. A hosted server can run your agents while your own computer is off. ${OPENBOT_MONTHLY_HOSTING}`,
   remote:
     "The iPhone, Android and web apps connect to the OpenBot host over an encrypted connection. Private network mode limits the connection to Tailscale or your own Wi-Fi.",
@@ -88,9 +89,9 @@ export const OPENBOT_TEXT = {
   plansSection: `${OPENBOT_PLANS_TEXT} When a plan reaches its limit or a provider is down, the agent can move to a backup model. When you move an agent to a different provider, it keeps its role, workspace and conversation.`,
   plansList: OPENBOT_PLANS_TEXT,
   teamSection:
-    "In OpenBot, each agent is a full coding agent: Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, Cline, OpenCode, Pi, Muse Code or an agent of your own, each with its own job and workspace. A lead agent can give parts of a task to other agents in a shared channel. You follow their work and step in when a decision needs you. For a team of people, one computer runs the host and the others join it; the chats and files stay on the host. Roles set which agents each member can view, chat with or manage.",
+    "In OpenBot, each agent is a full coding agent: Codex, Claude Code, Gemini, Grok CLI, Cursor CLI, GitHub Copilot, Cline, OpenCode, Pi, Muse Code or an agent of your own, each with its own job and workspace. A lead agent can give parts of a task to other agents in a shared channel. You follow their work and step in when a decision needs you. For a team of people, one computer runs the host and the others join it; the chats and files stay on the host. Roles set which agents each member can view, chat with or manage.",
   plansFaq:
-    "Yes. OpenBot signs in to each provider tool with your own account: your ChatGPT plan for Codex, your Claude plan for Claude Code, and a Google AI Pro or Ultra plan for Gemini. Grok CLI uses your Grok account or an xAI API key, Cursor CLI your Cursor plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. Provider usage, optional OpenBot services and commercial licensing have separate costs.",
+    "Yes. OpenBot signs in to each provider tool with your own account: your ChatGPT plan for Codex, your Claude plan for Claude Code, and a Google AI Pro or Ultra plan for Gemini. Grok CLI uses your Grok account or an xAI API key, Cursor CLI your Cursor plan, GitHub Copilot your Copilot plan, Cline your Cline account, and Muse Code your Meta account. When a plan reaches its limit, an agent can move to a backup model on another provider. Provider usage, optional OpenBot services and commercial licensing have separate costs.",
   workSection: `Run OpenBot on a desktop or server that stays available while its agents work. On macOS and Windows, Keep this computer awake prevents sleep while the computer is plugged in. ${OPENBOT_MONTHLY_HOSTING} A Leaseweb server stays running between tasks. A boat sandbox can stop after inactivity and start again when needed. ${OPENBOT_PROVIDER_DATA}`,
   phonesSection:
     "The OpenBot apps for iPhone and Android, and the web app, connect to the computer that runs your agents. From anywhere, you chat with them, follow their progress, approve their actions and send files, and from the phone you can drive their browser. The connection goes directly between your devices when it can, it is encrypted, and the host stores your chats and files. The mobile app keeps an encrypted copy of recent chats it has loaded. You can connect without setting up a VPN. Turn on Private network, and devices connect only over Tailscale or the same Wi-Fi. The phone app locks with Face ID, Touch ID or a PIN. Agents can also answer in Slack, Discord, Telegram and WhatsApp. Remote access needs an OpenBot account.",

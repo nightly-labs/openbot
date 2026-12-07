@@ -7,6 +7,7 @@ import type {
   AgentEvent,
   AgentRuntimeApproval,
   AgentStatus,
+  AgentVoiceEntry,
   AttachmentSummary,
   BrowserControlState,
   BrowserTab,
@@ -34,8 +35,15 @@ import type {
   SidebarLayoutSnapshot,
   TeamPresenceSnapshot,
   TeamRealtimeEvent,
+  TurnRetryWait,
 } from "@openbot/contracts/ipc";
-import { canAdministerServer, openExchangesOutside, withModelSources } from "@openbot/contracts/ipc";
+import {
+  canAdministerServer,
+  NO_AGENT_VOICE,
+  openExchangesOutside,
+  withAgentVoiceChange,
+  withModelSources,
+} from "@openbot/contracts/ipc";
 import {
   AGENT_ACTIVE_QUEUES_CAPABILITY,
   AGENT_ACTIVE_QUEUES_LIMIT,
@@ -44,13 +52,17 @@ import {
 import {
   AGENT_COLORS_CAPABILITY,
   AGENT_HIDDEN_CAPABILITY,
+  AGENT_VOICES_CAPABILITY,
   CHAT_COLORS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_CAPABILITY } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { HOST_APPEARANCE_CAPABILITY, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
-import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -65,6 +77,7 @@ import {
 import {
   approvalIsCut,
   keepWholeApprovals,
+  keepWholePrompts,
   reconcilePendingRequests,
   withWholeApproval,
 } from "@openbot/team-client/runtime-attention";
@@ -115,6 +128,7 @@ import {
   agentPictureMark,
   deleteSavedAgentPictures,
   deleteSavedServerPictures,
+  isHostAgentPicture,
   keepSavedAgentPictures,
   readSavedAgentPicture,
   saveAgentPicture,
@@ -181,7 +195,10 @@ interface WebWorkspaceState {
   queues: Record<string, QueueSnapshot>;
   approvals: Array<AgentApproval | AgentRuntimeApproval>;
   prompts: Array<Extract<AgentEvent, { type: "prompt" }>>;
-  progress: Record<string, { turnId: string; detail: string; running?: boolean; activity?: string }>;
+  progress: Record<
+    string,
+    { turnId: string; detail: string; running?: boolean; activity?: string; retry?: TurnRetryWait }
+  >;
   takeovers: BrowserTakeoverRequest[];
   contextStates: Record<string, AgentContextState>;
   threadContextStates: Record<string, AgentContextState>;
@@ -229,6 +246,7 @@ interface WebWorkspaceState {
   sidebarLayout: SidebarLayoutSnapshot;
   userHiddenAgents: HiddenAgent[];
   agentColors: AgentColorEntry[];
+  agentVoices: AgentVoiceEntry[];
   chatColors: ChatColors;
   reads: Record<string, ConversationReadState>;
 }
@@ -309,10 +327,12 @@ export function createWebWorkspace(
     sidebarLayout: defaultSidebarLayout(),
     userHiddenAgents: [],
     agentColors: [],
+    agentVoices: [],
     chatColors: { agents: [], members: [] },
     reads: {},
   });
   const [stepLines, setStepLines] = createSignal<TurnStepLines>({});
+  const [extensionSignInNotices, setExtensionSignInNotices] = createSignal(0);
   let generation = 0;
   let restartCapable = false;
   let selectedId: string | null = null;
@@ -336,6 +356,11 @@ export function createWebWorkspace(
   const aroundReads = new Map<string, number>();
   const heldDeltas = new Map<string, Array<Extract<AgentEvent, { type: "conversation-delta" }>>>();
   const hostEventListeners = new Set<(event: AgentEvent | TeamRealtimeEvent) => void>();
+  const hostResyncListeners = new Set<() => void>();
+  let resyncedGeneration = -1;
+  function announceHostResync() {
+    for (const listener of hostResyncListeners) listener();
+  }
   let accountLive: WebAccountLive | null = null;
   let accountLiveActive = false;
   let connectionPromise: { hostId: string; opened: boolean; promise: Promise<void> } | null = null;
@@ -503,6 +528,7 @@ export function createWebWorkspace(
       serversChanged: retryHosts,
       liveTicket: (sessionId, clientPublicKey) =>
         accountLive?.requestTicket(sessionId, clientPublicKey) ?? Promise.resolve(null),
+      liveHosts: (bookmark) => accountLive?.requestHosts(bookmark) ?? Promise.resolve(null),
       accessDenied(id, error) {
         if (!disposed && id === hostId) blockAccess(error);
       },
@@ -607,11 +633,18 @@ export function createWebWorkspace(
             if (retry && !update.hostOffline && !disposed && current === generation) recover();
           });
         } else if (state.hostRestart && update.state === "offline") recover();
-        if (update.state === "online" && update.resync && !connectionPromise) recover();
+        if (update.state === "online" && update.resync) {
+          announceHostResync();
+          if (!connectionPromise) recover();
+        }
       },
       event(id, event) {
         if (disposed || id !== hostId) return;
         for (const listener of hostEventListeners) listener(event);
+        if (event.type === "runtime-snapshot" && resyncedGeneration !== generation) {
+          resyncedGeneration = generation;
+          announceHostResync();
+        }
         if (event.type === "team-presence")
           setState((draft) => {
             draft.presence = presenceWithChatColors(event.snapshot, draft.chatColors.members);
@@ -632,7 +665,10 @@ export function createWebWorkspace(
             );
             draft.prompts = reconcilePendingRequests(
               draft.prompts,
-              event.snapshot.pendingPrompts.map((prompt) => ({ ...prompt, type: "prompt" as const })),
+              keepWholePrompts(
+                draft.prompts,
+                event.snapshot.pendingPrompts.map((prompt) => ({ ...prompt, type: "prompt" as const })),
+              ),
               attentionComplete,
             );
             if (attentionComplete) listedPrompts = { generation, prompts: [] };
@@ -681,6 +717,7 @@ export function createWebWorkspace(
               detail: cleanAgentMessageText(event.detail),
               ...(event.running ? { running: true } : {}),
               ...(event.activity ? { activity: event.activity } : {}),
+              ...(event.retry ? { retry: event.retry } : {}),
             };
           });
           setStepLines((current) =>
@@ -723,6 +760,7 @@ export function createWebWorkspace(
                 ...(kept?.canGoBack === undefined ? {} : { canGoBack: kept.canGoBack }),
                 ...(kept?.canGoForward === undefined ? {} : { canGoForward: kept.canGoForward }),
                 ...(kept?.httpSignIn === undefined ? {} : { httpSignIn: kept.httpSignIn }),
+                ...(kept?.elementNotes === undefined ? {} : { elementNotes: kept.elementNotes }),
               };
             });
             draft.activeBrowserTabId = event.activeTabId;
@@ -746,6 +784,14 @@ export function createWebWorkspace(
                     httpSignIn: { origin: prompt.origin, ...(prompt.refused ? { refused: true as const } : {}) },
                   }
                 : tab;
+            });
+          });
+        if (event.type === "browser-element-notes-changed")
+          setState((draft) => {
+            const notes = new Map(event.tabs.map(({ tabId, ...state }) => [tabId, state]));
+            draft.browserTabs = draft.browserTabs.map(({ elementNotes: _notes, ...tab }) => {
+              const state = notes.get(tab.id);
+              return state ? { ...tab, elementNotes: state } : tab;
             });
           });
         if (event.type === "browser-user-control-changed")
@@ -785,9 +831,17 @@ export function createWebWorkspace(
           setState((draft) => {
             draft.agentColors = event.agents;
           });
+        if (event.type === "agent-voices-changed")
+          setState((draft) => {
+            draft.agentVoices = event.agents;
+          });
         if (event.type === "chat-colors-changed") receiveChatColors({ agents: event.agents, members: event.members });
         if (event.type === "sidebar-pins-changed")
-          preferences.receiveServerPins(pinScope(), { items: event.items, updatedAt: event.updatedAt });
+          preferences.receiveServerPins(pinScope(), {
+            items: event.items,
+            ...(event.folderItems ? { folderItems: event.folderItems } : {}),
+            updatedAt: event.updatedAt,
+          });
         if (event.type === "conversation" || event.type === "conversation-invalidated") loadReadsSoon();
         const changed = changedConversation(event);
         if (changed !== undefined && changed === selectedId) void refresh();
@@ -797,6 +851,7 @@ export function createWebWorkspace(
   );
   const pinScope = () => (state.host ? `${props.accountId}:${state.host.hostId}` : "");
   const pinScopes = new Set<string>();
+  const folderPinScopes = new Set<string>();
   const openHostPins = (scope: string) => {
     const pins = runtime.sidebarPins;
     if (!pins || scope !== pinScope()) throw new Error(currentText().t("error.team.sidebarPinsUnsupported"));
@@ -804,11 +859,13 @@ export function createWebWorkspace(
   };
   const preferences = createSidebarPreferences({
     scope: pinScope,
+    folderPinsSupported: () => state.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY),
     sync: {
       supports: (scope) => pinScopes.has(scope),
+      supportsFolderPins: (scope) => folderPinScopes.has(scope),
       read: async (scope) => openHostPins(scope).read(),
-      set: async (scope, items) => openHostPins(scope).set(items),
-      seed: async (scope, items) => openHostPins(scope).seed(items),
+      set: async (scope, pins) => openHostPins(scope).set(pins),
+      seed: async (scope, pins) => openHostPins(scope).seed(pins),
     },
   });
   createEffect(
@@ -917,7 +974,7 @@ export function createWebWorkspace(
       online: state.status === "online",
       listed: state.status === "online" && !state.agentsFromFrame && state.agents.length > 0,
       sources: state.agents.flatMap((agent) =>
-        agent.avatarUrl?.startsWith("openbot-avatar:") ? [{ id: agent.id, source: agent.avatarUrl }] : [],
+        isHostAgentPicture(agent.avatarUrl) ? [{ id: agent.id, source: agent.avatarUrl }] : [],
       ),
     }),
     ({ hostId, online, listed, sources }) => {
@@ -948,23 +1005,27 @@ export function createWebWorkspace(
       );
     },
   );
+  function withShownPicture<T extends Pick<ClientAgentSummary, "id" | "avatarUrl">>(
+    agent: T,
+    loaded: ReadonlyMap<string, { source: string; url: string }>,
+  ): T {
+    if (!isHostAgentPicture(agent.avatarUrl)) return agent;
+    const avatar = loaded.get(agent.id);
+    return { ...agent, avatarUrl: avatar?.source === agent.avatarUrl ? avatar.url : null };
+  }
   const shownAgents = createMemo(() => {
     const colors = new Map(state.agentColors.map((entry) => [entry.agentId, entry.color]));
     const chatColors = new Map(state.chatColors.agents.map((entry) => [entry.agentId, entry.color]));
+    const voices = new Map(state.agentVoices.map((entry) => [entry.agentId, entry]));
+    const loaded = avatars();
     return state.agents.map((agent) => {
-      const avatar = avatars().get(agent.id);
-      const {
-        avatarColor: _avatarColor,
-        chatColor: _chatColor,
-        ...shown
-      } = avatar && avatar.source === agent.avatarUrl ? { ...agent, avatarUrl: avatar.url } : agent;
+      const { avatarColor: _avatarColor, chatColor: _chatColor, ...shown } = withShownPicture(agent, loaded);
       const color = colors.get(agent.id);
       const chatColor = chatColors.get(agent.id);
-      return {
-        ...shown,
-        ...(color ? { avatarColor: color } : {}),
-        ...(chatColor ? { chatColor } : {}),
-      };
+      return withAgentVoiceChange(
+        { ...shown, ...(color ? { avatarColor: color } : {}), ...(chatColor ? { chatColor } : {}) },
+        voices.get(agent.id) ?? NO_AGENT_VOICE,
+      );
     });
   });
   const profiles = createMemo(() =>
@@ -1019,6 +1080,11 @@ export function createWebWorkspace(
   async function readAgentColors(capabilities: readonly string[]): Promise<AgentColorEntry[]> {
     const read = runtime.listAgentColors;
     if (!capabilities.includes(AGENT_COLORS_CAPABILITY) || !read) return [];
+    return (await read()).agents;
+  }
+  async function readAgentVoices(capabilities: readonly string[]): Promise<AgentVoiceEntry[]> {
+    const read = runtime.listAgentVoices;
+    if (!capabilities.includes(AGENT_VOICES_CAPABILITY) || !read) return [];
     return (await read()).agents;
   }
   async function readChatColors(capabilities: readonly string[]): Promise<ChatColors> {
@@ -1145,6 +1211,7 @@ export function createWebWorkspace(
             draft.sidebarLayout = defaultSidebarLayout();
             draft.userHiddenAgents = [];
             draft.agentColors = [];
+            draft.agentVoices = [];
             draft.reads = {};
             draft.chatColors = { agents: [], members: [] };
             draft.duplicatingAgentIds = [];
@@ -1299,6 +1366,7 @@ export function createWebWorkspace(
       draft.sidebarLayout = defaultSidebarLayout();
       draft.userHiddenAgents = [];
       draft.agentColors = [];
+      draft.agentVoices = [];
       draft.reads = {};
       draft.chatColors = { agents: [], members: [] };
       draft.capabilities = [];
@@ -1430,6 +1498,7 @@ export function createWebWorkspace(
         draft.sidebarLayout = defaultSidebarLayout();
         draft.userHiddenAgents = [];
         draft.agentColors = [];
+        draft.agentVoices = [];
         draft.reads = {};
         draft.chatColors = { agents: [], members: [] };
         draft.duplicatingAgentIds = [];
@@ -1521,6 +1590,8 @@ export function createWebWorkspace(
       saveRemoteWorkspaceFrame(props.accountId, host.hostId, { agents, models });
       if (capabilities.includes(SIDEBAR_PINS_CAPABILITY)) pinScopes.add(pinScope());
       else pinScopes.delete(pinScope());
+      if (capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY)) folderPinScopes.add(pinScope());
+      else folderPinScopes.delete(pinScope());
       preferences.reconcileActiveServerPins(agents.map((agent) => agent.id));
       void preferences.syncActiveServerPins().catch(() => undefined);
       const wanted = selectedId ?? previousSelected;
@@ -1660,6 +1731,14 @@ export function createWebWorkspace(
           if (isCurrent())
             setState((draft) => {
               draft.agentColors = colors;
+            });
+        })
+        .catch(() => undefined),
+      readAgentVoices(capabilities)
+        .then((voices) => {
+          if (isCurrent())
+            setState((draft) => {
+              draft.agentVoices = voices;
             });
         })
         .catch(() => undefined),
@@ -2008,7 +2087,7 @@ export function createWebWorkspace(
   async function resync() {
     const current = generation;
     try {
-      const [{ agents, sidebarLayout }, userHiddenAgents, agentColors, chatColors] = await Promise.all([
+      const [{ agents, sidebarLayout }, userHiddenAgents, agentColors, chatColors, agentVoices] = await Promise.all([
         runtime.listAgents().then(async (agents) => ({
           agents,
           sidebarLayout: await readSidebarLayout(
@@ -2019,6 +2098,7 @@ export function createWebWorkspace(
         readUserHiddenAgents(state.capabilities),
         readAgentColors(state.capabilities).catch(() => state.agentColors),
         readChatColors(state.capabilities).catch(() => state.chatColors),
+        readAgentVoices(state.capabilities).catch(() => state.agentVoices),
       ]);
       if (disposed || current !== generation) return;
       syncedAt = Date.now();
@@ -2027,6 +2107,7 @@ export function createWebWorkspace(
         if (sidebarLayout.revision >= draft.sidebarLayout.revision) draft.sidebarLayout = sidebarLayout;
         draft.userHiddenAgents = userHiddenAgents;
         draft.agentColors = agentColors;
+        draft.agentVoices = agentVoices;
       });
       receiveChatColors(chatColors);
       loadQueues(agents.map((agent) => agent.id));
@@ -2299,6 +2380,7 @@ export function createWebWorkspace(
           if (!live) hostPresence.lost();
         },
         presence: hostPresence.accept,
+        signInRequests: () => setExtensionSignInNotices((count) => count + 1),
       }) ?? null;
     const pageFocus = () => setPageFocused(!document.hidden && document.hasFocus());
     const focus = () => {
@@ -2353,8 +2435,14 @@ export function createWebWorkspace(
   return {
     state,
     stepLines,
+    extensionSignInNotices,
     hostViews,
     shownAgents,
+    listShownAgents: async () => {
+      const agents = await runtime.listAgents();
+      const loaded = avatars();
+      return agents.map((agent) => withShownPicture(agent, loaded));
+    },
     profiles,
     retryPanels: loadPanels,
     selected,
@@ -2371,6 +2459,12 @@ export function createWebWorkspace(
       hostEventListeners.add(listener);
       return () => {
         hostEventListeners.delete(listener);
+      };
+    },
+    onHostResync(listener: () => void) {
+      hostResyncListeners.add(listener);
+      return () => {
+        hostResyncListeners.delete(listener);
       };
     },
     onHostNotice(listener: (hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]) => void) {

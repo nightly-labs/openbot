@@ -143,6 +143,8 @@ const PiSessionHeader = Schema.Struct({ type: Schema.Literal("session"), cwd: Sc
 
 const PI_SESSION_HEADER_BYTES = 65_536;
 
+const PI_SESSION_WRITE_FAILURE = /^ENOENT: no such file or directory, open\b/u;
+
 const PiSessionCost = Schema.Struct({ cost: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)) });
 
 const PiContextUsage = Schema.Struct({
@@ -324,12 +326,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     yield* this.#bridge.close().pipe(toProviderClientOperationError);
   }, Effect.uninterruptible);
 
-  readonly #close = Effect.fn("PiAgentClient.closeThread")(function* (this: PiAgentClient, thread: PiThread) {
+  readonly #close = Effect.fn("PiAgentClient.closeThread")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    keepSession = true,
+  ) {
     thread.closed = true;
     this.#disarmIdle(thread);
     yield* Effect.gen(function* () {
       yield* thread.rpc.stop();
-      yield* keepEmptySession(thread.id);
+      if (keepSession) yield* keepEmptySession(thread.id);
       thread.mcp.close();
       yield* thread.extension.close();
     }).pipe(Effect.ensuring(thread.keyExtension ? thread.keyExtension.close().pipe(Effect.orDie) : Effect.void));
@@ -833,6 +839,24 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     );
   });
 
+  readonly #lostSession = Effect.fn("PiAgentClient.lostSession")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    failure: ProviderClientOperationError,
+  ) {
+    const lost =
+      failure.cause instanceof Error &&
+      PI_SESSION_WRITE_FAILURE.test(failure.cause.message) &&
+      (yield* sessionFileMissing(thread.id));
+    if (!lost) return yield* failure;
+    logger.warn("A Pi session file is gone. The chat continues in a new session.", { provider: this.provider });
+    if (this.#threads.get(thread.id) === thread) this.#threads.delete(thread.id);
+    this.#released.delete(thread.id);
+    this.#turnContext.forget(thread.id);
+    yield* this.#close(thread, false);
+    return yield* providerFailure(new MissingPiSessionError());
+  });
+
   readonly #configure = Effect.fn("PiAgentClient.configure")(function* (
     this: PiAgentClient,
     thread: PiThread,
@@ -860,7 +884,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     params: unknown,
   ) {
     if (thread.turn) return yield* providerFailure(this.#turnActiveError(thread.turn));
-    yield* this.#configure(thread, params);
+    yield* this.#configure(thread, params).pipe(Effect.catch((failure) => this.#lostSession(thread, failure)));
     const prompt = yield* piPrompt(params);
     if (this.options.profileGeneration && prompt.images && !(yield* this.#modelReadsImages(thread)))
       return yield* providerFailure(new Error(sourceText("error.workflow.modelImageUnsupported")));
@@ -1047,6 +1071,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     });
   }
 
+  #completeUnendedText(thread: PiThread, turn: PiTurn): void {
+    const unended = `${turn.id}:message:${turn.messageIndex}:`;
+    for (const [id, item] of turn.items) {
+      if (!id.startsWith(unended) || item.type !== "agentMessage" || !item.text?.trim()) continue;
+      const answer: ThreadItem = { ...item, phase: "final_answer" };
+      turn.items.set(id, answer);
+      this.#notify("item/completed", thread, { item: answer });
+    }
+  }
+
   #notify(method: string, thread: PiThread, params: DynamicRecord): void {
     const safe =
       method === "openbot/usage" ||
@@ -1092,7 +1126,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       thread.heldRecords.push(record);
       return;
     }
-    if (record.type === "compaction_end") this.#turnContext.resend(thread.id);
+    if (record.type === "compaction_end") this.#turnContext.noteCompaction(thread.id);
     if (record.type === "agent_start" && !this.options.profileGeneration && this.#threads.get(thread.id) === thread) {
       if (thread.turn?.finishing) {
         thread.heldRecords = [record];
@@ -1123,7 +1157,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       const delta = getString(update, "delta") ?? "";
       const index = isRecord(update) && typeof update.contentIndex === "number" ? update.contentIndex : 0;
       const id = `${turn.id}:message:${turn.messageIndex}:${kind === "text_delta" ? "text" : "thinking"}:${index}`;
-      const item = turn.items.get(id) ?? { id, type: kind === "text_delta" ? "agentMessage" : "reasoning", text: "" };
+      const item =
+        turn.items.get(id) ??
+        (kind === "text_delta"
+          ? { id, type: "agentMessage", phase: "commentary", text: "" }
+          : { id, type: "reasoning", text: "" });
       if (!turn.items.has(id)) this.#notify("item/started", thread, { item });
       item.text = (item.text ?? "") + delta;
       turn.items.set(id, item);
@@ -1185,6 +1223,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const turn = thread.turn;
     if (!turn || turn.finishing) return;
     turn.finishing = true;
+    this.#completeUnendedText(thread, turn);
     if (status === "failed") this.#turnContext.resend(thread.id);
     if (failure)
       this.#notify("error", thread, {
@@ -1452,6 +1491,13 @@ function requireSessionFile(sessionFile: string): Effect.Effect<void, ProviderCl
           : new Error(sourceText("error.provider.piSessionMissing")),
       ),
     ),
+  );
+}
+
+function sessionFileMissing(sessionFile: string): Effect.Effect<boolean> {
+  return providerCall(() => access(sessionFile)).pipe(
+    Effect.map(() => false),
+    Effect.catch(({ cause }) => Effect.succeed(isMissingFileError(cause))),
   );
 }
 

@@ -72,7 +72,7 @@ function AddAfterButton({ node, draft }: { node: WorkflowNode; draft: WorkflowDr
       className="size-10 items-center justify-center rounded-full"
       onPress={onPress}
     >
-      <Plus color={accent} size={20} strokeWidth={2} />
+      <Plus color={accent} size={20} />
     </Pressable>
   );
   if (node.kind !== "condition")
@@ -139,7 +139,7 @@ function EditorStepRow({
               size={32}
             />
           }
-          trailing={problem ? <TriangleAlert color={String(danger)} size={18} strokeWidth={2} /> : undefined}
+          trailing={problem ? <TriangleAlert color={String(danger)} size={18} /> : undefined}
           disclosure={!structural}
           disabled={!opens}
           accessibilityLabel={`${stepLabel(node, agents, t)}, ${problem ?? stepText(node, t)}`}
@@ -175,7 +175,7 @@ function EditorStepRow({
               if (isAndroid) menu.current?.show();
             }}
           >
-            <Ellipsis color={String(muted)} size={20} strokeWidth={2} />
+            <Ellipsis color={String(muted)} size={20} />
           </Pressable>
         </MenuView>
       ) : draft.mode === "fields" && WORKFLOW_PORTS[node.kind].out.length > 0 ? (
@@ -190,7 +190,7 @@ function AddRow({ list, index, label }: { list: FlowList; index: number; label: 
   return (
     <SettingsRow
       disclosure={false}
-      leading={<Plus color={accent} size={20} strokeWidth={2} />}
+      leading={<Plus color={accent} size={20} />}
       onPress={() => openAddStep(list, index)}
     >
       <Typography.Paragraph className="text-accent-text">{label}</Typography.Paragraph>
@@ -375,7 +375,7 @@ export function WorkflowEditorScreen() {
       {firstProblem && problemShown ? (
         <SettingsSection>
           <SettingsRow
-            leading={<TriangleAlert color={danger} size={20} strokeWidth={2} />}
+            leading={<TriangleAlert color={danger} size={20} />}
             disclosure={Boolean(problemNode)}
             accessibilityLabel={firstProblem.text}
             onPress={problemNode ? () => openStep(problemNode) : undefined}

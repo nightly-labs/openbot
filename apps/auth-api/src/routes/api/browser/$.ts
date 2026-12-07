@@ -10,11 +10,13 @@ import {
   requestBillingService,
   requestCompanySignIn,
   requestCustomServerOffers,
+  requestExtensionSignIn,
   requestHostedServerService,
   requestHostedSiteService,
   requestOwnerTransferEmailDelivery,
   requestReferrals,
   requestRemoteControlPlane,
+  requestSessionStartTicketOn,
   requestTeamInviteEmailDelivery,
   schedule,
 } from "../../../server/request-auth";
@@ -28,7 +30,9 @@ function handle({ request }: { request: Request }) {
       remote ??= requestRemoteControlPlane();
       return remote;
     },
+    sessionStartTicket: requestSessionStartTicketOn,
     companySignIn: requestCompanySignIn,
+    extensionSignIn: requestExtensionSignIn,
     hostLogo: (hostId, version) => readHostLogo(requestAvatarBucket(), hostId, version),
     hosting: requestHostedServerService,
     customServerOffers: requestCustomServerOffers,

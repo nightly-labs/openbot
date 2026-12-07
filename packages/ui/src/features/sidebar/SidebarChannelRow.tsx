@@ -7,6 +7,7 @@ import { useText } from "../../text";
 import { ChannelAvatar } from "../channels/ChannelAvatar";
 import { SidebarAgentIndicator, SidebarWaitChip, SidebarWaitTooltip } from "./SidebarAgentIndicator";
 import { SidebarChannelContextMenu, SidebarDeletedChannelContextMenu } from "./SidebarChannelContextMenu";
+import { SidebarFolderPinMark } from "./SidebarFolderPinItem";
 import { SidebarNameTooltip } from "./SidebarNameTooltip";
 import { sidebarUnreadBadge } from "./sidebar-agent-states";
 import { sidebarAgentStateLabel, sidebarMessageTime } from "./sidebar-filtering";
@@ -17,6 +18,7 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
     dragOffset,
     draggedChatId,
     endChatDragging,
+    chatIsFolderPinned,
     chatsDraggable,
     props,
     sidebarClickIsSuppressed,
@@ -29,9 +31,14 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
   const wait = () => (rowProps.waiting ? channelWait() : undefined);
   const stateLabel = () => {
     const current = channelWait();
-    return current ? sidebarAgentStateLabel(current, t, format) : "";
+    return current ? sidebarAgentStateLabel(current, t, format, sourceText) : "";
   };
   const waitLabel = () => (stateLabel() ? `. ${stateLabel()}` : "");
+  const folderPin = () => ({ kind: "channel" as const, id: rowProps.channel.id });
+  const folderPinLabel = () =>
+    !rowProps.waiting && !rowProps.channel.archived && chatIsFolderPinned(folderPin())
+      ? `. ${t("sidebar.pinnedInFolder")}`
+      : "";
   const draggable = () => !rowProps.channel.archived && chatsDraggable() && !props.compact && !rowProps.waiting;
   const [menuOpen, setMenuOpen] = createSignal(false);
   const title = () => rowProps.channel.title.trim();
@@ -44,7 +51,10 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
     return coordinatorText(message.author, message.text, sourceText);
   };
   const preview = () => {
-    const text = wait()?.detail || (lastMessageText() ?? (previewPending() ? "" : t("sidebar.channel.noMessages")));
+    const waitDetail = wait()?.detail;
+    const text =
+      (waitDetail && sourceText(waitDetail)) ||
+      (lastMessageText() ?? (previewPending() ? "" : t("sidebar.channel.noMessages")));
     return rowProps.channel.activeTasks > 0 ? t("sidebar.channel.workingPreview", { preview: text }) : text;
   };
   const labelPreview = () => (wait()?.detail && rowProps.channel.activeTasks === 0 ? "" : `. ${preview()}`);
@@ -61,7 +71,7 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
             "sidebar-agent-row-dragging": draggedChatId() === rowProps.channel.id,
           },
         ]}
-        aria-label={`${rowProps.channel.name}${title() ? `, ${title()}` : ""}${labelPreview()}${waitLabel()}`}
+        aria-label={`${rowProps.channel.name}${title() ? `, ${title()}` : ""}${folderPinLabel()}${labelPreview()}${waitLabel()}`}
         aria-pressed={active() ? "true" : "false"}
         data-cuelume-navigate=""
         onClick={(event: MouseEvent) => {
@@ -81,7 +91,12 @@ export function SidebarChannelRow(rowProps: { channel: ChannelSummary; waiting?:
         <span class="agent-row-copy">
           <span class="agent-row-heading">
             <span class="agent-row-title">
-              <strong dir="auto">{rowProps.channel.name}</strong>
+              <span class="agent-row-name">
+                <strong dir="auto">{rowProps.channel.name}</strong>
+                <Show when={!rowProps.waiting && !rowProps.channel.archived}>
+                  <SidebarFolderPinMark item={folderPin()} />
+                </Show>
+              </span>
               <Show when={title()}>
                 {(label) => (
                   <Badge class="agent-role-badge" title={label()}>

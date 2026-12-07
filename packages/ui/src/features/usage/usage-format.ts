@@ -38,6 +38,11 @@ export function usageCompact(value: number | null, text: UsageText = currentText
     ? text.t("usage.unavailable")
     : text.format.number(value, { notation: "compact", maximumFractionDigits: 2 });
 }
+export function usageRate(value: number | null, text: UsageText = currentText()): string {
+  return value === null
+    ? text.t("usage.unavailable")
+    : text.format.percent(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
 export function usageCost(value: number | null, text: UsageText = currentText()): string {
   if (value !== null && value > 0 && value < 1e-12)
     return `<${text.format.currencyUsd(1e-12, { minimumFractionDigits: 2, maximumFractionDigits: 12 })}`;

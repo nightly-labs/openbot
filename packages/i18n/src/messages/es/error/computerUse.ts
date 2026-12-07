@@ -15,4 +15,6 @@ export const messages = {
   "error.computerUse.socketDirectoryShared":
     "El directorio del socket de uso del equipo {path} está abierto a otros usuarios.",
   "error.computerUse.socketNotReady": "No aceptó una conexión en {seconds} segundos. {reason}",
+  "error.computerUse.stoppedByUser":
+    "El usuario detuvo el uso del equipo para este agente. No vuelvas a usar el equipo en este turno.",
 } as const satisfies PartialTranslation<typeof source>;
