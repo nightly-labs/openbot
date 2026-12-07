@@ -2986,9 +2986,11 @@ export class ProviderRuntime implements ProviderPort {
   ) {
     for (const [provider, client] of [...this.#clients])
       if (client.holdsRetiredMcpServers?.() === true) yield* this.restartProviderWhenIdle(provider);
-    for (const [agentId, confined] of [...this.#confined])
-      if (this.#confinedHoldsRetiredMcpServers(agentId, confined.client)) yield* this.#stopConfined(agentId, confined);
   }).bind(this);
+
+  agentProcessHoldsRetiredMcpServers(agentId: string): boolean {
+    return this.#confined.get(agentId)?.client.holdsRetiredMcpServers?.() === true;
+  }
 
   #confinedHoldsRetiredMcpServers(agentId: string, client: AgentClient): boolean {
     return client.holdsRetiredMcpServers?.() === true && !this.#hooks.isAgentBusy(agentId);

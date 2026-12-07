@@ -511,8 +511,17 @@ export class DrainScheduler {
     if (!this.#providers.isReady()) return "providers-not-ready";
     if (this.#deliveryProviders(agentId).some((provider) => this.#providers.isReplacingCli(provider)))
       return "provider-cli-replaced";
+    if (this.retiredAgentProcessInUse(agentId)) return "provider-cli-replaced";
     if (this.awaitsEndpointReload(agentId)) return "endpoint-reload";
     return null;
+  }
+
+  retiredAgentProcessInUse(agentId: string): boolean {
+    return (
+      this.#providers.agentProcessHoldsRetiredMcpServers(agentId) &&
+      (this.#conversation.anyWorkingSnapshot(agentId) !== undefined ||
+        [...this.#drainingLanes].some((key) => laneOf(key).agentId === agentId))
+    );
   }
 
   awaitsEndpointReload(agentId: string): boolean {
