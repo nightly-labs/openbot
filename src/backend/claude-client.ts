@@ -423,7 +423,6 @@ interface ActiveTurn {
   unprompted: boolean;
   prompt: { requestedId: string | null; message: SDKUserMessage; retries: number } | null;
   messageIds: Set<string>;
-  untakenSteerIds: Set<string>;
   hostToolCalls: Set<AbortController>;
   promptStarted: boolean;
   lastActivityAt: number;
@@ -507,6 +506,8 @@ const CLAUDE_STOP_CONFIRM_MS = 10_000;
 const CLAUDE_MCP_START_WAIT_MS = 30_000;
 
 const CLAUDE_MCP_STATUS_TIMEOUT_MS = 2_000;
+
+const CLAUDE_STEER_BACKGROUND_WAIT_MS = 5_000;
 
 const CLAUDE_MCP_STATUS_POLL_MS = 500;
 
@@ -699,6 +700,7 @@ interface ClaudeQuery extends AsyncIterable<ClaudeStreamMessage> {
   getContextUsage?(options: { detail: "summary" }): Promise<unknown>;
   initializationResult?(): Promise<unknown>;
   mcpServerStatus?(): Promise<unknown>;
+  backgroundTasks?(toolUseId?: string): Promise<boolean>;
   reconnectMcpServer?(serverName: string): Promise<void>;
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: PermissionMode): Promise<void>;
@@ -2420,7 +2422,6 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       unprompted,
       prompt: null,
       messageIds: new Set<string>(),
-      untakenSteerIds: new Set<string>(),
       hostToolCalls: new Set<AbortController>(),
       promptStarted: false,
       lastActivityAt: Date.now(),
@@ -2501,24 +2502,50 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!runtime?.activeTurn || runtime.activeTurn.id !== expectedTurnId) {
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     }
+    const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
+    if (!waitsForRunningTools && runtime.activeTurn.personRequests === 0)
+      yield* this.#backgroundForegroundSubagents(runtime, runtime.activeTurn);
+    const turn = runtime.activeTurn;
+    if (!turn || turn.id !== expectedTurnId) {
+      return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
+    }
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
-    runtime.activeTurn.messageIds.add(messageId);
-    if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: runtime.activeTurn.id });
-    const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
-    const stopsRunningTools =
-      !waitsForRunningTools && runtime.activeTurn.toolCalls.size > 0 && runtime.activeTurn.personRequests === 0;
-    if (stopsRunningTools) runtime.activeTurn.untakenSteerIds.add(messageId);
+    turn.messageIds.add(messageId);
+    if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: turn.id });
     runtime.input.push({
       type: "user",
       message: { role: "user", content: readInputText(params) },
       parent_tool_use_id: null,
       uuid: messageId,
       session_id: threadId,
-      ...(stopsRunningTools ? { priority: "now" as const } : {}),
     });
-    return { turnId: runtime.activeTurn.id };
+    return { turnId: turn.id };
+  });
+
+  readonly #backgroundForegroundSubagents = Effect.fn("ClaudeAgentClient.backgroundForegroundSubagents")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    turn: ActiveTurn,
+  ) {
+    const query = runtime.query;
+    const toolUseIds = [...turn.toolCalls.keys()].filter((toolUseId) => {
+      const subagent = subagentFor(runtime.subagents, toolUseId);
+      return subagent?.status === "running" && subagent.background !== true;
+    });
+    if (toolUseIds.length === 0 || !query.backgroundTasks) return;
+    const moves = yield* Effect.promise(() =>
+      Promise.allSettled(toolUseIds.map((toolUseId) => query.backgroundTasks?.(toolUseId))),
+    ).pipe(Effect.timeoutOption(CLAUDE_STEER_BACKGROUND_WAIT_MS));
+    if (Option.isNone(moves)) {
+      queryLogger.warn("Claude did not move its subagents to the background in time for a steer.", {
+        threadId: runtime.id,
+      });
+      return;
+    }
+    if (moves.value.some((move) => move.status === "rejected"))
+      queryLogger.warn("Claude could not move a subagent to the background for a steer.", { threadId: runtime.id });
   });
 
   readonly #promptLifecycle = Effect.fn("ClaudeAgentClient.promptLifecycle")(function* (
@@ -3041,19 +3068,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       queryLogger.info("Claude ended a turn of its own before the message's turn.", { threadId: runtime.id });
       return;
     }
-    if (turn) for (const uuid of takenMessageIds(message)) turn.untakenSteerIds.delete(uuid);
     if (turn && message.subtype === "success" && message.local_command === "clear" && clearsOwnPrompt(turn, message))
       turn.clearedConversation = true;
-    if (turn && interrupted && !turn.stopRequested && turn.untakenSteerIds.size > 0) {
-      for (const [toolCallId, { name }] of turn.toolCalls) {
-        this.#emitToolCall(runtime, toolCallId, name, true);
-      }
-      turn.toolCalls.clear();
-      for (const hostToolCall of turn.hostToolCalls) hostToolCall.abort();
-      turn.hostToolCalls.clear();
-      queryLogger.info("Claude stopped its running tools to take a steered message.", { threadId: runtime.id });
-      return;
-    }
     if (turn?.stopRequested || (!turn?.unprompted && takenMessageIds(message).length === 0))
       runtime.unreadSteers.clear();
     const apiError = message.subtype === "success" && message.is_error === true;
