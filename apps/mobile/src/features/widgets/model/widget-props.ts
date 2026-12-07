@@ -1,7 +1,14 @@
 import type { RoutineCalendar } from "@openbot/contracts/ipc";
 import type { WatchAgent, WatchSnapshot, WatchWait } from "@openbot/contracts/watch-protocol";
 import type { MobileText } from "@/shared/lib/text";
-import { widgetChatUrl, widgetHomeUrl, widgetRoutinesUrl } from "./widget-links";
+import {
+  type WidgetComposeAction,
+  widgetChatUrl,
+  widgetComposeUrl,
+  widgetHomeUrl,
+  widgetRoutinesUrl,
+  widgetShortcutSettingsUrl,
+} from "./widget-links";
 
 type WidgetStatus = "ready" | "locked" | "signedOut";
 type WidgetAgentState = "waiting" | "working" | "idle";
@@ -85,13 +92,38 @@ export interface RoutinesProps extends WidgetCommonProps {
   routines: WidgetRoutine[];
 }
 
-export type WidgetProps = NeedsYouProps | FavoriteAgentsProps | RecentChatsProps | RoutinesProps;
+interface WidgetActionsAgent {
+  name: string;
+  avatar: string;
+  photo: boolean;
+  color: string;
+  ask: string;
+  askUrl: string;
+  cameraUrl: string;
+  photosUrl: string;
+  dictateUrl: string;
+  voiceUrl: string;
+}
+
+interface AgentActionsProps extends WidgetCommonProps {
+  kind: "agentActions";
+  agent: WidgetActionsAgent | null;
+  choose: WidgetNotice;
+  chooseUrl: string;
+  camera: string;
+  photos: string;
+  dictate: string;
+  voice: string;
+}
+
+export type WidgetProps = NeedsYouProps | FavoriteAgentsProps | RecentChatsProps | RoutinesProps | AgentActionsProps;
 
 export interface WidgetPropsSet {
   needsYou: NeedsYouProps;
   favoriteAgents: FavoriteAgentsProps;
   recentChats: RecentChatsProps;
   routines: RoutinesProps;
+  agentActions: AgentActionsProps;
 }
 
 const WIDGET_AGENT_LIMIT = 12;
@@ -118,9 +150,18 @@ export interface ServerRoutines {
   channelName: (channelId: string) => string | null;
 }
 
+interface WidgetShortcutAgent {
+  serverId: string;
+  agentId: string;
+  name: string;
+  color: string;
+}
+
 export interface WidgetPropsInput {
   status: WidgetStatus;
   snapshot: WatchSnapshot | null;
+  shortcutAgent: WidgetShortcutAgent | null;
+  shortcutAgentChoosable: boolean;
   routines: readonly ServerRoutines[];
   picture: (source: WidgetAvatarSource) => WidgetPicture | null;
   dir: string;
@@ -279,6 +320,23 @@ function lastFailure(input: WidgetPropsInput): { name: string; url: string } | n
   return latest ? { name: latest.name, url: latest.url } : null;
 }
 
+function actionsAgent(input: WidgetPropsInput, agent: WidgetShortcutAgent): WidgetActionsAgent {
+  const picture = input.picture({ serverId: agent.serverId, agentId: agent.agentId });
+  const url = (action: WidgetComposeAction) => widgetComposeUrl(agent.serverId, agent.agentId, action);
+  return {
+    name: agent.name,
+    avatar: picture?.file ?? "",
+    photo: picture?.photo ?? false,
+    color: agent.color,
+    ask: input.text.t("mobile.widget.actions.ask", { name: agent.name }),
+    askUrl: url("ask"),
+    cameraUrl: url("camera"),
+    photosUrl: url("photos"),
+    dictateUrl: url("dictate"),
+    voiceUrl: url("voice"),
+  };
+}
+
 export function buildWidgetProps(input: WidgetPropsInput): WidgetPropsSet {
   const { t } = input.text;
   const status =
@@ -304,6 +362,17 @@ export function buildWidgetProps(input: WidgetPropsInput): WidgetPropsSet {
     .filter((agent) => agent.updatedAt !== undefined || agent.state === "working")
     .sort((left, right) => (right.updatedAt ?? input.now) - (left.updatedAt ?? input.now));
   const failure = ready ? lastFailure(input) : null;
+  const firstFavorite = favorites[0];
+  const actionsTarget =
+    input.shortcutAgent ??
+    (input.shortcutAgentChoosable || !firstFavorite
+      ? null
+      : {
+          serverId: firstFavorite.serverId,
+          agentId: firstFavorite.id,
+          name: firstFavorite.name,
+          color: firstFavorite.color,
+        });
   return {
     needsYou: {
       ...common,
@@ -347,6 +416,19 @@ export function buildWidgetProps(input: WidgetPropsInput): WidgetPropsSet {
       failed: failure ? t("mobile.widget.routines.failed", { name: failure.name }) : "",
       failedUrl: failure?.url ?? common.homeUrl,
       routines: ready ? upcomingRoutines(input, agents) : [],
+    },
+    agentActions: {
+      ...common,
+      kind: "agentActions",
+      agent: ready && actionsTarget ? actionsAgent(input, actionsTarget) : null,
+      choose: input.shortcutAgentChoosable
+        ? { title: t("mobile.widget.actions.choose.title"), detail: t("mobile.widget.actions.choose.detail") }
+        : { title: t("mobile.widget.agents.empty"), detail: "" },
+      chooseUrl: input.shortcutAgentChoosable ? widgetShortcutSettingsUrl() : common.homeUrl,
+      camera: t("mobile.widget.actions.camera"),
+      photos: t("mobile.widget.actions.photos"),
+      dictate: t("mobile.widget.actions.dictate"),
+      voice: t("mobile.widget.actions.voice"),
     },
   };
 }
