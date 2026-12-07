@@ -58,6 +58,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
             host={desktopEmailHost("local")}
             canManage={() => canManage}
             multiAccount={() => true}
+            defaultMailbox={() => true}
             templates={() => true}
             canReorder={() => true}
             features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true })}
@@ -89,6 +90,7 @@ function RulesStory(props: { domainRules: boolean }) {
     {
       canManage: () => true,
       multiAccount: () => true,
+      defaultMailbox: () => true,
       canReorder: () => true,
       drafts: () => true,
       templates: () => true,

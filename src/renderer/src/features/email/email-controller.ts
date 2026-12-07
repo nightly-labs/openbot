@@ -331,6 +331,7 @@ export function createEmailController(
   access: {
     canManage: () => boolean;
     multiAccount: () => boolean;
+    defaultMailbox: () => boolean;
     canReorder: () => boolean;
     drafts: () => boolean;
     templates: () => boolean;
@@ -1386,6 +1387,9 @@ export function createEmailController(
     get multiAccount() {
       return access.multiAccount();
     },
+    get defaultMailbox() {
+      return access.defaultMailbox();
+    },
     get templates() {
       return access.templates();
     },
@@ -1766,6 +1770,10 @@ export function createEmailController(
           void reset();
         })
         .catch(failed);
+    },
+    async setDefaultAccount(accountId) {
+      const result = await changeSetting({ kind: "default-account", accountId });
+      return result?.ok === true;
     },
     async renameAccount(accountId, name) {
       try {

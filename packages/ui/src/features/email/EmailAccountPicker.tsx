@@ -66,7 +66,12 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   {(account) => (
                     <DropdownMenu.RadioItem value={account.id}>
                       <span class="email-account-text">
-                        <span class="email-account-name">{emailAccountName(account)}</span>
+                        <span class="email-account-line">
+                          <span class="email-account-name">{emailAccountName(account)}</span>
+                          <Show when={account.id === view.data.overview?.defaultAccountId}>
+                            <span class="email-account-default">{t("email.accounts.defaultTag")}</span>
+                          </Show>
+                        </span>
                         <Show when={addressLine(account)}>
                           {(address) => <span class="email-account-address">{address()}</span>}
                         </Show>

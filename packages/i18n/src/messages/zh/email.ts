@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "所有账号",
   "email.accounts.label": "邮箱账号，{account}",
   "email.accounts.add": "添加账号",
+  "email.accounts.defaultTag": "默认",
   "email.list.resize": "调整会话列表大小",
   "email.list.label": "会话",
   "email.list.empty": "没有邮件",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "标签",
 
   "email.scope.label": "{place}，{scope}",
+  "email.scope.isDefault": "默认邮箱",
+  "email.scope.useDefault": "将 {address} 设为默认邮箱",
   "email.scope.remove": "移除 {address}",
   "email.scope.removed": "已移除 {address}",
   "email.scope.removedHint": "邮件仍保留在邮件服务器上。",

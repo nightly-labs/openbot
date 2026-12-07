@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "すべてのアカウント",
   "email.accounts.label": "メールボックスアカウント、{account}",
   "email.accounts.add": "アカウントを追加",
+  "email.accounts.defaultTag": "既定",
   "email.list.resize": "スレッド一覧のサイズを変更",
   "email.list.label": "スレッド",
   "email.list.empty": "メールはありません",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "タグ",
 
   "email.scope.label": "{place}、{scope}",
+  "email.scope.isDefault": "既定のメールボックス",
+  "email.scope.useDefault": "{address} を既定のメールボックスにする",
   "email.scope.remove": "{address} を削除",
   "email.scope.removed": "{address} を削除しました",
   "email.scope.removedHint": "メールはメールサーバーに残ります。",

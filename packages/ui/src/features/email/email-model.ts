@@ -99,6 +99,7 @@ export interface EmailModel {
   readonly data: EmailData;
   readonly canManage: boolean;
   readonly multiAccount: boolean;
+  readonly defaultMailbox: boolean;
   readonly templates: boolean;
   readonly templateLibrary: EmailTemplateLibrary;
   saveTemplate(input: EmailTemplateInput): Promise<EmailTemplate | null>;
@@ -140,6 +141,7 @@ export interface EmailModel {
   deleteTag(tagId: string): void;
   detect(address: string): Promise<EmailDetectResult | null>;
   addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
+  setDefaultAccount(accountId: string | null): Promise<boolean>;
   removeAccount(accountId: string): void;
   renameAccount(accountId: string, name: string): Promise<boolean>;
   setAliases(accountId: string, change: { aliases: readonly string[]; catchAll: boolean }): Promise<boolean>;

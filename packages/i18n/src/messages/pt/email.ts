@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "Todas as contas",
   "email.accounts.label": "Conta da caixa de e-mail, {account}",
   "email.accounts.add": "Adicionar conta",
+  "email.accounts.defaultTag": "Predefinida",
   "email.list.resize": "Redimensionar a lista de conversas",
   "email.list.label": "Conversas",
   "email.list.empty": "Nenhum e-mail",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "Tag",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Caixa de correio predefinida",
+  "email.scope.useDefault": "Usar {address} como caixa de correio predefinida",
   "email.scope.remove": "Remover {address}",
   "email.scope.removed": "{address} removido",
   "email.scope.removedHint": "Os e-mails continuam no servidor de e-mail.",

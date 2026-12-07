@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "Todas las cuentas",
   "email.accounts.label": "Cuenta del buzón, {account}",
   "email.accounts.add": "Añadir cuenta",
+  "email.accounts.defaultTag": "Predeterminada",
   "email.list.resize": "Cambiar el tamaño de la lista de conversaciones",
   "email.list.label": "Conversaciones",
   "email.list.empty": "No hay correo",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "Etiqueta",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "Buzón predeterminado",
+  "email.scope.useDefault": "Usar {address} como buzón predeterminado",
   "email.scope.remove": "Quitar {address}",
   "email.scope.removed": "{address} quitado",
   "email.scope.removedHint": "El correo sigue en el servidor de correo.",

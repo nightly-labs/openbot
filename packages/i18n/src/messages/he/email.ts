@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "כל החשבונות",
   "email.accounts.label": "חשבון תיבת הדואר, {account}",
   "email.accounts.add": "הוספת חשבון",
+  "email.accounts.defaultTag": "ברירת מחדל",
   "email.list.resize": "שינוי גודל רשימת השרשורים",
   "email.list.label": "שרשורים",
   "email.list.empty": "אין דואר",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "תגית",
 
   "email.scope.label": "{place}, {scope}",
+  "email.scope.isDefault": "תיבת דואר ברירת מחדל",
+  "email.scope.useDefault": "השתמש ב-{address} כתיבת דואר ברירת מחדל",
   "email.scope.remove": "הסרת {address}",
   "email.scope.removed": "{address} הוסרה",
   "email.scope.removedHint": "הדואר נשאר בשרת הדואר.",

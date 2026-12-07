@@ -15,6 +15,7 @@ export const messages = {
   "email.accounts.all": "كل الحسابات",
   "email.accounts.label": "حساب صندوق البريد، {account}",
   "email.accounts.add": "إضافة حساب",
+  "email.accounts.defaultTag": "افتراضي",
   "email.list.resize": "تغيير حجم قائمة السلاسل",
   "email.list.label": "السلاسل",
   "email.list.empty": "لا يوجد بريد",
@@ -32,6 +33,8 @@ export const messages = {
   "email.place.tag": "وسم",
 
   "email.scope.label": "{place}، {scope}",
+  "email.scope.isDefault": "صندوق البريد الافتراضي",
+  "email.scope.useDefault": "استخدم {address} كصندوق بريد افتراضي",
   "email.scope.remove": "إزالة {address}",
   "email.scope.removed": "تمت إزالة {address}",
   "email.scope.removedHint": "يبقى البريد على خادم البريد.",
