@@ -9,7 +9,7 @@ export type MarketplaceSuggestionKind = "app" | "skill";
 
 export type MarketplaceSuggestionSkillAction = "install" | "save" | "update";
 
-export type MarketplaceSuggestionState = "available" | "busy" | "connected" | "attention" | "unavailable";
+export type MarketplaceSuggestionState = "available" | "busy" | "connected" | "attention" | "agent" | "unavailable";
 
 export interface MarketplaceSuggestionCardProps {
   kind: MarketplaceSuggestionKind;
@@ -143,7 +143,7 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
   const app = () => props.kind === "app";
   const done = () => props.state === "connected";
   const busy = () => props.state === "busy";
-  const startable = () => props.state === "available" || props.state === "attention";
+  const startable = () => props.state === "available" || props.state === "attention" || props.state === "agent";
   const shown = () => suggestionActionShown(props);
   const variant = () => (props.state === "attention" ? "outline" : "default");
   const skillAction = () => props.skillAction ?? "install";
@@ -154,6 +154,7 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
       if (skillAction() === "update") return t("chat.suggestion.updateNamed", { name: props.name });
       return t("chat.suggestion.installNamed", { name: props.name });
     }
+    if (props.state === "agent") return t("marketplace.app.addAgentNamed", { name: props.name });
     return props.state === "attention"
       ? t("marketplace.app.reconnectNamed", { name: props.name })
       : t("marketplace.app.connectNamed", { name: props.name });
@@ -165,6 +166,7 @@ function SuggestionAction(props: MarketplaceSuggestionCardProps & { onStart: () 
       if (skillAction() === "update") return saving ? t("chat.suggestion.updating") : t("chat.suggestion.update");
       return t("chat.suggestion.install");
     }
+    if (props.state === "agent") return t("marketplace.app.addAgent");
     return props.state === "attention" ? t("marketplace.app.reconnect") : t("marketplace.app.connect");
   };
   const doneText = () => {

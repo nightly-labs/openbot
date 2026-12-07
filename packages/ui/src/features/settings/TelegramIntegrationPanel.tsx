@@ -2,7 +2,7 @@ import type { ConnectTelegramChatInput, MessagingConnection } from "@openbot/con
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import type { AppTextKey } from "@openbot/i18n";
 import { Button, ExternalLink, ItemGroup, SettingsSection } from "@openbot/ui";
-import { createEffect, createSignal, For, Match, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
 import { TelegramTile } from "./brand-marks";
 import {
@@ -42,6 +42,7 @@ export interface TelegramIntegrationPanelProps extends IntegrationPageSlots {
   hostName?: string | undefined;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
+  addAgentOnOpen?: boolean | undefined;
 }
 
 const TELEGRAM_TEXT = {
@@ -123,10 +124,13 @@ type DialogStart = "chat" | "agent";
 
 export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
   const { t, format } = useText();
-  const [dialogOpen, setDialogOpen] = createSignal(false);
-  const [dialogStart, setDialogStart] = createSignal<DialogStart>("chat");
-  const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const orchestrator = () => telegramOrchestrator(props.connections, props.agents);
+  const addAgentOnOpen = untrack(
+    () => props.addAgentOnOpen === true && props.connections.length > 0 && orchestrator() === null,
+  );
+  const [dialogOpen, setDialogOpen] = createSignal(addAgentOnOpen);
+  const [dialogStart, setDialogStart] = createSignal<DialogStart>(addAgentOnOpen ? "agent" : "chat");
+  const [disconnecting, setDisconnecting] = createSignal<MessagingConnection | null>(null);
   const disconnectAllSummary = () =>
     t(
       orchestrator() === null

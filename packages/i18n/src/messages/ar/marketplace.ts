@@ -119,6 +119,8 @@ export const messages = {
   "marketplace.app.reconnect": "إعادة الربط",
   "marketplace.app.connectNamed": "ربط {name}",
   "marketplace.app.reconnectNamed": "إعادة ربط {name}",
+  "marketplace.app.addAgent": "إضافة وكيل",
+  "marketplace.app.addAgentNamed": "إضافة وكيل لـ {name}",
   "marketplace.app.connected": "متصل",
   "marketplace.app.attention": "يحتاج إلى انتباه",
   "marketplace.app.partialTitle": "{name} غير مكتمل",

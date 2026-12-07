@@ -1,5 +1,6 @@
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
 import { ConfirmDialog } from "@openbot/ui";
+import { connectorNeedsAgent } from "@openbot/ui/features/connectors/ConnectorDetailPanel";
 import { AgentUpdateDialog } from "@openbot/ui/features/marketplace/AgentUpdateDialog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
 import type { MarketplaceApp } from "@openbot/ui/features/marketplace/marketplace-model";
@@ -43,12 +44,20 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
     t(confirm.kind === "replace" ? "skill.confirm.replace" : "skill.confirm.remove");
   const skillConfirmTone = (confirm: PendingSkillConfirm) => (confirm.kind === "replace" ? "default" : "destructive");
   const [connectWhenReady, setConnectWhenReady] = createSignal<string | null>(null);
+  const openAddAgent = (slug: string) =>
+    nav.set((draft) => {
+      const top = draft.stack.at(-1);
+      const rest = top?.kind === "app" && top.id === slug ? draft.stack.slice(0, -1) : draft.stack;
+      draft.stack = [...rest, { kind: "app", id: slug, setup: true }];
+    });
   const startConnect = (slug: string) => {
     const model = controller.model;
     const app = model.apps().find((candidate) => candidate.id === slug);
     if (!app || app.status === "connected") return;
     if (app.kind === "connector") {
-      if (app.status === "idle") model.connector(app.connector)?.connect?.();
+      const connector = model.connector(app.connector);
+      if (app.status === "idle") connector?.connect?.();
+      else if (connector && connectorNeedsAgent(connector.detail)) openAddAgent(slug);
     } else if (app.kind === "x") nav.go({ kind: "app", id: app.id, setup: true });
     else if (app.kind === "plugin" && model.canConnectApps()) void model.connectApp(app);
   };

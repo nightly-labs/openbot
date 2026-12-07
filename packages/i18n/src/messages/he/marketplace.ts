@@ -112,6 +112,8 @@ export const messages = {
   "marketplace.app.reconnect": "חיבור מחדש",
   "marketplace.app.connectNamed": "חיבור {name}",
   "marketplace.app.reconnectNamed": "חיבור מחדש של {name}",
+  "marketplace.app.addAgent": "הוספת סוכן",
+  "marketplace.app.addAgentNamed": "הוספת סוכן ל-{name}",
   "marketplace.app.connected": "מחובר",
   "marketplace.app.attention": "דורש תשומת לב",
   "marketplace.app.partialTitle": "{name} אינו שלם",

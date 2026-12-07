@@ -85,6 +85,8 @@ export const messages = {
   "marketplace.app.reconnect": "再接続",
   "marketplace.app.connectNamed": "{name} を接続",
   "marketplace.app.reconnectNamed": "{name} を再接続",
+  "marketplace.app.addAgent": "エージェントを追加",
+  "marketplace.app.addAgentNamed": "{name} のエージェントを追加",
   "marketplace.app.connected": "接続済み",
   "marketplace.app.attention": "対応が必要",
   "marketplace.app.partialTitle": "{name} は完了していません",

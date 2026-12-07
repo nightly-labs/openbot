@@ -5,6 +5,7 @@ import {
   type BitwardenConnectorPanelProps,
   bitwardenStatus,
 } from "../settings/BitwardenConnectorPanel";
+import { channelRowKind } from "../settings/ChannelParts";
 import { GITHUB_STATUS, GitHubConnectorPanel, type GitHubConnectorPanelProps } from "../settings/GitHubConnectorPanel";
 import {
   type IntegrationAgent,
@@ -206,6 +207,24 @@ export function connectorSummary(detail: ConnectorDetail, t: TextValue["t"]): Co
   }
 }
 
+export function connectorNeedsAgent(detail: ConnectorDetail): boolean {
+  switch (detail.id) {
+    case "slack":
+    case "discord":
+    case "telegram":
+    case "whatsapp": {
+      const { connections, agents } = detail.props;
+      if (connections.length === 0 || connections.some((connection) => channelRowKind(connection) === "attention"))
+        return false;
+      return detail.id === "slack" || detail.id === "discord"
+        ? connections.some((connection) => !slackOrchestrator(connection, agents))
+        : telegramOrchestrator(connections, agents) === null;
+    }
+    default:
+      return false;
+  }
+}
+
 export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"]): string {
   switch (detail.id) {
     case "github": {
@@ -234,7 +253,9 @@ export function connectorDescription(detail: ConnectorDetail, t: TextValue["t"])
   }
 }
 
-export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & IntegrationPageSlots) {
+export function ConnectorDetailPanel(
+  props: { detail: ConnectorDetail; addAgentOnOpen?: boolean | undefined } & IntegrationPageSlots,
+) {
   const github = () => (props.detail.id === "github" ? props.detail : undefined);
   const onePassword = () => (props.detail.id === "onepassword" ? props.detail : undefined);
   const bitwarden = () => (props.detail.id === "bitwarden" ? props.detail : undefined);
@@ -288,6 +309,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <SlackIntegrationPanel
             {...detail().props}
+            addAgentOnOpen={props.addAgentOnOpen}
             platform={detail().id}
             tagline={props.tagline}
             intro={props.intro}
@@ -299,6 +321,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <TelegramIntegrationPanel
             {...detail().props}
+            addAgentOnOpen={props.addAgentOnOpen}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
@@ -309,6 +332,7 @@ export function ConnectorDetailPanel(props: { detail: ConnectorDetail } & Integr
         {(detail) => (
           <WhatsAppIntegrationPanel
             {...detail().props}
+            addAgentOnOpen={props.addAgentOnOpen}
             tagline={props.tagline}
             intro={props.intro}
             details={props.details}
