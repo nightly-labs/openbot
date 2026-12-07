@@ -1,23 +1,27 @@
 import type { ChannelSummary } from "@openbot/contracts/ipc";
 import { Link } from "expo-router";
-import { memo, type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useCallback, useMemo, useRef } from "react";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
+import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
 import { ChannelAvatar } from "@/features/channels/components/channel-avatar";
 import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 import type { MobileSidebarItem } from "@/features/workspace/model/sidebar-layout";
+import { CornerSafeArea } from "@/shared/components/corner-safe-area";
 import { useBarTop } from "@/shared/lib/native-bar";
 import { useText } from "@/shared/lib/text";
 
@@ -29,6 +33,30 @@ type RailEntry =
   | { kind: "agent"; key: string; agent: MobileAgent }
   | { kind: "channel"; key: string; channel: ChannelSummary }
   | { kind: "divider"; key: string };
+
+function sameEntry(previous: RailEntry | undefined, next: RailEntry): previous is RailEntry {
+  if (!previous || previous.key !== next.key) return false;
+  if (next.kind === "agent") return previous.kind === "agent" && previous.agent === next.agent;
+  if (next.kind === "channel") return previous.kind === "channel" && previous.channel === next.channel;
+  return previous.kind === "divider";
+}
+
+function keptRailEntries(previous: readonly RailEntry[], next: readonly RailEntry[]): readonly RailEntry[] {
+  const kept = new Map(previous.map((entry) => [entry.key, entry]));
+  let changed = previous.length !== next.length;
+  const entries = next.map((entry, index) => {
+    const old = kept.get(entry.key);
+    if (!sameEntry(old, entry)) {
+      changed = true;
+      return entry;
+    }
+    if (previous[index] !== old) changed = true;
+    return old;
+  });
+  return changed ? entries : previous;
+}
+
+const NO_ENTRIES: readonly RailEntry[] = [];
 
 function railEntries(
   pinnedAgents: readonly MobileAgent[],
@@ -56,16 +84,21 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const { t } = useText();
   const background = useChatRowBackground(agent.id);
   const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
   const activity = useAgentListActivity(agent.id);
   const waitReason = agentListWaitReason(activity);
+  const mood = agentActivityMood(activity);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
   return (
-    <Link href={{ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } }} asChild>
+    <Link href={agentOpenHref(agent, openThreadTaskId)} asChild>
       <ChatLinkPressable
-        chatId={agent.id}
+        chatId={openThreadTaskId ?? agent.id}
+        onOpen={prefetchChat}
         accessibilityRole="button"
-        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadCount, unreadThreads)}
+        accessibilityLabel={agentListStateLabel(t, openLabel, undefined, unreadTotal, unreadInThreads)}
         className="size-14 items-center justify-center rounded-2xl"
         style={{ backgroundColor: background, borderCurve: "continuous" }}
       >
@@ -80,12 +113,15 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             size={AVATAR_SIZE}
             animateIdle={false}
             rings
-            activityMood={agentActivityMood(activity)}
+            thinkingDots={false}
+            activityMood={mood}
           />
           {waitReason ? (
             <AgentWaitBadge reason={waitReason} size={16} />
-          ) : unreadCount > 0 || unreadThreads ? (
-            <AgentUnreadBadge count={unreadCount} avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : mood === "working" ? (
+            <AgentWorkingBadge avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : unreadTotal > 0 ? (
+            <AgentUnreadBadge count={unreadTotal} avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : null}
         </View>
       </ChatLinkPressable>
@@ -151,28 +187,36 @@ export function ChatListRail({
 }) {
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
-  const entries = useMemo(
-    () => railEntries(pinnedAgents, pinnedChannels, items),
-    [pinnedAgents, pinnedChannels, items],
+  const keptEntries = useRef<readonly RailEntry[]>(NO_ENTRIES);
+  const entries = useMemo(() => {
+    keptEntries.current = keptRailEntries(keptEntries.current, railEntries(pinnedAgents, pinnedChannels, items));
+    return keptEntries.current;
+  }, [pinnedAgents, pinnedChannels, items]);
+  const renderItem = useCallback(
+    ({ item }: { item: RailEntry }) =>
+      item.kind === "agent" ? (
+        <RailAgent agent={item.agent} />
+      ) : item.kind === "channel" ? (
+        <RailChannel channel={item.channel} serverId={serverId} agents={channelAgents} />
+      ) : (
+        <RailDivider />
+      ),
+    [serverId, channelAgents],
   );
   return (
     <View className="flex-1 bg-background" style={{ paddingLeft: insets.left }}>
-      <View className="items-center justify-center" style={{ marginTop: barTop, height: headerHeight }}>
-        {header}
-      </View>
+      <CornerSafeArea cornerAdaptation="vertical" style={{ flex: 0, marginTop: barTop }}>
+        {(headerInsets) => (
+          <View className="items-center justify-center" style={{ marginTop: headerInsets.top, height: headerHeight }}>
+            {header}
+          </View>
+        )}
+      </CornerSafeArea>
       <FlatList
         className="flex-1"
         data={entries}
         keyExtractor={railEntryKey}
-        renderItem={({ item }) =>
-          item.kind === "agent" ? (
-            <RailAgent agent={item.agent} />
-          ) : item.kind === "channel" ? (
-            <RailChannel channel={item.channel} serverId={serverId} agents={channelAgents} />
-          ) : (
-            <RailDivider />
-          )
-        }
+        renderItem={renderItem}
         initialNumToRender={RAIL_BATCH}
         maxToRenderPerBatch={RAIL_BATCH}
         windowSize={RAIL_WINDOW_SIZE}

@@ -11,6 +11,7 @@ import { useCSSVariable } from "uniwind";
 import { PasteButton } from "@/features/servers/components/paste-button";
 import { SignInSteps } from "@/features/servers/components/sign-in-steps";
 import { type ProviderAdmin, relayPage } from "@/features/servers/model/provider-admin";
+import { useRelayStatusRetry } from "@/features/servers/model/use-relay-status-retry";
 import { useRefreshProviderAccounts, useServerProviders } from "@/features/servers/model/use-server-providers";
 import {
   SettingsContent,
@@ -53,7 +54,9 @@ export function ServerProviderSignInScreen() {
   });
   const { available, admin, status, rows, applyStatus, refreshStatus } = providers;
   const refreshAccounts = useRefreshProviderAccounts(serverId);
+  const retry = useRelayStatusRetry();
   const row = rows.find((candidate) => candidate.id === provider);
+  const off = row?.status?.off === true;
   const locked = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -135,10 +138,12 @@ export function ServerProviderSignInScreen() {
   useEffect(() => {
     if (!admin || !relayFlow) return;
     let current = true;
+    retry.reset();
     const timer = setInterval(() => {
       admin.relayStatus(relayFlow).then(
         (relay) => {
           if (!current) return;
+          retry.reset();
           if (relay.result) {
             if (!relay.result.error) {
               finish();
@@ -166,6 +171,7 @@ export function ServerProviderSignInScreen() {
         },
         (cause: unknown) => {
           if (!current) return;
+          if (!retry.failedTooLong()) return;
           setSignIn(null);
           setAddress("");
           setError(currentText().errorMessage(cause, currentText().t("mobile.server.providers.actionFailed")));
@@ -177,7 +183,7 @@ export function ServerProviderSignInScreen() {
       current = false;
       clearInterval(timer);
     };
-  }, [admin, relayFlow, relayReady, sourceText, applyStatus, refreshStatus, refreshAccounts, finish]);
+  }, [admin, relayFlow, relayReady, sourceText, applyStatus, refreshStatus, refreshAccounts, finish, retry]);
 
   const accountCode = admin?.accounts?.code ?? null;
   const accountCodeId = signIn && signIn.kind !== "relay" ? (signIn.accountId ?? null) : null;
@@ -218,7 +224,7 @@ export function ServerProviderSignInScreen() {
   }, [accountCode, provider, accountCodeId, sourceText, refreshAccounts, finish]);
 
   function startSignIn() {
-    if (!admin || !provider || !method || locked.current) return;
+    if (!admin || !provider || !method || off || locked.current) return;
     setReconnecting(state === "available");
     setSawConnecting(false);
     setSignIn({ kind: "starting" });
@@ -358,6 +364,12 @@ export function ServerProviderSignInScreen() {
           }
           onCancel={close}
         />
+      ) : off ? (
+        <SettingsNote>
+          {admin.providerUse
+            ? t("mobile.server.providers.turnOnToUse", { name: row.name })
+            : t("mobile.server.providers.turnOnOnComputer")}
+        </SettingsNote>
       ) : (
         <SettingsSection>
           <SettingsRow

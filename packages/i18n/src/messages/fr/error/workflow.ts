@@ -17,6 +17,8 @@ export const messages = {
     "Ce workflow contient des étapes d’une version plus récente d’OpenBot. Mettez OpenBot à jour pour le modifier.",
   "error.workflow.nodeUnsupported":
     "Cette version d’OpenBot ne peut pas encore exécuter les étapes d’image, de fichier et de message.",
+  "error.workflow.approvalAlone":
+    "Une étape d’approbation ne peut pas s’exécuter seule. Lance le workflow, ou lance-le à partir de cette étape.",
   "error.workflow.interrupted": "OpenBot s’est arrêté pendant cette étape. Relancez-la.",
   "error.workflow.agentMissing": "Choisissez un agent pour cette étape.",
   "error.workflow.handoffFailed": "OpenBot n’a pas pu envoyer cette étape à son agent.",
@@ -67,6 +69,8 @@ export const messages = {
   "error.workflow.mediaNotMade": "Le modèle n’a pas créé l’image ou la vidéo. Sa réponse : {answer}",
   "error.workflow.pictureMissing": "L’image n’est plus sur le serveur. Envoyez-la de nouveau.",
   "error.workflow.pictureType": "Utilisez une image PNG, JPEG ou WebP.",
+  "error.workflow.assetType":
+    "Utilisez une image PNG, JPEG ou WebP, une vidéo MP4 ou MOV, ou un fichier audio MP3, M4A, WAV, AAC, OGG ou FLAC.",
   "error.workflow.mediaInputMissing": "Une image d’une étape précédente n’est pas disponible. Relancez cette étape.",
   "error.workflow.mediaEmptyRequest":
     "Écrivez une description, ou exécutez les étapes précédentes pour qu’un texte ou une image arrive.",

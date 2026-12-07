@@ -17,6 +17,8 @@ export const messages = {
     "このワークフローには新しいバージョンの OpenBot のステップがあります。変更するには OpenBot を更新してください。",
   "error.workflow.nodeUnsupported":
     "このバージョンの OpenBot では、画像、ファイル、メッセージのステップはまだ実行できません。",
+  "error.workflow.approvalAlone":
+    "承認ステップは単独で実行できません。ワークフローを実行するか、このステップから実行してください。",
   "error.workflow.interrupted": "このステップの実行中に OpenBot が停止しました。もう一度実行してください。",
   "error.workflow.agentMissing": "このステップのエージェントを選択してください。",
   "error.workflow.handoffFailed": "OpenBot はこのステップをエージェントに送信できませんでした。",
@@ -67,6 +69,8 @@ export const messages = {
   "error.workflow.mediaNotMade": "モデルは画像または動画を作成しませんでした。モデルの回答: {answer}",
   "error.workflow.pictureMissing": "画像はサーバーにありません。もう一度送信してください。",
   "error.workflow.pictureType": "PNG、JPEG、WebP の画像を使用してください。",
+  "error.workflow.assetType":
+    "PNG、JPEG、WebP の画像、MP4、MOV の動画、または MP3、M4A、WAV、AAC、OGG、FLAC の音声ファイルを使用してください。",
   "error.workflow.mediaInputMissing": "前のステップの画像を利用できません。そのステップをもう一度実行してください。",
   "error.workflow.mediaEmptyRequest": "説明を書くか、前のステップを実行して、テキストか画像が届くようにしてください。",
   "error.workflow.mediaInputNotImage":

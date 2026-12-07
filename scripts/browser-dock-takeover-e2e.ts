@@ -176,11 +176,31 @@ try {
   report.cases.push("A box with a draft stays open when a step starts.");
 
   await openStory(page, "user-control");
+  await waitTucked(page, true);
+  assert.ok(
+    await page.getByRole("button", { name: /You control this page/ }).isVisible(),
+    "The tab must say that the user controls the page.",
+  );
+  assert.ok(await page.locator(".browser-dock-tab-done").isVisible(), "The tab must show I’m done.");
+  assert.ok(await pageGetsClick(page), "The page above the tab must get the clicks while the user controls it.");
+  assert.equal(
+    await page.locator(".browser-dock-tab-avatar").getAttribute("data-unread"),
+    null,
+    "The tab must not show the unread mark while the user controls the page.",
+  );
+  await page.screenshot({ path: resolve(OUT, "user-control-tab.png") });
+  report.cases.push("When the user controls the page, the box starts as the tab with I’m done.");
+
+  await openStory(page, "agent-acting");
   await waitTucked(page, false);
-  await page.getByRole("button", { name: "I’m done", exact: true }).waitFor();
+  await setIsland(page, "agent-acting", { kind: "activity", control: "user" });
+  await waitTucked(page, true);
+  assert.ok(await pageGetsClick(page), "The page above the tab must get the clicks after Take over.");
+  await setIsland(page, "agent-acting", null);
+  await waitTucked(page, false);
   await settleMotion(page);
-  assert.equal(await page.locator(".browser-dock").getAttribute("data-phase"), "open");
-  report.cases.push("When the user takes the page, the box stays open with I’m done.");
+  assert.ok(!(await fieldHasFocus(page)), "A box that opens again by itself must not take the focus from the page.");
+  report.cases.push("Take over hides the box, and I’m done shows it again without the focus.");
 
   report.passed = true;
 } catch (error) {

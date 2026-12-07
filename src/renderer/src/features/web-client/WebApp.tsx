@@ -14,6 +14,7 @@ import { forgetReferralCode, readReferralCode } from "@openbot/contracts/referra
 import { isBoolean, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { formatLocale, resolveLocale } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
+import { accountBookmarkHeaders, rememberAccountBookmark } from "@openbot/team-client/account-bookmark";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
 import { classifyFailure } from "@openbot/telemetry";
 import { NotificationObserver, Toaster, toast } from "@openbot/ui";
@@ -21,7 +22,7 @@ import { AccountLogin } from "@openbot/ui/features/account/AccountLogin";
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
 import { currentText } from "@openbot/ui/text";
 import { Dynamic } from "@solidjs/web";
-import { createEffect, createSignal, createStore, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createStore, flush, onSettled, Show } from "solid-js";
 import type { DesktopAnalyticsProperties } from "../../analytics";
 import {
   configureWebReports,
@@ -29,12 +30,16 @@ import {
   setWebAccountPending,
   setWebReportsEnabled,
   webAccountPending,
+  webAnalyticsDefault,
   webKeepsOff,
   webReportsAgreed,
   webReportsEnabled,
 } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
+import { ChatChartProvider } from "../conversation/chat-chart";
+import { clearStoredQueueEdit, clearStoredThreadQueueEdit } from "../conversation/composer-draft";
+import { clearStoredComposerDrafts } from "../conversation/composer-draft-storage";
 import { clearStorageUsageCache } from "../files/storage-usage";
 import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
@@ -47,6 +52,7 @@ import { phoneAppScreenWanted, WebPhoneAppScreen } from "./WebPhoneAppScreen";
 import { WebSlowLoadNotice } from "./WebSlowLoadNotice";
 import type { WebWorkspace } from "./WebWorkspace";
 import { createWebAccountCalls } from "./web-account";
+import { startWebAccountLive } from "./web-account-live";
 import { deleteSavedAgentPictures } from "./web-agent-pictures";
 import { createWebAppearancePreference } from "./web-appearance-preference";
 import { takeWebAppStart, WEB_APP_BILLING_PARAM, type WebAppStart } from "./web-billing";
@@ -60,6 +66,22 @@ import { createWebLanguagePreference } from "./web-language-preference";
 export { loadSavedLanguage } from "./web-language-preference";
 
 let workspaceImport: Promise<typeof WebWorkspace> | null = null;
+function accountRequestUrl(input: RequestInfo | URL): URL {
+  return new URL(input instanceof Request ? input.url : input, window.location.origin);
+}
+
+function withAccountBookmark(
+  input: RequestInfo | URL,
+  url: URL,
+  init: RequestInit | undefined,
+): RequestInit | undefined {
+  const bookmark = Object.entries(accountBookmarkHeaders(url));
+  if (input instanceof Request || bookmark.length === 0) return init;
+  const headers = new Headers(init?.headers);
+  for (const [name, value] of bookmark) headers.set(name, value);
+  return { ...init, headers };
+}
+
 function loadWorkspace(): Promise<typeof WebWorkspace> {
   if (!workspaceImport) {
     workspaceImport = import("./WebWorkspace").then((module) => module.WebWorkspace);
@@ -199,6 +221,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
         .catch(() => undefined);
     },
   );
+  const analyticsOnHere = webAnalyticsDefault();
   const [analyticsAgreed, setAnalyticsAgreed] = createSignal(webReportsAgreed());
   const [analyticsChoice, setAnalyticsChoice] = createSignal(webReportsEnabled());
   let analyticsTouched = false;
@@ -260,15 +283,24 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       clearStorageUsageCache();
     }
     sessionGeneration += 1;
-    setState((draft) => {
-      draft.account = null;
-      draft.login = { status: "signed_out" };
-    });
+    flush(() =>
+      setState((draft) => {
+        draft.account = null;
+        draft.login = { status: "signed_out" };
+      }),
+    );
+    if (ended) {
+      clearStoredComposerDrafts();
+      clearStoredQueueEdit();
+      clearStoredThreadQueueEdit();
+    }
     resetAnalyticsBox();
   }
   const accountFetch: typeof fetch = async (input, init) => {
     const generation = sessionGeneration;
-    const response = await fetch(input, init);
+    const url = accountRequestUrl(input);
+    const response = await fetch(input, withAccountBookmark(input, url, init));
+    rememberAccountBookmark(url, response);
     if (
       !disposed &&
       generation === sessionGeneration &&
@@ -581,143 +613,146 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       locale={resolveLocale(languagePreference.language(), navigator.language)}
       formatLocale={formatLocale(languagePreference.language(), navigator.language)}
     >
-      <NotificationObserver onShown={reportNotification}>
-        <div class="web-app">
-          <Toaster onToastShown={reportNotification} />
-          <Show when={state.loaded && phoneAppShown()}>
-            <WebPhoneAppScreen variant={variant} onContinue={() => setPhoneAppShown(false)} />
-          </Show>
-          <Show when={state.loaded && !phoneAppShown()}>
-            <Show
-              keyed
-              when={state.account?.id}
-              fallback={
-                <Show
-                  when={!languageWheelOpen()}
-                  fallback={
-                    <WebLanguageStep
-                      variant={variant}
-                      language={languagePreference.language()}
-                      onChangeLanguage={languagePreference.setLanguage}
-                      onDone={() => setLanguageWheelOpen(false)}
-                    />
-                  }
-                >
-                  <AccountLogin
-                    variant={variant}
-                    language={resolveLocale(languagePreference.language(), navigator.language)}
-                    onChangeLanguage={() => setLanguageWheelOpen(true)}
-                    state={state.login}
-                    onRetry={checkSession}
-                    onRequestEmailCode={start}
-                    onVerifyEmailCode={verify}
-                    inviteField
-                    initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
-                    revealed={!loadingShown()}
-                    onOpenCompanySignIn={() =>
-                      state.login.status === "company_sign_in"
-                        ? openCompanySignIn(state.login.email)
-                        : Promise.resolve()
-                    }
-                    onReset={async () => {
-                      clearSession();
-                      setState((draft) => {
-                        draft.resendAt = 0;
-                      });
-                    }}
-                    consent={
-                      <Show when={!analyticsAgreed()}>
-                        <AnalyticsConsentRow
-                          class="web-consent-row"
-                          checked={analyticsChoice()}
-                          agents={consentAgents}
-                          onChange={(checked) => {
-                            analyticsTouched = true;
-                            setAnalyticsChoice(checked);
-                          }}
-                        />
-                      </Show>
-                    }
-                    notice={
-                      <ConsentNotice
-                        onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
-                        onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
+      <ChatChartProvider>
+        <NotificationObserver onShown={reportNotification}>
+          <div class="web-app">
+            <Toaster onToastShown={reportNotification} />
+            <Show when={state.loaded && phoneAppShown()}>
+              <WebPhoneAppScreen variant={variant} onContinue={() => setPhoneAppShown(false)} />
+            </Show>
+            <Show when={state.loaded && !phoneAppShown()}>
+              <Show
+                keyed
+                when={state.account?.id}
+                fallback={
+                  <Show
+                    when={!languageWheelOpen()}
+                    fallback={
+                      <WebLanguageStep
+                        variant={variant}
+                        language={languagePreference.language()}
+                        onChangeLanguage={languagePreference.setLanguage}
+                        onDone={() => setLanguageWheelOpen(false)}
                       />
                     }
-                  />
-                </Show>
-              }
-            >
-              {(accountId) => (
-                <Show
-                  when={extensionConnect}
-                  fallback={
-                    <Dynamic
-                      component={workspace()}
-                      accountId={accountId}
-                      accountEmail={state.account?.email ?? ""}
-                      accountName={state.account?.name ?? null}
-                      accountAvatarUrl={state.account?.avatarUrl ?? null}
-                      accountChatColor={state.account?.chatColor ?? null}
-                      accountFetch={accountFetch}
-                      onSessionCheck={checkSession}
-                      accountSessionEnded={() => sessionEnded}
-                      onLogout={logout}
-                      createRuntime={props.createRuntime}
-                      agentTemplateId={agentTemplateId()}
-                      onAgentTemplateClose={() => setAgentTemplateId(null)}
-                      inviteUrl={inviteUrl()}
-                      onInviteClose={() => setInviteUrl(null)}
-                      pluginSlug={pluginSlug()}
-                      onPluginSlugConsumed={() => setPluginSlug(null)}
-                      marketplaceListing={marketplaceListing()}
-                      onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
-                      start={startLink()}
-                      onStartConsumed={() => setStartLink(null)}
-                      billingReturn={billingReturn()}
-                      onBillingReturnConsumed={() => setBillingReturn(false)}
-                      hostingReturn={hostingReturn()}
-                      onHostingReturnConsumed={() => setHostingReturn(null)}
-                      language={languagePreference.language()}
-                      onChangeLanguage={languagePreference.setLanguage}
-                      appearance={appearancePreference.appearance()}
-                      onChangeAppearance={appearancePreference.setAppearance}
-                    />
-                  }
-                >
-                  {(request) => (
-                    <WebExtensionConnect
+                  >
+                    <AccountLogin
                       variant={variant}
-                      request={request()}
-                      accountId={accountId}
-                      email={state.account?.email ?? ""}
-                      accountFetch={accountFetch}
+                      language={resolveLocale(languagePreference.language(), navigator.language)}
+                      onChangeLanguage={() => setLanguageWheelOpen(true)}
+                      state={state.login}
+                      onRetry={checkSession}
+                      onRequestEmailCode={start}
+                      onVerifyEmailCode={verify}
+                      inviteField
+                      initialInviteCode={readReferralCode(() => window.localStorage, Date.now()) ?? undefined}
+                      revealed={!loadingShown()}
+                      onOpenCompanySignIn={() =>
+                        state.login.status === "company_sign_in"
+                          ? openCompanySignIn(state.login.email)
+                          : Promise.resolve()
+                      }
+                      onReset={async () => {
+                        clearSession();
+                        setState((draft) => {
+                          draft.resendAt = 0;
+                        });
+                      }}
+                      consent={
+                        <Show when={!analyticsAgreed() && !analyticsOnHere}>
+                          <AnalyticsConsentRow
+                            class="web-consent-row"
+                            checked={analyticsChoice()}
+                            agents={consentAgents}
+                            onChange={(checked) => {
+                              analyticsTouched = true;
+                              setAnalyticsChoice(checked);
+                            }}
+                          />
+                        </Show>
+                      }
+                      notice={
+                        <ConsentNotice
+                          onOpenTerms={() => window.open("/terms", "_blank", "noopener")}
+                          onOpenPrivacy={() => window.open("/privacy", "_blank", "noopener")}
+                        />
+                      }
                     />
-                  )}
-                </Show>
-              )}
+                  </Show>
+                }
+              >
+                {(accountId) => (
+                  <Show
+                    when={extensionConnect}
+                    fallback={
+                      <Dynamic
+                        component={workspace()}
+                        accountId={accountId}
+                        accountEmail={state.account?.email ?? ""}
+                        accountName={state.account?.name ?? null}
+                        accountAvatarUrl={state.account?.avatarUrl ?? null}
+                        accountChatColor={state.account?.chatColor ?? null}
+                        accountFetch={accountFetch}
+                        onSessionCheck={checkSession}
+                        accountSessionEnded={() => sessionEnded}
+                        onLogout={logout}
+                        createRuntime={props.createRuntime}
+                        accountLive={startWebAccountLive}
+                        agentTemplateId={agentTemplateId()}
+                        onAgentTemplateClose={() => setAgentTemplateId(null)}
+                        inviteUrl={inviteUrl()}
+                        onInviteClose={() => setInviteUrl(null)}
+                        pluginSlug={pluginSlug()}
+                        onPluginSlugConsumed={() => setPluginSlug(null)}
+                        marketplaceListing={marketplaceListing()}
+                        onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
+                        start={startLink()}
+                        onStartConsumed={() => setStartLink(null)}
+                        billingReturn={billingReturn()}
+                        onBillingReturnConsumed={() => setBillingReturn(false)}
+                        hostingReturn={hostingReturn()}
+                        onHostingReturnConsumed={() => setHostingReturn(null)}
+                        language={languagePreference.language()}
+                        onChangeLanguage={languagePreference.setLanguage}
+                        appearance={appearancePreference.appearance()}
+                        onChangeAppearance={appearancePreference.setAppearance}
+                      />
+                    }
+                  >
+                    {(request) => (
+                      <WebExtensionConnect
+                        variant={variant}
+                        request={request()}
+                        accountId={accountId}
+                        email={state.account?.email ?? ""}
+                        accountFetch={accountFetch}
+                      />
+                    )}
+                  </Show>
+                )}
+              </Show>
             </Show>
-          </Show>
-          <Show when={loadingShown()}>
-            <AppLoadingScreen
-              label={text.t("app.loading")}
-              title={text.t("app.loading")}
-              scene={startupLoadingScene()}
-              ready={state.loaded}
-              onExited={() => {
-                setLoadingShown(false);
-                void loadWorkspace().catch(() => undefined);
-              }}
-            />
-          </Show>
-          <Show when={!state.loaded}>
-            <WebSlowLoadNotice />
-          </Show>
-          <Show when={state.retrying}>
-            <WebSlowLoadNotice startsWait />
-          </Show>
-        </div>
-      </NotificationObserver>
+            <Show when={loadingShown()}>
+              <AppLoadingScreen
+                label={text.t("app.loading")}
+                title={text.t("app.loading")}
+                scene={startupLoadingScene()}
+                ready={state.loaded}
+                onExited={() => {
+                  setLoadingShown(false);
+                  void loadWorkspace().catch(() => undefined);
+                }}
+              />
+            </Show>
+            <Show when={!state.loaded}>
+              <WebSlowLoadNotice />
+            </Show>
+            <Show when={state.retrying}>
+              <WebSlowLoadNotice startsWait />
+            </Show>
+          </div>
+        </NotificationObserver>
+      </ChatChartProvider>
     </StaticI18nProvider>
   );
 }

@@ -25,7 +25,17 @@ export interface SettingsPort {
   setRemoteSessionReusePreference: OpenBotDesktopApi["setRemoteSessionReusePreference"];
   agent: Pick<
     OpenBotDesktopApi["agent"],
-    "listAgents" | "updateAgent" | "listAgentNotificationLevels" | "setAgentNotificationLevel" | "onScopedEvent"
+    | "listAgents"
+    | "listChannels"
+    | "updateAgent"
+    | "listAgentNotificationLevels"
+    | "setAgentNotificationLevel"
+    | "getNotificationRules"
+    | "setNotificationDefaults"
+    | "setNotificationException"
+    | "removeNotificationException"
+    | "onScopedEvent"
+    | "onSyncChanged"
   >;
   dynamicIsland: Pick<
     OpenBotDesktopApi["dynamicIsland"],

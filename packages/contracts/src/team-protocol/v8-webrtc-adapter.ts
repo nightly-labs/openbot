@@ -58,6 +58,7 @@ export function encodeTeamProtocolV8WebRtcHttpResponse(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueWelcome?: boolean;
   } = {},
 ) {
   if (status === 204) return {};
@@ -85,6 +86,7 @@ export function createTeamProtocolV8Event(
     videoGeneration?: boolean;
     contextUsage?: boolean;
     backgroundWork?: boolean;
+    planSteps?: boolean;
     usageTertiary?: boolean;
     usageGroups?: boolean;
     usageReadFailed?: boolean;
@@ -92,7 +94,9 @@ export function createTeamProtocolV8Event(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueWelcome?: boolean;
     errorLink?: boolean;
+    turnRetry?: boolean;
   } = {},
 ): TeamProtocolV2EventFrame {
   const decoded = decodeTeamProtocolV8BaseCurrentEvent(value);

@@ -23,8 +23,13 @@ export interface AttachmentMediaSource {
   url(attachmentId: string): string | undefined;
   load(attachment: AttachmentSummary, limit?: "thumbnail" | "generated"): Promise<boolean>;
   thumbnailLimit: number;
+  thumbnailLimitFor?(attachment: AttachmentSummary): number;
   generatedImageLimit: number;
   mediaLimit: number;
+}
+
+export function thumbnailLimitFor(source: AttachmentMediaSource, attachment: AttachmentSummary): number {
+  return source.thumbnailLimitFor?.(attachment) ?? source.thumbnailLimit;
 }
 
 export type AttachmentDownloadState = { phase: "downloading"; received: number; total: number } | { phase: "failed" };
@@ -35,7 +40,7 @@ export interface AttachmentDownloads {
   retry(attachment: AttachmentSummary): void;
 }
 
-const REMOTE_PREVIEW_URL = /^openbot-remote-attachment:/;
+export const REMOTE_PREVIEW_URL = /^openbot-remote-attachment:/;
 
 export function AttachmentCards(props: {
   attachments: AttachmentSummary[];
@@ -125,7 +130,7 @@ export function AttachmentCards(props: {
             source &&
             !attachment.previewUrl &&
             attachment.previewKind === "image" &&
-            attachment.size <= source.thumbnailLimit
+            attachment.size <= thumbnailLimitFor(source, attachment)
           )
             void source.load(attachment);
           let card: HTMLDivElement | undefined;

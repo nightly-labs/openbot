@@ -24,6 +24,8 @@ const CONFIG = {
   from: "sender@example.com",
 };
 const OVERFLOW = { username: "overflow@example.com", password: "overflow-password" };
+const OVERFLOW_2 = { username: "overflow-2@example.com", password: "overflow-2-password" };
+const OVERFLOW_3 = { username: "overflow-3@example.com", password: "overflow-3-password" };
 
 type Behavior = "normal" | "silent" | "stall_after_data" | "sender_limit" | "auth_refused";
 type Route = "direct" | "relay" | "relay_unreachable" | "relay_crashed";
@@ -190,10 +192,14 @@ async function runCase(name: string, behaviors: Behavior[], route: Route = "dire
   }
 }
 
-function fakeCloudflare(outcome: "accept" | "daily_limit") {
+type CloudflareOutcome = "accept" | "daily_limit" | "error_without_code" | "silent";
+
+function fakeCloudflare(outcome: CloudflareOutcome) {
   const sent: EmailMessageBuilder[] = [];
   const send = async (message: EmailMessage | EmailMessageBuilder): Promise<EmailSendResult> => {
     assert("subject" in message, "the fallback must use the message builder");
+    if (outcome === "silent") return new Promise<EmailSendResult>(() => undefined);
+    if (outcome === "error_without_code") throw new Error("internal error");
     if (outcome === "daily_limit") {
       throw Object.assign(new Error("Daily sending quota reached for user@example.com"), {
         code: "E_DAILY_LIMIT_EXCEEDED",
@@ -207,16 +213,18 @@ function fakeCloudflare(outcome: "accept" | "daily_limit") {
 
 function describeEvent(event: AccountAnalyticsEvent): string {
   if (event.name === "email_sent") return `${event.name}:${event.result}:${event.mailbox}`;
-  return `${event.name}:${"result" in event ? event.result : ""}`;
+  if (event.name === "email_fallback_sent") return `${event.name}:${event.result}:${event.reason}`;
+  return event.name;
 }
 
 async function runFallbackCase(
   name: string,
   behaviors: Behavior[],
-  outcome: "accept" | "daily_limit",
+  outcome: CloudflareOutcome,
   code = "ABCD-EFGH",
   replyTo?: string,
-  overflow = false,
+  overflowMailboxes: 0 | 1 | 2 | 3 = 0,
+  options: { resend?: boolean; withoutBinding?: boolean } = {},
 ): Promise<FallbackCaseReport & { sent: EmailMessageBuilder[] }> {
   const relay = await startRelay(behaviors);
   const handler = createEmailRelayHandler(relay.connector);
@@ -230,8 +238,14 @@ async function runFallbackCase(
       EMAIL_SMTP_PASSWORD: CONFIG.password,
       EMAIL_FROM: CONFIG.from,
       ...(replyTo ? { EMAIL_REPLY_TO: replyTo } : {}),
-      ...(overflow
+      ...(overflowMailboxes >= 1
         ? { EMAIL_SMTP_OVERFLOW_USERNAME: OVERFLOW.username, EMAIL_SMTP_OVERFLOW_PASSWORD: OVERFLOW.password }
+        : {}),
+      ...(overflowMailboxes >= 2
+        ? { EMAIL_SMTP_OVERFLOW_2_USERNAME: OVERFLOW_2.username, EMAIL_SMTP_OVERFLOW_2_PASSWORD: OVERFLOW_2.password }
+        : {}),
+      ...(overflowMailboxes >= 3
+        ? { EMAIL_SMTP_OVERFLOW_3_USERNAME: OVERFLOW_3.username, EMAIL_SMTP_OVERFLOW_3_PASSWORD: OVERFLOW_3.password }
         : {}),
       EMAIL_RELAY: {
         fetch: (input, init) => handler.fetch(new Request(input, init)),
@@ -239,7 +253,7 @@ async function runFallbackCase(
           throw new Error("the relay binding must not open a socket");
         },
       },
-      EMAIL_FALLBACK: cloudflare.binding,
+      ...(options.withoutBinding ? {} : { EMAIL_FALLBACK: cloudflare.binding }),
     },
     { track: (_account, event) => events.push(event) },
   );
@@ -247,7 +261,12 @@ async function runFallbackCase(
   const startedAt = Date.now();
   try {
     const result = await Effect.runPromise(
-      Effect.result(delivery.send({ email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 })),
+      Effect.result(
+        delivery.send(
+          { email: "user@example.com", code, expiresAt: Date.now() + 10 * 60_000 },
+          { resend: options.resend ?? false },
+        ),
+      ),
     );
     const report: FallbackCaseReport = {
       name,
@@ -323,7 +342,7 @@ try {
   assert.equal(fellBack.result, "sent");
   assert.equal(fellBack.messages, 0);
   assert.equal(fellBack.fallbackSends, 1);
-  assert.deepEqual(fellBack.events, ["email_sent:rate_limited:primary", "email_fallback_sent:accepted"]);
+  assert.deepEqual(fellBack.events, ["email_sent:rate_limited:primary", "email_fallback_sent:accepted:smtp_refused"]);
   const [fallbackMessage] = fallbackMessages;
   assert(fallbackMessage);
   assert.deepEqual(fallbackMessage.from, { name: "OpenBot", email: CONFIG.from });
@@ -343,7 +362,7 @@ try {
   const bothLimited = await runFallbackCase("fallback_refused", ["sender_limit"], "daily_limit");
   report.cases.push(bothLimited);
   assert.equal(bothLimited.result, RATE_LIMITED_DELIVERY_ERROR);
-  assert.deepEqual(bothLimited.events, ["email_sent:rate_limited:primary", "email_fallback_sent:failed"]);
+  assert.deepEqual(bothLimited.events, ["email_sent:rate_limited:primary", "email_fallback_sent:failed:smtp_refused"]);
 
   const noFallbackUnknown = await runFallbackCase("no_fallback_after_unknown", ["stall_after_data"], "accept");
   report.cases.push(noFallbackUnknown);
@@ -378,7 +397,7 @@ try {
     "accept",
     "ABCD-EFGH",
     undefined,
-    true,
+    1,
   );
   report.cases.push(overflowSent);
   assert.equal(overflowSent.result, "sent");
@@ -393,7 +412,7 @@ try {
     "accept",
     "ABCD-EFGH",
     undefined,
-    true,
+    1,
   );
   const { sent: overflowFallbackMessages, ...overflowLimitedReport } = overflowLimited;
   report.cases.push(overflowLimitedReport);
@@ -404,7 +423,7 @@ try {
   assert.deepEqual(overflowLimited.events, [
     "email_sent:rate_limited:primary",
     "email_sent:rate_limited:overflow",
-    "email_fallback_sent:accepted",
+    "email_fallback_sent:accepted:smtp_refused",
   ]);
 
   const noOverflowAfterUnknown = await runFallbackCase(
@@ -413,7 +432,7 @@ try {
     "accept",
     "ABCD-EFGH",
     undefined,
-    true,
+    1,
   );
   report.cases.push(noOverflowAfterUnknown);
   assert.equal(noOverflowAfterUnknown.result, "smtp_delivery_unknown");
@@ -426,7 +445,7 @@ try {
     "daily_limit",
     "ABCD-EFGH",
     undefined,
-    true,
+    1,
   );
   report.cases.push(overflowRefused);
   assert.equal(overflowRefused.result, RATE_LIMITED_DELIVERY_ERROR);
@@ -434,8 +453,219 @@ try {
   assert.deepEqual(overflowRefused.events, [
     "email_sent:rate_limited:primary",
     "email_sent:failed:overflow",
-    "email_fallback_sent:failed",
+    "email_fallback_sent:failed:smtp_refused",
   ]);
+
+  const helloAfterSigninLimit = await runFallbackCase(
+    "overflow_after_signin_limit",
+    ["sender_limit", "sender_limit", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    2,
+  );
+  report.cases.push(helloAfterSigninLimit);
+  assert.equal(helloAfterSigninLimit.result, "sent");
+  assert.equal(helloAfterSigninLimit.messages, 1);
+  assert.equal(helloAfterSigninLimit.fallbackSends, 0);
+  assert.deepEqual(helloAfterSigninLimit.mailFrom, [
+    `<${CONFIG.from}>`,
+    `<${OVERFLOW_2.username}>`,
+    `<${OVERFLOW.username}>`,
+  ]);
+  assert.deepEqual(helloAfterSigninLimit.events, [
+    "email_sent:rate_limited:primary",
+    "email_sent:rate_limited:overflow_2",
+    "email_sent:accepted:overflow",
+  ]);
+
+  const signinBeforeHello = await runFallbackCase(
+    "signin_before_hello",
+    ["sender_limit", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    2,
+  );
+  report.cases.push(signinBeforeHello);
+  assert.equal(signinBeforeHello.result, "sent");
+  assert.equal(signinBeforeHello.connections, 2);
+  assert.deepEqual(signinBeforeHello.mailFrom, [`<${CONFIG.from}>`, `<${OVERFLOW_2.username}>`]);
+  assert.deepEqual(signinBeforeHello.events, ["email_sent:rate_limited:primary", "email_sent:accepted:overflow_2"]);
+
+  const helloAfterSigninRefusal = await runFallbackCase(
+    "overflow_after_signin_auth_refused",
+    ["sender_limit", "auth_refused", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    2,
+  );
+  report.cases.push(helloAfterSigninRefusal);
+  assert.equal(helloAfterSigninRefusal.result, "sent");
+  assert.deepEqual(helloAfterSigninRefusal.events, [
+    "email_sent:rate_limited:primary",
+    "email_sent:failed:overflow_2",
+    "email_sent:accepted:overflow",
+  ]);
+
+  const allMailboxesLimited = await runFallbackCase(
+    "fallback_after_all_mailboxes_limited",
+    ["sender_limit", "sender_limit", "sender_limit"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    2,
+  );
+  report.cases.push(allMailboxesLimited);
+  assert.equal(allMailboxesLimited.result, "sent");
+  assert.equal(allMailboxesLimited.connections, 3);
+  assert.equal(allMailboxesLimited.fallbackSends, 1);
+  assert.deepEqual(allMailboxesLimited.events, [
+    "email_sent:rate_limited:primary",
+    "email_sent:rate_limited:overflow_2",
+    "email_sent:rate_limited:overflow",
+    "email_fallback_sent:accepted:smtp_refused",
+  ]);
+
+  const signAfterSigninLimit = await runFallbackCase(
+    "sign_after_signin_limit",
+    ["sender_limit", "sender_limit", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    3,
+  );
+  report.cases.push(signAfterSigninLimit);
+  assert.equal(signAfterSigninLimit.result, "sent");
+  assert.deepEqual(signAfterSigninLimit.mailFrom, [
+    `<${CONFIG.from}>`,
+    `<${OVERFLOW_2.username}>`,
+    `<${OVERFLOW_3.username}>`,
+  ]);
+  assert.deepEqual(signAfterSigninLimit.events, [
+    "email_sent:rate_limited:primary",
+    "email_sent:rate_limited:overflow_2",
+    "email_sent:accepted:overflow_3",
+  ]);
+
+  const allFourMailboxesLimited = await runFallbackCase(
+    "fallback_after_four_mailboxes_limited",
+    ["sender_limit", "sender_limit", "sender_limit", "sender_limit"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    3,
+  );
+  report.cases.push(allFourMailboxesLimited);
+  assert.equal(allFourMailboxesLimited.result, "sent");
+  assert.equal(allFourMailboxesLimited.fallbackSends, 1);
+  assert.deepEqual(allFourMailboxesLimited.events, [
+    "email_sent:rate_limited:primary",
+    "email_sent:rate_limited:overflow_2",
+    "email_sent:rate_limited:overflow_3",
+    "email_sent:rate_limited:overflow",
+    "email_fallback_sent:accepted:smtp_refused",
+  ]);
+
+  const resendFirst = await runFallbackCase(
+    "resend_through_cloudflare_first",
+    ["normal"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    {
+      resend: true,
+    },
+  );
+  report.cases.push(resendFirst);
+  assert.equal(resendFirst.result, "sent");
+  assert.equal(resendFirst.fallbackSends, 1);
+  assert.equal(resendFirst.connections, 0, "a resend must not use SMTP when Cloudflare accepts it");
+  assert.deepEqual(resendFirst.events, ["email_fallback_sent:accepted:resend"]);
+
+  const resendRefused = await runFallbackCase(
+    "resend_smtp_after_cloudflare_refusal",
+    ["normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    { resend: true },
+  );
+  report.cases.push(resendRefused);
+  assert.equal(resendRefused.result, "sent");
+  assert.equal(resendRefused.fallbackSends, 0);
+  assert.equal(resendRefused.messages, 1);
+  assert.deepEqual(resendRefused.mailFrom, [`<${CONFIG.from}>`]);
+  assert.deepEqual(resendRefused.events, ["email_fallback_sent:failed:resend", "email_sent:accepted:primary"]);
+
+  const resendOverflow = await runFallbackCase(
+    "resend_overflow_after_cloudflare_refusal",
+    ["sender_limit", "normal"],
+    "daily_limit",
+    "ABCD-EFGH",
+    undefined,
+    3,
+    { resend: true },
+  );
+  report.cases.push(resendOverflow);
+  assert.equal(resendOverflow.result, "sent");
+  assert.deepEqual(resendOverflow.events, [
+    "email_fallback_sent:failed:resend",
+    "email_sent:rate_limited:primary",
+    "email_sent:accepted:overflow_2",
+  ]);
+
+  const resendUncoded = await runFallbackCase(
+    "resend_smtp_after_uncoded_cloudflare_error",
+    ["normal"],
+    "error_without_code",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { resend: true },
+  );
+  report.cases.push(resendUncoded);
+  assert.equal(resendUncoded.result, "sent");
+  assert.equal(resendUncoded.messages, 1, "a Cloudflare error that is not a timeout must start SMTP");
+  assert.deepEqual(resendUncoded.events, ["email_fallback_sent:failed:resend", "email_sent:accepted:primary"]);
+
+  const resendSilent = await runFallbackCase(
+    "resend_no_smtp_after_cloudflare_timeout",
+    ["normal"],
+    "silent",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { resend: true },
+  );
+  report.cases.push(resendSilent);
+  assert.equal(resendSilent.result, "email_delivery_unknown");
+  assert.equal(resendSilent.connections, 0, "an unknown Cloudflare result must not send a second copy");
+  assert.deepEqual(resendSilent.events, ["email_fallback_sent:unknown:resend"]);
+  assert(resendSilent.elapsedMs < EMAIL_CODE_DELIVERY_BUDGET_MS, "the resend must end inside the delivery budget");
+
+  const resendWithoutBinding = await runFallbackCase(
+    "resend_without_cloudflare_binding",
+    ["normal"],
+    "accept",
+    "ABCD-EFGH",
+    undefined,
+    0,
+    { resend: true, withoutBinding: true },
+  );
+  report.cases.push(resendWithoutBinding);
+  assert.equal(resendWithoutBinding.result, "sent");
+  assert.equal(resendWithoutBinding.messages, 1);
+  assert.deepEqual(resendWithoutBinding.events, ["email_sent:accepted:primary"]);
+
+  const firstSend = await runFallbackCase("first_send_keeps_smtp_first", ["normal"], "accept");
+  report.cases.push(firstSend);
+  assert.equal(firstSend.result, "sent");
+  assert.equal(firstSend.fallbackSends, 0);
+  assert.deepEqual(firstSend.events, ["email_sent:accepted:primary"]);
 
   report.passed = true;
 } catch (error) {

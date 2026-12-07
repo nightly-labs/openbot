@@ -1,3 +1,4 @@
+import { CHROME_EXTENSION_URL } from "@openbot/contracts/browser-extension";
 import type {
   AddedAgent,
   InstallMarketplaceAgentInput,
@@ -5,11 +6,13 @@ import type {
   McpSignInRelayPage,
   SetMcpAccessInput,
 } from "@openbot/contracts/ipc";
+import type { PluginCatalog } from "@openbot/contracts/plugin-catalog";
 import { appPort } from "../../app-port";
 import { type AgentSkillCalls, agentSkillCalls, type SkillsPort, skillsPort } from "../../skills-port";
 
 export interface MarketplaceCalls {
   skills: Pick<SkillsPort["skills"], "get" | "getBySlug" | "list">;
+  pluginCatalog: () => Promise<PluginCatalog | null>;
   agents: Pick<SkillsPort["marketplaceAgents"], "get" | "getListing" | "list">;
   agentSkills: (hostServerId?: string) => AgentSkillCalls;
   mcp: Pick<
@@ -53,6 +56,7 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
   const port = skillsPort();
   return {
     skills: port.skills,
+    pluginCatalog: () => port.skills.pluginCatalog(),
     agents: port.marketplaceAgents,
     agentSkills: agentSkillCalls,
     mcp: port.agent,
@@ -63,7 +67,8 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
     },
     addAgent: async (input, serverId) =>
       serverId ? port.agent.addMarketplaceAgent(input, serverId) : (await port.marketplaceAgents.install(input)).agent,
-    openUrl: (url) => appPort().openUrl(url),
+    openUrl: (url) =>
+      url === CHROME_EXTENSION_URL ? appPort().openExternal("chrome-extension") : appPort().openUrl(url),
     signInRelay: {
       page: (url, serverId) => port.agent.mcpSignInRelay({ url }, serverId),
       open: (url, serverId) => port.agent.openMcpSignInRelay({ url }, serverId),

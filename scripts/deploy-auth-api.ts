@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { readFcmServiceAccount } from "../apps/auth-api/src/server/android-notification-relay";
+import { bindBuiltMainToObjects, builtConfigPath, deployObjectsWorker, objectSecrets } from "./auth-api-objects-worker";
+import { assertServerModuleSize } from "./auth-api-server-size";
 
 const logger = createOpenBotLogger("deploy-auth-api");
 
@@ -25,6 +27,8 @@ async function main(): Promise<void> {
   assertFcmServiceAccount();
   await putRequiredSecret("EMAIL_SMTP_PASSWORD");
   await putOptionalSecret("EMAIL_SMTP_OVERFLOW_PASSWORD");
+  await putOptionalSecret("EMAIL_SMTP_OVERFLOW_2_PASSWORD");
+  await putOptionalSecret("EMAIL_SMTP_OVERFLOW_3_PASSWORD");
   await putRequiredSecret("SKILLS_ADMIN_TOKEN");
   await putRequiredSecret("SITE_REPORT_HASH_SECRET");
   await putRequiredSecret("REMOTE_TICKET_PRIVATE_JWK");
@@ -59,10 +63,20 @@ async function main(): Promise<void> {
   await run(wranglerExecutable, ["d1", "migrations", "apply", "DB", "--remote", ...environmentArgs], {
     label: "Remote D1 migrations",
   });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "BILLING_DB", "--remote", ...environmentArgs], {
+    label: "Remote billing D1 migrations",
+  });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "APPS_DB", "--remote", ...environmentArgs], {
+    label: "Remote apps D1 migrations",
+  });
+  await run(wranglerExecutable, ["d1", "migrations", "apply", "SIGNIN_DB", "--remote", ...environmentArgs], {
+    label: "Remote sign-in D1 migrations",
+  });
   await run(bunExecutable, ["run", "build"], {
     label: "Auth API build",
     env: cloudflareEnvironment ? { CLOUDFLARE_ENV: cloudflareEnvironment } : undefined,
   });
+  assertServerModuleSize();
   if (!cloudflareEnvironment) {
     await run(bunExecutable, [join(apiRoot, "scripts", "keep-previous-assets.ts")], {
       label: "Earlier code files",
@@ -73,9 +87,24 @@ async function main(): Promise<void> {
       label: "Email relay deployment",
     });
   }
-  await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
-    label: "Auth API deployment",
-  });
+  await deployObjectsWorker(
+    apiRoot,
+    objectSecrets((name) => (process.env[name]?.trim() ? requiredSecret(name) : undefined)),
+    (args, label) => run(wranglerExecutable, args, { label }),
+    [],
+  );
+  await deployMainWorker();
+}
+
+async function deployMainWorker(): Promise<void> {
+  const original = bindBuiltMainToObjects(apiRoot);
+  try {
+    await run(wranglerExecutable, ["deploy", "--keep-vars", ...environmentArgs], {
+      label: "Auth API deployment",
+    });
+  } finally {
+    writeFileSync(builtConfigPath(apiRoot), original);
+  }
 }
 
 function assertLandingBeam(): void {

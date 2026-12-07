@@ -1,7 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { AgentSummary } from "@openbot/contracts/ipc";
 import { revokeRoutineWebhooks } from "../webhook-route-store";
-import { type DatabaseCore, deleteReceiptsOf } from "./database-core";
+import {
+  chunkValues,
+  type DatabaseCore,
+  deleteAggregateHistory,
+  deleteReceiptsOf,
+  supersedeAggregateEvents,
+} from "./database-core";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { cachedStatement } from "./statement-cache";
 
@@ -134,32 +140,19 @@ export class AgentRoster {
         const routineIds = databaseRows(
           db.prepare("SELECT routine_id FROM projection_agent_routines WHERE agent_id = ?").all(agentId),
         ).map((row) => requiredStringColumn(row, "routine_id"));
-        if (memoryIds.length > 0) {
-          const placeholders = memoryIds.map(() => "?").join(", ");
-          db.prepare(
-            `DELETE FROM orchestration_command_receipts WHERE command_id IN (
-               SELECT DISTINCT command_id
-               FROM orchestration_events
-               WHERE aggregate_type = 'agent-memory' AND aggregate_id IN (${placeholders})
-             )`,
-          ).run(...memoryIds);
-          db.prepare(
-            `DELETE FROM orchestration_events
-             WHERE aggregate_type = 'agent-memory' AND aggregate_id IN (${placeholders})`,
-          ).run(...memoryIds);
-        }
-        if (routineIds.length > 0) {
-          const placeholders = routineIds.map(() => "?").join(", ");
+        deleteAggregateHistory(db, "agent-memory", memoryIds);
+        for (const batch of chunkValues(routineIds)) {
+          const placeholders = batch.map(() => "?").join(", ");
           db.prepare(
             `DELETE FROM orchestration_command_receipts WHERE command_id IN (
                SELECT DISTINCT command_id FROM orchestration_events
                WHERE aggregate_type IN ('agent-routine', 'routine-run') AND aggregate_id IN (${placeholders})
              )`,
-          ).run(...routineIds);
+          ).run(...batch);
           db.prepare(
             `DELETE FROM orchestration_events
              WHERE aggregate_type IN ('agent-routine', 'routine-run') AND aggregate_id IN (${placeholders})`,
-          ).run(...routineIds);
+          ).run(...batch);
         }
         db.prepare(
           `DELETE FROM orchestration_command_receipts WHERE command_id IN (
@@ -175,20 +168,23 @@ export class AgentRoster {
              AND event_type = 'hosted-site.terminal-pending'
              AND COALESCE(json_extract(payload_json, '$.agentId'), json_extract(payload_json, '$.botId')) = ?`,
         ).run(agentId);
-        const sensitiveFilter = threadId
-          ? `(aggregate_id = ? OR aggregate_id = ? OR
-              (aggregate_type = 'agents' AND aggregate_id = 'agents' AND sequence < ?))`
-          : `(aggregate_id = ? OR
-              (aggregate_type = 'agents' AND aggregate_id = 'agents' AND sequence < ?))`;
-        const sensitiveParameters = threadId
-          ? ([agentId, threadId, sequence] as const)
-          : ([agentId, sequence] as const);
-        db.prepare(
-          `DELETE FROM orchestration_command_receipts WHERE command_id IN (
-             SELECT DISTINCT command_id FROM orchestration_events WHERE ${sensitiveFilter}
-           )`,
-        ).run(...sensitiveParameters);
-        db.prepare(`DELETE FROM orchestration_events WHERE ${sensitiveFilter}`).run(...sensitiveParameters);
+        const targetIds = threadId ? [agentId, threadId] : [agentId];
+        for (const aggregateType of distinctAggregateTypes(db)) {
+          deleteAggregateHistory(db, aggregateType, targetIds);
+        }
+        if (threadId) {
+          const readCommandIds = databaseRows(
+            db
+              .prepare(
+                `DELETE FROM orchestration_events
+                 WHERE aggregate_type = 'thread-read' AND aggregate_id >= ? AND aggregate_id < ?
+                 RETURNING command_id`,
+              )
+              .all(`${threadId}:`, `${threadId};`),
+          ).map((row) => requiredStringColumn(row, "command_id"));
+          deleteReceiptsOf(db, readCommandIds);
+        }
+        supersedeAggregateEvents(db, "agents", "agents", sequence);
         db.prepare("DELETE FROM projection_agents WHERE agent_id = ?").run(agentId);
         db.prepare("DELETE FROM projection_agent_memories WHERE agent_id = ?").run(agentId);
         revokeRoutineWebhooks(db, "agent", routineIds, { forget: true });
@@ -315,6 +311,22 @@ function claimThreadProjection(db: DatabaseSync, agent: AgentSummary, sequence: 
     WHERE projection_threads.agent_id IS NOT excluded.agent_id OR projection_threads.title IS NOT excluded.title
   `,
   ).run(agent.threadId, agent.id, agent.name, updatedAt, updatedAt, sequence);
+}
+
+function distinctAggregateTypes(db: DatabaseSync): string[] {
+  return databaseRows(
+    db
+      .prepare(
+        `WITH RECURSIVE types(t) AS (
+           SELECT MIN(aggregate_type) FROM orchestration_events
+           UNION ALL
+           SELECT (SELECT MIN(aggregate_type) FROM orchestration_events WHERE aggregate_type > t)
+           FROM types WHERE t IS NOT NULL
+         )
+         SELECT t AS aggregate_type FROM types WHERE t IS NOT NULL`,
+      )
+      .all(),
+  ).map((row) => requiredStringColumn(row, "aggregate_type"));
 }
 
 function pruneRosterEvents(db: DatabaseSync, retainedSequence: number): void {

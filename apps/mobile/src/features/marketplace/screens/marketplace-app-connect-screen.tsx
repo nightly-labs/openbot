@@ -20,6 +20,7 @@ import { typeScale } from "@/shared/lib/type-scale";
 import { ListingIcon } from "../components/marketplace-parts";
 import { appListings } from "../model/marketplace-listings";
 import { pluginConnectMethod } from "../model/plugin-connect";
+import { useMobilePlugins } from "../model/use-mobile-plugins";
 import { usePluginConnect } from "../model/use-plugin-connect";
 
 export function MarketplaceAppConnectScreen() {
@@ -28,7 +29,8 @@ export function MarketplaceAppConnectScreen() {
   const actionForeground = String(useCSSVariable("--openbot-action-foreground"));
   const { serverId, slug } = useLocalSearchParams<{ serverId: string; slug: string }>();
   const { session } = useMobileSession();
-  const listing = session?.apiUrl ? appListings(session.apiUrl).find((item) => item.id === slug) : undefined;
+  const plugins = useMobilePlugins(serverId);
+  const listing = session?.apiUrl ? appListings(session.apiUrl, plugins).find((item) => item.id === slug) : undefined;
   const plugin = listing?.kind === "app" && listing.source === "plugin" ? listing.plugin : null;
   const app = plugin?.apps[0] ?? null;
   const canRelay = useMobileWorkspaceSelector((workspace) => workspace.canRelayMcpSignIn(serverId));
@@ -187,7 +189,7 @@ export function MarketplaceAppConnectScreen() {
         </Typography.Paragraph>
       ) : null}
       <View className="flex-row items-start justify-center gap-2 px-4">
-        <Lock color={String(muted)} size={14} strokeWidth={2} style={{ marginTop: 2 }} />
+        <Lock color={String(muted)} size={14} style={{ marginTop: 2 }} />
         <Typography.Paragraph type="body-xs" className="shrink text-grouped-secondary">
           {method.kind === "key" ? t("mobile.marketplace.app.keySecure") : t("mobile.marketplace.app.signInIntro")}
         </Typography.Paragraph>
@@ -208,7 +210,7 @@ function ConnectStep({ index, current, label }: { index: number; current: number
           style={{ backgroundColor: done || active ? String(accent) : String(control) }}
         >
           {done ? (
-            <Check color="#ffffff" size={15} strokeWidth={2.8} />
+            <Check color="#ffffff" size={15} />
           ) : (
             <Typography.Paragraph
               className="font-semibold"

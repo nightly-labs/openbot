@@ -149,7 +149,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 :where(.ui-button-size-xs > svg[width="24"], .ui-button-size-sm > svg[width="24"]) {
@@ -289,7 +288,10 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
+}
+
+:where(.ui-icon-button) svg:where(:not(.lucide, .ui-glyph-20, .ui-glyph-16)) {
+  stroke-width: 2;
 }
 
 :where(.ui-button-size-icon-xs) svg {
@@ -467,16 +469,12 @@
   color: var(--openbot-accent-text);
 }
 
-:where(svg.lucide) {
+:where(svg.lucide, svg.ui-glyph-20, svg.ui-glyph-16) {
   stroke-width: var(--openbot-icon-stroke);
 }
 
-:where(.ui-glyph-20) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 20 / 24);
-}
-
-:where(.ui-glyph-16) {
-  stroke-width: calc(var(--openbot-icon-stroke) * 16 / 24);
+:where(svg.lucide > *, svg.ui-glyph-20 > *, svg.ui-glyph-16 > *) {
+  vector-effect: non-scaling-stroke;
 }
 
 :where(.ui-checkbox) {
@@ -523,8 +521,6 @@
 .ui-checkbox-visual svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-
-  stroke-width: 2.5;
 }
 
 :where(.ui-input, .ui-textarea, .ui-native-select) {
@@ -744,11 +740,13 @@ html.ui-textarea-resizing {
   overflow: hidden auto;
   border: 0;
   border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-surface-raised);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow:
     0 4px 6px -1px var(--openbot-shadow-popover-ambient),
     0 2px 4px -2px var(--openbot-shadow-popover-ambient),
-    0 0 0 1px var(--openbot-border-strong);
+    0 0 0 1px var(--ui-menu-edge);
   color: var(--openbot-text-primary);
   transform-origin: var(--kb-select-content-transform-origin);
   animation: ui-select-content-in var(--openbot-duration-dialog) var(--openbot-ease-out) both;
@@ -788,7 +786,12 @@ html.ui-textarea-resizing {
 
 .ui-search-select-input {
   width: 100%;
+  background: var(--ui-menu-item-hover);
   padding-inline-start: var(--openbot-space-8);
+}
+
+.ui-search-select-input:not(:focus-visible, [aria-invalid="true"]) {
+  border-color: var(--ui-menu-edge);
 }
 
 .ui-search-select-root {
@@ -1267,7 +1270,7 @@ html.ui-textarea-resizing {
 :where(.ui-item-media) > svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
+  stroke-width: 1.5;
 }
 
 .ui-item-content {
@@ -1852,7 +1855,6 @@ html.ui-textarea-resizing {
 .ui-toast-icon {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-toast-loading-icon {
@@ -2340,9 +2342,11 @@ html.ui-textarea-resizing {
   z-index: var(--openbot-layer-tooltip);
   border: 0;
   border-radius: var(--openbot-radius-sm);
-  background: var(--openbot-bg-canvas);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
   box-shadow:
-    0 0 0 1px var(--openbot-border-strong),
+    0 0 0 1px var(--ui-menu-edge),
     var(--openbot-shadow-raised);
   padding: var(--openbot-space-1-5) var(--openbot-space-2);
   color: var(--openbot-text-primary);
@@ -2369,9 +2373,12 @@ html.ui-textarea-resizing {
   left: 50%;
   width: 8px;
   height: 8px;
-  background: var(--openbot-bg-canvas);
-  box-shadow: 1px 1px 0 var(--openbot-border-strong);
+  background: var(--ui-popover-frost-bg);
+  -webkit-backdrop-filter: var(--ui-popover-frost-filter);
+  backdrop-filter: var(--ui-popover-frost-filter);
+  box-shadow: 1px 1px 0 var(--ui-menu-edge);
   content: "";
+  clip-path: polygon(120% -20%, 120% 120%, -20% 120%);
   transform: translateX(-50%) rotate(45deg);
 }
 
@@ -2382,7 +2389,8 @@ html.ui-textarea-resizing {
 .ui-tooltip[data-placement="bottom"]::after {
   top: -4px;
   bottom: auto;
-  box-shadow: -1px -1px 0 var(--openbot-border-strong);
+  box-shadow: -1px -1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% 120%, -20% -20%, 120% -20%);
 }
 
 .ui-tooltip:is([data-placement="left"], [data-placement="right"])::after {
@@ -2397,7 +2405,8 @@ html.ui-textarea-resizing {
 .ui-tooltip[data-placement="left"]::after {
   right: -4px;
   left: auto;
-  box-shadow: 1px -1px 0 var(--openbot-border-strong);
+  box-shadow: 1px -1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% -20%, 120% -20%, 120% 120%);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -2407,7 +2416,8 @@ html.ui-textarea-resizing {
 
 .ui-tooltip[data-placement="right"]::after {
   left: -4px;
-  box-shadow: -1px 1px 0 var(--openbot-border-strong);
+  box-shadow: -1px 1px 0 var(--ui-menu-edge);
+  clip-path: polygon(-20% -20%, -20% 120%, 120% 120%);
   transform: translateY(-50%) rotate(45deg);
 }
 
@@ -2523,7 +2533,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-icon svg {
   width: var(--openbot-icon-lg);
   height: var(--openbot-icon-lg);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .ui-confirm-dialog[data-tone="destructive"] .ui-confirm-dialog-icon {
@@ -2609,7 +2618,6 @@ html.ui-textarea-resizing {
 .ui-confirm-dialog-actions .ui-button svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .ui-confirm-dialog-confirm.ui-button-variant-destructive {

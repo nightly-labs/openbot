@@ -10,6 +10,7 @@ import type {
   BrowserWindowModel,
   OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
+import { browserElementNotes } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import browserTakeoverPreviewUrl from "../../stories/assets/browser-takeover-preview.svg";
 import { STORY_BROWSER_CONTROL, STORY_BROWSER_TABS } from "./fixtures";
@@ -153,7 +154,7 @@ export function createMockBrowser(
     },
     openPictureInPicture: async (bounds) => bounds ?? { x: 16, y: 16, width: 420, height: 300 },
     closePictureInPicture: async () => undefined,
-    openLocalSignIn: async () => ({ signedIn: false }),
+    openLocalSignIn: async () => undefined,
     finishLocalSignIn: async ({ send }) => (send ? { cookies: 12, signedIn: true } : null),
     answerHttpSignIn: async ({ tabId }) => {
       if (!browserTabs.some((tab) => tab.id === tabId && tab.httpSignIn))
@@ -165,6 +166,35 @@ export function createMockBrowser(
       });
       emit(browserDisplayListeners, { tabs: browserTabs, activeTabId: activeBrowserTabId });
       emitAgentEvent({ type: "browser-changed", tabs: browserTabs, activeTabId: activeBrowserTabId });
+    },
+    changeElementNotes: async (change) => {
+      browserTabs = browserTabs.map((tab) => {
+        if (tab.id !== change.tabId) return tab;
+        const current = tab.elementNotes ?? { picking: false, notes: [] };
+        const next =
+          change.kind === "start" || change.kind === "stop"
+            ? { ...current, picking: change.kind === "start" }
+            : change.kind === "remove"
+              ? { ...current, notes: current.notes.filter((note) => note.id !== change.noteId) }
+              : current;
+        const { elementNotes: _notes, ...rest } = tab;
+        return next.picking || next.notes.length > 0 ? { ...rest, elementNotes: next } : rest;
+      });
+      emit(browserDisplayListeners, { tabs: browserTabs, activeTabId: activeBrowserTabId });
+      emitAgentEvent({ type: "browser-changed", tabs: browserTabs, activeTabId: activeBrowserTabId });
+      emitAgentEvent({ type: "browser-element-notes-changed", tabs: browserElementNotes(browserTabs) });
+    },
+    takeElementNotes: async (tabId) => {
+      const notes = browserTabs.find((tab) => tab.id === tabId)?.elementNotes?.notes ?? [];
+      browserTabs = browserTabs.map((tab) => {
+        if (tab.id !== tabId) return tab;
+        const { elementNotes: _notes, ...rest } = tab;
+        return rest;
+      });
+      emit(browserDisplayListeners, { tabs: browserTabs, activeTabId: activeBrowserTabId });
+      emitAgentEvent({ type: "browser-changed", tabs: browserTabs, activeTabId: activeBrowserTabId });
+      emitAgentEvent({ type: "browser-element-notes-changed", tabs: browserElementNotes(browserTabs) });
+      return notes;
     },
     dockPictureInPicture: async () => {
       emit(browserPictureInPictureListeners, { type: "dock" });

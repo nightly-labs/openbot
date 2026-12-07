@@ -5,6 +5,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.mcpSignInPageDoneDetail": "The agent tries the request again.",
   "status.agent.mcpSignInPageDecline": "Don't sign in",
   "status.agent.mcpSignInPageDeclineDetail": "The request stops.",
+  "status.agent.mcpToolApproval": "Use the {app} app: {tool}",
   "status.agent.elicitationMoreOptions": "More choices: {options}. To select one, type it as your answer.",
   "status.agent.planApprovalHeader": "Plan approval",
   "status.agent.planApprovalEmpty": "The agent did not write a plan.",
@@ -23,6 +24,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.modelSwitchedForError": "Provider error. Switched to {model}.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous} has no credits left. Switched to {model}. To use it again, add credits and then select it.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google says that your account cannot use {previous}. Switched to {model}. To try it again, select it.",
   "status.agent.modelReturnedAfterError": "Switched back to {model} after the provider error.",
   "status.agent.modelSwitchedForRemovedModel": "{previous} is no longer available. Switched to {model}.",
   "status.agent.marketplaceSuggested": "Suggested a Marketplace app: {app}.",
@@ -41,6 +44,10 @@ export const messages = defineMessages("status.agent", {
   "status.agent.creditVideoApproval": "Generate a video with {model}. This uses {credits} credits.",
   "status.agent.creditMediaChannel":
     "The result shows in the channel {channel}, and each member of this server who reads the channel can see it.",
+  "status.agent.creditVideoLateShown": "The video that you started is ready, and it shows in the chat.",
+  "status.agent.creditImageLateShown": "The image that you started is ready, and it shows in the chat.",
+  "status.agent.creditMediaLateFile": "Its file is {file}",
+  "status.agent.creditMediaLateFailed": "The video or image that you started was not made. {reason}",
   "status.agent.creditsHoldBalance": "This uses {credits} credits, and the balance is {balance} credits.",
   "status.agent.creditsHoldAgentsOff": "Agents on this server cannot use credits.",
   "status.agent.screenCapturePermissionNext": "macOS can then ask you to allow Screen Recording for OpenBot.",
@@ -75,6 +82,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.browserProfileShared":
     "Move {agents} to the shared browser profile. They get its sign-ins and cookies. Their open tabs close.",
   "status.agent.browserProfileOwn": "Give {agents} each a browser profile of its own. Their open tabs close.",
+  "status.agent.addFolders": "Let {agent} change files in {folders}.",
+  "status.agent.newAgentFolders": "Make the agent {agent} and let it change files in {folders}.",
   "status.agent.feedbackSending": "Sending your feedback to the OpenBot team…",
   "status.agent.workflowDelete": "Delete the workflow {title} with its runs and versions. Its open steps stop.",
   "status.agent.deleteAgents": "Delete {agents} with their chats and files. You cannot undo this.",
@@ -116,6 +125,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.memoriesUpdating": "Updating its memories…",
   "status.agent.skillUsing": "Using the skill {name}…",
   "status.agent.backdropSetting": "Changing the backdrop…",
+  "status.agent.dashboardUpdating": "Updating the Dashboard…",
   "status.agent.skillReading": "Reading a skill…",
   "status.agent.toolStepFailed": "A tool step failed; reviewing the result and deciding what to try next…",
   "status.agent.toolResultReviewing": "Reviewing the latest tool result…",
@@ -190,6 +200,7 @@ export const messages = defineMessages("status.agent", {
   "status.agent.nextStepContinues": "The agent stopped before its next step. It continues ({current} of {limit}).",
   "status.agent.planContinues": "The plan has open steps. The agent continues ({current} of {limit}).",
   "status.agent.planStopped": "The agent stopped with open steps in its plan. Send a message to continue.",
+  "status.agent.turnStopped": "The agent stopped.",
   "status.agent.continuationLimitReached":
     "The agent stopped before the request was done. It cannot continue by itself again. Send a message to continue.",
   "status.agent.compactionContinues":

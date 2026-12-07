@@ -72,7 +72,7 @@ const draftFields = {
   name: string(80),
   title: string(120),
   instructions: string(2000),
-  members: list(member, 100),
+  members: list(member, 500),
   leadAgentId: nullable(identifier),
 };
 

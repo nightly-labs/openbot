@@ -3,7 +3,7 @@ import { lstat, open, realpath } from "node:fs/promises";
 import { basename, isAbsolute } from "node:path";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AgentEvent, AttachmentSummary, ConversationSnapshot } from "@openbot/contracts/ipc";
+import type { AgentEvent, AttachmentSummary, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result } from "effect";
 import {
   type AttachmentOperationError,
@@ -29,6 +29,9 @@ export interface AttachmentSourceScope {
 }
 
 const WORKSPACE_OR_SHARED: AttachmentSourceScope = { allowAnyReadablePath: false };
+
+const anyMessage = () => true;
+const notSentByPerson = (message: ConversationMessage) => message.source !== "user";
 
 const ANSWER_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ANSWER_FILES = INPUT_LIMITS.attachments;
@@ -116,7 +119,7 @@ export class AttachmentGateway {
       const staged = yield* this.#mailbox
         .stageGeneratedAttachments({ sources, ownerAgentId: agentId, ownerThreadId: snapshot.threadId })
         .pipe(Effect.mapError((failure) => attachmentFailure(failure.cause)));
-      const { attachments } = yield* this.#withoutTurnCopies(snapshot, answer.turnId, staged);
+      const { attachments } = yield* this.#withoutTurnCopies(snapshot, answer.turnId, staged, anyMessage);
       if (attachments.length === 0) return;
       const previous = answer.attachments;
       answer.attachments = [...(previous ?? []), ...attachments];
@@ -148,11 +151,12 @@ export class AttachmentGateway {
     snapshot: ConversationSnapshot,
     turnId: string | undefined,
     staged: AttachmentSummary[],
+    showsCopies: (message: ConversationMessage) => boolean,
   ) {
     if (turnId === undefined) return { attachments: staged, shown: [] };
     const shownByDigest = new Map<string, AttachmentSummary>();
     for (const message of snapshot.messages) {
-      if (message.turnId !== turnId) continue;
+      if (message.turnId !== turnId || !showsCopies(message)) continue;
       for (const attachment of message.attachments ?? []) {
         const digest = this.#mailbox.attachmentSha256(attachment.id);
         if (digest && !shownByDigest.has(digest)) shownByDigest.set(digest, attachment);
@@ -205,7 +209,12 @@ export class AttachmentGateway {
               ownerThreadId: publicThreadId,
             })
             .pipe(Effect.mapError((failure) => attachmentFailure(failure.cause)));
-          const { attachments, shown } = yield* this.#withoutTurnCopies(snapshot, params.turnId, staged);
+          const { attachments, shown } = yield* this.#withoutTurnCopies(
+            snapshot,
+            params.turnId,
+            staged,
+            notSentByPerson,
+          );
           const alreadyShown = shown.map((attachment) => ({ id: attachment.id, name: attachment.name }));
           if (attachments.length === 0) {
             return yield* this.#attachedResult(senderAgentId, null, [], alreadyShown, folder);
@@ -245,7 +254,10 @@ export class AttachmentGateway {
             return yield* attachmentFailure(error);
           }
           try {
-            this.#hooks.emit({ type: "conversation", snapshot: structuredClone(snapshot) });
+            this.#hooks.emit({
+              type: "conversation",
+              snapshot: structuredClone(this.#conversation.publishedWindow(snapshot)),
+            });
           } catch (error) {
             try {
               this.#hooks.emitError("conversation_publication_failed", error, senderAgentId);

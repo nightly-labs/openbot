@@ -52,9 +52,11 @@ import { insertAtSelection, insertPastedText, rowAttachments } from "../conversa
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
+import { createThreadQuestionCard } from "../conversation/ThreadQuestionCard";
 import { createTurnSteps } from "../conversation/turn-steps";
 import { createTurnStreamHold } from "../conversation/turn-stream-hold";
 import { useTurnTrace } from "../conversation/turn-trace";
+import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import type { TaskEvent, TasksSource } from "./tasks-port";
 
@@ -146,6 +148,7 @@ function toastError(error: unknown, fallback: AppTextKey): void {
 }
 
 export function TasksView(props: TasksViewProps) {
+  const remoteChatContent = useRemoteChatContent();
   const [state, setState] = createStore<TasksViewState>({
     snapshots: {},
     conversations: {},
@@ -724,6 +727,11 @@ export function TasksView(props: TasksViewProps) {
         ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld)
         : messages,
     );
+    const questionCard = createThreadQuestionCard({
+      agents: () => props.agents,
+      onSelectAgent: () => undefined,
+      onOpenLink: (url) => props.onOpenLink(url),
+    });
     const turnSteps = createTurnSteps({
       messages: () => messages,
       lines: () => undefined,
@@ -827,6 +835,7 @@ export function TasksView(props: TasksViewProps) {
               onOpenLink={props.onOpenLink}
               onPreview={(attachment) => props.onAttachmentAction(attachment, "open")}
               onAttachmentAction={props.onAttachmentAction}
+              remoteContent={remoteChatContent.enabled(props.serverId)}
               mediaSource={props.mediaSource}
               downloads={props.downloads}
               approval={approval()}
@@ -844,6 +853,7 @@ export function TasksView(props: TasksViewProps) {
               activeSteps={turnSteps.activeSteps()}
               stepsOpenByDefault={showAgentSteps()}
               sendShortcut={props.sendShortcut}
+              messageCard={questionCard}
             />
           </TaskPanel>
         )}

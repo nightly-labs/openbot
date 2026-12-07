@@ -1,5 +1,10 @@
 import { isAgentTemplateId } from "@openbot/contracts/agent-template-links";
-import { type BillingState, parseBillingState } from "@openbot/contracts/billing";
+import {
+  type BillingPlanChangePreview,
+  type BillingState,
+  parseBillingPlanChangePreview,
+  parseBillingState,
+} from "@openbot/contracts/billing";
 import { type BillingDetails, parseBillingDetails } from "@openbot/contracts/billing-details";
 import { type CreditMediaCatalog, parseCreditMediaCatalog } from "@openbot/contracts/credit-media";
 import {
@@ -99,6 +104,7 @@ import {
   isDiscoverModelsResult,
   isElevenLabsSpeechVoice,
   isPlanStartAfterMs,
+  isPreferredVoiceLanguages,
   isProviderDetectionSettings,
   isRemoteDesktopSetupStatus,
   isRemoteDesktopTestStatus,
@@ -509,6 +515,7 @@ export function decodeUpdatePreference(value: unknown): UpdatePreference {
     autoDownload: requiredBoolean(preference, "autoDownload"),
     allowRemoteUpdates: requiredBoolean(preference, "allowRemoteUpdates"),
     autoInstall: requiredBoolean(preference, "autoInstall"),
+    earlyAccess: requiredBoolean(preference, "earlyAccess"),
   };
 }
 
@@ -520,6 +527,8 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
+    useGpu: nullableBoolean(preference, "useGpu"),
+    useGpuAtStart: nullableBoolean(preference, "useGpuAtStart"),
   };
 }
 
@@ -608,9 +617,12 @@ export function decodeVoiceModelStatuses(value: unknown): VoiceModelStatus[] {
 }
 
 export function decodeVoiceSettings(value: unknown): VoiceSettings {
-  const { modelId, language } = decodeRecord(value, "voice settings");
+  const { modelId, language, preferredLanguages } = decodeRecord(value, "voice settings");
   if (!isVoiceModelId(modelId) || !isVoiceLanguage(language)) throw new Error("Invalid voice settings.");
-  return { modelId, language };
+  if (preferredLanguages === undefined || preferredLanguages === null)
+    return { modelId, language, preferredLanguages: null };
+  if (!isPreferredVoiceLanguages(preferredLanguages)) throw new Error("Invalid voice settings.");
+  return { modelId, language, preferredLanguages: [...preferredLanguages] };
 }
 
 export function decodeVoiceSettingsState(value: unknown): VoiceSettingsState {
@@ -788,6 +800,12 @@ export function decodeBillingState(value: unknown): BillingState {
   const state = parseBillingState(value);
   if (!state) throw new Error("Invalid billing state response.");
   return state;
+}
+
+export function decodeBillingPlanChangePreview(value: unknown): BillingPlanChangePreview {
+  const preview = parseBillingPlanChangePreview(value);
+  if (!preview) throw new Error("Invalid plan change response.");
+  return preview;
 }
 
 export function decodeBillingDetails(value: unknown): BillingDetails {

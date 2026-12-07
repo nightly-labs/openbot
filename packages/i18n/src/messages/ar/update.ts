@@ -18,7 +18,7 @@ export const messages = {
   "update.provider.updating": "جارٍ تحديث {name}",
   "update.provider.downloading": "جارٍ تنزيل {name}",
   "update.provider.downloaded": "تم تنزيل {name}",
-  "update.provider.downloadFailed": "فشل تنزيل {name}",
+  "update.provider.setupFailed": "فشل إعداد {name}",
   "update.provider.downloadFailedRetry": "فشل التنزيل. حاول مرة أخرى.",
   "update.provider.waiting": "في انتظار تحديث {name}",
   "update.provider.failed": "فشل تحديث {name}",

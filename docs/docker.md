@@ -280,6 +280,14 @@ when it is newer than the container. For an install, it makes the container agai
 with the same data. It writes the state of the request to `update-status`, which the container mounts
 read-only.
 
+After each download and each start, `openbot-instance` removes the OpenBot images that have no tag
+and that no container uses (`docker image prune` with the label `org.opencontainers.image.source` of
+OpenBot). Each release adds about 1.4 GB, so without this the disk of the host fills up. Images of
+other programs, tagged images (`OPENBOT_TAG`) and the images that a container uses stay. A host with
+an older copy of the `docker` folder keeps all old images: copy the new folder to the host, then run
+`docker image prune --filter label=org.opencontainers.image.source=https://github.com/nightly-labs/openbot`
+once.
+
 `setup` installs the units. `create`, `up` and `upgrade` make the folders, add the tmpfs of the
 requests to `/etc/fstab` and enable the path unit of the instance. An instance with `OPENBOT_TAG` in
 its env file keeps that tag and offers no update in the app. An instance made before this release gets them with `setup`, then
@@ -463,7 +471,8 @@ Main has an OOM score adjustment of 0 in the container, and each process that it
 So when the container is out of memory, the kernel is more likely to stop a provider CLI, an MCP
 server or an agent tool than OpenBot. Agent processes also run at nice 10, and at the `critical` level
 main stops leftover agent processes, such as the workers of a build whose parent was stopped. See
-[agent processes](hosted-servers.md#memory).
+[agent processes](hosted-servers.md#memory). The container does not split its cgroup: agent processes
+share the CPU, disk and memory of the container with main.
 
 ## Environment
 
@@ -512,6 +521,12 @@ architecture from the AppImage of that release, after it checks the AppImage aga
 checksums. `docker/Dockerfile` unpacks the AppImage to `/opt/OpenBot/app` and installs the packages
 of a self-hosted server from that release. The workflow starts and stops each image once, and pushes
 the images to GHCR only after the GitHub Release is published.
+
+The package step installs the current Ubuntu security updates, because the Ubuntu base image can be
+older than a fix: in November 2026 the newest `ubuntu:24.04` image still had libc6 2.39-0ubuntu8.9,
+and the glibc fixes of USN-9065-1 were only in the Ubuntu archive. Dependabot opens a pull request
+each week when a new `ubuntu:24.04` digest is available. It does not change the tag: the package
+lists are for Ubuntu 24.04.
 
 `tini` is process 1. It starts `resources/hosting/openbot-container` from the release, which checks
 that it can make a user namespace, starts D-Bus, two virtual displays and the keyring, and then

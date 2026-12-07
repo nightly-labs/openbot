@@ -78,6 +78,7 @@ export interface LiveActivityViewInput {
   actionKey: Uint8Array;
   threadId?: string | null;
   redact: (text: string) => string;
+  planStep?: (agentId: string, turnId: string) => { current: number; total: number } | null;
 }
 
 export const LIVE_ACTIVITY_URL = "openbot://live-activity";
@@ -96,7 +97,7 @@ const APPROVAL_COMMAND_LIMIT = 140;
 
 type LiveActivityExtras = Pick<AgentLiveActivityProps, "avatar" | "tapUrl" | "buttons" | "agents" | "agentCount">;
 type LiveActivityTexts = "listUrl" | "moreLabel" | "appName" | "staleLabel" | "staleDetail";
-type LiveActivityText = Pick<LiveActivityViewInput, "t" | "agentColor" | "redact">;
+type LiveActivityText = Pick<LiveActivityViewInput, "t" | "agentColor" | "redact" | "planStep">;
 const SEVERAL_AGENTS_TINT = "#FFFFFF";
 const AGENT_LIST_LINES = 3;
 export const UNREAD_AGENT_ROWS = 4;
@@ -167,7 +168,7 @@ export function liveActivityProps(
 
 function liveActivityContent(
   presentation: DynamicIslandPresentation,
-  { t, agentColor, redact }: LiveActivityText,
+  { t, agentColor, redact, planStep }: LiveActivityText,
 ): Omit<AgentLiveActivityProps, keyof LiveActivityExtras | LiveActivityTexts> | null {
   const agentText = (source: string, lead: number, max: number) =>
     liveActivityMarkdown(messageSummary(redact(source), lead), max);
@@ -181,6 +182,8 @@ function liveActivityContent(
         text: agentText(item.task, ROW_LEAD, ROW_TEXT_LIMIT),
       }));
       const first = presentation.working[0];
+      const step =
+        presentation.working.length === 1 && first?.turnId ? (planStep?.(first.agent.id, first.turnId) ?? null) : null;
       return {
         mode: "working",
         label: t("mobile.liveActivity.badge.working"),
@@ -194,7 +197,7 @@ function liveActivityContent(
             : t("mobile.liveActivity.badge.working"),
         compactTint:
           presentation.working.length > 1 ? SEVERAL_AGENTS_TINT : first ? agentColor(first.agent) : "#8E8E93",
-        footer: "",
+        footer: step ? t("mobile.liveActivity.planStep", step) : "",
         detailLines: 2,
         detailMarkdown: true,
         rows,
@@ -331,7 +334,15 @@ export function liveActivityButtons(
     const { item } = presentation;
     const [question, ...others] = item.questions;
     const options = question?.options ?? [];
-    if (!question || others.length > 0 || question.isSecret || options.length === 0 || options.length > 3) return [];
+    if (
+      !question ||
+      others.length > 0 ||
+      question.isSecret ||
+      question.multiSelect ||
+      options.length === 0 ||
+      options.length > 3
+    )
+      return [];
     return options.map((option, index) => ({
       label: limit(option.label, BUTTON_LIMIT),
       prominent: index === 0,

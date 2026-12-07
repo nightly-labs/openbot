@@ -122,7 +122,7 @@ export function DeletedChatsScreen() {
                   style={{ opacity: restoring !== null && restoring !== channel.id ? 0.5 : 1 }}
                   onPress={() => restore(channel)}
                 >
-                  <RotateCcw color={String(foreground)} size={16} strokeWidth={1.9} />
+                  <RotateCcw color={String(foreground)} size={16} />
                   <Typography.Paragraph type="body-xs" weight="semibold">
                     {t("mobile.channel.deleted.restore")}
                   </Typography.Paragraph>

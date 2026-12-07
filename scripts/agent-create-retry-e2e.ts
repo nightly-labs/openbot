@@ -20,6 +20,7 @@ import {
   decodeTeamProtocolV9WebRtcHttpRequest,
   encodeTeamProtocolV9WebRtcHttpRequest,
 } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
+import { sourceText } from "@openbot/i18n/source";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { plugin } from "bun";
 import { Effect } from "effect";
@@ -242,6 +243,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 
 interface Host {
@@ -255,10 +258,11 @@ interface Host {
 }
 
 let host: Host | null = null;
+let agentLimit = 500;
 
 async function startHost(): Promise<Host> {
   const database = new OpenBotDatabase(userData);
-  const agentStore = new AgentStore(userData, home, database);
+  const agentStore = new AgentStore(userData, home, database, undefined, undefined, () => agentLimit);
   const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.database);
   const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
   const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
@@ -549,6 +553,35 @@ try {
     assert.notEqual(results[0]?.id, results[1]?.id);
     return { agents: results.length };
   });
+
+  await step(
+    "the host refuses a new agent at the agent limit of the server, and allows it above the limit",
+    async () => {
+      const token = await login(OWNER);
+      const before = agentIds().length;
+      agentLimit = before;
+      const refused = await call("POST", TEAM_API_ROUTES.agents.all, {
+        token,
+        body: {
+          name: "Over limit",
+          description: "",
+          avatarSeed: "over-limit",
+          avatarHue: null,
+          initialMessage: "Say hello. over-limit",
+        },
+      });
+      const refusedError = isRecord(refused.body) ? refused.body.error : null;
+      assert.equal(refused.status, 409, "The host did not refuse the agent above its limit.");
+      assert.equal(refusedError, sourceText("error.agent.hostLimit", { limit: before }));
+      assert.equal(agentIds().length, before, "The refused create made an agent.");
+      agentLimit = before + 1;
+      const allowed = await create(token, "limit");
+      assert.equal(allowed.status, 201);
+      assert.equal(agentIds().length, before + 1);
+      agentLimit = 500;
+      return { limit: before, refused: refused.status, refusedError, allowed: allowed.status };
+    },
+  );
 
   report.passed = true;
 } finally {

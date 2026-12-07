@@ -77,7 +77,15 @@ export function choiceBlockOf(prompt: ConversationQuestionPrompt, uiBlock: Conve
   return spec.multiple || !question.options?.length ? spec : null;
 }
 
-export function QuestionText({ question, variant }: { question: string; variant: "title" | "body" | "secondary" }) {
+export function QuestionText({
+  question,
+  variant,
+  remoteContent = false,
+}: {
+  question: string;
+  variant: "title" | "body" | "secondary";
+  remoteContent?: boolean;
+}) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
   return (
     <ChatMarkdown
@@ -88,13 +96,14 @@ export function QuestionText({ question, variant }: { question: string; variant:
       inline
       finished
       selectable={false}
+      remoteContent={remoteContent}
     />
   );
 }
 
-export function QuestionDetail({ detail }: { detail: string }) {
+export function QuestionDetail({ detail, remoteContent = false }: { detail: string; remoteContent?: boolean }) {
   const secondaryColor = useCSSVariable("--openbot-text-secondary");
-  return <ChatMarkdown body={detail} color={String(secondaryColor)} compact finished />;
+  return <ChatMarkdown body={detail} color={String(secondaryColor)} compact finished remoteContent={remoteContent} />;
 }
 
 export function PromptStatus({ controller, canSend }: { controller: QuestionPromptController; canSend: boolean }) {
@@ -199,31 +208,33 @@ function FieldRow({
   label,
   last,
   compact,
+  stacked = false,
   children,
 }: {
   label: string;
   last: boolean;
   compact: boolean;
+  stacked?: boolean;
   children: ReactNode;
 }) {
   return (
     <View
-      className={`min-h-11 flex-row items-center gap-3 py-1.5 ${last ? "" : "border-separator"}`}
+      className={`min-h-11 py-1.5 ${stacked ? "gap-0.5" : "flex-row items-center gap-3"} ${last ? "" : "border-separator"}`}
       style={last ? undefined : { borderBottomWidth: StyleSheet.hairlineWidth }}
     >
-      <Typography type={compact ? "body-sm" : undefined} className="max-w-[50%] shrink">
+      <Typography type={compact ? "body-sm" : undefined} className={stacked ? undefined : "max-w-[50%] shrink"}>
         {label}
       </Typography>
-      <View className="min-w-0 flex-1 flex-row justify-end">{children}</View>
+      {stacked ? children : <View className="min-w-0 flex-1 flex-row justify-end">{children}</View>}
     </View>
   );
 }
 
-function FieldValue({ value, compact }: { value: string; compact: boolean }) {
+function FieldValue({ value, compact, stacked = false }: { value: string; compact: boolean; stacked?: boolean }) {
   return (
     <Typography
       type={compact ? "body-sm" : undefined}
-      className="min-w-0 shrink text-right text-grouped-secondary"
+      className={stacked ? "py-1 text-grouped-secondary" : "min-w-0 shrink text-right text-grouped-secondary"}
       numberOfLines={compact ? 2 : undefined}
     >
       {value}
@@ -271,7 +282,13 @@ export function ConfirmBody({
                 </FieldRow>
               );
             return (
-              <FieldRow key={`select\n${field.select}`} label={field.label} last={last} compact={compact}>
+              <FieldRow
+                key={`select\n${field.select}`}
+                label={field.label}
+                last={last}
+                compact={compact}
+                stacked={!compact}
+              >
                 {onSelect && !compact ? (
                   <SettingsPicker<string>
                     value={selectValue(field)}
@@ -279,13 +296,14 @@ export function ConfirmBody({
                     enabled={!disabled}
                     dark={theme === "dark"}
                     label={field.label}
+                    fullWidth
                     onChange={(option) => {
                       void haptics.selection();
                       onSelect(field.select, option);
                     }}
                   />
                 ) : (
-                  <FieldValue value={selectValue(field)} compact={compact} />
+                  <FieldValue value={selectValue(field)} compact={compact} stacked={!compact} />
                 )}
               </FieldRow>
             );
@@ -506,10 +524,12 @@ export function ChatChoicePrompt({
   spec,
   controller,
   canSend,
+  remoteContent = false,
 }: {
   spec: UiChoiceBlock;
   controller: QuestionPromptController;
   canSend: boolean;
+  remoteContent?: boolean;
 }) {
   const { t } = useText();
   const card = useChatCardSurface();
@@ -534,7 +554,7 @@ export function ChatChoicePrompt({
     >
       <View className="flex-row items-center gap-2">
         <View className="min-w-0 flex-1">
-          <QuestionText question={spec.title} variant="title" />
+          <QuestionText question={spec.title} variant="title" remoteContent={remoteContent} />
         </View>
         <Button
           variant="ghost"

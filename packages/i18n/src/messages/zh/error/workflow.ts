@@ -13,6 +13,7 @@ export const messages = {
   "error.workflow.serverTooOld": "该服务器不支持工作流，请更新运行它的电脑上的 OpenBot。",
   "error.workflow.newerSteps": "该工作流包含来自更新版 OpenBot 的步骤。更新 OpenBot 后才能更改它。",
   "error.workflow.nodeUnsupported": "该版本的 OpenBot 暂时无法运行图片、文件和消息步骤。",
+  "error.workflow.approvalAlone": "审批步骤不能单独运行。请运行工作流，或从此步骤开始运行。",
   "error.workflow.interrupted": "该步骤运行时 OpenBot 停止了，请再次运行。",
   "error.workflow.agentMissing": "为该步骤选择一个助手。",
   "error.workflow.handoffFailed": "OpenBot 无法把该步骤发送给它的助手。",
@@ -46,6 +47,8 @@ export const messages = {
   "error.workflow.mediaNotMade": "模型没有生成图片或视频。模型的回答：{answer}",
   "error.workflow.pictureMissing": "服务器上已没有这张图片，请重新发送。",
   "error.workflow.pictureType": "请使用 PNG、JPEG 或 WebP 图片。",
+  "error.workflow.assetType":
+    "请使用 PNG、JPEG 或 WebP 图片，MP4 或 MOV 视频，或 MP3、M4A、WAV、AAC、OGG、FLAC 音频文件。",
   "error.workflow.mediaInputMissing": "前一步的图片不可用，请再次运行该步骤。",
   "error.workflow.mediaEmptyRequest": "请写一段描述，或先运行前面的步骤，让文本或图片传进来。",
   "error.workflow.mediaInputNotImage": "此步骤只接收图片，不接收视频。请删除来自视频的连接。",
