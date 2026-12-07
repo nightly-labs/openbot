@@ -681,16 +681,18 @@ export class BrowserCdpEngine {
                   yield* writeHidden(send, node, text);
                   continue;
                 }
+                const kind = nodes.kinds[index];
+                const keyed = kind?.password === true && !kind.oneTimeCode;
                 yield* send("DOM.focus", { backendNodeId: node.backendNodeId }, node.sessionId);
                 yield* this.#callOnNode(
                   send,
                   node.backendNodeId,
-                  `function(origin) {
+                  `function(origin, keyed) {
                 if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || this.disabled || this.readOnly) throw new Error('Authentication target changed.');
                 this.select();
-                ${COUNT_TYPED_KEYS}
+                if (keyed) {${COUNT_TYPED_KEYS}}
               }`,
-                  [nodes.origin],
+                  [nodes.origin, keyed],
                   node.sessionId,
                   node.contextId,
                 );
@@ -698,6 +700,10 @@ export class BrowserCdpEngine {
                   return yield* browserFailure(new Error("Authentication page changed."));
                 const text = values[index];
                 if (text === undefined) return yield* browserFailure(new Error("Authentication target changed."));
+                if (!keyed) {
+                  yield* send("Input.insertText", { text }, node.sessionId);
+                  continue;
+                }
                 const chain = yield* this.#focusChain(send, node.backendNodeId, node.sessionId);
                 const holdsFocus = Effect.gen({ self: this }, function* () {
                   if (generation !== this.#documentGeneration)
@@ -736,7 +742,18 @@ export class BrowserCdpEngine {
                     node.contextId,
                   ).pipe(Effect.asVoid),
                   beforeNext: () => holdsFocus,
-                });
+                }).pipe(
+                  Effect.tapError(() =>
+                    this.#callOnNode(
+                      send,
+                      node.backendNodeId,
+                      `function() { this.value = ''; }`,
+                      [],
+                      node.sessionId,
+                      node.contextId,
+                    ).pipe(Effect.ignore),
+                  ),
+                );
               }
               if (submission === "on_input" || generation !== this.#documentGeneration) return;
               const { button } = nodes;
