@@ -726,7 +726,9 @@ for each directory and the agents that opened sessions there (`holdsRetiredMcpSe
 change (access narrowed, a server turned off or removed), `AgentService` asks `ProviderRuntime` to
 restart each provider that still holds a server none of those agents may use, with
 `restartProviderWhenIdle`: running turns finish, new turns wait, and the new process gets only the
-allowed servers (#25191). Added access does not restart. `scripts/opencode-mcp-access-narrow-e2e.ts`
+allowed servers (#25191). An agent with its own process (Workspace only on macOS, or its own provider
+account) loses that process when it is idle, or before its next turn, so that turn starts a new one.
+Added access does not restart. `scripts/opencode-mcp-access-narrow-e2e.ts`
 drives the real OpenCode CLI.
 
 OpenCode also keeps one `openbot` server for each directory, so the sessions of one directory share
