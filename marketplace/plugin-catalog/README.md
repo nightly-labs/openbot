@@ -297,6 +297,27 @@ Troubleshooting:
 - The agent sees the wrong report suites: the connection uses another organization or login company.
   Sign out, sign in, and select the correct organization. `findCompanies` lists the login companies.
 
+## Didit
+
+The listing connects to Didit's own MCP server at `https://mcp.didit.me/mcp`
+(<https://docs.didit.me/integration/mcp/overview>). A request with no credential gets a 401 with
+a `Bearer` challenge that names the protected-resource metadata
+`https://mcp.didit.me/.well-known/oauth-protected-resource/mcp`. The authorization server is
+`https://business.didit.me`. Its metadata
+(`https://business.didit.me/.well-known/oauth-authorization-server`) has a
+`registration_endpoint` and lists `S256` in `code_challenge_methods_supported`, so the user signs
+in through the browser and types no key. The server can read and write, with the permissions of
+the signed-in user's console role.
+
+Troubleshooting:
+
+- The agent sees too many tools, or none of the organization: Didit documents toolsets and a
+  read-only mode at <https://docs.didit.me/integration/mcp/toolsets>. Add an MCP server with the
+  address `https://mcp.didit.me/mcp?toolsets=core` in the MCP servers settings, and select
+  Sign in.
+- A tool answers 403: the console role of the signed-in user lacks that permission. Change the
+  role in the Didit console, or sign in with another user.
+
 ## ElevenLabs
 
 The listing connects to ElevenLabs' hosted MCP server at `https://api.elevenlabs.io/v1/mcp`
