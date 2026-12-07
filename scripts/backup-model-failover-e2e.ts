@@ -223,6 +223,24 @@ const turn = (message) => {
     result({ is_error: true, result: "You've hit your limit. Try again later." });
     return;
   }
+  if (input.includes("usage-credits") && model === ${JSON.stringify(PRIMARY)} && !input.includes("Continue the unfinished task")) {
+    const callId = "toolu_" + randomUUID().replaceAll("-", "");
+    write({ type: "assistant", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "tool_use", id: callId, name: "Bash", input: { command: "echo first-step" } }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    write({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: callId, content: "first-step done" }] },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    const timed = input.includes("usage-credits-timed");
+    if (timed)
+      write({ type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour", resetsAt: Math.floor(Date.now() / 1000) + 5 },
+        session_id: sessionId, uuid: randomUUID() });
+    const refused = timed ? "You're out of usage credits \\u00b7 resets 3am (UTC)" : "You're out of usage credits. Switch to another model to continue.";
+    write({ type: "assistant", error: "rate_limit", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
+      content: [{ type: "text", text: refused }], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } },
+      parent_tool_use_id: null, session_id: sessionId, uuid: randomUUID() });
+    result({ is_error: true, result: refused, api_error_status: 429 });
+    return;
+  }
   if (input.includes("refused-key") && process.env.CLAUDE_CONFIG_DIR === ${JSON.stringify(defaultClaudeConfig)}) {
     const refused = "Invalid API key · Please run /login";
     write({ type: "assistant", error: "authentication_failed", message: { id: "msg_" + randomUUID(), type: "message", role: "assistant", model,
@@ -2138,6 +2156,49 @@ try {
       },
     );
   }
+
+  await check("a Claude limit that names spent usage credits and a reset continues on the backup", async () => {
+    await restart();
+    const agent = await withBackup("CreditsLimit");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "usage-credits-timed: run the first step, then finish.");
+    assert.equal(outcome.status, "completed", `The request completes on the backup: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.deepEqual(
+      ran.map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+    );
+    assert.ok(ran[1]?.input.includes("Continue the unfinished task"), "The backup continues the work.");
+    assert.deepEqual(errorsFor(agent.id, since), [], "No error shows for the moved turn.");
+    const notes = await markers(agent.id, MODEL_SWITCH_ITEM_TYPES["usage-limit"]);
+    assert.deepEqual(
+      notes,
+      [sourceText("status.agent.modelSwitchedForLimit", { model: modelName(BACKUP) })],
+      "The chat names a usage limit, not a provider error.",
+    );
+    assert.equal(agentOf(agent.id).usageLimitReturn?.model, PRIMARY, "The agent keeps its own model to go back to.");
+    await waitFor("the agent to go back after the reset", () => agentOf(agent.id).model === PRIMARY, 90_000);
+    return { models: ran.map((turn) => turn.model), notes };
+  });
+
+  await check("a Claude refusal that names spent usage credits with no reset still shows the error", async () => {
+    await restart();
+    const agent = await withBackup("CreditsSpent");
+    const since = events.length;
+    const before = turns().length;
+    const outcome = await send(agent.id, "usage-credits-spent: run the first step, then finish.");
+    assert.equal(outcome.status, "failed", "The message fails.");
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "No backup continues a spent balance after work.",
+    );
+    assert.equal(agentOf(agent.id).model, PRIMARY, "The agent stays on its own model.");
+    assert.equal(errorsFor(agent.id, since).length, 1, "The chat shows the reason once.");
+  });
 
   await check("a refused sign-in skips a backup on the same account and shows the error", async () => {
     await restart();
