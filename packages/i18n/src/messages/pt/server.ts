@@ -364,6 +364,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-mail",
   "server.settings.experimentalEmailDescription":
     "Mostra a página de E-mail a todos os membros e verifica as caixas de correio para ver se há mensagens novas. Ao desativar, as contas ficam.",
+  "server.settings.experimentalEmailDefault": "Caixa de correio predefinida",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Os agentes e canais usam esta caixa quando não escolhem outra.",
+  "server.settings.experimentalMailboxEmpty": "Liga primeiro uma caixa de correio.",
   "server.settings.agentDefaultsTitle": "Padrões dos agentes",
   "server.settings.threadsCard": "Tópicos e fuso horário",
   "server.settings.creditsCard": "Créditos",

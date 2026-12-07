@@ -372,6 +372,9 @@ export const messages = {
   "server.settings.experimentalEmail": "דואר",
   "server.settings.experimentalEmailDescription":
     "הצג את דף הדואר לכל החברים, ובדוק אם יש דואר חדש בתיבות. כשמכבים אותו, החשבונות נשארים.",
+  "server.settings.experimentalEmailDefault": "תיבת דואר ברירת מחדל",
+  "server.settings.experimentalEmailDefaultDescription": "סוכנים וערוצים משתמשים בתיבה הזו כשלא בוחרים אחרת.",
+  "server.settings.experimentalMailboxEmpty": "חבר תיבת דואר תחילה.",
   "server.settings.agentDefaultsTitle": "ברירות מחדל של סוכנים",
   "server.settings.threadsCard": "שרשורים ואזור זמן",
   "server.settings.creditsCard": "קרדיטים",
