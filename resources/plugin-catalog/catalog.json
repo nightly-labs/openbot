@@ -417,6 +417,12 @@
       "detailSha256": "a28e13f1d97c7488063dcdebaff46472cf9224b213930724d66ebe24646fdc35"
     },
     {
+      "slug": "asin",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "06859f6620886d7493223e3da4bfa4cc3bb232c67175c14dff87f3b31b56bbd4"
+    },
+    {
       "slug": "atlan",
       "version": "1.0.0",
       "featured": false,

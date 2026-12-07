@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "4ecf9819b4b29f7a643b0c3f7b87b26e21b0894de3ad9e7ccc6509552916a134",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -433,6 +433,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "a28e13f1d97c7488063dcdebaff46472cf9224b213930724d66ebe24646fdc35",
+    },
+    {
+      slug: "asin",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "06859f6620886d7493223e3da4bfa4cc3bb232c67175c14dff87f3b31b56bbd4",
     },
     {
       slug: "atlan",
@@ -4255,6 +4261,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.artie.com",
     privacyPolicyUrl: "https://www.artie.com/privacy",
     termsUrl: "https://www.artie.com/docs/legal/terms-of-service",
+    skills: [],
+  },
+  asin: {
+    slug: "asin",
+    name: "Asin",
+    tagline: "Amazon price tracking",
+    description:
+      "Asin lets agents keep a watchlist of Amazon products on 11 Amazon marketplaces, read every price that Asin recorded for an ASIN, and see who sells a product and at what price. Agents can search Amazon to find an ASIN, track a product by its link, set a target price or drop alerts, and ask for a check right away. Shoppers buy at the right moment, and sellers and brands follow competitors' prices and offers. Sign in to your Asin account through the browser. Checks and alerts use credits from your Asin account.",
+    category: "data-analytics",
+    creatorName: "Asin",
+    iconUrl: "https://www.asin.dev/brands/asin/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-track", text: "Track the Amazon product at this link and email me when it drops below $70." },
+      { id: "prompt-find", text: "Find the ASIN of the Kindle Paperwhite on amazon.co.uk." },
+      { id: "prompt-offers", text: "Who sells this product on Amazon right now, cheapest first?" },
+      {
+        id: "prompt-lowest",
+        text: "Which products on my Asin watchlist are at their lowest price since I added them?",
+      },
+    ],
+    apps: [
+      {
+        id: "app-asin-mcp",
+        name: "Asin",
+        description: "Amazon watchlist, price history, offers and alerts, over Asin's MCP server with browser sign-in.",
+        iconUrl: "https://www.asin.dev/brands/asin/apple-touch-icon.png",
+        server: {
+          name: "asin",
+          transport: "http",
+          url: "https://www.asin.dev/api/mcp",
+          auth: [{ id: "asin-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.asin.dev",
+    privacyPolicyUrl: "https://www.asin.dev/privacy-policy",
+    termsUrl: "https://www.asin.dev/terms",
     skills: [],
   },
   atlan: {
