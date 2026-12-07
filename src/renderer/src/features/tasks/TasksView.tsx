@@ -736,6 +736,7 @@ export function TasksView(props: TasksViewProps) {
       messages: () => messages,
       lines: () => undefined,
       activeTurnId: () => hosted()?.activeTurnId,
+      shownRows: shownMessages,
     });
     const turnTrace = useTurnTrace({
       turnSteps,

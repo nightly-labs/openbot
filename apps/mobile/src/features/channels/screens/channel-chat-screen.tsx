@@ -6,7 +6,7 @@ import { ChatView } from "@/features/chat/components/chat-view";
 import { useLeaveChat } from "@/features/chat/components/use-leave-chat";
 import { useMessageDelete } from "@/features/chat/components/use-message-delete";
 import { useQuestionPrompt } from "@/features/chat/components/use-question-prompt";
-import { projectChannelMessages } from "@/features/chat/model/chat-messages";
+import { progressBubbleIds, projectChannelMessages } from "@/features/chat/model/chat-messages";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
 import { type TurnStepsSummary, unansweredChannelTurnSummaries } from "@/features/chat/model/turn-thinking";
 import { useProgressUpdates } from "@/features/chat/model/use-progress-updates";
@@ -190,6 +190,7 @@ function ChannelChat({
     return [...new Set(notes)];
   }, [archived, online, page?.waits, serverAgents, t, format]);
   const lastTurnSummaries = useRef<ReadonlyMap<string, TurnStepsSummary> | undefined>(undefined);
+  const bubbleIds = useMemo(() => progressBubbleIds(messages), [messages]);
   const turnSummaries = useMemo(() => {
     const entries = page?.messages ?? [];
     const latestTurns = new Map<string, string>();
@@ -201,10 +202,11 @@ function ChannelChat({
         memberWork.some(
           (activity) => activity.agentId === agentId && (activity.turnId ?? latestTurns.get(agentId)) === turnId,
         ),
+      bubbleIds,
       lastTurnSummaries.current,
     );
     return lastTurnSummaries.current;
-  }, [page?.messages, memberWork]);
+  }, [page?.messages, memberWork, bubbleIds]);
   const [unreadLine, setUnreadLine] = useState<{ messageId: string | null } | null>(null);
   const [freshPage, setFreshPage] = useState<"waiting" | "loaded" | "failed">("waiting");
   const hasUnread = (summary?.unreadCount ?? 0) > 0;
