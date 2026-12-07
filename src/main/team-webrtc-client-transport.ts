@@ -1396,7 +1396,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     this.#followHost(hostId, active);
   }
 
-  #followHost(hostId: string, active: ActiveHost): void {
+  #followHost(hostId: string, active: ActiveHost, cause: "go-away" | "ticket" = "ticket"): void {
     const hostWait = active.hostWait;
     const authentication = active.authentication;
     if (!hostWait || !authentication || hostWait.following || !this.#watchingHost(hostId, active)) return;
@@ -1415,7 +1415,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       this.#signalUrl = bootstrap.signalUrl;
       const moved = bootstrap.signalUrl !== hostWait.signalUrl;
       hostWait.signalUrl = bootstrap.signalUrl;
-      if (hostWait.hostPresent || !moved) return;
+      if (hostWait.hostPresent || (cause === "go-away" && !moved)) return;
       yield* TeamClientBridge.use((bridge) =>
         bridge.moveSignal({ peerId: hostId, signalUrl: bootstrap.signalUrl, token: bootstrap.ticket }),
       );
@@ -1446,7 +1446,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
     hostWait.goAwayTimer = setTimeout(
       () => {
         hostWait.goAwayTimer = null;
-        this.#followHost(hostId, active);
+        this.#followHost(hostId, active, "go-away");
       },
       Math.floor(Math.random() * Math.min(withinMs, SIGNAL_GO_AWAY_WITHIN_MS_LIMIT)),
     );
