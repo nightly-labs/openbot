@@ -1,4 +1,5 @@
 import { withAgentTaskUiBlocks } from "./agent-task-ui-blocks-v1";
+import { AGENT_TURN_RETRY_CODEC, isAgentTurnRetryRoute } from "./agent-turn-retry-v1";
 import { ATTACHMENT_PREVIEW_CODEC, isAttachmentPreviewRoute } from "./attachment-preview-v1";
 import { isChannelAttentionRoute, withChannelAttention } from "./channel-attention-v1";
 import { withChannelBrowser, withChannelDraftBrowser } from "./channel-browser-v1";
@@ -11,6 +12,7 @@ import {
 } from "./channel-picture-v1";
 import { withChannelSeenSubtasks } from "./channel-seen-subtasks-v1";
 import { withChannelTaskWaits } from "./channel-task-waits-v1";
+import { withChannelTaskWaitsV2 } from "./channel-task-waits-v2";
 import { CHANNEL_ROUTES, channelRequest, channelResponse, isChannelRoute } from "./channels-v1";
 import { isChannelHistoryExtentRoute, withChannelHistoryExtent } from "./history-extent-v1";
 import { isMcpSignInListRoute, mcpManyServersResponse, mcpManySignInsResponse } from "./mcp-many-servers-v1";
@@ -34,6 +36,7 @@ export interface TeamSideRouteOptions {
   channelBrowser?: boolean;
   channelSeenSubtasks?: boolean;
   channelTaskWaits?: boolean;
+  channelTaskWaitsV2?: boolean;
   mcpManyServers?: boolean;
   providerManyAccounts?: boolean;
   providerManyAccountsV2?: boolean;
@@ -63,7 +66,14 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
     const pictured = options?.channelPicture && status < 400 ? withChannelPicture(path, isolated, value) : isolated;
     const browser = options?.channelBrowser && status < 400 ? withChannelBrowser(path, pictured, value) : pictured;
     const seen = options?.channelSeenSubtasks && status < 400 ? withChannelSeenSubtasks(path, browser, value) : browser;
-    const waits = options?.channelTaskWaits && status < 400 ? withChannelTaskWaits(path, seen, value) : seen;
+    const waits =
+      status >= 400
+        ? seen
+        : options?.channelTaskWaitsV2
+          ? withChannelTaskWaitsV2(path, seen, value)
+          : options?.channelTaskWaits
+            ? withChannelTaskWaits(path, seen, value)
+            : seen;
     const multiSelect =
       options?.promptMultiSelect && status < 400 ? withChannelPromptMultiSelect(path, waits, value) : waits;
     return options?.channelAttention && status < 400 && isChannelAttentionRoute(path)
@@ -99,6 +109,10 @@ const ATTACHMENT_PREVIEW_SIDE_CODEC: TeamSideRouteCodec = {
   request: (_path, value) => ATTACHMENT_PREVIEW_CODEC.request(value),
   response: (_path, status, value) => ATTACHMENT_PREVIEW_CODEC.response(status, value),
 };
+const AGENT_TURN_RETRY_SIDE_CODEC: TeamSideRouteCodec = {
+  request: (_path, value) => AGENT_TURN_RETRY_CODEC.request(value),
+  response: (_path, status, value) => AGENT_TURN_RETRY_CODEC.response(status, value),
+};
 
 export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   if (isChannelRoute(path)) return CHANNEL_CODEC;
@@ -106,6 +120,7 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
   if (isMcpRoute(path)) return MCP_CODEC;
   if (isStorageRoute(path)) return STORAGE_CODEC;
   if (isAttachmentPreviewRoute(path)) return ATTACHMENT_PREVIEW_SIDE_CODEC;
+  if (isAgentTurnRetryRoute(path)) return AGENT_TURN_RETRY_SIDE_CODEC;
   const admin = optionalRouteCodec(path);
   return admin
     ? {

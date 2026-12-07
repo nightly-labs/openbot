@@ -56,12 +56,12 @@ import {
 } from "@openbot/contracts/owner-transfer";
 import {
   decodeIngressTickets,
-  decodeRemoteSession,
+  decodeRemoteSessionStart,
   decodeRemoteSessionTicket,
   type IngressHomeRequest,
   type IngressTicketRoute,
   type IngressTickets,
-  type RemoteSession,
+  type RemoteSessionStart,
   type RemoteSessionTicket,
 } from "@openbot/contracts/remote-control-plane";
 import { isBoolean, isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -235,6 +235,18 @@ export type VerifiedRemoteSessionTicket = Pick<
   clientPublicKey: string;
 };
 
+function hostListing(value: unknown) {
+  return { hosts: decodeRemoteHosts(value), transfers: decodeListedOwnerTransfers(value) };
+}
+
+function liveHostListing(value: unknown): ReturnType<typeof hostListing> | null {
+  try {
+    return hostListing(value);
+  } catch {
+    return null;
+  }
+}
+
 export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #options: Required<CentralAuthManagerOptions>;
   readonly #transport: Layer.Layer<CentralAuthTransport>;
@@ -247,6 +259,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   readonly #accessTokens = new AccountAccessTokens();
   readonly #listedTransfers = new ListedOwnerTransfers();
   #listedTransfersToken: string | null = null;
+  #liveHostList: (() => Effect.Effect<unknown>) | null = null;
   #mobileConnectLink: StoredMobileConnectLink | null = null;
   #sessionWrites = Semaphore.makeUnsafe(1);
   #sessionAccountId: string | null = null;
@@ -1229,11 +1242,16 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
       hostId: string,
-    ): Effect.fn.Return<RemoteSession, CentralAuthOperationError, CentralAuthTransport> {
+      clientPublicKey: string | null = null,
+    ): Effect.fn.Return<RemoteSessionStart, CentralAuthOperationError, CentralAuthTransport> {
       return yield* this.#authorizedRequestEffect(
         "/v2/remote/sessions/",
-        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hostId }) },
-        decodeRemoteSession,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(clientPublicKey === null ? { hostId } : { hostId, clientPublicKey }),
+        },
+        decodeRemoteSessionStart,
       );
     },
     (operation) => this.#owned(operation),
@@ -1248,14 +1266,19 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     (operation) => this.#owned(operation),
   ).bind(this);
 
+  useLiveHostList(source: (() => Effect.Effect<unknown>) | null): void {
+    this.#liveHostList = source;
+  }
+
   readonly #listHostsEffect = Effect.fn("CentralAuth.listHosts")(function* (
     this: CentralAuthManager,
   ): Effect.fn.Return<RemoteHostSummary[], CentralAuthOperationError, CentralAuthTransport> {
     const sessionToken = this.#sessionToken;
-    const listed = yield* this.#authorizedRequestEffect("/v2/remote/hosts/", { method: "GET" }, (value) => ({
-      hosts: decodeRemoteHosts(value),
-      transfers: decodeListedOwnerTransfers(value),
-    }));
+    const liveHostList = this.#liveHostList;
+    const live = liveHostList ? yield* liveHostList() : null;
+    const listed =
+      (live === null ? null : liveHostListing(live)) ??
+      (yield* this.#authorizedRequestEffect("/v2/remote/hosts/", { method: "GET" }, hostListing));
     if (sessionToken !== null && sessionToken === this.#sessionToken) {
       this.#listedTransfersToken = sessionToken;
       if (this.#listedTransfers.record(listed.transfers)) this.emit("ownerTransfersListed");

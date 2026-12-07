@@ -115,6 +115,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => rendererSends.push({ channel, payload }),
           };
@@ -677,6 +678,7 @@ try {
         desktopNotificationsEnabled: () => false,
         notificationPreviewEnabled: () => false,
         ownAgentNotificationLevels: () => new Map(),
+        ownNotificationRules: () => null,
       });
       manager.on("syncChanged", forwarders.forwardSyncChanged);
       const serverId = team.getIdentity()?.serverId;

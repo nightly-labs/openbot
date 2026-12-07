@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { AgentStatus, ProviderRuntimeSnapshot } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import lockValue from "../native-runtime.lock.json";
@@ -29,6 +29,7 @@ interface Scenario {
 interface Report {
   passed: boolean;
   systemCli?: { source: string; version: string; incomplete: boolean };
+  launchers?: Record<string, { source: string; version: string; incomplete: boolean }>;
   scenarios: Scenario[];
   afterDownload?: {
     phase: string;
@@ -50,6 +51,41 @@ mkdirSync(join(root, "stub"), { recursive: true });
 writeFileSync(stubSource, `console.log("codex-cli ${SYSTEM_VERSION}");\n`);
 execFileSync("bun", ["build", "--compile", stubSource, "--outfile", join(systemBin, "codex")], { stdio: "ignore" });
 const systemCodex = join(systemBin, "codex");
+
+const wrapperBin = join(root, "wrapper", "bin");
+mkdirSync(wrapperBin, { recursive: true });
+writeFileSync(join(wrapperBin, "codex"), `#!/bin/sh\nexec "${systemCodex}" "$@"\n`);
+await chmod(join(wrapperBin, "codex"), 0o755);
+
+const npmTargets: Record<string, string> = {
+  "linux-x64": "x86_64-unknown-linux-musl",
+  "linux-arm64": "aarch64-unknown-linux-musl",
+  "darwin-x64": "x86_64-apple-darwin",
+  "darwin-arm64": "aarch64-apple-darwin",
+};
+const npmPlatform = `${process.platform}-${process.arch}`;
+const npmTarget = npmTargets[npmPlatform] ?? "x86_64-unknown-linux-musl";
+function npmInstall(name: string, withHost: boolean): string {
+  const modules = join(root, name, "lib", "node_modules", "@openai");
+  const entry = join(modules, "codex", "bin", "codex.js");
+  mkdirSync(dirname(entry), { recursive: true });
+  writeFileSync(entry, `#!/bin/sh\nexec "${systemCodex}" "$@"\n`, { mode: 0o755 });
+  const platformPackage = join(modules, `codex-${npmPlatform}`);
+  const vendorBin = join(platformPackage, "vendor", npmTarget, "bin");
+  mkdirSync(vendorBin, { recursive: true });
+  writeFileSync(join(platformPackage, "package.json"), "{}");
+  copyFileSync(systemCodex, join(vendorBin, "codex"));
+  if (withHost) writeFileSync(join(vendorBin, "codex-code-mode-host"), "");
+  const launcher = join(root, name, "bin", "codex");
+  mkdirSync(dirname(launcher), { recursive: true });
+  symlinkSync(entry, launcher);
+  return launcher;
+}
+const launcherCodex = {
+  shellWrapper: join(wrapperBin, "codex"),
+  npmWithoutHost: npmInstall("npm-without-host", false),
+  npmComplete: npmInstall("npm-complete", true),
+};
 
 const packageRoot = join(root, "package");
 mkdirSync(join(packageRoot, "bin"), { recursive: true });
@@ -195,6 +231,12 @@ try {
     incomplete: systemCli.incomplete === true,
   };
 
+  report.launchers = {};
+  for (const [name, executable] of Object.entries(launcherCodex)) {
+    const cli = await runCauseEffect(resolveCodexCli({ systemCandidates: [executable], bundledExecutable: null }));
+    report.launchers[name] = { source: cli.source, version: cli.version, incomplete: cli.incomplete === true };
+  }
+
   report.scenarios.push(await countDownloads("desktop-window", { hosted: false, server: false, agents: ["codex"] }));
   report.scenarios.push(
     await countDownloads("installed-version-chosen", {
@@ -249,6 +291,10 @@ try {
     report.systemCli.source === "system" &&
     report.systemCli.version === SYSTEM_VERSION &&
     report.systemCli.incomplete &&
+    report.launchers.shellWrapper?.incomplete === true &&
+    report.launchers.npmWithoutHost?.incomplete === true &&
+    report.launchers.npmComplete?.incomplete === false &&
+    report.launchers.npmComplete.version === SYSTEM_VERSION &&
     downloadsOf("desktop-window") === 0 &&
     downloadsOf("installed-version-chosen") === 0 &&
     downloadsOf("provider-off") === 0 &&

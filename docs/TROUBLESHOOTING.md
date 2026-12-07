@@ -91,7 +91,8 @@ process crash on a server writes `gpu-crash.json` and turns off WebGL at the nex
 also renders on the CPU when it blocks the GPU driver, for example in a remote desktop.
 
 When OpenBot renders on the CPU, dialogs and panels do not blur what is behind them, agent
-avatars do not move, and a theme change does not show its sweep. These effects used the most CPU time.
+avatars do not move, a theme change does not show its sweep, and the chat does not fade its top and
+bottom edges. These effects used the most CPU time.
 The agents' browser keeps WebGL on the CPU (SwiftShader), so sites such as CapCut and the Figma editor
 still open.
 
@@ -120,6 +121,15 @@ restart at once, or "Cancel restart" to stay on the GPU. If the GPU process stil
 seconds after that, OpenBot restarts on the CPU at once. If it also stops 10 times in 60 seconds on the
 CPU, OpenBot quits. A GPU process that stops while OpenBot quits or Windows shuts down
 does not count.
+
+## Black spots on the Dynamic Island or the agent dock on Windows
+
+On some Windows computers, the GPU draws the transparent windows of the Dynamic Island and the agent dock
+"Above other apps" with black or old pixels while they grow or shrink (electron/electron#40515). To
+render on the CPU, turn off "Use the graphics card" in Settings > App behavior and click "Restart
+OpenBot". OpenBot restarts when the agents are idle. Animations are less smooth on the CPU, and the
+browser of the agents runs WebGL on the CPU. The choice is saved in
+`openbot-app-behavior-preference-v1.json` in the user data folder. A server ignores it.
 
 ## OpenBot does not start on Linux when the monitor is off
 
@@ -394,7 +404,8 @@ remove `~/.codex` or `~/.claude` unless you intentionally want to manage CLI log
 
 Quit OpenBot. On macOS remove `OpenBot.app` from Applications; on Windows use the installer's
 uninstaller; on Linux delete the AppImage, `~/.local/share/applications/openbot.desktop`,
-`~/.local/share/icons/openbot.png`, and `/etc/apparmor.d/openbot` if you installed the profile. If
+`~/.local/share/icons/hicolor/256x256/apps/openbot.png`, `~/.local/share/icons/openbot.png`, and
+`/etc/apparmor.d/openbot` if you installed the profile. If
 you also want to remove local OpenBot data, follow the reset steps above. Agent CLIs and their data
 are independent and are not removed with OpenBot.
 

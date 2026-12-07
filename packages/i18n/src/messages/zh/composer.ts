@@ -113,6 +113,8 @@ export const messages = {
   "composer.send.saveQueued": "保存排队消息",
   "composer.send.voice": "发送语音消息",
   "composer.send.message": "发送消息",
+  "composer.send.nextQuestion": "下一个问题",
+  "composer.send.answers": "发送回答",
   "composer.send.stop": "停止助手",
   "composer.send.hint.enter": "发送（Enter）。Shift+Enter 换行。",
   "composer.send.hint.modEnterMac": "发送（⌘Enter）。Enter 换行。",

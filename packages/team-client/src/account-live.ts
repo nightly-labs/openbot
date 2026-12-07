@@ -6,12 +6,15 @@ import {
   ACCOUNT_LIVE_REPLACED_CLOSE_CODE,
   ACCOUNT_LIVE_TOPICS,
   type AccountLiveFeature,
+  type AccountLiveHosts,
   type AccountLivePresence,
   type AccountLiveTicket,
   type AccountLiveTopic,
+  decodeAccountLiveHostsReply,
   decodeAccountLiveMessage,
   decodeAccountLivePresence,
   decodeAccountLiveTicketReply,
+  encodeAccountLiveHostsRequest,
   encodeAccountLiveTicketRequest,
   isAccountLiveSignInRequests,
 } from "@openbot/contracts/account-live";
@@ -28,6 +31,10 @@ export const ACCOUNT_LIVE_WAKE_AFTER_MS = 30_000;
 export const ACCOUNT_LIVE_CHECK_INTERVAL_MS = 60 * 60_000;
 export const ACCOUNT_LIVE_TICKET_LIMIT_MS = 3_000;
 export const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
+export const ACCOUNT_LIVE_HOSTS_LIMIT_MS = 5_000;
+export const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
+
+export type AccountLiveHostList = Pick<AccountLiveHosts, "body" | "bookmark">;
 
 export interface AccountLiveSocket {
   onopen: (() => void) | null;
@@ -49,6 +56,7 @@ export interface AccountLiveClientOptions {
 export interface AccountLiveClient {
   readonly live: boolean;
   requestTicket(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
+  requestHosts(bookmark: string | null): Promise<AccountLiveHostList | null>;
   wake(): void;
   suspend(): void;
   resume(): void;
@@ -65,9 +73,38 @@ const ALL_TOPICS: ReadonlySet<AccountLiveTopic> = new Set(ACCOUNT_LIVE_TOPICS);
 
 type Timer = ReturnType<typeof setTimeout>;
 
-interface PendingTicket {
-  readonly resolve: (ticket: RemoteSessionTicket | null) => void;
+interface Pending<Value> {
+  readonly resolve: (value: Value | null) => void;
   readonly timer: Timer;
+}
+
+function settlePending<Value>(pending: Map<string, Pending<Value>>, id: string, value: Value | null): void {
+  const waiting = pending.get(id);
+  if (!waiting) return;
+  pending.delete(id);
+  clearTimeout(waiting.timer);
+  waiting.resolve(value);
+}
+
+function settleAllPending<Value>(pending: Map<string, Pending<Value>>): void {
+  for (const id of [...pending.keys()]) settlePending(pending, id, null);
+}
+
+function sendPending<Value>(
+  pending: Map<string, Pending<Value>>,
+  id: string,
+  limitMs: number,
+  send: () => void,
+): Promise<Value | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => settlePending(pending, id, null), limitMs);
+    pending.set(id, { resolve, timer });
+    try {
+      send();
+    } catch {
+      settlePending(pending, id, null);
+    }
+  });
 }
 
 function sessionTicket(reply: AccountLiveTicket): RemoteSessionTicket | null {
@@ -93,8 +130,9 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   let pongTimer: Timer | null = null;
   let lastAttemptAt = 0;
   let features: ReadonlySet<AccountLiveFeature> = new Set();
-  let ticketSequence = 0;
-  const pendingTickets = new Map<string, PendingTicket>();
+  let requestSequence = 0;
+  const pendingTickets = new Map<string, Pending<RemoteSessionTicket>>();
+  const pendingHosts = new Map<string, Pending<AccountLiveHostList>>();
   const presenceAt = new Map<string, number>();
 
   const receivedPresence = (presence: AccountLivePresence) => {
@@ -102,18 +140,6 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     if (newest !== undefined && presence.at <= newest) return;
     presenceAt.set(presence.host, presence.at);
     options.presence?.(presence);
-  };
-
-  const settleTicket = (id: string, ticket: RemoteSessionTicket | null) => {
-    const pending = pendingTickets.get(id);
-    if (!pending) return;
-    pendingTickets.delete(id);
-    clearTimeout(pending.timer);
-    pending.resolve(ticket);
-  };
-
-  const settleAllTickets = () => {
-    for (const id of [...pendingTickets.keys()]) settleTicket(id, null);
   };
 
   const setLive = (next: boolean) => {
@@ -197,7 +223,8 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     } catch {}
     const wasLive = live;
     features = new Set();
-    settleAllTickets();
+    settleAllPending(pendingTickets);
+    settleAllPending(pendingHosts);
     setLive(false);
     if (stopped || suspended) return;
     if (wasLive && code !== ACCOUNT_LIVE_REPLACED_CLOSE_CODE) {
@@ -215,7 +242,16 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     if (data === ACCOUNT_LIVE_PONG) return;
     const reply = decodeAccountLiveTicketReply(data);
     if (reply) {
-      settleTicket(reply.id, reply.type === "ticket" ? sessionTicket(reply) : null);
+      settlePending(pendingTickets, reply.id, reply.type === "ticket" ? sessionTicket(reply) : null);
+      return;
+    }
+    const hosts = decodeAccountLiveHostsReply(data);
+    if (hosts) {
+      settlePending(
+        pendingHosts,
+        hosts.id,
+        hosts.type === "hosts" ? { body: hosts.body, bookmark: hosts.bookmark } : null,
+      );
       return;
     }
     const presence = decodeAccountLivePresence(data);
@@ -235,7 +271,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       features = new Set(message.features);
       failures = 0;
       setLive(true);
-      options.signInRequests?.();
+      if (!features.has("sign-in-requests")) options.signInRequests?.();
       if (previous !== null && previous !== message.version) options.changed(ALL_TOPICS, null);
       return;
     }
@@ -279,17 +315,22 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       if (!current || !live || !features.has("tickets") || pendingTickets.size >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) {
         return Promise.resolve(null);
       }
-      ticketSequence += 1;
-      const id = `ticket-${ticketSequence}`;
-      return new Promise((resolve) => {
-        const timer = setTimeout(() => settleTicket(id, null), ACCOUNT_LIVE_TICKET_LIMIT_MS);
-        pendingTickets.set(id, { resolve, timer });
-        try {
-          current.send(encodeAccountLiveTicketRequest({ id, sessionId, clientPublicKey }));
-        } catch {
-          settleTicket(id, null);
-        }
-      });
+      requestSequence += 1;
+      const id = `ticket-${requestSequence}`;
+      return sendPending(pendingTickets, id, ACCOUNT_LIVE_TICKET_LIMIT_MS, () =>
+        current.send(encodeAccountLiveTicketRequest({ id, sessionId, clientPublicKey })),
+      );
+    },
+    requestHosts(bookmark) {
+      const current = socket;
+      if (!current || !live || !features.has("hosts") || pendingHosts.size >= ACCOUNT_LIVE_HOSTS_IN_FLIGHT) {
+        return Promise.resolve(null);
+      }
+      requestSequence += 1;
+      const id = `hosts-${requestSequence}`;
+      return sendPending(pendingHosts, id, ACCOUNT_LIVE_HOSTS_LIMIT_MS, () =>
+        current.send(encodeAccountLiveHostsRequest({ id, bookmark })),
+      );
     },
     wake() {
       if (!everLive || stopped || suspended || socket) return;

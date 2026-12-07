@@ -1,5 +1,16 @@
-import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG, hostLivePath } from "@openbot/contracts/account-live";
-import { Context, Effect, Fiber, Layer, Scope, Semaphore } from "effect";
+import { randomUUID } from "node:crypto";
+import {
+  ACCOUNT_LIVE_PING,
+  ACCOUNT_LIVE_PONG,
+  decodeHostLiveActivityResult,
+  decodeHostLiveState,
+  encodeHostLiveActivityRequest,
+  type HostLiveActivityResult,
+  type HostLiveFeature,
+  hostLivePath,
+} from "@openbot/contracts/account-live";
+import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { Context, Effect, Fiber, Layer, Option, Schema, Scope, Semaphore } from "effect";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import WebSocket from "ws";
 import { proxyUrlFromRules } from "./signal-ingress";
@@ -19,6 +30,7 @@ interface HostLiveTimings {
   readonly pingIntervalMs: number;
   readonly pongTimeoutMs: number;
   readonly handshakeTimeoutMs: number;
+  readonly pushReplyTimeoutMs: number;
 }
 
 const HOST_LIVE_TIMINGS: HostLiveTimings = {
@@ -31,6 +43,7 @@ const HOST_LIVE_TIMINGS: HostLiveTimings = {
   pingIntervalMs: 30_000,
   pongTimeoutMs: 10_000,
   handshakeTimeoutMs: 15_000,
+  pushReplyTimeoutMs: 8_000,
 };
 
 export type HostLiveStatus = "idle" | "connecting" | "live" | "waiting" | "disabled" | "refused";
@@ -48,6 +61,17 @@ type SessionOutcome =
   | { readonly kind: "failed" }
   | { readonly kind: "disabled" }
   | { readonly kind: "refused" };
+
+interface SessionEvents {
+  open(send: (text: string) => boolean): void;
+  message(text: string): void;
+  end(): void;
+}
+
+interface LiveChannel {
+  readonly send: (text: string) => boolean;
+  features: ReadonlySet<HostLiveFeature>;
+}
 
 interface RunningTarget {
   readonly key: string;
@@ -91,7 +115,7 @@ function openSession(
   credential: string,
   proxyUrl: string | null,
   timings: HostLiveTimings,
-  live: () => void,
+  events: SessionEvents,
 ) {
   return Effect.callback<SessionOutcome>((resume) => {
     const socket = new WebSocket(url, {
@@ -106,6 +130,7 @@ function openSession(
 
     const release = (graceful: boolean) => {
       finished = true;
+      events.end();
       if (pingTimer) clearInterval(pingTimer);
       if (pongTimer) clearTimeout(pongTimer);
       pingTimer = null;
@@ -137,10 +162,20 @@ function openSession(
     socket.on("open", () => {
       openedAt = Date.now();
       pingTimer = setInterval(ping, timings.pingIntervalMs);
-      live();
+      events.open((text) => {
+        if (finished || socket.readyState !== WebSocket.OPEN) return false;
+        socket.send(text);
+        return true;
+      });
     });
     socket.on("message", (data, isBinary) => {
-      if (messageText(data, isBinary) !== ACCOUNT_LIVE_PONG || !pongTimer) return;
+      const text = messageText(data, isBinary);
+      if (text === null) return;
+      if (text !== ACCOUNT_LIVE_PONG) {
+        events.message(text);
+        return;
+      }
+      if (!pongTimer) return;
       clearTimeout(pongTimer);
       pongTimer = null;
     });
@@ -156,6 +191,7 @@ export class HostLiveConnection extends Context.Service<
   HostLiveConnection,
   {
     refresh(restart: boolean): Effect.Effect<void>;
+    sendLiveActivity(push: LiveActivityRelayPush): Effect.Effect<HostLiveActivityResult | null>;
     readonly status: Effect.Effect<HostLiveStatus>;
   }
 >()("openbot/main/HostLiveConnection") {
@@ -168,14 +204,56 @@ export class HostLiveConnection extends Context.Service<
         const lock = yield* Semaphore.make(1);
         let running: RunningTarget | null = null;
         let status: HostLiveStatus = "idle";
+        let channel: LiveChannel | null = null;
+        const replies = new Map<string, (result: HostLiveActivityResult | null) => void>();
+
+        const settle = (id: string, result: HostLiveActivityResult | null) => {
+          const reply = replies.get(id);
+          if (!reply) return;
+          replies.delete(id);
+          reply(result);
+        };
+
+        const events: SessionEvents = {
+          open: (send) => {
+            status = "live";
+            channel = { send, features: new Set() };
+          },
+          message: (text) => {
+            const state = decodeHostLiveState(text);
+            if (state) {
+              if (channel) channel.features = new Set(state.features);
+              return;
+            }
+            const result = decodeHostLiveActivityResult(text);
+            if (result) settle(result.id, result);
+          },
+          end: () => {
+            channel = null;
+            for (const id of [...replies.keys()]) settle(id, null);
+          },
+        };
+
+        const sendLiveActivity = (push: LiveActivityRelayPush) =>
+          Effect.callback<HostLiveActivityResult | null>((resume) => {
+            const current = channel;
+            if (!current?.features.has("live-activity")) {
+              resume(Effect.succeed(null));
+              return;
+            }
+            const id = randomUUID();
+            replies.set(id, (result) => resume(Effect.succeed(result)));
+            if (!current.send(encodeHostLiveActivityRequest(id, push))) settle(id, null);
+            return Effect.sync(() => {
+              replies.delete(id);
+            });
+          }).pipe(Effect.timeoutOption(timings.pushReplyTimeoutMs), Effect.map(Option.getOrNull));
 
         const session = Effect.fn("HostLive.session")(function* (target: HostLiveTarget) {
           const url = hostLiveUrl(options.apiUrl(), target.hostId);
           const proxyUrl = proxyUrlFromRules(yield* options.resolveProxy(url.replace(/^ws/u, "http")));
           status = "connecting";
-          return yield* openSession(url, target.credential, proxyUrl, timings, () => {
-            status = "live";
-          });
+          return yield* openSession(url, target.credential, proxyUrl, timings, events);
         });
 
         const run = Effect.fn("HostLive.run")(function* (target: HostLiveTarget) {
@@ -229,9 +307,31 @@ export class HostLiveConnection extends Context.Service<
 
         return HostLiveConnection.of({
           refresh: (restart) => lock.withPermit(refresh(restart)),
+          sendLiveActivity,
           status: Effect.sync(() => status),
         });
       }),
     );
   }
+}
+
+export class LiveActivitySocketRefused extends Schema.TaggedError<LiveActivitySocketRefused>()(
+  "LiveActivitySocketRefused",
+  { status: Schema.Number, code: Schema.NullOr(Schema.String) },
+) {}
+
+const SOCKET_FINAL_STATUSES: ReadonlySet<number> = new Set([400, 429]);
+
+export function sendLiveActivityWithFallback<E, R>(
+  socket: Effect.Effect<HostLiveActivityResult | null, never, R>,
+  http: Effect.Effect<"sent" | "gone", E, R>,
+  refused: (error: LiveActivitySocketRefused) => E,
+): Effect.Effect<"sent" | "gone", E, R> {
+  return Effect.flatMap(socket, (result): Effect.Effect<"sent" | "gone", E, R> => {
+    if (result?.status === 204) return Effect.succeed("sent" as const);
+    if (result?.status === 410) return Effect.succeed("gone" as const);
+    if (result && SOCKET_FINAL_STATUSES.has(result.status))
+      return Effect.fail(refused(new LiveActivitySocketRefused({ status: result.status, code: result.code })));
+    return http;
+  });
 }
