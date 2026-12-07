@@ -56,6 +56,21 @@ export function useChatThreadMenu(
     };
     const actions: MenuAction[] = [
       {
+        id: "more",
+        title: "",
+        displayInline: true,
+        subactions: [
+          {
+            id: DRAFT_THREAD_ID,
+            title: t("mobile.chat.threads.new"),
+            image: "plus",
+            attributes: { disabled: activeId === DRAFT_THREAD_ID },
+          },
+          { id: "all", title: t("mobile.chat.threads.all"), image: "list.bullet" },
+          { id: "info", title: t("mobile.chat.threads.agentInfo"), image: "info.circle" },
+        ],
+      },
+      {
         id: "threads",
         title: "",
         displayInline: true,
@@ -74,21 +89,6 @@ export function useChatThreadMenu(
               state: activeId === task.id ? "on" : "off",
             }),
           ),
-        ],
-      },
-      {
-        id: "more",
-        title: "",
-        displayInline: true,
-        subactions: [
-          {
-            id: DRAFT_THREAD_ID,
-            title: t("mobile.chat.threads.new"),
-            image: "plus",
-            attributes: { disabled: activeId === DRAFT_THREAD_ID },
-          },
-          { id: "all", title: t("mobile.chat.threads.all"), image: "list.bullet" },
-          { id: "info", title: t("mobile.chat.threads.agentInfo"), image: "info.circle" },
         ],
       },
     ];

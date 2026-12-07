@@ -5,7 +5,7 @@ const VIES_DEADLINE_MS = 20_000;
 const VIES_ATTEMPT_TIMEOUT_MS = 9_000;
 const VIES_MIN_ATTEMPT_MS = 2_000;
 const VIES_RETRY_DELAY_MS = 1_000;
-const VIES_MAX_ATTEMPTS = 3;
+const VIES_MAX_ATTEMPTS = 5;
 const VIES_REQUESTER_ERRORS = new Set(["INVALID_REQUESTER_INFO", "VOW-ERR-2700"]);
 const VIES_BLOCKED_ERRORS = new Set(["VAT_BLOCKED", "IP_BLOCKED"]);
 
@@ -108,8 +108,9 @@ export class ViesClient {
   readonly check = Effect.fn("ViesClient.check")(function* (
     this: ViesClient,
     vatId: string,
+    maxDeadlineMs: number = Number.POSITIVE_INFINITY,
   ): Effect.fn.Return<ViesResult, ViesUnavailableError> {
-    const deadline = (yield* Clock.currentTimeMillis) + this.timing.deadlineMs;
+    const deadline = (yield* Clock.currentTimeMillis) + Math.min(this.timing.deadlineMs, maxDeadlineMs);
     let requester = this.requester;
     let attempts = 0;
     while (attempts < VIES_MAX_ATTEMPTS) {
@@ -125,8 +126,9 @@ export class ViesClient {
       }
       attempts += 1;
       const left = deadline - (yield* Clock.currentTimeMillis);
-      if (attempts < VIES_MAX_ATTEMPTS && left > this.timing.retryDelayMs + this.timing.minAttemptMs)
-        yield* Effect.sleep(this.timing.retryDelayMs);
+      const delayMs = this.timing.retryDelayMs * attempts;
+      if (attempts >= VIES_MAX_ATTEMPTS || left <= delayMs + this.timing.minAttemptMs) break;
+      yield* Effect.sleep(delayMs);
     }
     return yield* new ViesUnavailableError({});
   }).bind(this);

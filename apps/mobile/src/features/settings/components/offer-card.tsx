@@ -125,7 +125,7 @@ export function PlanFactList({ facts }: { facts: PlanFacts }) {
     <View accessibilityRole="list" className="gap-2.5">
       {lines.map((line) => (
         <View key={line} accessible className="flex-row items-center gap-3">
-          <Check size={18} color={mark} strokeWidth={2.2} />
+          <Check size={18} color={mark} />
           <Typography.Paragraph className="min-w-0 flex-1">{line}</Typography.Paragraph>
         </View>
       ))}

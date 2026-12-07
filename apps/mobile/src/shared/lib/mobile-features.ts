@@ -84,6 +84,13 @@ export function useMobileFeature(apiUrl: string, feature: keyof MobileFeatureFla
   return devFeatureOverride(feature) ?? on;
 }
 
+export function useCheckedMobileFeature(apiUrl: string, feature: keyof MobileFeatureFlags): boolean | null {
+  const checked = useMobileFeatures((state) =>
+    state.apiUrl === apiUrl && state.checkedAt > 0 ? state.flags[feature] : null,
+  );
+  return devFeatureOverride(feature) ?? checked;
+}
+
 export function useMobileFeaturesRefresh(apiUrl: string | null, options: { onAppActive?: boolean } = {}): void {
   const onAppActive = options.onAppActive ?? false;
   useEffect(() => {

@@ -487,9 +487,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "Sin respuesta",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San José",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San José 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sídney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokio",
   "mobile.server.settings.voiceModelDescription":
     "Los agentes de este servidor usan este modelo para transcribir el sonido de los vídeos que no tienen subtítulos.",
   "mobile.server.settings.voiceModelLoading": "Cargando el reconocimiento de voz…",
@@ -1082,6 +1084,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Permitir dar tareas",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Solo lectura: los agentes pueden leer este chat y OpenBot nunca escribe en él.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Cada mensaje",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Responder a cada mensaje",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Responder solo a menciones",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Cada mensaje: el agente lee cada mensaje de este grupo y responde solo cuando un mensaje es para él.",
   "mobile.server.connectors.whatsapp.addContact": "Añadir contacto",
   "mobile.server.connectors.whatsapp.addGroup": "Añadir grupo",
   "mobile.server.connectors.whatsapp.contactTitle": "Añadir un contacto",
@@ -1136,6 +1143,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot abre la página de inicio de sesión del proveedor en este teléfono. Si tienes que copiar algo de vuelta, OpenBot muestra antes los pasos.",
   "mobile.server.providers.connectOnComputer": "Conecta este proveedor en OpenBot en un ordenador.",
+  "mobile.server.providers.turnOnOnComputer": "Activa este proveedor en OpenBot en un ordenador.",
   "mobile.server.providers.signInTo": "Iniciar sesión en {name}",
   "mobile.server.providers.starting": "Iniciando sesión en el servidor…",
   "mobile.server.providers.openPage": "Abrir página de acceso",
@@ -1204,13 +1212,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Instalado",
   "mobile.server.providers.status.notInstalled": "Sin instalar",
   "mobile.server.providers.status.checking": "Comprobando",
+  "mobile.server.providers.status.off": "Apagado",
   "mobile.server.providers.addAccountWithCode": "Añadir cuenta con código",
+  "mobile.server.providers.addAccountWithKey": "Añadir cuenta con clave de API",
   "mobile.server.providers.accountSignInWithCode": "Usar código",
   "mobile.server.providers.accountsKeyHint":
     "Cada agente usa una cuenta. Elígela en los ajustes del agente. Una cuenta nueva necesita una clave de API de esa cuenta.",
   "mobile.server.providers.accountChangeKey": "Cambiar clave",
   "mobile.server.providers.accountKeyHint":
     "Pega una clave de API de la cuenta de {provider}. La clave va al servidor. Este teléfono no la guarda.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Pega una clave de API de OpenAI. El servidor la guarda solo para esta cuenta. OpenAI factura cada solicitud a la clave, no a un plan de ChatGPT. Este teléfono no guarda la clave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Pega una clave de API de Anthropic. El servidor la guarda solo para esta cuenta. Anthropic factura cada solicitud a la clave, no a un plan de Claude. Este teléfono no guarda la clave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Pega una clave de API de Gemini. El servidor la guarda solo para esta cuenta. Google factura cada solicitud a la clave, no a un plan de Google AI. Este teléfono no guarda la clave.",
   "mobile.server.providers.accountKeyChecking": "Comprobando la clave…",
   "mobile.server.providers.accountKeyAddFailed": "No se pudo añadir la cuenta. Inténtalo de nuevo.",
   "mobile.server.providers.pool": "Agrupar cuentas",
@@ -1255,13 +1271,16 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "No se pudo cargar el tiempo de caché de prompts de este servidor.",
   "mobile.server.providers.cacheExpiryCompaction": "Compactar antes de que caduque la caché",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Cuando un chat con 200K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
+    "Cuando un chat con 100K o más tokens de contexto está inactivo con una caché de 1 hora, el agente compacta el contexto antes de que caduque la caché. Así el siguiente mensaje no vuelve a leer todo el contexto sin caché.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "No se pudo cargar el ajuste de compactación de este servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats en",
   "mobile.server.providers.compactWindowHint":
     "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "mobile.server.providers.compactWindowDefault": "Predeterminado de Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Límite del modelo",
   "mobile.server.providers.compactWindowTokens": "{size} tokens",
   "mobile.server.providers.compactWindowLoadFailed": "No se pudo cargar el tamaño de compactación de este servidor.",
   "mobile.server.environment.row": "Variables",
@@ -1315,6 +1334,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse usa esta clave, no tu inicio de sesión. Para usar tu inicio de sesión, elimina la clave.",
   "mobile.server.providers.sectionUse": "Uso",
+  "mobile.server.providers.useProvider": "Usar {name}",
+  "mobile.server.providers.turnOnToUse": "Activa {name} para usarlo.",
   "mobile.server.providers.unused": "Ningún agente lo usa",
   "mobile.server.providers.usedByCount": { one: "1 agente lo usa", other: "{count} agentes lo usan" },
   "mobile.server.providers.defaultForNew": "Predeterminado para agentes nuevos",
@@ -1379,11 +1400,15 @@ export const messages = {
     "Se conecta una vez con estos ajustes y muestra el número de herramientas. No se guarda nada.",
   "mobile.server.mcp.testFailed": "El servidor MCP no respondió.",
   "mobile.server.mcp.connected": { one: "Conectado · {count} herramienta", other: "Conectado · {count} herramientas" },
+  "mobile.server.mcp.noTools":
+    "Conectado, pero el servidor no ofrece herramientas. Revisa qué herramientas están activadas en la configuración del servicio y vuelve a probar.",
   "mobile.server.mcp.signInOnComputer":
     "Este servidor MCP pide iniciar sesión. Inicia sesión desde OpenBot en un ordenador y vuelve a probar.",
   "mobile.server.mcp.signIn": "Iniciar sesión",
   "mobile.server.mcp.signInHere":
     "Este servidor MCP te pide que inicies sesión. Toca Iniciar sesión y vuelve a probar.",
+  "mobile.server.mcp.signInNotOffered":
+    "Este servidor no permite que OpenBot inicie sesión. Un servidor que acepta una clave en su dirección o en los encabezados no necesita iniciar sesión: toca Probar conexión para ver si encuentra las herramientas. Si no encuentra ninguna, conéctate de otra forma, por ejemplo con un servidor MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} tiene una sesión iniciada en este servidor MCP.",
   "mobile.server.mcp.signOut": "Cerrar sesión",
   "mobile.server.mcp.saveFailed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
@@ -1485,6 +1510,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "Instalar actualizaciones automáticamente",
   "mobile.server.update.autoInstallDescription":
     "{name} se reinicia con una actualización descargada cuando sus agentes están inactivos. Los miembros se desconectan brevemente y vuelven a conectarse automáticamente.",
+  "mobile.server.update.earlyAccessTitle": "Acceso anticipado",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} recibe cada versión mientras se distribuye, antes que la mayoría de los servidores.",
   "mobile.server.update.waitingFor": "Esperando {reasons}.",
   "mobile.server.update.disabledTitle": "Las actualizaciones remotas están desactivadas",
   "mobile.server.update.disabledDescription":

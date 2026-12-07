@@ -278,7 +278,16 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
         throw new Error(sourceText("error.messaging.whatsappTooManySenders"));
       accounts.set(workspaceId, {
         ...current,
-        allowedSenders: [...others, { id, kind: sender.kind, name: sender.name.trim() || id, readOnly: false }],
+        allowedSenders: [
+          ...others,
+          {
+            id,
+            kind: sender.kind,
+            name: sender.name.trim() || id,
+            readOnly: false,
+            ...(sender.kind === "group" ? { everyMessage: false } : {}),
+          },
+        ],
       });
     },
     removeWhatsAppSender: async ({ workspaceId, senderId }) => {
@@ -319,7 +328,20 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       accounts.set(workspaceId, {
         ...current,
         allowedSenders: current.allowedSenders.map((sender) =>
-          sender.id === senderId ? { ...sender, readOnly } : sender,
+          sender.id === senderId
+            ? { ...sender, readOnly, ...(readOnly && sender.kind === "group" ? { everyMessage: false } : {}) }
+            : sender,
+        ),
+      });
+    },
+    setWhatsAppGroupEveryMessage: async ({ workspaceId, groupId, everyMessage }) => {
+      const current = account(workspaceId);
+      if (!current.allowedSenders.some((sender) => sender.id === groupId && sender.kind === "group"))
+        throw new Error(sourceText("error.messaging.whatsappSenderNotFound"));
+      accounts.set(workspaceId, {
+        ...current,
+        allowedSenders: current.allowedSenders.map((sender) =>
+          sender.id === groupId ? { ...sender, everyMessage, ...(everyMessage ? { readOnly: false } : {}) } : sender,
         ),
       });
     },
@@ -377,5 +399,6 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
     hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),
+    hostSetWhatsAppGroupEveryMessage: (input) => api.setWhatsAppGroupEveryMessage(input),
   };
 }

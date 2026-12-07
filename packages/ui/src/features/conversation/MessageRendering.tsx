@@ -1,7 +1,6 @@
 import { fileReferenceName } from "@openbot/brand/file-reference";
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import { removeAttachmentReferences } from "@openbot/contracts/attachment-references";
-import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import type { AttachmentSummary, InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
 import { canPreviewAttachment, MESSAGE_REACTIONS, MORE_MESSAGE_REACTIONS } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
@@ -39,7 +38,12 @@ import {
 } from "solid-js";
 import type { AgentMessage, AgentProfile } from "../../data";
 import { useText } from "../../text";
-import { AttachmentCards, type AttachmentDownloads, type AttachmentMediaSource } from "./AttachmentCards";
+import {
+  AttachmentCards,
+  type AttachmentDownloads,
+  type AttachmentMediaSource,
+  thumbnailLimitFor,
+} from "./AttachmentCards";
 import { CodeBlock } from "./CodeBlock";
 import { CodePreview } from "./CodePreview";
 import { ComparisonTable } from "./ComparisonTable";
@@ -53,6 +57,7 @@ import {
   ReplyIcon,
   StopIcon,
 } from "./ConversationIcons";
+import { useCodePreviewKind } from "./chat-chart-view";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
 import { DataTable, type MessageContentBlock, messageContentBlocks, reuseUnchangedBlocks } from "./DataTable";
 import { messageFileReferences } from "./FileReference";
@@ -71,6 +76,7 @@ import {
   type MessageImageFile,
   messageImageFiles,
 } from "./MarkdownMessageText";
+import { emptyEndedAnswerLabel } from "./new-message-tally";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
 import { type MediaStep, mediaTransition } from "./result-waves";
@@ -327,6 +333,7 @@ export function MessageBody(props: {
   remoteContent?: boolean | undefined;
 }) {
   const { t } = useText();
+  const codePreviewKind = useCodePreviewKind();
   const streamingBody = createStreamingBody(
     () => props.message,
     untrack(() => props.animate),
@@ -499,7 +506,8 @@ export function MessageBody(props: {
       source !== undefined &&
       attachment.previewKind === "image" &&
       !attachment.previewUrl &&
-      attachment.size <= (loadLimit(attachment) === "generated" ? source.generatedImageLimit : source.thumbnailLimit) &&
+      attachment.size <=
+        (loadLimit(attachment) === "generated" ? source.generatedImageLimit : thumbnailLimitFor(source, attachment)) &&
       !unloadedImages().has(attachment.id)
     );
   };
@@ -739,6 +747,9 @@ export function MessageBody(props: {
       <Show when={props.message.kind === "error" && props.message.status}>
         {(status) => <p class="message-error-label">{status()}</p>}
       </Show>
+      <Show when={emptyEndedAnswerLabel(props.message)}>
+        {(label) => <p class="message-ended-label">{t(label())}</p>}
+      </Show>
       <Show when={props.referencedMessage}>
         {(referenced) => (
           <div
@@ -814,7 +825,7 @@ export function MessageBody(props: {
                           data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
                         >
                           <Show
-                            when={chatPreviewKind(code().language)}
+                            when={codePreviewKind(code().language)}
                             fallback={
                               <CodeBlock
                                 block={code()}
@@ -1321,7 +1332,7 @@ export function MessageMenuItems(props: MessageMenuItemsProps) {
         {(onDelete) => (
           <>
             <ContextMenu.Separator />
-            <ContextMenu.Item class="ui-action-menu-danger" onSelectAfterClose={onDelete()}>
+            <ContextMenu.Item class="ui-action-menu-danger" textValue="" onSelectAfterClose={onDelete()}>
               <Trash2 aria-hidden="true" />
               <span>{t("chat.menu.delete")}</span>
             </ContextMenu.Item>

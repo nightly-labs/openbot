@@ -100,7 +100,7 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 5_000;
+const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
   snoozedUntil: () =>
     appPort()
@@ -160,7 +160,7 @@ function ExtensionSignIns(props: AccountProps) {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ExtensionSignInPrompt
         calls={{
           list: () => appPort().auth.listExtensionSignInRequests(),
@@ -194,7 +194,7 @@ function OwnerTransfers() {
     window.removeEventListener("focus", focus);
   });
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <OwnerTransferPrompt
         calls={{
           list: () => appPort().auth.listOwnerTransfers(),
@@ -274,7 +274,7 @@ function PlanReminder() {
   const platform = usePlatform();
   const { allServers, callbacks } = useServerActions();
   return (
-    <Show when={platform.chatWindow === null}>
+    <Show when={!platform.secondaryWindow}>
       <ServerPlanReminder
         servers={allServers()}
         planDeletesAt={callbacks.planDeletesAt}
@@ -979,7 +979,7 @@ function ServerSettings() {
           browsingMemory={{}}
           hostPromptCacheTtl={{}}
           claudeUserSetup={{}}
-          claudeCompactWindow={{}}
+          compactionSizes={{}}
           providerEnvironment={{}}
           hostModelVisibility={{}}
           hostDefaultProvider={{}}
@@ -1054,7 +1054,7 @@ function AppSettings(props: AccountProps) {
   const whatsNew = useWhatsNew();
   const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const { openServerSettings } = useServerSettings();
   const [extensionSignInChanges, setExtensionSignInChanges] = createSignal(0);
   onCleanup(appPort().auth.onExtensionSignInRequestsChanged(() => setExtensionSignInChanges((count) => count + 1)));
@@ -1065,6 +1065,7 @@ function AppSettings(props: AccountProps) {
       agents: sidebarAgentOrder(agentList(), {
         layout: sidebarLayout(),
         pinnedItems: pinnedSidebarItems(),
+        folderPinnedItems: folderPinnedSidebarItems(),
         hiddenAgentIds: userHiddenAgentIds(),
       }),
       hiddenAgentIds: userHiddenAgentIds(),
@@ -1111,7 +1112,7 @@ function AppSettings(props: AccountProps) {
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
         appInfo={platform.appInfo()}
-        chatWindow={platform.chatWindow !== null}
+        chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
         agentDock={agentDockSettings()}
@@ -1138,7 +1139,7 @@ function AppSettings(props: AccountProps) {
         onGetMobileConnectLink={auth.getMobileConnectLink}
         onCreateMobileConnectLink={auth.createMobileConnectLink}
         onRevokeMobileConnectLink={auth.revokeMobileConnectLink}
-        onListMobileConnectedDevices={auth.listMobileConnectedDevices}
+        onListMobileConnectedDevices={() => auth.listMobileConnectedDevices(activeServer()?.id ?? LOCAL_SERVER_ID)}
         onRevokeMobileConnectedDevice={auth.revokeMobileConnectedDevice}
         onGetRemoteNetworkRoute={() => settingsPort().getRemoteNetworkRoute()}
         onSetRemoteNetworkRoute={(route) => settingsPort().setRemoteNetworkRoute({ route })}
@@ -1183,11 +1184,12 @@ function AppSettings(props: AccountProps) {
 
 function GlobalMessageSearch() {
   const { agentList, userHiddenAgentIds } = useAgents();
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const agents = createMemo(() =>
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
       pinnedItems: pinnedSidebarItems(),
+      folderPinnedItems: folderPinnedSidebarItems(),
       hiddenAgentIds: userHiddenAgentIds(),
     }),
   );

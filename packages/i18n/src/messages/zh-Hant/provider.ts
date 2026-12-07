@@ -183,6 +183,20 @@ export const messages = {
   "provider.geminiKey.descriptionHost":
     "在主機上儲存 Gemini API 金鑰。儲存後會替代 Google 帳號登入。若要用 Google 登入，請先移除金鑰，再在 Gemini 行上選擇「連線」。",
   "provider.geminiKey.label": "Gemini API 金鑰",
+  "provider.claudeKey.title": "Anthropic API 金鑰",
+  "provider.claudeKey.label": "Anthropic API 金鑰",
+  "provider.codexAccountKey.description":
+    "Codex 將金鑰儲存在這台電腦上，僅供此帳號使用。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。其他帳號不受影響。",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex 將金鑰儲存在主機上，僅供此帳號使用。OpenAI 按金鑰對每個請求計費，而不是按 ChatGPT 方案。其他帳號不受影響。",
+  "provider.claudeAccountKey.description":
+    "Claude 將金鑰儲存在這台電腦上，僅供此帳號使用。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。其他帳號不受影響。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude 將金鑰儲存在主機上，僅供此帳號使用。Anthropic 按金鑰對每個請求計費，而不是按 Claude 方案。其他帳號不受影響。",
+  "provider.geminiAccountKey.description":
+    "Gemini 將金鑰儲存在這台電腦上，僅供此帳號使用。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。其他帳號不受影響。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini 將金鑰儲存在主機上，僅供此帳號使用。Google 按金鑰對每個請求計費，而不是按 Google AI 方案。其他帳號不受影響。",
   "provider.cursorKey.title": "Cursor API 金鑰",
   "provider.cursorKey.description":
     "第一個之後的每個 Cursor 帳號都使用 API 金鑰。在 Cursor 控制台的 Integrations 中建立金鑰，然後貼上到這裡。金鑰儲存在這台電腦上。",
@@ -223,8 +237,11 @@ export const messages = {
   "provider.account.add": "新增帳號",
   "provider.account.addLabel": "新增另一個 {name} 帳號",
   "provider.account.addWithCode": "用驗證碼新增帳號",
+  "provider.account.addWithKey": "用 API 金鑰新增帳號",
   "provider.account.count": { one: "{count} 個帳號", other: "{count} 個帳號" },
   "provider.account.numbered": "帳號 {number}",
+  "provider.account.apiKeyNumbered": "API 金鑰 {number}",
+  "provider.account.apiKey": "API 金鑰",
   "provider.account.listLabel": "{name} 的帳號",
   "provider.account.usedBy": "被 {agents} 使用",
   "provider.account.sameEmail": "與 {name} 的電子郵件相同",
@@ -326,7 +343,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "無法載入該伺服器的提示快取時長。",
   "provider.settings.cacheExpiryCompaction": "在快取過期前壓縮",
   "provider.settings.cacheExpiryCompactionDescription":
-    "當上下文達到 20 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
+    "當上下文達到 10 萬個令牌或更多的聊天在 1 小時快取下處於空閒狀態時，智慧體會在快取過期前壓縮上下文。這樣下一條訊息就不會在沒有快取的情況下重新讀取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
@@ -339,7 +356,10 @@ export const messages = {
   "provider.settings.compactWindow": "壓縮聊天的大小",
   "provider.settings.compactWindowDescription":
     "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "當聊天達到此大小時，OpenBot 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "provider.settings.compactWindowDefault": "Claude Code 預設",
+  "provider.settings.compactWindowModelLimit": "模型上限",
   "provider.settings.compactWindowTokens": "{size} 個 token",
   "provider.settings.compactWindowLoadFailed": "無法載入該伺服器的壓縮大小。",
   "provider.settings.environment": "環境",

@@ -1,0 +1,206 @@
+import {
+  applyDashboardChange,
+  type DashboardCard,
+  type DashboardCardBody,
+  type DashboardSnapshot,
+  dashboardNearestSize,
+  type StorageDesktopApi,
+} from "@openbot/contracts/ipc";
+
+const DAY_MS = 86_400_000;
+const FIRST_DAY = Date.UTC(2026, 8, 7);
+const UPDATED_AT = "2026-12-04T08:30:00.000Z";
+const weeks = Array.from({ length: 12 }, (_, index) => index);
+
+function isoDay(offset: number): string {
+  return new Date(FIRST_DAY + offset * DAY_MS).toISOString().slice(0, 10);
+}
+
+function wave(seed: number, index: number, base: number, trend: number): number {
+  return Math.round(base + trend * index + Math.sin(index * 1.3 + seed) * base * 0.08);
+}
+
+function chart(options: readonly string[], header: string, rows: readonly string[]): DashboardCardBody {
+  return { kind: "chart", source: [...options, header, ...rows].join("\n") };
+}
+
+const RUNS = chart(
+  ["type: line", "title: Weekly runs by agent"],
+  "week,Chief,Research,Sales Outbound",
+  weeks.map((week) => `${isoDay(week * 7)},${wave(1, week, 64, 3)},${wave(2, week, 38, 6)},${wave(3, week, 30, 0.2)}`),
+);
+const SPEND = chart(
+  ["type: area", "title: Spend per week", "unit: USD"],
+  "week,Spend",
+  weeks.map((week) => `${isoDay(week * 7)},${wave(4, week, 18, 1.4)}`),
+);
+const MONTHLY_RUNS = chart(["type: bar", "title: Runs per month", "stacked: true"], "month,Routines,Chats,Channels", [
+  "Jun,120,64,22",
+  "Jul,138,71,30",
+  "Aug,152,80,41",
+  "Sep,171,77,48",
+  "Oct,186,92,55",
+  "Nov,204,99,63",
+]);
+const PROVIDER_ROWS = ["Claude,4820000", "Codex,3140000", "Gemini,960000", "Pi,410000"];
+const TOKENS = chart(
+  ["type: bar", "title: Tokens this month by provider", "horizontal: true"],
+  "provider,Tokens",
+  PROVIDER_ROWS,
+);
+const SHARE = chart(["type: pie", "title: Token share by provider"], "provider,Tokens", PROVIDER_ROWS);
+const SCORES = chart(["type: radar", "title: Agent scores"], "metric,Chief,Research,Sales Outbound", [
+  "Speed,8,6,7",
+  "Quality,7,9,6",
+  "Cost,6,5,9",
+  "Tools,9,7,5",
+  "Follow-up,7,6,8",
+]);
+const OUTBOUND = chart(["type: funnel", "title: Outbound emails"], "step,Leads", [
+  "Found,1240",
+  "Emailed,860",
+  "Opened,412",
+  "Replied,96",
+  "Booked a call,31",
+]);
+const RUN_TIME = chart(
+  ["type: scatter", "title: Run time and tokens"],
+  "Seconds,Tokens,Agent",
+  Array.from({ length: 18 }, (_, index) => {
+    const agent = ["Chief", "Research", "Sales Outbound"][index % 3] ?? "Chief";
+    const seconds = 40 + ((index * 53) % 420);
+    return `${seconds},${Math.round(seconds * (22 + (index % 3) * 9) + ((index * 211) % 900))},${agent}`;
+  }),
+);
+const DAILY_RUNS = chart(
+  ["type: heatmap", "title: Runs per day"],
+  "day,Runs",
+  Array.from({ length: 84 }, (_, index) => `${isoDay(index)},${(index * 7 + (index % 5) * 3) % 13}`),
+);
+const TOKEN_FLOW = chart(["type: sankey", "title: Token flow"], "from,to,Tokens", [
+  "Claude,Chief,2400000",
+  "Claude,Research,1900000",
+  "Codex,Research,1600000",
+  "Codex,Sales Outbound,1200000",
+  "Gemini,Sales Outbound,960000",
+  "Pi,Chief,410000",
+]);
+const BUDGET = chart(["type: gauge", "title: Budget this month", "unit: USD"], "Spent,Limit", ["84.2,120"]);
+const NEAR_PRICE = chart(
+  ["type: candlestick", "title: NEAR price", "unit: USD"],
+  "day,Open,High,Low,Close",
+  Array.from({ length: 20 }, (_, index) => {
+    const open = 2 + Math.sin(index * 0.6) * 0.3 + index * 0.02;
+    const close = open + Math.sin(index * 1.7) * 0.12;
+    const high = Math.max(open, close) + 0.08;
+    const low = Math.min(open, close) - 0.07;
+    return `${isoDay(index)},${open.toFixed(2)},${high.toFixed(2)},${low.toFixed(2)},${close.toFixed(2)}`;
+  }),
+);
+const LAUNCH = chart(["type: gantt", "title: Launch plan"], "Task,Start,End,Team", [
+  "Research,2026-11-02,2026-11-09,Research",
+  "Write emails,2026-11-06,2026-11-16,Sales",
+  "Build page,2026-11-09,2026-11-23,Product",
+  "Test,2026-11-20,2026-11-27,Product",
+  "Send,2026-11-27,2026-12-02,Sales",
+]);
+
+function card(
+  id: string,
+  agentId: string,
+  title: string,
+  body: DashboardCardBody,
+  cols: number,
+  rows: number,
+  request?: string,
+): DashboardCard {
+  return { id, agentId, title, body, cols, rows, ...(request ? { request } : {}), updatedAt: UPDATED_AT };
+}
+
+export const MOCK_DASHBOARD: DashboardSnapshot = {
+  revision: 1,
+  cards: [
+    {
+      ...card(
+        "runs-week",
+        "chief",
+        "Runs this week",
+        { kind: "stat", value: "412", caption: "Up 18% from last week" },
+        1,
+        1,
+      ),
+      refresh: { everySeconds: 300 },
+    },
+    card(
+      "spend-month",
+      "chief",
+      "Spend this month",
+      { kind: "stat", value: "$84.20", caption: "Of a $120 budget" },
+      1,
+      1,
+      "Show what we spent this month",
+    ),
+    card(
+      "sales-note",
+      "sales",
+      "Outbound today",
+      {
+        kind: "text",
+        text: "Three leads replied today. **Two** want a call this week, and one asked for the [price list](https://openbot.run).",
+      },
+      2,
+      1,
+      "Keep a note of new replies",
+    ),
+    card("weekly-runs", "chief", "Weekly runs by agent", RUNS, 3, 2, "Chart how much each agent works"),
+    { ...card("budget", "chief", "Budget this month", BUDGET, 1, 2), refresh: { everySeconds: 3600, failure: "exit" } },
+    card("provider-tokens", "research", "Tokens by provider", TOKENS, 2, 2, "Compare token use by provider"),
+    card("token-share", "chief", "Token share", SHARE, 2, 2),
+    card("outbound", "sales", "Outbound emails", OUTBOUND, 2, 2, "Track the outbound funnel"),
+    card("spend-week", "chief", "Spend per week", SPEND, 2, 2),
+  ],
+};
+
+const ALL_CHARTS: readonly [string, string, DashboardCardBody][] = [
+  ["line", "chief", RUNS],
+  ["area", "chief", SPEND],
+  ["bar", "research", MONTHLY_RUNS],
+  ["bar-horizontal", "research", TOKENS],
+  ["pie", "chief", SHARE],
+  ["radar", "research", SCORES],
+  ["funnel", "sales", OUTBOUND],
+  ["scatter", "research", RUN_TIME],
+  ["heatmap", "chief", DAILY_RUNS],
+  ["sankey", "research", TOKEN_FLOW],
+  ["gauge", "chief", BUDGET],
+  ["candlestick", "research", NEAR_PRICE],
+  ["gantt", "chief", LAUNCH],
+];
+
+function chartTitle(body: DashboardCardBody): string {
+  if (body.kind !== "chart") return "";
+  return /^title: (.+)$/m.exec(body.source)?.[1] ?? "";
+}
+
+export const MOCK_DASHBOARD_ALL_CHARTS: DashboardSnapshot = {
+  revision: 1,
+  cards: ALL_CHARTS.map(([id, agentId, body]) => {
+    const size = dashboardNearestSize(body, 2, 2) ?? { cols: 2, rows: 2 };
+    return card(id, agentId, chartTitle(body), body, size.cols, size.rows);
+  }),
+};
+
+export function createMockDashboard(
+  seed: DashboardSnapshot,
+  onChanged: (cards: number) => void,
+): Pick<StorageDesktopApi, "getDashboard" | "changeDashboard"> {
+  let dashboard = structuredClone(seed);
+  return {
+    getDashboard: async () => structuredClone(dashboard),
+    changeDashboard: async (action) => {
+      dashboard = applyDashboardChange(dashboard, action, new Date().toISOString());
+      onChanged(dashboard.cards.length);
+      return structuredClone(dashboard);
+    },
+  };
+}

@@ -106,6 +106,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
   onAddSender: (workspaceId: string, sender: WhatsAppSender) => void;
   onRemoveSender: (workspaceId: string, senderId: string) => void;
   onSetSenderReadOnly: (workspaceId: string, senderId: string, readOnly: boolean) => void;
+  onSetGroupEveryMessage: (workspaceId: string, groupId: string, everyMessage: boolean) => void;
   onAnswerRequest: (workspaceId: string, code: string, approve: boolean) => void;
   loadError?: string | null | undefined;
   onRetry?: (() => void) | undefined;
@@ -376,6 +377,9 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                   onSetReadOnly={(senderId, readOnly) =>
                     props.onSetSenderReadOnly(entry().connection.workspaceId, senderId, readOnly)
                   }
+                  onSetEveryMessage={(groupId, everyMessage) =>
+                    props.onSetGroupEveryMessage(entry().connection.workspaceId, groupId, everyMessage)
+                  }
                 />
                 <Show when={!entry().account.ownNumber || entry().account.pendingRequests.length > 0}>
                   <RequestsSection
@@ -454,6 +458,7 @@ function SendersSection(props: {
   onAddGroup: () => void;
   onRemove: (senderId: string) => void;
   onSetReadOnly: (senderId: string, readOnly: boolean) => void;
+  onSetEveryMessage: (groupId: string, everyMessage: boolean) => void;
 }) {
   const { t } = useText();
   const senders = () => props.account.allowedSenders;
@@ -501,7 +506,12 @@ function SendersSection(props: {
                   <SenderAccessSelect
                     sender={sender()}
                     busy={props.busy}
-                    onChange={(readOnly) => props.onSetReadOnly(sender().id, readOnly)}
+                    onChange={(next, previous) => {
+                      if (next === "every") props.onSetEveryMessage(sender().id, true);
+                      else if (next === "read") props.onSetReadOnly(sender().id, true);
+                      else if (previous === "every") props.onSetEveryMessage(sender().id, false);
+                      else props.onSetReadOnly(sender().id, false);
+                    }}
                   />
                 </Show>
                 <Button
@@ -537,28 +547,44 @@ function SendersSection(props: {
 }
 
 const SENDER_ACCESS = ["reply", "read"] as const;
-type SenderAccess = (typeof SENDER_ACCESS)[number];
+const GROUP_ACCESS = ["reply", "every", "read"] as const;
+type SenderAccess = (typeof GROUP_ACCESS)[number];
 const SENDER_ACCESS_LABEL = {
   reply: "connector.whatsapp.senderReplies",
+  every: "connector.whatsapp.senderEveryMessage",
   read: "connector.whatsapp.senderReadOnly",
 } as const satisfies Record<SenderAccess, AppTextKey>;
+const GROUP_ACCESS_LABEL = {
+  ...SENDER_ACCESS_LABEL,
+  reply: "connector.whatsapp.senderMentions",
+} as const satisfies Record<SenderAccess, AppTextKey>;
 
-function SenderAccessSelect(props: { sender: WhatsAppSender; busy: boolean; onChange: (readOnly: boolean) => void }) {
+function SenderAccessSelect(props: {
+  sender: WhatsAppSender;
+  busy: boolean;
+  onChange: (next: SenderAccess, previous: SenderAccess) => void;
+}) {
   const { t } = useText();
-  const value = (): SenderAccess => (props.sender.readOnly ? "read" : "reply");
+  const everyMessageShown = () => props.sender.kind === "group" && props.sender.everyMessage !== undefined;
+  const labels = () => (everyMessageShown() ? GROUP_ACCESS_LABEL : SENDER_ACCESS_LABEL);
+  const value = (): SenderAccess => {
+    if (props.sender.readOnly) return "read";
+    return props.sender.everyMessage && everyMessageShown() ? "every" : "reply";
+  };
   return (
     <Select<SenderAccess>
-      options={[...SENDER_ACCESS]}
+      options={everyMessageShown() ? [...GROUP_ACCESS] : [...SENDER_ACCESS]}
       value={value()}
       disabled={props.busy}
       placement="bottom-end"
       onChange={(next) => {
-        if (next !== null && next !== value()) props.onChange(next === "read");
+        const previous = value();
+        if (next !== null && next !== previous) props.onChange(next, previous);
       }}
-      itemComponent={(item) => <SelectItem item={item.item}>{t(SENDER_ACCESS_LABEL[item.item.rawValue])}</SelectItem>}
+      itemComponent={(item) => <SelectItem item={item.item}>{t(labels()[item.item.rawValue])}</SelectItem>}
     >
       <SelectTrigger size="sm" aria-label={t("connector.whatsapp.senderAccess", { name: props.sender.name })}>
-        <SelectValue<SenderAccess>>{(state) => t(SENDER_ACCESS_LABEL[state.selectedOption()])}</SelectValue>
+        <SelectValue<SenderAccess>>{(state) => t(labels()[state.selectedOption()])}</SelectValue>
       </SelectTrigger>
       <SelectContent />
     </Select>

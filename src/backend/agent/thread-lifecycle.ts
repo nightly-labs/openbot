@@ -24,8 +24,9 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Result, Schema, Semaphore } from "effect";
 import { type AgentClient, type AgentProvider, ProviderStoppedError } from "../agent-client";
 import type { AgentStore } from "../agent-store";
-import { codexTakesDynamicSubagentTools } from "../cli";
+import { codexTakesDynamicSubagentTools, codexTakesMcpToolListChanged } from "../cli";
 import type { ProviderSession } from "../database/provider-sessions";
+import { providerCheckTimeoutMs } from "../disk-restore";
 import { causeHelpers } from "../effect-boundary";
 import { type HomeSkill, listHomeSkills, skillFolderNames, userSkillFolderNames } from "../home-skills";
 import type { MailboxStore } from "../mailbox-store";
@@ -59,12 +60,13 @@ import { TimeoutError, withTimeout } from "../with-timeout";
 import type { AgentMemories } from "./agent-memories";
 import { CodexArchiveRetries } from "./codex-archive-retries";
 import { readCodexMcpConfig } from "./codex-mcp-config";
+import { readCodexKeepsHostedWebSearch } from "./codex-model-source";
 import { type CodexPromptSettings, codexPromptSettings } from "./codex-prompt-settings";
 import type { ContextCompaction } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { agentNamesById } from "./delivery-content";
 import {
-  developerInstructions,
+  developerInstructionParts,
   memoryContext,
   type SectionTeammates,
   type VaultContents,
@@ -78,7 +80,7 @@ import {
   unsentHandoff,
 } from "./handoff-history";
 import { decodeCapturedSteps, readCapturedSteps } from "./handoff-tool-steps";
-import { mcpFallbackRunsServer } from "./mcp-tools";
+import { mcpFallbackRunsServer, mcpToolCallFallback } from "./mcp-tools";
 import { isProviderTimeout } from "./provider-status";
 import { sessionSettingsIdentity } from "./session-settings";
 import { isArchivedThreadError, isMissingProviderSessionError, providerLabel } from "./thread-items";
@@ -135,22 +137,39 @@ export const CODEX_FEATURES_CONFIG = {
 } as const;
 
 function codexFeaturesConfig(cliVersion: string | undefined) {
-  if (cliVersion === undefined || codexTakesDynamicSubagentTools(cliVersion)) return CODEX_FEATURES_CONFIG;
-  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = CODEX_FEATURES_CONFIG;
+  if (cliVersion === undefined || codexTakesMcpToolListChanged(cliVersion)) return CODEX_FEATURES_CONFIG;
+  const { "features.mcp_tool_list_changed": _unknownBeforeCodex164, ...featuresBeforeCodex164 } = CODEX_FEATURES_CONFIG;
+  if (codexTakesDynamicSubagentTools(cliVersion)) return featuresBeforeCodex164;
+  const { "features.multi_agent_v2_dynamic_tools": _unknownBeforeCodex162, ...knownFeatures } = featuresBeforeCodex164;
   return knownFeatures;
 }
 
-const CODEX_COMPUTER_USE_PLUGINS_OFF = {
+const CODEX_UNFIT_PLUGINS_OFF = {
   "plugins.computer-use@openai-bundled.enabled": false,
   "plugins.unified-computer-use@openai-bundled.enabled": false,
-} as const;
-
-const CODEX_BROWSER_PLUGINS_OFF = {
   "plugins.browser@openai-bundled.enabled": false,
+  "plugins.browser@openai-curated-remote.enabled": false,
   "plugins.chrome@openai-bundled.enabled": false,
   "plugins.chrome-dev@openai-bundled.enabled": false,
   "plugins.chrome-internal@openai-bundled.enabled": false,
 } as const;
+
+const CODEX_HOSTED_WEB_SEARCH_OFF = { web_search: "disabled" } as const;
+
+const CODEX_ROUTE_READ_TIMEOUT_MS = 5_000;
+
+function codexKeepsHostedWebSearch(client: AgentClient): Effect.Effect<boolean> {
+  return readCodexKeepsHostedWebSearch(client, providerCheckTimeoutMs(CODEX_ROUTE_READ_TIMEOUT_MS)).pipe(
+    Effect.catch((failure) =>
+      Effect.sync(() => {
+        logger.warn("Codex did not give its model route. OpenBot keeps the Codex web search.", {
+          message: failure instanceof Error ? failure.message : String(failure),
+        });
+        return true;
+      }),
+    ),
+  );
+}
 
 const CODEX_MCP_STARTUP_GRACE_MS = 10_000;
 const CODEX_WAIT_FOR_MCP_STARTUP_MS = 0;
@@ -171,6 +190,7 @@ export interface ThreadLifecycleHooks {
   logReleaseFailure(provider: AgentProvider, error: unknown): void;
   reportMcpDrops(provider: AgentProvider, drops: readonly McpServerDrop[]): void;
   logHandoffReadFailure(provider: AgentProvider, error: unknown): void;
+  endThreadWork(externalThreadId: string): void;
 }
 
 export interface ThreadLifecycleOptions {
@@ -186,6 +206,7 @@ export interface ThreadLifecycleOptions {
   mcpProxyFingerprint?: (configs: readonly McpServerConfig[]) => Effect.Effect<string | null, McpOperationError>;
   mcpProxiedServerIds?: (configs: readonly McpServerConfig[]) => readonly string[];
   agentEnvironment?: (inherited?: NodeJS.ProcessEnv) => Readonly<Record<string, string>>;
+  codexCommandCertificates?: () => Readonly<{ SSL_CERT_FILE?: string }>;
   passwordVaultConnected?: () => boolean;
   vaultItems?: (agentId: string) => VaultContents;
   serverHost?: boolean;
@@ -221,6 +242,7 @@ export class ThreadLifecycle {
   ) => Effect.Effect<string | null, McpOperationError>;
   readonly #mcpProxiedServerIds: (configs: readonly McpServerConfig[]) => readonly string[];
   readonly #agentEnvironment: () => Readonly<Record<string, string>>;
+  readonly #codexCommandCertificates: () => Readonly<{ SSL_CERT_FILE?: string }>;
   readonly #passwordVaultConnected: () => boolean;
   readonly #vaultItems: (agentId: string) => VaultContents;
   readonly #serverHost: boolean;
@@ -245,6 +267,7 @@ export class ThreadLifecycle {
   readonly #archiveRetries: CodexArchiveRetries;
   readonly #pendingRuntimeRefreshes = new Set<string>();
   readonly #mcpRuntimeRefreshes = new Set<string>();
+  readonly #threadRuntimeRefreshes = new Map<string, number>();
   readonly #pendingStarts = new Map<string, number>();
   readonly #pendingMainStarts = new Map<string, number>();
   readonly #idleReleases = new Map<string, Deferred.Deferred<void>>();
@@ -266,6 +289,7 @@ export class ThreadLifecycle {
     this.#mcpProxyFingerprint = options.mcpProxyFingerprint ?? (() => Effect.succeed(null));
     this.#mcpProxiedServerIds = options.mcpProxiedServerIds ?? (() => []);
     this.#agentEnvironment = options.agentEnvironment ?? (() => ({}));
+    this.#codexCommandCertificates = options.codexCommandCertificates ?? (() => ({}));
     this.#passwordVaultConnected = options.passwordVaultConnected ?? (() => false);
     this.#vaultItems = options.vaultItems ?? (() => ({ available: false, cards: false, contacts: false }));
     this.#serverHost = options.serverHost ?? false;
@@ -295,6 +319,22 @@ export class ThreadLifecycle {
 
   runtimeRefreshPending(agentId: string): boolean {
     return this.#pendingRuntimeRefreshes.has(agentId);
+  }
+
+  threadRuntimeMarks(): Map<string, number> {
+    return new Map(
+      this.#store
+        .list()
+        .flatMap((agent) => this.#store.database.activeProviderSessionThreads(agent.id))
+        .map((threadId) => [threadId, this.#threadRuntimeRefreshes.get(threadId) ?? 0]),
+    );
+  }
+
+  threadRuntimeUnchanged(threadId: string, mark: number): boolean {
+    return (
+      (this.#threadRuntimeRefreshes.get(threadId) ?? 0) === mark &&
+      this.#store.database.listProviderSessions(threadId).some((session) => session.state === "active")
+    );
   }
 
   readonly refreshAgentRuntime = Effect.fn("ThreadLifecycle.refreshAgentRuntime")(function* (
@@ -579,6 +619,7 @@ export class ThreadLifecycle {
     owner: AgentSummary,
     client: AgentClient,
     routineThreadId?: string,
+    shortPromptCache = false,
   ) {
     const chatThreadId = yield* this.#store.ensureThreadId(owner.id).pipe(toThreadOperationFailed);
     const publicThreadId = routineThreadId ?? chatThreadId;
@@ -594,7 +635,12 @@ export class ThreadLifecycle {
     const response = yield* client
       .request(
         "thread/start",
-        { ...waitingForMcpStartup(params), ephemeral: false, persistSession: false },
+        {
+          ...waitingForMcpStartup(params),
+          ephemeral: false,
+          persistSession: false,
+          ...(shortPromptCache ? { shortPromptCache } : {}),
+        },
         decodeThreadResponse,
       )
       .pipe(toThreadOperationFailed);
@@ -616,6 +662,7 @@ export class ThreadLifecycle {
     const client = this.#conversation.openClientFor(externalThreadId);
     yield* this.#releaseProviderSession(externalThreadId, client);
     if (archive && client) yield* this.#archiveSession(client, externalThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -918,8 +965,8 @@ export class ThreadLifecycle {
         [variable: `shell_environment_policy.set.${string}`]: string;
       } & ReturnType<typeof codexFeaturesConfig> &
         CodexPromptSettings &
-        typeof CODEX_BROWSER_PLUGINS_OFF &
-        Partial<typeof CODEX_COMPUTER_USE_PLUGINS_OFF> &
+        typeof CODEX_UNFIT_PLUGINS_OFF &
+        Partial<typeof CODEX_HOSTED_WEB_SEARCH_OFF> &
         CodexSandboxConfig;
     },
     ThreadOperationFailed
@@ -938,8 +985,8 @@ export class ThreadLifecycle {
         model_reasoning_effort: agent.reasoningEffort,
         ...codexFeaturesConfig(client.cliVersion),
         ...codexPromptSettings(own.read),
-        ...CODEX_BROWSER_PLUGINS_OFF,
-        ...(agentComputerUseEnabled(agent) ? {} : CODEX_COMPUTER_USE_PLUGINS_OFF),
+        ...CODEX_UNFIT_PLUGINS_OFF,
+        ...((yield* codexKeepsHostedWebSearch(client)) ? {} : CODEX_HOSTED_WEB_SEARCH_OFF),
         project_doc_max_bytes: AGENT_INSTRUCTIONS_FILE_BYTES,
         mcp_optional_startup_grace_ms: CODEX_MCP_STARTUP_GRACE_MS,
         "features.code_mode.direct_only_tool_namespaces": [
@@ -950,7 +997,10 @@ export class ThreadLifecycle {
           toThreadOperationFailed,
         )),
         ...Object.fromEntries(
-          Object.entries(environment).map(([name, value]) => [`shell_environment_policy.set.${name}`, value]),
+          Object.entries({ ...this.#codexCommandCertificates(), ...environment }).map(([name, value]) => [
+            `shell_environment_policy.set.${name}`,
+            value,
+          ]),
         ),
       },
     };
@@ -1039,7 +1089,7 @@ export class ThreadLifecycle {
           ...(instructionsFile.fileName === "AGENTS.md" ? [] : [["instructions-file", instructionsFile.fileName]]),
           ...(instructionsFile.found?.text ? [["instructions", instructionsFile.found.text]] : []),
           ...(catalogCommands.length > 0 ? [["catalog-commands", ...catalogCommands]] : []),
-          ...(agentComputerUseEnabled(agent) ? [] : ["codex-computer-use-off"]),
+          "codex-computer-use-off",
           ...(agentMemoryEnabled(agent) ? [] : ["memory-off"]),
         ]),
       )
@@ -1078,7 +1128,7 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    const file = this.#instructionsFileInTurns(client) ? (yield* this.#instructionsFile(agent, client)).file : null;
+    const file = this.#claudeTurnContext(client) ? (yield* this.#instructionsFile(agent, client)).file : null;
     return JSON.stringify([
       this.#sectionTeammates(agent.id),
       this.#passwordVaultConnected(),
@@ -1086,7 +1136,7 @@ export class ThreadLifecycle {
     ]);
   }).bind(this);
 
-  #instructionsFileInTurns(client: AgentClient): boolean {
+  #claudeTurnContext(client: AgentClient): boolean {
     return client.provider === "claude" && client.turnContext === true;
   }
 
@@ -1264,6 +1314,7 @@ export class ThreadLifecycle {
   ): DynamicRecord {
     const memoryEnabled = agentMemoryEnabled(agent);
     const memories = memoryEnabled ? this.#memories.essentialFor(agent.id) : [];
+    const mcpToolsByToolCall = mcpToolCallFallback(client, agent.model);
     const options = {
       ...(folders ? { folders } : {}),
       computerUseInOwnChat,
@@ -1286,7 +1337,8 @@ export class ThreadLifecycle {
       memoriesInTurns: memoryEnabled && client.turnContext === true,
       teammatesInTurns: client.turnContext === true,
       savedLoginsInTurns: client.turnContext === true,
-      instructionsFileInTurns: this.#instructionsFileInTurns(client),
+      instructionsFileInTurns: this.#claudeTurnContext(client),
+      agentContextInTurns: this.#claudeTurnContext(client),
       sectionTeammates: section,
       homeSkills,
       workspaceSkills,
@@ -1298,7 +1350,7 @@ export class ThreadLifecycle {
           : client.provider === "opencode"
             ? openCodeMcpServers(mcpServers).map((config) => config.name)
             : // Antigravity 1.5 leaves the tools over its schema budget out (#7427). OpenBot runs the
-              client.provider === "antigravity"
+              mcpToolsByToolCall
               ? mcpServers
                   .filter((config) => mcpFallbackRunsServer(config, agent))
                   .map(
@@ -1306,13 +1358,14 @@ export class ThreadLifecycle {
                       client.sessionMcpServerName?.(config, agent.workspacePath) ?? providerMcpServerName(config.name),
                   )
               : [],
+      mcpToolsByToolCall,
       catalogAsMcpTools: client.catalogAsMcpTools?.(agent.model) === true,
       openCodeExecute: client.openCodeExecute?.(agent.model) === true,
-      ...(client.provider === "antigravity" ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
+      ...(mcpToolsByToolCall ? { toolCatalog: toolCatalogNames(client.provider) } : {}),
       instructionsFileName: instructionsFile.fileName,
       instructionsFile: instructionsFile.file,
     };
-    const instructions = developerInstructions(
+    const { instructions, agentContext } = developerInstructionParts(
       agent,
       sharedRoot,
       memories,
@@ -1327,6 +1380,7 @@ export class ThreadLifecycle {
           sectionTeammates: section,
           savedLogins: options.passwordVault,
           ...(options.instructionsFileInTurns ? { instructionsFile: options.instructionsFile } : {}),
+          ...(options.agentContextInTurns ? { agentContext: agentContext.join("\n") } : {}),
           ...(options.responseStyle === "natural" && client.provider === "claude" ? { turnStyleReminder: true } : {}),
         }
       : { developerInstructions: instructions };
@@ -1345,7 +1399,8 @@ export class ThreadLifecycle {
     agent: AgentSummary,
     client: AgentClient,
   ) {
-    if (client.provider !== "codex") return [];
+    const named = client.provider === "codex" || agentProviderDescriptor(client.provider).homeSkills === "instructions";
+    if (!named) return [];
     return yield* userSkillFolderNames(join(agent.workspacePath, ".agents", "skills"));
   });
 
@@ -1500,11 +1555,11 @@ export class ThreadLifecycle {
     client: AgentClient,
     externalThreadId: string,
   ) {
-    if (client.provider !== "codex" || this.#conversation.openClientFor(externalThreadId) === client) return true;
+    if (this.#conversation.openClientFor(externalThreadId) === client) return true;
     const agent = this.#store.list().find((candidate) => candidate.id === agentId);
     if (!agent) return false;
     const publicThreadId = this.#conversation.publicThreadId(agentId, externalThreadId);
-    if (!(yield* this.hasCurrentToolsEffect(this.#sessionAgent(agent, publicThreadId), client, externalThreadId)))
+    if (!(yield* this.#hasCurrentSessionTools(this.#sessionAgent(agent, publicThreadId), client, externalThreadId)))
       return false;
     const resumed = yield* Effect.result(
       Effect.acquireUseRelease(
@@ -1542,6 +1597,7 @@ export class ThreadLifecycle {
     const session = this.#store.database.activeProviderSession(publicThreadId, agent.provider);
     if (session?.externalSessionId !== externalThreadId) return;
     this.#store.database.deactivateProviderSessions(publicThreadId);
+    this.#hooks.endThreadWork(externalThreadId);
     this.#conversation.unbindThread(externalThreadId);
     this.#conversation.unloadThread(externalThreadId);
     this.#givenTurnContext.delete(externalThreadId);
@@ -1658,6 +1714,7 @@ export class ThreadLifecycle {
     threadId: string,
     reloadProvider: AgentProvider | null = null,
   ) {
+    this.#threadRuntimeRefreshes.set(threadId, (this.#threadRuntimeRefreshes.get(threadId) ?? 0) + 1);
     const sessions = this.#store.database.listProviderSessions(threadId).filter((one) => one.state === "active");
     if (reloadProvider && sessions.length > 0 && sessions.every((one) => one.provider === reloadProvider)) {
       for (const session of sessions) {
@@ -1670,6 +1727,7 @@ export class ThreadLifecycle {
     this.#failedTurnImages.delete(threadId);
     for (const session of sessions) {
       yield* this.#releaseProviderSession(session.externalSessionId);
+      this.#hooks.endThreadWork(session.externalSessionId);
       this.#conversation.unbindThread(session.externalSessionId);
       this.#conversation.unloadThread(session.externalSessionId);
       this.#compaction.forgetThread(session.externalSessionId);

@@ -1,15 +1,21 @@
 import {
   type AgentEvent,
   type AgentNotificationLevelsSnapshot,
+  type ChannelSummary,
   type ClientAgentSummary,
   isClientAgentSummary,
+  type NotificationRules,
+  type RemoveNotificationExceptionInput,
   type ServerNotificationLevel,
   type SetAgentNotificationLevelInput,
+  type SetNotificationDefaultsInput,
+  type SetNotificationExceptionInput,
   type TeamRealtimeEvent,
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { agentEventCanNotify } from "@openbot/team-client/agent-notifications";
@@ -18,13 +24,18 @@ import type { createRemoteTeamPeer, RemoteTeamPeerActions } from "@openbot/team-
 import { createRemoteConnectionRecovery } from "@openbot/team-client/remote-recovery";
 import {
   listAgentNotificationLevels,
+  readNotificationRules,
+  removeNotificationException,
   setAgentNotificationLevel,
+  setNotificationDefaults,
+  setNotificationException,
   setOwnServerNotificationLevel,
 } from "@openbot/team-client/team-admin-requests";
-import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import { type TeamApiRequest, teamChannelsApi } from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
+import { agentPictureDataUrl, agentPicturePath, keepSavedAgentPictures, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   type acquireWebHostLock,
@@ -108,6 +119,7 @@ export interface WebHostConnections {
   hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
+  agentPicture(hostId: string, agentId: string, source: string): Promise<string>;
   setAgentNotificationLevel(
     hostId: string,
     input: SetAgentNotificationLevelInput,
@@ -116,12 +128,23 @@ export interface WebHostConnections {
     hostId: string,
     level: ServerNotificationLevel | null,
   ): Promise<AgentNotificationLevelsSnapshot>;
+  notificationRules(hostId: string): Promise<NotificationRules | null>;
+  notificationRulesSettings(hostId: string): Promise<WebHostNotificationRules>;
+  setNotificationDefaults(hostId: string, input: SetNotificationDefaultsInput): Promise<NotificationRules>;
+  setNotificationException(hostId: string, input: SetNotificationExceptionInput): Promise<NotificationRules>;
+  removeNotificationException(hostId: string, input: RemoveNotificationExceptionInput): Promise<NotificationRules>;
   dispose(): Promise<void>;
 }
 
 export interface WebHostNotificationSettings {
   agents: ClientAgentSummary[];
   levels: AgentNotificationLevelsSnapshot | null;
+}
+
+export interface WebHostNotificationRules {
+  agents: ClientAgentSummary[];
+  channels: ChannelSummary[];
+  rules: NotificationRules | null;
 }
 
 export function createWebHostConnections(options: {
@@ -315,6 +338,13 @@ export function createWebHostConnections(options: {
     return { entry, request };
   }
 
+  function rulesRequest(hostId: string): { entry: HostEntry; request: TeamApiRequest } {
+    const found = hostRequest(hostId);
+    if (!found.entry.capabilities?.includes(NOTIFICATION_RULES_CAPABILITY))
+      throw new Error(currentText().t("error.team.notificationRulesUnsupported"));
+    return found;
+  }
+
   async function readAgents(entry: HostEntry): Promise<void> {
     const revision = entry.agentsRevision;
     try {
@@ -452,10 +482,22 @@ export function createWebHostConnections(options: {
     async notificationSettings(hostId) {
       const { entry, request } = hostRequest(hostId);
       if (entry.agents.length === 0) await readAgents(entry);
+      if (entry.agents.length > 0)
+        void keepSavedAgentPictures(
+          options.accountId,
+          hostId,
+          entry.agents.map((agent) => agent.id),
+        );
       const levels = entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
         ? await runTeamEffect(listAgentNotificationLevels(request).pipe(Effect.mapError((error) => error.cause)))
         : null;
       return { agents: entry.agents, levels };
+    },
+    async agentPicture(hostId, agentId, source) {
+      const { request } = hostRequest(hostId);
+      return readAgentPicture(options.accountId, hostId, agentId, source, () =>
+        request("GET", agentPicturePath(agentId, source), agentPictureDataUrl),
+      );
     },
     async setAgentNotificationLevel(hostId, input) {
       const { entry, request } = hostRequest(hostId);
@@ -468,6 +510,36 @@ export function createWebHostConnections(options: {
       if (!entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY))
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setOwnServerNotificationLevel(request, level).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRules(hostId) {
+      const { entry, request } = hostRequest(hostId);
+      if (!entry.capabilities?.includes(NOTIFICATION_RULES_CAPABILITY)) return null;
+      return runTeamEffect(readNotificationRules(request).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRulesSettings(hostId) {
+      const { entry, request } = hostRequest(hostId);
+      if (!entry.capabilities?.includes(NOTIFICATION_RULES_CAPABILITY))
+        return { agents: [], channels: [], rules: null };
+      if (entry.agents.length === 0) await readAgents(entry);
+      const [rules, channels] = await Promise.all([
+        runTeamEffect(readNotificationRules(request).pipe(Effect.mapError((error) => error.cause))),
+        teamChannelsApi(request)
+          .listChannels()
+          .catch((): ChannelSummary[] => []),
+      ]);
+      return { agents: entry.agents, channels, rules };
+    },
+    async setNotificationDefaults(hostId, input) {
+      const { request } = rulesRequest(hostId);
+      return runTeamEffect(setNotificationDefaults(request, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async setNotificationException(hostId, input) {
+      const { request } = rulesRequest(hostId);
+      return runTeamEffect(setNotificationException(request, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async removeNotificationException(hostId, input) {
+      const { request } = rulesRequest(hostId);
+      return runTeamEffect(removeNotificationException(request, input).pipe(Effect.mapError((error) => error.cause)));
     },
     async dispose() {
       disposed = true;

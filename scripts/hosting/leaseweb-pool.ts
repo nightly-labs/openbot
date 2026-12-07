@@ -17,7 +17,9 @@ import { z } from "zod";
 import { cloudflareAccessHeaders } from "../cloudflare-access-headers";
 import {
   CONTABO_LOCATION_OF_REGION,
+  CONTABO_OWNER_NAME,
   CONTABO_PERIOD_MONTHS,
+  CONTABO_POOL_NAME,
   CONTABO_PRODUCT_OF_PLAN,
   CONTABO_REGION,
   CONTABO_SECRET_VALUE_MAX,
@@ -25,6 +27,8 @@ import {
   type ContaboInstance,
   contaboAddress,
   contaboCredentials,
+  contaboDisplayName,
+  contaboPoolName,
 } from "./contabo-api";
 import {
   ARCHIVE_REGION,
@@ -45,7 +49,7 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -54,11 +58,13 @@ const POOL_REFERENCE = "pool";
 const LEGACY_POOL_REFERENCE = "pool-free";
 const TEST_MACHINE_REFERENCE = /^pool-test-\d{2}$/u;
 const isPoolReference = (reference: string | null) =>
-  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE;
+  reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE || CONTABO_POOL_NAME.test(reference ?? "");
 const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
   return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
 };
+const isMachineOwnerReference = (host: string, reference: string) =>
+  isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
 const IMAGE = "UBUNTU_26_04_64BIT";
 const OPERATOR_KEYS_HOST_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/u;
 const OPERATOR_KEY_PATTERN =
@@ -97,7 +103,7 @@ const SANDBOX_MOVE = "/root/openbot-move";
 const MACHINE_ARCHIVE = "/root/openbot-move.tar";
 const EXPORT_WAIT_MS = 3 * 60 * 60_000;
 const RESTORE_WAIT_MS = 30 * 60_000;
-const LEASEWEB_ACCOUNTS = ["NL", "DE", "US", "AU", "SG"];
+const LEASEWEB_ACCOUNTS = ["NL", "DE", "US", "AU", "SG", "JP"];
 const CUSTOM_NUMBER_PATTERN = /^custom-(\d{2,}) /u;
 const CUSTOMER_PATTERN = /^[a-z0-9]{1,32}$/u;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -242,6 +248,7 @@ interface MachineState {
   data: boolean;
   hostKey: string;
   authApi: string;
+  bootstrapped: boolean;
 }
 const MACHINE_STATE = `v=$(sed -n 's/^X-AppImage-Version=//p' /opt/OpenBot/app/*.desktop 2>/dev/null | head -n 1)
 echo "version=$v"
@@ -250,11 +257,12 @@ echo "ids=$(id -u user 2>/dev/null || true):$(id -g user 2>/dev/null || true)"
 echo "enabled=$(systemctl is-enabled openbot.service 2>/dev/null || true)"
 if [ -e /home/user/.config/OpenBot ] || [ -e /home/user/.config/openbot-hosted ] || [ -e /srv/openbot-hosted/keyrings ] || [ -e /srv/openbot-keyring ]; then echo data=yes; else echo data=no; fi
 echo "hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
-echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"`;
+echo "authapi=$(sed -n 's/^OPENBOT_AUTH_API_URL=//p' /opt/OpenBot/hosted/openbot.env 2>/dev/null | head -n 1)"
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi`;
 
 const CUSTOM_STATE = `export LC_ALL=C
 echo "hostname=$(hostname)"
-if [ -s /etc/ssh/openbot-operator-keys/root ]; then echo bootstrap=yes; else echo bootstrap=no; fi
+if [ -e /etc/openbot/bootstrapped ]; then echo bootstrap=yes; else echo bootstrap=no; fi
 user=$(cat /opt/OpenBot/hosted/service-user 2>/dev/null || true)
 if [ -n "$user" ] && command -v openbot >/dev/null && systemctl is-active --quiet openbot.service; then
   status=$(runuser -u "$user" -- openbot status 2>/dev/null || true)
@@ -486,7 +494,15 @@ function packBytes(pack: { value: number; unit: string } | null | undefined) {
   return pack && scale ? pack.value * scale : null;
 }
 
-const trafficTotalSchema = z.object({ total: z.number().nonnegative() }).optional();
+const trafficTotalSchema = z.object({ total: z.number().nonnegative() }).nullish();
+const PACK_WARNING_SHARE = 0.8;
+const monthEndScale = (start: string, end: string, now: Date) => {
+  const today = now.toISOString().slice(0, 10);
+  if (start !== `${today.slice(0, 8)}01` || end !== today) return null;
+  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const monthEnd = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  return (monthEnd - monthStart) / Math.max(now.getTime() - monthStart, 3_600_000);
+};
 const contractSchema = z.object({
   contract: z
     .object({ dataTraffic: z.object({ value: z.number(), unit: z.string() }).nullable().optional() })
@@ -678,7 +694,11 @@ class Pool {
   async #setReference(machine: Vps, reference: string) {
     if (this.#testMachine(machine.reference)) return;
     if (machine.provider === "contabo") {
-      await this.#contaboApi().setDisplayName(machine.id, reference);
+      if (reference === POOL_REFERENCE && CONTABO_POOL_NAME.test(machine.reference ?? "")) return;
+      await this.#contaboApi().setDisplayName(
+        machine.id,
+        reference === POOL_REFERENCE ? contaboPoolName() : contaboDisplayName(reference),
+      );
       return;
     }
     const response = await this.#leaseweb(machine.key, `/${machine.id}`, {
@@ -854,7 +874,7 @@ class Pool {
       if (!this.#apply) continue;
       if (machine.reference === null) {
         await this.#setReference(machine, POOL_REFERENCE);
-        if ((await this.#machine(id)).reference !== POOL_REFERENCE) {
+        if (!isPoolReference((await this.#machine(id)).reference)) {
           logger.warn(`Another operator took ${id}. It stays out of the pool.`);
           continue;
         }
@@ -873,7 +893,7 @@ class Pool {
     const tier = PRODUCT_OF_PLAN[plan];
     const location = CONTABO_LOCATION_OF_REGION[CONTABO_REGION] ?? CONTABO_REGION;
     logger.info(
-      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with the reference ${POOL_REFERENCE}, and add each to the pool as ${location} ${tier} (${plan}).`,
+      `Buy ${count} Contabo ${product} in ${CONTABO_REGION} for ${CONTABO_PERIOD_MONTHS} months, each with a reference pool-<12 hex>, and add each to the pool as ${location} ${tier} (${plan}).`,
     );
     if (!this.#apply) {
       logger.info("Nothing changed. Run again with --apply.");
@@ -882,14 +902,14 @@ class Pool {
     const api = this.#contaboApi();
     const notStored = await this.#contaboPoolNotStored();
     if (notStored.length > 0) {
-      throw new Error(`${notStored.join(", ")} have the reference ${POOL_REFERENCE} and are not in D1. Run add first.`);
+      throw new Error(`${notStored.join(", ")} have a pool reference and are not in D1. Run add first.`);
     }
     const image = await api.ubuntuImage();
     const keys = await this.#contaboKeys();
     for (let bought = 0; bought < count; bought += 1) {
       let id: string;
       try {
-        id = await api.create(product, image.imageId, keys, POOL_REFERENCE);
+        id = await api.create(product, image.imageId, keys, contaboPoolName());
       } catch (error) {
         const sold = await this.#contaboPoolNotStored().catch(() => []);
         throw new Error(
@@ -1025,8 +1045,15 @@ class Pool {
     for (const { host_id: id } of free) {
       const reference = references.get(id);
       if (reference === undefined) logger.warn(`No API key in the environment shows ${id}.`);
-      if (reference === undefined || reference === POOL_REFERENCE || this.#testMachine(reference)) continue;
-      if (reference !== LEGACY_POOL_REFERENCE && !isOwnerReference(reference)) {
+      if (
+        reference === undefined ||
+        reference === POOL_REFERENCE ||
+        CONTABO_POOL_NAME.test(reference) ||
+        this.#testMachine(reference)
+      ) {
+        continue;
+      }
+      if (reference !== LEGACY_POOL_REFERENCE && !isMachineOwnerReference(id, reference)) {
         logger.warn(`Free ${id} has a reference that is not of the pool. Examine it by hand.`);
         continue;
       }
@@ -1550,6 +1577,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       data: values.get("data") !== "no",
       hostKey: values.get("hostkey") ?? "",
       authApi: values.get("authapi") ?? "",
+      bootstrapped: values.get("bootstrap") === "yes",
     };
   }
 
@@ -1675,6 +1703,11 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     await this.#restartMachine(machine);
   }
 
+  async #bootstrapMachine(machine: Vps, keys: string) {
+    this.#remote(machine, "bash -s", { input: bootstrapScript(keys) });
+    await this.#restartMachine(machine);
+  }
+
   #upgradeMachine(machine: Vps, release: Release) {
     const authApi = this.#testDatabase ? AUTH_API_URL.test : AUTH_API_URL.production;
     this.#remote(machine, "bash -s", { input: upgradeScript(release, authApi) });
@@ -1761,6 +1794,10 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
       const upgrade = Boolean(state?.user && !state.data && isOlder(state.version, release.version));
+      const bootstrap = Boolean(state?.user && !erase && !state.bootstrapped);
+      const bootstrapAgain = bootstrap
+        ? ", run the bootstrap again because the machine has no mark of a finished bootstrap, and restart"
+        : "";
       if (erase && !reinstall) {
         logger.warn(
           otherService
@@ -1774,21 +1811,26 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       if (unknown)
         logger.info(`${id}: its state is not known; erase the disk, install OpenBot ${release.version}, and restart.`);
       else if (erase) logger.info(`${id}: erase the disk, install OpenBot ${release.version}, and restart.`);
-      else if (upgrade) logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}.`);
+      else if (upgrade)
+        logger.info(`${id}: install OpenBot ${release.version} over ${state?.version}${bootstrapAgain}.`);
       else if (state?.user) {
         if (this.#isReady(id)) {
           logger.info(`${id} has OpenBot ${state.version || "of no known version"} and is ready for a new server.`);
           continue;
         }
-        logger.info(`${id} has OpenBot ${state.version || "of no known version"}. Offer it for a new server.`);
+        logger.info(
+          `${id} has OpenBot ${state.version || "of no known version"}${bootstrapAgain}. Offer it for a new server.`,
+        );
       } else logger.info(`${id}: install OpenBot ${release.version}, run the bootstrap, and restart.`);
       if (!this.#apply) continue;
       const started = Date.now();
       const eraseKeys = erase ? await this.#eraseKeys(machine) : [];
+      const bootstrapKeys = bootstrap ? this.#operatorKeys() : undefined;
       this.#withdrawOffer(id);
       if (erase) await this.#erase(machine, eraseKeys);
       if (erase || !state?.user) await this.#prepareMachine(machine, release);
       else if (upgrade) this.#upgradeMachine(machine, release);
+      if (bootstrapKeys !== undefined) await this.#bootstrapMachine(machine, bootstrapKeys);
       await this.#offer(machine);
       logger.info(`${id} is prepared and ready for a new server in ${seconds(Date.now() - started)} s.`);
     }
@@ -1858,7 +1900,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
 
   async free() {
     const free = (await this.#allReferences()).filter(({ reference }) => reference === "");
-    if (free.length === 0) logger.info("No VPS on the five Leaseweb accounts is without a reference.");
+    if (free.length === 0) logger.info("No VPS on the six Leaseweb accounts is without a reference.");
     for (const vps of free)
       logger.info(
         `VPS ${vps.id} has no reference: account ${vps.account}, ${vps.location}, ${vps.product}, ${vps.state}, address ${vps.address || "none"}.`,
@@ -1876,7 +1918,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   }
 
   async traffic(from: string | undefined, to: string | undefined) {
-    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
     const start = from ?? `${today.slice(0, 8)}01`;
     const end = to ?? today;
     const isDay = (day: string) =>
@@ -1919,12 +1962,25 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     };
     await Promise.all(Array.from({ length: TRAFFIC_CONCURRENCY }, work));
     rows.sort((a, b) => b.down + b.up - (a.down + a.up) || a.vps.id.localeCompare(b.vps.id));
+    const scale = monthEndScale(start, end, now);
     logger.info(`Public traffic from ${start} to ${end} (UTC days), the most first:`);
     for (const { vps, down, up, pack: packSize } of rows) {
-      const pack = packSize ? `, out is ${Math.round((up / packSize) * 100)}% of the ${packSize / 1e12} TB pack` : "";
-      logger.info(
-        `VPS ${vps.id} (${vps.account}, ${vps.location}, ${referenceLabel(vps.reference)}): in ${gigabytes(down)}, out ${gigabytes(up)}${pack}.`,
-      );
+      const monthEndShare = packSize && scale ? (up * scale) / packSize : null;
+      const forecast =
+        monthEndShare === null ? "" : `, about ${Math.round(monthEndShare * 100)}% at the end of the month`;
+      const pack = packSize
+        ? `, out is ${Math.round((up / packSize) * 100)}% of the ${packSize / 1e12} TB pack${forecast}`
+        : "";
+      const label = `VPS ${vps.id} (${vps.account}, ${vps.location}, ${referenceLabel(vps.reference)})`;
+      logger.info(`${label}: in ${gigabytes(down)}, out ${gigabytes(up)}${pack}.`);
+      if (monthEndShare !== null && monthEndShare >= PACK_WARNING_SHARE) {
+        const fix = vps.reference.startsWith("openbot-signal-")
+          ? "Get a larger pack, or move hosts to another Signal home."
+          : "Get a larger pack.";
+        logger.warn(
+          `${label} can use ${Math.round(monthEndShare * 100)}% of its traffic pack this month at this rate. ${fix}`,
+        );
+      }
     }
     for (const account of new Set(rows.map(({ vps }) => vps.account))) {
       const own = rows.filter(({ vps }) => vps.account === account);

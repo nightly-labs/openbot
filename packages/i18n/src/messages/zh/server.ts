@@ -410,9 +410,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "无响应",
   "server.settings.signalHomePlaceHelsinki1": "赫尔辛基 1",
   "server.settings.signalHomePlaceHelsinki2": "赫尔辛基 2",
-  "server.settings.signalHomePlaceSanJose": "圣何塞",
+  "server.settings.signalHomePlaceSanJose1": "圣何塞 1",
+  "server.settings.signalHomePlaceSanJose2": "圣何塞 2",
   "server.settings.signalHomePlaceSydney": "悉尼",
   "server.settings.signalHomePlaceSingapore": "新加坡",
+  "server.settings.signalHomePlaceTokyo": "东京",
   "server.settings.voiceModel.section": "语音识别",
   "server.settings.voiceModel.description": "此服务器上的助手使用此模型转写没有字幕的视频中的声音。",
   "server.settings.voiceModel.loadFailed": "无法加载服务器的语音识别模型。",
@@ -699,6 +701,9 @@ export const messages = {
   "server.update.autoInstallTitle": "自动安装更新",
   "server.update.autoInstallDescription":
     "{name} 会在助手空闲时重启并应用已下载的更新。成员会短暂断开，随后自动重新连接。",
+  "server.update.earlyAccessTitle": "抢先体验",
+  "server.update.earlyAccessDescription": "{name} 会在每个版本分批推送期间，先于大多数服务器收到它。",
+  "server.update.earlyAccessUnstable": "可能不稳定",
   "server.update.waitingFor": "正在等待{reasons}。",
   "server.update.disabledTitle": "远程更新已关闭",
   "server.update.disabledDescription":

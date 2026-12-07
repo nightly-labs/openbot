@@ -193,6 +193,10 @@ function captureMode(engine: ModelRecognition): "transcribe" | "stream" | "speec
 
 let owner: symbol | null = null;
 
+export function modelDictationRunning(): boolean {
+  return owner !== null;
+}
+
 export function useModelDictation({
   engine,
   enabled,

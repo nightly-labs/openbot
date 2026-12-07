@@ -19,7 +19,7 @@ import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { phoneLanguages } from "@/shared/lib/phone-languages";
 import { isIOS } from "@/shared/lib/platform";
-import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { recognitionLocales, type SupportedLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   applyDictationResult,
@@ -47,7 +47,6 @@ import {
 
 type Recognizer = NonNullable<typeof speechRecognition>;
 type StartOptions = Parameters<Recognizer["start"]>[0];
-type SupportedLocales = { locales: string[]; installedLocales: string[] };
 
 interface DictationSession {
   base: string;
@@ -79,6 +78,10 @@ function transcriptionOf(options: StartOptions | null): "cloud" | "local" | unde
 }
 
 let owner: symbol | null = null;
+
+export function voiceDictationRunning(): boolean {
+  return owner !== null;
+}
 
 const STOP_TIMEOUT_MS = 3000;
 
@@ -112,7 +115,7 @@ function supportedLocales(module: Recognizer): Promise<SupportedLocales> {
       if (state === "active") cachedLocales = null;
     });
   }
-  cachedLocales ??= module.getSupportedLocales({}).catch((): SupportedLocales => {
+  cachedLocales ??= recognitionLocales(module).catch((): SupportedLocales => {
     cachedLocales = null;
     return { locales: [], installedLocales: [] };
   });

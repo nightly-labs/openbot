@@ -9,6 +9,7 @@ import {
   type AcpFlavor,
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
+  GROK_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
@@ -45,6 +46,15 @@ interface Report {
   endpointStall?: { status: string | null; error: string | null };
   slowEndpoint?: { status: string | null; reply: string; elapsedMs: number };
   slowFlavor?: { quietStatus: string | null; hangStatus: string | null; hangElapsedMs: number };
+  grokCompaction?: {
+    slowStatus: string | null;
+    slowReply: string;
+    slowElapsedMs: number;
+    failedStatus: string | null;
+    failedError: string | null;
+    failedElapsedMs: number;
+    statuses: string[];
+  };
   tool?: { status: string | null; elapsedMs: number };
   openTool?: { longToolStatus: string | null; hangStatus: string | null; error: string | null; elapsedMs: number };
   stop?: { status: string | null; elapsedMs: number; next: string | null };
@@ -69,7 +79,7 @@ interface Report {
   quiet?: { status: string | null; reply: string; prompts: number };
   noLoad?: { stopStatus: string | null; next: string | null; sessionsOpened: number; loads: number };
   silentNew?: { error: string; elapsedMs: number };
-  heldSession?: ActiveSessionReport;
+  heldSession?: Record<string, ActiveSessionReport>;
   closedHeldSession?: ActiveSessionReport;
   failure?: string;
 }
@@ -89,7 +99,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline",
+  provider: "opencode" | "antigravity" | "cline" | "grok",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -342,6 +352,48 @@ try {
   );
   assert.ok(slowHang.elapsedMs >= STALL_MS * 3, "The silent prompt was ended at the flavor's limit, not before.");
 
+  const grok = await open("grok", GROK_ACP_FLAVOR, join(root, "grok-compaction.jsonl"), {
+    FAKE_COMPACT_MS: String(STALL_MS * 3),
+  });
+  const compactionStatuses: string[] = [];
+  grok.on("notification", (notification: AppServerNotification) => {
+    if (notification.method !== "openbot/context-compaction") return;
+    compactionStatuses.push(getString(notification.params, "status") ?? "");
+  });
+  const grokThread = await startThread(grok, { cwd: workspace });
+  const compacted = await timed(() => runTurn(grok, grokThread, { text: "compact-slow", timeoutMs: STALL_MS * 10 }));
+  const failedThread = await startThread(grok, { cwd: workspace });
+  const compactionFailed = await timed(() =>
+    runTurn(grok, failedThread, { text: "compact-fail-hang", timeoutMs: STALL_MS * 10 }),
+  );
+  report.grokCompaction = {
+    slowStatus: compacted.value.status,
+    slowReply: compacted.value.reply,
+    slowElapsedMs: compacted.elapsedMs,
+    failedStatus: compactionFailed.value.status,
+    failedError: compactionFailed.value.error,
+    failedElapsedMs: compactionFailed.elapsedMs,
+    statuses: compactionStatuses,
+  };
+  assert.equal(compacted.value.status, "completed", "A Grok turn is not ended while Grok compacts its context.");
+  assert.equal(compacted.value.reply, "ok", "The answer after the compaction is the turn's answer.");
+  assert.ok(compacted.elapsedMs >= STALL_MS * 3, "The compaction was silent for longer than the plain limit.");
+  assert.equal(compactionFailed.value.status, "failed", "A silent Grok turn after a failed compaction still fails.");
+  assert.equal(
+    compactionFailed.value.error,
+    sourceText("error.agent.turnStalled", { provider: "Grok" }),
+    "A silent turn after a failed compaction names the stall.",
+  );
+  assert.ok(
+    compactionFailed.elapsedMs < STALL_MS * 3 + STALL_MS * 3,
+    "The plain limit applies again after the compaction fails.",
+  );
+  assert.deepEqual(
+    compactionStatuses,
+    ["running", "completed", "running", "failed"],
+    "Grok's compaction notices show as context compaction.",
+  );
+
   const tool = await timed(() => runTurn(client, thread, { text: "tool" }));
   report.tool = { status: tool.value.status, elapsedMs: tool.elapsedMs };
   assert.equal(tool.value.status, "completed", "A long tool call does not stall the turn.");
@@ -588,23 +640,30 @@ try {
   );
   assert.ok(silentStart.elapsedMs >= STALL_MS, "The session start waits for the stall limit first.");
 
-  const heldLog = join(root, "held-session.jsonl");
-  const held = await openStrict("held-session", { FAKE_HANG_MS: String(STALL_MS * 4) });
-  const heldThread = await startThread(held, { cwd: workspace });
-  const heldStall = await runTurn(held, heldThread, { text: "hang", timeoutMs: STALL_MS * 10 });
-  const heldBusy = await runTurn(held, heldThread, { timeoutMs: 10_000 }).then(
-    () => false,
-    (error: unknown) => error instanceof ProviderSessionBusyError,
-  );
-  await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
-  const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
-  report.heldSession = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);
-  assert.equal(heldStall.status, "failed", "A silent turn of a strict agent fails at the stall limit.");
-  assert.equal(heldBusy, true, "While the stopped prompt still runs, the message waits as for a busy session.");
-  assert.equal(heldNext.status, "completed", "The next message uses the session that the agent still holds.");
-  assert.equal(heldNext.reply, "ok", "The agent answers in the held session.");
-  assert.equal(report.heldSession.sameSession, true, "No new session replaces the chat.");
-  assert.ok(report.heldSession.refusedRestores >= 2, "The agent refused to open the held session again.");
+  report.heldSession = {};
+  for (const refusal of ["active", "reason", "busy"]) {
+    const heldLog = join(root, `${refusal}-held-session.jsonl`);
+    const held = await openStrict(`${refusal}-held-session`, {
+      FAKE_HANG_MS: String(STALL_MS * 4),
+      ...(refusal === "active" ? {} : { FAKE_REFUSAL: refusal }),
+    });
+    const heldThread = await startThread(held, { cwd: workspace });
+    const heldStall = await runTurn(held, heldThread, { text: "hang", timeoutMs: STALL_MS * 10 });
+    const heldBusy = await runTurn(held, heldThread, { timeoutMs: 10_000 }).then(
+      () => false,
+      (error: unknown) => error instanceof ProviderSessionBusyError,
+    );
+    await waitForEntry(heldLog, (entry) => entry.event === "prompt-ended", 15_000);
+    const heldNext = await runTurn(held, heldThread, { timeoutMs: 10_000 });
+    const heldReport = await activeSessionReport(heldLog, heldStall, heldNext, heldBusy);
+    report.heldSession[refusal] = heldReport;
+    assert.equal(heldStall.status, "failed", "A silent turn of a strict agent fails at the stall limit.");
+    assert.equal(heldBusy, true, `While the stopped prompt still runs (${refusal}), the message waits as busy.`);
+    assert.equal(heldNext.status, "completed", "The next message uses the session that the agent still holds.");
+    assert.equal(heldNext.reply, "ok", "The agent answers in the held session.");
+    assert.equal(heldReport.sameSession, true, "No new session replaces the chat.");
+    assert.ok(heldReport.refusedRestores >= 2, "The agent refused to open the held session again.");
+  }
 
   const closedLog = join(root, "closed-held-session.jsonl");
   const closed = await openStrict("closed-held-session", { FAKE_CLOSE: "1", FAKE_RESUME: "1" });

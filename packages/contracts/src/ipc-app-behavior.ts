@@ -8,6 +8,8 @@ export interface AppBehaviorPreference {
   keepAwake: boolean | null;
   keepAwakeOnBattery: boolean | null;
   quitGuard: QuitGuard | null;
+  useGpu: boolean | null;
+  useGpuAtStart: boolean | null;
 }
 
 export interface AppBehaviorPreferenceChange {
@@ -16,4 +18,5 @@ export interface AppBehaviorPreferenceChange {
   keepAwake?: boolean;
   keepAwakeOnBattery?: boolean;
   quitGuard?: QuitGuard;
+  useGpu?: boolean;
 }
