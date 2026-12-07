@@ -448,9 +448,6 @@ export const messages = {
   "mobile.settings.conversations.fullQualityPhotos": "ส่งรูปภาพแบบคุณภาพเต็ม",
   "mobile.settings.conversations.fullQualityPhotosFooter":
     "เมื่อปิด แอปจะส่งสำเนาที่เล็กลงของรูปภาพแต่ละรูป ด้านยาวไม่เกิน 2048 พิกเซล ซึ่งส่งถึงเร็วกว่าบนการเชื่อมต่อที่ช้า เปิดตัวเลือกนี้เพื่อส่งรูปภาพต้นฉบับ",
-  "mobile.settings.conversations.fullScreenCamera": "ใช้กล้องแบบเต็มหน้าจอ",
-  "mobile.settings.conversations.fullScreenCameraFooter":
-    "เมื่อเปิด กล้อง จะเปิดกล้องของระบบพร้อมการซูมและเลนส์ทั้งหมด เมื่อปิด กล้องขนาดเล็กจะเปิดในแชท",
   "mobile.settings.profile.nameUnsafe": "ลบการขึ้นบรรทัดใหม่และอักขระควบคุมออกจากชื่อของคุณ",
   "mobile.settings.profile.nameLength": "ใช้ 3–20 อักขระสำหรับชื่อที่แสดง",
   "mobile.settings.profile.saveFailed": "บันทึกการเปลี่ยนแปลงไม่สำเร็จ ลองอีกครั้ง",

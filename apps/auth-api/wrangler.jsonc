@@ -115,6 +115,7 @@
     "SERVER_WALLET_CACHE": "on",
     "TOKEN_OWNER_READS": "on",
     "EXTENSION_SIGN_IN_LIST_MODE": "object",
+    "TRUTH_ADD_BACK_CUTS": "list",
     "CATALOG_CACHE": "on",
     "SITE_UPLOAD_BATCH_READS": "on",
     "SESSION_FEED_SHARED": "on"

@@ -62,6 +62,8 @@ const TEST_EVENT_TYPE = "openbot.test";
 
 export interface HostWebhookRelay {
   connected(): boolean;
+  removed(): boolean;
+  connectAgain(): Effect.Effect<void, { readonly cause: unknown }>;
   setEnabled(enabled: boolean): void;
   setAccountActive(active: boolean): void;
   refresh(): void;
@@ -289,8 +291,18 @@ export class HostEventsService implements HostEventsApi {
   }
 
   getStatus() {
-    return Effect.sync(() => ({ supported: true, connected: this.#options.relay.connected() }));
+    return Effect.sync(() => ({
+      supported: true,
+      connected: this.#options.relay.connected(),
+      ...(this.#options.relay.removed() ? { removed: true } : {}),
+    }));
   }
+
+  readonly connectAgain = Effect.fn("HostEvents.connectAgain")(function* (this: HostEventsService) {
+    yield* this.#options.relay.connectAgain().pipe(Effect.mapError(({ cause }) => new HostEventsFailure({ cause })));
+    if (!(yield* this.syncRoutes({ all: true })))
+      return yield* eventFailure(sourceText("error.backend.webhookRouteUnavailable"));
+  }).bind(this);
 
   readonly listRoutines = Effect.fn("HostEvents.listRoutines")(function* (
     this: HostEventsService,

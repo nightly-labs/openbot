@@ -120,6 +120,7 @@ import type { ProviderRuntime } from "./provider-runtime";
 import { type FinishedReply, ReplyMask } from "./reply-mask";
 import {
   answeredRequestId,
+  dropNoUpdateAnswers,
   isFillerAnswer,
   isNoUpdateAnswer,
   isNoUpdateToolCall,
@@ -3578,7 +3579,11 @@ export class TurnLifecycle {
                 noUpdateCalled || answeredRequestTurn(deliveries, snapshot, turnId),
                 running?.client.provider ?? this.#store.get(agentId)?.provider,
               )
-            : quietChannelRun && settleQuietChannelTurn(snapshot, turnId)));
+            : quietChannelRun
+              ? settleQuietChannelTurn(snapshot, turnId)
+              : !channelTurn &&
+                deliveries.every(({ delivery }) => delivery.sender.kind !== "routine") &&
+                dropNoUpdateAnswers(snapshot, turnId)));
       if (quiet && quietTurn) keepNewest(this.#quietTurns, turnId);
       if (quiet && quietTurn && deliveries.some(({ delivery }) => delivery.sender.kind === "routine"))
         this.#hooks.routineRunEndedQuiet?.(turnId);

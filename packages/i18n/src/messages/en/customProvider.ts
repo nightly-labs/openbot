@@ -6,7 +6,6 @@ export const messages = defineMessages("customProvider", {
     "Install agents on this server. Remove runtime keeps agent settings, credentials, and conversations.",
   "customProvider.registry.search": "Search registry",
   "customProvider.registry.empty": "No agents match this search.",
-  "customProvider.registry.agentId": "Custom agent ID",
   "customProvider.registry.install": "Install",
   "customProvider.registry.update": "Update",
   "customProvider.registry.remove": "Remove runtime",

@@ -228,7 +228,9 @@ function reachedSessionTurnLimit(message: string): boolean {
 }
 
 function isClaudeContextOverflow(provider: AgentProvider, message: string): boolean {
-  return provider === "claude" && /^Prompt is too long\b/.test(message);
+  return (
+    provider === "claude" && (/^Prompt is too long\b/.test(message) || classifyFailure(message) === "context_too_long")
+  );
 }
 
 export function isCodexContextOverflow(provider: AgentProvider, message: string, errorInfo: string | null): boolean {

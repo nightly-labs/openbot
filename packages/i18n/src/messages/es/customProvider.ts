@@ -7,7 +7,6 @@ export const messages = {
     "Instala agentes en este servidor. Si quitas el entorno de ejecución, se conservan los ajustes, las credenciales y las conversaciones del agente.",
   "customProvider.registry.search": "Buscar en el registro",
   "customProvider.registry.empty": "Ningún agente coincide con esta búsqueda.",
-  "customProvider.registry.agentId": "ID del agente personalizado",
   "customProvider.registry.install": "Instalar",
   "customProvider.registry.update": "Actualizar",
   "customProvider.registry.remove": "Quitar",
