@@ -8373,6 +8373,43 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "watchlog",
+    name: "Watchlog",
+    tagline: "Watch market prices",
+    description:
+      "Watchlog lets agents follow the watch market. Agents can track a model by its reference number, such as 126610LN, at the lowest asking price among the current listings, or follow one listing by its link. They can read the asking price history in dollars, euros or pounds, see how many listings there are, and get an email when the price drops, reaches a target or a watch is back on the market. Collectors use it to buy at the right price, dealers to compare their stock with the market, and owners to follow what their watches are worth. Sign in to your Watchlog account through the browser. Checks and alerts use credits from your Watchlog account.",
+    category: "data-analytics",
+    creatorName: "Watchlog",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lowest", text: "What is the lowest asking price for a Rolex Submariner Date 126610LN right now?" },
+      { id: "prompt-track", text: "Track the reference 15510ST in euros and email me when it is below €40,000." },
+      {
+        id: "prompt-value",
+        text: "How has the asking price of the GMT-Master II 126710BLNR moved over the last year?",
+      },
+      { id: "prompt-credits", text: "How many Watchlog credits do I have left?" },
+    ],
+    websiteUrl: "https://www.watchlog.dev",
+    privacyPolicyUrl: "https://www.watchlog.dev/privacy-policy",
+    termsUrl: "https://www.watchlog.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-watchlog-mcp",
+        name: "Watchlog",
+        description:
+          "Watch references, asking price history and alerts, over Watchlog's MCP server with browser sign-in.",
+        server: {
+          name: "watchlog",
+          transport: "http",
+          url: "https://www.watchlog.dev/api/mcp",
+          auth: [{ id: "watchlog-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "webflow",
     name: "Webflow",
     tagline: "Sites and CMS content",

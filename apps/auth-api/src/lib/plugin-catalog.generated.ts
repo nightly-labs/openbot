@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "753f9ecc038a8a46b71410212f8b52e8ef1dd6ecf4175f45fccc7ba7d765c78b",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1489,6 +1489,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
+    },
+    {
+      slug: "watchlog",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d74f6c863eb221418cd51eba41643a48837d2d195f5a57e0bada4d58f169c971",
     },
     {
       slug: "webflow",
@@ -10480,6 +10486,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://vidiq.com",
     privacyPolicyUrl: "https://vidiq.com/privacy/",
     termsUrl: "https://vidiq.com/terms/",
+    skills: [],
+  },
+  watchlog: {
+    slug: "watchlog",
+    name: "Watchlog",
+    tagline: "Watch market prices",
+    description:
+      "Watchlog lets agents follow the watch market. Agents can track a model by its reference number, such as 126610LN, at the lowest asking price among the current listings, or follow one listing by its link. They can read the asking price history in dollars, euros or pounds, see how many listings there are, and get an email when the price drops, reaches a target or a watch is back on the market. Collectors use it to buy at the right price, dealers to compare their stock with the market, and owners to follow what their watches are worth. Sign in to your Watchlog account through the browser. Checks and alerts use credits from your Watchlog account.",
+    category: "data-analytics",
+    creatorName: "Watchlog",
+    iconUrl: "https://www.watchlog.dev/brands/watchlog/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-lowest", text: "What is the lowest asking price for a Rolex Submariner Date 126610LN right now?" },
+      { id: "prompt-track", text: "Track the reference 15510ST in euros and email me when it is below €40,000." },
+      {
+        id: "prompt-value",
+        text: "How has the asking price of the GMT-Master II 126710BLNR moved over the last year?",
+      },
+      { id: "prompt-credits", text: "How many Watchlog credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-watchlog-mcp",
+        name: "Watchlog",
+        description:
+          "Watch references, asking price history and alerts, over Watchlog's MCP server with browser sign-in.",
+        iconUrl: "https://www.watchlog.dev/brands/watchlog/apple-touch-icon.png",
+        server: {
+          name: "watchlog",
+          transport: "http",
+          url: "https://www.watchlog.dev/api/mcp",
+          auth: [{ id: "watchlog-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.watchlog.dev",
+    privacyPolicyUrl: "https://www.watchlog.dev/privacy-policy",
+    termsUrl: "https://www.watchlog.dev/terms",
     skills: [],
   },
   webflow: {
