@@ -1413,9 +1413,8 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
         authentication.ticketExpiresAt = bootstrap.expiresAt;
       }
       this.#signalUrl = bootstrap.signalUrl;
-      const moved = bootstrap.signalUrl !== hostWait.signalUrl;
+      if (hostWait.hostPresent || (cause === "go-away" && bootstrap.signalUrl === hostWait.signalUrl)) return;
       hostWait.signalUrl = bootstrap.signalUrl;
-      if (hostWait.hostPresent || (cause === "go-away" && !moved)) return;
       yield* TeamClientBridge.use((bridge) =>
         bridge.moveSignal({ peerId: hostId, signalUrl: bootstrap.signalUrl, token: bootstrap.ticket }),
       );
