@@ -633,6 +633,12 @@ export const messages = {
     many: "{count} непрочитанных сообщений",
     other: "{count} непрочитанных сообщения",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} непрочитанное сообщение в ветке",
+    few: "{count} непрочитанных сообщения в ветках",
+    many: "{count} непрочитанных сообщений в ветках",
+    other: "{count} непрочитанных сообщения в ветках",
+  },
   "mobile.agent.list.waiting.title": "Нужны вы",
   "mobile.agent.list.waiting.label": {
     one: "Нужны вы: {count} агент",
