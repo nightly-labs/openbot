@@ -795,7 +795,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),
         refreshAllAgentRuntimes: (timing) =>
-          this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.andThen(this.#restartForRetiredMcpServers())),
+          this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.ensuring(this.#restartForRetiredMcpServers())),
       },
     });
     this.#mediaCatalog = new WorkflowMediaCatalogCache({
@@ -3069,7 +3069,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.andThen(this.#restartForRetiredMcpServers()));
+    return this.#threads.refreshAllAgentRuntimes(timing).pipe(Effect.ensuring(this.#restartForRetiredMcpServers()));
   }
 
   #restartForRetiredMcpServers(): Effect.Effect<void> {
