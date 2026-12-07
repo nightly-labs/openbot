@@ -90,6 +90,7 @@ import {
 import { isMissingFileError } from "./file-errors";
 import { GrokAgentClient } from "./grok-client";
 import { hermesSettingsEnvironment } from "./hermes-settings";
+import { carryKimiSignIn, kimiCodeCarriedSessionId } from "./kimi-code-carry-over";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
 import { readKimiUsage } from "./kimi-usage";
@@ -466,8 +467,10 @@ function kimiProcessEnv(
   cli: AgentCliInfo,
   agentEnvironment: Readonly<Record<string, string>> | undefined,
 ): Record<string, string> {
-  const region = isPythonKimiCli(cli) ? kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }) : {};
-  return { ...region, ...agentEnvironment };
+  if (isPythonKimiCli(cli))
+    return { ...kimiPythonSavedRegionEnv({ ...process.env, ...agentEnvironment }), ...agentEnvironment };
+  carryKimiSignIn({ ...process.env, ...agentEnvironment });
+  return { ...agentEnvironment };
 }
 
 function confineWithState(
@@ -1330,7 +1333,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ),
         ...(isPythonKimiCli(cli)
           ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
-          : {}),
+          : {
+              carriedSessionId: kimiCodeCarriedSessionId(cli, () => ({
+                ...process.env,
+                ...context.agentEnvironment?.(),
+                ...KIMI_ENV,
+              })),
+            }),
       }),
     createProfileClient: (cli, timeout, context) =>
       new AcpAgentClient(cli, timeout, {

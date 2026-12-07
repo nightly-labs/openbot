@@ -586,9 +586,22 @@ const KIMI_TASK_TURNS: AcpTaskTurns = {
   toolCallKey: (toolCallId) => toolCallId.replace(KIMI_CODE_TOOL_CALL_TURN, ""),
 };
 
+function kimiUnknownSession(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32602 &&
+    isRecord(error.data) &&
+    typeof error.data.sessionId === "string" &&
+    error.message.includes("Unknown sessionId")
+  );
+}
+
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
-  sessionNotFound: (error) =>
-    error.code === -32602 ? isRecord(error.data) && error.data.session_id === "Session not found" : null,
+  sessionNotFound: (error, sessionId) =>
+    error.code === -32602
+      ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
+      : null,
+  restoreFailure: (error) => (kimiUnknownSession(error) ? "confirm-missing" : null),
   modelSetUnsaved: (error) =>
     error.code === -32603 &&
     isRecord(error.data) &&
