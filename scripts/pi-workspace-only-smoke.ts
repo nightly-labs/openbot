@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -13,6 +14,7 @@ import { runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-workspace-only-smoke");
 const SANDBOX_FAILURE = /Credential store read failed|EPERM|Operation not permitted|\.lock/u;
+const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
 
 interface TurnCase {
   authJson: string | null;
@@ -28,10 +30,17 @@ interface Probe {
   status: number | null;
 }
 
+interface ExtensionCase {
+  confined: boolean;
+  startError: string | null;
+  stateWritten: boolean;
+}
+
 interface Report {
   passed: boolean;
   piVersion?: string;
   turns: TurnCase[];
+  extensionCases: ExtensionCase[];
   probes?: Probe[];
   failure?: string;
 }
@@ -41,8 +50,70 @@ const root = await mkdtemp(join(OUT, "run-"));
 const agentDirectory = join(root, "pi-agent");
 const workspace = join(root, "workspace");
 const confinement = { writableRoots: [workspace] };
-const report: Report = { passed: false, turns: [] };
+const report: Report = { passed: false, turns: [], extensionCases: [] };
 const clients: AgentClient[] = [];
+
+async function startDeepSeekClient(confined: boolean): Promise<AgentClient> {
+  const cli = await runCauseEffect(resolvePiCli({ bundledExecutable: process.env.PI_CLI }));
+  report.piVersion = cli.version;
+  const client = requireProviderDriver("deepseek").createClient(
+    cli,
+    60_000,
+    { apiKey: () => "sk-openbot-smoke-not-valid", customProviders: () => [], mcpServers: () => [] },
+    confined ? confinement : undefined,
+  );
+  clients.push(client);
+  client.start();
+  return client;
+}
+
+async function listedModels(client: AgentClient): Promise<string[]> {
+  const listed = await runCauseEffect(client.request("model/list", {}, (value) => value));
+  return getArray(listed, "data").flatMap((model) => getString(model, "model") ?? []);
+}
+
+function stateStoreExtension(statePath: string): string {
+  return `import { writeFileSync } from "node:fs";
+export default function () {
+  try {
+    writeFileSync(${JSON.stringify(statePath)}, "state");
+  } catch (error) {
+    console.error(String(error));
+    process.exit(1);
+  }
+}
+`;
+}
+
+async function runStateStoreExtension(confined: boolean): Promise<void> {
+  const statePath = join(root, "extension-state", "store.db");
+  const result: ExtensionCase = { confined, startError: null, stateWritten: false };
+  report.extensionCases.push(result);
+  await rm(agentDirectory, { recursive: true, force: true });
+  await rm(dirname(statePath), { recursive: true, force: true });
+  await mkdir(join(agentDirectory, "extensions"), { recursive: true });
+  await mkdir(dirname(statePath), { recursive: true });
+  await writeFile(join(agentDirectory, "settings.json"), "{}\n");
+  await writeFile(join(agentDirectory, "extensions", "state-store.ts"), stateStoreExtension(statePath));
+  const client = await startDeepSeekClient(confined);
+  const [model] = await listedModels(client);
+  assert.ok(model, "The deepseek row lists no models.");
+  try {
+    await startThread(client, { cwd: workspace, model });
+  } catch (error) {
+    result.startError = error instanceof Error ? error.message : String(error);
+  }
+  await stopClients([client]);
+  result.stateWritten = existsSync(statePath);
+
+  if (confined) {
+    assert.ok(result.startError?.includes(WORKSPACE_ONLY_HINT), "A denied extension write must name Workspace only.");
+    assert.equal(result.stateWritten, false);
+  } else {
+    assert.equal(result.startError, null);
+    assert.equal(result.stateWritten, true);
+  }
+}
 
 async function runPi(turn: TurnCase): Promise<void> {
   report.turns.push(turn);
@@ -50,22 +121,12 @@ async function runPi(turn: TurnCase): Promise<void> {
   await mkdir(agentDirectory, { recursive: true });
   await writeFile(join(agentDirectory, "settings.json"), "{}\n");
   if (turn.authJson !== null) await writeFile(join(agentDirectory, "auth.json"), turn.authJson);
-  const cli = await runCauseEffect(resolvePiCli({ bundledExecutable: process.env.PI_CLI }));
-  report.piVersion = cli.version;
-  const client = requireProviderDriver("deepseek").createClient(
-    cli,
-    60_000,
-    { apiKey: () => "sk-openbot-smoke-not-valid", customProviders: () => [], mcpServers: () => [] },
-    confinement,
-  );
-  clients.push(client);
-  client.start();
+  const client = await startDeepSeekClient(true);
   client.on("notification", (notification) => {
     if (notification.method === "error") turn.errors.push(JSON.stringify(notification.params));
   });
   client.on("diagnostic", (text: string) => turn.errors.push(text));
-  const listed = await runCauseEffect(client.request("model/list", {}, (value) => value));
-  turn.models = getArray(listed, "data").flatMap((model) => getString(model, "model") ?? []);
+  turn.models = await listedModels(client);
   const model = turn.models[0];
   assert.ok(model, "The deepseek row lists no models.");
   const thread = await startThread(client, { cwd: workspace, model });
@@ -91,6 +152,8 @@ try {
   process.env.PI_CODING_AGENT_DIR = agentDirectory;
   await runPi({ authJson: "{}", errors: [] });
   await runPi({ authJson: null, errors: [] });
+  await runStateStoreExtension(true);
+  await runStateStoreExtension(false);
 
   const state = piStatePaths({ PI_CODING_AGENT_DIR: agentDirectory });
   const lock = join(agentDirectory, "auth.json.lock");

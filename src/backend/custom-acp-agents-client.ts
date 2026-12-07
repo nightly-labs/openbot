@@ -17,6 +17,7 @@ import {
 import { agentLaunchPath } from "./cli";
 import { causeHelpers } from "./effect-boundary";
 import { encodedModelId, providerModelValue } from "./encoded-model-id";
+import { isDeniedWriteLine, withWorkspaceOnlyHint } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -57,16 +58,7 @@ export type CustomAgentChildFactory = (
 
 const MODEL_LIST_TIMEOUT_MS = 5_000;
 
-const WRITE_DENIED = /\bEPERM\b|operation not permitted|attempt to write a readonly database/iu;
-export function isDeniedWriteLine(message: string): boolean {
-  return WRITE_DENIED.test(message);
-}
-
 const WORKSPACE_ONLY_HINT = sourceText("error.provider.customAgentWorkspaceOnly", { reason: "" });
-
-function withWorkspaceOnlyHint(message: string): string {
-  return sourceText("error.provider.customAgentWorkspaceOnly", { reason: message.trimEnd().replace(/\.$/u, "") });
-}
 
 interface ClientEvents {
   notification: [notification: AppServerNotification];
@@ -692,7 +684,7 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
   }
 
   #deniedWrite(message: string): boolean {
-    return this.#confined && WRITE_DENIED.test(message) && !message.includes(WORKSPACE_ONLY_HINT);
+    return this.#confined && isDeniedWriteLine(message) && !message.includes(WORKSPACE_ONLY_HINT);
   }
 
   #explain(message: string): string {
