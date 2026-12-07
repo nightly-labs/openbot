@@ -354,11 +354,17 @@ export function ChannelEditor(props: ChannelEditorProps) {
     if (email.kind === "agent") return `agent:${email.agentId}`;
     return email.kind;
   }
+  function plainEmail(email: ChannelEmail): ChannelEmail {
+    if (email.kind === "account") return { kind: "account", accountId: email.accountId };
+    if (email.kind === "agent") return { kind: "agent", agentId: email.agentId };
+    return { kind: email.kind };
+  }
   function applyEmail(email: ChannelEmail): void {
-    if (emailKey(channel()?.email) === emailKey(email)) return;
-    if (email.kind !== "off") setLastEmail(email);
+    const next = plainEmail(email);
+    if (emailKey(channel()?.email) === emailKey(next)) return;
+    if (next.kind !== "off") setLastEmail(next);
     void commit((draft) => {
-      draft.email = email;
+      draft.email = next;
     });
   }
   function setEmailEnabled(enabled: boolean): void {
@@ -367,7 +373,7 @@ export function ChannelEditor(props: ChannelEditorProps) {
       return;
     }
     const current = channel()?.email;
-    if (current && current.kind !== "off") setLastEmail(current);
+    if (current && current.kind !== "off") setLastEmail(plainEmail(current));
     applyEmail({ kind: "off" });
   }
   function setEmailMode(mode: string): void {
