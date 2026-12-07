@@ -1304,6 +1304,7 @@ const memberAccountLimits = [CLAUDE_B, CLAUDE_C].map((accountId, index) => ({
   accountId,
   primary: { usedPercent: 10 * (index + 1), windowDurationMins: 300, resetsAt: 1_900_000_000 },
   secondary: null,
+  ...(index === 0 ? { creditsAvailable: true } : {}),
 }));
 let codexLiveVoiceAccount: string | null = null;
 let codeSignInAccount: string | null = null;
