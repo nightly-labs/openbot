@@ -513,7 +513,7 @@ export class ChannelStore {
     return databaseRows(
       cachedStatement(
         this.database.connection,
-        `SELECT task_json FROM projection_channel_tasks
+        `SELECT task_json FROM projection_channel_tasks INDEXED BY channel_tasks_state
           WHERE channel_id = ? AND json_extract(task_json, '$.state') IN (${states.map(() => "?").join(", ")})
           ORDER BY rowid`,
       ).all(channelId, ...states),
@@ -557,11 +557,23 @@ export class ChannelStore {
     return databaseRows(
       cachedStatement(
         this.database.connection,
-        `SELECT assignment_json FROM projection_channel_assignments
+        `SELECT assignment_json FROM projection_channel_assignments INDEXED BY channel_assignments_state
           WHERE channel_id = ? AND json_extract(assignment_json, '$.state') IN (${states.map(() => "?").join(", ")})
           ORDER BY rowid`,
       ).all(channelId, ...states),
     ).map((row) => decodeAssignment(JSON.parse(requiredStringColumn(row, "assignment_json"))));
+  }
+
+  hasTaskInState(states: readonly ChannelTask["state"][]): boolean {
+    if (!states.length) return false;
+    const placeholders = states.map(() => "?").join(", ");
+    return (
+      this.database.connection
+        .prepare(
+          `SELECT 1 FROM projection_channel_tasks WHERE json_extract(task_json, '$.state') IN (${placeholders}) LIMIT 1`,
+        )
+        .get(...states) !== undefined
+    );
   }
 
   hasAssignmentInState(states: readonly ChannelAssignment["state"][]): boolean {

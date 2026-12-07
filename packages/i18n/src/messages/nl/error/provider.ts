@@ -254,6 +254,14 @@ export const messages = {
     "Het endpoint “{provider}” heeft een API-sleutel nodig. Voeg de sleutel toe bij Serverinstellingen → Aanbieders en probeer het daarna opnieuw.",
   "error.provider.customEndpointEffortRefused":
     "Het endpoint “{provider}” heeft het redeneerniveau van dit model geweigerd. Bewerk “{provider}” bij Serverinstellingen → Aanbieders. Houd bij Redeneerniveau alleen de niveaus die dit model accepteert, of kies Geen redenering. Probeer het daarna opnieuw.",
+  "error.provider.customEndpointNotFound":
+    "OpenBot kan {host}, het adres van het endpoint “{provider}”, niet vinden. Controleer de basis-URL bij Serverinstellingen → Aanbieders. Klopt het adres, controleer dan de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointRefused":
+    "Het endpoint “{provider}” op {host} heeft de verbinding niet geaccepteerd, of heeft hem gesloten. Controleer dat de server draait en dat geen firewall of proxy hem blokkeert. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointCertificate":
+    "De computer waarop OpenBot draait, vertrouwt het beveiligingscertificaat van het endpoint “{provider}” op {host} niet. Gebruik bij Serverinstellingen → Aanbieders een adres met een vertrouwd certificaat, of voeg het certificaat toe aan die computer. Probeer het daarna opnieuw.\n{detail}",
+  "error.provider.customEndpointUnreachable":
+    "OpenBot kon geen verbinding maken met het endpoint “{provider}” op {host}. Controleer de basis-URL bij Serverinstellingen → Aanbieders en de netwerkverbinding van de computer waarop OpenBot draait. Probeer het daarna opnieuw.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "Je OpenCode-API-sleutel is verlopen. Maak een nieuwe sleutel in OpenCode Console, plak hem in de OpenCode-instellingen en probeer het opnieuw.",
   "error.provider.opencodeKeyRefused":

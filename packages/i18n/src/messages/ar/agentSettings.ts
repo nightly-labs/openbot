@@ -128,6 +128,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "إزالة {model}",
   "agentSettings.backupModels.limited": "بلغ حد الاستخدام · تم التخطي",
   "agentSettings.backupModels.unavailable": "غير متاح الآن · تم التخطي",
+  "agentSettings.backupModels.workspaceOnly": "لا يعمل مع مساحة العمل فقط · تم التخطي",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

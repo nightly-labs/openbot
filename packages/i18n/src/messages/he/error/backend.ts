@@ -148,6 +148,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "פעולת הזיכרון נכשלה. יש לנסות שוב.",
   "error.backend.memoryGone": "הזיכרון הזה כבר אינו קיים.",
   "error.backend.routineGone": "השגרה הזו כבר אינה קיימת.",
+  "error.backend.routineCheckScriptInvalid": "סקריפט הבדיקה חייב להיות שם של קובץ בתיקיית הסקריפטים של הסוכן.",
   "error.backend.routineRunGone": "הרצת השגרה הזו כבר אינה קיימת.",
   "error.backend.routineRunFailedNoReason":
     "ההרצה נעצרה עם שגיאה, אך לא התקבלה סיבה. פתחו את ההרצה כדי לראות מה הסוכן עשה.",
@@ -173,7 +174,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "אפשר לשמור עד {limit} קבצים מצורפים בטיוטה.",
   "error.backend.recipientRequired": "נדרש לפחות נמען אחד.",
   "error.backend.recipientLimit": "להודעה אחת יכולים להיות לכל היותר {limit} נמענים.",
-  "error.backend.attachmentDraftGone": "טיוטת הקובץ המצורף כבר אינה קיימת: {id}",
+  "error.backend.attachmentDraftGone": "קובץ מצורף כבר לא זמין. יש להסיר אותו ולצרף אותו שוב.",
   "error.backend.attachmentInQueueEdit": "קובץ מצורף שייך לעריכה בתור.",
   "error.backend.messageEmpty": "ההודעה אינה יכולה להיות ריקה.",
   "error.backend.attachLimit": "אפשר לצרף לכל היותר {limit} קבצים.",
@@ -280,6 +281,8 @@ export const messages = {
     "שרת ההתחברות לא קיבל את OpenBot כשהתחברות הושלמה. יש להתחבר שוב: OpenBot ירשום את עצמו שוב בשרת.",
   "error.backend.mcpSignInAppRefused":
     "שרת ההתחברות לא קיבל את אפליקציית ההתחברות של השרת הזה. יש לבדוק את ה-Client ID ואת ה-Client secret של אפליקציית ההתחברות, ואז להתחבר שוב.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "שרת ההתחברות צריך Client secret. יש להזין את ה-Client secret באפליקציית ההתחברות של השרת הזה, ואז להתחבר שוב.",
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
@@ -313,6 +316,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "השרת לא התחיל: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot לא הצליח להפעיל את שרת ה-MCP {name}, כי התוכנה שלו לא מותקנת במחשב שמריץ את OpenBot. יש להתקין את האפליקציה שמספקת את {name} במחשב הזה, או לכבות את {name} בחנות, אפליקציות.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לכלי {tool} שלו יש פורמט קלט ש-{provider} לא תומך בו. הסוכנים של {provider} עובדים בלי {name}. סוכנים עם ספקים אחרים עדיין יכולים להשתמש בו.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} הפסיק לחכות לפני שהשרת התחיל, ולכן הסוכנים שלו לא מקבלים את הכלים של השרת הזה.",
   "error.backend.mcpServerStoppedDuringCall": "שרת ה-MCP נעצר לפני שענה לקריאה הזו.",

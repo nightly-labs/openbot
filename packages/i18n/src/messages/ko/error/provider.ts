@@ -252,6 +252,14 @@ export const messages = {
     '엔드포인트 "{provider}"에는 API 키가 필요해요. 서버 설정 → 제공자에서 키를 추가한 다음 다시 시도해 주세요.',
   "error.provider.customEndpointEffortRefused":
     '엔드포인트 "{provider}"가 이 모델의 추론 강도를 거부했어요. 서버 설정 → 제공자에서 "{provider}"를 편집해 주세요. 추론 강도에서 이 모델이 받는 강도만 남기거나, 추론 안 함을 선택해 주세요. 그런 다음 다시 시도해 주세요.',
+  "error.provider.customEndpointNotFound":
+    'OpenBot이 엔드포인트 "{provider}"의 주소 {host}을(를) 찾을 수 없어요. 서버 설정 → 제공자에서 기본 URL을 확인해 주세요. 주소가 맞다면 OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointRefused":
+    '{host}의 엔드포인트 "{provider}"이(가) 연결을 받지 않았거나 연결을 닫았어요. 서버가 실행 중인지, 방화벽이나 프록시가 막고 있지 않은지 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointCertificate":
+    'OpenBot을 실행하는 컴퓨터가 {host}의 엔드포인트 "{provider}" 보안 인증서를 신뢰하지 않아요. 서버 설정 → 제공자에서 신뢰할 수 있는 인증서가 있는 주소를 사용하거나, 그 컴퓨터에 인증서를 추가해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
+  "error.provider.customEndpointUnreachable":
+    'OpenBot이 {host}의 엔드포인트 "{provider}"에 연결하지 못했어요. 서버 설정 → 제공자에서 기본 URL을 확인하고, OpenBot을 실행하는 컴퓨터의 네트워크 연결도 확인해 주세요. 그런 다음 다시 시도해 주세요.\n{detail}',
   "error.provider.opencodeKeyExpired":
     "OpenCode API 키가 만료되었어요. OpenCode Console에서 새 키를 만들어 OpenCode 설정에 붙여넣은 후 다시 시도해 주세요.",
   "error.provider.opencodeKeyRefused":

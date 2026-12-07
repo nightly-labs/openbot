@@ -70,6 +70,7 @@ export const messages = {
     "Questa connessione non supporta una nuova conversazione né la compattazione in un canale.",
   "error.team.channelPictureUnsupported": "Le immagini dei canali non sono supportate da questa connessione.",
   "error.team.channelDeleteUnsupported": "L'eliminazione dei canali non è supportata da questa connessione.",
+  "error.team.routineCheckScriptsUnsupported": "Questa connessione non supporta gli script di controllo delle routine.",
   "error.team.historyDeleteUnsupported": "L'eliminazione della cronologia non è supportata da questa connessione.",
   "error.team.channelTaskCancelUnsupported":
     "L'annullamento delle attività dei canali non è supportato da questa connessione.",
@@ -164,6 +165,8 @@ export const messages = {
     "Questa connessione non supporta l’interruttore della configurazione di Claude Code.",
   "error.team.claudeCompactWindowUnsupported":
     "Questa connessione non supporta la dimensione di compattazione di Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
   "error.team.mediaApprovalCreditsUnsupported":
@@ -244,4 +247,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Questa connessione non supporta l'impostazione dei contenuti remoti. Aggiorna OpenBot sul server.",
   "error.team.remoteChatContentRequired": "L'impostazione dei contenuti remoti deve essere attiva o disattiva.",
+  "error.team.turnRetryUnsupported": "Questo server non può ripetere un turno. Aggiorna OpenBot sul server.",
+  "error.team.retryModelInvalid": "Il modello per il nuovo tentativo non è valido.",
 } as const satisfies PartialTranslation<typeof source>;

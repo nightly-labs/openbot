@@ -539,6 +539,7 @@ export interface OpenBotToolRouterOptions {
   mcpServers?: AgentMcpServers | null | undefined;
   marketplaceAppServer?: ((appId: string) => MarketplaceAppServer | null) | undefined;
   githubConnected?: (() => boolean) | undefined;
+  threadMissesGitHub?: ((threadId: string) => boolean) | undefined;
   remoteChatContent?: (() => boolean) | undefined;
   passwordManagerConnected?: ((manager: PasswordManagerId) => boolean) | undefined;
   feedbackFacts?: FeedbackFacts | null | undefined;
@@ -600,6 +601,7 @@ export class OpenBotToolRouter {
   readonly #mcpServers: AgentMcpServers | null;
   readonly #marketplaceAppServer: (appId: string) => MarketplaceAppServer | null;
   readonly #githubConnected: () => boolean;
+  readonly #threadMissesGitHub: (threadId: string) => boolean;
   readonly #remoteChatContent: () => boolean;
   readonly #passwordManagerConnected: (manager: PasswordManagerId) => boolean;
   readonly #feedbackFacts: FeedbackFacts | null;
@@ -675,6 +677,7 @@ export class OpenBotToolRouter {
     this.#mcpServers = options.mcpServers ?? null;
     this.#marketplaceAppServer = options.marketplaceAppServer ?? (() => null);
     this.#githubConnected = options.githubConnected ?? (() => false);
+    this.#threadMissesGitHub = options.threadMissesGitHub ?? (() => false);
     this.#remoteChatContent = options.remoteChatContent ?? (() => true);
     this.#passwordManagerConnected = options.passwordManagerConnected ?? (() => false);
     this.#feedbackFacts = options.feedbackFacts ?? null;
@@ -2601,6 +2604,12 @@ export class OpenBotToolRouter {
           next: "Marketplace has no app with this name. Call this again only with a listed name for the same service, such as brave-search for Brave. Otherwise say that Marketplace has no app for it, and do not mention a card or an install.",
         });
       }
+      if (args.app === "github" && this.#githubConnected() && this.#threadMissesGitHub(executionThreadId))
+        return openBotToolResult({
+          status: "connected_next_turn",
+          app: args.app,
+          next: "GitHub is now connected for every agent of this server, so no card shows. Do not ask the user to connect it again. Your current session started before this connection, so the GitHub MCP tools and the gh and git sign-in of this connection reach you only from your next turn. In this turn, do not search for the GitHub tools. When the task needs them or this sign-in, end your answer: tell the one who sent this request, in one sentence, that GitHub is connected now, and ask them to send the request again so that you can continue.",
+        });
       if (args.app === "github" && this.#githubConnected())
         return openBotToolResult({
           status: "connected",
@@ -3492,14 +3501,16 @@ export class OpenBotToolRouter {
       : [];
   }
 
-  #turnRequestContext(agentId: string, turnId: string) {
+  #turnRequestContext(agentId: string, turnId: string, threadId: string) {
     const turnDeliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     const messagingReturn = turnDeliveries
       .map(({ delivery }) => this.#mailbox.messagingOrigin(delivery.id))
       .find((origin) => origin !== null);
-    const senderTaskId = turnDeliveries
-      .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
-      .find((taskId) => taskId !== null);
+    const senderTaskId =
+      turnDeliveries
+        .map(({ delivery }) => this.#mailbox.taskIdForDelivery(delivery.id))
+        .find((taskId) => taskId !== null) ??
+      this.#tasks.taskForThread(this.#conversation.publicThreadId(agentId, threadId));
     return { turnDeliveries, messagingReturn, senderTaskId };
   }
 
@@ -3707,7 +3718,7 @@ export class OpenBotToolRouter {
         ...(workspaceAccessEnforced(caller) ? { access: "workspace" } : {}),
         ...(agentComputerUseEnabled(caller) ? {} : { computerUse: false }),
       };
-      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
+      const { messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId, params.threadId);
       const request: TeammateRequestSender = {
         agentId: senderAgentId,
         requesterIds: this.#memberRequesters(senderAgentId, params.turnId),
@@ -3893,6 +3904,7 @@ export class OpenBotToolRouter {
               this.#hooks.providerAccounts,
               own,
               statuses,
+              target.backupModels,
             );
       const image =
         avatarPath === undefined
@@ -4078,7 +4090,11 @@ export class OpenBotToolRouter {
         throw new Error("expectsReply must be a boolean.");
       }
 
-      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(senderAgentId, params.turnId);
+      const { turnDeliveries, messagingReturn, senderTaskId } = this.#turnRequestContext(
+        senderAgentId,
+        params.turnId,
+        params.threadId,
+      );
       const replyReference =
         replyToMessageId
           ?.trim()

@@ -150,6 +150,32 @@ export class ModelCatalog {
         ...catalog.modelFields?.(server),
       });
     }
+    const keyModels = catalog.keyModels
+      ? yield* catalog.keyModels(client, providerCheckTimeoutMs(5_000)).pipe(
+          Effect.catch(() =>
+            Effect.sync(() => {
+              logger.warn("A provider did not list the models of its API key.", { provider: client.provider });
+              return [];
+            }),
+          ),
+        )
+      : [];
+    for (const keyModel of keyModels) {
+      if (serverModels.has(keyModel.id)) continue;
+      const fallback = MODEL_METADATA_FALLBACKS.find(
+        (candidate) => candidate.provider === client.provider && candidate.id === keyModel.id,
+      );
+      models.push({
+        provider: client.provider,
+        id: keyModel.id,
+        name: modelDisplayName(fallback?.name || keyModel.name),
+        description: fallback?.description ?? `${providerLabel(client.provider)} model that the API key can use.`,
+        defaultReasoningEffort: fallback?.defaultReasoningEffort ?? "medium",
+        supportedReasoningEfforts:
+          fallback?.supportedReasoningEfforts ?? (keyModel.reasoning ? ["low", "medium", "high"] : ["medium"]),
+        ...(keyModel.reasoning ? {} : { reasoningEffortConfigurable: false }),
+      });
+    }
     const rank = PREFERRED_MODEL_ORDER.get(client.provider) ?? (() => 0);
     const sorted = catalog.ownOrder
       ? models

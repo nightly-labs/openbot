@@ -100,8 +100,7 @@ export const messages = {
   "mcp.panel.key": "المفتاح",
   "mcp.panel.value": "القيمة",
   "mcp.panel.testTitle": "الاختبار",
-  "mcp.panel.testDescription":
-    "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يتم حفظ أي شيء أو الاحتفاظ به.",
+  "mcp.panel.testDescription": "يتصل مرة واحدة بهذه الإعدادات ويعرض الأدوات التي يقدمها. لا يحفظ إعدادات الخادم.",
   "mcp.panel.testConnection": "اختبار الاتصال",
   "mcp.panel.notTested": "لم يتم الاختبار بعد.",
   "mcp.panel.signIn": "تسجيل الدخول",

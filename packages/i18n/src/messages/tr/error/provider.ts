@@ -254,6 +254,14 @@ export const messages = {
     '"{provider}" uç noktası bir API anahtarı gerektiriyor. Anahtarı Sunucu ayarları → Sağlayıcılar bölümünde ekleyin, ardından tekrar deneyin.',
   "error.provider.customEndpointEffortRefused":
     '"{provider}" uç noktası bu modelin akıl yürütme eforunu reddetti. Sunucu ayarları → Sağlayıcılar bölümünde "{provider}" öğesini düzenleyin. Efor altında yalnızca bu modelin kabul ettiği düzeyleri bırakın veya Akıl yürütme yok seçeneğini seçin. Ardından tekrar deneyin.',
+  "error.provider.customEndpointNotFound":
+    "OpenBot, \"{provider}\" uç noktasının adresi olan {host} adresini bulamıyor. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini kontrol edin. Adres doğruysa OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
+  "error.provider.customEndpointRefused":
+    '{host} adresindeki "{provider}" uç noktası bağlantıyı kabul etmedi veya kapattı. Sunucusunun çalıştığından ve bir güvenlik duvarının ya da proxy\'nin onu engellemediğinden emin olun. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointCertificate":
+    'OpenBot\'u çalıştıran bilgisayar, {host} adresindeki "{provider}" uç noktasının güvenlik sertifikasına güvenmiyor. Sunucu ayarları → Sağlayıcılar bölümünde güvenilir sertifikası olan bir adres kullanın veya sertifikayı o bilgisayara ekleyin. Ardından tekrar deneyin.\n{detail}',
+  "error.provider.customEndpointUnreachable":
+    "OpenBot, {host} adresindeki \"{provider}\" uç noktasına bağlanamadı. Sunucu ayarları → Sağlayıcılar bölümünde Temel URL'sini ve OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edin. Ardından tekrar deneyin.\n{detail}",
   "error.provider.opencodeKeyExpired":
     "OpenCode API anahtarınızın süresi doldu. OpenCode Console'da yeni bir anahtar oluşturun, OpenCode ayarlarına yapıştırın, ardından tekrar deneyin.",
   "error.provider.opencodeKeyRefused":

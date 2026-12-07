@@ -449,6 +449,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "גישה עבור {name}",
   "connector.whatsapp.senderReplies": "יכול לתת משימות",
   "connector.whatsapp.senderReadOnly": "קריאה בלבד",
+  "connector.whatsapp.senderMentions": "אזכורים בלבד",
+  "connector.whatsapp.senderEveryMessage": "כל הודעה",
   "connector.whatsapp.addContact": "הוספת איש קשר",
   "connector.whatsapp.addGroup": "הוספת קבוצה",
   "connector.whatsapp.contactTitle": "הוספת איש קשר",

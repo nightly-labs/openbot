@@ -91,6 +91,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "ลบ {model}",
   "agentSettings.backupModels.limited": "ถึงขีดจำกัดการใช้งาน · ข้าม",
   "agentSettings.backupModels.unavailable": "ใช้งานไม่ได้ในขณะนี้ · ข้าม",
+  "agentSettings.backupModels.workspaceOnly": "ใช้กับเฉพาะเวิร์กสเปซไม่ได้ · ข้าม",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

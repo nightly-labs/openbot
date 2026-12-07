@@ -117,6 +117,35 @@ services:
       REMOTE_HEALTH_PORT: 9643
       REMOTE_HANDOFF_PEER_PORT: 9642
 
+  remote-api-worker-blue: &remote-api-worker-slot
+    image: openbot-remote-remote-api
+    build: *remote-api-build
+    profiles: ["worker"]
+    restart: unless-stopped
+    network_mode: host
+    stop_grace_period: 1080s
+    environment: &remote-api-worker-blue-environment
+      <<: *remote-api-blue-environment
+      REMOTE_TLS_DISABLED: "true"
+      SIGNAL_ID: ${SIGNAL_WORKER_ID:-}
+      SIGNAL_ENTRY_ROLE: never
+      REMOTE_SIGNAL_HOST: 127.0.0.1
+      REMOTE_SIGNAL_PORT: ${SIGNAL_WORKER_PORT:-8101}
+      REMOTE_HEALTH_PORT: ${SIGNAL_WORKER_HEALTH_PORT:-9652}
+      REMOTE_HANDOFF_PEER_PORT: ${SIGNAL_WORKER_PEER_PORT:-9653}
+    volumes:
+      - remote-api-worker-state:/var/lib/openbot-signal
+    read_only: true
+    tmpfs: *remote-api-tmpfs
+    security_opt: *remote-api-security
+
+  remote-api-worker-green:
+    <<: *remote-api-worker-slot
+    environment:
+      <<: *remote-api-worker-blue-environment
+      REMOTE_HEALTH_PORT: ${SIGNAL_WORKER_PEER_PORT:-9653}
+      REMOTE_HANDOFF_PEER_PORT: ${SIGNAL_WORKER_HEALTH_PORT:-9652}
+
   coturn:
     build:
       context: ..
@@ -165,6 +194,8 @@ services:
       OPENPANEL_CLIENT_SECRET: ${OPENPANEL_CLIENT_SECRET:-}
       REMOTE_METRICS_TOKEN: ${REMOTE_METRICS_TOKEN:?REMOTE_METRICS_TOKEN is required}
       SIGNAL_METRICS_URL: ${SIGNAL_METRICS_URL:-http://127.0.0.1:9642/metrics,http://127.0.0.1:9643/metrics}
+      SIGNAL_WORKERS: ${SIGNAL_WORKERS:-}
+      SIGNAL_WORKER_HEALTH_PORT_BASE: ${SIGNAL_WORKER_HEALTH_PORT_BASE:-9650}
       TURN_DOMAIN: ${TURN_DOMAIN}
     healthcheck:
       disable: true
@@ -177,3 +208,4 @@ services:
 volumes:
   acme-data:
   remote-api-state:
+  remote-api-worker-state:

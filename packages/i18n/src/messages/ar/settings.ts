@@ -108,6 +108,13 @@ export const messages = {
   "settings.quitGuard.working": "أثناء عمل الوكلاء",
   "settings.quitGuard.always": "دائمًا",
   "settings.quitGuard.never": "أبدًا",
+  "settings.useGpu.title": "استخدام بطاقة الرسومات",
+  "settings.useGpu.description":
+    "أوقفه إذا ظهرت بقع سوداء في Dynamic Island أو في شريط الوكلاء. تصبح الحركات أقل سلاسة بدونه.",
+  "settings.useGpu.restartTitle": "يلزم إعادة التشغيل",
+  "settings.useGpu.restartDescription":
+    "يستخدم OpenBot هذا الاختيار بعد إعادة التشغيل. يُعاد تشغيله عندما يكون الوكلاء غير مشغولين.",
+  "settings.useGpu.restart": "إعادة تشغيل OpenBot",
   "settings.externalLinks.title": "فتح الروابط الخارجية في",
   "settings.externalLinks.description":
     "تُفتح هنا الروابط في الدردشات وصفحات تسجيل الدخول وصفحات الفوترة. مع OpenBot، تُفتح في OpenBot فقط روابط دردشات النافذة الرئيسية مع الوكلاء على هذا الكمبيوتر. وتُفتح الروابط الأخرى في المتصفح الافتراضي.",

@@ -11,7 +11,7 @@ export function widgetChatUrl(serverId: string, agentId: string): string {
   return `${WIDGET_URL}/chat?${params.toString()}`;
 }
 
-export const WIDGET_COMPOSE_ACTIONS = ["ask", "camera", "photos", "dictate", "voice"] as const;
+const WIDGET_COMPOSE_ACTIONS = ["ask", "camera", "photos", "dictate", "voice"] as const;
 
 export type WidgetComposeAction = (typeof WIDGET_COMPOSE_ACTIONS)[number];
 

@@ -1,9 +1,23 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG, hostLivePath } from "@openbot/contracts/account-live";
+import {
+  ACCOUNT_LIVE_PING,
+  ACCOUNT_LIVE_PONG,
+  decodeHostLiveActivityRequest,
+  encodeHostLiveActivityResult,
+  encodeHostLiveState,
+  hostLivePath,
+} from "@openbot/contracts/account-live";
+import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import type { ServerWebSocket } from "bun";
 import { Effect, ManagedRuntime } from "effect";
-import { HostLiveConnection, type HostLiveStatus, type HostLiveTarget } from "../src/main/host-live-connection";
+import {
+  HostLiveConnection,
+  type HostLiveStatus,
+  type HostLiveTarget,
+  type LiveActivitySocketRefused,
+  sendLiveActivityWithFallback,
+} from "../src/main/host-live-connection";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "host-live-client");
@@ -21,6 +35,19 @@ const HELD_MS = 250;
 const FAILURE_BASE_MS = 200;
 const FAILURE_ATTEMPTS = 5;
 const TIMER_SLACK_MS = 150;
+const PUSH_REPLY_TIMEOUT_MS = 500;
+const PUSH: LiveActivityRelayPush = {
+  token: "ab".repeat(32),
+  environment: "development",
+  event: "update",
+  sealed: "c2VhbGVkLXN0YXRl",
+  timestamp: 1_800_000_000,
+  staleAt: null,
+  priority: 10,
+  alert: null,
+};
+
+type PushReply = "answer" | "silent" | "close";
 
 type Mode = "accept" | 401 | 403 | 404 | 503;
 
@@ -48,6 +75,10 @@ let pings = 0;
 const attempts: Attempt[] = [];
 const closes: Closed[] = [];
 let socket: ServerWebSocket<undefined> | null = null;
+let hello = false;
+let pushReply: PushReply = "answer";
+let pushStatus = 204;
+const pushes: { id: string; token: unknown }[] = [];
 
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -66,8 +97,18 @@ const server = Bun.serve({
   websocket: {
     open(opened) {
       socket = opened;
+      if (hello) opened.send(encodeHostLiveState({ type: "state", features: ["live-activity"] }));
     },
     message(target, message) {
+      const push = decodeHostLiveActivityRequest(message);
+      if (push) {
+        pushes.push({ id: push.id, token: push.push.token });
+        if (pushReply === "close") target.close(1001, "server close");
+        if (pushReply !== "answer") return;
+        const code = pushStatus === 204 ? null : `status_${pushStatus}`;
+        target.send(encodeHostLiveActivityResult({ id: push.id, status: pushStatus, code }));
+        return;
+      }
       if (message !== ACCOUNT_LIVE_PING) return;
       pings += 1;
       if (answerPings) target.send(ACCOUNT_LIVE_PONG);
@@ -92,12 +133,37 @@ const runtime = ManagedRuntime.make(
       pongTimeoutMs: PONG_TIMEOUT_MS,
       stableMs: STABLE_MS,
       failureBaseMs: FAILURE_BASE_MS,
+      pushReplyTimeoutMs: PUSH_REPLY_TIMEOUT_MS,
     },
   }),
 );
 
 const refresh = (restart: boolean) => runtime.runPromise(HostLiveConnection.use((live) => live.refresh(restart)));
 const status = () => runtime.runPromise(HostLiveConnection.use((live) => live.status));
+const socketPush = () => runtime.runPromise(HostLiveConnection.use((live) => live.sendLiveActivity(PUSH)));
+
+let httpPushes = 0;
+async function sendPush(): Promise<{ result: string; httpPushes: number; socketPushes: number; elapsedMs: number }> {
+  const httpBefore = httpPushes;
+  const socketBefore = pushes.length;
+  const startedAt = Date.now();
+  const result = await runtime.runPromise(
+    sendLiveActivityWithFallback(
+      HostLiveConnection.use((live) => live.sendLiveActivity(PUSH)),
+      Effect.sync(() => {
+        httpPushes += 1;
+        return "sent" as const;
+      }),
+      (error) => error,
+    ).pipe(Effect.catch((error: LiveActivitySocketRefused) => Effect.succeed(`refused ${error.status}`))),
+  );
+  return {
+    result,
+    httpPushes: httpPushes - httpBefore,
+    socketPushes: pushes.length - socketBefore,
+    elapsedMs: Date.now() - startedAt,
+  };
+}
 
 async function waitFor(name: string, condition: () => boolean | Promise<boolean>): Promise<boolean> {
   const deadline = Date.now() + WAIT_LIMIT_MS;
@@ -149,6 +215,82 @@ try {
   await refresh(false);
   await Bun.sleep(HELD_MS);
   check("a refresh with the same target keeps the socket", attempts.length === 1, attempts.length);
+
+  const noHello = await sendPush();
+  check(
+    "without the hello the push uses HTTP and sends nothing on the socket",
+    noHello.result === "sent" && noHello.httpPushes === 1 && noHello.socketPushes === 0,
+    noHello,
+  );
+
+  hello = true;
+  await closeFromServer(1001);
+  await waitLive();
+  await waitFor("hello with the live-activity feature", async () => (await socketPush()) !== null);
+  const sent = await sendPush();
+  const lastPush = pushes.at(-1);
+  check(
+    "with the hello a 204 reply is sent and HTTP is not used",
+    sent.result === "sent" && sent.httpPushes === 0 && sent.socketPushes === 1 && lastPush?.token === PUSH.token,
+    { sent, token: lastPush?.token === PUSH.token },
+  );
+  pushStatus = 410;
+  const gone = await sendPush();
+  check("a 410 reply is gone and HTTP is not used", gone.result === "gone" && gone.httpPushes === 0, gone);
+  pushStatus = 429;
+  const limited = await sendPush();
+  check(
+    "a 429 reply fails and HTTP is not used",
+    limited.result === "refused 429" && limited.httpPushes === 0,
+    limited,
+  );
+  pushStatus = 400;
+  const rejected = await sendPush();
+  check(
+    "a 400 reply fails and HTTP is not used",
+    rejected.result === "refused 400" && rejected.httpPushes === 0,
+    rejected,
+  );
+  pushStatus = 401;
+  const unauthorized = await sendPush();
+  check(
+    "a 401 reply falls back to HTTP",
+    unauthorized.result === "sent" && unauthorized.httpPushes === 1 && unauthorized.socketPushes === 1,
+    unauthorized,
+  );
+  pushStatus = 503;
+  const unavailable = await sendPush();
+  check(
+    "a 503 reply falls back to HTTP",
+    unavailable.result === "sent" && unavailable.httpPushes === 1 && unavailable.socketPushes === 1,
+    unavailable,
+  );
+  pushStatus = 204;
+  pushReply = "silent";
+  const silent = await sendPush();
+  check(
+    "no reply in time falls back to HTTP after the reply timeout",
+    silent.result === "sent" &&
+      silent.httpPushes === 1 &&
+      silent.socketPushes === 1 &&
+      silent.elapsedMs >= PUSH_REPLY_TIMEOUT_MS - TIMER_SLACK_MS,
+    silent,
+  );
+  pushReply = "close";
+  const closesBeforePushClose = closes.length;
+  const closed = await sendPush();
+  check(
+    "a socket close before the reply falls back to HTTP at once",
+    closed.result === "sent" &&
+      closed.httpPushes === 1 &&
+      closed.socketPushes === 1 &&
+      closed.elapsedMs < PUSH_REPLY_TIMEOUT_MS &&
+      closes.length > closesBeforePushClose,
+    closed,
+  );
+  pushReply = "answer";
+  await waitLive();
+  await waitFor("hello after the reconnect", async () => (await socketPush()) !== null);
 
   const delays: number[] = [];
   for (let round = 0; round < 3; round += 1) {

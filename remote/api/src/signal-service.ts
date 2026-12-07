@@ -703,7 +703,15 @@ export class SignalService {
     };
   }
 
-  importRefusals(refusals: SignalRefusals): void {
+  *importRefusalSteps(parts: readonly SignalRefusals[]): Generator<void> {
+    for (const refusals of parts) {
+      this.#raiseRefusals(refusals);
+      yield;
+    }
+    this.#settleRefusals();
+  }
+
+  #raiseRefusals(refusals: SignalRefusals): void {
     const raise = (target: Map<string, number>, entries: readonly (readonly [string, number])[]) => {
       for (const [key, value] of entries)
         if (value > (target.get(key) ?? Number.NEGATIVE_INFINITY)) target.set(key, value);
@@ -719,6 +727,9 @@ export class SignalService {
     raise(this.#telegramRouteFloor, refusals.telegramRouteFloors);
     raise(this.#discordRouteFloor, refusals.discordRouteFloors);
     raise(this.#webhookRouteFloor, refusals.webhookRouteFloors);
+  }
+
+  #settleRefusals(): void {
     this.#pruneReplayCache();
     this.#tokens.revokeRefusedTrust?.((token) => this.refusesTrust(token));
   }

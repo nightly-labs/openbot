@@ -229,8 +229,8 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "snapshot",
     description:
-      'Read the current semantic page and obtain element refs. Refs stay valid until a navigation or the next snapshot. An adaptive image is returned separately when useful. The output is bounded: text in the viewport comes first, and truncated is true when text or elements were left out. Scroll, or wait for text, to read more. Each element is a line: ref, role, "name", then <tag>, value=, description= and states when present. diagnostics and actions list only new entries, without successful requests and plain successful actions.',
-    shape: { tabId, image },
+      'Read the semantic page and get element refs. An adaptive image comes separately when useful. Output is bounded, viewport text first; truncated is true when content was left out. Scroll or wait for text to read more. Element line: ref, role, "name", <tag>, value=, description=, states. diagnostics and actions list only new entries. A repeat read in this turn can return diff instead of elements: added and changed are new lines, removed lists gone refs, other refs stay. Each textChanges item replaces removed with added after before. No text and no textChanges: the text did not change. A ref is valid until a navigation or until it changes. full: true gives a full snapshot.',
+    shape: { tabId, image, full: z.boolean().optional() },
   }),
   browserTool({
     name: "submit_secret",

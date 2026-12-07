@@ -24,10 +24,14 @@ export function isEmptyStoredFile(contents: string): boolean {
   return contents.replaceAll("\0", "").trim() === "";
 }
 
+export function withoutByteOrderMark(contents: string): string {
+  return contents.startsWith("\uFEFF") ? contents.slice(1) : contents;
+}
+
 export function parseStoredJson<Value>(path: string, contents: string, decode: (value: unknown) => Value): Value {
   let value: unknown;
   try {
-    value = JSON.parse(contents.startsWith("\uFEFF") ? contents.slice(1) : contents);
+    value = JSON.parse(withoutByteOrderMark(contents));
   } catch {
     throw new Error(sourceText("error.storage.unreadableFile", { path }));
   }

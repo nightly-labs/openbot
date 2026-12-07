@@ -21,6 +21,10 @@ const READ_OPTIONS = { sample: "1000000" };
 const MARK_CLEAR_DEADLINE_MS = 20_000;
 const MARK_POLL_MS = 250;
 const REPAIR_GAP_MS = 61_000;
+const LOCAL_CACHE_TTL_MS = 30_000;
+const CUT_HOSTS = Array.from({ length: 8 }, (_, index) => `h-cut-${index}`);
+const CUT_USER = "cutter";
+const CUT_OPTIONS = { object: "slow" as const, syncLimitMs: "500", backgroundCutMs: 1_000 };
 
 interface D1Call {
   session: string;
@@ -53,6 +57,9 @@ interface ProbeResult {
   sweep?: { cursor: string; passes: number } | null;
   pending?: { host_id: string; attempts: number }[];
   background: number;
+  valid?: boolean;
+  name?: string | null;
+  objectCalls?: number;
   d1Calls?: D1Call[];
 }
 
@@ -138,6 +145,7 @@ async function startProbe(vars: Record<string, string>) {
       main: ENTRY,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: "host-truth-shadow", migrations_dir: MIGRATIONS },
       ],
@@ -147,6 +155,9 @@ async function startProbe(vars: Record<string, string>) {
           { name: "BROKEN_HOST_STATE", class_name: "BrokenTruthHostState" },
           { name: "SLOW_TRUTH_HOST_STATE", class_name: "SlowTruthHostState" },
           { name: "STALE_TRUTH_HOST_STATE", class_name: "StaleTruthHostState" },
+          { name: "ACCOUNT_LIVE", class_name: "CountedAccountLive" },
+          { name: "TRUTH_COUNTERS", class_name: "ProbeTruthCounterSink" },
+          { name: "BROKEN_TRUTH_COUNTERS", class_name: "BrokenTruthCounterSink" },
         ],
       },
       migrations: [
@@ -157,6 +168,9 @@ async function startProbe(vars: Record<string, string>) {
             "BrokenTruthHostState",
             "SlowTruthHostState",
             "StaleTruthHostState",
+            "CountedAccountLive",
+            "ProbeTruthCounterSink",
+            "BrokenTruthCounterSink",
           ],
         },
       ],
@@ -252,6 +266,30 @@ const report: {
     rows: Record<string, number>;
     counts: Record<string, number>;
     markClearedAfterMs: number | null;
+  };
+  sink?: {
+    host: { beforeFlush: Record<string, number>; afterFlush: Record<string, number>; broken: Record<string, number> };
+    session: {
+      beforeFlush: Record<string, number>;
+      afterFlush: Record<string, number>;
+      broken: Record<string, number>;
+    };
+  };
+  laneCut?: {
+    queued: string[];
+    counts: Record<string, number>;
+    unequalBeforeRetry: string[];
+    unequalAfterRetry: string[];
+  };
+  localCache?: {
+    off: Record<string, number>;
+    on: Record<string, number>;
+    tickets: Record<string, ReturnType<typeof d1Summary>>;
+    session?: {
+      off: Record<string, number>;
+      on: Record<string, number>;
+      reads: Record<string, { valid: boolean | undefined; objectCalls: number | undefined }>;
+    };
   };
 } = {};
 
@@ -1015,6 +1053,327 @@ try {
     counts: readCounts,
     markClearedAfterMs,
   };
+
+  const objectSink = { counterSink: "object" } as const;
+  const brokenSink = { counterSink: "broken" } as const;
+  const sinkBase = await flushed();
+  const sinkDelta = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts)
+        .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0)])
+        .filter(([, count]) => count > 0),
+    );
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, objectSink);
+  await readCall({ op: "assert", hostId: "h-read", token: readToken }, objectSink);
+  await call("read", { op: "retry" }, objectSink);
+  const hostBeforeFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  await call("off", { op: "sink-flush" });
+  const hostAfterFlush = sinkDelta((await call("read", { op: "counters" })).counts ?? {});
+  check(
+    "sink object: an isolate flush sends the read counters to the sink, and the sink writes them to D1 only at its flush",
+    Object.keys(hostBeforeFlush).length === 0 &&
+      Object.values(hostAfterFlush).reduce((total, count) => total + count, 0) >= 2 &&
+      Object.keys(hostAfterFlush).every((kind) => kind.startsWith("read.")) &&
+      differenceKinds(hostAfterFlush).length === 0,
+    { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush },
+  );
+
+  await readCall({ op: "ticket", hostId: "h-read", token: readToken }, brokenSink);
+  await call("read", { op: "retry" }, brokenSink);
+  const afterBroken = (await call("read", { op: "counters" })).counts ?? {};
+  const hostBroken = Object.fromEntries(
+    Object.entries(afterBroken)
+      .map(([kind, count]): [string, number] => [kind, count - (sinkBase[kind] ?? 0) - (hostAfterFlush[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "sink object: when the sink call fails, the isolate writes the read counters to D1 directly",
+    Object.values(hostBroken).reduce((total, count) => total + count, 0) >= 1,
+    { broken: hostBroken },
+  );
+
+  const sessionCounts = async () => (await call("off", { op: "session-counters" })).counts ?? {};
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.sink" }, objectSink);
+  const sessionBeforeFlush = await sessionCounts();
+  await call("off", { op: "sink-flush" });
+  const sessionAfterFlush = await sessionCounts();
+  check(
+    "sink object: the session counters go to the sink every 60 s and reach D1 with the exact count at the sink flush",
+    sessionBeforeFlush["probe.sink"] === undefined && sessionAfterFlush["probe.sink"] === 2,
+    { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush },
+  );
+
+  clock.now += 60_000;
+  await call("off", { op: "session-count", kind: "probe.direct" }, brokenSink);
+  const sessionBroken = await sessionCounts();
+  check(
+    "sink object: when the sink call fails, the session counters are written to D1 directly",
+    sessionBroken["probe.direct"] === 1 && sessionBroken["probe.sink"] === 2,
+    { broken: sessionBroken },
+  );
+  report.sink = {
+    host: { beforeFlush: hostBeforeFlush, afterFlush: hostAfterFlush, broken: hostBroken },
+    session: { beforeFlush: sessionBeforeFlush, afterFlush: sessionAfterFlush, broken: sessionBroken },
+  };
+
+  const cacheOn = { localCache: "on", localCacheTtl: String(LOCAL_CACHE_TTL_MS / 1000) };
+  const brokenObject = { object: "broken" as const };
+  const cacheKinds = (counts: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(counts).filter(([kind]) => kind.startsWith("cache.") || kind.startsWith("read.")),
+    );
+  const ticketOf = (hostId: string, token = hostToken(hostId)): ProbeRequest => ({ op: "ticket", hostId, token });
+  for (const hostId of ["h-cache", "h-cache-off"]) await seedHost(hostId);
+  await readCall(ticketOf("h-cache-off"));
+  await readCall(ticketOf("h-cache"));
+  clock.now += REPAIR_GAP_MS;
+
+  const offBase = await flushed();
+  const offFill = await readCall(ticketOf("h-cache-off"));
+  const offBroken = await readCall(ticketOf("h-cache-off"), brokenObject);
+  const offCounts = await flushed();
+  const offDelta = Object.fromEntries(
+    Object.entries(offCounts)
+      .map(([kind, count]): [string, number] => [kind, count - (offBase[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "local cache off: no answer is cached, and a check with no object answer reads the D1 primary",
+    offFill.ok &&
+      primaryHostReads(offFill).length === 0 &&
+      offBroken.ok &&
+      primaryHostReads(offBroken).length > 0 &&
+      Object.keys(offDelta).every((kind) => !kind.startsWith("cache.")),
+    { fill: d1Summary(offFill), broken: d1Summary(offBroken), counts: cacheKinds(offDelta) },
+  );
+
+  const onBase = offCounts;
+  const cacheFill = await readCall(ticketOf("h-cache"), cacheOn);
+  const cacheHit = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  clock.now += LOCAL_CACHE_TTL_MS;
+  const cacheExpired = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const cacheRefill = await readCall(ticketOf("h-cache"), cacheOn);
+  const cacheRefillHit = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const cacheRevoke = await readCall(
+    { op: "revoke-credential", hostId: "h-cache", token: hostToken("h-cache"), user: OWNER },
+    cacheOn,
+  );
+  const cacheAfterRevoke = await readCall(ticketOf("h-cache"), { ...cacheOn, ...brokenObject });
+  const onCounts = await flushed();
+  const onDelta = Object.fromEntries(
+    Object.entries(onCounts)
+      .map(([kind, count]): [string, number] => [kind, count - (onBase[kind] ?? 0)])
+      .filter(([, count]) => count > 0),
+  );
+  check(
+    "local cache on: a valid answer is cached, and a check inside the TTL is answered with no object answer and no D1 primary read",
+    cacheFill.ok &&
+      primaryHostReads(cacheFill).length === 0 &&
+      cacheHit.ok &&
+      primaryHostReads(cacheHit).length === 0 &&
+      cacheRefillHit.ok &&
+      primaryHostReads(cacheRefillHit).length === 0,
+    { fill: d1Summary(cacheFill), hit: d1Summary(cacheHit), refillHit: d1Summary(cacheRefillHit) },
+  );
+  check(
+    "local cache on: after the TTL the cached answer is not used, and the check reads the D1 primary",
+    cacheExpired.ok && primaryHostReads(cacheExpired).length > 0,
+    { expired: d1Summary(cacheExpired) },
+  );
+  check(
+    "local cache on: a credential revoke purges the cached answer, and the next check is refused",
+    cacheRefill.ok && cacheRevoke.ok && cacheAfterRevoke.code === "host_unauthorized",
+    { revoke: d1Summary(cacheRevoke), afterRevoke: d1Summary(cacheAfterRevoke) },
+  );
+  check(
+    "local cache on: the counters name each cache hit (3, the revoke reads the host too) and miss (4)",
+    onDelta["cache.hit"] === 3 && onDelta["cache.miss"] === 4 && onDelta["read.valid"] === 2,
+    { counts: cacheKinds(onDelta) },
+  );
+  report.localCache = {
+    off: cacheKinds(offDelta),
+    on: cacheKinds(onDelta),
+    tickets: {
+      offFill: d1Summary(offFill),
+      offBroken: d1Summary(offBroken),
+      fill: d1Summary(cacheFill),
+      hit: d1Summary(cacheHit),
+      expired: d1Summary(cacheExpired),
+      refill: d1Summary(cacheRefill),
+      refillHit: d1Summary(cacheRefillHit),
+      revoke: d1Summary(cacheRevoke),
+      afterRevoke: d1Summary(cacheAfterRevoke),
+    },
+  };
+
+  const cacheUser = "cache-user";
+  const cacheSessionToken = "sign-in-cache-on";
+  await call("off", {
+    op: "inject",
+    sql: "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    binds: [cacheUser, `email:${cacheUser}@example.test`, `${cacheUser}@example.test`, cacheUser, clock.now, clock.now],
+  });
+  const cacheSessions: [string, string][] = [
+    ["auth-cache-off", "sign-in-cache-off"],
+    ["auth-cache-on", cacheSessionToken],
+  ];
+  for (const [sessionId, token] of cacheSessions) {
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, NULL)",
+      binds: [sessionId, cacheUser, tokenHash(token), FAR_FUTURE, clock.now, clock.now],
+    });
+  }
+  await call("off", { op: "session-sync", userId: cacheUser });
+  const sessionRead = (sessionId: string, extra: Partial<Omit<ProbeOptions, "mode" | "clock">> = {}) =>
+    call("off", { op: "session-read", userId: cacheUser, sessionId }, extra);
+  const sessionFlushed = async () => {
+    clock.now += 300_000;
+    await call("off", { op: "session-count", kind: "probe.cache" });
+    return (await call("off", { op: "session-counters" })).counts ?? {};
+  };
+  const sessionDelta = (after: Record<string, number>, before: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(after)
+        .map(([kind, count]): [string, number] => [kind, count - (before[kind] ?? 0)])
+        .filter(([kind, count]) => count > 0 && kind !== "probe.cache"),
+    );
+  const sessionBase = await sessionFlushed();
+  const sessionOffFill = await sessionRead("auth-cache-off");
+  const sessionOffAgain = await sessionRead("auth-cache-off");
+  const sessionOffCounts = await sessionFlushed();
+  const sessionOffDelta = sessionDelta(sessionOffCounts, sessionBase);
+  check(
+    "session local cache off: each session check asks the account object, and no cache counter is written",
+    sessionOffFill.valid === true &&
+      sessionOffFill.objectCalls === 1 &&
+      sessionOffAgain.valid === true &&
+      sessionOffAgain.objectCalls === 1 &&
+      sessionOffDelta["read.valid"] === 2 &&
+      Object.keys(sessionOffDelta).every((kind) => !kind.startsWith("cache.")),
+    { fill: sessionOffFill, again: sessionOffAgain, counts: sessionOffDelta },
+  );
+
+  const sessionFill = await sessionRead("auth-cache-on", cacheOn);
+  const sessionHit = await sessionRead("auth-cache-on", cacheOn);
+  clock.now += LOCAL_CACHE_TTL_MS;
+  const sessionExpired = await sessionRead("auth-cache-on", cacheOn);
+  const sessionExpiredHit = await sessionRead("auth-cache-on", cacheOn);
+  await call("off", { op: "session-rename", userId: cacheUser, name: "cache-user-renamed" }, cacheOn);
+  const sessionAfterRename = await sessionRead("auth-cache-on", cacheOn);
+  clock.now += 1_000;
+  const sessionRefill = await sessionRead("auth-cache-on", cacheOn);
+  const sessionRefillHit = await sessionRead("auth-cache-on", cacheOn);
+  await call("off", { op: "session-revoke", userId: cacheUser, token: cacheSessionToken }, cacheOn);
+  const sessionAfterRevoke = await sessionRead("auth-cache-on", cacheOn);
+  const sessionOnDelta = sessionDelta(await sessionFlushed(), sessionOffCounts);
+  check(
+    "session local cache on: a valid answer is cached, and a check inside the TTL does not ask the account object",
+    sessionFill.valid === true &&
+      sessionFill.objectCalls === 1 &&
+      sessionHit.valid === true &&
+      sessionHit.objectCalls === 0 &&
+      sessionExpiredHit.valid === true &&
+      sessionExpiredHit.objectCalls === 0 &&
+      sessionRefillHit.valid === true &&
+      sessionRefillHit.objectCalls === 0,
+    { fill: sessionFill, hit: sessionHit, expiredHit: sessionExpiredHit, refillHit: sessionRefillHit },
+  );
+  check(
+    "session local cache on: after the TTL the cached answer is not used, and the check asks the account object",
+    sessionExpired.valid === true && sessionExpired.objectCalls === 1,
+    { expired: sessionExpired },
+  );
+  check(
+    "session local cache on: a user change purges the cached answers of the user, and the next check gets the new name",
+    sessionAfterRename.valid === true &&
+      sessionAfterRename.objectCalls === 1 &&
+      sessionAfterRename.name === "cache-user-renamed" &&
+      sessionRefill.objectCalls === 1,
+    { afterRename: sessionAfterRename, refill: sessionRefill },
+  );
+  check(
+    "session local cache on: a session revoke purges the cached answer, and the next check is refused",
+    sessionAfterRevoke.valid === false && sessionAfterRevoke.objectCalls === 1,
+    { afterRevoke: sessionAfterRevoke },
+  );
+  check(
+    "session local cache on: the counters name each cache hit (3) and miss (5)",
+    sessionOnDelta["cache.hit"] === 3 &&
+      sessionOnDelta["cache.miss"] === 5 &&
+      sessionOnDelta["read.valid"] === 4 &&
+      sessionOnDelta["read.fallback.invalid"] === 1,
+    { counts: sessionOnDelta },
+  );
+  const readSummary = (result: ProbeResult) => ({ valid: result.valid, objectCalls: result.objectCalls });
+  report.localCache.session = {
+    off: sessionOffDelta,
+    on: sessionOnDelta,
+    reads: {
+      offFill: readSummary(sessionOffFill),
+      offAgain: readSummary(sessionOffAgain),
+      fill: readSummary(sessionFill),
+      hit: readSummary(sessionHit),
+      expired: readSummary(sessionExpired),
+      expiredHit: readSummary(sessionExpiredHit),
+      afterRename: readSummary(sessionAfterRename),
+      refill: readSummary(sessionRefill),
+      refillHit: readSummary(sessionRefillHit),
+      afterRevoke: readSummary(sessionAfterRevoke),
+    },
+  };
+
+  await call("off", {
+    op: "inject",
+    sql: "INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)",
+    binds: [CUT_USER, `email:${CUT_USER}@example.test`, `${CUT_USER}@example.test`, CUT_USER],
+  });
+  for (const hostId of CUT_HOSTS) {
+    await seedHost(hostId);
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, ?, 'member', 'active', 1, 1)",
+      binds: [`${hostId}:${CUT_USER}`, hostId, CUT_USER],
+    });
+    await call("off", {
+      op: "inject",
+      sql: "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, ?, ?, ?, 1, ?, ?)",
+      binds: [`s-${hostId}`, hostId, CUT_USER, `${hostId}:${CUT_USER}`, FAR_FUTURE, tokenHash(signInToken(CUT_USER))],
+    });
+  }
+  const cutBase = (await call("shadow", { op: "counters" })).counts ?? {};
+  const cutEnded = await call("shadow", { op: "end-user-sessions", userId: CUT_USER }, CUT_OPTIONS);
+  const cutQueued = await call("shadow", { op: "counters" });
+  const unequalCopies = async () => {
+    const unequal: string[] = [];
+    for (const hostId of CUT_HOSTS) if ((await truth(hostId, "slow")).equal !== true) unequal.push(hostId);
+    return unequal;
+  };
+  const unequalBeforeRetry = await unequalCopies();
+  clock.now += RETRY_WAIT_MS;
+  const cutRetried = await call("shadow", { op: "retry" }, { object: "slow" });
+  const unequalAfterRetry = await unequalCopies();
+  const queuedCutHosts = (cutQueued.pending ?? []).map((row) => row.host_id).filter((id) => CUT_HOSTS.includes(id));
+  const cutCounts = Object.fromEntries(
+    Object.entries(cutQueued.counts ?? {})
+      .map(([kind, count]): [string, number] => [kind, count - (cutBase[kind] ?? 0)])
+      .filter(([, count]) => count !== 0),
+  );
+  check(
+    "lane cut: a sync round that runs past its limit sends each of its hosts to the outbox before the platform cuts the background work",
+    cutEnded.ok &&
+      [...queuedCutHosts].sort().join(",") === CUT_HOSTS.join(",") &&
+      cutCounts["sync.timeout"] === CUT_HOSTS.length,
+    { ended: { ok: cutEnded.ok, code: cutEnded.code }, queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry },
+  );
+  check(
+    "lane cut: the outbox retry copies each host of the cut round, so the sweep has nothing to repair",
+    unequalAfterRetry.length === 0 && (cutRetried.pending ?? []).every((row) => !CUT_HOSTS.includes(row.host_id)),
+    { unequalAfterRetry, pending: cutRetried.pending },
+  );
+  report.laneCut = { queued: queuedCutHosts, counts: cutCounts, unequalBeforeRetry, unequalAfterRetry };
 } finally {
   await worker.stop();
 }

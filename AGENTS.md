@@ -40,7 +40,9 @@ and state which default you set aside. Do not argue by citing this file.
   only as a whole token, not inside a word, an email address or a domain, and not labeled passwords
   that are not saved. Decided by the developer on 2026-11-22. The agent's instruction file, when
   OpenBot sends it to the model, uses the same rule. Decided by the developer on 2026-11-26. The reply
-  and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26.
+  and thinking text of a Pi agent in the chat also uses it. Decided by the developer on 2026-11-26. The
+  reply and thinking text of every other agent in the chat also uses it. Decided by the developer on
+  2026-12-05.
 - **Keep PolyForm Noncommercial 1.0.0.** Do not add incompatible dependencies or relicense files.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md#security-sensitive-changes) when a change touches the trust
@@ -354,6 +356,9 @@ in each store. Tests use the `pool-test-<NN>` machines.
 - Reuse a running dev instance. `bun run dev` opens a profile tied to this worktree; `--shared`
   opens the shared `OpenBot Dev` profile. Use the ports the stack reports rather than a fixed port.
 
+When a dev command or the dev app does not behave as expected, read
+[Development environment](docs/development-environment.md) before you report a product bug.
+
 See [README.md — Commands](README.md#commands) for the flags these commands take, and
 [docs/architecture/change-rules.md](docs/architecture/change-rules.md#change-rules) for why the registry works this way, when a dev command
 does not behave as expected.
@@ -434,6 +439,9 @@ They describe the enforced syntax, fixture behavior, and reasons for removed rul
 ## Pull requests
 
 - Open a PR only when asked.
+- Text that you post with `gh` (PR and issue comments, review replies) shows under the developer's
+  account. Write it as the developer. Do not mention an AI, an agent or a skill, and do not state a
+  decision that the developer has not made.
 - Write the PR body from `.github/PULL_REQUEST_TEMPLATE.md`. Organization members and users with
   write access do not sign the Contributor License Agreement. An author who must sign sends a signed
   PDF by email. Never sign, fill in, or send the agreement for the author.

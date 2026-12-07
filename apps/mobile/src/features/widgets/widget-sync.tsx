@@ -110,6 +110,7 @@ function WidgetKitSync({
   const actions = useMobileWorkspaceActions();
   const liveState = actions.liveState;
   const sidebarByServer = useMobileWorkspaceSelector((current) => current.sidebarByServer);
+  const folderPinsByServer = useMobileWorkspaceSelector((current) => current.folderPinsByServer);
   const locked = useAppLock((state) => state.status !== "ready" || appLockEnabled(state.config));
   const shortcutTarget = useShortcutAgent((state) => state.target);
   const lastShortcutRef = useRef<MobileAgent | null>(null);
@@ -149,6 +150,7 @@ function WidgetKitSync({
         const current = preferences[serverId];
         return current ? phoneSidebarPins(current) : [];
       },
+      folderPins: (serverId) => folderPinsByServer[serverId] ?? [],
       layout: (serverId) => sidebarByServer[serverId]?.layout ?? null,
       paused: false,
       live: liveState.get(),
@@ -169,7 +171,8 @@ function WidgetKitSync({
     const serverIds = new Set(servers.map((server) => server.id));
     const shortcutKey = shortcutTarget ? `${shortcutTarget.serverId}/${shortcutTarget.agentId}` : null;
     const shortcutServerLoaded = agents.some((agent) => agent.serverId === shortcutTarget?.serverId);
-    const lastShortcut = shortcutServerLoaded ? null : lastShortcutRef.current;
+    const shortcutServerKept = shortcutTarget ? serverIds.has(shortcutTarget.serverId) : false;
+    const lastShortcut = shortcutServerLoaded || !shortcutServerKept ? null : lastShortcutRef.current;
     const shortcut = shortcutKey
       ? (byKey.get(shortcutKey) ??
         (lastShortcut && `${lastShortcut.serverId}/${lastShortcut.id}` === shortcutKey ? lastShortcut : undefined))
@@ -205,6 +208,7 @@ function WidgetKitSync({
     servers,
     preferences,
     sidebarByServer,
+    folderPinsByServer,
     liveState,
     actions,
     text,

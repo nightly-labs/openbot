@@ -161,6 +161,9 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const forms = completedFormLines(input.completedForms ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
+  const resultsShortened = shownTools.some(
+    (step) => !step.failed && step.result !== undefined && oneLine(step.result).length > RESULT_CHARACTERS,
+  );
   const routineRunShown = [...(input.later ?? []), ...input.context.slice(-FINISH_CHECK_CONTEXT_MESSAGES)].some(
     (message) => message.author === ROUTINE_RUN_AUTHOR,
   );
@@ -216,6 +219,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "<tool-steps>",
           ...shownTools.map(stepLine),
           "</tool-steps>",
+          ...(resultsShortened
+            ? [
+                `OpenBot shortened each tool result that is longer than ${RESULT_CHARACTERS} characters for this check. A shortened result does not show that the output of the tool was cut off. Do not tell the agent to run a step again only to show more of its result.`,
+              ]
+            : []),
         ]),
     ...(plan.length > 0 ? ["", "The agent's plan:", ...plan] : []),
     "",
@@ -258,7 +266,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
     ...(earlier.length > 0
       ? [
-          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words.",
+          "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
         ]
       : []),
     ...(forms.length > 0

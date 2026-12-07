@@ -11,6 +11,9 @@ export const messages = {
   "mobile.agent.session.pending": "As mudanças valem no próximo turno.",
   "mobile.agent.pin.pin": "Fixar",
   "mobile.agent.pin.unpin": "Desafixar",
+  "mobile.agent.pin.pinInFolder": "Fixar na pasta",
+  "mobile.agent.pin.unpinFromFolder": "Desafixar da pasta",
+  "mobile.agent.pin.pinnedInFolder": "Fixado na pasta",
   "mobile.agent.pin.pinNamed": "Fixar {name}",
   "mobile.agent.pin.unpinNamed": "Desafixar {name}",
   "mobile.agent.pin.limitReached": "Limite de itens fixados atingido. Desafixe um chat primeiro.",
@@ -287,6 +290,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Se o servidor estava desligado no horário agendado",
   "mobile.agent.record.missedPolicy.skip": "Pular esta execução",
   "mobile.agent.record.missedPolicy.runOnce": "Executar uma vez quando o servidor voltar",
+  "mobile.agent.record.checkScript": "Script de verificação",
+  "mobile.agent.record.checkScript.help":
+    "Antes de cada execução agendada, o OpenBot executa este script da pasta de scripts do agente. Quando o script não encontra nada novo, a execução termina sem o modelo.",
+  "mobile.agent.record.checkScript.remove": "Remover script",
+  "mobile.agent.record.checkScript.removeFailed": "O script de verificação não foi removido. Tente de novo.",
   "mobile.agent.record.resultDestination": "Enviar respostas para",
   "mobile.agent.record.resultDestination.none": "Somente este chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (desativado)",
@@ -317,6 +325,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Provedor",
   "mobile.agent.runtime.account": "Conta",
   "mobile.agent.runtime.accountNumbered": "Conta {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "Chave de API {number}",
   "mobile.agent.runtime.accountApiKey": "Chave de API",
   "mobile.agent.runtime.accountUnsupported":
     "Este computador anfitrião não pode alterar a conta do agente a partir de um dispositivo remoto.",
@@ -392,6 +401,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "Mover {model} para baixo",
   "mobile.agent.backupModels.remove": "Remover {model}",
   "mobile.agent.backupModels.unavailable": "Indisponível agora · ignorado",
+  "mobile.agent.backupModels.workspaceOnly": "Não funciona com Espaço de trabalho · ignorado",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
@@ -512,6 +522,7 @@ export const messages = {
   "mobile.agent.publish.unsupported":
     "Este computador anfitrião não pode publicar agentes a partir de um dispositivo remoto.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens sem leituras de cache",
+  "mobile.agent.usage.cacheHitRate": "{rate} de acerto do cache",
   "mobile.agent.usage.estimatedCost": "Custo estimado",
   "mobile.agent.usage.noCostEstimate": "Sem estimativa de custo",
   "mobile.agent.usage.daily": "Uso diário",

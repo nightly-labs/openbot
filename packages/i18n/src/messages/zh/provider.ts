@@ -182,6 +182,20 @@ export const messages = {
   "provider.geminiKey.descriptionHost":
     "在主机上保存 Gemini API 密钥。保存后会替代 Google 账号登录。若要用 Google 登录，请先移除密钥，再在 Gemini 行上选择“连接”。",
   "provider.geminiKey.label": "Gemini API 密钥",
+  "provider.claudeKey.title": "Anthropic API 密钥",
+  "provider.claudeKey.label": "Anthropic API 密钥",
+  "provider.codexAccountKey.description":
+    "Codex 将密钥保存在这台电脑上，仅供此账号使用。OpenAI 按密钥对每个请求计费，而不是按 ChatGPT 套餐。其他账号不受影响。",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex 将密钥保存在主机上，仅供此账号使用。OpenAI 按密钥对每个请求计费，而不是按 ChatGPT 套餐。其他账号不受影响。",
+  "provider.claudeAccountKey.description":
+    "Claude 将密钥保存在这台电脑上，仅供此账号使用。Anthropic 按密钥对每个请求计费，而不是按 Claude 套餐。其他账号不受影响。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude 将密钥保存在主机上，仅供此账号使用。Anthropic 按密钥对每个请求计费，而不是按 Claude 套餐。其他账号不受影响。",
+  "provider.geminiAccountKey.description":
+    "Gemini 将密钥保存在这台电脑上，仅供此账号使用。Google 按密钥对每个请求计费，而不是按 Google AI 套餐。其他账号不受影响。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini 将密钥保存在主机上，仅供此账号使用。Google 按密钥对每个请求计费，而不是按 Google AI 套餐。其他账号不受影响。",
   "provider.cursorKey.title": "Cursor API 密钥",
   "provider.cursorKey.description":
     "第一个之后的每个 Cursor 账号都使用 API 密钥。在 Cursor 控制台的 Integrations 中创建密钥，然后粘贴到这里。密钥保存在这台电脑上。",
@@ -222,8 +236,11 @@ export const messages = {
   "provider.account.add": "添加账号",
   "provider.account.addLabel": "添加另一个 {name} 账号",
   "provider.account.addWithCode": "用验证码添加账号",
+  "provider.account.addWithKey": "用 API 密钥添加账号",
   "provider.account.count": { one: "{count} 个账号", other: "{count} 个账号" },
   "provider.account.numbered": "账号 {number}",
+  "provider.account.apiKeyNumbered": "API 密钥 {number}",
+  "provider.account.apiKey": "API 密钥",
   "provider.account.listLabel": "{name} 的账号",
   "provider.account.usedBy": "被 {agents} 使用",
   "provider.account.sameEmail": "与 {name} 的邮箱相同",
@@ -325,7 +342,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "无法加载该服务器的提示缓存时长。",
   "provider.settings.cacheExpiryCompaction": "在缓存过期前压缩",
   "provider.settings.cacheExpiryCompactionDescription":
-    "当上下文达到 20 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
+    "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "使用我的 Claude Code 配置",
@@ -338,7 +355,10 @@ export const messages = {
   "provider.settings.compactWindow": "压缩聊天的大小",
   "provider.settings.compactWindowDescription":
     "当聊天达到此大小时，Claude Code 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "当聊天达到此大小时，OpenBot 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
   "provider.settings.compactWindowDefault": "Claude Code 默认",
+  "provider.settings.compactWindowModelLimit": "模型上限",
   "provider.settings.compactWindowTokens": "{size} 个 token",
   "provider.settings.compactWindowLoadFailed": "无法加载该服务器的压缩大小。",
   "provider.settings.environment": "环境",

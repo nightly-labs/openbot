@@ -80,8 +80,10 @@ const readOwnKeys = Effect.fn("OpenCode.readOwnKeys")(function* () {
   const consoleFile = authFileApiKey(authFile, "opencode");
   const consoleFileKey = consoleFile?.servedByConsole ? consoleFile.key.trim() : undefined;
   const databasePath = openCodeDatabasePath(env);
-  const consoleKey = inlineAuth || !databasePath ? undefined : yield* readConsoleKey(databasePath);
-  return [...new Set([consoleKey, goKey, consoleFileKey].filter((key): key is string => Boolean(key)))];
+  const storedKeysPath = inlineAuth ? null : databasePath;
+  const consoleKey = storedKeysPath ? yield* readConsoleServedKey(storedKeysPath, "opencode") : undefined;
+  const storedGoKey = storedKeysPath ? yield* readConsoleServedKey(storedKeysPath, OPENCODE_GO_PROVIDER) : undefined;
+  return [...new Set([consoleKey, storedGoKey, goKey, consoleFileKey].filter((key): key is string => Boolean(key)))];
 });
 
 const AuthFileEntries = Schema.Record(Schema.String, Schema.Unknown);
@@ -296,10 +298,13 @@ export const readOpenCodeStoredKey = Effect.fn("OpenCode.readStoredKey")(functio
   }).pipe(Effect.orElseSucceed(() => null));
 });
 
-const readConsoleKey = Effect.fn("OpenCode.readConsoleKey")(function* (databasePath: string) {
+const readConsoleServedKey = Effect.fn("OpenCode.readConsoleServedKey")(function* (
+  databasePath: string,
+  integration: "opencode" | typeof OPENCODE_GO_PROVIDER,
+) {
   return yield* Effect.try({
     try: () => {
-      const stored = newestStoredKey(databasePath, "opencode");
+      const stored = newestStoredKey(databasePath, integration);
       if (Option.isNone(stored) || !servedByOpenCodeConsole(stored.value.metadata?.server)) return undefined;
       return stored.value.key.trim() || undefined;
     },

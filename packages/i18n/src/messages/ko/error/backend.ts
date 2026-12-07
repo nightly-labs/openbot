@@ -160,6 +160,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "메모리 작업에 실패했어요. 다시 시도해 주세요.",
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
+  "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
@@ -185,7 +186,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "임시 저장 첨부 파일은 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.recipientRequired": "받는 사람이 한 명 이상 필요해요.",
   "error.backend.recipientLimit": "메시지 하나에는 받는 사람을 최대 {limit}명까지 지정할 수 있어요.",
-  "error.backend.attachmentDraftGone": "첨부 파일 임시 저장본이 더 이상 없어요: {id}",
+  "error.backend.attachmentDraftGone": "첨부한 파일을 더 이상 사용할 수 없어요. 파일을 제거하고 다시 첨부해 주세요.",
   "error.backend.attachmentInQueueEdit": "첨부 파일이 대기열 수정에 속해 있어요.",
   "error.backend.messageEmpty": "메시지를 비워 둘 수 없어요.",
   "error.backend.attachLimit": "파일은 최대 {limit}개까지 첨부할 수 있어요.",
@@ -294,6 +295,8 @@ export const messages = {
     "로그인을 완료할 때 로그인 서버가 OpenBot을 받아들이지 않았어요. 다시 로그인하세요. OpenBot이 서버에 다시 등록해요.",
   "error.backend.mcpSignInAppRefused":
     "로그인 서버가 이 서버의 로그인 앱을 받아들이지 않았어요. 로그인 앱의 클라이언트 ID와 클라이언트 시크릿을 확인한 후 다시 로그인하세요.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "로그인 서버에 클라이언트 시크릿이 필요해요. 이 서버의 로그인 앱에 클라이언트 시크릿을 입력한 후 다시 로그인하세요.",
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
@@ -329,6 +332,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "서버가 시작되지 않았어요: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
   "error.backend.mcpServerStartAbandoned":
     "서버가 시작되기 전에 {provider}가 기다리기를 멈췄어요. 그래서 {provider} 에이전트는 이 서버의 도구를 받지 못해요.",
   "error.backend.mcpServerStoppedDuringCall": "MCP 서버가 이 호출에 응답하기 전에 멈췄어요.",

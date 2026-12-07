@@ -103,7 +103,7 @@ export const messages = {
   "mcp.panel.value": "Wartość",
   "mcp.panel.testTitle": "Test",
   "mcp.panel.testDescription":
-    "Łączy się raz z tymi ustawieniami i pokazuje oferowane narzędzia. Nic nie jest zapisywane ani przechowywane.",
+    "Łączy się raz z tymi ustawieniami i pokazuje oferowane narzędzia. Nie zapisuje ustawień serwera.",
   "mcp.panel.testConnection": "Testuj połączenie",
   "mcp.panel.notTested": "Jeszcze nie przetestowano.",
   "mcp.panel.signIn": "Zaloguj się",

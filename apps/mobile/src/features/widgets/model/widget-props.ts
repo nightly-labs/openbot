@@ -92,7 +92,7 @@ export interface RoutinesProps extends WidgetCommonProps {
   routines: WidgetRoutine[];
 }
 
-export interface WidgetActionsAgent {
+interface WidgetActionsAgent {
   name: string;
   avatar: string;
   photo: boolean;
@@ -150,7 +150,7 @@ export interface ServerRoutines {
   channelName: (channelId: string) => string | null;
 }
 
-export interface WidgetShortcutAgent {
+interface WidgetShortcutAgent {
   serverId: string;
   agentId: string;
   name: string;

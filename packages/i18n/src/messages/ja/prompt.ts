@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "許可",
   "prompt.approval.alwaysAllow": "常に許可",
   "prompt.approval.deny": "拒否",
+  "prompt.inbox.label": "リクエスト",
+  "prompt.inbox.title": "{agent} が対応を待っています",
+  "prompt.inbox.needsYou": "対応待ち",
+  "prompt.inbox.hint.enter": "空のメッセージで ↑ を押すとキーで回答できます",
+  "prompt.inbox.hint.keys": "1–9 選択 · Space 選ぶ · Enter 送信 · Esc 戻る",
+  "prompt.inbox.count": { other: "{count} 件のリクエスト" },
   "prompt.approval.cut":
     "このカードにはリクエストの冒頭だけが表示されているため、拒否のみ選べます。「許可」がすぐに表示されない場合は、サーバーの OpenBot を更新してください。",
   "prompt.approval.report.bugHeadline": "バグを見つけましたか？直しましょう。",
@@ -114,6 +120,6 @@ export const messages = {
   "prompt.creditsHold.dontAskMember":
     "エージェントはあなたにだけクレジットを求めなくなります。ほかのメンバーには引き続き届きます。",
   "prompt.creditsHold.mutedServer": "このサーバーのエージェントはクレジットを求めません",
-  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバー設定で「{setting}」をオンにしてください。",
+  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバーの設定で「{setting}」をオンにしてください。",
   "prompt.creditsHold.mutedMember": "エージェントはあなたにクレジットを求めません",
 } as const satisfies PartialTranslation<typeof source>;

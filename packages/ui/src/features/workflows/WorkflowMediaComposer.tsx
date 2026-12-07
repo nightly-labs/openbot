@@ -536,7 +536,7 @@ function PickTile<T extends string>(props: {
 function RunButton(props: { step: MediaStep; id: string; ready: boolean }) {
   const { t } = useText();
   const step = props.step;
-  const seconds = useElapsed(step.busy);
+  const seconds = useElapsed(step.busy, step.startedAt);
   const making = () =>
     t(step.kind() === "video" ? "workflow.video.making" : "workflow.image.making", { time: clock(seconds()) });
   return (
