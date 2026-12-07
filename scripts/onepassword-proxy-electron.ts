@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { redactText } from "@openbot/logging";
-import { app, session } from "electron";
+import { app, protocol, session } from "electron";
 import { routeOnePasswordFetchThroughSession } from "../src/main/onepassword-fetch";
 
 const argument = (name: string) => {
@@ -68,6 +68,20 @@ async function main(): Promise<void> {
   assert.ok(!proxied.some((line) => line.includes("openbot-check")), `Proxy saw: ${proxied.join(", ")}`);
   cases.push("other-hosts-keep-direct-fetch");
 
+  const answered: string[] = [];
+  protocol.handle("https", (request) => {
+    answered.push(`${request.method} ${request.url}`);
+    return new Response("{}", { status: 500, headers: { "content-type": "application/json" } });
+  });
+  const sdk = createRequire(join(process.cwd(), "package.json"))("@1password/sdk");
+  await assert.rejects(
+    sdk.createClient({ auth: unusableServiceAccountToken(), integrationName: "OpenBot", integrationVersion: "0.0.0" }),
+    /authentication error: internal server error/,
+  );
+  assert.deepEqual(answered, ["POST https://my.1password.com/api/v3/auth/start"]);
+  protocol.unhandle("https");
+  cases.push("sdk-sign-in-reads-session-answer");
+
   restore();
   assert.equal(globalThis.fetch, original);
   cases.push("restore-keeps-original-fetch");
@@ -75,6 +89,22 @@ async function main(): Promise<void> {
   await report("passed");
   proxy.close();
   app.exit(0);
+}
+
+function unusableServiceAccountToken(): string {
+  const hex = "ab".repeat(32);
+  const key = "q2LHqGfuGxx4BbCqaRWeKq2LHqGfuGxx4BbCqaRWeKg";
+  const credentials = {
+    signInAddress: "my.1password.com",
+    userAuth: { method: "SRPg-4096", alg: "PBES2g-HS256", iterations: 650000, salt: "q2LHqGfuGxx4BbCqaRWeKg" },
+    email: "openbot-e2e@1passwordserviceaccounts.com",
+    srpX: hex,
+    muk: { alg: "A256GCM", ext: false, k: key, key_ops: ["decrypt", "encrypt"], kty: "oct", kid: "mp" },
+    secretKey: "A3-ABCDEF-GHJKLM-NPQRS-TVWXY-Z2345-6789A",
+    throttleSecret: { seed: hex, uuid: "abcdefghijklmnopqrstuvwxyz" },
+    deviceUuid: "abcdefghijklmnopqrstuvwxyz",
+  };
+  return ["ops", Buffer.from(JSON.stringify(credentials)).toString("base64url")].join("_");
 }
 
 async function report(status: "passed" | "failed"): Promise<void> {
