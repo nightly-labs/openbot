@@ -40,6 +40,7 @@ import {
 } from "../model/queue-edit-draft";
 import { ChatUploadCancelledError, uploadChatAttachments } from "../model/upload-chat-attachments";
 import type { ChatAttachment } from "./use-chat-attachments";
+import { useContextUsage } from "./use-context-usage";
 
 const EMPTY_DELIVERIES: QueueDelivery[] = [];
 const EMPTY_MESSAGES: readonly ConversationMessage[] = [];
@@ -131,6 +132,7 @@ export function useChatQueue(
   });
   const usageLimit =
     (readsUsageLimits && usageLimits.data?.usageLimits.find((limit) => limit.agentId === agentId)) || null;
+  const compacting = useContextUsage({ serverId, agentId })?.compacting ?? false;
   const [error, setError] = useState<{ text: string; cause?: unknown } | null>(null);
   const activeTurnRef = useRef(activeTurnId);
   activeTurnRef.current = activeTurnId;
@@ -447,6 +449,7 @@ export function useChatQueue(
       restartingProvider: query.data?.hold?.reason === "provider-restart" ? query.data.hold.provider : null,
       signInProvider: query.data?.hold?.reason === "sign-in" ? query.data.hold.provider : null,
       usageLimit,
+      compacting,
       edit,
       confirmed,
       busy,
@@ -548,6 +551,7 @@ export function useChatQueue(
       editUnavailable,
       query.data,
       usageLimit,
+      compacting,
       edit,
       confirmed,
       busy,

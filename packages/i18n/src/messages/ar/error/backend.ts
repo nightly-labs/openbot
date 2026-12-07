@@ -153,6 +153,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "فشلت عملية الذاكرة. حاول مرة أخرى.",
   "error.backend.memoryGone": "هذه الذكرى لم تعد موجودة.",
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
+  "error.backend.routineCheckScriptInvalid": "يجب أن يكون نص الفحص اسم ملف في مجلد السكربتات الخاص بالوكيل.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",
@@ -177,7 +178,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "احتفظ بـ {limit} مرفقات مسودة كحد أقصى.",
   "error.backend.recipientRequired": "يلزم مستلم واحد على الأقل.",
   "error.backend.recipientLimit": "يمكن أن تحتوي الرسالة على {limit} مستلمين كحد أقصى.",
-  "error.backend.attachmentDraftGone": "مسودة المرفق لم تعد موجودة: {id}",
+  "error.backend.attachmentDraftGone": "لم يعد أحد الملفات المرفقة متاحًا. أزله ثم أرفقه مرة أخرى.",
   "error.backend.attachmentInQueueEdit": "ينتمي أحد المرفقات إلى تعديل في قائمة الانتظار.",
   "error.backend.messageEmpty": "لا يمكن أن تكون الرسالة فارغة.",
   "error.backend.attachLimit": "أرفق {limit} ملفات كحد أقصى.",
@@ -284,6 +285,8 @@ export const messages = {
     "لم يقبل خادم تسجيل الدخول OpenBot عند إكمال تسجيل الدخول. سجّل الدخول مرة أخرى: سيسجّل OpenBot لدى الخادم مرة أخرى.",
   "error.backend.mcpSignInAppRefused":
     "لم يقبل خادم تسجيل الدخول تطبيق تسجيل الدخول لهذا الخادم. تحقّق من Client ID وClient secret لتطبيق تسجيل الدخول، ثم سجّل الدخول مرة أخرى.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "يحتاج خادم تسجيل الدخول إلى Client secret. أدخل Client secret في تطبيق تسجيل الدخول لهذا الخادم، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
@@ -319,6 +322,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "لم يبدأ الخادم: {reason}",
   "error.backend.mcpServerProgramMissing":
     "تعذّر على OpenBot تشغيل خادم MCP {name}، لأن برنامجه غير مثبّت على الكمبيوتر الذي يشغّل OpenBot. ثبّت التطبيق الذي يوفّر {name} على ذلك الكمبيوتر، أو أوقف {name} في المتجر، التطبيقات.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "لا يمكن لـ {provider} استخدام خادم MCP {name}، لأن أداته {tool} لها تنسيق إدخال لا يدعمه {provider}. يعمل وكلاء {provider} بدون {name}. ولا يزال بإمكان الوكلاء مع مزوّدين آخرين استخدامه.",
   "error.backend.mcpServerStartAbandoned":
     "توقف {provider} عن الانتظار قبل أن يبدأ الخادم، لذلك لا يحصل وكلاؤه على أدوات هذا الخادم.",
   "error.backend.mcpServerStoppedDuringCall": "توقف خادم MCP قبل أن يرد على هذا الاستدعاء.",
@@ -487,6 +492,7 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "أجاب الخادم بـ {status}. تحقق من مفتاح API أو بيانات الاعتماد الأخرى.",
   "error.backend.mcpServerHttpUrl":
     "أجاب الخادم بـ {status}. تحقق من URL. قد يكون الرابط خاطئًا أو منتهي الصلاحية أو محذوفًا.",
+  "error.backend.mcpServerTemporaryFailure": "يواجه {host} مشكلة الآن. حاول مرة أخرى بعد بضع دقائق.",
   "error.backend.mcpServerBearerKey":
     "يستخدم هذا الخادم مفتاح API، وليس تسجيل الدخول. في الترويسات، اجعل المفتاح Authorization والقيمة Bearer ثم مسافة ثم مفتاح API.",
   "error.backend.mcpSignInAppUrl": "يحتاج تطبيق تسجيل الدخول إلى URL خادم صالح.",

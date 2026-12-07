@@ -319,8 +319,8 @@ import type {
   DeleteChannelMessageInput,
   SetChannelImageInput,
 } from "./ipc-chat-channels";
-import type { ClaudeCompactWindowSetting } from "./ipc-claude-compact-window";
 import type { ClaudeUserSetupSetting } from "./ipc-claude-user-setup";
+import type { ContextCompactionSizes, ContextCompactionSizeUpdate } from "./ipc-context-compaction-sizes";
 import type {
   CancelMessageLinkInput,
   ConversationFileSearchPage,
@@ -538,6 +538,7 @@ import type {
   SetMessagingEnabledInput,
   SetSlackEnabledInput,
   SetTelegramEnabledInput,
+  SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
@@ -717,6 +718,7 @@ import type {
   TerminalSnapshot,
   TerminalWriteInput,
 } from "./ipc-terminal";
+import type { RetryTurnInput } from "./ipc-turn-retry";
 import type { VaultImportResult, VaultSaveInput, VaultSecretRequest, VaultState, VaultTwoStepCodes } from "./ipc-vault";
 import type {
   HostVoiceModel,
@@ -796,6 +798,7 @@ import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
 
 declare const payloadType: unique symbol;
@@ -1066,7 +1069,7 @@ export const IPC_ENDPOINTS = {
     getPermissionApp: request<undefined, ComputerUsePermissionApp | null>()("computer-use:get-permission-app"),
     startPermissionAppDrag: request<undefined, void>()("computer-use:start-permission-app-drag"),
     revealPermissionApp: request<undefined, void>()("computer-use:reveal-permission-app"),
-    highlightPlacement: event<ComputerUseHighlightPlacement>()("computer-use:highlight-placement"),
+    highlightPlacement: event<readonly ComputerUseHighlightPlacement[]>()("computer-use:highlight-placement"),
   },
   macAutomation: {
     request: request<readonly MacAutomationTarget[], MacAutomationResult[]>()("mac-automation:request"),
@@ -1146,7 +1149,7 @@ export const IPC_ENDPOINTS = {
       "provider-admin:host-sign-in-status",
     ),
     cancelHostSignIn: scopedRequest<AgentProviderId, AgentStatus, "required">()("provider-admin:cancel-host-sign-in"),
-    accounts: scopedQuery<HostProviderAccounts, "required">()("provider-admin:accounts"),
+    accounts: scopedRequest<ProviderAccountsReload, HostProviderAccounts, "required">()("provider-admin:accounts"),
     accountUsage: scopedQuery<AccountUsage, "required">()("provider-admin:account-usage"),
     startAccountSignIn: scopedRequest<ConnectProviderAccountInput, void, "required">()(
       "provider-admin:start-account-sign-in",
@@ -1277,6 +1280,9 @@ export const IPC_ENDPOINTS = {
     setWhatsAppSenderReadOnly: request<SetWhatsAppSenderReadOnlyInput, void>()(
       "messaging:set-whatsapp-sender-read-only",
     ),
+    setWhatsAppGroupEveryMessage: request<SetWhatsAppGroupEveryMessageInput, void>()(
+      "messaging:set-whatsapp-group-every-message",
+    ),
     hostOverview: scopedRequest<HostMessagingPlatformInput, MessagingOverview, "required">()("messaging:host-overview"),
     hostConnect: scopedRequest<HostMessagingConnectInput, void, "required">()("messaging:host-connect"),
     hostDisconnect: scopedRequest<HostMessagingWorkspaceInput, void, "required">()("messaging:host-disconnect"),
@@ -1333,6 +1339,9 @@ export const IPC_ENDPOINTS = {
     ),
     hostSetWhatsAppSenderReadOnly: scopedRequest<SetWhatsAppSenderReadOnlyInput, void, "required">()(
       "messaging:host-set-whatsapp-sender-read-only",
+    ),
+    hostSetWhatsAppGroupEveryMessage: scopedRequest<SetWhatsAppGroupEveryMessageInput, void, "required">()(
+      "messaging:host-set-whatsapp-group-every-message",
     ),
   },
   hostAdmin: {
@@ -1403,11 +1412,11 @@ export const IPC_ENDPOINTS = {
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(
       "host-admin:set-claude-user-setup",
     ),
-    getClaudeCompactWindow: scopedQuery<ClaudeCompactWindowSetting, "required">()(
-      "host-admin:get-claude-compact-window",
+    getContextCompactionSizes: scopedQuery<ContextCompactionSizes, "required">()(
+      "host-admin:get-context-compaction-sizes",
     ),
-    setClaudeCompactWindow: scopedRequest<number | null, ClaudeCompactWindowSetting, "required">()(
-      "host-admin:set-claude-compact-window",
+    setContextCompactionSize: scopedRequest<ContextCompactionSizeUpdate, ContextCompactionSizes, "required">()(
+      "host-admin:set-context-compaction-size",
     ),
     getProviderEnvironment: scopedRequest<ProviderEnvironmentProvider, ProviderEnvironment, "required">()(
       "host-admin:get-provider-environment",
@@ -1787,6 +1796,7 @@ export const IPC_ENDPOINTS = {
     updateQueuedMessage: scopedRequest<UpdateQueuedMessageInput, void>()("agent:update-queued-message"),
     reorderQueue: scopedRequest<ReorderQueueInput, void>()("agent:reorder-queue"),
     interrupt: scopedRequest<InterruptTurnInput, void>()("agent:interrupt"),
+    retryTurn: scopedRequest<RetryTurnInput, void>()("agent:retry-turn"),
     clearContext: scopedRequest<string, void>()("agent:clear-context"),
     deleteHistory: scopedRequest<string, void>()("agent:delete-history"),
     compactContext: scopedRequest<string, void>()("agent:compact-context"),

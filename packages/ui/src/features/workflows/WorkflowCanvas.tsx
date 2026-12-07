@@ -631,6 +631,10 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     return state?.status === "running" && state.step.waiting === true;
   };
   const stepOf = (id: string) => runStateOf(id)?.step.id;
+  const startedAtOf = (id: string) => {
+    const state = runStateOf(id);
+    return state?.status === "running" ? (state.step.startedAt ?? undefined) : undefined;
+  };
 
   let viewport: HTMLElement | undefined;
   let root: HTMLElement | undefined;
@@ -688,6 +692,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     },
     status: statusOf,
     waiting: waitingOf,
+    startedAt: startedAtOf,
     progress: (id) => {
       const agentId = statusOf(id) === "running" && !waitingOf(id) ? runStateOf(id)?.step.agentId : null;
       return agentId ? props.agentProgress?.(agentId) : undefined;

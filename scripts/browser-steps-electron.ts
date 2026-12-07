@@ -520,7 +520,7 @@ async function main(): Promise<void> {
     measurements.skeletonNavigateMs = skeleton.ms;
     recordCases("snapshot-waits-for-skeleton");
     await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-skeleton` });
-    const stuckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(stuckAgain.ms < 1_500, `A page that keeps its skeleton waited again: ${stuckAgain.ms} ms.`);
     measurements.stuckSkeletonSecondSnapshotMs = stuckAgain.ms;
     recordCases("snapshot-waits-once-per-document");
@@ -547,13 +547,13 @@ async function main(): Promise<void> {
     recordCases("snapshot-reports-interactive-check", "snapshot-ignores-long-page");
     const stuckCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-challenge` });
     assert.equal(stuckCheck.page.challenge?.status, "checking", "A check with wait time left asked for a person.");
-    const stuckCheckRest = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckCheckRest = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckCheckRest.page.challenge?.status, "needs-user", "A check that stayed did not ask for a person.");
     assert(
       stuckCheck.ms + stuckCheckRest.ms < 20_000,
       `The reads of one check waited more than once: ${stuckCheck.ms} + ${stuckCheckRest.ms} ms.`,
     );
-    const stuckCheckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckCheckAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckCheckAgain.page.challenge?.status, "needs-user");
     assert(stuckCheckAgain.ms < 3_000, `A check that stayed waited again: ${stuckCheckAgain.ms} ms.`);
     measurements.stuckChallengeSecondSnapshotMs = stuckCheckAgain.ms;
@@ -564,7 +564,7 @@ async function main(): Promise<void> {
     const offer = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/checkbox-captcha` });
     assert.equal(offer.page.challenge?.status, "click-once", "A checkbox check did not offer its click.");
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(offer.raw).challenge.target });
-    const passed = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const passed = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(
       passed.page.challenge === undefined || passed.page.challenge.status === "cleared",
       `The clicked checkbox did not pass the check: ${passed.page.challenge?.status}`,
@@ -578,7 +578,7 @@ async function main(): Promise<void> {
       "A Turnstile frame in a closed shadow root did not offer its click.",
     );
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(shadowOffer.raw).challenge.target });
-    const shadowPassed = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const shadowPassed = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert(
       shadowPassed.page.challenge === undefined || shadowPassed.page.challenge.status === "cleared",
       `The clicked checkbox in a closed shadow root did not pass the check: ${shadowPassed.page.challenge?.status}`,
@@ -594,14 +594,14 @@ async function main(): Promise<void> {
     const stuckOffer = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-checkbox-captcha` });
     assert.equal(stuckOffer.page.challenge?.status, "click-once");
     await call("click", { tabId: settleTab.id, target: offerSchema.parse(stuckOffer.raw).challenge.target });
-    const stuckClick = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckClick = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(
       stuckClick.page.challenge?.status,
       "needs-user",
       "A check that stayed after its click did not ask for a person.",
     );
     assert(stuckClick.ms < 10_000, `The read after the click waited too long: ${stuckClick.ms} ms.`);
-    const stuckClickAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never" });
+    const stuckClickAgain = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(stuckClickAgain.page.challenge?.status, "needs-user", "A document offered its click twice.");
     assert(stuckClickAgain.ms < 3_000, `A check that stayed after its click waited again: ${stuckClickAgain.ms} ms.`);
     measurements.stuckCheckboxSecondSnapshotMs = stuckClickAgain.ms;
@@ -633,7 +633,7 @@ async function main(): Promise<void> {
     assert.equal(again, undefined, "A second page of the same site showed its memories again in one turn.");
     recordCases("site-memories-once-per-turn");
     turnId = "site-turn-2";
-    const nextTurn = await siteMemoriesOf("snapshot", { tabId: settleTab.id, image: "never" });
+    const nextTurn = await siteMemoriesOf("snapshot", { tabId: settleTab.id, image: "never", full: true });
     assert.equal(nextTurn?.length, 1, "A new turn did not show the site memories.");
     recordCases("site-memories-again-next-turn");
     siteMemoriesOn = false;
@@ -645,7 +645,7 @@ async function main(): Promise<void> {
     const gone = new Promise<void>((resolve) => crashing.contents.once("render-process-gone", () => resolve()));
     crashing.contents.forcefullyCrashRenderer();
     await gone;
-    const recovered = await readPage("snapshot", { tabId: crashing.tab.id, image: "never" });
+    const recovered = await readPage("snapshot", { tabId: crashing.tab.id, image: "never", full: true });
     assert.equal(recovered.page.url, `${origin}/form`);
     assert(names(recovered.page).includes("Search"), "The crashed page did not load again.");
     assert(

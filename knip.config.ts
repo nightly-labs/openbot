@@ -43,6 +43,7 @@ const config: KnipConfig = {
     "xcode-select",
     "sips",
     "iconutil",
+    "swiftc",
     "Xvfb",
     "xdpyinfo",
     "openbox",

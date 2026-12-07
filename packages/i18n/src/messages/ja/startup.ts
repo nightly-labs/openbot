@@ -42,4 +42,7 @@ export const messages = {
   "startup.recoveryQuit": "終了",
   "startup.recoveryDiagnosticsSaved": "診断ファイルを保存しました。",
   "startup.recoveryActionFailed": "OpenBot はこの操作を実行できませんでした。",
+  "startup.databaseCheckTitle": "データベースを確認しています",
+  "startup.databaseCheckBody":
+    "OpenBot は起動前にデータを確認しています。データベースが大きい場合、数分かかることがあります。",
 } as const satisfies PartialTranslation<typeof source>;

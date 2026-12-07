@@ -191,6 +191,18 @@ export const messages = {
   "provider.claudeKey.description":
     "ホストに Anthropic API キーを保存します。Anthropic は各リクエストをキーの API クレジットに請求し、Claude のプランには請求しません。エージェントで使うには、エージェントのモデルメニューで「APIキー」アカウントを選択します。Claude にサインインしていない場合、すべてのエージェントがキーを使います。",
   "provider.claudeKey.label": "Anthropic API キー",
+  "provider.codexAccountKey.description":
+    "Codex はこのアカウント専用としてキーをこのコンピュータに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex はこのアカウント専用としてキーをホストに保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.description":
+    "Claude はこのアカウント専用としてキーをこのコンピュータに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude はこのアカウント専用としてキーをホストに保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.description":
+    "Gemini はこのアカウント専用としてキーをこのコンピュータに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini はこのアカウント専用としてキーをホストに保存します。Google は各リクエストを Google AI プランではなくキーに請求します。ほかのアカウントは変わりません。",
   "provider.cursorKey.title": "Cursor API キー",
   "provider.cursorKey.description":
     "2 つ目以降の Cursor アカウントは API キーを使います。Cursor ダッシュボードの Integrations でキーを作成し、ここに貼り付けてください。キーはこのコンピューターに保存されます。",
@@ -231,8 +243,10 @@ export const messages = {
   "provider.account.add": "アカウントを追加",
   "provider.account.addLabel": "別の {name} アカウントを追加",
   "provider.account.addWithCode": "コードでアカウントを追加",
+  "provider.account.addWithKey": "API キーでアカウントを追加",
   "provider.account.count": { other: "アカウント {count} 件" },
   "provider.account.numbered": "アカウント {number}",
+  "provider.account.apiKeyNumbered": "APIキー {number}",
   "provider.account.apiKey": "APIキー",
   "provider.account.listLabel": "{name} のアカウント",
   "provider.account.usedBy": "{agents} が使用中",
@@ -301,7 +315,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "このサーバーのプロンプトキャッシュ時間を読み込めませんでした。",
   "provider.settings.cacheExpiryCompaction": "キャッシュの期限切れ前に圧縮",
   "provider.settings.cacheExpiryCompactionDescription":
-    "20 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
+    "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "provider.settings.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "自分の Claude Code 設定を使う",
@@ -314,7 +328,10 @@ export const messages = {
   "provider.settings.compactWindow": "チャットを圧縮するサイズ",
   "provider.settings.compactWindowDescription":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "provider.settings.compactWindowOpenBotDescription":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "provider.settings.compactWindowDefault": "Claude Code の既定",
+  "provider.settings.compactWindowModelLimit": "モデルの上限",
   "provider.settings.compactWindowTokens": "{size} トークン",
   "provider.settings.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "provider.settings.environment": "環境",

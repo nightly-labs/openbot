@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.85.0",
+    "date": "2026-12-05",
+    "notices": [
+      "Aggiorna anche ogni server a cui ti sei unito a questa versione. La scheda della richiesta, la scheda per riprovare quando un provider Claude è occupato, i video più veloci nelle chat e molte correzioni qui sotto funzionano su un server solo se il server ha questa versione."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Mentre un provider Claude è occupato, la chat mostra quando OpenBot riprova. Quando OpenBot smette di riprovare, una scheda ti permette di riprovare lo stesso turno, oppure di riprovarlo con un altro modello dell'agente.",
+          "Il menu nella barra dei menu o nell'area di notifica mostra ogni agente che usa il Controllo del computer, con una voce che lo ferma. Si ferma solo il Controllo del computer: l'agente, il suo turno e la sua chat restano.",
+          "Il visualizzatore di immagini ha un nuovo design. Scorri di lato sul trackpad per cambiare foto, trascina verso il basso per chiudere il visualizzatore e fai doppio clic su una foto per ingrandirla.",
+          "Il report di utilizzo mostra la percentuale di hit della cache dei prompt, per tutto l'utilizzo e per ogni modello e agente.",
+          "Su Windows, Impostazioni › Comportamento dell'app ha un interruttore «Usa la scheda grafica». Disattivalo quando la Dynamic Island o il dock degli agenti mostrano macchie nere, poi riavvia OpenBot."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Quando un agente fa una domanda, chiede un'approvazione o ha bisogno di te nel suo browser, la richiesta ora compare in una sola scheda sopra la casella dei messaggi. Premi 1–9 per scegliere una risposta e Invio per inviarla.",
+          "Gli agenti fanno clic, scrivono e aprono pagine più in fretta nel browser di OpenBot e nel tuo Chrome. Quando un agente legge di nuovo la stessa pagina, riceve solo le parti cambiate, quindi usa meno token.",
+          "Su un server a cui ti sei unito, un video in una chat inizia a riprodursi prima che il file completo sia scaricato.",
+          "Ogni agente che usa il Controllo del computer nello stesso momento ha un proprio bordo della finestra e un proprio cursore."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Quando il turno di un agente fallisce prima che scriva una risposta, la chat ora mantiene una riga che spiega il motivo.",
+          "Un server con molti agenti non smette più di rispondere per alcuni secondi quando apre le chat, invia aggiornamenti delle chat o sceglie il turno successivo. Una ricerca lunga nei messaggi non blocca più l'app.",
+          "Un messaggio che invii mentre un agente lavora su una richiesta di un altro agente ora attende in coda e riceve la sua risposta.",
+          "Un agente OpenCode, o un altro agente che usa ACP, non ripete più lo stesso passaggio centinaia di volte. OpenBot ferma il turno dopo 8 passaggi identici.",
+          "Su un server a cui ti sei unito, i file che alleghi a un messaggio restano allegati quando il server si riavvia.",
+          "Su Windows, il mouse non rallenta più mentre un agente usa un'app sul tuo computer.",
+          "Una lunga risposta di Claude ora si mostra come una risposta completa. Prima poteva dividersi in due parti a metà di una parola.",
+          "I comandi di un agente ChatGPT (Codex) tornano a fidarsi dei certificati radice del tuo computer, per esempio dietro una rete aziendale."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.84.0",
     "date": "2026-12-04",
     "notices": [

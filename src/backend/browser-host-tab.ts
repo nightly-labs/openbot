@@ -13,6 +13,7 @@ import { BrowserWindow, type Session, type WebContents, type WebContentsView, we
 import type { BrowserCdpEngine } from "./browser-cdp";
 import type { BrowserDiagnostics } from "./browser-diagnostics";
 import type { BrowserOperationError } from "./browser-effects";
+import type { DeliveredSnapshot } from "./browser-snapshot-delivery";
 import { type BrowserTabSession, isPersistableBrowserUrl } from "./browser-state";
 
 export interface BrowserHostElementNotes {
@@ -37,6 +38,7 @@ export interface BrowserHostTab {
   hasSharedBrowsingContext?: boolean;
   secretDocument?: boolean;
   secretShown?: boolean;
+  keptSecrets?: readonly string[] | undefined;
   filledCard?: boolean;
   scriptedOrigins?: Set<string>;
   workerExposedOrigins?: Set<string>;
@@ -50,6 +52,7 @@ export interface BrowserHostTab {
   ownerAgentId: string | null;
   sharedThreadIds?: Set<string>;
   revision: number;
+  delivered?: DeliveredSnapshot;
   operations?: number;
   image?: { operation: number; url: string; taken: number };
   queue: Deferred.Deferred<void>;

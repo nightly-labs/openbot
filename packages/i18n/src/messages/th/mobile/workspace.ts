@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "ออฟไลน์",
   "mobile.workspace.status.error": "การเชื่อมต่อผิดพลาด",
   "mobile.workspace.status.reconnecting": "กำลังเชื่อมต่อใหม่",
+  "mobile.workspace.status.unreachable": "เข้าถึงเซิร์ฟเวอร์ไม่ได้",
+  "mobile.workspace.status.unreachableHint": "ตรวจสอบว่าเซิร์ฟเวอร์เปิดอยู่และเชื่อมต่ออยู่",
   "mobile.workspace.status.attempt": "ครั้งที่ {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "ครั้งที่ ",
   "mobile.workspace.status.retryIn": "ลองอีกครั้งใน {seconds} วินาที",

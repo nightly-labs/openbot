@@ -11,13 +11,14 @@ import {
   recoveryAttempt,
   recoveryCountdown,
   serverStatusLabel,
+  serverUnreachable,
   showsOnline,
 } from "@/features/workspace/model/server-status";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
 import { InlineAction } from "@/shared/components/states/state-views";
 import { useText } from "@/shared/lib/text";
 
-function ConnectionStatusText({ server: shown, note }: { server: MobileServer; note: string | null }) {
+function ConnectionStatusText({ server: shown, note: parentNote }: { server: MobileServer; note: string | null }) {
   const { t, sourceText } = useText();
   const server = useLiveServerRecovery(shown);
   const { reconnectServer } = useMobileWorkspaceActions();
@@ -26,7 +27,13 @@ function ConnectionStatusText({ server: shown, note }: { server: MobileServer; n
   );
   const recovery = server.recoveryStatus;
   const reconnecting = recovery && recovery.phase !== "online" && recovery.phase !== "suspended";
-  const title = reconnecting ? t("mobile.workspace.status.reconnecting") : serverStatusLabel(server, t);
+  const unreachable = serverUnreachable(server);
+  const note = unreachable ? t("mobile.workspace.status.unreachableHint") : parentNote;
+  const title = unreachable
+    ? t("mobile.workspace.status.unreachable")
+    : reconnecting
+      ? t("mobile.workspace.status.reconnecting")
+      : serverStatusLabel(server, t);
   const savedCopy =
     !reconnecting && server.state === "offline" && hasSavedCopy ? t("mobile.workspace.status.savedCopy") : null;
   const detail = reconnecting

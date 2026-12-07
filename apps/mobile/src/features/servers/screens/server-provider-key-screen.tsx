@@ -9,7 +9,11 @@ import { View } from "react-native";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { PasteButton } from "@/features/servers/components/paste-button";
 import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
-import { type ProviderAdmin, providerAccountsAreKeys } from "@/features/servers/model/provider-admin";
+import {
+  apiKeyAccountsOffered,
+  type ProviderAdmin,
+  providerAccountsAreKeys,
+} from "@/features/servers/model/provider-admin";
 import {
   useProviderKeyState,
   useRefreshProviderAccounts,
@@ -53,7 +57,11 @@ export function ServerProviderKeyScreen() {
 
   if (accountId !== undefined) {
     const connectKey = admin?.accounts?.connectKey;
-    if (!provider || !connectKey || !providerAccountsAreKeys(provider))
+    if (
+      !provider ||
+      !connectKey ||
+      !(providerAccountsAreKeys(provider) || apiKeyAccountsOffered(provider, admin?.accounts))
+    )
       return (
         <SettingsContent>
           <SettingsNote>{t("mobile.server.providers.unavailable")}</SettingsNote>
@@ -177,6 +185,12 @@ export function ServerProviderKeyScreen() {
   );
 }
 
+function apiKeyAccountHint(provider: AgentProviderId) {
+  if (provider === "claude") return "mobile.server.providers.claudeAccountKeyHint";
+  if (provider === "antigravity") return "mobile.server.providers.geminiAccountKeyHint";
+  return "mobile.server.providers.codexAccountKeyHint";
+}
+
 function AccountKeyPage({
   provider,
   accountId,
@@ -237,7 +251,9 @@ function AccountKeyPage({
           footer={
             saving
               ? t("mobile.server.providers.accountKeyChecking")
-              : t("mobile.server.providers.accountKeyHint", { provider: name })
+              : providerAccountsAreKeys(provider)
+                ? t("mobile.server.providers.accountKeyHint", { provider: name })
+                : t(apiKeyAccountHint(provider))
           }
         >
           <KeyField

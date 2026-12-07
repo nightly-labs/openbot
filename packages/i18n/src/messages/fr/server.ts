@@ -424,9 +424,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Pas de réponse",
   "server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "server.settings.signalHomePlaceSanJose": "San José",
+  "server.settings.signalHomePlaceSanJose1": "San José 1",
+  "server.settings.signalHomePlaceSanJose2": "San José 2",
   "server.settings.signalHomePlaceSydney": "Sydney",
   "server.settings.signalHomePlaceSingapore": "Singapour",
+  "server.settings.signalHomePlaceTokyo": "Tokyo",
   "server.settings.voiceModel.section": "Reconnaissance vocale",
   "server.settings.voiceModel.description":
     "Les agents de ce serveur utilisent ce modèle pour transcrire le son des vidéos sans sous-titres.",

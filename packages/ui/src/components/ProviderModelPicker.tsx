@@ -181,7 +181,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     if (!pool) return null;
     const accounts = status?.accounts ?? [];
     const members = accounts.filter(
-      (account) => !isApiKeyAccount(account.id, rail) && !pool.leftOut.includes(account.id),
+      (account) => !isApiKeyAccount(account.id, rail) && !account.usesApiKey && !pool.leftOut.includes(account.id),
     );
     const accountsText = t("provider.account.count", { count: members.length });
     const summary = t("provider.account.poolCount", { accounts: accountsText });
@@ -199,7 +199,11 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const railAccounts = (rail: RailId): readonly ProviderAccountStatus[] => {
     if (!props.accountChoice || rail === CUSTOM_RAIL) return [];
     const accounts = props.agentStatus?.providers?.find((status) => status.id === rail)?.accounts ?? [];
-    if (railPool(rail)) return accounts.filter((account) => isApiKeyAccount(account.id, rail));
+    if (railPool(rail))
+      return accounts.filter(
+        (account) =>
+          isApiKeyAccount(account.id, rail) || (account.usesApiKey && account.id !== DEFAULT_PROVIDER_ACCOUNT_ID),
+      );
     return accounts.length > 1 ? accounts : [];
   };
   const railKeys = createMemo<RailKey[]>(() =>

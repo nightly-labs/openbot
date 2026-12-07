@@ -11,6 +11,7 @@ import {
   recoveryAttempt,
   recoveryCountdown,
   serverStatusLabel,
+  serverUnreachable,
   showsOnline,
 } from "@/features/workspace/model/server-status";
 import type { MobileServer } from "@/features/workspace/model/workspace-types";
@@ -28,7 +29,11 @@ function StatusText({ server: shown }: { server: MobileServer }) {
   );
   const recovery = server.recoveryStatus;
   const reconnecting = recovery && recovery.phase !== "online" && recovery.phase !== "suspended";
-  const title = reconnecting ? t("mobile.workspace.status.reconnecting") : serverStatusLabel(server, t);
+  const title = serverUnreachable(server)
+    ? t("mobile.workspace.status.unreachable")
+    : reconnecting
+      ? t("mobile.workspace.status.reconnecting")
+      : serverStatusLabel(server, t);
   const savedCopy =
     !reconnecting && server.state === "offline" && hasSavedCopy ? t("mobile.workspace.status.savedCopy") : null;
   const detail = reconnecting

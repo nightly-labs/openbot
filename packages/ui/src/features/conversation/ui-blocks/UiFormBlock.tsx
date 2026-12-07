@@ -7,9 +7,10 @@ import {
   type UiFormBlock as UiFormSpec,
 } from "@openbot/contracts/ui-blocks";
 import { Button, Field, Input, KeyRound, Lock, NativeSelect, Textarea } from "@openbot/ui";
-import { createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import { createEffect, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../../text";
 import { cx } from "../../../utils";
+import { bindSecretFieldFocus } from "./secret-field-focus";
 import { UiBlockCard } from "./UiBlockCard";
 import { sendUiBlockResponse, type UiBlockProps, uiBlockState } from "./ui-block-support";
 
@@ -74,6 +75,18 @@ export function UiFormBlock(props: UiBlockProps<UiFormSpec>) {
   );
   const [failed, setFailed] = createSignal<ReadonlySet<string>>(new Set());
   const [rejected, setRejected] = createSignal(false);
+  const [cardElement, setCardElement] = createSignal<HTMLElement>();
+  const asksSecret = () => props.spec.fields.some(isSecretFormField);
+
+  createEffect(
+    () => (asksSecret() && !frozen() && props.disabled !== true ? cardElement() : undefined),
+    (card) => {
+      if (!card) return;
+      return bindSecretFieldFocus(card, () =>
+        document.getElementById(formId)?.querySelector<HTMLInputElement>("input[type=password]"),
+      );
+    },
+  );
 
   const currentValue = (field: UiFormField): string => {
     const stored = frozen() ? state().response?.values?.[field.id] : undefined;
@@ -119,7 +132,7 @@ export function UiFormBlock(props: UiBlockProps<UiFormSpec>) {
     <UiBlockCard
       class={cx("ui-block-form", props.class)}
       title={props.spec.title}
-      icon={<SecretFormIcon shown={props.spec.fields.some(isSecretFormField)} />}
+      icon={<SecretFormIcon shown={asksSecret()} />}
       status={state().status}
       outcome={outcome()}
       busy={props.busy}
@@ -131,7 +144,10 @@ export function UiFormBlock(props: UiBlockProps<UiFormSpec>) {
           {props.spec.submit ?? t("uiBlock.form.submit")}
         </Button>
       }
-      elementRef={props.elementRef}
+      elementRef={(element) => {
+        setCardElement(element);
+        props.elementRef?.(element);
+      }}
     >
       <Show
         when={!summarized() && shownFields().length > 0}

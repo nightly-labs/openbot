@@ -59,6 +59,7 @@ export function ServerProviderSignInScreen() {
   const refreshAccounts = useRefreshProviderAccounts(serverId);
   const retry = useRelayStatusRetry();
   const row = rows.find((candidate) => candidate.id === provider);
+  const off = row?.status?.off === true;
   const locked = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<{ text: string; cause?: unknown } | null>(null);
@@ -234,7 +235,7 @@ export function ServerProviderSignInScreen() {
   }, [accountCode, provider, accountCodeId, sourceText, refreshAccounts, finish]);
 
   function startSignIn() {
-    if (!admin || !provider || !method || locked.current) return;
+    if (!admin || !provider || !method || off || locked.current) return;
     setReconnecting(state === "available");
     setSawConnecting(false);
     setSignIn({ kind: "starting" });
@@ -381,6 +382,12 @@ export function ServerProviderSignInScreen() {
           }
           onCancel={close}
         />
+      ) : off ? (
+        <SettingsNote>
+          {admin.providerUse
+            ? t("mobile.server.providers.turnOnToUse", { name: row.name })
+            : t("mobile.server.providers.turnOnOnComputer")}
+        </SettingsNote>
       ) : (
         <SettingsSection>
           <SettingsRow

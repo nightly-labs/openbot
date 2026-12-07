@@ -589,7 +589,7 @@ export const messages = {
     "エージェントとの音声会話では、このスマートフォンの代わりに GPT Live Voice が聞き取り、話します。サーバーを実行しているコンピューターの Codex（ChatGPT）のサインインを使います。あなたの声はこのスマートフォンと OpenAI の間で送られ、OpenAI がエージェントの返信を話します。対応したサーバーが必要です。ほかのサーバーではこのスマートフォンの音声を使います。",
   "mobile.settings.voice.gptLive.automatic": "自動",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "次の音声会話で OpenAI がこの声で話します。「自動」では OpenAI が声を選びます。",
+    "次の音声会話で OpenAI がこの声で話します。「自動」では OpenAI が声を選びます。「音声会話」で独自の声を持つエージェントは、その声を使います。",
   "mobile.settings.voice.gptLive.serversTitle": "サーバー",
   "mobile.settings.voice.gptLive.serversFooter":
     "サインインが必要なサーバーをタップすると、Codex を ChatGPT アカウントに接続できます。サーバーのサインインはオーナーと管理者にだけ表示されます。",

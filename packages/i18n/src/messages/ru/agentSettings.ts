@@ -119,6 +119,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "Убрать {model}",
   "agentSettings.backupModels.limited": "Лимит использования исчерпан · пропущена",
   "agentSettings.backupModels.unavailable": "Сейчас недоступна · пропущена",
+  "agentSettings.backupModels.workspaceOnly": "Не работает с «Рабочее пространство» · пропущена",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

@@ -97,7 +97,7 @@ export const messages = {
   "mcp.panel.key": "キー",
   "mcp.panel.value": "値",
   "mcp.panel.testTitle": "テスト",
-  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。何も保存されません。",
+  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。サーバーの設定は保存されません。",
   "mcp.panel.testConnection": "接続をテスト",
   "mcp.panel.notTested": "まだテストしていません。",
   "mcp.panel.signIn": "サインイン",

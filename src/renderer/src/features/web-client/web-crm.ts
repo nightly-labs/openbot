@@ -15,6 +15,7 @@ import type { CrmHost } from "../crm/crm-port";
 export interface WebCrmHostOptions {
   request: () => TeamApiRequest;
   onHostEvent: (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
+  onHostResync: (listener: () => void) => () => void;
   syncedCustomers?: () => Promise<CrmCustomer[] | null>;
 }
 
@@ -37,10 +38,15 @@ export function webCrmHost(options: WebCrmHostOptions): CrmHost {
     settings: () => post(CRM_ROUTES.settings, decodeRemoteCrmSettings, {}),
     setSettings: (input) => post(CRM_ROUTES.setSettings, decodeRemoteCrmSettings, input),
     openUrl: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
-    onChanged: (listener) =>
-      options.onHostEvent((event) => {
-        if (event.type === "runtime-snapshot") listener("resync");
-        else if (crmEvent(event)) listener("change");
-      }),
+    onChanged(listener) {
+      const stopEvents = options.onHostEvent((event) => {
+        if (crmEvent(event)) listener("change");
+      });
+      const stopResync = options.onHostResync(() => listener("resync"));
+      return () => {
+        stopEvents();
+        stopResync();
+      };
+    },
   };
 }

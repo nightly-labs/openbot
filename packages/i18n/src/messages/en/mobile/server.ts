@@ -583,9 +583,11 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.signalHomeNoAnswer": "No answer",
   "mobile.server.settings.signalHomePlaceHelsinki1": "Helsinki 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "Helsinki 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "San Jose",
+  "mobile.server.settings.signalHomePlaceSanJose1": "San Jose 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapore",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
   "mobile.server.settings.voiceModelDescription":
     "Agents on this server use this model to transcribe the sound of videos that have no captions.",
   "mobile.server.settings.voiceModelLoading": "Loading speech recognition…",
@@ -1294,6 +1296,11 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.whatsapp.allowWork": "Let it give work",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Read only: agents can read this chat, and OpenBot never writes in it.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Every message",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Answer every message",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Answer mentions only",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Every message: the agent reads each message in this group and answers only when a message is for it.",
   "mobile.server.connectors.whatsapp.addContact": "Add contact",
   "mobile.server.connectors.whatsapp.addGroup": "Add group",
   "mobile.server.connectors.whatsapp.contactTitle": "Add a contact",
@@ -1345,6 +1352,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.relayHint":
     "OpenBot opens the provider's sign-in page on this phone. If you must copy something back, OpenBot shows the steps first.",
   "mobile.server.providers.connectOnComputer": "Connect this provider in OpenBot on a computer.",
+  "mobile.server.providers.turnOnOnComputer": "Turn this provider on in OpenBot on a computer.",
   "mobile.server.providers.signInTo": "Sign in to {name}",
   "mobile.server.providers.starting": "Starting the sign-in on the server…",
   "mobile.server.providers.openPage": "Open sign-in page",
@@ -1414,6 +1422,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.status.ready": "Installed",
   "mobile.server.providers.status.notInstalled": "Not installed",
   "mobile.server.providers.status.checking": "Checking",
+  "mobile.server.providers.status.off": "Off",
   "mobile.server.providers.accounts": "Accounts",
   "mobile.server.providers.accountsHint":
     "Each agent uses one account. Choose it in the agent's settings. A new account signs in on its page on this phone.",
@@ -1421,6 +1430,7 @@ export const messages = defineMessages("mobile.server", {
     "Each agent uses one account. Choose it in the agent's settings. Add an account in OpenBot on a computer.",
   "mobile.server.providers.addAccount": "Add account",
   "mobile.server.providers.addAccountWithCode": "Add account with code",
+  "mobile.server.providers.addAccountWithKey": "Add account with API key",
   "mobile.server.providers.accountGone": "This account is no longer on this server.",
   "mobile.server.providers.accountFailed": "Could not change this account. Try again.",
   "mobile.server.providers.accountFailedTitle": "Could not change the account",
@@ -1434,6 +1444,12 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.accountChangeKey": "Change key",
   "mobile.server.providers.accountKeyHint":
     "Paste an API key of the {provider} account. The key goes to the server. This phone does not keep it.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Paste an OpenAI API key. The server keeps it for this account only. OpenAI bills each request to the key, not to a ChatGPT plan. This phone does not keep the key.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Paste an Anthropic API key. The server keeps it for this account only. Anthropic bills each request to the key, not to a Claude plan. This phone does not keep the key.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Paste a Gemini API key. The server keeps it for this account only. Google bills each request to the key, not to a Google AI plan. This phone does not keep the key.",
   "mobile.server.providers.accountKeyChecking": "Checking the key…",
   "mobile.server.providers.accountKeyAddFailed": "Could not add the account. Try again.",
   "mobile.server.providers.removeAccount": "Remove account",
@@ -1481,12 +1497,15 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.providers.promptCacheLoadFailed": "Could not load the prompt cache time of this server.",
   "mobile.server.providers.cacheExpiryCompaction": "Compact before the cache expires",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "When a chat with 200K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
+    "When a chat with 100K or more tokens of context is idle with a 1 hour cache, the agent compacts the context before the cache expires. Then the next message does not read the full context again with no cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Could not load the compaction setting of this server.",
   "mobile.server.providers.compactWindow": "Compact chats at",
   "mobile.server.providers.compactWindowHint":
     "Claude Code sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot sums up the older turns of a chat when the chat reaches this size. Lower keeps turns fast and cheap. Higher keeps more detail. A model with a smaller window compacts at its own limit.",
   "mobile.server.providers.compactWindowDefault": "Claude Code default",
+  "mobile.server.providers.compactWindowModelLimit": "Model limit",
   "mobile.server.providers.compactWindowTokens": "{size} tokens",
   "mobile.server.providers.compactWindowLoadFailed": "Could not load the compaction size of this server.",
   "mobile.server.environment.row": "Variables",
@@ -1540,6 +1559,8 @@ export const messages = defineMessages("mobile.server", {
     "Or log in with an OpenAI API key. OpenAI bills each request to the key.",
   "mobile.server.providers.museKeyInUse": "Muse uses this key, not your sign-in. To use your sign-in, remove the key.",
   "mobile.server.providers.sectionUse": "Use",
+  "mobile.server.providers.useProvider": "Use {name}",
+  "mobile.server.providers.turnOnToUse": "Turn {name} on to use it.",
   "mobile.server.providers.unused": "No agent uses it",
   "mobile.server.providers.usedByCount": { one: "1 agent uses it", other: "{count} agents use it" },
   "mobile.server.providers.defaultForNew": "Default for new agents",

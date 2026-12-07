@@ -2,8 +2,11 @@ import { poolsProviderAccounts } from "@openbot/contracts/agent-providers";
 import {
   type AgentProviderId,
   type AgentProviderStatus,
+  type ContextCompactionSizeProvider,
   claudeCompactWindowSizes,
+  contextCompactionSizeOf,
   isAgentProvider,
+  isContextCompactionSizeProvider,
   isInstallerProvider,
   isKeyOnlyProvider,
   isProviderEnvironmentProvider,
@@ -29,6 +32,7 @@ import LogIn from "lucide-react-native/icons/log-in";
 import LogOut from "lucide-react-native/icons/log-out";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
 import Package from "lucide-react-native/icons/package";
+import Power from "lucide-react-native/icons/power";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import RotateCcw from "lucide-react-native/icons/rotate-ccw";
 import Scale from "lucide-react-native/icons/scale";
@@ -51,13 +55,14 @@ import { ServerLoadFailedView } from "@/features/servers/components/server-load-
 import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import {
-  isProviderKeyAccount,
+  apiKeyAccountsOffered,
   type ProviderAdmin,
   type ProviderRow,
   providerAccountStateKey,
   providerAccountsAreKeys,
   providerRuntimeBusy,
   providerSignOutOffered,
+  usesAccountKey,
 } from "@/features/servers/model/provider-admin";
 import { useOpenSignIn } from "@/features/servers/model/use-open-sign-in";
 import { useProviderModels } from "@/features/servers/model/use-provider-models";
@@ -204,7 +209,8 @@ export function ServerProviderScreen() {
               : isInstallerProvider(runtime.provider)
                 ? null
                 : "check";
-  const connectable = !runtime || runtime.phase === "ready";
+  const off = row.status?.off === true;
+  const connectable = !off && (!runtime || runtime.phase === "ready");
   const connect = row.signIn;
   const alternative = connectable ? row.alternativeSignIn : null;
   const version = runtime?.version ?? row.status?.version ?? null;
@@ -217,7 +223,6 @@ export function ServerProviderScreen() {
   const signOut = admin.signOut;
   const keySaved = row.apiKey && keyState.data === "saved";
   const disconnectable = signOut !== null && providerSignOutOffered(row) && !keySaved && !hasAccounts;
-  const off = row.status?.off === true;
   const modelList = models.list.data;
   const modelsShown = !off && models.available && ((modelList?.models.length ?? 0) > 0 || models.list.isError);
   const users = agents.filter((agent) => agent.serverId === serverId && agent.provider === provider);
@@ -226,11 +231,21 @@ export function ServerProviderScreen() {
     connectable && !connect && state !== "available" && !(row.apiKey && isKeyOnlyProvider(provider));
   const keyAccounts = providerAccountsAreKeys(provider);
   const connectKey = admin.accounts?.connectKey ?? null;
+  const providerUse = provider !== "acp" ? admin.providerUse : null;
+  const addWithKey = connectable && apiKeyAccountsOffered(provider, admin.accounts);
   const signInShown = hasAccounts
     ? keyAccounts && connectable && Boolean(connect)
     : Boolean(row.status?.email) || (connectable && Boolean(connect)) || disconnectable;
 
   const providerName = row.name;
+  function setProviderOn(on: boolean) {
+    if (!providerUse || !provider) return;
+    const target = provider;
+    void run("use", async () => {
+      await providerUse.set(target, on);
+      await Promise.all([refreshStatus(), accounts.refresh()]);
+    });
+  }
   const signedInAs = row.status?.email ?? row.name;
   function disconnect() {
     if (!signOut || !provider) return;
@@ -352,6 +367,7 @@ export function ServerProviderScreen() {
       {!hasAccounts && connectOnComputer && !signInShown ? (
         <SettingsNote>{t("mobile.server.providers.connectOnComputer")}</SettingsNote>
       ) : null}
+      {off && !providerUse ? <SettingsNote>{t("mobile.server.providers.turnOnOnComputer")}</SettingsNote> : null}
       {hasAccounts && providerAccounts ? (
         <ProviderAccountsSection
           serverId={serverId}
@@ -359,9 +375,13 @@ export function ServerProviderScreen() {
           accounts={providerAccounts}
           canAdd={connectable && (keyAccounts ? connectKey !== null : admin.accounts?.canSignIn(provider) === true)}
           canAddWithCode={connectable && !keyAccounts && admin.accounts?.code?.offered(provider) === true}
+          canAddWithKey={addWithKey}
           keyAccounts={keyAccounts}
           busy={busy}
           onAddWithCode={() => openSignIn("account-code", { add: "1" })}
+          onAddWithKey={() =>
+            router.push({ pathname: "/server-settings/provider-key", params: { serverId, provider, add: "1" } })
+          }
           onAdd={() =>
             keyAccounts
               ? router.push({ pathname: "/server-settings/provider-key", params: { serverId, provider, add: "1" } })
@@ -388,17 +408,19 @@ export function ServerProviderScreen() {
           }
         />
       ) : null}
-      {!off && (modelsShown || admin.defaultProvider) ? (
+      {providerUse || (!off && (modelsShown || admin.defaultProvider)) ? (
         <ProviderSettingSection
           title={t("mobile.server.providers.sectionUse")}
           footer={
-            !admin.defaultProvider
-              ? undefined
-              : isDefault
-                ? t("mobile.server.providers.startsWith", { name: row.name })
-                : state !== "available"
-                  ? t("mobile.server.providers.connectFirst", { name: row.name })
-                  : undefined
+            off
+              ? t("mobile.server.providers.turnOnToUse", { name: row.name })
+              : !admin.defaultProvider
+                ? undefined
+                : isDefault
+                  ? t("mobile.server.providers.startsWith", { name: row.name })
+                  : state !== "available"
+                    ? t("mobile.server.providers.connectFirst", { name: row.name })
+                    : undefined
           }
           loadFailed={
             defaultProvider.current.isError
@@ -415,6 +437,17 @@ export function ServerProviderScreen() {
           saveError={defaultProvider.error}
           saveFailure={defaultProvider.failure}
         >
+          {providerUse ? (
+            <SettingsRow leading={<RowIcon icon={Power} />}>
+              <SettingsSwitch
+                value={!off}
+                disabled={busy}
+                label={t("mobile.server.providers.useProvider", { name: row.name })}
+                dark={theme === "dark"}
+                onValueChange={setProviderOn}
+              />
+            </SettingsRow>
+          ) : null}
           {modelsShown ? (
             <SettingsRow
               disabled={!modelList}
@@ -436,7 +469,7 @@ export function ServerProviderScreen() {
               <Typography.Paragraph>{t("mobile.server.providers.models")}</Typography.Paragraph>
             </SettingsRow>
           ) : null}
-          {admin.defaultProvider ? (
+          {!off && admin.defaultProvider ? (
             <SettingsRow leading={<RowIcon icon={Star} />}>
               <SettingsSwitch
                 value={isDefault}
@@ -473,8 +506,8 @@ export function ServerProviderScreen() {
       admin.cacheExpiryCompaction ? (
         <CacheExpiryCompactionSection serverId={serverId} setting={admin.cacheExpiryCompaction} />
       ) : null}
-      {provider === "claude" && !off && admin.compactWindow ? (
-        <CompactWindowSection serverId={serverId} setting={admin.compactWindow} />
+      {!off && admin.compactWindow?.covers(provider) && isContextCompactionSizeProvider(provider) ? (
+        <CompactWindowSection serverId={serverId} provider={provider} setting={admin.compactWindow} />
       ) : null}
       {row.apiKey ? (
         <SettingsSection title={t("mobile.server.providers.apiKey")} footer={keyDescription(row, keyState.data, text)}>
@@ -689,9 +722,11 @@ function compactWindowChoice(tokens: number | null): CompactWindowChoice {
 
 function CompactWindowSection({
   serverId,
+  provider,
   setting,
 }: {
   serverId: string;
+  provider: ContextCompactionSizeProvider;
   setting: NonNullable<ProviderAdmin["compactWindow"]>;
 }) {
   const { t, format, errorMessage } = useText();
@@ -701,17 +736,23 @@ function CompactWindowSection({
     queryKeys.providerCompactWindow(queryScope, serverId),
     setting,
   );
+  const tokens = contextCompactionSizeOf(current.data, provider);
+  const claude = provider === "claude";
   const label = t("mobile.server.providers.compactWindow");
-  const options = claudeCompactWindowSizes(current.data?.tokens ?? null).map((size) => ({
+  const options = claudeCompactWindowSizes(tokens ?? null).map((size) => ({
     value: compactWindowChoice(size),
     label:
-      size === null
-        ? t("mobile.server.providers.compactWindowDefault")
-        : t("mobile.server.providers.compactWindowTokens", { size: format.compact(size) }),
+      size !== null
+        ? t("mobile.server.providers.compactWindowTokens", { size: format.compact(size) })
+        : claude
+          ? t("mobile.server.providers.compactWindowDefault")
+          : t("mobile.server.providers.compactWindowModelLimit"),
   }));
   return (
     <ProviderSettingSection
-      footer={t("mobile.server.providers.compactWindowHint")}
+      footer={
+        claude ? t("mobile.server.providers.compactWindowHint") : t("mobile.server.providers.compactWindowOpenBotHint")
+      }
       loadFailed={
         current.isError ? errorMessage(current.error, t("mobile.server.providers.compactWindowLoadFailed")) : null
       }
@@ -724,16 +765,16 @@ function CompactWindowSection({
         disclosure={false}
         leading={<RowIcon icon={Minimize2} />}
         trailing={
-          current.data ? (
+          tokens !== undefined ? (
             <SettingsPicker<CompactWindowChoice>
-              value={compactWindowChoice(current.data.tokens)}
+              value={compactWindowChoice(tokens)}
               options={options}
               enabled={!saving}
               dark={theme === "dark"}
               label={label}
               onChange={(choice) => {
-                if (choice === compactWindowChoice(current.data?.tokens ?? null)) return;
-                save(choice === "default" ? null : Number(choice));
+                if (choice === compactWindowChoice(tokens)) return;
+                save({ provider, tokens: choice === "default" ? null : Number(choice) });
               }}
             />
           ) : null
@@ -756,10 +797,12 @@ function ProviderAccountsSection({
   accounts,
   canAdd,
   canAddWithCode,
+  canAddWithKey,
   keyAccounts,
   busy,
   onAdd,
   onAddWithCode,
+  onAddWithKey,
   pool,
   onPoolChange,
   onPoolStrategyChange,
@@ -769,10 +812,12 @@ function ProviderAccountsSection({
   accounts: readonly ProviderAccountStatus[];
   canAdd: boolean;
   canAddWithCode: boolean;
+  canAddWithKey: boolean;
   keyAccounts: boolean;
   busy: boolean;
   onAdd: () => void;
   onAddWithCode: () => void;
+  onAddWithKey: () => void;
   pool: ProviderAccountPool | undefined;
   onPoolChange: ((enabled: boolean) => void) | null;
   onPoolStrategyChange: ((strategy: ProviderAccountPoolStrategy) => void) | null;
@@ -781,7 +826,7 @@ function ProviderAccountsSection({
   const { theme } = useUniwind();
   const accountName = useProviderAccountName();
   const planAccounts = accounts.filter(
-    (account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !isProviderKeyAccount(provider, account.id),
+    (account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !usesAccountKey(provider, account),
   );
   const poolOffered =
     onPoolChange !== null && (Boolean(pool) || (poolsProviderAccounts(provider) && planAccounts.length > 1));
@@ -793,10 +838,10 @@ function ProviderAccountsSection({
         keyAccounts && canAdd
           ? "mobile.server.providers.accountsKeyHint"
           : pool
-            ? canAdd || canAddWithCode
+            ? canAdd || canAddWithCode || canAddWithKey
               ? "mobile.server.providers.accountsPooledHint"
               : "mobile.server.providers.accountsPooledOnComputer"
-            : canAdd || canAddWithCode
+            : canAdd || canAddWithCode || canAddWithKey
               ? "mobile.server.providers.accountsHint"
               : "mobile.server.providers.accountsOnComputer",
       )}
@@ -839,7 +884,7 @@ function ProviderAccountsSection({
       ) : null}
       {accounts.map((account, index) => {
         const name = accountName(account, index, accounts);
-        const member = account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !isProviderKeyAccount(provider, account.id);
+        const member = account.id !== CLAUDE_API_KEY_ACCOUNT_ID && !usesAccountKey(provider, account);
         const leftOut = member && pool?.leftOut.includes(account.id) === true;
         const inUse = member && !leftOut && pool?.inUse === account.id;
         return (
@@ -895,6 +940,18 @@ function ProviderAccountsSection({
         >
           <Typography.Paragraph className="text-accent">
             {t("mobile.server.providers.addAccountWithCode")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
+      {canAddWithKey ? (
+        <SettingsRow
+          disclosure={false}
+          disabled={busy}
+          leading={<RowIcon icon={KeyRound} tone="accent" />}
+          onPress={onAddWithKey}
+        >
+          <Typography.Paragraph className="text-accent">
+            {t("mobile.server.providers.addAccountWithKey")}
           </Typography.Paragraph>
         </SettingsRow>
       ) : null}

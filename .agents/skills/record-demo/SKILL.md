@@ -61,6 +61,10 @@ Other surfaces:
 | Desktop app, test client | `bun run dev:automation record` |
 | Browser client (`/app`), public web | The harness's preview recording tool, if it has one. Otherwise a temporary script under `.openbot-build/` with Playwright `page.screencast.start({ path })` |
 | iOS simulator | `xcrun simctl io booted recordVideo --codec=h264 .openbot-build/<name>.mp4`, stop with `kill -INT <pid>` |
+| Desktop app at full resolution, or with the embedded browser view (macOS) | `screencapture -x -v -V <seconds> -l<window id> .openbot-build/<name>.mov`. `dev:automation record` captures one page at low resolution and misses the browser view. Take the window ID of this worktree's Electron process, not of the `electron-vite` parent. Let `-V` stop it: `kill -INT` discards the file |
+
+Before a take, close toasts and promotion cards that can cover the
+change.
 
 ## Step 3 — Check the video
 
@@ -71,7 +75,8 @@ frame. Confirm:
 
 - The result of the change is visible.
 - No dialog, error, or empty loading state hides it.
-- No secret, real name, email, or private path is visible.
+- No secret, real name, email, or private path is visible. Look at the
+  last frames too: an agent's final reply can show a home folder path.
 - The file is less than 10 MB (GitHub's limit on the free plan).
 
 When a check fails, record again. Do not edit the video.

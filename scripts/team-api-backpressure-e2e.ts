@@ -308,6 +308,7 @@ const fakeAgents: TeamApiAgents = {
   editQueuedMessage: unused("editQueuedMessage"),
   reorderQueue: unused("reorderQueue"),
   interrupt: unused("interrupt"),
+  retryTurn: unused("retryTurn"),
   clearAgentContext: unused("clearAgentContext"),
   deleteAgentHistory: unused("deleteAgentHistory"),
   clearChannelContext: unused("clearChannelContext"),

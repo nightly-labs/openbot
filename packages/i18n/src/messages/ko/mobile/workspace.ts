@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "오프라인",
   "mobile.workspace.status.error": "연결 오류",
   "mobile.workspace.status.reconnecting": "다시 연결 중",
+  "mobile.workspace.status.unreachable": "서버에 연결할 수 없음",
+  "mobile.workspace.status.unreachableHint": "서버가 켜져 있고 연결되어 있는지 확인하세요.",
   "mobile.workspace.status.attempt": "{limit}회 중 {attempt}회째 시도",
   "mobile.workspace.status.attemptPrefix": "시도 ",
   "mobile.workspace.status.retryIn": "{seconds}초 후 다시 시도",
