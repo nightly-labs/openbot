@@ -15,7 +15,13 @@ import { currentText } from "@openbot/ui/text";
 import { encodePcm16, recordingToSamples, recordingToWav } from "@openbot/ui/voice-recording";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../../analytics";
-import { holdSpeech, releaseSpeech, SPEECH_LEVEL_COUNT, speechReading } from "../../speech/speech-playback";
+import {
+  holdSpeech,
+  releaseSpeech,
+  SPEECH_LEVEL_COUNT,
+  speechOutput,
+  speechReading,
+} from "../../speech/speech-playback";
 import { speechPort } from "../../speech/speech-port";
 import {
   dropDictatedReply,
@@ -48,6 +54,9 @@ const NOISE_RISE_DB = 0.1;
 const NOISE_MARGIN_DB = 6;
 const PEAK_FALL_DB = 0.05;
 const MIN_RANGE_DB = 12;
+const REPLY_PART_GRACE_MS = 500;
+const ECHO_MARGIN_DB = -4;
+const ECHO_FALL_DB = 1.5;
 const RECORDING_TYPE = "audio/webm;codecs=opus";
 const RECORDING_BITS_PER_SECOND = 32_000;
 
@@ -541,6 +550,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     const samples = new Float32Array(analyser.fftSize);
     let noiseDb = Number.POSITIVE_INFINITY;
     let peakDb = Number.NEGATIVE_INFINITY;
+    let echoDb = Number.NEGATIVE_INFINITY;
     let shown = 0;
     let loudFor = 0;
     let quietFor = 0;
@@ -552,14 +562,26 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
         let sum = 0;
         for (const sample of samples) sum += sample * sample;
         const db = 20 * Math.log10(Math.max(Math.sqrt(sum / samples.length), 1e-5));
+        const replying = step === "waiting" && reading() !== null;
+        const output = replying && !pushToTalk ? speechOutput(target) : null;
+        echoDb = Math.max(
+          output ? 20 * Math.log10(Math.max(output.level, 1e-5)) : Number.NEGATIVE_INFINITY,
+          echoDb - ECHO_FALL_DB,
+        );
+        const echoed =
+          (output !== null && performance.now() - output.playingSince < REPLY_PART_GRACE_MS) ||
+          (replying && !pushToTalk && db < echoDb + ECHO_MARGIN_DB);
         if (db > DIGITAL_SILENCE_DB) {
+          const quietSample = output === null || !Number.isFinite(noiseDb);
           if (current.roomNoise) {
             current.roomNoise = false;
             noiseDb = db;
             loudFor = 0;
           }
-          noiseDb = db < noiseDb ? db : Math.min(db, noiseDb + NOISE_RISE_DB);
-          peakDb = Math.max(db, peakDb - PEAK_FALL_DB);
+          if (quietSample) {
+            noiseDb = db < noiseDb ? db : Math.min(db, noiseDb + NOISE_RISE_DB);
+            peakDb = Math.max(db, peakDb - PEAK_FALL_DB);
+          }
           clearSilentMicrophone();
         }
         digitalSilenceFor =
@@ -582,8 +604,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
           performance.now() - current.startedAt >= SILENT_RECORDING_MS
         )
           restartRecording(current);
-        const replying = step === "waiting" && reading() !== null;
-        if (loudness >= (replying ? REPLY_SPEECH_LOUDNESS : SPEECH_LOUDNESS)) {
+        if (!echoed && loudness >= (replying ? REPLY_SPEECH_LOUDNESS : SPEECH_LOUDNESS)) {
           loudFor += LEVEL_INTERVAL_MS;
           quietFor = 0;
           if (loudFor >= (replying ? REPLY_SPEECH_START_MS : SPEECH_START_MS) && !current.spoke) {
