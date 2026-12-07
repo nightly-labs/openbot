@@ -82,6 +82,14 @@
   width: 100%;
 }
 
+.requests-inbox-body .browser-takeover-card {
+  margin: 0;
+}
+
+.requests-inbox-body .browser-takeover-card .browser-takeover-preview-viewport:not(.browser-takeover-preview-open) {
+  display: none;
+}
+
 .requests-inbox-hint {
   margin: 0;
   padding: var(--openbot-space-1) var(--stack-row-inset) var(--stack-row-gutter);
