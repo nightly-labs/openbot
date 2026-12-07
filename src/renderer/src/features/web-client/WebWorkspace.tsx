@@ -129,6 +129,7 @@ import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol
 import { WEBHOOK_AGENT_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-tests-v1";
+import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
@@ -316,7 +317,7 @@ import { createChannelsController } from "../channels/channels-controller";
 import { globalSearchChannels } from "../channels/global-search-channels";
 import { createConnectorRegistry, createConnectorSet } from "../connectors/connector-registry";
 import { hostMessagingApi } from "../connectors/host-messaging-port";
-import { hostWhatsAppPort } from "../connectors/whatsapp-connector";
+import { hostWhatsAppAgentPort, hostWhatsAppPort } from "../connectors/whatsapp-connector";
 import { Conversation, createConversationController } from "../conversation/Conversation";
 import { clearStoredQueueEdit } from "../conversation/composer-draft";
 import { ConversationControllerProvider } from "../conversation/conversation-controller-context";
@@ -465,7 +466,7 @@ import { webTasksSource } from "./web-tasks";
 import { createWebUsageLimits } from "./web-usage-limits";
 import { createWebUsagePort } from "./web-usage-port";
 import { webVaultCalls } from "./web-vault";
-import { webHostWhatsApp } from "./web-whatsapp-connector";
+import { webHostWhatsApp, webHostWhatsAppAgent } from "./web-whatsapp-connector";
 import { webWorkflowHost } from "./web-workflows";
 
 const CONNECTING_STATUS: AgentStatus = {
@@ -1632,6 +1633,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     () => remoteAdminServer(server(), WHATSAPP_CONNECTOR_CAPABILITY)?.id,
     () => webWhatsApp,
   );
+  const webWhatsAppAgent = webHostWhatsAppAgent(hostRequest);
+  const whatsappAgentPort = hostWhatsAppAgentPort(
+    () => remoteAdminServer(server(), WHATSAPP_AGENT_CONNECTOR_CAPABILITY)?.id,
+    () => webWhatsAppAgent,
+  );
   const connectors = createConnectorRegistry(server, {
     computer: {},
     server: createConnectorSet(
@@ -1645,6 +1651,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           () => webMessaging.api,
         ),
         whatsapp: () => whatsappPort,
+        whatsappAgent: whatsappAgentPort,
       },
       { agents: workspace.profiles, hostName: () => server()?.name },
     ),

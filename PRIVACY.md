@@ -2057,6 +2057,36 @@ that usage to its maintainer.
 
 ## WhatsApp connections
 
+WhatsApp connects in one of two ways. The default is a WhatsApp agent with an API key. The legacy way
+links a number as a device.
+
+### WhatsApp agent (API key)
+
+The user makes an agent in WhatsApp → Settings → Agents, copies its API key into OpenBot, and selects
+the OpenBot agent that answers. The computer that runs the agents calls the WhatsApp Agent Platform
+(`https://api.whatsapp.com/agent/v1`) of Meta directly. No OpenBot service takes part. Only the person
+who made the WhatsApp agent can write to it.
+
+- **Not end-to-end encrypted.** WhatsApp says that the messages of an agent chat are not end-to-end
+  encrypted. Meta's servers can read them.
+- **Stored on the host.** The API key, the read position of the message list and the WhatsApp ID of
+  the owner, in the encrypted credential store, as "Data stored on the OpenBot computer" says. The
+  database holds which OpenBot agent answers and one row per conversation, as for other chats. The
+  messages are kept as a conversation of that agent, and files that the owner sends are kept with the
+  agent's attachments. The last 200 messages of the chat and the owner's name are kept in memory until
+  OpenBot quits. Disconnect deletes the key and keeps the conversations and the agent.
+- **Read from WhatsApp.** OpenBot asks WhatsApp for new messages of the agent chat with a long poll. On
+  the first connect it starts at the newest message, so it does not answer older messages. It answers
+  messages up to one day old. Files are downloaded with the key, up to 16 MB each.
+- **Sent to WhatsApp.** The agent's answers and the files it attaches, read marks with a typing
+  indicator, and approval requests with the command, folder and reason the provider gave, redacted.
+  Any agent can post redacted text and files to the owner's agent chat.
+- **Managed from another computer.** An owner or admin of a joined server can connect and disconnect
+  the host's WhatsApp agents from their own computer or the browser client. The client sends the key
+  to the host once, over the encrypted connection of the server. The host never sends the key back.
+
+### Linked device (legacy)
+
 A WhatsApp number links as a device of the computer that runs the agents, as WhatsApp Web does. The
 computer connects directly to WhatsApp's servers. No OpenBot service takes part: the account service
 and Signal do not know the number, the link or any message, and Meta gets no OpenBot business account.

@@ -10,6 +10,8 @@ import type {
   AgentEvent,
   AgentSummary,
   ConnectTelegramChatInput,
+  ConnectWhatsAppAgentInput,
+  ConnectWhatsAppAgentResult,
   DiscordAccess,
   DiscordRoleList,
   MessagingConnection,
@@ -23,11 +25,12 @@ import type {
   SidebarLayoutSnapshot,
   SidebarSection,
   StartWhatsAppLinkInput,
+  WhatsAppAgentOverview,
   WhatsAppLinkState,
   WhatsAppOverview,
   WhatsAppSender,
 } from "@openbot/contracts/ipc";
-import { MESSAGING_CONNECTION_STATES, MESSAGING_LIMITS } from "@openbot/contracts/ipc";
+import { MESSAGING_CONNECTION_STATES, MESSAGING_LIMITS, WHATSAPP_AGENT_LIMIT } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protocol/telegram-route";
@@ -100,6 +103,12 @@ import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-archive";
 import { WhatsAppConnect } from "./whatsapp/whatsapp-connect";
 import { whatsAppOrchestratorMemories, whatsAppOrchestratorProfile } from "./whatsapp/whatsapp-orchestrator";
 import type { WhatsAppRuntime } from "./whatsapp/whatsapp-runtime";
+import {
+  WHATSAPP_AGENT_CREDENTIAL,
+  type WhatsAppAgentRuntime,
+  type WhatsAppAgentStatePatch,
+  whatsAppAgentWorkspaceId,
+} from "./whatsapp-agent/whatsapp-agent-driver";
 
 const logger = createOpenBotLogger("messaging");
 
@@ -145,6 +154,7 @@ export interface MessagingServiceOptions {
   slackOrigin?: string;
   telegramApp?: TelegramAppPort;
   whatsapp?: WhatsAppRuntime;
+  whatsappAgent?: WhatsAppAgentRuntime;
   sidebar?: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent">;
   statusPath?: string;
 }
@@ -216,6 +226,7 @@ export class MessagingService {
   readonly #telegramApp: TelegramAppPort | null;
   readonly #whatsapp: WhatsAppConnect | null;
   readonly #whatsappRuntime: WhatsAppRuntime | null;
+  readonly #whatsappAgent: WhatsAppAgentRuntime | null;
   readonly #sidebar: Pick<SidebarLayoutStore, "getSnapshot" | "mutate" | "removeAgent"> | null;
   #started = false;
   #connectionsStarted = false;
@@ -247,6 +258,8 @@ export class MessagingService {
           },
         })
       : null;
+    this.#whatsappAgent = options.whatsappAgent ?? null;
+    this.#whatsappAgent?.setSave((workspaceId, patch) => this.#saveWhatsAppAgent(workspaceId, patch));
     this.#sidebar = options.sidebar ?? null;
     this.#status = new MessagingStatusPosts(options.statusPath ?? null);
     this.#posts = this.#status.posts;
@@ -522,7 +535,117 @@ export class MessagingService {
   }, Effect.uninterruptible);
 
   #withoutStatusPost(connectionId: string, target: MessageTarget): boolean {
+    if (this.#threads.store.connection(connectionId)?.platform === "whatsapp-agent") return true;
     return this.#whatsapp?.postsStatus(connectionId, target.platformChannelId) === false;
+  }
+
+  whatsappAgentOverview(): WhatsAppAgentOverview {
+    return this.#overview("whatsapp-agent");
+  }
+
+  readonly connectWhatsAppAgent = Effect.fn("MessagingService.connectWhatsAppAgent")(function* (
+    this: MessagingService,
+    input: ConnectWhatsAppAgentInput,
+  ): Effect.fn.Return<ConnectWhatsAppAgentResult, MessagingOperationFailed> {
+    const runtime = yield* messagingStep(() => this.#requireWhatsAppAgent());
+    const agent = this.#agents.listAgents().find((candidate) => candidate.id === input.agentId);
+    if (!agent) return yield* messagingFailure("error.messaging.whatsappAgentAgentMissing");
+    const workspaceId = this.#whatsAppAgentTarget(input);
+    const active = this.#overview("whatsapp-agent").connections.filter(
+      (connection) => connection.workspaceId !== workspaceId,
+    );
+    if (active.length >= WHATSAPP_AGENT_LIMIT) return yield* messagingFailure("error.messaging.whatsappAgentLimit");
+    const existing = this.#threads.store.connectionForWorkspace("whatsapp-agent", workspaceId);
+    if (existing) yield* this.#stopConnection(existing.connectionId);
+    const restartExisting = Effect.suspend(() => {
+      const current = existing?.enabled ? this.#threads.store.connection(existing.connectionId) : null;
+      return current ? this.#startConnection(current) : Effect.void;
+    }).pipe(Effect.catch(() => Effect.void));
+    return yield* this.#linkWhatsAppAgent(runtime, input, agent, workspaceId).pipe(
+      Effect.onError(() => restartExisting),
+    );
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #linkWhatsAppAgent = Effect.fn("MessagingService.linkWhatsAppAgent")(function* (
+    this: MessagingService,
+    runtime: WhatsAppAgentRuntime,
+    input: ConnectWhatsAppAgentInput,
+    agent: { id: string; name: string },
+    workspaceId: string,
+  ): Effect.fn.Return<ConnectWhatsAppAgentResult, MessagingOperationFailed> {
+    const probe = yield* Effect.result(runtime.api(input.token).updates(null, 0));
+    if (Result.isFailure(probe))
+      return yield* messagingFailure(
+        probe.failure.cause instanceof MessagingConnectionError
+          ? "error.messaging.whatsappAgentTokenRefused"
+          : "error.messaging.whatsappAgentUnreachable",
+      );
+    const name = agent.name.trim().slice(0, MESSAGING_LIMITS.name) || "WhatsApp";
+    const record = yield* messagingStep(() =>
+      this.#threads.store.ensureConnection("whatsapp-agent", workspaceId, name),
+    );
+    const earlier = this.#credentials.get(record.connectionId);
+    const sameKey = earlier?.[WHATSAPP_AGENT_CREDENTIAL] === input.token;
+    const offset = probe.success?.nextOffset ?? (sameKey ? earlier?.whatsappAgentOffset : undefined);
+    runtime.forget(workspaceId);
+    yield* this.#credentials.set(record.connectionId, {
+      [WHATSAPP_AGENT_CREDENTIAL]: input.token,
+      whatsappAgentWorkspaceId: workspaceId,
+      chatTitle: name,
+      ...(offset !== undefined ? { whatsappAgentOffset: String(offset) } : {}),
+      ...(earlier?.whatsappAgentOwnerId ? { whatsappAgentOwnerId: earlier.whatsappAgentOwnerId } : {}),
+    });
+    this.#threads.store.updateConnection(record.connectionId, {
+      workspaceName: name,
+      enabled: true,
+      lastErrorCode: null,
+      orchestratorAgentId: agent.id,
+    });
+    const updated = this.#threads.store.connection(record.connectionId);
+    if (updated) yield* this.#startConnection(updated);
+    return { workspaceId };
+  });
+
+  readonly disconnectWhatsAppAgent = Effect.fn("MessagingService.disconnectWhatsAppAgent")(function* (
+    this: MessagingService,
+    workspaceId: string,
+  ) {
+    const runtime = yield* messagingStep(() => this.#requireWhatsAppAgent());
+    const record = yield* messagingStep(() => this.#requireConnection("whatsapp-agent", workspaceId));
+    yield* this.#stopConnection(record.connectionId);
+    yield* this.#credentials.clear(record.connectionId);
+    yield* messagingStep(() =>
+      this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
+    );
+    runtime.forget(workspaceId);
+  }, Effect.uninterruptible).bind(this);
+
+  #saveWhatsAppAgent(workspaceId: string, patch: WhatsAppAgentStatePatch): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      const record = this.#threads.store.connectionForWorkspace("whatsapp-agent", workspaceId);
+      const values = record ? this.#credentials.get(record.connectionId) : null;
+      if (!record || !values?.[WHATSAPP_AGENT_CREDENTIAL]) return;
+      yield* this.#credentials.set(record.connectionId, {
+        ...values,
+        ...(patch.offset !== undefined ? { whatsappAgentOffset: String(patch.offset) } : {}),
+        ...(patch.ownerId ? { whatsappAgentOwnerId: patch.ownerId } : {}),
+      });
+    }).pipe(Effect.catch(() => Effect.void));
+  }
+
+  #whatsAppAgentTarget(input: ConnectWhatsAppAgentInput): string {
+    const records = this.#threads.store.connections().filter((record) => record.platform === "whatsapp-agent");
+    const sameKey = records.find(
+      (record) => this.#credentials.get(record.connectionId)?.[WHATSAPP_AGENT_CREDENTIAL] === input.token,
+    );
+    if (sameKey) return sameKey.workspaceId;
+    const replaced = records.find((record) => record.workspaceId === input.replaceWorkspaceId);
+    return replaced?.workspaceId ?? whatsAppAgentWorkspaceId(input.token);
+  }
+
+  #requireWhatsAppAgent(): WhatsAppAgentRuntime {
+    if (!this.#whatsappAgent) throw new Error(sourceText("error.messaging.whatsappAgentUnsupported"));
+    return this.#whatsappAgent;
   }
 
   #react(
@@ -1265,7 +1388,7 @@ export class MessagingService {
       const unlink:
         | Effect.Effect<void, DiscordConnectFailed | SlackConnectFailed | MessagingOperationFailed>
         | undefined =
-        live.record.platform === "whatsapp"
+        live.record.platform === "whatsapp" || live.record.platform === "whatsapp-agent"
           ? undefined
           : live.record.platform === "telegram"
             ? this.#telegramApp?.unlink(live.record.workspaceId)
@@ -2459,7 +2582,7 @@ export class MessagingService {
             ? "error.messaging.discordNotConnected"
             : platform === "telegram"
               ? "error.messaging.telegramNotConnected"
-              : platform === "whatsapp"
+              : platform === "whatsapp" || platform === "whatsapp-agent"
                 ? "error.messaging.whatsappNotConnected"
                 : "error.messaging.notConnected",
         ),
@@ -2716,3 +2839,13 @@ const {
   sync: messagingStep,
   rewrap: toMessagingOperationFailed,
 } = causeHelpers(MessagingOperationFailed);
+
+type WhatsAppAgentErrorKey =
+  | "error.messaging.whatsappAgentAgentMissing"
+  | "error.messaging.whatsappAgentTokenRefused"
+  | "error.messaging.whatsappAgentUnreachable"
+  | "error.messaging.whatsappAgentLimit";
+
+function messagingFailure(key: WhatsAppAgentErrorKey): Effect.Effect<never, MessagingOperationFailed> {
+  return Effect.fail(new MessagingOperationFailed({ cause: new Error(sourceText(key)) }));
+}
