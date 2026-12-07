@@ -2854,6 +2854,56 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "brevo",
+    name: "Brevo",
+    tagline: "Email, SMS, WhatsApp marketing and CRM",
+    description:
+      "Brevo lets agents manage contacts and lists, email, SMS and WhatsApp campaigns and templates, CRM deals, companies and tasks, senders and domains, and account settings. The agent can create, change, and send, within the rights of the MCP key. Each user connects with an MCP key from their own Brevo account.",
+    category: "productivity",
+    creatorName: "Brevo",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-contacts", text: "How many contacts do I have, and how many joined this month?" },
+      { id: "prompt-campaign-stats", text: "Compare the open and click rates of my last three email campaigns." },
+      { id: "prompt-deals", text: "Show the deals in the Negotiation stage without changing anything." },
+    ],
+    websiteUrl: "https://www.brevo.com/ai/mcp-server/",
+    privacyPolicyUrl: "https://www.brevo.com/legal/privacypolicy/",
+    termsUrl: "https://www.brevo.com/legal/termsofuse/",
+    featured: false,
+    apps: [
+      {
+        id: "app-brevo-mcp",
+        name: "Brevo",
+        description:
+          "Contacts, campaigns, templates, CRM and account settings, over Brevo's MCP server with an MCP key.",
+        server: {
+          name: "brevo",
+          transport: "http",
+          url: "https://mcp.brevo.com/v1/brevo/mcp",
+          auth: [
+            {
+              id: "brevo-key",
+              kind: "key",
+              label: "MCP key",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Brevo Account → SMTP & API → API Keys: generate a new key and turn on Create MCP server API key.",
+                },
+              ],
+              docsUrl: "https://developers.brevo.com/docs/mcp-protocol",
+              docsLabel: "Get an MCP key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "brex",
     name: "Brex",
     tagline: "Expenses, cards, and bills",
