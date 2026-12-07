@@ -367,7 +367,7 @@ export class MailboxStore {
   #keptTaskRequestDeliveries: KeptTaskRequestDeliveries | undefined;
   #keptConversationStructure: ConversationStructure | undefined;
   #keptRequestHolders: KeptIndex<StoredMessage, Map<string, Set<string>>> | undefined;
-  #keptAnsweredKeys: KeptIndex<StoredMessage, Set<string>> | undefined;
+  #keptAnsweredKeys: KeptIndex<StoredMessage, Map<string, string[]>> | undefined;
   #keptExecutionMessageIds: KeptIndex<StoredMessage, Set<string>> | undefined;
   #keptMessagesById: KeptIndex<StoredMessage, Map<string, StoredMessage>> | undefined;
   #keptDeliveriesByRecipient: KeptIndex<StoredDelivery, Map<string, StoredDelivery[]>> | undefined;
@@ -1519,13 +1519,15 @@ export class MailboxStore {
     );
   }
 
-  #answeredKeys(): ReadonlySet<string> {
+  #answeredKeys(): ReadonlyMap<string, readonly string[]> {
     this.#keptAnsweredKeys = extendKeptIndex(
       this.#keptAnsweredKeys,
       this.#state.messages,
-      () => new Set(),
+      () => new Map(),
       (index, answer) => {
-        if (isAnswer(answer)) index.add(`${answer.replyToMessageId}:${answer.sender.agentId}`);
+        if (!isAnswer(answer)) return;
+        const key = `${answer.replyToMessageId}:${answer.sender.agentId}`;
+        index.set(key, [...(index.get(key) ?? []), answer.id]);
       },
     );
     return this.#keptAnsweredKeys.index;
@@ -1985,12 +1987,13 @@ export class MailboxStore {
             ...(message.expectsReply === false ? { expectsReply: false } : {}),
             deliveries: deliveries.map((item) => {
               const delivery = this.#publicDelivery(item, positions, message);
+              const status = this.outgoingRequestStatus(delivery, message.expectsReply !== false, holders);
               return {
                 id: delivery.id,
                 recipientAgentId: delivery.recipientAgentId,
-                status: this.outgoingRequestStatus(delivery, message.expectsReply !== false, holders),
+                status,
                 position: delivery.position,
-                error: delivery.error,
+                error: status === "completed" ? null : delivery.error,
               };
             }),
           },
@@ -3244,7 +3247,8 @@ export class MailboxStore {
     holders: ReadonlyMap<string, ReadonlySet<string>> = this.#requestHolders(),
   ): QueueDeliveryStatus {
     if (!expectsReply) return delivery.status;
-    if (delivery.status === "completed")
+    const ended = delivery.status === "failed" || delivery.status === "interrupted";
+    if (delivery.status === "completed" || (ended && this.#answeredAfterEnd(delivery.id)))
       return this.heldByTask(delivery.recipientAgentId, delivery.messageId, undefined, holders)
         ? "running"
         : "completed";
@@ -3253,11 +3257,27 @@ export class MailboxStore {
   }
 
   #answeredRequest(deliveryId: string): boolean {
+    return this.#answersOfRequest(deliveryId).length > 0;
+  }
+
+  #answeredAfterEnd(deliveryId: string): boolean {
+    const request = this.#messagesById().get(this.#deliveryById(deliveryId)?.messageId ?? "");
+    if (request?.sender.kind !== "agent") return false;
+    const requesterId = request.sender.agentId;
+    const failureNoteId = this.#state.idempotency[`${FAILED_REQUEST_KEY_PREFIX}${deliveryId}`];
+    return this.#answersOfRequest(deliveryId).some(
+      (answerId) =>
+        answerId !== failureNoteId &&
+        this.#deliveriesOfMessage(answerId).some((answer) => answer.recipientAgentId === requesterId),
+    );
+  }
+
+  #answersOfRequest(deliveryId: string): readonly string[] {
     const delivery = this.#deliveryById(deliveryId);
-    if (!delivery) return false;
+    if (!delivery) return [];
     const request = this.#messagesById().get(delivery.messageId);
-    if (request?.sender.kind !== "agent" || request.channelId) return false;
-    return this.#answeredKeys().has(`${request.id}:${delivery.recipientAgentId}`);
+    if (request?.sender.kind !== "agent" || request.channelId) return [];
+    return this.#answeredKeys().get(`${request.id}:${delivery.recipientAgentId}`) ?? [];
   }
 
   cancel = Effect.fn("MailboxStore.cancel")(function* (

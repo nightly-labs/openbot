@@ -20,6 +20,11 @@ import { conversationContentSignature } from "./delivery-content";
 import type { RoutineScheduler } from "./routine-scheduler";
 
 const OPEN_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
+const REFRESHED_REQUEST_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set([
+  ...OPEN_STATUSES,
+  "failed",
+  "interrupted",
+]);
 
 interface ReconciledThreadKey {
   readonly threadId: string;
@@ -127,18 +132,22 @@ export class MailboxSync {
 
   #refreshOpenRequest(message: ConversationMessage): void {
     const exchange = message.exchange;
-    if (exchange?.direction !== "outgoing" || !exchange.deliveries.some(({ status }) => OPEN_STATUSES.has(status)))
+    if (
+      exchange?.direction !== "outgoing" ||
+      !exchange.deliveries.some(({ status }) => REFRESHED_REQUEST_STATUSES.has(status))
+    )
       return;
     message.exchange = {
       ...exchange,
       deliveries: exchange.deliveries.map((delivery) => {
         const current = this.#mailbox.getDelivery(delivery.id)?.delivery;
         if (!current) return delivery;
+        const status = this.#mailbox.outgoingRequestStatus(current, exchange.expectsReply !== false);
         return {
           ...delivery,
-          status: this.#mailbox.outgoingRequestStatus(current, exchange.expectsReply !== false),
+          status,
           position: current.position,
-          error: current.error,
+          error: status === "completed" ? null : current.error,
         };
       }),
     };
