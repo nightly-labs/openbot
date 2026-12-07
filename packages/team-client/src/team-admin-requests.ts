@@ -51,6 +51,8 @@ import {
   type ClearStorageInput,
   type ConnectProviderAccountInput,
   type ConnectProviderAccountKeyInput,
+  type ConnectWhatsAppAgentInput,
+  type ConnectWhatsAppAgentResult,
   type ContextCompactionSizes,
   type ContextCompactionSizeUpdate,
   type CustomAgentResult,
@@ -115,6 +117,7 @@ import {
   decodeHostVaultImport,
   decodeHostVaultState,
   decodeHostVoiceModel,
+  decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -186,6 +189,7 @@ import {
   isAgentSessionSettings,
   isAgentStatus,
   isChatColors,
+  isConnectWhatsAppAgentResult,
   isDiscordAccess,
   isDiscordRoleList,
   isHiddenAgentsSnapshot,
@@ -289,6 +293,8 @@ import {
   type VaultSaveInput,
   type VaultState,
   type VaultTwoStepCodes,
+  type WhatsAppAgentOverview,
+  type WhatsAppAgentWorkspaceInput,
   type WhatsAppEveryMessageList,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
@@ -468,6 +474,7 @@ import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { WEBHOOK_AGENT_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_SENDER_SECRET_ROUTES } from "@openbot/contracts/team-protocol/webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-tests-v1";
+import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
@@ -2933,4 +2940,36 @@ export function whatsappConnectorSetGroupEveryMessage(
   input: SetWhatsAppGroupEveryMessageInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappAgentConnectorOverview(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppAgentOverview, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, decodeHostWhatsAppAgentOverview, {}),
+  );
+}
+
+export function whatsappAgentConnectorConnect(
+  request: TeamApiRequest,
+  input: ConnectWhatsAppAgentInput,
+): Effect.Effect<ConnectWhatsAppAgentResult, TeamAdminRequestError> {
+  return adminCall(() =>
+    request(
+      "POST",
+      WHATSAPP_AGENT_CONNECTOR_ROUTES.connect,
+      (value) => {
+        if (!isConnectWhatsAppAgentResult(value)) throw new Error("Invalid WhatsApp agent connect response.");
+        return value;
+      },
+      { ...input },
+    ),
+  );
+}
+
+export function whatsappAgentConnectorDisconnect(
+  request: TeamApiRequest,
+  input: WhatsAppAgentWorkspaceInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.disconnect, ignoreResponse, { ...input }));
 }

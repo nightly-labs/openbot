@@ -570,6 +570,15 @@ client uses the same WhatsApp page through `hostWhatsAppPort`
 ([`whatsapp-connector.ts`](../../src/renderer/src/features/connectors/whatsapp-connector.ts)). No route
 carries a stored key; the QR code text holds the one-use secret of its link.
 
+The optional capability `whatsapp-agent-connector-v1`
+([`whatsapp-agent-connector-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-agent-connector-v1.ts),
+host route [`route-whatsapp-agent-connector.ts`](../../src/main/team-api/route-whatsapp-agent-connector.ts))
+carries the host's WhatsApp agents (platform `whatsapp-agent`, the WhatsApp Agent Platform API). Admin
+only. `overview` reads the connections, `connect` takes an API key and the id of the agent that
+answers, and `disconnect` deletes the key. The key goes from the client to the host once and never
+back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
+host that does not have it, the page shows only the linked-device (legacy) flow.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))

@@ -4,7 +4,7 @@ import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bo
 import { isBoolean, isDynamicRecord, isOneOf } from "./runtime-values";
 import { TELEGRAM_ROUTE_CHATS_LIMIT } from "./signal-protocol/telegram-route";
 
-export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp"] as const;
+export const MESSAGING_PLATFORMS = ["slack", "discord", "telegram", "whatsapp", "whatsapp-agent"] as const;
 export type MessagingPlatform = (typeof MESSAGING_PLATFORMS)[number];
 export const CONNECTOR_MESSAGING_PLATFORMS = ["slack", "discord", "telegram"] as const;
 export type ConnectorMessagingPlatform = (typeof CONNECTOR_MESSAGING_PLATFORMS)[number];
@@ -365,6 +365,47 @@ export interface WhatsAppEveryMessageList {
 }
 
 export type AddWhatsAppOrchestratorInput = Omit<AddMessagingOrchestratorInput, "workspaceId">;
+
+export type WhatsAppAgentOverview = MessagingOverview;
+
+export const WHATSAPP_AGENT_LIMIT = 5;
+
+export interface ConnectWhatsAppAgentInput {
+  token: string;
+  agentId: string;
+  replaceWorkspaceId: string | null;
+}
+
+export interface WhatsAppAgentWorkspaceInput {
+  workspaceId: string;
+}
+
+export interface ConnectWhatsAppAgentResult {
+  workspaceId: string;
+}
+
+const WHATSAPP_AGENT_TOKEN = /^[\x21-\x7e]{16,2048}$/u;
+
+export function parseWhatsAppAgentToken(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim();
+  return WHATSAPP_AGENT_TOKEN.test(token) ? token : null;
+}
+
+export function isWhatsAppAgentOverview(value: unknown): value is WhatsAppAgentOverview {
+  return (
+    isMessagingOverview(value) && value.connections.every((connection) => connection.platform === "whatsapp-agent")
+  );
+}
+
+export function decodeHostWhatsAppAgentOverview(value: unknown): WhatsAppAgentOverview {
+  if (!isWhatsAppAgentOverview(value)) throw new Error("Invalid WhatsApp response.");
+  return value;
+}
+
+export function isConnectWhatsAppAgentResult(value: unknown): value is ConnectWhatsAppAgentResult {
+  return isDynamicRecord(value) && isIdentifier(value.workspaceId);
+}
 
 const WHATSAPP_NUMBER = /^[0-9]{5,20}$/u;
 const WHATSAPP_GROUP = /^[0-9-]{5,64}@g\.us$/u;

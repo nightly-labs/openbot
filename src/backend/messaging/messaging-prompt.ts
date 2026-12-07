@@ -27,11 +27,20 @@ export interface MessagingPromptInput {
   guidanceRead: boolean;
 }
 
-const PLATFORM_WORDS: Record<MessagingPlatform, { name: string; workspace: string; conversation: string }> = {
+const PLATFORM_WORDS: Record<
+  MessagingPlatform,
+  { name: string; workspace: string; conversation: string; ownChat?: string }
+> = {
   slack: { name: "Slack", workspace: "Slack workspace", conversation: "in a thread" },
   discord: { name: "Discord", workspace: "Discord server", conversation: "in a chain of replies" },
   telegram: { name: "Telegram", workspace: "Telegram chat", conversation: "in a reply chain" },
   whatsapp: { name: "WhatsApp", workspace: "WhatsApp number", conversation: "in a reply chain" },
+  "whatsapp-agent": {
+    name: "WhatsApp",
+    workspace: "WhatsApp agent",
+    conversation: "in a direct chat",
+    ownChat: "their private WhatsApp chat with you, as a WhatsApp agent",
+  },
 };
 const MENTION_GUIDANCE: Partial<Record<MessagingPlatform, string>> = {
   telegram:
@@ -49,9 +58,11 @@ export function messagingPromptText(input: MessagingPromptInput): string {
   const platform = words.name;
   const lines = input.fromOwner
     ? [
-        `Message from the OpenBot user, in the "Message yourself" chat of their own ${words.workspace}.`,
+        words.ownChat
+          ? `Message from the OpenBot user, in ${words.ownChat}.`
+          : `Message from the OpenBot user, in the "Message yourself" chat of their own ${words.workspace}.`,
         input.workspaceName ? `${words.workspace}: ${input.workspaceName}` : null,
-        `Place: the OpenBot user's own "Message yourself" chat. Only the OpenBot user writes and reads it, so you can answer with their own data, as in the app.`,
+        `Place: ${words.ownChat ?? `the OpenBot user's own "Message yourself" chat`}. Only the OpenBot user writes and reads it, so you can answer with their own data, as in the app.`,
         "Your final answer is posted to this chat.",
       ]
     : [
