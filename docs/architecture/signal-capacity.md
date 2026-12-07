@@ -16,8 +16,46 @@ the load of 2026-12-05. The [restart page](signal-restart.md) describes the slot
 
 ## Measured load
 
-Saturday 2026-12-05, 11:53Z (TURN at 12:20Z), read-only over SSH. CPU is the share of one core over
-60 s. The weekday peak (Monday 2026-12-07, about 12:00Z) is higher; add it here.
+### Weekday peak
+
+Monday 2026-12-07, measured: two read-only samples over SSH at 11:56Z and 12:32Z, 60 s each. CPU is
+the share of one core, all threads of the container. Sockets, peers, RSS and the CPU for 1k sockets
+are from 12:32Z. Messages/s is the change of `openbot_remote_signal_messages_total` between the two
+samples. TURN allocations are the mean of the OpenPanel `signal_capacity` events from 11:30Z to 12:10Z.
+
+| Home | Cores | Steal | Signal sockets | Peers | Messages/s | Signal CPU | CPU for 1k sockets | Signal RSS | TURN allocations | coturn CPU | nginx CPU |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `b` (entry) | 32 | 0% | 25,123 | 5,075 | 71 | 32%, 33% | 1.3% | 886 MB | 15,082 | 28% | 75% |
+| `a` | 16 | 0% | 13,350 | 4,003 | 55 | 19%, 37% | 2.8% | 577 MB | 14,936 | 35% | 35% |
+| `sfo` | 6 | 0% | 7,935 | 2,556 | 30 | 15%, 18% | 2.3% | 435 MB | 7,288 | 21% | 12% |
+| `us` | 4 | 5%, 17% | 7,245 | 2,070 | 27 | 30%, 86% | 11.9% | 461 MB | 6,247 | 23% | 18% |
+| `sg` | 4 | 41%, 42% | 10,041 | 3,047 | 51 | 100%, 109% | 10.9% | 641 MB | 12,344 | 54% | 64% |
+| `jp` | 6 | 7%, 10% | 3,645 | 1,446 | 44 | 18%, 19% | 5.2% | 337 MB | 4,401 | 34% | 19% |
+| `au` | 4 | 0% | 2,567 | 709 | 9 | 10%, 10% | 3.7% | 293 MB | 2,561 | 5% | 4% |
+| All | | | 69,906 | 18,906 | 287 | | | | 62,859 | | |
+
+- `sg` is above one core. The OpenPanel `signal_cpu_core_pct` of `sg` is 105% to 116% each hour
+  from 01:00Z to 11:00Z. A thread sample (30 s, 11:58Z) gives 71% for the JavaScript thread and 28%
+  for the garbage collector threads (`HeapHelper`, `mi-scavenger`). The highest event loop lag in
+  each 5 min report from 11:30Z to 12:10Z has a median of 792 ms (highest 1,000 ms). On the homes
+  with no steal, it is less than 35 ms.
+- `us` has the same sockets in the two samples, but its Signal CPU goes from 30% at 5% steal to 86% at
+  17% steal. Its event loop lag median is 500 ms. Its JavaScript thread used 14% of one core at
+  11:59Z, during the low-steal period.
+- The CPU for 1k sockets increases with steal: `b` 1.3%, `au` 3.7% (no steal), `jp` 5.2% (7% to 10%),
+  `us` 4.4% to 11.9%, `sg` 10.1% to 10.9% (41%). The messages do not explain it: `jp` has 12
+  messages/s for 1k sockets and `sg` has 5. That steal is the cause is not confirmed.
+- On `a`, the OpenPanel containers (two workers, the API and ClickHouse) used about 3.5 cores at
+  12:32Z (load 27 on 16 cores). This is the cause of the higher Signal CPU of `a` in the second
+  sample (not confirmed).
+- From 2026-12-01 to 2026-12-07, the 11:50Z sum of the OpenPanel `signal_capacity` events grew from
+  55,442 to 68,119 sockets (3.5% a day) and from 53,782 to 63,395 TURN allocations (2.8% a day).
+  At 12:32Z the total still grew, so the daily peak can be later (not confirmed).
+
+### Saturday
+
+Saturday 2026-12-05, 11:53Z (TURN at 12:20Z), measured read-only over SSH. CPU is the share of one
+core over 60 s.
 
 | Home | Cores | Steal | Signal sockets | Signal CPU | CPU for 1k sockets | TURN allocations | coturn CPU | nginx CPU |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,20 +72,22 @@ difference is not confirmed: steal, a slower core, or a different message mix.
 
 ## Dates
 
-Requests grew about 4% a day from 2026-11-27 to 2026-12-04. These dates assume that sockets and TURN
-allocations grow at the same rate (not confirmed), and they use the Saturday load. The weekday peak
-comes first.
+These dates use the higher Signal CPU of the two Monday samples, 3.5% a day for Signal and 2.8% a
+day for TURN. They assume that the CPU grows with the sockets and that the steal stays the same (not
+confirmed).
 
 | Home | Signal at 70% of one core | Signal at 100% | TURN at 40,000 |
 | --- | --- | --- | --- |
-| `b` | 2026-12-21 | 2026-12-30 | 2026-12-30 |
-| `a` | 2027-01-04 | 2027-01-13 | 2027-01-01 |
-| `au` | 2027-01-16 | 2027-01-25 | 2027-02-03 |
-| `us` | now | 2026-12-10 | 2027-01-11 |
-| `sg` | now | 2026-12-09 | 2027-01-07 |
+| `b` | 2026-12-28 | 2027-01-08 | 2027-01-11 |
+| `a` | 2026-12-25 | 2027-01-04 | 2027-01-11 |
+| `sfo` | 2027-01-15 | 2027-01-25 | 2027-02-06 |
+| `us` | now | 2026-12-11 | 2027-02-12 |
+| `sg` | now | now | 2027-01-18 |
+| `jp` | 2027-01-13 | 2027-01-24 | 2027-02-24 |
+| `au` | 2027-02-02 | 2027-02-13 | 2027-03-16 |
 
-At 4% a day, the load is 2 times on 2026-12-23, 3 times on 2027-01-02, 10 times on 2027-02-01 and
-100 times on 2027-04-01.
+At 3.5% a day from 2026-12-07, the load is 2 times on 2026-12-27, 3 times on 2027-01-07, 10 times on
+2027-02-11 and 100 times on 2027-04-19.
 
 ## Plan
 
@@ -58,7 +98,8 @@ stored home; the [home check](signal-restart.md#home-check) then moves each host
 
 ### Now: `us` and `sg`
 
-1. Measure the weekday peak.
+1. The weekday peak is measured (above). `sg` is above one core, and `us` goes above 70% when its
+   steal increases.
 2. Add homes on machines that have no CPU steal, next to `us` and `sg`. Since 2026-12-05 the home
    `sfo` (San Jose, 6 cores, no steal at the test) takes new hosts near the US west coast and the
    hosts in China with `us`. Since 2026-12-06 the home `jp` (Tokyo, 6 cores, no steal at the test)
