@@ -41,18 +41,18 @@ import { composerDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget } from "../conversation-types";
 import { conversationOwnerId } from "./composer-store";
-import type { PendingSend, PendingSendStore } from "./pending-send-store";
+import {
+  type PendingSend,
+  type PendingSendStore,
+  pendingSendHoldsQueue,
+  pendingSendRetrySafe,
+} from "./pending-send-store";
 
 const { t, errorMessage } = currentText();
 
 export interface VoiceSend {
   recordingDraftId: string | undefined;
   onFailed: () => void;
-}
-
-export interface ContextSend {
-  queued: () => void;
-  settled: (delivered: boolean) => void;
 }
 
 export interface PastePreview {
@@ -993,10 +993,32 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
-  function submitComposerWithContext(context: string, send: ContextSend, keyChoiceMade = false): boolean {
+  function pendingContextSend(context: string): PendingSend | undefined {
+    const target = deps.currentTarget();
+    if (!target) return undefined;
+    return deps.pendingSends
+      .list(target)
+      .find(
+        (send) =>
+          pendingSendHoldsQueue(send) &&
+          send.text.includes(context) &&
+          (send.state !== "failed" || pendingSendRetrySafe(send)),
+      );
+  }
+
+  function submitComposerWithContext(
+    context: string,
+    onSettled: (delivered: boolean) => void,
+    keyChoiceMade = false,
+  ): boolean {
     if (deps.currentEditingDeliveryId() || composerAnswersPrompt()) return false;
     if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return true;
-    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, send, true)))
+    const pending = pendingContextSend(context);
+    if (pending) {
+      if (pending.state === "failed") retryPendingSend(pending.clientMessageId);
+      return true;
+    }
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSettled, true)))
       return true;
     const draft = copyComposerDraft(deps.currentDraft());
     const text = draft.text.includes(context)
@@ -1008,9 +1030,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
     }
-    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, send.settled).then((queued) => {
-      if (queued) send.queued();
-    });
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true, onSettled);
     return true;
   }
 
