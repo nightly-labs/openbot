@@ -9,6 +9,7 @@ import {
   type BillingSubscriptionStatus,
   isBillingAmount,
 } from "@openbot/contracts/billing";
+import { CREDIT_METADATA } from "@openbot/contracts/credits";
 import { HOSTED_SERVER_ENTRY_POINTS, type HostedServerEntryPoint } from "@openbot/contracts/hosted-servers";
 import { LICENSE_METADATA, LICENSE_METADATA_KIND, LICENSE_PRODUCT_ID } from "@openbot/contracts/license";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -386,6 +387,41 @@ export class BillingSales {
     }
     if (event.type !== "invoice.paid" && event.type !== "invoice.payment_failed") return;
     yield* this.#invoice(event, synced, eventTimestamp, options);
+  }).bind(this);
+
+  readonly paidCreditInvoice = Effect.fn("BillingSales.paidCreditInvoice")(function* (
+    this: BillingSales,
+    event: StripeEvent,
+  ): Effect.fn.Return<void, BillingSalesError> {
+    const invoice = event.data.object;
+    const invoiceId = stringValue(invoice.id);
+    const currency = billingCurrency(stringValue(invoice.currency));
+    const timestamp = stripeEventTimestamp(event, this.#now());
+    if (
+      !invoiceId ||
+      !INVOICE_ID_PATTERN.test(invoiceId) ||
+      !currency ||
+      !timestamp ||
+      !isBillingAmount(invoice.amount_paid)
+    )
+      return yield* new BillingSalesError({ code: "invalid_input" });
+    const amount = withoutTax(invoice.amount_paid, invoice.total, invoice.total_excluding_tax);
+    if (amount === 0) return;
+    const userId = safeId(recordValue(invoice.metadata)?.[CREDIT_METADATA.userId]);
+    const buyer = userId
+      ? yield* d1(this.#database, () =>
+          this.#database.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>(),
+        )
+      : null;
+    const usd = yield* this.#usd(amount, currency, timestamp);
+    const profileId = buyer?.id ?? null;
+    yield* this.#enqueue(
+      `revenue:invoice:${invoiceId}:paid`,
+      profileId,
+      "revenue",
+      { ...revenueAmounts(amount, currency, usd), product: "credits", ...(yield* this.#firstTouch(profileId)) },
+      timestamp,
+    );
   }).bind(this);
 
   readonly returned = Effect.fn("BillingSales.returned")(function* (
@@ -888,13 +924,7 @@ export class BillingSales {
     let usd: BillingHistoryUsd | null = null;
     if (row.fact_type === "payment_succeeded") {
       const recovery = yield* this.#recovery(row.invoice_id, profileId, eventTimestamp, product);
-      const firstTouch = profileId
-        ? firstTouchProperties(
-            yield* new AccountAttribution({ database: this.#database, analytics: NO_ACCOUNT_ANALYTICS })
-              .read(profileId)
-              .pipe(Effect.mapError(() => new BillingSalesError({ code: "database" }))),
-          )
-        : {};
+      const firstTouch = yield* this.#firstTouch(profileId);
       if (!attributes.suppressBillingAction)
         yield* this.#enqueue(
           `billing:${row.source_key}`,
@@ -911,13 +941,7 @@ export class BillingSales {
           profileId,
           "revenue",
           {
-            __revenue: converted.amountUsd,
-            amount_usd: converted.amountUsd,
-            original_amount: attributes.amount,
-            currency: "usd",
-            original_currency: attributes.currency,
-            fx_rate: converted.fxRate,
-            fx_date: converted.fxDate,
+            ...revenueAmounts(attributes.amount, attributes.currency, converted),
             ...productProperties,
             ...(attributes.interval ? { interval: attributes.interval } : {}),
             payment_kind: attributes.paymentKind ?? "adjustment",
@@ -1016,6 +1040,15 @@ export class BillingSales {
         ).pipe(Effect.catch(() => Effect.succeed(null)))
       : null;
     yield* this.#saleAlert(saleAlertText(row.fact_type, event, attributes, account?.email ?? null));
+  }).bind(this);
+
+  readonly #firstTouch = Effect.fn("BillingSales.firstTouch")(function* (this: BillingSales, profileId: string | null) {
+    if (!profileId) return {};
+    return firstTouchProperties(
+      yield* new AccountAttribution({ database: this.#database, analytics: NO_ACCOUNT_ANALYTICS })
+        .read(profileId)
+        .pipe(Effect.mapError(() => new BillingSalesError({ code: "database" }))),
+    );
   }).bind(this);
 
   readonly #usd = Effect.fn("BillingSales.usd")(function* (
@@ -1234,6 +1267,18 @@ export function isDisputeInquiry(event: StripeEvent): boolean {
   return (
     event.type === "charge.dispute.created" && stringValue(event.data.object.status)?.startsWith("warning_") === true
   );
+}
+
+function revenueAmounts(amount: number, currency: BillingCurrency, usd: BillingHistoryUsd) {
+  return {
+    __revenue: usd.amountUsd,
+    amount_usd: usd.amountUsd,
+    original_amount: amount,
+    currency: "usd",
+    original_currency: currency,
+    fx_rate: usd.fxRate,
+    fx_date: usd.fxDate,
+  };
 }
 
 export function withoutTax(amount: number, total: unknown, totalExcludingTax: unknown): number {

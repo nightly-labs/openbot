@@ -39,6 +39,7 @@ import {
 } from "../src/server/credit-spending";
 import { createHostedBilling } from "../src/server/hosted-billing";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
+import { SalesAnalyticsDelivery } from "../src/server/sales-analytics-delivery";
 import { EARLY_START_METADATA } from "../src/server/stripe-client";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -636,9 +637,34 @@ async function walletsAndTransfers() {
     },
   });
   const beforeInvoices = await state(OWNER.id);
+  const day = new Date().toISOString().slice(0, 10);
+  database
+    .prepare("INSERT INTO billing_fx_rates(day, currency, source_day, usd_rate) VALUES (?, 'eur', ?, 1.15)")
+    .run(day, day);
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
   await deliver("invoice.paid", creditInvoice("in_credits_reverse", "FR", "reverse"));
+  await deliver("invoice.payment_failed", creditInvoice("in_credits_failed", "US", "none"));
+  await deliver("invoice.paid", { ...creditInvoice("in_credits_free", "US", "none"), amount_paid: 0 });
+  const delivery = new SalesAnalyticsDelivery({
+    database: sqliteD1(database),
+    clientId: "openpanel-test",
+    clientSecret: "openpanel-test-secret",
+    fetch: stripe.fetch,
+  });
+  await Effect.runPromise(delivery.drain());
+  const revenue = stripe.tracked.filter((event) => event.name === "revenue");
+  check(
+    "each paid credit invoice sends its amount without tax in USD once",
+    revenue.length === 2 &&
+      eventsOf(revenue, OWNER.id, {
+        product: "credits",
+        original_amount: 10_000,
+        original_currency: "eur",
+        __revenue: 11_500,
+        currency: "usd",
+      }).length === 2,
+  );
   const afterInvoices = await state(OWNER.id);
   const ossRows = database.prepare("SELECT invoice_id, country, amount_eur FROM billing_vat_oss_sales").all();
   check(
