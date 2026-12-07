@@ -1,5 +1,5 @@
 import { type AccountUsage, type AgentStatus, keepUsageCredits, withReadCredits } from "@openbot/contracts/ipc";
-import { type AgentAccountChoice, agentAccountsKey, withSignInUsage } from "@openbot/team-client/plan-limits";
+import { withSignInUsage } from "@openbot/team-client/plan-limits";
 import type { TextValue } from "@openbot/ui/text";
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { WebWorkspace } from "./web-client-context";
@@ -7,7 +7,6 @@ import type { WebWorkspace } from "./web-client-context";
 export function createWebAccountUsage(options: {
   workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent">;
   status: Accessor<AgentStatus>;
-  agents: Accessor<readonly AgentAccountChoice[]>;
   t: TextValue["t"];
 }) {
   const { workspace, status } = options;
@@ -27,7 +26,7 @@ export function createWebAccountUsage(options: {
       .map((item) => item.id)
       .sort()
       .join(",");
-    return `${hostId}:${connected}:${agentAccountsKey(options.agents())}`;
+    return `${hostId}:${connected}`;
   });
   const usageReady = createMemo(() => {
     const current = status();

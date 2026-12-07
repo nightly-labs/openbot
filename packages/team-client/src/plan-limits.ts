@@ -175,15 +175,6 @@ export function withSignInUsage(current: AccountUsage | null | undefined, signIn
   };
 }
 
-export interface AgentAccountChoice {
-  provider: string;
-  providerAccountId?: string | undefined;
-}
-
-export function agentAccountsKey(agents: readonly AgentAccountChoice[]): string {
-  return [...new Set(agents.map((agent) => `${agent.provider}/${agent.providerAccountId ?? ""}`))].sort().join(",");
-}
-
 export function usageLimitAccounts(usage: AccountUsage | null | undefined): HostProviderAccounts["providers"] {
   const ids = new Map<AgentProviderId, string[]>();
   for (const limit of usage?.limits ?? []) {

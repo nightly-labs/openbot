@@ -709,7 +709,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const usageReading = createWebAccountUsage({
     workspace,
     status,
-    agents: () => workspace.profiles(),
     t,
   });
   function hostState(hostId: string): ServerConnectionState {
