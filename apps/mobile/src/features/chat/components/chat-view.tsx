@@ -495,11 +495,18 @@ export function ChatView({
     : (agentAnswerlessSummaries ?? channelTurnSummaries);
   const rowShown = useChatRowShown(turnSummaries);
   const thinkingAgentId = target.kind === "agent" ? target.id : null;
+  const thinkingChannelId = target.kind === "channel" ? target.id : null;
+  const opensTurns = thinkingAgentId !== null || thinkingChannelId !== null;
   const openTurn = useCallback(
     (turnId: string) => {
       if (thinkingAgentId) router.push({ pathname: "/turn-thinking", params: { agentId: thinkingAgentId, turnId } });
+      else if (thinkingChannelId)
+        router.push({
+          pathname: "/turn-thinking",
+          params: { channelId: thinkingChannelId, serverId: target.serverId, turnId },
+        });
     },
-    [thinkingAgentId],
+    [thinkingAgentId, thinkingChannelId, target.serverId],
   );
   const openMemoryChanges = useCallback(
     (messageId: string) => {
@@ -1294,7 +1301,7 @@ export function ChatView({
                 appActive={appActive}
                 activeTurnId={activeTurnId}
                 turnSummaries={turnSummaries}
-                onOpenTurn={thinkingAgentId ? openTurn : undefined}
+                onOpenTurn={opensTurns ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
