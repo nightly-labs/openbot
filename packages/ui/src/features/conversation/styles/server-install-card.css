@@ -103,12 +103,12 @@
 }
 
 .server-install-card-badge > svg {
-  width: 10px;
-  height: 10px;
+  width: var(--openbot-icon-xs);
+  height: var(--openbot-icon-xs);
 }
 
 .server-install-card-check * {
-  stroke-dasharray: 20;
+  stroke-dasharray: 12;
   animation: server-install-draw 360ms var(--openbot-ease-out) 80ms backwards;
 }
 
@@ -167,7 +167,7 @@
 
 @keyframes server-install-draw {
   from {
-    stroke-dashoffset: 20;
+    stroke-dashoffset: 12;
   }
 }
 

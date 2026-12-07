@@ -34,7 +34,14 @@ const RATE_LIMITERS = [
   "NEAR_RELAY_RATE_LIMITER",
   "NEAR_CREATE_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "carol", "dave", "erin"] as const;
+const USERS = ["alice", "bob", "carol", "dave", "erin", "frank", "gina"] as const;
+const LARGE_HOST_COUNT = 1_500;
+const LARGE_NAME_LENGTH = 40;
+const TOO_LARGE_HOST_COUNT = 4_000;
+const TOO_LARGE_NAME_LENGTH = 200;
+const HOSTS_MAX_BYTES = 1_000_000;
+const HOSTS_BURST = 8;
+const HOSTS_IN_FLIGHT = 4;
 const HOST_ID = "host-live";
 const SIGNAL_URL = "wss://signal.account-live.test";
 const CLIENT_PUBLIC_KEY = "client-public-key-0123456789";
@@ -110,6 +117,10 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
       define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
+      rules: [
+        { type: "Text", globs: ["**/*.md?raw"], fallthrough: true },
+        { type: "Data", globs: ["**/*.webp"], fallthrough: true },
+      ],
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: "account-live-e2e", migrations_dir: MIGRATIONS },
       ],
@@ -118,9 +129,21 @@ async function startProbe(): Promise<Unstable_DevWorker> {
           { name: "ACCOUNT_LIVE", class_name: "MeasuredAccountLive" },
           { name: "ACCOUNT_LIVE_WRITES", class_name: "MeasuredAccountLive" },
           { name: "ACCOUNT_LIVE_TICKETS_OFF", class_name: "TicketsOffAccountLive" },
+          { name: "ACCOUNT_LIVE_HOSTS_OFF", class_name: "HostsOffAccountLive" },
+          { name: "ACCOUNT_LIVE_SIGN_IN", class_name: "SignInStateAccountLive" },
         ],
       },
-      migrations: [{ tag: "account-live-v1", new_sqlite_classes: ["MeasuredAccountLive", "TicketsOffAccountLive"] }],
+      migrations: [
+        {
+          tag: "account-live-v1",
+          new_sqlite_classes: [
+            "MeasuredAccountLive",
+            "TicketsOffAccountLive",
+            "HostsOffAccountLive",
+            "SignInStateAccountLive",
+          ],
+        },
+      ],
       r2_buckets: ["AVATARS", "SKILLS", "SITES"].map((binding) => ({
         binding,
         bucket_name: `account-live-e2e-${binding.toLowerCase()}`,
@@ -131,8 +154,8 @@ async function startProbe(): Promise<Unstable_DevWorker> {
         simple: { limit: 100_000, period: 60 },
       })),
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
         ACCOUNT_LIVE_TICKETS: "on",
+        ACCOUNT_LIVE_HOSTS: "on",
         REMOTE_SIGNAL_URL: SIGNAL_URL,
         ...keys.vars,
         SITE_REPORT_HASH_SECRET: "account-live-e2e-secret-not-for-production",
@@ -167,6 +190,7 @@ interface LiveMessage {
   signalUrl?: string;
   status?: number;
   code?: string;
+  body?: unknown;
 }
 
 interface LiveClient {
@@ -280,6 +304,18 @@ async function probe(request: ProbeRequest): Promise<ProbeResult> {
 }
 
 const opened: LiveClient[] = [];
+const listRequests = { socket: 0, http: 0 };
+interface HostListSize {
+  hosts: number;
+  httpBytes: number;
+  socketBytes?: number;
+  reply?: LiveMessage | string;
+}
+const hostList: {
+  large?: HostListSize;
+  tooLarge?: HostListSize;
+  burst?: { requests: number; listed: number; rateLimited: number };
+} = {};
 async function open(url: string, headers: Record<string, string>): Promise<LiveClient> {
   const client = await liveClient(url, headers);
   opened.push(client);
@@ -287,7 +323,10 @@ async function open(url: string, headers: Record<string, string>): Promise<LiveC
 }
 
 try {
-  check("mode off answers 404", (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "off" })) === 404);
+  check(
+    "no binding answers 404",
+    (await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "unbound" })) === 404,
+  );
   check("no credential answers 401", (await upgradeStatus(liveUrl, {})) === 401);
   check(
     "bad credential answers 401",
@@ -417,6 +456,15 @@ try {
   await daveAgain.next();
   const idleRows = await rowsWritten("dave");
   check("upgrade, ping and reconnect write 0 rows", idleRows === 0, idleRows);
+  await probe({ op: "sign-in-requests", userId: "dave" });
+  const signInNotice = await daveAgain.next();
+  check(
+    "sign-in request notice reaches the socket",
+    typeof signInNotice === "object" && signInNotice.type === "sign-in-requests",
+    signInNotice,
+  );
+  const signInRows = await rowsWritten("dave");
+  check("sign-in request notice writes 0 rows", signInRows === 0, signInRows);
   await probe({ op: "profile", userId: "dave" });
   await daveAgain.next();
   const firstChangeRows = await rowsWritten("dave");
@@ -425,6 +473,57 @@ try {
   await daveAgain.next();
   const secondChangeRows = await rowsWritten("dave");
   check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
+
+  const signInHeaders = { ...bearer("dave"), "x-probe-live": "sign-in-state" };
+  const noticeRows = async () =>
+    (await probe({ op: "writes", userId: "dave", objects: "sign-in-state" })).rowsWritten ?? -1;
+  const signInState = await open(liveUrl, signInHeaders);
+  const signInStateMessage = await signInState.next();
+  check(
+    "sign-in state on lists the sign-in-requests feature",
+    typeof signInStateMessage === "object" &&
+      signInStateMessage.type === "state" &&
+      signInStateMessage.features?.join(",") === "tickets,hosts,sign-in-requests",
+    signInStateMessage,
+  );
+  signInState.socket.send("ping");
+  const noWaitingNotice = await signInState.next();
+  check("no waiting request sends no notice after state", noWaitingNotice === "pong", noWaitingNotice);
+  const signInIdleRows = await noticeRows();
+  check("sign-in state upgrade writes 0 rows", signInIdleRows === 0, signInIdleRows);
+  await probe({ op: "sign-in-requests", userId: "dave", objects: "sign-in-state" });
+  const signInStateNotice = await signInState.next();
+  check(
+    "sign-in state notice reaches the open socket",
+    typeof signInStateNotice === "object" && signInStateNotice.type === "sign-in-requests",
+    signInStateNotice,
+  );
+  const firstNoticeRows = await noticeRows();
+  check("first notice writes 3 rows: the table once and the time", firstNoticeRows === 3, firstNoticeRows);
+  signInState.socket.close(1000);
+  await signInState.closed;
+  const signInReconnect = await open(liveUrl, signInHeaders);
+  const reconnectState = await signInReconnect.next();
+  const reconnectNotice = await signInReconnect.next();
+  check(
+    "a reconnect within the request time gets state, then the notice",
+    typeof reconnectState === "object" &&
+      reconnectState.type === "state" &&
+      typeof reconnectNotice === "object" &&
+      reconnectNotice.type === "sign-in-requests",
+    { reconnectState, reconnectNotice },
+  );
+  const reconnectRows = await noticeRows();
+  check("sign-in state reconnect writes 0 rows", reconnectRows === firstNoticeRows, reconnectRows);
+  await probe({ op: "sign-in-requests", userId: "dave", objects: "sign-in-state" });
+  await signInReconnect.next();
+  const secondNoticeRows = await noticeRows();
+  check("next notice writes 1 row", secondNoticeRows - firstNoticeRows === 1, secondNoticeRows);
+  const otherUser = await open(liveUrl, { ...bearer("alice"), "x-probe-live": "sign-in-state" });
+  await otherUser.next();
+  otherUser.socket.send("ping");
+  const otherUserNext = await otherUser.next();
+  check("a notice of one user is not sent to another user", otherUserNext === "pong", otherUserNext);
 
   const ticketKey = await importJWK(keys.publicJwk, "ES256");
   let requestCount = 0;
@@ -446,8 +545,10 @@ try {
   const bobTickets = await open(liveUrl, bearer("bob"));
   const ticketState = await bobTickets.next();
   check(
-    "state lists the tickets feature",
-    typeof ticketState === "object" && ticketState.type === "state" && ticketState.features?.join(",") === "tickets",
+    "state lists the tickets and hosts features",
+    typeof ticketState === "object" &&
+      ticketState.type === "state" &&
+      ticketState.features?.join(",") === "tickets,hosts",
     ticketState,
   );
   const issued = await requestTicket(bobTickets, "session-bob");
@@ -537,11 +638,162 @@ try {
     revoked,
   );
 
+  let hostsRequestCount = 0;
+  const requestHosts = async (client: LiveClient, bookmark: string | null = null) => {
+    hostsRequestCount += 1;
+    listRequests.socket += 1;
+    const id = `hosts-${hostsRequestCount}`;
+    client.socket.send(JSON.stringify({ type: "hosts-request", id, bookmark }));
+    const reply = await client.next();
+    return { id, reply };
+  };
+  const httpHosts = async (headers: Record<string, string>) => {
+    listRequests.http += 1;
+    const response = await worker.fetch(`${origin}/v2/remote/hosts/`, { headers });
+    const text = await response.text();
+    return { status: response.status, bytes: Buffer.byteLength(text), body: JSON.parse(text) };
+  };
+  const hostCount = (body: unknown) =>
+    typeof body === "object" && body !== null && "hosts" in body && Array.isArray(body.hosts) ? body.hosts.length : -1;
+  const listsBody = (reply: LiveMessage | string, id: string, body: unknown) =>
+    typeof reply === "object" &&
+    reply.type === "hosts" &&
+    reply.id === id &&
+    JSON.stringify(reply.body) === JSON.stringify(body);
+  const isHostsError = (reply: LiveMessage | string, id: string, status: number, code: string) =>
+    typeof reply === "object" &&
+    reply.type === "hosts-error" &&
+    reply.id === id &&
+    reply.status === status &&
+    reply.code === code;
+  const replyType = (reply: LiveMessage | string) => (typeof reply === "object" ? reply.type : reply);
+
+  const aliceHttp = await httpHosts(bearer("alice"));
+  check("HTTP lists the servers", aliceHttp.status === 200 && hostCount(aliceHttp.body) === 1, aliceHttp.status);
+  const aliceRowsBefore = await rowsWritten("alice");
+  const aliceHosts = await open(liveUrl, bearer("alice"));
+  await aliceHosts.next();
+  const bearerHosts = await requestHosts(aliceHosts);
+  check(
+    "bearer socket lists the same servers as HTTP with a bookmark",
+    listsBody(bearerHosts.reply, bearerHosts.id, aliceHttp.body) &&
+      typeof bearerHosts.reply === "object" &&
+      typeof bearerHosts.reply.bookmark === "string",
+    replyType(bearerHosts.reply),
+  );
+  const replyBookmark = typeof bearerHosts.reply === "object" ? (bearerHosts.reply.bookmark ?? null) : null;
+  const bookmarkHosts = await requestHosts(aliceHosts, replyBookmark);
+  check(
+    "request with the reply bookmark lists the same servers",
+    listsBody(bookmarkHosts.reply, bookmarkHosts.id, aliceHttp.body),
+    replyType(bookmarkHosts.reply),
+  );
+  const aliceBrowserHosts = await open(browserUrl, browserHeaders("alice"));
+  await aliceBrowserHosts.next();
+  const browserHosts = await requestHosts(aliceBrowserHosts);
+  check(
+    "browser socket lists the same servers as HTTP",
+    listsBody(browserHosts.reply, browserHosts.id, aliceHttp.body),
+    replyType(browserHosts.reply),
+  );
+  const aliceAccess = await probe({ op: "access-token", userId: "alice", expiresInMs: 10 * 60_000 });
+  const aliceAccessSocket = await open(liveUrl, { Authorization: `Bearer ${aliceAccess.accessToken ?? ""}` });
+  await aliceAccessSocket.next();
+  const accessHosts = await requestHosts(aliceAccessSocket);
+  check(
+    "access token socket lists the same servers as HTTP",
+    listsBody(accessHosts.reply, accessHosts.id, aliceHttp.body),
+    replyType(accessHosts.reply),
+  );
+  const aliceRowsAfter = await rowsWritten("alice");
+  check("server list requests write 0 object rows", aliceRowsAfter - aliceRowsBefore === 0, {
+    aliceRowsBefore,
+    aliceRowsAfter,
+  });
+  aliceHosts.socket.send(JSON.stringify({ type: "hosts-request" }));
+  const afterMalformedHosts = await requestHosts(aliceHosts);
+  check(
+    "malformed server list request gets no reply",
+    typeof afterMalformedHosts.reply === "object" && afterMalformedHosts.reply.id === afterMalformedHosts.id,
+    afterMalformedHosts.reply,
+  );
+
+  const revokedHosts = await requestHosts(spoofed);
+  check(
+    "revoked sign-in gets hosts-error 401 unauthorized",
+    isHostsError(revokedHosts.reply, revokedHosts.id, 401, "unauthorized"),
+    revokedHosts.reply,
+  );
+
+  const hostsOff = await open(liveUrl, { ...bearer("bob"), "x-probe-live": "hosts-off" });
+  const hostsOffState = await hostsOff.next();
+  check(
+    "hosts off lists only the tickets feature",
+    typeof hostsOffState === "object" &&
+      hostsOffState.type === "state" &&
+      hostsOffState.features?.join(",") === "tickets",
+    hostsOffState,
+  );
+  hostsOff.socket.send(JSON.stringify({ type: "hosts-request", id: "hosts-off", bookmark: null }));
+  hostsOff.socket.send("ping");
+  const hostsOffReply = await hostsOff.next();
+  check("hosts off gives no server list reply", hostsOffReply === "pong", hostsOffReply);
+
+  await probe({ op: "many-hosts", userId: "frank", count: LARGE_HOST_COUNT, nameLength: LARGE_NAME_LENGTH });
+  await probe({ op: "many-hosts", userId: "gina", count: TOO_LARGE_HOST_COUNT, nameLength: TOO_LARGE_NAME_LENGTH });
+  const frankHttp = await httpHosts(bearer("frank"));
+  const frank = await open(liveUrl, bearer("frank"));
+  await frank.next();
+  const frankHosts = await requestHosts(frank);
+  const frankBytes = Buffer.byteLength(JSON.stringify(frankHosts.reply));
+  hostList.large = { hosts: hostCount(frankHttp.body), httpBytes: frankHttp.bytes, socketBytes: frankBytes };
+  check(
+    "large server list fits in one message and equals HTTP",
+    hostCount(frankHttp.body) === LARGE_HOST_COUNT &&
+      frankBytes < HOSTS_MAX_BYTES &&
+      listsBody(frankHosts.reply, frankHosts.id, frankHttp.body),
+    hostList.large,
+  );
+  const ginaHttp = await httpHosts(bearer("gina"));
+  const gina = await open(liveUrl, bearer("gina"));
+  await gina.next();
+  const ginaHosts = await requestHosts(gina);
+  hostList.tooLarge = { hosts: hostCount(ginaHttp.body), httpBytes: ginaHttp.bytes, reply: ginaHosts.reply };
+  check(
+    "too large server list gets hosts-error 413 while HTTP lists it",
+    ginaHttp.status === 200 &&
+      hostCount(ginaHttp.body) === TOO_LARGE_HOST_COUNT &&
+      ginaHttp.bytes > HOSTS_MAX_BYTES &&
+      isHostsError(ginaHosts.reply, ginaHosts.id, 413, "too_large"),
+    hostList.tooLarge,
+  );
+
+  const burstIds = Array.from({ length: HOSTS_BURST }, (_, index) => `hosts-burst-${index}`);
+  for (const id of burstIds) frank.socket.send(JSON.stringify({ type: "hosts-request", id, bookmark: null }));
+  listRequests.socket += HOSTS_BURST;
+  const burstReplies: (LiveMessage | string)[] = [];
+  for (const _id of burstIds) burstReplies.push(await frank.next());
+  const listed = burstReplies.filter((reply) =>
+    listsBody(reply, typeof reply === "object" ? (reply.id ?? "") : "", frankHttp.body),
+  );
+  const limited = burstReplies.filter(
+    (reply) => typeof reply === "object" && isHostsError(reply, reply.id ?? "", 429, "rate_limited"),
+  );
+  const repliedIds = new Set(burstReplies.map((reply) => (typeof reply === "object" ? reply.id : reply)));
+  hostList.burst = { requests: HOSTS_BURST, listed: listed.length, rateLimited: limited.length };
+  check(
+    "a burst gets a list or 429 rate_limited for each request",
+    listed.length + limited.length === HOSTS_BURST &&
+      listed.length >= HOSTS_IN_FLIGHT &&
+      burstIds.every((id) => repliedIds.has(id)),
+    hostList.burst,
+  );
+
   const ticketsOff = await open(liveUrl, { ...bearer("bob"), "x-probe-live": "tickets-off" });
   const offState = await ticketsOff.next();
   check(
-    "tickets off sends no features",
-    typeof offState === "object" && offState.type === "state" && offState.features === undefined,
+    "tickets off lists only the hosts feature",
+    typeof offState === "object" && offState.type === "state" && offState.features?.join(",") === "hosts",
     offState,
   );
   ticketsOff.socket.send(
@@ -588,6 +840,8 @@ try {
     clientPublicKey: CLIENT_PUBLIC_KEY,
     session: "session-bob",
     endedSession: "session-bob-ended",
+    tooLargeBearer: sessionToken("gina"),
+    userId: "bob",
   });
   check("client probe ran its steps", clientSteps.length > 0, clientSteps.length);
   for (const step of clientSteps) check(`client: ${step.name}`, step.passed, step.detail);
@@ -600,6 +854,6 @@ try {
 
 await mkdir(OUT, { recursive: true });
 const passed = steps.every((step) => step.passed);
-await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, steps }, null, 2)}\n`);
+await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, listRequests, hostList, steps }, null, 2)}\n`);
 console.log(`${passed ? "PASS" : "FAIL"} account live (${steps.length} checks), report ${join(OUT, "report.json")}`);
 process.exitCode = passed ? 0 : 1;

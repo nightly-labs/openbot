@@ -839,10 +839,21 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     return activeTarget?.agentId === target.agentId && activeTarget.serverId === target.serverId;
   }
 
+  function welcomeRuns(target: ConversationTarget): boolean {
+    const queue = deps.props.queue;
+    return (
+      targetShown(target) &&
+      Boolean(deps.props.activeTurnId) &&
+      queue?.welcome === true &&
+      queue.agentId === target.agentId
+    );
+  }
+
   function sendWaits(target: ConversationTarget): boolean {
     return (
       targetShown(target) &&
       !deps.props.channel &&
+      !welcomeRuns(target) &&
       !hostSteers() &&
       (Boolean(deps.props.activeTurnId) ||
         deps.orderedQueuedDeliveries().length > 0 ||
@@ -860,6 +871,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     const onScreen = () => targetShown(target);
     if (onScreen()) deps.followSentMessage();
     const queued = sendWaits(target);
+    const sentDuringWelcome = welcomeRuns(target);
     const send = deps.props.onSendMessage;
     const steerQueued = agentSteers() ? deps.props.onSteerQueuedMessage : deps.props.onSendQueuedMessageNow;
     const server = deps.props.server;
@@ -870,7 +882,8 @@ export function createComposerActions(deps: ComposerActionsDeps) {
           Boolean(server.compatibility?.capabilities.includes(TEAM_MESSAGE_CLIENT_ID_CAPABILITY))));
     const voiceRecordingDraftId = voice?.recordingDraftId ?? null;
     const dictatedSent = claimDictatedSend(target);
-    deps.pendingSends.add(target, { draft, text, retrySafe, voiceRecordingDraftId, queued }, async (pending) => {
+    const input = { draft, text, retrySafe, voiceRecordingDraftId, queued, sentDuringWelcome };
+    deps.pendingSends.add(target, input, async (pending) => {
       rememberAttachmentKinds(pending.draft.attachments);
       const result = await send(
         pending.text,
@@ -964,6 +977,23 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     void submitMessage();
   }
 
+  function submitComposerWithContext(context: string, onSent: () => void, keyChoiceMade = false): boolean {
+    if (deps.currentEditingDeliveryId() || composerAnswersPrompt()) return false;
+    if (deps.attachmentBusy() || deps.uploadFailed() || deps.voicePhase() !== "idle" || !deps.agentReady()) return true;
+    if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, onSent, true)))
+      return true;
+    const draft = copyComposerDraft(deps.currentDraft());
+    const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
+    if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
+      deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
+      return true;
+    }
+    void submitMessage({ ...draft, text }, undefined, draft, undefined, false, true).then((sent) => {
+      if (sent) onSent();
+    });
+    return true;
+  }
+
   function agentSteers(): boolean {
     return !deps.props.agent || agentSteersTurns(deps.props.agent, deps.props.modelOptions);
   }
@@ -1024,6 +1054,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     reorderPresentedQueue,
     submitMessage,
     submitComposer,
+    submitComposerWithContext,
     steerComposer,
     composerAnswersPrompt,
     sendSelectionInstruction,

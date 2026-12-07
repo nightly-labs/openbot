@@ -704,6 +704,24 @@ export const FoldersClosed: Story = {
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 
+export const FoldersUnreadGroup: Story = {
+  args: {
+    agents: folderAgents,
+    layout: folderLayout,
+    pinnedItems: [],
+    foldersSupported: true,
+    chatOrder: "unread-group",
+    agentStates: {
+      ...agentStates,
+      "stress-agent-2": { kind: "unread", count: 2 },
+      "stress-agent-4": { kind: "unread", count: 1 },
+      "stress-agent-6": { kind: "unread", count: 5 },
+      "stress-agent-7": { kind: "unread", count: 1 },
+    },
+  },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
 export const FolderTabs: Story = {
   args: {
     agents: folderAgents,
@@ -727,6 +745,21 @@ export const SectionsCollapsed: Story = {
 
 export const HiddenAgents: Story = {
   args: { layout: sectionedLayout, pinnedItems: [], userHiddenAgents, onHideAgent: fn(), onRestoreAgent: fn() },
+  decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
+};
+
+export const AllAgentActions: Story = {
+  args: {
+    layout: sectionedLayout,
+    pinnedItems: [],
+    onNewAgentThread: fn(),
+    onOpenAgentWindow: fn(),
+    onMarkAgentRead: fn(),
+    onMarkAgentUnread: fn(),
+    onDuplicateAgent: fn(async () => undefined),
+    onHideAgent: fn(),
+    onRestoreAgent: fn(),
+  },
   decorators: [(Story) => <div style={{ width: "280px", height: "100vh" }}>{Story()}</div>],
 };
 

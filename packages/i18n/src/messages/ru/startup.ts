@@ -45,4 +45,7 @@ export const messages = {
   "startup.recoveryQuit": "Выйти",
   "startup.recoveryDiagnosticsSaved": "Файл диагностики сохранён.",
   "startup.recoveryActionFailed": "OpenBot не удалось выполнить это действие.",
+  "startup.databaseCheckTitle": "Проверка базы данных",
+  "startup.databaseCheckBody":
+    "OpenBot проверяет ваши данные перед запуском. Для большой базы данных это может занять несколько минут.",
 } as const satisfies PartialTranslation<typeof source>;

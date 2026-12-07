@@ -388,6 +388,11 @@ export const messages = {
   "routine.settings.runInThread": "Запускать в отдельной ветке",
   "routine.settings.runInSaveFailed":
     "Регулярная задача сохранена, но настройка отдельной ветки — нет. Повторите попытку.",
+  "routine.settings.checkScript.label": "Скрипт проверки",
+  "routine.settings.checkScript.help":
+    "Перед каждым запуском по расписанию OpenBot выполняет этот скрипт из папки скриптов агента. Если скрипт не находит ничего нового, запуск завершается без модели.",
+  "routine.settings.checkScript.remove": "Удалить скрипт",
+  "routine.settings.checkScript.removeFailed": "Скрипт проверки не удален. Повторите попытку.",
   "routine.settings.resultDestination": "Отправлять ответы в",
   "routine.settings.resultDestination.none": "Только этот чат",
   "routine.settings.resultDestination.place": "{connection} · {place}",

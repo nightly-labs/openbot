@@ -12,6 +12,8 @@ export const messages = {
   "mobile.server.remoteDesktop.appUpdate": "อัปเดตแอปเพื่อควบคุมคอมพิวเตอร์",
   "mobile.server.remoteDesktop.streamNotReady": "คอมพิวเตอร์ไม่ได้ส่งหน้าจอมา ลองอีกครั้ง",
   "mobile.server.remoteDesktop.failed": "ไม่สามารถควบคุมคอมพิวเตอร์ได้",
+  "mobile.server.remoteDesktop.networkBlocked":
+    "เครือข่ายบล็อกการเชื่อมต่อกับหน้าจอของคอมพิวเตอร์ เชื่อมต่อโทรศัพท์กับ Wi-Fi เดียวกับคอมพิวเตอร์ หรือลองอีกครั้งบนเครือข่ายอื่น",
   "mobile.server.remoteDesktop.paused": "การควบคุมระยะไกลหยุดแล้วเมื่อคุณออกจากแอป",
   "mobile.server.remoteDesktop.reconnect": "เชื่อมต่อใหม่",
   "mobile.server.remoteDesktop.keyboard": "แป้นพิมพ์",
@@ -213,6 +215,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "รอการชำระเงิน",
   "mobile.server.hosted.state.setup": "กำลังตั้งค่า",
   "mobile.server.hosted.state.restoring": "กำลังกู้คืนข้อมูล",
+  "mobile.server.hosted.state.moving": "กำลังย้าย",
   "mobile.server.hosted.state.starting": "กำลังเริ่ม",
   "mobile.server.hosted.state.running": "กำลังทำงาน",
   "mobile.server.hosted.state.stopped": "หยุดแล้ว",
@@ -561,9 +564,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "ไม่ตอบสนอง",
   "mobile.server.settings.signalHomePlaceHelsinki1": "เฮลซิงกิ 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "เฮลซิงกิ 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "ซานโฮเซ",
+  "mobile.server.settings.signalHomePlaceSanJose1": "ซานโฮเซ 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "mobile.server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "mobile.server.settings.signalHomePlaceSingapore": "สิงคโปร์",
+  "mobile.server.settings.signalHomePlaceTokyo": "โตเกียว",
   "mobile.server.settings.voiceModelDescription": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงจากวิดีโอที่ไม่มีคำบรรยาย",
   "mobile.server.settings.voiceModelLoading": "กำลังโหลดการรู้จำเสียงพูด…",
   "mobile.server.settings.voiceModelLoadFailed": "ไม่สามารถโหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ได้",
@@ -1198,6 +1203,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.makeReadOnly": "ตั้งเป็นอ่านอย่างเดียว",
   "mobile.server.connectors.whatsapp.allowWork": "ให้มอบงานได้",
   "mobile.server.connectors.whatsapp.readOnlyDetail": "อ่านอย่างเดียว: เอเจนต์อ่านแชทนี้ได้ และ OpenBot จะไม่เขียนในแชทนี้เลย",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · ทุกข้อความ",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "ตอบทุกข้อความ",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "ตอบเฉพาะเมื่อถูกกล่าวถึง",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "ทุกข้อความ: เอเจนต์อ่านทุกข้อความในกลุ่มนี้ และตอบเฉพาะเมื่อข้อความนั้นถึงเอเจนต์",
   "mobile.server.connectors.whatsapp.addContact": "เพิ่มรายชื่อติดต่อ",
   "mobile.server.connectors.whatsapp.addGroup": "เพิ่มกลุ่ม",
   "mobile.server.connectors.whatsapp.contactTitle": "เพิ่มรายชื่อติดต่อ",
@@ -1247,6 +1257,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot จะเปิดหน้าลงชื่อเข้าใช้ของผู้ให้บริการบนโทรศัพท์นี้ หากต้องคัดลอกบางอย่างกลับมา OpenBot จะแสดงขั้นตอนก่อน",
   "mobile.server.providers.connectOnComputer": "เชื่อมต่อผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
+  "mobile.server.providers.turnOnOnComputer": "เปิดผู้ให้บริการนี้ใน OpenBot บนคอมพิวเตอร์",
   "mobile.server.providers.signInTo": "ลงชื่อเข้าใช้ {name}",
   "mobile.server.providers.starting": "กำลังเริ่มการลงชื่อเข้าใช้บนเซิร์ฟเวอร์…",
   "mobile.server.providers.openPage": "เปิดหน้าลงชื่อเข้าใช้",
@@ -1315,6 +1326,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "ติดตั้งแล้ว",
   "mobile.server.providers.status.notInstalled": "ยังไม่ได้ติดตั้ง",
   "mobile.server.providers.status.checking": "กำลังตรวจสอบ",
+  "mobile.server.providers.status.off": "ปิดอยู่",
   "mobile.server.providers.accounts": "บัญชี",
   "mobile.server.providers.accountsHint":
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ บัญชีใหม่จะลงชื่อเข้าใช้ในหน้าของบัญชีนั้นบนโทรศัพท์นี้",
@@ -1322,6 +1334,7 @@ export const messages = {
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ เพิ่มบัญชีใน OpenBot บนคอมพิวเตอร์",
   "mobile.server.providers.addAccount": "เพิ่มบัญชี",
   "mobile.server.providers.addAccountWithCode": "เพิ่มบัญชีด้วยรหัส",
+  "mobile.server.providers.addAccountWithKey": "เพิ่มบัญชีด้วยคีย์ API",
   "mobile.server.providers.accountGone": "บัญชีนี้ไม่อยู่บนเซิร์ฟเวอร์นี้แล้ว",
   "mobile.server.providers.accountFailed": "ไม่สามารถเปลี่ยนบัญชีนี้ได้ ลองอีกครั้ง",
   "mobile.server.providers.accountName": "ชื่อ",
@@ -1332,6 +1345,12 @@ export const messages = {
     "เอเจนต์แต่ละตัวใช้หนึ่งบัญชี เลือกบัญชีในการตั้งค่าของเอเจนต์ บัญชีใหม่ต้องใช้คีย์ API ของบัญชีนั้น",
   "mobile.server.providers.accountChangeKey": "เปลี่ยนคีย์",
   "mobile.server.providers.accountKeyHint": "วางคีย์ API ของบัญชี {provider} คีย์จะส่งไปยังเซิร์ฟเวอร์ โทรศัพท์นี้ไม่เก็บไว้",
+  "mobile.server.providers.codexAccountKeyHint":
+    "วางคีย์ API ของ OpenAI เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น OpenAI จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ ChatGPT โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "วางคีย์ API ของ Anthropic เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Anthropic จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Claude โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "วางคีย์ API ของ Gemini เซิร์ฟเวอร์จะเก็บคีย์ไว้สำหรับบัญชีนี้เท่านั้น Google จะเรียกเก็บค่าคำขอแต่ละครั้งจากคีย์ ไม่ใช่จากแพ็กเกจ Google AI โทรศัพท์เครื่องนี้จะไม่เก็บคีย์",
   "mobile.server.providers.accountKeyChecking": "กำลังตรวจสอบคีย์…",
   "mobile.server.providers.accountKeyAddFailed": "ไม่สามารถเพิ่มบัญชีได้ ลองอีกครั้ง",
   "mobile.server.providers.removeAccount": "นำบัญชีออก",
@@ -1375,12 +1394,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "ไม่สามารถโหลดเวลาแคชพรอมต์ของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.cacheExpiryCompaction": "บีบอัดก่อนแคชหมดอายุ",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "เมื่อแชทที่มีบริบท 200K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
+    "เมื่อแชทที่มีบริบท 100K โทเค็นขึ้นไปว่างอยู่โดยใช้แคช 1 ชั่วโมง เอเจนต์จะบีบอัดบริบทก่อนแคชหมดอายุ ข้อความถัดไปจึงไม่ต้องอ่านบริบททั้งหมดใหม่โดยไม่มีแคช",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "ไม่สามารถโหลดการตั้งค่าการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.providers.compactWindow": "บีบอัดแชทที่",
   "mobile.server.providers.compactWindowHint":
     "Claude Code จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot จะสรุปรอบเก่าของแชทเมื่อแชทถึงขนาดนี้ ค่าต่ำทำให้รอบเร็วและประหยัด ค่าสูงเก็บรายละเอียดได้มากกว่า โมเดลที่มีหน้าต่างเล็กกว่าจะบีบอัดตามขีดจำกัดของตัวเอง",
   "mobile.server.providers.compactWindowDefault": "ค่าเริ่มต้นของ Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "ขีดจำกัดของโมเดล",
   "mobile.server.providers.compactWindowTokens": "{size} โทเค็น",
   "mobile.server.providers.compactWindowLoadFailed": "ไม่สามารถโหลดขนาดการบีบอัดของเซิร์ฟเวอร์นี้ได้",
   "mobile.server.environment.row": "ตัวแปร",
@@ -1430,6 +1452,8 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative": "หรือเข้าสู่ระบบด้วยคีย์ API ของ OpenAI โดย OpenAI จะเรียกเก็บแต่ละคำขอจากคีย์",
   "mobile.server.providers.museKeyInUse": "Muse ใช้คีย์นี้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ หากต้องการใช้การลงชื่อเข้าใช้ ให้นำคีย์ออก",
   "mobile.server.providers.sectionUse": "การใช้งาน",
+  "mobile.server.providers.useProvider": "ใช้ {name}",
+  "mobile.server.providers.turnOnToUse": "เปิด {name} เพื่อใช้งาน",
   "mobile.server.providers.unused": "ไม่มีเอเจนต์ที่ใช้",
   "mobile.server.providers.usedByCount": { other: "{count} เอเจนต์ใช้อยู่" },
   "mobile.server.providers.defaultForNew": "ค่าเริ่มต้นสำหรับเอเจนต์ใหม่",
@@ -1638,9 +1662,13 @@ export const messages = {
   "mobile.server.mcp.testDescription": "เชื่อมต่อหนึ่งครั้งด้วยการตั้งค่าเหล่านี้และแสดงจำนวนเครื่องมือ ไม่มีการบันทึกใดๆ",
   "mobile.server.mcp.testFailed": "เซิร์ฟเวอร์ MCP ไม่ตอบกลับ",
   "mobile.server.mcp.connected": { other: "เชื่อมต่อแล้ว · {count} เครื่องมือ" },
+  "mobile.server.mcp.noTools":
+    "เชื่อมต่อแล้ว แต่เซิร์ฟเวอร์ไม่มีเครื่องมือ ตรวจสอบว่าเปิดเครื่องมือใดไว้ในการตั้งค่าของบริการนั้น แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signInOnComputer": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ ลงชื่อเข้าใช้จาก OpenBot บนคอมพิวเตอร์ แล้วทดสอบอีกครั้ง",
   "mobile.server.mcp.signIn": "ลงชื่อเข้าใช้",
   "mobile.server.mcp.signInHere": "เซิร์ฟเวอร์ MCP นี้ขอให้คุณลงชื่อเข้าใช้ แตะลงชื่อเข้าใช้ แล้วทดสอบอีกครั้ง",
+  "mobile.server.mcp.signInNotOffered":
+    "เซิร์ฟเวอร์นี้ไม่ให้ OpenBot ลงชื่อเข้าใช้ เซิร์ฟเวอร์ที่รับคีย์ในที่อยู่หรือในเฮดเดอร์ไม่ต้องลงชื่อเข้าใช้ แตะทดสอบการเชื่อมต่อเพื่อดูว่าพบเครื่องมือหรือไม่ หากไม่พบเครื่องมือ ให้เชื่อมต่อด้วยวิธีอื่น เช่น เซิร์ฟเวอร์ MCP ในเครื่อง",
   "mobile.server.mcp.signedInDescription": "{server} ลงชื่อเข้าใช้เซิร์ฟเวอร์ MCP นี้แล้ว",
   "mobile.server.mcp.signOut": "ออกจากระบบ",
   "mobile.server.mcp.saveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้ ลองอีกครั้ง",
@@ -1737,6 +1765,8 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "mobile.server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเข้าสู่อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะถูกตัดการเชื่อมต่อชั่วครู่และเชื่อมต่อใหม่โดยอัตโนมัติ",
+  "mobile.server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "mobile.server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
   "mobile.server.update.waitingFor": "กำลังรอ {reasons}",
   "mobile.server.update.disabledTitle": "ปิดการอัปเดตระยะไกลอยู่",
   "mobile.server.update.disabledDescription":

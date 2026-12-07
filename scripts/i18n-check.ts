@@ -23,6 +23,7 @@ const CODE_ROOTS = [
 const CODE_EXTENSIONS = /\.(?:ts|tsx)$/;
 const SKIPPED_DIRECTORIES = new Set(["node_modules", "dist", "build", "out", ".expo"]);
 const RELEASED_SOURCE_KEYS = new Set([
+  "error.update.downloadStalled",
   "error.agent.noStartingModel",
   "error.agent.queueEditRejected",
   "error.agent.claudeSandboxUnavailable",
@@ -52,6 +53,8 @@ const logger = createOpenBotLogger("i18n-check");
 const failures: string[] = [];
 const OBJECT_START = "export const messages = {";
 const LEADING_KEY = /^(?:\s|\/\/[^\n]*)*"([^"\\]+)"\s*:/;
+const KEY_TEXT = /^[\w.-]+$/;
+const KEY_LITERAL = /(["'`])([\w.-]+)(?=\1)/g;
 
 function files(directory: string, match: RegExp): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -314,13 +317,19 @@ for (const [name, messages] of english) {
   }
 }
 
-const code = CODE_ROOTS.flatMap((root) => files(resolve(ROOT, root), CODE_EXTENSIONS))
+const codeTexts = CODE_ROOTS.flatMap((root) => files(resolve(ROOT, root), CODE_EXTENSIONS))
   .filter((path) => !path.startsWith(MESSAGES))
-  .map((path) => readFileSync(path, "utf8"))
-  .join("\n");
+  .map((path) => readFileSync(path, "utf8"));
+const literals = new Set(codeTexts.flatMap((text) => Array.from(text.matchAll(KEY_LITERAL), (match) => match[2])));
+let joinedCode: string | undefined;
+function usedInCode(key: string): boolean {
+  if (KEY_TEXT.test(key)) return literals.has(key);
+  joinedCode ??= codeTexts.join("\n");
+  return joinedCode.includes(`"${key}"`) || joinedCode.includes(`'${key}'`) || joinedCode.includes(`\`${key}\``);
+}
 for (const [key, name] of owner) {
   if (RELEASED_SOURCE_KEYS.has(key)) continue;
-  if (!code.includes(`"${key}"`) && !code.includes(`'${key}'`) && !code.includes(`\`${key}\``)) {
+  if (!usedInCode(key)) {
     failures.push(`en/${name}.ts: ${key} is not used. Remove it, or name it as a literal where it renders.`);
   }
 }

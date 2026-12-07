@@ -10,12 +10,17 @@ import { useCSSVariable } from "uniwind";
 import { ChatListPaneProvider } from "@/features/agents/components/chat-list-pane-context";
 import { ConnectedScreen } from "@/features/agents/screens/connected-screen";
 import { whenUnlocked } from "@/features/app-lock/model/app-lock";
+import { ExtensionSignInOpener } from "@/features/auth/components/extension-sign-in-opener";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-host";
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
 import { OutboxProvider } from "@/features/chat/context/outbox-context";
 import { QueuedMessagesProvider } from "@/features/chat/context/queued-messages-context";
-import { requestComposerText } from "@/features/chat/model/composer-requests";
+import {
+  requestComposerAction,
+  requestComposerFocus,
+  requestComposerText,
+} from "@/features/chat/model/composer-requests";
 import { setLiveActivityNavigator } from "@/features/live-activity/model/live-activity-link";
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
@@ -29,8 +34,10 @@ import { AppDrawerShell, useAppDrawer } from "@/features/servers/components/app-
 import { watchAndroidShares } from "@/features/share/model/android-share-watch";
 import { setShareSheetOpener } from "@/features/share/model/share-sheet-opener";
 import type { ShortcutOpenTarget } from "@/features/shortcuts/model/shortcut-target";
-import { setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
+import { ShortcutVoiceCallStarter, startShortcutVoiceCall } from "@/features/shortcuts/shortcut-voice-call";
+import { logShortcutVoice, setShortcutNavigator } from "@/features/shortcuts/shortcuts-native";
 import { VoiceCallHost } from "@/features/voice/components/voice-call-host";
+import { setWidgetNavigator, type WidgetTarget } from "@/features/widgets/model/widget-links";
 import {
   MobileWorkspaceProvider,
   useMobileWorkspaceReader,
@@ -258,6 +265,11 @@ function AuthenticatedStack() {
         openFromOutside(target.agentId, target.draft?.serverId ?? null);
         return;
       }
+      if (target.screen === "voice") {
+        logShortcutVoice("Shortcut voice open reached the app");
+        whenUnlocked(() => startShortcutVoiceCall(target.agentId, target.serverId));
+        return;
+      }
       whenUnlocked(() => {
         closeDrawer();
         if (router.canDismiss()) router.dismissAll();
@@ -267,6 +279,31 @@ function AuthenticatedStack() {
     [closeDrawer, openFromOutside],
   );
   useEffect(() => setShortcutNavigator(openShortcutTarget), [openShortcutTarget]);
+  const openWidgetTarget = useCallback(
+    (target: WidgetTarget) => {
+      if (target.type === "routines") {
+        openQuickAction(target);
+        return;
+      }
+      if (target.type === "shortcutSettings") {
+        openShortcutTarget({ screen: "settings" });
+        return;
+      }
+      const { agentId, serverId } = target;
+      if (target.type === "compose") {
+        const { action } = target;
+        if (action === "voice") {
+          whenUnlocked(() => startShortcutVoiceCall(agentId, serverId));
+          return;
+        }
+        if (action === "ask") requestComposerFocus({ serverId, agentId });
+        else requestComposerAction({ serverId, agentId }, action);
+      }
+      openFromOutside(agentId, serverId);
+    },
+    [openFromOutside, openQuickAction, openShortcutTarget],
+  );
+  useEffect(() => setWidgetNavigator(openWidgetTarget), [openWidgetTarget]);
   useEffect(() => setShareSheetOpener(() => whenUnlocked(() => router.push("/share"))), []);
   useEffect(() => (isAndroid ? watchAndroidShares() : undefined), []);
   const queryClient = useQueryClient();
@@ -364,6 +401,8 @@ function AuthenticatedStack() {
   return (
     <>
       <ShownScreenTracker onChange={setShown} />
+      <ShortcutVoiceCallStarter openChat={openFromOutside} />
+      <ExtensionSignInOpener />
       <Stack
         screenOptions={(props) => ({
           ...androidBackOptions(props, { glass: true }),
@@ -493,6 +532,7 @@ function AuthenticatedStack() {
         <Stack.Screen name="pinned-messages" options={formSheet([0.6, 0.85])} />
         <Stack.Screen name="queued-messages" options={formSheet([0.85])} />
         <Stack.Screen name="vault-request" options={formSheet([0.85])} />
+        <Stack.Screen name="extension-sign-in" options={formSheet([0.85])} />
         <Stack.Screen name="turn-thinking" options={formSheet([0.85])} />
         <Stack.Screen name="subagent" options={formSheet([0.85])} />
         <Stack.Screen name="memory-changes" options={formSheet([0.85])} />

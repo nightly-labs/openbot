@@ -432,6 +432,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "التشغيل مرة واحدة عند فتح OpenBot",
   "routine.settings.runInThread": "التشغيل في سلسلة منفصلة",
   "routine.settings.runInSaveFailed": "حُفظت المهمة الدورية، لكن إعداد السلسلة المنفصلة لم يُحفظ. أعد المحاولة.",
+  "routine.settings.checkScript.label": "نص الفحص",
+  "routine.settings.checkScript.help":
+    "قبل كل تشغيل مجدول، يشغّل OpenBot هذا النص من مجلد السكربتات الخاص بالوكيل. إذا لم يجد النص شيئًا جديدًا، ينتهي التشغيل دون النموذج.",
+  "routine.settings.checkScript.remove": "إزالة النص",
+  "routine.settings.checkScript.removeFailed": "لم تتم إزالة نص الفحص. أعد المحاولة.",
   "routine.settings.resultDestination": "إرسال الإجابات إلى",
   "routine.settings.resultDestination.none": "هذه الدردشة فقط",
   "routine.settings.resultDestination.place": "{connection} · {place}",

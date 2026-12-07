@@ -224,6 +224,7 @@ function RepositoriesSection(props: {
     const all = props.repositories?.repositories ?? [];
     return needle ? all.filter((repository) => repository.fullName.toLowerCase().includes(needle)) : all;
   });
+  const listed = () => props.repositories?.repositories.length ?? 0;
   return (
     <SettingsSection
       title={t("connector.github.repositoriesTitle")}
@@ -235,87 +236,80 @@ function RepositoriesSection(props: {
         </Button>
       }
     >
-      <ItemGroup class="settings-modal-card">
-        <Show when={props.repositoriesError}>
-          {(message) => (
-            <Text class="integration-card-note" tone="danger" variant="caption" role="alert">
-              {message()}
-            </Text>
-          )}
-        </Show>
-        <Show
-          when={props.repositories}
-          fallback={
-            <Show when={!props.repositoriesError}>
+      <Show when={!props.repositoriesError || listed() > 0}>
+        <ItemGroup class="settings-modal-card">
+          <Show
+            when={props.repositories}
+            fallback={
               <Text class="integration-card-note" tone="muted" variant="caption">
                 {t("connector.github.repositoriesLoading")}
               </Text>
-            </Show>
-          }
-        >
-          {(list) => (
-            <Show
-              when={list().repositories.length > 0}
-              fallback={
-                <Text class="integration-card-note" tone="muted" variant="caption">
-                  {t("connector.github.noRepositories")}
-                </Text>
-              }
-            >
-              <div class="integration-card-body">
-                <div class="github-connector-search">
-                  <Search aria-hidden="true" />
-                  <Input
-                    type="search"
-                    size="sm"
-                    placeholder={t("connector.github.filterPlaceholder", { count: list().repositories.length })}
-                    aria-label={t("connector.github.filterLabel")}
-                    value={query()}
-                    onInput={(event) => setQuery(event.currentTarget.value)}
-                  />
+            }
+          >
+            {(list) => (
+              <Show
+                when={list().repositories.length > 0}
+                fallback={
+                  <Text class="integration-card-note" tone="muted" variant="caption">
+                    {t("connector.github.noRepositories")}
+                  </Text>
+                }
+              >
+                <div class="integration-card-body">
+                  <div class="github-connector-search">
+                    <Search aria-hidden="true" />
+                    <Input
+                      type="search"
+                      size="sm"
+                      placeholder={t("connector.github.filterPlaceholder", { count: list().repositories.length })}
+                      aria-label={t("connector.github.filterLabel")}
+                      value={query()}
+                      onInput={(event) => setQuery(event.currentTarget.value)}
+                    />
+                  </div>
+                  <Show
+                    when={matches().length > 0}
+                    fallback={
+                      <Text variant="caption" tone="muted">
+                        {t("connector.github.noMatch", { query: query().trim() })}
+                      </Text>
+                    }
+                  >
+                    <ul class="github-connector-repository-list" aria-label={t("connector.github.repositoriesTitle")}>
+                      <For each={matches()} keyed={(repository) => repository.fullName}>
+                        {(repository) => {
+                          const slash = () => repository().fullName.indexOf("/");
+                          return (
+                            <li class="github-connector-repository">
+                              <Text as="span" class="github-connector-repository-name" variant="body-sm" truncate>
+                                <span class="github-connector-repository-owner">
+                                  {repository().fullName.slice(0, slash() + 1)}
+                                </span>
+                                {repository().fullName.slice(slash() + 1)}
+                              </Text>
+                              <Show when={repository().private}>
+                                <Badge variant="secondary" class="github-connector-private">
+                                  <Lock size={12} aria-hidden="true" />
+                                  {t("connector.github.private")}
+                                </Badge>
+                              </Show>
+                            </li>
+                          );
+                        }}
+                      </For>
+                    </ul>
+                  </Show>
                 </div>
-                <Show
-                  when={matches().length > 0}
-                  fallback={
-                    <Text variant="caption" tone="muted">
-                      {t("connector.github.noMatch", { query: query().trim() })}
-                    </Text>
-                  }
-                >
-                  <ul class="github-connector-repository-list" aria-label={t("connector.github.repositoriesTitle")}>
-                    <For each={matches()} keyed={(repository) => repository.fullName}>
-                      {(repository) => {
-                        const slash = () => repository().fullName.indexOf("/");
-                        return (
-                          <li class="github-connector-repository">
-                            <Text as="span" class="github-connector-repository-name" variant="body-sm" truncate>
-                              <span class="github-connector-repository-owner">
-                                {repository().fullName.slice(0, slash() + 1)}
-                              </span>
-                              {repository().fullName.slice(slash() + 1)}
-                            </Text>
-                            <Show when={repository().private}>
-                              <Badge variant="secondary" class="github-connector-private">
-                                <Lock size={12} aria-hidden="true" />
-                                {t("connector.github.private")}
-                              </Badge>
-                            </Show>
-                          </li>
-                        );
-                      }}
-                    </For>
-                  </ul>
+                <Show when={list().total > list().repositories.length}>
+                  <Text class="integration-card-note" tone="muted" variant="caption">
+                    {t("connector.github.moreRepositories", { count: list().total - list().repositories.length })}
+                  </Text>
                 </Show>
-              </div>
-              <Show when={list().total > list().repositories.length}>
-                <Text class="integration-card-note" tone="muted" variant="caption">
-                  {t("connector.github.moreRepositories", { count: list().total - list().repositories.length })}
-                </Text>
               </Show>
-            </Show>
-          )}
-        </Show>
-      </ItemGroup>
+            )}
+          </Show>
+        </ItemGroup>
+      </Show>
     </SettingsSection>
   );
 }

@@ -30,6 +30,7 @@
   --window-solid-tabs-bar: var(--openbot-tabs-bar-bg);
   --window-solid-tabs-pill: var(--openbot-tabs-pill-bg);
   --ui-popover-frost: 100%;
+  --ui-popover-frost-filter: none;
 }
 
 :root[data-openbot-window-glass] .app-window {
@@ -113,6 +114,59 @@
   :is(.crm-sheet-index, :is(th, td):nth-child(2)),
 :root[data-openbot-window-glass] .app-window .crm-sheet-scroll[data-fade-right] .crm-sheet .crm-sheet-action {
   --crm-sheet-bg: var(--window-solid-canvas);
+}
+
+@supports (animation-timeline: view()) {
+  :root[data-openbot-window-glass] .app-window .sidebar:not(.sidebar-compact) .sidebar-folder > header {
+    --openbot-bg-sidebar: transparent;
+  }
+
+  :root[data-openbot-window-glass]
+    .app-window
+    .sidebar:not(.sidebar-compact)
+    .sidebar-folder[data-sticky-level]
+    > .sidebar-section-collapse:not([data-collapsed])
+    > .sidebar-section-body {
+    animation-name: sidebar-folder-body-under-header;
+    animation-fill-mode: forwards;
+    animation-timing-function: linear;
+    animation-timeline: view(block 32px 0px);
+    animation-range: exit-crossing;
+  }
+
+  :root[data-openbot-window-glass]
+    .app-window
+    .sidebar:not(.sidebar-compact)
+    .sidebar-folder[data-sticky-level="1"]
+    > .sidebar-section-collapse:not([data-collapsed])
+    > .sidebar-section-body {
+    animation-timeline: view(block 64px 0px);
+  }
+
+  :root[data-openbot-window-glass]
+    .app-window
+    .sidebar:not(.sidebar-compact)
+    .sidebar-folder[data-sticky-level="2"]
+    > .sidebar-section-collapse:not([data-collapsed])
+    > .sidebar-section-body {
+    animation-timeline: view(block 96px 0px);
+  }
+}
+
+@supports not (animation-timeline: view()) {
+  :root[data-openbot-window-glass] .app-window .sidebar:not(.sidebar-compact) .sidebar-folder > header {
+    --openbot-bg-sidebar: var(--window-solid-sidebar);
+  }
+}
+
+@keyframes sidebar-folder-body-under-header {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+
+  to {
+    clip-path: inset(100% 0 0 0);
+  }
 }
 
 :root[data-openbot-window-glass] .app-window :is(.agent-row-agent-status, .ui-bubble-reactions) {
@@ -217,7 +271,6 @@
 :root[data-openbot-window-glass]
   .app-window
   :is(
-    .sidebar-folder > header,
     .marketplace-skill-group-bar,
     .agent-instructions-bar,
     .tasks-page:not([data-empty]) > .tasks-page-scroll[data-composer-stuck] .tasks-page-composer.composer-wrap,

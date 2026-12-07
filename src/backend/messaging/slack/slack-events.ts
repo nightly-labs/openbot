@@ -35,6 +35,7 @@ export function slackInboundMessage(payload: unknown, workspaceId: string, botUs
       target: { platformChannelId: channel, replyThreadId: threadKey },
       isDirect: false,
       requiresLink: false,
+      mentioned: true,
     };
   }
   if (event.type !== "message") return null;

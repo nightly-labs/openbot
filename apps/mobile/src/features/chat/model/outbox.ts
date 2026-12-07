@@ -29,6 +29,7 @@ export interface OutboxMessage {
   repeatSafe: boolean;
   state: OutboxState;
   messageId: string | null;
+  sentAt?: string;
   error: string | null;
   returned: boolean;
   stopped: boolean;
@@ -36,10 +37,16 @@ export interface OutboxMessage {
 
 const OUTBOX_RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
 
+const HOST_COPY_WAIT_MS = 60 * 1000;
+
 const OUTBOX_ROW_PREFIX = "outbox:";
 
 export function outboxRowId(message: Pick<OutboxMessage, "clientMessageId">): string {
   return `${OUTBOX_ROW_PREFIX}${message.clientMessageId}`;
+}
+
+export function isOutboxRowId(id: string): boolean {
+  return id.startsWith(OUTBOX_ROW_PREFIX);
 }
 
 export function outboxChatMessage(
@@ -84,6 +91,15 @@ export function outboxRetrySafe(message: OutboxMessage, now: number): boolean {
   if (message.firstAttemptAt === null) return true;
   if (!message.repeatSafe) return false;
   return message.target.kind === "channel" || now - Date.parse(message.firstAttemptAt) < OUTBOX_RETRY_WINDOW_MS;
+}
+
+export function outboxHostCopyWaitLeft(message: OutboxMessage, now: number): number | null {
+  return message.sentAt === undefined ? null : Date.parse(message.sentAt) + HOST_COPY_WAIT_MS - now;
+}
+
+export function outboxHostCopyOverdue(message: OutboxMessage, now: number): boolean {
+  const left = outboxHostCopyWaitLeft(message, now);
+  return left !== null && left <= 0;
 }
 
 export interface PersistedOutbox {

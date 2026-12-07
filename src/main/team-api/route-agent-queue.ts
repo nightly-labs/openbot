@@ -1,10 +1,12 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type {
-  QueueDelivery,
-  QueueSnapshot,
-  ReorderQueueInput,
-  SteerQueuedMessageInput,
-  UpdateQueuedMessageInput,
+import {
+  isAgentModelChoice,
+  type QueueDelivery,
+  type QueueSnapshot,
+  type ReorderQueueInput,
+  type RetryTurnInput,
+  type SteerQueuedMessageInput,
+  type UpdateQueuedMessageInput,
 } from "@openbot/contracts/ipc";
 import { TEAM_QUEUE_WINDOW_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import {
@@ -12,6 +14,7 @@ import {
   QueueEditRejectedError,
   TEAM_QUEUE_EDIT_CAPABILITY,
 } from "@openbot/contracts/team-protocol/queue-edit-v1";
+import { SYNC_LIMITS } from "@openbot/contracts/team-protocol/sync-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { SteerUnsupportedError } from "../../backend/agent/queue-controls";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -38,6 +41,7 @@ export interface AgentQueueRouteDependencies {
     | "editQueuedMessage"
     | "reorderQueue"
     | "interrupt"
+    | "retryTurn"
     | "listAgents"
   >;
 }
@@ -134,11 +138,28 @@ export async function routeAgentQueue(
     await runCauseEffect(agents.interrupt(agentId, stringField(body, "turnId")));
     return empty(204);
   }
+  if (method === "POST" && (action === "retry-turn" || action === "retry-turn/model")) {
+    const body = await readJson(request);
+    requireListedAgent(agents, agentId);
+    const model = action === "retry-turn/model" ? body.model : undefined;
+    if (action === "retry-turn/model" && !isAgentModelChoice(model))
+      throw new HttpError(400, sourceText("error.team.retryModelInvalid"));
+    await runCauseEffect(
+      agents.retryTurn({
+        agentId,
+        turnId: stringField(body, "turnId"),
+        ...(isAgentModelChoice(model) ? { model } : {}),
+      } satisfies RetryTurnInput),
+    );
+    return empty(204);
+  }
 
   return "unmatched";
 }
 
 const QUEUE_WINDOW_COMPLETED_LIMIT = 100;
+const QUEUE_SYNC_ROW_BODY_BUDGET = Math.floor(SYNC_LIMITS.rowBytes * 0.75);
+const QUEUE_WINDOW_BYTES = Math.min(WEBRTC_FRAME_BODY_BUDGET, QUEUE_SYNC_ROW_BODY_BUDGET);
 const ACTIVE_STATUSES = new Set<QueueDelivery["status"]>(["queued", "starting", "running"]);
 
 function queueWindow(snapshot: QueueSnapshot): QueueSnapshot {
@@ -158,7 +179,7 @@ function queueWindow(snapshot: QueueSnapshot): QueueSnapshot {
   const keep = (deliveries: QueueDelivery[]) => {
     for (const delivery of deliveries) {
       const next = bytes + Buffer.byteLength(JSON.stringify(delivery)) + 1;
-      if (next > WEBRTC_FRAME_BODY_BUDGET) return;
+      if (next > QUEUE_WINDOW_BYTES) return;
       bytes = next;
       kept.add(delivery);
     }

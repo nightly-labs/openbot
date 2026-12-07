@@ -1,7 +1,7 @@
 import { ACCOUNT_LIVE_PATH, type AccountLivePresence, type AccountLiveTopic } from "@openbot/contracts/account-live";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
-import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
+import { accountBookmark, adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import {
   type AccountLiveClient,
   type AccountLiveSocket,
@@ -23,12 +23,14 @@ export interface AccountLiveConnectionOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly presence: (presence: AccountLivePresence) => void;
   readonly presenceLost: () => void;
+  readonly signInRequests: () => void;
 }
 
 export interface AccountLiveConnection {
   readonly live: boolean;
   authChanged(state: CentralAuthState): void;
   requestTicket(sessionId: string, clientPublicKey: string): Effect.Effect<RemoteSessionTicket | null>;
+  requestHosts(): Effect.Effect<unknown>;
   wake(): void;
   stop(): void;
 }
@@ -136,6 +138,7 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
         options.changed(topics);
       },
       presence: options.presence,
+      signInRequests: options.signInRequests,
       liveChanged: (live) => {
         if (!live) options.presenceLost();
       },
@@ -156,6 +159,18 @@ export function createAccountLiveConnection(options: AccountLiveConnectionOption
     requestTicket(sessionId, clientPublicKey) {
       const current = client;
       return current ? Effect.promise(() => current.requestTicket(sessionId, clientPublicKey)) : Effect.succeed(null);
+    },
+    requestHosts() {
+      const current = client;
+      if (!current) return Effect.succeed(null);
+      const apiUrl = options.apiUrl();
+      return Effect.promise(() => current.requestHosts(accountBookmark(apiUrl))).pipe(
+        Effect.map((listed) => {
+          if (!listed) return null;
+          adoptAccountBookmark(apiUrl, listed.bookmark);
+          return listed.body;
+        }),
+      );
     },
     wake() {
       client?.wake();

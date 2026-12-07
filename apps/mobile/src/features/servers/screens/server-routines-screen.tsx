@@ -171,7 +171,13 @@ export function ServerRoutinesScreen() {
   })();
 
   const entriesByDay = new Map<CalendarDay, Entry[]>();
+  const pausedDays = new Set<string>();
   for (const entry of entries) {
+    if (entry.status === "paused") {
+      const pausedDay = `${entry.routine.id}@${entry.day}`;
+      if (pausedDays.has(pausedDay)) continue;
+      pausedDays.add(pausedDay);
+    }
     const list = entriesByDay.get(entry.day);
     if (list) list.push(entry);
     else entriesByDay.set(entry.day, [entry]);
@@ -286,7 +292,7 @@ export function ServerRoutinesScreen() {
               <Typography.Paragraph>
                 {t(view === "week" ? "mobile.server.routines.viewWeek" : "mobile.server.routines.viewDay")}
               </Typography.Paragraph>
-              <ChevronDown color={foreground} size={18} strokeWidth={1.9} />
+              <ChevronDown color={foreground} size={18} />
             </View>
           </MenuView>
         ),
@@ -462,11 +468,11 @@ function StatusMark({ status }: { status: RunStatus }) {
   return (
     <View className="size-4 items-center justify-center">
       {status === "paused" ? (
-        <CirclePause color={muted} size={16} strokeWidth={1.8} />
+        <CirclePause color={muted} size={16} />
       ) : status === "failed" ? (
-        <X color={danger} size={16} strokeWidth={2} />
+        <X color={danger} size={16} />
       ) : status === "completed" ? (
-        <Check color={success} size={16} strokeWidth={2} />
+        <Check color={success} size={16} />
       ) : (
         <View className="size-2 rounded-full" style={{ backgroundColor: accent }} />
       )}
