@@ -320,23 +320,20 @@ export function TelegramConnectDialog(props: {
   const connect = (place: TelegramChatPlace) => {
     forgetLink();
     const current = attempt;
-    const expiresAt = Date.now() + TELEGRAM_LINK_CODE_TTL_SECONDS * 1_000;
     setWaiting(true);
+    expiry = setTimeout(() => {
+      forgetLink();
+      setWaiting(false);
+      setExpired(true);
+    }, TELEGRAM_LINK_CODE_TTL_SECONDS * 1_000);
     void props.onConnectChat(place).then((result) => {
       if (current !== attempt) return;
-      if (!result) {
-        setWaiting(false);
+      if (result) {
+        setLink(result.link);
         return;
       }
-      setLink(result.link);
-      expiry = setTimeout(
-        () => {
-          forgetLink();
-          setWaiting(false);
-          setExpired(true);
-        },
-        Math.max(0, expiresAt - Date.now()),
-      );
+      clearTimeout(expiry);
+      setWaiting(false);
     });
   };
   return (
