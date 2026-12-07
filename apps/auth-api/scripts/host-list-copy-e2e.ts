@@ -161,7 +161,6 @@ async function startProbe(mode: "on" | "off"): Promise<Unstable_DevWorker> {
         simple: { limit: 100_000, period: 60 },
       })),
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
         HOST_LIST_COPY_MODE: mode,
         ...vars,
         SITE_REPORT_HASH_SECRET: "host-list-copy-e2e-secret-not-for-production",

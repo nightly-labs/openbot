@@ -39,7 +39,6 @@ const P99_LIMIT_MS = 1_000;
 const TAIL_EVENTS = 10_355;
 const PRODUCTION_PEAK = { requestsPerMinute: 13_200, mainPrimary: 14_350, mainAll: 23_200 };
 const PEAK_VARS: Record<string, string> = {
-  ACCOUNT_LIVE_MODE: "on",
   ACTIVITY_TRUTH_MODE: "off",
   AUTH_EVENT_PUSH: "off",
   BILLING_D1_COMPARE_SAMPLE: "4",

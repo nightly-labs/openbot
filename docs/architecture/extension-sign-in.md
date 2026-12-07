@@ -64,7 +64,7 @@ on the server. The Worker setting `EXTENSION_SIGN_IN_LIST_MODE` selects it (`obj
 2026-12-06, `off` in each test env).
 
 - `off`: each list reads D1.
-- `object` (needs `ACCOUNT_LIVE_MODE` `on`): the list asks the `AccountLive` object of the user
+- `object` (needs the `ACCOUNT_LIVE` binding): the list asks the `AccountLive` object of the user
   first. The object keeps the last D1 list in memory for 60 s, and removes the requests and the snooze
   whose time ended before it answers. A miss reads the D1 primary, not a replica, because a replica can
 lag behind the notice that cleared the list. It gives the list back to the object with the

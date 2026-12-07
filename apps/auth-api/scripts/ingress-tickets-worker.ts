@@ -172,8 +172,8 @@ const signalHomes = {
   REMOTE_SIGNAL_HOME_COUNTRIES: process.env.INGRESS_E2E_SIGNAL_HOME_COUNTRIES ?? "",
   REMOTE_SIGNAL_SPREAD_HOMES: process.env.INGRESS_E2E_SIGNAL_SPREAD_HOMES ?? "",
   REMOTE_SIGNAL_REBALANCE_HOMES: process.env.INGRESS_E2E_SIGNAL_REBALANCE_HOMES ?? "",
-  SIGNAL_INGRESS_HOME_MODE: process.env.INGRESS_E2E_INGRESS_HOME_MODE ?? "off",
 };
+const servesSignal = process.env.INGRESS_E2E_SIGNAL_SERVICE === "on";
 if (!signalUrl || !telegramBotId)
   throw new Error("INGRESS_E2E_SIGNAL_URL and INGRESS_E2E_TELEGRAM_BOT_ID are required.");
 const database = await migratedDatabase();
@@ -307,7 +307,7 @@ const server = Bun.serve({
   async fetch(request) {
     const path = new URL(request.url).pathname;
     const text = request.method === "POST" ? await request.text() : "";
-    if (signalHomes.SIGNAL_INGRESS_HOME_MODE === "on" && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
+    if (servesSignal && !HOST_ROUTE.test(path) && path.startsWith("/v2/remote/")) {
       requests.push(path);
       return signalService(path, text);
     }
