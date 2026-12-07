@@ -519,15 +519,16 @@ export function QueuePanel(props: QueuePanelProps) {
                       </Show>
                       <Show when={props.onSteer}>
                         {(steer) => {
+                          const steerWaitsForRoutine = () =>
+                            !props.sendsNow && Boolean(props.routineRuns) && !props.canSteer;
                           const steerTooltip = () =>
                             t(
                               props.sendsNow
                                 ? "queue.item.sendNowTooltip"
-                                : props.routineRuns && !props.canSteer
+                                : steerWaitsForRoutine()
                                   ? "queue.item.steerFallback.routineRun"
                                   : "queue.item.steerTooltip",
                             );
-                          const steerDisabled = () => !props.canSteer || !actionable || headEdited();
                           const steerLabel = () =>
                             t(props.sendsNow ? "queue.item.sendNowLabel" : "queue.item.steerLabel", {
                               position: delivery.position ?? "",
@@ -547,13 +548,14 @@ export function QueuePanel(props: QueuePanelProps) {
                           return (
                             <LabelTooltip content={steerTooltip()}>
                               <Show
-                                when={steerDisabled()}
+                                when={steerWaitsForRoutine()}
                                 fallback={
                                   <LabelTooltipTrigger
                                     as={Button}
                                     variant="ghost"
                                     type="button"
                                     class="agent-queue-steer"
+                                    disabled={!props.canSteer || !actionable || headEdited()}
                                     aria-label={steerLabel()}
                                     onClick={() => steer()(delivery.id)}
                                   >
@@ -563,6 +565,7 @@ export function QueuePanel(props: QueuePanelProps) {
                               >
                                 <LabelTooltipTrigger
                                   as="span"
+                                  role="group"
                                   tabindex={0}
                                   class="agent-queue-steer-reason"
                                   aria-label={steerTooltip()}
