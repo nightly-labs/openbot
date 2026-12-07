@@ -24,7 +24,13 @@ import { EMPTY_DRAFT } from "../composer-draft";
 import { composerDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationTarget, VoiceLiveTranscript } from "../conversation-types";
-import { type VoiceStopNotice, voiceCaptureError, voiceTranscriptionError } from "../voice-status";
+import {
+  microphoneName,
+  noSpeechText,
+  type VoiceStopNotice,
+  voiceCaptureError,
+  voiceTranscriptionError,
+} from "../voice-status";
 import { conversationOwnerId } from "./composer-store";
 
 const LIVE_TRANSCRIPT_INTERVAL_MS = 1_000;
@@ -221,7 +227,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
           stopNotice = "microphone";
           deps.setVoicePhase("transcribing");
         }
-        void finishVoiceRecording(recorder.mimeType);
+        void finishVoiceRecording(recorder);
       });
       recorder.start(cloud ? STREAM_INTERVAL_MS : LIVE_TRANSCRIPT_INTERVAL_MS);
       startVoiceMeter(stream);
@@ -385,7 +391,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     } catch {}
   }
 
-  async function finishVoiceRecording(mimeType: string): Promise<void> {
+  async function finishVoiceRecording(recorder: Pick<MediaRecorder, "mimeType" | "stream">): Promise<void> {
+    const mimeType = recorder.mimeType;
     const targetAgentId = resources.voiceAgentId;
     const targetServerId = resources.voiceServerId;
     const threadKey = deps.voiceThreadKey();
@@ -441,7 +448,8 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
         const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(segments.samples)) });
         result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
       }
-      if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
+      if (!result.text.trim())
+        throw new Error(await noSpeechText(new Blob(chunks, { type: mimeType }), microphoneName(recorder.stream)));
       analytics.track("voice_transcription", {
         result: "succeeded",
         audio_duration_seconds: audioDurationSeconds,
