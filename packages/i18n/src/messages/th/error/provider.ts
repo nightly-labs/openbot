@@ -507,6 +507,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "คำสั่ง .cmd หรือ .bat ใช้ได้เฉพาะตัวอักษร ตัวเลข และ - _ . , : = @ + / \\ ในอาร์กิวเมนต์",
   "error.provider.customAgentNotFound": "OpenBot ไม่พบ {command} ป้อนพาธแบบเต็มของคำสั่ง",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot หาโปรแกรมของ {agent} ไม่พบ ใน การตั้งค่าเซิร์ฟเวอร์ → ผู้ให้บริการ ให้ติดตั้งใหม่จากรีจิสทรี ACP หรือเปลี่ยนคำสั่งของมันใน เอเจนต์ที่กำหนดเอง",
   "error.provider.customAgentCheckTimedOut": "เอเจนต์ไม่ตอบภายใน 20 วินาที",
   "error.provider.customAgentCheckStopped": "เอเจนต์หยุดก่อนที่จะตอบ",
   "error.provider.customAgentProtocolVersion": "เอเจนต์ใช้ ACP เวอร์ชัน {version} OpenBot ใช้เวอร์ชัน 1",

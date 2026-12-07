@@ -560,6 +560,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "Polecenie .cmd lub .bat może mieć w argumentach tylko litery, cyfry i - _ . , : = @ + / \\.",
   "error.provider.customAgentNotFound": "OpenBot nie może znaleźć {command}. Wpisz pełną ścieżkę polecenia.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot nie może znaleźć programu {agent}. W Ustawieniach serwera → Dostawcy zainstaluj go ponownie z Rejestru ACP albo zmień jego polecenie w sekcji Własni agenci.",
   "error.provider.customAgentCheckTimedOut": "Agent nie odpowiedział w ciągu 20 sekund.",
   "error.provider.customAgentCheckStopped": "Agent zatrzymał się, zanim odpowiedział.",
   "error.provider.customAgentProtocolVersion": "Agent używa ACP w wersji {version}. OpenBot używa wersji 1.",

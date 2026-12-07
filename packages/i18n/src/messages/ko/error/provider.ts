@@ -560,6 +560,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     ".cmd 또는 .bat 명령의 인수에는 문자, 숫자, - _ . , : = @ + / \\ 만 사용할 수 있어요.",
   "error.provider.customAgentNotFound": "OpenBot이 {command}을(를) 찾을 수 없어요. 명령의 전체 경로를 입력하세요.",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot이 {agent}의 프로그램을 찾을 수 없어요. 서버 설정 → 제공자에서 ACP 레지스트리로 다시 설치하거나, 사용자 지정 에이전트에서 명령을 바꿔 주세요.",
   "error.provider.customAgentCheckTimedOut": "에이전트가 20초 안에 응답하지 않았어요.",
   "error.provider.customAgentCheckStopped": "에이전트가 응답하기 전에 중지되었어요.",
   "error.provider.customAgentProtocolVersion":

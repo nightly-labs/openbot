@@ -568,6 +568,8 @@ export const messages = {
     "Um comando .cmd ou .bat só aceita letras, números e - _ . , : = @ + / \\ em seus argumentos.",
   "error.provider.customAgentNotFound":
     "O OpenBot não consegue encontrar {command}. Digite o caminho completo do comando.",
+  "error.provider.customAgentProgramMissing":
+    "O OpenBot não encontra o programa de {agent}. Em Configurações do servidor → Provedores, instale-o de novo pelo Registro ACP ou mude o comando dele em Agentes personalizados.",
   "error.provider.customAgentCheckTimedOut": "O agente não respondeu em 20 segundos.",
   "error.provider.customAgentCheckStopped": "O agente parou antes de responder.",
   "error.provider.customAgentProtocolVersion": "O agente usa a versão {version} do ACP. O OpenBot usa a versão 1.",

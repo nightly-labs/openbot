@@ -500,6 +500,8 @@ export const messages = {
   "error.provider.customAgentArgsInvalid": "引數中不能包含換行。最多使用 32 個引數。",
   "error.provider.customAgentWindowsScript": ".cmd 或 .bat 命令的引數只能包含字母、數字以及 - _ . , : = @ + / \\。",
   "error.provider.customAgentNotFound": "OpenBot 找不到 {command}。請填寫命令的完整路徑。",
+  "error.provider.customAgentProgramMissing":
+    "OpenBot 找不到 {agent} 的程式。請在「伺服器設定 → 供應商」中從 ACP 登錄檔重新安裝，或在「自定義助手」中更改它的命令。",
   "error.provider.customAgentCheckTimedOut": "助手在 20 秒內沒有響應。",
   "error.provider.customAgentCheckStopped": "助手在響應之前就停止了。",
   "error.provider.customAgentProtocolVersion": "該助手使用 ACP 版本 {version}，而 OpenBot 使用版本 1。",

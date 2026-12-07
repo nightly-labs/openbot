@@ -534,6 +534,8 @@ export const messages = {
   "error.provider.customAgentWindowsScript":
     "لا يقبل أمر .cmd أو .bat في وسيطاته إلا الأحرف والأرقام و - _ . , : = @ + / \\.",
   "error.provider.customAgentNotFound": "لا يستطيع OpenBot العثور على {command}. أدخل المسار الكامل للأمر.",
+  "error.provider.customAgentProgramMissing":
+    "لا يجد OpenBot برنامج {agent}. في إعدادات الخادم ← المزوّدون، ثبّته مرة أخرى من سجل ACP، أو غيّر أمره في الوكلاء المخصصون.",
   "error.provider.customAgentCheckTimedOut": "لم يستجب الوكيل خلال 20 ثانية.",
   "error.provider.customAgentCheckStopped": "توقف الوكيل قبل أن يستجيب.",
   "error.provider.customAgentProtocolVersion": "يستخدم الوكيل إصدار ACP {version}. يستخدم OpenBot الإصدار 1.",
