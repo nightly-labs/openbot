@@ -25,7 +25,12 @@ import { listenLoopback } from "./listen-loopback";
 import { RemoteDesktopOperationError } from "./remote-desktop-effects";
 import { remoteDesktopKeyboardScript } from "./remote-desktop-keyboard";
 import { remoteDesktopPasteScript } from "./remote-desktop-paste";
-import type { RemoteDesktopRuntimePaths } from "./remote-desktop-runtime-artifact";
+import {
+  displayMacosVersion,
+  isMacosOlderThan,
+  type RemoteDesktopRuntimePaths,
+  readRuntimeMinimumMacosVersion,
+} from "./remote-desktop-runtime-artifact";
 import { remoteDesktopStreamWatchScript } from "./remote-desktop-stream-watch";
 import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
 import {
@@ -39,6 +44,7 @@ import { HttpError } from "./team-api/http-error";
 import { rawDataSize, rawDataText } from "./ws-raw-data";
 
 const GRANT_TTL_MS = 60_000;
+const VIEWER_RECONNECT_GRACE_MS = 60_000;
 const REMOTE_DESKTOP_MAX_SESSIONS = 4;
 const MAC_SCREEN_WAKE_TIMEOUT_MS = 2_000;
 const MAC_SCREEN_WAKE_POLL_MS = 100;
@@ -74,6 +80,7 @@ export type RemoteScreenGatewayCreateRuntime = (
 
 interface RemoteScreenGatewayOptions {
   platform: "darwin" | "win32" | "linux";
+  systemVersion?: string | undefined;
   sessionEnvironment?: Readonly<Record<string, string | undefined>>;
   unattended: boolean;
   runtimePaths: RemoteDesktopRuntimePaths | null;
@@ -121,6 +128,7 @@ interface ManagedRemoteScreenSession {
   memberId: string;
   teamSessionId: string;
   grantExpirationTimer: CancellableTimer | null;
+  viewerAbsenceTimer: CancellableTimer | null;
   teamSessionExpirationTimer: CancellableTimer;
   streamerSlot: number;
   viewerGrantHash: Buffer;
@@ -155,7 +163,7 @@ class ScreenDependencies extends Context.Service<
 export class RemoteScreenGateway {
   readonly #options: Required<Pick<RemoteScreenGatewayOptions, "createRuntime" | "audit" | "now">> &
     Omit<RemoteScreenGatewayOptions, "createRuntime" | "audit" | "now">;
-  readonly #webSockets = new webSockets.WebSocketServer({ noServer: true });
+  readonly #webSockets = new webSockets.WebSocketServer({ noServer: true, maxPayload: MAX_PENDING_STREAM_BYTES });
   readonly #localTestServers = new Map<string, Server>();
   readonly #sessions = new Map<string, ManagedRemoteScreenSession>();
   readonly #pendingStreamStarts: Array<{ sessionId: string; start: () => void }> = [];
@@ -178,6 +186,7 @@ export class RemoteScreenGateway {
   #screenRecordingDenied = false;
   #activeStreamStart: { sessionId: string; timeout: ReturnType<typeof setTimeout> } | null = null;
   #linuxWithoutX11: boolean;
+  #macosUpdate: RemoteScreenError | null | undefined;
 
   constructor(options: RemoteScreenGatewayOptions) {
     this.#options = {
@@ -247,6 +256,11 @@ export class RemoteScreenGateway {
         this.#options.platform !== "darwin"
           ? sourceText("status.remote.setupMacOnly")
           : sourceText("status.remote.setupInstallHost");
+      return result;
+    }
+    const macosUpdate = yield* this.#macosUpdateRequired();
+    if (macosUpdate) {
+      result.message = macosUpdate.message;
       return result;
     }
     yield* Effect.acquireUseRelease(
@@ -546,6 +560,8 @@ export class RemoteScreenGateway {
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.runtimeMissing")),
       });
     }
+    const macosUpdate = yield* this.#macosUpdateRequired();
+    if (macosUpdate) return yield* new RemoteWorkflowError({ cause: macosUpdate });
     if (this.#options.platform === "win32" && this.#options.sessionDisconnected?.()) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.windowsSessionDisconnected")),
@@ -630,6 +646,7 @@ export class RemoteScreenGateway {
       memberId: input.memberId,
       teamSessionId: input.teamSessionId,
       grantExpirationTimer,
+      viewerAbsenceTimer: null,
       teamSessionExpirationTimer,
       streamerSlot,
       viewerGrantHash: secretHash(viewerGrant),
@@ -795,6 +812,7 @@ export class RemoteScreenGateway {
         session.viewerGrantUsed = true;
         session.grantExpirationTimer?.cancel();
         session.grantExpirationTimer = null;
+        this.#closeWhenViewerStaysAway(session);
         session.viewerCookieHash = secretHash(cookie);
         const cookiePolicy =
           this.#localTestServers.has(session.snapshot.id) || request.headers["x-forwarded-proto"] === "https"
@@ -808,6 +826,7 @@ export class RemoteScreenGateway {
         return;
       }
       if (!this.#viewerAuthorized(request, session)) return sendText(response, 401, "Remote viewer is not authorized.");
+      if (!session.clientSocket && session.viewerAbsenceTimer) this.#closeWhenViewerStaysAway(session);
       if (!route.startsWith("moonlight")) return sendText(response, 404, "Remote route not found.");
       const upstreamPath = route.slice("moonlight".length) || "/";
       if (!allowedMoonlightPath(upstreamPath)) return sendText(response, 404, "Moonlight route is not exposed.");
@@ -846,6 +865,8 @@ export class RemoteScreenGateway {
       session.upstreamSocket?.close();
       session.clientSocket = client;
       session.upstreamSocket = upstream;
+      session.viewerAbsenceTimer?.cancel();
+      session.viewerAbsenceTimer = null;
       upstream.once("open", () => {
         this.#queueStreamStart(session.snapshot.id, () => {
           if (
@@ -910,6 +931,8 @@ export class RemoteScreenGateway {
         upstream.close();
         if (this.#testSessionId === session.snapshot.id)
           Effect.runFork(this.closeSession(session.snapshot.id, "connection_failed"));
+        else if (!session.clientSocket && this.#sessions.get(session.snapshot.id) === session)
+          this.#closeWhenViewerStaysAway(session);
       };
       client.once("close", close);
       upstream.once("close", close);
@@ -939,6 +962,7 @@ export class RemoteScreenGateway {
       }
       this.#finishStreamStart(id);
       session.grantExpirationTimer?.cancel();
+      session.viewerAbsenceTimer?.cancel();
       session.teamSessionExpirationTimer.cancel();
       session.snapshot.phase = "disconnecting";
       session.clientSocket?.close(4403, reason);
@@ -1101,6 +1125,8 @@ export class RemoteScreenGateway {
     const paths = this.#options.runtimePaths;
     if (!paths || this.#linuxWithoutX11)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.runtimeUnavailable")) });
+    const macosUpdate = yield* this.#macosUpdateRequired();
+    if (macosUpdate) return yield* new RemoteWorkflowError({ cause: macosUpdate });
     const dependencies = yield* ScreenDependencies;
     if (!this.#runtime) {
       const onDiagnostic = this.#options.onDiagnostic;
@@ -1130,6 +1156,25 @@ export class RemoteScreenGateway {
       .pipe(Effect.mapError(({ cause }: RemoteDesktopOperationError) => new RemoteWorkflowError({ cause })));
     this.#selectedDisplayId = this.#runtimeState.selectedDisplayId;
     return this.#runtimeState;
+  });
+
+  readonly #macosUpdateRequired = Effect.fn("RemoteScreenGateway.macosUpdateRequired")(function* (
+    this: RemoteScreenGateway,
+  ) {
+    const { platform, systemVersion, runtimePaths } = this.#options;
+    if (platform !== "darwin" || !systemVersion || !runtimePaths) return null;
+    if (this.#macosUpdate !== undefined) return this.#macosUpdate;
+    const { minimum, complete } = yield* readRuntimeMinimumMacosVersion(runtimePaths);
+    const update =
+      minimum && isMacosOlderThan(systemVersion, minimum)
+        ? new RemoteScreenError(
+            503,
+            "host_unavailable",
+            sourceText("error.remote.macosUpdateRequired", { version: displayMacosVersion(minimum) }),
+          )
+        : null;
+    if (complete) this.#macosUpdate = update;
+    return update;
   });
 
   #runtimeStartRefusal(error: unknown): RemoteScreenError {
@@ -1305,6 +1350,19 @@ export class RemoteScreenGateway {
       ...(reason ? { reason } : {}),
       timestamp: new Date(this.#options.now()).toISOString(),
     });
+  }
+
+  #closeWhenViewerStaysAway(session: ManagedRemoteScreenSession): void {
+    session.viewerAbsenceTimer?.cancel();
+    const id = session.snapshot.id;
+    session.viewerAbsenceTimer = scheduleDeadline(
+      this.#options.now() + VIEWER_RECONNECT_GRACE_MS,
+      this.#options.now,
+      () => {
+        if (this.#sessions.get(id) === session && !session.clientSocket)
+          Effect.runFork(this.closeSession(id, "session_expired"));
+      },
+    );
   }
 
   #pruneExpiredGrants(): void {

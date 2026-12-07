@@ -1,3 +1,4 @@
+import { CHROME_EXTENSION_URL } from "@openbot/contracts/browser-extension";
 import type {
   AddedAgent,
   InstallMarketplaceAgentInput,
@@ -66,7 +67,8 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
     },
     addAgent: async (input, serverId) =>
       serverId ? port.agent.addMarketplaceAgent(input, serverId) : (await port.marketplaceAgents.install(input)).agent,
-    openUrl: (url) => appPort().openUrl(url),
+    openUrl: (url) =>
+      url === CHROME_EXTENSION_URL ? appPort().openExternal("chrome-extension") : appPort().openUrl(url),
     signInRelay: {
       page: (url, serverId) => port.agent.mcpSignInRelay({ url }, serverId),
       open: (url, serverId) => port.agent.openMcpSignInRelay({ url }, serverId),

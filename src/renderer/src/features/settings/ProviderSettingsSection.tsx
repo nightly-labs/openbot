@@ -52,8 +52,8 @@ import {
   type ProviderKeyApi,
 } from "@openbot/ui/features/settings/OpenCodeKeyDialog";
 import {
-  type ProviderClaudeCompactWindow,
   type ProviderClaudeUserSetup,
+  type ProviderCompactionSize,
   type ProviderDefaultChoice,
   type ProviderEnvironmentControl,
   type ProviderModelVisibilityControl,
@@ -66,12 +66,13 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, Show, untrack } from "solid-js";
 import { ProviderSignInDialogs } from "../../components/ProviderSignInDialogs";
 import type { ProviderConnectionApi } from "../../components/provider-connection-api";
+import { useLayout } from "../../layout";
 import { createCustomProviderHostState } from "../custom-providers/custom-provider-host-state";
-import {
-  createProviderClaudeCompactWindow,
-  type ProviderClaudeCompactWindowSource,
-} from "./provider-claude-compact-window";
 import { createProviderClaudeUserSetup, type ProviderClaudeUserSetupSource } from "./provider-claude-user-setup";
+import {
+  createProviderContextCompactionSizes,
+  type ProviderContextCompactionSizesSource,
+} from "./provider-context-compaction-sizes";
 import { createProviderEnvironment, type ProviderEnvironmentSource } from "./provider-environment";
 import { createHostDefaultProvider, type HostDefaultProviderSource } from "./provider-host-default";
 import { createProviderModelVisibility, type ProviderModelVisibilitySource } from "./provider-model-visibility";
@@ -101,6 +102,7 @@ interface ProviderSettingsSectionProps {
   customProviders?: readonly CustomProviderSummary[] | undefined;
   onDeleteCustomProvider?: ((id: string) => Promise<CustomProviderRestart>) | undefined;
   onUpdateCustomProvider?: ((input: UpdateCustomProviderInput) => Promise<CustomProviderRestart>) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   localEndpoints?: boolean | undefined;
   customProviderHarnessChoice?: boolean | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -116,13 +118,14 @@ interface ProviderSettingsSectionProps {
   onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
   promptCache?: ProviderPromptCache | undefined;
   claudeUserSetup?: ProviderClaudeUserSetup | undefined;
-  claudeCompactWindow?: ProviderClaudeCompactWindow | undefined;
+  compactionSize?: ((provider: AgentProviderId) => ProviderCompactionSize | undefined) | undefined;
   environment?: ((provider: AgentProviderId) => ProviderEnvironmentControl | undefined) | undefined;
   modelVisibility?: ((provider: AgentProviderId) => ProviderModelVisibilityControl) | undefined;
 }
 
 function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
   const i18n = useText();
+  const layout = useLayout();
   const customProviders = () => props.customProviders ?? [];
   const [saving, setSaving] = createStore<{
     pending: { provider: AgentProviderId; custom: boolean } | null;
@@ -236,6 +239,11 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
       }
     },
   });
+  function openAddCustomProvider(): void {
+    props.refreshCustomProviders?.();
+    if (props.detectedProviderApi) setChoosing(true);
+    else host.openForm();
+  }
   const editing = () => host.state.editing;
   const editDraft = () => {
     const provider = editing();
@@ -263,6 +271,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         }
         disabled={Boolean(saving.pending)}
         usage={props.usage}
+        usagePace={{ shown: layout.usagePaceShown(), onChange: layout.setUsagePaceShown }}
         customProviders={customProviders()}
         customProviderHarnesses={Boolean(harnesses())}
         onDownloadProvider={props.onDownloadProvider ? downloadProvider : undefined}
@@ -277,9 +286,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         connection={props.connection}
         onCancelProviderSignIn={props.onCancelProviderSignIn}
         onInstallProvider={props.onInstallProvider}
-        onAddCustomProvider={
-          props.onAddCustomProvider ? (props.detectedProviderApi ? () => setChoosing(true) : host.openForm) : undefined
-        }
+        onAddCustomProvider={props.onAddCustomProvider ? openAddCustomProvider : undefined}
         onEditCustomProvider={props.onUpdateCustomProvider ? host.openEdit : undefined}
         onRemoveCustomProvider={props.onDeleteCustomProvider ? (provider) => void host.remove(provider) : undefined}
         removingCustomProvider={host.state.removing}
@@ -289,7 +296,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
         onDetailChange={props.onDetailChange}
         promptCache={props.promptCache}
         claudeUserSetup={props.claudeUserSetup}
-        claudeCompactWindow={props.claudeCompactWindow}
+        compactionSize={props.compactionSize}
         environment={props.environment}
         modelVisibility={props.modelVisibility}
         footer={
@@ -520,6 +527,7 @@ export interface HostProviderSettings {
   onDetectionSettingsChange?: ((value: ProviderDetectionSettingsValue) => void) | undefined;
   detectionSettingsError?: string | null | undefined;
   onShown?: (() => void) | undefined;
+  refreshCustomProviders?: (() => void) | undefined;
   usage?: readonly AccountUsageProviderRow[] | undefined;
 }
 
@@ -530,7 +538,7 @@ export function HostProviderSettingsPanel(
     onDetailChange?: ((detail: ProviderSettingsDetail | null) => void) | undefined;
     promptCache?: ProviderPromptCacheSource | undefined;
     claudeUserSetup?: ProviderClaudeUserSetupSource | undefined;
-    claudeCompactWindow?: ProviderClaudeCompactWindowSource | undefined;
+    compactionSizes?: ProviderContextCompactionSizesSource | undefined;
     providerEnvironment?: ProviderEnvironmentSource | undefined;
     modelVisibility?: ProviderModelVisibilitySource | undefined;
     hostDefaultProvider?: HostDefaultProviderSource | undefined;
@@ -549,8 +557,8 @@ export function HostProviderSettingsPanel(
     () => props.claudeUserSetup,
     () => props.agentStatus,
   );
-  const claudeCompactWindow = createProviderClaudeCompactWindow(
-    () => props.claudeCompactWindow,
+  const compactionSize = createProviderContextCompactionSizes(
+    () => props.compactionSizes,
     () => props.agentStatus,
   );
   const environment = createProviderEnvironment(
@@ -614,6 +622,7 @@ export function HostProviderSettingsPanel(
         customProviders={props.customProviders}
         onDeleteCustomProvider={props.onDeleteCustomProvider}
         onUpdateCustomProvider={props.onUpdateCustomProvider}
+        refreshCustomProviders={props.refreshCustomProviders}
         localEndpoints={props.hostName === undefined}
         customProviderHarnessChoice={props.customProviderHarnessChoice}
         accountActions={props.accountActions}
@@ -627,7 +636,7 @@ export function HostProviderSettingsPanel(
         onDetailChange={props.onDetailChange}
         promptCache={promptCache()}
         claudeUserSetup={claudeUserSetup()}
-        claudeCompactWindow={claudeCompactWindow()}
+        compactionSize={compactionSize()}
         environment={environment()}
         modelVisibility={modelVisibility()}
         detectionSettings={

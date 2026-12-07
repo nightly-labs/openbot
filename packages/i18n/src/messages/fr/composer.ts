@@ -36,6 +36,12 @@ export const messages = {
   "composer.imageInput.label": "Activer les images pour {model}",
   "composer.imageInput.pending": "Activation…",
   "composer.imageInput.action": "Activer les images",
+  "composer.imageModel.body":
+    "{model} ne reçoit que du texte, il ne voit donc pas les images jointes. {target} peut lire les images.",
+  "composer.imageModel.bodyNoTarget":
+    "{model} ne reçoit que du texte, il ne voit donc pas les images jointes. Choisissez un modèle qui peut lire les images.",
+  "composer.imageModel.pending": "Changement…",
+  "composer.imageModel.action": "Utiliser {target}",
   "composer.usageLimit.credits":
     "Vous avez utilisé toute la limite de votre forfait {provider}. Vos agents utilisent maintenant vos crédits.",
   "composer.usageLimit.creditsResets":
@@ -115,6 +121,7 @@ export const messages = {
   "composer.voice.limitSoon": "L’enregistrement s’arrête dans {seconds} secondes.",
   "composer.voice.limitReached":
     "L’enregistrement s’est arrêté à la limite de 10 minutes. Ce que vous avez dit est dans le message.",
+  "composer.voice.microphoneStopped": "Le micro s’est arrêté. Ce que vous avez dit jusque-là est dans le message.",
   "composer.voice.languageNotice":
     "La dictée connaît 25 langues européennes, comme l’anglais. Les autres langues demandent un modèle plus grand ({size}), et le texte s’affiche après l’arrêt.",
   "composer.voice.languageNotice.action": "Je parle une autre langue",
@@ -161,9 +168,16 @@ export const messages = {
   "composer.fastMode.confirmDescription":
     "Claude répond plus vite, mais chaque token coûte plus cher. Avec un abonnement Claude, le mode rapide utilise toujours des crédits d’utilisation, même s’il reste de l’utilisation dans votre forfait.",
   "composer.fastMode.confirm": "Activer",
+  "composer.unsavedKey.title": "Enregistrer la clé d'abord ?",
+  "composer.unsavedKey.description":
+    "Vous avez saisi une clé dans le formulaire, mais vous ne l'avez pas enregistrée. Si vous envoyez votre message maintenant, le formulaire se ferme et la clé est perdue.",
+  "composer.unsavedKey.save": "Enregistrer et envoyer",
+  "composer.unsavedKey.send": "Envoyer sans la clé",
   "composer.context.label": "Contexte rempli à {percent}",
   "composer.context.labelEstimated": "Contexte rempli à environ {percent}",
   "composer.context.labelCompacting": "Compactage du contexte",
+  "composer.context.labelUnknown": "Taille du contexte encore inconnue",
+  "composer.context.unknown": "La taille du contexte s'affiche après la prochaine réponse.",
   "composer.context.title": "Contexte",
   "composer.context.percent": "Rempli à {percent}",
   "composer.context.tokens": "{used} jetons sur {total}",

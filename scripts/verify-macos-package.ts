@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { constants, existsSync } from "node:fs";
 import { access, lstat, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -51,11 +51,14 @@ const cuaDriverPath = resolve(resourcesPath, "cua-driver/darwin", architecture);
 const databaseHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/agent-database-host.js");
 const voiceHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-transcription-host.js");
 const speechHostPath = resolve(resourcesPath, "app.asar.unpacked/out/main/voice-speech-host.js");
+const nodePtyPath = resolve(resourcesPath, `app.asar.unpacked/node_modules/@lydell/node-pty-darwin-${architecture}`);
 
 await Promise.all([
   access(executablePath),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/package.json")),
   access(resolve(resourcesPath, "app.asar.unpacked/node_modules/effect/dist/index.js")),
+  access(resolve(nodePtyPath, "pty.node")),
+  access(resolve(nodePtyPath, "spawn-helper"), constants.X_OK),
   access(
     resolve(
       resourcesPath,
@@ -89,6 +92,13 @@ await Promise.all([
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/sunshine-v2026.516.143833-openbot.patch")),
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot-source.tar.gz")),
   access(resolve(resourcesPath, "remote-desktop-runtime/sources/moonlight-web-stream-v2.10.0-openbot.patch")),
+  access(
+    resolve(
+      resourcesPath,
+      "remote-desktop-runtime/sources/webrtc-rs-c9675e222245e95c056e2dcc0195fb076ffa9b89-openbot-source.tar.gz",
+    ),
+  ),
+  access(resolve(resourcesPath, "remote-desktop-runtime/sources/webrtc-rs-0.17.1-openbot.patch")),
   access(resolve(remoteRuntimePath, "Sunshine.app/Contents/MacOS/Sunshine")),
   access(resolve(remoteRuntimePath, "web-server")),
   access(resolve(remoteRuntimePath, "streamer")),
@@ -174,6 +184,10 @@ if (
     "voice/bark-3.0-plus-int8",
     "voice/whisper-turbo-int8",
     "voice/cohere-transcribe-14-lang-int8",
+    "voice/parakeet-ultra-int8",
+    "voice/qwen3-asr-0.6b-int8-2026-03-25",
+    "voice/sense-voice-small-int8-2024-07-17",
+    "voice/zipformer-thai-2024-06-20",
     "voice/supertonic-3-int8",
   ].some((path) => existsSync(resolve(resourcesPath, path))) ||
   ["encoder.int8.onnx", "turbo-encoder.int8.onnx", "vocoder.int8.onnx"].some((name) =>
@@ -183,6 +197,9 @@ if (
   throw new Error("The on-demand voice models must not be in the application.");
 }
 
+for (const name of ["pty.node", "spawn-helper"]) {
+  run("codesign", ["--verify", "--strict", "--verbose=2", resolve(nodePtyPath, name)]);
+}
 for (const name of ["Sunshine.app", "web-server", "streamer"]) {
   run("codesign", ["--verify", "--strict", "--verbose=2", resolve(remoteRuntimePath, name)]);
 }

@@ -16,6 +16,8 @@ export const messages = {
   "error.remote.testPanelFailed": "Host nie mógł otworzyć panelu testowego.",
   "error.remote.sessionCapacity": "Host ma już cztery aktywne sesje.",
   "error.remote.linuxNeedsX11": "Zdalny pulpit w systemie Linux wymaga sesji X11. Wayland nie jest obsługiwany.",
+  "error.remote.macosUpdateRequired":
+    "Zdalny pulpit wymaga systemu macOS {version} lub nowszego na hoście. Zaktualizuj macOS na hoście, a następnie spróbuj ponownie.",
   "error.remote.runtimeMissing":
     "Brakuje środowiska Sunshine i Moonlight Web lub nie jest ono obsługiwane na tym hoście. Zainstaluj pełne wydanie OpenBot na Macu, hoście Windows x64 lub hoście Linux x64, a następnie uruchom ponownie OpenBot.",
   "error.remote.testActive": "Test zdalnego pulpitu jest aktywny. Spróbuj ponownie po jego zakończeniu.",
@@ -110,6 +112,8 @@ export const messages = {
   "error.remote.fileTransportIsStopped": "Transport plików WebRTC jest zatrzymany.",
   "error.remote.fileTooLarge": "Plik jest większy niż 100 MB.",
   "error.remote.fileSetTooLarge": "Aktywny zestaw plików jest większy niż 250 MB.",
+  "error.remote.fileSetBusy":
+    "Zbyt wiele dużych plików jest przesyłanych jednocześnie. Poczekaj, aż się zakończą, i spróbuj ponownie.",
   "error.remote.fileTransferTimeout": "Przekroczono limit czasu przesyłania pliku WebRTC.",
   "error.remote.fileTransferFailed": "Przesyłanie pliku WebRTC nie powiodło się.",
   "error.remote.fileResumeFailed": "Nie udało się wznowić przesyłania pliku WebRTC przed upływem terminu.",

@@ -24,6 +24,8 @@ declare namespace chrome {
     const id: string;
     function getURL(path: string): string;
     function getManifest(): { version: string };
+    function reload(): void;
+    const onUpdateAvailable: { addListener(listener: (details: { version: string }) => void): void };
     interface MessageSender {
       tab?: tabs.Tab;
       url?: string;
@@ -62,20 +64,25 @@ declare namespace chrome {
     interface Alarm {
       name: string;
     }
-    function create(name: string, info: { when: number }): Promise<void>;
+    function create(name: string, info: { when: number } | { delayInMinutes: number }): Promise<void>;
     function clear(name: string): Promise<boolean>;
     const onAlarm: { addListener(listener: (alarm: Alarm) => void): void };
   }
   export namespace notifications {
     function create(
       id: string,
-      options: { type: "basic"; iconUrl: string; title: string; message: string },
+      options: { type: "basic"; iconUrl: string; title: string; message: string; requireInteraction?: boolean },
     ): Promise<string>;
     function clear(id: string): Promise<boolean>;
     const onClicked: { addListener(listener: (id: string) => void): void };
   }
+  export namespace action {
+    function setBadgeText(details: { text: string }): Promise<void>;
+  }
   export namespace windows {
     const WINDOW_ID_CURRENT: number;
+    function getLastFocused(): Promise<{ id?: number; focused: boolean }>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   export namespace offscreen {
     function createDocument(details: { url: string; reasons: string[]; justification: string }): Promise<void>;
@@ -118,14 +125,16 @@ declare namespace chrome {
       createProperties?: { windowId: number };
     }): Promise<number>;
     function ungroup(tabIds: number[]): Promise<void>;
+    interface TabChange {
+      url?: string;
+      title?: string;
+      groupId?: number;
+      status?: string;
+    }
+    type TabUpdatedListener = (tabId: number, change: TabChange, tab: Tab) => void;
     const onUpdated: {
-      addListener(
-        listener: (
-          tabId: number,
-          change: { url?: string; title?: string; groupId?: number; status?: string },
-          tab: Tab,
-        ) => void,
-      ): void;
+      addListener(listener: TabUpdatedListener): void;
+      removeListener(listener: TabUpdatedListener): void;
     };
     const onRemoved: {
       addListener(listener: (tabId: number) => void): void;
@@ -148,6 +157,7 @@ declare namespace chrome {
   namespace _debugger {
     interface Debuggee {
       tabId: number;
+      sessionId?: string;
     }
     function attach(target: Debuggee, version: string): Promise<void>;
     function detach(target: Debuggee): Promise<void>;
@@ -155,8 +165,10 @@ declare namespace chrome {
     type Params = { readonly [key: string]: ParamValue };
     function sendCommand(target: Debuggee, method: string, params?: Params): Promise<unknown>;
     const onDetach: { addListener(listener: (source: { tabId?: number }, reason: string) => void): void };
+    type EventListener = (source: Partial<Debuggee>, method: string, params?: unknown) => void;
     const onEvent: {
-      addListener(listener: (source: { tabId?: number }, method: string, params?: unknown) => void): void;
+      addListener(listener: EventListener): void;
+      removeListener(listener: EventListener): void;
     };
   }
 
@@ -172,6 +184,7 @@ declare namespace chrome {
     function cancel(downloadId: number): Promise<void>;
     const onDeterminingFilename: {
       addListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
+      removeListener(listener: (item: DownloadItem, suggest: () => void) => boolean | undefined): void;
     };
   }
   export namespace identity {

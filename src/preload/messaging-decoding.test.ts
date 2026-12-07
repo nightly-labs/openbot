@@ -22,7 +22,7 @@ const account = {
   ownNumber: false,
   allowedSenders: [
     { id: "48600100300", kind: "contact", name: "Ben" },
-    { id: "120363000000000000@g.us", kind: "group", name: "Team", readOnly: true },
+    { id: "120363000000000000@g.us", kind: "group", name: "Team", readOnly: true, everyMessage: false },
   ],
   pendingRequests: [{ code: "ABC234", senderId: "48600100400", name: "Cara", expiresAt: "2026-10-30T12:00:00.000Z" }],
 };
@@ -51,6 +51,15 @@ describe("WhatsApp replies from main", () => {
       ...overview,
       accounts: [
         { ...account, allowedSenders: [{ id: "48600100300", kind: "contact", name: "Ben", readOnly: "yes" }] },
+      ],
+    },
+    {
+      ...overview,
+      accounts: [
+        {
+          ...account,
+          allowedSenders: [{ id: "120363000000000000@g.us", kind: "group", name: "Team", everyMessage: 1 }],
+        },
       ],
     },
     { ...overview, accounts: [{ ...account, pendingRequests: [{ ...account.pendingRequests[0], code: "abc" }] }] },

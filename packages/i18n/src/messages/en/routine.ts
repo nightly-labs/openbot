@@ -114,10 +114,13 @@ export const messages = defineMessages("routine", {
   "routine.history.ignored.eventType": "Ignored: other event type",
   "routine.history.ignored.filter": "Ignored: filters did not match",
   "routine.history.ignored.inactive": "Ignored: routine paused",
-  "routine.history.skipped": { one: "Skipped: OpenBot was closed", other: "{count} skipped: OpenBot was closed" },
+  "routine.history.skipped": {
+    one: "Skipped: did not run at the scheduled time",
+    other: "{count} skipped: did not run at the scheduled time",
+  },
   "routine.history.skippedMore": {
-    one: "More than {count} skipped: OpenBot was closed",
-    other: "More than {count} skipped: OpenBot was closed",
+    one: "More than {count} skipped: did not run at the scheduled time",
+    other: "More than {count} skipped: did not run at the scheduled time",
   },
   "routine.history.ranLate": "Ran late at {time}",
   "routine.history.range": "{from} – {until}",
@@ -327,7 +330,7 @@ export const messages = defineMessages("routine", {
   "routine.webhook.secretGiven": "{name} has the new signing secret.",
   "routine.webhook.stepDone": "Done",
   "routine.webhook.stepUrl": "Copy the endpoint into the sending service",
-  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 64 KiB.",
+  "routine.webhook.stepUrlHint": "The sender makes a POST request with a JSON body of at most 512 KiB.",
   "routine.webhook.saveForUrl": "Save and get the endpoint",
   "routine.webhook.stepSecret": "Add the signing secret to the sender",
   "routine.webhook.stepSecretHint":
@@ -359,6 +362,11 @@ export const messages = defineMessages("routine", {
   "routine.settings.missedPolicy.runOnce": "Run once when OpenBot opens",
   "routine.settings.runInThread": "Run in a separate thread",
   "routine.settings.runInSaveFailed": "The routine is saved, but its separate thread setting is not. Try again.",
+  "routine.settings.checkScript.label": "Check script",
+  "routine.settings.checkScript.help":
+    "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "routine.settings.checkScript.remove": "Remove script",
+  "routine.settings.checkScript.removeFailed": "The check script was not removed. Try again.",
   "routine.settings.resultDestination": "Send answers to",
   "routine.settings.resultDestination.none": "Only this chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

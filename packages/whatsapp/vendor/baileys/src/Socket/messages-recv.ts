@@ -76,6 +76,7 @@ import {
 	getBinaryNodeChildString,
 	getBinaryNodeChildUInt,
 	isJidGroup,
+	isJidMetaAI,
 	isJidNewsletter,
 	isJidStatusBroadcast,
 	isLidUser,
@@ -1748,7 +1749,8 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 							// message was sent by us from a different device
 							type = 'sender'
 							// need to specially handle this case
-							if (isLidUser(msg.key.remoteJid!) || isLidUser(msg.key.remoteJidAlt)) {
+							// OPENBOT PATCH: a sender receipt for a bot chat also goes to our sending device.
+							if (isLidUser(msg.key.remoteJid!) || isLidUser(msg.key.remoteJidAlt) || isJidMetaAI(msg.key.remoteJid!)) {
 								participant = author // TODO: investigate sending receipts to LIDs and not PNs
 							}
 						} else if (!sendActiveReceipts) {
@@ -1963,12 +1965,26 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 			}
 		}
 
+	// OPENBOT PATCH: WhatsApp now sends contacts' statuses as a top-level <status> stanza. OpenBot does not
+	// read statuses, but each one needs an ack: else WhatsApp ends the stream about 50 minutes later
+	// ("Stream Errored (ack)"), sends the stanza again at each connect, and holds new messages behind it
+	// (upstream #2858, PR #2883).
+	const handleStatus = async (node: BinaryNode) => {
+		try {
+			await sendMessageAck(node)
+		} catch (error) {
+			onUnexpectedError(error as Error, 'acking status stanza')
+		}
+	}
+
 	const offlineNodeProcessor = makeOfflineNodeProcessor(
 		new Map<MessageType, (node: BinaryNode) => Promise<void>>([
 			['message', trackNode(handleMessage)],
 			['call', trackNode(handleCall)],
 			['receipt', trackNode(handleReceipt)],
-			['notification', trackNode(handleNotification)]
+			['notification', trackNode(handleNotification)],
+			// OPENBOT PATCH: see handleStatus.
+			['status', trackNode(handleStatus)]
 		]),
 		{
 			isWsOpen: () => ws.isOpen,
@@ -2026,6 +2042,13 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 
 	ws.on('CB:notification', async (node: BinaryNode) => {
 		await processNode('notification', node, 'handling notification', handleNotification)
+	})
+
+	// OPENBOT PATCH: see handleStatus. processNode acks an ignored JID itself, outside handleStatus.
+	ws.on('CB:status', async (node: BinaryNode) => {
+		await processNode('status', node, 'acking status stanza', handleStatus).catch(error =>
+			onUnexpectedError(error, 'acking status stanza')
+		)
 	})
 	ws.on('CB:ack,class:message', (node: BinaryNode) => {
 		handleBadAck(node).catch(error => onUnexpectedError(error, 'handling bad ack'))

@@ -20,10 +20,9 @@ export const messages = {
   "queue.item.sendNowTooltip": "Zatrzymaj agenta i wyślij tę wiadomość teraz",
   "queue.item.sendNow": "Wyślij teraz",
   "queue.item.notSteered": "Nie pokierowano",
-  "queue.item.steerFallback.providerUnsupported":
-    "Ten dostawca nie może pokierować trwającą turą, więc wiadomość czeka w kolejce.",
   "queue.item.steerFallback.steerFailed": "Pokierowanie nie powiodło się, więc wiadomość czeka w kolejce.",
   "queue.item.steerFallback.routineRun": "Teraz działa rutyna, więc wiadomość czeka w kolejce.",
+  "queue.item.steerFallback.agentRequest": "Teraz działa prośba innego agenta, więc wiadomość czeka w kolejce.",
   "queue.item.runAsTask": "Uruchom w nowym wątku",
   "queue.item.runAsTaskLabel": "Uruchom wiadomość z kolejki {position} w nowym wątku",
   "queue.item.deleteLabel": "Usuń wiadomość z kolejki {position}",

@@ -86,9 +86,27 @@ change processors, routes and welcome routes there, then deploy that Worker. Wit
 binding, as in local development, every credits model is unavailable. `bun run test:credit-media`
 checks the service against a fake gateway.
 
+When the server wallet does not have enough credits for a model with a welcome route, the hold uses
+the welcome credits of the server owner (`credit_holds.via_server_id`). The host does not send the
+member who asked, so each active member can use them. A user who is not an active member gets
+`credits_spend_member`.
+
 The optional Worker variable `VIES_REQUESTER_VAT_ID` is the seller's EU VAT ID (for example
 `PL1234567890`). With it, the EU VIES check of a buyer's VAT ID returns a consultation number, which the
 Stripe customer keeps as proof of the check. Without it, the check works and has no number.
+When VIES does not answer, the buyer gets reverse charge at once, the ID stays pending
+(`openbot_vat_pending`), and the operators get an alert. The Worker adds the ID to the Stripe customer
+again, so that Stripe checks it again. Each Checkout checks a pending ID in VIES again for at most 5
+seconds, and the `customer.tax_id.updated` webhook applies Stripe's own VIES check when it finishes. When
+one of them confirms the ID, the pending mark goes. When one of them says the ID is not valid, the Worker
+removes the ID, the customer and its open subscriptions go back to Polish VAT, and the operators get an
+alert. An ID that VIES calls not valid at the save is refused.
+A buyer with a VAT ID also gives the company name and address in the billing form. The Worker saves them
+on the Stripe customer with `openbot_business_saved=true`. When the customer has this mark, a VAT ID of
+its country, a name and a full address, Checkout
+does not ask for the address (`billing_address_collection=auto`, no `customer_update`), so the buyer
+cannot change the country there. The page has `openbot_address_locked=true`, and the country check of a
+paid Checkout page skips it. An old app that sends no address gets the address fields in Checkout as before.
 `bun scripts/stripe-vat-migrate.ts` moves the subscriptions that used Stripe Tax to the Tax Rate; it is
 a dry run unless you give `--apply`.
 The Worker variable `BILLING_COUNTRY_REQUIRED=true` refuses a Checkout of an account with no billing
@@ -110,7 +128,7 @@ also sets the allow list from `HOSTED_SERVERS_TEST_ALLOW_LIST` and the developer
 `HOSTED_SERVERS_DEVELOPER_KEY` from `.env.dev`.
 
 `scripts/stripe-flows-e2e.ts` checks the plan flows against the sandbox and a local Worker: renewal,
-failed renewal, cancel at the period end, plan change, renew, delete, another account's server, a
+failed renewal, cancel at the period end, plan change, self-serve plan change (`plan-change-self-serve`), renew, delete, another account's server, a
 deleted customer, a refund, a dispute, the welcome email of a first plan, and the storage tiers
 (`storage-tier`, which needs the storage Prices of the bootstrap). The `license-*`
 scenarios check the license: buy, Checkout, one open Checkout page, change users, the user count,
@@ -308,9 +326,14 @@ Cloudflare Access also protects the admin routes (`/v1/skills/admin/`, `/v1/mark
 `<team>.cloudflareaccess.com`) and `CF_ACCESS_ADMIN_AUD` (the AUD tag of the Access application) are
 set, an admin request needs a valid `Cf-Access-Jwt-Assertion` as well as the admin token. With only
 one of them set, every admin request is refused. They are not secrets: set them in `wrangler.jsonc`
-`vars` only after the Access application exists. Development keeps them empty. People sign in to
-Access with MFA. Scripts send an Access service token when `CF_ACCESS_CLIENT_ID` and
-`CF_ACCESS_CLIENT_SECRET` are in the environment (`scripts/cloudflare-access-headers.ts`).
+`vars` only after the Access application exists. Development keeps them empty. The Access policy
+allows only the operator emails, after an email code and a Cloudflare MFA step (TOTP, biometrics or a
+security key). Use the independent MFA setting of Access for that step. Do not write a policy rule
+that needs the `amr` claim: a sign-in with an email code has no such claim, so the rule refuses
+everyone. No policy accepts a service token. Before a script calls an admin route of
+`api.openbot.run`, sign in once with `cloudflared access login https://api.openbot.run/v2/admin/`.
+The scripts then send the short-lived token of `cloudflared access token` in `cf-access-token`
+(`scripts/cloudflare-access-headers.ts`), or the value of `CF_ACCESS_TOKEN` when it is set.
 
 `COMPANY_SIGN_IN_SECRET` (at least 32 random bytes) turns on company sign-in (OpenID Connect and
 SCIM). It encrypts each company's client secret in D1, so never change or lose it: with another
@@ -387,7 +410,15 @@ does not fall back after `smtp_delivery_unknown`, an invalid input or configurat
 recipient. The fallback uses only the time left in the 25-second delivery budget of a sign-in code,
 and it does not start with less than 2 seconds left, as after three SMTP timeouts. When
 Cloudflare also fails, the answer stays the SMTP failure, so a sender limit keeps its 429. Each
-fallback sends an `email_fallback_sent` analytics event. Before the first deploy with the binding,
+fallback sends an `email_fallback_sent` analytics event with `reason` `smtp_refused`.
+
+A new sign-in code for an email that got a code less than 10 minutes before goes the other way, so
+that a code that one mail service lost goes through the other one. The Worker sends it through
+Cloudflare first (`email_fallback_sent` with `reason` `resend`). When Cloudflare refuses or fails,
+for example with `E_DAILY_LIMIT_EXCEEDED`, the Worker sends it through the SMTP mailboxes, in the
+time left in the same 25-second budget. It does not use SMTP after a Cloudflare timeout, because
+Cloudflare can already have sent the message. Without the binding, a new code goes through SMTP as
+the first one. Before the first deploy with the binding,
 onboard `openbot.run` in the Cloudflare dashboard under Email Sending, and keep
 `allowed_sender_addresses` equal to `EMAIL_FROM` and `EMAIL_LICENSE_FROM`. The preview and test
 Workers have no fallback.
@@ -481,6 +512,11 @@ ticket names `REMOTE_SIGNAL_URL`, as before.
   places, a host gets one of the homes at most 1000 km farther from it than the nearest home, from the
   Cloudflare request location. A host keeps its home while that home is near; otherwise it moves at its
   next ticket. The variable has no effect when `REMOTE_SIGNAL_HOMES` is empty.
+- `REMOTE_SIGNAL_REBALANCE_HOMES`: home IDs, as `id,id`. When a host sends a listed home as
+  `failedSignalUrl` and that home answers `/health/ready` in 2 seconds, the ticket ignores the failure
+  and the normal rules choose the home. Use it with a go-away drain to move hosts to a new near home
+  and keep the others. Empty means each `failedSignalUrl` is a failure, as before. An unknown ID is
+  ignored.
 - `REMOTE_SIGNAL_HOME_COUNTRIES`: the homes of the hosts in a country, as `CC=id+id,...` with the
   Cloudflare country code (`request.cf.country`), for example `CN=us+au`. A host in a listed country
   gets one of its homes by the same hash, and the distance rule does not apply to it. When its home
@@ -510,6 +546,14 @@ APNs payload itself, and stores and logs nothing. An update that shows an event 
 member has an `alert` with the sound of the phone and "OpenBot" as its only text (iOS shows the text
 on Apple Watch only); a host cannot give the text.
 
+`POST /v2/remote/hosts/:hostId/android-live-update` forwards a sealed Android Live Update through
+Firebase Cloud Messaging. It takes `{ machineToken, token, sessionId, event, sealed, timestamp,
+staleAt, urgent }`, checks the host credential, its own key in `LIVE_ACTIVITY_RATE_LIMITER`
+(`live-update:host:<hostId>`) and the session, and sends a data message with no readable content:
+`liveUpdate`, `timestamp`, `staleAt` and `sealed`, with priority `HIGH` when `urgent`, a 15-minute
+TTL and the collapse key `openbot-live-update`. It needs `FCM_SERVICE_ACCOUNT` and stores and logs
+nothing.
+
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The
@@ -521,6 +565,13 @@ the topic of `watchWidgetPushTopic` (`<APNS_TOPIC>.watchkitapp.push-type.widgets
 the widget, and the widget gets its data from the host over the watch direct link. It has its own key
 in `LIVE_ACTIVITY_RATE_LIMITER` and stores and logs nothing. See
 [Widget push](../../docs/architecture/watch-relay.md#widget-push).
+
+`POST /v2/remote/hosts/:hostId/wear-push` takes `{ machineToken, token, urgent }` and sends a Wear OS
+watch an FCM data message with no agent data: `data: { openbot: "watch-refresh" }`, priority `HIGH`
+when `urgent` is true, else `NORMAL`, a 1-hour TTL and the collapse key `openbot-watch-refresh`. The
+watch then gets its data from the host over the direct link. It uses the Firebase sender of the
+Android notifications, has its own key in `LIVE_ACTIVITY_RATE_LIMITER` (`wear:host:<hostId>`), and
+stores and logs nothing. See [Wear OS push](../../docs/architecture/watch-relay.md#wear-os-push).
 
 `POST /v2/remote/watch/sessions` pairs an Apple Watch with the phone account session that sends it
 (`watch_sessions` in D1). The body is `{ publicKey }`, the raw P-256 key of the watch. The answer is

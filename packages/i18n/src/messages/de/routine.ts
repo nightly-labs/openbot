@@ -115,12 +115,12 @@ export const messages = {
   "routine.history.ignored.filter": "Ignoriert: Filter stimmen nicht überein",
   "routine.history.ignored.inactive": "Ignoriert: Routine pausiert",
   "routine.history.skipped": {
-    one: "Übersprungen: OpenBot war geschlossen",
-    other: "{count} übersprungen: OpenBot war geschlossen",
+    one: "Übersprungen: nicht zur geplanten Zeit ausgeführt",
+    other: "{count} übersprungen: nicht zur geplanten Zeit ausgeführt",
   },
   "routine.history.skippedMore": {
-    one: "Mehr als {count} übersprungen: OpenBot war geschlossen",
-    other: "Mehr als {count} übersprungen: OpenBot war geschlossen",
+    one: "Mehr als {count} übersprungen: nicht zur geplanten Zeit ausgeführt",
+    other: "Mehr als {count} übersprungen: nicht zur geplanten Zeit ausgeführt",
   },
   "routine.history.ranLate": "Verspätet ausgeführt um {time}",
   "routine.history.range": "{from} – {until}",
@@ -346,6 +346,11 @@ export const messages = {
   "routine.settings.runInThread": "In einem eigenen Thread ausführen",
   "routine.settings.runInSaveFailed":
     "Die Routine ist gespeichert, die Einstellung für den eigenen Thread aber nicht. Versuche es erneut.",
+  "routine.settings.checkScript.label": "Prüfskript",
+  "routine.settings.checkScript.help":
+    "Vor jedem geplanten Lauf führt OpenBot dieses Skript aus dem Skriptordner des Agenten aus. Findet das Skript nichts Neues, endet der Lauf ohne das Modell.",
+  "routine.settings.checkScript.remove": "Skript entfernen",
+  "routine.settings.checkScript.removeFailed": "Das Prüfskript wurde nicht entfernt. Versuche es erneut.",
   "routine.settings.resultDestination": "Antworten senden an",
   "routine.settings.resultDestination.none": "Nur dieser Chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

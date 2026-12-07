@@ -15,6 +15,7 @@ export const messages = {
   "prompt.question.skip": "スキップ",
   "prompt.question.chooseAll": "当てはまるものをすべて選んでください。",
   "prompt.question.somethingElse": "その他",
+  "prompt.question.typeAnswer": "回答を入力",
   "prompt.question.emptyTitle": "待機中の質問はありません。",
   "prompt.question.emptyBody": "別の判断が必要になると、エージェントが続行します。",
   "prompt.approval.answerFailed": "この承認に応答できませんでした。もう一度お試しください。",
@@ -25,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "許可",
   "prompt.approval.alwaysAllow": "常に許可",
   "prompt.approval.deny": "拒否",
+  "prompt.inbox.label": "リクエスト",
+  "prompt.inbox.title": "{agent} が対応を待っています",
+  "prompt.inbox.needsYou": "対応待ち",
+  "prompt.inbox.hint.enter": "空のメッセージで ↑ を押すとキーで回答できます",
+  "prompt.inbox.hint.keys": "1–9 選択 · Space 選ぶ · Enter 送信 · Esc 戻る",
+  "prompt.inbox.count": { other: "{count} 件のリクエスト" },
   "prompt.approval.cut":
     "このカードにはリクエストの冒頭だけが表示されているため、拒否のみ選べます。「許可」がすぐに表示されない場合は、サーバーの OpenBot を更新してください。",
   "prompt.approval.report.bugHeadline": "バグを見つけましたか？直しましょう。",
@@ -36,6 +43,10 @@ export const messages = {
   "prompt.approval.title.command": "コマンドを実行",
   "prompt.approval.title.fileChange": "ファイルを変更",
   "prompt.approval.title.permissions": "権限を付与",
+  "prompt.approval.title.appTool": "{app}：{tool}",
+  "prompt.approval.appTool.agentAsks": "{agent} がこのアプリのツールを使おうとしています。",
+  "prompt.approval.appTool.asks": "エージェントがこのアプリのツールを使おうとしています。",
+  "prompt.approval.appTool.input": "ツールの入力",
   "prompt.approval.permissions": "要求された権限",
   "prompt.approval.network": "ネットワークアクセス",
   "prompt.approval.read": "{path} を読み取る",
@@ -45,7 +56,7 @@ export const messages = {
   "prompt.browser.title.pending": "{host} で手順を完了してください",
   "prompt.browser.cancelled": "キャンセル済み",
   "prompt.browser.reload":
-    "OpenBot はパスワードまたはコードの入力を完了できませんでした。ページを確認し、足りない部分を入力してください。サインインを完了し、ブラウザーのページを再読み込みしてから「完了しました」を選んでください。ページが再読み込みされるまで、ページの検査はブロックされます。",
+    "OpenBot はパスワードまたはコードの入力を完了できませんでした。入力欄が空に戻っている場合があります。すべての値をもう一度入力し、ページの確認があれば完了してください。サインインを完了し、ブラウザーのページを再読み込みしてから「完了しました」を選んでください。ページが再読み込みされるまで、ページの検査はブロックされます。",
   "prompt.browser.continuing": "{name} が続行しています。",
   "prompt.browser.cancelledBody": "ブラウザーの手順はキャンセルされました。",
   "prompt.browser.pendingBody":
@@ -68,6 +79,8 @@ export const messages = {
   "prompt.inputRequiredAnnouncement": "入力が必要です。{question}",
   "prompt.mediaApproval.imageTitle": "画像を生成",
   "prompt.mediaApproval.videoTitle": "動画を生成",
+  "prompt.mediaApproval.allowed": "許可済み",
+  "prompt.mediaApproval.denied": "拒否済み",
   "prompt.mediaApproval.imageModel": "画像モデル",
   "prompt.mediaApproval.videoModel": "動画モデル",
   "prompt.mediaApproval.duration": "長さ",
@@ -107,6 +120,6 @@ export const messages = {
   "prompt.creditsHold.dontAskMember":
     "エージェントはあなたにだけクレジットを求めなくなります。ほかのメンバーには引き続き届きます。",
   "prompt.creditsHold.mutedServer": "このサーバーのエージェントはクレジットを求めません",
-  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバー設定で「{setting}」をオンにしてください。",
+  "prompt.creditsHold.mutedServerUndo": "再び受け取るには、サーバーの設定で「{setting}」をオンにしてください。",
   "prompt.creditsHold.mutedMember": "エージェントはあなたにクレジットを求めません",
 } as const satisfies PartialTranslation<typeof source>;

@@ -4,6 +4,7 @@ import {
   type ClientAgentSummary,
   DEFAULT_MCP_SERVER_ACCESS,
   type InstalledSkill,
+  type LibrarySkill,
   type MarketplaceAgentDetail,
   type MarketplaceAgentSummary,
   type MarketplaceSkillQuery,
@@ -215,6 +216,29 @@ export const LOCAL_SKILL: InstalledSkill = {
   description: "Writes the Friday report from this week's closed tasks.",
 };
 
+const UNUSED_LIBRARY_SKILLS: readonly Omit<LibrarySkill, "agentIds">[] = [
+  {
+    id: "local-invoice-follow-up",
+    name: "Invoice follow-up",
+    description: "Finds unpaid invoices older than 30 days and drafts a polite reminder.",
+  },
+  {
+    id: "local-standup-digest",
+    name: "Standup digest",
+    description: "Collects yesterday's commits and tickets into a three-line standup.",
+  },
+  {
+    id: "local-meeting-notes-old",
+    name: "Meeting notes (old copy from the Notion import, do not use)",
+    description: "Old version of the meeting notes skill. The new one is in the marketplace.",
+  },
+];
+
+const LIBRARY_SKILLS: readonly Omit<LibrarySkill, "agentIds">[] = [
+  { id: LOCAL_SKILL.skillId, name: LOCAL_SKILL.name, description: LOCAL_SKILL.description ?? "" },
+  ...UNUSED_LIBRARY_SKILLS,
+];
+
 function installed(skill: MarketplaceSkillSummary, change: Partial<InstalledSkill> = {}): InstalledSkill {
   return {
     skillId: skill.id,
@@ -268,6 +292,7 @@ export interface StoryProps {
   dialogSkill?: string;
   agentStates?: Readonly<Record<string, "added" | "update">>;
   xAgent?: boolean;
+  startServers?: readonly McpServerConfig[];
   children?: (context: { model: MarketplaceModel; nav: MarketplaceNavigation }) => JSX.Element;
 }
 
@@ -364,6 +389,7 @@ export function MarketplaceStory(props: StoryProps) {
     dialogSkill,
     agentStates,
     xAgent,
+    startServers,
     children,
   } = untrack(() => ({ ...props }));
   const details = connected ? CONNECTED_CONNECTOR_DETAILS : STORY_CONNECTOR_DETAILS;
@@ -391,7 +417,9 @@ export function MarketplaceStory(props: StoryProps) {
     apps: MarketplaceApp[];
     busy: Record<string, true>;
     notice: string;
+    deletedLibrarySkills: string[];
   }>({
+    deletedLibrarySkills: [],
     added: { ...(agentStates ?? { [STORY_MARKETPLACE_AGENTS[1]?.id ?? ""]: "added" }) },
     installed: noSkills ? {} : startSkills(userAgents),
     apps: [
@@ -417,7 +445,7 @@ export function MarketplaceStory(props: StoryProps) {
           ),
         };
       }),
-      ...STORY_MCP_SERVERS.slice(signInAppNeeded ? 1 : 0, signInAppNeeded ? 2 : 1).map(
+      ...(startServers ?? STORY_MCP_SERVERS.slice(signInAppNeeded ? 1 : 0, signInAppNeeded ? 2 : 1)).map(
         (server): MarketplaceApp => ({
           kind: "custom",
           id: `custom:${server.id}`,
@@ -631,6 +659,25 @@ export function MarketplaceStory(props: StoryProps) {
     installedSkills: (agentId) => state.installed[agentId] ?? [],
     skillBusy: () => false,
     changeSkill: async (skill, change) => changeSkill(skill.id, change),
+    librarySkills: () =>
+      member
+        ? undefined
+        : LIBRARY_SKILLS.filter((skill) => !state.deletedLibrarySkills.includes(skill.id)).map((skill) => ({
+            ...skill,
+            agentIds: userAgents
+              .filter((agent) => state.installed[agent.id]?.some((entry) => entry.skillId === skill.id))
+              .map((agent) => agent.id),
+          })),
+    deleteLibrarySkills: async (skillIds) => {
+      setState((draft) => {
+        draft.deletedLibrarySkills = [...draft.deletedLibrarySkills, ...skillIds];
+        for (const agentId of Object.keys(draft.installed))
+          draft.installed[agentId] = (draft.installed[agentId] ?? []).filter(
+            (entry) => !skillIds.includes(entry.skillId),
+          );
+      });
+      return true;
+    },
     setSkillEnabled: async (agentId, skillId, on) =>
       setState((draft) => {
         const skill = draft.installed[agentId]?.find((entry) => entry.skillId === skillId);

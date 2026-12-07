@@ -25,6 +25,7 @@ export interface McpToolRuntimes {
   readonly binDirectories: readonly string[];
   readonly commandAliases: Readonly<Record<string, string>>;
   readonly catalogCommand?: (config: McpServerConfig) => McpCatalogCommand | "pending" | null;
+  readonly managedCommand?: (command: string) => string | "pending" | null;
 }
 
 interface McpCatalogCommand {
@@ -51,6 +52,10 @@ export type McpEndpointSource = (
   agentId: string | null,
 ) => Effect.Effect<McpEndpoint | McpEndpointRefusal, McpOperationError>;
 
+export type McpReconnectSource = (mcpServerId: string) => number;
+
+export const MCP_RECONNECT_HEADER = "X-OpenBot-Reconnect";
+
 type McpDropReason =
   | "command_not_found"
   | "working_directory_unsupported"
@@ -58,7 +63,8 @@ type McpDropReason =
   | "provider_limit"
   | "unusable"
   | "failed_to_start"
-  | "failed_in_provider";
+  | "failed_in_provider"
+  | "unsupported_schema";
 
 export interface McpServerDrop {
   name: string;
@@ -163,7 +169,10 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       authorization: null,
       proxied: false,
     };
-  const command = (yield* resolveMcpCommand(config.command, path)) ?? tools.commandAliases[config.command.trim()];
+  const command =
+    (yield* resolveMcpCommand(config.command, path)) ??
+    tools.commandAliases[config.command.trim()] ??
+    currentManagedCommand(config.command, tools);
   if (!command)
     return {
       config,
@@ -181,6 +190,13 @@ export const usableMcpServer = Effect.fnUntraced(function* (
     proxied: false,
   };
 });
+
+function currentManagedCommand(command: string, tools: McpToolRuntimes): string | null {
+  const expanded = expandHomePath(command);
+  if (!isAbsolute(expanded)) return null;
+  const current = tools.managedCommand?.(expanded) ?? null;
+  return current === "pending" ? null : current;
+}
 
 function appendToolRuntimes(path: string | null, binDirectories: readonly string[]): string | null {
   if (binDirectories.length === 0) return path;
@@ -285,7 +301,9 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
 ) {
   if (config.transport !== "stdio") return false;
   if (tools.catalogCommand?.(config) === "pending") return true;
-  if (isAbsolute(expandHomePath(config.command))) return false;
+  const command = expandHomePath(config.command);
+  if (isAbsolute(command))
+    return tools.managedCommand?.(command) === "pending" && (yield* isMissingCommandFile(command));
   const resolved = yield* usableMcpServer(config, tools);
   return resolved.error !== undefined && resolved.reason === "command_not_found";
 });

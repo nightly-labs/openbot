@@ -12,6 +12,7 @@ import type {
   RoutineSchedule,
 } from "@openbot/contracts/ipc";
 import {
+  isRoutineCheckScriptName,
   isRoutinePausedByRun,
   isRoutineSchedule,
   ROUTINE_LIMIT_POLICIES,
@@ -42,7 +43,13 @@ import {
 import { cachedStatement } from "./database/statement-cache";
 import type { OpenBotDatabase } from "./openbot-database";
 import { hasWebhookReceipt, insertWebhookReceipt, revokeRoutineWebhooks } from "./webhook-route-store";
-import { parseEventFilters, validateWebhookTrigger, webhookMismatch, webhookRunInstruction } from "./webhook-trigger";
+import {
+  parseEventFilters,
+  validateWebhookTrigger,
+  type WebhookEventFile,
+  webhookMismatch,
+  webhookRunInstruction,
+} from "./webhook-trigger";
 
 export interface RoutineTables {
   ownerKind: EventRoutineOwner["kind"];
@@ -59,6 +66,7 @@ export interface RoutineTables {
   limit: number;
   limitMessage: string;
   runInColumn: boolean;
+  checkScriptColumn: boolean;
 }
 
 export interface OwnedRoutine extends RoutineFields {
@@ -101,6 +109,7 @@ export interface RoutineInputFields {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  checkScript?: string;
 }
 
 export interface RoutineUpdateFields {
@@ -112,6 +121,7 @@ export interface RoutineUpdateFields {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  checkScript?: string | null;
 }
 
 interface RoutineWebhookFields {
@@ -147,9 +157,11 @@ export interface RoutineRecordInput {
 export interface ReceivedWebhookEvent {
   deliveryId: string;
   eventType: string;
+  alternateEventType?: string | undefined;
   data: EventJsonValue;
   occurredAt: string;
   receivedAt: string;
+  dataFile?: WebhookEventFile;
 }
 
 export type WebhookReceiveResult<Run = OwnedRoutineRun> =
@@ -162,6 +174,18 @@ export type WebhookReceiveResult<Run = OwnedRoutineRun> =
 export interface RoutineHoldWindow {
   since: Date;
   until: Date;
+  restart?: boolean | undefined;
+}
+
+export const ROUTINE_HOLD_RESTART_LIMIT_MS = 30 * 60_000;
+
+export function routineHoldUntilStart(
+  held: RoutineHoldWindow | undefined,
+  startedAt: Date,
+): RoutineHoldWindow | undefined {
+  if (!held?.restart || startedAt.getTime() <= held.until.getTime()) return held;
+  if (startedAt.getTime() - held.until.getTime() > ROUTINE_HOLD_RESTART_LIMIT_MS) return held;
+  return { since: held.since, until: startedAt, restart: true };
 }
 
 export class RoutineStore {
@@ -171,9 +195,9 @@ export class RoutineStore {
   ) {}
 
   protected get routineColumns(): string {
-    const { routineTable, eventPrefix, ownerColumn, runInColumn } = this.tables;
+    const { routineTable, eventPrefix, ownerColumn, runInColumn, checkScriptColumn } = this.tables;
     return `routine_id, ${ownerColumn}, name, instruction, active, timezone, limit_policy, missed_policy,
-            ${runInColumn ? "run_in, " : ""}created_at, updated_at,
+            ${runInColumn ? "run_in, " : ""}${checkScriptColumn ? "check_script, " : ""}created_at, updated_at,
             (SELECT payload_json FROM orchestration_events
              WHERE sequence = ${routineTable}.last_event_sequence AND event_type = '${eventPrefix}.paused-by-run')
               AS paused_by_run`;
@@ -242,6 +266,7 @@ export class RoutineStore {
 
   protected createRoutine(ownerId: string, input: RoutineInputFields, now = new Date()): OwnedRoutine {
     this.#validateInput(input.name, input.instruction, input.timezone, input.schedule, null);
+    this.#validateCheckScript(input.checkScript);
     this.#assertBelowLimit(ownerId);
     const routineId = randomUUID();
     const createdAt = now.toISOString();
@@ -279,6 +304,7 @@ export class RoutineStore {
           sequence,
         );
         this.#writeRunIn(db, routineId, input.runIn ?? "chat");
+        if (input.checkScript) this.#writeCheckScript(db, routineId, input.checkScript);
         this.#insertTrigger(db, routineId, input.timezone, schedule, createdAt, sequence, now);
         return this.#require(routineId, ownerId);
       },
@@ -292,6 +318,7 @@ export class RoutineStore {
     const instruction = input.instruction ?? current.instruction;
     const schedule = normalizeRoutineSchedule(input.schedule ?? current.trigger.schedule, now);
     this.#validateInput(name, instruction, current.timezone, schedule, current.trigger.schedule);
+    this.#validateCheckScript(input.checkScript);
     const active = input.active ?? current.active;
     const limitPolicy = limitPolicyFor(schedule, input.limitPolicy ?? current.limitPolicy);
     const missedPolicy = input.missedPolicy ?? current.missedPolicy ?? "skip";
@@ -328,6 +355,7 @@ export class RoutineStore {
           ownerId,
         );
         if (input.runIn) this.#writeRunIn(db, input.routineId, input.runIn);
+        if (input.checkScript !== undefined) this.#writeCheckScript(db, input.routineId, input.checkScript);
         if (input.schedule) {
           db.prepare(`DELETE FROM ${triggerTable} WHERE routine_id = ?`).run(input.routineId);
           this.#insertTrigger(db, input.routineId, current.timezone, schedule, updatedAt, sequence, now);
@@ -505,22 +533,30 @@ export class RoutineStore {
     };
     if (hasWebhookReceipt(db, receipt)) return { kind: "duplicate" };
     const reason = routine.active
-      ? webhookMismatch(routine.trigger, { type: event.eventType, data: event.data })
+      ? webhookMismatch(routine.trigger, {
+          type: event.eventType,
+          alternateType: event.alternateEventType,
+          data: event.data,
+        })
       : "inactive";
     if (reason) {
       insertWebhookReceipt(db, { ...receipt, status: "ignored", reason, runId: null });
       return { kind: "ignored", reason };
     }
     const runId = randomUUID();
-    const instruction = webhookRunInstruction(routine.instruction, {
-      version: 1,
-      id: event.deliveryId,
-      routineId,
-      type: event.eventType,
-      occurredAt: event.occurredAt,
-      receivedAt: event.receivedAt,
-      data: event.data,
-    });
+    const instruction = webhookRunInstruction(
+      routine.instruction,
+      {
+        version: 1,
+        id: event.deliveryId,
+        routineId,
+        type: event.eventType,
+        occurredAt: event.occurredAt,
+        receivedAt: event.receivedAt,
+        data: event.data,
+      },
+      event.dataFile ?? null,
+    );
     if (instruction.length > INPUT_LIMITS.messageText) return { kind: "too-large" };
     const { commandPrefix, eventPrefix, runAggregate } = this.tables;
     return this.database.dispatch(
@@ -680,7 +716,7 @@ export class RoutineStore {
           `SELECT trigger.trigger_id, trigger.next_run_at, trigger.schedule_json, routine.routine_id,
                   routine.${ownerColumn}, routine.name, routine.instruction, routine.active, routine.timezone,
                   routine.limit_policy, routine.missed_policy, ${this.tables.runInColumn ? "routine.run_in, " : ""}
-                  routine.created_at, routine.updated_at
+                  ${this.tables.checkScriptColumn ? "routine.check_script, " : ""}routine.created_at, routine.updated_at
            FROM ${triggerTable} trigger
            JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
            WHERE routine.active = 1 AND trigger.next_run_at <= ?
@@ -1181,6 +1217,7 @@ export class RoutineStore {
       limitPolicy,
       missedPolicy,
       ...this.#runIn(row),
+      ...this.#checkScript(row),
       ...(active ? {} : pausedByRunColumn(row)),
       createdAt: requiredStringColumn(row, "created_at"),
       updatedAt: requiredStringColumn(row, "updated_at"),
@@ -1197,6 +1234,27 @@ export class RoutineStore {
   #writeRunIn(db: OpenBotDatabase["connection"], routineId: string, runIn: RoutineRunPlace): void {
     if (!this.tables.runInColumn) return;
     db.prepare(`UPDATE ${this.tables.routineTable} SET run_in = ? WHERE routine_id = ?`).run(runIn, routineId);
+  }
+
+  #checkScript(row: DynamicRecord): { checkScript?: string } {
+    if (!this.tables.checkScriptColumn) return {};
+    const checkScript = row.check_script;
+    return typeof checkScript === "string" && isRoutineCheckScriptName(checkScript) ? { checkScript } : {};
+  }
+
+  #validateCheckScript(checkScript: string | null | undefined): void {
+    if (checkScript === undefined || checkScript === null) return;
+    if (!this.tables.checkScriptColumn || !isRoutineCheckScriptName(checkScript)) {
+      throw new RoutineInputError(sourceText("error.backend.routineCheckScriptInvalid"));
+    }
+  }
+
+  #writeCheckScript(db: OpenBotDatabase["connection"], routineId: string, checkScript: string | null): void {
+    if (!this.tables.checkScriptColumn) return;
+    db.prepare(`UPDATE ${this.tables.routineTable} SET check_script = ? WHERE routine_id = ?`).run(
+      checkScript,
+      routineId,
+    );
   }
 
   #scheduleTrigger(routineId: string): OwnedRoutine["trigger"] {

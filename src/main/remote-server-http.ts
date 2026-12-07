@@ -1,4 +1,6 @@
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { addAttachmentDimensions } from "@openbot/contracts/team-protocol/attachment-dimensions-v1";
+import { TEAM_CLIENT_KIND_HEADER } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { type TeamCurrentCapability, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
 import {
@@ -53,6 +55,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
               channelPicture: true,
               channelBrowser: true,
               providerManyAccounts: true,
+              providerManyAccountsV2: true,
             }),
           )
         : codec.encodeRequest(method, path, options.body, {
@@ -73,7 +76,7 @@ export const requestJson = Effect.fn("RemoteHttp.requestJson")(function* <T>(
       headers: {
         Accept: "application/json",
         ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(options.token ? { Authorization: `Bearer ${options.token}`, [TEAM_CLIENT_KIND_HEADER]: "desktop" } : {}),
         ...(options.protocol ? { [TEAM_PROTOCOL_VERSION_HEADER]: String(options.protocol) } : {}),
         ...(options.appVersion ? { [TEAM_APP_VERSION_HEADER]: options.appVersion } : {}),
         ...(options.capabilities ? teamCapabilityHeaders(options.protocol, options.capabilities) : {}),
@@ -130,13 +133,16 @@ const SIDE_ROUTE_RESPONSE_OPTIONS: TeamSideRouteOptions = {
   historyExtent: true,
   channelAttention: true,
   agentTaskUiBlocks: true,
+  promptMultiSelect: true,
   channelIsolation: true,
   channelPicture: true,
   channelBrowser: true,
   channelSeenSubtasks: true,
   channelTaskWaits: true,
+  channelTaskWaitsV2: true,
   mcpManyServers: true,
   providerManyAccounts: true,
+  providerManyAccountsV2: true,
   routineResultsWhatsApp: true,
   storageWorkflowFiles: true,
 };
@@ -156,6 +162,7 @@ export function decodeRemoteBody<T>(
     : teamHttpCodec(protocol).decodeResponse(method, path, status, input);
   if (capabilities?.includes(SKILL_LEARNING_CAPABILITY)) addSkillSuggestionNames(decoded, input);
   if (capabilities?.includes(TEAM_PROMPT_DETAIL_CAPABILITY)) addPromptQuestionDetails(decoded, input);
+  addAttachmentDimensions(decoded, input);
   return decoder(decoded);
 }
 

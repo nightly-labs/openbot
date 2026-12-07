@@ -111,7 +111,7 @@ export const messages = {
   "browser.secret.failed": "تعذّر إكمال الطلب. تحقّق من الاتصال وحاول مرة أخرى.",
   "browser.secret.ended": "انتهى طلب تسجيل الدخول هذا. اطلب من الوكيل المحاولة مرة أخرى.",
   "browser.secret.vaultSkip.agentScript":
-    "لم يستخدم OpenBot بيانات تسجيل الدخول المحفوظة لأن الوكيل شغّل نصًا برمجيًا في هذه الصفحة. لاستخدامها، اطلب من الوكيل إعادة تحميل الصفحة والمحاولة مرة أخرى.",
+    "لم يستخدم OpenBot بيانات تسجيل الدخول المحفوظة لأن وكيلًا شغّل نصًا برمجيًا في هذا الموقع. لاستخدامها، أغلق علامات التبويب الأخرى لهذا الموقع، ثم اطلب من الوكيل إعادة تحميل الصفحة والمحاولة مرة أخرى.",
   "browser.secret.vaultSkip.fieldKind":
     "لم يستخدم OpenBot بيانات تسجيل الدخول المحفوظة لأن الوكيل اختار حقلًا خاطئًا في الصفحة.",
   "browser.secret.vaultSkip.loginChoice":
@@ -189,14 +189,12 @@ export const messages = {
   "browser.signIn.title": "تسجيل الدخول إلى {site}",
   "browser.signIn.description":
     "ترفض بعض المواقع تسجيل الدخول من خادم. سجّل الدخول على هذا الحاسوب، وسيرسل OpenBot تسجيل الدخول إلى {site} إلى {server}. يمكن بعدها لكل الوكلاء والأعضاء على {server} استخدامه في المتصفح.",
-  "browser.signIn.windowOpen":
-    "سجّل الدخول في النافذة التي فُتحت. يرسل OpenBot تسجيل الدخول عند اكتماله. إذا بقيت النافذة مفتوحة، فاختر «تم».",
+  "browser.signIn.windowOpen": "سجّل الدخول في النافذة التي فُتحت، وأكمل كل الخطوات، مثل رمز التحقق. ثم اختر «تم».",
   "browser.signIn.windowClosed": "نافذة تسجيل الدخول مغلقة. اختر «تم» لإرسال تسجيل الدخول، أو افتح النافذة مرة أخرى.",
   "browser.signIn.reopen": "فتح نافذة تسجيل الدخول",
   "browser.signIn.sending": "جارٍ الإرسال إلى {server}…",
-  "browser.signIn.sent": "سُجّل الدخول إلى {site} على {server}",
+  "browser.signIn.sent": "أُرسل تسجيل الدخول في {site} إلى {server}",
   "browser.signIn.notFound": "لم يجد OpenBot تسجيل دخول إلى {site}. سجّل الدخول في النافذة، ثم اختر «تم».",
-  "browser.signIn.stillSignedOut": "لا يزال {server} يعرض صفحة تسجيل الدخول إلى {site}. أكمل تسجيل الدخول في النافذة.",
   "browser.signIn.failed": "تعذّر على OpenBot إرسال تسجيل الدخول.",
   "browser.httpSignIn.title": "تسجيل الدخول إلى {site}",
   "browser.httpSignIn.description": "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به.",
@@ -307,4 +305,25 @@ export const messages = {
   "browser.location.allowAlways": "السماح دائمًا",
   "browser.location.unavailable": "تعذر الحصول على موقع هذا الجهاز.",
   "browser.location.answerFailed": "تعذر الرد على طلب الموقع.",
+  "browser.elementNotes.pick": "التعليق على العناصر",
+  "browser.elementNotes.list": "ملاحظات على عناصر الصفحة",
+  "browser.elementNotes.open": "الملاحظة {number}: {text}",
+  "browser.elementNotes.remove": "إزالة الملاحظة {number}",
+  "browser.elementNotes.removeTitle": "إزالة الملاحظة",
+  "browser.elementNotes.error": "تعذّر تغيير الملاحظات في هذه الصفحة.",
+  "browser.elementNotes.placeholder": "ما الذي يجب تغييره هنا؟",
+  "browser.elementNotes.add": "إضافة ملاحظة",
+  "browser.elementNotes.save": "حفظ",
+  "browser.elementNotes.close": "إغلاق",
+  "browser.elementNotes.parent": "تحديد العنصر الأب",
+  "browser.elementNotes.openNote": "فتح الملاحظة",
+  "browser.elementNotes.message.heading": "ملاحظات على عناصر الصفحة في علامة تبويب المتصفح {tabId}:",
+  "browser.elementNotes.message.element": "العنصر",
+  "browser.elementNotes.message.page": "الصفحة",
+  "browser.elementNotes.message.selector": "المحدِّد",
+  "browser.elementNotes.message.html": "HTML",
+  "browser.elementNotes.message.text": "النص",
+  "browser.elementNotes.message.source": "المصدر",
+  "browser.elementNotes.message.hint":
+    "للتعامل مع عنصر، استدعِ openbot_browser في علامة التبويب هذه مع الهدف css: ومحدِّد الملاحظة.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -13,7 +13,13 @@ export const messages = {
   "status.provider.modelRetryServerError": "模型提供商繁忙或出错。{provider} 正在重试：第 {attempt} 次。",
   "status.provider.modelRetryOutOfMemory":
     "模型服务器的内存不足以处理此聊天。{provider} 正在重试：第 {attempt} 次。新的聊天需要的内存更少。",
+  "status.provider.endpointRetryNotFound": "OpenBot 找不到“{provider}”的地址 {host}。正在重试：第 {attempt} 次。",
+  "status.provider.endpointRetryRefused": "{host} 上的“{provider}”不接受连接。OpenBot 正在重试：第 {attempt} 次。",
+  "status.provider.endpointRetryCertificate":
+    "{host} 上的“{provider}”的安全证书不受信任。OpenBot 正在重试：第 {attempt} 次。",
+  "status.provider.endpointRetryUnreachable": "OpenBot 无法连接到 {host} 上的“{provider}”。正在重试：第 {attempt} 次。",
   "status.provider.modelRetryRecovered": "模型提供商已恢复响应。",
+  "status.provider.modelAttemptRetried": "模型在完成前停止了。{provider} 已重新尝试。",
   "status.provider.retryRecovered": "{provider} 已重新从其服务器收到响应。",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude 以标准速度回答。使用 Claude 订阅时，快速模式使用用量额度。请在你的 Claude 账户中开启。",

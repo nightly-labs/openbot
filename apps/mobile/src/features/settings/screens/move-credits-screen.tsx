@@ -8,6 +8,7 @@ import Animated, { cubicBezier } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
+import { CreditServerPicker } from "@/features/settings/components/credit-server-picker";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import {
   CreditBurst,
@@ -112,7 +113,9 @@ export function MoveCreditsScreen() {
   const { serverId } = useLocalSearchParams<{ serverId?: string }>();
   const { t } = useText();
   const credits = useCreditsState();
-  const wallet = credits.data?.servers.find((candidate) => candidate.serverId === serverId);
+  const owned = credits.data?.servers.filter((candidate) => candidate.role === "owner") ?? [];
+  if (serverId === undefined && owned.length > 1) return <CreditServerPicker wallets={owned} />;
+  const wallet = credits.data?.servers.find((candidate) => candidate.serverId === (serverId ?? owned[0]?.serverId));
   if (!credits.data || !wallet || wallet.role !== "owner") {
     return (
       <SettingsContent>
@@ -491,7 +494,7 @@ function MoveCreditsForm({
                   transitionTimingFunction: EASE_OUT,
                 }}
               >
-                <ArrowUpDown color={String(foreground)} size={18} strokeWidth={1.9} />
+                <ArrowUpDown color={String(foreground)} size={18} />
               </Animated.View>
             </Pressable>
             <View pointerEvents="none" className="absolute inset-0">

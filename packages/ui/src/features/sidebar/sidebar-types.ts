@@ -86,6 +86,9 @@ export interface SidebarProps {
   peopleOrder: string[];
   onPin: (item: SidebarPinnedItem) => void;
   onUnpin: (item: SidebarPinnedItem) => void;
+  folderPinnedItems?: readonly SidebarPinnedItem[] | undefined;
+  onFolderPin?: ((item: SidebarPinnedItem) => void) | undefined;
+  onFolderUnpin?: ((item: SidebarPinnedItem) => void) | undefined;
   onReorderPinned: (items: SidebarPinnedItem[]) => void;
   onReorderPeople: (memberIds: string[]) => void;
   onSelectAgent: (agentId: string) => void;

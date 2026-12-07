@@ -4,7 +4,7 @@ import type { WorkflowsHandle } from "../backend/workflows/workflows";
 import type { CentralAuthOperationError } from "./central-auth-effects";
 import type { GitHubRouteTicket, GitHubRouteTicketRepository } from "./central-auth-manager";
 import { RemoteWorkflowError, toRemoteWorkflowError } from "./remote-service-effects";
-import type { GitHubIngressDelivery, GitHubIngressHandler, SignalIngress } from "./signal-ingress";
+import type { GitHubIngressDelivery, GitHubIngressHandler, GitHubRouteIssue, SignalIngress } from "./signal-ingress";
 
 interface GitHubRelayAccount {
   issueGitHubRoute(
@@ -62,7 +62,10 @@ export class GitHubRelay {
     this.handle(null);
   }
 
-  readonly issueRoute = Effect.fn("GitHubRelay.issueRoute")(function* (this: GitHubRelay, hostId: string) {
+  readonly issueRoute = Effect.fn("GitHubRelay.issueRoute")(function* (
+    this: GitHubRelay,
+    hostId: string,
+  ): Effect.fn.Return<GitHubRouteIssue, RemoteWorkflowError> {
     const repositories = this.#repositories;
     const token = yield* this.#options
       .githubToken()
@@ -71,8 +74,9 @@ export class GitHubRelay {
     const issued = yield* this.#options.account
       .issueGitHubRoute(hostId, token, repositories)
       .pipe(toRemoteWorkflowError);
-    this.#routed = new Map(issued.repositories.map((repository) => [repository.fullName.toLowerCase(), repository]));
-    return issued.ticket;
+    const routed = new Map(issued.repositories.map((repository) => [repository.fullName.toLowerCase(), repository]));
+    this.#routed = routed;
+    return { ticket: issued.ticket, complete: repositories.every((name) => routed.has(name)) };
   }).bind(this);
 }
 

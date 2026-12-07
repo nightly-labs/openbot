@@ -56,6 +56,10 @@ if (
   existsSync(join(resourcesRoot, "voice", "bark-3.0-plus-int8")) ||
   existsSync(join(resourcesRoot, "voice", "whisper-turbo-int8")) ||
   existsSync(join(resourcesRoot, "voice", "cohere-transcribe-14-lang-int8")) ||
+  existsSync(join(resourcesRoot, "voice", "parakeet-ultra-int8")) ||
+  existsSync(join(resourcesRoot, "voice", "qwen3-asr-0.6b-int8-2026-03-25")) ||
+  existsSync(join(resourcesRoot, "voice", "sense-voice-small-int8-2024-07-17")) ||
+  existsSync(join(resourcesRoot, "voice", "zipformer-thai-2024-06-20")) ||
   existsSync(join(resourcesRoot, "voice", "supertonic-3-int8")) ||
   existsSync(join(resourcesRoot, "voice", "runtime", "encoder.int8.onnx")) ||
   existsSync(join(resourcesRoot, "voice", "runtime", "turbo-encoder.int8.onnx"))
