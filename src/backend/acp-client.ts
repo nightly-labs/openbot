@@ -4915,7 +4915,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (retry.cause === "emptyAnswer" && turn.quietNoUpdate) {
         this.emit("notification", {
           method: QUIET_TURN_EMPTY_ANSWER_METHOD,
-          params: { threadId: thread.id, turnId: turn.id },
+          params: { threadId: thread.id, turnId: turn.id, detail: this.#agentRetryStatus(thread, retry) },
         });
         return;
       }

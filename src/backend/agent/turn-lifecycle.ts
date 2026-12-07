@@ -2407,9 +2407,23 @@ export class TurnLifecycle {
       }
       case QUIET_TURN_EMPTY_ANSWER_METHOD: {
         const turnId = getString(params, "turnId");
-        if (!threadId || !agentId || !turnId || !this.#quietEndTimers.has(turnId)) return;
-        if (this.#conversation.loadedClientFor(threadId) !== source) return;
-        this.#armQuietEnd(agentId, turnId, "emptyAnswer");
+        if (!threadId || !agentId || !turnId || !this.#runningTurns.has(turnId)) return;
+        if (this.#conversation.loadedClientFor(threadId) !== source || this.#quietStops.has(turnId)) return;
+        if (this.#quietEndTimers.has(turnId)) {
+          this.#armQuietEnd(agentId, turnId, "emptyAnswer");
+          return;
+        }
+        const detail = getString(params, "detail");
+        if (detail)
+          this.#emitTurnProgress(
+            agentId,
+            this.#conversation.publicThreadId(agentId, threadId),
+            turnId,
+            detail,
+            null,
+            null,
+            null,
+          );
         return;
       }
       case "thread/archived": {
