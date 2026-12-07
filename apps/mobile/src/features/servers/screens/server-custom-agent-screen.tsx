@@ -130,7 +130,7 @@ function CustomAgentForm({
   const dirty = customAgentDraftChanged(draft, saved);
   const busy = pending !== null;
 
-  useDiscardGuard((dirty || busy) && !leaving, { busy: () => busy, warn: true });
+  useDiscardGuard((dirty || busy) && !leaving, { busy: () => busy });
 
   async function run(kind: "save" | "remove", operation: () => Promise<CustomAgentSummary[]>) {
     if (locked.current) return;

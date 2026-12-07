@@ -51,7 +51,7 @@ export function ServerRoleScreen() {
   const dirty = Boolean(role) && draftName !== undefined && trimmed !== role?.name;
   const leaving = useRef(false);
 
-  useDiscardGuard(dirty, { leaving: () => leaving.current, warn: true });
+  useDiscardGuard(dirty, { leaving: () => leaving.current });
 
   if (!available)
     return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageServerRoles(serverId)} />;

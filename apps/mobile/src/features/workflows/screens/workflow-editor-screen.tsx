@@ -233,7 +233,7 @@ export function WorkflowEditorScreen() {
   const changed = draft ? draftChanged(draft) : false;
   const problems = draft ? draftProblems(draft, serverAgents, t) : null;
   const firstProblem = problems?.first ?? null;
-  useDiscardGuard(!savedId && changed, { warn: true });
+  useDiscardGuard(!savedId && changed);
   useFocusEffect(useCallback(() => () => Keyboard.dismiss(), []));
 
   const finish = (id: string) => {

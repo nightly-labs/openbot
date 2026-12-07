@@ -156,7 +156,7 @@ export function ServerBrowserProxyScreen() {
   const trimmed = address.trim();
   const dirty = draft !== undefined && trimmed !== initial;
 
-  useDiscardGuard(dirty, { leaving: () => leaving.current, warn: true });
+  useDiscardGuard(dirty, { leaving: () => leaving.current });
 
   async function perform(operation: () => Promise<void>): Promise<void> {
     if (locked.current) return;

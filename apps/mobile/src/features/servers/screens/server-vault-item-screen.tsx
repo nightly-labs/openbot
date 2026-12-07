@@ -189,7 +189,7 @@ export function VaultItemForm({
   const locked = action.isPending;
   const formId = useId();
 
-  useDiscardGuard((dirty || locked) && !leaving, { busy: () => locked, warn: true });
+  useDiscardGuard((dirty || locked) && !leaving, { busy: () => locked });
 
   const edit = (change: Partial<VaultDraft>) => {
     setDraft((current) => ({ ...current, ...change }));

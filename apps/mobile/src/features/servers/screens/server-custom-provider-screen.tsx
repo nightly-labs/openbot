@@ -330,7 +330,7 @@ function CustomProviderForm({
   const dirty = customProviderDraftChanged(draft, initial.current);
   const locked = action.pending;
 
-  useDiscardGuard((dirty || action.pending) && !action.leaving, { busy: () => action.pending, warn: true });
+  useDiscardGuard((dirty || action.pending) && !action.leaving, { busy: () => action.pending });
 
   function edit(change: Partial<CustomProviderDraft>) {
     setDraft((current) => {

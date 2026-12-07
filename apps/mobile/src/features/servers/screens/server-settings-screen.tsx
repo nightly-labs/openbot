@@ -296,7 +296,7 @@ function ServerIdentityForm({ server }: { server: MobileServer }) {
   const nameValid =
     !nameChanged || (trimmed.length >= INPUT_LIMITS.serverNameMin && trimmed.length <= INPUT_LIMITS.serverName);
 
-  useDiscardGuard(dirty || saving, { busy: () => pending.current, warn: true });
+  useDiscardGuard(dirty || saving, { busy: () => pending.current });
 
   function editPicture(): void {
     Keyboard.dismiss();

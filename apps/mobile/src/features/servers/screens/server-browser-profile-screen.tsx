@@ -71,7 +71,7 @@ export function ServerBrowserProfileScreen() {
   const trimmed = name.trim();
   const dirty = draftName !== undefined && trimmed !== (profile?.name ?? "");
 
-  useDiscardGuard(dirty, { leaving: () => leaving.current, warn: true });
+  useDiscardGuard(dirty, { leaving: () => leaving.current });
 
   async function perform(operation: () => Promise<void>): Promise<boolean> {
     if (locked.current) return false;

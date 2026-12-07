@@ -2,7 +2,6 @@ import {
   type AgentBrowserProfile,
   BROWSER_PROFILE_LIMIT,
   type BrowserProfileSummary,
-  canAdministerServer,
   sameAgentBrowserProfile,
 } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams } from "expo-router";
@@ -14,6 +13,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { BrowserProfileDot } from "@/features/servers/components/browser-profile-dot";
+import { ServerUnavailablePage } from "@/features/servers/components/server-unavailable-page";
 import { TrailingValue } from "@/features/servers/components/trailing-value";
 import { openBrowserProfilePage, openBrowserProfilesPage } from "@/features/servers/model/browser-profile-pages";
 import { useAgentBrowserProfile, useServerBrowserProfiles } from "@/features/servers/model/use-server-browser-profiles";
@@ -24,10 +24,9 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
-import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
-import { showsOnline } from "@/features/workspace/model/server-status";
+import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { SaveError } from "@/shared/components/save-error";
-import { LoadFailedView, UnavailableView } from "@/shared/components/states/state-views";
+import { LoadFailedView } from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
@@ -74,20 +73,12 @@ export function AgentBrowserProfileScreen() {
   const { agentId, serverId } = useLocalSearchParams<{ agentId: string; serverId: string }>();
   const agentProfile = useAgentBrowserProfile(serverId, agentId);
   const list = useServerBrowserProfiles(serverId);
-  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
   const [pending, setPending] = useState<AgentBrowserProfile | null>(null);
   const [failure, setFailure] = useState<{ message: string; cause: unknown } | null>(null);
   const [moved, setMoved] = useState(false);
   const current = agentProfile.query.data;
   const profiles = list.profiles;
-  if (!agentProfile.available)
-    return (
-      <SettingsContent>
-        <UnavailableView
-          cause={!showsOnline(server) ? "offline" : canAdministerServer(server?.role) ? "update" : "permission"}
-        />
-      </SettingsContent>
-    );
+  if (!agentProfile.available) return <ServerUnavailablePage serverId={serverId} cause={list.unavailable} />;
   if (!current || !profiles)
     return (
       <SettingsContent>

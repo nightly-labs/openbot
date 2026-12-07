@@ -185,7 +185,7 @@ function McpServerForm({
     startSignIn();
   });
 
-  useDiscardGuard((dirty || action.isPending) && !leaving, { busy: () => action.isPending, warn: true });
+  useDiscardGuard((dirty || action.isPending) && !leaving, { busy: () => action.isPending });
 
   function edit(change: Partial<McpServerDraft>) {
     setDraft((current) => ({ ...current, ...change }));
