@@ -10,6 +10,7 @@ import {
   customAgentFlavor,
   DEFAULT_ACP_FLAVOR,
   GROK_ACP_FLAVOR,
+  MISTRAL_ACP_FLAVOR,
 } from "../src/backend/acp-flavor";
 import { ANTIGRAVITY_ACP_FLAVOR } from "../src/backend/acp-flavor-antigravity";
 import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
@@ -26,6 +27,7 @@ const FIRST_UPDATE_MS = 1_000;
 const RETRY_STALL_MS = 4_000;
 const RETRY_MS = RETRY_STALL_MS * 1.1;
 const RATE_RETRY_MS = RETRY_STALL_MS * 0.75;
+const VIBE_RETRY_MS = STALL_MS * 0.75;
 
 interface LogEntry {
   event: string;
@@ -55,6 +57,7 @@ interface Report {
     failedElapsedMs: number;
     statuses: string[];
   };
+  vibeRetry?: { flavor: string; status: string | null; reply: string; elapsedMs: number; statuses: string[] }[];
   tool?: { status: string | null; elapsedMs: number };
   openTool?: { longToolStatus: string | null; hangStatus: string | null; error: string | null; elapsedMs: number };
   stop?: { status: string | null; elapsedMs: number; next: string | null };
@@ -99,7 +102,7 @@ const report: Report = { passed: false };
 const clients: AgentClient[] = [];
 
 async function open(
-  provider: "opencode" | "antigravity" | "cline" | "grok",
+  provider: "opencode" | "antigravity" | "cline" | "grok" | "mistral",
   flavor: AcpFlavor,
   log: string,
   env: Readonly<Record<string, string>> = {},
@@ -393,6 +396,43 @@ try {
     ["running", "completed", "running", "failed"],
     "Grok's compaction notices show as context compaction.",
   );
+
+  report.vibeRetry = [];
+  for (const [label, flavor] of [
+    ["Mistral", MISTRAL_ACP_FLAVOR],
+    ["vibe-acp custom agent", customAgentFlavor("vibe-acp")],
+  ] as const) {
+    const vibe = await open("mistral", flavor, join(root, `vibe-retry-${report.vibeRetry.length}.jsonl`), {
+      FAKE_VIBE_RETRY_MS: String(VIBE_RETRY_MS),
+    });
+    const statuses: string[] = [];
+    vibe.on("notification", (notification: AppServerNotification) => {
+      if (notification.method === "openbot/turn-progress")
+        statuses.push(getString(notification.params, "detail") ?? "");
+    });
+    const vibeThread = await startThread(vibe, { cwd: workspace });
+    const retried = await timed(() => runTurn(vibe, vibeThread, { text: "vibe-retry", timeoutMs: STALL_MS * 20 }));
+    report.vibeRetry.push({
+      flavor: label,
+      status: retried.value.status,
+      reply: retried.value.reply,
+      elapsedMs: retried.elapsedMs,
+      statuses,
+    });
+    assert.equal(retried.value.status, "completed", `A ${label} turn that Vibe retries is not ended as a stall.`);
+    assert.equal(retried.value.reply, "ok", `The answer after the ${label} retries is the turn's answer.`);
+    assert.ok(retried.elapsedMs >= STALL_MS * 2, `The ${label} retries took longer than the plain limit.`);
+    assert.deepEqual(
+      statuses,
+      [
+        sourceText("status.provider.retryServerErrorUncounted", { provider: "Mistral" }),
+        sourceText("status.provider.retryUnreachableUncounted", { provider: "Mistral" }),
+        sourceText("status.provider.retryServerErrorUncounted", { provider: "Mistral" }),
+        sourceText("status.provider.retryRecovered", { provider: "Mistral" }),
+      ],
+      `Vibe's retry notices show as retry statuses for ${label}.`,
+    );
+  }
 
   const tool = await timed(() => runTurn(client, thread, { text: "tool" }));
   report.tool = { status: tool.value.status, elapsedMs: tool.elapsedMs };

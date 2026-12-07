@@ -11,6 +11,10 @@ export const messages = {
     "{provider} nie może połączyć się ze swoim serwerem. Ponowienie {attempt} z {maxAttempts}.",
   "status.provider.retryServerError":
     "Serwer {provider} jest zajęty lub zwrócił błąd. Ponowienie {attempt} z {maxAttempts}.",
+  "status.provider.retryUnreachableUncounted":
+    "{provider} nie może połączyć się ze swoim serwerem. {provider} ponawia próbę.",
+  "status.provider.retryServerErrorUncounted":
+    "Serwer {provider} jest zajęty lub zwrócił błąd. {provider} ponawia próbę.",
   "status.provider.modelRetryUnreachable":
     "{provider} nie może połączyć się z dostawcą modelu. Ponawia próbę: próba {attempt}.",
   "status.provider.modelRetryServerError":
