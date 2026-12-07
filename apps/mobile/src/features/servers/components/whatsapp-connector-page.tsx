@@ -77,6 +77,7 @@ export function WhatsAppConnectorPage({
     setWhatsAppWorkingMessage,
     setWhatsAppStatusReactions,
     setWhatsAppSenderReadOnly,
+    setWhatsAppGroupEveryMessage,
     addWhatsAppOrchestrator,
     removeWhatsAppSender,
     answerWhatsAppRequest,
@@ -123,8 +124,26 @@ export function WhatsAppConnectorPage({
     ]);
   };
   const senderOptions = (workspaceId: string, sender: WhatsAppSender, name: string) =>
-    Alert.alert(name, sender.readOnly ? t("mobile.server.connectors.whatsapp.readOnlyDetail") : undefined, [
+    Alert.alert(name, senderDetail(sender), [
       { text: t("common.cancel"), style: "cancel" as const },
+      ...(sender.kind !== "group" || sender.everyMessage === undefined || sender.readOnly
+        ? []
+        : [
+            {
+              text: t(
+                sender.everyMessage
+                  ? "mobile.server.connectors.whatsapp.answerMentionsOnly"
+                  : "mobile.server.connectors.whatsapp.answerEveryMessage",
+              ),
+              onPress: () =>
+                run(() =>
+                  setWhatsAppGroupEveryMessage(
+                    { workspaceId, groupId: sender.id, everyMessage: !sender.everyMessage },
+                    serverId,
+                  ),
+                ),
+            },
+          ]),
       ...(sender.readOnly === undefined
         ? []
         : [
@@ -146,6 +165,18 @@ export function WhatsAppConnectorPage({
         onPress: () => run(() => removeWhatsAppSender({ workspaceId, senderId: sender.id }, serverId)),
       },
     ]);
+  const senderDetail = (sender: WhatsAppSender) => {
+    if (sender.readOnly) return t("mobile.server.connectors.whatsapp.readOnlyDetail");
+    if (sender.kind === "group" && sender.everyMessage)
+      return t("mobile.server.connectors.whatsapp.everyMessageDetail");
+    return undefined;
+  };
+  const senderRowText = (sender: WhatsAppSender, kind: string) => {
+    if (sender.readOnly) return t("mobile.server.connectors.whatsapp.senderReadOnlyRow", { kind });
+    if (sender.kind === "group" && sender.everyMessage)
+      return t("mobile.server.connectors.whatsapp.senderEveryMessageRow", { kind });
+    return kind;
+  };
   const answerRequest = (workspaceId: string, request: WhatsAppPairingRequest) => {
     const answer = (approve: boolean) =>
       run(() => answerWhatsAppRequest({ workspaceId, code: request.code, approve }, serverId));
@@ -384,10 +415,8 @@ export function WhatsAppConnectorPage({
                         ? rowLabel(t("mobile.server.connectors.whatsapp.removeSender"), name)
                         : name
                     }
-                    leading={<Icon size={ICON_SIZE} color={muted} strokeWidth={1.75} />}
-                    supportingText={
-                      sender.readOnly ? t("mobile.server.connectors.whatsapp.senderReadOnlyRow", { kind }) : kind
-                    }
+                    leading={<Icon size={ICON_SIZE} color={muted} />}
+                    supportingText={senderRowText(sender, kind)}
                     trailing={
                       sender.readOnly === undefined ? (
                         <Typography.Paragraph type="body-xs" className="text-danger-text">
@@ -437,7 +466,7 @@ export function WhatsAppConnectorPage({
                     key={request.code}
                     disclosure={false}
                     disabled={action.busy}
-                    leading={<UserRound size={ICON_SIZE} color={muted} strokeWidth={1.75} />}
+                    leading={<UserRound size={ICON_SIZE} color={muted} />}
                     supportingText={t("mobile.server.connectors.whatsapp.requestDetail", {
                       code: request.code,
                       number: maskedWhatsAppNumber(request.senderId),

@@ -1,7 +1,7 @@
 {
   "name": "@openbot/mobile",
   "main": "expo-router/entry",
-  "version": "1.4.15",
+  "version": "1.4.16",
   "expo": {
     "install": {
       "exclude": [
@@ -56,6 +56,7 @@
     "effect": "catalog:",
     "expo": "~58.0.25",
     "expo-application": "~58.1.2",
+    "expo-asset": "~58.0.21",
     "expo-background-task": "~58.0.13",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
@@ -96,7 +97,7 @@
     "expo-widgets": "~58.0.28",
     "heroui-native": "^1.0.11",
     "katex": "catalog:",
-    "lucide-react-native": "^1.73.0",
+    "lucide-react-native": "^1.84.0",
     "marked": "catalog:",
     "marked-cjk-friendly": "catalog:",
     "mermaid": "catalog:",

@@ -38,6 +38,8 @@ export const messages = {
     many: "Подключено · {count} инструментов",
     other: "Подключено · {count} инструмента",
   },
+  "mcp.test.noTools":
+    "Подключено, но сервер не предлагает инструментов. Посмотрите в настройках самого сервиса, какие инструменты включены, и проверьте снова.",
   "mcp.status.testing": "Проверка…",
   "mcp.status.failed": "Ошибка",
   "mcp.status.enabled": "Включён",
@@ -100,7 +102,7 @@ export const messages = {
   "mcp.panel.value": "Значение",
   "mcp.panel.testTitle": "Проверка",
   "mcp.panel.testDescription":
-    "Один раз подключается с этими настройками и показывает доступные инструменты. Ничего не сохраняется.",
+    "Один раз подключается с этими настройками и показывает доступные инструменты. Настройки сервера не сохраняются.",
   "mcp.panel.testConnection": "Проверить подключение",
   "mcp.panel.notTested": "Ещё не проверялось.",
   "mcp.panel.signIn": "Войти",
@@ -108,6 +110,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "Отменить вход",
   "mcp.panel.useAddress": "Использовать этот адрес",
   "mcp.panel.signInTo": "Войти в {name}",
+  "mcp.panel.noSignInNeeded": "{name} не требует входа. Он уже работает.",
   "mcp.panel.signInWaiting": {
     one: "Завершите вход в браузере. OpenBot ждёт не дольше {count} минуты.",
     few: "Завершите вход в браузере. OpenBot ждёт не дольше {count} минут.",

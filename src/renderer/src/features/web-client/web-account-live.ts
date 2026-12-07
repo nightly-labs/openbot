@@ -6,6 +6,7 @@ import {
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { adoptAccountBookmark } from "@openbot/team-client/account-bookmark";
 import {
+  type AccountLiveHostList,
   type AccountLiveSocket,
   accountLivePresenceUrl,
   startAccountLiveClient,
@@ -13,6 +14,7 @@ import {
 
 export interface WebAccountLive {
   requestTicket(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
+  requestHosts(bookmark: string | null): Promise<AccountLiveHostList | null>;
   wake(): void;
   stop(): void;
 }
@@ -21,6 +23,7 @@ interface WebAccountLiveOptions {
   readonly changed: (topics: ReadonlySet<AccountLiveTopic>) => void;
   readonly liveChanged: (live: boolean) => void;
   readonly presence: (presence: AccountLivePresence) => void;
+  readonly signInRequests: () => void;
 }
 
 export type WebAccountLiveFactory = (options: WebAccountLiveOptions) => WebAccountLive;
@@ -70,4 +73,5 @@ export const startWebAccountLive: WebAccountLiveFactory = (options) =>
     },
     liveChanged: options.liveChanged,
     presence: options.presence,
+    signInRequests: options.signInRequests,
   });

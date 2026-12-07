@@ -117,10 +117,10 @@ export function DictationMic({
         style={[{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" }, bodyStyle]}
       >
         <Animated.View pointerEvents="none" style={micStyle}>
-          <Mic color={foreground} size={21} strokeWidth={1.8} />
+          <Mic color={foreground} size={21} />
         </Animated.View>
         <Animated.View pointerEvents="none" style={[{ position: "absolute" }, stopStyle]}>
-          <Square color={danger} fill={danger} size={15} strokeWidth={2} />
+          <Square color={danger} fill={danger} size={15} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>

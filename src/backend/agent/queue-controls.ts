@@ -36,6 +36,7 @@ export interface QueueControlsHooks {
   liveVoiceRelayed(deliveryId: string): LiveVoiceRelayed | null;
   fromChrome(deliveryId: string): boolean;
   turnSession(turnId: string): string | undefined;
+  asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
 }
 
 export interface QueueControlsOptions {
@@ -316,7 +317,10 @@ export class QueueControls {
           threadId: session,
           expectedTurnId: turnId,
           clientUserMessageId: input.deliveryId,
-          ...(busyModeSteer && providerForAgent(agent) === "claude" && context.delivery.sender.kind !== "user"
+          ...(providerForAgent(agent) === "claude" &&
+          busyModeSteer &&
+          (context.delivery.sender.kind !== "user" ||
+            (publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId)))
             ? { waitsForRunningTools: true }
             : {}),
           input: [
@@ -328,6 +332,8 @@ export class QueueControls {
               skippedRoutineRuns: routineRun ? this.#routines.skippedBefore(routineRun) : null,
               workflowRunSource:
                 context.delivery.sender.kind === "routine" ? this.#routines.workflowRunSource(input.deliveryId) : null,
+              workflowStepFeedsWork:
+                context.delivery.sender.kind === "routine" && this.#routines.workflowStepFeedsWork(input.deliveryId),
               wokenWaits: context.delivery.sender.kind === "routine" ? this.#routines.wokenWaits(input.deliveryId) : [],
               continuesWait:
                 context.delivery.sender.kind === "routine" && this.#routines.continuesWait(input.deliveryId),
@@ -337,6 +343,7 @@ export class QueueControls {
                   : undefined,
               answeredRoutine: this.#drain.answeredRoutine(context.delivery),
               followsUpOwnAnswer: this.#mailbox.followsUpOwnAnswer(context.delivery),
+              repeatsHandledResult: this.#mailbox.answersHandledRequest(input.deliveryId),
               taskReport: this.#drain.taskReport(context),
               taskReportWaiting: this.#drain.taskReportWaiting(context),
               tags: this.#hooks.tagReferences(agent.id, publicThreadId),

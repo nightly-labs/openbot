@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
-import { devNull, homedir, tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
 import { isAccountUsage, usageQuotaForModel } from "@openbot/contracts/ipc";
 import { normalizeAccountUsage } from "../src/backend/agent/account-usage";
 import type { AgentClient } from "../src/backend/agent-client";
@@ -20,7 +20,14 @@ const FIRST = "first@example.com";
 const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
 const PROMPTED = "prompted@example.com";
+const USAGE_COMMAND = "usage-command@example.com";
 const SAVED_KEY = "fake-gemini-key";
+const PROVIDER_PROXY = "http://proxy.example.test:3128";
+const PROVIDER_VARIABLES: Readonly<Record<string, string>> = {
+  HTTPS_PROXY: PROVIDER_PROXY,
+  AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "0",
+  SSH_CONNECTION: "10.0.0.1 22 10.0.0.2 22",
+};
 const WEEK_RESET = "2026-12-03T09:37:26Z";
 const FIVE_HOUR_RESET = "2026-12-01T20:37:26Z";
 const ARGON_RESET = "2026-12-04T10:00:00Z";
@@ -32,6 +39,50 @@ const usageAnswer = (groups: unknown[]) => ({
   num_turns: 0,
   command: { name: "usage", data: { groups } },
 });
+
+const RECORDED_USAGE_COMMAND_1_5_22 = {
+  conversation_id: "",
+  status: "SUCCESS",
+  response: "",
+  command: {
+    name: "usage",
+    data: {
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            {
+              id: "gemini-weekly",
+              name: "Weekly Limit Remaining",
+              window: "weekly",
+              remaining_fraction: 0.4327886402606964,
+              reset_time: "2026-12-08T06:54:52Z",
+            },
+            {
+              id: "gemini-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 0,
+              reset_time: "2026-12-02T20:37:12Z",
+            },
+          ],
+        },
+        {
+          name: "Claude and GPT models",
+          buckets: [
+            {
+              id: "3p-5h",
+              name: "Five Hour Limit Remaining",
+              window: "5h",
+              remaining_fraction: 1,
+              reset_time: "1970-01-01T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
 
 const FIRST_USAGE = usageAnswer([
   {
@@ -93,7 +144,8 @@ const env = {
   geminiHome: process.env.GEMINI_HOME ?? null,
   wsl: process.env.WSL_DISTRO_NAME ?? null,
 };
-if (process.argv[2] === "-p") {
+if (process.argv[2] === "-p" || process.argv[2] === "usage") {
+  const command = process.argv[2] === "usage";
   const home = process.env.HOME;
   const link = path.join(home, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
   let symlinked = false;
@@ -104,10 +156,18 @@ if (process.argv[2] === "-p") {
     target = fs.realpathSync(link);
     email = JSON.parse(fs.readFileSync(link, "utf8")).id_token_email;
   } catch {}
-  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env });
+  const proxy = process.env.HTTPS_PROXY ?? null;
+  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env, proxy });
   const answers = JSON.parse(fs.readFileSync(process.env.FAKE_AGY_ANSWERS, "utf8"));
   const answer = answers[email ?? ""];
-  if (answer === undefined || answer === "signin") {
+  const logFile = process.argv[process.argv.indexOf("--log-file") + 1] ?? "";
+  if (!command && path.dirname(logFile) !== home) {
+    process.stderr.write("mkdir " + path.dirname(logFile) + ": The system cannot find the path specified." + NL);
+    process.exit(1);
+  } else if (command && (answer === undefined || answer === "signin")) {
+    process.stderr.write("Error: Please sign in to view account usage. Launch the CLI without arguments to sign in." + NL);
+    process.exit(1);
+  } else if (answer === undefined || answer === "signin") {
     process.stderr.write("Authentication required. Please visit the URL to sign in: https://accounts.google.com/o/oauth2/auth" + NL);
     setInterval(() => {}, 1000);
   } else if (answer === "prompt") {
@@ -166,6 +226,7 @@ interface LogEntry {
   target?: string | null;
   email?: string | null;
   env?: FakeEnvironment;
+  proxy?: string | null;
 }
 
 interface UsageCase {
@@ -181,9 +242,11 @@ interface Report {
   cli?: AgentCliInfo;
   firstAccount?: UsageCase & { homeRemoved: boolean; tokenUnchanged: boolean };
   secondAccount?: UsageCase;
+  providerVariables?: UsageCase;
   savedKey?: UsageCase;
   noToken?: UsageCase;
   signedOut?: UsageCase & { processStopped: boolean };
+  usageCommand?: UsageCase & { signedOut: UsageCase };
   oldCli?: UsageCase;
   prompted?: UsageCase & { later: UsageCase };
 }
@@ -200,7 +263,13 @@ process.env.GEMINI_API_KEY = "a-key-in-the-app-environment";
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
 await writeFile(
   answers,
-  JSON.stringify({ [FIRST]: FIRST_USAGE, [SECOND]: SECOND_USAGE, [SIGNED_OUT]: "signin", [PROMPTED]: "prompt" }),
+  JSON.stringify({
+    [FIRST]: FIRST_USAGE,
+    [SECOND]: SECOND_USAGE,
+    [SIGNED_OUT]: "signin",
+    [PROMPTED]: "prompt",
+    [USAGE_COMMAND]: RECORDED_USAGE_COMMAND_1_5_22,
+  }),
 );
 
 async function entries(): Promise<LogEntry[]> {
@@ -293,7 +362,7 @@ try {
     tokenUnchanged: (await readFile(first.token, "utf8")) === first.text,
   };
   assert.equal(firstCase.usageRuns.length, 1, "later reads within a minute use the kept reading");
-  assert.deepEqual(run.argv, [
+  assert.deepEqual(run.argv?.slice(0, 7), [
     "-p",
     "/usage",
     "--output-format",
@@ -301,8 +370,8 @@ try {
     "--print-timeout",
     "20s",
     "--log-file",
-    devNull,
   ]);
+  assert.equal(dirname(run.argv?.[7] ?? ""), run.home, "the log file is in the private home, not the null device");
   assert.notEqual(run.home, homedir(), "the command gets a private home");
   assert.equal(basename(run.cwd ?? ""), basename(run.home ?? "-"), "it runs in the private home");
   assert.equal(run.email, FIRST, "the command reads the account's own token");
@@ -370,6 +439,20 @@ try {
   });
   assert.equal(report.secondAccount.readings[2]?.rateLimits ?? null, null, "no Claude pool, no Claude reading");
 
+  process.env.GEMINI_HOME = (await signedInHome("provider-variables-gemini", FIRST)).home;
+  report.providerVariables = await readUsage(cli, "provider variables", [null], {
+    ...NO_PROVIDER_CREDENTIALS,
+    providerEnvironment: (provider) => (provider === "antigravity" ? PROVIDER_VARIABLES : {}),
+  });
+  const [variablesRun] = report.providerVariables.usageRuns;
+  assert.equal(variablesRun?.proxy, PROVIDER_PROXY, "the usage command gets the proxy of the Gemini provider");
+  assert.deepEqual(
+    variablesRun?.env,
+    { force: "1", update: "true", ssh: "127.0.0.1 0 127.0.0.1 0", key: null, geminiHome: null, wsl: null },
+    "provider variables do not replace the usage command's own sign-in settings",
+  );
+  assert.deepEqual(report.providerVariables.readings[0]?.rateLimits, gemini, "the read gives the usage");
+
   const keyed = await signedInHome("key-gemini", FIRST);
   process.env.GEMINI_HOME = keyed.home;
   report.savedKey = await readUsage(cli, "saved key", [null], {
@@ -396,6 +479,29 @@ try {
   assert.equal(signedOut.readings[0]?.failed, true, "a sign-in prompt is a failed read, so the last reading stays");
   assert.ok(signedOut.elapsedMs < 10_000, "a sign-in prompt stops the command at once");
   assert.ok(processStopped, "the command does not wait for a sign-in");
+
+  const usageCli = await install("1.5.23");
+  process.env.GEMINI_HOME = (await signedInHome("usage-command-gemini", USAGE_COMMAND)).home;
+  const usageCommand = await readUsage(usageCli, "CLI 1.5.22 and later", [null]);
+  process.env.GEMINI_HOME = (await signedInHome("usage-command-signed-out-gemini", SIGNED_OUT)).home;
+  report.usageCommand = { ...usageCommand, signedOut: await readUsage(usageCli, "usage command signed out", [null]) };
+  assert.deepEqual(usageCommand.usageRuns[0]?.argv, ["usage", "--json"], "CLI 1.5.22 and later run agy usage --json");
+  assert.equal(usageCommand.usageRuns[0]?.email, USAGE_COMMAND, "the usage command reads the account's own token");
+  assert.deepEqual(
+    usageCommand.readings[0]?.rateLimits,
+    {
+      limitId: "antigravity",
+      primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: at("2026-12-02T20:37:12Z") },
+      secondary: {
+        usedPercent: 100 - 0.4327886402606964 * 100,
+        windowDurationMins: 10_080,
+        resetsAt: at("2026-12-08T06:54:52Z"),
+      },
+    },
+    "the recorded agy usage --json answer of CLI 1.5.22 gives the Gemini usage",
+  );
+  assertNoReading(report.usageCommand.signedOut, 1);
+  assert.equal(report.usageCommand.signedOut.readings[0]?.failed, true, "a sign-in error is a failed read");
 
   const oldCli = await install("1.5.4");
   process.env.GEMINI_HOME = (await signedInHome("old-cli-gemini", FIRST)).home;

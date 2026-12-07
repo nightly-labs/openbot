@@ -325,6 +325,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "ทำงานหนึ่งครั้งเมื่อ OpenBot เปิด",
   "routine.settings.runInThread": "ทำงานในเธรดแยก",
   "routine.settings.runInSaveFailed": "บันทึกงานประจำแล้ว แต่ยังไม่ได้บันทึกการตั้งค่าเธรดแยก ลองอีกครั้ง",
+  "routine.settings.checkScript.label": "สคริปต์ตรวจสอบ",
+  "routine.settings.checkScript.help":
+    "ก่อนการรันตามกำหนดแต่ละครั้ง OpenBot จะรันสคริปต์นี้จากโฟลเดอร์สคริปต์ของเอเจนต์ หากสคริปต์ไม่พบสิ่งใหม่ การรันจะจบโดยไม่ใช้โมเดล",
+  "routine.settings.checkScript.remove": "ลบสคริปต์",
+  "routine.settings.checkScript.removeFailed": "ยังไม่ได้ลบสคริปต์ตรวจสอบ ลองอีกครั้ง",
   "routine.settings.resultDestination": "ส่งคำตอบไปที่",
   "routine.settings.resultDestination.none": "เฉพาะแชทนี้",
   "routine.settings.resultDestination.place": "{connection} · {place}",

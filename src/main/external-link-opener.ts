@@ -1,5 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import {
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
   decodeExternalLinkTarget,
@@ -12,6 +13,7 @@ import {
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Result, Schema } from "effect";
+import { windowsSystemTool } from "../backend/cli";
 import { PreferenceStore } from "./preference-file";
 
 const logger = createOpenBotLogger("external-links");
@@ -67,6 +69,22 @@ export class ExternalLinkOpener {
     yield* Effect.tryPromise({ try: openDefault, catch: (cause) => new ExternalLinkFailure({ cause }) });
   });
 
+  readonly openInChrome = Effect.fn("ExternalLinkOpener.openInChrome")(function* (
+    this: ExternalLinkOpener,
+    url: string,
+  ) {
+    const { preference, platform } = this.#dependencies;
+    const page = webPage(url);
+    if (preference.get().target.kind === "app" || !page) return yield* this.open(url);
+    const chrome = yield* findChrome(platform);
+    if (chrome) {
+      const launched = yield* Effect.result(launchApp(platform, chrome, page));
+      if (Result.isSuccess(launched)) return;
+      logger.warn("Chrome did not start, so the default browser opens the page.", toLogValue(launched.failure.cause));
+    }
+    yield* this.open(url);
+  });
+
   readonly listBrowsers = Effect.fn("ExternalLinkOpener.listBrowsers")(function* (this: ExternalLinkOpener) {
     if (this.#dependencies.platform !== "darwin") return { defaultBrowser: null, browsers: [] };
     const listed = yield* Effect.result(listMacBrowsers());
@@ -89,6 +107,59 @@ function commandWords(command: string): string[] {
 
 function programOf(command: string): string {
   return commandWords(command)[0] ?? command;
+}
+
+const MAC_CHROME_APP = "Google Chrome";
+
+const LINUX_CHROME_PROGRAMS = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"];
+
+const WINDOWS_CHROME_APP_PATH_KEYS = ["HKCU", "HKLM"].map(
+  (hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe`,
+);
+
+const REGISTRY_QUERY_TIMEOUT_MS = 5_000;
+
+function findChrome(platform: NodeJS.Platform): Effect.Effect<string | null> {
+  if (platform === "darwin") return Effect.succeed(MAC_CHROME_APP);
+  if (platform === "linux") return Effect.sync(() => findLinuxProgram(LINUX_CHROME_PROGRAMS));
+  if (platform !== "win32") return Effect.succeed(null);
+  return Effect.gen(function* () {
+    for (const key of WINDOWS_CHROME_APP_PATH_KEYS) {
+      const found = yield* Effect.result(readRegistryDefaultValue(key));
+      if (Result.isSuccess(found) && found.success && existsSync(found.success)) return found.success;
+    }
+    return null;
+  });
+}
+
+function findLinuxProgram(names: string[]): string | null {
+  const folders = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+  for (const name of names) {
+    for (const folder of folders) {
+      const candidate = join(folder, name);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+function readRegistryDefaultValue(key: string): Effect.Effect<string | null, ExternalLinkFailure> {
+  return Effect.tryPromise({
+    try: () =>
+      new Promise<string | null>((resolve, reject) => {
+        execFile(
+          windowsSystemTool("reg.exe"),
+          ["query", key, "/ve"],
+          { timeout: REGISTRY_QUERY_TIMEOUT_MS, windowsHide: true },
+          (error, stdout) => {
+            if (error) return reject(error);
+            const value = /REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(stdout)?.[1];
+            resolve(value ? value.replace(/^"(.*)"$/, "$1") : null);
+          },
+        );
+      }),
+    catch: (cause) => new ExternalLinkFailure({ cause }),
+  });
 }
 
 const LINUX_START_FAILURE_WAIT_MS = 3_000;

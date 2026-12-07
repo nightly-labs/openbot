@@ -6,16 +6,30 @@ import type { AccountLive } from "./account-live-object";
 import type { ApnsProviderToken } from "./apns-provider-token-object";
 import type { AuthStoreError } from "./d1-auth-repository";
 import type { EmailDeliveryError } from "./email-delivery";
+import type { HostCopySink } from "./host-copy-sink-object";
 import type { HostState } from "./host-state-object";
 import { observedD1 } from "./observed-d1";
 import type { SmtpContactMessage, SmtpFailure, SmtpLicenseMessage, SmtpWelcomeMessage } from "./smtp-email-delivery";
+import type { TruthCounterSink } from "./truth-counter-sink-object";
 
 export interface WorkerBindings {
   DB: D1Database;
   BILLING_DB?: D1Database;
   BILLING_D1_MODE?: string;
+  BILLING_OBJECT_MODE?: string;
+  BILLING_OBJECT_COMPARE_SAMPLE?: string;
   BILLING_D1_COMPARE_SAMPLE?: string;
   BILLING_D1_BACKFILL_ROWS?: string;
+  BILLING_D1_REPLICA_READS?: string;
+  APPS_DB?: D1Database;
+  APPS_D1_MODE?: string;
+  APPS_D1_COMPARE_SAMPLE?: string;
+  APPS_D1_BACKFILL_ROWS?: string;
+  APPS_D1_REPLICA_READS?: string;
+  SIGNIN_DB?: D1Database;
+  SIGNIN_D1_MODE?: string;
+  SIGNIN_D1_MAIN_READS?: string;
+  SIGNIN_D1_COMPARE_SAMPLE?: string;
   CF_VERSION_METADATA?: WorkerVersionMetadata;
   AVATARS: R2Bucket;
   SKILLS: R2Bucket;
@@ -64,6 +78,7 @@ export interface WorkerBindings {
   STORE_REVIEW_EMAIL?: string;
   STORE_REVIEW_CODE?: string;
   SITE_REPORT_HASH_SECRET?: string;
+  ACCESS_TOKEN_LIFETIME_MINUTES?: string;
   COMPANY_SIGN_IN_SECRET?: string;
   HOSTED_ARCHIVE_KEY_SECRET?: string;
   B2_WORKER_KEY_ID_EU?: string;
@@ -78,6 +93,8 @@ export interface WorkerBindings {
   REMOTE_SIGNAL_HOMES?: string;
   REMOTE_SIGNAL_HOME_LOCATIONS?: string;
   REMOTE_SIGNAL_HOME_COUNTRIES?: string;
+  REMOTE_SIGNAL_SPREAD_HOMES?: string;
+  REMOTE_SIGNAL_REBALANCE_HOMES?: string;
   REMOTE_AUTH_WEBHOOK_URL?: string;
   REMOTE_AUTH_WEBHOOK_URLS?: string;
   REMOTE_AUTH_WEBHOOK_SECRET?: string;
@@ -86,15 +103,44 @@ export interface WorkerBindings {
   HOST_TRUTH_MODE?: string;
   HOST_TRUTH_SAMPLE?: string;
   HOST_TRUTH_SWEEP?: string;
-  HOST_LIVE_MODE?: string;
+  HOST_TRUTH_READ_WAIT_MS?: string;
+  HOST_TRUTH_SOURCE?: string;
+  HOST_LIVE_PUSH?: string;
   ACCOUNT_LIVE?: DurableObjectNamespace<AccountLive>;
-  ACCOUNT_LIVE_MODE?: string;
   ACCOUNT_LIVE_TICKETS?: string;
+  ACCOUNT_LIVE_HOSTS?: string;
+  HOST_LIST_COPY_MODE?: string;
+  SESSION_START_TICKET?: string;
+  ACCOUNT_LIVE_SIGN_IN_STATE?: string;
+  EXTENSION_SIGN_IN_LIST_MODE?: string;
   SESSION_TRUTH_MODE?: string;
+  SESSION_TRUTH_SOURCE?: string;
+  AUTH_EVENT_PUSH?: string;
+  SESSION_DIRECTORY_FILL?: string;
   SESSION_TRUTH_COMPARE_SAMPLE?: string;
   SESSION_TRUTH_SWEEP_USERS?: string;
+  SESSION_TRUTH_READ_WAIT_MS?: string;
+  ACTIVITY_TRUTH_MODE?: string;
+  TICKET_TRUTH_MODE?: string;
+  MEMBERSHIP_TRUTH_MODE?: string;
+  TICKET_TRUTH_SAMPLE?: string;
+  TICKET_TRUTH_READ_WAIT_MS?: string;
   APNS_PROVIDER_TOKEN?: DurableObjectNamespace<ApnsProviderToken>;
-  SIGNAL_INGRESS_HOME_MODE?: string;
+  TRUTH_COUNTERS?: DurableObjectNamespace<TruthCounterSink>;
+  HOST_COPY_SINK?: DurableObjectNamespace<HostCopySink>;
+  TRUTH_COUNTER_SINK?: string;
+  TRUTH_LOCAL_CACHE?: string;
+  TRUTH_LOCAL_CACHE_TTL_S?: string;
+  SIGNAL_ROUTE_CACHE?: string;
+  SIGNAL_ROUTE_CACHE_TTL_S?: string;
+  SERVER_WALLET_CACHE?: string;
+  TOKEN_OWNER_READS?: string;
+  CATALOG_CACHE?: string;
+  SITE_UPLOAD_BATCH_READS?: string;
+  HOSTED_SERVER_D1_CUTS?: string;
+  TRUTH_ADD_BACK_CUTS?: string;
+  SESSION_FEED_SHARED?: string;
+  TRUTH_OBJECT_RESTORE?: string;
   SIGNAL_ENTRY_ZONE_ID?: string;
   SIGNAL_ENTRY_DNS_TOKEN?: string;
   SLACK_ROUTE_PRIVATE_JWK?: string;
@@ -123,6 +169,11 @@ export interface WorkerBindings {
   BOAT_API_KEY?: string;
   BOAT_WEBHOOK_SECRET?: string;
   HOSTED_POOL_ALERT_WEBHOOK_URL?: string;
+  CONTABO_CLIENT_ID?: string;
+  CONTABO_CLIENT_SECRET?: string;
+  CONTABO_API_USER?: string;
+  CONTABO_API_PASSWORD?: string;
+  CONTABO_POOL_AUTH_API_URL?: string;
   OPENPANEL_CLIENT_ID?: string;
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;
@@ -222,11 +273,14 @@ export interface MobileAuthDeviceIdentity {
 }
 
 export interface EmailCodeDelivery {
-  send(message: {
-    email: string;
-    code: string;
-    expiresAt: number;
-  }): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
+  send(
+    message: {
+      email: string;
+      code: string;
+      expiresAt: number;
+    },
+    options?: { resend: boolean },
+  ): Effect.Effect<void, EmailDeliveryError | SmtpFailure>;
 }
 
 export interface OwnerTransferEmailDelivery {

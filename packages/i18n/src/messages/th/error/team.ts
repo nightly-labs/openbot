@@ -63,6 +63,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "การเชื่อมต่อนี้ไม่รองรับบทสนทนาใหม่หรือการบีบอัดในช่อง",
   "error.team.channelPictureUnsupported": "การเชื่อมต่อนี้ไม่รองรับรูปภาพของช่อง",
   "error.team.channelDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบช่อง",
+  "error.team.routineCheckScriptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสคริปต์ตรวจสอบของงานประจำ",
   "error.team.historyDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบประวัติ",
   "error.team.channelTaskCancelUnsupported": "การเชื่อมต่อนี้ไม่รองรับการยกเลิกงานในช่อง",
   "error.team.membersCannotDeleteChannels": "สมาชิกไม่สามารถลบช่อง",
@@ -73,6 +74,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเพิ่มเอเจนต์",
   "error.team.agentHideUnsupported": "การเชื่อมต่อนี้ไม่รองรับการซ่อนเอเจนต์",
   "error.team.agentColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีของเอเจนต์",
+  "error.team.agentVoicesUnsupported": "การเชื่อมต่อนี้ไม่รองรับเสียงของเอเจนต์",
   "error.team.chatColorsUnsupported": "การเชื่อมต่อนี้ไม่รองรับสีแชท",
   "error.team.routineRunPlaceUnsupported": "การเชื่อมต่อนี้ไม่สามารถเปลี่ยนตำแหน่งที่งานประจำทำงาน",
   "error.team.routinePauseReasonsUnsupported": "การเชื่อมต่อนี้ไม่สามารถแสดงเหตุผลที่งานประจำหยุดชั่วคราว",
@@ -90,9 +92,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "การเชื่อมต่อนี้ไม่สามารถหยุดการเรียกใช้งานประจำ",
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
+  "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บระดับการแจ้งเตือนของคุณสำหรับแต่ละเอเจนต์ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
+  "error.team.notificationRulesUnsupported":
+    "เซิร์ฟเวอร์นี้ไม่สามารถเก็บกฎการแจ้งเตือนของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.sidebarPinsUnsupported":
     "เซิร์ฟเวอร์นี้ไม่สามารถเก็บแชทที่ปักหมุดไว้สำหรับอุปกรณ์ทั้งหมดของคุณ อัปเดต OpenBot บนคอมพิวเตอร์ที่ใช้งานเซิร์ฟเวอร์",
   "error.team.agentInstructionsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแก้ไขคำสั่งของเอเจนต์",
@@ -140,6 +145,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "การเชื่อมต่อนี้ไม่รองรับเวลาแคชพรอมต์",
   "error.team.claudeUserSetupUnsupported": "การเชื่อมต่อนี้ไม่รองรับสวิตช์การตั้งค่า Claude Code",
   "error.team.claudeCompactWindowUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของ Claude",
+  "error.team.contextCompactionSizesUnsupported": "การเชื่อมต่อนี้ไม่รองรับขนาดการบีบอัดของผู้ให้บริการนี้",
   "error.team.cacheExpiryCompactionUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดก่อนแคชหมดอายุ",
   "error.team.mediaApprovalCreditsUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดการอนุมัติเครดิต",
   "error.team.mediaApprovalCreditsInvalid": "ป้อนจำนวนเครดิตเป็นจำนวนเต็มตั้งแต่ 0 ถึง 100,000",
@@ -202,6 +208,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการรอที่เปิดอยู่",
   "error.team.pendingApprovalUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำขออนุมัติทั้งหมด",
   "error.team.pendingPromptsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านคำถามที่เปิดอยู่",
+  "error.team.attentionQueueUnsupported": "การเชื่อมต่อนี้ไม่รองรับการอ่านรายการสิ่งที่ต้องการคุณ",
   "error.team.phoneFeedbackUnsupported": "การเชื่อมต่อนี้ไม่รองรับการส่งรายงานจากแอปโทรศัพท์",
   "error.team.messagePinsUnsupported": "การเชื่อมต่อนี้ไม่รองรับข้อความที่ปักหมุด",
   "error.team.queuedMessageThreadUnsupported": "การเชื่อมต่อนี้ไม่รองรับการเรียกใช้ข้อความในคิวเป็นเธรดใหม่",
@@ -212,4 +219,6 @@ export const messages = {
   "error.team.mediaApprovalChoiceInvalid": "ตัวเลือกการอนุมัติสื่อไม่ถูกต้อง",
   "error.team.remoteChatContentUnsupported": "การเชื่อมต่อนี้ไม่รองรับการตั้งค่าเนื้อหาระยะไกล อัปเดต OpenBot บนเซิร์ฟเวอร์",
   "error.team.remoteChatContentRequired": "การตั้งค่าเนื้อหาระยะไกลต้องเปิดหรือปิด",
+  "error.team.turnRetryUnsupported": "เซิร์ฟเวอร์นี้ลองเทิร์นใหม่ไม่ได้ อัปเดต OpenBot บนเซิร์ฟเวอร์",
+  "error.team.retryModelInvalid": "โมเดลสำหรับการลองใหม่ไม่ถูกต้อง",
 } as const satisfies PartialTranslation<typeof source>;

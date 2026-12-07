@@ -231,6 +231,10 @@ gh workflow run release-extension.yml --ref v<new> -f publish=true \
 To check a zip without the store, run the workflow on a branch with no inputs, or run
 `bun scripts/chrome-web-store-release.ts check <zip>` locally.
 
+The workflow uploads the zip with `archive: false`, so `gh run download` unpacks it into a folder
+named like the zip. To get the zip itself, run
+`gh api repos/nightly-labs/openbot/actions/artifacts/<artifact-id>/zip > openbot-extension.zip`.
+
 ## Step 4 — report and hand off
 
 | Gate | Triggered by | Verdict |

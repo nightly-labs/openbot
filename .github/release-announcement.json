@@ -1,10 +1,10 @@
 {
-  "version": "0.81.3",
+  "version": "0.85.0",
   "highlights": [
-    "Click \"Keep working\" when an agent stops before the end of a request.",
-    "Let agents finish long requests: they keep going while each turn makes progress.",
-    "Keep using a Claude Code chat when Claude Code loses its saved session.",
-    "See your server list, profile and credits update on your other devices in about 1 second.",
-    "Use OpenBot on Windows with fewer freezes when agents start and stop."
+    "Update each joined server to this version too, so that the new request card, the retry card and many fixes work there.",
+    "Agent questions and approvals now show in one card above the message box, and you can answer them with the keyboard.",
+    "Agents click, type and open pages faster in the browser and in your Chrome, and use fewer tokens when they read a page again.",
+    "When a Claude provider is busy, a card lets you retry the same turn or move it to another model.",
+    "Servers with many agents respond faster, and a long message search no longer stops the app."
   ]
 }

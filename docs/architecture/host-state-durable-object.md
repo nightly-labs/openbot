@@ -39,7 +39,7 @@ refused queries (error 7429) at about 23,000 primary queries a minute.
 
 The object has 2 tables: `host_state(generation)` and `host_copy(key, value, checked_at)`.
 
-When `HOST_LIVE_MODE` is `on`, the object also keeps the host presence sockets and the table
+The object also keeps the host presence sockets and the table
 `host_presence(offline_at)`. It makes that table only at the first `offline`.
 [Host presence](account-live.md#host-presence) describes them.
 
@@ -57,12 +57,18 @@ a copy saves no query on this route.
 
 Users, sign-in sessions, licenses, billing, hosted servers, invitations and transfers stay in D1
 only. The host list still reads name, role, `hidden_at` and the hosted server columns from D1 on
-each call, in a light query with no JSON subqueries.
+each call, in a light query with no JSON subqueries. `GET /v2/remote/hosts` reads the caller's
+pending incoming owner transfers in the same statement (a `json_group_array` column on each row), so
+the host list and its transfers cost 1 D1 query, not 2. The transfers have the same staleness as the
+host rows: replica lag at the client bookmark. `GET /v2/remote/owner-transfers` keeps its own query
+for older clients.
 
 ## Fill and invalidation
 
 - Each change path writes D1 first, then calls `invalidate()`. Invalidation adds 1 to the generation
-  and deletes all copies.
+  and deletes all copies. A session end and a `signal_home` change call `invalidate("access")`: it
+  deletes the credential, the session copies and the bookmark, and keeps `v1:listing`, because these
+  changes do not change a column of the listing.
 - A read that finds no copy, or a copy of 10 min or more, reads D1. Then it calls
   `fill(generation, now, entries)` with the copies and the newest D1 bookmark of the read. The object
   refuses the fill when the generation changed after the read, so a slow reader cannot put back an
@@ -262,3 +268,8 @@ Go back at any step: set `HOST_STATE_MODE` to `off` and deploy. To remove the cl
 
 The copy of the host truth (host credential, memberships, sessions) for step 5.3 is in
 [host-truth-shadow.md](host-truth-shadow.md).
+
+## Restore
+
+To restore one object to an earlier point in time, use
+[truth-object-restore.md](../runbooks/truth-object-restore.md).
