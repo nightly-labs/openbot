@@ -51,6 +51,7 @@ import {
   decodeHostProviderAccountModels,
   decodeHostProviderAccountPools,
   decodeHostProviderAccounts,
+  decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -61,6 +62,7 @@ import {
   type HiddenAgentsSnapshot,
   INSTANCE_TRANSFER_LIMITS,
   isAccountUsage,
+  isConnectWhatsAppAgentResult,
   isLocalVoiceModelId,
   isQueueSnapshot,
   isWhatsAppEveryMessageList,
@@ -642,6 +644,11 @@ import {
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import {
+  WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
+  WHATSAPP_AGENT_CONNECTOR_CODECS,
+  WHATSAPP_AGENT_CONNECTOR_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
+import {
   WHATSAPP_CONNECTOR_CAPABILITY,
   WHATSAPP_CONNECTOR_CODECS,
   WHATSAPP_CONNECTOR_ROUTES,
@@ -696,6 +703,7 @@ import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../src/backend/librar
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { MessageDeleteRefused } from "../src/backend/message-delete";
 import { MessagePinRefused } from "../src/backend/message-pins";
+import { MessagingOperationFailed } from "../src/backend/messaging/messaging-service";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { canConfineProcesses } from "../src/backend/process-confinement";
 import { RoutineResultError } from "../src/backend/routine-results/routine-results";
@@ -2744,6 +2752,8 @@ const whatsappAccount: WhatsAppAccount = {
   pendingRequests: [{ code: "K7Q2ZP", senderId: "48600100400", name: "Ola", expiresAt: "2026-11-03T21:00:00.000Z" }],
 };
 let whatsappLinkError: WhatsAppLinkState["error"] = null;
+const WHATSAPP_AGENT_GOOD_TOKEN = "EAAG-agent-token-0123456789";
+const whatsappAgentConnections = new Map<string, { workspaceId: string; agentId: string }>();
 const whatsappMessaging: TeamApiConnectors["messaging"] = {
   slackOverview: unused("slackOverview"),
   discordOverview: unused("discordOverview"),
@@ -2861,6 +2871,36 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
       whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.map((sender) =>
         sender.id === groupId ? { ...sender, everyMessage } : sender,
       );
+    }),
+  whatsappAgentOverview: () => ({
+    connections: [...whatsappAgentConnections.values()].map(({ workspaceId, agentId }) => ({
+      workspaceId,
+      platform: "whatsapp-agent" as const,
+      enabled: true,
+      state: "connected" as const,
+      workspaceName: "Ada's agent",
+      botUserId: "agent",
+      missingScopes: [],
+      retryAt: null,
+      credentials: "saved" as const,
+      orchestratorAgentId: agentId,
+    })),
+  }),
+  connectWhatsAppAgent: ({ token, agentId, replaceWorkspaceId }) =>
+    Effect.suspend(() => {
+      record("whatsappAgent.connect", agentId, replaceWorkspaceId);
+      if (token !== WHATSAPP_AGENT_GOOD_TOKEN)
+        return Effect.fail(
+          new MessagingOperationFailed({ cause: new Error(sourceText("error.messaging.whatsappAgentTokenRefused")) }),
+        );
+      const workspaceId = "wa-0123456789abcdef01234567";
+      whatsappAgentConnections.set(workspaceId, { workspaceId, agentId });
+      return Effect.succeed({ workspaceId });
+    }),
+  disconnectWhatsAppAgent: (workspaceId) =>
+    Effect.sync(() => {
+      record("whatsappAgent.disconnect", workspaceId);
+      whatsappAgentConnections.delete(workspaceId);
     }),
 };
 const connectors: TeamApiConnectors = {
@@ -15263,6 +15303,115 @@ try {
       [summary(off), summary(restored)],
     );
     whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.filter((sender) => sender.id !== group);
+  }
+
+  {
+    const v10 = { capabilities: [WHATSAPP_AGENT_CONNECTOR_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const agentCalls = () => calls.filter((entry) => entry.method.startsWith("whatsappAgent."));
+    const asOverview = (reply: Reply) => {
+      const codec = WHATSAPP_AGENT_CONNECTOR_CODECS.get(WHATSAPP_AGENT_CONNECTOR_ROUTES.overview);
+      assert(codec, WHATSAPP_AGENT_CONNECTOR_ROUTES.overview);
+      return decodeHostWhatsAppAgentOverview(codec.response(reply.status, reply.body));
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises whatsapp-agent-connector-v1 to a protocol 10 peer only",
+      JSON.stringify(compatibility.body).includes(WHATSAPP_AGENT_CONNECTOR_CAPABILITY) &&
+        !JSON.stringify(older.body).includes(WHATSAPP_AGENT_CONNECTOR_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const connect = { token: WHATSAPP_AGENT_GOOD_TOKEN, agentId: "agent-ada" };
+    const unsupported = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: connect,
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const memberOverview = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, {
+      token: bobToken,
+      json: {},
+      ...v10,
+    });
+    const memberConnect = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: bobToken,
+      json: connect,
+      ...v10,
+    });
+    check(
+      "a client without the capability gets 400, and a member cannot read or connect a WhatsApp agent",
+      errorIs(unsupported, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(memberOverview, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberConnect, 403, sourceText("error.team.adminRequired")) &&
+        agentCalls().length === 0,
+      [summary(unsupported), summary(memberOverview), summary(memberConnect)],
+    );
+    const malformed = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { token: "short", agentId: "agent-ada" },
+      ...v10,
+    });
+    const refused = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { ...connect, token: "EAAG-wrong-token-0123456789" },
+      ...v10,
+    });
+    const empty = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    check(
+      "a malformed key is refused before the host calls WhatsApp, and a refused key connects nothing",
+      errorIs(malformed, 400, sourceText("error.messaging.whatsappAgentTokenRefused")) &&
+        refused.status >= 400 &&
+        JSON.stringify(refused.body).includes(sourceText("error.messaging.whatsappAgentTokenRefused")) &&
+        !JSON.stringify(refused.body).includes("EAAG-wrong-token") &&
+        agentCalls().length === 1 &&
+        asOverview(empty).connections.length === 0,
+      [summary(malformed), summary(refused), summary(empty)],
+    );
+    const connected = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: connect,
+      ...v10,
+    });
+    const listed = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    const connection = asOverview(listed).connections[0];
+    check(
+      "an admin connects a WhatsApp agent key to an agent, and the overview shows it without the key",
+      connected.status === 200 &&
+        isConnectWhatsAppAgentResult(connected.body) &&
+        connection?.platform === "whatsapp-agent" &&
+        connection.orchestratorAgentId === "agent-ada" &&
+        !JSON.stringify(listed.body).includes(WHATSAPP_AGENT_GOOD_TOKEN),
+      [summary(connected), summary(listed)],
+    );
+    const replaced = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, {
+      token: adaToken,
+      json: { ...connect, replaceWorkspaceId: connection?.workspaceId ?? "" },
+      ...v10,
+    });
+    const replaceCall = agentCalls().at(-1);
+    check(
+      "connecting a new key for a row passes the row to replace to the host",
+      replaced.status === 200 &&
+        replaceCall?.method === "whatsappAgent.connect" &&
+        JSON.stringify(replaceCall.args) === JSON.stringify(["agent-ada", connection?.workspaceId]) &&
+        agentCalls()
+          .filter((entry) => entry.method === "whatsappAgent.connect")
+          .at(-2)?.args[1] === null,
+      [summary(replaced), JSON.stringify(replaceCall)],
+    );
+    const disconnected = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.disconnect, {
+      token: adaToken,
+      json: { workspaceId: connection?.workspaceId ?? "" },
+      ...v10,
+    });
+    const after = await call("POST", WHATSAPP_AGENT_CONNECTOR_ROUTES.overview, { token: adaToken, json: {}, ...v10 });
+    check(
+      "an admin disconnects the WhatsApp agent",
+      disconnected.status === 200 &&
+        asOverview(after).connections.length === 0 &&
+        agentCalls().some((entry) => entry.method === "whatsappAgent.disconnect"),
+      [summary(disconnected), summary(after)],
+    );
   }
 
   {

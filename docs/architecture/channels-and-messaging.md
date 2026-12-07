@@ -1029,7 +1029,29 @@ the token and does the platform work for the hosts:
   replies to that message, so a reply to an OpenBot post names the conversation through the replied
   post's own reference. A direct message has no guild, so Signal answers it once with a fixed line.
 
-**WhatsApp.** A WhatsApp number links as a device of the host, so the host holds its own session and
+**WhatsApp agent.** The default WhatsApp connection (platform `whatsapp-agent`) uses the WhatsApp
+Agent Platform API with the API key of one WhatsApp agent
+(`src/backend/messaging/whatsapp-agent/`). The key is the stored credential `whatsappAgentToken`. A new
+row gets the workspace id `wa-` and the start of the key's SHA-256, saved in the credentials. A key that
+is already saved connects to its row again, and a new key for a row (`replaceWorkspaceId`) keeps the row,
+its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMIT`), as WhatsApp allows
+5 agents.
+
+- **Agent.** The user selects the OpenBot agent that answers when connecting. It is the connection's
+  `orchestratorAgentId`. Disconnect deletes the key and never deletes the agent.
+- **Transport.** `WhatsAppAgentTransport` long-polls `GET /updates` (first poll with timeout 0, then
+  25 s). The connect step reads the newest offset first, so OpenBot does not answer the backlog. The
+  next offset and the owner's WhatsApp id are saved in the credentials after each page, so a restart
+  goes on from there. 401 stops the connection as `invalid_token`; 409 (a newer poll replaced this
+  one) and 429 wait 60 s; other errors retry with a back-off up to 60 s.
+- **Adapter.** Only the agent's creator can write, so every message is from the owner (`fromOwner`).
+  The API has no edit, no delete and no history: OpenBot posts no status message, marks a message
+  read with a typing indicator in place of 👀, and keeps the last 200 messages in memory for
+  `messaging_history`. Approvals use the "Reply 1 or 2" text of personal WhatsApp.
+- **Files.** Uploads go through `POST /media`, downloads through `GET /media/<id>` and the returned
+  URL, with the key, only from WhatsApp or Meta hosts, without redirects, and up to the size limit.
+
+**WhatsApp (legacy).** A WhatsApp number links as a device of the host, so the host holds its own session and
 no OpenBot service takes part: no Signal route, no account service row, no route ticket. A connection
 is one linked number (`workspace_id` is the number in digits).
 
