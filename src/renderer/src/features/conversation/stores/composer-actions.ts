@@ -999,7 +999,11 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     if (!keyChoiceMade && deps.holdForUnsavedKey(() => void submitComposerWithContext(context, send, true)))
       return true;
     const draft = copyComposerDraft(deps.currentDraft());
-    const text = draft.text.trim() ? `${draft.text.trimEnd()}\n\n${context}` : context;
+    const text = draft.text.includes(context)
+      ? draft.text
+      : draft.text.trim()
+        ? `${draft.text.trimEnd()}\n\n${context}`
+        : context;
     if (expandComposerMentions(text).length > INPUT_LIMITS.messageText) {
       deps.setComposerError(t("error.agent.messageTooLong"), deps.currentTarget());
       return true;
