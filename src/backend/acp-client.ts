@@ -645,6 +645,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #promptAnswered = false;
   readonly #bridge = new LocalMcpBridge();
   readonly #sharedRelays = new Map<string, SharedStdioRelay>();
+  readonly #directoryMcpServers = new Map<string, { names: Set<string>; agents: Set<string | null> }>();
   #unclaimedMcpFailures: Array<AcpMcpServerFailure & { at: number }> = [];
   readonly #closedSessions = new Map<string, number>();
   readonly #threads = new IdleThreadPool<AcpThread, ReleasedAcpThread>({
@@ -2142,6 +2143,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               relayedServers = { own: ownMcpServerNames, byName: relayed.byName };
             }
             given = this.#withMcpReconnects(given, usable, ownMcpServerNames);
+            if (!sessionTransport) this.#recordDirectoryMcpServers(cwd, agentId, given);
             let mcpServers = [...given, ...mcp.servers];
             const enableMcpServers = this.#flavor.enableMcpServers;
             if (enableMcpServers) {
@@ -3646,6 +3648,29 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #ownMcpServerNames(cwd: string): readonly string[] {
     return this.#flavor.ownMcpServerNames?.(cwd, this.options.argv) ?? [];
   }
+
+  #recordDirectoryMcpServers(cwd: string, agentId: string | null, servers: readonly AcpMcpServer[]): void {
+    if (!this.#flavor.mcpServersPerDirectory || servers.length === 0) return;
+    const held = this.#directoryMcpServers.get(cwd) ?? { names: new Set<string>(), agents: new Set<string | null>() };
+    for (const server of servers) held.names.add(server.name);
+    held.agents.add(agentId);
+    this.#directoryMcpServers.set(cwd, held);
+  }
+
+  readonly holdsRetiredMcpServers = (): boolean => {
+    for (const [cwd, held] of this.#directoryMcpServers) {
+      const own = this.#ownMcpServerNames(cwd);
+      const wanted = new Set(
+        [...held.agents].flatMap((agentId) =>
+          (this.options.mcpServers?.(agentId) ?? []).map((config) =>
+            acpMcpServerName(config, own, this.#flavor.mcpServerName),
+          ),
+        ),
+      );
+      for (const name of held.names) if (!wanted.has(name)) return true;
+    }
+    return false;
+  };
 
   #mcpPermissionCall(
     thread: AcpThread,
