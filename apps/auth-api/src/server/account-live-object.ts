@@ -23,7 +23,7 @@ import {
   encodeAccountLivePresence,
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
-import { EXTENSION_SIGN_IN_TTL_MS } from "@openbot/contracts/extension-sign-in";
+import { EXTENSION_SIGN_IN_TTL_MS, type ExtensionSignInRequests } from "@openbot/contracts/extension-sign-in";
 import { Effect, Option, Schema } from "effect";
 import {
   ACCOUNT_LIVE_ACCOUNT_HEADER,
@@ -31,11 +31,13 @@ import {
   accountLiveHostsOn,
   accountLiveSignInStateOn,
   accountLiveTicketsOn,
+  type SignInListRead,
 } from "./account-live";
 import {
   ACTIVITY_COPY_GAP_MS,
   ACTIVITY_COPY_ROWS,
   type ActivityKind,
+  type ActivityRow,
   activityTruthMode,
   copyActivity,
 } from "./activity-truth";
@@ -49,6 +51,8 @@ import {
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
+import { hostCopySinkName } from "./host-copy-sink-shard";
+import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
@@ -65,12 +69,14 @@ import {
   type SessionTruthTouch,
   type SessionTruthWatchRead,
 } from "./session-truth-store";
-import { requireWorkerBindings, type WorkerBindings } from "./types";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
+import { type AuthUser, requireWorkerBindings, type WorkerBindings } from "./types";
 
 const ACCOUNT_LIVE_SOCKET_MAX_AGE_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_TICKETS_IN_FLIGHT = 8;
 const SESSION_TRUTH_PRUNE_EVERY_MS = 24 * 60 * 60_000;
 const ACCOUNT_LIVE_HOSTS_IN_FLIGHT = 4;
+const SIGN_IN_LIST_FRESH_MS = 60_000;
 
 const AccountLiveAccountSchema = Schema.Union([
   Schema.Struct({ authSessionHash: Schema.String, browser: Schema.Boolean }),
@@ -159,6 +165,13 @@ function accountExpired(account: AccountLiveAccount | undefined): account is und
   return !account || ("until" in account && account.until <= Date.now());
 }
 
+function currentSignInList(listed: ExtensionSignInRequests, now: number): ExtensionSignInRequests {
+  return {
+    requests: listed.requests.filter((request) => request.expiresAt > now),
+    snoozedUntil: listed.snoozedUntil !== null && listed.snoozedUntil > now ? listed.snoozedUntil : null,
+  };
+}
+
 function sendSafely(socket: WebSocket, message: string): void {
   try {
     socket.send(message);
@@ -182,6 +195,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #truth: SessionTruthStore | null = null;
   #billingCopy: BillingCopyStore | null = null;
   #signInNoticeAt: number | null | undefined;
+  readonly #signInListEpoch = crypto.randomUUID();
+  #signInListChanges = 0;
+  #signInListed: { readonly at: number; readonly listed: ExtensionSignInRequests } | null = null;
+  #signInListBookmark: string | null = null;
   #pruneArmed = false;
   #pruneAt: number | null | undefined;
   #copyFailures = 0;
@@ -189,6 +206,12 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #copiedAt: number | null = null;
   #copying: Promise<void> | null = null;
   readonly #madeAt = Date.now();
+  readonly #hostListCopy = new HostListCopy({
+    read: (user, bookmark) =>
+      withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, bookmark), () =>
+        runApiEffect(this.#remoteControlPlane().listHostsWithTransfers(user)),
+      ).then((listed) => ({ body: listed.value, bookmark: listed.bookmark })),
+  });
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
@@ -344,8 +367,13 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     closeSocket(socket, 1011, "");
   }
 
+  hostList(user: AuthUser, bookmark: string | null): Promise<HostListCopyReply> {
+    return this.#hostListCopy.list(user, bookmark, Date.now());
+  }
+
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
     this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
+    if (topics.includes("servers") || topics.includes("profile")) this.#hostListCopy.clear();
     if (!this.#schema) {
       this.ctx.storage.sql.exec(SCHEMA);
       this.#schema = true;
@@ -391,7 +419,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.ctx.abort(OBJECT_RESTORE_RESTART);
   }
 
-  signInRequests(): number {
+  signInRequests(bookmark: string | null = null): number {
+    this.#signInListChanges += 1;
+    this.#signInListed = null;
+    this.#signInListBookmark = newerAccountBookmark(this.#signInListBookmark, bookmark);
     if (accountLiveSignInStateOn(this.env)) this.#noteSignInRequest(Date.now());
     let sent = 0;
     for (const socket of this.ctx.getWebSockets()) {
@@ -401,6 +432,26 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       } catch {}
     }
     return sent;
+  }
+
+  signInList(now: number): SignInListRead {
+    const cached = this.#signInListed;
+    const fresh = cached !== null && now >= cached.at && now - cached.at < SIGN_IN_LIST_FRESH_MS;
+    return {
+      version: this.#signInListVersion(),
+      listed: fresh ? currentSignInList(cached.listed, now) : null,
+      bookmark: this.#signInListBookmark,
+    };
+  }
+
+  signInListed(version: string, listed: ExtensionSignInRequests, now: number): boolean {
+    if (version !== this.#signInListVersion()) return false;
+    this.#signInListed = { at: now, listed };
+    return true;
+  }
+
+  #signInListVersion(): string {
+    return `${this.#signInListEpoch}:${this.#signInListChanges}`;
   }
 
   #signInWaiting(now: number): boolean {
@@ -484,7 +535,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     const rows = this.#sessionTruth().activityRows(ACTIVITY_COPY_ROWS);
     if (rows.length === 0) return;
     const startedAt = Date.now();
-    if (!(await copyActivity(this.env.DB, rows))) {
+    if (!(await this.#copyActivityRows(rows))) {
       this.#copyFailures = outboxRetriesSpent(this.#copyFailures) ? 1 : this.#copyFailures + 1;
       this.#copyRetryAt = outboxRetryAt(Date.now(), this.#copyFailures);
       console.error("Activity copy failed.");
@@ -494,6 +545,19 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     this.#copyRetryAt = null;
     this.#copiedAt = startedAt;
     this.#sessionTruth().activityCopied(rows);
+  }
+
+  async #copyActivityRows(rows: readonly ActivityRow[]): Promise<boolean> {
+    const sinks = this.env.HOST_COPY_SINK;
+    const shardKey = rows[0]?.id;
+    if (sinks && shardKey && truthAddBackCuts(this.env).has("activity")) {
+      try {
+        return await sinks.get(sinks.idFromName(hostCopySinkName(shardKey))).activity(rows);
+      } catch {
+        console.error("Activity copy sink call failed.");
+      }
+    }
+    return await copyActivity(this.env.DB, rows);
   }
 
   async #armPrune(): Promise<void> {

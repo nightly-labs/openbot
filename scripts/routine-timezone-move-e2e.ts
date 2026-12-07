@@ -73,6 +73,10 @@ const scheduler = new RoutineScheduler({
     waitThread: () => null,
     queueHold: () => null,
     routineDeleted: () => Effect.void,
+    checkScriptSkips: () => Effect.succeed(false),
+    forkRun: (run) => {
+      Effect.runFork(run);
+    },
   },
 });
 const runStore = new AgentRoutineStore(database);

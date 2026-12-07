@@ -471,6 +471,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "Acceso de {name}",
   "connector.whatsapp.senderReplies": "Puede dar tareas",
   "connector.whatsapp.senderReadOnly": "Solo lectura",
+  "connector.whatsapp.senderMentions": "Solo menciones",
+  "connector.whatsapp.senderEveryMessage": "Cada mensaje",
   "connector.whatsapp.addContact": "Añadir contacto",
   "connector.whatsapp.addGroup": "Añadir grupo",
   "connector.whatsapp.contactTitle": "Añadir un contacto",

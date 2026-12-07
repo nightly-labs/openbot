@@ -12,6 +12,7 @@ import type { RemoteMemberRole } from "@openbot/contracts/signal-protocol/ticket
 import { Effect, Option, Schema, Semaphore } from "effect";
 import { runApiEffect } from "./effect-runtime";
 import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
+import { hostCopySinkName } from "./host-copy-sink-shard";
 import { sameHash } from "./host-credential-cache";
 import {
   announceHostPresence,
@@ -40,6 +41,9 @@ import {
   type HostTruthEnded,
   type HostTruthEndInput,
   type HostTruthExpected,
+  type HostTruthMembersAnswer,
+  type HostTruthMembershipAnswer,
+  type HostTruthOutboxRow,
   type HostTruthPending,
   type HostTruthSessionAnswer,
   type HostTruthSnapshot,
@@ -53,11 +57,13 @@ import {
   HOST_TRUTH_OUTBOX_GAP_MS,
   type HostTruthSource,
   hostTruthSource,
+  type OutboxFlush,
   outboxRetriesSpent,
   outboxRetryAt,
 } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
 import { primaryD1, replicaD1 } from "./observed-d1";
+import { truthAddBackCuts } from "./truth-add-back-cuts";
 import type { WorkerBindings } from "./types";
 
 export interface HostStateCredential {
@@ -472,7 +478,11 @@ export class HostState extends DurableObject<WorkerBindings> {
     const rows = this.#truth.pending(HOST_TRUTH_OUTBOX_ROWS);
     if (rows.length === 0) return 0;
     const startedAt = Date.now();
-    const flushed = await flushHostTruthOutbox(this.env.DB, rows, startedAt);
+    const cuts = truthAddBackCuts(this.env);
+    const flushed =
+      !force && cuts.has("batch")
+        ? await this.#copyThroughSink(rows, startedAt)
+        : await flushHostTruthOutbox(this.env.DB, rows, startedAt, cuts.has("flush"));
     if (!flushed.copied) {
       if (!force) {
         this.#flushFailures = outboxRetriesSpent(this.#flushFailures) ? 1 : this.#flushFailures + 1;
@@ -486,6 +496,19 @@ export class HostState extends DurableObject<WorkerBindings> {
     this.#truth.flushed(rows, startedAt, flushed.bookmark);
     if (flushed.diverged) this.#truth.markStale(Date.now());
     return rows.length;
+  }
+
+  async #copyThroughSink(rows: readonly HostTruthOutboxRow[], startedAt: number): Promise<OutboxFlush> {
+    const sinks = this.env.HOST_COPY_SINK;
+    const hostId = rows[0]?.host_id;
+    if (sinks && hostId) {
+      try {
+        return await sinks.get(sinks.idFromName(hostCopySinkName(hostId))).copy(rows);
+      } catch {
+        console.error("Host copy sink call failed.");
+      }
+    }
+    return await flushHostTruthOutbox(this.env.DB, rows, startedAt, true);
   }
 
   #markOnline(hostId: string): void {
@@ -620,6 +643,14 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   async #drainOnRead(): Promise<void> {
     if (this.truthSource() === "drain") await this.#resetAlarm();
+  }
+
+  readTruthMembership(userId: string): HostTruthMembershipAnswer {
+    return this.#truth.readMembership(userId);
+  }
+
+  readTruthMembers(): HostTruthMembersAnswer {
+    return this.#truth.readMembers();
   }
 
   readTruthStart(userId: string, authSessionHash: string, now: number): HostTruthStartAnswer {

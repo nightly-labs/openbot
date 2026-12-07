@@ -15,8 +15,11 @@ const ADMIN_SECRET = "SITE_OPERATIONS_ADMIN_TOKEN";
 const HOST_STATE_VAR = "HOST_STATE_MODE";
 const BILLING_MODE_VAR = "BILLING_D1_MODE";
 const POLL_MS = 5_000;
+const QUIET_MS = 70_000;
 const ROLLOUT_LIMIT_MS = 120_000;
+const SETTLE_LIMIT_MS = ROLLOUT_LIMIT_MS + QUIET_MS;
 const TIME_INDEX_LIMIT_MS = 240_000;
+const BEFORE_TIME_INDEX_MS = 29 * 24 * 60 * 60_000;
 const BILLING_BASELINE_TABLES = ["credit_ledger", "credit_grants", "d1_migrations"];
 
 interface Step {
@@ -35,12 +38,19 @@ interface Cloudflare {
 
 interface ObjectState {
   tables: DynamicRecord;
+  tableDigests: Record<string, string>;
   digest: string;
 }
 
 interface Inspect {
   bookmark: string;
   state: ObjectState;
+}
+
+interface Settled extends Inspect {
+  stableFrom: number;
+  stableTo: number;
+  moves: DynamicRecord[];
 }
 
 interface Restore {
@@ -205,7 +215,15 @@ async function restoreRoute(drill: Drill, body: DynamicRecord): Promise<{ status
 
 function objectState(value: unknown): ObjectState {
   const state = record(value);
-  return { tables: record(state.tables), digest: text(state.digest) };
+  const tableDigests = Object.fromEntries(
+    Object.entries(record(state.tableDigests)).map(([name, digest]) => [name, text(digest)]),
+  );
+  return { tables: record(state.tables), tableDigests, digest: text(state.digest) };
+}
+
+function changedTables(before: ObjectState, after: ObjectState): string[] {
+  const names = new Set([...Object.keys(before.tableDigests), ...Object.keys(after.tableDigests)]);
+  return [...names].filter((name) => before.tableDigests[name] !== after.tableDigests[name]).sort();
 }
 
 async function inspect(drill: Drill, object: string, name: string, at?: string): Promise<Inspect | null> {
@@ -269,45 +287,133 @@ function short(bookmark: string): string {
   return bookmark.slice(0, 26);
 }
 
+async function settle(read: () => Promise<Inspect | null>, first: Inspect): Promise<Settled> {
+  const moves: DynamicRecord[] = [];
+  let current = first;
+  let stableFrom = Date.now();
+  const deadline = stableFrom + SETTLE_LIMIT_MS;
+  for (;;) {
+    await new Promise((done) => setTimeout(done, POLL_MS));
+    const next = await read();
+    const now = Date.now();
+    if (now > deadline)
+      throw new Error(
+        `The object did not stay unchanged for ${QUIET_MS / 1000} s within ${SETTLE_LIMIT_MS / 1000} s (${moves.length} changes).`,
+      );
+    if (next === null) continue;
+    if (next.bookmark !== current.bookmark || next.state.digest !== current.state.digest) {
+      moves.push({
+        at: new Date(now).toISOString(),
+        bookmark: short(next.bookmark),
+        tables: changedTables(current.state, next.state),
+      });
+      current = next;
+      stableFrom = now;
+    } else if (now - stableFrom >= QUIET_MS) {
+      return { ...current, stableFrom, stableTo: now, moves };
+    }
+  }
+}
+
+function settledDetail(value: Settled): DynamicRecord {
+  return {
+    bookmark: short(value.bookmark),
+    digest: value.state.digest,
+    tables: value.state.tables,
+    quietMs: value.stableTo - value.stableFrom,
+    movesAfterFirstChange: value.moves,
+  };
+}
+
+async function inspectSettled(part: Step["part"], name: string, read: () => Promise<Inspect | null>): Promise<Settled> {
+  return step(part, name, async () => {
+    const first = await poll(ROLLOUT_LIMIT_MS, read);
+    if (first === null) throw new Error("inspect failed");
+    const value = await settle(read, first);
+    return { ok: true, value, detail: settledDetail(value) };
+  });
+}
+
 async function writeAndInspect(
   part: Step["part"],
   name: string,
   write: () => Promise<number>,
   read: () => Promise<Inspect | null>,
   previous: Inspect,
-): Promise<Inspect> {
+): Promise<Settled> {
   return step(part, name, async () => {
     const statuses: number[] = [];
-    const value = await poll(ROLLOUT_LIMIT_MS, async () => {
+    const changed = await poll(ROLLOUT_LIMIT_MS, async () => {
       statuses.push(await write());
       const current = await read();
       return current && current.state.digest !== previous.state.digest ? current : null;
     });
-    const ok = value !== null && statuses.every((status) => status >= 200 && status < 300);
+    if (changed === null) throw new Error(`the write did not change the object: ${statuses.join()}`);
+    const value = await settle(read, changed);
     return {
-      ok,
-      value: value ?? previous,
-      detail: {
-        statuses,
-        bookmark: short(value?.bookmark ?? ""),
-        digest: value?.state.digest ?? null,
-        tables: value?.state.tables ?? {},
-      },
+      ok: statuses.every((status) => status >= 200 && status < 300),
+      value,
+      detail: { statuses, firstChange: changedTables(previous.state, changed.state), ...settledDetail(value) },
     };
   });
 }
 
 async function waitForTimeIndex(
   part: Step["part"],
+  times: () => string[],
   read: (at: string) => Promise<string | null>,
   expected: string,
 ): Promise<string> {
   return step(part, "time index covers the last write", async () => {
+    let tried: DynamicRecord[] = [];
     const at = await poll(TIME_INDEX_LIMIT_MS, async () => {
-      const time = new Date(Date.now() - 1_000).toISOString();
-      return (await read(time)) === expected ? time : null;
+      tried = [];
+      for (const time of times()) {
+        const bookmark = await read(time);
+        tried.push({ at: time, bookmark: short(bookmark ?? "") });
+        if (bookmark === expected) return time;
+      }
+      return null;
     });
-    return { ok: at !== null, value: at ?? "", detail: { at, bookmark: short(expected) } };
+    return { ok: at !== null, value: at ?? "", detail: { at, bookmark: short(expected), tried } };
+  });
+}
+
+function insideStableSpan(value: Settled): () => string[] {
+  const iso = (time: number) => new Date(time).toISOString();
+  return () => [
+    iso(Math.round((value.stableFrom + value.stableTo) / 2)),
+    iso(value.stableTo - 1_000),
+    iso(Date.now() - 1_000),
+  ];
+}
+
+function secondAgo(): string[] {
+  return [new Date(Date.now() - 1_000).toISOString()];
+}
+
+async function timeBeforeIndex(drill: Drill, part: "account-live" | "host-state", name: string): Promise<void> {
+  await step(part, "time before the time index gives invalid_time", async () => {
+    const at = new Date(Date.now() - BEFORE_TIME_INDEX_MS).toISOString();
+    const previous = await inspect(drill, part, name);
+    const answers = await Promise.all(
+      (["inspect", "restore"] as const).map(async (action) => {
+        const result = await restoreRoute(drill, { object: part, name, action, at });
+        return { action, status: result.status, code: text(record(result.body.error).code) };
+      }),
+    );
+    const current = await inspect(drill, part, name);
+    const unchanged =
+      current !== null &&
+      previous !== null &&
+      current.bookmark === previous.bookmark &&
+      current.state.digest === previous.state.digest &&
+      JSON.stringify(current.state.tables) === JSON.stringify(previous.state.tables);
+    return {
+      ok: unchanged && answers.every((answer) => answer.status === 400 && answer.code === "invalid_time"),
+      value: null,
+      detail: { at, answers, unchanged, digest: current?.state.digest ?? null },
+    };
   });
 }
 
@@ -318,14 +424,13 @@ async function objectDrill(
   write: (index: number) => Promise<number>,
 ): Promise<void> {
   const read = () => inspect(drill, part, name);
-  const s0 = await step(part, "inspect S0", async () => {
-    const value = await read();
-    return { ok: value !== null, value: value ?? { bookmark: "", state: { tables: {}, digest: "" } }, detail: {} };
-  });
+  const s0 = await inspectSettled(part, "inspect S0", read);
   const s1 = await writeAndInspect(part, "write 1 and inspect S1", () => write(1), read, s0);
+  await timeBeforeIndex(drill, part, name);
   const s2 = await writeAndInspect(part, "write 2 and inspect S2", () => write(2), read, s1);
   const at = await waitForTimeIndex(
     part,
+    insideStableSpan(s2),
     async (time) => (await inspect(drill, part, name, time))?.bookmark ?? null,
     s2.bookmark,
   );
@@ -335,7 +440,14 @@ async function objectDrill(
     return {
       ok: value.target === s2.bookmark && value.after.digest === s2.state.digest,
       value,
-      detail: { at, target: short(value.target), undo: short(value.undo), after: value.after.digest },
+      detail: {
+        at,
+        target: short(value.target),
+        undo: short(value.undo),
+        before: value.before.digest,
+        beforeIsS3: value.before.digest === s3.state.digest,
+        after: value.after.digest,
+      },
     };
   });
   await step(part, "restore by bookmark to S1", async () => {
@@ -346,12 +458,17 @@ async function objectDrill(
       detail: { target: short(value.target), undo: short(value.undo), after: value.after.digest },
     };
   });
-  await step(part, "restore the first undo to S3", async () => {
+  await step(part, "restore the first undo to the state before it", async () => {
     const value = await restore(drill, part, name, { bookmark: byTime.undo });
     return {
-      ok: value.after.digest === s3.state.digest,
+      ok: value.after.digest === byTime.before.digest,
       value,
-      detail: { target: short(value.target), undo: short(value.undo), after: value.after.digest },
+      detail: {
+        target: short(value.target),
+        undo: short(value.undo),
+        after: value.after.digest,
+        isS3: value.after.digest === s3.state.digest,
+      },
     };
   });
   await step(part, "write after the restores", async () => {
@@ -385,7 +502,7 @@ async function billingDrill(environment: Cloudflare, database: string, drill: Dr
     const bookmark = await currentBookmark(environment, database);
     return { ok: bookmark !== b0.bookmark, value: bookmark, detail: { bookmark: short(bookmark) } };
   });
-  const at = await waitForTimeIndex(part, (time) => currentBookmark(environment, database, time), b1);
+  const at = await waitForTimeIndex(part, secondAgo, (time) => currentBookmark(environment, database, time), b1);
   await step(part, "write step 2, record B2", async () => {
     await d1(environment, database, `INSERT INTO ${table} VALUES (2, ${Date.now()})`);
     const bookmark = await currentBookmark(environment, database);

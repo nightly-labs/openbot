@@ -1,8 +1,10 @@
 # Account live socket
 
 Status: on in production since 2026-11-29 (developer decision), and in `env.test`. `env.preview`
-has no binding and no mode. To stop it, set `ACCOUNT_LIVE_MODE` to `off`: the routes return 404 and
-the clients go back to the 15-minute checks.
+has no binding. Since 2026-12-06 the socket is always on when the `ACCOUNT_LIVE` binding is present:
+the old `ACCOUNT_LIVE_MODE` setting is gone. To stop it, revert that code change and set
+`ACCOUNT_LIVE_MODE` to `off`, or remove the binding: the routes return 404 and the clients go back
+to the 15-minute checks.
 
 Decided by the developer on 2026-11-29: one Durable Object for each user that tells the clients of
 that user when the server list, the profile or the credits change. D1 stays the source of truth.
@@ -304,6 +306,65 @@ Browser extension:
 - `scripts/browser-extension-retry-e2e.ts` checks it: the side panel sends 1 list request, 6 send
   cycles inside the 15 minutes send 0, and 1 after the 15 minutes end.
 
+## Host list copy
+
+On 2026-12-04, at the peak, `GET /v2/remote/hosts/` made about 1,060 requests a minute. Each one
+read the host list in one D1 statement (`hostsWithIncomingTransfers` with the key handovers and the
+incoming owner transfers). The reads use a replica session, but about 40% still went to the primary.
+
+With `HOST_LIST_COPY_MODE` set to `on`, the route asks the `AccountLive` object of the user
+(`hostList(user, bookmark)` in `src/server/host-list-copy.ts`) and does not read D1 itself. The
+object keeps the last list of its user in memory. It reads D1 again only when:
+
+- it has no copy (a new or evicted object),
+- the copy is 45 s old or older (`HOST_LIST_COPY_MAX_AGE_MS`),
+- the request bookmark is newer than the bookmark of the copy, so a list after a change that the
+  client made shows that change,
+- the user ID or the email is different (the email selects the incoming owner transfers).
+
+Each `changed` call with the topic `servers` or `profile` deletes the copy. A read that started
+before the delete does not become the copy. Requests that arrive during a read wait for the same
+read.
+
+Changes that delete the copy:
+
+- The outbox events that already exist: a new host, an invitation, a membership change, an owner
+  transfer (to the recipient, the old owner and the new owner), a host deletion, a plan or license
+  change, and a profile change.
+- With the mode on, each `#hostChanged` of a whole host (not the `access` scope) also adds
+  `account-servers-changed` for each active member. This covers a key handover, a host
+  registration again and a credential revoke. A logo change, a plan change, a license change and a
+  host deletion already notify each active member, so they do not add this notice a second time. An
+  accepted owner transfer notifies the old and the new owner, and with the mode on also each other
+  active member in the same batch: the new auth epoch and the member limit of the new owner are in
+  their list. An invitation
+  accept, a join by company sign-in and a membership change notify only the member whose list
+  changes, so they do not notify each member of the host.
+
+Revoke rule: a removed member must lose the host in 60 s or less. A removal sends a notice, so the
+next list does not show the host. When the notice does not arrive, the copy is too old after 45 s
+and the next list reads D1.
+
+Failures: when the call to the object fails (for example, the binding is not there), the route reads
+D1 as before. When the D1 read in the object fails, the route returns the same error and does not
+read D1 again, so an overload does not double the reads. A `RemoteControlPlaneError` keeps its
+status and code. The object marks a failed reply as `overloaded` when its D1 had an overload that a
+retry did not fix. The route then records the overload in its own isolate, so the 500 answer gets
+`Retry-After`.
+
+The response body does not change. The socket `hosts-request` path and the browser route
+`/api/browser/v2/remote/hosts` do not use the copy yet.
+
+Switch and rollback: `HOST_LIST_COPY_MODE` is `on` in production from 2026-12-06, and `off` in
+`env.preview` and in `env.test`. It needs the `ACCOUNT_LIVE` binding. To roll back, set it to
+`off` and deploy. No data changes.
+
+E2E: `apps/auth-api/scripts/host-list-copy-e2e.ts` (`bun run test:host-list-copy`). With the mode
+off, each list reads D1. With the mode on, the body is the same, and 5 repeated lists make 0 D1
+queries in the Worker and in the object. A new host, a key handover, an owner transfer (new,
+cancelled and accepted) and a member removal each show in the next list. A removal with no notice
+shows in 60 s or less (46 s in the run). The report is in `.openbot-build/host-list-copy-e2e/`.
+
 ## Host presence
 
 A host can keep a socket open to its `HostState` object, so that members learn in less than 5 s
@@ -316,11 +377,12 @@ Route and setting:
   `Authorization: Bearer`. The route checks it with `assertHostCredential`, as the other host routes
   do, removes the header, and sets `x-openbot-live-host` to the host ID. The object never sees the
   credential.
-- The Worker setting `HOST_LIVE_MODE` turns the route on (`on`). When it is not `on`, or the
-  `HOST_STATE` binding is missing, the route answers 404. A request that is not GET gets 405, and a
-  request that is not a WebSocket upgrade gets 426. It is `on` in the production `vars` of
-  `apps/auth-api/wrangler.jsonc`. The preview and test Workers do not set it. To stop it, remove the
-  setting: the route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
+- The route is on when the `HOST_STATE` binding is present. When the binding is missing, the route
+  answers 404. A request that is not GET gets 405, and a request that is not a WebSocket upgrade gets
+  426. The Worker setting `HOST_LIVE_MODE` turned it on in production from 2026-11-30; since
+  2026-12-06 the code always takes that value, and the setting is gone. Production and the test
+  Worker have the binding; the preview Worker does not. To stop it, revert that code change: the
+  route answers 404 again, and hosts try again after 22.5 min to 37.5 min.
 - The object accepts the socket with hibernation, and answers `ping` with `pong` with no wake-up. It
   keeps at most 4 sockets for each host and closes the oldest.
 
@@ -459,8 +521,7 @@ WebSocket message to a Durable Object at 1/20 of a request.
 
 Switch:
 
-- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs `HOST_LIVE_MODE` `on` and the
-  `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
+- The Worker setting `HOST_LIVE_PUSH` turns it on (`on`). It needs the `HOST_STATE` binding too. It is not set in production, preview or test: the pushes use HTTP.
 - To turn it on, add `"HOST_LIVE_PUSH": "on"` to the production `vars` of
   `apps/auth-api/wrangler.jsonc`. `HostState` reads the setting from the objects Worker, not from
   the route. The deploy script deploys the objects Worker first, and that deploy closes all
@@ -472,7 +533,7 @@ Switch:
 
 Wire, in `packages/contracts/src/account-live.ts`:
 
-- While `HOST_LIVE_MODE` is `on`, the route gives the SHA-256 of the machine credential (base64url)
+- The route gives the SHA-256 of the machine credential (base64url)
   to the object in `x-openbot-live-credential`. The route removes this header from the client
   request first. The object keeps the hash in the socket attachment. When its own
   `HOST_LIVE_PUSH` is `on`, it sends the hello `{"type":"state","features":["live-activity"]}`. The

@@ -461,6 +461,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "圣何塞 2",
   "mobile.server.settings.signalHomePlaceSydney": "悉尼",
   "mobile.server.settings.signalHomePlaceSingapore": "新加坡",
+  "mobile.server.settings.signalHomePlaceTokyo": "东京",
   "mobile.server.settings.voiceModelDescription": "此服务器上的助手使用此模型转写没有字幕的视频中的声音。",
   "mobile.server.settings.voiceModelLoading": "正在加载语音识别…",
   "mobile.server.settings.voiceModelLoadFailed": "无法加载服务器的语音识别模型。",
@@ -949,6 +950,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.makeReadOnly": "设为只读",
   "mobile.server.connectors.whatsapp.allowWork": "允许分配工作",
   "mobile.server.connectors.whatsapp.readOnlyDetail": "只读：智能体可以读取此聊天，OpenBot 从不在其中发消息。",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · 每条消息",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "回复每条消息",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "仅回复提及",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "每条消息：智能体读取此群组中的每条消息，只在消息是给它的时候回复。",
   "mobile.server.connectors.whatsapp.addContact": "添加联系人",
   "mobile.server.connectors.whatsapp.addGroup": "添加群组",
   "mobile.server.connectors.whatsapp.contactTitle": "添加联系人",
@@ -997,6 +1003,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot 会在这部手机上打开提供商的登录页面。如果你需要把内容复制回来，OpenBot 会先显示步骤。",
   "mobile.server.providers.connectOnComputer": "请在电脑上的 OpenBot 中连接该服务商。",
+  "mobile.server.providers.turnOnOnComputer": "请在电脑上的 OpenBot 中开启该服务商。",
   "mobile.server.providers.signInTo": "登录 {name}",
   "mobile.server.providers.starting": "正在服务器上开始登录…",
   "mobile.server.providers.openPage": "打开登录页面",
@@ -1065,11 +1072,19 @@ export const messages = {
   "mobile.server.providers.status.ready": "已安装",
   "mobile.server.providers.status.notInstalled": "未安装",
   "mobile.server.providers.status.checking": "检查中",
+  "mobile.server.providers.status.off": "已关闭",
   "mobile.server.providers.addAccountWithCode": "用验证码添加账号",
+  "mobile.server.providers.addAccountWithKey": "用 API 密钥添加账号",
   "mobile.server.providers.accountSignInWithCode": "用验证码登录",
   "mobile.server.providers.accountsKeyHint": "每个助手使用一个账号，可在助手设置中选择。新账号需要该账号的 API 密钥。",
   "mobile.server.providers.accountChangeKey": "更换密钥",
   "mobile.server.providers.accountKeyHint": "粘贴 {provider} 账号的 API 密钥。密钥会发送到服务器，这台手机不保存。",
+  "mobile.server.providers.codexAccountKeyHint":
+    "粘贴 OpenAI API 密钥。服务器仅为此账号保存该密钥。OpenAI 按密钥对每个请求计费，而不是按 ChatGPT 套餐。这部手机不保存该密钥。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "粘贴 Anthropic API 密钥。服务器仅为此账号保存该密钥。Anthropic 按密钥对每个请求计费，而不是按 Claude 套餐。这部手机不保存该密钥。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "粘贴 Gemini API 密钥。服务器仅为此账号保存该密钥。Google 按密钥对每个请求计费，而不是按 Google AI 套餐。这部手机不保存该密钥。",
   "mobile.server.providers.accountKeyChecking": "正在检查密钥…",
   "mobile.server.providers.accountKeyAddFailed": "无法添加账号，请重试。",
   "mobile.server.providers.pool": "账号池",
@@ -1110,12 +1125,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "无法加载此服务器的提示缓存时长。",
   "mobile.server.providers.cacheExpiryCompaction": "在缓存过期前压缩",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "当上下文达到 20 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
+    "当上下文达到 10 万个令牌或更多的聊天在 1 小时缓存下处于空闲状态时，智能体会在缓存过期前压缩上下文。这样下一条消息就不会在没有缓存的情况下重新读取完整上下文。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "无法加载此服务器的压缩设置。",
   "mobile.server.providers.compactWindow": "压缩聊天的大小",
   "mobile.server.providers.compactWindowHint":
     "当聊天达到此大小时，Claude Code 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "当聊天达到此大小时，OpenBot 会总结较早的轮次。较低可使轮次更快、更便宜。较高会保留更多细节。窗口较小的模型会在其自身上限处压缩。",
   "mobile.server.providers.compactWindowDefault": "Claude Code 默认",
+  "mobile.server.providers.compactWindowModelLimit": "模型上限",
   "mobile.server.providers.compactWindowTokens": "{size} 个 token",
   "mobile.server.providers.compactWindowLoadFailed": "无法加载该服务器的压缩大小。",
   "mobile.server.environment.row": "变量",
@@ -1165,6 +1183,8 @@ export const messages = {
   "mobile.server.providers.codexKeyAlternative": "或使用 OpenAI API 密钥登录。OpenAI 按每个请求向该密钥计费。",
   "mobile.server.providers.museKeyInUse": "Muse 使用此密钥，而不是你的登录。要使用你的登录，请移除该密钥。",
   "mobile.server.providers.sectionUse": "使用",
+  "mobile.server.providers.useProvider": "使用 {name}",
+  "mobile.server.providers.turnOnToUse": "请先开启 {name} 才能使用。",
   "mobile.server.providers.unused": "没有助手在使用",
   "mobile.server.providers.usedByCount": { other: "{count} 个助手在使用" },
   "mobile.server.providers.defaultForNew": "新助手的默认选项",

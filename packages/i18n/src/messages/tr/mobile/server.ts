@@ -493,6 +493,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "San Jose 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sidney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokyo",
   "mobile.server.settings.voiceModelDescription":
     "Bu sunucudaki ajanlar, altyazısı olmayan videoların sesini yazıya dökmek için bu modeli kullanır.",
   "mobile.server.settings.voiceModelLoading": "Konuşma tanıma yükleniyor…",
@@ -1063,6 +1064,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "İş vermesine izin ver",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Salt okunur: ajanlar bu sohbeti okuyabilir ve OpenBot buraya asla yazmaz.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Her mesaj",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Her mesaja yanıt ver",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Yalnızca bahsetmelere yanıt ver",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Her mesaj: ajan bu gruptaki her mesajı okur ve yalnızca mesaj kendisine olduğunda yanıt verir.",
   "mobile.server.connectors.whatsapp.addContact": "Kişi ekle",
   "mobile.server.connectors.whatsapp.addGroup": "Grup ekle",
   "mobile.server.connectors.whatsapp.contactTitle": "Bir kişi ekleyin",
@@ -1115,6 +1121,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot, sağlayıcının oturum açma sayfasını bu telefonda açar. Bir şeyi geri kopyalamanız gerekirse OpenBot önce adımları gösterir.",
   "mobile.server.providers.connectOnComputer": "Bu sağlayıcıyı bir bilgisayardaki OpenBot'ta bağlayın.",
+  "mobile.server.providers.turnOnOnComputer": "Bu sağlayıcıyı bir bilgisayardaki OpenBot'ta açın.",
   "mobile.server.providers.signInTo": "{name} oturumu aç",
   "mobile.server.providers.starting": "Sunucuda oturum açma başlatılıyor…",
   "mobile.server.providers.openPage": "Oturum açma sayfasını aç",
@@ -1183,13 +1190,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Yüklü",
   "mobile.server.providers.status.notInstalled": "Yüklü değil",
   "mobile.server.providers.status.checking": "Denetleniyor",
+  "mobile.server.providers.status.off": "Kapalı",
   "mobile.server.providers.addAccountWithCode": "Kodla hesap ekle",
+  "mobile.server.providers.addAccountWithKey": "API anahtarıyla hesap ekle",
   "mobile.server.providers.accountSignInWithCode": "Kodla oturum aç",
   "mobile.server.providers.accountsKeyHint":
     "Her ajan bir hesap kullanır. Hesabı ajanın ayarlarından seçin. Yeni bir hesap için o hesabın API anahtarı gerekir.",
   "mobile.server.providers.accountChangeKey": "Anahtarı değiştir",
   "mobile.server.providers.accountKeyHint":
     "{provider} hesabının bir API anahtarını yapıştırın. Anahtar sunucuya gider. Bu telefon onu saklamaz.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Bir OpenAI API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. OpenAI her isteği bir ChatGPT planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Bir Anthropic API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Anthropic her isteği bir Claude planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Bir Gemini API anahtarı yapıştırın. Sunucu onu yalnızca bu hesap için saklar. Google her isteği bir Google AI planına değil, anahtara faturalandırır. Bu telefon anahtarı saklamaz.",
   "mobile.server.providers.accountKeyChecking": "Anahtar denetleniyor…",
   "mobile.server.providers.accountKeyAddFailed": "Hesap eklenemedi. Tekrar deneyin.",
   "mobile.server.providers.pool": "Hesapları havuzla",
@@ -1234,12 +1249,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Bu sunucunun istem önbelleği süresi yüklenemedi.",
   "mobile.server.providers.cacheExpiryCompaction": "Önbelleğin süresi dolmadan sıkıştır",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "200K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
+    "100K veya daha fazla token bağlamı olan bir sohbet 1 saatlik önbellekle boşta olduğunda, ajan önbelleğin süresi dolmadan bağlamı sıkıştırır. Böylece sonraki mesaj tüm bağlamı önbelleksiz yeniden okumaz.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "Bu sunucunun sıkıştırma ayarı yüklenemedi.",
   "mobile.server.providers.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "mobile.server.providers.compactWindowHint":
     "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "Sohbet bu boyuta ulaştığında OpenBot eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "mobile.server.providers.compactWindowDefault": "Claude Code varsayılanı",
+  "mobile.server.providers.compactWindowModelLimit": "Model sınırı",
   "mobile.server.providers.compactWindowTokens": "{size} token",
   "mobile.server.providers.compactWindowLoadFailed": "Bu sunucunun sıkıştırma boyutu yüklenemedi.",
   "mobile.server.environment.row": "Değişkenler",
@@ -1293,6 +1311,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse oturum açmanızı değil, bu anahtarı kullanır. Oturum açmanızı kullanmak için anahtarı kaldırın.",
   "mobile.server.providers.sectionUse": "Kullanım",
+  "mobile.server.providers.useProvider": "{name} kullan",
+  "mobile.server.providers.turnOnToUse": "Kullanmak için {name} sağlayıcısını açın.",
   "mobile.server.providers.unused": "Hiçbir ajan kullanmıyor",
   "mobile.server.providers.usedByCount": { one: "1 ajan kullanıyor", other: "{count} ajan kullanıyor" },
   "mobile.server.providers.defaultForNew": "Yeni ajanlar için varsayılan",

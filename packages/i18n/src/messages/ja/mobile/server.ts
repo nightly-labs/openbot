@@ -481,6 +481,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "サンノゼ 2",
   "mobile.server.settings.signalHomePlaceSydney": "シドニー",
   "mobile.server.settings.signalHomePlaceSingapore": "シンガポール",
+  "mobile.server.settings.signalHomePlaceTokyo": "東京",
   "mobile.server.settings.voiceModelDescription":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",
   "mobile.server.settings.voiceModelLoading": "音声認識を読み込み中…",
@@ -1038,6 +1039,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "仕事を頼めるようにする",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "読み取り専用: エージェントはこのチャットを読めますが、OpenBot がここに書き込むことはありません。",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · すべてのメッセージ",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "すべてのメッセージに応答",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "メンションのみに応答",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "すべてのメッセージ: エージェントはこのグループのすべてのメッセージを読み、自分宛てのメッセージにだけ応答します。",
   "mobile.server.connectors.whatsapp.addContact": "連絡先を追加",
   "mobile.server.connectors.whatsapp.addGroup": "グループを追加",
   "mobile.server.connectors.whatsapp.contactTitle": "連絡先を追加",
@@ -1092,6 +1098,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot がこのスマートフォンでプロバイダーのサインインページを開きます。何かをコピーして戻す必要がある場合は、先に手順を表示します。",
   "mobile.server.providers.connectOnComputer": "コンピューターの OpenBot でこのプロバイダーを接続してください。",
+  "mobile.server.providers.turnOnOnComputer": "コンピューターの OpenBot でこのプロバイダーをオンにしてください。",
   "mobile.server.providers.signInTo": "{name} にサインイン",
   "mobile.server.providers.starting": "サーバーでサインインを開始しています…",
   "mobile.server.providers.openPage": "サインインページを開く",
@@ -1160,13 +1167,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "インストール済み",
   "mobile.server.providers.status.notInstalled": "未インストール",
   "mobile.server.providers.status.checking": "確認中",
+  "mobile.server.providers.status.off": "オフ",
   "mobile.server.providers.addAccountWithCode": "コードでアカウントを追加",
+  "mobile.server.providers.addAccountWithKey": "API キーでアカウントを追加",
   "mobile.server.providers.accountSignInWithCode": "コードでログイン",
   "mobile.server.providers.accountsKeyHint":
     "各エージェントは1つのアカウントを使います。エージェントの設定で選んでください。新しいアカウントには、そのアカウントの API キーが必要です。",
   "mobile.server.providers.accountChangeKey": "キーを変更",
   "mobile.server.providers.accountKeyHint":
     "{provider} アカウントの API キーを貼り付けてください。キーはサーバーに送られます。このスマートフォンには保存されません。",
+  "mobile.server.providers.codexAccountKeyHint":
+    "OpenAI API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Google は各リクエストを Google AI プランではなくキーに請求します。この電話はキーを保存しません。",
   "mobile.server.providers.accountKeyChecking": "キーを確認中…",
   "mobile.server.providers.accountKeyAddFailed": "アカウントを追加できませんでした。もう一度お試しください。",
   "mobile.server.providers.pool": "アカウントをプール",
@@ -1211,12 +1226,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "このサーバーのプロンプトキャッシュ時間を読み込めませんでした。",
   "mobile.server.providers.cacheExpiryCompaction": "キャッシュの期限切れ前に圧縮",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "20 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
+    "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "mobile.server.providers.compactWindowDefault": "Claude Code の既定",
+  "mobile.server.providers.compactWindowModelLimit": "モデルの上限",
   "mobile.server.providers.compactWindowTokens": "{size} トークン",
   "mobile.server.providers.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "mobile.server.environment.row": "変数",
@@ -1270,6 +1288,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse はサインインではなく、このキーを使います。サインインを使うには、キーを削除してください。",
   "mobile.server.providers.sectionUse": "使用",
+  "mobile.server.providers.useProvider": "{name} を使う",
+  "mobile.server.providers.turnOnToUse": "{name} を使うにはオンにしてください。",
   "mobile.server.providers.unused": "使用しているエージェントはありません",
   "mobile.server.providers.usedByCount": { other: "{count} 個のエージェントが使用中" },
   "mobile.server.providers.defaultForNew": "新しいエージェントの既定",

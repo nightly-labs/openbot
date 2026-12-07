@@ -614,6 +614,23 @@ lists the read-only sender ids of each number and sets the mode of one sender; o
 only. A client merges the list into the released overview (`withWhatsAppReadOnly`), and shows the
 mode only while the host has the capability. Only protocol 10 peers get it.
 
+An allowed group can also be set to “Every message”, in the `every_message` column of
+`projection_messaging_allowed_senders` (migration 76). Read only wins: setting a group read only
+clears `every_message`, and setting a group to every message sets its mode to `reply`. Each message of
+such a group starts the orchestrator, also without a mention or a reply to an OpenBot post
+(`answersEveryMessage` in `whatsapp-senders.ts`, `whatsapp-events.ts`). A message that quotes an
+OpenBot post continues that thread; all other messages of the group share one conversation, as a
+direct chat does. The owner's own messages in the group still get the `save` decision, because on a
+personal number OpenBot posts as the owner. Each turn prompt in such a group tells the agent to answer
+`NO_REPLY` when the message is not for it (`messaging-prompt.ts`), and OpenBot shows no status
+reactions there, so the group does not see 👀 on each message. The optional capability
+`whatsapp-every-message-v1`
+([`whatsapp-every-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-every-message-v1.ts),
+host route [`route-whatsapp-every-message.ts`](../../src/main/team-api/route-whatsapp-every-message.ts))
+lists the every-message group ids of each number and sets the value of one group; owners and admins
+only. A client merges the list into the released overview (`withWhatsAppEveryMessage`), and shows the
+“Every message” option only while the host has the capability. Only protocol 10 peers get it.
+
 The phone uses the same routes in Marketplace › Apps › WhatsApp
 (`apps/mobile/src/features/servers/components/whatsapp-connector-page.tsx`). It links only with a
 pairing code, because the WhatsApp app on the same phone cannot scan a QR code on its own screen. The

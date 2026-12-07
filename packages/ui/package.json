@@ -14,6 +14,7 @@
     "./questionnaire": "./src/questionnaire.tsx",
     "./text": "./src/text.tsx",
     "./voice-recording": "./src/voice-recording.ts",
+    "./voice-segments": "./src/voice-segments.ts",
     "./reference-chip": "./src/reference-chip.tsx",
     "./progress": "./src/progress.tsx",
     "./plush-loader": "./src/plush-loader.tsx",

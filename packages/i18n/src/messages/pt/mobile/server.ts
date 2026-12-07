@@ -491,6 +491,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapura",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tóquio",
   "mobile.server.settings.voiceModelDescription":
     "Os agentes deste servidor usam este modelo para transcrever o som de vídeos que não têm legendas.",
   "mobile.server.settings.voiceModelLoading": "Carregando o reconhecimento de fala…",
@@ -1080,6 +1081,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Permitir dar tarefas",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Somente leitura: os agentes podem ler este chat, e o OpenBot nunca escreve nele.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Cada mensagem",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Responder a cada mensagem",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Responder somente a menções",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Cada mensagem: o agente lê cada mensagem deste grupo e responde somente quando uma mensagem é para ele.",
   "mobile.server.connectors.whatsapp.addContact": "Adicionar contato",
   "mobile.server.connectors.whatsapp.addGroup": "Adicionar grupo",
   "mobile.server.connectors.whatsapp.contactTitle": "Adicionar um contato",
@@ -1133,6 +1139,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "O OpenBot abre a página de login do provedor neste celular. Se você precisar copiar algo de volta, o OpenBot mostra as etapas antes.",
   "mobile.server.providers.connectOnComputer": "Conecte este provedor no OpenBot em um computador.",
+  "mobile.server.providers.turnOnOnComputer": "Ative este provedor no OpenBot em um computador.",
   "mobile.server.providers.signInTo": "Entrar em {name}",
   "mobile.server.providers.starting": "Iniciando o login no servidor…",
   "mobile.server.providers.openPage": "Abrir página de login",
@@ -1201,13 +1208,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Instalado",
   "mobile.server.providers.status.notInstalled": "Não instalado",
   "mobile.server.providers.status.checking": "Verificando",
+  "mobile.server.providers.status.off": "Desativado",
   "mobile.server.providers.addAccountWithCode": "Adicionar conta com código",
+  "mobile.server.providers.addAccountWithKey": "Adicionar conta com chave de API",
   "mobile.server.providers.accountSignInWithCode": "Entrar com código",
   "mobile.server.providers.accountsKeyHint":
     "Cada agente usa uma conta. Escolha-a nas configurações do agente. Uma conta nova precisa de uma chave de API dessa conta.",
   "mobile.server.providers.accountChangeKey": "Alterar chave",
   "mobile.server.providers.accountKeyHint":
     "Cole uma chave de API da conta {provider}. A chave vai para o servidor. Este celular não a guarda.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Cole uma chave de API da OpenAI. O servidor a guarda só para esta conta. A OpenAI cobra cada solicitação na chave, não em um plano do ChatGPT. Este telefone não guarda a chave.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Cole uma chave de API da Anthropic. O servidor a guarda só para esta conta. A Anthropic cobra cada solicitação na chave, não em um plano do Claude. Este telefone não guarda a chave.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Cole uma chave de API da Gemini. O servidor a guarda só para esta conta. A Google cobra cada solicitação na chave, não em um plano do Google AI. Este telefone não guarda a chave.",
   "mobile.server.providers.accountKeyChecking": "Verificando a chave…",
   "mobile.server.providers.accountKeyAddFailed": "Não foi possível adicionar a conta. Tente de novo.",
   "mobile.server.providers.pool": "Agrupar contas",
@@ -1253,13 +1268,16 @@ export const messages = {
     "Não foi possível carregar o tempo de cache de prompts deste servidor.",
   "mobile.server.providers.cacheExpiryCompaction": "Compactar antes de o cache expirar",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Quando um chat com 200K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
+    "Quando um chat com 100K ou mais tokens de contexto fica ocioso com um cache de 1 hora, o agente compacta o contexto antes de o cache expirar. Assim a próxima mensagem não lê todo o contexto de novo sem cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Não foi possível carregar a configuração de compactação deste servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats em",
   "mobile.server.providers.compactWindowHint":
     "O Claude Code resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "O OpenBot resume os turnos antigos de um chat quando o chat atinge este tamanho. Menor mantém os turnos rápidos e baratos. Maior mantém mais detalhes. Um modelo com uma janela menor compacta no próprio limite.",
   "mobile.server.providers.compactWindowDefault": "Padrão do Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "Limite do modelo",
   "mobile.server.providers.compactWindowTokens": "{size} tokens",
   "mobile.server.providers.compactWindowLoadFailed":
     "Não foi possível carregar o tamanho de compactação deste servidor.",
@@ -1314,6 +1332,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "O Muse usa esta chave, não o seu login. Para usar o seu login, remova a chave.",
   "mobile.server.providers.sectionUse": "Uso",
+  "mobile.server.providers.useProvider": "Usar {name}",
+  "mobile.server.providers.turnOnToUse": "Ative {name} para usá-lo.",
   "mobile.server.providers.unused": "Nenhum agente o usa",
   "mobile.server.providers.usedByCount": { one: "1 agente o usa", other: "{count} agentes o usam" },
   "mobile.server.providers.defaultForNew": "Padrão para novos agentes",

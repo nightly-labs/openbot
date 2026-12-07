@@ -59,7 +59,10 @@ import { FOCUS_USE_CAPABILITY } from "@openbot/contracts/team-protocol/focus-use
 import { HOST_APPEARANCE_CAPABILITY, type ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import { HOST_RESTART_CAPABILITY } from "@openbot/contracts/team-protocol/host-restart-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "@openbot/contracts/team-protocol/message-delete-v1";
-import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { ACCOUNT_LIVE_CHECK_INTERVAL_MS } from "@openbot/team-client/account-live";
 import { createHostPresenceRouter } from "@openbot/team-client/account-live-presence";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -353,6 +356,11 @@ export function createWebWorkspace(
   const aroundReads = new Map<string, number>();
   const heldDeltas = new Map<string, Array<Extract<AgentEvent, { type: "conversation-delta" }>>>();
   const hostEventListeners = new Set<(event: AgentEvent | TeamRealtimeEvent) => void>();
+  const hostResyncListeners = new Set<() => void>();
+  let resyncedGeneration = -1;
+  function announceHostResync() {
+    for (const listener of hostResyncListeners) listener();
+  }
   let accountLive: WebAccountLive | null = null;
   let accountLiveActive = false;
   let connectionPromise: { hostId: string; opened: boolean; promise: Promise<void> } | null = null;
@@ -625,11 +633,18 @@ export function createWebWorkspace(
             if (retry && !update.hostOffline && !disposed && current === generation) recover();
           });
         } else if (state.hostRestart && update.state === "offline") recover();
-        if (update.state === "online" && update.resync && !connectionPromise) recover();
+        if (update.state === "online" && update.resync) {
+          announceHostResync();
+          if (!connectionPromise) recover();
+        }
       },
       event(id, event) {
         if (disposed || id !== hostId) return;
         for (const listener of hostEventListeners) listener(event);
+        if (event.type === "runtime-snapshot" && resyncedGeneration !== generation) {
+          resyncedGeneration = generation;
+          announceHostResync();
+        }
         if (event.type === "team-presence")
           setState((draft) => {
             draft.presence = presenceWithChatColors(event.snapshot, draft.chatColors.members);
@@ -822,7 +837,11 @@ export function createWebWorkspace(
           });
         if (event.type === "chat-colors-changed") receiveChatColors({ agents: event.agents, members: event.members });
         if (event.type === "sidebar-pins-changed")
-          preferences.receiveServerPins(pinScope(), { items: event.items, updatedAt: event.updatedAt });
+          preferences.receiveServerPins(pinScope(), {
+            items: event.items,
+            ...(event.folderItems ? { folderItems: event.folderItems } : {}),
+            updatedAt: event.updatedAt,
+          });
         if (event.type === "conversation" || event.type === "conversation-invalidated") loadReadsSoon();
         const changed = changedConversation(event);
         if (changed !== undefined && changed === selectedId) void refresh();
@@ -832,6 +851,7 @@ export function createWebWorkspace(
   );
   const pinScope = () => (state.host ? `${props.accountId}:${state.host.hostId}` : "");
   const pinScopes = new Set<string>();
+  const folderPinScopes = new Set<string>();
   const openHostPins = (scope: string) => {
     const pins = runtime.sidebarPins;
     if (!pins || scope !== pinScope()) throw new Error(currentText().t("error.team.sidebarPinsUnsupported"));
@@ -839,11 +859,13 @@ export function createWebWorkspace(
   };
   const preferences = createSidebarPreferences({
     scope: pinScope,
+    folderPinsSupported: () => state.capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY),
     sync: {
       supports: (scope) => pinScopes.has(scope),
+      supportsFolderPins: (scope) => folderPinScopes.has(scope),
       read: async (scope) => openHostPins(scope).read(),
-      set: async (scope, items) => openHostPins(scope).set(items),
-      seed: async (scope, items) => openHostPins(scope).seed(items),
+      set: async (scope, pins) => openHostPins(scope).set(pins),
+      seed: async (scope, pins) => openHostPins(scope).seed(pins),
     },
   });
   createEffect(
@@ -1568,6 +1590,8 @@ export function createWebWorkspace(
       saveRemoteWorkspaceFrame(props.accountId, host.hostId, { agents, models });
       if (capabilities.includes(SIDEBAR_PINS_CAPABILITY)) pinScopes.add(pinScope());
       else pinScopes.delete(pinScope());
+      if (capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY)) folderPinScopes.add(pinScope());
+      else folderPinScopes.delete(pinScope());
       preferences.reconcileActiveServerPins(agents.map((agent) => agent.id));
       void preferences.syncActiveServerPins().catch(() => undefined);
       const wanted = selectedId ?? previousSelected;
@@ -2435,6 +2459,12 @@ export function createWebWorkspace(
       hostEventListeners.add(listener);
       return () => {
         hostEventListeners.delete(listener);
+      };
+    },
+    onHostResync(listener: () => void) {
+      hostResyncListeners.add(listener);
+      return () => {
+        hostResyncListeners.delete(listener);
       };
     },
     onHostNotice(listener: (hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]) => void) {

@@ -2,6 +2,7 @@ import type { ChannelSummary } from "@openbot/contracts/ipc";
 import { ContextMenu, Hash, Pin, PinOff, RotateCcw } from "@openbot/ui";
 import { Show } from "solid-js";
 import { useText } from "../../text";
+import { SidebarFolderPinItem } from "./SidebarFolderPinItem";
 import { DeleteIcon, EditIcon } from "./SidebarIcons";
 import { SidebarMoveToSubmenu } from "./SidebarMoveToSubmenu";
 import type { SidebarPinnedItem } from "./sidebar-pins";
@@ -29,6 +30,9 @@ export function SidebarChannelContextMenu(menuProps: { channel: ChannelSummary; 
           </Show>
           <span>{menuProps.pinned ? t("sidebar.unpin") : t("sidebar.pin")}</span>
         </ContextMenu.Item>
+        <Show when={!menuProps.pinned}>
+          <SidebarFolderPinItem item={ref()} />
+        </Show>
         <SidebarMoveToSubmenu chatId={menuProps.channel.id} />
         <ContextMenu.Item onSelect={() => props.onEditChannel?.(menuProps.channel.id)}>
           <EditIcon />

@@ -16,6 +16,7 @@ import { useChatRowBackground } from "@/features/agents/components/chat-list-pan
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
 import { agentOpenHref, useWaitingThreadTaskId } from "@/features/agents/components/use-waiting-thread";
 import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
@@ -56,6 +57,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, agent.id),
   );
   const { toggleAgentPin } = useChatPinToggle();
+  const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
   const dormant = useChatRowDormant(`agent:${agent.id}`);
   const [menuKey, setMenuKey] = useState(0);
   const drag = useChatDrag("row", () => ({
@@ -116,7 +118,11 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const row = (
     <ChatLinkPressable
       chatId={waitingChannel?.id ?? waitingThreadTaskId ?? agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal)}
+      accessibilityLabel={
+        folderPinned
+          ? `${agentListStateLabel(t, openLabel, waitReason, unreadTotal)}, ${t("mobile.agent.pin.pinnedInFolder")}`
+          : agentListStateLabel(t, openLabel, waitReason, unreadTotal)
+      }
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
       onAccessibilityAction={(event) => {
@@ -144,6 +150,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
             <ChatRowHeading
               name={agent.name}
               title={agent.title.trim()}
+              folderPinned={folderPinned}
               trailing={waitReason ? <AgentWaitChip reason={waitReason} /> : <ChatRowTime label={agent.updatedLabel} />}
             />
             <Typography.Paragraph

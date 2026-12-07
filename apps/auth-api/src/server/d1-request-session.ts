@@ -164,6 +164,16 @@ export function d1RequestClientBookmark(source: D1Database): D1SessionBookmark |
   return session?.source === source ? session.clientBookmark : null;
 }
 
+export function d1RequestLatestBookmark(source: D1Database): D1SessionBookmark | null {
+  const session = requestSessions.getStore();
+  return session?.source === source ? session.latestBookmark() : null;
+}
+
+export function d1RequestRechecks(source: D1Database): boolean {
+  const session = requestSessions.getStore();
+  return session?.source === source && session.reads === "recheck";
+}
+
 export function d1RequestShowsClientWrites(source: D1Database): boolean {
   const session = requestSessions.getStore();
   return session?.source === source && (session.reads === "recheck" || session.bookmark !== null);

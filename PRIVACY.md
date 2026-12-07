@@ -443,6 +443,12 @@ when there is no install ID.
   that the usage is unknown, not a count of 0. A count that the provider did not report is not sent.
   The host also sends the same counts for each provider and model that the turn used, with that
   provider and model name. The turn's messages and the provider's raw response are not sent.
+- **Context size and compaction.** When a turn completes, the host sends the size of the agent's
+  context at the end of the turn, the model's context window, and whether the context was compacted
+  during the turn. When a compaction of an agent's context ends, the host sends what started it (the
+  size limit, the provider, the user, or an idle chat before its prompt cache expires), whether it
+  worked, the context sizes before and after, and how long it took. The chat text and the summary are
+  not sent.
 - **Agent source.** Turn events say whether the agent came from a curated listing, a community
   listing, or neither, and name only a curated listing. Marketplace events name only a curated
   skill, agent or catalog plugin.
@@ -872,7 +878,8 @@ does not remove the copy: it is sent after you sign in to the same account again
 agent or server that you no longer have stays on the phone, because no chat shows it to cancel;
 removing the app removes it.
 Uploads are limited to 10 MB per file on mobile; successful uploads
-become managed attachments on the host. Camera capture uses an in-chat preview. Photo selection uses the phone's system interface.
+become managed attachments on the host. Camera capture uses an in-chat preview. Document scans are made on the phone: on iPhone with Apple Vision in the in-chat preview, on Android with the
+ML Kit document scanner of Google Play services. Each page becomes a picture attachment. Photo selection uses the phone's system interface.
 Image attachment previews are downloaded from the desktop host through the same encrypted connection.
 Other attachments are downloaded when you choose Open or save. The phone creates a temporary file for
 the system share sheet and removes it when that sheet closes. The app you select can keep its own copy.
@@ -1013,9 +1020,11 @@ the mail client shows images. The image address is the same in every message and
 recipient.
 
 When the SMTP provider surely did not send a message, for example because its hourly sending limit
-is spent, Cloudflare Email Service sends the same message instead. It then receives the same
-recipient address and message content as the SMTP provider. OpenBot does not use it after an
-unconfirmed SMTP send, so you do not get the same message twice.
+is spent, Cloudflare Email Service sends the same message instead. When you ask for a new sign-in
+code less than 10 minutes after the last one, Cloudflare Email Service sends the new code first, and
+the SMTP provider sends it only when Cloudflare surely did not send it. Cloudflare then receives the same
+recipient address and message content as the SMTP provider. OpenBot does not use the other service
+after an unconfirmed send, so you do not get the same message twice.
 
 The contact form on `openbot.run/contact` sends your message to the OpenBot mailbox through the same
 SMTP provider. The message contains the email address, topic and text that you enter, and the name and

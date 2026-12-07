@@ -101,7 +101,9 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
     void changeBrowserElementNotes({ tabId, kind: "start", labels: pickerLabels() });
   };
   const elementPicker = () =>
-    full() && !teach() && serverSupportsCapability(props.server, "browser-element-notes") ? pickElements : undefined;
+    full() && props.agent && !teach() && serverSupportsCapability(props.server, "browser-element-notes")
+      ? pickElements
+      : undefined;
   if (full()) {
     createEffect(
       () => ({

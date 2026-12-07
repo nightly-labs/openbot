@@ -421,17 +421,20 @@ export class ConversationQueries {
   ): ConversationMessage[] {
     if (!threadId) return [];
     const rows = databaseRows(
-      this.#core.connection
-        .prepare(
+      this.#core
+        .statement(
           `SELECT message_json FROM projection_thread_messages
            WHERE thread_id = ?
              AND EXISTS (SELECT 1 FROM projection_threads AS owner WHERE owner.thread_id = projection_thread_messages.thread_id AND owner.agent_id = ?)
              AND (
                (? IS NOT NULL AND turn_id = ? AND status = 'streaming')
-               OR json_type(message_json, '$.questionPrompt.resolution') = 'null'
+               OR instr(message_json, '"questionPrompt"') > 0
+                  AND json_type(message_json, '$.questionPrompt.resolution') = 'null'
                   AND json_type(message_json, '$.questionPrompt') = 'object'
-               OR json_extract(message_json, '$.nearPayment.state') = 'sending'
-               OR json_extract(message_json, '$.itemType') = 'subagents'
+               OR instr(message_json, '"nearPayment"') > 0
+                  AND json_extract(message_json, '$.nearPayment.state') = 'sending'
+               OR instr(message_json, '"subagents"') > 0
+                  AND json_extract(message_json, '$.itemType') = 'subagents'
                   AND EXISTS (
                     SELECT 1 FROM json_each(message_json, '$.subagents')
                     WHERE json_extract(value, '$.status') = 'running'

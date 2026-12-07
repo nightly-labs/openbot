@@ -63,6 +63,7 @@ import {
   isAccountUsage,
   isLocalVoiceModelId,
   isQueueSnapshot,
+  isWhatsAppEveryMessageList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
   isWhatsAppWorkingMessageList,
@@ -95,11 +96,13 @@ import {
   type VoiceModelStatus,
   type VoiceSettings,
   type WhatsAppAccount,
+  type WhatsAppEveryMessageList,
   type WhatsAppLinkState,
   type WhatsAppReadOnlyList,
   type WhatsAppStatusReactionsList,
   type WhatsAppWorkingMessageList,
   withHostProviderAccountModels,
+  withWhatsAppEveryMessage,
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
@@ -301,6 +304,11 @@ import {
   CONTEXT_COMPACT_ROUTES,
   ContextCompactRefusedError,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
+import {
+  CONTEXT_COMPACTION_SIZES_CAPABILITY,
+  CONTEXT_COMPACTION_SIZES_CODECS,
+  CONTEXT_COMPACTION_SIZES_ROUTES,
+} from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { ContextResetBusyError } from "@openbot/contracts/team-protocol/context-reset-v1";
 import {
   CONVERSATION_UNREAD_FROM_CAPABILITY,
@@ -489,6 +497,7 @@ import {
   PROVIDER_ACCOUNT_CODE_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
   PROVIDER_ACCOUNT_KEYS_CAPABILITY,
   PROVIDER_ACCOUNT_KEYS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
@@ -541,11 +550,16 @@ import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
+import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
   REMOTE_CHAT_CONTENT_EVENT,
   REMOTE_CHAT_CONTENT_ROUTES,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
+import {
+  ROUTINE_CHECK_SCRIPTS_CAPABILITY,
+  ROUTINE_CHECK_SCRIPTS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -573,7 +587,11 @@ import {
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
-import { SIDEBAR_PINS_CAPABILITY, SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import {
+  SIDEBAR_FOLDER_PINS_CAPABILITY,
+  SIDEBAR_PINS_CAPABILITY,
+  SIDEBAR_PINS_ROUTES,
+} from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SKILL_LEARNING_CAPABILITY, SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
 import { SKILL_PROBLEMS_CAPABILITY } from "@openbot/contracts/team-protocol/skill-problems-v1";
@@ -622,6 +640,11 @@ import {
   WHATSAPP_CONNECTOR_CODECS,
   WHATSAPP_CONNECTOR_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
+import {
+  WHATSAPP_EVERY_MESSAGE_CAPABILITY,
+  WHATSAPP_EVERY_MESSAGE_CODECS,
+  WHATSAPP_EVERY_MESSAGE_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
 import {
   WHATSAPP_READ_ONLY_CAPABILITY,
   WHATSAPP_READ_ONLY_CODECS,
@@ -708,6 +731,10 @@ import {
   createClaudeUserSetupPreferenceStore,
 } from "../src/main/claude-user-setup-preference-store";
 import { ClientBrowserHub } from "../src/main/client-browser-hub";
+import {
+  contextCompactionSizesControl,
+  createContextCompactionSizesPreferenceStore,
+} from "../src/main/context-compaction-sizes-preference-store";
 import { createCustomProviderChanges } from "../src/main/custom-provider-changes";
 import { CustomProviderStore } from "../src/main/custom-provider-store";
 import { DashboardService } from "../src/main/dashboard-service";
@@ -766,6 +793,7 @@ import type {
 } from "../src/main/team-api/dependencies";
 import { isPeerHiddenProvider } from "../src/main/team-api/provider-visibility";
 import { WEBRTC_FRAME_BODY_BUDGET } from "../src/main/team-api/request-helpers";
+import { peerSidebarPins } from "../src/main/team-api/route-sidebar-pins";
 import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
 import { VaultService } from "../src/main/vault-service";
@@ -1178,6 +1206,7 @@ function activeQueue(agentId: string): QueueSnapshot {
 }
 
 let queueSnapshotHold: { agentId: string; hold: QueueHold } | null = null;
+let queueSnapshotWelcomeAgentId: string | null = null;
 
 let groupedUsageLimit: AccountUsageLimit | null = null;
 let readFailedUsageLimit: AccountUsageLimit | null = null;
@@ -1200,6 +1229,7 @@ const ANTIGRAVITY_GROUPS = [
 function queueSnapshot(agentId: string): QueueSnapshot {
   return {
     ...(queueSnapshotHold?.agentId === agentId ? { hold: queueSnapshotHold.hold } : {}),
+    ...(queueSnapshotWelcomeAgentId === agentId ? { welcome: true as const } : {}),
     agentId,
     deliveries: [
       {
@@ -1865,8 +1895,9 @@ const fakeAgents: TeamApiAgents = {
       (routine) => routine.ownerId === input.agentId && routine.id === input.routineId,
     );
     if (current?.trigger.kind !== "schedule") throw new RoutineInputError(sourceText("error.backend.routineGone"));
+    const { checkScript: _removedCheckScript, ...withoutCheckScript } = current;
     const saved: OwnedRoutineRecord = {
-      ...current,
+      ...(input.checkScript === null ? withoutCheckScript : current),
       ...routineChanges(input),
       ...(input.runIn ? { runIn: input.runIn } : {}),
       trigger: input.schedule ? { ...current.trigger, schedule: input.schedule } : current.trigger,
@@ -2818,6 +2849,13 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
         sender.id === senderId ? { ...sender, readOnly } : sender,
       );
     }),
+  setWhatsAppGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
+    Effect.sync(() => {
+      record("whatsapp.setGroupEveryMessage", workspaceId, groupId, everyMessage);
+      whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.map((sender) =>
+        sender.id === groupId ? { ...sender, everyMessage } : sender,
+      );
+    }),
 };
 const connectors: TeamApiConnectors = {
   github: {
@@ -2945,7 +2983,7 @@ const voiceTranscription: TeamApiVoiceTranscription = {
   },
 };
 
-const clientBrowser = new ClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000 });
+const clientBrowser = new ClientBrowserHub({ commandMs: 1_500, presenceMs: 60_000, reconnectMs: 3_000 });
 
 const liveVoiceListeners = new Set<(event: VoiceLiveEvent, memberId: string | null) => void>();
 let liveVoiceStarts = 0;
@@ -3160,6 +3198,15 @@ const emailService = createEmailService({
   },
   drafts: { read: () => Effect.succeed(null), discard: () => Effect.void },
 });
+const claudeCompactWindow = claudeCompactWindowControl(
+  createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
+  () => record("claudeCompactWindowChanged"),
+);
+const contextCompactionSizes = contextCompactionSizesControl(
+  createContextCompactionSizesPreferenceStore(join(root, "context-compaction-sizes.json")),
+  claudeCompactWindow,
+  () => record("contextCompactionSizesChanged"),
+);
 const database = new OpenBotDatabase(join(root, "user-data"));
 let server: TeamApiServer | null = null;
 let channelHost: TeamApiServer | null = null;
@@ -3497,10 +3544,8 @@ try {
       cacheExpiryCompaction: cacheExpiryCompactionControl(
         createCacheExpiryCompactionPreferenceStore(join(root, "cache-expiry-compaction.json")),
       ),
-      claudeCompactWindow: claudeCompactWindowControl(
-        createClaudeCompactWindowPreferenceStore(join(root, "claude-compact-window.json")),
-        () => record("claudeCompactWindowChanged"),
-      ),
+      claudeCompactWindow,
+      contextCompactionSizes,
       mediaApprovalCredits: mediaApprovalCreditsControl(
         createMediaApprovalCreditsPreferenceStore(join(root, "media-approval-credits.json")),
         () => record("mediaApprovalCreditsChanged"),
@@ -3737,20 +3782,35 @@ try {
       service: {
         getStatus: accountModelsStatus,
         setProviderAccountPool: (provider, enabled, leftOut, strategy) =>
-          Effect.sync(() => {
-            record("setProviderAccountPool", { provider, enabled, leftOut, ...(strategy ? { strategy } : {}) });
-            const known = ["default", ULTRA_ACCOUNT, FREE_ACCOUNT];
-            const out = leftOut.filter((id) => known.includes(id));
-            const kept = strategy ?? antigravityPool?.strategy;
-            antigravityPool = enabled
-              ? {
-                  leftOut: out,
-                  inUse: known.find((id) => !out.includes(id)) ?? null,
-                  ...(kept && kept !== "fillFirst" ? { strategy: kept } : {}),
-                }
-              : undefined;
-            return accountModelsStatus();
-          }),
+          Effect.suspend(() => {
+            if (provider === "claude" && enabled)
+              return Effect.fail(
+                new AgentLifecycleFailed({
+                  operation: "setProviderAccountPool",
+                  cause: new Error(sourceText("error.provider.accountPoolUnsupported", { provider: "Claude" })),
+                }),
+              );
+            if (provider === "codex" && enabled)
+              return Effect.fail(
+                new AgentLifecycleFailed({ operation: "setProviderAccountPool", cause: new Error("disk I/O error") }),
+              );
+            return Effect.succeed(undefined);
+          }).pipe(
+            Effect.map(() => {
+              record("setProviderAccountPool", { provider, enabled, leftOut, ...(strategy ? { strategy } : {}) });
+              const known = ["default", ULTRA_ACCOUNT, FREE_ACCOUNT];
+              const out = leftOut.filter((id) => known.includes(id));
+              const kept = strategy ?? antigravityPool?.strategy;
+              antigravityPool = enabled
+                ? {
+                    leftOut: out,
+                    inUse: known.find((id) => !out.includes(id)) ?? null,
+                    ...(kept && kept !== "fillFirst" ? { strategy: kept } : {}),
+                  }
+                : undefined;
+              return accountModelsStatus();
+            }),
+          ),
         liveVoiceAccount: () => codexLiveVoiceAccount,
         setLiveVoiceAccount: (accountId) =>
           Effect.sync(() => {
@@ -3841,8 +3901,8 @@ try {
     },
     sidebarPins: {
       snapshot: (memberId, hiddenIds) => sidebarPinStore.snapshot(memberId, hiddenIds),
-      set: (memberId, items, hiddenIds) => sidebarPinStore.set(memberId, items, hiddenIds),
-      seed: (memberId, items, hiddenIds) => sidebarPinStore.seed(memberId, items, hiddenIds),
+      set: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.set(memberId, items, hiddenIds, folderItems),
+      seed: (memberId, items, hiddenIds, folderItems) => sidebarPinStore.seed(memberId, items, hiddenIds, folderItems),
       subscribe: (listener) => sidebarPinStore.subscribe(listener),
     },
     agentNotificationLevels: {
@@ -6717,6 +6777,23 @@ try {
       badAccount.status === 400 && callsOf("setProviderAccountPool").length === writes,
       summary(badAccount),
     );
+    const refused = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "claude", enabled: true, leftOut: [] },
+      ...v9,
+    });
+    const broken = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
+      token: adaToken,
+      json: { provider: "codex", enabled: true, leftOut: [] },
+      ...v9,
+    });
+    check(
+      "a refused pool gets 409 with the reason, an unexpected failure stays a generic 500, and the host writes nothing",
+      errorIs(refused, 409, sourceText("error.provider.accountPoolUnsupported", { provider: "Claude" })) &&
+        errorIs(broken, 500, sourceText("error.team.requestFailed")) &&
+        callsOf("setProviderAccountPool").length === writes,
+      [summary(refused), summary(broken)],
+    );
     const on = await call("POST", PROVIDER_ACCOUNT_POOL_ROUTES.update, {
       token: adaToken,
       json: { provider: "antigravity", enabled: true, leftOut: ["default"] },
@@ -6990,6 +7067,42 @@ try {
       errorIs(refused, 409, sourceText("error.provider.accountKeyRefused", { provider: "Cursor" })) &&
         !JSON.stringify(refused.body).includes(REFUSED_ACCOUNT_KEY),
       summary(refused),
+    );
+  }
+
+  {
+    const v10 = {
+      capabilities: [PROVIDER_ACCOUNT_KEYS_CAPABILITY, PROVIDER_ACCOUNT_API_KEYS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises provider-account-api-keys-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(PROVIDER_ACCOUNT_API_KEYS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const writes = callsOf("connectProviderAccountKey").length;
+    const providers = ["codex", "claude", "antigravity"] as const;
+    const added = [];
+    for (const provider of providers)
+      added.push(
+        await call("POST", PROVIDER_ACCOUNT_KEYS_ROUTES.connect, {
+          token: adaToken,
+          json: { provider, accountId: null, key: ACCOUNT_KEY },
+          ...v10,
+        }),
+      );
+    check(
+      "an admin adds a Codex, a Claude and a Gemini account from an API key; the answers hold no key",
+      added.every((answer) => answer.status === 200 && isDeepStrictEqual(answer.body, {})) &&
+        isDeepStrictEqual(
+          callsOf("connectProviderAccountKey").slice(writes),
+          providers.map((provider) => [{ provider, accountId: null, keyLength: ACCOUNT_KEY.length }]),
+        ),
+      added.map(summary),
     );
   }
 
@@ -9940,6 +10053,59 @@ try {
   }
 
   {
+    const path = TEAM_API_ROUTES.agent.queue("agent-ada");
+    const read = (headers?: Record<string, string>, protocol: number = TEAM_PROTOCOL_V10) =>
+      call("GET", path, { token: bobToken, protocol, ...(headers ? { headers } : {}) });
+    queueSnapshotWelcomeAgentId = "agent-ada";
+    const welcome = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
+    const without = await read(
+      teamCapabilityHeaders(
+        TEAM_PROTOCOL_V10,
+        TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== QUEUE_WELCOME_CAPABILITY),
+      ),
+    );
+    const older = await read(undefined, TEAM_PROTOCOL_V9);
+    queueSnapshotWelcomeAgentId = null;
+    const done = await read(teamCapabilityHeaders(TEAM_PROTOCOL_V10, TEAM_CURRENT_CAPABILITIES));
+    const decoded =
+      welcome.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, welcome.body) : null;
+    check(
+      "a client with queue-welcome-v1 reads that a new agent's welcome turn runs, and its decoder keeps it",
+      welcome.status === 200 &&
+        field(welcome.body, "welcome") === true &&
+        isQueueSnapshot(decoded) &&
+        decoded.welcome === true &&
+        done.status === 200 &&
+        field(done.body, "welcome") === undefined,
+      [summary(welcome), decoded, summary(done)],
+    );
+    check(
+      "a client without queue-welcome-v1, and a protocol 9 client, read the queue without the welcome flag, as before",
+      without.status === 200 &&
+        field(without.body, "welcome") === undefined &&
+        isDeepStrictEqual(field(without.body, "deliveries"), field(welcome.body, "deliveries")) &&
+        older.status === 200 &&
+        field(older.body, "welcome") === undefined,
+      [summary(without), summary(older)],
+    );
+    const event = { type: "queue-changed", snapshot: { ...queueSnapshot("agent-ada"), welcome: true } } as const;
+    const eventWith = encodeTeamProtocolV8BaseCurrentEvent(event, { queueWelcome: true });
+    const eventWithout = encodeTeamProtocolV8BaseCurrentEvent(event);
+    const decodedEvent = eventWith ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWith)) : null;
+    const decodedWithout = eventWithout ? decodeTeamProtocolV8BaseCurrentEvent(JSON.parse(eventWithout)) : null;
+    check(
+      "a queue-changed event keeps the welcome flag only for a client with queue-welcome-v1",
+      decodedEvent?.kind === "known" &&
+        decodedEvent.event.type === "queue-changed" &&
+        decodedEvent.event.snapshot.welcome === true &&
+        decodedWithout?.kind === "known" &&
+        decodedWithout.event.type === "queue-changed" &&
+        decodedWithout.event.snapshot.welcome === undefined,
+      [eventWith, eventWithout],
+    );
+  }
+
+  {
     const path = TEAM_API_ROUTES.agents.usage;
     groupedUsageLimit = {
       id: "antigravity",
@@ -11585,7 +11751,7 @@ try {
       "the host keeps the pins after a restart",
       pinKeys.length === 1 &&
         isDeepStrictEqual(
-          pinKeys.map((key) => reloaded.snapshot(key)),
+          pinKeys.map((key) => peerSidebarPins(reloaded.snapshot(key), new Set(capabilities))),
           [afterOlder.body],
         ),
       pinKeys.map((key) => reloaded.snapshot(key)),
@@ -11672,6 +11838,104 @@ try {
         isDynamicRecord(adaEvent) &&
         adaLists.some((items) => isDeepStrictEqual(adaEvent.items, items)),
       [bobEvent, adaEvent],
+    );
+  }
+
+  {
+    const folder = {
+      capabilities: [SIDEBAR_PINS_CAPABILITY, SIDEBAR_FOLDER_PINS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const pinsOnly = { capabilities: [SIDEBAR_PINS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises sidebar-folder-pins-v1 to a protocol 10 peer only",
+      list(field(compatibility.body, "capabilities")).includes(SIDEBAR_FOLDER_PINS_CAPABILITY) &&
+        older.status === 200 &&
+        !list(field(older.body, "capabilities")).includes(SIDEBAR_FOLDER_PINS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const globalPins = [{ kind: "agent", id: "agent-oc" }];
+    const folderPins = [
+      { kind: "channel", id: "channel-plans" },
+      { kind: "agent", id: "agent-ada" },
+    ];
+    const saved = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins, folderItems: folderPins },
+      ...folder,
+    });
+    const read = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...folder });
+    check(
+      "a member saves folder pins with the pins, and reads both lists in their order",
+      saved.status === 200 &&
+        isDynamicRecord(read.body) &&
+        isDeepStrictEqual(read.body.items, globalPins) &&
+        isDeepStrictEqual(read.body.folderItems, folderPins),
+      [summary(saved), summary(read)],
+    );
+    const olderRead = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...pinsOnly });
+    const olderSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: [{ kind: "agent", id: "agent-pi" }] },
+      ...pinsOnly,
+    });
+    const olderFolderSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: [{ kind: "agent", id: "agent-pi" }], folderItems: [] },
+      ...pinsOnly,
+    });
+    const afterOlder = await call("POST", SIDEBAR_PINS_ROUTES.read, { token: bobToken, json: {}, ...folder });
+    check(
+      "a peer without the folder pins capability does not read folder pins, and its saves keep them",
+      isDynamicRecord(olderRead.body) &&
+        !("folderItems" in olderRead.body) &&
+        isDeepStrictEqual(olderRead.body.items, globalPins) &&
+        olderSet.status === 200 &&
+        isDynamicRecord(olderSet.body) &&
+        !("folderItems" in olderSet.body) &&
+        olderFolderSet.status === 200 &&
+        isDynamicRecord(afterOlder.body) &&
+        isDeepStrictEqual(afterOlder.body.items, [{ kind: "agent", id: "agent-pi" }]) &&
+        isDeepStrictEqual(afterOlder.body.folderItems, folderPins),
+      [summary(olderRead), summary(olderSet), summary(olderFolderSet), summary(afterOlder)],
+    );
+    const keptSet = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins },
+      ...folder,
+    });
+    const cleared = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: { items: globalPins, folderItems: [{ kind: "agent", id: "agent-ada" }] },
+      ...folder,
+    });
+    const duplicate = await call("POST", SIDEBAR_PINS_ROUTES.set, {
+      token: bobToken,
+      json: {
+        items: globalPins,
+        folderItems: [
+          { kind: "agent", id: "agent-ada" },
+          { kind: "agent", id: "agent-ada" },
+        ],
+      },
+      ...folder,
+    });
+    const reloaded = new SidebarPinStore(sidebarPinsFile);
+    await runCauseEffect(reloaded.load());
+    const savedKeys = Object.keys(JSON.parse(readFileSync(sidebarPinsFile, "utf8")).members ?? {});
+    check(
+      "a save without folder pins keeps them, a save with folder pins replaces them, a duplicate gets 400, and the host keeps them after a restart",
+      isDynamicRecord(keptSet.body) &&
+        isDeepStrictEqual(keptSet.body.folderItems, folderPins) &&
+        isDynamicRecord(cleared.body) &&
+        isDeepStrictEqual(cleared.body.folderItems, [{ kind: "agent", id: "agent-ada" }]) &&
+        duplicate.status === 400 &&
+        savedKeys.some((key) =>
+          isDeepStrictEqual(reloaded.snapshot(key).folderItems, [{ kind: "agent", id: "agent-ada" }]),
+        ),
+      [summary(keptSet), summary(cleared), summary(duplicate), savedKeys.map((key) => reloaded.snapshot(key))],
     );
   }
 
@@ -12496,7 +12760,7 @@ try {
       "the host advertises claude-compact-window-v1 to protocol 9 only, and an admin reads and sets the size, which the host saves and announces once",
       list(field(compatibility.body, "capabilities")).includes(CLAUDE_COMPACT_WINDOW_CAPABILITY) &&
         !list(field(older.body, "capabilities")).includes(CLAUDE_COMPACT_WINDOW_CAPABILITY) &&
-        isDeepStrictEqual(before.body, { tokens: null }) &&
+        isDeepStrictEqual(before.body, { tokens: 200_000 }) &&
         isDeepStrictEqual(set.body, { tokens: 400_000 }) &&
         isDeepStrictEqual(again.body, { tokens: 400_000 }) &&
         isDeepStrictEqual(after.body, { tokens: 400_000 }) &&
@@ -12543,6 +12807,91 @@ try {
         callsOf("claudeCompactWindowChanged").length === 2,
       [summary(member), summary(memberRead), summary(noCapability), summary(reset)],
     );
+  }
+
+  {
+    const setup = { token: adaToken, protocol: TEAM_PROTOCOL_V10, capabilities: [CONTEXT_COMPACTION_SIZES_CAPABILITY] };
+    const route = CONTEXT_COMPACTION_SIZES_ROUTES;
+    const sizes = (changes: Record<string, number | null>) => ({
+      sizes: ["claude", "codex", "opencode", "antigravity", "pi", "inception", "deepseek", "openrouter"].map(
+        (provider) => ({
+          provider,
+          tokens: provider in changes ? changes[provider] : provider === "claude" ? null : 200_000,
+        }),
+      ),
+    });
+    const newest = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const before = await call("POST", route.settings, { ...setup, json: {} });
+    const codex = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 300_000 } });
+    const codexAgain = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 300_000 } });
+    const pi = await call("POST", route.update, { ...setup, json: { provider: "pi", tokens: null } });
+    const after = await call("POST", route.settings, { ...setup, json: {} });
+    const saved = parseJson(readFileSync(join(root, "context-compaction-sizes.json"), "utf8"));
+    check(
+      "the host advertises context-compaction-sizes-v1 to protocol 10 only, shows 200K for each OpenBot provider, and an admin sets a size or the model limit, which the host saves and announces once per change",
+      list(field(newest.body, "capabilities")).includes(CONTEXT_COMPACTION_SIZES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CONTEXT_COMPACTION_SIZES_CAPABILITY) &&
+        isDeepStrictEqual(before.body, sizes({})) &&
+        isDeepStrictEqual(codex.body, sizes({ codex: 300_000 })) &&
+        isDeepStrictEqual(codexAgain.body, sizes({ codex: 300_000 })) &&
+        isDeepStrictEqual(pi.body, sizes({ codex: 300_000, pi: null })) &&
+        isDeepStrictEqual(after.body, sizes({ codex: 300_000, pi: null })) &&
+        CONTEXT_COMPACTION_SIZES_CODECS.get(route.update)?.response(200, pi.body) !== undefined &&
+        isDeepStrictEqual(saved, { version: 1, sizes: { codex: 300_000, pi: null } }) &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [summary(before), summary(codex), summary(pi), summary(after)],
+    );
+    const claude = await call("POST", route.update, { ...setup, json: { provider: "claude", tokens: 400_000 } });
+    const claudeRoute = await call("POST", CLAUDE_COMPACT_WINDOW_ROUTES.settings, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V9,
+      capabilities: [CLAUDE_COMPACT_WINDOW_CAPABILITY],
+      json: {},
+    });
+    check(
+      "a Claude size goes to Claude Code's own setting, which the older claude-compact-window-v1 route also reads",
+      isDeepStrictEqual(claude.body, sizes({ claude: 400_000, codex: 300_000, pi: null })) &&
+        isDeepStrictEqual(claudeRoute.body, { tokens: 400_000 }) &&
+        callsOf("claudeCompactWindowChanged").length === 3 &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [summary(claude), summary(claudeRoute)],
+    );
+    const otherProvider = await call("POST", route.update, { ...setup, json: { provider: "grok", tokens: 300_000 } });
+    const tooSmall = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 50_000 } });
+    const tooLarge = await call("POST", route.update, { ...setup, json: { provider: "codex", tokens: 2_000_000 } });
+    const member = await call("POST", route.update, {
+      ...setup,
+      token: bobToken,
+      json: { provider: "codex", tokens: null },
+    });
+    const memberRead = await call("POST", route.settings, { ...setup, token: bobToken, json: {} });
+    const noCapability = await call("POST", route.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      json: { provider: "codex", tokens: null },
+    });
+    const unchanged = await call("POST", route.settings, { ...setup, json: {} });
+    check(
+      "the host refuses a provider without the setting, a size out of range, a member (403) and a client without context-compaction-sizes-v1, and keeps the saved sizes",
+      otherProvider.status === 400 &&
+        tooSmall.status === 400 &&
+        tooLarge.status === 400 &&
+        member.status === 403 &&
+        memberRead.status === 403 &&
+        errorIs(noCapability, 400, sourceText("error.team.contextCompactionSizesUnsupported")) &&
+        isDeepStrictEqual(unchanged.body, sizes({ claude: 400_000, codex: 300_000, pi: null })) &&
+        callsOf("contextCompactionSizesChanged").length === 2,
+      [
+        summary(otherProvider),
+        summary(tooSmall),
+        summary(tooLarge),
+        summary(member),
+        summary(memberRead),
+        summary(noCapability),
+      ],
+    );
+    await call("POST", route.update, { ...setup, json: { provider: "claude", tokens: null } });
   }
 
   {
@@ -14754,6 +15103,100 @@ try {
   }
 
   {
+    const v10 = { capabilities: [WHATSAPP_EVERY_MESSAGE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const group = "120363000000000010@g.us";
+    whatsappAccount.allowedSenders = [
+      ...whatsappAccount.allowedSenders.filter((sender) => sender.id !== group),
+      { id: group, kind: "group", name: "Support", everyMessage: false },
+    ];
+    const settingCalls = () => calls.filter((entry) => entry.method === "whatsapp.setGroupEveryMessage");
+    const groupOf = (overview: { accounts: WhatsAppAccount[] }) =>
+      overview.accounts[0]?.allowedSenders.find((sender) => sender.id === group);
+    const asClient = (reply: Reply): WhatsAppEveryMessageList => {
+      const codec = WHATSAPP_EVERY_MESSAGE_CODECS.get(WHATSAPP_EVERY_MESSAGE_ROUTES.list);
+      assert(codec, WHATSAPP_EVERY_MESSAGE_ROUTES.list);
+      const value = codec.response(reply.status, reply.body);
+      assert(isWhatsAppEveryMessageList(value), "the list does not pass the client's guard");
+      return value;
+    };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises whatsapp-every-message-v1 to a protocol 10 peer only",
+      JSON.stringify(compatibility.body).includes(WHATSAPP_EVERY_MESSAGE_CAPABILITY) &&
+        !JSON.stringify(older.body).includes(WHATSAPP_EVERY_MESSAGE_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const update = { workspaceId: WHATSAPP_NUMBER, groupId: group, everyMessage: true };
+    const unsupported = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: update,
+      capabilities: [],
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const memberList = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: bobToken, json: {}, ...v10 });
+    const memberUpdate = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: bobToken,
+      json: update,
+      ...v10,
+    });
+    check(
+      "a client without the capability gets 400, and a member cannot read or set the every message groups",
+      errorIs(unsupported, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(memberList, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(memberUpdate, 403, sourceText("error.team.adminRequired")) &&
+        settingCalls().length === 0 &&
+        groupOf({ accounts: [whatsappAccount] })?.everyMessage === false,
+      [summary(unsupported), summary(memberList), summary(memberUpdate)],
+    );
+    const before = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    const bad = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: { ...update, everyMessage: "yes" },
+      ...v10,
+    });
+    const on = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, { token: adaToken, json: update, ...v10 });
+    const after = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    const overview = await call("POST", WHATSAPP_CONNECTOR_ROUTES.overview, {
+      token: adaToken,
+      json: {},
+      capabilities: [WHATSAPP_CONNECTOR_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    const connectorCodec = WHATSAPP_CONNECTOR_CODECS.get(WHATSAPP_CONNECTOR_ROUTES.overview);
+    assert(connectorCodec, WHATSAPP_CONNECTOR_ROUTES.overview);
+    const plain = decodeHostWhatsAppOverview(connectorCodec.response(overview.status, overview.body));
+    check(
+      "an admin sets a group to every message; a bad value is refused, and the released overview does not carry the mode",
+      before.status === 200 &&
+        asClient(before).numbers[0]?.workspaceId === WHATSAPP_NUMBER &&
+        asClient(before).numbers[0]?.everyMessage.includes(group) === false &&
+        bad.status === 400 &&
+        on.status === 200 &&
+        settingCalls().length === 1 &&
+        asClient(after).numbers[0]?.everyMessage.includes(group) === true &&
+        groupOf(plain)?.everyMessage === undefined &&
+        groupOf(withWhatsAppEveryMessage(plain, asClient(after)))?.everyMessage === true &&
+        groupOf(withWhatsAppEveryMessage(plain, null))?.everyMessage === undefined,
+      [summary(before), summary(bad), summary(on), summary(after), summary(overview)],
+    );
+    const off = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.update, {
+      token: adaToken,
+      json: { ...update, everyMessage: false },
+      ...v10,
+    });
+    const restored = await call("POST", WHATSAPP_EVERY_MESSAGE_ROUTES.list, { token: adaToken, json: {}, ...v10 });
+    check(
+      "an admin sets the group back to mentions only",
+      off.status === 200 &&
+        settingCalls().length === 2 &&
+        asClient(restored).numbers[0]?.everyMessage.includes(group) === false,
+      [summary(off), summary(restored)],
+    );
+    whatsappAccount.allowedSenders = whatsappAccount.allowedSenders.filter((sender) => sender.id !== group);
+  }
+
+  {
     const v9 = { capabilities: [PASSWORD_MANAGERS_CAPABILITY], protocol: TEAM_PROTOCOL_V9 };
     const managerCalls = () => calls.filter((entry) => entry.method.startsWith("protonpass."));
     const asClient = <T>(route: string, reply: Reply, decode: (value: unknown) => T): T => {
@@ -16180,6 +16623,101 @@ try {
         saves().length === savesBefore,
       [summary(viewer), summary(missing), summary(hiddenAgent), summary(resumed)],
     );
+  }
+
+  {
+    const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_CHECK_SCRIPTS_CAPABILITY];
+    const unchanged = routineRecords;
+    routineRecords = routineRecords.map((routine) =>
+      routine.id === "routine-ada" ? { ...routine, checkScript: "feed-check.sh" } : routine,
+    );
+    const updatesBefore = callsOf("updateRoutine").length;
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises routine-check-scripts-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(ROUTINE_CHECK_SCRIPTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ROUTINE_CHECK_SCRIPTS_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+    });
+    const member = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    const memberRemove = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: bobToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    check(
+      "the routes without the capability get 400 routineCheckScriptsUnsupported, and a member who is not an admin gets 403 on list and remove",
+      errorIs(unsupported, 400, sourceText("error.team.routineCheckScriptsUnsupported")) &&
+        member.status === 403 &&
+        memberRemove.status === 403 &&
+        callsOf("updateRoutine").length === updatesBefore,
+      [summary(unsupported), summary(member), summary(memberRemove)],
+    );
+    const listed = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    check(
+      "an admin reads the check script of each routine that has one",
+      listed.status === 200 &&
+        isDeepStrictEqual(listed.body, { routines: [{ routineId: "routine-ada", checkScript: "feed-check.sh" }] }),
+      summary(listed),
+    );
+    const removed = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    const removeCalls = callsOf("updateRoutine").slice(updatesBefore);
+    const afterRemove = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    const again = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada" },
+      capabilities,
+    });
+    check(
+      "an admin removes the script with no chat event, the list is then empty, and a second remove saves nothing",
+      removed.status === 200 &&
+        isDeepStrictEqual(removed.body, { routineId: "routine-ada" }) &&
+        isDeepStrictEqual(removeCalls, [
+          [{ agentId: "agent-ada", routineId: "routine-ada", checkScript: null }, { recordConversationEvent: false }],
+        ]) &&
+        isDeepStrictEqual(afterRemove.body, { routines: [] }) &&
+        again.status === 200 &&
+        callsOf("updateRoutine").length === updatesBefore + 1,
+      [summary(removed), summary(afterRemove), summary(again)],
+    );
+    const gone = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-none" },
+      capabilities,
+    });
+    const missing = await call("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-none" },
+      capabilities,
+    });
+    check(
+      "a routine that the agent does not have gets 404 routineGone, and an unknown agent gets 404",
+      errorIs(gone, 404, sourceText("error.backend.routineGone")) &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")),
+      [summary(gone), summary(missing)],
+    );
+    routineRecords = unchanged;
   }
 
   {
@@ -19660,8 +20198,68 @@ try {
       json: { sharing: true, tabs: [tab] },
     });
     const sharedAgain = clientBrowser.tabs(bobId) !== null;
-    bobSocket.socket.close();
-    bobOld.socket.close();
+    const socketClosed = (socket: WebSocket) =>
+      new Promise<void>((resolveClosed) => {
+        if (socket.readyState === WebSocket.CLOSED) return resolveClosed();
+        socket.addEventListener("close", () => resolveClosed(), { once: true });
+        socket.close();
+      });
+    await Promise.all([socketClosed(bobSocket.socket), socketClosed(bobOld.socket)]);
+    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const keptOverDrop = clientBrowser.tabs(bobId) !== null;
+    const waitingOverDrop = runTool([bobId], "snapshot", { tabId: chromeTabId });
+    const bobBack = await openChromeSocket(bobToken, [CLIENT_BROWSER_CAPABILITY]);
+    const redelivered = await bobBack.until(() => bobBack.events.length === 1);
+    const answeredOverDrop = await call("POST", CLIENT_BROWSER_ROUTES.result, {
+      token: bobToken,
+      ...v10,
+      json: { id: bobBack.events[0]?.id, ok: true, result: { text: "after the drop", image: null, tab: null } },
+    });
+    const resultOverDrop = await waitingOverDrop;
+    check(
+      "a short drop of the member's event connection keeps the shared tabs, and a command waits for the connection to come back",
+      keptOverDrop &&
+        bobBack.ready &&
+        redelivered &&
+        isDeepStrictEqual(
+          bobBack.events.map((event) => event.command),
+          [{ kind: "snapshot", tabId: "41" }],
+        ) &&
+        answeredOverDrop.status === 200 &&
+        resultOverDrop.success &&
+        text(resultOverDrop) === "after the drop",
+      [keptOverDrop, bobBack.events, summary(answeredOverDrop), resultOverDrop],
+    );
+    const adaChrome = field(
+      (
+        await call("POST", TEAM_API_ROUTES.auth.login, {
+          json: { username: "ada", password: ADA_PASSWORD },
+        })
+      ).body,
+      "sessionToken",
+    );
+    assert.ok(typeof adaChrome === "string", "ada has no Chrome session.");
+    const adaChromeSocket = await openChromeSocket(adaChrome, [CLIENT_BROWSER_CAPABILITY]);
+    const adaShared = await call("POST", CLIENT_BROWSER_ROUTES.presence, {
+      token: adaChrome,
+      ...v10,
+      json: { sharing: true, tabs: [tab] },
+    });
+    await socketClosed(adaChromeSocket.socket);
+    await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const adaKeptOverDrop = clientBrowser.tabs(adaId) !== null;
+    const adaLogout = await call("POST", TEAM_API_ROUTES.auth.logout, { token: adaChrome, json: {} });
+    const adaSharedAfterLogout = clientBrowser.tabs(adaId) !== null;
+    check(
+      "a sign-out while the event connection is away ends the shared tabs at once",
+      adaChromeSocket.ready &&
+        adaShared.status === 200 &&
+        adaKeptOverDrop &&
+        adaLogout.status === 204 &&
+        !adaSharedAfterLogout,
+      [summary(adaShared), adaKeptOverDrop, summary(adaLogout), adaSharedAfterLogout],
+    );
+    bobBack.socket.close();
     adaSocket.socket.close();
     const closed = await new Promise<boolean>((resolveClosed) => {
       const deadline = setTimeout(() => resolveClosed(false), 5_000);
@@ -19672,10 +20270,14 @@ try {
         resolveClosed(true);
       }, 20);
     });
-    check("the shared tabs end when the last event connection of the member's session closes", sharedAgain && closed, {
-      sharedAgain,
-      closed,
-    });
+    check(
+      "the shared tabs end when the last event connection of the member's session closes and does not come back",
+      sharedAgain && closed,
+      {
+        sharedAgain,
+        closed,
+      },
+    );
   }
 
   {

@@ -470,6 +470,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "산호세 2",
   "mobile.server.settings.signalHomePlaceSydney": "시드니",
   "mobile.server.settings.signalHomePlaceSingapore": "싱가포르",
+  "mobile.server.settings.signalHomePlaceTokyo": "도쿄",
   "mobile.server.settings.voiceModelDescription":
     "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
   "mobile.server.settings.voiceModelLoading": "음성 인식을 불러오는 중…",
@@ -1014,6 +1015,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "작업 요청 허용",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "읽기 전용: 에이전트는 이 채팅을 읽을 수 있지만 OpenBot은 여기에 절대 쓰지 않습니다.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · 모든 메시지",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "모든 메시지에 답하기",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "멘션에만 답하기",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "모든 메시지: 에이전트가 이 그룹의 모든 메시지를 읽고, 자신에게 온 메시지에만 답합니다.",
   "mobile.server.connectors.whatsapp.addContact": "연락처 추가",
   "mobile.server.connectors.whatsapp.addGroup": "그룹 추가",
   "mobile.server.connectors.whatsapp.contactTitle": "연락처 추가",
@@ -1065,6 +1071,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot이 이 휴대폰에서 제공업체의 로그인 페이지를 엽니다. 무언가를 복사해 와야 하면 OpenBot이 먼저 단계를 보여 줍니다.",
   "mobile.server.providers.connectOnComputer": "컴퓨터의 OpenBot에서 이 제공자를 연결하세요.",
+  "mobile.server.providers.turnOnOnComputer": "컴퓨터의 OpenBot에서 이 제공자를 켜세요.",
   "mobile.server.providers.signInTo": "{name}에 로그인",
   "mobile.server.providers.starting": "서버에서 로그인을 시작하는 중…",
   "mobile.server.providers.openPage": "로그인 페이지 열기",
@@ -1133,13 +1140,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "설치됨",
   "mobile.server.providers.status.notInstalled": "설치 안 됨",
   "mobile.server.providers.status.checking": "확인 중",
+  "mobile.server.providers.status.off": "꺼짐",
   "mobile.server.providers.addAccountWithCode": "코드로 계정 추가",
+  "mobile.server.providers.addAccountWithKey": "API 키로 계정 추가",
   "mobile.server.providers.accountSignInWithCode": "코드로 로그인",
   "mobile.server.providers.accountsKeyHint":
     "에이전트마다 계정 하나를 사용해요. 에이전트 설정에서 선택하세요. 새 계정에는 해당 계정의 API 키가 필요해요.",
   "mobile.server.providers.accountChangeKey": "키 변경",
   "mobile.server.providers.accountKeyHint":
     "{provider} 계정의 API 키를 붙여넣으세요. 키는 서버로 전송돼요. 이 휴대폰에는 저장되지 않아요.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "OpenAI API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
   "mobile.server.providers.accountKeyChecking": "키 확인 중…",
   "mobile.server.providers.accountKeyAddFailed": "계정을 추가하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.providers.pool": "계정 풀 사용",
@@ -1184,12 +1199,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "이 서버의 프롬프트 캐시 시간을 불러올 수 없습니다.",
   "mobile.server.providers.cacheExpiryCompaction": "캐시가 만료되기 전에 압축",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "컨텍스트가 20만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
+    "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
   "mobile.server.providers.compactWindow": "채팅 압축 크기",
   "mobile.server.providers.compactWindowHint":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "mobile.server.providers.compactWindowDefault": "Claude Code 기본값",
+  "mobile.server.providers.compactWindowModelLimit": "모델 한도",
   "mobile.server.providers.compactWindowTokens": "토큰 {size}",
   "mobile.server.providers.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "mobile.server.environment.row": "변수",
@@ -1242,6 +1260,8 @@ export const messages = {
     "또는 OpenAI API 키로 로그인하세요. OpenAI는 요청마다 키에 요금을 청구해요.",
   "mobile.server.providers.museKeyInUse": "Muse는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
   "mobile.server.providers.sectionUse": "사용",
+  "mobile.server.providers.useProvider": "{name} 사용",
+  "mobile.server.providers.turnOnToUse": "{name}을(를) 사용하려면 켜세요.",
   "mobile.server.providers.unused": "사용하는 에이전트 없음",
   "mobile.server.providers.usedByCount": { other: "에이전트 {count}개가 사용 중" },
   "mobile.server.providers.defaultForNew": "새 에이전트 기본값",

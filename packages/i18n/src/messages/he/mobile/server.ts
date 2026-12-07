@@ -598,6 +598,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "סן חוזה 2",
   "mobile.server.settings.signalHomePlaceSydney": "סידני",
   "mobile.server.settings.signalHomePlaceSingapore": "סינגפור",
+  "mobile.server.settings.signalHomePlaceTokyo": "טוקיו",
   "mobile.server.settings.voiceModelDescription":
     "הסוכנים בשרת הזה משתמשים במודל הזה כדי לתמלל את הקול של סרטונים שאין להם כתוביות.",
   "mobile.server.settings.voiceModelLoading": "טוען את זיהוי הדיבור…",
@@ -1316,6 +1317,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "אפשר לתת משימות",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "קריאה בלבד: סוכנים יכולים לקרוא את הצ'אט הזה, ו-OpenBot אף פעם לא כותב בו.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · כל הודעה",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "לענות לכל הודעה",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "לענות לאזכורים בלבד",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "כל הודעה: הסוכן קורא כל הודעה בקבוצה הזו ועונה רק כשהודעה מיועדת לו.",
   "mobile.server.connectors.whatsapp.addContact": "הוספת איש קשר",
   "mobile.server.connectors.whatsapp.addGroup": "הוספת קבוצה",
   "mobile.server.connectors.whatsapp.contactTitle": "הוספת איש קשר",
@@ -1365,6 +1371,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot פותח את דף ההתחברות של הספק בטלפון הזה. אם צריך להעתיק משהו בחזרה, OpenBot מציג קודם את השלבים.",
   "mobile.server.providers.connectOnComputer": "יש לחבר את הספק הזה ב-OpenBot במחשב.",
+  "mobile.server.providers.turnOnOnComputer": "יש להפעיל את הספק הזה ב-OpenBot במחשב.",
   "mobile.server.providers.signInTo": "התחברות ל-{name}",
   "mobile.server.providers.starting": "מתחיל את ההתחברות בשרת…",
   "mobile.server.providers.openPage": "פתיחת דף ההתחברות",
@@ -1433,6 +1440,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "מותקן",
   "mobile.server.providers.status.notInstalled": "לא מותקן",
   "mobile.server.providers.status.checking": "בודק",
+  "mobile.server.providers.status.off": "כבוי",
   "mobile.server.providers.accounts": "חשבונות",
   "mobile.server.providers.accountsHint":
     "כל סוכן משתמש בחשבון אחד. את החשבון בוחרים בהגדרות הסוכן. חשבון חדש מתחבר בדף שלו בטלפון הזה.",
@@ -1440,6 +1448,7 @@ export const messages = {
     "כל סוכן משתמש בחשבון אחד. את החשבון בוחרים בהגדרות הסוכן. חשבון מוסיפים ב-OpenBot במחשב.",
   "mobile.server.providers.addAccount": "הוספת חשבון",
   "mobile.server.providers.addAccountWithCode": "הוספת חשבון עם קוד",
+  "mobile.server.providers.addAccountWithKey": "הוספת חשבון עם מפתח API",
   "mobile.server.providers.accountGone": "החשבון הזה כבר לא נמצא בשרת הזה.",
   "mobile.server.providers.accountFailed": "לא ניתן לשנות את החשבון הזה. אפשר לנסות שוב.",
   "mobile.server.providers.accountName": "שם",
@@ -1451,6 +1460,12 @@ export const messages = {
   "mobile.server.providers.accountChangeKey": "החלפת מפתח",
   "mobile.server.providers.accountKeyHint":
     "יש להדביק מפתח API של חשבון {provider}. המפתח נשלח לשרת. הטלפון הזה לא שומר אותו.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "יש להדביק מפתח OpenAI API. השרת שומר אותו עבור החשבון הזה בלבד. OpenAI מחייבת כל בקשה במפתח, ולא בתוכנית ChatGPT. הטלפון הזה לא שומר את המפתח.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "יש להדביק מפתח Anthropic API. השרת שומר אותו עבור החשבון הזה בלבד. Anthropic מחייבת כל בקשה במפתח, ולא בתוכנית Claude. הטלפון הזה לא שומר את המפתח.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "יש להדביק מפתח Gemini API. השרת שומר אותו עבור החשבון הזה בלבד. Google מחייבת כל בקשה במפתח, ולא בתוכנית Google AI. הטלפון הזה לא שומר את המפתח.",
   "mobile.server.providers.accountKeyChecking": "בודק את המפתח…",
   "mobile.server.providers.accountKeyAddFailed": "לא ניתן להוסיף את החשבון. אפשר לנסות שוב.",
   "mobile.server.providers.removeAccount": "הסרת החשבון",
@@ -1496,12 +1511,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "לא ניתן לטעון את זמן מטמון הפרומפט של השרת הזה.",
   "mobile.server.providers.cacheExpiryCompaction": "לכווץ לפני שהמטמון פג",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "כשצ׳אט עם הקשר של 200K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
+    "כשצ׳אט עם הקשר של 100K טוקנים או יותר לא פעיל עם מטמון של שעה, הסוכן מכווץ את ההקשר לפני שהמטמון פג. כך ההודעה הבאה לא קוראת שוב את כל ההקשר בלי מטמון.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "לא ניתן לטעון את הגדרת הכיווץ של השרת הזה.",
   "mobile.server.providers.compactWindow": "כיווץ צ׳אטים ב־",
   "mobile.server.providers.compactWindowHint":
     "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "mobile.server.providers.compactWindowDefault": "ברירת המחדל של Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "מגבלת המודל",
   "mobile.server.providers.compactWindowTokens": "{size} טוקנים",
   "mobile.server.providers.compactWindowLoadFailed": "לא ניתן לטעון את גודל הכיווץ של השרת הזה.",
   "mobile.server.environment.row": "משתנים",
@@ -1554,6 +1572,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse משתמש במפתח הזה, לא בהתחברות שלך. כדי להשתמש בהתחברות, יש להסיר את המפתח.",
   "mobile.server.providers.sectionUse": "שימוש",
+  "mobile.server.providers.useProvider": "שימוש ב-{name}",
+  "mobile.server.providers.turnOnToUse": "יש להפעיל את {name} כדי להשתמש בו.",
   "mobile.server.providers.unused": "אף סוכן לא משתמש בו",
   "mobile.server.providers.usedByCount": {
     one: "סוכן אחד משתמש בו",

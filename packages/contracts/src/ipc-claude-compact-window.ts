@@ -25,7 +25,7 @@ export interface ClaudeCompactWindowSetting {
   tokens: number | null;
 }
 
-export const DEFAULT_CLAUDE_COMPACT_WINDOW: ClaudeCompactWindowSetting = { tokens: null };
+export const DEFAULT_CLAUDE_COMPACT_WINDOW: ClaudeCompactWindowSetting = { tokens: 200_000 };
 
 export function isClaudeCompactWindowTokens(value: unknown): value is number | null {
   return (

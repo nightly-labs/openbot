@@ -77,9 +77,19 @@ export function useProviderAccountName() {
   return (account: ProviderAccountStatus, index: number, accounts: readonly ProviderAccountStatus[]) =>
     account.label ||
     (accounts.some((other) => other !== account && sameEmail(other, account)) ? null : account.email) ||
-    (account.usesApiKey || account.id === CLAUDE_API_KEY_ACCOUNT_ID
-      ? t("mobile.agent.runtime.accountApiKey")
-      : t("mobile.agent.runtime.accountNumbered", { number: index + 1 }));
+    (usesKey(account) ? keyAccountName(account, accounts) : null) ||
+    t("mobile.agent.runtime.accountNumbered", { number: index + 1 });
+
+  function keyAccountName(account: ProviderAccountStatus, accounts: readonly ProviderAccountStatus[]) {
+    const keyAccounts = accounts.filter(usesKey);
+    return keyAccounts.length > 1
+      ? t("mobile.agent.runtime.accountApiKeyNumbered", { number: keyAccounts.indexOf(account) + 1 })
+      : t("mobile.agent.runtime.accountApiKey");
+  }
+}
+
+function usesKey(account: ProviderAccountStatus): boolean {
+  return Boolean(account.usesApiKey) || account.id === CLAUDE_API_KEY_ACCOUNT_ID;
 }
 
 function sameEmail(first: ProviderAccountStatus, second: ProviderAccountStatus): boolean {

@@ -499,6 +499,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "San José 2",
   "mobile.server.settings.signalHomePlaceSydney": "Sydney",
   "mobile.server.settings.signalHomePlaceSingapore": "Singapur",
+  "mobile.server.settings.signalHomePlaceTokyo": "Tokio",
   "mobile.server.settings.voiceModelDescription":
     "Agenten auf diesem Server verwenden dieses Modell, um den Ton von Videos ohne Untertitel zu transkribieren.",
   "mobile.server.settings.voiceModelLoading": "Spracherkennung wird geladen …",
@@ -1101,6 +1102,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "Aufgaben erlauben",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "Nur lesen: Agenten können diesen Chat lesen, und OpenBot schreibt nie darin.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · Jede Nachricht",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "Auf jede Nachricht antworten",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "Nur auf Erwähnungen antworten",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "Jede Nachricht: Der Agent liest jede Nachricht in dieser Gruppe und antwortet nur, wenn eine Nachricht für ihn ist.",
   "mobile.server.connectors.whatsapp.addContact": "Kontakt hinzufügen",
   "mobile.server.connectors.whatsapp.addGroup": "Gruppe hinzufügen",
   "mobile.server.connectors.whatsapp.contactTitle": "Kontakt hinzufügen",
@@ -1153,6 +1159,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot öffnet die Anmeldeseite des Anbieters auf diesem Telefon. Wenn du etwas zurückkopieren musst, zeigt OpenBot zuerst die Schritte.",
   "mobile.server.providers.connectOnComputer": "Verbinde diesen Anbieter in OpenBot auf einem Computer.",
+  "mobile.server.providers.turnOnOnComputer": "Schalte diesen Anbieter in OpenBot auf einem Computer ein.",
   "mobile.server.providers.signInTo": "Bei {name} anmelden",
   "mobile.server.providers.starting": "Anmeldung wird auf dem Server gestartet…",
   "mobile.server.providers.openPage": "Anmeldeseite öffnen",
@@ -1223,13 +1230,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "Installiert",
   "mobile.server.providers.status.notInstalled": "Nicht installiert",
   "mobile.server.providers.status.checking": "Wird geprüft",
+  "mobile.server.providers.status.off": "Aus",
   "mobile.server.providers.addAccountWithCode": "Konto mit Code hinzufügen",
+  "mobile.server.providers.addAccountWithKey": "Konto mit API-Schlüssel hinzufügen",
   "mobile.server.providers.accountSignInWithCode": "Mit Code anmelden",
   "mobile.server.providers.accountsKeyHint":
     "Jeder Agent nutzt ein Konto. Wähle es in den Einstellungen des Agenten. Ein neues Konto braucht einen API-Schlüssel dieses Kontos.",
   "mobile.server.providers.accountChangeKey": "Schlüssel ändern",
   "mobile.server.providers.accountKeyHint":
     "Füge einen API-Schlüssel des {provider}-Kontos ein. Der Schlüssel geht an den Server. Dieses Telefon behält ihn nicht.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "Füge einen OpenAI-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. OpenAI berechnet jede Anfrage über den Schlüssel, nicht über einen ChatGPT-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Füge einen Anthropic-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Anthropic berechnet jede Anfrage über den Schlüssel, nicht über einen Claude-Plan. Dieses Telefon speichert den Schlüssel nicht.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Füge einen Gemini-API-Schlüssel ein. Der Server speichert ihn nur für dieses Konto. Google berechnet jede Anfrage über den Schlüssel, nicht über einen Google-AI-Plan. Dieses Telefon speichert den Schlüssel nicht.",
   "mobile.server.providers.accountKeyChecking": "Schlüssel wird geprüft…",
   "mobile.server.providers.accountKeyAddFailed": "Das Konto konnte nicht hinzugefügt werden. Versuche es erneut.",
   "mobile.server.providers.pool": "Konten bündeln",
@@ -1274,13 +1289,16 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "Die Prompt-Cache-Dauer dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.cacheExpiryCompaction": "Vor Ablauf des Caches komprimieren",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "Wenn ein Chat mit 200K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
+    "Wenn ein Chat mit 100K oder mehr Tokens Kontext mit einem 1-Stunden-Cache inaktiv ist, komprimiert der Agent den Kontext, bevor der Cache abläuft. Dann liest die nächste Nachricht nicht den ganzen Kontext erneut ohne Cache.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed":
     "Die Komprimierungseinstellung dieses Servers konnte nicht geladen werden.",
   "mobile.server.providers.compactWindow": "Chats komprimieren bei",
   "mobile.server.providers.compactWindowHint":
     "Claude Code fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "OpenBot fasst die älteren Runden eines Chats zusammen, wenn der Chat diese Größe erreicht. Weniger hält Runden schnell und günstig. Mehr behält mehr Details. Ein Modell mit kleinerem Fenster komprimiert an seiner eigenen Grenze.",
   "mobile.server.providers.compactWindowDefault": "Claude Code-Standard",
+  "mobile.server.providers.compactWindowModelLimit": "Modellgrenze",
   "mobile.server.providers.compactWindowTokens": "{size} Tokens",
   "mobile.server.providers.compactWindowLoadFailed":
     "Die Komprimierungsgröße dieses Servers konnte nicht geladen werden.",
@@ -1336,6 +1354,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse nutzt diesen Schlüssel, nicht deine Anmeldung. Entferne den Schlüssel, um deine Anmeldung zu nutzen.",
   "mobile.server.providers.sectionUse": "Verwendung",
+  "mobile.server.providers.useProvider": "{name} verwenden",
+  "mobile.server.providers.turnOnToUse": "Schalte {name} ein, um ihn zu verwenden.",
   "mobile.server.providers.unused": "Kein Agent nutzt ihn",
   "mobile.server.providers.usedByCount": { one: "1 Agent nutzt ihn", other: "{count} Agenten nutzen ihn" },
   "mobile.server.providers.defaultForNew": "Standard für neue Agenten",

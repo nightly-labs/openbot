@@ -347,6 +347,11 @@ export const messages = {
   "routine.settings.runInThread": "Uitvoeren in een aparte thread",
   "routine.settings.runInSaveFailed":
     "De routine is opgeslagen, maar de instelling voor een aparte thread niet. Probeer het opnieuw.",
+  "routine.settings.checkScript.label": "Controlescript",
+  "routine.settings.checkScript.help":
+    "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
+  "routine.settings.checkScript.remove": "Script verwijderen",
+  "routine.settings.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
   "routine.settings.resultDestination": "Antwoorden sturen naar",
   "routine.settings.resultDestination.none": "Alleen deze chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

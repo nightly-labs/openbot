@@ -399,7 +399,9 @@ Table `truth_outbox` in HostState, created on first use: `session_id` (primary k
 
 The alarm copies the outbox at `max(oldest queued_at, last copy) + 5 min`: at most one copy for each
 host in 5 min. One copy is one D1 batch of statements of up to 100 rows each (`COPY_SESSIONS`), at
-most 1,000 rows. A session start or end makes no D1 write.
+most 1,000 rows. A session start or end makes no D1 write. With the `batch` cut, the alarm copy goes
+through `HostCopySink`, which writes the copies of many hosts in one batch with the same rules (see
+[Add-back cuts](#add-back-cuts)). Each host gets the bookmark of that batch.
 
 - **Ordering.** The batch writes ended rows before open rows, then by queue order.
 - **Idempotency.** The copy is an upsert on `session_id`. `ended_at` only goes from null to a time
@@ -474,6 +476,108 @@ Admin pages, crons, member lists and other D1 readers see a session start or end
 or later while a copy fails. The D1 writers that end sessions (member removal, sign-out of all
 sessions, the revoke trigger) stay on D1 and reach the object through the inline sync.
 
+### Add-back cuts
+
+`TRUTH_ADD_BACK_CUTS` (`truth-add-back-cuts.ts`) lowers the main D1 queries that the object source
+adds back. It is `off` in each environment of `wrangler.jsonc`. The value is `on`, `off`, or a list of
+cut names separated by commas:
+
+- **`ticket`.** With the object source and `TICKET_TRUTH_MODE` `read`, a session ticket asks the
+  objects first (`TicketTruth.session`: the directory, the session change feed, HostState
+  `readTruthSession` and AccountLive `sessionTruthTicket`). When they answer, the ticket makes no
+  main D1 read: the account read on a replica and on the primary, the session host read and the
+  sign-in owner read do not run. The usual answer rules apply: a revoke in the change feed, an ended
+  session, an inactive membership or another user refuses. When the objects do not answer, the
+  ticket uses the old object path (`#signedInFromObject`).
+- **`flush`.** The copy batch has only `COPY_SESSIONS`. The object reads the `RETURNING` rows, and
+  a second batch (`CLOSED_END_EVENTS`) runs only when an open outbox row did not stay open. Each
+  such row carries its close time: the `ended_at` that D1 returned, or the copy time when D1 has no
+  row. The event is added only when D1 still has that same `ended_at`, so a retry after a failed
+  second batch adds the event once with the first close time. The event ID is
+  `session-ended:<session>:<close time>`, and the insert skips an ID that exists. So a retry after a
+  second batch that wrote its rows but did not report it adds no second event. A row that D1 ended before the object
+  queued it (`ended_at` earlier than `queued_at`) gets no event from the copy: the D1 writer that
+  ended it already sent one. A normal copy is 1 statement instead of 2. The stale mark rule does not
+  change.
+- **`notices`.** With `HOST_LIST_COPY_MODE` `on`, a host register, rename or hide tells each active
+  member that the server list changed (`#serversChanged` in `remote-control-plane.ts`). The cut reads
+  the members with `first-primary`, tells AccountLive with the D1 bookmark, and pushes the notice to
+  Signal with `OpenBot-Auth-Event-Store`. A D1 row in `remote_auth_events` is written only for a
+  Signal home that does not answer `OpenBot-Auth-Event-Stored: 1`, and a retry row only for a user
+  that AccountLive did not reach. The notice is not critical: it only makes a client read its server
+  list sooner, and the D1 row stays for each home that did not store it. A member removal keeps its
+  own event row, so this cut does not change removal. The cut also needs `AUTH_EVENT_PUSH` `on`. When push is off,
+  the old path writes the event row.
+- **`start`.** With `SESSION_TRUTH_SOURCE` `object`, a session start finds the owners of the session
+  tokens in the session directory and AccountLive (`#liveTokenOwners`), not with the replica
+  `auth_sessions` read. AccountLive still refuses a revoked sign-in.
+- **`owner`.** The owner of a session token (user and sign-in ID, not the token) is kept in the colo
+  Cache API (`session-token-owners`, key: the SHA-256 of the token kind and hash, 7 days). It is
+  written at sign-in and after a directory read. A hit skips the directory read on D1. The cache
+  gives only the owner: AccountLive still checks that the sign-in is valid, so a revoked sign-in or
+  an ended session stays refused, and a token of another user does not match.
+- **`batch`.** An alarm copy of HostState goes to `HostCopySink` (`host-copy-sink-object.ts`)
+  instead of to D1. The sink has 4 shards (`host-copy-<n>`, FNV-1a of the host ID). Each shard keeps
+  the copies of 2 s, or until 1,000 rows wait, in memory, and writes them with one
+  `copyHostTruthGroups` batch: the ended rows first, then the open rows, with the same end event rules
+  as `flush`. When the shared batch fails, the sink copies each host alone, so one bad host does not
+  stop the others. Each host gets its own result. A host whose copy fails keeps its outbox rows and
+  alarm, and retries with backoff. When the sink call fails, HostState copies directly. A forced copy
+  (`flushTruth`, a member change) does not use the sink. The sink keeps no SQLite rows. The D1 copy
+  can be up to 2 s later.
+- **`activity`.** The AccountLive activity copy (`ACTIVITY_TRUTH_MODE` `object`) goes to the same
+  sink, keyed by the first sign-in ID, and writes `last_used_at` in one statement for each window.
+  The same failure rules apply: a failed window copies each account alone, and a failed sink call
+  copies directly. The copy does not change `revoked_at`.
+- **`members`.** With `MEMBERSHIP_TRUTH_MODE` `read` and the `notices` cut (with `AUTH_EVENT_PUSH`
+  `on`), the server list notice of a host register or rename (`#activeMembersChanged`) gets the
+  active members from HostState (`readTruthMembers`), not with the `first-primary` read of
+  `remote_memberships`. The answer has the user IDs of the `active` rows of `truth_membership` and
+  the D1 bookmark of the copy that the object applied. A register and a rename sync the host inline
+  before they ask (see [Purge rules](#purge-rules)), so the bookmark is at or after the write, and
+  AccountLive reads a replica that is at least that new. A logo, appearance or plan change does not
+  sync the host first, so its bookmark can be older than the write: these paths keep the D1 member
+  read. On `unsynced` or `stale` the Worker syncs the host from the D1 primary inline and asks again.
+  When the object still does not answer, the Worker does not read D1 and uses no cache: the notice is
+  not sent. The register or rename succeeds without the notice, as when the D1 member read fails
+  today. The counters are `membership.members.object` and `membership.members.unavailable`. Deploy
+  the objects Worker with `readTruthMembers` before the cut is on: an old objects Worker fails the
+  call, so no notice is sent.
+- **`list`.** With `EXTENSION_SIGN_IN_LIST_MODE` `object`, a miss of the extension sign-in list in
+  AccountLive reads a D1 replica, not the primary. D1 stays the truth of the list, so this is not a
+  switched read. Each create, answer, deny and unsnooze gives AccountLive the D1 bookmark of its
+  write (in memory, no SQLite row). The miss read starts at the newer of that bookmark and the client
+  bookmark, so a request that was just made shows at once and an answered request goes away. When
+  AccountLive has no bookmark (a new or evicted object), the read uses the request replica session,
+  as with the mode off. `apps/auth-api/scripts/extension-sign-in-list-e2e.ts` checks it.
+
+`apps/auth-api/scripts/truth-add-back-cuts-e2e.ts` (`bun run test:truth-add-back-cuts`) runs the same
+checks with the cuts on and off. With the cuts on, a warm ticket makes no main D1 read and an open
+copy is one statement. With the cuts off, these two budget checks fail. Both sides refuse a ticket
+after a sign-in revoke, a session end and a member removal, give one end event for a session whose
+sign-in was revoked before the copy, and give one end event after a failed end event batch and a
+retry. For the other cuts, the script checks:
+
+- `batch`: 4 copies on one shard write 1 statement. The shared copy writes the open sessions and
+  empties each outbox. A sign-in revoked before the copy and a member removed in D1 close the
+  session with one end event. A failed copy keeps its rows and alarm, does not stop a host on the
+  same shard, and a retry copies the rows.
+- `activity`: 4 accounts on one shard write 1 statement, only their use times change, and a revoked
+  sign-in stays revoked. A failed copy stays queued, and an account on the same shard is copied.
+- `notices`: a stored notice writes no D1 row and goes to the members of the host only. When Signal
+  is down, one row with a retry is written. With `AUTH_EVENT_PUSH` off, the notice keeps its D1 row. A removed member cannot hide the host and gets no notice.
+- `start`: a warm start reads no owner from D1, and a revoked sign-in cannot start.
+- `owner`: a start after the directory is empty reads no owner from D1. A token hash of another user
+  and a revoked sign-in stay refused after a colo hit.
+- `members`: a register reads no active member list from D1, each active member gets the notice
+  and a removed member does not. Without `MEMBERSHIP_TRUTH_MODE` `read`, the register keeps the D1
+  read. A plan change keeps the D1 read. With HostState down, a register succeeds, sends no notice and
+  reads no member list from D1, and a plan change reads the members from D1. With the cut off, both
+  read the members from D1.
+
+Each budget check fails with the cuts off. [Truth switch add-backs](truth-switch-add-backs.md) has
+the measured effect.
+
 ### Switch and rollback
 
 1. Before the switch: `HOST_TRUTH_MODE` and `TICKET_TRUTH_MODE` are `read`, the sweep has backfilled
@@ -489,8 +593,99 @@ sessions, the revoke trigger) stay on D1 and reach the object through the inline
 The E2E shows each step: 0 D1 writes for a start, the alarm copy, the cached answer and the 503, and
 `drain` then `d1`.
 
+## Membership truth
+
+`MEMBERSHIP_TRUTH_MODE` (`membership-truth.ts`) moves the role checks of the control plane
+(`#requireRole`) from D1 to the membership rows of the host truth copy (`truth_membership`). The
+HostState RPC is `readTruthMembership(userId)`. It answers `unsynced`, `stale`, `deleted`, or
+`valid` with the active membership of the user or none. The mode works only when `HOST_TRUTH_MODE`
+is not `off` and `HOST_STATE` is bound.
+
+| Mode | Behavior |
+| --- | --- |
+| `off` | All environments. The role checks read D1 as before, with the same queries. |
+| `compare` | The role check reads D1 and gives the D1 answer. After the response, the Worker asks the object and counts the result. |
+| `read` | The role check reads the object. It does not read D1 and never falls back to D1. |
+
+### Reads that move
+
+In `read` these role checks use the object: `listMembers`, `listInvites`, `hostAsset`,
+`pendingOwnerTransfer`, `createInvite`, `assertHostOwner`, `setHostLogo`, `setHostAppearance`,
+`emailableInvite`, `revokeInvite`, the actor check of `changeMembership`, `createOwnerTransfer`,
+`cancelOwnerTransfer`, the actor check of `endSession`, `removeOwnedHost` and `setHostHidden`.
+
+### Reads that stay on D1
+
+- The membership reads inside a write that decides security: `acceptInvite`, `joinByCompanySignIn`,
+  the target row of `changeMembership`, the membership reads of `registerHost`, and the session row
+  and target role reads of `endSession`. The copy cannot prove these answers in the same
+  transaction as the write.
+- The read-back after `registerHost` (`#requireRole(..., "written")`) reads the primary.
+- The member list with user names and emails. The copy has no user data.
+- Presence (`activeMembers` in `host-live.ts`). This mode does not change it.
+
+### When the object does not answer
+
+When the object answers `unsynced` or `stale`, the Worker syncs the host from the D1 primary inline
+(`hostTruth.sync(..., true)`) and asks again. When the primary has no row for the host, the sync writes no
+copy, and the object keeps this in memory: the next membership read gives `deleted`, so the role
+check gives 403 as before, not 503. When the object still does not give `valid` or
+`deleted`, or it fails or takes more than 2 s:
+
+- A read route (`listMembers`, `listInvites`, `hostAsset`, `pendingOwnerTransfer`) uses the
+  entry `membership:<hostId>:<userId>` of the location answer cache (`truth-answer-cache.ts`, always
+  on, not gated by `TRUTH_LOCAL_CACHE`) when it is 60 s old or less.
+- All other routes, and a read route with no cache entry, get the retryable 503
+  `host_truth_unavailable` with `Retry-After: 5`.
+
+Each answer from the object puts a new cache entry. The cache keeps a removal too (no membership),
+so a removed member does not get an old `valid` entry back.
+
+### Purge rules
+
+Every membership write calls the host truth sync in the same request: `registerHost`,
+`acceptInvite`, `joinByCompanySignIn`, `changeMembership` (role change and removal),
+`acceptOwnerTransfer` and `deleteHost`. With `MEMBERSHIP_TRUTH_MODE` `read`, the sync of a revoking
+write runs inline before the response. When the sync fails, the Worker sets the stale mark and
+queues an outbox row, as in [Sync after a write](#sync-after-a-write). A stale copy does not answer:
+the next role check syncs it inline or refuses.
+
+### Worst stale time
+
+- Object answers: 0 s after a write whose inline sync succeeds.
+- Object fails, read route: up to 60 s from the cache in one location.
+- Inline sync and stale mark both fail, object answers: the old copy answers until the outbox retry.
+  This is the same gap as host truth `read`.
+
+### Counters
+
+The counters go to the host counter rows (`host_truth_differences`, or the counter sink) with the
+prefix `membership.`:
+
+- `membership.compare.<kind>`: `same`, `missing`, `extra`, `diff.id`, `diff.role`, `unsynced`,
+  `stale`, `slow`, `failed`.
+- `membership.read.object`, `membership.read.cache`, `membership.read.unavailable`.
+- `membership.members.object`, `membership.members.unavailable` (the `members` add-back cut).
+
+The cron flushes them with the other truth counters.
+
+### Test
+
+`bun run test:membership-truth` (`apps/auth-api/scripts/membership-truth-e2e.ts`) counts the D1
+queries in each mode and checks the purge after a role change, a removal, an invite accept and a
+host delete, the 60 s cache with the object down, and the 503. The report is in
+`.openbot-build/membership-truth/report.json`.
+
+### Rollback
+
+Set `MEMBERSHIP_TRUTH_MODE` to `off` and deploy. The role checks read D1 again at once. The mode
+writes no data of its own, so there is nothing to clean up.
+
 ## Known gaps
 
+- Membership truth: when the inline sync and the stale mark both fail, a removed member keeps
+  access until the outbox retry. When the object fails, a read route can serve a removed member
+  for up to 60 s from the cache in one location.
 - A user delete has no Worker path. The member cascade is repaired by the sweep or by a compare. The
   owner cascade is repaired when the deleted host connects again (`issueHostTicket` compares with
   "no host"). A host that never connects again keeps a stale copy: the sweep reads only the hosts

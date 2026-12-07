@@ -446,6 +446,7 @@ export const messages = {
   "server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "server.settings.signalHomePlaceSingapore": "สิงคโปร์",
+  "server.settings.signalHomePlaceTokyo": "โตเกียว",
   "server.settings.voiceModel.section": "การรู้จำเสียงพูด",
   "server.settings.voiceModel.description": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงของวิดีโอที่ไม่มีคำบรรยาย",
   "server.settings.voiceModel.loadFailed": "โหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ไม่สำเร็จ",

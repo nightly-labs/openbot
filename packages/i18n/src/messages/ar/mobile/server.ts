@@ -566,6 +566,7 @@ export const messages = {
   "mobile.server.settings.signalHomePlaceSanJose2": "سان خوسيه 2",
   "mobile.server.settings.signalHomePlaceSydney": "سيدني",
   "mobile.server.settings.signalHomePlaceSingapore": "سنغافورة",
+  "mobile.server.settings.signalHomePlaceTokyo": "طوكيو",
   "mobile.server.settings.voiceModelDescription":
     "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",
   "mobile.server.settings.voiceModelLoading": "جارٍ تحميل التعرّف على الكلام…",
@@ -1356,6 +1357,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "اسمح له بإسناد العمل",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "للقراءة فقط: يمكن للوكلاء قراءة هذه المحادثة، ولا يكتب OpenBot فيها أبدًا.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · كل رسالة",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "الرد على كل رسالة",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "الرد على الإشارات فقط",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "كل رسالة: يقرأ الوكيل كل رسالة في هذه المجموعة، ويرد فقط عندما تكون الرسالة موجهة إليه.",
   "mobile.server.connectors.whatsapp.addContact": "إضافة جهة اتصال",
   "mobile.server.connectors.whatsapp.addGroup": "إضافة مجموعة",
   "mobile.server.connectors.whatsapp.contactTitle": "إضافة جهة اتصال",
@@ -1412,6 +1418,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "يفتح OpenBot صفحة تسجيل الدخول للمزوّد على هذا الهاتف. إذا كان عليك نسخ شيء وإعادته، فسيعرض OpenBot الخطوات أولًا.",
   "mobile.server.providers.connectOnComputer": "اربط هذا المزوّد في OpenBot على حاسوب.",
+  "mobile.server.providers.turnOnOnComputer": "شغّل هذا المزوّد في OpenBot على حاسوب.",
   "mobile.server.providers.signInTo": "تسجيل الدخول إلى {name}",
   "mobile.server.providers.starting": "جارٍ بدء تسجيل الدخول على الخادم…",
   "mobile.server.providers.openPage": "فتح صفحة تسجيل الدخول",
@@ -1480,6 +1487,7 @@ export const messages = {
   "mobile.server.providers.status.ready": "مثبّت",
   "mobile.server.providers.status.notInstalled": "غير مثبّت",
   "mobile.server.providers.status.checking": "جارٍ التحقق",
+  "mobile.server.providers.status.off": "متوقف",
   "mobile.server.providers.accounts": "الحسابات",
   "mobile.server.providers.accountsHint":
     "يستخدم كل وكيل حسابًا واحدًا. اختره في إعدادات الوكيل. يسجّل الحساب الجديد الدخول في صفحته على هذا الهاتف.",
@@ -1487,6 +1495,7 @@ export const messages = {
     "يستخدم كل وكيل حسابًا واحدًا. اختره في إعدادات الوكيل. أضف حسابًا في OpenBot على حاسوب.",
   "mobile.server.providers.addAccount": "إضافة حساب",
   "mobile.server.providers.addAccountWithCode": "إضافة حساب برمز",
+  "mobile.server.providers.addAccountWithKey": "إضافة حساب بمفتاح API",
   "mobile.server.providers.accountGone": "لم يعد هذا الحساب على هذا الخادم.",
   "mobile.server.providers.accountFailed": "تعذّر تغيير هذا الحساب. أعد المحاولة.",
   "mobile.server.providers.accountName": "الاسم",
@@ -1498,6 +1507,12 @@ export const messages = {
   "mobile.server.providers.accountChangeKey": "تغيير المفتاح",
   "mobile.server.providers.accountKeyHint":
     "الصق مفتاح API لحساب {provider}. يُرسل المفتاح إلى الخادم. لا يحتفظ به هذا الهاتف.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "الصق مفتاح OpenAI API. يحفظه الخادم لهذا الحساب فقط. تحتسب OpenAI كل طلب على المفتاح، لا على خطة ChatGPT. لا يحتفظ هذا الهاتف بالمفتاح.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "الصق مفتاح Anthropic API. يحفظه الخادم لهذا الحساب فقط. تحتسب Anthropic كل طلب على المفتاح، لا على خطة Claude. لا يحتفظ هذا الهاتف بالمفتاح.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "الصق مفتاح Gemini API. يحفظه الخادم لهذا الحساب فقط. تحتسب Google كل طلب على المفتاح، لا على خطة Google AI. لا يحتفظ هذا الهاتف بالمفتاح.",
   "mobile.server.providers.accountKeyChecking": "جارٍ التحقق من المفتاح…",
   "mobile.server.providers.accountKeyAddFailed": "تعذّرت إضافة الحساب. أعد المحاولة.",
   "mobile.server.providers.removeAccount": "إزالة الحساب",
@@ -1544,12 +1559,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "تعذّر تحميل مدة ذاكرة التخزين المؤقت للمطالبات لهذا الخادم.",
   "mobile.server.providers.cacheExpiryCompaction": "الضغط قبل انتهاء ذاكرة التخزين المؤقت",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "عندما تكون محادثة ذات سياق من 200 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
+    "عندما تكون محادثة ذات سياق من 100 ألف رمز أو أكثر خاملة مع ذاكرة تخزين مؤقت لمدة ساعة، يضغط الوكيل السياق قبل انتهاء ذاكرة التخزين المؤقت. عندها لا تقرأ الرسالة التالية السياق الكامل مرة أخرى بدون ذاكرة تخزين مؤقت.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "تعذّر تحميل إعداد الضغط لهذا الخادم.",
   "mobile.server.providers.compactWindow": "ضغط المحادثات عند",
   "mobile.server.providers.compactWindowHint":
     "يلخّص Claude Code الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "يلخّص OpenBot الأدوار الأقدم في المحادثة عندما تصل إلى هذا الحجم. القيمة الأقل تبقي الأدوار سريعة ورخيصة. القيمة الأعلى تحتفظ بتفاصيل أكثر. النموذج ذو النافذة الأصغر يضغط عند حده الخاص.",
   "mobile.server.providers.compactWindowDefault": "الافتراضي في Claude Code",
+  "mobile.server.providers.compactWindowModelLimit": "حد النموذج",
   "mobile.server.providers.compactWindowTokens": "{size} رمز",
   "mobile.server.providers.compactWindowLoadFailed": "تعذّر تحميل حجم الضغط لهذا الخادم.",
   "mobile.server.environment.row": "المتغيرات",
@@ -1601,6 +1619,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "يستخدم Muse هذا المفتاح، لا تسجيل دخولك. لاستخدام تسجيل الدخول، أزل المفتاح.",
   "mobile.server.providers.sectionUse": "الاستخدام",
+  "mobile.server.providers.useProvider": "استخدام {name}",
+  "mobile.server.providers.turnOnToUse": "شغّل {name} لاستخدامه.",
   "mobile.server.providers.unused": "لا يستخدمه أي وكيل",
   "mobile.server.providers.usedByCount": {
     zero: "لا يستخدمه أي وكيل",
