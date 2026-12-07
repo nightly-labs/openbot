@@ -326,7 +326,7 @@ export const messages = {
   "provider.settings.context": "Bağlam",
   "provider.settings.compactWindow": "Sohbetleri sıkıştırma boyutu",
   "provider.settings.compactWindowDescription":
-    "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
+    "Sohbet bu boyuta ulaştığında Claude Code eski turları özetler. Bu, bir sohbetin tuttuğu en fazla bağlamdır. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "provider.settings.compactWindowOpenBotDescription":
     "Sohbet bu boyuta ulaştığında OpenBot eski turları özetler. Düşük değer turları hızlı ve ucuz tutar. Yüksek değer daha fazla ayrıntı tutar. Daha küçük pencereli bir model kendi sınırında sıkıştırır.",
   "provider.settings.compactWindowDefault": "Claude Code varsayılanı",

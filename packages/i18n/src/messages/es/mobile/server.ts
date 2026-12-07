@@ -1276,7 +1276,7 @@ export const messages = {
     "No se pudo cargar el ajuste de compactación de este servidor.",
   "mobile.server.providers.compactWindow": "Compactar chats en",
   "mobile.server.providers.compactWindowHint":
-    "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
+    "Claude Code resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. También es el contexto máximo que guarda un chat. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "mobile.server.providers.compactWindowOpenBotHint":
     "OpenBot resume los turnos antiguos de un chat cuando el chat alcanza este tamaño. Menos mantiene los turnos rápidos y baratos. Más conserva más detalle. Un modelo con una ventana más pequeña compacta en su propio límite.",
   "mobile.server.providers.compactWindowDefault": "Predeterminado de Claude Code",

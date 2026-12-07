@@ -379,7 +379,7 @@ export const messages = {
   "provider.settings.context": "הקשר",
   "provider.settings.compactWindow": "כיווץ צ׳אטים ב־",
   "provider.settings.compactWindowDescription":
-    "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
+    "Claude Code מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. זה גם ההקשר הגדול ביותר שצ׳אט שומר. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "provider.settings.compactWindowOpenBotDescription":
     "OpenBot מסכם את התורות הישנים של צ׳אט כשהצ׳אט מגיע לגודל הזה. נמוך יותר שומר על תורות מהירים וזולים. גבוה יותר שומר יותר פרטים. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "provider.settings.compactWindowDefault": "ברירת המחדל של Claude Code",

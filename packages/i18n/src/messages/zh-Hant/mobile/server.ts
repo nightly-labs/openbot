@@ -1131,7 +1131,7 @@ export const messages = {
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "無法載入此伺服器的壓縮設定。",
   "mobile.server.providers.compactWindow": "壓縮聊天的大小",
   "mobile.server.providers.compactWindowHint":
-    "當聊天達到此大小時，Claude Code 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
+    "當聊天達到此大小時，Claude Code 會總結較早的輪次。這也是聊天保留的最大上下文。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "mobile.server.providers.compactWindowOpenBotHint":
     "當聊天達到此大小時，OpenBot 會總結較早的輪次。較低可使輪次更快、更便宜。較高會保留更多細節。視窗較小的模型會在其自身上限處壓縮。",
   "mobile.server.providers.compactWindowDefault": "Claude Code 預設",

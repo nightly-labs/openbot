@@ -329,7 +329,7 @@ export const messages = {
   "provider.settings.context": "Contexte",
   "provider.settings.compactWindow": "Compacter les chats à",
   "provider.settings.compactWindowDescription":
-    "Claude Code résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
+    "Claude Code résume les anciens tours d’un chat quand le chat atteint cette taille. C’est aussi le contexte maximal qu’un chat garde. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
   "provider.settings.compactWindowOpenBotDescription":
     "OpenBot résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
   "provider.settings.compactWindowDefault": "Défaut de Claude Code",

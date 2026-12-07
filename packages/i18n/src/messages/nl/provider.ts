@@ -365,7 +365,7 @@ export const messages = {
   "provider.settings.context": "Context",
   "provider.settings.compactWindow": "Chats comprimeren bij",
   "provider.settings.compactWindowDescription":
-    "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
+    "Claude Code vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Dit is ook de meeste context die een chat bewaart. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "provider.settings.compactWindowOpenBotDescription":
     "OpenBot vat de oudere beurten van een chat samen wanneer de chat deze grootte bereikt. Lager houdt beurten snel en goedkoop. Hoger bewaart meer details. Een model met een kleiner venster comprimeert bij zijn eigen limiet.",
   "provider.settings.compactWindowDefault": "Standaard van Claude Code",

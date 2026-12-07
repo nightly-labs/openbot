@@ -189,6 +189,8 @@ export const messages = {
   "composer.context.category.free": "Свободно",
   "composer.context.autoAt": "Контекст сжимается автоматически при {percent}.",
   "composer.context.nativeAuto": "Автоматическим сжатием управляет провайдер.",
+  "composer.context.claudeAuto":
+    "Claude Code сжимает этот чат примерно при {total} токенов. Владелец или администратор сервера может изменить это в разделе Настройки сервера > Провайдеры > Claude > Сжимать чаты при. Модель с меньшим окном сжимает на своём пределе.",
   "composer.compaction.estimated": "Примерный прогресс",
   "composer.context.noAuto": "Этот агент не сжимает свой контекст.",
   "composer.context.lastCompaction": "Последнее сжатие: {before} → {after} токенов",

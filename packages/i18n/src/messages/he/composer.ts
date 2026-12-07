@@ -182,6 +182,8 @@ export const messages = {
   "composer.context.category.free": "מקום פנוי",
   "composer.context.autoAt": "ההקשר מתכווץ אוטומטית ב-{percent}.",
   "composer.context.nativeAuto": "הספק מנהל את הכיווץ האוטומטי.",
+  "composer.context.claudeAuto":
+    "Claude Code מכווץ את הצ׳אט הזה בכ־{total} טוקנים. בעלים או מנהל של השרת יכולים לשנות זאת בהגדרות השרת > ספקים > Claude > כיווץ צ׳אטים ב־. מודל עם חלון קטן יותר מכווץ במגבלה שלו.",
   "composer.compaction.estimated": "התקדמות משוערת",
   "composer.context.noAuto": "הסוכן הזה לא מכווץ את ההקשר שלו.",
   "composer.context.lastCompaction": "הכיווץ האחרון: {before} ← {after} טוקנים",
