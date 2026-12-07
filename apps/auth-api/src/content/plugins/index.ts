@@ -40,6 +40,7 @@ import { TODOIST_PLUGIN_GUIDE } from "./todoist";
 import { TRELLO_PLUGIN_GUIDE } from "./trello";
 import { TRYPOST_PLUGIN_GUIDE } from "./trypost";
 import { VERCEL_PLUGIN_GUIDE } from "./vercel";
+import { ZALTRACK_PLUGIN_GUIDE } from "./zaltrack";
 
 const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   aave: AAVE_PLUGIN_GUIDE,
@@ -68,6 +69,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   sentry: SENTRY_PLUGIN_GUIDE,
   gitlab: GITLAB_PLUGIN_GUIDE,
   stripe: STRIPE_PLUGIN_GUIDE,
+  zaltrack: ZALTRACK_PLUGIN_GUIDE,
   revenuecat: REVENUECAT_PLUGIN_GUIDE,
   vercel: VERCEL_PLUGIN_GUIDE,
   todoist: TODOIST_PLUGIN_GUIDE,

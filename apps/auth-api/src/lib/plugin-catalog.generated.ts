@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "6b629b342ad31edd41d8b20f5590724faa39ca1fdc38592bc65bee3c015b3581",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1561,6 +1561,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "3f06785f5be9cbda3b73ff9dc1855dfb9893a47920d2de3a72b326b116344dfc",
+    },
+    {
+      slug: "zaltrack",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "8b6a2f062333456a3df75647cd1628a3b7e24cdc9ac1f2eec4fe4c99fc962b86",
     },
     {
       slug: "zapier",
@@ -10898,6 +10904,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://you.com",
     privacyPolicyUrl: "https://you.com/privacy",
     termsUrl: "https://you.com/terms",
+    skills: [],
+  },
+  zaltrack: {
+    slug: "zaltrack",
+    name: "ZalTrack",
+    tagline: "Zalando price tracking",
+    description:
+      "ZalTrack lets agents follow fashion prices on Zalando in 5 countries. Agents can search Zalando, track an article by its link, and read every price and sold-out period that ZalTrack recorded, with one history for each color, to tell whether a sale price is really low or last month's usual price. ZalTrack emails you when an article drops in price, reaches your target or is back in stock. Sign in to your ZalTrack account through the browser. Checks and alerts use credits from your ZalTrack account.",
+    category: "data-analytics",
+    creatorName: "ZalTrack",
+    iconUrl: "https://www.zaltrack.dev/brands/zaltrack/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-search",
+        text: "Find white leather sneakers under £80 on zalando.co.uk and track the cheapest pair.",
+      },
+      { id: "prompt-sale", text: "Is the sale price of the jacket at this Zalando link really lower than usual?" },
+      { id: "prompt-drops", text: "Which articles on my ZalTrack wishlist dropped in price this week?" },
+      { id: "prompt-credits", text: "How many ZalTrack credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-zaltrack-mcp",
+        name: "ZalTrack",
+        description: "Zalando wishlist, price history and alerts, over ZalTrack's MCP server with browser sign-in.",
+        iconUrl: "https://www.zaltrack.dev/brands/zaltrack/apple-touch-icon.png",
+        server: {
+          name: "zaltrack",
+          transport: "http",
+          url: "https://www.zaltrack.dev/api/mcp",
+          auth: [{ id: "zaltrack-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.zaltrack.dev",
+    privacyPolicyUrl: "https://www.zaltrack.dev/privacy-policy",
+    termsUrl: "https://www.zaltrack.dev/terms",
     skills: [],
   },
   zapier: {
