@@ -135,6 +135,7 @@
     "./team-protocol/provider-usage-reset-v1": "./src/team-protocol/provider-usage-reset-v1.ts",
     "./team-protocol/setting-link-markers-v1": "./src/team-protocol/setting-link-markers-v1.ts",
     "./team-protocol/usage-credits-v1": "./src/team-protocol/usage-credits-v1.ts",
+    "./team-protocol/member-account-usage-v1": "./src/team-protocol/member-account-usage-v1.ts",
     "./team-protocol/usage-read-failed-v1": "./src/team-protocol/usage-read-failed-v1.ts",
     "./team-protocol/user-answer-turn-v1": "./src/team-protocol/user-answer-turn-v1.ts",
     "./team-protocol/provider-host-sign-in-v1": "./src/team-protocol/provider-host-sign-in-v1.ts",

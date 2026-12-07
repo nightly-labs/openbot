@@ -1973,6 +1973,20 @@ a client's own quota changes, `ProviderRuntime.#noteCredits` sends `usage-credit
 with no data that only `usage-credits-v1` peers get, and the client reads the usage again. A host
 without the capability gives no flag, and the client shows **Usage limit reached** as before.
 
+### Extra account usage for members
+
+The released usage route and `usage-changed` send a member only the usage of each provider's own
+sign-in. The account list and the usage of the other accounts stay on admin routes. The optional
+protocol 10 route `member-account-usage-v1` (`POST /v1/usage/accounts/list`,
+`src/main/team-api/route-member-account-usage.ts`) gives a member the usage of the other accounts
+that the agents visible to them can use: the account of each agent, its next account, and for a
+provider with a pool, each account that the pool does not leave out. It sends no account label or
+email. The desktop, the web client and the phone add these limits to the sign-in usage, and
+`usageLimitAccounts` names them "Account 1", "Account 2" in the order of the limits, the provider's own
+sign-in first. A client reads it each time it reads the sign-in usage: at start and at the usual
+interval. A member's agent list carries no account, so a moved agent shows its new account at the next
+read. A host without the capability gives the sign-in usage as before.
+
 ### How many accounts a provider keeps
 
 A provider keeps up to 100 accounts, the default account included (`MAX_PROVIDER_ACCOUNTS`).

@@ -1,4 +1,5 @@
 import { type AccountUsage, type AgentStatus, keepUsageCredits, withReadCredits } from "@openbot/contracts/ipc";
+import { withSignInUsage } from "@openbot/team-client/plan-limits";
 import type { TextValue } from "@openbot/ui/text";
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { WebWorkspace } from "./web-client-context";
@@ -63,14 +64,16 @@ export function createWebAccountUsage(options: {
     workspace.onHostEvent((event) => {
       if (event.type === "usage-changed" && untrack(usageTargetKey)) {
         usageGeneration += 1;
-        setAccountUsage((current) => ({
-          limits: event.usage.limits.map((limit) =>
-            keepUsageCredits(
-              current?.limits.find((kept) => kept.id === limit.id && kept.accountId === limit.accountId),
-              limit,
+        setAccountUsage((current) =>
+          withSignInUsage(current, {
+            limits: event.usage.limits.map((limit) =>
+              keepUsageCredits(
+                current?.limits.find((kept) => kept.id === limit.id && kept.accountId === limit.accountId),
+                limit,
+              ),
             ),
-          ),
-        }));
+          }),
+        );
       }
       if (event.type === "usage-credits-changed" && untrack(usageTargetKey)) void refreshUsage().catch(() => undefined);
     }),
@@ -86,14 +89,14 @@ export function createWebAccountUsage(options: {
     else if (resets === usageResets && read === usageReads)
       setAccountUsage((current) =>
         current
-          ? {
+          ? withSignInUsage(usage, {
               limits: current.limits.map((limit) =>
                 withReadCredits(
                   usage.limits.find((read) => read.id === limit.id && read.accountId === limit.accountId),
                   limit,
                 ),
               ),
-            }
+            })
           : current,
       );
     return usage;
