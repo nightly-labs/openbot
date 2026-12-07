@@ -1028,18 +1028,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const thread = this.#threads.get(id);
       return thread?.throwaway ? [thread] : [];
     });
-    yield* Effect.forEach(
-      throwaway,
-      (thread) => {
-        const connection = thread.transport ? thread.transport.connection : this.#transport.connection;
-        if (!connection) return Effect.void;
-        return providerCall(() => connection.deleteSession({ sessionId: thread.id })).pipe(
-          Effect.timeout(ACP_SESSION_DELETE_MS),
-          Effect.ignore,
-        );
-      },
-      { concurrency: "unbounded", discard: true },
-    );
+    yield* Effect.forEach(throwaway, (thread) => this.deleteThread(thread.id).pipe(Effect.ignore), {
+      concurrency: "unbounded",
+      discard: true,
+    });
   });
 
   readonly readSessionSettings = Effect.fn("AcpAgentClient.readSessionSettings")(function* (
