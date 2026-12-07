@@ -101,6 +101,7 @@ const AUTH_API_URL = {
 const SANDBOX_MOVE = "/root/openbot-move";
 const MACHINE_ARCHIVE = "/root/openbot-move.tar";
 const EXPORT_WAIT_MS = 3 * 60 * 60_000;
+const DIRECT_MOVE_LEASE_MS = 6 * 60 * 60_000;
 const RESTORE_WAIT_MS = 30 * 60_000;
 const LEASEWEB_ACCOUNTS = ["NL", "DE", "US", "AU", "SG"];
 const CUSTOM_NUMBER_PATTERN = /^custom-(\d{2,}) /u;
@@ -1397,38 +1398,45 @@ exit "$started"`,
     );
     if (!this.#apply) return;
     const started = Date.now();
-    const eraseKeys = await this.#eraseKeys(machine);
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const server = literal(row.server_id, SERVER_ID_PATTERN);
-    const source = this.#machineState(machine);
-    if (source?.user !== "user" || !source.data || !VERSION_PATTERN.test(source.version)) {
-      throw new Error(`${machine.host} did not give the OpenBot version and the user of server ${row.server_id}.`);
+    const claim = literal(started);
+    const claimed = this.#write(
+      `UPDATE hosted_servers SET move_started_at = ${claim}, move_requested_at = NULL, updated_at = ${claim}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'
+         AND (move_started_at IS NULL OR move_started_at < ${literal(started - DIRECT_MOVE_LEASE_MS)})`,
+    );
+    if (claimed !== 1) {
+      logger.warn(`Another run moves server ${row.server_id} now, or the server changed. Run sync again later.`);
+      return;
     }
-    const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
-    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
-    const reserved = await this.#reserveTarget(candidates, product, source, serverBytes);
-    if (!reserved) {
+    const release = () =>
+      this.#write(
+        `UPDATE hosted_servers SET move_started_at = NULL,
+           move_requested_at = COALESCE(move_requested_at, ${row.move_requested_at === null ? "NULL" : literal(row.move_requested_at)}),
+           updated_at = ${literal(Date.now())}
+         WHERE server_id = ${server} AND operator_host = ${host} AND move_started_at = ${claim}`,
+      );
+    const prepared = await this.#prepareDirectMove(row, machine, product, candidates).catch((error: unknown) => {
+      release();
+      throw error;
+    });
+    if (!prepared) {
+      release();
       logger.warn(`No ready ${product} can take server ${row.server_id} now. It moves at a later run.`);
       return;
     }
-    const { target, hostKey } = reserved;
+    const { target, eraseKeys, serverBytes } = prepared;
     const targetHost = literal(target.host, HOST_ID_PATTERN);
-    try {
-      this.#directKey(machine, target, hostKey);
-    } catch (error) {
-      this.#forgetDirectKey(machine);
-      await this.#offerAgain(target);
-      throw error;
-    }
     const downtime = Date.now();
     const marked = this.#write(
-      `UPDATE hosted_servers SET move_started_at = COALESCE(move_started_at, ${literal(downtime)}),
-         move_requested_at = NULL, observed_state = 'stopping', updated_at = ${literal(downtime)}
-       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running'`,
+      `UPDATE hosted_servers SET observed_state = 'stopping', updated_at = ${literal(downtime)}
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running' AND move_started_at = ${claim}`,
     );
     if (marked !== 1) {
       this.#forgetDirectKey(machine);
       await this.#offerAgain(target);
+      release();
       logger.warn(`Server ${row.server_id} changed. Run sync again.`);
       return;
     }
@@ -1456,7 +1464,7 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
     );
     const switched = this.#write(
       `UPDATE hosted_servers SET operator_host = ${targetHost}, observed_state = 'starting', updated_at = ${literal(Date.now())}
-       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running' AND move_started_at IS NOT NULL`,
+       WHERE server_id = ${server} AND operator_host = ${host} AND desired_state = 'running' AND move_started_at = ${claim}`,
     );
     if (switched !== 1) {
       await this.#discardImport(target);
@@ -1475,7 +1483,7 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
     } catch (error) {
       this.#write(
         `UPDATE hosted_servers SET operator_host = ${host}, observed_state = 'stopping', updated_at = ${literal(Date.now())}
-         WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at IS NOT NULL`,
+         WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at = ${claim}`,
       );
       try {
         this.#remote(target, "systemctl disable --now openbot.service");
@@ -1502,16 +1510,29 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
     const account = row.email === null ? "unknown account" : alertCode(row.email);
     const offline = `offline ${elapsedText(now - downtime)}`;
     if (problems.length > 0) {
+      let disabled = true;
+      try {
+        this.#remote(
+          machine,
+          `systemctl disable --now openbot.service
+for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done`,
+        );
+      } catch (error) {
+        disabled = false;
+        logger.error(`OpenBot was not disabled on ${machine.host}. Disable it by hand.`, toLogValue(error));
+      }
       logger.warn(
         `Server ${row.server_id} runs on ${target.host}, but its move is not complete: ${problems.join("; ")}. ` +
-          `${machine.host} keeps the old copy. Examine both, then run prepare --reinstall for ${machine.host}.`,
+          `${machine.host} keeps the old copy with OpenBot, cron and atd disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
       );
       await this.#alert(
         [
           `⚠️ **Move check** · ${row.plan} server · ${account}`,
           `${row.server_id.slice(0, 8)} on ${target.host}`,
           ...problems,
-          `${machine.host} keeps the old copy`,
+          disabled
+            ? `${machine.host} keeps the old copy with OpenBot, cron and atd disabled`
+            : `${machine.host} keeps the old copy · OpenBot was not disabled there`,
           offline,
         ].join(" · "),
       );
@@ -1539,6 +1560,26 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
         elapsedText(Date.now() - started),
       ].join(" · "),
     );
+  }
+
+  async #prepareDirectMove(row: PlanMoveRow, machine: Vps, product: string, candidates: readonly string[]) {
+    const eraseKeys = await this.#eraseKeys(machine);
+    const source = this.#machineState(machine);
+    if (source?.user !== "user" || !source.data || !VERSION_PATTERN.test(source.version)) {
+      throw new Error(`${machine.host} did not give the OpenBot version and the user of server ${row.server_id}.`);
+    }
+    const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
+    if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
+    const reserved = await this.#reserveTarget(candidates, product, source, serverBytes);
+    if (!reserved) return null;
+    try {
+      this.#directKey(machine, reserved.target, reserved.hostKey);
+    } catch (error) {
+      this.#forgetDirectKey(machine);
+      await this.#offerAgain(reserved.target);
+      throw error;
+    }
+    return { target: reserved.target, eraseKeys, serverBytes };
   }
 
   async #reserveTarget(candidates: readonly string[], product: string, source: MachineState, bytes: number) {

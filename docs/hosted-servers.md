@@ -2104,7 +2104,12 @@ home (such as a `tmpfs` or a bind mount), or the check does not complete, the se
 and `sync` logs a warning to examine it by hand. A FUSE or network mount in the home (rclone, sshfs, NFS,
 SMB) does not stop the move: its data is on another computer.
 
-Before the downtime, the move takes the first ready VPS of the plan (`#moveCandidates`) and withdraws its
+First the move sets `move_started_at` (migration 0094) as a lease: it continues only when the field is
+empty or older than 6 hours (`DIRECT_MOVE_LEASE_MS`), so a second `moves` or `sync` run skips the
+server while a move runs. When the move stops before the downtime, it clears the field again. When the
+computer of the operator stops during a move, the next run tries the move again only after the lease,
+so examine the server by hand before that. Then,
+before the downtime, it takes the first ready VPS of the plan (`#moveCandidates`) and withdraws its
 offer, so the Worker gives it to no other server. It copies the operator's `scripts/hosting` to that VPS.
 When the VPS has an older OpenBot than the old VPS, it runs `move-from-boat.sh update` there. It checks
 that the new VPS has no data, OpenBot disabled, the same user IDs, an ed25519 host key, and free space
@@ -2113,7 +2118,7 @@ the pinned host key of the new VPS. The new VPS accepts that key only for
 `cat >/root/openbot-move.tar`. When a check fails, the move offers the VPS again and tries the next
 one. With no usable VPS, the server stays where it is until a later run. Then:
 
-1. It sets `move_started_at` (migration 0094) and `observed_state = 'stopping'`, and stops OpenBot with
+1. It sets `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
    `move-from-boat.sh export` then stops `cron` and `atd`, so that they start no program during the
    archive, sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
@@ -2132,8 +2137,9 @@ one. With no usable VPS, the server stays where it is until a later run. Then:
 4. It reads `/var/lib/openbot-move-report` on the new VPS at once and renames it to
    `/var/lib/openbot-move-report.checked`. When nothing differs, it erases the old VPS, gives it back to
    the pool, and posts a `🚚 Moved` alert with the size, the time offline and the facts of the report.
-   When something differs, it posts a `⚠️ Move check` alert and keeps the old VPS with its data, stopped
-   and not offered. Examine both VPSs, then run `prepare --reinstall` for the old one.
+   When something differs, it disables `openbot.service`, `cron` and `atd` on the old VPS, so that a
+   restart starts no second copy, posts a `⚠️ Move check` alert, and keeps the old VPS with its data,
+   not offered. Examine both VPSs, then run `prepare --reinstall` for the old one.
 
 A plan move that stored a B2 archive before this change (`plan_ended_at = move_started_at`) goes on as
 before: the Worker restores that archive on a ready VPS, and `sync` erases the old VPS.
