@@ -1561,10 +1561,12 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     }
   }
 
-  async #passwordMachineState(machine: Vps) {
+  async #stateWithNewHostKey(machine: Vps): Promise<{ state: MachineState; password?: string } | null> {
     if (machine.provider !== "leaseweb") return null;
-    const password = await this.#rootPassword(machine);
     this.#forgetHostKeys(machine);
+    const keyState = this.#machineState(machine);
+    if (keyState !== null) return { state: keyState };
+    const password = await this.#rootPassword(machine);
     const state = this.#machineState(machine, password);
     return state === null ? null : { state, password };
   }
@@ -1798,10 +1800,10 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
       const keyState = this.#machineState(machine);
-      const passwordState =
-        keyState === null && !reinstall && this.#apply ? await this.#passwordMachineState(machine) : null;
-      const state = keyState ?? passwordState?.state ?? null;
-      const password = passwordState?.password;
+      const newKeyState =
+        keyState === null && !reinstall && this.#apply ? await this.#stateWithNewHostKey(machine) : null;
+      const state = keyState ?? newKeyState?.state ?? null;
+      const password = newKeyState?.password;
       const otherService = Boolean(state?.user && state.authApi && state.authApi !== this.#authApiUrl());
       const unknown = state === null && reinstall;
       const erase = unknown || Boolean(state?.user && (state.data || otherService));
