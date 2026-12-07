@@ -305,6 +305,7 @@ export const messages = {
   "error.provider.grokDefaultModelNotAllowed":
     "لم يبدأ Grok لأن الإعداد allowed_models في ملف إعداداته لا يتضمن نموذجه الافتراضي. أضف النموذج الافتراضي إلى allowed_models، أو احذف allowed_models، ثم أعد المحاولة.",
   "error.provider.opencodeNoAnswer": "أنهى نموذج OpenCode الدور بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
+  "error.provider.opencodeSubagentNoAnswer": "انتهى الوكيل الفرعي بدون إجابة. اطلب من الوكيل تشغيله مرة أخرى.",
   "error.provider.opencodeReasoningWithoutAnswer":
     "أنهى نموذج OpenCode الدور بعد الاستدلال، بدون إجابة. أعد المحاولة، أو اختر نموذجًا آخر.",
   "error.provider.opencodeToolCallsAsText":

@@ -165,6 +165,21 @@ try {
         status: "completed",
         error: null,
         background: true,
+        steps: ["command: ls -R", "text: Indexed 12 files."],
+      },
+    ]);
+
+    const silent = watch(client, thread);
+    assert.equal((await runTurn(client, thread, { text: "silent background" })).status, "completed");
+    await silent.until("the silent subagent's end", (list) => list[0] !== undefined && list[0].status !== "running");
+    assert.deepEqual(save("opencode/silent", silent.lists), [
+      {
+        title: "Index the repository",
+        agentType: "explore",
+        prompt: "Index every file.",
+        status: "failed",
+        error: "The subagent ended with no answer. Ask the agent to run it again.",
+        background: true,
         steps: ["command: ls -R"],
       },
     ]);

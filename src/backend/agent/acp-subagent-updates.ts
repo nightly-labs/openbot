@@ -1,5 +1,6 @@
 import type { ConversationSubagentStepKind } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { isRecord } from "../protocol";
 import {
   dropSubagent,
@@ -226,7 +227,9 @@ export function foldOpenCodeChildUpdate(
     const error = isRecord(params.error) && isString(params.error.message) ? params.error.message : null;
     const ended =
       status === "completed"
-        ? endSubagent(subagent, "completed", now)
+        ? subagent.steps.at(-1)?.kind === "text"
+          ? endSubagent(subagent, "completed", now)
+          : endSubagent(subagent, "failed", now, sourceText("error.provider.opencodeSubagentNoAnswer"))
         : status === "failed"
           ? endSubagent(subagent, "failed", now, error)
           : status === "interrupted"
