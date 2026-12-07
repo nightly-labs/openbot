@@ -1474,6 +1474,10 @@ jobs:
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-flavors
 
+      - name: Run the Kimi Code carry-over E2E test
+        if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
+        run: bun run test:kimi-code-carry-over
+
       - name: Run the ACP MCP server names E2E test
         if: ${{ (!cancelled()) && (matrix.shard == 2 || matrix.shard == 0) }}
         run: bun run test:acp-mcp-names
@@ -1601,6 +1605,7 @@ jobs:
             .openbot-build/antigravity-tool-filter-e2e/
             .openbot-build/acp-additional-directories-e2e/
             .openbot-build/acp-flavor-e2e/
+            .openbot-build/kimi-code-carry-over-e2e/
             .openbot-build/acp-mcp-server-names-e2e/
             .openbot-build/copilot-mcp-relay-e2e/
             .openbot-build/acp-turn-stall-e2e/
