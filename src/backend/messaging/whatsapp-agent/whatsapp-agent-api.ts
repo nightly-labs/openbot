@@ -22,14 +22,9 @@ const MEDIA_TIMEOUT_MS = 5 * 60_000;
 const POLL_GRACE_MS = 15_000;
 const MEDIA_HOSTS = ["fbsbx.com", "whatsapp.com", "whatsapp.net", "facebook.com", "fbcdn.net"];
 
-export const WHATSAPP_AGENT_ERRORS = {
+const WHATSAPP_AGENT_ERRORS = {
   invalidToken: 100,
   missingAuthorization: 190,
-  rateLimited: 130_429,
-  notCreator: 131_005,
-  invalidRequest: 131_009,
-  notAccepted: 131_016,
-  mediaRefused: 131_053,
   pollReplaced: 1_752_041,
 } as const;
 
@@ -51,10 +46,6 @@ export class WhatsAppAgentApiError extends Error {
 
   get rateLimited(): boolean {
     return this.status === 429;
-  }
-
-  get notSent(): boolean {
-    return (this.status >= 400 && this.status < 500) || this.errorCode === WHATSAPP_AGENT_ERRORS.notAccepted;
   }
 }
 
@@ -296,6 +287,7 @@ const apiFailure = Effect.fnUntraced(function* (operation: string, response: Res
   const errorCode = payload?.error.code ?? null;
   const invalidToken =
     response.status === 401 ||
+    errorCode === WHATSAPP_AGENT_ERRORS.missingAuthorization ||
     (response.status === 400 && errorCode === WHATSAPP_AGENT_ERRORS.invalidToken && operation === "updates");
   return yield* new MessagingAdapterError({
     cause: invalidToken

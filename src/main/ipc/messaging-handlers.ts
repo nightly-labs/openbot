@@ -574,10 +574,11 @@ export function messagingIpcHandlers({
       }),
       hostConnectWhatsAppAgent: scopedHandler(parseConnectWhatsAppAgentInput, {
         local: (input) => runCauseEffect(messaging.connectWhatsAppAgent(input)),
-        remote: ({ token, agentId }, serverId) =>
+        remote: ({ token, agentId, replaceWorkspaceId }, serverId) =>
           postWhatsAppAgent(serverId, WHATSAPP_AGENT_CONNECTOR_ROUTES.connect, decodeWhatsAppAgentConnect, {
             token,
             agentId,
+            replaceWorkspaceId,
           }),
       }),
       hostDisconnectWhatsAppAgent: scopedHandler(parseMessagingWorkspaceInput, {

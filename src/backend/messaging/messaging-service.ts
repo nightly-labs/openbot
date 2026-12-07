@@ -557,24 +557,36 @@ export class MessagingService {
     if (active.length >= WHATSAPP_AGENT_LIMIT) return yield* messagingFailure("error.messaging.whatsappAgentLimit");
     const existing = this.#threads.store.connectionForWorkspace("whatsapp-agent", workspaceId);
     if (existing) yield* this.#stopConnection(existing.connectionId);
+    const restartExisting = Effect.suspend(() => {
+      const current = existing?.enabled ? this.#threads.store.connection(existing.connectionId) : null;
+      return current ? this.#startConnection(current) : Effect.void;
+    }).pipe(Effect.catch(() => Effect.void));
+    return yield* this.#linkWhatsAppAgent(runtime, input, agent, workspaceId).pipe(
+      Effect.onError(() => restartExisting),
+    );
+  }, Effect.uninterruptible).bind(this);
+
+  readonly #linkWhatsAppAgent = Effect.fn("MessagingService.linkWhatsAppAgent")(function* (
+    this: MessagingService,
+    runtime: WhatsAppAgentRuntime,
+    input: ConnectWhatsAppAgentInput,
+    agent: { id: string; name: string },
+    workspaceId: string,
+  ): Effect.fn.Return<ConnectWhatsAppAgentResult, MessagingOperationFailed> {
     const probe = yield* Effect.result(runtime.api(input.token).updates(null, 0));
-    if (Result.isFailure(probe)) {
-      if (existing?.enabled) {
-        const current = this.#threads.store.connection(existing.connectionId);
-        if (current) yield* this.#startConnection(current);
-      }
+    if (Result.isFailure(probe))
       return yield* messagingFailure(
         probe.failure.cause instanceof MessagingConnectionError
           ? "error.messaging.whatsappAgentTokenRefused"
           : "error.messaging.whatsappAgentUnreachable",
       );
-    }
     const name = agent.name.trim().slice(0, MESSAGING_LIMITS.name) || "WhatsApp";
     const record = yield* messagingStep(() =>
       this.#threads.store.ensureConnection("whatsapp-agent", workspaceId, name),
     );
     const earlier = this.#credentials.get(record.connectionId);
-    const offset = probe.success?.nextOffset ?? earlier?.offset;
+    const sameKey = earlier?.[WHATSAPP_AGENT_CREDENTIAL] === input.token;
+    const offset = probe.success?.nextOffset ?? (sameKey ? earlier?.offset : undefined);
     runtime.forget(workspaceId);
     yield* this.#credentials.set(record.connectionId, {
       [WHATSAPP_AGENT_CREDENTIAL]: input.token,
@@ -592,7 +604,7 @@ export class MessagingService {
     const updated = this.#threads.store.connection(record.connectionId);
     if (updated) yield* this.#startConnection(updated);
     return { workspaceId };
-  }, Effect.uninterruptible).bind(this);
+  });
 
   readonly disconnectWhatsAppAgent = Effect.fn("MessagingService.disconnectWhatsAppAgent")(function* (
     this: MessagingService,
@@ -1376,7 +1388,7 @@ export class MessagingService {
       const unlink:
         | Effect.Effect<void, DiscordConnectFailed | SlackConnectFailed | MessagingOperationFailed>
         | undefined =
-        live.record.platform === "whatsapp"
+        live.record.platform === "whatsapp" || live.record.platform === "whatsapp-agent"
           ? undefined
           : live.record.platform === "telegram"
             ? this.#telegramApp?.unlink(live.record.workspaceId)

@@ -227,7 +227,7 @@ class WhatsAppAgentAdapter implements MessagingAdapter {
   }
 
   readonly post = Effect.fnUntraced(function* (this: WhatsAppAgentAdapter, target: MessageTarget, body: MessageBody) {
-    const text = this.#statusText(body).slice(0, WHATSAPP_AGENT_LIMITS.text);
+    const text = this.#statusText(body);
     const id = yield* this.#sendText(target, text);
     if (body.buttons?.length) this.#state.rememberMenu(id, { chatId: target.platformChannelId, buttons: body.buttons });
     return id;
@@ -386,7 +386,8 @@ class WhatsAppAgentAdapter implements MessagingAdapter {
       actions.has("accept") && actions.has("decline") ? sourceText("status.messaging.whatsappApprovalMenu") : "",
       actions.has("stop") ? sourceText("status.messaging.whatsappStopMenu") : "",
     ].filter(Boolean);
-    return [whatsAppText(body.text), ...menu].join("\n\n");
+    const room = WHATSAPP_AGENT_LIMITS.text - menu.reduce((total, line) => total + line.length + 2, 0);
+    return [whatsAppText(body.text).slice(0, Math.max(0, room)), ...menu].join("\n\n");
   }
 }
 
