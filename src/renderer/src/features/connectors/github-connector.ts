@@ -88,6 +88,19 @@ export function createGitHubConnector(
         if (!actions.disposed()) setRead(true);
       });
   };
+  let statusRefresh: Promise<void> | null = null;
+  const refreshStatus = () => {
+    if (statusRefresh) return;
+    statusRefresh = port()
+      .status()
+      .then((next) => {
+        if (!actions.disposed()) setStatus(next);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        statusRefresh = null;
+      });
+  };
   onSettled(reload);
   onCleanup(() => {
     unsubscribe();
@@ -115,6 +128,7 @@ export function createGitHubConnector(
     busy: actions.busy,
     connect,
     reload,
+    refreshStatus,
     watch: NO_WATCH,
     detail: {
       id: "github",
