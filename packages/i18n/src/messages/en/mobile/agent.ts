@@ -588,7 +588,6 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.attention.unsupported":
     "This server cannot list what needs you. Update the server to the newest version.",
   "mobile.agent.attention.label": "Needs you: {total}",
-  "mobile.agent.attention.loading": "Checking what needs you",
   "mobile.agent.attention.loadFailed": "Could not load what needs you.",
   "mobile.agent.attention.offline": "Saved copy. Connect to the server to act on these.",
   "mobile.agent.attention.state.reply": "New reply in a thread",
