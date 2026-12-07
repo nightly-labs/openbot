@@ -79,7 +79,7 @@ export const messages = {
   "agentSettings.backupModels.valueCount": { other: "{mode} · {count}" },
   "agentSettings.backupModels.intro": "เมื่อ {model} ถึงขีดจำกัดการใช้งานก่อนที่ {name} จะเริ่มเขียน {name} จะถามคุณว่าจะใช้โมเดลใด",
   "agentSettings.backupModels.introAutomatic":
-    "เมื่อ {model} ถึงขีดจำกัดการใช้งาน {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
+    "เมื่อ {model} ถึงขีดจำกัดการใช้งานหรือขีดจำกัดค่าใช้จ่าย {name} จะเปลี่ยนไปใช้โมเดลแรกที่ใช้ได้ตามลำดับ {name} จะเปลี่ยนด้วยเมื่อ {model} ล้มเหลวเพราะข้อผิดพลาดจากผู้ให้บริการก่อนที่ {name} จะเริ่มเขียน",
   "agentSettings.backupModels.ask": "ถามก่อนเปลี่ยน",
   "agentSettings.backupModels.order": "ลำดับ",
   "agentSettings.backupModels.listLabel": "โมเดลสำรองตามลำดับ",
@@ -91,6 +91,7 @@ export const messages = {
   "agentSettings.backupModels.remove": "ลบ {model}",
   "agentSettings.backupModels.limited": "ถึงขีดจำกัดการใช้งาน · ข้าม",
   "agentSettings.backupModels.unavailable": "ใช้งานไม่ได้ในขณะนี้ · ข้าม",
+  "agentSettings.backupModels.workspaceOnly": "ใช้กับเฉพาะเวิร์กสเปซไม่ได้ · ข้าม",
   "agentSettings.backupModels.withAccount": "{model} · {account}",
   "agentSettings.backupModels.withProvider": "{model} · {provider}",
   "agentSettings.backupModels.note":

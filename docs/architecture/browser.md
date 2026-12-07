@@ -331,13 +331,39 @@ Before, `navigate` returned only the heading, and the agent took a second snapsh
 3 calls and 101k input tokens. After, `navigate` returned the prices: 2 calls and 75k tokens in all
 5 runs.
 
-Three changes remove agent turns at the start of a browser task:
+After an action, `BrowserCdpEngine.settle` waits until the page is ready, not until it has fully
+loaded. It waits for `dom-ready` of the current document. Then it starts a DOM watcher in the
+automation world of each frame and, at the same time, waits until no page request that started after
+the action is open for 100 ms, for at most 800 ms. Then it waits until the DOM is unchanged for 150 ms
+since the last change that the watcher saw, and for at least 150 ms after the last request. The
+watcher stops at the end of the wait, or after 30 seconds. When its document is gone because of a
+navigation, the loop waits for the new document; otherwise the wait starts a new watcher.
+The session `webRequest` hooks of `BrowserHost` feed the request count (`BrowserPageRequests` in
+`browser-page-requests.ts`): only documents, frames and `xhr` (also fetch) requests count, and a
+repeat of a URL that already finished after the action does not count, so a polling page does not
+keep the wait open. `open` and `navigate` also end at `dom-ready` (`navigateAndWait` with
+`end: "ready"`) and then settle. The page keeps loading its images after the result: the action
+does not stop a page that settled. Before, the wait ended at `did-stop-loading`, after all images,
+then waited for a new 250 ms DOM quiet, and did not wait for a fetch that a click started. A local
+fixture with a 1.2-second image and a 300 ms fetch (`.openbot-build/internal-speed/`, 5 runs,
+medians): `open` 1360 → 298 ms, `navigate` 1587 → 284 ms, a link click 1693 → 355 ms, typing with
+submit 1657 → 300 ms, a click that loads data 310 ms without the data → 508 ms with the data in 5 of
+5 runs. A page that changes 120, 200 or 300 ms after its data arrives was read correctly in all runs.
+
+Four changes remove agent turns at the start of a browser task:
+
+- `open`, `list_tabs`, `snapshot`, `navigate`, `click`, `type` and `run_script` are direct tools
+  (`DIRECT_BROWSER_NAMES` in `tool-catalog.ts`). With only `open`, `list_tabs` and `run_script`
+  direct, Claude Haiku called `mcp__openbot_browser__snapshot` or `__click` after the first result
+  in 40 of 393 sessions, got "No such tool available", and used one more turn for `tool_call`. The
+  four tools add about 900 tokens to each request; one lost turn sends the full context again.
 
 - `open` returns the first snapshot of the new tab, as `navigate` does. A failed read returns the tab
   and a redacted `snapshotError`.
-- The first browser result in a thread brings the schemas and guidance of `open`, `snapshot`,
-  `navigate`, `click`, `type`, `wait_for` and `run_script` (`browserToolsPrimer` in
-  `tool-catalog.ts`), unless a search or describe result already gave them. The developer
+- The first browser result in a thread brings the schema of `wait_for` and the guidance of `wait_for`
+  and of each direct browser tool (`browserToolsPrimer` in `tool-catalog.ts`), unless a search or
+  describe result already gave them. The direct tools are already in the tool list, so the primer
+  does not repeat their schemas. The developer
   instructions show the exact `tool_call` form for `open`, `list_tabs` and `snapshot`, so the agent
   can call one before any `tool_search`. Without the exact form, the agent guessed the argument shape.
 - The `run_script` helpers accept the forms that models write from other libraries:
@@ -364,6 +390,63 @@ accept come from failed scripts in the bench transcripts.
 
 On the 10 default tasks (3 runs each), all 30 runs were correct before and after. Tool calls went
 from 97 to 84 and input tokens from 1.12M to 0.97M; 23 of 30 runs made no `tool_search`.
+
+### Send only the changes of a repeated snapshot
+
+Each action result and each `snapshot` read sends the page to the model again, and most of the page
+did not change. When the same thread reads the same document of a tab again in the same turn, the
+host sends only the changes since the last snapshot that this reader got
+(`browser-snapshot-delivery.ts`). The host does it at serialization, so the desktop, a joined server,
+the web client and mobile get the same result. The Chrome extension path
+(`client-browser-tools.ts`) does not use it.
+
+A diff snapshot has every field of a full snapshot except `elements`, and has `diff`:
+
+- `since`: the revision of the snapshot that the diff starts from. `unchanged`: the number of
+  elements that the agent has already.
+- `added` and `changed`: element lines in the full-snapshot form. `removed`: refs that are gone.
+- `textChanges`: word changes of the page text. Each item replaces `removed` with `added` after the
+  words in `before` (at most 6 words). When the text diff is not smaller, the snapshot has the full
+  `text`. With neither, the text did not change.
+
+An element keeps its ref while its line does not change. The engine (`BrowserCdpEngine`) accepts a
+ref from each snapshot since the first snapshot of the current document (`referenceFloor`) and
+translates it to the newest revision. So a ref from an earlier diff still works for `click`, `type`
+and `fill_fields`. A navigation or an invalidation starts a new chain, and an old ref gets the usual
+stale error.
+
+The host keeps one delivered state for each tab: the thread, the turn, the revision, the URL, and
+each element line and the page text that it sent. It sends a full snapshot when:
+
+- it has no state for the tab (a new tab, a restart of the host);
+- the thread or the turn is not the same as in the state. A new turn starts full because the
+  provider can compact the context or drop an interrupted turn;
+- the context of the thread was compacted in the same turn (`contextCompacted`);
+- the agent passes `full: true` to `snapshot`;
+- the base revision is before the first snapshot of the current document (a navigation or an
+  invalidation), or the URL is not the same;
+- the diff JSON is not smaller than the full JSON.
+
+The text diff is a word-level Myers diff with at most 600 changes. Above that, the snapshot has the
+full text.
+
+`bun scripts/browser-snapshot-diff-bench.ts --label=<name>` drives 32 measured steps on 4 local pages (a form,
+a catalog of 240 rows, a panel with tabs and a long article) through the real host and engine in
+Electron, with no model. It builds the page that the agent saw from each result, asserts that each
+element the flow acts on came in a received result, that each navigation gives a full snapshot, and
+that the built page is equal to a `full: true` read at the end of each page. It also asserts that a
+compaction of another thread keeps the diff and that a compaction of the same thread gives a full
+snapshot. These checks and the stale ref check add 5 steps that the summary leaves out
+(`measured: false`). It writes
+`.openbot-build/browser-snapshot-diff/<name>.json`. Tokens are UTF-8 bytes / 4, rounded up.
+
+| 2026-12-05 | First snapshot | Repeat median (27 reads) | Repeat total | Flow total |
+| --- | --- | --- | --- | --- |
+| Before | 3,372 B (843 tokens) | 5,108 B (1,277 tokens) | 296,890 B | 345,963 B (86,503 tokens) |
+| After | 3,372 B (843 tokens) | 587 B (147 tokens) | 40,611 B | 89,884 B (22,483 tokens) |
+
+The 5 snapshots after a navigation stay full. The largest repeat read went from 22,359 B to 3,968 B
+(a scroll in the catalog, where only the text window changed).
 
 ### Repair argument forms that agents write
 
@@ -481,6 +564,25 @@ site tasks (3 repeats) gave `run_script` 118k median input tokens and 30 of 30 c
 agents used 216k until a browser search also returned `run_script` (see
 [Providers](providers.md)); then 149k. These runs were before input actions returned a short status
 in place of a snapshot, so the token counts can be different now.
+
+Each turn sends the full context again, so the cost of a browser task comes from the number of turns,
+not from the size of one result. A smaller action result does not pay off unless it removes turns. The
+guidance in `agent/tool-guidance.ts` tells the agent that each call is a full model turn, to put the
+known steps in one `run_script`, and not to take a snapshot only to confirm a step. OpenBot keeps
+`openbot_browser` and does not use browser tools that attach to a CDP port: such a port also shows the
+OpenBot windows, and those tools do not have takeover, `submit_secret`, the vault or team tab control.
+
+Rules for `bench:browser-tools` results:
+
+- Read the agent transcripts before you trust a change in the numbers. A new tool description can
+  change what the agent sends, so the path under test does not always run.
+- The spread between runs of one task is large. A small change needs many repeats.
+- A task that the model does not take by itself does not test a recovery path. Use a task that forces
+  the path, and the provider whose model fails on it.
+- The bench profile keeps cookies and sessions between runs. For a real site, count only the first
+  run, or clear the profile between runs.
+- X refuses a sign-in from a page of exactly 800x600, and limits repeated sign-in tries. Use another
+  page size and wait some minutes between runs.
 
 The script runs each step through the same code as the single tool, with its own tab queue slot.
 Before each step, the host checks the tab again: ownership, secret protection, takeover, and user
@@ -862,11 +964,19 @@ resolves fields before consent and checks the document and origin again before e
 stops recording, suppresses page diagnostics, blocks inspection and capture, rejects remote input,
 and invalidates existing live-view streams. Capture protection remains after same-document navigation
 or an uncertain submission. After a completed submit action without document replacement, the host
-waits up to five seconds, then empties the filled fields and their `value` attributes, which React
-keeps in step with the value. When every field is empty and an automation-world scan finds the
-value in no title, URL, text node, value, or attribute, including open shadow roots, it keeps the
-document so a single-page sign-in can show its next step, and blocks evaluation and recording in the
-opener group until a main-frame navigation, which also clears history. Otherwise it loads the current
+waits up to five seconds, then empties the filled code fields and the `value` attributes of all
+filled fields, which React keeps in step with the value. After `method=password` it keeps the value
+of the `type=password` fields, because a site that asks for a code or a later wizard step on the same
+page sends the password again. A page can write that attribute again (React does on its next
+render); snapshots and results still hide the value. When an automation-world scan finds the value in
+no title, URL, text node, value (other than that of a password input that holds a kept password), or
+attribute, including open shadow roots, it keeps the document so a single-page sign-in can show its
+next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
+which also clears history. While it keeps a password, text, css and role-name targets, text or
+address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
+holds the password (as a whole address value when the password is shorter than 8 characters), adds a
+load diagnostic for it, and does not save such an address. Otherwise it loads the current
 URL with GET to replace the document without replaying a form POST. Failure retains protection and falls back to takeover. A new document releases it and
 clears navigation history; manual takeover
 completion alone cannot release it. Secrets are not retried. Authentication inside unsupported frames,

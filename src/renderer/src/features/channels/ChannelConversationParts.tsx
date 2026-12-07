@@ -42,11 +42,25 @@ function useOpenChannel(channelId: string) {
 
 function useWaitText(channelId: string) {
   const channels = useChannels();
-  const { t } = useText();
+  const { t, format } = useText();
+  const agentName = (id: string | undefined) =>
+    id === undefined ? undefined : channels.agents().find((agent) => agent.id === id)?.name;
   return (wait: ChannelTaskWait): string | null => {
-    const name = channels.agents().find((agent) => agent.id === wait.agentId)?.name;
+    const name = agentName(wait.agentId);
     if (!name) return null;
-    if (wait.reason === "channel-full") return t("channel.conversation.waitFull", { name });
+    if (wait.reason === "resource") {
+      const holder = agentName(wait.holderAgentId);
+      if (holder && wait.resource === "browser") return t("channel.conversation.waitBrowser", { name, holder });
+      if (holder && wait.folderName)
+        return t("channel.conversation.waitFolder", { name, folder: wait.folderName, holder });
+      return t("channel.conversation.waitFull", { name });
+    }
+    if (wait.reason === "channel-full") {
+      const working = (wait.workingAgentIds ?? []).flatMap((id) => agentName(id) ?? []);
+      return working.length
+        ? t("channel.conversation.waitPlace", { name, working: format.list(working) })
+        : t("channel.conversation.waitFull", { name });
+    }
     return wait.channelId === channelId
       ? t("channel.conversation.waitHere", { name })
       : t("queue.hold.named", { name, channel: wait.channelName });

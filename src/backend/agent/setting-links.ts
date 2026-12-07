@@ -146,7 +146,7 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
   },
   "voice.speech-voice": {
     title: "Voice",
-    place: `${APP} > Voice`,
+    place: `On a computer: ${APP} > Voice. On the phone app: Settings > Voice > Reply voice, tap the model in use (such as Supertonic 3 or an ElevenLabs model), then Set up > Voice. The Voice row on the phone's Settings > Voice screen, shown only while GPT live voice is on, chooses the live conversation voice, not this one.`,
     about: "The voice that reads replies aloud.",
     words: "tts voice speaker",
   },
@@ -155,6 +155,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     place: `${APP} > Voice`,
     about: "How fast replies are read aloud.",
     words: "tts rate faster slower",
+  },
+  "voice.talk-key": {
+    title: "Push to talk key",
+    place: `${APP} > Voice`,
+    about:
+      "The keys that the user holds to talk in a voice conversation with Push to talk. The user clicks the key button and presses the new keys.",
+    words: "hold keyboard shortcut hotkey hotkeys keybinding ptt",
   },
   "voice.codex-live": {
     title: "Codex live voice",
@@ -232,10 +239,10 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     words: "computer use ready not ready permissions screen recording accessibility grant macos privacy driver",
   },
   "updates.track": {
-    title: "Update track",
+    title: "Early access",
     place: `${APP} > Updates`,
-    about: "Stable or beta releases of OpenBot.",
-    words: "beta nightly channel version",
+    about: "Get each OpenBot release while it rolls out, before most computers get it. It may be unstable.",
+    words: "early access staged rollout beta preview channel version unstable",
   },
   "updates.auto-install": {
     title: "Install updates automatically",

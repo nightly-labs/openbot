@@ -50,11 +50,13 @@ import type {
   InvitePreview,
   LocalBrowserSecretResponse,
   MediaApprovalRead,
+  NotificationRules,
   PinnedMessagesSnapshot,
   ProviderModelSourceEntry,
   QueueSnapshot,
   ReadMediaApprovalInput,
   ReadPendingApprovalInput,
+  RemoveNotificationExceptionInput,
   ReorderQueueInput,
   RespondToApprovalInput,
   RespondToBrowserTakeoverInput,
@@ -67,6 +69,9 @@ import type {
   SetChannelImageInput,
   SetMessagePinnedInput,
   SetMessageReactionInput,
+  SetNotificationDefaultsInput,
+  SetNotificationExceptionInput,
+  SetSidebarPinsInput,
   SidebarLayoutAction,
   SidebarLayoutSnapshot,
   SidebarPin,
@@ -232,6 +237,7 @@ import {
   MODEL_VISIBILITY_CAPABILITY,
   MODEL_VISIBILITY_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import {
   decodePendingApprovalResponse,
   PENDING_APPROVAL_CAPABILITY,
@@ -258,6 +264,7 @@ import {
   SIDEBAR_FOLDERS_CAPABILITY,
   SIDEBAR_FOLDERS_ROUTES,
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -274,6 +281,7 @@ import {
 } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { runTeamEffect } from "@openbot/team-client";
+import type { AccountLiveHostList } from "@openbot/team-client/account-live";
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { createRemoteBrowserView, type RemoteBrowserView } from "@openbot/team-client/browser-view";
 import { type ClientSync, type ClientSyncOrder, createClientSync } from "@openbot/team-client/client-sync";
@@ -302,7 +310,9 @@ import {
   readAgentColors,
   readAgentVoices,
   readChatColors,
+  readNotificationRules,
   readSidebarPins,
+  removeNotificationException,
   seedSidebarPins,
   setAgentChatColor,
   setAgentColor,
@@ -310,6 +320,8 @@ import {
   setAgentNotificationLevel,
   setAgentProviderAccount,
   setAgentVoices,
+  setNotificationDefaults,
+  setNotificationException,
   setOwnServerNotificationLevel,
   setSidebarPins,
 } from "@openbot/team-client/team-admin-requests";
@@ -340,6 +352,7 @@ import {
   createWebHostConnections,
   type WebHostConnections,
   type WebHostNotice,
+  type WebHostNotificationRules,
   type WebHostNotificationSettings,
   WebHostRequestError,
 } from "./web-host-connections";
@@ -492,8 +505,8 @@ export interface WebWorkspaceRuntime {
   listChatColors?: () => Promise<ChatColors>;
   sidebarPins?: {
     read: () => Promise<SidebarPinsSnapshot>;
-    set: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
-    seed: (items: SidebarPin[]) => Promise<SidebarPinsSnapshot>;
+    set: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
+    seed: (pins: SetSidebarPinsInput) => Promise<SidebarPinsSnapshot>;
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
@@ -506,6 +519,11 @@ export interface WebWorkspaceRuntime {
     hostId: string,
     level: ServerNotificationLevel | null,
   ) => Promise<AgentNotificationLevelsSnapshot>;
+  notificationRules?: (hostId: string) => Promise<NotificationRules | null>;
+  notificationRulesSettings?: (hostId: string) => Promise<WebHostNotificationRules>;
+  setNotificationDefaults?: (hostId: string, input: SetNotificationDefaultsInput) => Promise<NotificationRules>;
+  setNotificationException?: (hostId: string, input: SetNotificationExceptionInput) => Promise<NotificationRules>;
+  removeNotificationException?: (hostId: string, input: RemoveNotificationExceptionInput) => Promise<NotificationRules>;
   react(input: SetMessageReactionInput): Promise<void>;
   setAvatar(agentId: string, image: AvatarImageInput | null): Promise<void>;
   agentAvatar(agentId: string, avatarUrl: string): Promise<string>;
@@ -539,6 +557,7 @@ export interface WebRuntimeEvents {
   hostTaken?(hostId: string): void;
   hostNotice?(hostId: string, event: WebHostNotice, agents: ClientAgentSummary[]): void;
   liveTicket?(sessionId: string, clientPublicKey: string): Promise<RemoteSessionTicket | null>;
+  liveHosts?(bookmark: string | null): Promise<AccountLiveHostList | null>;
 }
 
 export class WebHostIncompatibleError extends Error {
@@ -651,6 +670,7 @@ export function createWebWorkspaceRuntime(
     verifyHostKeySignature: verifyEd25519Base64Url,
     liveTicket: (sessionId, clientPublicKey) =>
       events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
+    liveHosts: (bookmark) => events.liveHosts?.(bookmark) ?? Promise.resolve(null),
     hostKeys: {
       get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
       set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
@@ -895,6 +915,10 @@ export function createWebWorkspaceRuntime(
   }
   function noteSyncWrite(method: string, path: string, hostId: string | null): void {
     if (sync && sync.hostId === hostId) sync.state.wrote(method, path);
+  }
+  function requireNotificationRules(): void {
+    if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY))
+      throw new Error(currentText().t("error.team.notificationRulesUnsupported"));
   }
   async function readNotificationLevels(): Promise<AgentNotificationLevelsSnapshot> {
     return (
@@ -1900,8 +1924,18 @@ export function createWebWorkspaceRuntime(
       read: async () =>
         syncedRead((state) => state.sidebarPins()) ??
         runTeamEffect(readSidebarPins(teamApi).pipe(Effect.mapError((error) => error.cause))),
-      set: (items) => runTeamEffect(setSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
-      seed: (items) => runTeamEffect(seedSidebarPins(teamApi, items).pipe(Effect.mapError((error) => error.cause))),
+      set: (pins) =>
+        runTeamEffect(
+          setSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
+      seed: (pins) =>
+        runTeamEffect(
+          seedSidebarPins(teamApi, pins.items, hostFolderPins(capabilities, pins)).pipe(
+            Effect.mapError((error) => error.cause),
+          ),
+        ),
     },
     async listAgentNotificationLevels(hostId) {
       if (hostId !== lockedHostId) {
@@ -1944,6 +1978,51 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY))
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setOwnServerNotificationLevel(teamApi, level).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRules(hostId) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.notificationRules(hostId);
+      }
+      if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY)) return null;
+      return runTeamEffect(readNotificationRules(teamApi).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async notificationRulesSettings(hostId) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.notificationRulesSettings(hostId);
+      }
+      if (!capabilities.includes(NOTIFICATION_RULES_CAPABILITY)) return { agents: [], channels: [], rules: null };
+      const [rules, agents, list] = await Promise.all([
+        runTeamEffect(readNotificationRules(teamApi).pipe(Effect.mapError((error) => error.cause))),
+        syncedRead((state) => state.agents()) ?? readAgents(),
+        readChannelList().catch((): ChannelSummary[] => []),
+      ]);
+      return { agents, channels: list, rules };
+    },
+    async setNotificationDefaults(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.setNotificationDefaults(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(setNotificationDefaults(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async setNotificationException(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.setNotificationException(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(setNotificationException(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
+    },
+    async removeNotificationException(hostId, input) {
+      if (hostId !== lockedHostId) {
+        if (!hosts) throw new Error(currentText().t("webClient.error.hostChanged"));
+        return hosts.removeNotificationException(hostId, input);
+      }
+      requireNotificationRules();
+      return runTeamEffect(removeNotificationException(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
     },
     async models() {
       const models = guardedListDecoder(
@@ -2323,4 +2402,8 @@ function decodeWebConversationPage(value: unknown): ConversationPage {
       ...optionalHistoryExtent(value.pageInfo),
     },
   };
+}
+
+function hostFolderPins(capabilities: readonly string[], pins: SetSidebarPinsInput): SidebarPin[] | undefined {
+  return capabilities.includes(SIDEBAR_FOLDER_PINS_CAPABILITY) ? pins.folderItems : undefined;
 }

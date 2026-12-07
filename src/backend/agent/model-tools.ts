@@ -394,7 +394,7 @@ function listedAccountId(
 ): string {
   if (provider !== "claude" || accountId !== CLAUDE_API_KEY_ACCOUNT_ID || !rows) return accountId;
   if (rows.some((account) => account.id === accountId)) return accountId;
-  return rows.find((account) => account.usesApiKey)?.id ?? accountId;
+  return rows.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID && account.usesApiKey)?.id ?? accountId;
 }
 
 export function requestedBackupModels(
@@ -403,13 +403,24 @@ export function requestedBackupModels(
   accounts: ProviderAccountRows,
   own: AgentModelChoice,
   statuses: readonly ProviderStatusRow[],
+  saved: AgentBackupModels | null | undefined,
 ): AgentBackupModels | null {
   if (request === null) return null;
   const order: AgentBackupModelChoice[] = [];
+  const add = (choice: AgentBackupModelChoice) => {
+    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+  };
   for (const { provider, model, providerAccountId, reasoningEffort } of request.order) {
     const rows = accounts(provider);
     const accountId = listedAccountId(provider, providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID, rows);
     if (rows ? !rows.some((account) => account.id === accountId) : accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
+      const kept = saved?.order.find((choice) =>
+        sameAgentModelChoice(choice, { provider, model, ...(providerAccountId ? { providerAccountId } : {}) }),
+      );
+      if (kept) {
+        add(kept);
+        continue;
+      }
       throw new AgentSettingsRefused(
         sourceText("error.provider.accountNotFound", { provider: providerLabel(provider) }),
       );
@@ -426,7 +437,7 @@ export function requestedBackupModels(
       ...account,
       ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     };
-    if (![own, ...order].some((other) => sameAgentModelChoice(other, choice))) order.push(choice);
+    add(choice);
   }
   return request.automatic || order.length > 0 ? { automatic: request.automatic, order } : null;
 }
@@ -519,7 +530,7 @@ function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): 
 }
 
 export function requestedRuntime(
-  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort">,
+  target: Pick<AgentSummary, "provider" | "model" | "reasoningEffort" | "pendingRuntime">,
   request: ModelRequest,
   models: AgentModelOption[],
   statuses: readonly ProviderStatusRow[],
@@ -533,8 +544,12 @@ export function requestedRuntime(
     statuses,
   );
   if (requested) {
-    const keptEffort = requested.supportedReasoningEfforts.includes(target.reasoningEffort)
-      ? target.reasoningEffort
+    const nextEffort =
+      target.pendingRuntime?.provider === requested.provider
+        ? target.pendingRuntime.reasoningEffort
+        : target.reasoningEffort;
+    const keptEffort = requested.supportedReasoningEfforts.includes(nextEffort)
+      ? nextEffort
       : requested.defaultReasoningEffort;
     return {
       provider: requested.provider,

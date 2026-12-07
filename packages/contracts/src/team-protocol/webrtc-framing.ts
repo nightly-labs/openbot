@@ -72,6 +72,7 @@ export type TeamProtocolV2FileControlFrame =
       size: number;
       mimeType: string;
       sha256: string;
+      requestId?: string;
     }
   | { version: 2; type: "file-ack"; transferId: string; receivedThrough: number }
   | { version: 2; type: "file-complete"; transferId: string }
@@ -229,7 +230,8 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
     frame.size <= TEAM_PROTOCOL_V2_MAX_FILE_BYTES &&
     text(frame.mimeType, 255) &&
     isString(frame.sha256) &&
-    /^[a-f0-9]{64}$/u.test(frame.sha256)
+    /^[a-f0-9]{64}$/u.test(frame.sha256) &&
+    (frame.requestId === undefined || identifier(frame.requestId))
   ) {
     return {
       version: 2,
@@ -239,6 +241,7 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
       size: frame.size,
       mimeType: frame.mimeType,
       sha256: frame.sha256,
+      ...(frame.requestId === undefined ? {} : { requestId: frame.requestId }),
     };
   }
   if (frame.type === "file-ack" && offset(frame.receivedThrough)) {

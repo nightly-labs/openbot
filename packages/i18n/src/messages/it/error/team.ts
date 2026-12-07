@@ -70,6 +70,7 @@ export const messages = {
     "Questa connessione non supporta una nuova conversazione né la compattazione in un canale.",
   "error.team.channelPictureUnsupported": "Le immagini dei canali non sono supportate da questa connessione.",
   "error.team.channelDeleteUnsupported": "L'eliminazione dei canali non è supportata da questa connessione.",
+  "error.team.routineCheckScriptsUnsupported": "Questa connessione non supporta gli script di controllo delle routine.",
   "error.team.historyDeleteUnsupported": "L'eliminazione della cronologia non è supportata da questa connessione.",
   "error.team.channelTaskCancelUnsupported":
     "L'annullamento delle attività dei canali non è supportato da questa connessione.",
@@ -106,9 +107,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Questa connessione non può fermare l’esecuzione di una routine.",
   "error.team.sidebarFoldersUnsupported": "Le cartelle nelle cartelle non sono supportate da questa connessione.",
   "error.team.libraryFoldersUnsupported": "Le cartelle della Libreria non sono supportate da questa connessione.",
+  "error.team.dashboardUnsupported": "La Dashboard non è supportata da questa connessione.",
   "error.team.workflowFoldersUnsupported": "Questa connessione non supporta le cartelle di workflow.",
   "error.team.agentNotificationLevelsUnsupported":
     "Questo server non può salvare il tuo livello di notifiche per ogni agente. Aggiorna OpenBot sul computer che lo esegue.",
+  "error.team.notificationRulesUnsupported":
+    "Questo server non può salvare le tue regole di notifica. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.sidebarPinsUnsupported":
     "Questo server non può salvare le chat fissate per tutti i tuoi dispositivi. Aggiorna OpenBot sul computer che lo esegue.",
   "error.team.agentInstructionsUnsupported":
@@ -161,6 +165,8 @@ export const messages = {
     "Questa connessione non supporta l’interruttore della configurazione di Claude Code.",
   "error.team.claudeCompactWindowUnsupported":
     "Questa connessione non supporta la dimensione di compattazione di Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Questa connessione non supporta la dimensione di compattazione per questo provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Questa connessione non supporta la compattazione prima della scadenza della cache.",
   "error.team.mediaApprovalCreditsUnsupported":
@@ -224,6 +230,8 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Questa connessione non supporta le attese aperte.",
   "error.team.pendingApprovalUnsupported": "Questa connessione non permette di leggere un'approvazione completa.",
   "error.team.pendingPromptsUnsupported": "Questa connessione non permette di leggere le domande aperte.",
+  "error.team.attentionQueueUnsupported":
+    "Questa connessione non permette di leggere l'elenco delle cose che richiedono te.",
   "error.team.phoneFeedbackUnsupported":
     "Questa connessione non permette di inviare una segnalazione dall'app del telefono.",
   "error.team.messagePinsUnsupported": "Questa connessione non supporta i messaggi fissati.",
@@ -239,4 +247,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Questa connessione non supporta l'impostazione dei contenuti remoti. Aggiorna OpenBot sul server.",
   "error.team.remoteChatContentRequired": "L'impostazione dei contenuti remoti deve essere attiva o disattiva.",
+  "error.team.turnRetryUnsupported": "Questo server non può ripetere un turno. Aggiorna OpenBot sul server.",
+  "error.team.retryModelInvalid": "Il modello per il nuovo tentativo non è valido.",
 } as const satisfies PartialTranslation<typeof source>;

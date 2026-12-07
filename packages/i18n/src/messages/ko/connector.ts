@@ -410,6 +410,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "{name} 접근 권한",
   "connector.whatsapp.senderReplies": "작업 요청 가능",
   "connector.whatsapp.senderReadOnly": "읽기 전용",
+  "connector.whatsapp.senderMentions": "멘션만",
+  "connector.whatsapp.senderEveryMessage": "모든 메시지",
   "connector.whatsapp.addContact": "연락처 추가",
   "connector.whatsapp.addGroup": "그룹 추가",
   "connector.whatsapp.contactTitle": "연락처 추가",

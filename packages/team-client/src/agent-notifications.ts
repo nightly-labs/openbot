@@ -57,8 +57,17 @@ export interface ProviderSignInWaitNotice {
   provider: AgentProviderId;
 }
 
+export interface McpSignInWaitNotice {
+  type: "mcp-sign-in-wait";
+  agentId: string;
+  threadId: string;
+  server: string;
+}
+
+export type SignInWaitNotice = ProviderSignInWaitNotice | McpSignInWaitNotice;
+
 export function notificationForSignInWait(
-  notice: ProviderSignInWaitNotice,
+  notice: SignInWaitNotice,
   agents: ClientAgentSummary[],
   translate: AppTranslate,
   level: ServerNotificationLevel,
@@ -66,11 +75,14 @@ export function notificationForSignInWait(
   if (level === "nothing") return null;
   const agent = agents.find((candidate) => candidate.id === notice.agentId);
   if (!agent?.notifications) return null;
+  const mcp = notice.type === "mcp-sign-in-wait";
   return {
     title: agent.name,
-    body: translate("notification.waitsForSignIn", { provider: agentProviderName(notice.provider) }),
+    body: translate("notification.waitsForSignIn", {
+      provider: mcp ? notice.server : agentProviderName(notice.provider),
+    }),
     agentId: agent.id,
-    threadId: agent.threadId ?? null,
+    threadId: mcp ? notice.threadId : (agent.threadId ?? null),
   };
 }
 

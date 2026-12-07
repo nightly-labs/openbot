@@ -5,7 +5,10 @@ import { RemoteWorkflowError, remoteCall } from "./remote-service-effects";
 
 const CHUNK_BYTES = 64 * 1_024;
 
-function byteRange(header: string | null, size: number): { start: number; end: number } | "unsatisfiable" | null {
+export function byteRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "unsatisfiable" | null {
   const [, first = "", last = ""] = /^bytes=(\d*)-(\d*)$/u.exec(header ?? "") ?? [];
   if (first === "" && last === "") return null;
   if (first !== "" && last !== "" && Number(last) < Number(first)) return null;
@@ -31,6 +34,96 @@ export function bytesResponse(bytes: Uint8Array, headers: Record<string, string>
       ...rangeHeaders,
       "Content-Length": String(end + 1 - start),
       ...(requested ? { "Content-Range": `bytes ${start}-${end}/${bytes.byteLength}` } : {}),
+    },
+  });
+}
+
+export interface PieceSource {
+  size: number;
+  pieceBytes: number;
+  bufferPieces: number;
+  readAhead: () => number;
+  safeBufferBytes: (remainingBytes: number) => number;
+  piece: (index: number) => Promise<Uint8Array>;
+}
+
+export function pieceResponse(
+  source: PieceSource,
+  headers: Record<string, string>,
+  requested: { start: number; end: number },
+): Response {
+  const { size, pieceBytes, bufferPieces, readAhead, safeBufferBytes, piece } = source;
+  const lastIndex = Math.floor(requested.end / pieceBytes);
+  const loaded = new Set<number>();
+  let position = requested.start;
+  let next = Math.floor(position / pieceBytes);
+  let inFlight = 0;
+  let failed = false;
+  let cancelled = false;
+  let started = false;
+  let wake = (): void => undefined;
+  const pump = () => {
+    const limit = Math.min(lastIndex, Math.floor(position / pieceBytes) + bufferPieces);
+    for (; !cancelled && !failed && inFlight < readAhead() && next <= limit; next += 1) {
+      const index = next;
+      inFlight += 1;
+      piece(index)
+        .then(
+          () => loaded.add(index),
+          () => {
+            failed = true;
+            next = Math.min(next, index);
+          },
+        )
+        .finally(() => {
+          inFlight -= 1;
+          wake();
+          pump();
+        });
+    }
+  };
+  const bufferedEnough = () => {
+    let end = Math.floor(position / pieceBytes);
+    while (end <= lastIndex && loaded.has(end)) end += 1;
+    const loadedEnd = Math.min(size, end * pieceBytes);
+    const needed = Math.min(
+      safeBufferBytes(size - loadedEnd),
+      (bufferPieces - 1) * pieceBytes,
+      requested.end + 1 - position,
+    );
+    return loadedEnd - position >= needed;
+  };
+  const body = new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const index = Math.floor(position / pieceBytes);
+      pump();
+      if (!started || !loaded.has(index))
+        while (!cancelled && !failed && !bufferedEnough())
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+      started = true;
+      const bytes = await piece(index);
+      failed = false;
+      if (cancelled) return;
+      const pieceStart = index * pieceBytes;
+      const until = Math.min(bytes.byteLength, requested.end + 1 - pieceStart);
+      controller.enqueue(bytes.subarray(position - pieceStart, until));
+      position = pieceStart + until;
+      if (position > requested.end) controller.close();
+    },
+    cancel: () => {
+      cancelled = true;
+      wake();
+    },
+  });
+  return new Response(body, {
+    status: 206,
+    headers: {
+      ...headers,
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(requested.end + 1 - requested.start),
+      "Content-Range": `bytes ${requested.start}-${requested.end}/${size}`,
     },
   });
 }

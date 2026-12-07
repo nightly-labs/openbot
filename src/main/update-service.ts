@@ -105,6 +105,7 @@ interface UpdateServiceOptions {
   currentVersion: string;
   enabled: boolean;
   autoDownload: boolean;
+  earlyAccess?: boolean;
   beforeInstall: (install: UpdateInstallPreparation) => Promise<void>;
   stageInstall?: (() => Effect.Effect<void, UpdateOperationFailure>) | undefined;
   checkSiblingInstances?: (() => Effect.Effect<readonly OpenBotSiblingInstance[], SiblingScanFailed>) | undefined;
@@ -205,6 +206,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   readonly #logWrites = new Set<Fiber.Fiber<void, UpdateOperationFailure>>();
   readonly #workScope = Scope.makeUnsafe();
   #autoDownload: boolean;
+  #earlyAccess: boolean;
   #downloadedVersion: string | null = null;
   #managedByHost = false;
   #scheduledRestart: ScheduledUpdateRestart | null = null;
@@ -229,6 +231,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     super();
     this.#updater = updater;
     this.#autoDownload = options.autoDownload;
+    this.#earlyAccess = options.earlyAccess ?? false;
     this.#options = {
       ...options,
       platform: options.platform ?? process.platform,
@@ -278,6 +281,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#updater.isUserWithinRollout = async (info) => {
         const percentage = stagingPercentage(info.stagingPercentage);
         if (percentage !== 0 && info.version === this.#requestedVersion) return true;
+        if (this.#earlyAccess && percentage !== null && percentage > 0) return true;
         const within = await stagedRollout(info);
         if (!within && percentage !== null && percentage > 0) this.#rolloutMiss = info.version;
         return within;
@@ -365,6 +369,25 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   getAutoDownload(): boolean {
     return this.#autoDownload;
   }
+
+  getEarlyAccess(): boolean {
+    return this.#earlyAccess;
+  }
+
+  followsStagedRollout(): boolean {
+    return this.#options.enabled && this.#updater.isUserWithinRollout !== undefined;
+  }
+
+  readonly setEarlyAccess = Effect.fn("UpdateService.setEarlyAccess")(function* (
+    this: UpdateService,
+    enabled: boolean,
+  ) {
+    if (this.#earlyAccess === enabled) return;
+    this.#earlyAccess = enabled;
+    if (!enabled || this.#managedByHost || !this.#options.enabled) return;
+    if (this.#status.phase !== "up-to-date" || !this.#stagedVersion) return;
+    yield* Effect.forkIn(this.checkForUpdates(), this.#workScope, { startImmediately: true });
+  });
 
   readonly setAutoDownload = Effect.fn("UpdateService.setAutoDownload")(function* (
     this: UpdateService,
@@ -979,7 +1002,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#activeDownload = null;
       this.#cancellationToken?.cancel();
       this.#cancellationToken = null;
-      this.#setError("download_failed", sourceText("error.update.downloadStalled"));
+      this.#setError("download_failed", sourceText("error.update.downloadStopped"));
       return;
     }
     if (this.#status.phase === "installing") {

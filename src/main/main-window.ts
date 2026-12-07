@@ -5,6 +5,7 @@ import {
   type CentralAuthState,
   type ChatWindowTarget,
   type ComputerUseHighlightPlacement,
+  type DashboardWindowTarget,
   type EmailWindowTarget,
   type HostStatus,
   IPC_ENDPOINTS,
@@ -130,6 +131,7 @@ export interface MainWindowContext {
   developmentProfile: string | null;
   developmentRemoteRole: "host" | "client" | null;
   developmentTestClientEnabled: boolean;
+  server: boolean;
   stopsFirstRenderer: boolean;
   isQuitting: () => boolean;
   keepRunningInBackground: () => boolean;
@@ -155,6 +157,7 @@ export interface MainWindowController {
   chatWindowTargets: () => ChatWindowTarget[];
   openChatWindow: (target: ChatWindowTarget) => void;
   openEmailWindow: (target: EmailWindowTarget) => void;
+  openDashboardWindow: (target: DashboardWindowTarget) => void;
   openMainWindow: () => BrowserWindow;
   ensureMainWindow: () => Promise<BrowserWindow>;
   loadRenderer: (window: BrowserWindow) => Promise<void>;
@@ -170,6 +173,7 @@ export function createMainWindowController({
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
+  server,
   stopsFirstRenderer,
   isQuitting,
   keepRunningInBackground,
@@ -328,13 +332,7 @@ export function createMainWindowController({
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
-      if (
-        !windowsKeptHidden &&
-        shouldShowDevelopmentWindow({
-          remoteRole: developmentRemoteRole,
-          testClientEnabled: developmentTestClientEnabled,
-        })
-      ) {
+      if (startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)) {
         if (backgroundWindows) window.showInactive();
         else window.show();
       }
@@ -364,6 +362,7 @@ export function createMainWindowController({
       if (holder.current === window) holder.current = null;
       for (const chat of chatWindows.values()) chat.window.close();
       for (const email of emailWindows.values()) email.close();
+      for (const dashboard of dashboardWindows.values()) dashboard.close();
     });
     window.on("move", () => rememberMainWindowBounds(window.getNormalBounds()));
     window.on("resize", () => {
@@ -433,6 +432,16 @@ export function createMainWindowController({
 
   function emailWindowList(): BrowserWindow[] {
     return [...emailWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  const dashboardWindows = new Map<string, BrowserWindow>();
+
+  function dashboardWindowList(): BrowserWindow[] {
+    return [...dashboardWindows.values()].filter((window) => !window.isDestroyed());
+  }
+
+  function secondaryWindowList(): BrowserWindow[] {
+    return [...chatWindowList(), ...emailWindowList(), ...dashboardWindowList()];
   }
 
   function chatWindowList(): BrowserWindow[] {
@@ -540,6 +549,23 @@ export function createMainWindowController({
     loadSecondaryWindow(window, query, "Could not load the email window");
   }
 
+  function openDashboardWindow(target: DashboardWindowTarget): void {
+    const key = target.serverId;
+    if (focusExistingWindow(dashboardWindows.get(key))) return;
+    const query = { window: "dashboard", server: target.serverId };
+    const window = createSecondaryWindow({
+      width: 1180,
+      height: 780,
+      minWidth: 900,
+      minHeight: 480,
+      onClosed: () => {
+        if (dashboardWindows.get(key) === window) dashboardWindows.delete(key);
+      },
+    });
+    dashboardWindows.set(key, window);
+    loadSecondaryWindow(window, query, "Could not load the dashboard window");
+  }
+
   function openMainWindow(): BrowserWindow {
     const window = createWindow();
     holder.current = window;
@@ -547,6 +573,7 @@ export function createMainWindowController({
   }
 
   async function loadRenderer(window: BrowserWindow, options: { restarted?: boolean } = {}): Promise<void> {
+    if (server) return;
     if (options.restarted) return loadRendererOnce(window, options);
     firstLoadPending = true;
     firstLoadRendererExits = [];
@@ -613,16 +640,17 @@ export function createMainWindowController({
   return {
     getMainWindow: () => holder.current,
     getChatWindows: chatWindowList,
-    getSecondaryWindows: () => [...chatWindowList(), ...emailWindowList()],
+    getSecondaryWindows: secondaryWindowList,
     applyInterfaceSize: (zoomFactor: number) => {
       if (holder.current) applyMainWindowZoom(holder.current);
-      for (const window of [...chatWindowList(), ...emailWindowList()]) window.webContents.setZoomFactor(zoomFactor);
+      for (const window of secondaryWindowList()) window.webContents.setZoomFactor(zoomFactor);
     },
     chatWindowTarget: (window: BrowserWindow) =>
       [...chatWindows.values()].find((chat) => chat.window === window)?.target ?? null,
     chatWindowTargets,
     openChatWindow,
     openEmailWindow,
+    openDashboardWindow,
     openMainWindow,
     ensureMainWindow,
     loadRenderer,
@@ -863,7 +891,7 @@ export function createComputerUseHighlightWindow(bounds: Rectangle): BrowserWind
   });
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  window.setIgnoreMouseEvents(true, { forward: true });
+  window.setIgnoreMouseEvents(true);
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
@@ -1022,9 +1050,9 @@ export function computerUseDesktopPoint(point: Point): Point {
 
 export function sendComputerUseHighlightPlacement(
   window: BrowserWindow,
-  placement: ComputerUseHighlightPlacement,
+  placements: readonly ComputerUseHighlightPlacement[],
 ): void {
-  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placement);
+  sendToRenderer(window, IPC_ENDPOINTS.computerUse.highlightPlacement, placements);
 }
 
 let windowsKeptHidden = false;
@@ -1036,6 +1064,13 @@ export function openWindowsInBackground(): void {
 
 export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
+}
+
+export function startWindowsShow(
+  remoteRole: Parameters<typeof shouldShowDevelopmentWindow>[0]["remoteRole"],
+  testClientEnabled: boolean,
+): boolean {
+  return !windowsKeptHidden && shouldShowDevelopmentWindow({ remoteRole, testClientEnabled });
 }
 
 export function keepWindowsHidden(): void {

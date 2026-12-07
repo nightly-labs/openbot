@@ -66,6 +66,7 @@ function variantIconJson(main, hex) {
       layer["fill-specializations"] = [
         { value: "automatic" },
         { appearance: "dark", value: { solid: displayP3(channels(hex)) } },
+        { appearance: "tinted", value: { solid: "extended-gray:1.00000,1.00000" } },
       ];
     }
   }

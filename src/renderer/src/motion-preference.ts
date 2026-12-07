@@ -1,4 +1,4 @@
-import { NO_BLUR_ATTRIBUTE, STILL_FACES_ATTRIBUTE } from "@openbot/ui/document-rendering";
+import { DRAWS_ON_CPU_ATTRIBUTE, NO_BLUR_ATTRIBUTE, STILL_FACES_ATTRIBUTE } from "@openbot/ui/document-rendering";
 import { createSignal } from "solid-js";
 
 export type MotionEffect = "backgroundBlur" | "movingFaces";
@@ -53,6 +53,7 @@ const [shown, setShown] = createSignal(snapshot());
 function apply(): void {
   const root = document.documentElement;
   for (const effect of MOTION_EFFECTS) root.toggleAttribute(OFF_ATTRIBUTES[effect], !effectOn(effect));
+  root.toggleAttribute(DRAWS_ON_CPU_ATTRIBUTE, drawsOnCpu);
   setShown(snapshot());
 }
 

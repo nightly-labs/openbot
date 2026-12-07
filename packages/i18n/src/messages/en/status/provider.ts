@@ -9,6 +9,8 @@ export const messages = defineMessages("status.provider", {
   "status.provider.retryUnreachable": "{provider} cannot connect to its server. Retry {attempt} of {maxAttempts}.",
   "status.provider.retryServerError":
     "The {provider} server is busy or has an error. Retry {attempt} of {maxAttempts}.",
+  "status.provider.retryUnreachableAgain": "{provider} cannot connect to its server and tries again.",
+  "status.provider.retryServerErrorAgain": "The {provider} server is busy or has an error. {provider} tries again.",
   "status.provider.modelRetryUnreachable":
     "{provider} cannot connect to the model provider. It tries again: attempt {attempt}.",
   "status.provider.modelRetryServerError":
@@ -17,6 +19,14 @@ export const messages = defineMessages("status.provider", {
     "The model server ran out of memory for this chat. {provider} tries again: attempt {attempt}. A new chat needs less memory.",
   "status.provider.modelRetryRateLimited":
     "The model provider limits the number of requests. {provider} tries again: attempt {attempt}.",
+  "status.provider.endpointRetryNotFound":
+    'OpenBot cannot find {host}, the address of "{provider}". It tries again: attempt {attempt}.',
+  "status.provider.endpointRetryRefused":
+    '"{provider}" at {host} does not accept the connection. OpenBot tries again: attempt {attempt}.',
+  "status.provider.endpointRetryCertificate":
+    'The security certificate of "{provider}" at {host} is not trusted. OpenBot tries again: attempt {attempt}.',
+  "status.provider.endpointRetryUnreachable":
+    'OpenBot cannot connect to "{provider}" at {host}. It tries again: attempt {attempt}.',
   "status.provider.modelRetryRecovered": "The model provider answers again.",
   "status.provider.modelAttemptRetried": "The model stopped before it finished. {provider} tried again.",
   "status.provider.retryRecovered": "{provider} gets answers from its server again.",

@@ -2,7 +2,7 @@ import { type SetStateAction, useCallback } from "react";
 import { create } from "zustand";
 import { outboxChatKey } from "./outbox";
 
-type DraftChat = Parameters<typeof outboxChatKey>[0];
+export type ChatDraftTarget = Parameters<typeof outboxChatKey>[0];
 
 interface Draft {
   serverId: string;
@@ -11,7 +11,7 @@ interface Draft {
 
 const useComposerDrafts = create<{ drafts: Readonly<Record<string, Draft>> }>(() => ({ drafts: {} }));
 
-function writeDraft({ serverId }: DraftChat, key: string, value: SetStateAction<string>): void {
+function writeDraft({ serverId }: ChatDraftTarget, key: string, value: SetStateAction<string>): void {
   useComposerDrafts.setState(({ drafts }) => {
     const current = drafts[key]?.text ?? "";
     const text = typeof value === "function" ? value(current) : value;
@@ -21,22 +21,25 @@ function writeDraft({ serverId }: DraftChat, key: string, value: SetStateAction<
   });
 }
 
-export function useComposerDraft(chat: DraftChat): [string, (value: SetStateAction<string>) => void] {
+export function useComposerDraftSetter(chat: ChatDraftTarget): (value: SetStateAction<string>) => void {
   const key = outboxChatKey(chat);
   const { kind, serverId, id } = chat;
-  const draft = useComposerDrafts((state) => state.drafts[key]?.text ?? "");
-  const setDraft = useCallback(
+  return useCallback(
     (value: SetStateAction<string>) => writeDraft({ kind, serverId, id }, key, value),
     [key, kind, serverId, id],
   );
-  return [draft, setDraft];
 }
 
-export function appendComposerDraft(chat: DraftChat, text: string): void {
+export function useComposerDraftText(chat: ChatDraftTarget): string {
+  const key = outboxChatKey(chat);
+  return useComposerDrafts((state) => state.drafts[key]?.text ?? "");
+}
+
+export function appendComposerDraft(chat: ChatDraftTarget, text: string): void {
   writeDraft(chat, outboxChatKey(chat), (current) => (current.trim() ? `${current.trimEnd()}\n${text}` : text));
 }
 
-export function getComposerDraft(chat: DraftChat): string {
+export function getComposerDraft(chat: ChatDraftTarget): string {
   return useComposerDrafts.getState().drafts[outboxChatKey(chat)]?.text ?? "";
 }
 

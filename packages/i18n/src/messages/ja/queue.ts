@@ -22,6 +22,7 @@ export const messages = {
   "queue.item.notSteered": "未修正",
   "queue.item.steerFallback.steerFailed": "方向の修正に失敗したため、メッセージはキューで待ちます。",
   "queue.item.steerFallback.routineRun": "ルーティンを実行中のため、メッセージはキューで待ちます。",
+  "queue.item.steerFallback.agentRequest": "別のエージェントの依頼を実行中のため、メッセージはキューで待ちます。",
   "queue.item.runAsTask": "新しいスレッドで実行",
   "queue.item.runAsTaskLabel": "キューのメッセージ {position} を新しいスレッドで実行",
   "queue.item.deleteLabel": "キューのメッセージ {position} を削除",
