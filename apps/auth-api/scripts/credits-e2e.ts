@@ -643,7 +643,13 @@ async function walletsAndTransfers() {
     .run(day, day);
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
   await deliver("invoice.paid", creditInvoice("in_credits_de", "DE", "none"));
-  await deliver("invoice.paid", creditInvoice("in_credits_reverse", "FR", "reverse"));
+  await deliver("invoice.paid", {
+    ...creditInvoice("in_credits_reverse", "FR", "reverse"),
+    currency: "usd",
+    amount_paid: 2_500,
+    total: 2_500,
+    total_excluding_tax: 2_500,
+  });
   await deliver("invoice.payment_failed", creditInvoice("in_credits_failed", "US", "none"));
   await deliver("invoice.paid", { ...creditInvoice("in_credits_free", "US", "none"), amount_paid: 0 });
   const delivery = new SalesAnalyticsDelivery({
@@ -663,7 +669,8 @@ async function walletsAndTransfers() {
         original_currency: "eur",
         __revenue: 11_500,
         currency: "usd",
-      }).length === 2,
+      }).length === 1 &&
+      eventsOf(revenue, OWNER.id, { product: "credits", original_currency: "usd", __revenue: 2_500 }).length === 1,
   );
   const afterInvoices = await state(OWNER.id);
   const ossRows = database.prepare("SELECT invoice_id, country, amount_eur FROM billing_vat_oss_sales").all();
