@@ -4912,7 +4912,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const turn = thread?.activeTurn;
       if (!thread || !turn || turn.completing || turn.stopped) return;
       turn.lastActivityAt = Date.now();
-      turn.retrying = "agent";
       if (retry.cause === "emptyAnswer" && turn.quietNoUpdate) {
         this.emit("notification", {
           method: QUIET_TURN_EMPTY_ANSWER_METHOD,
@@ -4920,6 +4919,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         });
         return;
       }
+      turn.retrying = "agent";
       this.#emitTurnProgress(thread, turn, this.#agentRetryStatus(thread, retry));
       return;
     }
