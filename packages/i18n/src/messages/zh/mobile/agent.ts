@@ -418,6 +418,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "对话",
   "mobile.agent.notifications.failed": "无法更改通知设置",
   "mobile.agent.notifications.failedBody": "主机无法保存该更改。",
+  "mobile.agent.voice.title": "语音对话",
+  "mobile.agent.voice.default": "默认",
+  "mobile.agent.voice.footer":
+    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。",
+  "mobile.agent.voice.footerReadOnly":
+    "与 {name} 进行语音对话的每个人都会听到此声音。选择“默认”时，每个人听到自己在设置中选择的 GPT Live Voice。只有可以管理 {name} 的人才能更改。",
+  "mobile.agent.voice.loadFailed": "无法加载声音。",
+  "mobile.agent.voice.saveFailed": "无法更改声音。请重试。",
+  "mobile.agent.voice.unsupported": "此主机不支持智能体声音。请在主机上更新 OpenBot。",
   "mobile.agent.notificationLevel.title": "通知我",
   "mobile.agent.notificationLevel.server": "跟随服务器",
   "mobile.agent.notificationLevel.serverValue": "跟随服务器（{level}）",

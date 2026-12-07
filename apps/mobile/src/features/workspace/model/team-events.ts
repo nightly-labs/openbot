@@ -83,6 +83,10 @@ export function syncEventQueries(
   }
   applyTaskEvent(queryClient, scope, serverId, event);
   if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
+  if (event.type === "agent-voices-changed") {
+    queryClient.setQueryData(queryKeys.agentVoices(scope, serverId), event.agents);
+    return;
+  }
   if (event.type === "usage-changed") {
     queryClient.setQueryData<PlanLimits>(queryKeys.planLimits(scope, serverId), (current) =>
       current ? { ...current, usage: withUsageEvent(current.usage, event.usage) } : current,

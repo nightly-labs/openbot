@@ -596,7 +596,7 @@ export const messages = {
     "In una conversazione vocale con un agente, GPT Live Voice ascolta e parla al posto di questo telefono. Usa l’accesso Codex (ChatGPT) del computer che esegue il server. La tua voce passa tra questo telefono e OpenAI, e OpenAI pronuncia le risposte dell’agente. Serve un server che lo supporti; gli altri server usano la voce di questo telefono.",
   "mobile.settings.voice.gptLive.automatic": "Automatica",
   "mobile.settings.voice.gptLive.choiceFooter":
-    "OpenAI parla con questa voce nella prossima conversazione vocale. Con Automatica, OpenAI sceglie la voce.",
+    "OpenAI parla con questa voce nella prossima conversazione vocale. Con Automatica, OpenAI sceglie la voce. Un agente con una propria voce in Conversazione vocale usa quella voce.",
   "mobile.settings.voice.gptLive.serversTitle": "Server",
   "mobile.settings.voice.gptLive.serversFooter":
     "Tocca un server che richiede l’accesso per collegare Codex a un account ChatGPT. Solo un proprietario o un amministratore vede l’accesso di un server.",
