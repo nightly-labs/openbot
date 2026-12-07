@@ -432,6 +432,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "צ'אט",
   "mobile.agent.notifications.failed": "לא ניתן לשנות את ההתראות",
   "mobile.agent.notifications.failedBody": "המארח לא הצליח לשמור את השינוי הזה.",
+  "mobile.agent.voice.title": "שיחה קולית",
+  "mobile.agent.voice.default": "ברירת מחדל",
+  "mobile.agent.voice.footer":
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו.",
+  "mobile.agent.voice.footerReadOnly":
+    "כל מי שמנהל שיחה קולית עם {name} שומע את הקול הזה. בברירת מחדל, כל אחד שומע את GPT Live Voice שבחר בהגדרות שלו. רק מי שיכול לנהל את {name} יכול לשנות אותו.",
+  "mobile.agent.voice.loadFailed": "לא ניתן לטעון את הקול.",
+  "mobile.agent.voice.saveFailed": "לא ניתן לשנות את הקול. נסו שוב.",
+  "mobile.agent.voice.unsupported": "המארח הזה לא תומך בקולות של סוכנים. עדכנו את OpenBot במארח.",
   "mobile.agent.notificationLevel.title": "לשלוח לי התראות על",
   "mobile.agent.notificationLevel.server": "הגדרת השרת",
   "mobile.agent.notificationLevel.serverValue": "הגדרת השרת ({level})",
