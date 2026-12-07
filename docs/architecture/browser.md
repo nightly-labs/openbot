@@ -870,6 +870,7 @@ For a page's own `alert` with no watch, the engine calls the reply callback of E
 | Event | Dialog |
 | --- | --- |
 | Page's own `alert` in an agent tab, with no agent action and no person input in the last 5 s | OK at once. The agent gets the text in its next snapshot. |
+| `alert` while an agent's `submit_secret` fills and submits a sign-in form | OK at once, so the submit click returns and the fields are cleared. The text, without the submitted secret, goes to the agent as `pageAlert` in the `submit_secret` result. A `confirm` there stays native, and the submit goes to a takeover. |
 | Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Native box. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
 | Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |

@@ -89,7 +89,9 @@ export interface BrowserHostTab {
   viewInvalidations: Set<() => void>;
   viewContextMenu: { deliver: (menu: BrowserViewContextMenu) => void; until: number } | null;
   visitedHost?: string | undefined;
-  secret?: { origin: string; submitted: boolean; replaced: boolean; running: boolean } | undefined;
+  secret?:
+    | { origin: string; submitted: boolean; replaced: boolean; running: boolean; pageAlerts: string[] }
+    | undefined;
   httpSignIn?: BrowserHttpSignInPrompt | undefined;
   mainFrameRequestUrl?: string | undefined;
   httpSignInAnswer?: (BrowserHttpSignInRealm & { username: string; password: string }) | undefined;
