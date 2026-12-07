@@ -32,7 +32,7 @@ export const STORY_CONNECTOR_DETAILS: readonly ConnectorDetail[] = [
       agents: [],
       connections: [],
       busy: false,
-      onConnectChat: fn(async () => true),
+      onConnectChat: fn(async () => ({ link: "https://t.me/meetOpenBot?start=preview" })),
       onDisconnectChat: fn(),
       onDisconnectAll: fn(),
       onReconnect: fn(),

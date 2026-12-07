@@ -266,10 +266,15 @@ export const messages = {
   "connector.telegram.connectTitle": "关联 Telegram 聊天",
   "connector.telegram.connectDescription":
     "把 OpenBot 机器人加入群组，或与它开启私聊。一个机器人即可服务你的所有聊天。",
-  "connector.telegram.connectStepBrowser": "Telegram 会在浏览器中打开",
+  "connector.telegram.connectStepBrowser": "浏览器会打开 Telegram 链接",
   "connector.telegram.connectStepPick": "选择群组，或在私聊中点击“开始”",
   "connector.telegram.connectStepReturn": "聊天关联完成后该对话框会继续",
   "connector.telegram.connectWaiting": "正在等待 Telegram，请在 Telegram 中选择聊天。",
+  "connector.telegram.qrLabel": "Telegram 链接的二维码",
+  "connector.telegram.linkScan": "Telegram 没有打开？请用手机上的 Telegram 应用扫描此二维码。",
+  "connector.telegram.copyLink": "复制链接",
+  "connector.telegram.openAgain": "再次打开",
+  "connector.telegram.linkExpired": "链接已过期。请选择下方的按钮获取新链接。",
   "connector.telegram.agentStepTitle": "添加 Telegram 调度助手",
   "connector.telegram.agentStepDescription":
     "这个新助手会回答 {chat} 中以及你之后关联的每个聊天中发给 OpenBot 的消息。",
