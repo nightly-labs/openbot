@@ -94,6 +94,9 @@ function signInAppRedirectUrl(resource: string, own: string): string {
 
 export const MCP_OAUTH_CALLBACK_PATH = "/callback";
 
+const APP_AUTH_METHODS = ["client_secret_post", "client_secret_basic"] as const;
+type McpOAuthAppAuthMethod = (typeof APP_AUTH_METHODS)[number];
+
 export const mcpOAuthRecordSchema = z.object({
   app: z
     .object({
@@ -101,6 +104,7 @@ export const mcpOAuthRecordSchema = z.object({
       clientSecret: z.string().min(1).optional(),
       scope: z.string().min(1).optional(),
       issuer: z.string().optional(),
+      tokenEndpointAuthMethod: z.enum(APP_AUTH_METHODS).optional(),
     })
     .optional(),
   client: OAuthClientInformationFullSchema.optional(),
@@ -468,7 +472,9 @@ export class McpOAuth implements McpOAuthAuthority {
                 Effect.mapError((error) =>
                   provider.appSecretMissing(error.cause)
                     ? mcpFailure(new Error(sourceText("error.backend.mcpSignInAppSecretMissing")))
-                    : error,
+                    : provider.appRefused(error.cause)
+                      ? mcpFailure(new Error(sourceText("error.backend.mcpSignInAppRefused")))
+                      : error,
                 ),
                 Effect.tapError(() =>
                   Effect.sync(() => {
@@ -701,7 +707,12 @@ export class McpOAuth implements McpOAuthAuthority {
       sameClient || (app.clientSecret && app.clientSecret === record.app?.clientSecret)
         ? record.app?.issuer
         : undefined;
-    const boundApp = { ...app, ...(issuer ? { issuer } : {}) };
+    const tokenEndpointAuthMethod = sameClient ? record.app?.tokenEndpointAuthMethod : undefined;
+    const boundApp: McpOAuthApp = {
+      ...app,
+      ...(issuer ? { issuer } : {}),
+      ...(tokenEndpointAuthMethod ? { tokenEndpointAuthMethod } : {}),
+    };
     if (sameClient) {
       yield* this.#options.storage.write(key, { ...record, app: boundApp });
       return false;
@@ -813,6 +824,8 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   readonly #secrets = new Set<string>();
   #exchangingCode = false;
   #appRefused = false;
+  #appAuthMethod: McpOAuthAppAuthMethod | undefined;
+  readonly #triedAppAuthMethods = new Set<McpOAuthAppAuthMethod>();
   #registeredClient: OAuthClientInformationFull | undefined;
   #activeIssuer: string | undefined;
   #discoveryState: OAuthDiscoveryState | undefined;
@@ -918,10 +931,16 @@ class McpOAuthClientProvider implements OAuthClientProvider {
         throw new Error(sourceText("error.backend.mcpSignInAppIssuerChanged"));
       if (this.#appRefused) throw new Error(sourceText("error.backend.mcpSignInAppRefused"));
       this.recordSecret(record.app.clientSecret);
+      const supported = this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
+      const method =
+        this.#appAuthMethod ??
+        appAuthCandidates(record.app, supported).find((candidate) => !this.#triedAppAuthMethods.has(candidate));
+      if (method) this.#appAuthMethod = method;
       return {
         client_id: record.app.clientId,
         ...(record.app.clientSecret ? { client_secret: record.app.clientSecret } : {}),
         redirect_uris: [signInAppRedirectUrl(this.#options.resource, this.#options.redirectUrl)],
+        ...(method ? { token_endpoint_auth_method: method } : {}),
         ...(issuer ? { issuer } : {}),
       };
     }
@@ -1173,9 +1192,15 @@ class McpOAuthClientProvider implements OAuthClientProvider {
       Effect.gen({ self: this }, function* () {
         this.#recordTokens(tokens);
         const authorized = this.#authorizedClient;
-        const replaced = authorized && this.#record().client?.client_id !== authorized.client_id;
+        const record = this.#record();
+        const replaced = authorized && record.client?.client_id !== authorized.client_id;
         const client = this.#registeredClient ?? (replaced ? authorized : undefined);
+        const app =
+          record.app && this.#appAuthMethod && record.app.tokenEndpointAuthMethod !== this.#appAuthMethod
+            ? { ...record.app, tokenEndpointAuthMethod: this.#appAuthMethod }
+            : undefined;
         yield* this.#save({
+          ...(app ? { app } : {}),
           ...(client ? { client } : {}),
           tokens,
           obtainedAt: Date.now(),
@@ -1215,23 +1240,46 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     ).pipe(Effect.catch(() => Effect.succeed(undefined)));
     const selected = yield* mcpCall(() => selectResourceURL(this.#options.resource, this, resourceMetadata));
     const resource = selected && resourceMetadata ? resourceMetadata.resource : selected;
-    const result = yield* Effect.result(
+    const candidates = stored.app ? appAuthCandidates(stored.app, metadata?.token_endpoint_auth_methods_supported) : [];
+    const firstMethod = candidates[0];
+    let usedMethod = firstMethod;
+    let result = yield* Effect.result(
       mcpCall(() =>
         refreshAuthorization(issuer, {
           ...(metadata ? { metadata } : {}),
-          clientInformation: client,
+          clientInformation: firstMethod ? { ...client, token_endpoint_auth_method: firstMethod } : client,
           refreshToken,
           ...(resource ? { resource } : {}),
           fetchFn,
         }),
       ),
     );
+    const secondMethod = candidates[1];
+    if (
+      Result.isFailure(result) &&
+      secondMethod &&
+      (result.failure.cause instanceof InvalidClientError || result.failure.cause instanceof UnauthorizedClientError)
+    ) {
+      usedMethod = secondMethod;
+      result = yield* Effect.result(
+        mcpCall(() =>
+          refreshAuthorization(issuer, {
+            ...(metadata ? { metadata } : {}),
+            clientInformation: { ...client, token_endpoint_auth_method: secondMethod },
+            refreshToken,
+            ...(resource ? { resource } : {}),
+            fetchFn,
+          }),
+        ),
+      );
+    }
     if (Result.isSuccess(result)) {
       const replaced = () => this.#record().tokens?.refresh_token !== refreshToken;
       if (replaced()) return "kept";
       if (typeof client.issuer !== "string")
         yield* mcpCall(() => this.saveClientInformation({ ...client, issuer })).pipe(Effect.catch(() => Effect.void));
       if (replaced()) return "kept";
+      this.#appAuthMethod = usedMethod;
       yield* mcpCall(() => this.saveTokens({ ...result.success, issuer }));
       return "refreshed";
     }
@@ -1258,6 +1306,12 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   appSecretMissing(cause: unknown): boolean {
     const { app } = this.#record();
     return cause instanceof InvalidRequestError && app !== undefined && app.clientSecret === undefined;
+  }
+
+  appRefused(cause: unknown): boolean {
+    if (this.#appRefused) return true;
+    const { app } = this.#record();
+    return app !== undefined && (cause instanceof InvalidClientError || cause instanceof UnauthorizedClientError);
   }
 
   recordSecret(value: string | undefined): void {
@@ -1373,7 +1427,18 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           this.#registeredClient = undefined;
           this.#authorizedClient = undefined;
         }
-        if (scope !== "tokens" && this.#exchangingCode && record.app) this.#appRefused = true;
+        if (scope !== "tokens" && this.#exchangingCode && record.app) {
+          if (this.#appAuthMethod) this.#triedAppAuthMethods.add(this.#appAuthMethod);
+          const supported = this.#discoveryState?.authorizationServerMetadata?.token_endpoint_auth_methods_supported;
+          const next = appAuthCandidates(record.app, supported).find(
+            (candidate) => !this.#triedAppAuthMethods.has(candidate),
+          );
+          if (next) {
+            this.#appAuthMethod = next;
+            return;
+          }
+          this.#appRefused = true;
+        }
         if (scope === "all") {
           this.#codeVerifier = null;
           if (record.app) yield* this.#options.storage.write(this.#options.key, { app: record.app });
@@ -1884,6 +1949,7 @@ function revocationClient(record: McpOAuthRecord, issuer: string | undefined): O
     return {
       client_id: record.app.clientId,
       ...(record.app.clientSecret ? { client_secret: record.app.clientSecret } : {}),
+      ...(record.app.tokenEndpointAuthMethod ? { token_endpoint_auth_method: record.app.tokenEndpointAuthMethod } : {}),
     };
   }
   const { client } = record;
@@ -1929,6 +1995,16 @@ const revokeToken = Effect.fn("McpOAuth.revokeToken")(function* (
   yield* mcpCall(() => response.body?.cancel()).pipe(Effect.catch(() => Effect.void));
   return response.ok ? "ok" : `http ${response.status}`;
 });
+
+function appAuthCandidates(app: McpOAuthApp, supported: string[] | undefined): McpOAuthAppAuthMethod[] {
+  if (!app.clientSecret) return [];
+  const defaults: McpOAuthAppAuthMethod[] = supported?.length
+    ? APP_AUTH_METHODS.filter((method) => supported.includes(method))
+    : ["client_secret_basic", "client_secret_post"];
+  if (!app.tokenEndpointAuthMethod) return defaults;
+  if (supported?.length && !supported.includes(app.tokenEndpointAuthMethod)) return defaults;
+  return [app.tokenEndpointAuthMethod, ...defaults.filter((method) => method !== app.tokenEndpointAuthMethod)];
+}
 
 function tokenEndpointAuthMethod(
   methods: string[] | undefined,
