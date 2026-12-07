@@ -351,7 +351,7 @@ try {
   const fourth = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Fourth." }));
   const fourthId = fourth.deliveries[0]?.id;
   assert.ok(fourthId, "The fourth message has a delivery.");
-  const sessionBefore = store.activeProviderSession(agent.id)?.externalSessionId ?? null;
+  let sessionBefore: string | null = null;
   const sessionLost = await stopCase(
     "session lost",
     fourthId,
@@ -360,6 +360,8 @@ try {
     () => {
       const threadId = store.get(agent.id)?.threadId;
       assert.ok(threadId, "The agent has a chat thread.");
+      sessionBefore = store.activeProviderSession(agent.id)?.externalSessionId ?? null;
+      assert.ok(sessionBefore, "The started turn has a provider session before it is lost.");
       database.deactivateProviderSessions(threadId);
     },
   );
@@ -368,7 +370,6 @@ try {
     sessionBefore,
     sessionAfter: store.activeProviderSession(agent.id)?.externalSessionId ?? null,
   };
-  assert.ok(sessionBefore, "The started turn had a provider session.");
   assert.notEqual(
     report.sessionLost.afterStop.activeTurnId,
     report.sessionLost.turnId,

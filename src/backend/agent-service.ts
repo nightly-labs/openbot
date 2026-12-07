@@ -8274,6 +8274,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ) {
     const threadId = this.#sessionlessChatTurnThread(agentId, turnId);
     if (!threadId) return yield* this.#interruptTurn(agentId, turnId);
+    const session = this.#turn.turnSession(turnId);
+    const client = this.#turn.turnClient(turnId);
+    if (session) this.#images.interrupt(agentId, session, turnId);
+    if (session && client) {
+      yield* client
+        .request("turn/interrupt", { threadId: session, turnId }, decodeRecordResponse)
+        .pipe(Effect.interruptible, Effect.timeoutOption(STOP_TURN_END_WAIT_MS), Effect.ignore);
+      yield* this.#queuedNotificationsHandled(client, session);
+    }
+    if (this.#turn.hasEnded(turnId) || this.#turn.isCompleting(turnId)) return true;
     logger.warn("Stop found a started chat turn that has no provider session. It ends as interrupted.", {
       agentId,
       turnId,
