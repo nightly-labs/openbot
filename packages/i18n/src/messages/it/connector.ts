@@ -306,10 +306,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Collega una chat Telegram",
   "connector.telegram.connectDescription":
     "Aggiungi il bot OpenBot a un gruppo, oppure apri una chat diretta con lui. Un solo bot serve tutte le tue chat.",
-  "connector.telegram.connectStepBrowser": "Telegram si apre nel browser",
+  "connector.telegram.connectStepBrowser": "Il browser apre il link di Telegram",
   "connector.telegram.connectStepPick": "Seleziona il gruppo, oppure premi Avvia nella chat diretta",
   "connector.telegram.connectStepReturn": "Questa finestra prosegue quando la chat è collegata",
   "connector.telegram.connectWaiting": "In attesa di Telegram. Seleziona la chat in Telegram.",
+  "connector.telegram.qrLabel": "Codice QR del link di Telegram",
+  "connector.telegram.linkScan": "Telegram non si è aperto? Scansiona questo codice con l’app Telegram sul telefono.",
+  "connector.telegram.copyLink": "Copia link",
+  "connector.telegram.openAgain": "Riapri",
+  "connector.telegram.linkExpired": "Il link è scaduto. Seleziona un pulsante qui sotto per avere un nuovo link.",
   "connector.telegram.agentStepTitle": "Aggiungi il Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
     "Questo nuovo agente risponde ai messaggi per OpenBot in {chat} e in ogni chat che collegherai in seguito.",

@@ -299,6 +299,7 @@ import {
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { TEAM_CLIENT_KIND_HEADER, type TeamClientUseKind } from "@openbot/contracts/team-protocol/client-kind-v1";
 import { CODEX_API_KEY_CAPABILITY } from "@openbot/contracts/team-protocol/codex-api-key-v1";
+import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_COMPACT_ROUTES,
@@ -2735,6 +2736,7 @@ const protonPassDriver: PasswordManagerDriver = {
 };
 const passwordManagers = new PasswordManagersService([protonPassDriver]);
 const WHATSAPP_NUMBER = "48600100200";
+const TELEGRAM_LINK = "https://t.me/meetOpenBot?start=e2eLinkCode";
 const whatsappAccount: WhatsAppAccount = {
   workspaceId: WHATSAPP_NUMBER,
   ownNumber: true,
@@ -2750,7 +2752,11 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
   telegramOverview: unused("telegramOverview"),
   connectSlackWorkspace: unused("connectSlackWorkspace"),
   connectDiscordGuild: unused("connectDiscordGuild"),
-  connectTelegramChat: unused("connectTelegramChat"),
+  connectTelegramChat: (place, opensPage) =>
+    Effect.sync(() => {
+      record("telegram.connect", place, opensPage);
+      return { url: TELEGRAM_LINK, nonce: null };
+    }),
   completeSlackWorkspace: unused("completeSlackWorkspace"),
   completeDiscordGuild: unused("completeDiscordGuild"),
   disconnectSlackWorkspace: unused("disconnectSlackWorkspace"),
@@ -14900,6 +14906,19 @@ try {
         isDeepStrictEqual(callsOf("whatsapp.reconnect"), [["whatsapp", WHATSAPP_NUMBER, false]]) &&
         isDeepStrictEqual(callsOf("whatsapp.disconnect"), [[WHATSAPP_NUMBER]]),
       [summary(pause), summary(reconnect), summary(disconnect)],
+    );
+    const telegramLink = await call("POST", CONNECTORS_ROUTES.messagingConnect, {
+      token: adaToken,
+      json: { platform: "telegram", place: "direct" },
+      capabilities: [CONNECTORS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V9,
+    });
+    check(
+      "an admin gets the one-use Telegram link of the host, so the client can show it",
+      telegramLink.status === 200 &&
+        isDeepStrictEqual(telegramLink.body, { url: TELEGRAM_LINK, nonce: null }) &&
+        isDeepStrictEqual(callsOf("telegram.connect"), [["direct", false]]),
+      [summary(telegramLink)],
     );
   }
 

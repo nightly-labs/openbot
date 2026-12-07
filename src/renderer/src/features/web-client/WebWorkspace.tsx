@@ -1646,7 +1646,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         ),
         whatsapp: () => whatsappPort,
       },
-      { agents: workspace.profiles, hostName: () => server()?.name },
+      {
+        agents: workspace.profiles,
+        hostName: () => server()?.name,
+        openLink: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
+      },
     ),
   });
   const [suggestedApp, setSuggestedApp] = createSignal<{ appId: string; connect: boolean } | null>(null);

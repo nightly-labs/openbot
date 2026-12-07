@@ -1,8 +1,9 @@
 import type { ConnectTelegramChatInput, MessagingConnection } from "@openbot/contracts/ipc";
+import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protocol/telegram-route";
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import type { AppTextKey } from "@openbot/i18n";
-import { Button, ExternalLink, ItemGroup, SettingsSection } from "@openbot/ui";
-import { createEffect, createSignal, For, Match, Switch } from "solid-js";
+import { Button, CopyButton, ExternalLink, ItemGroup, QrCode, SettingsSection, Text } from "@openbot/ui";
+import { createEffect, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { TelegramTile } from "./brand-marks";
 import {
@@ -27,13 +28,15 @@ export type TelegramIntegrationAgent = ChannelAgent;
 export type TelegramOrchestratorChoice = ChannelOrchestratorChoice;
 export type TelegramOrchestratorModels = ChannelOrchestratorModels;
 export type TelegramChatPlace = ConnectTelegramChatInput["place"];
+export type TelegramConnectResult = { link: string | null } | null;
 
 export interface TelegramIntegrationPanelProps extends IntegrationPageSlots {
   agents: TelegramIntegrationAgent[];
   connections: MessagingConnection[];
   busy: boolean;
   models?: TelegramOrchestratorModels | undefined;
-  onConnectChat: (place: TelegramChatPlace) => Promise<boolean>;
+  onConnectChat: (place: TelegramChatPlace) => Promise<TelegramConnectResult>;
+  onOpenLink?: ((url: string) => void) | undefined;
   onDisconnectChat: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
@@ -221,6 +224,7 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
         busy={props.busy}
         models={props.models}
         onConnectChat={props.onConnectChat}
+        onOpenLink={props.onOpenLink}
         onAddOrchestrator={props.onAddOrchestrator}
         onClose={() => setDialogOpen(false)}
       />
@@ -255,17 +259,30 @@ export function TelegramConnectDialog(props: {
   agents: readonly { id: string }[];
   busy: boolean;
   models?: TelegramOrchestratorModels | undefined;
-  onConnectChat: (place: TelegramChatPlace) => Promise<boolean>;
+  onConnectChat: (place: TelegramChatPlace) => Promise<TelegramConnectResult>;
+  onOpenLink?: ((url: string) => void) | undefined;
   onAddOrchestrator: (choice: TelegramOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
   const { t } = useText();
   const [waiting, setWaiting] = createSignal(false);
+  const [link, setLink] = createSignal<string | null>(null);
+  const [expired, setExpired] = createSignal(false);
   const [choice, setChoice] = createSignal<TelegramOrchestratorChoice | null>(null);
   const [before, setBefore] = createSignal<ReadonlySet<string>>(new Set());
+  let attempt = 0;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const forgetLink = () => {
+    attempt += 1;
+    clearTimeout(expiry);
+    setLink(null);
+    setExpired(false);
+  };
+  onCleanup(forgetLink);
   createEffect(
     () => props.open,
     (open) => {
+      forgetLink();
       if (!open) return;
       setWaiting(false);
       setChoice(props.models?.initial ?? null);
@@ -278,6 +295,9 @@ export function TelegramConnectDialog(props: {
     if (!current()) return 0;
     return telegramOrchestrator(props.connections, props.agents) ? 2 : 1;
   };
+  createEffect(step, (current) => {
+    if (current !== 0) forgetLink();
+  });
   const dialogLink = (): WizardLink => (step() === 2 ? "connected" : "connecting");
   const chat = () => current()?.workspaceName ?? "";
   const copy = () => {
@@ -298,9 +318,22 @@ export function TelegramConnectDialog(props: {
   };
   const steps = () => [t("connector.telegram.stepChat"), t("connector.telegram.stepAgent")];
   const connect = (place: TelegramChatPlace) => {
+    forgetLink();
+    const current = attempt;
     setWaiting(true);
-    void props.onConnectChat(place).then((opened) => {
-      if (!opened) setWaiting(false);
+    expiry = setTimeout(() => {
+      forgetLink();
+      setWaiting(false);
+      setExpired(true);
+    }, TELEGRAM_LINK_CODE_TTL_SECONDS * 1_000);
+    void props.onConnectChat(place).then((result) => {
+      if (current !== attempt) return;
+      if (result) {
+        setLink(result.link);
+        return;
+      }
+      clearTimeout(expiry);
+      setWaiting(false);
     });
   };
   return (
@@ -341,6 +374,38 @@ export function TelegramConnectDialog(props: {
       <Switch>
         <Match when={step() === 0}>
           <ChannelConnectChecklist text={TELEGRAM_TEXT} waiting={waiting()} />
+          <Show when={waiting() && link()}>
+            {(address) => (
+              <div class="channel-link-qr">
+                <QrCode value={address()} size={160} label={t("connector.telegram.qrLabel")} />
+                <Text as="p" variant="caption" tone="muted">
+                  {t("connector.telegram.linkScan")}
+                </Text>
+                <div class="channel-link-actions">
+                  <CopyButton
+                    value={address()}
+                    size="sm"
+                    variant="outline"
+                    label={t("connector.telegram.copyLink")}
+                    copiedLabel={t("common.copied")}
+                  />
+                  <Show when={props.onOpenLink}>
+                    {(open) => (
+                      <Button type="button" size="sm" variant="outline" onClick={() => open()(address())}>
+                        <ExternalLink size={14} aria-hidden="true" />
+                        {t("connector.telegram.openAgain")}
+                      </Button>
+                    )}
+                  </Show>
+                </div>
+              </div>
+            )}
+          </Show>
+          <Show when={expired()}>
+            <Text as="p" variant="caption" tone="muted" role="status">
+              {t("connector.telegram.linkExpired")}
+            </Text>
+          </Show>
         </Match>
         <Match when={step() === 1}>
           <ChannelOrchestratorStep

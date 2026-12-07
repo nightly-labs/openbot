@@ -349,10 +349,15 @@ export const messages = {
   "connector.telegram.connectTitle": "ربط دردشة Telegram",
   "connector.telegram.connectDescription":
     "أضف بوت OpenBot إلى مجموعة، أو افتح دردشة مباشرة معه. يخدم بوت واحد كل دردشاتك.",
-  "connector.telegram.connectStepBrowser": "يُفتح Telegram في المتصفح",
+  "connector.telegram.connectStepBrowser": "يفتح المتصفح رابط Telegram",
   "connector.telegram.connectStepPick": "اختر المجموعة، أو اضغط Start في الدردشة المباشرة",
   "connector.telegram.connectStepReturn": "يتابع مربع الحوار هذا عند ربط الدردشة",
   "connector.telegram.connectWaiting": "في انتظار Telegram. اختر الدردشة في Telegram.",
+  "connector.telegram.qrLabel": "رمز QR لرابط Telegram",
+  "connector.telegram.linkScan": "لم يُفتح Telegram؟ امسح هذا الرمز بتطبيق Telegram على هاتفك.",
+  "connector.telegram.copyLink": "نسخ الرابط",
+  "connector.telegram.openAgain": "فتح مرة أخرى",
+  "connector.telegram.linkExpired": "انتهت صلاحية الرابط. اختر أحد الأزرار أدناه للحصول على رابط جديد.",
   "connector.telegram.agentStepTitle": "إضافة Telegram Orchestrator",
   "connector.telegram.agentStepDescription":
     "يجيب هذا الوكيل الجديد عن رسائل OpenBot في {chat} وفي كل دردشة تربطها لاحقًا.",

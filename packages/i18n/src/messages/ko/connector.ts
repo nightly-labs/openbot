@@ -269,10 +269,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Telegram 채팅 연결",
   "connector.telegram.connectDescription":
     "OpenBot 봇을 그룹에 추가하거나 봇과 1:1 채팅을 시작하세요. 봇 하나가 모든 채팅을 담당해요.",
-  "connector.telegram.connectStepBrowser": "브라우저에서 Telegram이 열려요",
+  "connector.telegram.connectStepBrowser": "브라우저에서 Telegram 링크가 열려요",
   "connector.telegram.connectStepPick": "그룹을 선택하거나 1:1 채팅에서 시작을 누르세요",
   "connector.telegram.connectStepReturn": "채팅이 연결되면 이 대화상자가 이어져요",
   "connector.telegram.connectWaiting": "Telegram 대기 중이에요. Telegram에서 채팅을 선택하세요.",
+  "connector.telegram.qrLabel": "Telegram 링크 QR 코드",
+  "connector.telegram.linkScan": "Telegram이 열리지 않았나요? 휴대폰의 Telegram 앱으로 이 코드를 스캔하세요.",
+  "connector.telegram.copyLink": "링크 복사",
+  "connector.telegram.openAgain": "다시 열기",
+  "connector.telegram.linkExpired": "링크가 만료됐어요. 아래 버튼을 선택해 새 링크를 받으세요.",
   "connector.telegram.agentStepTitle": "Telegram 오케스트레이터 추가",
   "connector.telegram.agentStepDescription":
     "이 새 에이전트가 {chat}과(와) 이후에 연결하는 모든 채팅에서 OpenBot에게 오는 메시지에 답해요.",

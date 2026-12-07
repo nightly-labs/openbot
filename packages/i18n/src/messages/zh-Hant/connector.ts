@@ -268,10 +268,15 @@ export const messages = {
   "connector.telegram.connectTitle": "關聯 Telegram 聊天",
   "connector.telegram.connectDescription":
     "把 OpenBot 機器人加入群組，或與它開啟私訊。一個機器人即可服務你的所有聊天。",
-  "connector.telegram.connectStepBrowser": "Telegram 會在瀏覽器中開啟",
+  "connector.telegram.connectStepBrowser": "瀏覽器會開啟 Telegram 連結",
   "connector.telegram.connectStepPick": "選擇群組，或在私訊中點選「開始」",
   "connector.telegram.connectStepReturn": "聊天關聯完成後該對話方塊會繼續",
   "connector.telegram.connectWaiting": "正在等待 Telegram，請在 Telegram 中選擇聊天。",
+  "connector.telegram.qrLabel": "Telegram 連結的QR 碼",
+  "connector.telegram.linkScan": "Telegram 沒有開啟？請用手機上的 Telegram 應用掃描此QR 碼。",
+  "connector.telegram.copyLink": "複製連結",
+  "connector.telegram.openAgain": "再次開啟",
+  "connector.telegram.linkExpired": "連結已過期。請選擇下方的按鈕取得新連結。",
   "connector.telegram.agentStepTitle": "新增 Telegram 排程助手",
   "connector.telegram.agentStepDescription":
     "這個新助手會回答 {chat} 中以及你之後關聯的每個聊天中發給 OpenBot 的訊息。",

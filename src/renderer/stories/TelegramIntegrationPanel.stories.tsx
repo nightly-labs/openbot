@@ -59,7 +59,7 @@ const args = (connections: MessagingConnection[], busy = false) => ({
   agents: [ORCHESTRATOR, ...AGENTS],
   connections,
   busy,
-  onConnectChat: fn(async () => true),
+  onConnectChat: fn(async () => ({ link: "https://t.me/meetOpenBot?start=preview" })),
   onDisconnectChat: fn(),
   onDisconnectAll: fn(),
   onReconnect: fn(),
@@ -93,7 +93,7 @@ const dialogArgs = (connections: MessagingConnection[], start: "chat" | "agent")
   connections,
   agents: [ORCHESTRATOR, ...AGENTS],
   busy: false,
-  onConnectChat: fn(async () => true),
+  onConnectChat: fn(async () => ({ link: "https://t.me/meetOpenBot?start=preview" })),
   onAddOrchestrator: fn(),
   onClose: fn(),
 });

@@ -330,10 +330,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Привязка чата Telegram",
   "connector.telegram.connectDescription":
     "Добавьте бота OpenBot в группу или откройте с ним личный чат. Один бот обслуживает все ваши чаты.",
-  "connector.telegram.connectStepBrowser": "Telegram откроется в браузере",
+  "connector.telegram.connectStepBrowser": "Браузер откроет ссылку Telegram",
   "connector.telegram.connectStepPick": "Выберите группу или нажмите «Старт» в личном чате",
   "connector.telegram.connectStepReturn": "Это окно продолжит работу, когда чат будет привязан",
   "connector.telegram.connectWaiting": "Ожидание Telegram. Выберите чат в Telegram.",
+  "connector.telegram.qrLabel": "QR-код ссылки Telegram",
+  "connector.telegram.linkScan": "Telegram не открылся? Отсканируйте этот код в приложении Telegram на телефоне.",
+  "connector.telegram.copyLink": "Копировать ссылку",
+  "connector.telegram.openAgain": "Открыть снова",
+  "connector.telegram.linkExpired": "Срок действия ссылки истёк. Нажмите кнопку ниже, чтобы получить новую ссылку.",
   "connector.telegram.agentStepTitle": "Добавьте Оркестратора Telegram",
   "connector.telegram.agentStepDescription":
     "Этот новый агент отвечает на сообщения для OpenBot в {chat} и в каждом чате, который вы привяжете позже.",

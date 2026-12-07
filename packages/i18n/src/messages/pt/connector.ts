@@ -302,10 +302,15 @@ export const messages = {
   "connector.telegram.connectTitle": "Vincular um chat do Telegram",
   "connector.telegram.connectDescription":
     "Adicione o bot do OpenBot a um grupo ou abra um chat direto com ele. Um único bot atende todos os seus chats.",
-  "connector.telegram.connectStepBrowser": "O Telegram abre no seu navegador",
+  "connector.telegram.connectStepBrowser": "Seu navegador abre o link do Telegram",
   "connector.telegram.connectStepPick": "Selecione o grupo ou clique em Iniciar no chat direto",
   "connector.telegram.connectStepReturn": "Esta janela continua quando o chat estiver vinculado",
   "connector.telegram.connectWaiting": "Aguardando o Telegram. Selecione o chat no Telegram.",
+  "connector.telegram.qrLabel": "Código QR do link do Telegram",
+  "connector.telegram.linkScan": "O Telegram não abriu? Escaneie este código com o app do Telegram no seu celular.",
+  "connector.telegram.copyLink": "Copiar link",
+  "connector.telegram.openAgain": "Abrir de novo",
+  "connector.telegram.linkExpired": "O link expirou. Selecione um botão abaixo para obter um novo link.",
   "connector.telegram.agentStepTitle": "Adicionar o Orquestrador do Telegram",
   "connector.telegram.agentStepDescription":
     "Este novo agente responde às mensagens para o OpenBot em {chat} e em cada chat que você vincular depois.",
