@@ -44,7 +44,7 @@ import { isFixedSourceText, matchingSourceKeys, type SourceMessages, sourceText 
 import { createOpenBotLogger } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope } from "effect";
-import { isTextAnswer } from "./agent/routine-quiet-runs";
+import { isNoUpdateMarkerText, isTextAnswer } from "./agent/routine-quiet-runs";
 import { setChannelFolderSource } from "./agent/workspace-sandbox";
 import { type ChannelOperationError, channelFailure, channelResult, channelSync } from "./channel-effects";
 import {
@@ -2734,6 +2734,17 @@ export class ChannelService {
       if (!history.has(id)) history.set(id, this.store.message(channelId, id));
       return history.get(id) ?? undefined;
     };
+    const shownRoutineRun = (assignment: ChannelAssignment): boolean => {
+      const rootId = taskOf(assignment.taskId)?.rootTaskId;
+      const requestId = rootId === undefined ? undefined : taskOf(rootId)?.requestMessageId;
+      if (requestId === undefined) return false;
+      const request = existing(requestId);
+      return (
+        request?.author.kind === "member" &&
+        request.author.id.startsWith("routine:") &&
+        this.hooks.quietRoutineRequest?.(requestId) !== true
+      );
+    };
     const messages: ChannelMessage[] = [];
     let provisional: boolean | undefined;
     const provisionalAnswers = () => {
@@ -2791,6 +2802,7 @@ export class ChannelService {
         !message.questionPrompt
       )
         continue;
+      if (!original && isNoUpdateMarkerText(message) && !shownRoutineRun(assignment)) continue;
       if (
         !original &&
         message.author === "assistant" &&
