@@ -178,14 +178,6 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const tab = adapterProps.tab;
     if (tab) void changeBrowserElementNotes({ tabId: tab.id, kind, noteId });
   };
-  const [notesSendingTabIds, setNotesSendingTabIds] = createSignal<ReadonlySet<string>>(new Set());
-  const markNotesSending = (tabId: string, sending: boolean) =>
-    setNotesSendingTabIds((ids) => {
-      const next = new Set(ids);
-      if (sending) next.add(tabId);
-      else next.delete(tabId);
-      return next;
-    });
   const serverId = () => props.server?.id ?? LOCAL_SERVER_ID;
 
   function removeSentNotes(tabId: string, sentServerId: string, sent: readonly BrowserElementNote[]) {
@@ -202,16 +194,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
 
   function sendNotes(tabId: string, notes: readonly BrowserElementNote[]): boolean {
     const sentServerId = serverId();
-    let settled = false;
-    return submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), {
-      queued: () => {
-        if (!settled) markNotesSending(tabId, true);
-      },
-      settled: (delivered) => {
-        settled = true;
-        markNotesSending(tabId, false);
-        if (delivered) removeSentNotes(tabId, sentServerId, notes);
-      },
+    return submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), (delivered) => {
+      if (delivered) removeSentNotes(tabId, sentServerId, notes);
     });
   }
 
@@ -235,7 +219,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     const notes = elementNotes();
     const asked = question();
     if (tab && notes.length > 0 && !asked?.first) {
-      if (notesSendingTabIds().has(tab.id) || sendNotes(tab.id, notes)) return;
+      if (sendNotes(tab.id, notes)) return;
     }
     if (asked?.first && !editingDeliveryId()) {
       const answer = text.trim();
