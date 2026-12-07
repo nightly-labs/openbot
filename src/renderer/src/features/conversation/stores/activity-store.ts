@@ -121,16 +121,18 @@ export function createActivityStore(deps: ActivityStoreDeps) {
   });
   const naturalStyle = () => !deps.props.channel && deps.props.responseStyle === "natural";
   const reviewingStep = () => agentStepActivity(deps.props.activityKind) === "reviewing";
-  const lastStepProgress = createMemo<string | null>((previous) =>
-    reviewingStep() ? (previous ?? null) : (deps.props.activityDetail?.trim() ?? null),
-  );
+  const lastStepProgress = createMemo<{ turn: string; detail: string | null } | null>((previous) => {
+    const turn = `${deps.props.agent?.id ?? ""}:${deps.props.activeTurnId ?? ""}`;
+    if (!reviewingStep()) return { turn, detail: deps.props.activityDetail?.trim() ?? null };
+    return previous?.turn === turn ? previous : null;
+  });
   const reviewingUnnamedStep = createMemo(
     () =>
       naturalStyle() &&
       reviewingStep() &&
       !deps.props.activityRunning &&
       deps.props.activityDetail?.trim() === STEP_RESULT_PROGRESS &&
-      lastStepProgress() === UNNAMED_STEP_PROGRESS,
+      lastStepProgress()?.detail === UNNAMED_STEP_PROGRESS,
   );
   const turnAnswerShown = createMemo(() => {
     const turnId = deps.props.activeTurnId;
