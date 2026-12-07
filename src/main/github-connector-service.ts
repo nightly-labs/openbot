@@ -599,7 +599,11 @@ export class GitHubConnectorService {
   readonly #installationRepositories = Effect.fn("GitHubConnector.installationRepositories")(function* (
     this: GitHubConnectorService,
     token: string,
-  ): Effect.fn.Return<{ repositories: InstallationRepository[]; total: number }, GitHubOperationError, GitHubPlatform> {
+  ): Effect.fn.Return<
+    { repositories: InstallationRepository[]; total: number; reached: readonly string[] },
+    GitHubOperationError,
+    GitHubPlatform
+  > {
     const [{ installations }, publicRepositories] = yield* Effect.all(
       [
         this.#getGitHubEffect(
@@ -637,8 +641,7 @@ export class GitHubConnectorService {
       if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
     }
     const listed = new Set(repositories.map((repository) => repository.fullName.toLowerCase()));
-    if (this.#store.read()?.accessToken === token)
-      this.#connectorRepositories = [...listed].slice(0, MAX_LISTED_REPOSITORIES);
+    const reached = [...listed].slice(0, MAX_LISTED_REPOSITORIES);
     for (const repository of publicRepositories) {
       if (repositories.length >= MAX_LISTED_REPOSITORIES) break;
       const events = eventsByInstallation.get(repository.installationId);
@@ -651,6 +654,7 @@ export class GitHubConnectorService {
     return {
       repositories: repositories.slice(0, MAX_LISTED_REPOSITORIES),
       total: Math.max(total, repositories.length),
+      reached,
     };
   });
 
@@ -779,11 +783,21 @@ export class GitHubConnectorService {
     const generation = this.#generation;
     const userToken = yield* this.accessToken();
     if (!userToken) return;
-    yield* this.#installationRepositories(userToken).pipe(Effect.catch(() => Effect.void));
-    if (yield* this.#botTokens.renew(userToken)) yield* this.#refused(userToken);
+    const [reached, refused] = yield* Effect.all(
+      [
+        this.#installationRepositories(userToken).pipe(
+          Effect.map((listing) => listing.reached),
+          Effect.orElseSucceed(() => null),
+        ),
+        this.#botTokens.renew(userToken),
+      ],
+      { concurrency: "unbounded" },
+    );
+    if (refused) yield* this.#refused(userToken);
     const current = yield* this.#serialize(() =>
       Effect.gen({ self: this }, function* () {
         if (this.#disposed || this.#generation !== generation || !this.#agentConnected()) return false;
+        if (reached) this.#connectorRepositories = reached;
         yield* this.#writeRepositoriesFileEffect();
         return true;
       }),
