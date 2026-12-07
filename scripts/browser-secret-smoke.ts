@@ -742,10 +742,10 @@ export async function runSecretHandoffScenario(browser: BrowserHost, localOrigin
     const vaultPassword = "fixture vault+password/518302";
     for (const [selector, fillable, path, outcome] of [
       ["#code", false, undefined, undefined],
-      ["#get-password", true, "/login", "takeover"],
-      ["#default-password", true, "/login", "takeover"],
-      ["#override-password", true, "/login", "takeover"],
-      ["#checked-password", true, "/login", "takeover"],
+      ["#get-password", true, "/login", "address-blocked"],
+      ["#default-password", true, "/login", "address-blocked"],
+      ["#override-password", true, "/login", "address-blocked"],
+      ["#checked-password", true, "/login", "address-blocked"],
       ["#post-password", true, "/session", "submitted"],
       ["#masked-password", true, "/session", "submitted"],
       ["#script-password", true, "/complete", "submitted"],
