@@ -22,6 +22,8 @@ const TOKEN_FILE = "antigravity-oauth-token";
 const LEGACY_TOKEN_FILE = "acp_token.json";
 const MARKER = "openbot-token-imported";
 const SAME_EMAIL = "same.person@example.com";
+const FAR_RESET = "2099-01-01T00:00:00Z";
+const NEAR_RESET_MS = 2_000;
 const ACCOUNT_KEY = "fake-gemini-key-of-a-key-account";
 const REFUSED_KEY = "fake-gemini-key-that-google-refuses";
 
@@ -40,10 +42,12 @@ if (process.argv[2] === "-p") {
   fs.appendFileSync(process.env.FAKE_AGY_LOG, JSON.stringify({
     pid: process.pid, home: null, key: process.env.GEMINI_API_KEY ?? null, event: "usage", target,
   }) + String.fromCharCode(10));
+  const resetIn = fs.existsSync(process.env.FAKE_AGY_RESET_IN) ? Number(fs.readFileSync(process.env.FAKE_AGY_RESET_IN, "utf8")) : 0;
+  const resetTime = resetIn > 0 ? new Date(Date.now() + resetIn).toISOString() : "${FAR_RESET}";
   process.stdout.write(JSON.stringify({
     status: "SUCCESS", num_turns: 0, conversation_id: "",
     command: { name: "usage", data: { groups: [{ name: "Gemini Models", buckets: [
-      { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: "2099-01-01T00:00:00Z" },
+      { id: "gemini-weekly", window: "weekly", remaining_fraction: 0.5, reset_time: resetTime },
     ] }] } },
   }) + String.fromCharCode(10));
   process.exit(0);
@@ -185,6 +189,7 @@ interface Report {
   accountUsage?: { googleRequests: string[]; reading: boolean; tokenLinks: (string | null | undefined)[] };
   pool?: { error: string; savedPoolIgnored: boolean; turnedOff: boolean };
   idleUsage?: { processesStarted: number };
+  idleReset?: { resetPassed: boolean; usageReads: number; processesStarted: number; freshReading: boolean };
   busyReconnect?: { error: string; loggedOut: boolean; agentProcessKept: boolean };
   reconnect?: { logoutFirst: boolean; agentProcessStopped: boolean; accountState: string | undefined };
   remove?: { folderLeft: boolean; rows: number };
@@ -210,12 +215,14 @@ interface Report {
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-accounts-e2e-"));
 const log = join(root, "agy.jsonl");
 const approve = join(root, "approve");
+const resetIn = join(root, "reset-in");
 const defaultHome = join(root, "default-gemini");
 const defaultData = join(defaultHome, "antigravity-acp");
 const report: Report = { passed: false };
 const savedEnvironment = { GEMINI_HOME: process.env.GEMINI_HOME };
 process.env.FAKE_AGY_LOG = log;
 process.env.FAKE_AGY_APPROVE = approve;
+process.env.FAKE_AGY_RESET_IN = resetIn;
 process.env.FAKE_AGY_FREE_HOME = defaultHome;
 process.env.GEMINI_HOME = defaultHome;
 delete process.env.OPENBOT_ANTIGRAVITY_PATH;
@@ -509,6 +516,7 @@ try {
   assert.equal(report.busyReconnect.loggedOut, false);
   assert.ok(report.busyReconnect.agentProcessKept);
 
+  await writeFile(resetIn, String(NEAR_RESET_MS));
   await runCauseEffect(runtime.signInProviderAccountOnHost("antigravity", account.id, openPage));
   const reconnect = (await entries()).filter(
     (entry) => entry.home === accountHome && (entry.event === "logout" || entry.event === "authenticate"),
@@ -524,11 +532,35 @@ try {
   assert.deepEqual(pageOpened, [GOOGLE_PAGE_WITH_CHOOSER, GOOGLE_PAGE_WITH_CHOOSER]);
 
   const startsBeforeUsage = (await entries()).filter((entry) => entry.event === "start").length;
-  await runCauseEffect(runtime.accountUsage());
+  const idleReading = await runCauseEffect(runtime.accountUsage());
   report.idleUsage = {
     processesStarted: (await entries()).filter((entry) => entry.event === "start").length - startsBeforeUsage,
   };
   assert.equal(report.idleUsage.processesStarted, 0);
+
+  await writeFile(resetIn, "0");
+  const nearReset = idleReading.limits.find((limit) => limit.accountId === account.id)?.secondary?.resetsAt;
+  assert.ok(
+    nearReset && nearReset * 1_000 < Date.parse(FAR_RESET),
+    "the idle account keeps a reading with a near reset",
+  );
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, nearReset * 1_000 - Date.now() + 1)));
+  const beforeReset = await entries();
+  const afterReset = await runCauseEffect(runtime.accountUsage());
+  const afterEntries = await entries();
+  const count = (list: LogEntry[], event: string) => list.filter((entry) => entry.event === event).length;
+  report.idleReset = {
+    resetPassed: nearReset * 1_000 <= Date.now(),
+    usageReads: count(afterEntries, "usage") - count(beforeReset, "usage"),
+    processesStarted: count(afterEntries, "start") - count(beforeReset, "start"),
+    freshReading:
+      afterReset.limits.find((limit) => limit.accountId === account.id)?.secondary?.resetsAt ===
+      Date.parse(FAR_RESET) / 1_000,
+  };
+  assert.ok(report.idleReset.resetPassed);
+  assert.equal(report.idleReset.usageReads, 1, "an idle account reads its usage again after a window reset");
+  assert.equal(report.idleReset.processesStarted, 0, "the read starts no agent process");
+  assert.ok(report.idleReset.freshReading, "the ring shows the new reading, not the expired one");
 
   await runCauseEffect(runtime.removeProviderAccount("antigravity", account.id));
   report.remove = { folderLeft: await exists(accountHome), rows: accountRows(runtime)?.length ?? 0 };

@@ -181,6 +181,7 @@ export interface ChatViewProps {
   markRead: () => void;
   fetchHistory: () => void;
   hasOlder: boolean;
+  olderCursor: string | number | null;
   olderLoading: boolean;
   olderError: boolean;
   loadOlder: () => void;
@@ -308,6 +309,7 @@ export function ChatView({
   markRead,
   fetchHistory,
   hasOlder,
+  olderCursor,
   olderLoading,
   olderError,
   loadOlder,
@@ -1334,6 +1336,7 @@ export function ChatView({
                 messageAliases={messageAliases}
                 referenceMessages={referenceMessages}
                 hasOlder={hasOlder}
+                olderCursor={olderCursor}
                 olderLoading={olderLoading}
                 olderError={olderError}
                 onLoadOlder={loadOlder}

@@ -359,7 +359,7 @@ export const messages = {
   "mobile.agent.backupModels.valueCount": { one: "{mode} · {count}", other: "{mode} · {count}" },
   "mobile.agent.backupModels.intro": "如果 {model} 在 {name} 开始输出之前就用完了额度，{name} 会询问你要用哪个模型。",
   "mobile.agent.backupModels.introAutomatic":
-    "如果 {model} 用完了额度，{name} 会按顺序切换到第一个可用模型。如果 {model} 在 {name} 开始输出之前出现服务商错误，{name} 也会切换。",
+    "如果 {model} 用完了额度或达到支出上限，{name} 会按顺序切换到第一个可用模型。如果 {model} 在 {name} 开始输出之前出现服务商错误，{name} 也会切换。",
   "mobile.agent.backupModels.ask": "切换前询问",
   "mobile.agent.backupModels.order": "顺序",
   "mobile.agent.backupModels.empty": "未设置顺序。{name} 会列出每个可用模型供你选择。",
@@ -559,7 +559,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "等待你在浏览器中操作",
   "mobile.agent.attention.unsupported": "此服务器无法列出需要你处理的事项。请将服务器更新到最新版本。",
   "mobile.agent.attention.label": "需要你：{total}",
-  "mobile.agent.attention.loading": "正在检查需要你处理的事项",
   "mobile.agent.attention.loadFailed": "无法加载需要你处理的事项。",
   "mobile.agent.attention.offline": "已保存的副本。连接服务器后才能操作。",
   "mobile.agent.attention.state.reply": "话题中有新回复",

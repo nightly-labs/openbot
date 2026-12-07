@@ -368,7 +368,7 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.backupModels.intro":
     "When {model} reaches its usage limit before {name} starts to write, {name} asks you which model to use.",
   "mobile.agent.backupModels.introAutomatic":
-    "When {model} reaches its usage limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
+    "When {model} reaches its usage limit or spending limit, {name} switches to the first available model in the order. {name} also switches when {model} fails with a provider error before {name} starts to write.",
   "mobile.agent.backupModels.ask": "Ask before switching",
   "mobile.agent.backupModels.order": "Order",
   "mobile.agent.backupModels.empty": "No order set. {name} offers each available model.",
@@ -576,7 +576,6 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.attention.unsupported":
     "This server cannot list what needs you. Update the server to the newest version.",
   "mobile.agent.attention.label": "Needs you: {total}",
-  "mobile.agent.attention.loading": "Checking what needs you",
   "mobile.agent.attention.loadFailed": "Could not load what needs you.",
   "mobile.agent.attention.offline": "Saved copy. Connect to the server to act on these.",
   "mobile.agent.attention.state.reply": "New reply in a thread",

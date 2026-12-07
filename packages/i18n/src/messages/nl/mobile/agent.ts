@@ -377,7 +377,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Als {model} de gebruikslimiet bereikt voordat {name} begint te schrijven, vraagt {name} je welk model het moet gebruiken.",
   "mobile.agent.backupModels.introAutomatic":
-    "Als {model} de gebruikslimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
+    "Als {model} de gebruiks- of uitgavenlimiet bereikt, schakelt {name} over op het eerste beschikbare model in de volgorde. {name} schakelt ook over als {model} een fout van de aanbieder geeft voordat {name} begint te schrijven.",
   "mobile.agent.backupModels.ask": "Vragen voor overschakelen",
   "mobile.agent.backupModels.order": "Volgorde",
   "mobile.agent.backupModels.empty": "Geen volgorde ingesteld. {name} biedt elk beschikbaar model aan.",
@@ -591,7 +591,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Deze server kan niet tonen wat op jou wacht. Werk de server bij naar de nieuwste versie.",
   "mobile.agent.attention.label": "Wacht op jou: {total}",
-  "mobile.agent.attention.loading": "Controleren wat op jou wacht",
   "mobile.agent.attention.loadFailed": "Kan niet laden wat op jou wacht.",
   "mobile.agent.attention.offline": "Opgeslagen kopie. Maak verbinding met de server om te handelen.",
   "mobile.agent.attention.state.reply": "Nieuw antwoord in een thread",

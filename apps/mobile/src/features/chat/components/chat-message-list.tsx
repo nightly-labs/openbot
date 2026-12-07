@@ -285,6 +285,7 @@ interface ChatMessageListProps {
   messageAliases: ReadonlyMap<string, string>;
   referenceMessages: ChatMessage[];
   hasOlder: boolean;
+  olderCursor: string | number | null;
   olderLoading: boolean;
   olderError: boolean;
   onLoadOlder: () => void;
@@ -1643,6 +1644,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   messageAliases,
   referenceMessages,
   hasOlder,
+  olderCursor,
   olderLoading,
   olderError,
   onLoadOlder,
@@ -2334,6 +2336,20 @@ export const ChatMessageList = memo(function ChatMessageList({
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
   }, [historyVisible, online, startListRef, startReached]);
+  const olderPageFrom = useRef<string | number | null>(null);
+  useEffect(() => {
+    if (olderLoading) {
+      olderPageFrom.current ??= olderCursor;
+      return;
+    }
+    const from = olderPageFrom.current;
+    if (from === null || from === olderCursor) return;
+    const frame = requestAnimationFrame(() => {
+      olderPageFrom.current = null;
+      if (startListRef.current?.getState().isNearStart) startReached.current();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [olderLoading, olderCursor, startListRef, startReached]);
   const sizedFontScale = useRef(screen.fontScale);
   useLayoutEffect(() => {
     if (sizedFontScale.current === screen.fontScale) return;

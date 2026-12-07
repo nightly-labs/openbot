@@ -387,7 +387,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{model}, {name} yazmaya başlamadan önce kullanım sınırına ulaşırsa {name} hangi modelin kullanılacağını size sorar.",
   "mobile.agent.backupModels.introAutomatic":
-    "{model} kullanım sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
+    "{model} kullanım veya harcama sınırına ulaşırsa {name} sıradaki ilk uygun modele geçer. {name} yazmaya başlamadan önce {model} bir sağlayıcı hatasıyla başarısız olursa da {name} geçiş yapar.",
   "mobile.agent.backupModels.ask": "Değiştirmeden önce sor",
   "mobile.agent.backupModels.order": "Sıra",
   "mobile.agent.backupModels.empty": "Sıra ayarlanmadı. {name} uygun her modeli sunar.",
@@ -605,7 +605,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Bu sunucu sizi bekleyen işleri listeleyemiyor. Sunucuyu en yeni sürüme güncelleyin.",
   "mobile.agent.attention.label": "Size ihtiyacı var: {total}",
-  "mobile.agent.attention.loading": "Sizi bekleyenler kontrol ediliyor",
   "mobile.agent.attention.loadFailed": "Sizi bekleyenler yüklenemedi.",
   "mobile.agent.attention.offline": "Kayıtlı kopya. İşlem yapmak için sunucuya bağlanın.",
   "mobile.agent.attention.state.reply": "Mesaj dizisinde yeni yanıt",

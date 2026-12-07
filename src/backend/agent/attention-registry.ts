@@ -870,6 +870,30 @@ export class AttentionRegistry {
     return kinds;
   }
 
+  waitsForPersonInTurn(agentId: string, turnId: string): boolean {
+    return (
+      [...this.#prompts.values()].some(
+        (pending) =>
+          pending.agentId === agentId &&
+          pending.turnId === turnId &&
+          pending.detached === undefined &&
+          pending.autoAnswer === undefined &&
+          pending.subagent !== true,
+      ) ||
+      [...this.#approvals.values()].some(
+        (pending) => pending.approval.agentId === agentId && pending.approval.turnId === turnId,
+      ) ||
+      [...this.#takeovers.values()].some(
+        (pending) =>
+          pending.request.agentId === agentId &&
+          pending.request.turnId === turnId &&
+          !pending.detached &&
+          !pending.released &&
+          pending.subagent !== true,
+      )
+    );
+  }
+
   hasAttentionForTurn(threadId: string, turnId: string): boolean {
     return (
       [...this.#prompts.values()].some(
@@ -1475,6 +1499,11 @@ export class AttentionRegistry {
   ) {
     return (yield* this.#awaitToolAnswer(client, request, approval, options)).decision;
   }).bind(this);
+
+  lateNoteSender(agentId: string, publicThreadId: string): ((text: string) => void) | null {
+    const target = this.#lateAnswerTarget(agentId, publicThreadId);
+    return target ? (text) => this.#sendLateAnswer(agentId, target, text, undefined) : null;
+  }
 
   readonly awaitMediaApproval = Effect.fn("AttentionRegistry.awaitMediaApproval")(function* (
     this: AttentionRegistry,

@@ -371,7 +371,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "כש-{model} מגיע למגבלת השימוש לפני ש-{name} מתחיל לכתוב, {name} שואל אותך באיזה מודל להשתמש.",
   "mobile.agent.backupModels.introAutomatic":
-    "כש-{model} מגיע למגבלת השימוש, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
+    "כש-{model} מגיע למגבלת השימוש או ההוצאות, {name} עובר למודל הזמין הראשון לפי הסדר. {name} עובר גם כש-{model} נכשל בשגיאת ספק לפני ש-{name} מתחיל לכתוב.",
   "mobile.agent.backupModels.ask": "לשאול לפני המעבר",
   "mobile.agent.backupModels.order": "סדר",
   "mobile.agent.backupModels.empty": "לא נקבע סדר. {name} מציע כל מודל זמין.",
@@ -590,7 +590,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "ממתין לך בדפדפן",
   "mobile.agent.attention.unsupported": "השרת הזה לא יכול להציג את מה שדורש את תשומת לבך. עדכן את השרת לגרסה האחרונה.",
   "mobile.agent.attention.label": "דורש את תשומת לבך: {total}",
-  "mobile.agent.attention.loading": "בודק מה דורש את תשומת לבך",
   "mobile.agent.attention.loadFailed": "לא ניתן לטעון את מה שדורש את תשומת לבך.",
   "mobile.agent.attention.offline": "עותק שמור. התחבר לשרת כדי לפעול.",
   "mobile.agent.attention.state.reply": "תשובה חדשה בשרשור",

@@ -403,7 +403,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Gdy {model} osiągnie limit użycia, zanim {name} zacznie pisać, {name} zapyta cię, którego modelu użyć.",
   "mobile.agent.backupModels.introAutomatic":
-    "Gdy {model} osiągnie limit użycia, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
+    "Gdy {model} osiągnie limit użycia lub wydatków, {name} przełączy się na pierwszy dostępny model w kolejności. {name} przełączy się też, gdy {model} zawiedzie z powodu błędu dostawcy, zanim {name} zacznie pisać.",
   "mobile.agent.backupModels.ask": "Pytaj przed przełączeniem",
   "mobile.agent.backupModels.order": "Kolejność",
   "mobile.agent.backupModels.empty": "Nie ustawiono kolejności. {name} proponuje każdy dostępny model.",
@@ -643,7 +643,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ten serwer nie może pokazać spraw, które czekają na ciebie. Zaktualizuj serwer do najnowszej wersji.",
   "mobile.agent.attention.label": "Czeka na ciebie: {total}",
-  "mobile.agent.attention.loading": "Sprawdzanie, co czeka na ciebie",
   "mobile.agent.attention.loadFailed": "Nie udało się wczytać spraw, które czekają na ciebie.",
   "mobile.agent.attention.offline": "Zapisana kopia. Połącz się z serwerem, aby działać.",
   "mobile.agent.attention.state.reply": "Nowa odpowiedź w wątku",

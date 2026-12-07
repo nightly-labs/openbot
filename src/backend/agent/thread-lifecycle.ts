@@ -101,6 +101,7 @@ import {
   codexSandboxMode,
   existingAgentFolders,
   providerWorkspace,
+  unwritableAgentFolders,
   workspaceExcludedFolders,
 } from "./workspace-sandbox";
 
@@ -529,6 +530,13 @@ export class ThreadLifecycle {
         const resumed = yield* Effect.result(this.resumeThread(currentAgent, client, session.externalSessionId));
         if (Result.isFailure(resumed)) {
           if (!isMissingProviderSessionError(resumed.failure.cause, client.provider)) return yield* resumed.failure;
+          const carried = yield* this.#resumeCarriedSession(
+            currentAgent,
+            client,
+            publicThreadId,
+            session.externalSessionId,
+          );
+          if (carried) return carried;
           yield* threadStep(() => this.retireProviderSession(currentAgent, session.externalSessionId));
           const replacement = yield* this.startProviderThread(currentAgent, client, publicThreadId, "missing-session");
           this.#hooks.logRecovery(currentAgent.id, client.provider, "replaced");
@@ -613,6 +621,51 @@ export class ThreadLifecycle {
       (release) => Effect.sync(release),
     );
   }, Effect.uninterruptible).bind(this);
+
+  readonly #resumeCarriedSession = Effect.fn("ThreadLifecycle.resumeCarriedSession")(function* (
+    this: ThreadLifecycle,
+    agent: AgentSummary,
+    client: AgentClient,
+    publicThreadId: string,
+    previousSessionId: string,
+  ) {
+    const carriedSessionId = client.carriedSessionId?.bind(client);
+    if (!carriedSessionId) return null;
+    const carried = yield* carriedSessionId(previousSessionId).pipe(toThreadOperationFailed);
+    if (!carried || carried === previousSessionId) return null;
+    this.#conversation.bindThread(carried, agent.id, publicThreadId);
+    const resumed = yield* Effect.result(this.resumeThread(agent, client, carried));
+    if (Result.isFailure(resumed)) {
+      this.#conversation.unbindThread(carried);
+      this.#conversation.unloadThread(carried);
+      if (isMissingProviderSessionError(resumed.failure.cause, client.provider)) return null;
+      return yield* resumed.failure;
+    }
+    const handoff = this.#pendingHandoffs.get(previousSessionId);
+    yield* threadStep(() => {
+      this.retireProviderSession(agent, previousSessionId);
+      if (publicThreadId === agent.threadId) this.#store.bindProviderSession(agent.id, client.provider, carried);
+      else
+        this.#store.database.bindProviderSession({
+          threadId: publicThreadId,
+          provider: client.provider,
+          externalSessionId: carried,
+          model: agent.model,
+          effort: agent.reasoningEffort,
+        });
+    });
+    this.#conversation.bindThread(carried, agent.id, publicThreadId);
+    if (handoff !== undefined)
+      yield* this.#handoffWrites.withPermit(
+        Effect.gen({ self: this }, function* () {
+          yield* threadIo(() => writeFile(this.handoffPath(carried), handoff, { mode: 0o600 }));
+          this.#pendingHandoffs.set(carried, handoff);
+          yield* threadIo(() => rm(this.handoffPath(previousSessionId), { force: true }));
+        }),
+      );
+    this.#hooks.logRecovery(agent.id, client.provider, "resumed");
+    return carried;
+  }).bind(this);
 
   readonly startRoutineThread = Effect.fn("ThreadLifecycle.startRoutineThread")(function* (
     this: ThreadLifecycle,
@@ -763,7 +816,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...new Set([...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)])],
       ),
       serviceName: "openbot",
       dynamicTools: visibleDynamicTools(client.provider),
@@ -1058,6 +1111,7 @@ export class ThreadLifecycle {
     legacySection: SectionTeammates | null = null,
   ): string {
     const folders = existingAgentFolders(agent);
+    const unwritable = unwritableAgentFolders(agent);
     const excluded = workspaceExcludedFolders(agent);
     const catalogCommands = configs.flatMap((config) => {
       const command = toolRuntimes.catalogCommand?.(config) ?? null;
@@ -1078,6 +1132,7 @@ export class ThreadLifecycle {
             agent.description,
             ...(workspaceAccessEnforced(agent) ? ["workspace"] : []),
             ...(folders.length ? [["folders", ...folders]] : []),
+            ...(unwritable.length ? [["unwritable-folders", ...unwritable]] : []),
             ...(excluded.length ? [["excluded", ...excluded]] : []),
             ...(agentAutomationAllowed(agent, this.#store.agentDefaults()) ? ["automation"] : []),
             ...(agentQuickAcknowledgementEnabled(agent, this.#store.agentDefaults()) ? ["quick-acknowledgement"] : []),
@@ -1480,7 +1535,7 @@ export class ThreadLifecycle {
         instructionsFile,
         yield* this.#workspaceSkills(agent, client),
         sharedRoot,
-        workspace.runtimeWorkspaceRoots.slice(2),
+        [...new Set([...workspace.runtimeWorkspaceRoots.slice(2), ...unwritableAgentFolders(agent)])],
       ),
       ...(client.provider === "codex" ? {} : { dynamicTools: visibleDynamicTools(client.provider) }),
       ...(yield* this.codexConfigEffect(

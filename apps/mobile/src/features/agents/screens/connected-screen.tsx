@@ -532,7 +532,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     [queueEntries],
   );
   const listedWaitingAgentIds = useWaitingAgentIds();
-  const queueShown = attentionQueue.supported && (attentionQueue.online || attentionQueue.data !== undefined);
+  const queueShown =
+    attentionQueue.supported &&
+    !attentionQueue.isPending &&
+    (attentionQueue.online || attentionQueue.data !== undefined);
   const waitingAgentIds = queueShown ? NO_WAITING_AGENT_IDS : listedWaitingAgentIds;
   const agentIdsOutOfList = queueShown ? queueAgentIds : listedWaitingAgentIds;
   const chatOrder = useChatOrderPreference((state) => state.order);

@@ -371,7 +371,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "{name}이(가) 글을 쓰기 시작하기 전에 {model}의 사용 한도에 도달하면, 어떤 모델을 사용할지 {name}이(가) 물어봐요.",
   "mobile.agent.backupModels.introAutomatic":
-    "{model}의 사용 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {name}이(가) 글을 쓰기 시작하기 전에 {model}이(가) 제공자 오류로 실패해도 전환해요.",
+    "{model}의 사용 한도나 지출 한도에 도달하면 {name}이(가) 순서상 사용 가능한 첫 번째 모델로 전환해요. {name}이(가) 글을 쓰기 시작하기 전에 {model}이(가) 제공자 오류로 실패해도 전환해요.",
   "mobile.agent.backupModels.ask": "전환 전에 묻기",
   "mobile.agent.backupModels.order": "순서",
   "mobile.agent.backupModels.empty": "설정된 순서가 없어요. {name}이(가) 사용 가능한 모든 모델을 제안해요.",
@@ -579,7 +579,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "이 서버는 확인이 필요한 항목을 표시할 수 없습니다. 서버를 최신 버전으로 업데이트하세요.",
   "mobile.agent.attention.label": "확인 필요: {total}",
-  "mobile.agent.attention.loading": "확인이 필요한 항목을 확인하는 중",
   "mobile.agent.attention.loadFailed": "확인이 필요한 항목을 불러올 수 없습니다.",
   "mobile.agent.attention.offline": "저장된 사본입니다. 작업하려면 서버에 연결하세요.",
   "mobile.agent.attention.state.reply": "스레드에 새 답장",
