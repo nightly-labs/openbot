@@ -219,6 +219,7 @@ export function ConversationTimeline() {
     withPendingReaction,
     renderedAgentActivity,
     activeStepActivity,
+    thinkingAfterStep,
     activeTurnOutputShown,
     providerOffline,
     providerSilentMinutes,
@@ -1974,6 +1975,7 @@ export function ConversationTimeline() {
                       plain={plainActivity()}
                       outputShown={activeTurnOutputShown()}
                       activity={activeStepActivity()}
+                      thinkingAfterStep={thinkingAfterStep()}
                       retry={props.activityRetry}
                       providerName={agentProviderName()}
                     />

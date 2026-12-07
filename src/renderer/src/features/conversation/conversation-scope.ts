@@ -585,6 +585,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const {
     renderedAgentActivity,
     activeStepActivity,
+    thinkingAfterStep,
     activeTurnOutputShown,
     agentActivitySpaceReserved,
     setAgentActivitySpaceReserved,
@@ -3135,6 +3136,7 @@ export function createConversationViewScope(props: ConversationProps) {
     removeAttachment,
     renderedAgentActivity,
     activeStepActivity,
+    thinkingAfterStep,
     activeTurnOutputShown,
     providerSilentMinutes,
     providerOffline,
