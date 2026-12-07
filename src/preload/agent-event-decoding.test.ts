@@ -218,7 +218,7 @@ describe("decodeScopedAgentEvent", () => {
     ["a side thread context with no thread", withThreadContexts([{ ...threadContext, threadId: undefined }])],
     [
       "more side thread contexts than the agents can have threads",
-      withThreadContexts(Array(100 * 50 + 1).fill(threadContext)),
+      withThreadContexts(Array(500 * 50 + 1).fill(threadContext)),
     ],
     ["a value that is not a record", "event"],
   ])("rejects %s", (_name, value) => {

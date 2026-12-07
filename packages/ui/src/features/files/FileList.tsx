@@ -30,9 +30,11 @@ import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { fileBadge } from "../conversation/AttachmentCards";
 import { attachmentReferenceBadge, attachmentReferenceTone } from "../conversation/AttachmentReference";
+import { createRowWindow, ROW_WINDOW_FROM } from "./file-row-window";
 import {
   FILE_SORTS,
   FILE_TYPE_FILTERS,
+  type FileGroup,
   type FileQuery,
   type FileSort,
   type FileTypeFilter,
@@ -107,6 +109,34 @@ export function FileList(props: FileListProps) {
   const agentName = (agentId: string | null) =>
     agentId ? (props.agents?.find((agent) => agent.id === agentId)?.name ?? null) : null;
 
+  const usesRowWindow = (group: FileGroup) => !props.selection && !group.label && group.files.length > ROW_WINDOW_FROM;
+  const fileRow = (file: StoredFileRow, groupLabel: () => string) => (
+    <FileRow
+      file={file}
+      agentName={agentName(file.agentId)}
+      folderLabel={props.folderLabel}
+      rowMenu={props.rowMenu}
+      pictureUrl={props.pictureUrl}
+      opensFiles={props.opensFiles !== false}
+      showConversation={props.showConversation !== false && !props.compact}
+      canDelete={props.canDelete === true && file.deletable}
+      selection={props.selection}
+      dateLabel={
+        groupLabel()
+          ? format.date(new Date(file.createdAt), {
+              hour: "numeric",
+              minute: "2-digit",
+            })
+          : fileDayLabel(file.createdAt, now(), t, format)
+      }
+      onPreview={() => props.onPreview(file)}
+      onAction={(action) => {
+        if (action === "delete") setPendingDelete(file);
+        else void props.onAction(file, action);
+      }}
+    />
+  );
+
   const clearFilters = () =>
     setQuery((draft) => {
       draft.search = "";
@@ -175,44 +205,24 @@ export function FileList(props: FileListProps) {
               {format.fileSize(visible().reduce((sum, file) => sum + file.size, 0))}
             </p>
           </Show>
-          <For each={groups()}>
+          <For each={groups()} keyed={(group) => group.key}>
             {(group) => (
               <div class="file-list-group">
-                <Show when={group.label}>
+                <Show when={group().label}>
                   <Dynamic component={props.groupHeadingLevel === 3 ? "h3" : "h4"} class="file-list-group-heading">
-                    {group.label}
+                    {group().label}
                   </Dynamic>
                 </Show>
-                <ul class="file-list-rows">
-                  <For each={group.files}>
-                    {(file) => (
-                      <FileRow
-                        file={file}
-                        agentName={agentName(file.agentId)}
-                        folderLabel={props.folderLabel}
-                        rowMenu={props.rowMenu}
-                        pictureUrl={props.pictureUrl}
-                        opensFiles={props.opensFiles !== false}
-                        showConversation={props.showConversation !== false && !props.compact}
-                        canDelete={props.canDelete === true && file.deletable}
-                        selection={props.selection}
-                        dateLabel={
-                          group.label
-                            ? format.date(new Date(file.createdAt), {
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })
-                            : fileDayLabel(file.createdAt, now(), t, format)
-                        }
-                        onPreview={() => props.onPreview(file)}
-                        onAction={(action) => {
-                          if (action === "delete") setPendingDelete(file);
-                          else void props.onAction(file, action);
-                        }}
-                      />
-                    )}
-                  </For>
-                </ul>
+                <Show
+                  when={usesRowWindow(group())}
+                  fallback={
+                    <ul class="file-list-rows">
+                      <For each={group().files}>{(file) => fileRow(file, () => group().label)}</For>
+                    </ul>
+                  }
+                >
+                  <FileRowWindow files={group().files} row={(file) => fileRow(file, () => group().label)} />
+                </Show>
               </div>
             )}
           </For>
@@ -388,6 +398,16 @@ export function FileSelectionMark(props: { selected: boolean; class?: string }) 
     >
       <Check />
     </span>
+  );
+}
+
+function FileRowWindow(props: { files: readonly StoredFileRow[]; row: (file: StoredFileRow) => JSX.Element }) {
+  const rows = createRowWindow(() => props.files.length);
+  const shown = createMemo(() => props.files.slice(rows.start(), rows.end()));
+  return (
+    <ul ref={rows.attach} class="file-list-rows" style={{ "padding-block": `${rows.before()}px ${rows.after()}px` }}>
+      <For each={shown()}>{(file) => props.row(file)}</For>
+    </ul>
   );
 }
 

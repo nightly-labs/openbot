@@ -1,8 +1,10 @@
 import { isDocxMimeType, isXlsxMimeType, playableMediaKind } from "./attachment-files";
+import { isImageSizeValue } from "./image-size";
 import { INPUT_LIMITS } from "./input-limits";
 import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bounded-values";
 import { guardedDecoder } from "./ipc-decoding";
 import { isBoolean, isDynamicRecord, isNumber, isOneOf } from "./runtime-values";
+import { isAttachmentThumbhash } from "./team-protocol/attachment-thumbhash-v1";
 
 export type AttachmentKind = "image" | "file";
 export type AttachmentPreviewKind = "image" | "pdf" | "text" | "none";
@@ -15,6 +17,9 @@ export interface AttachmentSummary {
   mimeType: string;
   previewKind: AttachmentPreviewKind;
   previewUrl: string | null;
+  width?: number;
+  height?: number;
+  thumbhash?: string;
 }
 
 export function isAttachmentSummary(value: unknown): value is AttachmentSummary {
@@ -27,7 +32,10 @@ export function isAttachmentSummary(value: unknown): value is AttachmentSummary 
     isOneOf(["image", "file"] as const, value.kind) &&
     isBoundedString(value.mimeType, INPUT_LIMITS.mimeType) &&
     isOneOf(["image", "pdf", "text", "none"] as const, value.previewKind) &&
-    (value.previewUrl === null || isBoundedString(value.previewUrl, INPUT_LIMITS.avatarUrl))
+    (value.previewUrl === null || isBoundedString(value.previewUrl, INPUT_LIMITS.avatarUrl)) &&
+    (value.width === undefined || isImageSizeValue(value.width)) &&
+    (value.height === undefined || isImageSizeValue(value.height)) &&
+    (value.thumbhash === undefined || isAttachmentThumbhash(value.thumbhash))
   );
 }
 

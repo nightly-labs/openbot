@@ -1,9 +1,10 @@
-import type { ChannelSummary, SidebarLayoutAction, SidebarLayoutSnapshot } from "@openbot/contracts/ipc";
+import type { ChannelSummary, SidebarLayoutAction, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
 import {
   SIDEBAR_UNASSIGNED_SECTION_ID,
   sidebarFolderAncestors,
   sidebarFolderParents,
   sidebarFolderPath,
+  sidebarPinKey,
 } from "@openbot/contracts/ipc";
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { currentText } from "@/shared/lib/text";
@@ -50,6 +51,14 @@ function byRecent<Item extends MobileChatItem>(chats: readonly Item[]): Item[] {
   return [...chats].sort((a, b) => chatActivity(b) - chatActivity(a));
 }
 
+function folderPinnedFirst(chats: MobileSidebarItem[], keys: ReadonlySet<string>): MobileSidebarItem[] {
+  const pinned = (chat: MobileSidebarItem) =>
+    (chat.kind === "agent" || chat.kind === "channel") && keys.has(sidebarPinKey(chat));
+  const first = chats.filter(pinned);
+  if (first.length === 0) return chats;
+  return [...first, ...chats.filter((chat) => !pinned(chat))];
+}
+
 function chatItems(layout: SidebarLayoutSnapshot | null, agents: MobileAgent[], channels: ChannelSummary[]) {
   const chats: MobileChatItem[] = [
     ...channels.map((channel) => ({ kind: "channel" as const, id: channel.id, channel })),
@@ -66,9 +75,14 @@ export function mobileSidebarItems(
   channels: ChannelSummary[],
   collapsedSectionIds: ReadonlySet<string> = new Set(),
   t: MobileTranslate = currentText().t,
-  order: { recent?: boolean; unreadFirst?: ReadonlySet<string> | null; aside?: ReadonlySet<string> | null } = {},
+  order: {
+    recent?: boolean;
+    unreadFirst?: ReadonlySet<string> | null;
+    aside?: ReadonlySet<string> | null;
+    folderPins?: readonly SidebarPin[] | null;
+  } = {},
 ): MobileSidebarItem[] {
-  const { recent, unreadFirst, aside } = order;
+  const { recent, unreadFirst, aside, folderPins } = order;
   const sorted = chatItems(layout, agents, channels);
   const chats = unreadFirst
     ? [
@@ -88,6 +102,10 @@ export function mobileSidebarItems(
     group.push(chat);
     groups.set(sectionId, group);
   }
+  const folderPinKeys = new Set((folderPins ?? []).map(sidebarPinKey));
+  if (folderPinKeys.size > 0)
+    for (const [sectionId, group] of groups)
+      if (names.has(sectionId)) groups.set(sectionId, folderPinnedFirst(group, folderPinKeys));
   const parents = sidebarFolderParents(layout);
   return layout.order.flatMap((id) => {
     const ancestorIds = sidebarFolderAncestors(parents, id);
@@ -138,6 +156,41 @@ export function mobileUnreadItems(
   const chats = byRecent(chatItems(layout, agents, channels));
   if (chats.length === 0) return [];
   return [{ kind: "unread", id: "unread", count: chats.length }, ...chats];
+}
+
+export function mobileChatsOutsideFolders(
+  layout: SidebarLayoutSnapshot | null,
+  chatIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (!layout) return chatIds;
+  const sectionIds = new Set(layout.sections.map((section) => section.id));
+  return new Set([...chatIds].filter((chatId) => !sectionIds.has(layout.agentAssignments[chatId] ?? "")));
+}
+
+function sidebarItemKey(item: MobileSidebarItem): string {
+  return `${item.kind}:${item.id}`;
+}
+
+export function keepSidebarItemOrder(
+  held: readonly MobileSidebarItem[],
+  next: readonly MobileSidebarItem[],
+): MobileSidebarItem[] {
+  const ranks = new Map(held.map((item, index) => [sidebarItemKey(item), index]));
+  const ranked: { item: MobileSidebarItem; rank: number }[] = [];
+  let anchor = -1;
+  let added = 0;
+  for (const item of next) {
+    const rank = ranks.get(sidebarItemKey(item));
+    if (rank !== undefined) {
+      anchor = rank;
+      added = 0;
+      ranked.push({ item, rank });
+    } else if (item.kind !== "waiting" && item.kind !== "unread") {
+      added += 1;
+      ranked.push({ item, rank: anchor + added / (next.length + 1) });
+    }
+  }
+  return ranked.sort((a, b) => a.rank - b.rank).map(({ item }) => item);
 }
 
 export function moveSidebarChat(

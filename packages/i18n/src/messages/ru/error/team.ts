@@ -66,6 +66,7 @@ export const messages = {
   "error.team.channelContextUnsupported": "Это подключение не поддерживает новый разговор и сжатие в канале.",
   "error.team.channelPictureUnsupported": "Это подключение не поддерживает изображения каналов.",
   "error.team.channelDeleteUnsupported": "Это подключение не поддерживает удаление каналов.",
+  "error.team.routineCheckScriptsUnsupported": "Это подключение не поддерживает скрипты проверки регулярных задач.",
   "error.team.historyDeleteUnsupported": "Это подключение не поддерживает удаление истории.",
   "error.team.channelTaskCancelUnsupported": "Это подключение не поддерживает отмену задач каналов.",
   "error.team.membersCannotDeleteChannels": "Участники не могут удалять каналы.",
@@ -76,6 +77,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Это подключение не поддерживает добавление агентов.",
   "error.team.agentHideUnsupported": "Это подключение не поддерживает скрытие агентов.",
   "error.team.agentColorsUnsupported": "Это подключение не поддерживает цвета агентов.",
+  "error.team.agentVoicesUnsupported": "Это подключение не поддерживает голоса агентов.",
   "error.team.chatColorsUnsupported": "Это подключение не поддерживает цвета чата.",
   "error.team.routineRunPlaceUnsupported": "Это подключение не может изменить, где выполняется регулярная задача.",
   "error.team.routinePauseReasonsUnsupported":
@@ -86,6 +88,8 @@ export const messages = {
   "error.team.threadQueueUnsupported": "Это подключение не может показать очередь побочной ветки.",
   "error.team.threadRequestsUnsupported": "Это подключение не может показать запросы побочной ветки к другим агентам.",
   "error.team.hostTurnLimitsUnsupported": "Это подключение не может показать или изменить ограничения веток сервера.",
+  "error.team.hostAgentLimitUnsupported":
+    "Это подключение не может показать или изменить ограничение числа агентов сервера.",
   "error.team.usageLimitUnsupported": "Это подключение не может показать или изменить лимиты использования агентов.",
   "error.team.hermesImportUnsupported": "Это подключение не может импортировать профили Hermes с сервера.",
   "error.team.providerDetectionUnsupported": "Это подключение не может найти серверы моделей и агентов на сервере.",
@@ -93,9 +97,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Это подключение не может остановить запуск регулярной задачи.",
   "error.team.sidebarFoldersUnsupported": "Это подключение не поддерживает папки в папках.",
   "error.team.libraryFoldersUnsupported": "Это подключение не поддерживает папки Библиотеки.",
+  "error.team.dashboardUnsupported": "Это подключение не поддерживает Панель.",
   "error.team.workflowFoldersUnsupported": "Это подключение не поддерживает папки рабочих процессов.",
   "error.team.agentNotificationLevelsUnsupported":
     "Этот сервер не может хранить ваш уровень уведомлений для каждого агента. Обновите OpenBot на компьютере, где он работает.",
+  "error.team.notificationRulesUnsupported":
+    "Этот сервер не может хранить ваши правила уведомлений. Обновите OpenBot на компьютере, где он работает.",
   "error.team.sidebarPinsUnsupported":
     "Этот сервер не может хранить закреплённые чаты для всех ваших устройств. Обновите OpenBot на компьютере, на котором он работает.",
   "error.team.agentInstructionsUnsupported": "Это подключение не поддерживает редактирование инструкций агентов.",
@@ -143,6 +150,7 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Это подключение не поддерживает время кэша промптов.",
   "error.team.claudeUserSetupUnsupported": "Это подключение не поддерживает переключатель настроек Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Это подключение не поддерживает размер сжатия Claude.",
+  "error.team.contextCompactionSizesUnsupported": "Это подключение не поддерживает размер сжатия для этого провайдера.",
   "error.team.cacheExpiryCompactionUnsupported": "Это подключение не поддерживает сжатие до истечения кэша.",
   "error.team.mediaApprovalCreditsUnsupported": "Это подключение не поддерживает порог подтверждения кредитов.",
   "error.team.mediaApprovalCreditsInvalid": "Введите целое число кредитов от 0 до 100 000.",
@@ -201,6 +209,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Это подключение не поддерживает открытые ожидания.",
   "error.team.pendingApprovalUnsupported": "Это подключение не позволяет прочитать запрос на подтверждение целиком.",
   "error.team.pendingPromptsUnsupported": "Это подключение не поддерживает чтение открытых вопросов.",
+  "error.team.attentionQueueUnsupported": "Это подключение не поддерживает чтение списка дел, которым нужны вы.",
   "error.team.phoneFeedbackUnsupported": "Это подключение не позволяет отправить отчёт из приложения на телефоне.",
   "error.team.messagePinsUnsupported": "Это подключение не поддерживает закреплённые сообщения.",
   "error.team.queuedMessageThreadUnsupported":
@@ -214,4 +223,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Это подключение не поддерживает настройку внешнего контента. Обновите OpenBot на сервере.",
   "error.team.remoteChatContentRequired": "Настройка внешнего контента должна быть включена или выключена.",
+  "error.team.turnRetryUnsupported": "Этот сервер не может повторить ход. Обновите OpenBot на сервере.",
+  "error.team.retryModelInvalid": "Модель для повтора недопустима.",
 } as const satisfies PartialTranslation<typeof source>;

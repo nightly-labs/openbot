@@ -21,6 +21,7 @@ const WAIT_MS = 5_000;
 const AGENT = "agent-support";
 const TRIAGE = "priority: high|normal|low\ncount: number";
 const REPORT = "summary: text\ndone: yes/no";
+const FINDINGS = "summary: text\nissues: list";
 
 type DeliveryState = { status: "running" | "completed"; turnId: string | null; error: string | null };
 
@@ -82,6 +83,23 @@ const triageGraph = (check: string, agentAnswer: string): WorkflowGraph => ({
     { id: "gate-agent", from: "gate", to: "agent", type: "text", branch: "yes" },
     { id: "gate-quiet", from: "gate", to: "quiet", type: "text", branch: "no" },
     { id: "agent-tell", from: "agent", to: "tell", type: "text" },
+  ],
+  strokes: [],
+});
+
+const findingsGraph = (): WorkflowGraph => ({
+  nodes: [
+    node("prompt", "prompt", 0, { text: "Check the last build." }),
+    node("agent", "agent", 300, { agentId: AGENT, task: "List the failed jobs.", answer: FINDINGS }),
+    node("gate", "condition", 600, { check: "not issues" }),
+    node("clean", "output", 900, { target: "notify" }),
+    node("broken", "output", 900, { target: "notify" }),
+  ],
+  edges: [
+    { id: "prompt-agent", from: "prompt", to: "agent", type: "text" },
+    { id: "agent-gate", from: "agent", to: "gate", type: "text" },
+    { id: "gate-clean", from: "gate", to: "clean", type: "text", branch: "yes" },
+    { id: "gate-broken", from: "gate", to: "broken", type: "text", branch: "no" },
   ],
   strokes: [],
 });
@@ -522,8 +540,8 @@ try {
   complete(blankId, '{"summary":"   ","done":true}');
   await runUntil(workflows, blank, () => report.handoffs.at(-1)?.deliveryId !== blankId);
   check(
-    "a blank required text gets the fix message",
-    report.handoffs.at(-1)?.text.includes("summary is missing") === true,
+    "a blank required text gets the fix message that names it as empty",
+    report.handoffs.at(-1)?.text.includes("summary is empty") === true,
     report.handoffs.at(-1)?.text,
   );
   complete(report.handoffs.at(-1)?.deliveryId ?? "", "");
@@ -531,6 +549,96 @@ try {
   check(
     "an empty reply after the fix fails the step",
     stepOf(detail, "agent")?.error === sourceText("error.workflow.answerInvalid", { fields: "summary, done" }),
+    stepOf(detail, "agent"),
+  );
+
+  const emptyList = await startRun(workflows, "Empty list", findingsGraph());
+  await runUntil(workflows, emptyList, (run) => stepOf(run, "agent")?.status === "running");
+  const emptyHandoffs = report.handoffs.length;
+  complete(
+    report.handoffs.at(-1)?.deliveryId ?? "",
+    'No job failed.\n```json\n{"summary":"All jobs passed","issues":[]}\n```',
+  );
+  detail = await runUntil(workflows, emptyList, ended);
+  check(
+    "an empty list in a required list field ends the step with no fix message",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"All jobs passed","issues":[]}' &&
+      report.handoffs.length === emptyHandoffs,
+    { step: stepOf(detail, "agent"), handoffs: report.handoffs.length - emptyHandoffs },
+  );
+  check(
+    "a check for an empty list takes the yes branch",
+    stepOf(detail, "gate")?.branch === "yes" && stepOf(detail, "clean")?.status === "done",
+    detail.steps,
+  );
+
+  const wrapped = await startRun(workflows, "Wrapped answer", findingsGraph());
+  await runUntil(workflows, wrapped, (run) => stepOf(run, "agent")?.status === "running");
+  const wrappedHandoffs = report.handoffs.length;
+  complete(
+    report.handoffs.at(-1)?.deliveryId ?? "",
+    'The tool is not available.\n{"answer":{"summary":"The test job failed","issues":["test"]}}',
+  );
+  detail = await runUntil(workflows, wrapped, ended);
+  check(
+    "an answer in the tool's answer wrapper ends the step with no fix message",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"The test job failed","issues":["test"]}' &&
+      stepOf(detail, "gate")?.branch === "no" &&
+      report.handoffs.length === wrappedHandoffs,
+    { steps: detail.steps, handoffs: report.handoffs.length - wrappedHandoffs },
+  );
+
+  const absent = await startRun(workflows, "Absent list", findingsGraph());
+  await runUntil(workflows, absent, (run) => stepOf(run, "agent")?.status === "running");
+  const absentId = report.handoffs.at(-1)?.deliveryId ?? "";
+  complete(absentId, '{"summary":"All jobs passed"}');
+  await runUntil(workflows, absent, () => report.handoffs.at(-1)?.deliveryId !== absentId);
+  check(
+    "a required list that is not in the answer still gets the fix message",
+    report.handoffs.at(-1)?.text.includes("issues is missing") === true,
+    report.handoffs.at(-1)?.text,
+  );
+  complete(report.handoffs.at(-1)?.deliveryId ?? "", '{"summary":"All jobs passed","issues":[]}');
+  detail = await runUntil(workflows, absent, ended);
+  check(
+    "the fixed answer with an empty list ends the step",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"All jobs passed","issues":[]}',
+    stepOf(detail, "agent"),
+  );
+
+  const blankItems = await startRun(workflows, "Blank list items", findingsGraph());
+  await runUntil(workflows, blankItems, (run) => stepOf(run, "agent")?.status === "running");
+  const blankItemsId = report.handoffs.at(-1)?.deliveryId ?? "";
+  complete(blankItemsId, '{"summary":"The build broke","issues":[""," "]}');
+  await runUntil(workflows, blankItems, () => report.handoffs.at(-1)?.deliveryId !== blankItemsId);
+  check(
+    "a required list with only blank items still gets the fix message",
+    report.handoffs.at(-1)?.text.includes("issues is empty") === true,
+    report.handoffs.at(-1)?.text,
+  );
+  complete(report.handoffs.at(-1)?.deliveryId ?? "", '{"summary":"The build broke","issues":["test"]}');
+  detail = await runUntil(workflows, blankItems, ended);
+  check(
+    "the fixed answer with list items ends the step",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"The build broke","issues":["test"]}',
+    stepOf(detail, "agent"),
+  );
+
+  const emptyTool = await startRun(workflows, "Empty list with the tool", findingsGraph());
+  await runUntil(workflows, emptyTool, (run) => stepOf(run, "agent")?.status === "running");
+  const emptyToolDelivery = report.handoffs.at(-1)?.deliveryId ?? "";
+  const emptyToolAnswer = await answerTool({ answer: { summary: "All jobs passed", issues: [] } }, [emptyToolDelivery]);
+  check("workflow_answer keeps an empty list in a required list field", emptyToolAnswer.ok, emptyToolAnswer.text);
+  complete(emptyToolDelivery, "All jobs passed.");
+  detail = await runUntil(workflows, emptyTool, ended);
+  check(
+    "the step takes the tool answer with the empty list",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"All jobs passed","issues":[]}',
     stepOf(detail, "agent"),
   );
 
@@ -607,6 +715,44 @@ try {
   assert.ok(noInputRun && typeof noInputRun.runId === "string");
   await runUntil(workflows, noInputRun.runId, ended);
   check("run_workflow with no input still starts a run", noInput.ok, noInput.text);
+
+  const untyped = await tool("edit_workflow", {
+    title: "No typed step",
+    ops: [
+      { op: "add", ref: "start", kind: "trigger", fields: { trigger: "manual" } },
+      {
+        op: "add",
+        ref: "work",
+        kind: "agent",
+        from: "start",
+        fields: { agentId: AGENT, task: "Check {{mg_token}} now." },
+      },
+    ],
+  });
+  check(
+    "edit_workflow says that an unknown {{name}} with no typed step before it stays as literal text",
+    untyped.ok &&
+      untyped.text.includes("mg_token") &&
+      untyped.text.includes("as literal text") &&
+      !untyped.text.includes("the step fails when it runs"),
+    untyped.text,
+  );
+  const untypedSaved = lastJsonObject(untyped.text);
+  assert.ok(untypedSaved && typeof untypedSaved.workflowId === "string" && isDynamicRecord(untypedSaved.ids));
+  const untypedWorkId = untypedSaved.ids.work;
+  assert.ok(typeof untypedWorkId === "string");
+  const untypedHandoffs = report.handoffs.length;
+  const untypedStarted = lastJsonObject((await tool("run_workflow", { workflowId: untypedSaved.workflowId })).text);
+  assert.ok(untypedStarted && typeof untypedStarted.runId === "string");
+  await runUntil(workflows, untypedStarted.runId, () => report.handoffs.length > untypedHandoffs);
+  const untypedHandoff = report.handoffs.at(-1);
+  check(
+    "an unknown {{name}} with no typed step before it reaches the agent as literal text, as the note says",
+    untypedHandoff?.text.includes("Check {{mg_token}} now.") === true,
+    untypedHandoff?.text,
+  );
+  complete(untypedHandoff?.deliveryId ?? "", "Done.");
+  await runUntil(workflows, untypedStarted.runId, ended);
 
   modelReplies = [
     'Here: {"count":2.5,"score":"0x10","tags":"one","Count":3,"note":"x"}',
@@ -897,16 +1043,157 @@ try {
   );
   assert.ok(resaved.ok);
   const retryPrompts = report.modelPrompts.length;
-  modelReplies = ['{"priority":"high","count":3}'];
-  await runCauseEffect(workflows.retryStep({ stepId: failedModel.id, requestId: crypto.randomUUID() }));
-  detail = await runUntil(workflows, retried, ended);
+  modelReplies = ['{"priority":"high","count":3,"reason":"three users"}'];
+  const retryStep = await runCauseEffect(
+    workflows.retryStep({ stepId: failedModel.id, requestId: crypto.randomUUID() }),
+  );
+  const retryRun = retryStep.runId ?? "";
+  detail = await runUntil(workflows, retryRun, ended);
+  const retriedBefore = await runCauseEffect(workflows.run(retried));
   check(
-    "a retry checks the answer against the spec of the run, not a newer spec",
-    stepOf(detail, "model")?.status === "done" &&
+    "a retry after the answer fields changed starts a new run from the step with the current fields",
+    retryRun !== retried &&
+      retriedBefore.run.status === "failed" &&
+      stepOf(retriedBefore, "model")?.id === failedModel.id &&
+      stepOf(detail, "model")?.status === "done" &&
       stepOf(detail, "gate")?.branch === "yes" &&
       report.modelPrompts.length === retryPrompts + 1 &&
-      report.modelPrompts.at(-1)?.includes("reason") === false,
-    { steps: detail.steps, prompt: report.modelPrompts.at(-1) },
+      report.modelPrompts.at(-1)?.includes("reason") === true,
+    { retryRun, before: retriedBefore.run, steps: detail.steps, prompt: report.modelPrompts.at(-1) },
+  );
+
+  const pictureIdea: WorkflowGraph = {
+    nodes: [
+      node("prompt", "prompt", 0, { text: "Make a picture idea." }),
+      node("agent", "agent", 300, { agentId: AGENT, task: "Write a picture prompt." }),
+    ],
+    edges: [{ id: "prompt-agent", from: "prompt", to: "agent", type: "text" }],
+    strokes: [],
+  };
+  const ideaRun = await startRun(workflows, "Retry after new steps", pictureIdea);
+  detail = await runUntil(workflows, ideaRun, (run) => stepOf(run, "agent")?.status === "running");
+  const ideaHandoff = report.handoffs.at(-1)?.deliveryId ?? "";
+  deliveries.set(ideaHandoff, { status: "completed", turnId: null, error: "The provider failed." });
+  detail = await runUntil(workflows, ideaRun, ended);
+  const failedIdea = stepOf(detail, "agent");
+  assert.ok(failedIdea?.status === "failed");
+  const ideaWorkflow = detail.run.workflowId;
+  const ideaDetail = await runCauseEffect(workflows.get(ideaWorkflow));
+  const withPicture = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: ideaWorkflow,
+      baseRevision: ideaDetail.revision,
+      graph: {
+        nodes: [
+          ...pictureIdea.nodes.map((item) =>
+            item.id === "agent" ? { ...item, fields: { ...item.fields, answer: "picture: text" } } : item,
+          ),
+          node("describe", "llm", 600, { prompt: "Describe {{picture}}." }),
+        ],
+        edges: [...pictureIdea.edges, { id: "agent-describe", from: "agent", to: "describe", type: "text" }],
+        strokes: [],
+      },
+    }),
+  );
+  assert.ok(withPicture.ok);
+  modelReplies = ["A red fox in the snow."];
+  const ideaRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: failedIdea.id, requestId: crypto.randomUUID() }),
+  );
+  const ideaRetryRun = ideaRetry.runId ?? "";
+  detail = await runUntil(workflows, ideaRetryRun, (run) => stepOf(run, "agent")?.status === "running");
+  const ideaRetryHandoff = report.handoffs.at(-1);
+  const ideaAnswer = await answerTool({ answer: { picture: "a fox" } }, [ideaRetryHandoff?.deliveryId ?? ""]);
+  complete(ideaRetryHandoff?.deliveryId ?? "", "Done.");
+  detail = await runUntil(workflows, ideaRetryRun, ended);
+  const ideaBefore = await runCauseEffect(workflows.run(ideaRun));
+  check(
+    "a retry after new answer fields and a new connected step runs both in a new run",
+    ideaRetryRun !== ideaRun &&
+      detail.run.source === ideaBefore.run.source &&
+      ideaRetryHandoff?.text.includes("openbot.workflow_answer") === true &&
+      ideaAnswer.ok &&
+      stepOf(detail, "agent")?.output === '{"picture":"a fox"}' &&
+      stepOf(detail, "describe")?.status === "done" &&
+      report.modelPrompts.at(-1)?.includes("a fox") === true,
+    { ideaRetryRun, ideaAnswer, steps: detail.steps, prompt: report.modelPrompts.at(-1) },
+  );
+
+  const asideGraph = (extra: boolean): WorkflowGraph => ({
+    nodes: [
+      node("prompt", "prompt", 0, { text: "Ticket: the app does not start." }),
+      node("model", "llm", 300, { prompt: "Rate this ticket." }),
+      ...(extra
+        ? [node("aside", "prompt", 0, { text: "Other notes." }), node("other", "llm", 300, { prompt: "Sum up." })]
+        : []),
+    ],
+    edges: [
+      { id: "prompt-model", from: "prompt", to: "model", type: "text" },
+      ...(extra ? [{ id: "aside-other", from: "aside", to: "other", type: "text" as const }] : []),
+    ],
+    strokes: [],
+  });
+  failModelCall = report.modelPrompts.length + 1;
+  const asideRun = await startRun(workflows, "Retry after an unrelated edit", asideGraph(false));
+  detail = await runUntil(workflows, asideRun, ended);
+  const failedAside = stepOf(detail, "model");
+  assert.ok(failedAside?.status === "failed");
+  const asideDetail = await runCauseEffect(workflows.get(detail.run.workflowId));
+  const asideSaved = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: detail.run.workflowId,
+      baseRevision: asideDetail.revision,
+      graph: asideGraph(true),
+    }),
+  );
+  assert.ok(asideSaved.ok);
+  modelReplies = ["Rated."];
+  const asideRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: failedAside.id, requestId: crypto.randomUUID() }),
+  );
+  detail = await runUntil(workflows, asideRun, ended);
+  check(
+    "a retry after an edit that the failed step does not reach stays in the same run",
+    asideRetry.runId === asideRun &&
+      stepOf(detail, "model")?.attempt === 2 &&
+      stepOf(detail, "model")?.status === "done",
+    { asideRetry, steps: detail.steps },
+  );
+
+  failModelCall = report.modelPrompts.length + 1;
+  const prepRun = await startRun(workflows, "Retry after a new step before it", asideGraph(false));
+  detail = await runUntil(workflows, prepRun, ended);
+  const failedPrep = stepOf(detail, "model");
+  assert.ok(failedPrep?.status === "failed");
+  const prepDetail = await runCauseEffect(workflows.get(detail.run.workflowId));
+  const withPrep = await runCauseEffect(
+    workflows.saveGraph({
+      workflowId: detail.run.workflowId,
+      baseRevision: prepDetail.revision,
+      graph: {
+        nodes: [...asideGraph(false).nodes, node("prep", "llm", 150, { prompt: "Clean up the ticket." })],
+        edges: [
+          { id: "prompt-prep", from: "prompt", to: "prep", type: "text" },
+          { id: "prep-model", from: "prep", to: "model", type: "text" },
+        ],
+        strokes: [],
+      },
+    }),
+  );
+  assert.ok(withPrep.ok);
+  modelReplies = ["Clean ticket.", "Rated."];
+  const prepRetry = await runCauseEffect(
+    workflows.retryStep({ stepId: failedPrep.id, requestId: crypto.randomUUID() }),
+  );
+  const prepRetryRun = prepRetry.runId ?? "";
+  detail = await runUntil(workflows, prepRetryRun, ended);
+  check(
+    "a retry after a new step before the failed step starts a new run that runs both",
+    prepRetryRun !== prepRun &&
+      stepOf(detail, "prep")?.status === "done" &&
+      stepOf(detail, "model")?.status === "done" &&
+      detail.run.status === "done",
+    { prepRetry, steps: detail.steps },
   );
 
   modelReplies = ["no JSON", "still no JSON"];

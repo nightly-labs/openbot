@@ -17,7 +17,16 @@ export const messages = {
     "Il fornitore del modello è occupato o ha un errore. {provider} riprova: tentativo {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "Il server del modello ha esaurito la memoria per questa chat. {provider} riprova: tentativo {attempt}. Una nuova chat richiede meno memoria.",
+  "status.provider.endpointRetryNotFound":
+    'OpenBot non trova {host}, l\'indirizzo di "{provider}". Riprova: tentativo {attempt}.',
+  "status.provider.endpointRetryRefused":
+    '"{provider}" su {host} non accetta la connessione. OpenBot riprova: tentativo {attempt}.',
+  "status.provider.endpointRetryCertificate":
+    'Il certificato di sicurezza di "{provider}" su {host} non è attendibile. OpenBot riprova: tentativo {attempt}.',
+  "status.provider.endpointRetryUnreachable":
+    'OpenBot non riesce a connettersi a "{provider}" su {host}. Riprova: tentativo {attempt}.',
   "status.provider.modelRetryRecovered": "Il fornitore del modello risponde di nuovo.",
+  "status.provider.modelAttemptRetried": "Il modello si è fermato prima di finire. {provider} ha riprovato.",
   "status.provider.retryRecovered": "{provider} riceve di nuovo risposte dal suo server.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude ha risposto alla velocità standard. Con un abbonamento Claude, la modalità veloce usa i crediti di utilizzo. Attivali nel tuo account Claude.",

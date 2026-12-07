@@ -33,6 +33,8 @@ export const messages = {
   "mcp.signIn.pasteHint":
     "別のデバイスでサインインした場合は、最後にそのブラウザーに表示されたアドレスをコピーしてここに貼り付けてください。",
   "mcp.test.connected": { other: "接続済み · ツール {count} 個" },
+  "mcp.test.noTools":
+    "接続済みですが、サーバーにツールがありません。サービス側の設定で有効になっているツールを確認して、もう一度テストしてください。",
   "mcp.status.testing": "テスト中…",
   "mcp.status.failed": "失敗",
   "mcp.status.enabled": "有効",
@@ -95,7 +97,7 @@ export const messages = {
   "mcp.panel.key": "キー",
   "mcp.panel.value": "値",
   "mcp.panel.testTitle": "テスト",
-  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。何も保存されません。",
+  "mcp.panel.testDescription": "この設定で一度接続し、提供されるツールを表示します。サーバーの設定は保存されません。",
   "mcp.panel.testConnection": "接続をテスト",
   "mcp.panel.notTested": "まだテストしていません。",
   "mcp.panel.signIn": "サインイン",
@@ -103,6 +105,7 @@ export const messages = {
   "mcp.panel.cancelSignIn": "サインインをキャンセル",
   "mcp.panel.useAddress": "このアドレスを使う",
   "mcp.panel.signInTo": "{name} にサインイン",
+  "mcp.panel.noSignInNeeded": "{name} はサインイン不要です。このまま使えます。",
   "mcp.panel.signInWaiting": {
     other: "ブラウザーでサインインを完了してください。OpenBot は {count} 分後に待機をやめます。",
   },

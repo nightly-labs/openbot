@@ -24,10 +24,14 @@ export function isEmptyStoredFile(contents: string): boolean {
   return contents.replaceAll("\0", "").trim() === "";
 }
 
+export function withoutByteOrderMark(contents: string): string {
+  return contents.startsWith("\uFEFF") ? contents.slice(1) : contents;
+}
+
 export function parseStoredJson<Value>(path: string, contents: string, decode: (value: unknown) => Value): Value {
   let value: unknown;
   try {
-    value = JSON.parse(contents.startsWith("\uFEFF") ? contents.slice(1) : contents);
+    value = JSON.parse(withoutByteOrderMark(contents));
   } catch {
     throw new Error(sourceText("error.storage.unreadableFile", { path }));
   }
@@ -43,7 +47,7 @@ export class AtomicFileWriteError extends Schema.TaggedError<AtomicFileWriteErro
   cause: Schema.Defect(),
 }) {}
 
-const HELD_TARGET_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500];
+export const HELD_TARGET_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500];
 
 export function isHeldTargetError(cause: unknown): boolean {
   if (process.platform !== "win32") return false;

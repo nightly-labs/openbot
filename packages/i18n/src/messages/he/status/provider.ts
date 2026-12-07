@@ -13,7 +13,16 @@ export const messages = {
   "status.provider.modelRetryServerError": "ספק המודל עמוס או שיש בו שגיאה. {provider} מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "לשרת המודל נגמר הזיכרון עבור השיחה הזו. {provider} מנסה שוב: ניסיון {attempt}. שיחה חדשה צריכה פחות זיכרון.",
+  "status.provider.endpointRetryNotFound":
+    "OpenBot לא מוצא את {host}, הכתובת של ״{provider}״. מנסה שוב: ניסיון {attempt}.",
+  "status.provider.endpointRetryRefused":
+    "״{provider}״ בכתובת {host} לא מקבל את החיבור. OpenBot מנסה שוב: ניסיון {attempt}.",
+  "status.provider.endpointRetryCertificate":
+    "אישור האבטחה של ״{provider}״ בכתובת {host} אינו מהימן. OpenBot מנסה שוב: ניסיון {attempt}.",
+  "status.provider.endpointRetryUnreachable":
+    "OpenBot לא מצליח להתחבר אל ״{provider}״ בכתובת {host}. מנסה שוב: ניסיון {attempt}.",
   "status.provider.modelRetryRecovered": "ספק המודל עונה שוב.",
+  "status.provider.modelAttemptRetried": "המודל נעצר לפני שסיים. {provider} ניסה שוב.",
   "status.provider.retryRecovered": "{provider} מקבל שוב תשובות מהשרת שלו.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "Claude ענה במהירות הרגילה. עם מינוי Claude, המצב המהיר משתמש בקרדיטים לשימוש. יש להפעיל אותם בחשבון Claude.",

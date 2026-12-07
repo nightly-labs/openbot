@@ -23,6 +23,8 @@
 @import "@openbot/ui/features/agents/first-agent-setup.css";
 @import "@openbot/ui/features/agents/avatar-editor.css";
 @import "./styles/app-shell.css";
+@import "@xterm/xterm/css/xterm.css";
+@import "./features/terminal/terminal.css";
 @import "@openbot/ui/features/sidebar/sidebar-working-badge.css";
 @import "@openbot/ui/features/sidebar/sidebar-felt-badges.css";
 @import "@openbot/ui/features/sidebar/sidebar-filter.css";
@@ -32,6 +34,7 @@
 @import "@openbot/ui/features/agent-dock/agent-dock.css";
 @import "./features/agent-dock/agent-dock.css";
 @import "./features/account/account-update-island.css";
+@import "./features/account/extension-sign-in.css";
 @import "@openbot/ui/features/servers/join-server-dialog.css";
 @import "@openbot/ui/features/servers/add-server-dialog.css";
 @import "@openbot/ui/features/servers/hosted-pricing-page.css";
@@ -39,6 +42,7 @@
 @import "@openbot/ui/features/servers/install-server-dialog.css";
 @import "@openbot/ui/features/servers/hosted-server-upsell.css";
 @import "@openbot/ui/features/billing/storage-tier-dialog.css";
+@import "@openbot/ui/features/billing/plan-change-dialog.css";
 @import "@openbot/ui/features/servers/restart-server-dialog.css";
 @import "@openbot/ui/features/servers/server-roles.css";
 @import "@openbot/ui/features/servers/server-audit-log.css";
@@ -72,6 +76,8 @@
 @import "./features/window/window.css";
 @import "./features/files/library.css";
 @import "./features/crm/crm-page.css";
+@import "./features/dashboard/dashboard-page.css";
+@import "./features/email/email-page.css";
 @import "@openbot/ui/features/settings/opencode-key-dialog.css";
 @import "./features/settings/settings-mobile-connect.css";
 @import "@openbot/ui/features/settings/settings-hosted-sites.css";
@@ -90,9 +96,11 @@
 @import "@openbot/ui/features/settings/chat-color-picker.css";
 @import "@openbot/ui/features/settings/logo-color-picker.css";
 @import "@openbot/ui/features/settings/sound-choice-select.css";
+@import "@openbot/ui/features/settings/agent-voices.css";
 @import "@openbot/ui/features/settings/talk-key-recorder.css";
 @import "@openbot/ui/features/settings/keyboard-shortcuts.css";
 @import "@openbot/ui/features/settings/notification-matrix.css";
+@import "@openbot/ui/features/settings/notification-rules.css";
 @import "@openbot/ui/features/settings/plan-start.css";
 @import "@openbot/ui/features/settings/mcp-connect-dialog.css";
 @import "./features/provider-updates/provider-updates.css";
@@ -108,6 +116,8 @@
 @import "@openbot/ui/features/billing/billing.css";
 @import "@openbot/ui/features/referral/referral.css";
 @import "@openbot/ui/features/crm/crm.css";
+@import "@openbot/ui/features/dashboard/dashboard.css";
+@import "@openbot/ui/features/email/email.css";
 @import "@openbot/ui/styles/reference-chip.css";
 @import "@openbot/ui/skill-preview.css";
 @import "./styles/window-glass.css";

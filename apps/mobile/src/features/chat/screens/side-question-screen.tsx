@@ -142,7 +142,7 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
   const dictation = useComposerDictation({
     enabled: isFocused && canAsk,
     focused: isFocused,
-    draft,
+    readDraft: () => draft,
     onDraft: setDraft,
   });
   const composerDictation = useComposerDictationWithSettings(dictation);

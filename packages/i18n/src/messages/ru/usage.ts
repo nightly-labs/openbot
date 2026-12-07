@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Стоимость",
   "usage.column.share": "Доля",
   "usage.column.tokens": "Токены",
+  "usage.column.cacheHitRate": "Доля попаданий в кэш",
   "usage.column.date": "Дата",
   "usage.column.costUsd": "Стоимость · USD",
   "usage.column.loads": "Загрузки",
@@ -34,6 +35,8 @@ export const messages = {
   },
   "usage.costEstimate": "Оценка по API · USD",
   "usage.knownTokens": "Известные токены без чтения из кэша",
+  "usage.cacheHitRate.summary": "{rate} попаданий в кэш",
+  "usage.missingUsage": "Для некоторых ходов с {providers} нет данных о токенах. Эти итоги их не учитывают.",
   "usage.provider.shareOfCost": "{share} известной стоимости",
   "usage.provider.shareOfTokens": "{share} известных токенов",
   "usage.dailyCost": "Стоимость по дням",
@@ -45,6 +48,7 @@ export const messages = {
   "usage.viewDailyData": "Данные по дням",
   "usage.totals.title": "Итого",
   "usage.totals.tokens": "Токены без чтения из кэша",
+  "usage.totals.cacheHitRate": "Доля попаданий в кэш",
   "usage.totals.processedTokens": "Обработанные токены с чтением из кэша",
   "usage.totals.cachedInput": "Входные из кэша",
   "usage.totals.uncachedInput": "Входные без кэша",
@@ -71,6 +75,8 @@ export const messages = {
     "Стоимость токенов в USD по ценам API. Это оценка, а не списание по подписке. Отдельная плата за инструменты и медиа не учитывается. Неизвестные цены и неполные данные об использовании остаются недоступными. Доли считаются только по известным значениям; неполные данные могут занижать итоги.",
   "usage.about.tokens":
     "Счётчики токенов не включают чтение из кэша. Каждый запрос к модели в рамках одного ответа заново читает кэшированный разговор, поэтому чтение из кэша может во много раз превышать остальные токены. В итогах оно показано как «Входные из кэша».",
+  "usage.about.cacheHitRate":
+    "Доля попаданий в кэш — это входные из кэша, делённые на все входные: из кэша, без кэша и создание кэша.",
   "usage.panel.label": "Использование агентов",
   "usage.panel.title": "Использование",
   "usage.panel.allAgents": "Все агенты",

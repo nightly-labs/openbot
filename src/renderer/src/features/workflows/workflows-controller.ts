@@ -3,6 +3,7 @@ import {
   applyWorkflowFolderAction,
   graphAgentIds,
   type StoredFileRow,
+  WORKFLOW_AUTO_VERSION_INTERVAL_MS,
   type WorkflowDetail,
   type WorkflowFolderAction,
   type WorkflowFoldersSnapshot,
@@ -56,6 +57,24 @@ const RUN_PAGE = 20;
 const CACHED_WORKFLOWS = 20;
 const SAVE_DELAY_MS = 400;
 const REFRESH_DELAY_MS = 50;
+const UPDATING_DELAY_MS = 400;
+const SAVE_RETRY_DELAYS_MS = [1_000, 4_000] as const;
+const VERSION_CLOCK_MARGIN_MS = 60_000;
+const NOT_STEP_KINDS: readonly WorkflowNodeKind[] = ["text", "note", "shape"];
+
+const stepCount = (graph: WorkflowGraph) => graph.nodes.filter((node) => !NOT_STEP_KINDS.includes(node.kind)).length;
+
+const triggerJson = (graph: WorkflowGraph) =>
+  stableJson(
+    graph.nodes
+      .filter((node) => node.kind === "trigger" || node.schedule !== undefined)
+      .map((node) => ({ id: node.id, kind: node.kind, fields: node.fields, schedule: node.schedule ?? null })),
+  );
+
+const autoVersionDue = (versions: readonly { at: string }[]) => {
+  const latest = Math.max(...versions.map((version) => Date.parse(version.at)).filter(Number.isFinite));
+  return !Number.isFinite(latest) || Date.now() - latest >= WORKFLOW_AUTO_VERSION_INTERVAL_MS - VERSION_CLOCK_MARGIN_MS;
+};
 
 const NO_OPTIONS: WorkflowGitHubRepositoryOptions = { labels: [], people: [] };
 
@@ -214,6 +233,7 @@ export function createWorkflowsController(
   const [folders, setFolders] = createSignal<WorkflowFoldersSnapshot>();
   const [build, setBuild] = createSignal<WorkflowBuild>();
   const [opening, setOpening] = createSignal<string>();
+  const [updating, setUpdating] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const playBuild = (workflowId: string, agentId: string, before: WorkflowGraph | null) =>
     setBuild((last) => ({ key: (last?.key ?? 0) + 1, workflowId, agentId, before }));
@@ -236,6 +256,7 @@ export function createWorkflowsController(
   let edits = 0;
   let writing = 0;
   let previewRequest = 0;
+  let opens = 0;
 
   let writes: Promise<void> = Promise.resolve();
   const queued = <T>(task: () => Promise<T>): Promise<T> => {
@@ -275,14 +296,16 @@ export function createWorkflowsController(
   };
   const cached = (workflowId: string) =>
     hostKey === undefined ? undefined : cache.get(hostKey)?.workflows.get(workflowId);
-  const putDetail = (workflowId: string, change: (detail: WorkflowDetail) => WorkflowDetail) => {
+  const putStored = (workflowId: string, change: (value: StoredWorkflow) => StoredWorkflow) => {
     const open = stored();
     const value = open?.detail.summary.id === workflowId ? open : cached(workflowId);
     if (!value) return;
-    const next = { ...value, detail: change(value.detail) };
+    const next = change(value);
     if (value === open) setStored(next);
     remember(next);
   };
+  const putDetail = (workflowId: string, change: (detail: WorkflowDetail) => WorkflowDetail) =>
+    putStored(workflowId, (value) => ({ ...value, detail: change(value.detail) }));
   const show = (value: StoredWorkflow) => {
     if (stored()?.detail.summary.id !== value.detail.summary.id) setBase(value.detail);
     setStored(value);
@@ -302,6 +325,15 @@ export function createWorkflowsController(
     dropPending(next.summary.id);
   };
   let saving: { workflowId: string; json: string } | undefined;
+  let failedSaves = 0;
+  const ownEvents = new Map<string, number>();
+  const heldEvents = new Map<string, number>();
+  const countOf = (counts: Map<string, number>, workflowId: string) => counts.get(workflowId) ?? 0;
+  const addCount = (counts: Map<string, number>, workflowId: string, by: number) => {
+    const next = countOf(counts, workflowId) + by;
+    if (next > 0) counts.set(workflowId, next);
+    else counts.delete(workflowId);
+  };
   const canvasShows = (workflowId: string) => !disposed && stored()?.detail.summary.id === workflowId;
 
   const reset = (next: WorkflowDetail) => {
@@ -359,7 +391,8 @@ export function createWorkflowsController(
   };
 
   let library: readonly WorkflowSummary[] | undefined;
-  const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[]) => {
+  const read = async (workflowId: string, agentId?: string, listed?: readonly WorkflowSummary[], ticket?: number) => {
+    const superseded = () => workflowId !== current || (ticket !== undefined && ticket !== opens);
     const seen = edits;
     const details = workflowId === current ? readDetail(workflowId) : undefined;
     details?.catch(() => undefined);
@@ -373,9 +406,9 @@ export function createWorkflowsController(
       if (entry) entry.library = list;
       else cache.set(hostKey, { library: list, workflows: new Map() });
     }
-    if (workflowId !== current || !list.some((summary) => summary.id === workflowId)) return;
+    if (superseded() || !list.some((summary) => summary.id === workflowId)) return;
     const [next, page, versions, github] = await (details ?? readDetail(workflowId));
-    if (disposed || workflowId !== current) return;
+    if (disposed || superseded()) return;
     const open = stored();
     const shown = open?.detail.summary.id === workflowId ? open.detail : undefined;
     const known = shown && bases.get(workflowId);
@@ -415,22 +448,101 @@ export function createWorkflowsController(
       readGitHubHistory(workflowId),
     ]);
 
-  const readOpening = async (workflowId: string, listed?: readonly WorkflowSummary[]) => {
+  const readOpening = async (workflowId: string, ticket: number, listed?: readonly WorkflowSummary[]) => {
     const shownId = stored()?.detail.summary.id;
-    setOpening(shownId !== undefined && shownId !== workflowId ? workflowId : undefined);
+    const savedCopyShown = shownId === workflowId;
+    setOpening(shownId !== undefined && !savedCopyShown ? workflowId : undefined);
+    setUpdating(false);
+    const slow = savedCopyShown
+      ? setTimeout(() => {
+          if (ticket === opens && !disposed) setUpdating(true);
+        }, UPDATING_DELAY_MS)
+      : undefined;
     try {
-      return await read(workflowId, undefined, listed);
+      return await read(workflowId, undefined, listed, ticket);
     } finally {
-      if (opening() === workflowId) setOpening(undefined);
+      clearTimeout(slow);
+      if (ticket === opens) {
+        setOpening(undefined);
+        setUpdating(false);
+      }
     }
   };
 
   const load = async (workflowId: string, listed?: readonly WorkflowSummary[]) => {
+    if (disposed) return;
+    const ticket = ++opens;
     current = workflowId;
     limit = RUN_PAGE;
     const known = cached(workflowId);
-    if (known && !disposed) show(known);
-    await readOpening(workflowId, listed);
+    if (known) show(known);
+    await readOpening(workflowId, ticket, listed);
+  };
+
+  const loadAfterWrites = (task: () => Promise<unknown>) => {
+    writes.then(task).catch(report);
+  };
+
+  const readVersions = (workflowId: string) => {
+    host.workflows.versions(workflowId).then(
+      (versions) => {
+        if (!disposed) putStored(workflowId, (value) => ({ ...value, versions }));
+      },
+      () => undefined,
+    );
+  };
+
+  const touchLibrary = (workflowId: string, steps: number) => {
+    const updatedAt = new Date().toISOString();
+    const touch = (summary: WorkflowSummary): WorkflowSummary =>
+      summary.id === workflowId ? { ...summary, updatedAt, steps: Math.max(0, summary.steps + steps) } : summary;
+    if (!summaries().some((summary) => summary.id === workflowId)) return touch;
+    const list = summaries().map(touch);
+    library = list;
+    setSummaries(list);
+    const entry = hostKey === undefined ? undefined : cache.get(hostKey);
+    if (entry) entry.library = list;
+    return touch;
+  };
+
+  const settleOwnEvent = (workflowId: string, claim: boolean) => {
+    if (claim) {
+      if (countOf(heldEvents, workflowId) > 0) addCount(heldEvents, workflowId, -1);
+      else addCount(ownEvents, workflowId, 1);
+    }
+    if (countOf(heldEvents, workflowId) === 0) return;
+    heldEvents.delete(workflowId);
+    refresh(workflowId);
+  };
+
+  const saved = (edit: { workflowId: string; graph: WorkflowGraph }, from: WorkflowBase, revision: number) => {
+    const { workflowId } = edit;
+    const known = bases.get(workflowId) ?? from;
+    if (revision <= known.revision) {
+      settleOwnEvent(workflowId, true);
+      return;
+    }
+    bases.set(workflowId, { revision, graph: edit.graph });
+    const sameTriggers = triggerJson(from.graph) === triggerJson(edit.graph);
+    const touch = sameTriggers ? touchLibrary(workflowId, stepCount(edit.graph) - stepCount(from.graph)) : undefined;
+    putDetail(workflowId, (detail) => ({
+      ...detail,
+      revision,
+      graph: edit.graph,
+      summary: touch ? touch(detail.summary) : detail.summary,
+    }));
+    settleOwnEvent(workflowId, sameTriggers);
+    if (!sameTriggers) return;
+    const versions = (stored()?.detail.summary.id === workflowId ? stored() : cached(workflowId))?.versions;
+    if (versions && autoVersionDue(versions)) readVersions(workflowId);
+  };
+
+  const saveFailed = (edit: { workflowId: string; graph: WorkflowGraph }, error: unknown) => {
+    pending ??= edit;
+    failedSaves += 1;
+    const delay = SAVE_RETRY_DELAYS_MS[failedSaves - 1];
+    if (!disposed && delay !== undefined && timer === undefined) timer = setTimeout(flush, delay);
+    if (failedSaves === 1) throw error;
   };
 
   const save = async (
@@ -454,17 +566,17 @@ export function createWorkflowsController(
       result = await host.workflows.saveGraph({ workflowId, baseRevision: from.revision, graph: edit.graph });
     } catch (error) {
       saving = undefined;
-      pending ??= edit;
-      throw error;
+      settleOwnEvent(workflowId, false);
+      return saveFailed(edit, error);
     }
     saving = undefined;
-    const known = bases.get(workflowId) ?? from;
+    failedSaves = 0;
     if (result.ok) {
-      if (result.revision <= known.revision) return;
-      bases.set(workflowId, { revision: result.revision, graph: edit.graph });
-      putDetail(workflowId, (detail) => ({ ...detail, revision: result.revision, graph: edit.graph }));
+      saved(edit, from, result.revision);
       return;
     }
+    settleOwnEvent(workflowId, false);
+    const known = bases.get(workflowId) ?? from;
     const newer = result.conflict;
     if (newer.revision <= known.revision) return;
     takeForeign(newer);
@@ -489,7 +601,7 @@ export function createWorkflowsController(
   const open = (workflowId: string) => {
     flush();
     closePreview();
-    write(() => load(workflowId));
+    loadAfterWrites(() => load(workflowId));
   };
 
   const keepTabs = (next: readonly string[]) => {
@@ -652,6 +764,23 @@ export function createWorkflowsController(
   };
 
   const refresh = (workflowId: string | null, agentId?: string) => {
+    if (workflowId !== null && agentId === undefined) {
+      if (countOf(ownEvents, workflowId) > 0) {
+        addCount(ownEvents, workflowId, -1);
+        return;
+      }
+      if (saving?.workflowId === workflowId) {
+        addCount(heldEvents, workflowId, 1);
+        return;
+      }
+    }
+    if (workflowId === null) {
+      ownEvents.clear();
+      if (pending !== undefined && failedSaves > 0) {
+        failedSaves = 0;
+        flush();
+      }
+    }
     refreshPending.set(`${workflowId ?? ""}\u0000${agentId ?? ""}`, { workflowId, agentId });
     refreshTimer ??= setTimeout(flushRefresh, REFRESH_DELAY_MS);
   };
@@ -779,7 +908,8 @@ export function createWorkflowsController(
     readGitHubCatalog();
     readFolders();
   });
-  void queued(async () => {
+  const openFirst = async () => {
+    const ticket = ++opens;
     const asked = untrack(() => requested?.workflowId());
     const remembered = hostKey === undefined ? undefined : readLastWorkflow(hostKey);
     const known = asked ?? (current === "" ? remembered : current);
@@ -789,20 +919,27 @@ export function createWorkflowsController(
       limit = RUN_PAGE;
       const shown = cached(known);
       if (shown && stored()?.detail.summary.id !== known) show(shown);
-      if (await readOpening(known)) return;
-      if (disposed) return;
+      if (await readOpening(known, ticket)) return;
     }
+    if (disposed || ticket !== opens) return;
     const list = library ?? (await host.workflows.list());
+    if (disposed || ticket !== opens) return;
     const wanted = untrack(() => requested?.workflowId());
     if (wanted !== undefined) requested?.taken();
     const found = list.find((summary) => summary.id === wanted) ?? list[0];
     if (found) {
-      if (!disposed) await load(found.id, list);
+      await load(found.id, list);
       return;
     }
-    const created = await host.workflows.create({ title: t("workflow.canvas.untitled") });
-    if (!disposed) await load(created.summary.id);
-  }).catch(() => setFailed(true));
+    const created = await writes.then(() => host.workflows.create({ title: t("workflow.canvas.untitled") }));
+    if (ticket === opens) await load(created.summary.id);
+  };
+  void Promise.resolve()
+    .then(openFirst)
+    .catch((error: unknown) => {
+      report(error);
+      setFailed(true);
+    });
   createEffect(
     () => requested?.workflowId(),
     (workflowId) => {
@@ -811,9 +948,10 @@ export function createWorkflowsController(
       if (workflowId === current) return;
       flush();
       closePreview();
-      write(async () => {
+      loadAfterWrites(async () => {
+        const before = opens;
         const list = await host.workflows.list();
-        if (!disposed && list.some((summary) => summary.id === workflowId)) await load(workflowId, list);
+        if (opens === before && list.some((summary) => summary.id === workflowId)) await load(workflowId, list);
       });
     },
   );
@@ -913,8 +1051,13 @@ export function createWorkflowsController(
     get opening() {
       return opening() !== undefined;
     },
+    get updating() {
+      return updating();
+    },
     onGraphChange: (graph) => {
       edits += 1;
+      if (pending !== undefined && pending.workflowId !== current) flush();
+      failedSaves = 0;
       pending = { workflowId: current, graph };
       clearTimeout(timer);
       timer = setTimeout(flush, SAVE_DELAY_MS);
@@ -946,7 +1089,7 @@ export function createWorkflowsController(
       tracked("stop_run", () => host.workflows.stopRun(runId)).catch(report);
     },
     onRetry: (stepId) => {
-      tracked("retry_step", () => host.workflows.retryStep({ stepId, requestId: crypto.randomUUID() })).catch(report);
+      start("retry_step", () => host.workflows.retryStep({ stepId, requestId: crypto.randomUUID() }));
     },
     onDecide: (stepId, approved) =>
       reported(tracked(approved ? "approve" : "reject", () => host.workflows.decide({ stepId, approved }))),
@@ -982,11 +1125,11 @@ export function createWorkflowsController(
     },
     onCreate: (input) => {
       flush();
-      return queued(async () => {
-        const created = await tracked("create", () => host.workflows.create(input));
-        await load(created.summary.id).catch(report);
-      }).then(
-        () => true,
+      return queued(() => tracked("create", () => host.workflows.create(input))).then(
+        async (created) => {
+          await load(created.summary.id).catch(report);
+          return true;
+        },
         () => false,
       );
     },
@@ -995,9 +1138,14 @@ export function createWorkflowsController(
     },
     get onSetPaused() {
       if (!host.pauseSupported()) return undefined;
-      return (workflowId: string, paused: boolean) => {
-        host.workflows.setPaused({ workflowId, paused }).catch(report);
-      };
+      return (workflowId: string, paused: boolean) =>
+        host.workflows.setPaused({ workflowId, paused }).then(
+          () => true,
+          (error: unknown) => {
+            report(error);
+            return false;
+          },
+        );
     },
     get onExport() {
       if (!host.portableSupported()) return undefined;

@@ -281,13 +281,6 @@
   display: none;
 }
 
-.agent-dock-add-list > hr {
-  height: 1px;
-  margin: var(--ui-menu-padding) calc(var(--ui-menu-padding) * -1);
-  border: 0;
-  background: var(--openbot-border);
-}
-
 .agent-dock-add-search {
   margin: calc(var(--ui-menu-padding) * -1) calc(var(--ui-menu-padding) * -1) var(--openbot-space-1);
 }

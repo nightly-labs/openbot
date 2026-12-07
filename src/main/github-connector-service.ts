@@ -98,6 +98,7 @@ export class GitHubConnectorService {
   #refreshing: Deferred.Deferred<GitHubConnectorRecord | null, GitHubOperationError> | null = null;
   #refreshCheck: ReturnType<typeof setInterval> | null = null;
   #refreshFailures = 0;
+  #lastRefreshFailure: unknown = null;
   #generation = 0;
   #disposed = false;
   #disposal: Deferred.Deferred<void, GitHubOperationError> | null = null;
@@ -106,6 +107,7 @@ export class GitHubConnectorService {
   readonly #botTokens: GitHubBotTokens;
   #renewingBotTokens: Deferred.Deferred<void, GitHubOperationError> | null = null;
   #repositoriesWritten: string | null = null;
+  #listedRepositories: string | null = null;
   #mcpProxy: GitHubMcpProxy | null = null;
   #mcpProxySecret = randomBytes(32).toString("base64url");
   #publicRepositoriesCache: {
@@ -288,11 +290,14 @@ export class GitHubConnectorService {
     function* (
       this: GitHubConnectorService,
     ): Effect.fn.Return<GitHubConnectorRepositories, GitHubOperationError, GitHubPlatform> {
-      const token = yield* this.accessToken();
+      const token = yield* this.#connectedAccessToken();
       if (!token) return { repositories: [], total: 0 };
-      this.#botTokens.invalidate();
       yield* this.#checkRefresh();
       const { repositories, total } = yield* this.#installationRepositories(token);
+      if (this.#listedRepositoriesChanged(repositories)) {
+        this.#botTokens.invalidate();
+        yield* this.#checkRefresh();
+      }
       return {
         repositories: repositories.map((repository) => ({
           fullName: repository.fullName,
@@ -308,7 +313,7 @@ export class GitHubConnectorService {
     function* (
       this: GitHubConnectorService,
     ): Effect.fn.Return<WorkflowGitHubCatalog, GitHubOperationError, GitHubPlatform> {
-      const token = yield* this.accessToken();
+      const token = yield* this.#connectedAccessToken();
       if (!token) return { connected: false, repositories: [] };
       if (this.#botTokens.due()) yield* this.#renewBotTokens().pipe(Effect.catch(() => Effect.void));
       const { repositories } = yield* this.#installationRepositories(token);
@@ -327,6 +332,16 @@ export class GitHubConnectorService {
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  #listedRepositoriesChanged(repositories: readonly GitHubConnectorRepository[]): boolean {
+    const listed = repositories
+      .map((repository) => repository.fullName.toLowerCase())
+      .sort()
+      .join("\n");
+    const changed = this.#listedRepositories !== listed;
+    this.#listedRepositories = listed;
+    return changed;
+  }
 
   pages(): { installUrl: string | null; revokeUrl: string | null } {
     const app = this.#app;
@@ -355,6 +370,18 @@ export class GitHubConnectorService {
     },
     (operation) => this.#owned(operation),
   ).bind(this);
+
+  readonly #connectedAccessToken = Effect.fn("GitHubConnector.connectedAccessToken")(function* (
+    this: GitHubConnectorService,
+  ): Effect.fn.Return<string | null, GitHubOperationError, GitHubPlatform> {
+    const token = yield* this.accessToken();
+    if (token || !this.#agentConnected()) return token;
+    return yield* new GitHubOperationError({
+      cause:
+        this.#lastRefreshFailure ??
+        new GitHubDeviceFlowError("unreachable", sourceText("error.connector.githubOffline")),
+    });
+  });
 
   readonly repositoryTokens = Effect.fn("GitHubConnector.repositoryTokens")(
     function* (
@@ -839,11 +866,13 @@ export class GitHubConnectorService {
         }),
       );
       this.#refreshFailures = 0;
+      this.#lastRefreshFailure = null;
       return committed ? next : null;
     }).pipe(
       Effect.catch(({ cause: error }) =>
         Effect.sync(() => {
           this.#refreshFailures += 1;
+          this.#lastRefreshFailure = error;
           if (this.#refreshFailures === 1) {
             logger.warn("The GitHub token could not be refreshed. OpenBot tries again each minute.", {
               cause: toLogValue(error),

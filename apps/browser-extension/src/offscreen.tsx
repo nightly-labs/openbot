@@ -1,12 +1,26 @@
 import type { XReplyPayload } from "@openbot/contracts/browser-extension-x";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { formatLocale, loadLocale, resolveLocale } from "@openbot/i18n";
+import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
 import { currentText, TextProvider } from "@openbot/ui/text";
 import { render } from "@solidjs/web";
 import { type ClientBrowserLink, createClientBrowserLink } from "./client-browser-link";
-import { BROWSER_HOLD_MESSAGE } from "./client-browser-messages";
-import { readServerId, readSession, useStorageArea } from "./extension-storage";
-import { createHostConnection, type HostConnection } from "./host-connection";
+import {
+  BROWSER_HOLD_MESSAGE,
+  nextOffscreenHoldDelayMs,
+  nextOffscreenRetryDelayMs,
+  OFFSCREEN_TARGET_RETRY_MAX_MS,
+  OFFSCREEN_TARGET_RETRY_MS,
+} from "./client-browser-messages";
+import {
+  type ExtensionSession,
+  readServerId,
+  readSession,
+  readSharingEnabled,
+  useStorageArea,
+} from "./extension-storage";
+import { canRetryConnection, createHostConnection, type HostConnection, isRefusedSession } from "./host-connection";
+import { createReconnectLoop } from "./reconnect-loop";
 import { xSend, xStatus } from "./x-agent";
 import {
   decodeXRequest,
@@ -42,56 +56,126 @@ const started = loadLocale(locale)
   });
 
 interface Target {
-  token: string;
+  saved: string | null;
+  host: RemoteTeamHost;
   hostId: string;
   connection: HostConnection;
   capabilities: string[];
   link: ClientBrowserLink;
 }
 
-let target: Target | null = null;
-let queue: Promise<unknown> = Promise.resolve();
+interface OwnedConnection {
+  token: string;
+  value: HostConnection;
+}
 
-function drop() {
+interface FailedTarget {
+  token: string;
+  saved: string | null;
+  at: number;
+  baseDelayMs: number;
+  delayMs: number;
+  refused: boolean;
+  error: unknown;
+}
+
+let target: Target | null = null;
+let owned: OwnedConnection | null = null;
+let failed: FailedTarget | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+let holdTimer: ReturnType<typeof setTimeout> | undefined;
+
+const reconnects = createReconnectLoop({
+  async connectAgain(hostId, connected) {
+    const current = target;
+    if (!current || current.hostId !== hostId) return;
+    await current.connection.connect(current.host);
+    if (target === current) connected();
+  },
+  retryable: canRetryConnection,
+  fail: () => dropTarget(),
+});
+
+function dropTarget() {
+  reconnects.stop();
   target?.link.dispose();
-  void target?.connection.dispose();
   target = null;
 }
 
-async function currentTarget(): Promise<Target | null> {
+function drop() {
+  dropTarget();
+  void owned?.value.dispose();
+  owned = null;
+}
+
+async function hostConnection(session: ExtensionSession): Promise<HostConnection> {
+  if (owned?.token === session.token) return owned.value;
+  drop();
+  const value: HostConnection = await createHostConnection(session, {
+    event: (event) => {
+      if (target?.connection === value) target.link.handleEvent(event);
+    },
+    state: (update) => {
+      const current = target;
+      if (current?.connection !== value || update.hostId !== current.hostId) return;
+      if (update.state === "online") {
+        reconnects.reset();
+        current.link.refresh();
+      } else if (update.state === "offline" && !update.code) void reconnects.reconnect(update.hostId);
+    },
+    sessionEnded: () => {
+      if (owned?.value === value) drop();
+    },
+  });
+  owned = { token: session.token, value };
+  return value;
+}
+
+function sameAttempt(attempt: FailedTarget | null, token: string, saved: string | null): attempt is FailedTarget {
+  return attempt !== null && attempt.token === token && attempt.saved === saved;
+}
+
+function failTarget(token: string, saved: string | null, error: unknown): FailedTarget {
+  const previous = sameAttempt(failed, token, saved) ? failed : null;
+  const { baseDelayMs, delayMs } = nextOffscreenRetryDelayMs(previous?.baseDelayMs ?? null);
+  return { token, saved, at: Date.now(), baseDelayMs, delayMs, refused: isRefusedSession(error), error };
+}
+
+function stillFailing(attempt: FailedTarget, maxWaitMs: number): boolean {
+  return attempt.refused || Date.now() < attempt.at + Math.min(attempt.delayMs, maxWaitMs);
+}
+
+async function currentTarget(maxWaitMs = OFFSCREEN_TARGET_RETRY_MAX_MS): Promise<Target | null> {
   const session = await readSession();
   if (!session) {
     drop();
+    failed = null;
     return null;
   }
   const saved = await readServerId();
-  if (target && target.token === session.token && (!saved || saved === target.hostId)) return target;
-  drop();
-  let link: ClientBrowserLink | null = null;
-  const connection = await createHostConnection(session, {
-    event: (event) => link?.handleEvent(event),
-    state: (update) => {
-      if (update.state === "online") link?.refresh();
-    },
-    sessionEnded: drop,
-  });
+  if (target && owned?.token === session.token && (!saved || saved === target.hostId || saved === target.saved))
+    return target;
+  if (sameAttempt(failed, session.token, saved) && stillFailing(failed, maxWaitMs)) throw failed.error;
+  dropTarget();
+  const connection = await hostConnection(session);
   try {
     const hosts = await connection.listHosts();
     const host = hosts.find((entry) => entry.hostId === saved) ?? hosts[0];
     if (!host) throw new Error(currentText().t("extension.connection.noServers"));
     const capabilities = await connection.connect(host);
-    link = createClientBrowserLink({ request: connection.request, capabilities });
-    target = { token: session.token, hostId: host.hostId, connection, capabilities, link };
+    const link = createClientBrowserLink({ request: connection.request, capabilities });
+    target = { saved, host, hostId: host.hostId, connection, capabilities, link };
+    failed = null;
     return target;
   } catch (error) {
-    await connection.dispose();
+    failed = failTarget(session.token, saved, error);
     throw error;
   }
 }
 
 async function status(): Promise<XStatusAnswer> {
   try {
-    const current = await currentTarget();
+    const current = await currentTarget(OFFSCREEN_TARGET_RETRY_MS);
     if (!current) return { ready: false, reason: "signed-out" };
     return await xStatus({
       hostId: current.hostId,
@@ -107,7 +191,7 @@ async function status(): Promise<XStatusAnswer> {
 async function send(payload: XReplyPayload, clientMessageId: string): Promise<XSendResult> {
   const { t } = currentText();
   try {
-    const current = await currentTarget();
+    const current = await currentTarget(0);
     if (!current) return { ok: false, error: t("extension.x.signedOut"), reached: false };
     return await xSend(
       { hostId: current.hostId, request: current.connection.request, capabilities: current.capabilities },
@@ -123,15 +207,32 @@ async function send(payload: XReplyPayload, clientMessageId: string): Promise<XS
   }
 }
 
+function scheduleHoldShared() {
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    holdTimer = undefined;
+    holdShared();
+  }, nextOffscreenHoldDelayMs());
+}
+
 function holdShared() {
   const work = queue
     .then(() => started)
     .then(async () => {
-      if (!target) await currentTarget();
+      const sharing = await readSharingEnabled().catch(() => false);
+      if (!sharing) return;
+      const current = target ?? (await currentTarget());
+      if (!current) return;
+      scheduleHoldShared();
     });
-  queue = work.catch(() => undefined);
+  queue = work.catch(() => {
+    void Promise.all([readSharingEnabled().catch(() => false), readSession().catch(() => null)])
+      .then(([sharing, session]) => {
+        if (sharing && session) scheduleHoldShared();
+      })
+      .catch(() => undefined);
+  });
 }
-window.setInterval(holdShared, 30_000);
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (isDynamicRecord(message) && message.kind === BROWSER_HOLD_MESSAGE && !sender.tab) {

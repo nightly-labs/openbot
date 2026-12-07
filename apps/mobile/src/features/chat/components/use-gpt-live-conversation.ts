@@ -5,7 +5,9 @@ import {
   type LiveVoiceSessionResponse,
   type LiveVoiceStartRequest,
 } from "@openbot/contracts/team-protocol/live-voice-v1";
+import { matchingSourceKeys } from "@openbot/i18n/source";
 import { useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 import { type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from "react-native-webrtc";
 import { scheduleOnRN } from "react-native-worklets";
@@ -29,11 +31,13 @@ interface GptLiveConversationInput {
   online: boolean;
   focused: boolean;
   foreground: boolean;
+  endsOnBack: boolean;
   agentId: string;
   voice: CodexLiveVoice | null;
   startSession: (input: LiveVoiceStartRequest) => Promise<LiveVoiceSessionResponse>;
   stopSession: (sessionId: string) => Promise<void>;
   serverId: string;
+  onPhoneVoice: () => void;
 }
 
 interface GptLiveState {
@@ -62,9 +66,16 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
   inputRef.current = input;
   const presence = useSharedValue(0);
   const level = useSharedValue(0);
-  const [controller] = useState(() => createController({ input: () => inputRef.current, setState, presence, level }));
+  const [codexMissingServer, setCodexMissingServer] = useState<string | null>(null);
+  const [controller] = useState(() =>
+    createController({ input: () => inputRef.current, setState, presence, level, codexMissing: setCodexMissingServer }),
+  );
 
   useEffect(() => subscribeLiveVoiceEvents(controller.hostEvent), [controller]);
+
+  useEffect(() => {
+    if (!input.focused) setCodexMissingServer(null);
+  }, [input.focused]);
 
   useEffect(() => {
     controller.connection(input.online);
@@ -75,7 +86,7 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
     if (state.open && (!input.focused || (!input.foreground && !starting))) controller.end();
   }, [controller, state.open, input.focused, input.foreground, starting]);
 
-  useLiveCallSession(controller, state.open, input.focused);
+  useLiveCallSession(controller, state.open, input.endsOnBack);
 
   return {
     open: state.open,
@@ -85,7 +96,8 @@ export function useGptLiveConversation(input: GptLiveConversationInput): LiveCon
     error: state.error,
     exit: state.exit,
     speakerId: null,
-    available: input.active && liveVoiceWebRtc !== null,
+    spoke: false,
+    available: input.active && liveVoiceWebRtc !== null && codexMissingServer !== input.serverId,
     micOpen: state.connected && state.phase === "listening",
     level,
     presence,
@@ -101,11 +113,13 @@ function createController({
   setState,
   presence,
   level,
+  codexMissing,
 }: {
   input: () => GptLiveConversationInput;
   setState: (change: (current: GptLiveState) => GptLiveState) => void;
   presence: SharedValue<number>;
   level: SharedValue<number>;
+  codexMissing: (serverId: string) => void;
 }) {
   let open = false;
   let exiting = false;
@@ -207,6 +221,22 @@ function createController({
     showFailureAlert(error, "voice", title, detail);
   }
 
+  function switchToPhoneVoice(): void {
+    release();
+    open = false;
+    exiting = false;
+    presence.set(0);
+    setState(() => CLOSED);
+    codexMissing(input().serverId);
+    const text = currentText();
+    Alert.alert(
+      text.t("mobile.chat.liveVoice.gptCodexMissingTitle"),
+      text.t("mobile.chat.liveVoice.gptCodexMissing"),
+      [{ text: text.t("common.continue"), onPress: () => input().onPhoneVoice() }],
+      { cancelable: false },
+    );
+  }
+
   function failEnded(error: string | null): void {
     const text = currentText();
     const caption = text.t("mobile.chat.liveVoice.gptEnded");
@@ -228,7 +258,9 @@ function createController({
       showCaption();
     } else if (turn.step === "user-done") {
       turns += 1;
-      if (phase !== "speaking") setPhase("thinking");
+      if (phase !== "speaking" && !silenceNextReply) setPhase("thinking");
+    } else if (turn.step === "request-started") {
+      if (phase !== "speaking" && !silenceNextReply) setPhase("thinking");
     } else if (turn.step === "reply-started") {
       currentReply = turn.id;
       routeCall();
@@ -354,13 +386,18 @@ function createController({
       });
     } catch (error) {
       if (own !== generation) return;
+      const missingCodex = isCodexMissing(error);
       mobileAnalytics.track("voice_conversation_action", {
         action: "start",
         server_kind: "remote",
         transcription: "cloud",
         result: "failed",
-        failure_code: "connection_failed",
+        failure_code: missingCodex ? "operation_failed" : "connection_failed",
       });
+      if (missingCodex) {
+        switchToPhoneVoice();
+        return;
+      }
       const text = currentText();
       const caption = text.t("mobile.chat.liveVoice.gptFailed");
       failWithAlert(text.t("mobile.chat.liveVoice.gptFailedTitle"), caption, text.errorMessage(error, caption), error);
@@ -462,4 +499,8 @@ function createController({
       open = false;
     },
   };
+}
+
+function isCodexMissing(error: unknown): boolean {
+  return error instanceof Error && matchingSourceKeys(error.message).includes("error.provider.codexMissing");
 }

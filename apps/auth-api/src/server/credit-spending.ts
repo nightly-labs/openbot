@@ -4,7 +4,9 @@ import { isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit } from "effect";
 import { type AccountAnalytics, type CreditActionEvent, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
+import { billingWalletChanged } from "./billing-copy-notice";
 import { BillingError, type BillingOperationError, billingCall } from "./billing-errors";
+import { ledgerTenthsSql } from "./credit-balance-snapshots";
 import { consumeGrantsSql, type WalletColumn, welcomeTenthsSql } from "./credit-grants";
 
 type Failure = BillingError | BillingOperationError;
@@ -82,6 +84,7 @@ export interface CreditSweepResult {
 
 export interface CreditSpendingOptions {
   database: D1Database;
+  billing: D1Database;
   now: () => number;
   analytics?: AccountAnalytics;
 }
@@ -90,6 +93,7 @@ export type CreditMediaDetails = Pick<CreditActionEvent, "resolution" | "duratio
 
 interface TrackedHoldRow {
   account_id: string | null;
+  wallet_user_id: string | null;
   server_id: string | null;
   model_id: string;
   kind: string | null;
@@ -100,8 +104,7 @@ interface TrackedHoldRow {
 }
 
 const TRACKED_HOLD_SQL = `RETURNING server_id, model_id, credits_tenths, charged_tenths, outcome, failure_reason,
-  COALESCE(actor_user_id, user_id, (SELECT owner_user_id FROM remote_hosts WHERE host_id = credit_holds.server_id))
-    AS account_id,
+  COALESCE(actor_user_id, user_id) AS account_id, user_id AS wallet_user_id,
   (SELECT kind FROM credit_media_models WHERE model_id = credit_holds.model_id) AS kind`;
 
 interface HoldRow {
@@ -141,7 +144,7 @@ const HOLD_OUTCOMES: readonly CreditHoldOutcome[] = [
 ];
 
 export function availableTenthsSql(column: WalletColumn, idParam: string): string {
-  return `((SELECT COALESCE(SUM(amount_tenths), 0) FROM credit_ledger WHERE ${column} = ${idParam})
+  return `(${ledgerTenthsSql(column, idParam)}
     - (SELECT COALESCE(SUM(credits_tenths), 0) FROM credit_holds WHERE ${column} = ${idParam} AND status = 'held'))`;
 }
 
@@ -165,7 +168,6 @@ interface SpenderParams {
   via: string;
 }
 
-const HOLD_SPENDER: SpenderParams = { user: "?2", server: "?3", actor: "?4", via: "?12" };
 const CHECK_SPENDER: SpenderParams = { user: "?1", server: "?2", actor: "?3", via: "?4" };
 
 function spenderSql(wallet: CreditWallet, { user, server, actor, via }: SpenderParams): string {
@@ -248,17 +250,49 @@ function checkResult(check: CreditJobCheck): CreditJobResult | null {
 
 export class CreditSpending {
   readonly #database: D1Database;
+  readonly #billing: D1Database;
   readonly #now: () => number;
   readonly #analytics: AccountAnalytics;
 
   constructor(options: CreditSpendingOptions) {
     this.#database = options.database;
+    this.#billing = options.billing;
     this.#now = options.now;
     this.#analytics = options.analytics ?? NO_ACCOUNT_ANALYTICS;
   }
 
-  #trackSettled(rows: readonly TrackedHoldRow[]): void {
-    for (const row of rows) this.#analytics.track(row.account_id, settledEvent(row));
+  #withAccounts(rows: readonly TrackedHoldRow[]): Effect.Effect<readonly TrackedHoldRow[]> {
+    const servers = [
+      ...new Set(rows.flatMap((row) => (row.account_id === null && row.server_id !== null ? [row.server_id] : []))),
+    ];
+    if (servers.length === 0 || this.#analytics === NO_ACCOUNT_ANALYTICS) return Effect.succeed(rows);
+    return billingCall(() =>
+      this.#database
+        .prepare("SELECT host_id, owner_user_id FROM remote_hosts WHERE host_id IN (SELECT value FROM json_each(?1))")
+        .bind(JSON.stringify(servers))
+        .all<{ host_id: string; owner_user_id: string }>(),
+    ).pipe(
+      Effect.map((owners) => {
+        const ownerOf = new Map(owners.results.map((owner) => [owner.host_id, owner.owner_user_id]));
+        return rows.map((row) =>
+          row.account_id === null && row.server_id !== null
+            ? { ...row, account_id: ownerOf.get(row.server_id) ?? null }
+            : row,
+        );
+      }),
+      Effect.orElseSucceed(() => rows),
+    );
+  }
+
+  #trackSettled(rows: readonly TrackedHoldRow[]): Effect.Effect<void> {
+    billingWalletChanged(...rows.map((row) => row.wallet_user_id));
+    return this.#withAccounts(rows).pipe(
+      Effect.flatMap((tracked) =>
+        Effect.forEach(tracked, (row) => Effect.sync(() => this.#analytics.track(row.account_id, settledEvent(row))), {
+          discard: true,
+        }),
+      ),
+    );
   }
 
   readonly hold = Effect.fn("CreditSpending.hold")(function* (
@@ -270,15 +304,21 @@ export class CreditSpending {
     const now = this.#now();
     const welcome = `(?11 = 1 AND ${welcomeTenthsSql(column, "?10")} >= ?6)`;
     const viaServerId = "userId" in input.wallet ? (input.viaServerId ?? null) : null;
-    yield* billingCall(() =>
+    const allowed = yield* billingCall(() =>
       this.#database
+        .prepare(`SELECT 1 AS allowed WHERE ${spenderSql(input.wallet, CHECK_SPENDER)}`)
+        .bind(ids.userId, ids.serverId, input.actorUserId, viaServerId)
+        .first<{ allowed: number }>(),
+    );
+    yield* billingCall(() =>
+      this.#billing
         .prepare(
           `INSERT INTO credit_holds(
              job_id, user_id, server_id, actor_user_id, model_id, credits_tenths, created_at, check_at, expires_at,
              funding, via_server_id
            )
            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, CASE WHEN ${welcome} THEN 'welcome' ELSE 'paid' END, ?12
-            WHERE ${spenderSql(input.wallet, HOLD_SPENDER)}
+            WHERE ?13 = 1
               AND (${welcome} OR (?12 IS NULL
                 AND ${paidTenthsSql(column, "?10")} - ${overdueGrantTenthsSql(column, "?10", "?7")} >= ?6))
            ON CONFLICT(job_id) DO NOTHING`,
@@ -296,20 +336,16 @@ export class CreditSpending {
           ids.userId ?? ids.serverId,
           input.welcome === true ? 1 : 0,
           viaServerId,
+          allowed ? 1 : 0,
         )
         .run(),
     );
     const stored = yield* this.find(input.jobId);
     if (stored) {
+      billingWalletChanged(ids.userId);
       if (sameRequest(stored, input)) return stored;
       return yield* new BillingError(409, "credits_job_conflict", sourceText("error.billing.creditsJobConflict"));
     }
-    const allowed = yield* billingCall(() =>
-      this.#database
-        .prepare(`SELECT 1 AS allowed WHERE ${spenderSql(input.wallet, CHECK_SPENDER)}`)
-        .bind(ids.userId, ids.serverId, input.actorUserId, viaServerId)
-        .first<{ allowed: number }>(),
-    );
     if (!allowed)
       return yield* new BillingError(403, "credits_spend_member", sourceText("error.billing.creditsSpendMember"));
     return yield* new BillingError(409, "credits_spend_not_enough", sourceText("error.billing.creditsSpendNotEnough"));
@@ -323,7 +359,7 @@ export class CreditSpending {
     upstream: string | null = null,
   ): Effect.fn.Return<CreditHold | null, Failure> {
     const started = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `UPDATE credit_holds SET provider_job_id = ?2, upstream = ?3, submit_lease_until = NULL
             WHERE job_id = ?1 AND provider_job_id IS NULL
@@ -332,7 +368,7 @@ export class CreditSpending {
         .bind(jobId, providerJobId, upstream)
         .all<TrackedHoldRow>(),
     );
-    for (const row of started.results) {
+    for (const row of yield* this.#withAccounts(started.results)) {
       if (row.outcome === null) this.#analytics.track(row.account_id, { ...holdEvent(row), ...details });
     }
     return yield* this.find(jobId);
@@ -345,7 +381,7 @@ export class CreditSpending {
   ): Effect.fn.Return<CreditSubmitTarget | null, Failure> {
     const now = this.#now();
     const claimed = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `UPDATE credit_holds
               SET submitted_at = COALESCE(submitted_at, ?2), submit_lease_until = ?3,
@@ -382,7 +418,7 @@ export class CreditSpending {
     jobId: string,
   ): Effect.fn.Return<void, Failure> {
     yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare("UPDATE credit_holds SET submit_lease_until = NULL WHERE job_id = ?1 AND status = 'held'")
         .bind(jobId)
         .run(),
@@ -399,8 +435,8 @@ export class CreditSpending {
       result.outcome === "completed" && result.charged !== undefined ? creditTenths(result.charged) : null;
     const now = this.#now();
     const [settled] = yield* billingCall(() =>
-      this.#database.batch<TrackedHoldRow>([
-        this.#database
+      this.#billing.batch<TrackedHoldRow>([
+        this.#billing
           .prepare(
             `UPDATE credit_holds
                 SET status = ?2, outcome = ?3,
@@ -419,7 +455,7 @@ export class CreditSpending {
             now,
             result.outcome === "completed" ? null : (result.reason ?? null),
           ),
-        this.#database
+        this.#billing
           .prepare(
             consumeGrantsSql(
               `SELECT user_id, server_id, funding, charged_tenths AS tenths, created_at FROM credit_holds
@@ -428,7 +464,7 @@ export class CreditSpending {
             ),
           )
           .bind(jobId),
-        this.#database
+        this.#billing
           .prepare(
             `INSERT INTO credit_ledger(
                entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at
@@ -441,7 +477,7 @@ export class CreditSpending {
           .bind(jobId, now),
       ]),
     );
-    this.#trackSettled(settled?.results ?? []);
+    yield* this.#trackSettled(settled?.results ?? []);
     return yield* this.find(jobId);
   }).bind(this);
 
@@ -450,7 +486,7 @@ export class CreditSpending {
     jobId: string,
   ): Effect.fn.Return<CreditHold | null, Failure> {
     const row = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `SELECT job_id, user_id, server_id, actor_user_id, model_id, credits_tenths, status, outcome, charged_tenths,
                   provider_job_id, upstream, funding, via_server_id, failure_reason
@@ -468,24 +504,25 @@ export class CreditSpending {
   ): Effect.fn.Return<CreditSweepResult, Failure> {
     const now = this.#now();
     const abandoned = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `UPDATE credit_holds SET status = 'released', outcome = 'abandoned', settled_at = ?1
-            WHERE status = 'held' AND provider_job_id IS NULL AND submitted_at IS NULL AND created_at <= ?2
+            WHERE status = 'held' AND provider_job_id IS NULL AND COALESCE(submitted_at, created_at) <= ?2
+              AND (submit_lease_until IS NULL OR submit_lease_until <= ?1)
            ${TRACKED_HOLD_SQL}`,
         )
         .bind(now, now - CREDIT_HOLD_START_GRACE_MS)
         .all<TrackedHoldRow>(),
     );
-    this.#trackSettled(abandoned.results);
+    yield* this.#trackSettled(abandoned.results);
     let settled = 0;
     let rechecked = 0;
     const runningPastLimit: string[] = [];
     if (checkJob) {
       const due = yield* billingCall(() =>
-        this.#database
+        this.#billing
           .prepare(
-            `SELECT job_id, provider_job_id, upstream, created_at, expires_at FROM credit_holds
+            `SELECT job_id, provider_job_id, upstream, created_at, expires_at FROM credit_holds INDEXED BY credit_holds_due
               WHERE status = 'held' AND provider_job_id IS NOT NULL AND (check_at <= ?1 OR expires_at <= ?1)
               ORDER BY MIN(check_at, expires_at) LIMIT ?2`,
           )
@@ -505,7 +542,7 @@ export class CreditSpending {
           continue;
         }
         yield* billingCall(() =>
-          this.#database
+          this.#billing
             .prepare("UPDATE credit_holds SET check_at = ?2 WHERE job_id = ?1 AND status = 'held'")
             .bind(row.job_id, nextCheckAt(now, row.created_at))
             .run(),
@@ -514,7 +551,7 @@ export class CreditSpending {
       }
     }
     const expired = yield* billingCall(() =>
-      this.#database
+      this.#billing
         .prepare(
           `UPDATE credit_holds SET status = 'released', outcome = 'expired', settled_at = ?1
             WHERE status = 'held' AND expires_at <= ?1
@@ -525,7 +562,7 @@ export class CreditSpending {
         .bind(now, checkJob ? 1 : 0, now - CREDIT_HOLD_LIMIT_MS, JSON.stringify(runningPastLimit))
         .all<TrackedHoldRow>(),
     );
-    this.#trackSettled(expired.results);
+    yield* this.#trackSettled(expired.results);
     return { abandoned: abandoned.results.length, settled, rechecked, expired: expired.results.length };
   }).bind(this);
 }

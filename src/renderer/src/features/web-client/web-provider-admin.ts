@@ -30,14 +30,19 @@ import {
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { LIVE_VOICE_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/live-voice-account-v1";
 import { PROVIDER_ACCOUNT_CODE_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-code-v1";
-import { PROVIDER_ACCOUNT_KEYS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
+import {
+  PROVIDER_ACCOUNT_API_KEYS_CAPABILITY,
+  PROVIDER_ACCOUNT_KEYS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import {
   type ProviderAccountRelay,
   providerAccountRelay,
 } from "@openbot/contracts/team-protocol/provider-account-relays";
+import { PROVIDER_ACCOUNTS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   decodeDetectedAgents,
@@ -47,11 +52,7 @@ import {
   PROVIDER_DETECTION_CAPABILITY,
   PROVIDER_DETECTION_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-detection-v1";
-import {
-  PROVIDER_FROZEN_ACCOUNTS_LIMIT,
-  PROVIDER_MANY_ACCOUNTS_CAPABILITY,
-  PROVIDER_MANY_ACCOUNTS_LIMIT,
-} from "@openbot/contracts/team-protocol/provider-many-accounts-v1";
+import { peerProviderAccountLimit } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { providerSignInRelay } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { PROVIDER_SIGN_OUT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
@@ -89,10 +90,13 @@ import {
   type HostProviderDefault,
   listCustomAgents,
   listCustomProviders,
-  listProviderAccountsWithModels,
+  loadProviderAccountParts,
+  type ProviderAccountPartsEntry,
+  type ProviderAccountPartsStore,
   type ProviderCodeLoginRoutes,
   type ProviderRuntimeRoutes,
   providerAccountCodeLoginStatus,
+  providerAccountPartLoaders,
   providerAccountSignInStatus,
   providerAccountUsage,
   providerHostSignInStatus,
@@ -183,6 +187,7 @@ function webProviderAdmin(
   liveVoiceAccount: () => boolean,
   providerRelay: (provider: AgentProviderId) => ReturnType<typeof providerSignInRelay>,
 ): ProviderAdminDesktopApi {
+  const accountParts = new Map<string, ProviderAccountPartsEntry>();
   return {
     startCodeLogin: async (provider, serverId) =>
       runTeamEffect(
@@ -267,16 +272,21 @@ function webProviderAdmin(
       runTeamEffect(
         deleteCustomProvider(request(serverId), input, customRoutes()).pipe(Effect.mapError((error) => error.cause)),
       ),
-    accounts: async (serverId) =>
-      runTeamEffect(
-        listProviderAccountsWithModels(
-          request(serverId),
-          accountModels(),
-          accountPools(),
-          liveVoiceAccount(),
-          accountPoolStrategy(),
-        ).pipe(Effect.mapError((error) => error.cause)),
-      ),
+    accounts: async (reload, serverId) => {
+      const loaders = providerAccountPartLoaders(request(serverId), {
+        models: accountModels(),
+        pools: accountPools(),
+        liveVoice: liveVoiceAccount(),
+        poolStrategy: accountPoolStrategy(),
+      });
+      const store: ProviderAccountPartsStore = {
+        current: () => accountParts.get(serverId) ?? null,
+        save: (entry) => accountParts.set(serverId, entry),
+      };
+      return runTeamEffect(
+        loadProviderAccountParts(loaders, reload, store).pipe(Effect.mapError((error) => error.cause)),
+      );
+    },
     accountUsage: async (serverId) =>
       runTeamEffect(providerAccountUsage(request(serverId)).pipe(Effect.mapError((error) => error.cause))),
     startAccountSignIn: async (input, serverId) =>
@@ -478,10 +488,18 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
   const accountsServerId = createMemo(() => remoteAdminServer(options.server(), PROVIDER_ACCOUNTS_CAPABILITY)?.id);
   const hostAccounts = createHostAccounts({
     serverId: accountsServerId,
-    accounts: (id) => admin.accounts(id),
+    hostSignalsChanges: () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNTS_EVENTS_CAPABILITY),
+    connection: () => (options.server()?.state === "online" ? "online" : undefined),
+    accounts: (id, reload) => admin.accounts(reload, id),
     usage: (id) => admin.accountUsage(id),
   });
-  const status = createMemo(() => withHostAccounts(options.status(), hostAccounts.host()));
+  const status = createMemo(() =>
+    withHostAccounts(
+      options.status(),
+      hostAccounts.host(),
+      serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY),
+    ),
+  );
   const providerUseServerId = createMemo(() => remoteAdminServer(options.server(), PROVIDER_USE_CAPABILITY)?.id);
   const [providerUse, setProviderUse] = createSignal<{ serverId: string; off: AgentProviderId[] }>();
   let providerUseVersion = 0;
@@ -527,6 +545,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         ...(accountsServerId() ? { accountSignIn: accountSignIn(accountsServerId() ?? "") } : {}),
         ...(relayed ? { accountRelay: accountRelay(accountsServerId() ?? "", relayed) } : {}),
         ...(accountCodeServerId() ? { accountCode: accountCode(accountCodeServerId() ?? "") } : {}),
+        ...(id && runtimes.providerRuntimeDownloadsAvailable()
+          ? {
+              download: async (provider: AgentProviderId) => {
+                if (serverId() === id) await runtimes.downloadProviderRuntime(provider);
+              },
+            }
+          : {}),
         relay: {
           hostName: options.server()?.name ?? "",
           start: (provider: AgentProviderId) => admin.startRelaySignIn(provider, id ?? ""),
@@ -621,9 +646,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
       },
       rename: (provider, accountId, label) => changed(admin.renameAccount({ provider, accountId, label }, id)),
       remove: (provider, accountId) => changed(admin.removeAccount({ provider, accountId }, id)),
-      maxAccounts: serverSupportsCapability(options.server(), PROVIDER_MANY_ACCOUNTS_CAPABILITY)
-        ? PROVIDER_MANY_ACCOUNTS_LIMIT
-        : PROVIDER_FROZEN_ACCOUNTS_LIMIT,
+      maxAccounts: peerProviderAccountLimit((capability) => serverSupportsCapability(options.server(), capability)),
       ...(remoteAdminServer(options.server(), PROVIDER_USAGE_RESET_CAPABILITY)?.id === id
         ? {
             usageResets: (provider: AgentProviderId) => admin.usageResets(provider, id),
@@ -670,6 +693,7 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
         ? {
             connectKey: (provider: AgentProviderId, accountId: string | null, key: string) =>
               changed(admin.connectAccountKey({ provider, accountId, key }, id)),
+            apiKeyAccounts: remoteAdminServer(options.server(), PROVIDER_ACCOUNT_API_KEYS_CAPABILITY)?.id === id,
           }
         : {}),
     };
@@ -754,6 +778,10 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     if (!store) throw new Error(currentText().t("webClient.error.saveEndpointOffline"));
     return store.updateCustomProvider(value);
   };
+  const refreshEndpoints = () =>
+    void customProviders()
+      ?.refreshCustomProviders()
+      .catch(() => undefined);
   const settings: HostProviderSettings = {
     get acpRegistry() {
       return registry();
@@ -860,12 +888,13 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     get onShown() {
       const store = detection();
       const readsUse = providerUseServerId() !== undefined;
-      if (!store && !readsUse) return undefined;
       return () => {
+        refreshEndpoints();
         if (store) void store.scan();
         if (readsUse) refreshProviderUse();
       };
     },
+    refreshCustomProviders: refreshEndpoints,
     connection,
   };
   return {

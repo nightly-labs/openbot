@@ -68,6 +68,8 @@ export const messages = {
     "Cette connexion ne prend pas en charge une nouvelle conversation ni la compaction dans un canal.",
   "error.team.channelPictureUnsupported": "Les images de canal ne sont pas prises en charge par cette connexion.",
   "error.team.channelDeleteUnsupported": "La suppression de canaux n’est pas prise en charge par cette connexion.",
+  "error.team.routineCheckScriptsUnsupported":
+    "Cette connexion ne prend pas en charge les scripts de vérification des routines.",
   "error.team.historyDeleteUnsupported":
     "La suppression de l’historique n’est pas prise en charge par cette connexion.",
   "error.team.channelTaskCancelUnsupported":
@@ -80,6 +82,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "L’ajout d’agents n’est pas pris en charge par cette connexion.",
   "error.team.agentHideUnsupported": "Le masquage d’agents n’est pas pris en charge par cette connexion.",
   "error.team.agentColorsUnsupported": "Les couleurs d’agents ne sont pas prises en charge par cette connexion.",
+  "error.team.agentVoicesUnsupported": "Les voix d’agents ne sont pas prises en charge par cette connexion.",
   "error.team.chatColorsUnsupported": "Les couleurs de discussion ne sont pas prises en charge par cette connexion.",
   "error.team.routineRunPlaceUnsupported": "Cette connexion ne peut pas changer l’endroit où une routine s’exécute.",
   "error.team.routinePauseReasonsUnsupported": "Cette connexion ne peut pas montrer pourquoi une routine est en pause.",
@@ -93,6 +96,8 @@ export const messages = {
     "Cette connexion ne peut pas afficher les demandes d’un fil annexe aux autres agents.",
   "error.team.hostTurnLimitsUnsupported":
     "Cette connexion ne peut pas afficher ni modifier les limites de fils du serveur.",
+  "error.team.hostAgentLimitUnsupported":
+    "Cette connexion ne peut pas afficher ni modifier la limite d’agents du serveur.",
   "error.team.usageLimitUnsupported":
     "Cette connexion ne peut pas afficher ni modifier les limites d’utilisation des agents.",
   "error.team.hermesImportUnsupported": "Cette connexion ne peut pas importer de profils Hermes depuis le serveur.",
@@ -105,9 +110,12 @@ export const messages = {
     "Les dossiers dans des dossiers ne sont pas pris en charge par cette connexion.",
   "error.team.libraryFoldersUnsupported":
     "Les dossiers de la Bibliothèque ne sont pas pris en charge par cette connexion.",
+  "error.team.dashboardUnsupported": "Cette connexion ne prend pas en charge le Tableau de bord.",
   "error.team.workflowFoldersUnsupported": "Cette connexion ne prend pas en charge les dossiers de workflows.",
   "error.team.agentNotificationLevelsUnsupported":
     "Ce serveur ne peut pas garder votre propre niveau de notifications pour chaque agent. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
+  "error.team.notificationRulesUnsupported":
+    "Ce serveur ne peut pas garder vos règles de notifications. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.sidebarPinsUnsupported":
     "Ce serveur ne peut pas garder vos discussions épinglées pour tous vos appareils. Mettez à jour OpenBot sur l’ordinateur qui l’exécute.",
   "error.team.agentInstructionsUnsupported":
@@ -165,6 +173,8 @@ export const messages = {
     "Cette connexion ne prend pas en charge l’option de configuration Claude Code.",
   "error.team.claudeCompactWindowUnsupported":
     "Cette connexion ne prend pas en charge la taille de compactage de Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Cette connexion ne prend pas en charge la taille de compactage de ce fournisseur.",
   "error.team.cacheExpiryCompactionUnsupported":
     "Cette connexion ne prend pas en charge le compactage avant l’expiration du cache.",
   "error.team.mediaApprovalCreditsUnsupported":
@@ -230,6 +240,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Cette connexion ne prend pas en charge les attentes ouvertes.",
   "error.team.pendingApprovalUnsupported": "Cette connexion ne permet pas de lire une approbation complète.",
   "error.team.pendingPromptsUnsupported": "Cette connexion ne permet pas de lire les questions ouvertes.",
+  "error.team.attentionQueueUnsupported": "Cette connexion ne permet pas de lire la liste de ce qui vous attend.",
   "error.team.phoneFeedbackUnsupported":
     "Cette connexion ne permet pas d'envoyer un rapport depuis l'app du téléphone.",
   "error.team.messagePinsUnsupported": "Cette connexion ne prend pas en charge les messages épinglés.",
@@ -245,4 +256,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Cette connexion ne prend pas en charge le réglage du contenu distant. Mettez à jour OpenBot sur le serveur.",
   "error.team.remoteChatContentRequired": "Le réglage du contenu distant doit être activé ou désactivé.",
+  "error.team.turnRetryUnsupported": "Ce serveur ne peut pas relancer un tour. Mettez à jour OpenBot sur le serveur.",
+  "error.team.retryModelInvalid": "Le modèle du nouvel essai n’est pas valide.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -75,7 +75,9 @@ shape:
 | `occurredAt` | Optional. A date string. If you do not send it, OpenBot uses the receipt time. |
 | `data` | Optional. Any JSON value. If you do not send it, the value is `null`. |
 
-The body must be UTF-8 and at most 64 KiB.
+The body must be UTF-8 and at most 512 KiB. A server on a version before this limit takes at most
+64 KiB. When the JSON of `data` is longer than 60,000 characters, the agent gets the start of the data
+and the path of a file on the server that has all of it. Filters still read all of the data.
 
 ### Event type and filters
 
@@ -135,7 +137,7 @@ if (response.status !== 200 && response.status !== 202) {
 | `400` | The body is not valid. | No. Correct the body. |
 | `401` | A header or the signature is not valid, or the timestamp is not within 5 minutes of the host clock. | No. Correct the secret, the headers, or the clock. |
 | `404` | The host does not know the route. | No |
-| `413` | The body is larger than 64 KiB, or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
+| `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
 | `415` | `Content-Type` is not `application/json`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
 | `503` | The host is offline, busy, or did not answer in 2.5 seconds. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later |
@@ -191,8 +193,15 @@ The body must be a JSON object with a `type` string. OpenBot reads the request a
 | `occurredAt` | The `timestamp` field of the body when it is a date string, otherwise the receipt time. |
 | `data` | The complete body. A filter reads it from the root, for example `/metadata/trigger_slug` for a Composio trigger. |
 
-The responses and the retry rules are the same as for the OpenBot format. A host that has an older
-OpenBot version cannot check this format, and the relay answers `401`.
+Some senders, such as AgentMail, always send `"type": "event"` and put the event name in an
+`event_type` field. When the body has an `event_type` string, the event type of the routine can
+be equal to `type` or to `event_type`. For example, `message.received` and `event` both match an
+AgentMail `message.received` event. The run and the history keep the value of `type`.
+
+The responses and the retry rules are the same as for the OpenBot format, with one difference: when
+the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
+only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
+older OpenBot version cannot check this format, and the relay answers `401`.
 
 ## History
 

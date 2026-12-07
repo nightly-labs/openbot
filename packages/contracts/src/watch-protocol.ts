@@ -1,5 +1,6 @@
 import { isDynamicRecord, isString } from "./runtime-values";
 import type { ServerAppearanceShape } from "./team-protocol/host-appearance-v1";
+import { ANDROID_PUSH_TOKEN_PATTERN } from "./team-protocol/push-notifications-android-v1";
 
 export const WATCH_PROTOCOL_VERSION = 1;
 
@@ -10,6 +11,7 @@ export const WATCH_AGENT_LIMIT = 40;
 export const WATCH_CHANNEL_LIMIT = 20;
 export const WATCH_CHANNEL_MEMBERS = 4;
 export const WATCH_HIDDEN_LIMIT = 200;
+export const WATCH_WIDGET_PUSH_TOKEN_PATTERN = /^(?:[0-9a-f]{2}){8,256}$/u;
 
 export type WatchAgentState = "waiting" | "working" | "idle";
 
@@ -82,6 +84,7 @@ export interface WatchAgent {
   state: WatchAgentState;
   detail: string | null;
   updated: string | null;
+  updatedAt?: number;
   turnId: string | null;
   reply: string | null;
   wait: WatchWait | null;
@@ -112,6 +115,28 @@ export function watchChannelsWithinLimit<T extends Pick<WatchChannel, "unread" |
       return others <= room;
     })
     .slice(0, WATCH_CHANNEL_LIMIT);
+}
+
+export function watchAgentsWithinLimit<T extends Pick<WatchAgent, "serverId" | "state">>(agents: readonly T[]): T[] {
+  const kept = new Set(agents.filter((agent) => agent.state === "waiting"));
+  const byServer = new Map<string, T[]>();
+  for (const agent of agents) {
+    if (kept.has(agent)) continue;
+    const queue = byServer.get(agent.serverId) ?? [];
+    queue.push(agent);
+    byServer.set(agent.serverId, queue);
+  }
+  const queues = [...byServer.values()];
+  let room = Math.max(0, WATCH_AGENT_LIMIT - kept.size);
+  for (let index = 0; room > 0 && queues.some((queue) => index < queue.length); index += 1) {
+    for (const queue of queues) {
+      const agent = queue[index];
+      if (!agent || room === 0) continue;
+      kept.add(agent);
+      room -= 1;
+    }
+  }
+  return agents.filter((agent) => kept.has(agent)).slice(0, WATCH_AGENT_LIMIT);
 }
 
 export interface WatchDirectServer {
@@ -166,7 +191,11 @@ export type WatchCommand =
   | { type: "stop"; serverId: string; agentId: string; turnId: string }
   | { type: "open" | "read"; serverId: string; agentId: string }
   | { type: "sendChannel"; serverId: string; channelId: string; text: string; messageId?: string }
-  | { type: "readChannel"; serverId: string; channelId: string };
+  | { type: "readChannel"; serverId: string; channelId: string }
+  | { type: "widgetPush"; token: string; environment: WatchPushEnvironment }
+  | { type: "wearPush"; token: string };
+
+export type WatchPushEnvironment = "production" | "development";
 
 export type WatchErrorCode = "inactive" | "offline" | "locked" | "failed" | "timeout" | "asleep";
 
@@ -202,6 +231,8 @@ export function decodeWatchCommand(text: string): WatchCommand | null {
       : null;
   }
   if (type === "avatars") return decodeAvatarRequest(value.names);
+  if (type === "widgetPush") return decodeWidgetPush(value.token, value.environment);
+  if (type === "wearPush") return decodeWearPush(value.token);
   if (type === "sendChannel" || type === "readChannel") {
     const { channelId, text, messageId } = value;
     return decodeChannelCommand(type, { serverId, channelId, text, messageId });
@@ -254,6 +285,16 @@ function decodeChannelCommand(
     : null;
 }
 
+function decodeWidgetPush(token: unknown, environment: unknown): WatchCommand | null {
+  if (!isString(token) || !WATCH_WIDGET_PUSH_TOKEN_PATTERN.test(token)) return null;
+  if (environment !== "production" && environment !== "development") return null;
+  return { type: "widgetPush", token, environment };
+}
+
+function decodeWearPush(token: unknown): WatchCommand | null {
+  return isString(token) && ANDROID_PUSH_TOKEN_PATTERN.test(token) ? { type: "wearPush", token } : null;
+}
+
 function decodeAvatarRequest(names: unknown): WatchCommand | null {
   if (!Array.isArray(names) || names.length === 0 || names.length > WATCH_AGENT_LIMIT) return null;
   const valid = names.filter((item): item is string => isString(item) && AVATAR_NAME.test(item));
@@ -273,6 +314,11 @@ function decodeAnswers(value: unknown): Record<string, string[]> | null {
     answers[questionId] = texts;
   }
   return answers;
+}
+
+export function watchTimestamp(value: string | null | undefined): Pick<WatchAgent, "updatedAt"> {
+  const updatedAt = value ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(updatedAt) ? { updatedAt } : {};
 }
 
 export function watchText(value: string | null | undefined, limit = WATCH_TEXT_LIMIT): string | null {

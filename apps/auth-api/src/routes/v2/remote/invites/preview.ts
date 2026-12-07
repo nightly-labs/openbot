@@ -5,10 +5,12 @@ import { runApiResponse } from "../../../../server/effect-runtime";
 import { readJsonObject } from "../../../../server/json-body";
 import {
   apiError,
+  enforceInvitePreviewRateLimit,
   json,
   remoteControlPlaneErrorResponse,
   requestRemoteControlPlane,
 } from "../../../../server/request-auth";
+import { requestSourceIp } from "../../../../server/source-ip";
 
 export const Route = createFileRoute("/v2/remote/invites/preview")({
   server: {
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/v2/remote/invites/preview")({
       POST: ({ request }) =>
         runApiResponse(
           Effect.gen(function* () {
+            yield* enforceInvitePreviewRateLimit(requestSourceIp(request));
             const body = yield* readJsonObject(request);
             if (!isString(body.token))
               return apiError(400, "invalid_remote_request", "The invitation token is invalid.");

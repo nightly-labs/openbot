@@ -35,6 +35,7 @@ const actionNavigationReleased = new Promise<void>((resolve) => {
   releaseActionNavigation = resolve;
 });
 let browserToolCall = 0;
+let stuckTakeoverLoads = 0;
 const recordedIdentityAgents: Record<string, string> = {};
 
 interface PersistenceSnapshot {
@@ -48,6 +49,21 @@ const stalledResponses: ServerResponse[] = [];
 
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (url.pathname === "/takeover-stuck") {
+    stuckTakeoverLoads += 1;
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(
+      `<input aria-label="Code" id="code"><script>window.loadNumber = ${stuckTakeoverLoads};${
+        stuckTakeoverLoads === 1 ? "setTimeout(() => { for (;;) {} }, 300);" : ""
+      }</script>`,
+    );
+    return;
+  }
+  if (url.pathname === "/takeover-healthy") {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<input aria-label="Code" id="code">`);
+    return;
+  }
   if (url.pathname === "/focus-navigation") {
     response.setHeader("content-type", "text/html; charset=utf-8");
     response.end(`<input aria-label="Search" autofocus><a href="/focus-navigation?next">Next page</a>`);
@@ -128,6 +144,16 @@ const server = createServer((request, response) => {
       "content-disposition": 'attachment; filename="openbot-smoke.txt"',
     });
     response.end("local download");
+    return;
+  }
+  if (url.pathname === "/stalled-download") {
+    response.writeHead(200, {
+      "content-type": "application/octet-stream",
+      "content-length": "1048576",
+      "content-disposition": 'attachment; filename="openbot-stalled.bin"',
+    });
+    response.write("stalled download");
+    setTimeout(() => response.destroy(), 30_000).unref();
     return;
   }
   if (url.pathname === "/settle") {
@@ -491,6 +517,7 @@ const server = createServer((request, response) => {
 });
 
 const HANG_LIMIT_MS = 10 * 60_000;
+const STALLED_DOWNLOAD_MS = 5_000;
 
 const SCENARIOS = [
   "identity",
@@ -507,6 +534,7 @@ const SCENARIOS = [
   "redirect-navigation",
   "stalled-open",
   "cookie-banner",
+  "takeover-stuck-page",
 ];
 
 void main().catch((error) => {
@@ -566,6 +594,7 @@ async function main(): Promise<void> {
       recordingDurationMs: 500,
       recordingMaxConcurrent: 1,
       recordingMaxAggregateBytes: 100 * 1024 * 1024,
+      downloadStallMs: STALLED_DOWNLOAD_MS,
     });
     if (!scenario || scenario === "background") await runBackgroundScenario(browser, origin);
     await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
@@ -594,6 +623,8 @@ async function main(): Promise<void> {
           await runStalledOpenScenario(browser, origin);
         } else if (scenario === "typing-focus") {
           await runTypingFocusScenario(browser, origin);
+        } else if (scenario === "takeover-stuck-page") {
+          await runStuckPageTakeoverScenario(browser, origin);
         } else if (scenario === "cookie-banner") {
           await runCookieBannerScenario(browser, origin);
         } else {
@@ -624,6 +655,7 @@ async function main(): Promise<void> {
       return;
     }
     await runTypingFocusScenario(browser, origin);
+    await runStuckPageTakeoverScenario(browser, origin);
     const documentChangedTabs: string[] = [];
     const retainedDocumentChanges: Array<{ tabId: string; documentIds: ReadonlySet<string> }> = [];
     browser.onDocumentChanged((tabId, documentIds) => {
@@ -1600,6 +1632,49 @@ async function main(): Promise<void> {
         browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.diagnosticErrorCount ?? 0;
       return changedEventCount > changesBeforeDiagnosticError && currentErrors > errorsBeforeDiagnosticError;
     }, "the diagnostic error count to change");
+    const changesBeforeErrorBurst = changedEventCount;
+    let lastBurstErrorCount = -1;
+    const stopBurstWatch = browser.onChanged((tabs) => {
+      lastBurstErrorCount = tabs.find((candidate) => candidate.id === v2Tab.id)?.diagnosticErrorCount ?? 0;
+    });
+    await v2Contents.executeJavaScript(
+      "for (let index = 0; index < 2000; index += 1) console.error('smoke burst ' + index); true",
+      true,
+    );
+    const listedBurstErrorCount = () =>
+      browser.listTabs().find((candidate) => candidate.id === v2Tab.id)?.diagnosticErrorCount ?? 0;
+    await waitFor(
+      async () =>
+        changedEventCount > changesBeforeErrorBurst &&
+        listedBurstErrorCount() > errorsBeforeDiagnosticError &&
+        lastBurstErrorCount === listedBurstErrorCount(),
+      "the last tab update to carry the full error count",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    stopBurstWatch();
+    if (lastBurstErrorCount !== listedBurstErrorCount()) {
+      throw new Error(
+        `The last tab update had ${lastBurstErrorCount} errors, but the tab has ${listedBurstErrorCount()}.`,
+      );
+    }
+    const burstChanges = changedEventCount - changesBeforeErrorBurst;
+    if (burstChanges > 20) throw new Error(`A burst of 2000 console errors sent ${burstChanges} tab updates.`);
+    const urlBeforeBurst = v2Contents.getURL();
+    const changesBeforeUrlBurst = changedEventCount;
+    let lastBurstUrl = "";
+    const stopUrlBurstWatch = browser.onChanged((tabs) => {
+      lastBurstUrl = tabs.find((candidate) => candidate.id === v2Tab.id)?.url ?? "";
+    });
+    await v2Contents.executeJavaScript(
+      "const startUrl = location.href; const startTitle = document.title; for (let index = 0; index < 100; index += 1) { history.replaceState(history.state, '', '?burst=' + index); document.title = 'smoke burst ' + index; } history.replaceState(history.state, '', startUrl); document.title = startTitle; true",
+      true,
+    );
+    await waitFor(async () => lastBurstUrl === urlBeforeBurst, "the last tab update to carry the URL after the burst");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    stopUrlBurstWatch();
+    const urlBurstChanges = changedEventCount - changesBeforeUrlBurst;
+    if (urlBurstChanges > 20)
+      throw new Error(`A burst of 100 URL and title changes sent ${urlBurstChanges} tab updates.`);
     const oversizedEnvironment = await callBrowserTool(browser, "set_environment", {
       tabId: v2Tab.id,
       preset: "custom",
@@ -1739,7 +1814,10 @@ async function main(): Promise<void> {
       url: `${origin}/stalled-document`,
       timeoutMs: 500,
     });
-    if (stalledNavigation.success) throw new Error("V2 stalled navigation did not time out.");
+    if (!stalledNavigation.success || toolTextPayload(stalledNavigation)?.loading !== true)
+      throw new Error(
+        `V2 navigation to a committed document that still loads did not return it as loading: ${toolError(stalledNavigation)}`,
+      );
     const stalledSnapshotStartedAt = Date.now();
     const stalledSnapshot = await callBrowserTool(browser, "snapshot", { tabId: stalledTab.id });
     const stalledSnapshotMs = Date.now() - stalledSnapshotStartedAt;
@@ -1786,7 +1864,7 @@ async function main(): Promise<void> {
     }
     const timedNavigation = await callBrowserTool(browser, "navigate", {
       tabId: waitTab.id,
-      url: `${origin}/slow-document?serialized`,
+      url: `${origin}/stalled-image?uncommitted-navigation`,
       timeoutMs: 10,
     });
     if (timedNavigation.success || !toolError(timedNavigation).includes("timed out")) {
@@ -1990,6 +2068,26 @@ async function main(): Promise<void> {
     await expectDownloadedFile(await secondDownload, join(downloadsRoot, "openbot-smoke (2).txt"), "second");
     process.stdout.write("BrowserHost: download passed.\n");
 
+    const stalledDownloads = trackDownloads(downloadContents, 4, "the stalled browser downloads");
+    for (let index = 0; index < 4; index += 1) downloadContents.downloadURL(`${origin}/stalled-download?n=${index}`);
+    await stalledDownloads.started;
+    downloadContents.downloadURL(`${origin}/download?refused=1`);
+    const stalledStates = (await stalledDownloads.done).map((finished) => finished.state);
+    if (stalledStates.some((state) => state !== "cancelled")) {
+      throw new Error(`Stalled browser downloads did not stop: ${stalledStates.join(", ")}.`);
+    }
+    const freedDownloadSnapshot = await runCauseEffect(browser.snapshot(downloadPage.id));
+    const freedDownload = freedDownloadSnapshot.elements.find((element) => element.name === "Download");
+    if (!freedDownload) throw new Error("Download link disappeared after the stalled downloads.");
+    const thirdDownload = nextDownloadDone(downloadContents, "the browser download after the stalled downloads");
+    await runCauseEffect(
+      browser.act(downloadPage.id, freedDownloadSnapshot.revision, {
+        type: "click",
+        ref: freedDownload.ref,
+      }),
+    );
+    await expectDownloadedFile(await thirdDownload, join(downloadsRoot, "openbot-smoke (3).txt"), "third");
+
     const toolResult = await runCauseEffect(
       browser.handleDynamicTool({
         threadId: "smoke-thread",
@@ -2002,6 +2100,14 @@ async function main(): Promise<void> {
       }),
     );
     if (!toolResult.success) throw new Error("Dynamic browser tool failed.");
+    const downloadNotes = JSON.stringify(toolResult.contentItems);
+    if (!downloadNotes.includes("Download refused: 4 downloads are already in progress")) {
+      throw new Error("A fifth download was not refused while 4 downloads stalled.");
+    }
+    if (!downloadNotes.includes("the site sent no data")) {
+      throw new Error("The agent did not get a note that the stalled downloads stopped.");
+    }
+    process.stdout.write("BrowserHost: stalled download release passed.\n");
     await runToolBoundaryScenario(browser, origin);
     await runPopupScenario(browser, origin);
     await runSecretHandoffScenario(browser, origin);
@@ -2118,6 +2224,53 @@ async function main(): Promise<void> {
     if (server.listening) server.close();
     if (!configuredRoot) await rm(temporaryRoot, { recursive: true, force: true });
     app.quit();
+  }
+}
+
+async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const typeIntoTakeover = async (contents: WebContents): Promise<string> => {
+    contents.focus();
+    await contents.executeJavaScript("document.querySelector('#code').focus()", true);
+    for (const keyCode of ["4", "2"]) contents.sendInputEvent({ type: "char", keyCode });
+    const readCode = async (): Promise<string> =>
+      await contents.executeJavaScript("document.querySelector('#code').value", true);
+    await waitFor(async () => (await readCode()) === "42", "typed takeover code").catch(() => undefined);
+    return await readCode();
+  };
+  const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
+  const healthy = await openTabWithContents(browser, `${origin}/takeover-healthy`, "smoke-thread", "smoke-bot");
+  try {
+    await waitFor(async () => stuckTakeoverLoads === 1 && !stuck.contents.isLoading(), "stuck page load");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await runCauseEffect(browser.activate(stuck.tab.id));
+    const stuckReloaded = await runCauseEffect(browser.beginTakeover(stuck.tab.id));
+    const stuckLoad = await stuck.contents.executeJavaScript("window.loadNumber", true);
+    const stuckTyped = await typeIntoTakeover(stuck.contents);
+    browser.endTakeover(stuck.tab.id);
+    await healthy.contents.executeJavaScript("window.keptState = 'kept'", true);
+    await runCauseEffect(browser.activate(healthy.tab.id));
+    const healthyReloaded = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
+    const healthyState = await healthy.contents.executeJavaScript("window.keptState", true);
+    const healthyTyped = await typeIntoTakeover(healthy.contents);
+    browser.endTakeover(healthy.tab.id);
+    const report = { stuckReloaded, stuckLoad, stuckTyped, healthyReloaded, healthyState, healthyTyped };
+    await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
+    await writeFile(
+      join(process.cwd(), ".openbot-build", "browser-takeover-stuck-page.json"),
+      `${JSON.stringify(report, null, 2)}\n`,
+    );
+    assert.deepEqual(report, {
+      stuckReloaded: true,
+      stuckLoad: 2,
+      stuckTyped: "42",
+      healthyReloaded: false,
+      healthyState: "kept",
+      healthyTyped: "42",
+    });
+    process.stdout.write("BrowserHost: takeover of a stuck page reloads it before the user gets control.\n");
+  } finally {
+    await runCauseEffect(browser.close(stuck.tab.id));
+    await runCauseEffect(browser.close(healthy.tab.id));
   }
 }
 
@@ -2405,6 +2558,11 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
     errorPage: { tool: "navigate", args: { tabId: sameWindowTab.id, url: "http://127.0.0.1:1/" } },
   };
   const sameWindowFocus: Record<string, boolean> = {};
+  let appWindowBlurs = 0;
+  const countAppWindowBlur = () => {
+    appWindowBlurs += 1;
+  };
+  window.webContents.on("blur", countAppWindowBlur);
   for (const [name, step] of Object.entries(sameWindowSteps)) {
     const result = await callBrowserTool(browser, step.tool, step.args);
     if (!result.success && name !== "errorPage")
@@ -2414,12 +2572,19 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   window.webContents.focus();
   await waitFor(async () => webContents.getFocusedWebContents() === window.webContents, "app window focus again");
   await runCauseEffect(browser.setVisible({ visible: false, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
-  let addressFocusedTab = false;
+  const hiddenNavigation = await callBrowserTool(browser, "navigate", {
+    tabId: sameWindowTab.id,
+    url: `${origin}/focus-navigation?hidden`,
+  });
+  if (!hiddenNavigation.success) throw new Error(`The hidden tab navigation failed: ${toolError(hiddenNavigation)}`);
+  window.webContents.off("blur", countAppWindowBlur);
+  let hiddenAddressKeptAppFocus = false;
   sameWindowContents.once("did-navigate", () => {
-    addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
+    hiddenAddressKeptAppFocus = webContents.getFocusedWebContents() === window.webContents;
   });
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/`));
   await runCauseEffect(browser.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
+  const addressFocusedTab = webContents.getFocusedWebContents() === sameWindowContents;
   await runCauseEffect(browser.loadUrl(sameWindowTab.id, `${origin}/#fragment`));
   window.webContents.focus();
   await waitFor(
@@ -2448,12 +2613,21 @@ async function runFocusScenario(browser: BrowserHost, origin: string, window: Br
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-focus-same-window.json",
-    JSON.stringify({ sameWindowFocus, addressFocusedTab, openedFocusedTab }, null, 2),
+    JSON.stringify(
+      { sameWindowFocus, appWindowBlurs, hiddenAddressKeptAppFocus, addressFocusedTab, openedFocusedTab },
+      null,
+      2,
+    ),
   );
   const lost = Object.entries(sameWindowFocus).filter(([, kept]) => !kept);
   if (lost.length > 0)
     throw new Error(`Agent navigation took focus from the app window: ${lost.map(([name]) => name).join(", ")}.`);
-  if (!addressFocusedTab) throw new Error("An address that the person entered did not focus the page.");
+  if (appWindowBlurs > 0)
+    throw new Error(`Agent navigation took focus from the app window ${appWindowBlurs} times before it came back.`);
+  if (!hiddenAddressKeptAppFocus)
+    throw new Error("A page that loaded in a hidden view took focus from the app window.");
+  if (!addressFocusedTab)
+    throw new Error("An address that the person entered did not focus the page when it was shown.");
   if (!openedFocusedTab) throw new Error("A tab that the person opened did not have focus when its page committed.");
 
   const focusSentinel = new BrowserWindow({
@@ -4716,6 +4890,42 @@ function nextDownloadDone(contents: WebContents, step: string): Promise<Finished
     }, 30_000);
     session.on("will-download", started);
   });
+}
+
+function trackDownloads(
+  contents: WebContents,
+  count: number,
+  step: string,
+): { started: Promise<void>; done: Promise<FinishedDownload[]> } {
+  const { session } = contents;
+  let allStarted = () => {};
+  const started = new Promise<void>((resolve) => {
+    allStarted = resolve;
+  });
+  const done = new Promise<FinishedDownload[]>((resolve, reject) => {
+    const finished: FinishedDownload[] = [];
+    let startedCount = 0;
+    const onStarted = (_event: ElectronEvent, item: DownloadItem, source: WebContents) => {
+      if (source !== contents) return;
+      startedCount += 1;
+      if (startedCount === count) {
+        session.off("will-download", onStarted);
+        allStarted();
+      }
+      item.once("done", (_doneEvent, state) => {
+        finished.push({ state, path: item.getSavePath() });
+        if (finished.length < count) return;
+        clearTimeout(timer);
+        resolve(finished);
+      });
+    };
+    const timer = setTimeout(() => {
+      session.off("will-download", onStarted);
+      reject(new Error(`Timed out waiting for ${step}.`));
+    }, 30_000);
+    session.on("will-download", onStarted);
+  });
+  return { started, done };
 }
 
 async function expectDownloadedFile(download: FinishedDownload, expectedPath: string, step: string): Promise<void> {

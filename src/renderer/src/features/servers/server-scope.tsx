@@ -56,6 +56,7 @@ const ServerScope = createSimpleContext({
       setPendingChannelSelection,
       pendingThreadSelection,
       setPendingThreadSelection,
+      serverOpenTiming,
     } = useServerSwitch();
     const agentThreads = useAgentThreads();
     const channels = useChannels();
@@ -133,10 +134,11 @@ const ServerScope = createSimpleContext({
       connection.recovery.phase === "online" &&
       transportReady();
     createEffect(loaded, (ready) => {
-      if (ready)
-        setConnection((draft) => {
-          draft.synced = true;
-        });
+      if (!ready) return;
+      setConnection((draft) => {
+        draft.synced = true;
+      });
+      serverOpenTiming.shown(activeServerId(), "live");
     });
     const recovery = createRemoteConnectionRecovery(
       loadWorkspace,
@@ -329,6 +331,8 @@ const ServerScope = createSimpleContext({
         });
       };
       window.addEventListener("focus", handleWindowFocus);
+      const handleNetworkRestored = () => recovery.networkRestored();
+      window.addEventListener("online", handleNetworkRestored);
 
       void initialServersReady.then(() => {
         if (scopeIsCurrent()) setBootstrapReady(true);
@@ -339,6 +343,7 @@ const ServerScope = createSimpleContext({
         recovery.dispose();
         window.removeEventListener("keydown", handleGlobalSearchShortcut);
         window.removeEventListener("focus", handleWindowFocus);
+        window.removeEventListener("online", handleNetworkRestored);
       };
     });
 
@@ -366,6 +371,7 @@ const ServerScope = createSimpleContext({
             draft.hasContent = true;
           });
           markRemoteSync("workspace-frame");
+          serverOpenTiming.shown(serverId, "saved");
         }),
     );
 
@@ -440,11 +446,16 @@ const ServerScope = createSimpleContext({
       }),
     );
 
+    let wasReady = false;
+    let readyServerId: ReturnType<typeof activeServerId> | undefined;
     createEffect(
       () => ({ ready: bootstrapReady() && serversLoaded() && transportReady(), id: activeServerId() }),
-      ({ ready }) => {
+      ({ ready, id }) => {
         if (!ready) loadGeneration += 1;
         recovery.setActive(ready);
+        if (ready && (!wasReady || id !== readyServerId)) recovery.resetBackoff();
+        wasReady = ready;
+        readyServerId = id;
       },
     );
 

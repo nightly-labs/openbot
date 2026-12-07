@@ -185,7 +185,7 @@ export const SidebarSectionHeader = memo(function SidebarSectionHeader({
             </View>
           ) : null}
           {custom ? (
-            <FolderIcon size={14} color={muted} strokeWidth={2} />
+            <FolderIcon size={14} color={muted} />
           ) : (
             <Animated.View
               style={{
@@ -195,7 +195,7 @@ export const SidebarSectionHeader = memo(function SidebarSectionHeader({
                 transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
               }}
             >
-              <ChevronRight size={14} color={muted} strokeWidth={2.2} style={MIRROR_IN_RTL} />
+              <ChevronRight size={14} color={muted} style={MIRROR_IN_RTL} />
             </Animated.View>
           )}
         </Pressable>

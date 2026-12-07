@@ -228,6 +228,10 @@ try {
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,
+      checkScriptSkips: () => Effect.succeed(false),
+      forkRun: (run) => {
+        Effect.runFork(run);
+      },
     },
   });
   const sync = new MailboxSync({
@@ -242,7 +246,7 @@ try {
     store,
     conversation,
     mailboxSync: sync,
-    hooks: { emit: () => {}, listAgents: () => store.list() },
+    hooks: { emit: () => {}, listAgents: () => store.list(), saveStreamedText: () => {} },
   });
   cleanup = async () => {
     timer.dispose();

@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "08afd754a53fa7c0d44f155b4b7ddb8e6d9677c80d44ce07664e3eabeddd51f4",
+  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -237,6 +237,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d",
     },
     {
+      slug: "openpanel",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39",
+    },
+    {
       slug: "airtable",
       version: "1.0.1",
       featured: false,
@@ -279,10 +285,16 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
     },
     {
-      slug: "composio",
-      version: "1.2.0",
+      slug: "bulkpublish",
+      version: "1.0.0",
       featured: false,
-      detailSha256: "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3",
+      detailSha256: "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54",
+    },
+    {
+      slug: "composio",
+      version: "1.2.1",
+      featured: false,
+      detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
     },
     {
       slug: "clickup",
@@ -348,7 +360,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "ahrefs",
       version: "1.0.0",
       featured: false,
-      detailSha256: "43fd99960486f0f7269d9e396f01b96fd2b2df725bb4d334fe630f74663a1da6",
+      detailSha256: "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373",
     },
     {
       slug: "airwallex",
@@ -570,7 +582,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "coinmarketcap",
       version: "1.0.0",
       featured: false,
-      detailSha256: "ada077098e78b447a73bd7c8433f25b83e55762dbdebc9417df06206cd55a382",
+      detailSha256: "f9e6bef9e3ed9b0af5ccb248202d0e18e03ff99b7c358d665c0df817dbc904fd",
     },
     {
       slug: "convex",
@@ -1476,7 +1488,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "vidiq",
       version: "1.0.0",
       featured: false,
-      detailSha256: "22a5ca2bea9c758cb3d2adb3d6d899952c5ebe3aac8828376e6455580d234070",
+      detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
     },
     {
       slug: "webflow",
@@ -2971,6 +2983,61 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://posthog.com/terms",
     skills: [],
   },
+  openpanel: {
+    slug: "openpanel",
+    name: "OpenPanel",
+    tagline: "Open-source web and product analytics",
+    description:
+      "OpenPanel lets agents query events, sessions, profiles, funnels, retention, top pages and referrers, and read dashboards and reports in OpenPanel. A read client can see one project. A root client can see all projects of the organization and can also change dashboards and reports. The MCP token from Settings → API Clients goes into one Authorization header.",
+    category: "data-analytics",
+    creatorName: "OpenPanel",
+    iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-overview",
+        text: "How many visitors and sessions did we have in the last 7 days, compared with the week before?",
+      },
+      { id: "prompt-funnel", text: "Show the signup funnel for the last 30 days and the step with the largest drop." },
+      { id: "prompt-retention", text: "What is the weekly retention of users who signed up this month?" },
+    ],
+    apps: [
+      {
+        id: "app-openpanel-mcp",
+        name: "OpenPanel",
+        description:
+          "Events, sessions, profiles, funnels, retention and dashboards, over OpenPanel's MCP server with an MCP token.",
+        iconUrl: "https://openpanel.dev/apple-touch-icon.png",
+        server: {
+          name: "openpanel",
+          transport: "http",
+          url: "https://api.openpanel.dev/mcp",
+          auth: [
+            {
+              id: "openpanel-key",
+              kind: "key",
+              label: "MCP token",
+              fields: [
+                {
+                  id: "token",
+                  label: "MCP token",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "OpenPanel Settings → API Clients: create a read or root client and copy its MCP token.",
+                },
+              ],
+              docsUrl: "https://openpanel.dev/docs/mcp",
+              docsLabel: "Get a token",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://openpanel.dev",
+    privacyPolicyUrl: "https://openpanel.dev/privacy",
+    termsUrl: "https://openpanel.dev/terms",
+    skills: [],
+  },
   airtable: {
     slug: "airtable",
     name: "Airtable",
@@ -3305,6 +3372,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     termsUrl: "https://trypost.it/en/terms",
     skills: [],
   },
+  bulkpublish: {
+    slug: "bulkpublish",
+    name: "BulkPublish",
+    tagline: "Social media scheduling",
+    description:
+      "BulkPublish lets agents list your connected social media channels, upload images and video, and draft, schedule or publish posts on 15 networks, such as Instagram, TikTok, YouTube, LinkedIn, X and Pinterest. Agents can also read post analytics, and read and answer comments, direct messages and reviews in the Inbox. Sign in to your BulkPublish account through the browser. Agents can publish a post immediately, so review each post before you approve it.",
+    category: "automation",
+    creatorName: "BulkPublish",
+    iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "Which social media channels are connected to BulkPublish?" },
+      { id: "prompt-week", text: "Which posts are scheduled for next week?" },
+      { id: "prompt-draft", text: "Draft a LinkedIn post about our new release, but do not schedule it." },
+    ],
+    apps: [
+      {
+        id: "app-bulkpublish-mcp",
+        name: "BulkPublish",
+        description:
+          "Channels, posts, media, analytics and the Inbox, over BulkPublish's MCP server with browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/bulkpublish/bulkpublish-ai-toolkit/main/assets/logo.png",
+        server: {
+          name: "bulkpublish",
+          transport: "http",
+          url: "https://mcp.bulkpublish.com/mcp",
+          auth: [{ id: "bulkpublish-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.bulkpublish.com",
+    privacyPolicyUrl: "https://www.bulkpublish.com/privacy/",
+    termsUrl: "https://www.bulkpublish.com/terms/",
+    skills: [],
+  },
   composio: {
     slug: "composio",
     name: "Composio",
@@ -3314,7 +3416,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     category: "automation",
     creatorName: "Composio",
     iconUrl: "https://composio.dev/favicon.ico",
-    version: "1.2.0",
+    version: "1.2.1",
     prompts: [
       { id: "prompt-inbox", text: "Summarize my unread email and draft replies to the urgent ones." },
       { id: "prompt-handoff", text: "Post a summary of this pull request to our team channel." },
@@ -3344,7 +3446,7 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
                   label: "API key",
                   header: "x-consumer-api-key",
                   placeholder: "ck_…",
-                  hint: "Find it in your Composio account, in Settings > Sessions & API Key.",
+                  hint: "Use the Composio Connect key that starts with ck_. Find it in your Composio account, in Settings > Sessions & API Key. A project key that starts with ak_ does not work here, because it needs its own session address.",
                 },
               ],
             },
@@ -3710,7 +3812,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "Ahrefs lets agents research keywords, backlinks, organic traffic, and competitor sites with Ahrefs data. Each user signs in to their own Ahrefs account through the browser.",
     category: "research",
     creatorName: "Ahrefs",
-    iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
     version: "1.0.0",
     prompts: [
       { id: "prompt-keywords", text: "Find low-difficulty keywords about home espresso machines." },
@@ -3722,7 +3825,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-ahrefs-mcp",
         name: "Ahrefs",
         description: "Keyword, backlink, and site research, over Ahrefs's MCP server with browser sign-in.",
-        iconUrl: "https://static.ahrefs.com/apple-touch-icon.png?v=2",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/48/00/ec/4800ec70-2e8e-24c9-19f6-9a8c4fe0d238/AppIcon-0-0-85-220-0-4-0-2x.png/512x512bb.png",
         server: {
           name: "ahrefs",
           transport: "http",
@@ -4986,7 +5090,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
     category: "data-analytics",
     creatorName: "CoinMarketCap",
-    iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
     version: "1.0.0",
     prompts: [
       {
@@ -5005,7 +5110,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         name: "CoinMarketCap",
         description:
           "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
-        iconUrl: "https://coinmarketcap.com/apple-touch-icon.png",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
         server: {
           name: "coinmarketcap",
           transport: "http",
@@ -10348,7 +10454,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
       "vidIQ lets agents read YouTube channel and video statistics, keyword data, and trends. Access is read-only, and each user signs in to their own vidIQ account through the browser.",
     category: "data-analytics",
     creatorName: "vidIQ",
-    iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+    iconUrl:
+      "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
     version: "1.0.0",
     prompts: [
       { id: "prompt-top-videos", text: "Which of my videos got the most views in the last 90 days?" },
@@ -10360,7 +10467,8 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
         id: "app-vidiq-mcp",
         name: "vidIQ",
         description: "YouTube channel analytics and keyword research, over vidIQ's MCP server with browser sign-in.",
-        iconUrl: "https://vidiq.com/favicons/apple-icon-180x180.png",
+        iconUrl:
+          "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2a/21/63/2a216336-67b4-595d-e4d2-033ca0747d9e/AppIcon-0-0-1x_U007epad-0-11-0-85-220.png/512x512bb.jpg",
         server: {
           name: "vidiq",
           transport: "http",

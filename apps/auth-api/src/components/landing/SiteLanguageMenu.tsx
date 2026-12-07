@@ -245,6 +245,13 @@ const STRIPED_FLAGS: Partial<Record<SiteLocale, FlagBand[]>> = {
     ["#0039a6", 1],
     ["#d52b1e", 1],
   ]),
+  th: stripedFlag("horizontal", [
+    ["#a51931", 1],
+    ["#f4f5f8", 1],
+    ["#2d2a4a", 2],
+    ["#f4f5f8", 1],
+    ["#a51931", 1],
+  ]),
 };
 
 function StripedFlag(props: { bands: FlagBand[] }) {

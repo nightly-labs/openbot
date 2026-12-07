@@ -5,7 +5,7 @@
   "description": "CoinMarketCap lets agents read crypto prices, market data, technical indicators, on-chain metrics, market sentiment, and crypto news from CoinMarketCap. Each user signs in to their own CoinMarketCap account through the browser, or connects with an API key. A free account includes monthly credits. The tools only read data: they cannot trade or move funds.",
   "category": "data-analytics",
   "creatorName": "CoinMarketCap",
-  "iconUrl": "https://coinmarketcap.com/apple-touch-icon.png",
+  "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
   "version": "1.0.0",
   "prompts": [
     {
@@ -23,7 +23,7 @@
       "id": "app-coinmarketcap-mcp",
       "name": "CoinMarketCap",
       "description": "Crypto prices, market data, indicators and news, over CoinMarketCap's MCP server with browser sign-in or an API key.",
-      "iconUrl": "https://coinmarketcap.com/apple-touch-icon.png",
+      "iconUrl": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/90/b1/6a/90b16a54-3a2b-d432-825c-89d4829cb9c2/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/512x512bb.jpg",
       "server": {
         "name": "coinmarketcap",
         "transport": "http",

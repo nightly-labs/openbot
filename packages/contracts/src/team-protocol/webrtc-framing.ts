@@ -1,4 +1,5 @@
 import { type DynamicRecord, isBoolean, isDynamicRecord, isNumber, isString } from "../runtime-values";
+import { decodeSyncClientMessage, type SyncClientMessage } from "./sync-v1";
 import { type WorkflowSpotControl, workflowSpotControl } from "./workflow-presence-v1";
 
 export const TEAM_PROTOCOL_V2 = 2 as const;
@@ -58,7 +59,8 @@ export type TeamProtocolV2EventFrame =
         | { type: "runtime-snapshot-request" }
         | { type: "team-typing"; botId: string | null; typing: boolean }
         | { type: "team-direct-typing"; recipientMemberId: string; typing: boolean }
-        | WorkflowSpotControl;
+        | WorkflowSpotControl
+        | SyncClientMessage;
     };
 
 export type TeamProtocolV2FileControlFrame =
@@ -70,6 +72,7 @@ export type TeamProtocolV2FileControlFrame =
       size: number;
       mimeType: string;
       sha256: string;
+      requestId?: string;
     }
   | { version: 2; type: "file-ack"; transferId: string; receivedThrough: number }
   | { version: 2; type: "file-complete"; transferId: string }
@@ -168,6 +171,8 @@ export function decodeTeamProtocolV2EventFrame(value: string | unknown): TeamPro
     return { version: 2, type: "event-reset", nextSequence: frame.nextSequence };
   }
   if (frame.type === "event-control" && isDynamicRecord(frame.control) && isString(frame.control.type)) {
+    const sync = syncControl(frame.control);
+    if (sync) return { version: 2, type: "event-control", control: sync };
     if (frame.control.type === "runtime-snapshot-request") {
       return { version: 2, type: "event-control", control: { type: "runtime-snapshot-request" } };
     }
@@ -203,6 +208,14 @@ export function decodeTeamProtocolV2EventFrame(value: string | unknown): TeamPro
   throw invalid("event frame");
 }
 
+function syncControl(control: DynamicRecord): SyncClientMessage | null {
+  try {
+    return decodeSyncClientMessage(control);
+  } catch {
+    throw invalid("event frame");
+  }
+}
+
 export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): TeamProtocolV2FileControlFrame {
   const frame = decodeJsonFrame(value);
   if (!isDynamicRecord(frame) || frame.version !== 2 || !isString(frame.type) || !identifier(frame.transferId)) {
@@ -217,7 +230,8 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
     frame.size <= TEAM_PROTOCOL_V2_MAX_FILE_BYTES &&
     text(frame.mimeType, 255) &&
     isString(frame.sha256) &&
-    /^[a-f0-9]{64}$/u.test(frame.sha256)
+    /^[a-f0-9]{64}$/u.test(frame.sha256) &&
+    (frame.requestId === undefined || identifier(frame.requestId))
   ) {
     return {
       version: 2,
@@ -227,6 +241,7 @@ export function decodeTeamProtocolV2FileControlFrame(value: string | unknown): T
       size: frame.size,
       mimeType: frame.mimeType,
       sha256: frame.sha256,
+      ...(frame.requestId === undefined ? {} : { requestId: frame.requestId }),
     };
   }
   if (frame.type === "file-ack" && offset(frame.receivedThrough)) {

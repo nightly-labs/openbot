@@ -17,7 +17,16 @@ export const messages = {
     "O provedor do modelo está ocupado ou com erro. {provider} está tentando de novo: tentativa {attempt}.",
   "status.provider.modelRetryOutOfMemory":
     "O servidor do modelo ficou sem memória para esta conversa. {provider} está tentando de novo: tentativa {attempt}. Uma nova conversa precisa de menos memória.",
+  "status.provider.endpointRetryNotFound":
+    'O OpenBot não encontra {host}, o endereço de "{provider}". Tentando de novo: tentativa {attempt}.',
+  "status.provider.endpointRetryRefused":
+    '"{provider}" em {host} não aceita a conexão. O OpenBot tenta de novo: tentativa {attempt}.',
+  "status.provider.endpointRetryCertificate":
+    'O certificado de segurança de "{provider}" em {host} não é confiável. O OpenBot tenta de novo: tentativa {attempt}.',
+  "status.provider.endpointRetryUnreachable":
+    'O OpenBot não consegue se conectar a "{provider}" em {host}. Tentando de novo: tentativa {attempt}.',
   "status.provider.modelRetryRecovered": "O provedor do modelo voltou a responder.",
+  "status.provider.modelAttemptRetried": "O modelo parou antes de terminar. {provider} tentou de novo.",
   "status.provider.retryRecovered": "{provider} voltou a receber respostas do servidor.",
   "status.provider.claudeFastModeNeedsUsageCredits":
     "O Claude respondeu na velocidade padrão. Com uma assinatura do Claude, o modo rápido usa créditos de uso. Ative-os na sua conta do Claude.",

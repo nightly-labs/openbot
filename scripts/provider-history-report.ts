@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { CONVERSATION_SNAPSHOT_MESSAGE_LIMIT, type ConversationSnapshot } from "@openbot/contracts/ipc";
+import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import {
   CONVERSATION_CACHE_BYTES_LIMIT,
@@ -182,6 +183,7 @@ export async function runProviderHistoryReport(options: Options): Promise<Report
         publicThreadId: threadId,
         findDelivery: () => null,
         findMessageDelivery: () => null,
+        redactModelText: redactPostText,
         quietRoutineDelivery: () => false,
       }),
     );
@@ -205,6 +207,7 @@ export async function runProviderHistoryReport(options: Options): Promise<Report
         publicThreadId: threadId,
         findDelivery: () => null,
         findMessageDelivery: () => null,
+        redactModelText: redactPostText,
         quietRoutineDelivery: () => false,
       }),
     );

@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenBot CI runner slot %i
+Requires=openbot-ci-net.service
+After=openbot-ci-net.service
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/opt/openbot-ci/slot.sh %i
+Restart=always
+RestartSec=1
+Slice=openbot-ci.slice
+RestartPreventExitStatus=64
+OOMScoreAdjust=500
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

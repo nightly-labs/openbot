@@ -65,6 +65,13 @@ import { selectionColorProps } from "@/shared/lib/selection-color";
 import { useText } from "@/shared/lib/text";
 import { END_X, fieldDirectionStyle, layoutDirection, MIRROR_IN_RTL, textDirection } from "@/shared/lib/text-direction";
 import { editMentionDraft, insertMention, mentionDraft, mentionQuery } from "../model/chat-mentions";
+import {
+  composerField,
+  composerFieldParts,
+  shownComposerField,
+  syncComposerField,
+  typedComposerField,
+} from "../model/composer-field";
 import { applyMarkdownListEdit, markdownListReturn } from "../model/composer-lists";
 import { largePastedText } from "../model/composer-paste";
 import { createComposerSendGate } from "../model/composer-send";
@@ -108,7 +115,7 @@ const PLACEHOLDER_OUT = FadeOut.duration(PLACEHOLDER_DURATION)
   .easing(SHAPE_EASING_FN)
   .reduceMotion(ReduceMotion.System);
 
-interface ChatComposerProps {
+export interface ChatComposerProps {
   sendLabel?: string;
   action: ViewStyle["backgroundColor"];
   actionForeground: ViewStyle["backgroundColor"];
@@ -231,10 +238,11 @@ export const ChatComposer = memo(function ChatComposer({
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewItem = files.find((item) => item.id === previewId) ?? null;
   const query = mentionQuery(draft, cursor);
-  const [skillsOnly, setSkillsOnly] = useState(false);
+  const [skillPickerOpened, setSkillPickerOpened] = useState(false);
+  const skillsOnly = skillPickerOpened || query?.trigger === "$";
   const hasQuery = query !== null;
   useEffect(() => {
-    if (!hasQuery) setSkillsOnly(false);
+    if (!hasQuery) setSkillPickerOpened(false);
   }, [hasQuery]);
   const skillSuggestions = query
     ? mentionSkills
@@ -336,10 +344,27 @@ export const ChatComposer = memo(function ChatComposer({
     const position = mentionDraft(next).text.length;
     setCursor(position);
     pendingCursor.current = position;
-    setSkillsOnly(true);
+    setSkillPickerOpened(true);
     inputRef.current?.focus();
   }, [skillPickerVersion, onChangeDraft]);
   const fontScale = useFontScale();
+  const fieldDirection = fieldDirectionStyle(displayText);
+  const fieldLook = `${fieldDirection?.writingDirection ?? ""}|${String(foreground)}|${fontScale}`;
+  const tagged = display.mentions.length > 0;
+  const [field, setField] = useState(() => composerField(displayText, fieldLook, tagged));
+  const syncedField = syncComposerField(field, displayText, fieldLook, tagged);
+  if (syncedField !== field) setField(syncedField);
+  const [fieldHead, fieldTail] = tagged
+    ? [displayText.slice(display.mentions.at(-1)?.end ?? 0), ""]
+    : composerFieldParts(syncedField);
+  const fieldClears = syncedField.clears;
+  useLayoutEffect(() => {
+    if (fieldClears) inputRef.current?.clear();
+  }, [fieldClears]);
+  const fieldBlank = syncedField.blank;
+  useLayoutEffect(() => {
+    if (fieldBlank) setField(shownComposerField);
+  }, [fieldBlank]);
   const insets = useSafeAreaInsets();
   const barWidth = useColumnWidth() - insets.left - insets.right;
   const lineHeight = 22 * fontScale;
@@ -814,12 +839,12 @@ export const ChatComposer = memo(function ChatComposer({
                         const position = query.start + tag.name.length + (kind === "tab" || kind === "thread" ? 1 : 2);
                         setCursor(position);
                         pendingCursor.current = position;
-                        setSkillsOnly(false);
+                        setSkillPickerOpened(false);
                         inputRef.current?.focus();
                       }}
                     >
                       <View className="size-7 items-center justify-center rounded-lg bg-control">
-                        <Icon color={String(foreground)} size={16} strokeWidth={1.9} />
+                        <Icon color={String(foreground)} size={16} />
                       </View>
                       <Typography.Paragraph numberOfLines={1} className="flex-1">
                         {tag.name}
@@ -994,7 +1019,7 @@ export const ChatComposer = memo(function ChatComposer({
                         lineHeight: 22,
                         paddingVertical: FIELD_VERTICAL_PADDING / 2,
                         textAlignVertical: "top",
-                        ...fieldDirectionStyle(displayText),
+                        ...fieldDirection,
                       }}
                       onSelectionChange={({ nativeEvent }) =>
                         setCursor(
@@ -1017,6 +1042,7 @@ export const ChatComposer = memo(function ChatComposer({
                         if (pasted && attachments) {
                           latestTextRef.current = text;
                           onChangeDraft(text);
+                          setField((current) => typedComposerField(current, text));
                           void Promise.resolve()
                             .then(() => attachments?.pasteText(pasted.text, () => {}))
                             .then(() => {
@@ -1038,6 +1064,7 @@ export const ChatComposer = memo(function ChatComposer({
                           : editMentionDraft(source, text);
                         latestTextRef.current = next;
                         onChangeDraft(next);
+                        setField((current) => typedComposerField(current, text));
                       }}
                       onSubmitEditing={({ nativeEvent }) => {
                         if (!disabled) sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
@@ -1056,7 +1083,8 @@ export const ChatComposer = memo(function ChatComposer({
                             </NativeText>
                           </NativeText>
                         ))}
-                        {displayText.slice(display.mentions.at(-1)?.end ?? 0)}
+                        {fieldHead}
+                        {fieldTail}
                       </NativeText>
                     </TextInput>
                   </ComposerPasteTarget>
@@ -1173,11 +1201,11 @@ export const ChatComposer = memo(function ChatComposer({
                     {control.spinner ? (
                       <Spinner size="sm" color={accentGlyph} />
                     ) : control.mode === "stop" ? (
-                      <Square color={accentGlyph} fill={accentGlyph} size={14} strokeWidth={2} />
+                      <Square color={accentGlyph} fill={accentGlyph} size={14} />
                     ) : control.mode === "dictate" ? (
-                      <AudioLines color={accentGlyph} size={20} strokeWidth={2} />
+                      <AudioLines color={accentGlyph} size={20} />
                     ) : (
-                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} strokeWidth={2.2} />
+                      <ArrowUp color={control.primed ? accentGlyph : String(muted)} size={21} />
                     )}
                   </Pressable>
                 </Animated.View>
@@ -1222,7 +1250,7 @@ export const ChatComposer = memo(function ChatComposer({
               }}
             >
               <Animated.View style={plusGlyphStyle}>
-                <Plus color={String(foreground)} size={24} strokeWidth={1.8} />
+                <Plus color={String(foreground)} size={24} />
               </Animated.View>
               {contextAlert ? (
                 <View

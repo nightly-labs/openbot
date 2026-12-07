@@ -1,6 +1,6 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { Point, Rectangle } from "electron";
-import type { ObservedAction, ObservedPointer } from "./cua-driver-action-tap";
+import type { ComputerUseAgentSession, ObservedAction, ObservedPointer } from "./cua-driver-action-tap";
 import { HIGHLIGHT_OWNER_SHORT_ID } from "./cua-driver-daemon-client";
 
 const MINIMUM_TARGET_SIZE = 120;
@@ -26,11 +26,11 @@ export interface ComputerUseHighlightTarget {
 
 const LIVE_SESSION_IDLE_SECONDS = 60;
 
-const AGENT_ACTION_SECONDS = 2;
-
 export const COMPUTER_USE_ACTION_MAX_AGE_MS = 60_000;
 
 export const COMPUTER_USE_CURSOR_MAX_AGE_MS = 15_000;
+
+export const COMPUTER_USE_HIGHLIGHT_LIMIT = 8;
 
 export interface LiveSession {
   idleSeconds: number;
@@ -59,12 +59,52 @@ export interface TargetChoice {
   ownPid: number;
   ownCoveringWindowIds?: ReadonlySet<number>;
   previous: ComputerUseHighlightTarget | null;
+  pointer?: ObservedPointer | null;
   toDesktop?: (bounds: Rectangle) => Rectangle;
 }
 
+export interface AgentHighlight {
+  agentId: string;
+  target: ComputerUseHighlightTarget;
+  pointer: Point | null;
+}
+
+export interface TargetsChoice {
+  windows: unknown;
+  sessions: readonly ComputerUseAgentSession[];
+  ownPid: number;
+  ownCoveringWindowIds?: ReadonlySet<number>;
+  previous: ReadonlyMap<string, ComputerUseHighlightTarget>;
+  toDesktop?: (bounds: Rectangle) => Rectangle;
+  now: number;
+}
+
+interface WindowView {
+  all: readonly DriverWindow[];
+  plain: readonly DriverWindow[];
+  visible: readonly DriverWindow[];
+  candidates: readonly DriverWindow[];
+}
+
+function windowView(
+  payload: unknown,
+  ownPid: number,
+  ownCoveringWindowIds: ReadonlySet<number> = new Set(),
+  toDesktop?: (bounds: Rectangle) => Rectangle,
+): WindowView {
+  const all = readWindows(payload);
+  const plain = visibleWindows(all, ownPid, ownCoveringWindowIds);
+  const visible = toDesktop ? plain.map((window) => ({ ...window, bounds: toDesktop(window.bounds) })) : plain;
+  return { all, plain, visible, candidates: workableWindows(visible, ownPid) };
+}
+
 export function pointerOnDesktop(pointer: ObservedPointer, windows: unknown): Point | null {
+  return pointerIn(pointer, readWindows(windows));
+}
+
+function pointerIn(pointer: ObservedPointer, windows: readonly DriverWindow[]): Point | null {
   if (pointer.windowId === null || pointer.screenshotWidth === null) return { x: pointer.x, y: pointer.y };
-  const window = readWindows(windows).find((entry) => entry.windowId === pointer.windowId);
+  const window = windows.find((entry) => entry.windowId === pointer.windowId);
   if (!window) return null;
   const scale = window.bounds.width / pointer.screenshotWidth;
   return { x: window.bounds.x + pointer.x * scale, y: window.bounds.y + pointer.y * scale };
@@ -77,27 +117,82 @@ export function chooseTarget({
   ownPid,
   ownCoveringWindowIds,
   previous,
+  pointer,
   toDesktop,
 }: TargetChoice): ComputerUseHighlightTarget | null {
   if (!session) return null;
-  const visible = visibleWindows(windows, ownPid, ownCoveringWindowIds, toDesktop);
-  const candidates = workableWindows(visible, ownPid);
-  const acted = actedWindow(candidates, action);
-  if (acted) return asTarget(acted, visible);
-  if (action) return null;
-  const held = previous ? candidates.find((window) => window.windowId === previous.windowId) : undefined;
-  if (held && session.idleSeconds > AGENT_ACTION_SECONDS) return asTarget(held, visible);
-  const front = frontWindow(candidates);
-  if (!front) return held ? asTarget(held, visible) : null;
-  return asTarget(front, visible);
+  return targetIn(windowView(windows, ownPid, ownCoveringWindowIds, toDesktop), action, previous, pointer);
 }
 
-function actedWindow(candidates: readonly DriverWindow[], action: ObservedAction | null): DriverWindow | null {
+export function chooseTargets({
+  windows,
+  sessions,
+  ownPid,
+  ownCoveringWindowIds,
+  previous,
+  toDesktop,
+  now,
+}: TargetsChoice): AgentHighlight[] {
+  const recent = (at: number, maxAge: number) => now - at <= maxAge;
+  const live = sessions
+    .filter((session) => recent(session.lastCallAt, COMPUTER_USE_ACTION_MAX_AGE_MS))
+    .sort((left, right) => right.lastCallAt - left.lastCallAt);
+  if (live.length === 0) return [];
+  const view = windowView(windows, ownPid, ownCoveringWindowIds, toDesktop);
+  const highlights: AgentHighlight[] = [];
+  for (const session of live) {
+    if (highlights.length >= COMPUTER_USE_HIGHLIGHT_LIMIT) break;
+    const action = session.action && recent(session.action.at, COMPUTER_USE_ACTION_MAX_AGE_MS) ? session.action : null;
+    const pointer =
+      session.pointer && recent(session.pointer.at, COMPUTER_USE_ACTION_MAX_AGE_MS) ? session.pointer : null;
+    const target = targetIn(view, action, previous.get(session.agentId) ?? null, pointer);
+    if (!target) continue;
+    const cursor = pointer && recent(pointer.at, COMPUTER_USE_CURSOR_MAX_AGE_MS) ? pointerIn(pointer, view.all) : null;
+    highlights.push({ agentId: session.agentId, target, pointer: cursor });
+  }
+  return highlights;
+}
+
+function targetIn(
+  view: WindowView,
+  action: ObservedAction | null,
+  previous: ComputerUseHighlightTarget | null,
+  pointer: ObservedPointer | null | undefined,
+): ComputerUseHighlightTarget | null {
+  const named = desktopPointAction(view.plain, pointer, action) ?? action;
+  const acted = actedWindow(view.candidates, named, previous);
+  if (acted) return asTarget(acted, view.visible);
+  if (named) return null;
+  const held = previous ? view.candidates.find((window) => window.windowId === previous.windowId) : undefined;
+  return held ? asTarget(held, view.visible) : null;
+}
+
+function desktopPointAction(
+  plain: readonly DriverWindow[],
+  pointer: ObservedPointer | null | undefined,
+  action: ObservedAction | null,
+): ObservedAction | null {
+  if (!pointer || pointer.windowId !== null || (action && action.at > pointer.at)) return null;
+  const under = frontWindow(plain.filter((window) => contains(window.bounds, pointer.x, pointer.y)));
+  return { tool: pointer.tool, pid: under?.pid ?? null, windowId: under?.windowId ?? null, at: pointer.at };
+}
+
+function contains(bounds: Rectangle, x: number, y: number): boolean {
+  return x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width && y < bounds.y + bounds.height;
+}
+
+function actedWindow(
+  candidates: readonly DriverWindow[],
+  action: ObservedAction | null,
+  previous: ComputerUseHighlightTarget | null,
+): DriverWindow | null {
   if (!action) return null;
   const exact = candidates.find((window) => window.windowId === action.windowId);
   if (exact) return exact;
   if (action.pid === null) return null;
-  return frontWindow(candidates.filter((window) => window.pid === action.pid));
+  const owned = candidates.filter((window) => window.pid === action.pid);
+  if (owned.length === 1) return owned[0] ?? null;
+  return owned.find((window) => window.windowId === previous?.windowId) ?? null;
 }
 
 function asTarget(window: DriverWindow, visible: readonly DriverWindow[]): ComputerUseHighlightTarget {
@@ -162,18 +257,16 @@ function frontWindow(candidates: readonly DriverWindow[]): DriverWindow | null {
 }
 
 function visibleWindows(
-  payload: unknown,
+  windows: readonly DriverWindow[],
   ownPid: number,
-  ownCoveringWindowIds: ReadonlySet<number> = new Set(),
-  toDesktop?: (bounds: Rectangle) => Rectangle,
+  ownCoveringWindowIds: ReadonlySet<number>,
 ): DriverWindow[] {
-  const visible = readWindows(payload).filter(
+  return windows.filter(
     (window) =>
       (window.pid !== ownPid || ownCoveringWindowIds.has(window.windowId)) &&
       window.appName !== DRIVER_OVERLAY_APP &&
       window.onScreen,
   );
-  return toDesktop ? visible.map((window) => ({ ...window, bounds: toDesktop(window.bounds) })) : visible;
 }
 
 function workableWindows(visible: readonly DriverWindow[], ownPid: number): DriverWindow[] {

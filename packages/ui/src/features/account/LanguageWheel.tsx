@@ -1,6 +1,6 @@
 import { AppLogo } from "@openbot/brand";
 import type { AppVariant } from "@openbot/contracts/ipc";
-import { TRANSLATED_LOCALES, type TranslatedLocale } from "@openbot/i18n";
+import { resolveLocale, TRANSLATED_LOCALES, type TranslatedLocale } from "@openbot/i18n";
 import { APP_LANGUAGE_OPTIONS, type AppLanguageOption } from "@openbot/i18n/languages";
 import { ArrowRight, Button, ChevronDown, ChevronUp, IconButton, RadioGroup } from "@openbot/ui";
 import { createSignal, createStore, For, onSettled } from "solid-js";
@@ -41,15 +41,22 @@ const FLAG_REGION: Record<TranslatedLocale, string> = {
   pl: "PL",
   pt: "BR",
   ru: "RU",
+  th: "TH",
   tr: "TR",
   zh: "CN",
+  "zh-Hant": "HK",
 };
+
+function speaksSystemLanguage(id: TranslatedLocale, locale: Intl.Locale, systemLocale: string): boolean {
+  if (id === "en" && locale.language !== "en") return false;
+  return resolveLocale("system", systemLocale) === id;
+}
 
 function flagFor(id: TranslatedLocale, systemLocale: string): string {
   let region = FLAG_REGION[id];
   try {
     const locale = new Intl.Locale(systemLocale);
-    if (id !== "pt" && locale.language === id && locale.region) region = locale.region;
+    if (id !== "pt" && speaksSystemLanguage(id, locale, systemLocale) && locale.region) region = locale.region;
   } catch {}
   return String.fromCodePoint(...[...region.toUpperCase()].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
 }

@@ -115,10 +115,13 @@ export const messages = {
   "routine.history.ignored.eventType": "Ignorata: altro tipo di evento",
   "routine.history.ignored.filter": "Ignorata: i filtri non corrispondono",
   "routine.history.ignored.inactive": "Ignorata: routine in pausa",
-  "routine.history.skipped": { one: "Saltata: OpenBot era chiuso", other: "{count} saltate: OpenBot era chiuso" },
+  "routine.history.skipped": {
+    one: "Saltata: non eseguita all'ora prevista",
+    other: "{count} saltate: non eseguite all'ora prevista",
+  },
   "routine.history.skippedMore": {
-    one: "Più di {count} saltate: OpenBot era chiuso",
-    other: "Più di {count} saltate: OpenBot era chiuso",
+    one: "Più di {count} saltate: non eseguite all'ora prevista",
+    other: "Più di {count} saltate: non eseguite all'ora prevista",
   },
   "routine.history.ranLate": "Eseguita in ritardo, ore {time}",
   "routine.history.range": "{from} – {until}",
@@ -340,6 +343,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Esegui una volta all'apertura di OpenBot",
   "routine.settings.runInThread": "Esegui in un thread separato",
   "routine.settings.runInSaveFailed": "La routine è salvata, ma la sua impostazione del thread separato no. Riprova.",
+  "routine.settings.checkScript.label": "Script di controllo",
+  "routine.settings.checkScript.help":
+    "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
+  "routine.settings.checkScript.remove": "Rimuovi script",
+  "routine.settings.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
   "routine.settings.resultDestination": "Invia le risposte a",
   "routine.settings.resultDestination.none": "Solo questa chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",
