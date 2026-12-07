@@ -1,4 +1,5 @@
-import { EMAIL_TEMPLATE_LIMITS, type EmailSignature } from "@openbot/contracts/ipc";
+import { signatureCardText } from "@openbot/brand/email-designs";
+import { EMAIL_TEMPLATE_LIMITS, type EmailSignature, type EmailSignatureCard } from "@openbot/contracts/ipc";
 import {
   Button,
   ConfirmDialog,
@@ -8,6 +9,7 @@ import {
   Input,
   PencilLine,
   Plus,
+  SlidingTabs,
   SwitchField,
   Textarea,
   X,
@@ -15,6 +17,13 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, Show, untrack } from "solid-js";
 import { MoreMenu, SideMenu } from "./EmailParts";
+import {
+  BLANK_SIGNATURE_CARD,
+  cleanSignatureCard,
+  SignatureCardFields,
+  SignatureCardPreview,
+  signatureCardReady,
+} from "./EmailSignatureCard";
 import { TemplateItems } from "./EmailTemplateEditor";
 import { defaultSignatureId, type EmailModel } from "./email-model";
 
@@ -22,10 +31,13 @@ interface SignatureDraft {
   id: string | null;
   name: string;
   text: string;
+  card: EmailSignatureCard | null;
   defaultFor: string[];
 }
 
-const BLANK_DRAFT: SignatureDraft = { id: null, name: "", text: "", defaultFor: [] };
+type SignatureKind = "text" | "card";
+
+const BLANK_DRAFT: SignatureDraft = { id: null, name: "", text: "", card: null, defaultFor: [] };
 
 function sameDraft(left: SignatureDraft, right: SignatureDraft): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
@@ -41,10 +53,12 @@ export function EmailSignatureDialog(props: {
   const library = () => props.model.templateLibrary;
   const signatures = () => library().signatures;
   const accounts = () => props.model.data.overview?.accounts ?? [];
+  const cardOf = (id: string) => props.model.signatureCards.find((entry) => entry.signatureId === id)?.card ?? null;
   const draftOf = (signature: EmailSignature): SignatureDraft => ({
     id: signature.id,
     name: signature.name,
     text: signature.text,
+    card: cardOf(signature.id),
     defaultFor: accounts()
       .filter((account) => defaultSignatureId(library(), account.id) === signature.id)
       .map((account) => account.id),
@@ -61,7 +75,21 @@ export function EmailSignatureDialog(props: {
   let nameField: HTMLInputElement | undefined;
 
   const changed = () => !sameDraft(draft(), baseline());
-  const valid = () => draft().name.trim().length > 0;
+  const kind = (): SignatureKind => (draft().card ? "card" : "text");
+  const shownCard = () => draft().card ?? BLANK_SIGNATURE_CARD;
+  const valid = () => {
+    const card = draft().card;
+    return draft().name.trim().length > 0 && (card === null || signatureCardReady(card));
+  };
+  const setKind = (next: string) => {
+    const current = draft();
+    if (next === "card" && current.card === null) change({ card: structuredClone(BLANK_SIGNATURE_CARD) });
+    if (next === "text" && current.card !== null)
+      change({
+        card: null,
+        text: current.text.trim() === "" ? signatureCardText(cleanSignatureCard(current.card)) : current.text,
+      });
+  };
   const full = () => signatures().length >= EMAIL_TEMPLATE_LIMITS.signatures;
   const change = (patch: Partial<SignatureDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const setDefault = (accountId: string, on: boolean) => {
@@ -106,10 +134,13 @@ export function EmailSignatureDialog(props: {
     if (saving()) return null;
     setSaving(true);
     try {
-      const saved = await props.model.saveSignature({ id: input.id, name: input.name, text: input.text });
+      const card = input.card;
+      const saved = card
+        ? await props.model.saveSignatureCard({ id: input.id, name: input.name, card })
+        : await props.model.saveSignature({ id: input.id, name: input.name, text: input.text });
       if (!saved) return null;
       await applyDefaults(saved.id, input.defaultFor);
-      open({ id: saved.id, name: saved.name, text: saved.text, defaultFor: [...input.defaultFor] });
+      open({ id: saved.id, name: saved.name, text: saved.text, card, defaultFor: [...input.defaultFor] });
       return saved;
     } finally {
       setSaving(false);
@@ -118,11 +149,23 @@ export function EmailSignatureDialog(props: {
   const save = async (): Promise<EmailSignature | null> => {
     const current = draft();
     if (!valid()) return null;
-    return persist({ ...current, name: current.name.trim(), text: current.text.trim() });
+    return persist({
+      ...current,
+      name: current.name.trim(),
+      text: current.text.trim(),
+      card: current.card && cleanSignatureCard(current.card),
+    });
   };
   const duplicate = (id: string) => {
     const source = signatures().find((entry) => entry.id === id);
-    if (source) void persist({ id: null, name: copyName(source.name), text: source.text, defaultFor: [] });
+    if (source)
+      void persist({
+        id: null,
+        name: copyName(source.name),
+        text: source.text,
+        card: cardOf(source.id),
+        defaultFor: [],
+      });
   };
   const use = async () => {
     const current = draft();
@@ -168,7 +211,10 @@ export function EmailSignatureDialog(props: {
         <Dialog.Overlay class="ui-confirm-dialog-overlay">
           <Dialog.Content
             as="section"
-            class="ui-dialog-content ui-confirm-dialog email-template-dialog email-signature-dialog"
+            class={[
+              "ui-dialog-content ui-confirm-dialog email-template-dialog email-signature-dialog",
+              { "email-signature-dialog-card": kind() === "card" },
+            ]}
           >
             <header class="email-template-dialog-header">
               <Dialog.Title as="h2" class="ui-confirm-dialog-title">
@@ -178,7 +224,7 @@ export function EmailSignatureDialog(props: {
                 <X aria-hidden="true" />
               </IconButton>
             </header>
-            <div class="email-template-dialog-body email-template-dialog-body-design">
+            <div class={["email-template-dialog-body", { "email-template-dialog-body-design": kind() === "text" }]}>
               <nav class="email-template-dialog-list" aria-label={t("email.signature.dialogTitle")}>
                 <header class="email-side-head">
                   <h3 class="email-side-title">{t("email.signature.mine")}</h3>
@@ -245,15 +291,30 @@ export function EmailSignatureDialog(props: {
                     onValueChange={(name) => change({ name })}
                   />
                 </Field>
-                <Field label={t("email.signature.label")}>
-                  <Textarea
-                    class="email-signature-text"
-                    value={draft().text}
-                    rows={8}
-                    maxlength={EMAIL_TEMPLATE_LIMITS.signature}
-                    onValueChange={(text) => change({ text })}
-                  />
-                </Field>
+                <Show when={props.model.canUseSignatureCards || kind() === "card"}>
+                  <SlidingTabs.Root value={kind()} onChange={setKind}>
+                    <SlidingTabs.List aria-label={t("email.signature.kind")}>
+                      <SlidingTabs.Trigger value="text">{t("email.signature.kindText")}</SlidingTabs.Trigger>
+                      <SlidingTabs.Trigger value="card">{t("email.signature.kindCard")}</SlidingTabs.Trigger>
+                    </SlidingTabs.List>
+                  </SlidingTabs.Root>
+                </Show>
+                <Show
+                  when={kind() === "card"}
+                  fallback={
+                    <Field label={t("email.signature.label")}>
+                      <Textarea
+                        class="email-signature-text"
+                        value={draft().text}
+                        rows={8}
+                        maxlength={EMAIL_TEMPLATE_LIMITS.signature}
+                        onValueChange={(text) => change({ text })}
+                      />
+                    </Field>
+                  }
+                >
+                  <SignatureCardFields model={props.model} card={shownCard()} onChange={(card) => change({ card })} />
+                </Show>
                 <For each={accounts()}>
                   {(account) => (
                     <SwitchField
@@ -264,6 +325,11 @@ export function EmailSignatureDialog(props: {
                   )}
                 </For>
               </form>
+              <Show when={kind() === "card"}>
+                <div class="email-template-dialog-preview">
+                  <SignatureCardPreview card={shownCard()} pictureUrl={(id) => props.model.pictureUrl(id)} />
+                </div>
+              </Show>
             </div>
             <footer class="email-template-dialog-footer">
               <span class="email-grow" />

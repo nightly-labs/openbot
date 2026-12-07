@@ -23,6 +23,7 @@ export const messages = {
   "queue.item.notSteered": "未引導",
   "queue.item.steerFallback.steerFailed": "引導未成功，訊息會留在佇列中等待。",
   "queue.item.steerFallback.routineRun": "自動化任務正在執行，訊息會留在佇列中等待。",
+  "queue.item.steerFallback.agentRequest": "另一個助手的請求正在執行，訊息會留在佇列中等待。",
   "queue.item.runAsTask": "在新討論串中執行",
   "queue.item.runAsTaskLabel": "在新討論串中執行排隊訊息 {position}",
   "queue.item.deleteLabel": "刪除排隊訊息 {position}",

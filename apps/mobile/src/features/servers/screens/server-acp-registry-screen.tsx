@@ -1,4 +1,4 @@
-import { type AcpRegistryEntry, CUSTOM_AGENT_LIMITS, isNewCustomAgentId } from "@openbot/contracts/ipc";
+import { type AcpRegistryEntry, suggestedRegistryAgentId } from "@openbot/contracts/ipc";
 import { useLocalSearchParams } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,21 +20,6 @@ const STATUS_POLL_MS = 1000;
 const QUERY_LIMIT = 256;
 
 type Registry = NonNullable<ProviderAdmin["registry"]>;
-
-function suggestedAgentId(entry: AcpRegistryEntry, taken: ReadonlySet<string>): string {
-  const base = isNewCustomAgentId(entry.id) ? entry.id : `registry-${entry.id}`.slice(0, 40);
-  if (!taken.has(base)) return base;
-  for (let number = 2; number <= CUSTOM_AGENT_LIMITS.agents + 1; number += 1) {
-    const id = candidateId(base, number);
-    if (!taken.has(id)) return id;
-  }
-  return base;
-}
-
-function candidateId(base: string, number: number): string {
-  const suffix = `-${number}`;
-  return `${base.slice(0, 40 - suffix.length)}${suffix}`;
-}
 
 export function ServerAcpRegistryScreen() {
   const { t } = useText();
@@ -150,7 +135,7 @@ function RegistryPage({ serverId, admin, registry }: { serverId: string; admin: 
       () =>
         registry.install({
           registryId: entry.id,
-          customAgentId: entry.customAgentId ?? suggestedAgentId(entry, taken),
+          customAgentId: entry.customAgentId ?? suggestedRegistryAgentId(entry, taken),
         }),
     );
   const remove = (entry: AcpRegistryEntry) =>
@@ -176,7 +161,9 @@ function RegistryPage({ serverId, admin, registry }: { serverId: string; admin: 
     if (!entry.installedVersion) {
       Alert.alert(
         t("mobile.server.acpRegistry.installTitle", { name: entry.name }),
-        t("mobile.server.acpRegistry.installBody", { id: entry.customAgentId ?? suggestedAgentId(entry, taken) }),
+        t("mobile.server.acpRegistry.installBody", {
+          id: entry.customAgentId ?? suggestedRegistryAgentId(entry, taken),
+        }),
         [
           { text: t("common.cancel"), style: "cancel" },
           { text: t("mobile.server.acpRegistry.install"), onPress: () => install(entry) },

@@ -442,9 +442,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "ไม่ตอบสนอง",
   "server.settings.signalHomePlaceHelsinki1": "เฮลซิงกิ 1",
   "server.settings.signalHomePlaceHelsinki2": "เฮลซิงกิ 2",
-  "server.settings.signalHomePlaceSanJose": "ซานโฮเซ",
+  "server.settings.signalHomePlaceSanJose1": "ซานโฮเซ 1",
+  "server.settings.signalHomePlaceSanJose2": "ซานโฮเซ 2",
   "server.settings.signalHomePlaceSydney": "ซิดนีย์",
   "server.settings.signalHomePlaceSingapore": "สิงคโปร์",
+  "server.settings.signalHomePlaceTokyo": "โตเกียว",
   "server.settings.voiceModel.section": "การรู้จำเสียงพูด",
   "server.settings.voiceModel.description": "เอเจนต์บนเซิร์ฟเวอร์นี้ใช้โมเดลนี้ถอดเสียงของวิดีโอที่ไม่มีคำบรรยาย",
   "server.settings.voiceModel.loadFailed": "โหลดโมเดลรู้จำเสียงพูดของเซิร์ฟเวอร์ไม่สำเร็จ",
@@ -733,6 +735,9 @@ export const messages = {
   "server.update.autoInstallTitle": "ติดตั้งอัปเดตโดยอัตโนมัติ",
   "server.update.autoInstallDescription":
     "{name} จะรีสตาร์ตเพื่อใช้อัปเดตที่ดาวน์โหลดแล้วเมื่อเอเจนต์ว่าง สมาชิกจะขาดการเชื่อมต่อชั่วครู่และเชื่อมต่ออีกครั้งโดยอัตโนมัติ",
+  "server.update.earlyAccessTitle": "เข้าถึงก่อน",
+  "server.update.earlyAccessDescription": "{name} จะได้รับแต่ละรุ่นระหว่างที่ทยอยเผยแพร่ ก่อนเซิร์ฟเวอร์ส่วนใหญ่",
+  "server.update.earlyAccessUnstable": "อาจไม่เสถียร",
   "server.update.waitingFor": "กำลังรอ{reasons}",
   "server.update.disabledTitle": "การอัปเดตระยะไกลปิดอยู่",
   "server.update.disabledDescription":

@@ -229,6 +229,17 @@
   outline: 0;
 }
 
+.agent-queue-steer-reason {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--openbot-radius-md);
+  outline: 0;
+}
+
+.agent-queue-steer-reason:focus-visible {
+  box-shadow: 0 0 0 2px var(--openbot-border-focus);
+}
+
 .agent-queue-steer:disabled,
 .agent-queue-icon-button:disabled {
   cursor: default;

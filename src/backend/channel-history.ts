@@ -8,7 +8,6 @@ import {
   channelBrowserAgent,
   channelRoutingConversationEvent,
   isChannelChangeMarker,
-  isContextResetMarker,
   mcpSignInEvent,
   settingLinkEvent,
 } from "@openbot/contracts/ipc";
@@ -41,6 +40,7 @@ const CONTEXT_CHARACTERS = 120_000;
 const SUMMARY_CHARACTERS = 12_000;
 const SUMMARY_TARGET_CHARACTERS = 8_000;
 const REPEATED_ASSIGNMENT_CHARACTERS = 2_000;
+const LAST_MESSAGE_PAGE = 50;
 const ISOLATED_MEMORY_RULE =
   "This channel is isolated: openbot.remember saves a channel memory here, not one of your own memories, so your other chats do not get what you learn in this channel.";
 const SHARED_MEMORY_RULE = "This channel is no longer isolated: openbot.remember saves one of your own memories again.";
@@ -116,35 +116,112 @@ function newest(messages: ChannelMessage[], limit: number): { kept: ChannelMessa
   return { kept: messages.slice(start), omitted: messages.slice(0, start) };
 }
 
-function conversation(all: ChannelMessage[]): ChannelMessage[] {
-  const reset = all.findLastIndex((message) => isContextResetMarker(message.message));
-  const messages = reset < 0 ? all : all.slice(reset + 1);
-  const answeredTurns = new Set(
-    messages.flatMap(({ id, message }) =>
-      message.turnId &&
-      (id.startsWith("channel-result-") ||
-        id.startsWith(CHANNEL_REPLY_ID_PREFIX) ||
-        (message.author === "assistant" &&
-          message.itemType !== "commentary" &&
-          message.status === "completed" &&
-          message.text.trim()))
-        ? [message.turnId]
-        : [],
-    ),
-  );
-  return messages.filter(
+function answeredTurn({ id, message }: ChannelMessage): string | null {
+  return message.turnId &&
+    (id.startsWith("channel-result-") ||
+      id.startsWith(CHANNEL_REPLY_ID_PREFIX) ||
+      (message.author === "assistant" &&
+        message.itemType !== "commentary" &&
+        message.status === "completed" &&
+        message.text.trim()))
+    ? message.turnId
+    : null;
+}
+
+function inConversation(
+  store: ChannelStore,
+  channelId: string,
+  reset: number,
+  candidates: readonly ChannelMessage[],
+): ChannelMessage[] {
+  const messages = candidates
+    .filter((message) => message.sequence > reset)
+    .sort((left, right) => left.sequence - right.sequence);
+  const answeredTurns = new Set(messages.flatMap((message) => answeredTurn(message) ?? []));
+  const shown = messages.filter(
     (message) =>
       channelRoutingConversationEvent(message.message) === null &&
       !isChannelChangeMarker(message.message) &&
       mcpSignInEvent(message.message) === null &&
       settingLinkEvent(message.message) === null &&
-      !isMemberThinking(message) &&
-      !(
-        message.message.itemType === "commentary" &&
-        message.message.turnId !== undefined &&
-        answeredTurns.has(message.message.turnId)
-      ),
+      !isMemberThinking(message),
   );
+  const turnOf = ({ message }: ChannelMessage) => (message.itemType === "commentary" ? message.turnId : undefined);
+  const unknownTurns = new Set(
+    shown.flatMap((message) => {
+      const turnId = turnOf(message);
+      return turnId === undefined || answeredTurns.has(turnId) ? [] : [turnId];
+    }),
+  );
+  for (const message of store.messagesMentioning(channelId, reset, [...unknownTurns])) {
+    const turnId = answeredTurn(message);
+    if (turnId) answeredTurns.add(turnId);
+  }
+  return shown.filter((message) => {
+    const turnId = turnOf(message);
+    return turnId === undefined || !answeredTurns.has(turnId);
+  });
+}
+
+function recentConversation(store: ChannelStore, channelId: string, throughSequence: number) {
+  const reset = store.contextResetSequence(channelId);
+  return {
+    reset,
+    recent: inConversation(store, channelId, reset, store.messagesAfter(channelId, Math.max(reset, throughSequence))),
+  };
+}
+
+function lastConversationSequence(
+  store: ChannelStore,
+  channelId: string,
+  reset: number,
+  recent: readonly ChannelMessage[],
+  throughSequence: number,
+): number {
+  const last = recent.at(-1);
+  if (last) return last.sequence;
+  for (let before = throughSequence + 1; before > reset + 1; ) {
+    const page = store.messages(channelId, before, LAST_MESSAGE_PAGE);
+    const first = page[0];
+    if (!first) return 0;
+    const shown = inConversation(store, channelId, reset, page).at(-1);
+    if (shown) return shown.sequence;
+    before = first.sequence;
+  }
+  return 0;
+}
+
+function taskMessages(store: ChannelStore, channelId: string, reset: number, task: ChannelTask) {
+  const byId = (ids: readonly string[]) => inConversation(store, channelId, reset, store.messagesById(channelId, ids));
+  const request = byId([task.requestMessageId])[0];
+  const originId = task.sourceMessageIds[0];
+  const origin = (originId === undefined ? undefined : byId([originId])[0]) ?? request;
+  const sources = new Set(task.sourceMessageIds);
+  sources.add(task.requestMessageId);
+  const sourceMessages: ChannelMessage[] = [];
+  for (let next = [...sources]; next.length; ) {
+    const found = byId(next);
+    sourceMessages.push(...found);
+    next = found.flatMap(({ message }) => {
+      const target = message.replyToMessageId;
+      if (!target || sources.has(target)) return [];
+      sources.add(target);
+      return [target];
+    });
+  }
+  return {
+    request,
+    origin,
+    answered: () =>
+      inConversation(
+        store,
+        channelId,
+        reset,
+        store.messagesMentioning(channelId, reset, [task.id]).filter((message) => isTaskAnswer(message, task.id)),
+      ).length > 0,
+    sources,
+    sourceMessages: sourceMessages.sort((left, right) => left.sequence - right.sequence),
+  };
 }
 
 export type ChannelHistoryPage = Pick<
@@ -313,9 +390,10 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
   characterBudget: number,
 ) {
   const dependencies = yield* ChannelHistoryDependencies;
-  let messages = conversation(yield* channelSync(() => dependencies.store.messages(channelId)));
   let summary = yield* channelSync(() => dependencies.store.summary(channelId));
-  let recent = messages.filter((message) => message.sequence > summary.throughSequence);
+  let { reset, recent } = yield* channelSync(() =>
+    recentConversation(dependencies.store, channelId, summary.throughSequence),
+  );
   let summaryPasses = 0;
   const limit = Math.floor(characterBudget * TRANSCRIPT_SHARE);
   while (render(recent).length > limit && recent.length > 1) {
@@ -370,10 +448,11 @@ const summarize = Effect.fn("ChannelHistory.summarize")(function* (
       };
       yield* channelSync(() => dependencies.store.saveSummary(channelId, summary));
     }
-    messages = conversation(yield* channelSync(() => dependencies.store.messages(channelId)));
-    recent = messages.filter((message) => message.sequence > summary.throughSequence);
+    ({ reset, recent } = yield* channelSync(() =>
+      recentConversation(dependencies.store, channelId, summary.throughSequence),
+    ));
   }
-  return { messages, summary, recent, summaryPasses };
+  return { reset, summary, recent, summaryPasses };
 });
 
 class ChannelHistoryDependencies extends Context.Service<
@@ -398,7 +477,7 @@ export class ChannelHistory {
   needsSummary(channelId: string, requestedBudget = CONTEXT_CHARACTERS): boolean {
     const limit = Math.floor(Math.min(CONTEXT_CHARACTERS, requestedBudget) * TRANSCRIPT_SHARE);
     const throughSequence = this.store.summary(channelId).throughSequence;
-    const recent = conversation(this.store.messages(channelId)).filter((message) => message.sequence > throughSequence);
+    const { recent } = recentConversation(this.store, channelId, throughSequence);
     return render(recent).length > limit && recent.length > 1;
   }
 
@@ -448,26 +527,27 @@ export class ChannelHistory {
               channelId: channel.id,
               reason: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
             });
-            const messages = conversation(yield* channelSync(() => dependencies.store.messages(channel.id)));
             const summary = yield* channelSync(() => dependencies.store.summary(channel.id));
-            const recent = messages.filter((message) => message.sequence > summary.throughSequence);
-            return { messages, summary, recent, summaryPasses: 0 };
+            const { reset, recent } = yield* channelSync(() =>
+              recentConversation(dependencies.store, channel.id, summary.throughSequence),
+            );
+            return { reset, summary, recent, summaryPasses: 0 };
           }),
         ),
       );
-      const { messages, summary, summaryPasses } = summarized;
+      const { reset, summary, summaryPasses } = summarized;
       let { recent } = summarized;
       const memories = yield* channelSync(() => dependencies.memories.list(channel.id));
-      const request = messages.find((message) => message.id === task.requestMessageId);
+      const { request, origin, answered, sources, sourceMessages } = yield* channelSync(() =>
+        taskMessages(dependencies.store, channel.id, reset, task),
+      );
       const tasks = yield* channelSync(() => dependencies.store.tasks(channel.id));
-      const origin = messages.find((message) => message.id === task.sourceMessageIds[0]) ?? request;
-      const answered = messages.some((message) => isTaskAnswer(message, task.id));
+      const siblingTasks =
+        task.parentTaskId === null
+          ? tasks.filter((item) => item.id !== task.id && item.parentTaskId === null && sameRequest(item, task))
+          : [];
       const siblings = new Set(
-        task.parentTaskId === null && !answered
-          ? tasks
-              .filter((item) => item.id !== task.id && item.parentTaskId === null && sameRequest(item, task))
-              .map((item) => item.id)
-          : [],
+        siblingTasks.length && !(yield* channelSync(answered)) ? siblingTasks.map((item) => item.id) : [],
       );
       const sibling = (message: ChannelMessage) =>
         message.author.kind === "agent" &&
@@ -475,14 +555,14 @@ export class ChannelHistory {
         siblings.has(message.taskId) &&
         message.sequence > (origin?.sequence ?? 0);
       const hidden = recent.find(sibling);
-      const sources = new Set(task.sourceMessageIds);
-      sources.add(task.requestMessageId);
-      for (const message of [...messages].reverse())
-        if (sources.has(message.id) && message.message.replyToMessageId) sources.add(message.message.replyToMessageId);
       const isSource = (message: ChannelMessage) => sources.has(message.id) && !sibling(message);
       const open = recent.find((message) => message.message.status === "streaming");
       const throughSequence = Math.min(
-        open ? open.sequence - 1 : (messages.at(-1)?.sequence ?? 0),
+        open
+          ? open.sequence - 1
+          : yield* channelSync(() =>
+              lastConversationSequence(dependencies.store, channel.id, reset, recent, summary.throughSequence),
+            ),
         hidden ? hidden.sequence - 1 : Number.POSITIVE_INFINITY,
       );
       recent = recent.filter((message) => !sibling(message));
@@ -511,14 +591,25 @@ export class ChannelHistory {
       const holds = (message: ChannelMessage) => message.message.text.includes(task.instruction);
       const holder =
         task.instruction.length > REPEATED_ASSIGNMENT_CHARACTERS
-          ? [request, ...[...messages].reverse()].find((message) => message !== undefined && holds(message))
+          ? request && holds(request)
+            ? request
+            : (yield* channelSync(() =>
+                inConversation(
+                  dependencies.store,
+                  channel.id,
+                  reset,
+                  dependencies.store.messagesMentioning(channel.id, reset, [task.instruction]).filter(holds),
+                ),
+              )).at(-1)
           : undefined;
       const instruction =
         holder?.author.kind === "agent" && task.instruction.length > HANDOFF_INSTRUCTION_CHARACTERS
           ? cutInstruction(task.instruction, holder)
           : task.instruction;
       const replyToMessageId = request?.message.replyToMessageId;
-      const replyTarget = replyToMessageId ? messages.find((message) => message.id === replyToMessageId) : undefined;
+      const replyTarget = replyToMessageId
+        ? sourceMessages.find((message) => message.id === replyToMessageId)
+        : undefined;
       const requested = `${assignmentText({ ...task, instruction }, request, origin)}\nExpected result: ${task.expectedResult}`;
       const quote = replyTarget?.message.text.trim() ?? "";
       const assignment =
@@ -579,7 +670,9 @@ export class ChannelHistory {
               );
         const { kept, omitted } = newest(withoutAssignment(unread), transcriptCharacters);
         const shown = new Set(kept.map((message) => message.id));
-        const referenced = withoutAssignment(messages.filter((message) => isSource(message) && !shown.has(message.id)));
+        const referenced = withoutAssignment(
+          sourceMessages.filter((message) => isSource(message) && !shown.has(message.id)),
+        );
         const first = omitted[0];
         const last = omitted.at(-1);
         const summaryShown = summary.throughSequence > (seen ?? 0) && summary.text.trim() !== "";

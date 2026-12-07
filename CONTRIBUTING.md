@@ -66,6 +66,9 @@ Coding agents skip `bun run check`: see [AGENTS.md, Checks](AGENTS.md#checks).
 The supported toolchain is pinned in `package.json`. Use stable Bun 1.4.2, TypeScript 7, Vite 7, and the
 existing Biome configuration. Biome is the only lint and format tool. Do not add a second linter,
 Prettier, a second state library, or a UI kit without first discussing the architectural cost.
+Keep `@biomejs/biome` at 2.5.x. Do not merge an update to 2.6 or later, also from Dependabot, without
+a maintainer decision: 2.6 makes nursery rules that this repository sets as errors report correct
+code, and it formats Markdown and YAML by default.
 The Biome configuration also loads the repository-owned GritQL rules in
 `tools/biome/anti-slop/rules`. Fix these findings at the domain boundary. Do not suppress a rule or
 replace a concrete contract with a broad dictionary type.

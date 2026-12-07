@@ -5,10 +5,12 @@ import {
   type ClientAgentModelOption,
   sameAgentModelChoice,
   type UpdateAgentInput,
+  workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import type { AgentProfile } from "@openbot/ui/data";
 import {
   type BackupModelSource,
+  backupsSkippedForWorkspaceOnly,
   rememberedBackupModels,
   type UsageLimitAskCardProps,
   usageLimitAskOptions,
@@ -21,7 +23,15 @@ import { useServers } from "../servers/servers-context";
 
 type UsageLimitAgent = Pick<
   AgentProfile,
-  "id" | "name" | "provider" | "model" | "providerAccountId" | "reasoningEffort" | "backupModels" | "usageLimitReturn"
+  | "id"
+  | "name"
+  | "provider"
+  | "model"
+  | "providerAccountId"
+  | "reasoningEffort"
+  | "backupModels"
+  | "usageLimitReturn"
+  | "access"
 >;
 
 export interface UsageLimitAskSource {
@@ -49,9 +59,11 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       modelOptions: source.modelOptions(),
       providers: source.providers(),
       limited: source.limited,
+      workspaceOnly: workspaceAccessEnforced(agent),
     };
     const options = usageLimitAskOptions({ ...agent, provider }, agent.backupModels, choices);
-    if (options.length === 0) return undefined;
+    const workspaceOnlyNote = backupsSkippedForWorkspaceOnly({ ...agent, provider }, agent.backupModels, choices);
+    if (options.length === 0 && !workspaceOnlyNote) return undefined;
     const backupModels = agent.backupModels;
     if (
       backupModels?.automatic &&
@@ -74,6 +86,7 @@ export function usageLimitAskFrom(source: UsageLimitAskSource) {
       resetsAt,
       options,
       rememberable: source.rememberable(),
+      ...(workspaceOnlyNote ? { workspaceOnlyNote } : {}),
       onSend: async (option, remember) => {
         const model = modelOf(option.choice.provider, option.choice.model, option.choice.providerAccountId);
         const reasoningEffort = option.choice.reasoningEffort ?? agentEffort;

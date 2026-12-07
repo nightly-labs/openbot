@@ -33,6 +33,7 @@ export type WhatsAppPort = Pick<
   | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
   | "setWhatsAppSenderReadOnly"
+  | "setWhatsAppGroupEveryMessage"
 >;
 
 export const whatsappPort = (): WhatsAppPort => window.openbot.messaging;
@@ -55,6 +56,7 @@ export type HostWhatsAppApi = Pick<
   | "hostSetWhatsAppWorkingMessage"
   | "hostSetWhatsAppStatusReactions"
   | "hostSetWhatsAppSenderReadOnly"
+  | "hostSetWhatsAppGroupEveryMessage"
 >;
 
 export function hostWhatsAppPort(
@@ -83,6 +85,7 @@ export function hostWhatsAppPort(
     setWhatsAppWorkingMessage: (input) => call((api, id) => api.hostSetWhatsAppWorkingMessage(input, id)),
     setWhatsAppStatusReactions: (input) => call((api, id) => api.hostSetWhatsAppStatusReactions(input, id)),
     setWhatsAppSenderReadOnly: (input) => call((api, id) => api.hostSetWhatsAppSenderReadOnly(input, id)),
+    setWhatsAppGroupEveryMessage: (input) => call((api, id) => api.hostSetWhatsAppGroupEveryMessage(input, id)),
   };
 }
 
@@ -231,6 +234,8 @@ export function createWhatsAppConnector(
         onRemoveSender: (workspaceId, senderId) => run(() => port().removeWhatsAppSender({ workspaceId, senderId })),
         onSetSenderReadOnly: (workspaceId, senderId, readOnly) =>
           run(() => port().setWhatsAppSenderReadOnly({ workspaceId, senderId, readOnly })),
+        onSetGroupEveryMessage: (workspaceId, groupId, everyMessage) =>
+          run(() => port().setWhatsAppGroupEveryMessage({ workspaceId, groupId, everyMessage })),
         onAnswerRequest: (workspaceId, code, approve) =>
           run(() => port().answerWhatsAppRequest({ workspaceId, code, approve })),
       },

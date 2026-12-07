@@ -1,21 +1,29 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
+import { imageSizeFromBytes } from "@openbot/contracts/image-size";
+import {
+  ATTACHMENT_PREVIEW_EDGE,
+  ATTACHMENT_PREVIEW_SOURCE_BYTES,
+  ATTACHMENT_PREVIEW_SOURCE_PIXELS,
+} from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
-import { nativeImage } from "electron";
+import { type NativeImage, nativeImage } from "electron";
+import { rgbaToThumbHash } from "thumbhash";
 import { jpegFacts, PNG_SIGNATURE, upright } from "./agent-image-fit";
 
 const PREVIEW_FORMAT = `v1-${ATTACHMENT_PREVIEW_EDGE}`;
 const PREVIEW_CACHE_BYTES = 512 * 1024 * 1024;
 const PREVIEW_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_EVERY = 64;
-const PREVIEW_SOURCE_BYTES = 40 * 1024 * 1024;
-const PREVIEW_SOURCE_PIXELS = 40_000_000;
 const SMALL_FILE_BYTES = 256 * 1024;
 const JPEG_QUALITY = 82;
 const KNOWN_ENTRIES = 4096;
+const THUMBHASH_FORMAT = "th-v1";
+const THUMBHASH_EDGE = 100;
+const THUMBHASH_EXTENSION = "th";
+const THUMBHASH_SOURCE_PIXELS = 2048 * 2048;
 
 export interface PreviewFile {
   path: string;
@@ -27,18 +35,27 @@ type Encoded = { bytes: Buffer; mimeType: "image/jpeg" | "image/png" };
 const EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png" } as const;
 const SOURCE_MARK = "src";
 
-function previewImage(bytes: Uint8Array, edge: number): Encoded | null {
+interface DecodedPicture {
+  file: Buffer;
+  png: boolean;
+  orientation: number;
+  source: NativeImage;
+}
+
+function decodedPicture(bytes: Uint8Array, maxPixels = ATTACHMENT_PREVIEW_SOURCE_PIXELS): DecodedPicture | null {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jpeg = file[0] === 0xff && file[1] === 0xd8;
   const png = file.length >= 24 && file.subarray(0, 8).equals(PNG_SIGNATURE);
   if (!jpeg && !png) return null;
   const facts = jpeg ? jpegFacts(file) : { orientation: 1, pixels: file.readUInt32BE(16) * file.readUInt32BE(20) };
-  if (facts.pixels === 0 || facts.pixels > PREVIEW_SOURCE_PIXELS) return null;
+  if (facts.pixels === 0 || facts.pixels > maxPixels) return null;
   const source = nativeImage.createFromBuffer(file);
-  if (source.isEmpty()) return null;
+  return source.isEmpty() ? null : { file, png, orientation: facts.orientation, source };
+}
+
+function fittedPicture(source: NativeImage, edge: number, orientation: number): NativeImage {
   const { width, height } = source.getSize();
   const scale = Math.min(1, edge / Math.max(width, height));
-  if (scale === 1 && file.length <= SMALL_FILE_BYTES && facts.orientation === 1) return null;
   const resized =
     scale < 1
       ? source.resize({
@@ -47,12 +64,43 @@ function previewImage(bytes: Uint8Array, edge: number): Encoded | null {
           quality: "good",
         })
       : source;
-  const fitted = upright(resized, facts.orientation);
+  return upright(resized, orientation);
+}
+
+function previewImage(bytes: Uint8Array, edge: number): Encoded | null {
+  const picture = decodedPicture(bytes);
+  if (!picture) return null;
+  const { file, png, orientation, source } = picture;
+  const { width, height } = source.getSize();
+  if (Math.max(width, height) <= edge && file.length <= SMALL_FILE_BYTES && orientation === 1) return null;
+  const fitted = fittedPicture(source, edge, orientation);
   const encoded: Encoded =
     png && hasClearPixels(fitted.toBitmap())
       ? { bytes: fitted.toPNG(), mimeType: "image/png" }
       : { bytes: fitted.toJPEG(JPEG_QUALITY), mimeType: "image/jpeg" };
   return encoded.bytes.length > 0 && encoded.bytes.length < file.length ? encoded : null;
+}
+
+function pictureThumbhash(bytes: Uint8Array): string | null {
+  const picture = decodedPicture(bytes, THUMBHASH_SOURCE_PIXELS);
+  if (!picture) return null;
+  const fitted = fittedPicture(picture.source, THUMBHASH_EDGE, picture.orientation);
+  const { width, height } = fitted.getSize();
+  if (width > THUMBHASH_EDGE || height > THUMBHASH_EDGE) return null;
+  return Buffer.from(rgbaToThumbHash(width, height, straightRgba(fitted.toBitmap()))).toString("base64");
+}
+
+function straightRgba(bitmap: Buffer): Uint8Array {
+  const rgba = new Uint8Array(bitmap.length);
+  for (let index = 0; index + 3 < bitmap.length; index += 4) {
+    const alpha = bitmap[index + 3] ?? 0;
+    const straight = (value: number) => (alpha === 0 ? 0 : Math.min(255, Math.round((value * 255) / alpha)));
+    rgba[index] = straight(bitmap[index + 2] ?? 0);
+    rgba[index + 1] = straight(bitmap[index + 1] ?? 0);
+    rgba[index + 2] = straight(bitmap[index] ?? 0);
+    rgba[index + 3] = alpha;
+  }
+  return rgba;
 }
 
 function hasClearPixels(bitmap: Buffer): boolean {
@@ -107,6 +155,43 @@ export class AttachmentPreviews {
     return found === "source" ? yield* smallSource(source) : found;
   });
 
+  readonly thumbhash = Effect.fn("AttachmentPreviews.thumbhash")(function* (
+    this: AttachmentPreviews,
+    attachmentId: string,
+    source: PreviewFile,
+  ) {
+    const path = join(this.#root, `${hash(`${THUMBHASH_FORMAT}:${attachmentId}`)}.${THUMBHASH_EXTENSION}`);
+    if (yield* exists(path)) {
+      const saved = (yield* Effect.tryPromise(() => readFile(path, "utf8"))).trim();
+      return saved || null;
+    }
+    const picture = yield* this.#thumbhashSource(attachmentId, source);
+    if (picture === "wait") return yield* Effect.fail(new Error("The picture copy is not made yet."));
+    const thumbhash = picture ? yield* Effect.try(() => pictureThumbhash(picture)) : null;
+    yield* Effect.tryPromise(() => mkdir(this.#root, { recursive: true }));
+    yield* this.#write(path, Buffer.from(thumbhash ?? "", "utf8"));
+    return thumbhash;
+  });
+
+  #thumbhashSource = Effect.fn("AttachmentPreviews.thumbhashSource")(function* (
+    this: AttachmentPreviews,
+    attachmentId: string,
+    source: PreviewFile,
+  ) {
+    const metadata = yield* Effect.tryPromise(() => stat(source.path));
+    if (metadata.size <= SMALL_FILE_BYTES) {
+      const bytes = yield* Effect.tryPromise(() => readFile(source.path));
+      const size = imageSizeFromBytes(bytes);
+      return size && size.width * size.height <= THUMBHASH_SOURCE_PIXELS ? bytes : null;
+    }
+    const key = hash(`${PREVIEW_FORMAT}:${attachmentId}`);
+    for (const extension of Object.values(EXTENSIONS)) {
+      const copy = join(this.#root, `${key}.${extension}`);
+      if (yield* exists(copy)) return yield* Effect.tryPromise(() => readFile(copy));
+    }
+    return (yield* exists(join(this.#root, `${key}.${SOURCE_MARK}`))) ? null : ("wait" as const);
+  });
+
   #find = Effect.fn("AttachmentPreviews.find")(function* (this: AttachmentPreviews, key: string, source: PreviewFile) {
     const copies = Object.entries(EXTENSIONS).map(([mimeType, extension]) => ({
       path: join(this.#root, `${key}.${extension}`),
@@ -121,7 +206,7 @@ export class AttachmentPreviews {
     if (found[copies.length]) return "source" as const;
     const bytes = yield* Effect.tryPromise(async () => {
       const metadata = await stat(source.path);
-      return metadata.size > PREVIEW_SOURCE_BYTES ? null : readFile(source.path);
+      return metadata.size > ATTACHMENT_PREVIEW_SOURCE_BYTES ? null : readFile(source.path);
     });
     const encoded = bytes ? yield* Effect.try(() => previewImage(bytes, ATTACHMENT_PREVIEW_EDGE)) : null;
     yield* Effect.tryPromise(() => mkdir(this.#root, { recursive: true }));

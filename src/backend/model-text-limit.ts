@@ -1,3 +1,6 @@
+import type { BrowserJsonValue } from "@openbot/contracts/ipc";
+import { isString } from "@openbot/contracts/runtime-values";
+
 export const BROWSER_VALUE_TEXT_LIMIT = 16_000;
 
 export const MCP_RESULT_TEXT_LIMIT = 40_000;
@@ -9,7 +12,7 @@ const returnLess = (start: number): string =>
 
 export const BROWSER_VALUE_MORE = (end: number): string => `To read more, ${returnLess(end)}`;
 
-export const BROWSER_STRING_MORE = (end: number): string =>
+const BROWSER_STRING_MORE = (end: number): string =>
   `To read more, return the same string from its character ${end}. When the string was a slice from offset N, the next slice starts at N + ${end}.`;
 
 export const BROWSER_VALUE_TOO_LARGE = `To get it, ${returnLess(0)}`;
@@ -32,7 +35,7 @@ export function cutModelText(text: string, limit: number, more: (end: number) =>
   };
 }
 
-export function jsonStringFit(text: string, limit: number): number {
+function jsonStringFit(text: string, limit: number): number {
   let fits = 1;
   let tooLong = Math.min(text.length, limit) + 1;
   while (tooLong - fits > 1) {
@@ -41,4 +44,21 @@ export function jsonStringFit(text: string, limit: number): number {
     else tooLong = middle;
   }
   return fits;
+}
+
+export function cutStringValue(value: string): ModelTextCut | null {
+  if (JSON.stringify(value).length <= BROWSER_VALUE_TEXT_LIMIT) return null;
+  return cutModelText(value, jsonStringFit(value, BROWSER_VALUE_TEXT_LIMIT), BROWSER_STRING_MORE);
+}
+
+export function boundedScriptValue(value: BrowserJsonValue | undefined): { value?: string; valueCut?: string } {
+  if (value === undefined) return {};
+  if (isString(value)) {
+    const cut = cutStringValue(value);
+    return cut ? { value: cut.text, valueCut: cut.note } : {};
+  }
+  const json = JSON.stringify(value);
+  if (json.length <= BROWSER_VALUE_TEXT_LIMIT) return {};
+  const cut = cutModelText(json, jsonStringFit(json, BROWSER_VALUE_TEXT_LIMIT), BROWSER_VALUE_MORE);
+  return cut ? { value: cut.text, valueCut: cut.note } : {};
 }

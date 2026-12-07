@@ -13,6 +13,7 @@ export const messages = {
   "chart.radial.share": "الحصة",
   "chart.ring.limit": "الحد",
   "chart.gauge.value": "القيمة",
+  "chart.gauge.remaining": "المتبقي",
   "chart.gauge.minimum": "الحد الأدنى",
   "chart.gauge.maximum": "الحد الأقصى",
   "chart.gauge.threshold": "العتبة",

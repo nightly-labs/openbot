@@ -139,7 +139,7 @@ function eventFailure(message: string): HostEventsFailure {
 }
 
 function eventRoutine(owner: EventRoutineOwner, record: OwnedRoutineRecord): EventRoutine {
-  const { ownerId: _ownerId, trigger, ...fields } = record;
+  const { ownerId: _ownerId, checkScript: _checkScript, trigger, ...fields } = record;
   return {
     ...fields,
     owner,

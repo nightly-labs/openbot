@@ -14,9 +14,12 @@ import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecode
 import { providerSync } from "../src/backend/provider-client-effects";
 import type { ReadProviderHistory } from "../src/backend/provider-history";
 
-const HELD_TAKEOVER = process.argv.includes("--held=takeover");
+const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? null;
+const HELD_TAKEOVER = HELD === "takeover";
+const HELD_API_KEY = HELD === "api-key";
+const WAITS_FOR_PERSON = HELD_TAKEOVER || HELD_API_KEY;
 const OUT = resolve(import.meta.dirname, "../.openbot-build/claude-steer-now-e2e");
-const REPORT = join(OUT, HELD_TAKEOVER ? "report-takeover.json" : "report.json");
+const REPORT = join(OUT, HELD ? `report-${HELD}.json` : "report.json");
 const root = await mkdtemp(join(tmpdir(), "openbot-claude-steer-now-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -24,6 +27,7 @@ const claudeConfig = join(home, ".claude");
 const projectsDir = join(claudeConfig, "projects", "stand-in");
 const holdMarker = join(root, "holding");
 const priorityLog = join(root, "priorities.jsonl");
+const hostResultLog = join(root, "host-results.jsonl");
 const claudeExecutable = join(root, "claude");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const WORKING_TEXT = "Starting the long command.";
@@ -31,10 +35,13 @@ const STEERED_ANSWER = "Answer of the steered message.";
 const STEERED_MESSAGE = "Steered message.";
 const HELD_TOOL_ID = "toolu_held_command";
 const heldToolEvents: Array<{ method: string; turnId: string | null; status: string | null }> = [];
-const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : "list_agents";
+const KEY_CARD_TITLE = "Key for the steer check";
+const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : HELD_API_KEY ? "request_api_key" : "list_agents";
 const HELD_HOST_ARGUMENTS = HELD_TAKEOVER
   ? { name: "openbot_browser.request_takeover", arguments: { tabId: "tab-1", reason: "sign-in-blocked" } }
-  : {};
+  : HELD_API_KEY
+    ? { name: "E2E_STEER_KEY", title: KEY_CARD_TITLE }
+    : {};
 const heldHostToolCalls: Array<{ signal: AbortSignal; answer: (result: unknown) => void }> = [];
 
 function recordHeldTool(notification: AppServerNotification): void {
@@ -54,6 +61,7 @@ process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 process.env.CLAUDE_CONFIG_DIR = claudeConfig;
 mkdirSync(projectsDir, { recursive: true });
 
+const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { ClaudeAgentClient } = await import("../src/backend/claude-client");
@@ -158,8 +166,10 @@ process.stdin.on("data", (chunk) => {
     const message = JSON.parse(line);
     if (message.type === "control_request")
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: {} } });
-    else if (message.type === "control_response" && message.response?.request_id === "req_held_host_tool" && held)
+    else if (message.type === "control_response" && message.response?.request_id === "req_held_host_tool" && held) {
+      fs.appendFileSync(${JSON.stringify(hostResultLog)}, JSON.stringify(message.response) + "\\n");
       finishHeld();
+    }
     else if (message.type === "user") turn(message);
   }
 });
@@ -199,9 +209,10 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
       this.emit("notification", notification);
     });
     this.#real.on("request", (request) => {
-      if (isHeldHostToolCall(request) && request.signal)
+      if (isHeldHostToolCall(request) && request.signal) {
         heldHostToolCalls.push({ signal: request.signal, answer: (result) => this.#real.respond(request.id, result) });
-      else this.emit("request", request);
+        if (HELD_API_KEY) this.emit("request", request);
+      } else this.emit("request", request);
     });
     this.#real.on("diagnostic", (message) => this.emit("diagnostic", message));
     this.#real.on("exit", (error) => this.emit("exit", error));
@@ -269,6 +280,8 @@ const report: {
   shown?: string[];
   heldToolEvents?: typeof heldToolEvents;
   heldHostToolCallAborted?: boolean;
+  keyCardStatus?: string | null;
+  hostResults?: string[];
   passed: boolean;
   error?: string;
 } = { passed: false };
@@ -317,6 +330,7 @@ function startService() {
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
     busyMessageMode: () => "steer",
     clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+    agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
   });
   let connection: DatabaseSync | null = null;
   const sqlite = () => {
@@ -333,6 +347,10 @@ function startService() {
       .readConversationPage(agentId, threadId, { type: "latest" }, 100)
       .messages.map((message) => message.text)
       .filter((text) => [WORKING_TEXT, STEERED_MESSAGE, STEERED_ANSWER].includes(text));
+  const keyCard = (agentId: string, threadId: string) =>
+    database
+      .readConversationPage(agentId, threadId, { type: "latest" }, 100)
+      .messages.find((message) => message.uiBlock?.spec.title === KEY_CARD_TITLE)?.uiBlock?.state ?? null;
   const deliveries = (agentId: string) =>
     agents.listQueue(agentId).deliveries.map((delivery) => ({ id: delivery.id, status: delivery.status }));
   const idle = (agentId: string) =>
@@ -342,7 +360,7 @@ function startService() {
     connection?.close();
     database.close();
   };
-  return { store, agents, turns, shown, deliveries, idle, stop };
+  return { store, agents, turns, shown, keyCard, deliveries, idle, stop };
 }
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
@@ -365,6 +383,7 @@ try {
   assert.ok(threadId, "The agent has a chat thread.");
   await waitFor("the held tool call to start", () => heldToolEvents.length > 0);
   await waitFor("the held host tool call to start", () => heldHostToolCalls.length > 0);
+  if (HELD_API_KEY) await waitFor("the key card", () => service.keyCard(agent.id, threadId)?.status === "pending");
   const receipt = await runCauseEffect(service.agents.sendMessage({ agentId: agent.id, text: STEERED_MESSAGE }));
   const steerDeliveryId = receipt.deliveries[0]?.id;
   assert.ok(steerDeliveryId, "The steered message has a delivery.");
@@ -394,8 +413,8 @@ try {
   assert.equal(report.priorities[0]?.priority, null, "The first message has no priority.");
   assert.equal(
     report.priorities[1]?.priority,
-    HELD_TAKEOVER ? null : "now",
-    HELD_TAKEOVER ? "The steer waits for the sign-in card." : "The steer stops the running tool call.",
+    WAITS_FOR_PERSON ? null : "now",
+    WAITS_FOR_PERSON ? "The steer waits for the card." : "The steer stops the running tool call.",
   );
   assert.ok(
     report.turns.every((turn) => turn.status === "completed"),
@@ -423,11 +442,20 @@ try {
   assert.equal(heldHostToolCalls.length, 1, "The stand-in makes one host tool call.");
   assert.equal(
     report.heldHostToolCallAborted,
-    !HELD_TAKEOVER,
-    HELD_TAKEOVER
-      ? "The sign-in card stays until the person answers it."
+    !WAITS_FOR_PERSON,
+    WAITS_FOR_PERSON
+      ? "Claude does not stop the tool call of the card."
       : "The host stops the tool call that Claude dropped, so its approval card goes away.",
   );
+  if (HELD_API_KEY) {
+    report.keyCardStatus = service.keyCard(agent.id, threadId)?.status ?? null;
+    report.hostResults = existsSync(hostResultLog) ? readFileSync(hostResultLog, "utf8").trim().split("\n") : [];
+    assert.equal(report.keyCardStatus, "closed", "The new message closes the key card.");
+    assert.ok(
+      report.hostResults.some((line) => line.includes("skipped") && line.includes("The user wrote a new message")),
+      "Claude gets the card result that tells it to follow the new message.",
+    );
+  }
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -22,6 +22,8 @@ import {
   isEmailSendInput,
   isEmailSendResult,
   isEmailSettings,
+  isEmailSignatureCardInput,
+  isEmailSignatureCardList,
   isEmailSignatureDefault,
   isEmailSignatureInput,
   isEmailSignatureResult,
@@ -48,6 +50,9 @@ export const EMAIL_FILES_CAPABILITY = "email-files-v1";
 export const EMAIL_SYNC_CAPABILITY = "email-sync-v1";
 
 export const EMAIL_TEMPLATES_CAPABILITY = "email-templates-v1";
+export const EMAIL_SIGNATURE_CARDS_CAPABILITY = "email-signature-cards-v1";
+
+export const EMAIL_DOMAIN_RULES_CAPABILITY = "email-domain-rules-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
@@ -75,6 +80,11 @@ export const EMAIL_TEMPLATE_ROUTES = {
   setDefaultSignature: "/v1/email/set-default-signature",
   addPicture: "/v1/email/add-picture",
   picture: "/v1/email/picture",
+} as const;
+
+export const EMAIL_SIGNATURE_CARD_ROUTES = {
+  cards: "/v1/email/signature-cards",
+  saveCard: "/v1/email/save-signature-card",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -165,6 +175,11 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [
     EMAIL_TEMPLATE_ROUTES.setDefaultSignature,
     adminRoute(guarded(isEmailSignatureDefault, "signature"), guarded(isEmailSaveResult, "signature result")),
+  ],
+  [EMAIL_SIGNATURE_CARD_ROUTES.cards, adminRoute(empty, guarded(isEmailSignatureCardList, "signature cards"))],
+  [
+    EMAIL_SIGNATURE_CARD_ROUTES.saveCard,
+    adminRoute(guarded(isEmailSignatureCardInput, "signature"), guarded(isEmailSignatureResult, "signature result")),
   ],
   [
     EMAIL_TEMPLATE_ROUTES.addPicture,

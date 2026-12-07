@@ -492,9 +492,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "لا استجابة",
   "server.settings.signalHomePlaceHelsinki1": "هلسنكي 1",
   "server.settings.signalHomePlaceHelsinki2": "هلسنكي 2",
-  "server.settings.signalHomePlaceSanJose": "سان خوسيه",
+  "server.settings.signalHomePlaceSanJose1": "سان خوسيه 1",
+  "server.settings.signalHomePlaceSanJose2": "سان خوسيه 2",
   "server.settings.signalHomePlaceSydney": "سيدني",
   "server.settings.signalHomePlaceSingapore": "سنغافورة",
+  "server.settings.signalHomePlaceTokyo": "طوكيو",
   "server.settings.voiceModel.section": "التعرّف على الكلام",
   "server.settings.voiceModel.description":
     "يستخدم الوكلاء على هذا الخادم هذا النموذج لتفريغ صوت مقاطع الفيديو التي لا تحتوي على ترجمة نصية.",
@@ -845,6 +847,9 @@ export const messages = {
   "server.update.autoInstallTitle": "تثبيت التحديثات تلقائيًا",
   "server.update.autoInstallDescription":
     "يُعاد تشغيل {name} إلى تحديث تم تنزيله عندما يكون وكلاؤه خاملين. ينقطع اتصال الأعضاء لوقت قصير ثم يعيدون الاتصال تلقائيًا.",
+  "server.update.earlyAccessTitle": "الوصول المبكر",
+  "server.update.earlyAccessDescription": "يتلقى {name} كل إصدار أثناء طرحه، قبل أن تحصل عليه معظم الخوادم.",
+  "server.update.earlyAccessUnstable": "قد يكون غير مستقر",
   "server.update.waitingFor": "بانتظار {reasons}.",
   "server.update.disabledTitle": "التحديثات عن بُعد متوقفة",
   "server.update.disabledDescription":

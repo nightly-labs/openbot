@@ -41,12 +41,13 @@ import {
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
   decodeChannelSummaries,
-  decodeClaudeCompactWindowSetting,
   decodeClaudeUserSetupSetting,
   decodeCompanySignInScimToken,
   decodeCompanySignInSettings,
+  decodeContextCompactionSizes,
   decodeCreditsAskMuted,
   decodeCreditsHoldResult,
+  decodeDashboardSnapshot,
   decodeHermesImportPreview,
   decodeHermesImportResult,
   decodeHostAgentLimit,
@@ -59,6 +60,7 @@ import {
   decodeHostSkillLearning,
   decodeHostTimezoneSettings,
   decodeHostTurnLimits,
+  decodeHostUpdateEarlyAccess,
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeInstanceExportResult,
@@ -79,6 +81,7 @@ import {
   decodeMediaApprovalRead,
   decodeOptionalBrowserComputerSharing,
   decodeOptionalBrowserProxyList,
+  decodeOptionalDashboardSnapshot,
   decodeOptionalLibraryFoldersSnapshot,
   decodeOptionalMachineMetrics,
   decodeOptionalStorageDisk,
@@ -148,6 +151,7 @@ import {
   decodeMemories,
   decodeMemory,
   decodeMemorySelection,
+  decodeNotificationRulesFromMain,
   decodeOptionalMemorySelection,
   decodePendingPrompts,
   decodeProviderApiKeyState,
@@ -289,7 +293,7 @@ import {
 } from "./browser-dock-decoding";
 import { clipboardFiles } from "./clipboard-files";
 import {
-  decodeComputerUseHighlightPlacement,
+  decodeComputerUseHighlightPlacements,
   decodeComputerUsePermissionApp,
   decodeComputerUseState,
 } from "./computer-use-decoding";
@@ -351,6 +355,7 @@ import {
   decodeEmailSaveResult,
   decodeEmailSendResult,
   decodeEmailSettings,
+  decodeEmailSignatureCardList,
   decodeEmailSignatureResult,
   decodeEmailSuggestResult,
   decodeEmailTemplateLibrary,
@@ -457,7 +462,7 @@ const attachmentImportListeners = new Set<(event: AttachmentImportEvent) => void
 const secondaryWindowServerId = (() => {
   const query = new URLSearchParams(window.location.search);
   const kind = query.get("window");
-  return kind === "chat" || kind === "email" ? query.get("server") : null;
+  return kind === "chat" || kind === "email" || kind === "dashboard" ? query.get("server") : null;
 })();
 let selectedServerId: string = secondaryWindowServerId ?? LOCAL_SERVER_ID;
 
@@ -676,6 +681,10 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   setAgentHidden: decodeHiddenAgentsFromMain,
   listAgentNotificationLevels: decodeAgentNotificationLevelsFromMain,
   setAgentNotificationLevel: decodeAgentNotificationLevelsFromMain,
+  getNotificationRules: decodeNotificationRulesFromMain,
+  setNotificationDefaults: decodeNotificationRulesFromMain,
+  setNotificationException: decodeNotificationRulesFromMain,
+  removeNotificationException: decodeNotificationRulesFromMain,
   listInstalledSkills: decodeInstalledSkillsFromMain,
   listChannels: decodeChannelSummaries,
   readChannel: decodeChannelPage,
@@ -744,6 +753,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   updateQueuedMessage: decodeVoid,
   reorderQueue: decodeVoid,
   interrupt: decodeVoid,
+  retryTurn: decodeVoid,
   clearContext: decodeVoid,
   deleteHistory: decodeVoid,
   compactContext: decodeVoid,
@@ -868,6 +878,7 @@ const openbotApi: OpenBotDesktopApi = {
     getChatWindows: decodeChatWindowTargets,
     chatWindows: decodeChatWindowTargets,
     openEmailWindow: decodeVoid,
+    openDashboardWindow: decodeVoid,
     quitShortcutHint: decodeQuitShortcutHint,
   }),
   ...bridgeGroup(IPC_ENDPOINTS.providers, {
@@ -944,7 +955,7 @@ const openbotApi: OpenBotDesktopApi = {
     getPermissionApp: decodeComputerUsePermissionApp,
     startPermissionAppDrag: decodeVoid,
     revealPermissionApp: decodeVoid,
-    highlightPlacement: decodeComputerUseHighlightPlacement,
+    highlightPlacement: decodeComputerUseHighlightPlacements,
   }),
   macAutomation: bridgeGroup(IPC_ENDPOINTS.macAutomation, {
     request: decodeMacAutomationResults,
@@ -1037,6 +1048,8 @@ const openbotApi: OpenBotDesktopApi = {
     saveSignature: decodeEmailSignatureResult,
     removeSignature: decodeEmailSaveResult,
     setDefaultSignature: decodeEmailSaveResult,
+    signatureCards: decodeEmailSignatureCardList,
+    saveSignatureCard: decodeEmailSignatureResult,
     addPicture: decodeEmailPictureResult,
     picture: decodeEmailPictureData,
     suggest: decodeEmailSuggestResult,
@@ -1407,6 +1420,7 @@ const openbotApi: OpenBotDesktopApi = {
     setWhatsAppWorkingMessage: decodeVoid,
     setWhatsAppStatusReactions: decodeVoid,
     setWhatsAppSenderReadOnly: decodeVoid,
+    setWhatsAppGroupEveryMessage: decodeVoid,
     hostOverview: decodeTelegramOverviewReply,
     hostConnect: decodeVoid,
     hostDisconnect: decodeVoid,
@@ -1432,6 +1446,7 @@ const openbotApi: OpenBotDesktopApi = {
     hostSetWhatsAppWorkingMessage: decodeVoid,
     hostSetWhatsAppStatusReactions: decodeVoid,
     hostSetWhatsAppSenderReadOnly: decodeVoid,
+    hostSetWhatsAppGroupEveryMessage: decodeVoid,
   }),
   hostAdmin: bridgeGroup(IPC_ENDPOINTS.hostAdmin, {
     updateIdentity: decodeServer,
@@ -1444,6 +1459,8 @@ const openbotApi: OpenBotDesktopApi = {
     startUpdate: decodeHostUpdateStatus,
     cancelUpdate: decodeHostUpdateStatus,
     setUpdateSettings: decodeHostUpdateStatus,
+    getUpdateEarlyAccess: decodeHostUpdateEarlyAccess,
+    setUpdateEarlyAccess: decodeHostUpdateEarlyAccess,
     getTimezone: decodeHostTimezoneSettings,
     setTimezone: decodeHostTimezoneSettings,
     getVoiceModel: decodeHostVoiceModel,
@@ -1477,8 +1494,8 @@ const openbotApi: OpenBotDesktopApi = {
     setMediaApprovalCredits: decodeMediaApprovalCreditsSetting,
     getClaudeUserSetup: decodeClaudeUserSetupSetting,
     setClaudeUserSetup: decodeClaudeUserSetupSetting,
-    getClaudeCompactWindow: decodeClaudeCompactWindowSetting,
-    setClaudeCompactWindow: decodeClaudeCompactWindowSetting,
+    getContextCompactionSizes: decodeContextCompactionSizes,
+    setContextCompactionSize: decodeContextCompactionSizes,
     getProviderEnvironment: decodeProviderEnvironment,
     setProviderEnvironment: decodeProviderEnvironment,
     getModelVisibility: decodeProviderModelVisibility,
@@ -1836,6 +1853,8 @@ const openbotApi: OpenBotDesktopApi = {
     openLocation: decodeVoid,
     getLibraryFolders: decodeOptionalLibraryFoldersSnapshot,
     changeLibraryFolders: decodeLibraryFoldersSnapshot,
+    getDashboard: decodeOptionalDashboardSnapshot,
+    changeDashboard: decodeDashboardSnapshot,
     getRemovableRuntimes: decodeRemovableRuntimes,
     removeRemovableRuntimes: decodeRemovableRuntimes,
   }),

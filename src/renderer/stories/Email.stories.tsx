@@ -1,8 +1,11 @@
 import type { TeamMemberSummary } from "@openbot/contracts/ipc";
 import { Toaster } from "@openbot/ui";
+import { EmailRulesDialog } from "@openbot/ui/features/email/EmailRules";
+import { createEmailView } from "@openbot/ui/features/email/email-state";
 import { onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { EmailScreen } from "../src/features/email/EmailScreen";
+import { createEmailController } from "../src/features/email/email-controller";
 import { desktopEmailHost } from "../src/features/email/email-port";
 import { createRemoteChatContent, RemoteChatContentProvider } from "../src/features/servers/remote-chat-content";
 import { PlatformProvider } from "../src/platform";
@@ -50,7 +53,7 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
             canManage={() => canManage}
             templates={() => true}
             canReorder={() => true}
-            features={() => ({ suggest: true, files: true })}
+            features={() => ({ suggest: true, files: true, signatureCards: true, domainRules: true })}
             drafts={() => true}
             serverId="local"
             dictation={{}}
@@ -60,6 +63,32 @@ function EmailStory(props: { seed: MockEmailSeed; canManage?: boolean }) {
           />
         </div>
       </RemoteChatContentProvider>
+      <Toaster />
+    </PlatformProvider>
+  );
+}
+
+function RulesStory(props: { domainRules: boolean }) {
+  const previousApi = window.openbot;
+  const mock = createMockOpenBot({ email: mockEmailDemo() });
+  window.openbot = mock.api;
+  onCleanup(() => {
+    mock.dispose();
+    window.openbot = previousApi;
+  });
+  const domainRules = props.domainRules;
+  const model = createEmailController(
+    desktopEmailHost("local"),
+    { canManage: () => true, canReorder: () => true, drafts: () => true, templates: () => true },
+    () => ({ suggest: true, files: true, signatureCards: true, domainRules }),
+    "local",
+  );
+  const view = createEmailView(model);
+  return (
+    <PlatformProvider>
+      <div style={{ height: "100vh" }}>
+        <EmailRulesDialog view={view} onClose={() => undefined} />
+      </div>
       <Toaster />
     </PlatformProvider>
   );
@@ -106,5 +135,7 @@ function syncSeed(): MockEmailSeed {
 }
 
 export const SyncStatus: Story = { render: () => <EmailStory seed={syncSeed()} /> };
+export const Rules: Story = { render: () => <RulesStory domainRules /> };
+export const RulesOnOlderServer: Story = { render: () => <RulesStory domainRules={false} /> };
 export const Connect: Story = { render: () => <EmailStory seed={{}} /> };
 export const MemberWithoutAccount: Story = { render: () => <EmailStory seed={{}} canManage={false} /> };

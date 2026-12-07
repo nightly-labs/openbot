@@ -100,6 +100,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "正在更新記憶…",
   "status.agent.skillUsing": "正在使用技能 {name}…",
   "status.agent.backdropSetting": "正在更改背景…",
+  "status.agent.dashboardUpdating": "正在更新儀表板…",
   "status.agent.skillReading": "正在讀取技能…",
   "status.agent.toolStepFailed": "工具步驟失敗；正在檢視結果並決定下一步…",
   "status.agent.toolResultReviewing": "正在檢視最新的工具結果…",
