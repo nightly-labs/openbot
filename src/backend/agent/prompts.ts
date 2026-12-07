@@ -773,6 +773,14 @@ export function browserTakeoverWaitingResult(tool: string, tabId: string): Dynam
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
+export function ownerCardWaitingResult(tool: string): DynamicToolResult {
+  const value = {
+    status: "waiting",
+    next: `The owner has not answered the card yet. The card stays open. Call ${tool} again now with the same arguments to keep waiting for the answer; that call does not show a new card. Do not end your turn: the card closes when the turn ends.`,
+  };
+  return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+}
+
 export function browserTakeoverReleasedResult(tool: string, tabId: string): DynamicToolResult {
   const value = {
     status: "waiting",
