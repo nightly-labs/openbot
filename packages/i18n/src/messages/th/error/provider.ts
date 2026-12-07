@@ -404,6 +404,10 @@ export const messages = {
   "error.provider.copilotAnswerIncomplete": "โมเดลหยุดก่อนตอบเสร็จ ส่งข้อความอีกครั้ง หรือเลือกโมเดลอื่นให้เอเจนต์นี้",
   "error.provider.usageLimitReached": "บัญชีถึงขีดจำกัดการใช้งานแล้ว",
   "error.provider.claudeContextFull": "แชทนี้ยาวเกินไปสำหรับ Claude OpenBot เริ่มเซสชัน Claude Code ใหม่พร้อมประวัติแชท ลองอีกครั้ง",
+  "error.provider.codexContextFull":
+    "แชทนี้ยาวเกินไปสำหรับ {provider} OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชทล่าสุดแล้ว ส่งข้อความของคุณอีกครั้ง หากข้อความนี้ปรากฏอีก ให้เปิดการตั้งค่าของเอเจนต์และเริ่มแชทใหม่",
+  "error.provider.codexContextRestarted":
+    "แชทนี้ยาวเกินไปสำหรับ {provider} OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชทล่าสุดและส่งข้อความของคุณอีกครั้งแล้ว",
   "error.provider.claudeApiKeyNoCredit":
     "ยอดเครดิตของ Anthropic API key ต่ำเกินไป แพ็กเกจ Claude ไม่ได้จ่ายค่าคำขอที่ใช้ API key เพิ่มเครดิตใน Anthropic Console หรือลงชื่อเข้าใช้ Claude ในการตั้งค่าแล้วเลือกบัญชี Claude ในเมนูโมเดลของเอเจนต์",
   "error.provider.claudeAccountNoCredit":
