@@ -325,6 +325,7 @@ interface AcpTurn {
   signInLost: boolean;
   failureCause: CauseCode | null;
   stoppedByOpenBot: boolean;
+  refusedTool: boolean;
   needsFreshSession: boolean;
   accountLink: string | null;
   accountVerification: boolean;
@@ -2858,6 +2859,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       signInLost: false,
       failureCause: null,
       stoppedByOpenBot: false,
+      refusedTool: false,
       needsFreshSession: false,
       accountLink: null,
       accountVerification: false,
@@ -5077,7 +5079,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       });
     }
     const unreadSteers = turn.stopped ? [] : [...turn.unreadSteers.keys()];
-    const steersToQueue = unreadSteers.length > 0 ? { unreadSteers } : {};
+    const completedTurnFields = {
+      ...(unreadSteers.length > 0 ? { unreadSteers } : {}),
+      ...(turn.refusedTool ? { refusedTool: true } : {}),
+    };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
     if (append) {
       const persisted = yield* Effect.exit(
@@ -5093,7 +5098,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(persisted.cause)}`));
         this.emit("notification", {
           method: "turn/completed",
-          params: { threadId: thread.id, turn: { id: turn.id, status: "failed", ...steersToQueue } },
+          params: { threadId: thread.id, turn: { id: turn.id, status: "failed", ...completedTurnFields } },
         });
         thread.activeTurn = null;
         if (this.#threads.get(thread.id) === thread) yield* this.#threads.markIdle(thread);
@@ -5103,7 +5108,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (commandWake && this.#threads.get(thread.id) === thread) this.#showCommandWait(thread, true);
     this.emit("notification", {
       method: "turn/completed",
-      params: { threadId: thread.id, turn: { id: turn.id, status, ...steersToQueue } },
+      params: { threadId: thread.id, turn: { id: turn.id, status, ...completedTurnFields } },
     });
     thread.activeTurn = null;
     if (this.#threads.get(thread.id) !== thread) return;
@@ -5290,6 +5295,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const allow = params.options.find((candidate) => candidate.kind === "allow_once");
       if (this.options.mediaGeneration && allow && this.#flavor.mediaTools?.permitted(params.toolCall))
         return { outcome: { outcome: "selected", optionId: allow.optionId } };
+      const turn = this.#threads.get(params.sessionId)?.activeTurn;
+      if (turn) turn.refusedTool = true;
       return { outcome: { outcome: "cancelled" } };
     }
     if (this.#historyReplays.has(params.sessionId)) return { outcome: { outcome: "cancelled" } };
