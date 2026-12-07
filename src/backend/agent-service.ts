@@ -915,9 +915,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       memories: this.#memories,
       profileClients: this.#profileClients,
       listAgents: () => this.listAgents(),
-      models: (agent) =>
-        this.#providers.ensureProvider(agent.provider).pipe(Effect.map(() => this.#agentModels(agent))),
-      createProfileClient: (agent) => this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+      models: (agent) => this.#providers.ensureAgentProvider(agent).pipe(Effect.map(() => this.#agentModels(agent))),
+      createProfileClient: (agent) =>
+        this.#providers.createProfileClient(agent.provider, agent.providerAccountId, agent.hermesProfileId),
       usageObserver: (agent, model) =>
         sideSessionUsageObserver("memory-review", this.#store.database.usage, agent.id, agent.provider, model.id),
       chat: (agentId, sideThreadId) => {
@@ -1683,12 +1683,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               ? backgroundModel(agent, this.#agentModels(agent))
               : this.#agentModels(agent).find((item) => item.provider === agent.provider && item.id === agent.model)) ??
             undefined;
-          const leadStarted = yield* Effect.result(this.#providers.ensureProvider(lead.provider));
+          const leadStarted = yield* Effect.result(this.#providers.ensureAgentProvider(lead));
           let selected = lead;
           let model = Result.isSuccess(leadStarted) ? modelOf(lead) : undefined;
           for (const fallback of fallbacks) {
             if (model) break;
-            if (Result.isFailure(yield* Effect.result(this.#providers.ensureProvider(fallback.provider)))) continue;
+            if (Result.isFailure(yield* Effect.result(this.#providers.ensureAgentProvider(fallback)))) continue;
             model = modelOf(fallback);
             selected = fallback;
           }
@@ -1716,7 +1716,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : model.id === selected.model
               ? { ...model, defaultReasoningEffort: selected.reasoningEffort }
               : model;
-          const client = this.#providers.createProfileClient(selected.provider, selected.providerAccountId);
+          const client = this.#providers.createProfileClient(
+            selected.provider,
+            selected.providerAccountId,
+            selected.hermesProfileId,
+          );
           if (!background) this.#usageLimits.tryStarted(selected.id);
           let providerError: { causeCode: CauseCode; message: string } | null = null;
           const observe = (notification: AppServerNotification) => {
@@ -3264,12 +3268,41 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.emit("workflowRun", end);
   }
 
+  listHermesProfiles() {
+    return this.#providers
+      .readHermesProfiles()
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "list Hermes profiles", cause: failure.cause }),
+        ),
+      );
+  }
+
+  listHermesModels(profileId: string | undefined) {
+    return this.#providers
+      .readHermesModels(profileId)
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "list Hermes models", cause: failure.cause }),
+        ),
+      );
+  }
+
   listModels(): AgentModelOption[] {
     return this.#endpoints.available();
   }
 
-  #agentModels(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): AgentModelOption[] {
+  #agentModels(agent: {
+    provider: AgentProvider;
+    providerAccountId?: string | undefined;
+    hermesProfileId?: string | undefined;
+  }): AgentModelOption[] {
     const models = this.#endpoints.available();
+    if (agent.provider === "hermes" && agent.hermesProfileId !== undefined)
+      return [
+        ...models.filter((model) => model.provider !== "hermes"),
+        ...this.#providers.hermesModels(agent.hermesProfileId),
+      ];
     const own = this.#providers
       .accountModels(agent.provider, agent.providerAccountId)
       .filter((option) => !models.some((model) => model.provider === option.provider && model.id === option.id));
@@ -3292,7 +3325,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           cause: new Error(sourceText("error.agent.profileGenerationBusy")),
         });
       const provider = agent?.provider ?? this.#startingChoice()?.provider ?? this.#providers.preferredProvider();
-      yield* this.#providers.ensureProvider(provider);
+      yield* agent ? this.#providers.ensureAgentProvider(agent) : this.#providers.ensureProvider(provider);
       const models = agent ? this.#agentModels(agent) : this.#endpoints.available();
       const model = agent
         ? models.find((candidate) => candidate.id === agent.model && candidate.provider === provider)
@@ -3304,7 +3337,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return yield* new ProfileGenerationFailed({
           cause: new Error(sourceText("error.agent.profileGenerationBusy")),
         });
-      const client = this.#providers.createProfileClient(provider, agent?.providerAccountId);
+      const client = this.#providers.createProfileClient(provider, agent?.providerAccountId, agent?.hermesProfileId);
       return yield* this.#profileClients.run(client, (cancelled) =>
         generateProfile(client, withBackgroundEffort(model), input, sections, cancelled),
       );
@@ -3319,7 +3352,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (!agent) return yield* failed(sourceText("error.agent.gone"));
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
       if (this.#profileClients.busy()) return yield* failed(sourceText("error.agent.sideQuestionBusy"));
-      yield* this.#providers.ensureProvider(agent.provider);
+      yield* this.#providers.ensureAgentProvider(agent);
       const model = this.#agentModels(agent).find(
         (candidate) => candidate.provider === agent.provider && candidate.id === agent.model,
       );
@@ -3339,7 +3372,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         loaded?.messages ??
         this.#store.database.readConversationPage(agent.id, threadId, { type: "latest" }, SIDE_QUESTION_CHAT_MESSAGES)
           .messages;
-      const client = this.#providers.createProfileClient(agent.provider, agent.providerAccountId);
+      const client = this.#providers.createProfileClient(
+        agent.provider,
+        agent.providerAccountId,
+        agent.hermesProfileId,
+      );
       return yield* this.#profileClients
         .run(client, (cancelled) =>
           generateTextWithoutTools(
@@ -3371,7 +3408,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
       const agent = this.listAgents().find((candidate) => candidate.id === agentId);
       if (!agent || this.#stopping) return null;
-      yield* this.#providers.ensureProvider(agent.provider);
+      yield* this.#providers.ensureAgentProvider(agent);
       const model = backgroundModel(agent, this.#agentModels(agent));
       if (!model) return null;
       yield* Effect.sync(() => this.#stopping || this.#profileClients.hasSpare()).pipe(
@@ -3379,7 +3416,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
       if (this.#stopping) return null;
       const client = yield* Effect.try(() =>
-        this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+        this.#providers.createProfileClient(agent.provider, agent.providerAccountId, agent.hermesProfileId),
       );
       const answer = yield* this.#profileClients.run(client, (cancelled) =>
         generateTextWithoutTools(
@@ -3952,9 +3989,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#endpoints
       .runExclusive(() =>
         Effect.gen({ self: this }, function* () {
-          const available = this.#endpoints.available();
+          const profileModels =
+            input.provider === "hermes" && input.hermesProfileId !== undefined
+              ? yield* this.listHermesModels(input.hermesProfileId)
+              : undefined;
+          const available = profileModels ?? this.#endpoints.available();
           const poolAccount =
-            input.provider && input.model && !input.providerAccountId
+            profileModels === undefined && input.provider && input.model && !input.providerAccountId
               ? available.some((model) => model.provider === input.provider && model.id === input.model)
                 ? undefined
                 : this.#poolAccountForModel(input.provider, input.model, undefined, agent.id)
@@ -4428,21 +4469,57 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const refusal = idleRefusal(previous);
       if (refusal !== null) throw new AgentSettingsRefused(refusal);
     };
-    if (input.provider !== undefined || input.model !== undefined || input.providerAccountId !== undefined)
+    if (
+      input.provider !== undefined ||
+      input.model !== undefined ||
+      input.providerAccountId !== undefined ||
+      input.hermesProfileId !== undefined
+    )
       yield* this.#settleStaleTaskTurns(input.agentId);
+    const saved = this.#store.get(input.agentId);
+    const targetProvider = input.provider ?? (saved ? providerForAgent(saved) : undefined);
+    const targetProfile =
+      input.hermesProfileId === null ? undefined : (input.hermesProfileId ?? saved?.hermesProfileId);
+    const profileSelectionChanged = saved !== undefined && saved.hermesProfileId !== targetProfile;
+    if (profileSelectionChanged) yield* lifecycleStep("check Hermes profile change", () => requireIdle(saved));
+    let profileModels: AgentModelOption[] | undefined;
+    if (
+      targetProvider === "hermes" &&
+      (input.hermesProfileId !== undefined ||
+        (targetProfile !== undefined && (input.provider !== undefined || input.model !== undefined)))
+    ) {
+      profileModels = yield* this.listHermesModels(targetProfile);
+      if (input.hermesProfileId !== undefined && input.model === undefined) {
+        const model = profileModels.find((candidate) => candidate.id === saved?.model) ?? profileModels[0];
+        if (!model)
+          return yield* new AgentLifecycleFailed({
+            operation: "select Hermes model",
+            cause: new Error(sourceText("error.provider.noModel")),
+          });
+        input = {
+          ...input,
+          provider: "hermes",
+          model: model.id,
+          reasoningEffort:
+            input.reasoningEffort ??
+            (saved && model.supportedReasoningEfforts.includes(saved.reasoningEffort)
+              ? saved.reasoningEffort
+              : model.defaultReasoningEffort),
+        };
+      }
+    }
     const { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount } =
       yield* lifecycleStep("validate agent update", () => {
         this.#conversation.requireKnownAgent(input.agentId);
         const previous = this.#store.get(input.agentId);
         const modelProvider = input.provider ?? (previous ? providerForAgent(previous) : undefined);
+        const models = profileModels ?? this.#endpoints.available();
         const accountModel = (accountId: string | undefined) =>
-          modelProvider
+          modelProvider && profileModels === undefined
             ? this.#providers.accountModels(modelProvider, accountId).find((model) => model.id === input.model)
             : undefined;
         const listedModel = input.model
-          ? (this.#endpoints
-              .available()
-              .find((model) => model.id === input.model && (!modelProvider || model.provider === modelProvider)) ??
+          ? (models.find((model) => model.id === input.model && (!modelProvider || model.provider === modelProvider)) ??
             accountModel(
               input.providerAccountId !== undefined
                 ? (input.providerAccountId ?? undefined)
@@ -4450,7 +4527,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             ))
           : undefined;
         const poolAccount =
-          input.model && !listedModel && !input.providerAccountId && modelProvider
+          profileModels === undefined && input.model && !listedModel && !input.providerAccountId && modelProvider
             ? this.#poolAccountForModel(
                 modelProvider,
                 input.model,
@@ -4462,12 +4539,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             : undefined;
         const requestedModel = listedModel ?? (poolAccount === undefined ? undefined : accountModel(poolAccount));
         if (input.model && !requestedModel) {
-          throw modelUnavailableError(
-            input.model,
-            modelProvider,
-            this.#endpoints.available(),
-            this.#providers.status().providers ?? [],
-          );
+          throw modelUnavailableError(input.model, modelProvider, models, this.#providers.status().providers ?? []);
         }
         const requestedProvider = input.provider ?? requestedModel?.provider ?? previous?.provider;
         if (input.provider && requestedModel && requestedModel.provider !== input.provider) {
@@ -4512,6 +4584,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         return { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount };
       });
     const accountChanged = previous !== undefined && requestedAccount !== previousAccount;
+    const hermesProfileChanged =
+      profileSelectionChanged &&
+      previous !== undefined &&
+      (requestedProvider === "hermes" || providerForAgent(previous) === "hermes");
     const nextModelId = requestedModel?.id ?? previous?.model;
     const customAgentChanged = Boolean(
       previous &&
@@ -4523,14 +4599,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const handoverNeeded = Boolean(
       previous &&
         requestedProvider &&
-        (requestedProvider !== providerForAgent(previous) || accountChanged || customAgentChanged),
+        (requestedProvider !== providerForAgent(previous) ||
+          accountChanged ||
+          customAgentChanged ||
+          hermesProfileChanged),
     );
     const runtimeFields =
       input.provider !== undefined ||
       input.model !== undefined ||
       input.reasoningEffort !== undefined ||
-      input.providerAccountId !== undefined;
-    const queueable = queueWhileBusy && previous !== undefined && !input.leaveUsageLimit;
+      input.providerAccountId !== undefined ||
+      input.hermesProfileId !== undefined;
+    const queueable = queueWhileBusy && previous !== undefined && !input.leaveUsageLimit && !profileSelectionChanged;
     const runtimeOnly = Object.keys(input).every((key) => RUNTIME_UPDATE_KEYS.has(key));
     const providerBound = Object.keys(input).some((key) => PROVIDER_BOUND_UPDATE_KEYS.has(key));
     const pinnedAccountId =
@@ -4569,7 +4649,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       handoverNeeded &&
       idleRefusal(previous)
     ) {
-      yield* this.#providers.ensureProvider(requestedProvider);
+      yield* this.#providers.ensureAgentProvider({ provider: requestedProvider, hermesProfileId: targetProfile });
       if (input.provider || input.model)
         yield* lifecycleStep("check provider switch", () => this.#providers.requireProviderOn(requestedProvider));
       if (!runtimeOnly) yield* this.#applyFieldsNow(input, initiatingAgentId);
@@ -4594,7 +4674,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     ) {
       const queuedModel =
         requestedModel ??
-        this.#agentModels(queued).find((model) => model.provider === queued.provider && model.id === queued.model);
+        this.#agentModels({ ...queued, hermesProfileId: targetProfile }).find(
+          (model) => model.provider === queued.provider && model.id === queued.model,
+        );
       return yield* queue({
         ...queued,
         ...(requestedModel ? { model: requestedModel.id } : {}),
@@ -4604,7 +4686,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const wasHeld = !this.#usageLimits.mayDrain(input.agentId);
     const captures: Array<readonly [ProviderSession, string]> = [];
     if (handoverNeeded && requestedProvider && previous) {
-      yield* this.#providers.ensureProvider(requestedProvider);
+      yield* this.#providers.ensureAgentProvider({ provider: requestedProvider, hermesProfileId: targetProfile });
       const sessions = yield* lifecycleStep("read provider sessions", () =>
         handedOverThreads(previous).flatMap((threadId) => this.#store.database.listProviderSessions(threadId)),
       );
@@ -4692,6 +4774,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (previous && providerChanged) {
       for (const threadId of handedOverThreads(previous)) this.#store.database.deactivateProviderSessions(threadId);
       for (const [session, steps] of captures) yield* this.#threads.saveWorkSteps(session, steps);
+      if (hermesProfileChanged) yield* this.#providers.stopAgentProcess(agent.id);
     } else if (activeSession && (input.model || input.reasoningEffort)) {
       this.#store.database.updateProviderSessionConfig(
         activeSession.id,
@@ -4764,8 +4847,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (this.#runsTurn(agentId) || this.#mailbox.hasStartedDelivery(agentId)) return null;
     const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
       this.#moveInput(agentId, choice, reasoningEffort);
-    const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
-    if (returnTo && this.#usageLimitReady(returnTo) && this.#usageLimits.returnConfirmed(usageLimitOf(returnTo)))
+    const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn, agent.hermesProfileId);
+    if (
+      returnTo &&
+      this.#usageLimitReady({ ...returnTo, hermesProfileId: agent.hermesProfileId }) &&
+      this.#usageLimits.returnConfirmed(usageLimitOf(returnTo))
+    )
       return {
         input: {
           ...move(returnTo, returnTo.reasoningEffort),
@@ -4775,7 +4862,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         move: "return",
       };
     const limited = !this.#usageLimits.mayDrain(agentId);
-    if (limited && this.#usageLimits.mayTry(agentId) && this.#modelChoiceReady(agentModelChoice(agent))) return null;
+    if (limited && this.#usageLimits.mayTry(agentId) && this.#modelChoiceReady(agent)) return null;
     const failed = !limited && this.#usageLimits.passesOver(agentId);
     if (!limited && !failed) return null;
     if (!this.#hasWaitingWork(agentId)) return null;
@@ -4794,7 +4881,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   ): AgentUsageLimitReturn | undefined {
     const returnTo = agent?.usageLimitReturn;
     if (!returnTo) return undefined;
-    const withEffort = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
+    const withEffort = this.#returnWithChosenEffort(returnTo, agent, effort);
     if (fastMode === undefined) return withEffort;
     const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = withEffort ?? returnTo;
     return {
@@ -4806,11 +4893,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #returnWithChosenEffort(
     returnTo: AgentUsageLimitReturn,
-    currentEffort: AgentReasoningEffort,
+    agent: Pick<AgentSummary, "reasoningEffort" | "hermesProfileId">,
     effort: AgentReasoningEffort | undefined,
   ): AgentUsageLimitReturn | undefined {
-    if (effort === undefined || effort === currentEffort) return undefined;
-    const model = this.#agentModels(returnTo).find(
+    if (effort === undefined || effort === agent.reasoningEffort) return undefined;
+    const model = this.#agentModels({ ...returnTo, hermesProfileId: agent.hermesProfileId }).find(
       (option) => option.provider === returnTo.provider && option.id === returnTo.model,
     );
     if (model && !model.supportedReasoningEfforts.includes(effort)) return undefined;
@@ -4818,12 +4905,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #returnCheckPending(agentId: string): boolean {
-    const returnTo = this.#store.get(agentId)?.usageLimitReturn;
-    return returnTo !== undefined && this.#usageLimits.returnPending(usageLimitOf(this.#returnTarget(returnTo)));
+    const agent = this.#store.get(agentId);
+    const returnTo = agent?.usageLimitReturn;
+    return (
+      returnTo !== undefined &&
+      this.#usageLimits.returnPending(usageLimitOf(this.#returnTarget(returnTo, agent?.hermesProfileId)))
+    );
   }
 
-  #returnTarget(returnTo: AgentUsageLimitReturn): AgentUsageLimitReturn {
-    if (this.#usageLimitReady(returnTo) || !this.#pooled(returnTo)) return returnTo;
+  #returnTarget(returnTo: AgentUsageLimitReturn, hermesProfileId: string | undefined): AgentUsageLimitReturn {
+    if (this.#usageLimitReady({ ...returnTo, hermesProfileId }) || !this.#pooled(returnTo)) return returnTo;
     this.#readPoolWhenStale(returnTo.provider);
     const pick = this.#poolPick(returnTo.provider, returnTo.model, null, true);
     if (pick === null) return returnTo;
@@ -4859,8 +4950,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #poolMoveWaits(agentId: string): Effect.Effect<boolean> {
     const agent = this.#store.get(agentId);
-    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#usageLimitReady(agentModelChoice(agent)))
-      return Effect.succeed(false);
+    if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#usageLimitReady(agent)) return Effect.succeed(false);
     return this.#threads.mainRunsBackgroundWork(agent);
   }
 
@@ -4878,7 +4968,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         .filter(
           (choice) =>
             !sameAgentModelChoice(choice, current) &&
-            this.#modelChoiceReady(choice) &&
+            this.#modelChoiceReady({ ...choice, hermesProfileId: agent.hermesProfileId }) &&
             !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
         )
         .map(usageLimitOf),
@@ -4925,7 +5015,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const choice = agentModelChoice(agent);
     return (
       agent.pinnedAccountId === (choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
-      this.#usageLimitReady(choice)
+      this.#usageLimitReady({ ...choice, hermesProfileId: agent.hermesProfileId })
     );
   }
 
@@ -5031,7 +5121,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #moveInput(agentId: string, choice: AgentModelChoice, reasoningEffort: AgentReasoningEffort): UpdateAgentInput {
-    const model = this.#agentModels(choice).find(
+    const model = this.#agentModels({ ...choice, hermesProfileId: this.#store.get(agentId)?.hermesProfileId }).find(
       (option) => option.provider === choice.provider && option.id === choice.model,
     );
     return {
@@ -5057,15 +5147,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return agent.backupModels?.order.find(
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
-        this.#usageLimitReady(choice) &&
+        this.#usageLimitReady({ ...choice, hermesProfileId: agent.hermesProfileId }) &&
         !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
     );
   }
 
   #mayContinueStoppedWork(agentId: string): boolean {
-    const returnTo = this.#store.get(agentId)?.usageLimitReturn;
+    const agent = this.#store.get(agentId);
+    const returnTo = agent?.usageLimitReturn;
+    const hermesProfileId = agent?.hermesProfileId;
     return (
-      Boolean(returnTo && this.#usageLimitReady(this.#returnTarget(returnTo))) ||
+      Boolean(
+        returnTo && this.#usageLimitReady({ ...this.#returnTarget(returnTo, hermesProfileId), hermesProfileId }),
+      ) ||
       this.#usageLimitBackup(agentId, true) !== undefined ||
       this.#poolBackup(agentId)
     );
@@ -5088,15 +5182,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
-  #usageLimitReady(choice: AgentModelChoice): boolean {
+  #usageLimitReady(choice: AgentModelChoice & { hermesProfileId?: string | undefined }): boolean {
     const limit = usageLimitOf(choice);
     return this.#modelChoiceReady(choice) && !this.#usageLimits.isLimited(limit) && !this.#usageLimits.isFailed(limit);
   }
 
-  #modelChoiceReady(choice: AgentModelChoice): boolean {
+  #modelChoiceReady(choice: AgentModelChoice & { hermesProfileId?: string | undefined }): boolean {
     return (
-      this.#providers.accountReady(choice.provider, choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) &&
-      this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
+      this.#providers.accountReady(
+        choice.provider,
+        choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID,
+        choice.hermesProfileId,
+      ) && this.#agentModels(choice).some((model) => model.provider === choice.provider && model.id === choice.model)
     );
   }
 
@@ -5252,8 +5349,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const providerChanged = left !== undefined && left.provider !== joined.provider;
     const name = (choice: AgentModelChoice, email: boolean) => {
       const model =
-        this.#agentModels(choice).find((option) => option.provider === choice.provider && option.id === choice.model)
-          ?.name ?? choice.model;
+        this.#agentModels({ ...choice, hermesProfileId: agent.hermesProfileId }).find(
+          (option) => option.provider === choice.provider && option.id === choice.model,
+        )?.name ?? choice.model;
       if (providerChanged) return `${providerLabel(choice.provider)} · ${model}`;
       if (!accountOnly) return model;
       const id = choice.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
@@ -7726,11 +7824,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       );
     const provider = providerForAgent(agent);
-    yield* this.#providers.ensureProvider(provider).pipe(
+    yield* this.#providers.ensureAgentProvider({ ...agent, provider }).pipe(
       Effect.catchIf(
         (failure) =>
           this.#providers.signInRecheckPending(provider) &&
-          this.#providers.signInRequired(provider) &&
+          this.#providers.signInRequired(provider, agent.hermesProfileId) &&
           failure.cause instanceof Error &&
           failure.cause.message ===
             this.#providers.status().providers?.find((status) => status.id === provider)?.message,
@@ -8370,14 +8468,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   readonly interruptAll = Effect.fn("AgentService.interruptAll")(function* (this: AgentService) {
-    if (!this.#providers.isReady()) return;
     const requests: Effect.Effect<unknown>[] = [];
     for (const [agentId, snapshot] of this.#conversation.activeSnapshots()) {
       const turnId = snapshot.activeTurnId;
       if (!snapshot.threadId || !turnId) continue;
       const agent = this.#store.get(agentId);
-      const client = agent ? this.#providers.clientForAgent(agent) : null;
-      const session = agent ? this.#runningSession(agent, snapshot.threadId) : undefined;
+      if (!agent || !this.#providers.isReady({ ...agent, provider: providerForAgent(agent) })) continue;
+      const client = this.#providers.clientForAgent(agent);
+      const session = this.#runningSession(agent, snapshot.threadId);
       if (!client || !session) continue;
       this.#images.interrupt(agentId, session, turnId);
       requests.push(
@@ -8550,7 +8648,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       });
     const model = input.model;
     if (model) {
-      const option = this.#agentModels(model).find(
+      const option = this.#agentModels({ ...model, hermesProfileId: agent.hermesProfileId }).find(
         (candidate) => candidate.provider === model.provider && candidate.id === model.model,
       );
       if (!option || !this.#retryModels(agent).some((choice) => sameAgentModelChoice(choice, model)))
@@ -8694,6 +8792,7 @@ const RUNTIME_UPDATE_KEYS: ReadonlySet<string> = new Set([
   "model",
   "reasoningEffort",
   "providerAccountId",
+  "hermesProfileId",
   "leaveUsageLimit",
 ]);
 
