@@ -742,7 +742,19 @@ const CUSTOM_ACP_FLAVOR: AcpFlavor = {
   failureCause: customFailureCause,
 };
 
-const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, toolCallRunsHiddenMcpTools: true };
+function antigravityUsageWithCachedInput({ usage }: PromptResponse): DynamicRecord | null {
+  if (!usage) return null;
+  return {
+    ...usage,
+    inputTokens: usage.inputTokens + (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0),
+  };
+}
+
+const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
+  ...CUSTOM_ACP_FLAVOR,
+  toolCallRunsHiddenMcpTools: true,
+  promptUsage: antigravityUsageWithCachedInput,
+};
 
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
