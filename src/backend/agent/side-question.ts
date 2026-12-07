@@ -10,7 +10,9 @@ import {
   type ConversationMessage,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
-import { tagSafe } from "./developer-instructions";
+import { instructionsFileSection, tagSafe } from "./developer-instructions";
+import { openBotSideQuestionPersonality } from "./openbot-personality";
+import type { PromptInstructionsFile } from "./workspace-instructions";
 
 export const SIDE_QUESTION_CHAT_MESSAGES = 60;
 const MESSAGE_CHARACTERS = INPUT_LIMITS.sideQuestionEarlierText;
@@ -76,10 +78,11 @@ export function sideQuestionPrompt(
   agent: AgentSummary,
   messages: readonly ConversationMessage[],
   input: AskSideQuestionInput,
+  instructionsFile?: PromptInstructionsFile | null,
 ): string {
   const earlier = earlierTurns(input);
   return [
-    "You are the agent in this profile. The user asks a side question about your chat with them. The question and your answer stay out of the chat, and you cannot use tools here. Answer from the chat and from what you know. Give the shortest complete answer in plain text or Markdown.",
+    openBotSideQuestionPersonality(agent.name, agent.title),
     "<agent_profile>",
     promptJson({
       name: agent.name,
@@ -87,6 +90,7 @@ export function sideQuestionPrompt(
       description: agent.description.trim() || "No additional description configured.",
     }),
     "</agent_profile>",
+    ...instructionsFileSection(instructionsFile),
     "<chat>",
     promptJson(chatTranscript(agent, messages)),
     "</chat>",
