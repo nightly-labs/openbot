@@ -8,7 +8,6 @@ import Trash from "lucide-react-native/icons/trash";
 import { memo, useMemo } from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScrollToTopGuard } from "react-native-screens/experimental";
 import { useUniwind } from "uniwind";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { useBrowserFeature } from "@/features/browser/components/use-browser-feature";
@@ -382,9 +381,9 @@ export const ChatHeader = memo(function ChatHeader({
         </Stack.Toolbar>
         {verticalBar ? null : (
           <Stack.Title asChild>
-            <ScrollToTopGuard style={{ flexDirection: "row", height: NATIVE_BAR_HEIGHT }}>
+            <View className="flex-row" style={{ height: NATIVE_BAR_HEIGHT }}>
               {accessibilityHidden ? null : titlePill}
-            </ScrollToTopGuard>
+            </View>
           </Stack.Title>
         )}
         <Stack.Toolbar placement="right">
@@ -398,9 +397,9 @@ export const ChatHeader = memo(function ChatHeader({
             />
           ) : actionsMenu ? null : !verticalBar ? (
             <Stack.Toolbar.View hidesSharedBackground hidden={accessibilityHidden || moreHidden}>
-              <ScrollToTopGuard style={{ width: NATIVE_BAR_HEIGHT, height: NATIVE_BAR_HEIGHT }}>
+              <View style={{ width: NATIVE_BAR_HEIGHT, height: NATIVE_BAR_HEIGHT }}>
                 {moreButton(NATIVE_BAR_HEIGHT)}
-              </ScrollToTopGuard>
+              </View>
             </Stack.Toolbar.View>
           ) : (
             <Stack.Toolbar.Menu
