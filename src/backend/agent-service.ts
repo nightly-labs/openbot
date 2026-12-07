@@ -2746,12 +2746,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   workBeforeRestart(): string[] {
-    const work = this.#activeWork((agentId) => this.#queueWaitsForLimitReset(agentId));
+    const work = this.#activeWork(
+      (agentId) => this.#queueWaitsForLimitReset(agentId) || this.#queueWaitsForSignIn(agentId),
+    );
     return this.#attention.hasDetachedQuestionHoldingRestart() ? [...work, "open-question"] : work;
   }
 
   #queueWaitsForLimitReset(agentId: string): boolean {
     return !this.#usageLimits.mayDrain(agentId) && !this.#usageLimits.mayTry(agentId) && this.#waitsForLimit(agentId);
+  }
+
+  #queueWaitsForSignIn(agentId: string): boolean {
+    const agent = this.#store.get(agentId);
+    return agent ? this.#providers.signInRequired(providerForAgent(agent)) : false;
   }
 
   #activeWork(queuedWorkWaits: (agentId: string) => boolean): string[] {
