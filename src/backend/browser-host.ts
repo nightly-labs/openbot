@@ -526,6 +526,18 @@ function keptSecretIn(tab: BrowserHostTab, url: string): boolean {
   );
 }
 
+function agentScreenshot(tab: BrowserHostTab, target?: BrowserTarget, deadline?: number) {
+  return tab.keptSecrets
+    ? tab.engine.screenshotUnlessSecretShown(tab.keptSecrets, target, deadline, true)
+    : tab.engine.screenshot(target, deadline, true);
+}
+
+function keptPasswordShown(action: string): Error {
+  return new Error(
+    `${action} is unavailable while the page shows a password that OpenBot typed. Use snapshots until the page removes it or navigates.`,
+  );
+}
+
 function rejectTakeoverTool(): Effect.Effect<DynamicToolResult, BrowserOperationError> {
   return Effect.fail(
     browserFailure(new Error("Browser takeover is handled by the agent service, not the browser host.")),
@@ -2025,13 +2037,6 @@ export class BrowserHost {
       );
   }
 
-  #requireNoKeptPassword(tab: BrowserHostTab, action: string): void {
-    if (tab.keptSecrets)
-      throw new Error(
-        `${action} is unavailable while the page holds a password that OpenBot typed. Use snapshots until it navigates.`,
-      );
-  }
-
   #blockKeptSecretNavigation(tab: BrowserHostTab, event: { url: string; preventDefault: () => void }): boolean {
     if (!keptSecretIn(tab, event.url)) return false;
     event.preventDefault();
@@ -2401,14 +2406,14 @@ export class BrowserHost {
     return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
       Effect.gen({ self: this }, function* () {
         yield* browserSync(() => this.#requireNoFilledCard(tab, "Browser screenshot"));
-        yield* browserSync(() => this.#requireNoKeptPassword(tab, "Browser screenshot"));
         const image = yield* boundEngineOperation(
           tab,
-          tab.engine.screenshot(target, Date.now() + 10_000, true),
+          agentScreenshot(tab, target, Date.now() + 10_000),
           10_000,
           "Browser screenshot timed out.",
           keepQueueBlocked,
         );
+        if (!image) return yield* browserFailure(keptPasswordShown("Browser screenshot"));
         const imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
         if (!target) markImageTaken(tab);
         return imageUrl;
@@ -2762,10 +2767,7 @@ export class BrowserHost {
         const mode = args.image ?? "auto";
         const capture = yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
           Effect.gen({ self: this }, function* () {
-            if (mode === "always") {
-              yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
-              yield* browserSync(() => this.#requireNoKeptPassword(tab, "A snapshot image"));
-            }
+            if (mode === "always") yield* browserSync(() => this.#requireNoFilledCard(tab, "A snapshot image"));
             let imageUrl: string | null = null;
             const result = yield* readTabSnapshot(
               tab,
@@ -2775,8 +2777,7 @@ export class BrowserHost {
               undefined,
               (read) =>
                 Effect.gen(function* () {
-                  const recommended =
-                    mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown && !tab.keptSecrets;
+                  const recommended = mode === "auto" && read.recommendImage && !tab.filledCard && !tab.secretShown;
                   const imageCurrent = hasCurrentImage(tab);
                   if (mode !== "always" && (!recommended || imageCurrent)) {
                     if (imageCurrent) passImageOn(tab);
@@ -2793,11 +2794,15 @@ export class BrowserHost {
                   }
                   const image = yield* boundEngineOperation(
                     tab,
-                    tab.engine.screenshot(undefined, undefined, true),
+                    agentScreenshot(tab),
                     10_000,
                     "Browser screenshot timed out.",
                     keepQueueBlocked,
                   );
+                  if (!image) {
+                    if (mode === "always") return yield* browserFailure(keptPasswordShown("A snapshot image"));
+                    return;
+                  }
                   imageUrl = yield* browserSync(() => boundedCaptureDataUrl(image));
                   markImageTaken(tab);
                 }),

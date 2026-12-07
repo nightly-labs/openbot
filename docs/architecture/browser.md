@@ -972,8 +972,12 @@ render); snapshots and results still hide the value. When an automation-world sc
 no title, URL, text node, value (other than that of a password input that holds a kept password), or
 attribute, including open shadow roots, it keeps the document so a single-page sign-in can show its
 next step, and blocks evaluation and recording in the opener group until a main-frame navigation,
-which also clears history. While it keeps a password, text, css and role-name targets, text or
-address waits, screenshots and snapshot images are refused, and network and load diagnostics stop.
+which also clears history. While it keeps a password, text, css and role-name targets and text or
+address waits are refused, and network and load diagnostics stop. Before each agent screenshot and
+snapshot image, the engine scans the main document and every frame for the password again, password
+inputs included. It refuses the image when the scan finds the password, fails, or sees the document
+or its frames change during the capture. So when a page empties its own field, such as a remote
+desktop sign-in, the agent sees its next screen.
 The user's live view and takeover stay. The tab refuses a navigation, redirect or popup whose address
 holds the password (as a whole address value when the password is shorter than 8 characters), adds a
 load diagnostic for it, and does not save such an address. Otherwise it loads the current
