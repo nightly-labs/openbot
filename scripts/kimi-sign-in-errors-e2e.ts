@@ -24,6 +24,10 @@ if (mode === "network") {
   event("error", "Login failed: Cannot connect to host auth.kimi.com:443 ssl:default [Temporary failure in name resolution]");
   process.exit(1);
 }
+if (mode === "no-newline") {
+  process.stdout.write(JSON.stringify({ type: "error", message: "Login failed: getaddrinfo ENOTFOUND auth.kimi.com" }));
+  process.exit(1);
+}
 if (mode === "timeout") {
   event("error", "Login failed: ");
   process.exit(1);
@@ -35,7 +39,7 @@ if (mode === "refused") {
 if (mode === "after-link") {
   link();
   setTimeout(() => {
-    event("error", "Failed to get models: 500, message='Internal Server Error'");
+    event("error", "Login failed: 500, message='Internal Server Error', url='https://auth.kimi.com/api/oauth/token'");
     process.exit(1);
   }, 200);
 }
@@ -47,6 +51,7 @@ type Case = { mode: string; stage: "prompt" | "done"; expected: string; promptFl
 
 const CASES: readonly Case[] = [
   { mode: "network", stage: "prompt", expected: sourceText("error.provider.acpSignInNetwork") },
+  { mode: "no-newline", stage: "prompt", expected: sourceText("error.provider.acpSignInNetwork") },
   { mode: "timeout", stage: "prompt", expected: sourceText("error.provider.codeLoginNoAnswer") },
   {
     mode: "refused",
@@ -60,7 +65,7 @@ const CASES: readonly Case[] = [
     stage: "done",
     promptFlow: "device",
     expected: sourceText("error.provider.acpSignInFailedReason", {
-      reason: "Failed to get models: 500, message='Internal Server Error'",
+      reason: "500, message='Internal Server Error', url='https://auth.kimi.com/api/oauth/token'",
     }),
   },
   { mode: "silent", stage: "prompt", expected: sourceText("error.provider.codeLoginNoAnswer") },

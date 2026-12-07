@@ -132,25 +132,31 @@ function reportedFailureText(message: string): string {
   const reason = signInReason(message.replace(/^\s*login failed:/iu, ""));
   logger.warn("A CLI sign-in reported an error.", { reason });
   if (!reason) return sourceText("error.provider.codeLoginNoAnswer");
-  if (NETWORK_FAILURE_TEXT.test(reason)) return sourceText("error.provider.acpSignInNetwork");
+  if (NETWORK_FAILURE_TEXT.test(message)) return sourceText("error.provider.acpSignInNetwork");
   return sourceText("error.provider.acpSignInFailedReason", { reason });
 }
 
 function watchReportedError(child: ChildProcess): ReportedError {
   let text: string | null = null;
+  const readLines = (lines: readonly string[]) => {
+    for (const line of lines) {
+      const event = decodeErrorEvent(line.trim());
+      if (Option.isSome(event)) {
+        text = reportedFailureText(event.value.message);
+        return;
+      }
+    }
+  };
   const watch = (stream: NodeJS.ReadableStream | null) => {
     let pending = "";
     stream?.on("data", (chunk: Buffer) => {
       if (text !== null || pending.length >= MAX_OUTPUT_CHARS) return;
       const lines = `${pending}${chunk.toString("utf8")}`.split("\n");
       pending = lines.pop() ?? "";
-      for (const line of lines) {
-        const event = decodeErrorEvent(line.trim());
-        if (Option.isSome(event)) {
-          text = reportedFailureText(event.value.message);
-          return;
-        }
-      }
+      readLines(lines);
+    });
+    stream?.once("end", () => {
+      if (text === null) readLines([pending]);
     });
   };
   watch(child.stdout);

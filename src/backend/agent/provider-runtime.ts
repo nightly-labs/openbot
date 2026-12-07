@@ -2304,7 +2304,7 @@ export class ProviderRuntime implements ProviderPort {
               timeoutMs: command.timeoutMs,
               ...(command.closeInput ? { closeInput: true } : {}),
               ...(command.pipedInput ? { pipedInput: true } : {}),
-              ...(command.jsonEvents ? { jsonEvents: true } : {}),
+              ...(command.jsonEvents && argv.includes("--json") ? { jsonEvents: true } : {}),
               ...(command.savedSignIn ? { savedSignIn: command.savedSignIn(cli, { ...process.env, ...env }) } : {}),
             });
           }),
