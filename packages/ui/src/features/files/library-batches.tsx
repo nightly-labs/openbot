@@ -18,31 +18,34 @@ export function createLibraryBatches(scope: Accessor<string>) {
     const batch = grown();
     return LIBRARY_BATCH + (batch.generation === current().generation ? batch.extra : 0);
   };
-  const more = () => {
-    const { generation } = untrack(current);
-    setGrown((previous) => ({
-      generation,
-      extra: (previous.generation === generation ? previous.extra : 0) + LIBRARY_BATCH,
-    }));
-  };
-  return { limit, more };
+  const grow = createMemo(() => {
+    const { generation } = current();
+    return () => {
+      if (untrack(current).generation !== generation) return;
+      setGrown((previous) => ({
+        generation,
+        extra: (previous.generation === generation ? previous.extra : 0) + LIBRARY_BATCH,
+      }));
+    };
+  });
+  return { limit, grow };
 }
 
 export function LibraryMore(props: { drawn: number; onNear: () => void }) {
   const [marker, setMarker] = createSignal<HTMLDivElement>();
   createEffect(
-    () => [marker(), props.drawn] as const,
-    ([element]) => {
+    () => ({ element: marker(), drawn: props.drawn, onNear: props.onNear }),
+    ({ element, onNear }) => {
       if (!element) return;
       if (typeof IntersectionObserver === "undefined") {
-        props.onNear();
+        onNear();
         return;
       }
       const observer = new IntersectionObserver(
         ([entry]) => {
           if (!entry?.isIntersecting) return;
           observer.disconnect();
-          props.onNear();
+          onNear();
         },
         { root: element.closest(".library-page"), rootMargin: LOAD_AHEAD },
       );

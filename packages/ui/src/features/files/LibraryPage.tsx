@@ -336,7 +336,7 @@ export function LibraryPage(props: LibraryPageProps) {
   const shown = createMemo(() => queryFiles(scope(), { search: search(), type: type(), sort: "newest" }));
   const batches = createLibraryBatches(() => JSON.stringify([place(), search(), type(), view()]));
   const drawn = createMemo(() => shown().slice(0, batches.limit()));
-  const moreToDraw = () => (batches.limit() < shown().length ? batches.limit() : undefined);
+  const moreToDraw = () => batches.limit() < shown().length;
   const typeCounts = createMemo(() => fileTypeCounts(searched()));
   const filtered = () => search().trim() !== "" || type() !== "all";
   const emptyHere = () => folderMode() && !filtered() && scope().length === 0;
@@ -1288,7 +1288,7 @@ export function LibraryPage(props: LibraryPageProps) {
               </ul>
             </Show>
             <Show when={moreToDraw()}>
-              {(drawnCount) => <LibraryMore drawn={drawnCount()} onNear={batches.more} />}
+              <LibraryMore drawn={batches.limit()} onNear={batches.grow()} />
             </Show>
           </Show>
         </FileListStatus>

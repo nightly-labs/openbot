@@ -903,6 +903,12 @@
   width: 100%;
   height: 1px;
   flex-shrink: 0;
+  margin-block-start: calc(-1 * var(--openbot-space-4) - 1px);
+  pointer-events: none;
+}
+
+.library-shell .library-more {
+  margin-block-start: calc(-1 * var(--openbot-space-3) - 1px);
 }
 
 .library-marquee {
