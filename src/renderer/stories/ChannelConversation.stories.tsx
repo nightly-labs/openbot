@@ -1,8 +1,9 @@
-import { CHANNEL_ASSIGNMENT_LIMIT_ERROR } from "@openbot/contracts/ipc";
+import { CHANNEL_ASSIGNMENT_LIMIT_ERROR, type ChannelMessage, channelHandoffAuthorId } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/AwaitingReplies";
 import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { channelConversationRows } from "../src/features/channels/channel-conversation-rows";
 import {
   type ChannelStoryProps,
   channelStoryAgentMessage,
@@ -52,6 +53,56 @@ export const AuthorLayout: Story = {
       ),
       channelStoryAgentMessage("former-member", "agent-removed", "My notes are ready for review.", "13:07"),
     ],
+  },
+};
+
+function channelEntry(
+  id: string,
+  author: ChannelMessage["author"],
+  text: string,
+  time: string,
+  messageAuthor: "user" | "assistant",
+): ChannelMessage {
+  return {
+    id,
+    channelId: "story-channel",
+    sequence: 0,
+    author,
+    taskId: null,
+    superseded: false,
+    message: { id, text, author: messageAuthor, createdAt: `2026-09-01T${time}:00`, status: "completed" },
+  };
+}
+
+export const AgentRequest: Story = {
+  args: {
+    messages: channelConversationRows(
+      [
+        channelEntry(
+          "request-member",
+          { kind: "member", id: "member-self", name: "You" },
+          "Collect the launch numbers.",
+          "13:00",
+          "user",
+        ),
+        channelEntry(
+          "request-agent",
+          { kind: "member", id: channelHandoffAuthorId(research.id), name: research.name },
+          "Please add the regional split to the launch summary.",
+          "13:02",
+          "user",
+        ),
+        channelEntry(
+          "request-answer",
+          { kind: "agent", id: sales.id, name: sales.name },
+          "Done. The regional split is in the summary.",
+          "13:04",
+          "assistant",
+        ),
+      ],
+      [],
+      (text) => text,
+    ),
   },
 };
 

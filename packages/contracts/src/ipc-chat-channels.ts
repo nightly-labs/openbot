@@ -134,6 +134,18 @@ export interface ChannelMessage {
   message: ConversationMessage;
 }
 
+const CHANNEL_HANDOFF_AUTHOR_PREFIX = "agent:";
+
+export function channelHandoffAuthorId(agentId: string): string {
+  return `${CHANNEL_HANDOFF_AUTHOR_PREFIX}${agentId}`;
+}
+
+export function channelHandoffSenderAgentId(request: ChannelMessage): string | null {
+  return request.author.kind === "member" && request.author.id.startsWith(CHANNEL_HANDOFF_AUTHOR_PREFIX)
+    ? request.author.id.slice(CHANNEL_HANDOFF_AUTHOR_PREFIX.length) || null
+    : null;
+}
+
 export interface DeleteChannelMessageInput {
   channelId: string;
   messageId: string;

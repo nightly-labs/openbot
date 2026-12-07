@@ -28,6 +28,7 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   type CreateChannelMemoryInput,
+  channelHandoffAuthorId,
   channelRoutingConversationEventItemType,
   type DeleteChannelMemoryInput,
   type DeleteChannelMessageInput,
@@ -169,20 +170,8 @@ interface ChannelHandoffCommand {
 
 type ChannelServiceCommand = ChannelCommand | ChannelHandoffCommand;
 
-const CHANNEL_HANDOFF_AUTHOR_PREFIX = "agent:";
-
 function withoutFolders({ folders: _folders, ...channel }: Channel): Channel {
   return channel;
-}
-
-function channelHandoffAuthorId(agentId: string): string {
-  return `${CHANNEL_HANDOFF_AUTHOR_PREFIX}${agentId}`;
-}
-
-export function channelHandoffSenderAgentId(request: ChannelMessage): string | null {
-  return request.author.kind === "member" && request.author.id.startsWith(CHANNEL_HANDOFF_AUTHOR_PREFIX)
-    ? request.author.id.slice(CHANNEL_HANDOFF_AUTHOR_PREFIX.length) || null
-    : null;
 }
 
 export function channelHandoffSenderTaskId(request: ChannelMessage): string | null {
