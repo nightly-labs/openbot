@@ -632,6 +632,12 @@ export const messages = {
     many: "{count} nieprzeczytanych wiadomości",
     other: "{count} nieprzeczytanej wiadomości",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "{count} nieprzeczytana wiadomość w wątku",
+    few: "{count} nieprzeczytane wiadomości w wątkach",
+    many: "{count} nieprzeczytanych wiadomości w wątkach",
+    other: "{count} nieprzeczytanej wiadomości w wątkach",
+  },
   "mobile.agent.list.waiting.title": "Czeka na ciebie",
   "mobile.agent.list.waiting.label": {
     one: "Czeka na ciebie: {count} agent",
