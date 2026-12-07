@@ -985,7 +985,12 @@ export function parseOpenAttachment(value: unknown): OpenAttachmentInput {
     attachmentId: requireString(value.attachmentId, "attachmentId"),
     action: value.action,
     ...(isNumber(value.size) ? { size: value.size } : {}),
+    ...(isSuggestedAttachmentName(value.name) ? { name: value.name } : {}),
   };
+}
+
+function isSuggestedAttachmentName(value: unknown): value is string {
+  return isString(value) && value.trim() !== "" && value.length <= INPUT_LIMITS.attachmentName;
 }
 
 const FILE_ACTIONS: readonly FileAction[] = ["open", "reveal", "download"];
