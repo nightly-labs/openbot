@@ -1259,7 +1259,8 @@ Claude Code holds a steer with no priority (it reads it as `"next"`) until the r
 and a subagent is one tool call. An agent that gave its work to a subagent therefore read the steer only
 after the subagent was done, and answered that it was too late. Before the steer, `ClaudeAgentClient`
 moves each running foreground subagent of the main thread to the background with the SDK's
-`backgroundTasks(toolUseId)` and waits at most 5 s (`CLAUDE_STEER_BACKGROUND_WAIT_MS`). The subagent
+`backgroundTasks(toolUseId)` and waits at most 5 s (`CLAUDE_STEER_BACKGROUND_WAIT_MS`). The steers of
+one session go one at a time (`steers`), so they reach Claude in the order that they came. The subagent
 keeps running, its tool call returns `async_launched`, and its result reaches the agent later, as for a
 subagent that Claude started in the background. The steer then goes with no priority and reaches the
 model at its next step. When the moves fail or do not answer in time, the steer still goes, and waits

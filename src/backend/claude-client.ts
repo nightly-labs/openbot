@@ -39,7 +39,7 @@ import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
-import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
 import { isTurnContextBlock } from "./agent/developer-instructions";
@@ -474,6 +474,7 @@ interface ThreadRuntime {
   promptIds: Set<string>;
   nextTurnId: string | null;
   unreadSteers: Map<string, { deliveryId: string; turnId: string }>;
+  steers: Semaphore.Semaphore;
   streamMessage: { id: string | null; thinkingBlocks: Map<number, string> };
   mcpConfigFile: string | null;
   settingsFile: string | null;
@@ -2133,6 +2134,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       promptIds: (resume && this.#takenPrompts.get(threadId)) || new Set<string>(),
       nextTurnId: null,
       unreadSteers: new Map(),
+      steers: Semaphore.makeUnsafe(1),
       streamMessage: { id: null, thinkingBlocks: new Map<number, string>() },
       mcpConfigFile,
       settingsFile,
@@ -2502,8 +2504,18 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!runtime?.activeTurn || runtime.activeTurn.id !== expectedTurnId) {
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     }
+    return yield* runtime.steers.withPermit(this.#takeSteer(runtime, threadId, expectedTurnId, params));
+  });
+
+  readonly #takeSteer = Effect.fn("ClaudeAgentClient.takeSteer")(function* (
+    this: ClaudeAgentClient,
+    runtime: ThreadRuntime,
+    threadId: string,
+    expectedTurnId: string,
+    params: unknown,
+  ): Effect.fn.Return<{ turnId: string }, ProviderClientOperationError> {
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
-    if (!waitsForRunningTools && runtime.activeTurn.personRequests === 0)
+    if (!waitsForRunningTools && runtime.activeTurn && runtime.activeTurn.personRequests === 0)
       yield* this.#backgroundForegroundSubagents(runtime, runtime.activeTurn);
     const turn = runtime.activeTurn;
     if (!turn || turn.id !== expectedTurnId) {
@@ -2544,7 +2556,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       });
       return;
     }
-    if (moves.value.some((move) => move.status === "rejected"))
+    if (moves.value.some((move) => move.status === "rejected" || move.value === false))
       queryLogger.warn("Claude could not move a subagent to the background for a steer.", { threadId: runtime.id });
   });
 
