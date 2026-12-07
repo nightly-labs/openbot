@@ -185,7 +185,7 @@ repair_request_watcher() {
   systemctl is-failed --quiet openbot-update-request.path || return 0
   echo "The update request watcher failed. Starting it again."
   find "$REQUESTS" -maxdepth 1 -name update-install -mmin "+$ANSWERED_INSTALL_REQUEST_MINUTES" -delete 2>/dev/null
-  systemctl reset-failed "${REQUEST_UNITS[@]}"
+  systemctl reset-failed "${REQUEST_UNITS[@]}" 2>/dev/null || true
   systemctl start --no-block openbot-update-request.path
 }
 
