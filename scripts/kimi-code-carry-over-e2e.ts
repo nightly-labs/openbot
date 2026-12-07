@@ -295,6 +295,29 @@ try {
   check("5. a message after one more restart completes", later.status === "completed", later);
   check("5. OpenBot does not replace a Kimi Code sign-in that exists", readOrNull(kimiCodeSignIn) === FAKE_SIGN_IN);
 
+  const kept = activeSession(carried);
+  await writeFile(join(state, "refuse-resume.json"), JSON.stringify([kept]));
+  await restart("2.9.0");
+  const beforeRefused = kimiLog().length;
+  const refused = await send(carried, "A message while Kimi Code lists the session but cannot open it.");
+  const refusedEntries = kimiLog().slice(beforeRefused);
+  check("6. a listed session that Kimi Code cannot open does not complete", refused.status !== "completed", refused);
+  check(
+    "6. OpenBot confirmed with session/list",
+    refusedEntries.some((entry) => entry.method === "session/list"),
+    {
+      entries: refusedEntries,
+    },
+  );
+  check("6. OpenBot keeps the listed session", activeSession(carried) === kept, { rows: sessionRows(carried) });
+  check("6. OpenBot did not start a new session", newSessions(refusedEntries).length === 0, {
+    entries: refusedEntries,
+  });
+  await writeFile(join(state, "refuse-resume.json"), "[]");
+  const reopened = await send(carried, "A message after Kimi Code can open the session again.");
+  check("6. the next message completes in the same session", reopened.status === "completed", reopened);
+  check("6. the same session is still active", activeSession(carried) === kept, { rows: sessionRows(carried) });
+
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

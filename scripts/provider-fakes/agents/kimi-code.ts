@@ -14,6 +14,7 @@ const state = process.env.FAKE_STATE ?? "";
 const versionFile = join(state, "version");
 const sessionsFile = join(state, "sessions.json");
 const migrateSkipFile = join(state, "migrate-skip.json");
+const refuseResumeFile = join(state, "refuse-resume.json");
 const MODEL = "kimi-for-coding";
 const KIMI_CODE_SESSION_PREFIX = "ses_";
 
@@ -72,7 +73,8 @@ function models() {
 
 function restore(request: AcpRequest, reply: (result: unknown) => void, fail: (error: AcpError) => void): void {
   const sessionId = request.params.sessionId ?? "";
-  if (visibleSessions().some((session) => session.sessionId === sessionId)) reply({ models: models() });
+  const refused = readJsonArray(refuseResumeFile).includes(sessionId);
+  if (!refused && visibleSessions().some((session) => session.sessionId === sessionId)) reply({ models: models() });
   else fail(unknownSession(sessionId));
 }
 
