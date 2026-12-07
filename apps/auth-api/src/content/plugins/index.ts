@@ -40,6 +40,7 @@ import { TODOIST_PLUGIN_GUIDE } from "./todoist";
 import { TRELLO_PLUGIN_GUIDE } from "./trello";
 import { TRYPOST_PLUGIN_GUIDE } from "./trypost";
 import { VERCEL_PLUGIN_GUIDE } from "./vercel";
+import { WALTRACK_PLUGIN_GUIDE } from "./waltrack";
 
 const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   aave: AAVE_PLUGIN_GUIDE,
@@ -59,6 +60,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,
   sunra: SUNRA_PLUGIN_GUIDE,
   elevenlabs: ELEVENLABS_PLUGIN_GUIDE,
+  waltrack: WALTRACK_PLUGIN_GUIDE,
   posthog: POSTHOG_PLUGIN_GUIDE,
   resend: RESEND_PLUGIN_GUIDE,
   omnisend: OMNISEND_PLUGIN_GUIDE,

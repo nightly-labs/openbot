@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "988207019a5ce02320e5ab0bb434a38923a8a231fb1850187c87385e48190c32",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1489,6 +1489,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2",
+    },
+    {
+      slug: "waltrack",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "fa9d5530c38239e07bdd8a54c4aba30de0bc70373ce75749c95b45686d1a191a",
     },
     {
       slug: "webflow",
@@ -10480,6 +10486,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://vidiq.com",
     privacyPolicyUrl: "https://vidiq.com/privacy/",
     termsUrl: "https://vidiq.com/terms/",
+    skills: [],
+  },
+  waltrack: {
+    slug: "waltrack",
+    name: "Waltrack",
+    tagline: "Walmart price tracking",
+    description:
+      "Waltrack lets agents follow walmart.com prices in US dollars. Agents can search Walmart to find an item ID, track an item by its ID or link, and read every price, stock state and seller that Waltrack recorded, to tell whether a Rollback is really lower than the usual price. Waltrack emails you when a price drops, reaches your target or the item is back in stock. Sellers and brands use it to watch competitors' prices and their own listings. Sign in to your Waltrack account through the browser. Checks and alerts use credits from your Waltrack account.",
+    category: "data-analytics",
+    creatorName: "Waltrack",
+    iconUrl: "https://www.waltrack.dev/brands/waltrack/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-rollback", text: "Is the Rollback on the Walmart item at this link lower than its usual price?" },
+      { id: "prompt-find", text: "Find the item ID of a 6-quart air fryer on Walmart and track it daily." },
+      { id: "prompt-stock", text: "Which items on my Waltrack watchlist are out of stock?" },
+      { id: "prompt-credits", text: "How many Waltrack credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-waltrack-mcp",
+        name: "Waltrack",
+        description: "Walmart watchlist, price history and alerts, over Waltrack's MCP server with browser sign-in.",
+        iconUrl: "https://www.waltrack.dev/brands/waltrack/apple-touch-icon.png",
+        server: {
+          name: "waltrack",
+          transport: "http",
+          url: "https://www.waltrack.dev/api/mcp",
+          auth: [{ id: "waltrack-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.waltrack.dev",
+    privacyPolicyUrl: "https://www.waltrack.dev/privacy-policy",
+    termsUrl: "https://www.waltrack.dev/terms",
     skills: [],
   },
   webflow: {

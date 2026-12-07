@@ -1473,6 +1473,12 @@
       "detailSha256": "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2"
     },
     {
+      "slug": "waltrack",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fa9d5530c38239e07bdd8a54c4aba30de0bc70373ce75749c95b45686d1a191a"
+    },
+    {
       "slug": "webflow",
       "version": "1.0.0",
       "featured": false,
