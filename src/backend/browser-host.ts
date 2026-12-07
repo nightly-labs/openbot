@@ -812,8 +812,9 @@ export class BrowserHost {
     const idleMs = this.#memoryLow() ? LOW_MEMORY_TAB_SLEEP_MS : IDLE_TAB_SLEEP_MS;
     const awake: BrowserHostTab[] = [];
     for (const tab of this.#tabs.values()) {
-      if (tab.pendingRestore || !this.#maySleep(tab)) continue;
+      if (tab.pendingRestore || !this.#mayRest(tab)) continue;
       if (this.#tabInUse(tab)) tab.lastUsedAt = now;
+      else if (tab.popup) continue;
       else if (now - tab.lastUsedAt >= idleMs) yield* this.#sleep(tab);
       else awake.push(tab);
     }
@@ -861,7 +862,7 @@ export class BrowserHost {
   }
 
   #mayFreeze(tab: BrowserHostTab): boolean {
-    return !tab.pendingRestore && !tab.engine.dialog && this.#maySleep(tab);
+    return !tab.pendingRestore && !tab.engine.dialog && this.#mayRest(tab);
   }
 
   #thaw(tab: BrowserHostTab): void {
@@ -895,11 +896,14 @@ export class BrowserHost {
   }
 
   #maySleep(tab: BrowserHostTab): boolean {
+    return !tab.popup && this.#mayRest(tab);
+  }
+
+  #mayRest(tab: BrowserHostTab): boolean {
     return (
       (tab.ownerThreadId !== null || tab.ownerAgentId !== null) &&
       !tab.closing &&
       !tab.contents.isDestroyed() &&
-      !tab.popup &&
       !tab.hasSharedBrowsingContext &&
       ![...this.#tabs.values()].some((child) => child.openerTabId === tab.id) &&
       !tab.engine.hasUploadDocuments()
@@ -4486,6 +4490,7 @@ export class BrowserHost {
             tab.privateSession,
             tab.tabSession,
           );
+          popup.contents.setBackgroundThrottling(false);
           if (tab.sharedThreadIds?.size) popup.sharedThreadIds = new Set(tab.sharedThreadIds);
           if (options.webContents?.opener) {
             popup.openerTabId = tab.id;
