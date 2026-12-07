@@ -1,12 +1,15 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { pasteCodeSignInSupported } from "@openbot/contracts/agent-providers";
 import { sourceText } from "@openbot/i18n/source";
-import { registerSecretValue } from "@openbot/logging";
+import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Option, Schema } from "effect";
 import { shellQuote } from "../automation-command";
 import { cliSpawnTarget } from "../cli";
+import { NETWORK_FAILURE_TEXT, signInReason } from "../provider-client-effects";
 import { stopProcessTree } from "../windows-process-tree";
 import { orNewSavedSignIn, waitForSuccessfulProcess, watchSavedSignIn } from "./provider-status";
+
+const logger = createOpenBotLogger("cli-code-login");
 
 export type CliCodePrompt =
   | { flow: "device"; userCode: string; verificationUrl: string; verificationUrlComplete: string | null }
@@ -23,6 +26,7 @@ export interface CliCodeLogin {
 export const PROMPT_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT_CHARS = 64 * 1024;
 const MAX_CODE_LENGTH = 2048;
+const OUTPUT_DRAIN_MS = 1_000;
 
 export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   flow: CliCodePrompt["flow"];
@@ -32,6 +36,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   timeoutMs: number;
   closeInput?: boolean;
   pipedInput?: boolean;
+  jsonEvents?: boolean;
   savedSignIn?: Effect.Effect<string | null>;
   platform?: NodeJS.Platform;
 }) {
@@ -62,6 +67,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   );
   child.stdin?.on("error", () => undefined);
   if (options.closeInput && options.flow !== "paste") child.stdin?.end();
+  const reported = options.jsonEvents ? watchReportedError(child) : undefined;
   let submitted = false;
   const prompt = Deferred.makeUnsafe<CliCodePrompt | null, CliCodeLoginFailed>();
   const done = yield* Effect.forkScoped(
@@ -75,20 +81,24 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
                 : failure.cause,
           }),
       ),
+      Effect.catch((failure) => withReportedError(failure, reported)),
       Effect.tapError((failure) => Deferred.fail(prompt, failure)),
       Effect.tap(() => Deferred.succeed(prompt, null)),
     ),
     { startImmediately: true },
   );
-  const afterFailedExit = watch
-    ? Fiber.join(done).pipe(
-        Effect.as(null),
-        Effect.mapError(
-          () => new CliCodeLoginFailed({ cause: new Error(sourceText("error.provider.codeLoginNoLink")) }),
-        ),
-      )
-    : undefined;
-  yield* Effect.forkScoped(Deferred.complete(prompt, readCodePrompt(child, options.flow, afterFailedExit)), {
+  const afterFailedExit =
+    watch || reported
+      ? Fiber.join(done).pipe(
+          Effect.as(null),
+          Effect.mapError((failure) =>
+            reported?.text()
+              ? failure
+              : new CliCodeLoginFailed({ cause: new Error(sourceText("error.provider.codeLoginNoLink")) }),
+          ),
+        )
+      : undefined;
+  yield* Effect.forkScoped(Deferred.complete(prompt, readCodePrompt(child, options.flow, afterFailedExit, reported)), {
     startImmediately: true,
   });
   return {
@@ -110,10 +120,68 @@ export class CliCodeLoginFailed extends Schema.TaggedError<CliCodeLoginFailed>()
   cause: Schema.Defect(),
 }) {}
 
+interface ReportedError {
+  readonly text: () => string | null;
+  readonly afterOutput: Effect.Effect<string | null>;
+}
+
+const ErrorEvent = Schema.Struct({ type: Schema.Literal("error"), message: Schema.String });
+const decodeErrorEvent = Schema.decodeUnknownOption(Schema.fromJsonString(ErrorEvent));
+
+function reportedFailureText(message: string): string {
+  const reason = signInReason(message.replace(/^\s*login failed:/iu, ""));
+  logger.warn("A CLI sign-in reported an error.", { reason });
+  if (!reason) return sourceText("error.provider.codeLoginNoAnswer");
+  if (NETWORK_FAILURE_TEXT.test(reason)) return sourceText("error.provider.acpSignInNetwork");
+  return sourceText("error.provider.acpSignInFailedReason", { reason });
+}
+
+function watchReportedError(child: ChildProcess): ReportedError {
+  let text: string | null = null;
+  const watch = (stream: NodeJS.ReadableStream | null) => {
+    let pending = "";
+    stream?.on("data", (chunk: Buffer) => {
+      if (text !== null || pending.length >= MAX_OUTPUT_CHARS) return;
+      const lines = `${pending}${chunk.toString("utf8")}`.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) {
+        const event = decodeErrorEvent(line.trim());
+        if (Option.isSome(event)) {
+          text = reportedFailureText(event.value.message);
+          return;
+        }
+      }
+    });
+  };
+  watch(child.stdout);
+  watch(child.stderr);
+  const outputClosed = Effect.callback<void>((resume) => {
+    if ((child.stdout?.closed ?? true) && (child.stderr?.closed ?? true)) return resume(Effect.void);
+    const closed = () => resume(Effect.void);
+    child.once("close", closed);
+    return Effect.sync(() => child.off("close", closed));
+  });
+  return {
+    text: () => text,
+    afterOutput: outputClosed.pipe(
+      Effect.timeoutOption(OUTPUT_DRAIN_MS),
+      Effect.map(() => text),
+    ),
+  };
+}
+
+function withReportedError(failure: CliCodeLoginFailed, reported: ReportedError | undefined) {
+  if (!reported) return Effect.fail(failure);
+  return reported.afterOutput.pipe(
+    Effect.flatMap((text) => Effect.fail(text ? new CliCodeLoginFailed({ cause: new Error(text) }) : failure)),
+  );
+}
+
 const readCodePrompt = Effect.fnUntraced(function* (
   child: ChildProcess,
   flow: CliCodePrompt["flow"],
   afterFailedExit?: Effect.Effect<null, CliCodeLoginFailed>,
+  reported?: ReportedError,
 ) {
   return yield* Effect.callback<CliCodePrompt | null, CliCodeLoginFailed>((resume) => {
     let output = "";
@@ -142,7 +210,9 @@ const readCodePrompt = Effect.fnUntraced(function* (
       if (output.length >= MAX_OUTPUT_CHARS) return;
       output += chunk.toString("utf8").slice(0, MAX_OUTPUT_CHARS - output.length);
       const parsed = parseCliCodePrompt(flow, output);
-      if (parsed) settle(parsed);
+      if (parsed) return settle(parsed);
+      const failure = reported?.text();
+      if (failure) settle(new Error(failure));
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
@@ -153,7 +223,13 @@ const readCodePrompt = Effect.fnUntraced(function* (
     Effect.timeoutOrElse({
       duration: PROMPT_TIMEOUT_MS,
       orElse: () =>
-        Effect.fail(new CliCodeLoginFailed({ cause: new Error(sourceText("error.provider.codeLoginNoLink")) })),
+        Effect.fail(
+          new CliCodeLoginFailed({
+            cause: new Error(
+              sourceText(reported ? "error.provider.codeLoginNoAnswer" : "error.provider.codeLoginNoLink"),
+            ),
+          }),
+        ),
     }),
     Effect.tapError(() => stopProcessTree(child).pipe(Effect.ignore)),
   );

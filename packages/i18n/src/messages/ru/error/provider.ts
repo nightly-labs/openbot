@@ -205,6 +205,8 @@ export const messages = {
     "Для запуска {provider} нужно не меньше 1 ГБ свободного места на диске. Освободите место, затем обновите провайдеров.",
   "error.provider.noCodeSignIn": "В {provider} нельзя войти с помощью кода.",
   "error.provider.codeLoginNoLink": "Провайдер не показал ссылку для входа. Повторите попытку.",
+  "error.provider.codeLoginNoAnswer":
+    "Провайдер не ответил. Проверьте подключение к интернету на компьютере, где работает OpenBot, а также его VPN или прокси, затем повторите попытку.",
   "error.provider.hostSignInEnded": "Вход в {provider} не завершён. Повторите попытку.",
   "error.provider.codeLoginNotWaiting": "Нет входа, который ждал бы код. Начните вход заново.",
   "error.provider.codeLoginBadCode": "Вставьте код, который показывает страница входа.",

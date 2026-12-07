@@ -195,6 +195,8 @@ export const messages = {
     "{provider} צריך לפחות 1 GB של שטח דיסק פנוי כדי להתחיל. יש לפנות מקום ואז לרענן את הספקים.",
   "error.provider.noCodeSignIn": "לא ניתן להתחבר אל {provider} באמצעות קוד.",
   "error.provider.codeLoginNoLink": "הספק לא הציג קישור התחברות. יש לנסות שוב.",
+  "error.provider.codeLoginNoAnswer":
+    "הספק לא ענה. יש לבדוק את חיבור האינטרנט של המחשב שמריץ את OpenBot ואת ה-VPN או ה-proxy שלו, ואז לנסות שוב.",
   "error.provider.hostSignInEnded": "{provider} לא סיים להתחבר. יש לנסות שוב.",
   "error.provider.codeLoginNotWaiting": "אין התחברות שממתינה לקוד. יש להתחיל את ההתחברות מחדש.",
   "error.provider.codeLoginBadCode": "יש להדביק את הקוד שדף ההתחברות מציג.",

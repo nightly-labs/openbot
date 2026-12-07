@@ -184,6 +184,8 @@ export const messages = {
   "error.provider.tempDiskSpace": "{provider} ต้องมีพื้นที่ดิสก์ว่างอย่างน้อย 1 GB จึงจะเริ่มทำงานได้ เพิ่มพื้นที่ว่าง แล้วรีเฟรชผู้ให้บริการ",
   "error.provider.noCodeSignIn": "{provider} ลงชื่อเข้าใช้ด้วยรหัสไม่ได้",
   "error.provider.codeLoginNoLink": "ผู้ให้บริการไม่ได้แสดงลิงก์ลงชื่อเข้าใช้ ลองอีกครั้ง",
+  "error.provider.codeLoginNoAnswer":
+    "ผู้ให้บริการไม่ตอบกลับ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตของคอมพิวเตอร์ที่เรียกใช้ OpenBot และ VPN หรือพร็อกซีของเครื่องนั้น แล้วลองอีกครั้ง",
   "error.provider.hostSignInEnded": "{provider} ลงชื่อเข้าใช้ไม่เสร็จ ลองอีกครั้ง",
   "error.provider.codeLoginNotWaiting": "ไม่มีการลงชื่อเข้าใช้ที่รอรหัสอยู่ เริ่มลงชื่อเข้าใช้อีกครั้ง",
   "error.provider.codeLoginBadCode": "วางรหัสที่หน้าลงชื่อเข้าใช้แสดง",

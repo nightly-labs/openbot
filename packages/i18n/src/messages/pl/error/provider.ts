@@ -208,6 +208,8 @@ export const messages = {
     "{provider} potrzebuje do uruchomienia co najmniej 1 GB wolnego miejsca na dysku. Zwolnij miejsce, a potem odśwież dostawców.",
   "error.provider.noCodeSignIn": "Dostawca {provider} nie obsługuje logowania kodem.",
   "error.provider.codeLoginNoLink": "Dostawca nie pokazał linku logowania. Spróbuj ponownie.",
+  "error.provider.codeLoginNoAnswer":
+    "Dostawca nie odpowiedział. Sprawdź połączenie z internetem komputera, na którym działa OpenBot, oraz jego VPN lub serwer proxy, a potem spróbuj ponownie.",
   "error.provider.hostSignInEnded": "Logowanie do {provider} nie zostało ukończone. Spróbuj ponownie.",
   "error.provider.codeLoginNotWaiting": "Żadne logowanie nie czeka na kod. Rozpocznij logowanie ponownie.",
   "error.provider.codeLoginBadCode": "Wklej kod, który pokazuje strona logowania.",

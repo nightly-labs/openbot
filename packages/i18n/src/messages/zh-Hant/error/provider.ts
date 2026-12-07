@@ -179,6 +179,8 @@ export const messages = {
   "error.provider.tempDiskSpace": "{provider} 啟動至少需要 1 GB 可用磁碟空間。請清理空間後重新整理供應商。",
   "error.provider.noCodeSignIn": "{provider} 不支援用驗證碼登入。",
   "error.provider.codeLoginNoLink": "供應商沒有顯示登入連結，請重試。",
+  "error.provider.codeLoginNoAnswer":
+    "供應商沒有響應。請檢查執行 OpenBot 的電腦的網路連線，以及它的 VPN 或代理，然後重試。",
   "error.provider.hostSignInEnded": "{provider} 未完成登入，請重試。",
   "error.provider.codeLoginNotWaiting": "目前沒有等待輸入驗證碼的登入，請重新開始登入。",
   "error.provider.codeLoginBadCode": "請貼上登入頁顯示的驗證碼。",
