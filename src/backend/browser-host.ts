@@ -4241,7 +4241,8 @@ export class BrowserHost {
     tab.engine.acceptPageAlerts((message) => {
       if (tab.closing) return false;
       if (tab.secret && this.#agentRunsTab(tab, true)) {
-        if (tab.secret.pageAlerts.length < SECURE_SUBMIT_ALERT_LIMIT) tab.secret.pageAlerts.push(message);
+        tab.secret.pageAlerts.push(message);
+        if (tab.secret.pageAlerts.length > SECURE_SUBMIT_ALERT_LIMIT) tab.secret.pageAlerts.shift();
         return true;
       }
       if (!this.#agentRunsTab(tab)) return false;

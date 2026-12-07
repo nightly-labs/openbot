@@ -694,12 +694,20 @@ const TAKEOVER_USER_CANCELLED_NEXT =
 const TAKEOVER_PAGE_RELOADED =
   "The page did not answer because a script on it kept running, so OpenBot reloaded it before the user took over. Values that were on the page before the reload are gone.";
 
+const SECURE_SUBMIT_PAGE_ALERT =
+  "After the submit, the page showed an alert and OpenBot pressed OK. It can say that the sign-in failed: read it, take a fresh snapshot, and tell the user before you try again. Alert text: ";
+
+export function secureSubmitAlertNote(pageAlert: string): string {
+  return `${SECURE_SUBMIT_PAGE_ALERT}${pageAlert}`;
+}
+
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
+  pageAlert: string | undefined,
 ) {
   return {
     ...(pageReloaded ? { page: TAKEOVER_PAGE_RELOADED } : {}),
@@ -711,6 +719,7 @@ function browserTakeoverNotes(
       : {
           secureInput: `OpenBot could not finish entering the value.${secureInputFailed ? ` ${secureInputFailed}` : ""} The page went to the user.`,
         }),
+    ...(pageAlert === undefined ? {} : { pageAlert: secureSubmitAlertNote(pageAlert) }),
   };
 }
 
@@ -721,8 +730,9 @@ export function browserTakeoverLateNotes(
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
   signInUnchecked = false,
+  pageAlert?: string,
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
+  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded, pageAlert);
   const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
   if (Object.keys(notes).length === 0 && next === undefined) return "";
   return JSON.stringify(next === undefined ? notes : { ...notes, next });
@@ -732,9 +742,6 @@ function completedTakeoverNext(signInMissing: boolean, signInUnchecked: boolean)
   if (signInMissing) return TAKEOVER_SIGN_IN_MISSING_NEXT;
   return signInUnchecked ? TAKEOVER_SIGN_IN_UNCHECKED_NEXT : "Take a fresh snapshot and continue the task.";
 }
-
-const SECURE_SUBMIT_PAGE_ALERT =
-  "After the submit, the page showed an alert and OpenBot pressed OK. It can say that the sign-in failed: read it, take a fresh snapshot, and tell the user before you try again. Alert text: ";
 
 export function browserTakeoverResult(
   decision: RespondToBrowserTakeoverInput["decision"],
@@ -754,8 +761,7 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
-          ...(pageAlert === undefined ? {} : { pageAlert: `${SECURE_SUBMIT_PAGE_ALERT}${pageAlert}` }),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded, pageAlert),
           ...(decision === "complete"
             ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
             : userCancelled
