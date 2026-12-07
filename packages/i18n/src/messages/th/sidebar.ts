@@ -114,7 +114,7 @@ export const messages = {
   "sidebar.state.working": "กำลังคิด",
   "sidebar.state.responded": "ตอบแล้ว",
   "sidebar.state.unread": { other: "คำตอบใหม่ {count} รายการ" },
-  "sidebar.state.unreadThreads": "มีคำตอบใหม่ในเธรด",
+  "sidebar.state.unreadThreads": { other: "คำตอบใหม่ในเธรด {count} รายการ" },
   "sidebar.state.waitingQuestion": "รอคำตอบจากคุณ",
   "sidebar.state.waitingApproval": "รอการอนุมัติจากคุณ",
   "sidebar.state.waitingTakeover": "รอคุณในเบราว์เซอร์",

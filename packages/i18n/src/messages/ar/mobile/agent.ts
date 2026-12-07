@@ -640,6 +640,14 @@ export const messages = {
     many: "{count} رسالة غير مقروءة",
     other: "{count} رسالة غير مقروءة",
   },
+  "mobile.agent.list.unreadThreads": {
+    zero: "لا رسائل غير مقروءة في السلاسل",
+    one: "رسالة واحدة غير مقروءة في سلسلة",
+    two: "رسالتان غير مقروءتين في السلاسل",
+    few: "{count} رسائل غير مقروءة في السلاسل",
+    many: "{count} رسالة غير مقروءة في السلاسل",
+    other: "{count} رسالة غير مقروءة في السلاسل",
+  },
   "mobile.agent.list.waiting.title": "يحتاج إليك",
   "mobile.agent.list.waiting.label": {
     zero: "يحتاج إليك، لا وكلاء",

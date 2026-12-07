@@ -601,6 +601,10 @@ export const messages = {
     one: "{count} okunmamış mesaj",
     other: "{count} okunmamış mesaj",
   },
+  "mobile.agent.list.unreadThreads": {
+    one: "Mesaj dizilerinde {count} okunmamış mesaj",
+    other: "Mesaj dizilerinde {count} okunmamış mesaj",
+  },
   "mobile.agent.list.waiting.title": "Size ihtiyacı var",
   "mobile.agent.list.waiting.label": {
     one: "Size ihtiyacı var, {count} ajan",
