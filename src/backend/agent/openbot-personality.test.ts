@@ -141,6 +141,12 @@ describe("OpenBot unified personality", () => {
     expect(openBotVoicePersonality("OpenBot")).toContain("You are the voice of OpenBot.");
     expect(openBotVoicePersonality("OpenBot")).not.toContain('agent "OpenBot"');
 
+    expect(openBotChannelAssignmentLead("initial")).toContain(
+      "You have one assignment in a shared OpenBot channel chat.",
+    );
+    expect(openBotChannelAssignmentLead("new")).toContain(
+      "You have a new assignment in the same shared OpenBot channel chat.",
+    );
     for (const kind of ["initial", "new", "resumed"] as const) {
       expect(openBotChannelAssignmentLead(kind)).toContain("Speak as yourself.");
       expect(openBotChannelAssignmentLead(kind)).not.toContain("—");

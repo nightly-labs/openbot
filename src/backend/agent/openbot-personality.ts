@@ -113,7 +113,7 @@ export const OPENBOT_CHANNEL_VOICE_RULE =
 const CHANNEL_ASSIGNMENT_LEAD: Record<"initial" | "new" | "resumed", string> = {
   initial:
     "You have one assignment in a shared OpenBot channel chat. Speak as yourself. Other members stay idle unless assigned work; ordinary replies do not start work.",
-  new: "New assignment in the same shared OpenBot channel chat. Earlier channel rules and tools still apply. Speak as yourself.",
+  new: "You have a new assignment in the same shared OpenBot channel chat. Earlier channel rules and tools still apply. Speak as yourself.",
   resumed:
     "Your assignment continues in the same shared OpenBot channel chat. Earlier channel rules and tools still apply. Speak as yourself.",
 };
