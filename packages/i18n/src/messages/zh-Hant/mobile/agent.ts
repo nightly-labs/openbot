@@ -561,6 +561,7 @@ export const messages = {
   "mobile.agent.list.openPinnedWithTitle": "開啟與 {name} 的置頂對話，{title}",
   "mobile.agent.list.withState": "{label}。{state}",
   "mobile.agent.list.unread": { other: "{count} 條未讀訊息" },
+  "mobile.agent.list.unreadThreads": { other: "討論串中有 {count} 條未讀訊息" },
   "mobile.agent.list.waiting.title": "需要你",
   "mobile.agent.list.waiting.label": { one: "需要你，{count} 個助手", other: "需要你，{count} 個助手" },
   "mobile.agent.list.unreadGroup.title": "未讀",
