@@ -516,6 +516,18 @@ export class DrainScheduler {
     return null;
   }
 
+  #otherWorkUsesRetiredAgentProcess(
+    agentId: string,
+    batch: readonly { readonly delivery: { readonly id: string } }[],
+  ): boolean {
+    if (!this.#providers.agentProcessHoldsRetiredMcpServers(agentId)) return false;
+    const own = new Set(batch.map((item) => item.delivery.id));
+    return (
+      this.#conversation.anyWorkingSnapshot(agentId) !== undefined ||
+      this.#mailbox.startingDeliveriesForAgent(agentId).some((item) => !own.has(item.delivery.id))
+    );
+  }
+
   retiredAgentProcessInUse(agentId: string): boolean {
     return (
       this.#providers.agentProcessHoldsRetiredMcpServers(agentId) &&
@@ -898,6 +910,11 @@ export class DrainScheduler {
       yield* drainStep(requireServedModel(null));
       yield* this.#threads.applyPendingRuntimeRefresh(agent, new Set(batch.map((item) => item.delivery.id)));
       releaseRuntimeRefresh = this.#threads.holdRuntimeRefresh(agent.id, laneId !== null && laneId !== MESSAGING_LANE);
+      if (this.#otherWorkUsesRetiredAgentProcess(agent.id, batch)) {
+        for (const item of batch) yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
+        this.#mailboxSync.emitQueue(agent.id);
+        return;
+      }
       const providerRunning = this.#providers.agentClientRunning(agent);
       const providerStartedAt = Date.now();
       const client = yield* this.#providers.ensureAgentClient(agent).pipe(
