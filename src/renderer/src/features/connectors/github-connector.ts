@@ -76,30 +76,25 @@ export function createGitHubConnector(
   const unsubscribe = port().onChanged((next) => {
     if (!actions.disposed()) setStatus(next);
   });
-  const reload = () => {
-    if (status().state === "connected") readRepositories();
-    void port()
+  const readStatus = () =>
+    port()
       .status()
       .then((next) => {
         if (!actions.disposed()) setStatus(next);
       })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!actions.disposed()) setRead(true);
-      });
+      .catch(() => undefined);
+  const reload = () => {
+    if (status().state === "connected") readRepositories();
+    void readStatus().finally(() => {
+      if (!actions.disposed()) setRead(true);
+    });
   };
   let statusRefresh: Promise<void> | null = null;
   const refreshStatus = () => {
     if (statusRefresh) return;
-    statusRefresh = port()
-      .status()
-      .then((next) => {
-        if (!actions.disposed()) setStatus(next);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        statusRefresh = null;
-      });
+    statusRefresh = readStatus().finally(() => {
+      statusRefresh = null;
+    });
   };
   onSettled(reload);
   onCleanup(() => {
