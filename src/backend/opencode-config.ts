@@ -4,6 +4,7 @@ import {
   type CustomProviderModel,
   customModelKey,
 } from "@openbot/contracts/ipc";
+import type { Schema } from "effect";
 
 export interface CustomProviderConfig {
   readonly id: string;
@@ -124,7 +125,7 @@ interface OpenCodeConfig {
   readonly permission?: OpenCodePermissionLayer;
   readonly provider?: Readonly<Record<string, OpenCodeProviderEntry | OpenCodeKeyEntry>>;
   readonly providers?: Readonly<Record<string, OpenCodeNativeProviderEntry>>;
-  readonly experimental?: { readonly image_generate: false; readonly video_generate: false };
+  readonly experimental?: Schema.JsonObject;
 }
 
 export type OpenCodeConfigBase = Omit<OpenCodeConfig, "agent" | "provider" | "providers">;
@@ -144,8 +145,10 @@ const OPENCODE_AGENT_CONFIG: OpenCodeConfigBase = {
 
 const OPENCODE_MEDIA_TOOLS_OFF = { image_generate: false, video_generate: false } as const;
 
-export function openCodeAgentConfig(mediaSignIn: boolean): OpenCodeConfigBase {
-  return mediaSignIn ? OPENCODE_AGENT_CONFIG : { ...OPENCODE_AGENT_CONFIG, experimental: OPENCODE_MEDIA_TOOLS_OFF };
+export function openCodeAgentConfig(mediaSignIn: boolean, userExperimental: Schema.JsonObject): OpenCodeConfigBase {
+  return mediaSignIn
+    ? OPENCODE_AGENT_CONFIG
+    : { ...OPENCODE_AGENT_CONFIG, experimental: { todo: true, ...userExperimental, ...OPENCODE_MEDIA_TOOLS_OFF } };
 }
 
 const OPENCODE_CONFIG_ENV = "OPENCODE_CONFIG_CONTENT";
@@ -226,9 +229,16 @@ function modelEntry(model: CustomProviderModel, withoutReasoning: boolean): Open
   };
 }
 
-export function hasCustomProviderCredentials(providers: readonly CustomProviderConfig[]): boolean {
+export function hasCustomProviderMediaKey(
+  providers: readonly CustomProviderConfig[],
+  paysForMedia: (provider: string) => boolean,
+): boolean {
   return providers.some(
-    (provider) => provider.models.length > 0 && (Boolean(provider.apiKey) || provider.headers.length > 0),
+    (provider) =>
+      paysForMedia(provider.id) &&
+      providerEntry(provider).npm !== OPENCODE_COMPATIBLE_NPM &&
+      provider.models.length > 0 &&
+      (Boolean(provider.apiKey) || provider.headers.length > 0),
   );
 }
 

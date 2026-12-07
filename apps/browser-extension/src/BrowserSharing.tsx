@@ -35,7 +35,7 @@ function storedValue<T>(key: string, decode: (value: unknown) => T, initial: T):
 export const siteName = (origin: string) => (URL.canParse(origin) ? new URL(origin).host : origin);
 
 export function useSharingEnabled(): () => boolean {
-  return storedValue(SHARING_ENABLED_KEY, decodeSharingEnabled, false);
+  return storedValue(SHARING_ENABLED_KEY, decodeSharingEnabled, true);
 }
 
 export async function setSharingEnabled(enabled: boolean): Promise<void> {

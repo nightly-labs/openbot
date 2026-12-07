@@ -67,6 +67,7 @@ export const messages = {
     "Esta conexión no admite una nueva conversación ni la compactación en un canal.",
   "error.team.channelPictureUnsupported": "Esta conexión no admite imágenes de canal.",
   "error.team.channelDeleteUnsupported": "Esta conexión no admite la eliminación de canales.",
+  "error.team.routineCheckScriptsUnsupported": "Esta conexión no admite scripts de comprobación de rutinas.",
   "error.team.historyDeleteUnsupported": "Esta conexión no admite la eliminación del historial.",
   "error.team.channelTaskCancelUnsupported": "Esta conexión no admite la cancelación de tareas de canales.",
   "error.team.membersCannotDeleteChannels": "Los miembros no pueden eliminar canales.",
@@ -77,6 +78,7 @@ export const messages = {
   "error.team.agentInstallUnsupported": "Esta conexión no permite añadir agentes.",
   "error.team.agentHideUnsupported": "Esta conexión no permite ocultar agentes.",
   "error.team.agentColorsUnsupported": "Esta conexión no admite colores de agentes.",
+  "error.team.agentVoicesUnsupported": "Esta conexión no admite voces de agentes.",
   "error.team.chatColorsUnsupported": "Esta conexión no admite colores de chat.",
   "error.team.routineRunPlaceUnsupported": "Esta conexión no puede cambiar dónde se ejecuta una rutina.",
   "error.team.routinePauseReasonsUnsupported": "Esta conexión no puede mostrar por qué una rutina está en pausa.",
@@ -88,6 +90,8 @@ export const messages = {
     "Esta conexión no puede mostrar las solicitudes de un hilo lateral a otros agentes.",
   "error.team.hostTurnLimitsUnsupported":
     "Esta conexión no puede mostrar ni cambiar los límites de hilos del servidor.",
+  "error.team.hostAgentLimitUnsupported":
+    "Esta conexión no puede mostrar ni cambiar el límite de agentes del servidor.",
   "error.team.usageLimitUnsupported": "Esta conexión no puede mostrar ni cambiar los límites de uso de los agentes.",
   "error.team.hermesImportUnsupported": "Esta conexión no puede importar perfiles de Hermes desde el servidor.",
   "error.team.providerDetectionUnsupported":
@@ -97,9 +101,12 @@ export const messages = {
   "error.team.routineFlowStopUnsupported": "Esta conexión no puede detener una ejecución de rutina.",
   "error.team.sidebarFoldersUnsupported": "Esta conexión no permite carpetas dentro de carpetas.",
   "error.team.libraryFoldersUnsupported": "Esta conexión no permite carpetas de la Biblioteca.",
+  "error.team.dashboardUnsupported": "Esta conexión no permite el Panel.",
   "error.team.workflowFoldersUnsupported": "Esta conexión no admite carpetas de flujos de trabajo.",
   "error.team.agentNotificationLevelsUnsupported":
     "Este servidor no puede guardar tu propio nivel de notificaciones para cada agente. Actualiza OpenBot en el ordenador que lo ejecuta.",
+  "error.team.notificationRulesUnsupported":
+    "Este servidor no puede guardar tus reglas de notificaciones. Actualiza OpenBot en el ordenador que lo ejecuta.",
   "error.team.sidebarPinsUnsupported":
     "Este servidor no puede guardar tus chats fijados para todos tus dispositivos. Actualiza OpenBot en el ordenador que lo ejecuta.",
   "error.team.agentInstructionsUnsupported": "Esta conexión no permite editar las instrucciones de los agentes.",
@@ -147,6 +154,8 @@ export const messages = {
   "error.team.promptCacheTtlUnsupported": "Esta conexión no admite la duración de la caché de prompts.",
   "error.team.claudeUserSetupUnsupported": "Esta conexión no admite el interruptor de configuración de Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Esta conexión no admite el tamaño de compactación de Claude.",
+  "error.team.contextCompactionSizesUnsupported":
+    "Esta conexión no admite el tamaño de compactación de este proveedor.",
   "error.team.cacheExpiryCompactionUnsupported": "Esta conexión no admite compactar antes de que caduque la caché.",
   "error.team.mediaApprovalCreditsUnsupported": "Esta conexión no admite el límite de aprobación de créditos.",
   "error.team.mediaApprovalCreditsInvalid": "Introduce un número entero de créditos entre 0 y 100.000.",
@@ -207,6 +216,7 @@ export const messages = {
   "error.team.agentWaitsUnsupported": "Esta conexión no admite esperas abiertas.",
   "error.team.pendingApprovalUnsupported": "Esta conexión no permite leer una aprobación completa.",
   "error.team.pendingPromptsUnsupported": "Esta conexión no permite leer las preguntas abiertas.",
+  "error.team.attentionQueueUnsupported": "Esta conexión no permite leer la lista de lo que te necesita.",
   "error.team.phoneFeedbackUnsupported": "Esta conexión no permite enviar un informe desde la app del teléfono.",
   "error.team.messagePinsUnsupported": "Esta conexión no admite los mensajes fijados.",
   "error.team.queuedMessageThreadUnsupported":
@@ -220,4 +230,6 @@ export const messages = {
   "error.team.remoteChatContentUnsupported":
     "Esta conexión no admite el ajuste de contenido remoto. Actualiza OpenBot en el servidor.",
   "error.team.remoteChatContentRequired": "El ajuste de contenido remoto debe estar activado o desactivado.",
+  "error.team.turnRetryUnsupported": "Este servidor no puede reintentar un turno. Actualiza OpenBot en el servidor.",
+  "error.team.retryModelInvalid": "El modelo del reintento no es válido.",
 } as const satisfies PartialTranslation<typeof source>;

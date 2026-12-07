@@ -17,6 +17,7 @@ LXCFS_FILES=(proc/cpuinfo proc/stat proc/meminfo proc/swaps)
 LXCFS_DROP_IN=/etc/systemd/system/lxcfs.service.d/openbot.conf
 REQUIRED_FILES=(.config/OpenBot/openbot.db .local/share/keyrings/login.keyring .config/openbot-container/keyring-password)
 SHARED_DATABASE=OpenBot/Shared/Data/agent-data.db
+IMAGE_LABEL=org.opencontainers.image.source=https://github.com/nightly-labs/openbot
 
 fail() {
   echo "$*" >&2
@@ -164,7 +165,13 @@ start() {
   ready
   update_folders "$1" || fail "The update folders of $1 could not be made."
   compose "$1" up --detach || return
+  remove_unused_images
   check_swap "$1"
+}
+
+remove_unused_images() {
+  docker image prune --force --filter "label=$IMAGE_LABEL" >/dev/null ||
+    echo "The old OpenBot images were not removed. Run 'docker image prune' to free the disk." >&2
 }
 
 check_swap() {
@@ -214,6 +221,7 @@ stage() {
   running=$(release_version "openbot-$name")
   [ -n "$running" ] || fail "The container openbot-$name has no release version."
   compose "$name" pull --quiet || fail "The image of $name did not download."
+  remove_unused_images
   image=$(compose "$name" config --images | head -n 1)
   pulled=$(release_version "$image")
   [ -n "$pulled" ] || fail "The image $image has no release version."

@@ -33,14 +33,18 @@ interface Report {
   endpoint?: { baseURL: string | null; zenKey: string | null };
   authRequired?: { error: string };
   refusedV2?: { saved: string; notSaved: string; refused401: string | null; refused403: string | null };
-  providerRefused?: { error: string };
+  providerRefused?: { error: string; keyRefused: string };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
   sameGoKey?: { error: string };
   mediaTools?: {
     goKeyOnly: (boolean | null)[];
     otherProviderEnvKey: (boolean | null)[];
+    textProviderEnvKey: (boolean | null)[];
     customProviderKey: (boolean | null)[];
+    textCustomProviderKey: (boolean | null)[];
+    compatibleCustomProviderKey: (boolean | null)[];
+    envKeyWithoutCatalog: (boolean | null)[];
     userConfigKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
   };
@@ -63,6 +67,23 @@ delete process.env.OPENCODE_AUTH_CONTENT;
 delete process.env.OPENCODE_DB;
 for (const name of Object.keys(process.env)) if (name.endsWith("_API_KEY")) delete process.env[name];
 
+function seedOpenCodeCatalog() {
+  const models = (type: string) => ({ m: { type } });
+  const body = {
+    opencode: { env: ["OPENCODE_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
+    openai: { env: ["OPENAI_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
+    openrouter: { env: ["OPENROUTER_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
+    anthropic: { env: ["ANTHROPIC_API_KEY"], models: models("chat") },
+    deepseek: { env: ["DEEPSEEK_API_KEY"], models: models("chat") },
+  };
+  const catalog = new DatabaseSync(join(openCodeData, "opencode.db"));
+  catalog.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  const insert = catalog.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)");
+  insert.run("models-dev:v3:catalog", JSON.stringify({ updatedAt: 1, digest: "d1", body: JSON.stringify(body) }));
+  insert.run("models-dev:v3:catalog:meta", JSON.stringify({ updatedAt: 1, digest: "d1" }));
+  catalog.close();
+}
+
 function open(cli: AgentCliInfo): AgentClient {
   const client = requireProviderDriver("opencode").createClient(cli, 10_000, {
     ...NO_PROVIDER_CREDENTIALS,
@@ -79,6 +100,8 @@ try {
   const workspace = join(root, "workspace");
   await mkdir(workspace);
   await installFakeAgent(executable, "opencode-expired-key");
+  await mkdir(openCodeData, { recursive: true });
+  seedOpenCodeCatalog();
   const cli: AgentCliInfo = { executable, version: "1.18.30", source: "managed" };
 
   const first = open(cli);
@@ -134,6 +157,16 @@ try {
     "A provider key in the environment keeps the image and video tools.",
   );
 
+  process.env.DEEPSEEK_API_KEY = "text-provider";
+  const textProviderEnvKey = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.DEEPSEEK_API_KEY;
+  });
+  assert.deepEqual(
+    textProviderEnvKey,
+    [false, false],
+    "A key for a provider with no image or video models does not keep the tools (#17402).",
+  );
+
   endpoints = [
     {
       id: "openai",
@@ -152,6 +185,58 @@ try {
     [null, null],
     "A custom provider with a key keeps the image and video tools: OpenCode adds its catalog image models.",
   );
+
+  endpoints = [
+    {
+      id: "amin",
+      name: "Amin",
+      baseUrl: "https://llm.example.com/v1",
+      apiKey: "endpoint-key",
+      models: [{ id: "manageit/qwen3.8-27b", name: "Qwen" }],
+      headers: [],
+    },
+  ];
+  const textCustomProviderKey = await mediaToolsOfNewProcess().finally(() => {
+    endpoints = [];
+  });
+  assert.deepEqual(
+    textCustomProviderKey,
+    [false, false],
+    "A custom provider with a key but no catalog image models does not keep the tools (#17402).",
+  );
+
+  endpoints = [
+    {
+      id: "openrouter",
+      name: "OpenRouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "endpoint-key",
+      models: [{ id: "openai/gpt-5", name: "GPT" }],
+      headers: [],
+    },
+  ];
+  const compatibleCustomProviderKey = await mediaToolsOfNewProcess().finally(() => {
+    endpoints = [];
+  });
+  assert.deepEqual(
+    compatibleCustomProviderKey,
+    [false, false],
+    "A saved OpenAI-compatible custom provider with a catalog provider id does not keep the tools: OpenCode sends its id as text in each image request (#20699).",
+  );
+
+  const withoutCatalog = new DatabaseSync(join(openCodeData, "opencode.db"));
+  withoutCatalog.exec("DELETE FROM kv");
+  withoutCatalog.close();
+  process.env.OPENAI_API_KEY = "other-provider";
+  const envKeyWithoutCatalog = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.OPENAI_API_KEY;
+  });
+  assert.deepEqual(
+    envKeyWithoutCatalog,
+    [null, null],
+    "Before OpenCode stores its catalog, a provider key keeps the image and video tools as before.",
+  );
+  seedOpenCodeCatalog();
 
   const userConfig = join(root, "config", "opencode", "opencode.json");
   await mkdir(join(root, "config", "opencode"), { recursive: true });
@@ -277,15 +362,41 @@ try {
     sourceText("error.provider.opencodeProviderRefused", { provider: "anthropic" }),
     "A provider with a stored key reads as a refused request, not a missing sign-in.",
   );
-  report.providerRefused = { error: refused };
+  const keyRefusedSession = await startThread(eighth, { cwd: workspace });
+  const refusedTurns = new DatabaseSync(join(openCodeData, "opencode.db"));
+  try {
+    const error = { type: "provider.auth", message: "Invalid API key", status: 401, response: { body: "{}" } };
+    refusedTurns
+      .prepare("INSERT INTO session_message (id, session_id, type, seq, data) VALUES (?, ?, ?, ?, ?)")
+      .run(`${keyRefusedSession}-1`, keyRefusedSession, "idle", 1, JSON.stringify({ outcome: "failed", error }));
+  } finally {
+    refusedTurns.close();
+  }
+  const { error: keyRefused } = await runTurn(eighth, keyRefusedSession);
+  assert.equal(
+    keyRefused,
+    sourceText("error.provider.opencodeProviderKeyRefused", { provider: "anthropic" }),
+    "A 401 for a provider with a stored key names the refused key, not the network.",
+  );
+  report.providerRefused = { error: refused, keyRefused };
   const otherKeySpawn = (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "spawn").at(-1);
   const otherProviderKey = [otherKeySpawn?.imageTool ?? null, otherKeySpawn?.videoTool ?? null];
   assert.deepEqual(
     otherProviderKey,
-    [null, null],
-    "A stored key for another provider keeps the image and video tools.",
+    [false, false],
+    "A stored key for a provider with no image or video models does not keep the tools (#17402).",
   );
-  report.mediaTools = { goKeyOnly, otherProviderEnvKey, customProviderKey, userConfigKey, otherProviderKey };
+  report.mediaTools = {
+    goKeyOnly,
+    otherProviderEnvKey,
+    textProviderEnvKey,
+    customProviderKey,
+    textCustomProviderKey,
+    compatibleCustomProviderKey,
+    envKeyWithoutCatalog,
+    userConfigKey,
+    otherProviderKey,
+  };
   await runCauseEffect(eighth.stop());
 
   delete process.env.FAKE_PROVIDER_AUTH;

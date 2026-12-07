@@ -124,6 +124,12 @@ export function useBrowserPermissionRequest(serverId: string, tabId: string | nu
   );
   return useSyncExternalStore(subscribe, select);
 }
+export function useAgentError(serverId: string, agentId: string) {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const subscribe = useLiveKeySubscription(liveState, "agentErrors");
+  const select = useCallback(() => liveState.get().agentErrors[serverId]?.[agentId], [liveState, serverId, agentId]);
+  return useSyncExternalStore(subscribe, select);
+}
 export function useBrowserHttpSignIn(serverId: string, tabId: string | null) {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const subscribe = useLiveKeySubscription(liveState, "browserHttpSignIns");

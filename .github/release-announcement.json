@@ -1,10 +1,10 @@
 {
-  "version": "0.81.1",
+  "version": "0.85.0",
   "highlights": [
-    "See agent photos, channel pictures and image previews of a joined server again in the desktop app.",
-    "Connect to your servers again within seconds after a Signal update, not after about 5 minutes.",
-    "Use Gemini agents with many apps connected: a turn that loaded OpenBot's tools slowly no longer shows as failed.",
-    "Send /compact to a Claude agent with no false \"no answer\" error.",
-    "Read web terminals in the agent browser, such as the Proxmox console, at normal text size again."
+    "Update each joined server to this version too, so that the new request card, the retry card and many fixes work there.",
+    "Agent questions and approvals now show in one card above the message box, and you can answer them with the keyboard.",
+    "Agents click, type and open pages faster in the browser and in your Chrome, and use fewer tokens when they read a page again.",
+    "When a Claude provider is busy, a card lets you retry the same turn or move it to another model.",
+    "Servers with many agents respond faster, and a long message search no longer stops the app."
   ]
 }

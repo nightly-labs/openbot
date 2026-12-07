@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpToolApproval": "{app} 앱 사용: {tool}",
   "status.agent.claudeWriteOutside": "에이전트의 워크스페이스, 공유 폴더, 임시 폴더 밖에 있는 {path}에 써요.",
   "status.agent.contextCleared": "컨텍스트를 지웠어요. 여기서 새 채팅이 시작돼요.",
   "status.agent.instructionsChanged": "지침을 업데이트했어요",
@@ -12,6 +13,8 @@ export const messages = {
   "status.agent.modelSwitchedForError": "제공자 오류가 발생했어요. {model}(으)로 전환했어요.",
   "status.agent.modelSwitchedForSpentBalance":
     "{previous}의 크레딧이 모두 소진되었습니다. {model}(으)로 전환했습니다. 다시 사용하려면 크레딧을 추가한 후 선택하세요.",
+  "status.agent.modelSwitchedForNoLicense":
+    "Google에 따르면 이 계정은 {previous}을(를) 사용할 수 없습니다. {model}(으)로 전환했습니다. 다시 시도하려면 선택하세요.",
   "status.agent.modelReturnedAfterError": "제공자 오류 후 {model}(으)로 다시 전환했어요.",
   "status.agent.modelSwitchedForRemovedModel": "{previous}을(를) 더 이상 사용할 수 없어요. {model}(으)로 전환했어요.",
   "status.agent.marketplaceSuggested": "마켓플레이스 앱을 추천했어요: {app}.",
@@ -63,6 +66,8 @@ export const messages = {
   "status.agent.browserProfileShared":
     "{agents}을(를) 공유 브라우저 프로필로 옮깁니다. 그 프로필의 로그인 정보와 쿠키를 사용하게 됩니다. 열린 탭은 닫힙니다.",
   "status.agent.browserProfileOwn": "{agents}에게 각자 전용 브라우저 프로필을 줍니다. 열린 탭은 닫힙니다.",
+  "status.agent.addFolders": "{agent}이(가) {folders}의 파일을 변경하도록 허용합니다.",
+  "status.agent.newAgentFolders": "에이전트 {agent}을(를) 만들고 {folders}의 파일을 변경하도록 허용합니다.",
   "status.agent.feedbackSending": "피드백을 OpenBot 팀에 보내는 중…",
   "status.agent.workflowDelete":
     "워크플로 {title}을(를) 실행 기록 및 버전과 함께 삭제합니다. 진행 중인 단계는 중지됩니다.",
@@ -102,6 +107,7 @@ export const messages = {
   "status.agent.memoriesUpdating": "메모리를 업데이트하는 중…",
   "status.agent.skillUsing": "스킬 {name}을(를) 사용하는 중…",
   "status.agent.backdropSetting": "배경을 변경하는 중…",
+  "status.agent.dashboardUpdating": "대시보드를 업데이트하는 중…",
   "status.agent.skillReading": "스킬을 읽는 중…",
   "status.agent.toolStepFailed": "도구 단계가 실패했습니다. 결과를 확인하고 다음에 시도할 작업을 결정하는 중…",
   "status.agent.toolResultReviewing": "최신 도구 결과를 확인하는 중…",
@@ -152,6 +158,7 @@ export const messages = {
   "status.agent.nextStepContinues": "에이전트가 다음 단계 전에 멈췄어요. 계속해요 ({current}/{limit}).",
   "status.agent.planContinues": "계획에 남은 단계가 있어요. 에이전트가 계속해요 ({current}/{limit}).",
   "status.agent.planStopped": "계획에 남은 단계가 있는데 에이전트가 멈췄어요. 계속하려면 메시지를 보내세요.",
+  "status.agent.turnStopped": "에이전트가 멈췄어요.",
   "status.agent.continuationLimitReached":
     "요청이 끝나기 전에 에이전트가 멈췄어요. 에이전트가 더 이상 스스로 계속할 수 없어요. 계속하려면 메시지를 보내세요.",
   "status.agent.compactionContinues": "에이전트가 컨텍스트를 압축하는 동안 연결이 끊겼어요. 에이전트가 계속해요.",

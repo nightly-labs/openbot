@@ -1,4 +1,10 @@
-export type VoiceTranscriptionEngine = "nemo-transducer" | "whisper" | "cohere-transcribe";
+export type VoiceTranscriptionEngine =
+  | "nemo-transducer"
+  | "whisper"
+  | "cohere-transcribe"
+  | "qwen3-asr"
+  | "sense-voice"
+  | "zipformer-transducer";
 
 export interface VoiceTranscriptionRequest {
   id: number;

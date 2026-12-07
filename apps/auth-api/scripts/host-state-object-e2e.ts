@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { ProbeRequest } from "./host-state-object-worker";
 
@@ -13,6 +14,7 @@ const OUT = join(ROOT, ".openbot-build", "host-state-object-e2e");
 const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const RECHECK_MS = 10 * 60_000;
+const OLD_OBJECT_CALL_LIMIT_MS = 1_000;
 
 interface D1Call {
   session: string;
@@ -32,9 +34,11 @@ interface ProbeResult {
 }
 
 type Mode = "off" | "write" | "read";
+type ObjectKind = "healthy" | "broken" | "slow";
 
 interface ProbeReport {
   burst?: { requests: number; offQueries: number; readQueries: number; readQueriesAfterFirst: number };
+  slowObject?: { fallbackMs: number; oldLimitMs: number };
   d1?: {
     sequence: typeof SEQUENCE;
     offQueries: number;
@@ -99,6 +103,7 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
       main: entry,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: `host-state-${name}`, migrations_dir: MIGRATIONS },
       ],
@@ -106,9 +111,10 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
         bindings: [
           { name: "HOST_STATE", class_name: "HostState" },
           { name: "BROKEN_HOST_STATE", class_name: "BrokenHostState" },
+          { name: "SLOW_HOST_STATE", class_name: "SlowHostState" },
         ],
       },
-      migrations: [{ tag: "host-state-v1", new_sqlite_classes: ["HostState", "BrokenHostState"] }],
+      migrations: [{ tag: "host-state-v1", new_sqlite_classes: ["HostState", "BrokenHostState", "SlowHostState"] }],
       vars,
     }),
   );
@@ -128,11 +134,16 @@ async function startProbe(name: string, entry: string, vars: Record<string, stri
 }
 
 function caller(worker: Unstable_DevWorker, clock: { now: number }) {
-  return async (mode: Mode, request: ProbeRequest, broken = false, failInvalidate = false): Promise<ProbeResult> => {
+  return async (
+    mode: Mode,
+    request: ProbeRequest,
+    object: ObjectKind = "healthy",
+    failInvalidate = false,
+  ): Promise<ProbeResult> => {
     const response = await worker.fetch("http://probe.test/", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ options: { mode, broken, clock: clock.now, failInvalidate }, request }),
+      body: JSON.stringify({ options: { mode, object, clock: clock.now, failInvalidate }, request }),
     });
     const text = await response.text();
     if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -161,11 +172,16 @@ const SEQUENCE = [
   { op: "homes", correct: false },
 ] as const;
 
-async function hostAuthSequence(call: ReturnType<typeof caller>, mode: Mode, hostId: string, broken = false) {
+async function hostAuthSequence(
+  call: ReturnType<typeof caller>,
+  mode: Mode,
+  hostId: string,
+  object: ObjectKind = "healthy",
+) {
   const results: ProbeResult[] = [];
   for (const item of SEQUENCE) {
     results.push(
-      await call(mode, { op: item.op, hostId, token: item.correct ? hostToken(hostId) : "wrong-token" }, broken),
+      await call(mode, { op: item.op, hostId, token: item.correct ? hostToken(hostId) : "wrong-token" }, object),
     );
   }
   return results;
@@ -181,7 +197,7 @@ await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 const vars = await ticketKeys();
 const clock = { now: Date.now() };
-const hostIds = ["h-off", "h-write", "h-read", "h-epoch", "h-broken", "h-burst", "h-retry"] as const;
+const hostIds = ["h-off", "h-write", "h-read", "h-epoch", "h-broken", "h-slow", "h-burst", "h-retry"] as const;
 const workers: Unstable_DevWorker[] = [];
 const report: ProbeReport = {};
 
@@ -242,11 +258,10 @@ try {
   const expired = await callCurrent("read", { op: "ticket", hostId: "h-read", token: hostToken("h-read") });
   const refreshed = await callCurrent("read", { op: "ticket", hostId: "h-read", token: hostToken("h-read") });
   check(
-    "flag read: an entry older than 10 min is checked again on the D1 primary",
+    "flag read: an entry older than 10 min is checked again on a replica at the stored bookmark",
     expired.ok &&
-      hostReads(expired)
-        .map((call) => call.session)
-        .join() === "primary" &&
+      hostReads(expired).length === 1 &&
+      hostReads(expired).every((call) => isAccountBookmark(call.session)) &&
       refreshed.d1.length === 0,
     { expired: summary(expired), refreshed: summary(refreshed) },
   );
@@ -301,8 +316,12 @@ try {
   });
   const afterRevoke = await callCurrent("read", { op: "ticket", hostId: "h-epoch", token: epochToken });
   check(
-    "flag read: an epoch bump from a member removal is seen at once",
-    cachedEpoch.d1.length === 0 && removal.ok && afterEpoch.authEpoch === (beforeEpoch.authEpoch ?? 0) + 1,
+    "flag read: a member removal keeps the host auth epoch and the host credential",
+    cachedEpoch.d1.length === 0 &&
+      removal.ok &&
+      afterEpoch.ok &&
+      beforeEpoch.authEpoch !== undefined &&
+      afterEpoch.authEpoch === beforeEpoch.authEpoch,
     { beforeEpoch: summary(beforeEpoch), cachedEpoch: summary(cachedEpoch), removal, afterEpoch: summary(afterEpoch) },
   );
   check(
@@ -311,7 +330,7 @@ try {
     { revoke: { ok: revoke.ok, code: revoke.code }, afterRevoke: summary(afterRevoke) },
   );
 
-  const brokenRead = await hostAuthSequence(callCurrent, "read", "h-broken", true);
+  const brokenRead = await hostAuthSequence(callCurrent, "read", "h-broken", "broken");
   const brokenBaseline = await hostAuthSequence(callCurrent, "off", "h-broken");
   check(
     "flag read: an object failure falls back to D1 with the flag off queries",
@@ -327,24 +346,36 @@ try {
       user: AUTH_USER,
       ownerMembershipId: "h-broken:owner",
     },
-    true,
+    "broken",
   );
   const brokenAfter = await callCurrent(
     "read",
     { op: "ticket", hostId: "h-broken", token: brokenRotation.machineToken ?? "" },
-    true,
+    "broken",
   );
   check("flag read: a key rotation succeeds while the object fails", brokenRotation.ok && brokenAfter.ok, {
     brokenRotation: { ok: brokenRotation.ok, code: brokenRotation.code },
     brokenAfter: summary(brokenAfter),
   });
 
+  const slowRequest: ProbeRequest = { op: "ticket", hostId: "h-slow", token: hostToken("h-slow") };
+  const slowStarted = performance.now();
+  const slowRead = await callCurrent("read", slowRequest, "slow");
+  const slowFallbackMs = Math.round(performance.now() - slowStarted);
+  const slowBaseline = await callCurrent("off", slowRequest);
+  report.slowObject = { fallbackMs: slowFallbackMs, oldLimitMs: OLD_OBJECT_CALL_LIMIT_MS };
+  check(
+    "flag read: an object that starts slowly falls back to D1 before the old 1 s limit",
+    sameQueries([slowBaseline], [slowRead]) && slowFallbackMs < OLD_OBJECT_CALL_LIMIT_MS,
+    { slowRead: summary(slowRead), fallbackMs: slowFallbackMs },
+  );
+
   const retryToken = hostToken("h-retry");
   const retryFilled = await callCurrent("read", { op: "ticket", hostId: "h-retry", token: retryToken });
   const retryRotation = await callCurrent(
     "read",
     { op: "rotate", hostId: "h-retry", token: retryToken, user: AUTH_USER, ownerMembershipId: "h-retry:owner" },
-    false,
+    "healthy",
     true,
   );
   const retryStale = await callCurrent("read", { op: "ticket", hostId: "h-retry", token: retryToken });

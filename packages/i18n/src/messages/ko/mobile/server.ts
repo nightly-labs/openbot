@@ -103,18 +103,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "에이전트가 항상 켜져 있어요",
   "mobile.server.hosted.intro.description":
     "컴퓨터가 꺼져 있어도 클라우드 서버가 에이전트와 루틴을 실행해요. OpenBot이 설정하고 계속 실행 상태를 유지해요.",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "컴퓨터에서 추가하세요",
-  "mobile.server.hosted.steps.open": "컴퓨터에서 OpenBot을 여세요.",
-  "mobile.server.hosted.steps.settings": "설정 → 호스팅 서버로 이동하세요.",
-  "mobile.server.hosted.steps.add": "서버 추가를 선택하고 요금제를 고르세요.",
-  "mobile.server.hosted.plansToggle": "요금제별 포함 항목",
-  "mobile.server.hosted.computer.add": "클라우드 서버 추가",
-  "mobile.server.hosted.computer.addHint": "OpenBot에서 설정 → 호스팅 서버를 열고 서버 추가를 선택하세요.",
-  "mobile.server.hosted.computer.change": "요금제 변경",
-  "mobile.server.hosted.computer.changeHint": "OpenBot에서 설정 → 결제를 여세요.",
   "mobile.server.hosted.yourServers": "내 서버",
-  "mobile.server.hosted.currentPlan": "내 요금제",
   "mobile.server.hosted.soldOut": "품절",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} 종료",
@@ -122,6 +111,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "결제 대기 중",
   "mobile.server.hosted.state.setup": "설정 중",
   "mobile.server.hosted.state.restoring": "데이터 복원 중",
+  "mobile.server.hosted.state.moving": "옮기는 중",
   "mobile.server.hosted.state.starting": "시작 중",
   "mobile.server.hosted.state.running": "실행 중",
   "mobile.server.hosted.state.stopped": "중지됨",
@@ -476,9 +466,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "응답 없음",
   "mobile.server.settings.signalHomePlaceHelsinki1": "헬싱키 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "헬싱키 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "산호세",
+  "mobile.server.settings.signalHomePlaceSanJose1": "산호세 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "산호세 2",
   "mobile.server.settings.signalHomePlaceSydney": "시드니",
   "mobile.server.settings.signalHomePlaceSingapore": "싱가포르",
+  "mobile.server.settings.signalHomePlaceTokyo": "도쿄",
   "mobile.server.settings.voiceModelDescription":
     "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
   "mobile.server.settings.voiceModelLoading": "음성 인식을 불러오는 중…",
@@ -522,6 +514,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "자체 제한이 없는 각 에이전트가 동시에 실행할 수 있는 스레드 수입니다.",
   "mobile.server.settings.agentTaskLimitDefault": "기본값({count})",
+  "mobile.server.settings.agentLimit": "이 서버의 에이전트",
+  "mobile.server.settings.agentLimitDescription": {
+    other: "이 서버에 둘 수 있는 에이전트 수입니다. 지금 에이전트가 {count}개 있습니다.",
+  },
+  "mobile.server.settings.agentLimitDefault": "기본값({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "이 서버의 에이전트가 {count}개를 넘으면 최신 버전이 아닌 OpenBot 앱은 업데이트할 때까지 이 서버에 연결할 수 없습니다.",
+  "mobile.server.settings.agentLimitLoadFailed": "이 서버의 에이전트 제한을 불러올 수 없습니다.",
+  "mobile.server.settings.agentLimitSaveFailed": "에이전트 제한을 저장하지 못했어요. 다시 시도해 주세요.",
+  "mobile.server.settings.agentLimitUnsupported":
+    "여기에서 에이전트 제한을 변경하려면 이 서버의 OpenBot을 업데이트해 주세요.",
   "mobile.server.settings.memoryLimit": "에이전트당 메모리 수",
   "mobile.server.settings.memoryLimitDescription": "이 서버의 각 에이전트가 보관할 수 있는 메모리 수예요.",
   "mobile.server.settings.memoryLimitLoadFailed": "이 서버의 메모리 한도를 불러오지 못했어요.",
@@ -894,7 +897,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "봇을 멘션하거나 봇의 메시지에 답장하세요.",
   "mobile.server.connectors.telegram.directDescription": "이 채팅의 모든 메시지는 Telegram Orchestrator로 전달돼요.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "OpenBot 봇이 더 이상 이 채팅에 없어요. 채팅 연결을 해제한 다음 봇을 다시 추가해 주세요.",
+    "봇이 제거되었거나 그룹이 슈퍼그룹으로 바뀌었어요. ‘다른 채팅 연결’로 다시 연결해 주세요.",
   "mobile.server.connectors.telegram.helpRelay":
     "{host}의 OpenBot이 Telegram 메시지를 받을 수 없어요. {host}에서 로그인하고, 서버 설정에서 서버 이름을 지정한 다음 OpenBot을 계속 실행해 두세요.",
   "mobile.server.connectors.telegram.helpError":
@@ -1012,6 +1015,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "작업 요청 허용",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "읽기 전용: 에이전트는 이 채팅을 읽을 수 있지만 OpenBot은 여기에 절대 쓰지 않습니다.",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · 모든 메시지",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "모든 메시지에 답하기",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "멘션에만 답하기",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "모든 메시지: 에이전트가 이 그룹의 모든 메시지를 읽고, 자신에게 온 메시지에만 답합니다.",
   "mobile.server.connectors.whatsapp.addContact": "연락처 추가",
   "mobile.server.connectors.whatsapp.addGroup": "그룹 추가",
   "mobile.server.connectors.whatsapp.contactTitle": "연락처 추가",
@@ -1063,6 +1071,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot이 이 휴대폰에서 제공업체의 로그인 페이지를 엽니다. 무언가를 복사해 와야 하면 OpenBot이 먼저 단계를 보여 줍니다.",
   "mobile.server.providers.connectOnComputer": "컴퓨터의 OpenBot에서 이 제공자를 연결하세요.",
+  "mobile.server.providers.turnOnOnComputer": "컴퓨터의 OpenBot에서 이 제공자를 켜세요.",
   "mobile.server.providers.signInTo": "{name}에 로그인",
   "mobile.server.providers.starting": "서버에서 로그인을 시작하는 중…",
   "mobile.server.providers.openPage": "로그인 페이지 열기",
@@ -1131,13 +1140,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "설치됨",
   "mobile.server.providers.status.notInstalled": "설치 안 됨",
   "mobile.server.providers.status.checking": "확인 중",
+  "mobile.server.providers.status.off": "꺼짐",
   "mobile.server.providers.addAccountWithCode": "코드로 계정 추가",
+  "mobile.server.providers.addAccountWithKey": "API 키로 계정 추가",
   "mobile.server.providers.accountSignInWithCode": "코드로 로그인",
   "mobile.server.providers.accountsKeyHint":
     "에이전트마다 계정 하나를 사용해요. 에이전트 설정에서 선택하세요. 새 계정에는 해당 계정의 API 키가 필요해요.",
   "mobile.server.providers.accountChangeKey": "키 변경",
   "mobile.server.providers.accountKeyHint":
     "{provider} 계정의 API 키를 붙여넣으세요. 키는 서버로 전송돼요. 이 휴대폰에는 저장되지 않아요.",
+  "mobile.server.providers.codexAccountKeyHint":
+    "OpenAI API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. OpenAI는 각 요청을 ChatGPT 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Anthropic는 각 요청을 Claude 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API 키를 붙여넣으세요. 서버는 이 계정 전용으로 키를 저장해요. Google는 각 요청을 Google AI 요금제가 아닌 키에 청구해요. 이 휴대폰은 키를 저장하지 않아요.",
   "mobile.server.providers.accountKeyChecking": "키 확인 중…",
   "mobile.server.providers.accountKeyAddFailed": "계정을 추가하지 못했어요. 다시 시도해 주세요.",
   "mobile.server.providers.pool": "계정 풀 사용",
@@ -1182,12 +1199,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "이 서버의 프롬프트 캐시 시간을 불러올 수 없습니다.",
   "mobile.server.providers.cacheExpiryCompaction": "캐시가 만료되기 전에 압축",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "컨텍스트가 20만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
+    "컨텍스트가 10만 토큰 이상인 채팅이 1시간 캐시로 유휴 상태이면, 에이전트가 캐시가 만료되기 전에 컨텍스트를 압축해요. 그러면 다음 메시지가 캐시 없이 전체 컨텍스트를 다시 읽지 않아요.",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "이 서버의 압축 설정을 불러올 수 없어요.",
   "mobile.server.providers.compactWindow": "채팅 압축 크기",
   "mobile.server.providers.compactWindowHint":
     "채팅이 이 크기에 도달하면 Claude Code가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "채팅이 이 크기에 도달하면 OpenBot가 이전 턴을 요약해요. 낮으면 턴이 빠르고 저렴해요. 높으면 더 많은 세부 정보가 남아요. 창이 더 작은 모델은 자체 한도에서 압축해요.",
   "mobile.server.providers.compactWindowDefault": "Claude Code 기본값",
+  "mobile.server.providers.compactWindowModelLimit": "모델 한도",
   "mobile.server.providers.compactWindowTokens": "토큰 {size}",
   "mobile.server.providers.compactWindowLoadFailed": "이 서버의 압축 크기를 불러올 수 없었어요.",
   "mobile.server.environment.row": "변수",
@@ -1240,6 +1260,8 @@ export const messages = {
     "또는 OpenAI API 키로 로그인하세요. OpenAI는 요청마다 키에 요금을 청구해요.",
   "mobile.server.providers.museKeyInUse": "Muse는 로그인이 아닌 이 키를 사용해요. 로그인을 사용하려면 키를 제거하세요.",
   "mobile.server.providers.sectionUse": "사용",
+  "mobile.server.providers.useProvider": "{name} 사용",
+  "mobile.server.providers.turnOnToUse": "{name}을(를) 사용하려면 켜세요.",
   "mobile.server.providers.unused": "사용하는 에이전트 없음",
   "mobile.server.providers.usedByCount": { other: "에이전트 {count}개가 사용 중" },
   "mobile.server.providers.defaultForNew": "새 에이전트 기본값",
@@ -1299,10 +1321,14 @@ export const messages = {
   "mobile.server.mcp.testDescription": "이 설정으로 한 번 연결해 도구 수를 보여줘요. 아무것도 저장되지 않아요.",
   "mobile.server.mcp.testFailed": "MCP 서버가 응답하지 않았어요.",
   "mobile.server.mcp.connected": { other: "연결됨 · 도구 {count}개" },
+  "mobile.server.mcp.noTools":
+    "연결됐지만 서버에 도구가 없어요. 서비스 자체 설정에서 켜진 도구를 확인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signInOnComputer":
     "이 MCP 서버는 로그인이 필요해요. 컴퓨터의 OpenBot에서 로그인한 다음 다시 테스트하세요.",
   "mobile.server.mcp.signIn": "로그인",
   "mobile.server.mcp.signInHere": "이 MCP 서버는 로그인을 요청합니다. 로그인을 탭한 다음 다시 테스트하세요.",
+  "mobile.server.mcp.signInNotOffered":
+    "이 서버는 OpenBot의 로그인을 허용하지 않아요. 주소나 헤더의 키를 받는 서버는 로그인이 필요 없어요. 연결 테스트를 탭해 도구를 찾는지 확인하세요. 도구를 찾지 못하면 로컬 MCP 서버 같은 다른 방법으로 연결하세요.",
   "mobile.server.mcp.signedInDescription": "{server}이(가) 이 MCP 서버에 로그인되어 있어요.",
   "mobile.server.mcp.signOut": "로그아웃",
   "mobile.server.mcp.saveFailed": "변경 사항을 저장하지 못했어요. 다시 시도해 주세요.",
@@ -1355,6 +1381,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { other: "{count}시간" },
   "mobile.server.planLimits.window.minutes": "{minutes}분",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "전체",
+  "mobile.server.planLimits.window.cursorModels": "Cursor 모델",
+  "mobile.server.planLimits.window.otherModels": "기타 모델",
   "mobile.server.settings.updates": "업데이트",
   "mobile.server.settings.updateAvailable": "업데이트 가능",
   "mobile.server.route.updates": "업데이트",
@@ -1401,6 +1430,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "업데이트 자동 설치",
   "mobile.server.update.autoInstallDescription":
     "에이전트가 대기 상태가 되면 {name}이(가) 다시 시작해 다운로드된 업데이트를 설치해요. 멤버는 잠시 연결이 끊겼다가 자동으로 다시 연결돼요.",
+  "mobile.server.update.earlyAccessTitle": "앞서 체험",
+  "mobile.server.update.earlyAccessDescription":
+    "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
   "mobile.server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "mobile.server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "mobile.server.update.disabledDescription":

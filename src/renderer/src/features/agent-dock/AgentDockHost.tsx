@@ -64,12 +64,14 @@ import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { taskWaitsFor } from "../agent-threads/conversation-threads";
 import { createAgentActivity } from "../agents/agent-activity";
 import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { threadWaitsOf, waitingSideThread } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { useBrowserTabs } from "../browser/browser-context";
 import {
   channelConversationRows,
   channelMessageHasContent,
   channelWorkingTurns,
+  laterSentChannelMessageId,
   sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
 import { useChannels } from "../channels/channels-context";
@@ -204,7 +206,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         )
       : [];
   };
-  const { sidebarLayout, pinnedSidebarItems } = useSidebar();
+  const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const channels = useChannels();
   const {
     approvals,
@@ -219,6 +221,13 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     setWaitedUsageLimits,
   } = useTurns();
   const { readerMemberId } = usePresence();
+  const threadWaits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
+  const waitingThread = (agentId: string) =>
+    waitingSideThread(
+      agentTasks,
+      agentList().find((agent) => agent.id === agentId),
+      threadWaits(),
+    );
   const auth = useAuth();
   const { activeServer } = useServers();
   const { browserTabs } = useBrowserTabs();
@@ -232,6 +241,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           sidebarAgentOrder(agentList(), {
             layout: sidebarLayout(),
             pinnedItems: pinnedSidebarItems(),
+            folderPinnedItems: folderPinnedSidebarItems(),
             hiddenAgentIds: userHiddenAgentIds(),
           }).map((agent) => agent.id),
         userHiddenAgentIds(),
@@ -424,8 +434,10 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     const own = shownAgents().flatMap((agent) =>
       agent.id === seat.id && agent.threadId ? [{ agentId: agent.id, threadId: agent.threadId }] : [],
     );
-    const thread = openThread(seat.id);
-    return thread ? [{ agentId: seat.id, threadId: thread.threadId }, ...own] : own;
+    const side = [openThread(seat.id), waitingThread(seat.id)].flatMap((thread) =>
+      thread ? [{ agentId: seat.id, threadId: thread.threadId }] : [],
+    );
+    return [...side, ...own];
   };
   const approvalOf = (seat: AgentDockSeatRef): AgentDockApproval | null => {
     const threads = threadsOf(seat);
@@ -509,7 +521,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const usageLimitOf = (seat: AgentDockSeatRef): AgentDockUsageLimit | null => {
     if (seat.kind !== "agent") return null;
     const ask = usageLimitAsk(seat.id);
-    if (!ask) return null;
+    if (!ask || ask.options.length === 0) return null;
     return {
       agentId: seat.id,
       provider: ask.provider,
@@ -745,6 +757,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     },
     mainTabOf(agentId: string): string | undefined {
       const state = agentStates()[agentId];
+      if (state?.kind === "waiting") return waitingThread(agentId)?.id;
       if (state?.kind !== "unread" || state.count > 0) return undefined;
       let newest: { id: string; updatedAt: string } | undefined;
       for (const task of agentTasks.snapshot(agentId)?.tasks ?? []) {
@@ -811,7 +824,8 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       failed(answerKey("usage-limit", agentId, usageLimitAsk(agentId)?.resetsAt ?? ""));
     },
     async sendToChannel(channelId: string, text: string): Promise<AgentDockSendResult> {
-      const sequenceBefore = channelPage(channelId)?.throughSequence ?? 0;
+      const baseline = channelPage(channelId)?.throughSequence ?? null;
+      const sequenceBefore = baseline ?? 0;
       const operationId =
         failedSend && failedSend.channelId === channelId && failedSend.text === text
           ? failedSend.operationId
@@ -829,7 +843,11 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         });
         if (!disposed && openChannelId() === channelId && channels.state.page?.channel.id !== channelId)
           setReadPage(after);
-        const messageId = sentChannelMessageId(after, sequenceBefore, text, isOwnSender);
+        const messageId =
+          sentChannelMessageId(after, sequenceBefore, text, isOwnSender) ??
+          (await channels.laterSentMessage(channelId, (page) =>
+            laterSentChannelMessageId(page, baseline, text, isOwnSender),
+          ));
         if (!messageId) return { error: t("channel.error.action") };
         failedSend = null;
         return { messageId };
@@ -933,9 +951,9 @@ function ScreenAgentDock(props: { serverId: string }) {
                   temporary: seat.temporary === true,
                 },
         ),
-      available: dock.available().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      available: dock.available().slice(0, INPUT_LIMITS.hostAgents).map(dockAgent),
       availableChannels: dock.availableChannels().slice(0, AGENT_DOCK_LIMITS.channels).map(plainChannel),
-      agents: dock.agents().slice(0, INPUT_LIMITS.agents).map(dockAgent),
+      agents: dock.agents().slice(0, INPUT_LIMITS.hostAgents).map(dockAgent),
       chats: openChats(dock.openSeat(), dock.chat, (seat) =>
         seat.kind === "channel" ? dock.channelMessages() : dock.agentMessages(seat.id),
       ),
@@ -1075,7 +1093,7 @@ function plainChannel(channel: AgentDockUiChannel): AgentDockChannel {
     id: channel.id,
     name: channel.name.slice(0, INPUT_LIMITS.agentName),
     title: channel.title.slice(0, INPUT_LIMITS.agentTitle),
-    members: channel.members.slice(0, INPUT_LIMITS.agents).map((member) => member.agentId),
+    members: channel.members.slice(0, INPUT_LIMITS.hostAgents).map((member) => member.agentId),
     icon: channel.icon ? { ...channel.icon } : null,
     imageUrl:
       channel.imageUrl && channel.imageUrl.length <= AGENT_DOCK_LIMITS.channelImageUrl ? channel.imageUrl : null,

@@ -12,7 +12,7 @@ import {
   type UsageTokens,
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
-import type { DatabaseCore } from "./database-core";
+import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
 import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
 import { readUsageReport, recordCost, TOKEN_KEYS, usageCollectionStartedAt } from "./usage-report";
 
@@ -28,7 +28,7 @@ export interface UsageSample {
   reportedCost?: number | null;
   occurredAt?: string;
   lastRequestInputTokens?: number | null;
-  smallestRequestInputTokens?: number | null;
+  requestTokens?: readonly UsageTokens[] | null;
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
@@ -85,7 +85,16 @@ export class AgentUsage {
     this.#core.dispatch(
       `analytics:${sample.agentId}:${digest}`,
       [{ aggregateType: "agent-usage", aggregateId: sample.agentId, eventType: "usage.recorded", payload: { digest } }],
-      (db) => {
+      (db, sequences) => {
+        const sequence = sequences[0];
+        if (sequence !== undefined) supersedeAggregateEvents(db, "agent-usage", sample.agentId, sequence);
+        const alreadyRecorded =
+          databaseRow(
+            db
+              .prepare("SELECT 1 FROM agent_usage_records WHERE agent_id = ? AND record_id = ? LIMIT 1")
+              .get(sample.agentId, digest),
+          ) !== null;
+        if (alreadyRecorded) return null;
         const previous = databaseRow(
           db
             .prepare("SELECT tokens_json FROM agent_usage_checkpoints WHERE agent_id = ? AND counter_id = ?")
@@ -170,7 +179,7 @@ export class AgentUsage {
             sample.model,
             delta,
             sample.lastRequestInputTokens ?? null,
-            sample.smallestRequestInputTokens ?? null,
+            sample.requestTokens ?? null,
             occurredAt,
           );
         db.prepare("INSERT INTO agent_usage_records VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(

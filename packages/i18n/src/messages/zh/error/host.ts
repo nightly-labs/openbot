@@ -24,6 +24,7 @@ export const messages = {
   "error.host.timezoneInvalid": "未知的时区。",
   "error.host.signalHomeUnknown": "此 Signal 服务器不可用。",
   "error.host.turnLimitInvalid": "此线程数上限无效。",
+  "error.host.agentLimitInvalid": "此助手数上限无效。",
   "error.host.maintenanceInterrupted": "主机维护被中断。请校验应用并重置主机状态后再重试。",
   "error.host.updateFailed": "主机更新在“{phase}”阶段失败。重置状态前请校验包归属、签名、租户状态和可用磁盘空间。",
   "error.host.tenantsNotIdle": "两小时内租户未能保持空闲五分钟。",

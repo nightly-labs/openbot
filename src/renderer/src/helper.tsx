@@ -6,6 +6,7 @@ import { AgentDockSurface } from "./features/agent-dock/AgentDockSurface";
 import { BrowserDockSurface } from "./features/browser/BrowserDockSurface";
 import { ComputerUseHighlightSurface } from "./features/computer-use/ComputerUseHighlightSurface";
 import { ComputerUsePermissionHelp, permissionFromQuery } from "./features/computer-use/ComputerUsePermissionHelp";
+import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSurface";
 import { I18nProvider } from "./i18n-context";
 import { syncLogoColor } from "./logo-color";
@@ -40,7 +41,9 @@ render(() => {
   if (surface === "agent-dock")
     return (
       <I18nProvider waitForLanguage>
-        <AgentDockSurface />
+        <ChatChartProvider>
+          <AgentDockSurface />
+        </ChatChartProvider>
       </I18nProvider>
     );
   if (surface === "computer-use-highlight")

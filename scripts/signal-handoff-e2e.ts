@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -28,7 +28,42 @@ const WAIT_MS = 20_000;
 const DRAIN_SECONDS = 2;
 const SNAPSHOT_SECONDS = 1;
 const HANDOFF_CLOSE_CODE = 1012;
+const BUSY_PEER_PAUSE_MS = 15_000;
+const HUNG_PEER_WAIT_MS = 90_000;
+const SLOW_PEER_INGRESS = 20;
+const SLOW_PEER_EXTRA_STOP_MS = 8_000;
+const SLOW_PEER_CLOSE_MARGIN_MS = 500;
+const SLOW_DRAIN_INGRESS = 60;
+const SLOW_DRAIN_WAIT_MS = 120_000;
+const LARGE_STATE: StateSize = {
+  trustedTokens: 100_000,
+  revokedSessions: 10_000,
+  revokedEpochs: 2_000,
+  usedTickets: 50_000,
+  endedHosts: 0,
+  endedSessionsPerHost: 0,
+};
+const PRODUCTION_STATE: StateSize = {
+  trustedTokens: 20_000,
+  revokedSessions: 330_000,
+  revokedEpochs: 25_000,
+  usedTickets: 600,
+  endedHosts: 12_000,
+  endedSessionsPerHost: 16,
+};
+const SNAPSHOT_WRITES_MEASURED = 3;
+const SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN = 0.25;
+const LARGE_STATE_HOSTS = 1_000;
+const LARGE_STATE_ADMIT_BATCH = 50;
+const EVENT_LOOP_TURN_CPU_LIMIT_MS = 1_000;
+const HUNG_OLD_EXTRA_PAUSE_MS = 3_000;
+const SLOW_JOIN_ANSWER_MS = 8_000;
+const OLDER_PEER_REFUSED_PINGS = 4;
+const OLDER_PEER_ANSWERED_PINGS = 2;
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
+const TARGET_HEADER = "OpenBot-Handoff-Target";
+const HANDOFF_NOT_HELD_HEADER = "OpenBot-Handoff";
+const HANDOFF_NOT_HELD = "not-held";
 const SIGNAL_ID = "a";
 const HOSTS = 3;
 const WEBHOOK_HOST_ID = "host-handoff-webhook";
@@ -326,6 +361,15 @@ interface SnapshotPayload {
   signalId: string;
 }
 
+interface StateSize {
+  trustedTokens: number;
+  revokedSessions: number;
+  revokedEpochs: number;
+  usedTickets: number;
+  endedHosts: number;
+  endedSessionsPerHost: number;
+}
+
 interface ReportCounts {
   platform: string;
   reusePortProbes?: { first: number; second: number };
@@ -333,6 +377,21 @@ interface ReportCounts {
   handoffResumeChecks?: { peers: number; refusalProbes: number };
   webhooks?: { beforeDrain: number[]; duringDrain: number[][]; afterDrain: number[] };
   discord?: { connections: number; maximumOpen: number };
+  hungPeerDrainDiscord?: { maximumOpen: number; openAtEnd: number };
+  largeState?: StateSize & {
+    sockets: number;
+    longestEventLoopTurn: { old: LongestTurn | null; new: LongestTurn | null };
+    drainMilliseconds: number | null;
+  };
+  hungOldDrainDiscord?: { maximumOpen: number; openAtEnd: number };
+  slowPeerDrain?: { stoppedMilliseconds: number; closedWhilePaused: number; pausedMilliseconds: number | null };
+  snapshotWrites?: StateSize & {
+    snapshotBytes: number;
+    writes: number;
+    longestEventLoopTurn: LongestTurn | null;
+  };
+  slowJoin?: { answerDelayMilliseconds: number; joinMilliseconds: number };
+  olderNewPeer?: { refused: number; answered: number };
   crashRestartResumeChecks?: number;
   resumeCheckPhases?: string[];
 }
@@ -486,9 +545,15 @@ interface SignalProcess {
 }
 const processes: SignalProcess[] = [];
 
-function startSignal(name: string, healthPort: number, peerPort: number): SignalProcess {
+function startSignal(
+  name: string,
+  healthPort: number,
+  peerPort: number,
+  extraEnvironment: Record<string, string> = {},
+  bunArguments: string[] = [],
+): SignalProcess {
   const output: string[] = [];
-  const child = spawn("bun", [resolve(ROOT, "remote/api/src/index.ts")], {
+  const child = spawn("bun", [...bunArguments, resolve(ROOT, "remote/api/src/index.ts")], {
     cwd: resolve(ROOT, "remote/api"),
     env: {
       PATH: process.env.PATH ?? "",
@@ -513,6 +578,7 @@ function startSignal(name: string, healthPort: number, peerPort: number): Signal
       DISCORD_BOT_TOKEN,
       DISCORD_APPLICATION_ID,
       DISCORD_TEST_API_ORIGIN: `http://127.0.0.1:${discordPort}`,
+      ...extraEnvironment,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -545,6 +611,197 @@ function handoffRequest(port: number, path: string, token = HANDOFF_TOKEN) {
     headers: { "Content-Type": "application/json", [HANDOFF_TOKEN_HEADER]: token },
     body: "{}",
   });
+}
+
+const LONGEST_TURN_PROBE = `
+import { existsSync, writeFileSync } from "node:fs";
+const file = process.env.LONGEST_TURN_FILE ?? "";
+const startFile = process.env.LONGEST_TURN_START_FILE ?? "";
+const longest = { cpuMilliseconds: 0, wallMilliseconds: 0, cpuMillisecondsBeforeStart: 0 };
+let counting = false;
+let lastWall = performance.now();
+let lastCpu = process.threadCpuUsage();
+setInterval(() => {
+  const used = process.threadCpuUsage(lastCpu);
+  const cpu = Math.round((used.user + used.system) / 1000);
+  const wall = Math.round(performance.now() - lastWall);
+  lastWall = performance.now();
+  lastCpu = process.threadCpuUsage();
+  if (!counting) {
+    counting = existsSync(startFile);
+    if (cpu <= longest.cpuMillisecondsBeforeStart) return;
+    longest.cpuMillisecondsBeforeStart = cpu;
+    writeFileSync(file, JSON.stringify(longest));
+    return;
+  }
+  if (cpu <= longest.cpuMilliseconds && wall <= longest.wallMilliseconds) return;
+  longest.cpuMilliseconds = Math.max(longest.cpuMilliseconds, cpu);
+  longest.wallMilliseconds = Math.max(longest.wallMilliseconds, wall);
+  writeFileSync(file, JSON.stringify(longest));
+}, 10).unref();
+`;
+
+interface LongestTurn {
+  cpuMilliseconds: number;
+  wallMilliseconds: number;
+  cpuMillisecondsBeforeStart: number;
+}
+
+const LONGEST_TURN_START_FILE = join(STATE_DIR, "longest-turn-start");
+
+function longestTurnProbe(name: string) {
+  const probe = join(STATE_DIR, "longest-turn-probe.ts");
+  const file = join(STATE_DIR, `longest-turn-${name}.json`);
+  writeFileSync(probe, LONGEST_TURN_PROBE);
+  rmSync(LONGEST_TURN_START_FILE, { force: true });
+  return {
+    bunArguments: ["--preload", probe],
+    environment: { LONGEST_TURN_FILE: file, LONGEST_TURN_START_FILE },
+    read(): LongestTurn | null {
+      if (!existsSync(file)) return null;
+      const longest: LongestTurn = JSON.parse(readFileSync(file, "utf8"));
+      return longest;
+    },
+  };
+}
+
+function writeLargeSnapshot(size: StateSize) {
+  const now = Date.now();
+  const nowSeconds = Math.floor(now / 1_000);
+  const payload = {
+    version: 1,
+    signalId: SIGNAL_ID,
+    writtenAt: now,
+    lastAuthEventAt: null,
+    ticketCutoff: 0,
+    routeCutoff: 0,
+    trusted: Array.from({ length: size.trustedTokens }, (_, index) => [
+      randomUUID(),
+      {
+        expiresAt: nowSeconds + 3_600,
+        hostId: `host-large-trusted-${index % 5_000}`,
+        sessionId: `session-${randomUUID()}`,
+        authEpoch: 1,
+      },
+    ]),
+    refusals: {
+      usedTicketIds: Array.from({ length: size.usedTickets }, () => [randomUUID(), nowSeconds + 300]),
+      revokedEpochs: Array.from({ length: size.revokedEpochs }, (_, index) => [`host-large-revoked-${index}`, 2]),
+      revokedSessions: Array.from({ length: size.revokedSessions }, () => [
+        `session-${randomUUID()}`,
+        nowSeconds + 86_400,
+      ]),
+      endedHostSessions: Array.from({ length: size.endedHosts }, (_, index) => [
+        `host-large-ended-${index}`,
+        Array.from({ length: size.endedSessionsPerHost }, () => [`session-${randomUUID()}`, nowSeconds + 86_400]),
+      ]),
+      slackRouteFloors: [],
+      telegramRouteFloors: [],
+      discordRouteFloors: [],
+      webhookRouteFloors: [],
+    },
+  };
+  const text = JSON.stringify(payload);
+  writeFileSync(
+    SNAPSHOT_FILE,
+    JSON.stringify({ payload: text, signature: hmac(SESSION_SECRET, `openbot-signal-state-v1.${text}`) }),
+  );
+}
+
+async function answeredAfterStall(signals: SignalProcess[]) {
+  await Promise.all(
+    signals
+      .filter((signal) => signal.child.exitCode === null)
+      .map((signal) =>
+        fetch(`http://127.0.0.1:${signal.healthPort}/health/live`, {
+          signal: AbortSignal.timeout(SLOW_DRAIN_WAIT_MS),
+        }).catch(() => undefined),
+      ),
+  );
+  await new Promise((wake) => setTimeout(wake, 500));
+}
+
+async function admitInBatches(members: Member[]) {
+  for (let index = 0; index < members.length; index += LARGE_STATE_ADMIT_BATCH) {
+    await Promise.all(
+      members.slice(index, index + LARGE_STATE_ADMIT_BATCH).map((member) => admit(member, member.firstTicket)),
+    );
+  }
+}
+
+async function stopRunningSlots() {
+  const running = processes.filter((signal) => signal.child.exitCode === null && signal.child.signalCode === null);
+  for (const signal of running) signal.child.kill("SIGKILL");
+  await Promise.all(running.map((signal) => signal.exited));
+  await waitFor(() => gatewayOpen === 0, "no Discord gateway open");
+}
+
+const openSince = (since: number) =>
+  gatewayConnections.some((connection) => connection.openedAt >= since && connection.closedAt === null);
+
+function startSlowJoinProxy(port: number, targetPort: number, onJoinAnswered: () => void): Promise<Server> {
+  const relay = async (request: IncomingMessage, response: ServerResponse) => {
+    const body = await readBody(request);
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers))
+      if (typeof value === "string" && !["host", "connection", "content-length"].includes(name))
+        headers.set(name, value);
+    const answer = await fetch(`http://127.0.0.1:${targetPort}${request.url ?? "/"}`, {
+      method: request.method ?? "POST",
+      headers,
+      body,
+    });
+    const text = await answer.text();
+    if (request.url === "/handoff/join") {
+      await new Promise((wake) => setTimeout(wake, SLOW_JOIN_ANSWER_MS));
+      onJoinAnswered();
+    }
+    response.writeHead(answer.status, { "content-type": answer.headers.get("content-type") ?? "application/json" });
+    response.end(text);
+  };
+  const server = createServer((request, response) => {
+    relay(request, response).catch(() => {
+      if (!response.headersSent) response.writeHead(502);
+      response.end();
+    });
+  });
+  return new Promise((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+function startOlderNewPeer(port: number, answering: () => boolean, onPing: (answered: boolean) => void) {
+  const server = createServer(async (request, response) => {
+    await readBody(request);
+    if (request.url !== "/handoff/ping") {
+      response.writeHead(409).end();
+      return;
+    }
+    const answered = answering();
+    onPing(answered);
+    if (!answered) {
+      response.writeHead(409).end();
+      return;
+    }
+    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ state: "ready" }));
+  });
+  return new Promise<Server>((resolveServer) => server.listen(port, "127.0.0.1", () => resolveServer(server)));
+}
+
+function closeServer(server: Server) {
+  const closed = new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+  server.closeAllConnections();
+  return closed;
+}
+
+function ticketClaims(token: string): { jti: string; exp: number } {
+  const [, payload] = token.split(".");
+  if (!payload) throw new Error("The ticket has no payload.");
+  return JSON.parse(Buffer.from(payload, "base64url").toString());
+}
+
+async function linkedStatus(port: number): Promise<boolean> {
+  const response = await handoffRequest(port, "/handoff/status");
+  const status: { linked: boolean } = await response.json();
+  return status.linked;
 }
 
 async function socketCounts(port: number): Promise<SocketCounts> {
@@ -632,7 +889,8 @@ async function safePath(name: string, healthPort: number, logLine: string, host:
   return `${name} logged "${logLine}" and checked the resume token with the account service (${checked} calls)`;
 }
 
-const [signalPort, healthA, healthB, controlPlanePort, discordPort] = await Promise.all([
+const [signalPort, healthA, healthB, controlPlanePort, discordPort, slowJoinProxyPort] = await Promise.all([
+  freePort(),
   freePort(),
   freePort(),
   freePort(),
@@ -696,6 +954,23 @@ try {
     return `both listen on ${signalPort}; 40 new sockets: A ${spread.first}, B ${spread.second}${
       process.platform === "linux" ? "" : " (the spread is checked on Linux only)"
     }`;
+  });
+
+  await check("A new process that does not answer for 15 s stays linked to the old process", async () => {
+    const pid = second.child.pid;
+    if (pid === undefined) throw new Error("B has no process id.");
+    process.kill(pid, "SIGSTOP");
+    await new Promise((wake) => setTimeout(wake, BUSY_PEER_PAUSE_MS));
+    process.kill(pid, "SIGCONT");
+    const linked = async (port: number) => {
+      const response = await handoffRequest(port, "/handoff/status");
+      const status: { linked: boolean } = await response.json();
+      return status.linked;
+    };
+    const [statusA, statusB] = await Promise.all([linked(healthA), linked(healthB)]);
+    expect(statusA && statusB, `linked after the pause: A ${statusA}, B ${statusB}`);
+    expect(!said(first, "peer is gone") && !said(second, "peer is gone"), "A process unlinked during the pause.");
+    return `B stopped for ${BUSY_PEER_PAUSE_MS} ms; A and B stay linked and no process takes the Discord gateway`;
   });
 
   const checksBeforeProbes = resumeCheckCount();
@@ -864,6 +1139,363 @@ try {
     resealSnapshot(() => undefined);
     authEventsAvailable = false;
     return safePath("G", healthA, "could not read the recent auth events", usedTicketOwner);
+  });
+
+  phase = "hung-peer-drain";
+  await check("A new process that stops answering during the drain never runs a second Discord gateway", async () => {
+    const slowDrain = { REMOTE_DRAIN_INGRESS_PER_SECOND: "1", REMOTE_MAX_CONNECTIONS_PER_IP: "256" };
+    const caseStarted = Date.now();
+    const old = startSignal("H", healthA, healthB, slowDrain);
+    await waitReady(old);
+    await waitFor(
+      () =>
+        gatewayOpen === 1 &&
+        gatewayConnections.some((connection) => connection.openedAt >= caseStarted && connection.closedAt === null),
+      "H Discord gateway",
+    );
+    const ingress: Member[] = [];
+    for (let index = 0; index < SLOW_DRAIN_INGRESS; index += 1) {
+      const member = await newMember("ingress", `host-slow-drain-${index}`, `slow-drain-ingress-${index}`);
+      await admit(member, member.firstTicket);
+      ingress.push(member);
+    }
+    const next = startSignal("I", healthB, healthA, slowDrain);
+    await waitReady(next);
+    expect(said(next, "joined the running process"), "I did not join H.");
+    const pid = next.child.pid;
+    if (pid === undefined) throw new Error("I has no process id.");
+    gatewayMaximumOpen = gatewayOpen;
+    const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+    expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+    process.kill(pid, "SIGSTOP");
+    try {
+      await waitFor(() => said(old, "peer is gone"), "H unlinks from the stopped I", HUNG_PEER_WAIT_MS);
+    } finally {
+      process.kill(pid, "SIGCONT");
+    }
+    await waitFor(() => said(next, "peer is gone"), "I unlinks from H");
+    const oldExit = await Promise.race([
+      old.exited,
+      new Promise<"timeout">((wake) => setTimeout(() => wake("timeout"), SLOW_DRAIN_WAIT_MS)),
+    ]);
+    expect(oldExit === 0, `H exit: ${oldExit}`);
+    await waitFor(
+      () =>
+        gatewayOpen === 1 &&
+        gatewayConnections.some((connection) => connection.openedAt >= caseStarted && connection.closedAt === null),
+      "I Discord gateway",
+    );
+    for (const member of ingress) member.peer?.socket.close();
+    counts.hungPeerDrainDiscord = { maximumOpen: gatewayMaximumOpen, openAtEnd: gatewayOpen };
+    expect(gatewayMaximumOpen <= 1, `open gateways at one time: ${gatewayMaximumOpen}`);
+    expect(gatewayOpen === 1, `open gateways at the end: ${gatewayOpen}`);
+    expect(said(old, "stops its Discord gateway"), "H did not log that it stops its Discord gateway.");
+    return `I stopped until H unlinked during a ${SLOW_DRAIN_INGRESS} s ingress drain; at most ${gatewayMaximumOpen} gateway open, and I holds the only gateway after H exited`;
+  });
+
+  phase = "hung-old-drain";
+  await check("An old process that stops answering during the drain never runs a second Discord gateway", async () => {
+    const slowDrain = { REMOTE_DRAIN_INGRESS_PER_SECOND: "1", REMOTE_MAX_CONNECTIONS_PER_IP: "256" };
+    await stopRunningSlots();
+    authEventsAvailable = true;
+    const caseStarted = Date.now();
+    const old = startSignal("L", healthA, healthB, slowDrain);
+    await waitReady(old);
+    await waitFor(() => gatewayOpen === 1 && openSince(caseStarted), "L Discord gateway");
+    const ingress: Member[] = [];
+    for (let index = 0; index < SLOW_DRAIN_INGRESS; index += 1) {
+      const member = await newMember("ingress", `host-hung-old-${index}`, `hung-old-ingress-${index}`);
+      await admit(member, member.firstTicket);
+      ingress.push(member);
+    }
+    const next = startSignal("M", healthB, healthA, slowDrain);
+    await waitReady(next);
+    expect(said(next, "joined the running process"), "M did not join L.");
+    const pid = old.child.pid;
+    if (pid === undefined) throw new Error("L has no process id.");
+    gatewayMaximumOpen = gatewayOpen;
+    const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+    expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+    let ingressClosed = 0;
+    for (const member of ingress)
+      void member.peer?.closed.then(() => {
+        ingressClosed += 1;
+      });
+    await waitFor(() => ingressClosed > 0, "L drains");
+    process.kill(pid, "SIGSTOP");
+    try {
+      await waitFor(() => said(next, "peer is gone"), "M unlinks from the stopped L", HUNG_PEER_WAIT_MS);
+      await new Promise((wake) => setTimeout(wake, HUNG_OLD_EXTRA_PAUSE_MS));
+    } finally {
+      process.kill(pid, "SIGCONT");
+    }
+    const openWhileStopped = gatewayMaximumOpen;
+    await waitFor(() => said(old, "peer is gone"), "L unlinks from M");
+    const oldExit = await Promise.race([
+      old.exited,
+      new Promise<"timeout">((wake) => setTimeout(() => wake("timeout"), SLOW_DRAIN_WAIT_MS)),
+    ]);
+    expect(oldExit === 0, `L exit: ${oldExit}`);
+    await waitFor(() => gatewayOpen === 1 && openSince(caseStarted), "M Discord gateway");
+    for (const member of ingress) member.peer?.socket.close();
+    counts.hungOldDrainDiscord = { maximumOpen: gatewayMaximumOpen, openAtEnd: gatewayOpen };
+    expect(openWhileStopped <= 1, `open gateways while L was stopped: ${openWhileStopped}`);
+    expect(gatewayMaximumOpen <= 1, `open gateways at one time: ${gatewayMaximumOpen}`);
+    expect(gatewayOpen === 1, `open gateways at the end: ${gatewayOpen}`);
+    expect(said(next, "takes the Discord gateway"), "M did not log that it takes the Discord gateway.");
+    return `L stopped for ${HUNG_PEER_WAIT_MS / 1_000} s or less during a ${SLOW_DRAIN_INGRESS} s ingress drain; M waited until L stopped its gateway; at most ${gatewayMaximumOpen} gateway open`;
+  });
+
+  phase = "slow-peer-drain";
+  await check("The drain pauses while the new process does not answer, and both processes stay linked", async () => {
+    const slowDrain = { REMOTE_DRAIN_INGRESS_PER_SECOND: "1", REMOTE_MAX_CONNECTIONS_PER_IP: "256" };
+    await stopRunningSlots();
+    authEventsAvailable = true;
+    const old = startSignal("P", healthA, healthB, slowDrain);
+    await waitReady(old);
+    const ingress: Member[] = [];
+    for (let index = 0; index < SLOW_PEER_INGRESS; index += 1) {
+      const member = await newMember("ingress", `host-slow-peer-${index}`, `slow-peer-ingress-${index}`);
+      await admit(member, member.firstTicket);
+      ingress.push(member);
+    }
+    const next = startSignal("Q", healthB, healthA, slowDrain);
+    await waitReady(next);
+    expect(said(next, "joined the running process"), "Q did not join P.");
+    const pid = next.child.pid;
+    if (pid === undefined) throw new Error("Q has no process id.");
+    const closedAt: number[] = [];
+    for (const member of ingress)
+      void member.peer?.closed.then(() => {
+        closedAt.push(Date.now());
+      });
+    const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+    expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+    await waitFor(() => closedAt.length > 0, "P drains");
+    const stoppedAt = Date.now();
+    process.kill(pid, "SIGSTOP");
+    let pauseSeenAt = 0;
+    let continuedAt = 0;
+    try {
+      await waitFor(() => said(old, "pauses the drain"), "P pauses the drain");
+      pauseSeenAt = Date.now();
+      await new Promise((wake) => setTimeout(wake, SLOW_PEER_EXTRA_STOP_MS));
+    } finally {
+      continuedAt = Date.now();
+      process.kill(pid, "SIGCONT");
+    }
+    await waitFor(() => said(old, "continues the drain"), "P continues the drain");
+    const oldExit = await Promise.race([
+      old.exited,
+      new Promise<"timeout">((wake) => setTimeout(() => wake("timeout"), SLOW_DRAIN_WAIT_MS)),
+    ]);
+    for (const member of ingress) member.peer?.socket.close();
+    const closedWhilePaused = closedAt.filter(
+      (at) => at > pauseSeenAt + SLOW_PEER_CLOSE_MARGIN_MS && at < continuedAt,
+    ).length;
+    const pausedMatch = /after a pause of (\d+) ms/u.exec(old.output.join(""));
+    const pausedMilliseconds = pausedMatch?.[1] === undefined ? null : Number(pausedMatch[1]);
+    counts.slowPeerDrain = { stoppedMilliseconds: continuedAt - stoppedAt, closedWhilePaused, pausedMilliseconds };
+    expect(oldExit === 0, `P exit: ${oldExit}`);
+    expect(closedWhilePaused === 0, `sockets closed while the drain was paused: ${closedWhilePaused}`);
+    expect(
+      pausedMilliseconds !== null && pausedMilliseconds >= SLOW_PEER_EXTRA_STOP_MS,
+      `drain pause: ${pausedMilliseconds} ms`,
+    );
+    expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "A process unlinked during the pause.");
+    expect(said(next, "handoff is complete"), "Q did not see P leave.");
+    expect(!said(old, "stops its Discord gateway"), "P stopped its Discord gateway as if Q were gone.");
+    return `Q stopped for ${continuedAt - stoppedAt} ms during a ${SLOW_PEER_INGRESS} s ingress drain; P paused the drain for ${pausedMilliseconds} ms, closed no socket while paused, and left Q linked`;
+  });
+
+  phase = "large-state";
+  await check("A handoff with a large state never blocks a process for 1 s or more", async () => {
+    await stopRunningSlots();
+    authEventsAvailable = true;
+    writeLargeSnapshot(LARGE_STATE);
+    const environment = {
+      REMOTE_MAX_CONNECTIONS_PER_IP: String(LARGE_STATE_HOSTS * 4),
+      REMOTE_MAX_MESSAGES_PER_MINUTE: String(LARGE_STATE_HOSTS * 20),
+    };
+    const oldProbe = longestTurnProbe("J");
+    const nextProbe = longestTurnProbe("K");
+    const old = startSignal("J", healthA, healthB, { ...environment, ...oldProbe.environment }, oldProbe.bunArguments);
+    await waitReady(old);
+    expect(said(old, "restored its state snapshot"), "J did not restore the large snapshot.");
+    const hosts: Member[] = [];
+    for (let index = 0; index < LARGE_STATE_HOSTS; index += 1)
+      hosts.push(await newMember("host", `host-large-${index}`, `large-host-${index}`));
+    await admitInBatches(hosts);
+    writeFileSync(LONGEST_TURN_START_FILE, "");
+    const next = startSignal(
+      "K",
+      healthB,
+      healthA,
+      { ...environment, ...nextProbe.environment },
+      nextProbe.bunArguments,
+    );
+    let drainMilliseconds: number | null = null;
+    let oldTurn: LongestTurn | null = null;
+    let newTurn: LongestTurn | null = null;
+    try {
+      await waitReady(next);
+      expect(said(next, "joined the running process"), "K did not join J.");
+      const drainStarted = Date.now();
+      const drainAnswer = await handoffRequest(healthA, "/handoff/drain");
+      expect(drainAnswer.status === 202, `drain: ${drainAnswer.status}`);
+      await withDeadline(moveAll(hosts), "large-state hosts moved");
+      const oldExit = await Promise.race([
+        old.exited,
+        new Promise<"timeout">((wake) => setTimeout(() => wake("timeout"), SLOW_DRAIN_WAIT_MS)),
+      ]);
+      expect(oldExit === 0, `J exit: ${oldExit}`);
+      drainMilliseconds = Date.now() - drainStarted;
+    } finally {
+      await answeredAfterStall([old, next]);
+      oldTurn = oldProbe.read();
+      newTurn = nextProbe.read();
+      counts.largeState = {
+        ...LARGE_STATE,
+        sockets: hosts.length,
+        longestEventLoopTurn: { old: oldTurn, new: newTurn },
+        drainMilliseconds,
+      };
+      for (const member of hosts) member.peer?.socket.close();
+    }
+    expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "The handoff link broke.");
+    expect(oldTurn !== null && newTurn !== null, "J or K did not write its longest event loop turn.");
+    const turns = `old ${oldTurn.cpuMilliseconds} ms CPU (${oldTurn.wallMilliseconds} ms wall), new ${newTurn.cpuMilliseconds} ms CPU (${newTurn.wallMilliseconds} ms wall)`;
+    expect(
+      oldTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS && newTurn.cpuMilliseconds < EVENT_LOOP_TURN_CPU_LIMIT_MS,
+      `An event loop turn used ${EVENT_LOOP_TURN_CPU_LIMIT_MS} ms of main thread CPU or more: ${turns}`,
+    );
+    return `${LARGE_STATE.trustedTokens} trusted tokens, ${LARGE_STATE.revokedSessions} revoked sessions, ${LARGE_STATE_HOSTS} host sockets; longest event loop turn: ${turns}`;
+  });
+
+  await check("A process with a production-size state writes its snapshot without a long event loop turn", async () => {
+    await stopRunningSlots();
+    writeLargeSnapshot(PRODUCTION_STATE);
+    const probe = longestTurnProbe("O");
+    const running = startSignal("O", healthA, healthB, probe.environment, probe.bunArguments);
+    let longest: LongestTurn | null = null;
+    let writes = 0;
+    try {
+      await waitReady(running);
+      expect(said(running, "restored its state snapshot"), "O did not restore the production-size snapshot.");
+      let written = statSync(SNAPSHOT_FILE).mtimeMs;
+      await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, "first snapshot write after the restore");
+      written = statSync(SNAPSHOT_FILE).mtimeMs;
+      writeFileSync(LONGEST_TURN_START_FILE, "");
+      while (writes < SNAPSHOT_WRITES_MEASURED) {
+        await waitFor(() => statSync(SNAPSHOT_FILE).mtimeMs !== written, `snapshot write ${writes + 1}`);
+        written = statSync(SNAPSHOT_FILE).mtimeMs;
+        writes += 1;
+      }
+    } finally {
+      await answeredAfterStall([running]);
+      longest = probe.read();
+    }
+    const sealed = readFileSync(SNAPSHOT_FILE, "utf8");
+    const envelope: { payload: string } = JSON.parse(sealed);
+    const resealed = JSON.stringify({
+      payload: envelope.payload,
+      signature: hmac(SESSION_SECRET, `openbot-signal-state-v1.${envelope.payload}`),
+    });
+    counts.snapshotWrites = {
+      ...PRODUCTION_STATE,
+      snapshotBytes: Buffer.byteLength(sealed),
+      writes,
+      longestEventLoopTurn: longest,
+    };
+    expect(sealed === resealed, "The written snapshot is not the JSON.stringify form with its own signature.");
+    expect(longest !== null, "O did not write its longest event loop turn.");
+    const turn = `${longest.cpuMilliseconds} ms CPU (${longest.wallMilliseconds} ms wall); longest start turn: ${longest.cpuMillisecondsBeforeStart} ms CPU`;
+    expect(
+      longest.cpuMilliseconds < longest.cpuMillisecondsBeforeStart * SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN,
+      `An event loop turn during ${writes} snapshot writes used ${SNAPSHOT_WRITE_TURN_SHARE_OF_START_TURN * 100}% of the longest start turn or more: ${turn}`,
+    );
+    return `${Math.round(Buffer.byteLength(sealed) / 1_048_576)} MB snapshot written ${writes} times in the released format; longest event loop turn: ${turn}`;
+  });
+
+  await check("A new process that gets the state after 8 s joins, and the old process stays linked", async () => {
+    await stopRunningSlots();
+    const old = startSignal("L", healthA, healthB);
+    await waitReady(old);
+    let joinAnswered = false;
+    const proxy = await startSlowJoinProxy(slowJoinProxyPort, healthA, () => {
+      joinAnswered = true;
+    });
+    const joinStarted = Date.now();
+    const next = startSignal("M", healthB, slowJoinProxyPort);
+    const host = await newMember("host", "host-slow-join", "slow-join-host");
+    try {
+      let linkedDuringJoin = false;
+      while (!linkedDuringJoin && !joinAnswered) {
+        linkedDuringJoin = await linkedStatus(healthA);
+        if (!linkedDuringJoin) await new Promise((wake) => setTimeout(wake, 50));
+      }
+      expect(linkedDuringJoin && !joinAnswered, "L did not link before the join answer reached M.");
+      await admit(host, host.firstTicket);
+      const forwardAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/forward`, {
+        method: "POST",
+        headers: { [HANDOFF_TOKEN_HEADER]: HANDOFF_TOKEN, [TARGET_HEADER]: "/v1/webhooks/slow-join" },
+        body: "{}",
+      });
+      await forwardAnswer.arrayBuffer();
+      expect(!joinAnswered, "The host was admitted after the join answer reached M.");
+      expect(
+        forwardAnswer.status === 421 && forwardAnswer.headers.get(HANDOFF_NOT_HELD_HEADER) === HANDOFF_NOT_HELD,
+        `M answered a forward during the join with ${forwardAnswer.status}, not 421 not-held.`,
+      );
+      await waitReady(next);
+      const joinMilliseconds = Date.now() - joinStarted;
+      expect(said(next, "joined the running process"), "M did not join L.");
+      const [linkedOld, linkedNew] = await Promise.all([linkedStatus(healthA), linkedStatus(healthB)]);
+      expect(linkedOld && linkedNew, `linked after the slow join: L ${linkedOld}, M ${linkedNew}`);
+      expect(!said(old, "peer is gone") && !said(next, "peer is gone"), "A process unlinked during the slow join.");
+      const claimAnswer = await fetch(`http://127.0.0.1:${healthB}/handoff/claim-ticket`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [HANDOFF_TOKEN_HEADER]: HANDOFF_TOKEN },
+        body: JSON.stringify(ticketClaims(host.firstTicket)),
+      });
+      const claim: { claimed: boolean } = await claimAnswer.json();
+      expect(claim.claimed === false, "M did not keep the ticket that L claimed through it during the join.");
+      counts.slowJoin = { answerDelayMilliseconds: SLOW_JOIN_ANSWER_MS, joinMilliseconds };
+      return `the join answer waited ${SLOW_JOIN_ANSWER_MS} ms; M joined in ${joinMilliseconds} ms, both stay linked, a host admitted on L during the join used M for the ticket claim, and M refuses that ticket`;
+    } finally {
+      host.peer?.socket.close();
+      await closeServer(proxy);
+    }
+  });
+
+  await check("An old process stays linked while a new process of an older release reads the state", async () => {
+    await stopRunningSlots();
+    const old = startSignal("N", healthA, healthB);
+    await waitReady(old);
+    let answering = false;
+    const pings = { refused: 0, answered: 0 };
+    const peer = await startOlderNewPeer(
+      healthB,
+      () => answering,
+      (answered) => {
+        if (answered) pings.answered += 1;
+        else pings.refused += 1;
+      },
+    );
+    try {
+      const join = await handoffRequest(healthA, "/handoff/join");
+      expect(join.ok, `join: ${join.status}`);
+      await join.text();
+      await waitFor(() => pings.refused >= OLDER_PEER_REFUSED_PINGS, "pings refused while the peer reads the state");
+      answering = true;
+      await waitFor(() => pings.answered >= OLDER_PEER_ANSWERED_PINGS, "pings answered after the peer linked");
+      const linked = await linkedStatus(healthA);
+      expect(linked && !said(old, "peer is gone"), `N unlinked after ${pings.refused} refused pings.`);
+      counts.olderNewPeer = { ...pings };
+      return `${pings.refused} pings answered 409 before the peer linked, then ${pings.answered} answered; N stays linked`;
+    } finally {
+      await closeServer(peer);
+    }
   });
 } catch (error) {
   fatal = error instanceof Error ? error.message : String(error);

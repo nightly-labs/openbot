@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { Effect } from "effect";
 import { type Unstable_DevWorker, unstable_dev } from "wrangler";
 import type { RemoteControlPlane, RemoteResumeClaims } from "../src/server/remote-control-plane";
@@ -33,6 +34,8 @@ interface ProbeResult {
   generation?: number;
   cached?: boolean;
   pending?: number;
+  bookmark?: string | null;
+  rowsWritten?: number;
   sessionId?: string;
   expiresAt?: number;
   valid?: boolean[];
@@ -74,6 +77,7 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
       main: PROBE_WORKER,
       compatibility_date: "2026-08-18",
       compatibility_flags: ["nodejs_compat"],
+      define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         {
           binding: "DB",
@@ -84,11 +88,11 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
       ],
       durable_objects: {
         bindings: [
-          { name: "HOST_STATE", class_name: "HostState" },
+          { name: "HOST_STATE", class_name: "MeasuredHostState" },
           { name: "BROKEN_HOST_STATE", class_name: "BrokenHostState" },
         ],
       },
-      migrations: [{ tag: "host-state-v1", new_sqlite_classes: ["HostState", "BrokenHostState"] }],
+      migrations: [{ tag: "host-state-v1", new_sqlite_classes: ["MeasuredHostState", "BrokenHostState"] }],
       vars: input.vars,
     }),
   );
@@ -108,11 +112,17 @@ async function startProbe(input: { out: string; name: string; vars: Record<strin
 }
 
 function caller(worker: Unstable_DevWorker, clock: { now: number }) {
-  return async (mode: Mode, request: ProbeRequest, broken = false, failInvalidate = false): Promise<ProbeResult> => {
+  return async (
+    mode: Mode,
+    request: ProbeRequest,
+    broken = false,
+    failInvalidate = false,
+    laggingReplica = false,
+  ): Promise<ProbeResult> => {
     const response = await worker.fetch("http://probe.test/", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ options: { mode, broken, clock: clock.now, failInvalidate }, request }),
+      body: JSON.stringify({ options: { mode, broken, clock: clock.now, failInvalidate, laggingReplica }, request }),
     });
     const text = await response.text();
     if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -133,6 +143,8 @@ const TICKET_HOSTS = { off: "h-ticket-off", read: "h-ticket-read" } as const;
 const OWNER = { id: "owner", email: "owner@example.test", name: "Owner" };
 const AUTH_USER = { ...OWNER, avatarUrl: null, analyticsEnabled: null, chatColor: null };
 const LISTER = "lister";
+const BOOKMARK_HOST = "h-bookmark";
+const PRIMARY_SESSIONS: readonly string[] = ["primary", "first-primary"];
 
 const steps: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -147,13 +159,21 @@ const revocationUser = (mode: Mode) => `r-${mode}`;
 
 function seedSql(start: number, periodEnd: number): string {
   const users = [OWNER.id, LISTER, ...MEMBERS, ...MODES.map(revocationUser)];
-  const hosts = [...Object.values(TICKET_HOSTS), ...LIST_HOSTS, ...MODES.map(revocationHost), "h-retry", "h-broken"];
+  const hosts = [
+    ...Object.values(TICKET_HOSTS),
+    ...LIST_HOSTS,
+    ...MODES.map(revocationHost),
+    "h-retry",
+    "h-broken",
+    BOOKMARK_HOST,
+  ];
   const members = new Map<string, string[]>([
     ...Object.values(TICKET_HOSTS).map((hostId): [string, string[]] => [hostId, MEMBERS]),
     ...LIST_HOSTS.map((hostId): [string, string[]] => [hostId, [LISTER]]),
     ...MODES.map((mode): [string, string[]] => [revocationHost(mode), ["m0", "m1", revocationUser(mode)]]),
     ["h-retry", ["m0"]],
     ["h-broken", MEMBERS],
+    [BOOKMARK_HOST, ["m0", "m1"]],
   ]);
   const rows = users.flatMap((userId) => [
     `INSERT INTO users(id, identity_key, email, name, created_at, updated_at) VALUES (${quote(userId)}, ${quote(`email:${userId}@example.test`)}, ${quote(`${userId}@example.test`)}, ${quote(userId)}, 1, 1);`,
@@ -199,7 +219,7 @@ function counter(): QueryCount {
 function count(into: QueryCount, result: ProbeResult) {
   into.calls += 1;
   into.total += result.d1.length;
-  into.primary += result.d1.filter((call) => call.session !== "first-unconstrained").length;
+  into.primary += result.d1.filter((call) => PRIMARY_SESSIONS.includes(call.session)).length;
   into.rowsRead += result.rowsRead;
 }
 
@@ -211,6 +231,21 @@ const answer = (result: ProbeResult) => ({
   open: result.open ?? null,
   hosts: result.hosts ?? null,
 });
+
+const readTarget = (call: D1Call) => (isAccountBookmark(call.session) ? "bookmark" : call.session);
+const sessionCopyReads = (result: ProbeResult) =>
+  result.d1
+    .filter((call) => call.sql.includes("WHERE s.session_id IN (SELECT value FROM json_each(?))"))
+    .map(readTarget);
+const credentialCopyReads = (result: ProbeResult) =>
+  result.d1
+    .filter(
+      (call) =>
+        call.sql.startsWith("SELECT host_id, owner_user_id") &&
+        call.sql.includes("WHERE host_id IN (SELECT value FROM json_each(?))"),
+    )
+    .map(readTarget);
+const onlyReads = (reads: string[], target: string) => reads.length > 0 && reads.every((read) => read === target);
 
 const same = (left: ProbeResult, right: ProbeResult) => JSON.stringify(answer(left)) === JSON.stringify(answer(right));
 
@@ -509,6 +544,106 @@ try {
     },
   );
 
+  const bookmarkCall = (request: ProbeRequest, laggingReplica = false) =>
+    call("read", request, false, false, laggingReplica);
+  const bookmarkState = async () => (await bookmarkCall({ op: "state", hostId: BOOKMARK_HOST })).bookmark ?? null;
+  const objectWrites = async () => (await bookmarkCall({ op: "writes", hostId: BOOKMARK_HOST })).rowsWritten ?? -1;
+  const bookmarkOpen = (session: StartedSession, laggingReplica = false) =>
+    bookmarkCall({ op: "session-open", hostId: BOOKMARK_HOST, sessionId: session.sessionId }, laggingReplica);
+  const hostTicket = (laggingReplica = false) =>
+    bookmarkCall({ op: "ticket", hostId: BOOKMARK_HOST, token: hostToken(BOOKMARK_HOST) }, laggingReplica);
+  const opened = (result: ProbeResult) => ({ open: result.open ?? null, reads: sessionCopyReads(result) });
+
+  const keptSession = await startSession("read", "m0", BOOKMARK_HOST);
+  const firstFill = await bookmarkOpen(keptSession);
+  const firstBookmark = await bookmarkState();
+  const writesAfterFill = await objectWrites();
+  const freshOpen = await bookmarkOpen(keptSession);
+  const writesAfterFresh = await objectWrites();
+  clock.now += 11 * MINUTE;
+  const expiredOpen = await bookmarkOpen(keptSession);
+  const writesAfterRefill = await objectWrites();
+  const refillBookmark = await bookmarkState();
+  check(
+    "flag read: the first copy fill reads the D1 primary and keeps a bookmark; a copy that expires with no invalidation refills from a replica at that bookmark",
+    firstFill.open === true &&
+      onlyReads(sessionCopyReads(firstFill), "first-primary") &&
+      isAccountBookmark(firstBookmark) &&
+      freshOpen.open === true &&
+      sessionCopyReads(freshOpen).length === 0 &&
+      expiredOpen.open === true &&
+      onlyReads(sessionCopyReads(expiredOpen), "bookmark") &&
+      isAccountBookmark(refillBookmark) &&
+      refillBookmark >= firstBookmark,
+    {
+      firstFill: opened(firstFill),
+      firstBookmark,
+      freshOpen: opened(freshOpen),
+      expiredOpen: opened(expiredOpen),
+      refillBookmark,
+    },
+  );
+  check(
+    "flag read: a session check from a fresh copy writes 0 object rows, and a refill writes 2 (the session copy and the bookmark)",
+    writesAfterFresh - writesAfterFill === 0 && writesAfterRefill - writesAfterFresh === 2,
+    {
+      freshCheckRows: writesAfterFresh - writesAfterFill,
+      refillRows: writesAfterRefill - writesAfterFresh,
+    },
+  );
+
+  clock.now += 11 * MINUTE;
+  const laggingExpired = await bookmarkOpen(keptSession, true);
+  const newSession = await startSession("read", "m1", BOOKMARK_HOST);
+  const laggingNew = await bookmarkOpen(newSession, true);
+  const recheckReads = JSON.stringify(["bookmark", "first-primary"]);
+  check(
+    "flag read: when the replica at the bookmark does not have a session, the refill reads it again on the D1 primary",
+    laggingExpired.open === true &&
+      JSON.stringify(sessionCopyReads(laggingExpired)) === recheckReads &&
+      laggingNew.open === true &&
+      JSON.stringify(sessionCopyReads(laggingNew)) === recheckReads,
+    { laggingExpired: opened(laggingExpired), laggingNew: opened(laggingNew) },
+  );
+
+  await bookmarkCall({ op: "end-session", userId: "m0", sessionId: keptSession.sessionId });
+  const endedBookmark = await bookmarkState();
+  const endedOpen = await bookmarkOpen(keptSession);
+  check(
+    "flag read: after a session end clears the copies, the next refill reads the D1 primary and refuses the ended session",
+    endedBookmark === null && endedOpen.open === false && onlyReads(sessionCopyReads(endedOpen), "first-primary"),
+    { endedBookmark, endedOpen: opened(endedOpen) },
+  );
+
+  const hostAtBookmark = await hostTicket();
+  clock.now += 11 * MINUTE;
+  const hostLagging = await hostTicket(true);
+  const removal = await bookmarkCall({
+    op: "revoke-member",
+    hostId: BOOKMARK_HOST,
+    actorUserId: OWNER.id,
+    membershipId: `${BOOKMARK_HOST}:m1`,
+  });
+  const removedBookmark = await bookmarkState();
+  const hostAfterRemoval = await hostTicket();
+  check(
+    "flag read: the host credential copy fills at the bookmark, rechecks a replica miss on the D1 primary, and reads the primary after an invalidation",
+    hostAtBookmark.ok &&
+      onlyReads(credentialCopyReads(hostAtBookmark), "bookmark") &&
+      hostLagging.ok &&
+      JSON.stringify(credentialCopyReads(hostLagging)) === recheckReads &&
+      removal.ok &&
+      removedBookmark === null &&
+      hostAfterRemoval.ok &&
+      onlyReads(credentialCopyReads(hostAfterRemoval), "first-primary"),
+    {
+      hostAtBookmark: { ok: hostAtBookmark.ok, reads: credentialCopyReads(hostAtBookmark) },
+      hostLagging: { ok: hostLagging.ok, reads: credentialCopyReads(hostLagging) },
+      removedBookmark,
+      hostAfterRemoval: { ok: hostAfterRemoval.ok, reads: credentialCopyReads(hostAfterRemoval) },
+    },
+  );
+
   const brokenSessions = await Promise.all(MEMBERS.map((userId) => startSession("off", userId, "h-broken")));
   const brokenMismatches: unknown[] = [];
   const compareBroken = (name: string, off: ProbeResult, broken: ProbeResult) => {
@@ -571,6 +706,33 @@ try {
       same(licenseOff, licenseRead) &&
       JSON.stringify(limits(licenseBefore)) !== JSON.stringify(limits(licenseRead)),
     { before: limits(licenseBefore), read: limits(licenseRead), off: limits(licenseOff) },
+  );
+
+  const listingReads = (result: ProbeResult) =>
+    result.d1.filter((call) => call.sql.includes("AS key_handovers")).map((call) => call.session);
+  const listerSession = await startSession("read", LISTER, LIST_HOSTS[0] ?? "h-list-0");
+  const listedBeforeEnd = await listHosts("read");
+  const listerEnd = await call("read", { op: "end-session", userId: LISTER, sessionId: listerSession.sessionId });
+  const listedAfterEnd = await listHosts("read");
+  const listedOff = await listHosts("off");
+  const listerOpen = await call("read", {
+    op: "session-open",
+    hostId: listerSession.hostId,
+    sessionId: listerSession.sessionId,
+  });
+  check(
+    "flag read: a session end keeps the listing copy, so the next host list reads no listing from D1, and the ended session is refused",
+    listedBeforeEnd.ok &&
+      listerEnd.ok &&
+      listedAfterEnd.ok &&
+      same(listedOff, listedAfterEnd) &&
+      listingReads(listedAfterEnd).length === 0 &&
+      listerOpen.open === false,
+    {
+      listingReadsBefore: listingReads(listedBeforeEnd),
+      listingReadsAfter: listingReads(listedAfterEnd),
+      endedOpen: listerOpen.open ?? null,
+    },
   );
 } finally {
   for (const worker of workers) await worker.stop();

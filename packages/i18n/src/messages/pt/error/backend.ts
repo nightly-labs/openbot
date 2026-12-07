@@ -64,6 +64,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "O OpenBot não conseguiu carregar a página na janela de login. Verifique a conexão com a internet e abra a janela de login novamente.",
   "error.backend.browserSignInReadFailed": "O OpenBot não conseguiu ler o login da janela.",
+  "error.backend.browserSignInSitePrompt":
+    "Este site pede o próprio nome de usuário e senha. O OpenBot não pode enviar esse tipo de login a partir deste computador.",
   "error.backend.browserStopUnsupported":
     "Este computador anfitrião remoto não consegue parar o carregamento de uma página.",
   "error.backend.browserLocationFailed": "Não foi possível definir a localização da página.",
@@ -71,6 +73,8 @@ export const messages = {
   "error.backend.browserLocationRequired": "Envie a localização do dispositivo para permitir o pedido.",
   "error.backend.browserHttpSignInInactive": "Este site não pede mais login. Recarregue a página para tentar de novo.",
   "error.backend.browserHttpSignInUnsupported": "Este host remoto não pode receber um login de site.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notas sobre elementos da página não estão disponíveis nesta aba ou neste host.",
   "error.backend.sharedDataLocalOnly":
     "Os dados compartilhados são gerenciados no computador que executa estes agentes.",
   "error.backend.browserUrlProtocol": "Somente URLs HTTP(S) são permitidas no navegador.",
@@ -170,6 +174,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "A operação de memória falhou. Tente de novo.",
   "error.backend.memoryGone": "Esta memória não existe mais.",
   "error.backend.routineGone": "Esta rotina não existe mais.",
+  "error.backend.routineCheckScriptInvalid":
+    "O script de verificação deve ser o nome de um arquivo na pasta de scripts do agente.",
   "error.backend.routineRunGone": "Esta execução da rotina não existe mais.",
   "error.backend.routineRunFailedNoReason":
     "A execução parou com um erro, mas nenhum motivo foi informado. Abra a execução para ver o que o agente fez.",
@@ -197,7 +203,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Mantenha no máximo {limit} anexos de rascunho.",
   "error.backend.recipientRequired": "É necessário informar pelo menos um destinatário.",
   "error.backend.recipientLimit": "Uma mensagem pode ter no máximo {limit} destinatários.",
-  "error.backend.attachmentDraftGone": "O rascunho de anexo não existe mais: {id}",
+  "error.backend.attachmentDraftGone": "Um arquivo anexado não está mais disponível. Remova-o e anexe-o novamente.",
   "error.backend.attachmentInQueueEdit": "Um anexo pertence a uma edição da fila.",
   "error.backend.messageEmpty": "A mensagem não pode estar vazia.",
   "error.backend.attachLimit": "Anexe no máximo {limit} arquivos.",
@@ -311,6 +317,8 @@ export const messages = {
     "O servidor de login não aceitou o OpenBot ao concluir o login. Entre de novo: o OpenBot se registra outra vez no servidor.",
   "error.backend.mcpSignInAppRefused":
     "O servidor de login não aceitou o app de login deste servidor. Confira o ID do cliente e o segredo do cliente do app de login e entre de novo.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "O servidor de login precisa de um segredo do cliente. Informe o segredo do cliente no app de login deste servidor e entre de novo.",
   "error.backend.mcpCommandNotFound": "Comando não encontrado: {command}",
   "error.backend.mcpProviderLimit":
     "Este agente só pode usar um número limitado de servidores MCP. Para usar este servidor, desative um servidor MCP de que o agente não precisa.",
@@ -348,6 +356,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "O servidor não iniciou: {reason}",
   "error.backend.mcpServerProgramMissing":
     "O OpenBot não conseguiu iniciar o servidor MCP {name}, porque o programa dele não está instalado no computador que executa o OpenBot. Instale o app que fornece {name} nesse computador, ou desative {name} na Loja, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} não pode usar o servidor MCP {name}, porque a ferramenta {tool} tem um formato de entrada que {provider} não suporta. Os agentes de {provider} funcionam sem {name}. Agentes com outros provedores ainda podem usá-lo.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} parou de esperar antes de o servidor iniciar, por isso os agentes dele não recebem as ferramentas deste servidor.",
   "error.backend.mcpServerStoppedDuringCall": "O servidor MCP parou antes de responder a esta chamada.",
@@ -369,6 +379,8 @@ export const messages = {
     "{provider} não conseguiu acessar o servidor MCP {name}. Abra {name} na Loja, Apps, e confira se o endereço está correto e se o servidor está em execução. Depois inicie um novo chat para tentar de novo.",
   "error.backend.githubToolsNotStarted":
     "{provider} não conseguiu obter as ferramentas do GitHub, porque o GitHub não respondeu. Abra o GitHub na Loja, Apps, e conecte-o de novo se ele pedir. Depois inicie um novo chat para tentar de novo.",
+  "error.backend.computerUseNotStarted":
+    "{provider} não conseguiu iniciar o uso do computador, então os agentes não podem usar outros apps agora. Inicie um novo chat para tentar de novo. Se falhar de novo, reinicie o OpenBot e verifique a configuração em Configurações, Uso do computador.",
   "error.backend.mcpAppReconnect":
     "{name} no ChatGPT pede que você entre de novo. Reconecte {name} no ChatGPT e peça de novo ao agente.",
   "error.backend.mcpAppAutoReview":
@@ -383,9 +395,9 @@ export const messages = {
     "O OpenBot não conseguiu iniciar a conexão local de login para este servidor. Reinicie o OpenBot e tente novamente.",
   "error.backend.mcpOAuthSignInNeeded":
     "O login neste servidor MCP terminou. O usuário precisa entrar novamente no OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "O OpenBot não conseguiu renovar agora o login neste servidor MCP. O login continua salvo, e a próxima solicitação tentará de novo. Se o erro continuar, o usuário pode sair do servidor no OpenBot e entrar de novo.",
   "error.backend.mcpServerUnreachable": "O OpenBot não conseguiu acessar o servidor. Verifique a URL e sua rede.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "O OpenBot não confia no certificado de segurança deste servidor. Verifique se o computador que executa o OpenBot confia nele. Se você confiou nele depois de abrir o OpenBot, feche o OpenBot nesse computador e abra-o novamente.",
   "error.backend.mcpLocalServerOff":
     "Nenhum servidor responde em {address} neste computador. Inicie o servidor ou ative-o no app que o executa e tente novamente.",
   "error.backend.mcpServerBlocked":
@@ -416,6 +428,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "A pasta não existe ou já foi excluída.",
   "error.backend.libraryFolderOtherAgent": "Um arquivo só pode ir para uma pasta do seu agente.",
   "error.backend.libraryFolderMoveInvalid": "Esta pasta não pode ser movida para lá.",
+  "error.backend.dashboardCardLimit": "O Painel pode ter apenas {limit} cartões.",
+  "error.backend.dashboardCardGone": "O cartão não existe ou já foi removido.",
+  "error.backend.dashboardCardSize": "O cartão não pode ter este tamanho.",
+  "error.backend.dashboardChart": "O gráfico do cartão não é válido.",
+  "error.backend.dashboardContent": "O título ou o conteúdo do cartão está vazio ou é longo demais.",
+  "error.backend.dashboardRefresh":
+    "A atualização automática precisa de um comando e de um intervalo de 10 segundos a 1 dia.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser exclusivos.",
@@ -425,6 +444,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "O limite de leitura não está mais disponível.",
   "error.backend.sharedFileOutside": "O arquivo compartilhado deve estar dentro do diretório compartilhado.",
   "error.backend.sharedPathIsFolder": "O caminho compartilhado é uma pasta, não um arquivo.",
+  "error.backend.pathIsFolder":
+    "Este link aponta para uma pasta, não para um arquivo. Peça ao agente um link para um arquivo da pasta.",
   "error.backend.sharedPathNotFile": "O caminho compartilhado não é um arquivo.",
   "error.backend.workspaceFileOutside":
     "O arquivo do espaço de trabalho deve estar dentro do espaço de trabalho do agente.",
@@ -513,6 +534,7 @@ export const messages = {
     "O servidor respondeu com {status}. Verifique a chave de API ou outras credenciais.",
   "error.backend.mcpServerHttpUrl":
     "O servidor respondeu com {status}. Verifique a URL. O link pode estar incorreto, expirado ou excluído.",
+  "error.backend.mcpServerTemporaryFailure": "{host} está com um problema agora. Tente novamente em alguns minutos.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa uma chave de API, não um login. Em Cabeçalhos, defina a chave como Authorization e o valor como Bearer, um espaço e sua chave de API.",
   "error.backend.mcpSignInAppUrl": "O app de login precisa de uma URL de servidor válida.",

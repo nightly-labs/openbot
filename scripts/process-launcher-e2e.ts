@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
+import { type OutputReport, outputChecks } from "./process-launcher-e2e-output";
 
 const logger = createOpenBotLogger("process-launcher-e2e");
 const OUTPUT = resolve(".openbot-build/process-launcher-e2e");
@@ -64,6 +65,7 @@ interface Report {
   hostLoss: Outcome;
   afterHostLoss: Outcome;
   fallback: Outcome;
+  output: OutputReport;
   timing: { launcher: Timing; direct: Timing };
 }
 
@@ -92,6 +94,11 @@ const checks: Array<[string, boolean]> = [
   ["the next launch starts a new host", report.afterHostLoss.exit?.code === 3 && report.hostStarts === 2],
   ["a host that cannot start falls back to a direct start", report.fallback.stdout === "FALLBACK"],
 ];
+
+for (const [name, passed, details] of outputChecks(report.output)) {
+  checks.push([name, passed]);
+  if (!passed) logger.info(name, { details });
+}
 
 for (const [name, passed] of checks) logger.info(`${passed ? "pass" : "FAIL"}  ${name}`);
 logger.info("Timing", report.timing);

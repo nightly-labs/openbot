@@ -35,6 +35,8 @@ export const messages = {
   "error.agent.addLocalOnly": "אפשר להוסיף סוכנים רק במחשב שמריץ אותם.",
   "error.agent.joinedServerUpdate": "אי אפשר לעדכן מכאן סוכן בשרת שהצטרפת אליו.",
   "error.agent.searchQueryRequired": "נדרשת שאילתת חיפוש.",
+  "error.agent.searchTimedOut": "החיפוש נמשך זמן רב מדי. השתמש במילים מדויקות יותר ונסה שוב.",
+  "error.agent.searchBusy": "יותר מדי חיפושים פועלים כעת. נסה שוב בעוד רגע.",
   "error.agent.messageTooLong": "ההודעה ארוכה מדי.",
   "error.agent.messageOrAttachmentRequired": "נדרשת הודעה או קובץ מצורף.",
   "error.agent.promptAnswersTooLong": "תשובות ההנחיה ארוכות מדי.",
@@ -51,6 +53,9 @@ export const messages = {
   "error.agent.setupCleanupFailed": "הגדרת הסוכן נכשלה ולא ניתן היה להסיר את הסוכן החלקי.",
   "error.agent.modelUnavailable": "מודל הסוכן שנבחר אינו זמין.",
   "error.agent.modelProviderNotConnected": 'מודל הסוכן שנבחר "{model}" אינו זמין: {provider} אינו מחובר.',
+  "error.agent.modelProviderFailed": 'מודל הסוכן שנבחר "{model}" אינו זמין. ב-{provider} יש שגיאה: {detail}',
+  "error.agent.modelProviderFailedCheck":
+    'מודל הסוכן שנבחר "{model}" אינו זמין. בדקו את {provider} בהגדרות השרת ← ספקים, ואז נסו שוב. השגיאה האחרונה: {detail}',
   "error.agent.modelProviderSignInRequired":
     'מודל הסוכן שנבחר "{model}" אינו זמין: {provider} דורש התחברות. התחבר ל-{provider} ונסה שוב.',
   "error.agent.modelProviderNotInstalled": 'מודל הסוכן שנבחר "{model}" אינו זמין: {provider} אינו מותקן.',
@@ -65,6 +70,8 @@ export const messages = {
   "error.agent.modelNotListed": 'המודל "{model}" אינו זמין. המודלים הזמינים: {models}.',
   "error.agent.providerNotListed":
     "אין עכשיו מודל זמין של {provider}. אפשר לקרוא ל-list_models כדי לראות את המודלים הזמינים.",
+  "error.agent.providerNotReady": "{provider} לא יכול לפעול עכשיו: {reason} המשתמש מתקן זאת ב-{settings}.",
+  "error.agent.providerOff": "{provider} כבוי. המשתמש מפעיל אותו ב-{settings}.",
   "error.agent.creatorModelNotListed":
     'המודל שלך "{model}" לא נמצא עכשיו ברשימת המודלים, ולכן הסוכן החדש לא יכול להתחיל איתו. אפשר לנסות שוב בעוד כמה שניות, או להגדיר ב-provider וב-model מודל ש-list_models מציג.',
   "error.agent.reasoningEffortUnsupported":
@@ -96,16 +103,23 @@ export const messages = {
   "error.agent.endpointRemoved": "נקודת הקצה שהסוכן הזה השתמש בה הוסרה. יש לבחור עבורו מודל אחר.",
   "error.agent.turnStalled":
     "{provider} הפסיק להגיב, ולכן OpenBot סיים את התור הזה. יש לשלוח את ההודעה שוב, או לבחור מודל אחר.",
+  "error.agent.stepStalled": 'השלב "{detail}" לא התקדם זמן רב, ולכן OpenBot סיים את התור הזה. יש לשלוח את ההודעה שוב.',
   "error.agent.promptCancelled": "{provider} ביטל את ההודעה הזו לפני שהתחילה. יש לשלוח את ההודעה שוב.",
   "error.agent.toolLoopStopped":
     "{provider} חזר על שלב שנכשל פעמים רבות, ולכן OpenBot עצר את התור הזה. שלחו את ההודעה שוב, או בחרו מודל אחר.",
+  "error.agent.repeatedStepStopped":
+    "{provider} חזר על אותו שלב פעמים רבות, ולכן OpenBot עצר את התור הזה. שלחו את ההודעה שוב, או בחרו מודל אחר.",
   "error.agent.answerCutOff": "הסוכן נעצר לפני שסיים את התשובה שלו, ולכן התשובה אינה מלאה. שלחו את ההודעה שוב.",
   "error.agent.compactionConnectionLost":
     "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו, ולכן המשימה נעצרה. יש לבדוק את חיבור האינטרנט ולשלוח הודעה כדי להמשיך.",
   "error.agent.compactionConnectionLostAddress":
     "החיבור נפסק בזמן שהסוכן כיווץ את ההקשר שלו, ולכן המשימה נעצרה. יש לבדוק את חיבור האינטרנט. יש לוודא גם ש-{variable} תחת משתנים בהגדרות של {provider} הוא כתובת ה-API של שירות המודלים שלך, ולרוב היא מסתיימת ב-/v1. לאחר מכן יש לשלוח הודעה.",
   "error.agent.compactionLoopStopped":
-    "{provider} דחס את ההקשר שוב ושוב, ובכל פעם הוא נשאר מלא מדי כדי להמשיך, ולכן OpenBot עצר את התור הזה. כבה את שרתי ה-MCP או את השימוש במחשב שהסוכן הזה לא צריך, ואז שלח הודעה. אם אתה או הסוכן שיניתם מתי {provider} דוחס, בטל את השינוי.",
+    "{provider} דחס את ההקשר שוב ושוב, ובכל פעם הוא נשאר מלא מדי כדי להמשיך, ולכן OpenBot עצר את התור הזה. בחר מודל עם חלון הקשר גדול יותר. אם אתה או הסוכן שיניתם מתי {provider} דוחס, בטל את השינוי.",
+  "error.agent.compactionLoopFreshSession":
+    "{provider} דחס את ההקשר שוב ושוב, ובכל פעם הוא נשאר מלא מדי כדי להמשיך, ולכן OpenBot עצר את התור הזה. ההודעה הבאה שלך תתחיל סשן {provider} חדש בצ'אט הזה. הסוכן עלול לשכוח חלק מהפרטים של העבודה הקודמת שלו, לכן חזור על מה שחשוב.",
+  "error.agent.compactionRepeatStopped":
+    "{provider} נאלץ לקצר את הצ'אט הזה שוב ושוב בתור אחד, כי קובץ או תוצאה של כלי לא נכנסים לחלון ההקשר של המודל. OpenBot עצר את התור הזה. בקש מהסוכן לקרוא חלק קטן יותר מהקובץ, או בחר מודל עם חלון הקשר גדול יותר.",
   "error.agent.selectedGone": "הסוכן שנבחר כבר לא קיים.",
   "error.agent.profileEndpointsChanged": "נקודות הקצה המותאמות השתנו בזמן היצירה. יש לנסות שוב.",
   "error.agent.profileInvalid": "הספק החזיר פרופיל לא תקין. יש לנסות לשנות את ההנחיה.",
@@ -123,6 +137,8 @@ export const messages = {
     "עבודה של סוכן אחר עדיין משתמשת בתיקייה של הסוכן הזה. יש למחוק את הסוכן שוב כשהעבודה הזו מסתיימת, או אחרי הפעלה מחדש של OpenBot.",
   "error.agent.deleteFolderLocked":
     "תוכנה אחרת עדיין משתמשת בתיקייה של הסוכן הזה, למשל תוכנה שהסוכן הפעיל. יש לסגור את התוכנה הזו או להפעיל מחדש את המחשב שהסוכן הזה פועל בו, ואז למחוק את הסוכן שוב.",
+  "error.agent.deleteFolderNoPermission":
+    "ל-OpenBot אין הרשאה להסיר חלק מהקבצים בתיקייה של הסוכן הזה. יש לבקש ממנהל המחשב שהסוכן הזה פועל בו להסיר אותם, ואז למחוק את הסוכן שוב.",
   "error.agent.deleteWhenFolderFree":
     "עבודה של סוכן אחר עדיין משתמשת בתיקייה של הסוכן הזה. OpenBot ימחק את הסוכן הזה כשהעבודה הזו תסתיים.",
   "error.agent.duplicationBusy": "הסוכן הזה כבר משוכפל.",
@@ -147,6 +163,8 @@ export const messages = {
   "error.agent.backupModelsLocalOnly": "אפשר להגדיר מודלי גיבוי רק במחשב שמריץ את הסוכן.",
   "error.agent.backupModelsAtLimit":
     "אף מודל גיבוי לא יכול להמשיך עכשיו: כל אחד מהם הגיע למגבלת השימוש או נכשל לפני זמן קצר. מודלים של חשבון אחד יכולים לחלוק מגבלה אחת. כדי להמשיך עכשיו, הוסיפו מודל גיבוי מספק אחר או מחשבון אחר, או חכו לאיפוס המגבלה.",
+  "error.agent.backupModelsWorkspaceOnly":
+    "אף מודל גיבוי לא יכול להמשיך עכשיו: ב-Windows וב-Linux, מודלי הגיבוי של הסוכן הזה לא עובדים עם „סביבת עבודה בלבד”. כדי להמשיך עכשיו, שנו את ההרשאות ל„גישה מלאה” בהגדרות הסוכן, הוסיפו מודל גיבוי של Claude או ChatGPT, או חכו לאיפוס המגבלה.",
   "error.agent.taskLimitLocalOnly": "אפשר להגדיר את מגבלת המשימות רק במחשב שמריץ את הסוכן.",
   "error.agent.localScriptsOff": "הסוכן הזה אינו מאפשר סקריפטים מקומיים.",
   "error.agent.localScriptsRateLimited":
@@ -164,6 +182,8 @@ export const messages = {
     "מצב סביבת עבודה בלבד דורש את {tool}, ש-OpenBot לא מצא. יש להתקין אותו, או לבחור גישה מלאה בהגדרות הסוכן.",
   "error.agent.codexSandboxUnavailable":
     "מצב סביבת עבודה בלבד דורש את ארגז החול של Codex, ש-Codex לא מצליח להפעיל במחשב הזה, ולכן הפקודות של הסוכן נכשלות. יש לבחור לשאול קודם או גישה מלאה בהגדרות הסוכן.",
+  "error.agent.codexSandboxLinkRefused":
+    "„סביבת עבודה בלבד” לא יכולה להשתמש באחת התיקיות של הסוכן הזה, כי הנתיב שלה עובר דרך קישור שסוכן עם „סביבת עבודה בלבד” יכול לשנות. הסר את הקישור, או בחר „לשאול קודם” או „גישה מלאה” בהגדרות הסוכן.",
   "error.agent.claudeSandboxUnavailable":
     "מצב סביבת עבודה בלבד דורש את ארגז החול של Claude, ש-Claude לא מצליח להפעיל במחשב הזה: {reason}. יש לבחור גישה מלאה או ספק אחר בהגדרות הסוכן.",
   "error.agent.claudeNoSandbox":
@@ -202,4 +222,8 @@ export const messages = {
   "error.agent.screenCaptureEmptyWindows":
     "Windows החזירה תמונה ריקה. יש לבקש מהמשתמש לבטל את נעילת המחשב ולסגור תוכן מוגן. גם מדיניות של הארגון יכולה לחסום צילום מסך.",
   "error.agent.screenCaptureFailed": "צילום המסך נכשל. יש לנסות שוב.",
+  "error.agent.terminalNoAgent": "התיקייה של הסוכן הזה לא נמצאת במחשב הזה.",
+  "error.agent.terminalFailed": "לא ניתן היה להפעיל את המסוף.",
+  "error.agent.retryUnavailable": "אי אפשר לנסות שוב את התור הזה עכשיו.",
+  "error.agent.retryModelUnavailable": "המודל הזה לא זמין עכשיו לסוכן הזה.",
 } as const satisfies PartialTranslation<typeof source>;

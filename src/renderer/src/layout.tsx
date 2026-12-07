@@ -25,6 +25,7 @@ import {
   SERVER_RAIL_WIDTH,
   SERVER_VIEW_STORAGE_KEY,
   SIDEBAR_CHAT_ORDER_STORAGE_KEY,
+  USAGE_PACE_STORAGE_KEY,
 } from "./layout-constants";
 import { usePlatform } from "./platform";
 import { createSimpleContext } from "./simple-context";
@@ -51,6 +52,7 @@ const RAIL_PINNED_BY_DEFAULT: ReadonlySet<PageRailPinnablePage> = new Set([
   "usage",
   "library",
   "crm",
+  "email",
 ]);
 
 const railPinChoicesSchema = z.record(z.string(), z.boolean().optional().catch(undefined));
@@ -72,6 +74,10 @@ function readRailPinChoices(): RailPinChoices {
 
 function readRailHiddenChoices(): RailPinChoices {
   return readRailChoices(RAIL_HIDDEN_STORAGE_KEY);
+}
+
+function readUsagePaceChoices(): RailPinChoices {
+  return readRailChoices(USAGE_PACE_STORAGE_KEY);
 }
 
 function readSidebarChatOrder(): SidebarChatOrder {
@@ -107,6 +113,10 @@ const Layout = createSimpleContext({
       const choices = railHiddenChoices();
       return PAGE_RAIL_HIDEABLE_ITEMS.filter((item) => choices[item] === true);
     });
+    const [usagePaceChoices, setUsagePaceChoices] = createSignal<RailPinChoices>(readUsagePaceChoices());
+    const usagePaceShown = createMemo(() =>
+      Object.entries(usagePaceChoices()).flatMap(([key, shown]) => (shown === true ? [key] : [])),
+    );
     const [leftPanelAutoCompact, setLeftPanelAutoCompact] = createSignal(false);
     const [sidebarClosed, setSidebarClosedSignal] = createSignal(
       window.localStorage.getItem(LEFT_PANEL_CLOSED_STORAGE_KEY) === "true",
@@ -114,7 +124,7 @@ const Layout = createSimpleContext({
     const leftPanelNarrow = createMemo(() => leftPanelCollapsed() || leftPanelAutoCompact());
     const leftPanelCompact = createMemo(() => sidebarClosed() || leftPanelNarrow());
     const serverRailVisible = createMemo(
-      () => platform.appInfo() !== null && platform.chatWindow === null && serverView() === "rail",
+      () => platform.appInfo() !== null && !platform.secondaryWindow && serverView() === "rail",
     );
 
     function updateResponsiveSidebar(): void {
@@ -136,6 +146,7 @@ const Layout = createSimpleContext({
     function readRailPinsFromStorage(event: StorageEvent): void {
       if (event.key === null || event.key === RAIL_PINS_STORAGE_KEY) setRailPinChoices(readRailPinChoices());
       if (event.key === null || event.key === RAIL_HIDDEN_STORAGE_KEY) setRailHiddenChoices(readRailHiddenChoices());
+      if (event.key === null || event.key === USAGE_PACE_STORAGE_KEY) setUsagePaceChoices(readUsagePaceChoices());
       if (event.key === null || event.key === SIDEBAR_CHAT_ORDER_STORAGE_KEY)
         setSidebarChatOrderSignal(readSidebarChatOrder());
     }
@@ -175,11 +186,28 @@ const Layout = createSimpleContext({
       } catch {}
     }
 
+    function railPinnedWithContent(pagesWithContent: readonly PageRailPinnablePage[]): readonly PageRailPinnablePage[] {
+      const pinned = railPinned();
+      const choices = railPinChoices();
+      const added = pagesWithContent.filter((page) => choices[page] !== false && !pinned.includes(page));
+      return added.length === 0 ? pinned : [...pinned, ...added];
+    }
+
     function setRailHidden(item: PageRailHideableItem, hidden: boolean): void {
       const choices = { ...railHiddenChoices(), ...readRailHiddenChoices(), [item]: hidden };
       setRailHiddenChoices(choices);
       try {
         window.localStorage.setItem(RAIL_HIDDEN_STORAGE_KEY, JSON.stringify(choices));
+      } catch {}
+    }
+
+    function setUsagePaceShown(key: string, shown: boolean): void {
+      const choices: RailPinChoices = { ...usagePaceChoices(), ...readUsagePaceChoices() };
+      if (shown) choices[key] = true;
+      else delete choices[key];
+      setUsagePaceChoices(choices);
+      try {
+        window.localStorage.setItem(USAGE_PACE_STORAGE_KEY, JSON.stringify(choices));
       } catch {}
     }
 
@@ -204,9 +232,12 @@ const Layout = createSimpleContext({
       sidebarChatOrder,
       setSidebarChatOrder,
       railPinned,
+      railPinnedWithContent,
       setRailPinned,
       railHidden,
       setRailHidden,
+      usagePaceShown,
+      setUsagePaceShown,
     };
   },
 });

@@ -1,4 +1,3 @@
-import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, statfsSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,6 +5,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import { causeHelpers } from "./effect-boundary";
+import type { StreamedProcess } from "./process-launch";
 
 const logger = createOpenBotLogger("provider-temp");
 
@@ -25,7 +25,7 @@ class ProviderTempIoError extends Schema.TaggedError<ProviderTempIoError>()("Pro
 
 const { io } = causeHelpers(ProviderTempIoError);
 
-export function spawnWithProviderTemp<Child extends ChildProcess>(
+export function spawnWithProviderTemp<Child extends StreamedProcess>(
   options: ProviderTempOptions | undefined,
   start: (env: Record<string, string>) => Child,
 ): Child {

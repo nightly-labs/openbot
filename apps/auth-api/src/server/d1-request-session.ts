@@ -80,12 +80,14 @@ class MissRecordingSession implements D1DatabaseSession {
 class D1RequestSession {
   readonly #sessions: D1DatabaseSession[] = [];
   #shared: D1DatabaseSession | null = null;
+  #client: D1DatabaseSession | null = null;
   #replicaMissedRow = false;
 
   constructor(
     readonly source: D1Database,
     readonly reads: RequestReads,
     readonly bookmark: D1SessionBookmark | null,
+    readonly clientBookmark: D1SessionBookmark | null = bookmark,
   ) {}
 
   get replicaMissedRow(): boolean {
@@ -100,6 +102,13 @@ class D1RequestSession {
 
   replicaTarget(): D1DatabaseSession | null {
     return this.reads === "primary" ? null : this.target();
+  }
+
+  clientReplicaTarget(): D1DatabaseSession | null {
+    if (this.reads !== "primary") return this.bookmark === null ? null : this.target();
+    if (this.clientBookmark === null) return null;
+    this.#client ??= this.#track(this.source.withSession(this.clientBookmark));
+    return this.#client;
   }
 
   latestBookmark(): D1SessionBookmark | null {
@@ -145,6 +154,26 @@ export function d1RequestReplicaTarget(source: D1Database): D1DatabaseSession | 
   return session?.source === source ? session.replicaTarget() : null;
 }
 
+export function d1RequestClientReplicaTarget(source: D1Database): D1DatabaseSession | null {
+  const session = requestSessions.getStore();
+  return session?.source === source ? session.clientReplicaTarget() : null;
+}
+
+export function d1RequestClientBookmark(source: D1Database): D1SessionBookmark | null {
+  const session = requestSessions.getStore();
+  return session?.source === source ? session.clientBookmark : null;
+}
+
+export function d1RequestLatestBookmark(source: D1Database): D1SessionBookmark | null {
+  const session = requestSessions.getStore();
+  return session?.source === source ? session.latestBookmark() : null;
+}
+
+export function d1RequestRechecks(source: D1Database): boolean {
+  const session = requestSessions.getStore();
+  return session?.source === source && session.reads === "recheck";
+}
+
 export function d1RequestShowsClientWrites(source: D1Database): boolean {
   const session = requestSessions.getStore();
   return session?.source === source && (session.reads === "recheck" || session.bookmark !== null);
@@ -157,7 +186,7 @@ export async function withD1RequestSession(
 ): Promise<Response> {
   if (!source) return handle();
   if (!READ_METHODS.has(request.method)) {
-    const session = new D1RequestSession(source, "primary", null);
+    const session = new D1RequestSession(source, "primary", null, requestBookmark(request));
     return withBookmark(request, await requestSessions.run(session, handle), session.latestBookmark());
   }
   const replica = new D1RequestSession(source, "replica", requestBookmark(request));
@@ -168,6 +197,16 @@ export async function withD1RequestSession(
   const recheck = new D1RequestSession(source, "recheck", null);
   const confirmed = await requestSessions.run(recheck, handle);
   return withBookmark(request, confirmed, newerAccountBookmark(replica.latestBookmark(), recheck.latestBookmark()));
+}
+
+export async function withD1ReplicaReads<T>(
+  source: D1Database,
+  bookmark: D1SessionBookmark | null,
+  handle: () => Promise<T>,
+): Promise<{ readonly value: T; readonly bookmark: D1SessionBookmark | null }> {
+  const session = new D1RequestSession(source, "replica", bookmark);
+  const value = await requestSessions.run(session, handle);
+  return { value, bookmark: session.latestBookmark() };
 }
 
 function withBookmark(request: Request, response: Response, bookmark: D1SessionBookmark | null): Response {

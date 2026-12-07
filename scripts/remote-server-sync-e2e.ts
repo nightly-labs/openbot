@@ -115,6 +115,7 @@ plugin({
           readonly webContents = {
             isDestroyed: () => false,
             isLoadingMainFrame: () => false,
+            getURL: () => "app://openbot/index.html",
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => rendererSends.push({ channel, payload }),
           };
@@ -288,6 +289,8 @@ const teamBrowser: TeamApiBrowser = {
   answerViewDialog: unused,
   importSignIn: unused,
   answerHttpSignIn: unused,
+  changeElementNotes: unused,
+  takeElementNotes: unused,
 };
 const cipher = {
   encrypt: (value: string) => Buffer.from(value, "utf8"),
@@ -663,7 +666,7 @@ try {
       const received = recordSync(manager);
       const forwarders = createRendererForwarders({
         getMainWindow: () => mainWindow,
-        getChatWindows: () => [],
+        getSecondaryWindows: () => [],
         chatWindowTarget: () => null,
         getAgentService: () => null,
         getHostService: () => null,
@@ -675,6 +678,7 @@ try {
         desktopNotificationsEnabled: () => false,
         notificationPreviewEnabled: () => false,
         ownAgentNotificationLevels: () => new Map(),
+        ownNotificationRules: () => null,
       });
       manager.on("syncChanged", forwarders.forwardSyncChanged);
       const serverId = team.getIdentity()?.serverId;
@@ -920,6 +924,36 @@ try {
 
   const hostService = agents;
   assert.ok(hostService, "The host has no agent service.");
+
+  await step(
+    "routine-thread-turn-v1: the turn of a routine thread reaches the joined desktop as thread-turn-completed, and the turn of another side thread does not",
+    async () => {
+      const threadTurns: AgentEvent[] = [];
+      const recordThreadTurn = (eventServerId: string, event: AgentEvent) => {
+        if (eventServerId === serverId && event.type === "thread-turn-completed") threadTurns.push(event);
+      };
+      const threadTurn = (taskId: string, routine: boolean, turnId: string, status: string): AgentEvent => ({
+        type: "thread-turn-completed",
+        taskId,
+        routine,
+        turn: { type: "turn-completed", agentId, threadId: `${taskId}-thread`, turnId, status, origin: "routine" },
+      });
+      const completed = threadTurn("routine-task", true, "routine-turn-1", "completed");
+      const failed = threadTurn("routine-task", true, "routine-turn-2", "failed");
+      manager.on("agent", recordThreadTurn);
+      hostService.emit("event", threadTurn("side-task", false, "side-turn-1", "completed"));
+      hostService.emit("event", completed);
+      hostService.emit("event", failed);
+      await until(manager, () => (threadTurns.length >= 2 ? true : null));
+      manager.off("agent", recordThreadTurn);
+      assert.deepStrictEqual(
+        threadTurns,
+        [completed, failed],
+        "The joined desktop did not get exactly the two routine thread turns.",
+      );
+      return { threadTurns };
+    },
+  );
   const baseTime = Date.now();
   let messageClock = 0;
   const conversationMessage = (id: string, author: "user" | "assistant", text: string): ConversationMessage => {
@@ -1188,6 +1222,37 @@ try {
       channel: { ...channelDiff, messagesShown: channel.messages.length, httpPageCalls: channelHttpCalls },
     };
   });
+
+  await step(
+    "agent-messages.v1: when the synced page passes 100 messages, the client opens a new window that equals the desktop HTTP page and shows the newest message",
+    async () => {
+      const batchSize = 10;
+      const shown: number[] = [];
+      let reopened = false;
+      for (let batch = 0; batch < 12 && !reopened; batch += 1) {
+        const written = Array.from({ length: batchSize }, (_, index) => {
+          const number = batch * batchSize + index;
+          return conversationMessage(
+            `sync-long-${number}`,
+            number % 2 === 0 ? "user" : "assistant",
+            `Long chat message ${number}.`,
+          );
+        });
+        writeAgentMessages(written);
+        const newest = written.at(-1)?.id;
+        const page = await until(manager, () => {
+          const synced = conversationRead.synced(manager, serverId);
+          return synced?.messages.at(-1)?.id === newest ? synced : null;
+        });
+        assert.ok(page.messages.length <= 100, `The synced page has ${page.messages.length} messages.`);
+        reopened = shown.length > 0 && page.messages.length < (shown.at(-1) ?? 0);
+        shown.push(page.messages.length);
+      }
+      assert.ok(reopened, "The client did not open a new window after 100 messages.");
+      const final = await syncedEqualsHttp(manager, serverId, conversationRead);
+      return { messagesWritten: shown.length * batchSize, messagesShownPerBatch: shown, final: final.messages.length };
+    },
+  );
 
   await step("A host without sync-v1 still works through HTTP", async () => {
     legacyPorts.add(String(hostPort));

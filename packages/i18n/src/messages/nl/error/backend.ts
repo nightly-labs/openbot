@@ -63,6 +63,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot kon de pagina in het inlogvenster niet laden. Controleer de internetverbinding en open het inlogvenster daarna opnieuw.",
   "error.backend.browserSignInReadFailed": "OpenBot kon de inlog niet uit het venster lezen.",
+  "error.backend.browserSignInSitePrompt":
+    "Deze site vraagt om een eigen gebruikersnaam en wachtwoord. OpenBot kan dit soort aanmelding niet vanaf deze computer versturen.",
   "error.backend.browserStopUnsupported": "Deze externe host kan het laden van een pagina niet stoppen.",
   "error.backend.browserLocationFailed": "Kan de locatie voor de pagina niet instellen.",
   "error.backend.browserPermissionsUnsupported": "Deze externe host kan geen locatieverzoeken beantwoorden.",
@@ -70,6 +72,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Deze site vraagt niet meer om in te loggen. Laad de pagina opnieuw om het nog eens te proberen.",
   "error.backend.browserHttpSignInUnsupported": "Deze externe host kan geen login voor een site overnemen.",
+  "error.backend.browserElementNotesUnavailable":
+    "Notities bij pagina-elementen zijn niet beschikbaar op dit tabblad of deze host.",
   "error.backend.sharedDataLocalOnly": "Gedeelde gegevens worden beheerd op de computer waarop deze agents draaien.",
   "error.backend.browserUrlProtocol": "Alleen HTTP(S)-URL’s zijn toegestaan in de browser.",
   "error.backend.sunshineNotReady": "Sunshine is niet klaar geworden.",
@@ -169,6 +173,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "De geheugenbewerking is mislukt. Probeer het opnieuw.",
   "error.backend.memoryGone": "Deze herinnering bestaat niet meer.",
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
+  "error.backend.routineCheckScriptInvalid":
+    "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",
@@ -197,7 +203,8 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Bewaar maximaal {limit} conceptbijlagen.",
   "error.backend.recipientRequired": "Minstens één ontvanger is verplicht.",
   "error.backend.recipientLimit": "Een bericht kan maximaal {limit} ontvangers hebben.",
-  "error.backend.attachmentDraftGone": "Conceptbijlage bestaat niet meer: {id}",
+  "error.backend.attachmentDraftGone":
+    "Een bijgevoegd bestand is niet meer beschikbaar. Verwijder het en voeg het opnieuw toe.",
   "error.backend.attachmentInQueueEdit": "Een bijlage hoort bij een wijziging in de wachtrij.",
   "error.backend.messageEmpty": "Het bericht mag niet leeg zijn.",
   "error.backend.attachLimit": "Voeg maximaal {limit} bestanden toe.",
@@ -314,6 +321,8 @@ export const messages = {
     "De inlogserver heeft OpenBot niet geaccepteerd bij het voltooien van de aanmelding. Meld je opnieuw aan: OpenBot registreert zich dan opnieuw bij de server.",
   "error.backend.mcpSignInAppRefused":
     "De inlogserver heeft de inlog-app van deze server niet geaccepteerd. Controleer de client-ID en het clientgeheim van de inlog-app en log daarna opnieuw in.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "De inlogserver heeft een clientgeheim nodig. Voer het clientgeheim in bij de inlog-app van deze server en log daarna opnieuw in.",
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
@@ -351,6 +360,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "De server is niet gestart: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot kon de MCP-server {name} niet starten, omdat het programma ervan niet is geïnstalleerd op de computer waarop OpenBot draait. Installeer de app die {name} levert op die computer, of zet {name} uit in Marktplaats, Apps.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} stopte met wachten voordat de server was gestart, dus de agents ervan krijgen de tools van deze server niet.",
   "error.backend.mcpServerStoppedDuringCall": "De MCP-server stopte voordat hij op deze aanroep antwoordde.",
@@ -372,13 +383,15 @@ export const messages = {
     "{provider} kon de MCP-server {name} niet bereiken. Open {name} in Marktplaats, Apps, en controleer of het adres klopt en of de server draait. Begin daarna een nieuwe chat om het opnieuw te proberen.",
   "error.backend.githubToolsNotStarted":
     "{provider} kon de GitHub-tools niet ophalen, omdat GitHub niet antwoordde. Open GitHub in Marktplaats, Apps, en verbind het opnieuw als daarom wordt gevraagd. Begin daarna een nieuwe chat om het opnieuw te proberen.",
+  "error.backend.computerUseNotStarted":
+    "{provider} kon PC-besturing niet starten, dus agents kunnen nu geen andere apps gebruiken. Begin een nieuwe chat om het opnieuw te proberen. Als het weer mislukt, start OpenBot opnieuw en controleer de instelling in Instellingen, PC-besturing.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot kon de lokale inlogverbinding voor deze server niet starten. Start OpenBot opnieuw en probeer het nog eens.",
   "error.backend.mcpOAuthSignInNeeded":
     "De inlog bij deze MCP-server is verlopen. De gebruiker moet opnieuw inloggen in OpenBot.",
-  "error.backend.mcpOAuthRenewalFailed":
-    "OpenBot kon de aanmelding bij deze MCP-server nu niet vernieuwen. De aanmelding blijft bewaard en de volgende aanvraag probeert het opnieuw. Blijft deze fout, dan kan de gebruiker zich in OpenBot afmelden bij de server en opnieuw aanmelden.",
   "error.backend.mcpServerUnreachable": "OpenBot kan de server niet bereiken. Controleer de URL en je netwerk.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot vertrouwt het beveiligingscertificaat van deze server niet. Zorg dat de computer waarop OpenBot draait het vertrouwt. Heb je het vertrouwd nadat OpenBot was gestart, sluit OpenBot dan op die computer af en open het opnieuw.",
   "error.backend.mcpLocalServerOff":
     "Er reageert geen server op {address} op deze computer. Start de server, of zet hem aan in de app die hem draait, en probeer het opnieuw.",
   "error.backend.mcpServerBlocked":
@@ -410,6 +423,13 @@ export const messages = {
   "error.backend.libraryFolderGone": "De map bestaat niet of is al verwijderd.",
   "error.backend.libraryFolderOtherAgent": "Een bestand kan alleen naar een map van zijn agent.",
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
+  "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
+  "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
+  "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
+  "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
+  "error.backend.dashboardRefresh":
+    "De automatische update heeft een opdracht en een interval van 10 seconden tot 1 dag nodig.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -419,6 +439,8 @@ export const messages = {
   "error.backend.readBoundaryUnavailable": "De leesgrens is niet meer beschikbaar.",
   "error.backend.sharedFileOutside": "Een gedeeld bestand moet in de gedeelde map staan.",
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
+  "error.backend.pathIsFolder":
+    "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",
@@ -515,6 +537,7 @@ export const messages = {
     "De server antwoordde met {status}. Controleer de API-sleutel of andere inloggegevens.",
   "error.backend.mcpServerHttpUrl":
     "De server antwoordde met {status}. Controleer de URL. De link kan onjuist, verlopen of verwijderd zijn.",
+  "error.backend.mcpServerTemporaryFailure": "{host} heeft nu een probleem. Probeer het over een paar minuten opnieuw.",
   "error.backend.mcpServerBearerKey":
     "Deze server gebruikt een API-sleutel, geen aanmelding. Zet bij Headers de sleutel op Authorization en de waarde op Bearer, een spatie en je API-sleutel.",
   "error.backend.mcpSignInAppUrl": "De inlogapp heeft een geldige server-URL nodig.",

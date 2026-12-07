@@ -77,8 +77,12 @@ const UNGROUPED_KINDS: ReadonlySet<ChatMessage["kind"]> = new Set([
   "memory-changes",
   "question",
   "no-answer",
+  "plan-stopped",
   "app-suggestion",
   "mcp-sign-in",
+  "skill",
+  "site",
+  "notice",
 ]);
 
 function sameSettings(before: ChatListViewInput, after: ChatListViewInput): boolean {

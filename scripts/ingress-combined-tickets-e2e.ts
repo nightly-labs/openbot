@@ -185,7 +185,8 @@ function probe(hostId: string, platforms: readonly MessagingPlatform[], webhooks
     issueDiscordRoute: (id) => centralAuth.issueDiscordRoute(id).pipe(toRemoteWorkflowError),
     issueWebhookRoute: (id) => centralAuth.issueWebhookRoute(id).pipe(toRemoteWorkflowError),
     issueTelegramRoute: (id) => centralAuth.issueTelegramRoute(id).pipe(toRemoteWorkflowError),
-    issueIngressTickets: (id, routes) => centralAuth.issueIngressTickets(id, routes).pipe(toRemoteWorkflowError),
+    issueIngressTickets: (id, routes, ingressHome) =>
+      centralAuth.issueIngressTickets(id, routes, ingressHome).pipe(toRemoteWorkflowError),
     issueGitHubRoute: () => Effect.fail(new RemoteWorkflowError({ cause: new Error("GitHub is not used.") })),
   });
   const states: string[] = [];

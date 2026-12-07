@@ -60,8 +60,10 @@ import { AgentRuntimeFields, useProviderAccounts } from "@/features/agents/compo
 import { AgentSessionSettingsSection } from "@/features/agents/components/agent-session-settings";
 import { AgentSharedTables } from "@/features/agents/components/agent-shared-tables";
 import { AgentTasksRow } from "@/features/agents/components/agent-tasks-row";
+import { AgentLiveVoicePage, AgentLiveVoiceRow } from "@/features/agents/components/agent-voice";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import { InstructionsLimit, instructionsTooLong } from "@/features/agents/components/instructions-limit";
+import { poolAccountModels } from "@/features/agents/model/agent-model-picker";
 import { useAgentAccessLevel } from "@/features/servers/model/use-server-roles";
 import { SettingsGroupRow, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -110,6 +112,7 @@ type AgentPage =
   | "folders"
   | "folder-browser"
   | "advanced"
+  | "voice"
   | "memory"
   | "routine";
 
@@ -317,6 +320,7 @@ function AgentForm({
             : current,
         );
       }
+      if (!accountChanged && edits.model !== undefined) void queryClient.invalidateQueries({ queryKey: accountsKey });
       if (photoChanged) {
         await setAgentAvatar(agent.id, photo ?? null, agent.serverId);
         setPhoto(undefined);
@@ -434,6 +438,7 @@ function AgentForm({
           reasoningEffort={edits.reasoningEffort ?? savedEffort}
           accounts={providerAccounts}
           accountId={account ?? savedAccount}
+          poolModels={accountChanged || !provider ? [] : poolAccountModels(hostAccounts, provider, savedAccount)}
           workspaceOnly={adminSettings ? workspaceAccessEnforced(adminSettings) : false}
           onChange={(value) => {
             change(value);
@@ -499,6 +504,7 @@ function AgentForm({
       {page === "instructions" ? <AgentInstructionsFileEditor agent={agent} available={available} /> : null}
       {page === "tables" ? <AgentSharedTables agent={agent} available={available} /> : null}
       {page === "publish" ? <AgentPublish agent={agent} available={available} /> : null}
+      {page === "voice" ? <AgentLiveVoicePage agent={agent} available={available} /> : null}
       {page === "usage" ||
       page === "memories" ||
       page === "skills" ||
@@ -534,6 +540,7 @@ function AgentForm({
               <Typography.Paragraph>{t("mobile.agent.runtime.model")}</Typography.Paragraph>
             </SettingsRow>
             <AgentBackupModelsRow agent={agent} server={host} available={available} />
+            <AgentLiveVoiceRow agent={agent} />
           </SettingsSection>
           <SettingsSection title={t("mobile.agent.groups.knows")}>
             {canManageAgentInstructions(agent.serverId) ? (

@@ -104,19 +104,7 @@ export const messages = {
   "mobile.server.hosted.intro.title": "エージェントを常に稼働",
   "mobile.server.hosted.intro.description":
     "クラウドサーバーは、コンピューターの電源が切れていてもエージェントとルーティンを実行します。セットアップと運用は OpenBot が行います。",
-  "mobile.server.hosted.planFacts": "{members} · {storage} · {sites} · {speed}",
-  "mobile.server.hosted.steps.title": "コンピューターで追加",
-  "mobile.server.hosted.steps.open": "コンピューターで OpenBot を開きます。",
-  "mobile.server.hosted.steps.settings": "「設定」→「ホスト型サーバー」に移動します。",
-  "mobile.server.hosted.steps.add": "「サーバーを追加」を選択し、プランを選びます。",
-  "mobile.server.hosted.plansToggle": "各プランの内容",
-  "mobile.server.hosted.computer.add": "クラウドサーバーを追加",
-  "mobile.server.hosted.computer.addHint":
-    "OpenBot で「設定」→「ホスト型サーバー」を開き、「サーバーを追加」を選択します。",
-  "mobile.server.hosted.computer.change": "プランを変更",
-  "mobile.server.hosted.computer.changeHint": "OpenBot で「設定」→「お支払い」を開きます。",
   "mobile.server.hosted.yourServers": "あなたのサーバー",
-  "mobile.server.hosted.currentPlan": "ご利用中のプラン",
   "mobile.server.hosted.soldOut": "売り切れ",
   "mobile.server.hosted.serverPlan": "{plan} · {interval}",
   "mobile.server.hosted.serverPlanEnds": "{plan} · {interval} · {date} に終了",
@@ -124,6 +112,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "支払い待ち",
   "mobile.server.hosted.state.setup": "セットアップ中",
   "mobile.server.hosted.state.restoring": "データを復元中",
+  "mobile.server.hosted.state.moving": "移行中",
   "mobile.server.hosted.state.starting": "起動中",
   "mobile.server.hosted.state.running": "稼働中",
   "mobile.server.hosted.state.stopped": "停止中",
@@ -488,9 +477,11 @@ export const messages = {
   "mobile.server.settings.signalHomeNoAnswer": "応答なし",
   "mobile.server.settings.signalHomePlaceHelsinki1": "ヘルシンキ 1",
   "mobile.server.settings.signalHomePlaceHelsinki2": "ヘルシンキ 2",
-  "mobile.server.settings.signalHomePlaceSanJose": "サンノゼ",
+  "mobile.server.settings.signalHomePlaceSanJose1": "サンノゼ 1",
+  "mobile.server.settings.signalHomePlaceSanJose2": "サンノゼ 2",
   "mobile.server.settings.signalHomePlaceSydney": "シドニー",
   "mobile.server.settings.signalHomePlaceSingapore": "シンガポール",
+  "mobile.server.settings.signalHomePlaceTokyo": "東京",
   "mobile.server.settings.voiceModelDescription":
     "このサーバーのエージェントは、字幕のない動画の音声をこのモデルで文字起こしします。",
   "mobile.server.settings.voiceModelLoading": "音声認識を読み込み中…",
@@ -537,6 +528,17 @@ export const messages = {
   "mobile.server.settings.agentTaskLimitDescription":
     "独自の上限がない各エージェントが同時に実行できるスレッド数です。",
   "mobile.server.settings.agentTaskLimitDefault": "デフォルト ({count})",
+  "mobile.server.settings.agentLimit": "このサーバーのエージェント",
+  "mobile.server.settings.agentLimitDescription": {
+    other: "このサーバーに置けるエージェントの数です。現在は {count} 個あります。",
+  },
+  "mobile.server.settings.agentLimitDefault": "デフォルト ({count})",
+  "mobile.server.settings.agentLimitOldApps":
+    "このサーバーのエージェントが {count} 個を超えると、最新ではない OpenBot アプリは更新するまでこのサーバーに接続できません。",
+  "mobile.server.settings.agentLimitLoadFailed": "このサーバーのエージェント上限を読み込めませんでした。",
+  "mobile.server.settings.agentLimitSaveFailed": "エージェント上限を保存できませんでした。もう一度お試しください。",
+  "mobile.server.settings.agentLimitUnsupported":
+    "ここでエージェント上限を変更するには、このサーバーの OpenBot を更新してください。",
   "mobile.server.settings.memoryLimit": "エージェントごとのメモリー数",
   "mobile.server.settings.memoryLimitDescription": "このサーバーの各エージェントが保持できるメモリーの数です。",
   "mobile.server.settings.memoryLimitLoadFailed": "このサーバーのメモリー上限を読み込めませんでした。",
@@ -915,7 +917,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "このチャットのすべてのメッセージが Telegram Orchestrator に届きます。",
   "mobile.server.connectors.telegram.helpRemoved":
-    "OpenBot ボットはこのチャットにいません。チャットを切断してから、ボットをもう一度追加してください。",
+    "ボットが削除されたか、グループがスーパーグループになりました。「別のチャットをリンク」でもう一度リンクしてください。",
   "mobile.server.connectors.telegram.helpRelay":
     "{host} の OpenBot は Telegram のメッセージを受信できません。{host} でサインインし、サーバー設定でサーバーに名前を付けて、OpenBot を開いたままにしてください。",
   "mobile.server.connectors.telegram.helpError":
@@ -1037,6 +1039,11 @@ export const messages = {
   "mobile.server.connectors.whatsapp.allowWork": "仕事を頼めるようにする",
   "mobile.server.connectors.whatsapp.readOnlyDetail":
     "読み取り専用: エージェントはこのチャットを読めますが、OpenBot がここに書き込むことはありません。",
+  "mobile.server.connectors.whatsapp.senderEveryMessageRow": "{kind} · すべてのメッセージ",
+  "mobile.server.connectors.whatsapp.answerEveryMessage": "すべてのメッセージに応答",
+  "mobile.server.connectors.whatsapp.answerMentionsOnly": "メンションのみに応答",
+  "mobile.server.connectors.whatsapp.everyMessageDetail":
+    "すべてのメッセージ: エージェントはこのグループのすべてのメッセージを読み、自分宛てのメッセージにだけ応答します。",
   "mobile.server.connectors.whatsapp.addContact": "連絡先を追加",
   "mobile.server.connectors.whatsapp.addGroup": "グループを追加",
   "mobile.server.connectors.whatsapp.contactTitle": "連絡先を追加",
@@ -1091,6 +1098,7 @@ export const messages = {
   "mobile.server.providers.relayHint":
     "OpenBot がこのスマートフォンでプロバイダーのサインインページを開きます。何かをコピーして戻す必要がある場合は、先に手順を表示します。",
   "mobile.server.providers.connectOnComputer": "コンピューターの OpenBot でこのプロバイダーを接続してください。",
+  "mobile.server.providers.turnOnOnComputer": "コンピューターの OpenBot でこのプロバイダーをオンにしてください。",
   "mobile.server.providers.signInTo": "{name} にサインイン",
   "mobile.server.providers.starting": "サーバーでサインインを開始しています…",
   "mobile.server.providers.openPage": "サインインページを開く",
@@ -1159,13 +1167,21 @@ export const messages = {
   "mobile.server.providers.status.ready": "インストール済み",
   "mobile.server.providers.status.notInstalled": "未インストール",
   "mobile.server.providers.status.checking": "確認中",
+  "mobile.server.providers.status.off": "オフ",
   "mobile.server.providers.addAccountWithCode": "コードでアカウントを追加",
+  "mobile.server.providers.addAccountWithKey": "API キーでアカウントを追加",
   "mobile.server.providers.accountSignInWithCode": "コードでログイン",
   "mobile.server.providers.accountsKeyHint":
     "各エージェントは1つのアカウントを使います。エージェントの設定で選んでください。新しいアカウントには、そのアカウントの API キーが必要です。",
   "mobile.server.providers.accountChangeKey": "キーを変更",
   "mobile.server.providers.accountKeyHint":
     "{provider} アカウントの API キーを貼り付けてください。キーはサーバーに送られます。このスマートフォンには保存されません。",
+  "mobile.server.providers.codexAccountKeyHint":
+    "OpenAI API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。OpenAI は各リクエストを ChatGPT プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.claudeAccountKeyHint":
+    "Anthropic API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Anthropic は各リクエストを Claude プランではなくキーに請求します。この電話はキーを保存しません。",
+  "mobile.server.providers.geminiAccountKeyHint":
+    "Gemini API キーを貼り付けてください。サーバーはこのアカウント専用としてキーを保存します。Google は各リクエストを Google AI プランではなくキーに請求します。この電話はキーを保存しません。",
   "mobile.server.providers.accountKeyChecking": "キーを確認中…",
   "mobile.server.providers.accountKeyAddFailed": "アカウントを追加できませんでした。もう一度お試しください。",
   "mobile.server.providers.pool": "アカウントをプール",
@@ -1210,12 +1226,15 @@ export const messages = {
   "mobile.server.providers.promptCacheLoadFailed": "このサーバーのプロンプトキャッシュ時間を読み込めませんでした。",
   "mobile.server.providers.cacheExpiryCompaction": "キャッシュの期限切れ前に圧縮",
   "mobile.server.providers.cacheExpiryCompactionHint":
-    "20 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
+    "10 万トークン以上のコンテキストを持つチャットが 1 時間のキャッシュでアイドル状態のとき、エージェントはキャッシュの期限切れ前にコンテキストを圧縮します。これにより、次のメッセージはキャッシュなしでコンテキスト全体を読み直しません。",
   "mobile.server.providers.cacheExpiryCompactionLoadFailed": "このサーバーの圧縮設定を読み込めませんでした。",
   "mobile.server.providers.compactWindow": "チャットを圧縮するサイズ",
   "mobile.server.providers.compactWindowHint":
     "チャットがこのサイズに達すると、Claude Code は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
+  "mobile.server.providers.compactWindowOpenBotHint":
+    "チャットがこのサイズに達すると、OpenBot は古いターンを要約します。小さくするとターンが速く安くなります。大きくすると詳細が多く残ります。ウィンドウが小さいモデルは、その上限で圧縮します。",
   "mobile.server.providers.compactWindowDefault": "Claude Code の既定",
+  "mobile.server.providers.compactWindowModelLimit": "モデルの上限",
   "mobile.server.providers.compactWindowTokens": "{size} トークン",
   "mobile.server.providers.compactWindowLoadFailed": "このサーバーの圧縮サイズを読み込めませんでした。",
   "mobile.server.environment.row": "変数",
@@ -1269,6 +1288,8 @@ export const messages = {
   "mobile.server.providers.museKeyInUse":
     "Muse はサインインではなく、このキーを使います。サインインを使うには、キーを削除してください。",
   "mobile.server.providers.sectionUse": "使用",
+  "mobile.server.providers.useProvider": "{name} を使う",
+  "mobile.server.providers.turnOnToUse": "{name} を使うにはオンにしてください。",
   "mobile.server.providers.unused": "使用しているエージェントはありません",
   "mobile.server.providers.usedByCount": { other: "{count} 個のエージェントが使用中" },
   "mobile.server.providers.defaultForNew": "新しいエージェントの既定",
@@ -1331,11 +1352,15 @@ export const messages = {
   "mobile.server.mcp.testDescription": "この設定で 1 回接続し、ツールの数を表示します。何も保存されません。",
   "mobile.server.mcp.testFailed": "MCP サーバーが応答しませんでした。",
   "mobile.server.mcp.connected": { other: "接続済み · ツール {count} 個" },
+  "mobile.server.mcp.noTools":
+    "接続済みですが、サーバーにツールがありません。サービス側の設定で有効になっているツールを確認して、もう一度テストしてください。",
   "mobile.server.mcp.signInOnComputer":
     "この MCP サーバーはサインインを求めています。コンピューターの OpenBot からサインインして、もう一度テストしてください。",
   "mobile.server.mcp.signIn": "サインイン",
   "mobile.server.mcp.signInHere":
     "この MCP サーバーはサインインを求めています。サインインをタップしてから、もう一度テストしてください。",
+  "mobile.server.mcp.signInNotOffered":
+    "このサーバーは OpenBot のサインインを受け付けません。アドレスやヘッダーのキーを受け付けるサーバーにはサインインは不要です。接続をテストをタップして、ツールが見つかるか確認してください。ツールが見つからない場合は、ローカルの MCP サーバーなど、別の方法で接続してください。",
   "mobile.server.mcp.signedInDescription": "{server} はこの MCP サーバーにサインインしています。",
   "mobile.server.mcp.signOut": "サインアウト",
   "mobile.server.mcp.saveFailed": "変更を保存できませんでした。もう一度お試しください。",
@@ -1388,6 +1413,9 @@ export const messages = {
   "mobile.server.planLimits.window.hours": { other: "{count} 時間" },
   "mobile.server.planLimits.window.minutes": "{minutes} 分",
   "mobile.server.planLimits.window.group": "{group} · {window}",
+  "mobile.server.planLimits.window.total": "合計",
+  "mobile.server.planLimits.window.cursorModels": "Cursor モデル",
+  "mobile.server.planLimits.window.otherModels": "その他のモデル",
   "mobile.server.settings.updates": "アップデート",
   "mobile.server.settings.updateAvailable": "アップデートあり",
   "mobile.server.route.updates": "アップデート",
@@ -1437,6 +1465,9 @@ export const messages = {
   "mobile.server.update.autoInstallTitle": "アップデートを自動的にインストールする",
   "mobile.server.update.autoInstallDescription":
     "{name} は、エージェントがアイドル状態になると、ダウンロードしたアップデートを適用して再起動します。メンバーの接続は短時間切れ、自動的に再接続されます。",
+  "mobile.server.update.earlyAccessTitle": "早期アクセス",
+  "mobile.server.update.earlyAccessDescription":
+    "{name} は各リリースを段階的な配信中に、ほとんどのサーバーより先に受け取ります。",
   "mobile.server.update.waitingFor": "{reasons} を待っています。",
   "mobile.server.update.disabledTitle": "リモートアップデートはオフです",
   "mobile.server.update.disabledDescription":

@@ -6,6 +6,8 @@ INSTALL=/opt/OpenBot
 HELPER=/usr/local/sbin/openbot-egress-firewall
 UNIT_DIRECTORY=/etc/systemd/system
 OPERATOR_KEYS=/etc/ssh/openbot-operator-keys
+FINISHED=/etc/openbot/bootstrapped
+APT_DEADLINE_SECONDS=600
 
 fail() {
   echo "$*" >&2
@@ -17,6 +19,15 @@ fail() {
 [ -d /run/systemd/system ] || fail "This computer has no systemd."
 [ -r "$INSTALL/hosted/service-user" ] || fail "OpenBot is not installed. Run install-server.sh first."
 command -v nft >/dev/null || fail "This computer has no nft command."
+
+apt_get() {
+  local deadline=$((SECONDS + APT_DEADLINE_SECONDS))
+  until apt-get -o DPkg::Lock::Timeout="$((deadline > SECONDS ? deadline - SECONDS : 0))" "$@"; do
+    [ "$SECONDS" -lt "$deadline" ] || fail "apt-get $1 failed for $APT_DEADLINE_SECONDS seconds."
+    echo "apt-get $1 failed. Another apt process can hold a lock. Retry in 10 seconds." >&2
+    sleep 10
+  done
+}
 
 changed=0
 write_file() {
@@ -48,6 +59,7 @@ if [ "$#" -eq 1 ]; then
   write_file 0644 "$OPERATOR_KEYS/root" < <(printf '%s\n' "${operator_keys[@]}")
 fi
 
+rm -f "$FINISHED"
 write_file 0644 /etc/ssh/sshd_config.d/00-openbot-hardening.conf <<EOF
 AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2 $OPERATOR_KEYS/%u
 PasswordAuthentication no
@@ -71,12 +83,12 @@ set -euo pipefail
 export LC_ALL=C
 STATE=/etc/openbot/egress-router
 PRIVATE4="0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4"
-GOOGLE6="2001:4860::/32, 2404:6800::/32, 2404:f340::/32, 2605:ef80::/32, 2606:40::/32, 2606:73c0::/32, 2607:1c0:241:40::/60, 2607:1c0:300::/40, 2607:f8b0::/32, 2620:11a:a000::/40, 2620:120:e000::/40, 2800:3f0::/32, 2a00:1450::/32, 2a03:ace0::/32, 2c0f:fb50::/32"
 
 user=$(</opt/OpenBot/hosted/service-user)
 uid=$(id -u "$user")
 # The DHCP servers of the current leases of systemd-networkd. None before the network starts.
 routers=$(sed -n 's/^SERVER_ADDRESS=//p' /run/systemd/netif/leases/* 2>/dev/null | sort -u | paste -sd, - || true)
+[ -n "$routers" ] || [ -s "$STATE" ] || routers=$(ip -4 route show default 2>/dev/null | awk '{ print $3 }' | sort -u | paste -sd, - || true)
 valid='^([0-9]{1,3}\.){3}[0-9]{1,3}(,([0-9]{1,3}\.){3}[0-9]{1,3})*$'
 if [[ $routers =~ $valid ]]; then
   if [ "$routers" != "$(cat "$STATE" 2>/dev/null || true)" ]; then
@@ -100,21 +112,12 @@ table inet openbot_egress {
     type ipv4_addr; flags interval
     elements = { $PRIVATE4, $routers }
   }
-  set private6 {
-    type ipv6_addr; flags interval
-    elements = { fc00::/7, fe80::/10, ff00::/8 }
-  }
-  set google6 {
-    type ipv6_addr; flags interval
-    elements = { $GOOGLE6 }
-  }
   chain output {
     type filter hook output priority filter; policy accept;
     oifname "lo" accept
     tcp dport 25 counter reject with tcp reset comment "no direct mail"
     meta skuid $uid ip daddr @private4 counter reject comment "service user: no local ranges or metadata"
-    meta skuid $uid ip6 daddr @private6 counter reject comment "service user: no local ranges"
-    meta skuid $uid ip6 daddr @google6 counter reject
+    meta skuid $uid meta nfproto ipv6 counter reject comment "service user: IPv4 only"
   }
 }
 RULES
@@ -157,8 +160,8 @@ for package in unattended-upgrades age; do
   dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q '^install ok installed$' || missing_packages+=("$package")
 done
 if [ "${#missing_packages[@]}" -gt 0 ]; then
-  apt-get -o DPkg::Lock::Timeout=600 update
-  apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends "${missing_packages[@]}"
+  apt_get update
+  apt_get install -y --no-install-recommends "${missing_packages[@]}"
 fi
 write_file 0644 /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
@@ -191,11 +194,12 @@ GRUB_CMDLINE_LINUX="$arguments"
 GRUB_TIMEOUT=5
 EOF
     echo "grub-pc grub-pc/install_devices multiselect /dev/$boot_disk" | debconf-set-selections
-    apt-get -o DPkg::Lock::Timeout=600 update
-    apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends grub-pc
+    apt_get update
+    apt_get install -y --no-install-recommends grub-pc
   else
     echo "This computer has no update-grub command and does not start with GRUB for BIOS. A new kernel can have no boot entry." >&2
   fi
 fi
 
+touch "$FINISHED"
 echo "The server is hardened. Router: $(<"/etc/openbot/egress-router"). Operator keys: $(grep -c . "$OPERATOR_KEYS/root" 2>/dev/null || true)."

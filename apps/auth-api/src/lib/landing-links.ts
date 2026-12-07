@@ -37,6 +37,7 @@ export const OPENBOT_LINKS = {
   download: "#download",
   news: "/news",
   guides: "/guides",
+  hostedServers: "https://openbot.run/guides/openbot-hosted-servers",
   marketplace: "/marketplace",
   changelog: "/changelog",
   releases: "https://github.com/nightly-labs/openbot/releases",

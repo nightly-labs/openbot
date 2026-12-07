@@ -19,6 +19,7 @@ export const messages = {
   "mobile.liveActivity.moreChats": {
     other: "+{count} más",
   },
+  "mobile.liveActivity.planStep": "Paso {current} de {total}",
   "mobile.liveActivity.question.fallback": "{name} necesita una respuesta.",
   "mobile.liveActivity.approval.fallback": "Revisa la acción solicitada antes de ejecutarla.",
   "mobile.liveActivity.takeover.fallback": "Completa el paso del navegador para que el agente pueda continuar.",
@@ -54,4 +55,8 @@ export const messages = {
   "mobile.liveActivity.island.approvalCommand": "El comando necesita revisión",
   "mobile.liveActivity.island.approvalFileChange": "Los cambios de archivos necesitan revisión",
   "mobile.liveActivity.island.approvalPermissions": "Los permisos necesitan revisión",
+  "mobile.liveActivity.androidChannel": "Actualizaciones en directo",
+  "mobile.liveActivity.voiceCall.mute": "Silenciar",
+  "mobile.liveActivity.voiceCall.unmute": "Activar",
+  "mobile.liveActivity.voiceCall.end": "Finalizar",
 } as const satisfies PartialTranslation<typeof source>;

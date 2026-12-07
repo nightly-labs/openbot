@@ -4,7 +4,9 @@ import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { errorReference } from "@openbot/user-errors/reference";
 import { Effect, Result, Schema } from "effect";
+import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
 import { runTeamEffect } from "./effect-boundary";
+import { REMOTE_REQUEST_MAX_WAIT_MILLISECONDS } from "./remote-path-watch";
 
 class RemoteRecoveryError extends Schema.TaggedError<RemoteRecoveryError>()("RemoteRecoveryError", {
   message: Schema.String,
@@ -31,8 +33,12 @@ function remoteCooldown(cooldowns: number): number {
   return Math.min(REMOTE_RETRY_COOLDOWN_MS * 2 ** cooldowns, REMOTE_RETRY_COOLDOWN_MAX_MS);
 }
 
-function withJitter(delay: number): number {
-  return Math.round(delay * (1 + REMOTE_RETRY_JITTER * Math.random()));
+function withJitter(delay: number, random: () => number = Math.random): number {
+  return Math.round(delay * (1 + REMOTE_RETRY_JITTER * random()));
+}
+
+export function remoteCooldownDelay(cooldowns: number, random: () => number = Math.random): number {
+  return withJitter(remoteCooldown(cooldowns), random);
 }
 
 function remoteRetryDelay(attempt: number, cooldowns = 0): number {
@@ -203,6 +209,7 @@ export function createRemoteConnectionRecovery(
   let attempt = 0;
   let cooldowns = 0;
   let hostAwayFailures = 0;
+  let presenceOffline = false;
   let lastAttemptAt = 0;
   let retryAt: number | null = null;
   let retryDelay: number | null = null;
@@ -226,6 +233,7 @@ export function createRemoteConnectionRecovery(
 
   function refresh() {
     if (disposed) return;
+    presenceOffline = false;
     checkOnReturn = false;
     suspended = false;
     retryAt = null;
@@ -242,6 +250,7 @@ export function createRemoteConnectionRecovery(
     const startingDelay = startingRetryDelay();
     retryAt ??= Date.now() + (startingDelay ?? retryDelay ?? remoteRetryDelay(attempt, cooldowns));
     if (startingDelay !== null) retryAt = Math.min(retryAt, Date.now() + startingDelay);
+    else if (presenceOffline) retryAt = Math.max(retryAt, lastAttemptAt + HOST_PRESENCE_OFFLINE_RETRY_MS);
     retryDelay = null;
     if (!active) return;
     const remaining = Math.max(0, retryAt - Date.now());
@@ -328,6 +337,7 @@ export function createRemoteConnectionRecovery(
             else if (interrupted) again = true;
             else {
               online = true;
+              presenceOffline = false;
               attempt = 0;
               cooldowns = 0;
               hostAwayFailures = 0;
@@ -351,6 +361,7 @@ export function createRemoteConnectionRecovery(
       }
       if (active) {
         suspended = false;
+        presenceOffline = false;
         if (running) return;
         else if (retryAt !== null) scheduleRetry();
         else {
@@ -372,6 +383,7 @@ export function createRemoteConnectionRecovery(
       scheduleRetry();
     },
     networkRestored() {
+      presenceOffline = false;
       if (disposed || suspended || online || running || retryAt === null) return;
       retryAt = null;
       attempt = 0;
@@ -391,11 +403,13 @@ export function createRemoteConnectionRecovery(
     },
     refresh,
     resume() {
+      presenceOffline = false;
       if (hostAwayFailures > 0) retryHostAwaySoon();
       else refresh();
     },
     resetBackoff() {
       if (disposed || suspended) return;
+      presenceOffline = false;
       if (hostAwayFailures > 0) {
         retryHostAwaySoon();
         return;
@@ -411,6 +425,28 @@ export function createRemoteConnectionRecovery(
       retryAt = null;
       cancelTimer();
       if (active) startRun();
+    },
+    hostOffline(): boolean {
+      if (disposed || suspended || online) return false;
+      presenceOffline = true;
+      if (!running && retryAt !== null) {
+        cancelTimer();
+        scheduleRetry();
+      }
+      return true;
+    },
+    hostOnline() {
+      presenceOffline = false;
+      if (disposed || suspended || online) return;
+      refresh();
+    },
+    hostPresenceCleared() {
+      if (!presenceOffline) return;
+      presenceOffline = false;
+      if (disposed || suspended || running || retryAt === null) return;
+      retryAt = null;
+      cancelTimer();
+      scheduleRetry();
     },
     dispose() {
       disposed = true;
@@ -471,19 +507,22 @@ export const resyncRemoteConversations = Effect.fn("RemoteRecovery.resyncConvers
   }
 });
 
-export const REMOTE_REQUEST_MAX_WAIT_MILLISECONDS = 60_000;
+const REMOTE_ANSWER_IDLE_MAX_MILLISECONDS = 60_000;
 
 export function startRemoteRequestDeadline(
   timeoutMs: number,
   lastAnswerAt: () => number,
+  lastProgressAt: () => number,
   expire: () => void,
   rearm: (timer: ReturnType<typeof setTimeout>) => void,
 ): ReturnType<typeof setTimeout> {
   const sentAt = performance.now();
   const limitAt = sentAt + Math.max(timeoutMs, REMOTE_REQUEST_MAX_WAIT_MILLISECONDS);
+  const answerIdleMs = Math.max(timeoutMs, REMOTE_ANSWER_IDLE_MAX_MILLISECONDS);
   const check = () => {
     const now = performance.now();
-    const next = Math.min(Math.max(sentAt, lastAnswerAt()) + timeoutMs, limitAt);
+    const answeredAt = Math.max(sentAt, lastAnswerAt());
+    const next = Math.min(Math.max(answeredAt, lastProgressAt()) + timeoutMs, answeredAt + answerIdleMs, limitAt);
     if (now >= next) expire();
     else rearm(setTimeout(check, next - now));
   };

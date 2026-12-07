@@ -1,4 +1,4 @@
-import { type ChannelSummary, type QueueSnapshot, queueHoldWorker } from "@openbot/contracts/ipc";
+import { type AgentApproval, type ChannelSummary, type QueueSnapshot, queueHoldWorker } from "@openbot/contracts/ipc";
 import type { SidebarAgentState, SidebarChannelWait, SidebarRoutinePhase } from "./sidebar-types";
 
 export type SidebarAttention =
@@ -9,6 +9,7 @@ export interface SidebarApproval {
   turnId: string;
   command?: string | null;
   reason?: string | null;
+  permissions?: AgentApproval["permissions"];
 }
 
 export interface SidebarAgentStatesInput {
@@ -22,6 +23,7 @@ export interface SidebarAgentStatesInput {
   pendingApprovals: Record<string, SidebarApproval | undefined>;
   failedTurns: Record<string, string | undefined>;
   usageLimits?: Record<string, number | null>;
+  mutedAgentIds?: ReadonlySet<string> | undefined;
 }
 
 export function isAgentWorking(
@@ -43,10 +45,12 @@ export function computeSidebarAgentStates(input: SidebarAgentStatesInput): Recor
     const marked = sidebarAgentWait(agentId, input) ?? routineBadge(agentId, input);
     if (marked) states[agentId] = marked;
     else if (isAgentWorking(agentId, input.activeTurns, input.queues)) states[agentId] = { kind: "working" };
-    else if ((input.unreadReplies[agentId] ?? 0) > 0) {
-      states[agentId] = { kind: "unread", count: input.unreadReplies[agentId] ?? 1 };
-    } else if ((input.unreadThreadReplies?.[agentId] ?? 0) > 0) states[agentId] = { kind: "unread", count: 0 };
-    else if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
+    else if (input.mutedAgentIds?.has(agentId)) continue;
+    else {
+      const unread = (input.unreadReplies[agentId] ?? 0) + (input.unreadThreadReplies?.[agentId] ?? 0);
+      if (unread > 0) states[agentId] = { kind: "unread", count: unread };
+      else if (input.recentReplies[agentId]) states[agentId] = { kind: "responded" };
+    }
   }
   return states;
 }
@@ -118,8 +122,10 @@ function questionWait(questions: readonly { question: string }[] | undefined): S
   return { kind: "waiting", reason: "question", detail: questions?.[0]?.question.trim() || null };
 }
 
-function approvalWait(approval: Pick<SidebarApproval, "command" | "reason">): SidebarChannelWait {
-  return { kind: "waiting", reason: "approval", detail: approval.command?.trim() || approval.reason?.trim() || null };
+function approvalWait(approval: Pick<SidebarApproval, "command" | "reason" | "permissions">): SidebarChannelWait {
+  const command = approval.command?.trim() || null;
+  const reason = approval.reason?.trim() || null;
+  return { kind: "waiting", reason: "approval", detail: approval.permissions ? reason || command : command || reason };
 }
 
 interface SidebarThreadRequest {

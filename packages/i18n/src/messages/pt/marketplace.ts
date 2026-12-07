@@ -140,6 +140,7 @@ export const messages = {
   "marketplace.xApp.doneDescription": "Responda a um post no X e mencione @openbot_. A resposta espera no chat do X.",
   "marketplace.app.onePasswordCategory": "Gerenciamento de logins e credenciais",
   "marketplace.app.yourApps": "Seus apps",
+  "marketplace.app.off": "Desativado",
   "marketplace.app.addCustom": "Adicionar personalizado",
   "marketplace.app.server": "Servidor",
   "marketplace.app.command": "Comando",
@@ -477,7 +478,8 @@ export const messages = {
   "marketplace.plugin.composio.prompt.inbox": "Resuma meus e-mails não lidos e rascunhe respostas para os urgentes.",
   "marketplace.plugin.composio.prompt.handoff": "Publique um resumo deste pull request no canal da nossa equipe.",
   "marketplace.plugin.composio.prompt.apps": "Quais apps e ações você pode usar pelo Composio?",
-  "marketplace.plugin.composio.hint.apiKey": "Ela fica na sua conta Composio, em Settings > Sessions & API Key.",
+  "marketplace.plugin.composio.hint.apiKey":
+    "Use a chave do Composio Connect que começa com ck_. Ela fica na sua conta Composio, em Settings > Sessions & API Key. Uma chave de projeto que começa com ak_ não funciona aqui, porque precisa de um endereço de sessão próprio.",
   "marketplace.plugin.neon.tagline": "Projetos, branches e migrações de Postgres",
   "marketplace.plugin.neon.description":
     "O Neon permite que agentes listem projetos e branches, executem SQL, leiam esquemas de tabelas, testem mudanças de esquema em uma branch temporária, encontrem consultas lentas e pesquisem a documentação do Neon. Cada usuário entra com a própria conta Neon pelo navegador e pode escolher acesso somente leitura ao autorizar. Com acesso total, os agentes podem executar SQL que altera ou exclui dados, e criar, redefinir ou excluir branches, bancos de dados e projetos. O Neon recomenda seu servidor MCP para desenvolvimento e testes, não para bancos de dados de produção.",
@@ -668,6 +670,26 @@ export const messages = {
   "marketplace.skills.dialog.full": "Limite de habilidades atingido",
   "marketplace.skills.dialog.unread": "Habilidades não lidas",
   "marketplace.skills.local.gone": "Nenhum agente tem esta habilidade agora.",
+  "marketplace.skills.library.deleteTitle": "Excluir da biblioteca",
+  "marketplace.skills.library.deleteDescription":
+    "Exclui esta habilidade da biblioteca de habilidades. Os agentes que a têm também a perdem.",
+  "marketplace.skills.library.confirmTitle": 'Excluir "{name}"?',
+  "marketplace.skills.library.confirmDescription":
+    "Isto exclui a habilidade da biblioteca de habilidades. Não é possível desfazer.",
+  "marketplace.skills.library.confirm": "Excluir habilidade",
+  "marketplace.skills.library.removedFrom": { one: "Removida de {count} agente", other: "Removida de {count} agentes" },
+  "marketplace.skills.library.unused": "Em nenhum agente",
+  "marketplace.skills.library.selectAll": "Selecionar tudo",
+  "marketplace.skills.library.deleteCount": { one: "Excluir {count}", other: "Excluir {count}" },
+  "marketplace.skills.library.select": "Selecionar {name}",
+  "marketplace.skills.library.toDelete": "Habilidades a excluir",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "Excluir {count} habilidade?",
+    other: "Excluir {count} habilidades?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Nenhum agente tem estas habilidades. Isto as exclui da biblioteca de habilidades. Não é possível desfazer.",
+  "marketplace.skills.library.confirmMany": { one: "Excluir {count} habilidade", other: "Excluir {count} habilidades" },
   "marketplace.notice.agentAdded": "{name} adicionado.",
   "marketplace.notice.agentUpdated": "{name} atualizado.",
   "marketplace.notice.appConnected": "{name} conectado.",

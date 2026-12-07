@@ -64,6 +64,7 @@ export const messages = defineMessages("error.team", {
     "This connection does not support a new conversation or compaction in a channel.",
   "error.team.channelPictureUnsupported": "Channel pictures are not supported by this connection.",
   "error.team.channelDeleteUnsupported": "Channel deletion is not supported by this connection.",
+  "error.team.routineCheckScriptsUnsupported": "Routine check scripts are not supported by this connection.",
   "error.team.historyDeleteUnsupported": "Deleting the history is not supported by this connection.",
   "error.team.channelTaskCancelUnsupported": "Cancelling channel tasks is not supported by this connection.",
   "error.team.membersCannotDeleteChannels": "Members cannot delete channels.",
@@ -74,6 +75,7 @@ export const messages = defineMessages("error.team", {
   "error.team.agentInstallUnsupported": "Adding agents is not supported by this connection.",
   "error.team.agentHideUnsupported": "Hiding agents is not supported by this connection.",
   "error.team.agentColorsUnsupported": "Agent colors are not supported by this connection.",
+  "error.team.agentVoicesUnsupported": "Agent voices are not supported by this connection.",
   "error.team.chatColorsUnsupported": "Chat colors are not supported by this connection.",
   "error.team.routineRunPlaceUnsupported": "This connection cannot change where a routine runs.",
   "error.team.routinePauseReasonsUnsupported": "This connection cannot show why a routine is paused.",
@@ -83,6 +85,7 @@ export const messages = defineMessages("error.team", {
   "error.team.threadQueueUnsupported": "This connection cannot show the queue of a side thread.",
   "error.team.threadRequestsUnsupported": "This connection cannot show the requests of a side thread to other agents.",
   "error.team.hostTurnLimitsUnsupported": "This connection cannot show or change the thread limits of the server.",
+  "error.team.hostAgentLimitUnsupported": "This connection cannot show or change the agent limit of the server.",
   "error.team.usageLimitUnsupported": "This connection cannot show or change the usage limits of agents.",
   "error.team.hermesImportUnsupported": "This connection cannot import Hermes profiles from the server.",
   "error.team.providerDetectionUnsupported": "This connection cannot find the model servers and agents of the server.",
@@ -90,9 +93,12 @@ export const messages = defineMessages("error.team", {
   "error.team.routineFlowStopUnsupported": "This connection cannot stop a routine run.",
   "error.team.sidebarFoldersUnsupported": "Folders in folders are not supported by this connection.",
   "error.team.libraryFoldersUnsupported": "Library folders are not supported by this connection.",
+  "error.team.dashboardUnsupported": "The Dashboard is not supported by this connection.",
   "error.team.workflowFoldersUnsupported": "Workflow folders are not supported by this connection.",
   "error.team.agentNotificationLevelsUnsupported":
     "This server cannot keep your own notification level for each agent. Update OpenBot on the computer that runs it.",
+  "error.team.notificationRulesUnsupported":
+    "This server cannot save your notification rules. Update OpenBot on the computer that runs it.",
   "error.team.sidebarPinsUnsupported":
     "This server cannot keep your pinned chats for all of your devices. Update OpenBot on the computer that runs it.",
   "error.team.agentInstructionsUnsupported": "Editing agent instructions is not supported by this connection.",
@@ -146,6 +152,8 @@ export const messages = defineMessages("error.team", {
   "error.team.promptCacheTtlUnsupported": "The prompt cache time is not supported by this connection.",
   "error.team.claudeUserSetupUnsupported": "This connection does not support the Claude Code setup switch.",
   "error.team.claudeCompactWindowUnsupported": "This connection does not support the Claude compaction size.",
+  "error.team.contextCompactionSizesUnsupported":
+    "This connection does not support the compaction size for this provider.",
   "error.team.cacheExpiryCompactionUnsupported":
     "This connection does not support compaction before the cache expires.",
   "error.team.mediaApprovalCreditsUnsupported": "This connection does not support the credit approval limit.",
@@ -212,6 +220,8 @@ export const messages = defineMessages("error.team", {
   "error.team.agentWaitsUnsupported": "Open waits are not supported by this connection.",
   "error.team.pendingApprovalUnsupported": "Reading a whole approval is not supported by this connection.",
   "error.team.pendingPromptsUnsupported": "Reading the open questions is not supported by this connection.",
+  "error.team.attentionQueueUnsupported":
+    "Reading the list of things that need you is not supported by this connection.",
   "error.team.phoneFeedbackUnsupported": "Sending a report from the phone app is not supported by this connection.",
   "error.team.messagePinsUnsupported": "Pinned messages are not supported by this connection.",
   "error.team.queuedMessageThreadUnsupported":
@@ -225,4 +235,6 @@ export const messages = defineMessages("error.team", {
   "error.team.remoteChatContentUnsupported":
     "The remote content setting is not supported by this connection. Update OpenBot on the server.",
   "error.team.remoteChatContentRequired": "The remote content setting must be on or off.",
+  "error.team.turnRetryUnsupported": "This server cannot retry a turn. Update OpenBot on the server.",
+  "error.team.retryModelInvalid": "The retry model is not valid.",
 });

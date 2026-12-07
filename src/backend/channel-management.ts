@@ -122,8 +122,8 @@ export function channelDraftChange(
       throw new Error("No agent has that id. Get the id from openbot.list_agents.");
     if (agentAccessRank(access.level(agentId)) < agentAccessRank("chat"))
       throw new Error(`The person who asked cannot chat with ${name}, so it stays out.`);
-    if (channel.members.length >= INPUT_LIMITS.agents)
-      throw new Error(`A channel has at most ${INPUT_LIMITS.agents} members.`);
+    if (channel.members.length >= INPUT_LIMITS.hostAgents)
+      throw new Error(`A channel has at most ${INPUT_LIMITS.hostAgents} members.`);
     return {
       draft: { ...draft, members: [...channel.members, { agentId }] },
       note: (agent, person) => sourceText("status.agent.channelMemberAdded", { agent, member: name, person }),

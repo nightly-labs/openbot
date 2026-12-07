@@ -159,6 +159,7 @@ export const messages = {
     "X'te bir gönderiyi yanıtlayın ve @openbot_ hesabını etiketleyin. Yanıt X sohbetinde bekler.",
   "marketplace.app.onePasswordCategory": "Oturum açma ve kimlik bilgisi yönetimi",
   "marketplace.app.yourApps": "Uygulamalarınız",
+  "marketplace.app.off": "Kapalı",
   "marketplace.app.addCustom": "Özel ekle",
   "marketplace.app.server": "Sunucu",
   "marketplace.app.command": "Komut",
@@ -495,7 +496,7 @@ export const messages = {
   "marketplace.plugin.composio.prompt.handoff": "Bu çekme isteğinin özetini ekip kanalımıza gönder.",
   "marketplace.plugin.composio.prompt.apps": "Composio üzerinden hangi uygulamaları ve eylemleri kullanabilirsin?",
   "marketplace.plugin.composio.hint.apiKey":
-    "Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz.",
+    "ck_ ile başlayan Composio Connect anahtarını kullanın. Composio hesabınızda, Settings > Sessions & API Key altında bulabilirsiniz. ak_ ile başlayan bir proje anahtarı burada çalışmaz, çünkü kendi oturum adresine ihtiyaç duyar.",
   "marketplace.plugin.neon.tagline": "Postgres projeleri, dalları ve geçişleri",
   "marketplace.plugin.neon.description":
     "Neon, ajanların projeleri ve dalları listelemesine, SQL çalıştırmasına, tablo şemalarını okumasına, şema değişikliklerini geçici bir dalda test etmesine, yavaş sorguları bulmasına ve Neon belgelerinde arama yapmasına olanak tanır. Her kullanıcı tarayıcı üzerinden kendi Neon hesabında oturum açar ve yetki verirken salt okunur erişimi seçebilir. Tam erişimle ajanlar verileri değiştiren veya silen SQL çalıştırabilir; dalları, veritabanlarını ve projeleri oluşturabilir, sıfırlayabilir veya silebilir. Neon, MCP sunucusunu üretim veritabanları için değil, geliştirme ve test için önerir.",
@@ -683,6 +684,25 @@ export const messages = {
   "marketplace.skills.dialog.full": "Beceri sınırına ulaşıldı",
   "marketplace.skills.dialog.unread": "Beceriler okunamadı",
   "marketplace.skills.local.gone": "Şu anda hiçbir ajanda bu beceri yok.",
+  "marketplace.skills.library.deleteTitle": "Kitaplıktan sil",
+  "marketplace.skills.library.deleteDescription":
+    "Bu beceriyi beceri kitaplığından siler. Ona sahip ajanlar da onu kaybeder.",
+  "marketplace.skills.library.confirmTitle": '"{name}" silinsin mi?',
+  "marketplace.skills.library.confirmDescription": "Bu, beceriyi beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirm": "Beceriyi sil",
+  "marketplace.skills.library.removedFrom": { one: "{count} ajandan kaldırılır", other: "{count} ajandan kaldırılır" },
+  "marketplace.skills.library.unused": "Hiçbir ajanda değil",
+  "marketplace.skills.library.selectAll": "Tümünü seç",
+  "marketplace.skills.library.deleteCount": { one: "{count} sil", other: "{count} sil" },
+  "marketplace.skills.library.select": "{name} seç",
+  "marketplace.skills.library.toDelete": "Silinecek beceriler",
+  "marketplace.skills.library.confirmManyTitle": {
+    one: "{count} beceri silinsin mi?",
+    other: "{count} beceri silinsin mi?",
+  },
+  "marketplace.skills.library.confirmManyDescription":
+    "Hiçbir ajanda bu beceriler yok. Bu, onları beceri kitaplığından siler. Geri alınamaz.",
+  "marketplace.skills.library.confirmMany": { one: "{count} beceriyi sil", other: "{count} beceriyi sil" },
 
   "marketplace.notice.agentAdded": "{name} eklendi.",
   "marketplace.notice.agentUpdated": "{name} güncellendi.",

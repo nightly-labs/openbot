@@ -1,4 +1,9 @@
-import { emptyAnalyticsTotals, type HostAnalytics, type MachineMetrics } from "@openbot/contracts/ipc";
+import {
+  type AnalyticsModel,
+  emptyAnalyticsTotals,
+  type HostAnalytics,
+  type MachineMetrics,
+} from "@openbot/contracts/ipc";
 import { UsageMachineMeter } from "@openbot/ui/features/usage/UsageMachineMeter";
 import { onCleanup } from "solid-js";
 import { fn } from "storybook/test";
@@ -9,7 +14,7 @@ import { mockHostAnalytics } from "../src/preview/mock-agent-analytics";
 import { createMockOpenBot } from "./mock-openbot";
 
 function UsageStory(props: {
-  state: "ready" | "empty" | "loading" | "error" | "unsupported" | "large" | "small" | "long";
+  state: "ready" | "empty" | "loading" | "error" | "unsupported" | "large" | "small" | "long" | "cache";
   narrow?: boolean;
   agentId?: string;
   machine?: "normal" | "high";
@@ -45,6 +50,7 @@ function UsageStory(props: {
       ...cell,
       estimatedCostUsd: cell.estimatedCostUsd === null ? null : cell.estimatedCostUsd * factor,
     }));
+    if (props.state === "cache") data.models = data.models.map(cacheMix);
     if (props.state === "empty")
       return { ...data, totals: emptyAnalyticsTotals(), models: [], daily: [], agents: [], providerDaily: [] };
     return data;
@@ -78,6 +84,13 @@ function UsageStory(props: {
     </PlatformProvider>
   );
 }
+function cacheMix<Row extends AnalyticsModel>(row: Row, index: number): Row {
+  const input = (row.uncachedInput ?? 0) + (row.cachedInput ?? 0);
+  if (index === 0)
+    return { ...row, cachedInput: input * 0.9, uncachedInput: input * 0.05, cacheCreation: input * 0.05 };
+  if (index === 1) return { ...row, cachedInput: input * 0.2, uncachedInput: input * 0.8, cacheCreation: 0 };
+  return { ...row, cachedInput: null, incompleteRecords: 1 };
+}
 const GB = 1024 ** 3;
 
 function machineMetrics(load: "normal" | "high"): MachineMetrics {
@@ -109,6 +122,7 @@ export const Unsupported: Story = { args: { state: "unsupported" } };
 export const Narrow: Story = { args: { narrow: true } };
 export const LargeNumbers: Story = { args: { state: "large" } };
 export const SmallCosts: Story = { args: { state: "small" } };
+export const CacheHitRates: Story = { args: { state: "cache" } };
 export const LongModelNames: Story = { args: { state: "long", narrow: true } };
 
 export const SingleAgent: Story = { args: { agentId: "chief" } };

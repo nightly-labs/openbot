@@ -8,8 +8,16 @@ import {
   type ClientBrowserTarget,
   type ClientTab,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { redactText } from "@openbot/logging";
 import { Effect, Schema } from "effect";
-import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
+import { type BrowserStepOutcome, runBrowserScript } from "../browser-script";
+import {
+  BROWSER_SCRIPT_DEFAULT_TIMEOUT_MS,
+  BROWSER_SCRIPT_MAX_STEPS,
+  type BrowserToolArguments,
+  parseBrowserToolCall,
+} from "../browser-tools";
+import { boundedScriptValue } from "../model-text-limit";
 import { type DynamicToolResult, isRecord } from "../protocol";
 
 const TAB_PREFIX = "chrome:";
@@ -48,7 +56,7 @@ export function isClientBrowserCall(tool: string, args: unknown): boolean {
 }
 
 const NOTE =
-  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, press, scroll, wait_for and close_tab; open with browser: "chrome" opens one there. The person approves each new site; a denied action is final.';
+  'chromeTabs are the open tabs of the person\'s own Chrome; the first is the tab that the person looks at now. They take snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab; open with browser: "chrome" opens one there. open, navigate and wait_for return a snapshot; use run_script for a known sequence of steps. The person approves each new site; a denied action is final.';
 
 export function withClientTabs(
   result: DynamicToolResult,
@@ -64,7 +72,7 @@ export function withClientTabs(
   return { ...result, contentItems: [...result.contentItems, { type: "inputText", text }] };
 }
 
-const TOOLS = "snapshot, screenshot, navigate, click, type, press, scroll, wait_for and close_tab";
+const TOOLS = "snapshot, screenshot, navigate, click, type, press, scroll, wait_for, run_script and close_tab";
 const UNSUPPORTED = `On a Chrome tab, use only ${TOOLS}.`;
 const PERSON_TYPES_SECRETS =
   "On a Chrome tab, the person types passwords and other secrets. Ask the person to type it in that tab, then go on.";
@@ -88,7 +96,7 @@ const EXTENSION_LATE = "The command took too long, and the agent was told that i
 
 function failureText(error: ClientBrowserFailed): string {
   if (!error.message) return FAILURES[error.code];
-  if (error.code === "failed") return `${FAILURES.failed} ${error.message}`;
+  if (error.code === "failed") return `${FAILURES.failed} ${redactText(error.message)}`;
   return error.code === "timeout" && error.message !== EXTENSION_LATE ? error.message : FAILURES[error.code];
 }
 
@@ -169,6 +177,86 @@ function toolResult(memberId: string, chrome: string, result: ClientBrowserResul
   ];
 }
 
+const READS_PAGE = new Set(["open", "navigate", "wait_for"]);
+const ACTS_ON_PAGE = new Set(["click", "type", "press", "scroll"]);
+const SCRIPT_UNSUPPORTED =
+  "On a Chrome tab, a script can use navigate, click, type, press, scroll, waitFor with text or a time, sleep and snapshot.";
+
+type ChromeCall = (command: ClientBrowserCommand) => Effect.Effect<ClientBrowserResult, ClientBrowserFailed>;
+
+function readAfter(call: ChromeCall, tabId: string, memberId: string, chrome: string) {
+  return call({ kind: "snapshot", tabId }).pipe(
+    Effect.map((result) => toolResult(memberId, chrome, result)),
+    Effect.catchTag("ClientBrowserFailed", (error) =>
+      Effect.succeed([{ type: "inputText" as const, text: JSON.stringify({ snapshotError: failureText(error) }) }]),
+    ),
+  );
+}
+
+function stepOutcome(error: ClientBrowserFailed): BrowserStepOutcome {
+  return error.code === "not-found" ? { status: "tab_closed" } : { status: "error", error: failureText(error) };
+}
+
+const runChromeScript = Effect.fn("runChromeScript")(function* (
+  call: ChromeCall,
+  args: BrowserToolArguments<"run_script">,
+  tabId: string,
+  memberId: string,
+  chrome: string,
+  firstUrl: string | undefined,
+) {
+  let url = firstUrl;
+  const latest: { read: ClientBrowserResult | null } = { read: null };
+  const run = yield* runBrowserScript({
+    script: args.script,
+    timeoutMs: args.timeoutMs ?? BROWSER_SCRIPT_DEFAULT_TIMEOUT_MS,
+    maxSteps: BROWSER_SCRIPT_MAX_STEPS,
+    currentUrl: () => url,
+    stepsRunToEnd: true,
+    onSleep: () => {
+      latest.read = null;
+    },
+    runStep: (step) => {
+      const { action, ...fields } = step;
+      const command = clientCommand(action, { ...fields, tabId: args.tabId }, tabId);
+      if (isString(command))
+        return Effect.succeed<BrowserStepOutcome>({
+          status: "error",
+          error: command === UNSUPPORTED ? SCRIPT_UNSUPPORTED : command,
+        });
+      latest.read = null;
+      return call(command).pipe(
+        Effect.map((result): BrowserStepOutcome => {
+          if (result.tab) url = result.tab.url;
+          if (action === "snapshot") latest.read = result;
+          return action === "snapshot" ? { status: "ok", value: result.text } : { status: "ok" };
+        }),
+        Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(stepOutcome(error))),
+      );
+    },
+  });
+  const valueIsRead = latest.read !== null && run.value === latest.read.text;
+  const summary = {
+    tabId: args.tabId,
+    status: run.status,
+    steps: run.steps,
+    ...(run.value === undefined ? {} : { value: run.value }),
+    ...(valueIsRead ? {} : boundedScriptValue(run.value)),
+    ...(run.error === undefined ? {} : { error: redactText(run.error) }),
+    ...(run.log ? { log: run.log } : {}),
+    ...(url === undefined ? {} : { url }),
+  };
+  const ended = run.status === "tab_closed" || run.status === "user_control" || run.status === "dialog";
+  const final =
+    args.finalSnapshot === false || ended
+      ? []
+      : latest.read
+        ? toolResult(memberId, chrome, valueIsRead ? { ...latest.read, text: "" } : latest.read)
+        : yield* readAfter(call, tabId, memberId, chrome);
+  const items: DynamicToolResult["contentItems"] = [{ type: "inputText", text: JSON.stringify(summary) }, ...final];
+  return { success: run.status === "completed", contentItems: items };
+});
+
 export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* (
   browser: ClientBrowser | null,
   requesters: readonly string[],
@@ -190,27 +278,42 @@ export const runClientBrowserTool = Effect.fn("runClientBrowserTool")(function* 
     tabId = rest.join(":");
   }
   if (!browser || !memberId) return failure(NOT_SHARED);
+  const member = memberId;
+  const call: ChromeCall = (next) => browser.call(member, chrome, agent, next);
+  if (tool === "run_script") {
+    let parsed: ReturnType<typeof parseBrowserToolCall>;
+    try {
+      parsed = parseBrowserToolCall("run_script", args);
+    } catch (error) {
+      return failure(error instanceof Error ? error.message : UNSUPPORTED);
+    }
+    if (parsed.tool !== "run_script") return failure(UNSUPPORTED);
+    const script = parsed.args;
+    const firstUrl = browser
+      .tabs(member)
+      ?.find((shared) => shared.chrome === chrome)
+      ?.tabs.find((tab) => tab.id === tabId)?.url;
+    return yield* runChromeScript(call, script, tabId, member, chrome, firstUrl);
+  }
   const command = clientCommand(tool, args, tabId);
   if (isString(command)) return failure(command);
-  const member = memberId;
-  const run = (next: ClientBrowserCommand) =>
-    browser.call(member, chrome, agent, next).pipe(
-      Effect.map((result) => toolResult(member, chrome, result)),
-      Effect.catchTag("ClientBrowserFailed", (error) => Effect.fail(failureText(error))),
-    );
-  const followed =
-    isRecord(args) && args.snapshot === true && ["click", "type", "press", "scroll"].includes(tool)
-      ? run(command).pipe(
-          Effect.flatMap((items) => run({ kind: "snapshot", tabId }).pipe(Effect.map((more) => [...items, ...more]))),
-        )
-      : run(command);
-  return yield* followed.pipe(
+  const reads =
+    (READS_PAGE.has(tool) && !(command.kind === "wait_for" && "ms" in command)) ||
+    (isRecord(args) && args.snapshot === true && ACTS_ON_PAGE.has(tool));
+  return yield* call(command).pipe(
+    Effect.flatMap((result) => {
+      const items = toolResult(member, chrome, result);
+      const readTab = command.kind === "open" ? result.tab?.id : tabId;
+      return reads && readTab
+        ? readAfter(call, readTab, member, chrome).pipe(Effect.map((more) => [...items, ...more]))
+        : Effect.succeed(items);
+    }),
     Effect.map(
       (contentItems): DynamicToolResult => ({
         success: true,
         contentItems: contentItems.length ? contentItems : [{ type: "inputText", text: "Done." }],
       }),
     ),
-    Effect.catch((text) => Effect.succeed(failure(text))),
+    Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(failure(failureText(error)))),
   );
 });

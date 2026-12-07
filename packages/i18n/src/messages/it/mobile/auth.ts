@@ -32,6 +32,8 @@ export const messages = {
   "mobile.auth.signIn.helpStep1": "1. Apri OpenBot sul tuo computer.",
   "mobile.auth.signIn.helpStep2": "2. Vai in Impostazioni → Mobile Connect.",
   "mobile.auth.signIn.helpStep3": "3. Scegli «Aggiungi telefono» → «Sì, accedi», poi scansiona il codice qui.",
+  "mobile.auth.signIn.helpEmail":
+    "Se usi OpenBot in un browser o su un server, tocca Continua con l'email. Usa l'email del tuo account OpenBot.",
   "mobile.auth.signIn.emailButton": "Continua con l'email",
   "mobile.auth.done.title": "Connesso",
   "mobile.auth.done.body": "Hai effettuato l'accesso.",
@@ -93,4 +95,34 @@ export const messages = {
   "mobile.auth.error.photoConflict": "La tua foto è stata cambiata su un altro dispositivo. Riprova.",
   "mobile.auth.error.profileSaveFailed": "Impossibile salvare il profilo. Controlla la connessione e riprova.",
   "mobile.auth.error.signOutUnconfirmed": "Impossibile confermare l'uscita. Controlla la connessione e riprova.",
+  "mobile.auth.extensionSignIn.sheetTitle": "Accesso dell’estensione",
+  "mobile.auth.extensionSignIn.pendingTitle": "Accedere all’estensione di Chrome?",
+  "mobile.auth.extensionSignIn.pendingBody":
+    "Chrome su {platform} chiede di accedere come {email}. Tocca il numero mostrato dall’estensione.",
+  "mobile.auth.extensionSignIn.pendingBodyUnknown":
+    "Chrome chiede di accedere come {email}. Tocca il numero mostrato dall’estensione.",
+  "mobile.auth.extensionSignIn.number": "Numero {value}",
+  "mobile.auth.extensionSignIn.deny": "Nega",
+  "mobile.auth.extensionSignIn.snooze": "Sospendi",
+  "mobile.auth.extensionSignIn.snoozeMenuTitle": "Nascondi le nuove richieste di accesso",
+  "mobile.auth.extensionSignIn.snooze1h": "Per 1 ora",
+  "mobile.auth.extensionSignIn.snooze8h": "Per 8 ore",
+  "mobile.auth.extensionSignIn.snooze24h": "Per 24 ore",
+  "mobile.auth.extensionSignIn.snoozeOff": "Finché non le riattivo",
+  "mobile.auth.extensionSignIn.snoozedTitle": "Richieste di accesso sospese",
+  "mobile.auth.extensionSignIn.snoozedBody":
+    "OpenBot ha negato questa richiesta. Le nuove richieste di accesso dell’estensione restano nascoste fino a {time}.",
+  "mobile.auth.extensionSignIn.snoozedBodyOff":
+    "OpenBot ha negato questa richiesta. Le nuove richieste di accesso dell’estensione restano nascoste finché non le riattivi in Impostazioni > Profilo.",
+  "mobile.auth.extensionSignIn.undo": "Annulla",
+  "mobile.auth.extensionSignIn.approvedTitle": "Accesso all’estensione eseguito",
+  "mobile.auth.extensionSignIn.approvedBody": "Ora l’estensione usa {email}.",
+  "mobile.auth.extensionSignIn.blockedTitle": "Accesso bloccato",
+  "mobile.auth.extensionSignIn.blockedBody":
+    "Il numero non corrispondeva, quindi nessuno ha eseguito l’accesso. Se non l’hai richiesto, puoi ignorarlo.",
+  "mobile.auth.extensionSignIn.failedTitle": "Impossibile rispondere",
+  "mobile.auth.extensionSignIn.failedBody":
+    "OpenBot non ha raggiunto il servizio account. L’estensione è ancora in attesa.",
+  "mobile.auth.extensionSignIn.expiredTitle": "Richiesta scaduta",
+  "mobile.auth.extensionSignIn.expiredBody": "L’estensione ha smesso di attendere. Ricomincia dall’estensione.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -43,6 +43,7 @@
 @import "./styles/notices.css";
 @import "./styles/context-usage.css";
 @import "./styles/composer-stack.css";
+@import "./styles/requests-inbox.css";
 @import "./styles/interaction-cards.css";
 @import "./styles/media-approval.css";
 @import "./styles/browser-takeover.css";
@@ -50,6 +51,7 @@
 @import "./styles/question-prompt.css";
 @import "./styles/ui-blocks.css";
 @import "./styles/credits-hold.css";
+@import "./styles/result-wave.css";
 @import "./styles/surface-overrides.css";
 @import "./styles/browser-previews.css";
 @import "./styles/browser-dock.css";

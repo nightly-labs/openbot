@@ -22,13 +22,13 @@ import {
   decodeDiscordSessionHandoff,
   decodeJoinAnswer,
   decodeQueueHandoff,
-  decodeRefusals,
+  decodeStatusAnswer,
   decodeTrustedBatch,
 } from "./handoff-bodies";
 import type { RemoteTicketClaims } from "./protocol";
 import { sameSecret } from "./same-secret";
 import type { SignalService, SignalSibling, SignalSocketCounts, SignalTokens } from "./signal-service";
-import type { TrustedResumeTokenEntry } from "./state-snapshot";
+import { decodeRefusalsInTurns, eachInTurns, jsonStringStream, type TrustedResumeTokenEntry } from "./state-snapshot";
 import { type RemoteTokenService, RemoteTokenUnavailableError } from "./tokens";
 
 const HANDOFF_TOKEN_HEADER = "OpenBot-Handoff-Token";
@@ -39,17 +39,24 @@ const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const CLAIM_TIMEOUT_MILLISECONDS = 2_000;
 const FORWARD_TIMEOUT_MILLISECONDS = 15_000;
 const SYNC_TIMEOUT_MILLISECONDS = 5_000;
-const PING_TIMEOUT_MILLISECONDS = 1_000;
+const JOIN_TIMEOUT_MILLISECONDS = 60_000;
+const PING_TIMEOUT_MILLISECONDS = 10_000;
 const PING_INTERVAL_MILLISECONDS = 1_000;
 const PEER_GONE_PINGS = 2;
-const PEER_HUNG_PINGS = 5;
+const PEER_HUNG_MILLISECONDS = 60_000;
+const PEER_SLOW_ANSWER_MILLISECONDS = 1_000;
+const PEER_QUIET_MILLISECONDS = 3_000;
+const DRAIN_PAUSE_STEP_MILLISECONDS = 250;
+const DRAIN_PAUSE_LIMIT_MILLISECONDS = 120_000;
 const TRUST_FLUSH_MILLISECONDS = 250;
 const TRUST_BATCH_LIMIT = 5_000;
 const HANDOFF_BODY_BYTES_LIMIT = 64 * 1024 * 1024;
 const INGRESS_GONE_WAIT_MILLISECONDS = 5_000;
 const DRAIN_EXIT_GRACE_MILLISECONDS = 10_000;
+const DISCORD_RELEASE_MILLISECONDS_LIMIT = 5_000;
 const ALONE_CLOSE_WAIT_MILLISECONDS = 2_000;
 const WAVE_MILLISECONDS = 1_000;
+const INGRESS_DRAIN_MILLISECONDS_LIMIT = 900_000;
 const HOP_HEADERS = new Set(["host", "connection", "content-length", "transfer-encoding", "keep-alive"]);
 
 export type HandoffState = "starting" | "ready" | "draining";
@@ -68,16 +75,18 @@ export interface HandoffDependencies {
   readonly peerPort: number | null;
   readonly token: string | null;
   readonly drainSeconds: number;
+  readonly drainIngressPerSecond: number;
   readonly signal: SignalService;
   readonly tokens: RemoteTokenService;
   readonly runtime: ManagedRuntime.ManagedRuntime<SignalTokens, never>;
   readonly discordApi: () => DiscordApi | null;
-  readonly sealedState: () => string;
+  readonly sealedState: () => Promise<readonly string[]>;
   readonly writeSnapshot: () => Promise<void>;
   readonly handle: (request: Request) => Promise<Response>;
   readonly stopListening: () => void;
   readonly discordHandOver: () => Promise<DiscordGatewayHandoff | null>;
   readonly discordTakeOver: (handoff: DiscordGatewayHandoff | null) => void;
+  readonly holdsDiscord: () => boolean;
   readonly authEventApplied: () => void;
   readonly exit: () => Promise<void>;
 }
@@ -87,6 +96,7 @@ export interface DrainReport {
   waves: number;
   discordHandedOver: boolean;
   queueHandedOver: number;
+  pausedMilliseconds: number;
 }
 
 function connectionRefused(error: unknown): boolean {
@@ -98,6 +108,16 @@ function totalSockets(counts: SignalSocketCounts): number {
   return counts.unauthenticated + counts.ingress + counts.host + counts.client;
 }
 
+function ingressPerWave(ingress: number, perSecond: number): number {
+  const waves = Math.floor(INGRESS_DRAIN_MILLISECONDS_LIMIT / WAVE_MILLISECONDS);
+  return Math.max(perSecond, Math.ceil(ingress / waves));
+}
+
+function drainWindowMilliseconds(ingress: number, perWave: number, drainSeconds: number): number {
+  const ingressMilliseconds = Math.ceil(ingress / perWave) * WAVE_MILLISECONDS + INGRESS_GONE_WAIT_MILLISECONDS;
+  return Math.max(ingressMilliseconds, drainSeconds * 1_000);
+}
+
 const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 
 export class SignalHandoff {
@@ -105,14 +125,20 @@ export class SignalHandoff {
   readonly #marker = randomBytes(32).toString("base64url");
   #state: HandoffState = "starting";
   #role: SiblingRole | null = null;
+  #joining = false;
+  #peerAnsweredSinceLink = false;
   #missedPings = 0;
-  #unansweredPings = 0;
+  #lastAnswerAt = 0;
+  #lastAnswerMilliseconds = 0;
   #pinging = false;
+  #drainPause: Promise<void> | null = null;
   #pingTimer: ReturnType<typeof setInterval> | null = null;
   #trustTimer: ReturnType<typeof setInterval> | null = null;
   #pendingTrust: TrustedResumeTokenEntry[] = [];
   #drain: Promise<DrainReport> | null = null;
   #lastDrain: DrainReport | null = null;
+  #discordStop: Promise<DiscordGatewayHandoff | null> | null = null;
+  #closed = false;
 
   constructor(dependencies: HandoffDependencies) {
     this.#dependencies = dependencies;
@@ -128,6 +154,16 @@ export class SignalHandoff {
 
   ready(): void {
     if (this.#state === "starting") this.#state = "ready";
+  }
+
+  drainMilliseconds(): number {
+    const ingress = this.#dependencies.signal.socketCounts().ingress;
+    const perWave = ingressPerWave(ingress, this.#dependencies.drainIngressPerSecond);
+    return drainWindowMilliseconds(ingress, perWave, this.#dependencies.drainSeconds) + DRAIN_PAUSE_LIMIT_MILLISECONDS;
+  }
+
+  peerAnswerMilliseconds(): number | null {
+    return this.#role === null ? null : this.#lastAnswerMilliseconds;
   }
 
   readonly app: AppHandoff = {
@@ -147,7 +183,14 @@ export class SignalHandoff {
 
   async join(): Promise<JoinResult> {
     if (!this.#dependencies.token || !this.#dependencies.peerPort) return { kind: "alone" };
-    const answer = await this.#request("/handoff/join", "{}", SYNC_TIMEOUT_MILLISECONDS);
+    this.#joining = true;
+    const result = await this.#requestJoin();
+    this.#joining = result.kind === "joined";
+    return result;
+  }
+
+  async #requestJoin(): Promise<JoinResult> {
+    const answer = await this.#request("/handoff/join", "{}", JOIN_TIMEOUT_MILLISECONDS);
     if (answer === "refused") return { kind: "alone" };
     if (answer === "failed") return { kind: "refused" };
     if (answer.status === 404 || answer.status === 405) {
@@ -165,8 +208,11 @@ export class SignalHandoff {
 
   link(role: SiblingRole): void {
     this.#role = role;
+    this.#joining = false;
+    this.#peerAnsweredSinceLink = false;
     this.#missedPings = 0;
-    this.#unansweredPings = 0;
+    this.#lastAnswerAt = Date.now();
+    this.#lastAnswerMilliseconds = 0;
     this.#dependencies.signal.setSibling(this.#sibling(role));
     this.#dependencies.tokens.onTrustedResumeToken((entry) => {
       if (this.#pendingTrust.length < TRUST_BATCH_LIMIT) this.#pendingTrust.push(entry);
@@ -186,7 +232,12 @@ export class SignalHandoff {
     if (this.#pingTimer) clearInterval(this.#pingTimer);
     this.#trustTimer = null;
     this.#pingTimer = null;
-    if (role === "old") this.#dependencies.discordTakeOver(null);
+    if (role === "old" && reason === "left") this.#dependencies.discordTakeOver(null);
+    if (role === "old" && reason === "gone") void this.#takeOverDiscordWhenOldReleasesIt();
+    if (role === "new" && this.#state === "draining" && this.#discordStop === null) {
+      console.log("OpenBot Signal stops its Discord gateway: the new process stopped answering during the drain.");
+      void this.#stopDiscord();
+    }
     console.log(
       reason === "left"
         ? "OpenBot Signal handoff is complete. The other process left."
@@ -307,11 +358,35 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  async #takeOverDiscordWhenOldReleasesIt(): Promise<void> {
+    console.log("OpenBot Signal waits until the old process stops its Discord gateway.");
+    while (!this.#closed && !(await this.#oldReleasedDiscord())) await wait(PING_INTERVAL_MILLISECONDS);
+    if (this.#closed) return;
+    console.log("OpenBot Signal takes the Discord gateway: the old process does not hold it.");
+    this.#dependencies.discordTakeOver(null);
+  }
+
+  async #oldReleasedDiscord(): Promise<boolean> {
+    const answer = await this.#request("/handoff/status", "{}", PING_TIMEOUT_MILLISECONDS);
+    if (answer === "refused") return true;
+    if (answer === "failed") return false;
+    if (answer.status === 404) {
+      await answer.body?.cancel();
+      return true;
+    }
+    if (!answer.ok) {
+      await answer.body?.cancel();
+      return false;
+    }
+    return decodeStatusAnswer(await answer.text().catch(() => ""))?.discord === false;
+  }
+
   async #ping(): Promise<void> {
     if (this.#role === null || this.#pinging) return;
     this.#pinging = true;
+    const sentAt = Date.now();
     try {
-      this.#countPing(await this.#pingAnswer());
+      this.#countPing(await this.#pingAnswer(), sentAt);
     } finally {
       this.#pinging = false;
     }
@@ -322,20 +397,23 @@ export class SignalHandoff {
     if (answer === "refused") return "gone";
     if (answer === "failed") return "unanswered";
     await answer.body?.cancel();
+    if (answer.status === 409 && this.#role === "new" && !this.#peerAnsweredSinceLink) return "unanswered";
     if (answer.status === 404 || answer.status === 409) return "gone";
     return answer.ok ? "answered" : "unanswered";
   }
 
-  #countPing(result: "answered" | "gone" | "unanswered"): void {
+  #countPing(result: "answered" | "gone" | "unanswered", sentAt: number): void {
     if (this.#role === null) return;
     if (result === "answered") {
+      this.#peerAnsweredSinceLink = true;
       this.#missedPings = 0;
-      this.#unansweredPings = 0;
+      this.#lastAnswerAt = Date.now();
+      this.#lastAnswerMilliseconds = this.#lastAnswerAt - sentAt;
       return;
     }
     if (result === "gone") this.#missedPings += 1;
-    this.#unansweredPings += 1;
-    if (this.#missedPings >= PEER_GONE_PINGS || this.#unansweredPings >= PEER_HUNG_PINGS) this.#unlink("gone");
+    const hung = sentAt - this.#lastAnswerAt >= PEER_HUNG_MILLISECONDS;
+    if (this.#missedPings >= PEER_GONE_PINGS || hung) this.#unlink("gone");
   }
 
   routes(): Record<string, (request: Request, server: Server<unknown>) => Response | Promise<Response>> {
@@ -356,22 +434,26 @@ export class SignalHandoff {
       };
     const linkedOnly = (handler: (request: Request) => Response | Promise<Response>) =>
       guarded((request) => (this.#role === null ? new Response(null, { status: 409 }) : handler(request)));
+    const linkedOrJoining = (handler: (request: Request) => Response | Promise<Response>) =>
+      guarded((request) =>
+        this.#role === null && !this.#joining ? new Response(null, { status: 409 }) : handler(request),
+      );
     return {
       "/handoff/join": guarded(() => this.#acceptJoin()),
-      "/handoff/ping": linkedOnly(() => Response.json({ state: this.#state })),
-      "/handoff/claim-ticket": linkedOnly(async (request) => {
+      "/handoff/ping": linkedOrJoining(() => Response.json({ state: this.#state })),
+      "/handoff/claim-ticket": linkedOrJoining(async (request) => {
         const body = decodeClaimRequest(await readText(request));
         if (!body) return new Response(null, { status: 400 });
         return Response.json({ claimed: this.#dependencies.signal.claimTicket(body.jti, body.exp) });
       }),
-      "/handoff/auth-event": linkedOnly(async (request) => {
+      "/handoff/auth-event": linkedOrJoining(async (request) => {
         const event = decodeAuthEvent(await request.text());
         if (!event) return new Response(null, { status: 400 });
         applyAuthEvent(this.#dependencies.signal, event);
         this.#dependencies.authEventApplied();
         return new Response(null, { status: 204 });
       }),
-      "/handoff/trusted": linkedOnly(async (request) => {
+      "/handoff/trusted": linkedOrJoining(async (request) => {
         const body = decodeTrustedBatch(await readText(request));
         if (!body) return new Response(null, { status: 400 });
         const signal = this.#dependencies.signal;
@@ -379,12 +461,12 @@ export class SignalHandoff {
         return new Response(null, { status: 204 });
       }),
       "/handoff/refusals": linkedOnly(async (request) => {
-        const body = decodeRefusals(await readText(request));
-        if (!body) return new Response(null, { status: 400 });
-        this.#dependencies.signal.importRefusals(body);
+        const parts = await decodeRefusalsInTurns(await readText(request));
+        if (!parts) return new Response(null, { status: 400 });
+        await eachInTurns(this.#dependencies.signal.importRefusalSteps(parts), () => undefined);
         return new Response(null, { status: 204 });
       }),
-      "/handoff/forward": linkedOnly((request) => this.#acceptForward(request)),
+      "/handoff/forward": linkedOrJoining((request) => this.#acceptForward(request)),
       "/handoff/discord-call": linkedOnly((request) => this.#acceptDiscordCall(request)),
       "/handoff/discord-delivery": linkedOnly(async (request) => {
         const body = decodeDiscordDeliveryRequest(await readText(request));
@@ -406,8 +488,8 @@ export class SignalHandoff {
         return new Response(null, { status: 204 });
       }),
       "/handoff/leave": linkedOnly(async (request) => {
-        const body = decodeRefusals(await readText(request));
-        if (body) this.#dependencies.signal.importRefusals(body);
+        const parts = await decodeRefusalsInTurns(await readText(request));
+        if (parts) await eachInTurns(this.#dependencies.signal.importRefusalSteps(parts), () => undefined);
         await this.#flushTrust();
         this.#unlink("left");
         return new Response(null, { status: 204 });
@@ -426,18 +508,20 @@ export class SignalHandoff {
           linked: this.#role !== null,
           sockets: this.#dependencies.signal.socketCounts(),
           drain: this.#lastDrain,
+          discord: this.#dependencies.holdsDiscord(),
         }),
       ),
     };
   }
 
-  #acceptJoin(): Response {
+  async #acceptJoin(): Promise<Response> {
     if (this.#role !== null || this.#state !== "ready") return new Response(null, { status: 409 });
     this.link("new");
-    return Response.json(
-      { snapshot: this.#dependencies.sealedState(), discord: this.#dependencies.discordApi() !== null },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const sealed = await this.#dependencies.sealedState();
+    const discord = this.#dependencies.discordApi() !== null;
+    return new Response(jsonStringStream('{"snapshot":', sealed, `,"discord":${discord}}`), {
+      headers: { "Content-Type": "application/json;charset=utf-8", "Cache-Control": "no-store" },
+    });
   }
 
   async #acceptForward(request: Request): Promise<Response> {
@@ -488,6 +572,7 @@ export class SignalHandoff {
       waves: 0,
       discordHandedOver: false,
       queueHandedOver: 0,
+      pausedMilliseconds: 0,
     };
     this.#lastDrain = report;
     if (this.#role !== "new") {
@@ -497,17 +582,22 @@ export class SignalHandoff {
       return report;
     }
     await this.#sendRefusals("/handoff/refusals");
-    const windowMilliseconds = this.#dependencies.drainSeconds * 1_000;
-    const deadline = Date.now() + windowMilliseconds + DRAIN_EXIT_GRACE_MILLISECONDS;
-    const groups = signal.drainGroups();
-    const waves = Math.max(1, Math.floor(windowMilliseconds / WAVE_MILLISECONDS));
-    const perWave = Math.max(1, Math.ceil((groups.ingress.length + groups.hosts.length) / waves));
-    report.waves += await this.#closeInWaves(groups.ingress, perWave);
-    await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
-    report.discordHandedOver = await this.#handOverDiscord();
     report.queueHandedOver = await this.#handOverQueue();
-    report.waves += await this.#closeInWaves(groups.hosts, perWave);
-    await this.#waitForSockets(deadline, (counts) => totalSockets(counts) === 0);
+    const windowMilliseconds = this.#dependencies.drainSeconds * 1_000;
+    const groups = signal.drainGroups();
+    const ingressWave = ingressPerWave(groups.ingress.length, this.#dependencies.drainIngressPerSecond);
+    const deadline =
+      Date.now() +
+      drainWindowMilliseconds(groups.ingress.length, ingressWave, this.#dependencies.drainSeconds) +
+      DRAIN_EXIT_GRACE_MILLISECONDS;
+    const waves = Math.max(1, Math.floor(windowMilliseconds / WAVE_MILLISECONDS));
+    const perWave = Math.max(1, Math.ceil(groups.hosts.length / waves));
+    const [ingressWaves, hostWaves] = await Promise.all([
+      this.#drainIngress(groups.ingress, ingressWave, report),
+      this.#closeInWaves(groups.hosts, perWave, report),
+    ]);
+    report.waves += ingressWaves + hostWaves;
+    await this.#waitForSockets(deadline + report.pausedMilliseconds, (counts) => totalSockets(counts) === 0);
     report.sockets = signal.socketCounts();
     signal.closeAllForHandoff();
     await this.#flushTrust();
@@ -517,14 +607,49 @@ export class SignalHandoff {
     return report;
   }
 
-  async #closeInWaves(groups: string[][], perWave: number): Promise<number> {
+  async #drainIngress(groups: string[][], perWave: number, report: DrainReport): Promise<number> {
+    const waves = await this.#closeInWaves(groups, perWave, report);
+    await this.#waitForSockets(Date.now() + INGRESS_GONE_WAIT_MILLISECONDS, (counts) => counts.ingress === 0);
+    report.discordHandedOver = await this.#handOverDiscord();
+    report.queueHandedOver += await this.#handOverQueue();
+    return waves;
+  }
+
+  async #closeInWaves(groups: string[][], perWave: number, report: DrainReport): Promise<number> {
     let waves = 0;
     for (let index = 0; index < groups.length; index += perWave) {
       if (waves > 0) await wait(WAVE_MILLISECONDS);
+      await this.#waitUntilPeerKeepsUp(report);
       this.#dependencies.signal.closeForHandoff(groups.slice(index, index + perWave).flat());
       waves += 1;
     }
     return waves;
+  }
+
+  #peerKeepsUp(): boolean {
+    if (this.#role === null) return true;
+    return (
+      Date.now() - this.#lastAnswerAt <= PEER_QUIET_MILLISECONDS &&
+      this.#lastAnswerMilliseconds <= PEER_SLOW_ANSWER_MILLISECONDS
+    );
+  }
+
+  #waitUntilPeerKeepsUp(report: DrainReport): Promise<void> {
+    if (this.#peerKeepsUp() || report.pausedMilliseconds >= DRAIN_PAUSE_LIMIT_MILLISECONDS) return Promise.resolve();
+    this.#drainPause ??= this.#pauseDrain(report).finally(() => {
+      this.#drainPause = null;
+    });
+    return this.#drainPause;
+  }
+
+  async #pauseDrain(report: DrainReport): Promise<void> {
+    const startedAt = Date.now();
+    console.log("OpenBot Signal pauses the drain: the new process answers slowly.");
+    const limitAt = startedAt + DRAIN_PAUSE_LIMIT_MILLISECONDS - report.pausedMilliseconds;
+    while (!this.#peerKeepsUp() && Date.now() < limitAt) await wait(DRAIN_PAUSE_STEP_MILLISECONDS);
+    const paused = Date.now() - startedAt;
+    report.pausedMilliseconds += paused;
+    console.log(`OpenBot Signal continues the drain after a pause of ${paused} ms.`);
   }
 
   async #waitForSockets(deadline: number, done: (counts: SignalSocketCounts) => boolean): Promise<void> {
@@ -540,8 +665,17 @@ export class SignalHandoff {
     if (typeof answer !== "string") await answer.body?.cancel();
   }
 
+  async releaseDiscord(): Promise<void> {
+    await Promise.race([this.#stopDiscord(), wait(DISCORD_RELEASE_MILLISECONDS_LIMIT)]);
+  }
+
+  #stopDiscord(): Promise<DiscordGatewayHandoff | null> {
+    this.#discordStop ??= this.#dependencies.discordHandOver().catch(() => null);
+    return this.#discordStop;
+  }
+
   async #handOverDiscord(): Promise<boolean> {
-    const handoff = await this.#dependencies.discordHandOver();
+    const handoff = await this.#stopDiscord();
     if (!handoff) return false;
     const answer = await this.#post("/handoff/discord-session", JSON.stringify(handoff), SYNC_TIMEOUT_MILLISECONDS);
     if (typeof answer === "string") return false;
@@ -562,6 +696,7 @@ export class SignalHandoff {
   }
 
   close(): void {
+    this.#closed = true;
     if (this.#trustTimer) clearInterval(this.#trustTimer);
     if (this.#pingTimer) clearInterval(this.#pingTimer);
     this.#trustTimer = null;

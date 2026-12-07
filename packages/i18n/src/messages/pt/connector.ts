@@ -267,7 +267,7 @@ export const messages = {
   "connector.telegram.groupDescription": "As pessoas mencionam o bot ou respondem às mensagens dele.",
   "connector.telegram.directDescription": "Todas as mensagens deste chat vão para o Orquestrador do Telegram.",
   "connector.telegram.helpRemoved":
-    "O bot do OpenBot não está mais neste chat. Desconecte o chat e adicione o bot novamente.",
+    "O bot foi removido, ou o grupo virou um supergrupo. Vincule de novo com “Vincular um chat”.",
   "connector.telegram.helpRelayUnavailable":
     "O OpenBot não consegue receber mensagens do Telegram neste computador. Entre na sua conta, dê um nome a este computador nas Configurações do servidor e mantenha o OpenBot aberto.",
   "connector.telegram.helpRelayUnavailableHost":
@@ -463,6 +463,8 @@ export const messages = {
   "connector.whatsapp.senderAccess": "Acesso de {name}",
   "connector.whatsapp.senderReplies": "Pode dar tarefas",
   "connector.whatsapp.senderReadOnly": "Somente leitura",
+  "connector.whatsapp.senderMentions": "Somente menções",
+  "connector.whatsapp.senderEveryMessage": "Cada mensagem",
   "connector.whatsapp.addContact": "Adicionar contato",
   "connector.whatsapp.addGroup": "Adicionar grupo",
   "connector.whatsapp.contactTitle": "Adicionar um contato",

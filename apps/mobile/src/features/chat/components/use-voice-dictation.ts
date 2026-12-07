@@ -7,9 +7,11 @@ import { AUTOMATIC_DICTATION_LANGUAGE, useDictationLanguage } from "@/features/s
 import {
   isLocalRecognition,
   localRecognitionSupported,
+  useLocalModelReady,
   useParakeetModel,
   useParakeetUnifiedModel,
   useQwenModel,
+  useWhisperModel,
 } from "@/features/voice/model/recognition-models";
 import { speechNative } from "@/features/voice/model/speech-native";
 import { useVoiceServer } from "@/features/voice/model/voice-server";
@@ -17,7 +19,7 @@ import { useVoiceSettings } from "@/features/voice/model/voice-settings";
 import { haptics } from "@/shared/lib/haptics";
 import { phoneLanguages } from "@/shared/lib/phone-languages";
 import { isIOS } from "@/shared/lib/platform";
-import { speechRecognition } from "@/shared/lib/speech-recognition";
+import { recognitionLocales, type SupportedLocales, speechRecognition } from "@/shared/lib/speech-recognition";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   applyDictationResult,
@@ -38,13 +40,13 @@ import {
   type ModelRecognition,
   modelCaptureAvailable,
   showNotice,
+  speechCaptureAvailable,
   trackTurn,
   useModelDictation,
 } from "./use-model-dictation";
 
 type Recognizer = NonNullable<typeof speechRecognition>;
 type StartOptions = Parameters<Recognizer["start"]>[0];
-type SupportedLocales = { locales: string[]; installedLocales: string[] };
 
 interface DictationSession {
   base: string;
@@ -77,7 +79,17 @@ function transcriptionOf(options: StartOptions | null): "cloud" | "local" | unde
 
 let owner: symbol | null = null;
 
+export function voiceDictationRunning(): boolean {
+  return owner !== null;
+}
+
 const STOP_TIMEOUT_MS = 3000;
+
+const CALL_AUDIO_CATEGORY = {
+  category: "playAndRecord",
+  categoryOptions: ["defaultToSpeaker", "allowBluetooth", "allowBluetoothA2DP"],
+  mode: "default",
+} as const satisfies NonNullable<StartOptions["iosCategory"]>;
 
 let cachedAvailable: boolean | null = null;
 
@@ -103,7 +115,7 @@ function supportedLocales(module: Recognizer): Promise<SupportedLocales> {
       if (state === "active") cachedLocales = null;
     });
   }
-  cachedLocales ??= module.getSupportedLocales({}).catch((): SupportedLocales => {
+  cachedLocales ??= recognitionLocales(module).catch((): SupportedLocales => {
     cachedLocales = null;
     return { locales: [], installedLocales: [] };
   });
@@ -129,8 +141,17 @@ async function recognitionOptions(module: Recognizer, supported: Promise<Support
   return { lang, requiresOnDeviceRecognition };
 }
 
+async function speechCaptureLocale(): Promise<string> {
+  const module = speechRecognition;
+  if (!module) return "";
+  const { lang } = await recognitionOptions(module, supportedLocales(module));
+  return lang;
+}
+
 export interface VoiceDictation {
   available: boolean;
+  capture: boolean;
+  liveText: boolean;
   phase: DictationPhase;
   level: SharedValue<number>;
   start: (base: string) => boolean;
@@ -141,9 +162,11 @@ export interface VoiceDictation {
 function useSystemDictation({
   enabled,
   onDraft,
+  background,
 }: {
   enabled: boolean;
   onDraft: (text: string) => void;
+  background: boolean;
 }): VoiceDictation {
   const [id] = useState(() => Symbol("dictation"));
   const [available] = useState(recognitionAvailable);
@@ -163,8 +186,10 @@ function useSystemDictation({
     return () => cancelIdleCallback(idle);
   }, [available]);
   const onDraftRef = useRef(onDraft);
+  const backgroundRef = useRef(background);
   useEffect(() => {
     onDraftRef.current = onDraft;
+    backgroundRef.current = background;
   });
 
   const update = useCallback((next: DictationPhase) => {
@@ -302,6 +327,7 @@ function useSystemDictation({
             addsPunctuation: true,
             iosTaskHint: "dictation",
             volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
+            ...(backgroundRef.current ? { iosCategory: CALL_AUDIO_CATEGORY } : {}),
           };
           current.native = true;
           module.start(current.options);
@@ -350,7 +376,7 @@ function useSystemDictation({
     settle();
   }, [id, settle]);
 
-  const foreground = useAppForeground();
+  const foreground = useAppForeground() || background;
   useEffect(() => {
     if (owner !== id) return;
     if (!enabled || (!foreground && phaseRef.current !== "starting")) void finish();
@@ -367,7 +393,7 @@ function useSystemDictation({
     [id],
   );
 
-  return { available, phase, level, start, finish, cancel };
+  return { available, capture: false, liveText: true, phase, level, start, finish, cancel };
 }
 
 function useActiveRecognition(): "system" | ModelRecognition {
@@ -376,32 +402,56 @@ function useActiveRecognition(): "system" | ModelRecognition {
   const parakeetReady = useParakeetModel((state) => state.phase === "ready");
   const unifiedReady = useParakeetUnifiedModel((state) => state.phase === "ready");
   const qwenReady = useQwenModel((state) => state.phase === "ready");
+  const whisperReady = useWhisperModel((state) => state.phase === "ready");
+  const ultraReady = useLocalModelReady("parakeet-ultra");
+  const thaiReady = useLocalModelReady("zipformer-thai");
+  const senseVoiceReady = useLocalModelReady("sense-voice");
   const serverDictates = useVoiceServer((state) => state.server?.routes.dictation === true);
+  const hasGroqKey = useVoiceSettings((state) => state.hasGroqKey);
   if (!modelCaptureAvailable()) return "system";
-  const ready = { parakeet: parakeetReady, "parakeet-unified": unifiedReady, "qwen3-asr": qwenReady };
+  const ready = {
+    parakeet: parakeetReady,
+    "parakeet-unified": unifiedReady,
+    "qwen3-asr": qwenReady,
+    "whisper-turbo": whisperReady,
+    "parakeet-ultra": ultraReady,
+    "zipformer-thai": thaiReady,
+    "sense-voice": senseVoiceReady,
+  };
   if (isLocalRecognition(recognition) && ready[recognition] && localRecognitionSupported(recognition))
     return recognition;
   if (recognition === "elevenlabs" && hasKey) return "elevenlabs";
   if (recognition === "voice-server" && serverDictates) return "voice-server";
+  if (recognition === "groq" && hasGroqKey) return "groq";
   return "system";
+}
+
+export function useVoiceDictationAvailable(): boolean {
+  const engine = useActiveRecognition();
+  return engine === "system" ? recognitionAvailable() : modelCaptureAvailable();
 }
 
 export function useVoiceDictation({
   enabled,
   onDraft,
   endsOnPause = false,
+  background = false,
 }: {
   enabled: boolean;
   onDraft: (text: string) => void;
   endsOnPause?: boolean;
+  background?: boolean;
 }): VoiceDictation {
-  const engine = useActiveRecognition();
-  const system = useSystemDictation({ enabled: enabled && engine === "system", onDraft });
+  const active = useActiveRecognition();
+  const engine = active === "system" && background && isIOS && speechCaptureAvailable() ? "speech" : active;
+  const system = useSystemDictation({ enabled: enabled && engine === "system", onDraft, background });
   const model = useModelDictation({
     engine: engine === "system" ? null : engine,
     enabled: enabled && engine !== "system",
     onDraft,
     endsOnPause,
+    background,
+    speechLocale: speechCaptureLocale,
   });
   return engine === "system" ? system : model;
 }

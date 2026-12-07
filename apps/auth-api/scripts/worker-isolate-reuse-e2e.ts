@@ -19,6 +19,8 @@ const MACHINE_TOKEN = "host-machine-token-0001";
 const SESSION = "remote-session-1";
 const WRITE_SQL = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/iu;
 const AUTH_SQL = /\b(auth_sessions|auth_session_changes|users)\b/u;
+const AUTH_WEBHOOK_URL = "https://signal.openbot.test/v1/auth-events";
+const SECOND_SESSION = "remote-session-2";
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
 function check(name: string, passed: boolean, detail?: unknown) {
@@ -64,6 +66,7 @@ class World {
   replicaVersion = 1;
   batches = 0;
   activeBatch: number | null = null;
+  gate: ((sql: string, values: readonly SQLInputValue[]) => Promise<void>) | null = null;
   readonly queries: Query[] = [];
 
   both(sql: string, ...values: SQLInputValue[]): void {
@@ -90,6 +93,7 @@ function statement(
   advance: (instance: Instance) => void,
 ): D1PreparedStatement {
   const execute = async <T>(call: (prepared: D1PreparedStatement) => Promise<T>): Promise<T> => {
+    await world.gate?.(sql, values);
     const write = WRITE_SQL.test(sql);
     const instance = pick(write);
     world.queries.push({
@@ -197,11 +201,18 @@ const env = {
   DISCORD_ROUTE_KEY_ID: "ticket-1",
   DISCORD_ROUTE_PRIVATE_JWK: privateJwk,
   TELEGRAM_BOT_ID: "123456",
+  REMOTE_AUTH_WEBHOOK_URL: AUTH_WEBHOOK_URL,
+  REMOTE_AUTH_WEBHOOK_SECRET: "auth-webhook-secret-0001",
 };
 
 let stripeCalls = 0;
+const authWebhookPosts: string[] = [];
 globalThis.fetch = Object.assign(
-  async () => {
+  async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === AUTH_WEBHOOK_URL) {
+      authWebhookPosts.push(typeof init?.body === "string" ? init.body : "");
+      return new Response(null, { status: 204 });
+    }
     stripeCalls += 1;
     return new Response(JSON.stringify({ error: { message: "offline" } }), { status: 503 });
   },
@@ -218,6 +229,11 @@ Object.defineProperty(JSON, "parse", {
   },
 });
 
+const scheduledWork: Promise<unknown>[] = [];
+async function scheduledWorkDone(): Promise<void> {
+  while (scheduledWork.length > 0) await Promise.all(scheduledWork.splice(0));
+}
+
 let keyImports = 0;
 const subtle = crypto.subtle;
 const importKey = subtle.importKey.bind(subtle);
@@ -233,7 +249,12 @@ plugin({
   name: "worker-route-modules",
   setup(build) {
     build.module("cloudflare:workers", () => ({
-      exports: { env, waitUntil: (promise: Promise<unknown>) => void promise.catch(() => undefined) },
+      exports: {
+        env,
+        waitUntil: (promise: Promise<unknown>) => {
+          scheduledWork.push(promise.catch(() => undefined));
+        },
+      },
       loader: "object",
     }));
     build.module("@tanstack/solid-router", () => ({
@@ -255,14 +276,29 @@ const browser: LoadedRoute = await import(join(SRC, "routes/api/browser/$.ts"));
 const credits: LoadedRoute = await import(join(SRC, "routes/v1/me/credits/index.ts"));
 const { createWorkerHandler } = await import(join(SRC, "server/worker-handler.ts"));
 const { requireWorkerBindings } = await import(join(SRC, "server/types.ts"));
+const { REMOTE_AUTH_EVENT_DELIVERED } = await import(join(SRC, "server/remote-control-plane.ts"));
 
 let controlPlaneBuilds = 0;
+let isolateControlPlaneBuilds = 0;
 Object.defineProperty(requireWorkerBindings(env), "TELEGRAM_BOT_USERNAME", {
   configurable: true,
   enumerable: true,
   get: () => {
     controlPlaneBuilds += 1;
+    isolateControlPlaneBuilds += 1;
     return "openbot_test_bot";
+  },
+});
+
+let authServiceBuilds = 0;
+let isolateAuthServiceBuilds = 0;
+Object.defineProperty(requireWorkerBindings(env), "STORE_REVIEW_EMAIL", {
+  configurable: true,
+  enumerable: true,
+  get: () => {
+    authServiceBuilds += 1;
+    isolateAuthServiceBuilds += 1;
+    return undefined;
   },
 });
 
@@ -325,6 +361,7 @@ interface Counts {
   authStatements: number;
   accountRoundTrips: number;
   controlPlaneBuilds: number;
+  authServiceBuilds: number;
   jwksParses: number;
   keyImports: number;
 }
@@ -353,6 +390,7 @@ function roundTrips(queries: readonly Query[]): number {
 async function send(path: string, init: RequestInit): Promise<Outcome> {
   world.queries.length = 0;
   controlPlaneBuilds = 0;
+  authServiceBuilds = 0;
   jwksParses = 0;
   keyImports = 0;
   const response = await app.fetch(new Request(new URL(path, API), init), env);
@@ -383,6 +421,7 @@ async function send(path: string, init: RequestInit): Promise<Outcome> {
       authStatements: world.queries.length - account.length,
       accountRoundTrips: roundTrips(account),
       controlPlaneBuilds,
+      authServiceBuilds,
       jwksParses,
       keyImports,
     },
@@ -521,8 +560,8 @@ async function creditCases() {
     valid,
   );
   check(
-    "credits: the account reads use one round trip and no welcome-grant SELECT",
-    valid.counts.accountRoundTrips === 1 &&
+    "credits: the account reads use two round trips (main, then billing server balances) and no welcome-grant SELECT",
+    valid.counts.accountRoundTrips === 2 &&
       valid.counts.primaryWrites === 0 &&
       !valid.queries.some((query) => query.includes("SELECT 1 AS issued FROM credit_grants")),
     valid.counts,
@@ -533,16 +572,16 @@ async function creditCases() {
   const first = record("credits: first visit issues the welcome grant", await creditsRequest());
   check(
     "credits: a first visit issues the welcome grant and shows it in the balance",
-    creditsAre(first, { balance: 65, welcome: 10, servers: SERVER }) && first.counts.primaryWrites === 2,
+    creditsAre(first, { balance: 65, welcome: 10, servers: SERVER }) && first.counts.primaryWrites === 3,
     first,
   );
   const second = record("credits: second visit after the welcome grant", await creditsRequest(first.bookmark));
   check(
-    "credits: the next visit with the returned bookmark writes nothing and uses one account round trip",
+    "credits: the next visit with the returned bookmark writes nothing and uses two account round trips",
     first.bookmark !== null &&
       creditsAre(second, { balance: 65, welcome: 10, servers: SERVER }) &&
       second.counts.primaryWrites === 0 &&
-      second.counts.accountRoundTrips === 1,
+      second.counts.accountRoundTrips === 2,
     second,
   );
   const noBookmark = record("credits: next visit with no bookmark on a stale replica", await creditsRequest());
@@ -733,8 +772,8 @@ async function browserCases() {
   );
   const hosts = record("browser: GET hosts", await browserRequest("v2/remote/hosts"));
   check(
-    "browser: GET hosts builds the control plane one time",
-    hosts.status === 200 && hosts.counts.controlPlaneBuilds === 1,
+    "browser: GET hosts in a warm isolate builds no control plane and no auth service",
+    hosts.status === 200 && hosts.counts.controlPlaneBuilds === 0 && hosts.counts.authServiceBuilds === 0,
     hosts,
   );
   world = seededWorld();
@@ -743,11 +782,100 @@ async function browserCases() {
   check("browser: a revoked account session gets 401", revoked.status === 401, revoked);
 }
 
+function endSessionRequest(sessionId: string): Promise<Response> {
+  return app.fetch(
+    new Request(new URL(`/api/browser/v2/remote/sessions/${encodeURIComponent(sessionId)}/end`, API), {
+      method: "POST",
+      headers: {
+        Cookie: `__Host-openbot-web=${accountToken}`,
+        Origin: API,
+        "X-OpenBot-Browser": "1",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    }),
+    env,
+  );
+}
+
+async function authEventLeaseCases() {
+  world = seededWorld();
+  world.both(
+    "INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, auth_epoch, created_at, updated_at) VALUES ('host-2', 'owner', 'Second host', ?, 1, 1, 1)",
+    tokenHash(`${MACHINE_TOKEN}-2`),
+  );
+  world.both(
+    "INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at) VALUES ('membership-2', 'host-2', 'user', 'member', 'active', 1, 1)",
+  );
+  world.both(
+    "INSERT INTO remote_sessions(session_id, host_id, user_id, membership_id, started_at, expires_at, auth_session_hash) VALUES (?, 'host-2', 'user', 'membership-2', 1, ?, ?)",
+    SECOND_SESSION,
+    NOW + DAY_MS,
+    tokenHash(accountToken),
+  );
+  let firstDelivery: () => void = () => undefined;
+  const firstDelivered = new Promise<void>((resolve) => {
+    firstDelivery = resolve;
+  });
+  let secondLeased: () => void = () => undefined;
+  const secondReached = new Promise<void>((resolve) => {
+    secondLeased = resolve;
+  });
+  let secondHeld = false;
+  world.gate = async (sql, values) => {
+    if (/FROM remote_auth_events\s+WHERE event_id IN/u.test(sql)) firstDelivery();
+    if (!sql.startsWith("UPDATE remote_sessions SET ended_at")) return;
+    if (values.includes(SESSION)) await secondReached;
+    if (values.includes(SECOND_SESSION)) {
+      secondHeld = true;
+      secondLeased();
+      await firstDelivered;
+    }
+  };
+  authWebhookPosts.length = 0;
+  const builtBefore = isolateControlPlaneBuilds;
+  const responses = await Promise.all([endSessionRequest(SESSION), endSessionRequest(SECOND_SESSION)]);
+  await scheduledWorkDone();
+  world.gate = null;
+  const statuses = responses.map((response) => response.status);
+  const pending = world.primary
+    .prepare(
+      "SELECT COUNT(*) AS count FROM remote_auth_events WHERE next_attempt_at <> ? OR pending_targets IS NOT NULL",
+    )
+    .get(REMOTE_AUTH_EVENT_DELIVERED)?.count;
+  const ended = world.primary
+    .prepare("SELECT COUNT(*) AS count FROM remote_sessions WHERE ended_at IS NOT NULL")
+    .get()?.count;
+  const delivered = authWebhookPosts.join("\n");
+  check(
+    "auth events: two concurrent session ends in one isolate both succeed",
+    statuses.every((status) => status === 204 || status === 200) && ended === 2,
+    { statuses, ended },
+  );
+  check(
+    "auth events: each request delivers its own session-ended event at once, with no event left for the cron",
+    secondHeld && pending === 0 && delivered.includes(SESSION) && delivered.includes(SECOND_SESSION),
+    { secondHeld, pending, webhookPosts: authWebhookPosts.length },
+  );
+  check(
+    "auth events: the concurrent requests reuse the isolate control plane",
+    isolateControlPlaneBuilds === builtBefore,
+    { built: isolateControlPlaneBuilds - builtBefore },
+  );
+}
+
 try {
   await creditCases();
   await ticketCases();
   await hostRouteCases();
   await browserCases();
+  await authEventLeaseCases();
+  check("isolate: all requests share one control plane", isolateControlPlaneBuilds === 1, {
+    builds: isolateControlPlaneBuilds,
+  });
+  check("isolate: all requests share one auth service", isolateAuthServiceBuilds === 1, {
+    builds: isolateAuthServiceBuilds,
+  });
 } catch (error) {
   check("scenario", false, { error: error instanceof Error ? (error.stack ?? error.message) : String(error) });
 }

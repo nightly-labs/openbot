@@ -338,9 +338,9 @@ export function isAgentDockPresentation(value: unknown): value is AgentDockPrese
     integerInRange(value.sizePercent, AGENT_DOCK_SIZE_LIMITS.min, AGENT_DOCK_SIZE_LIMITS.max) &&
     isList(value.offsets, AGENT_DOCK_LIMITS.displays, isAgentDockOffset) &&
     isList(value.seats, AGENT_DOCK_LIMITS.seats, isSeat) &&
-    isList(value.available, INPUT_LIMITS.agents, isAgent) &&
+    isList(value.available, INPUT_LIMITS.hostAgents, isAgent) &&
     isList(value.availableChannels, AGENT_DOCK_LIMITS.channels, isChannel) &&
-    isList(value.agents, INPUT_LIMITS.agents, isAgent) &&
+    isList(value.agents, INPUT_LIMITS.hostAgents, isAgent) &&
     isList(value.chats, AGENT_DOCK_LIMITS.seats, isChat) &&
     isList(value.results, AGENT_DOCK_LIMITS.results, isResult)
   );
@@ -527,7 +527,7 @@ function isChannel(value: unknown): value is AgentDockChannel {
     isIdentifier(value.id) &&
     isBoundedString(value.name, INPUT_LIMITS.agentName) &&
     isBoundedString(value.title, INPUT_LIMITS.agentTitle) &&
-    isList(value.members, INPUT_LIMITS.agents, isIdentifier) &&
+    isList(value.members, INPUT_LIMITS.hostAgents, isIdentifier) &&
     (value.icon === null || isChannelIcon(value.icon)) &&
     isNullableBoundedString(value.imageUrl, AGENT_DOCK_LIMITS.channelImageUrl)
   );
