@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decodeTeamProtocolV2FileControlFrame } from "@openbot/contracts/team-protocol/v2";
+import { decodeTeamProtocolV2FileControlFrame, encodeTeamProtocolV2Frame } from "@openbot/contracts/team-protocol/v2";
 import { Effect, Result } from "effect";
 import { createRemoteFileReceiver } from "../packages/team-client/src/file-download";
 import { MOBILE_ATTACHMENT_BYTES } from "../packages/team-client/src/file-upload";
@@ -75,7 +75,7 @@ bridge.deliver = (data) => {
   }
   if (phoneAway) return;
   phoneQueue = phoneQueue.then(() =>
-    Effect.runPromise(phone.receive(data)).then(
+    Effect.runPromise(phone.receive(data, true)).then(
       () => undefined,
       (error: unknown) => {
         report.phoneErrors.push(error instanceof Error ? error.message : String(error));
@@ -105,6 +105,16 @@ const describe = (result: Result.Result<unknown, { cause: unknown }>) =>
       : String(result.failure.cause);
 
 try {
+  const fixtures = new URL("../packages/contracts/src/team-protocol/fixtures/v2/", import.meta.url);
+  const fixture = JSON.parse(await readFile(new URL("file-open-request-id.json", fixtures), "utf8"));
+  const released = JSON.parse(await readFile(new URL("file-open.json", fixtures), "utf8"));
+  assert.deepEqual(decodeTeamProtocolV2FileControlFrame(fixture), released);
+  assert.deepEqual(decodeTeamProtocolV2FileControlFrame({ ...fixture, requestId: false }), released);
+  const correlated = decodeTeamProtocolV2FileControlFrame(fixture, true);
+  assert.deepEqual(correlated, fixture);
+  assert.deepEqual(JSON.parse(encodeTeamProtocolV2Frame(correlated)), released);
+  assert.deepEqual(JSON.parse(encodeTeamProtocolV2Frame(correlated, true)), fixture);
+  assert.throws(() => decodeTeamProtocolV2FileControlFrame({ ...fixture, requestId: false }, true));
   host.setPeerAuthenticated(PHONE, true);
   phoneAway = true;
   pendingRequests.add(STALE_REQUEST);

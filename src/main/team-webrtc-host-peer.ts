@@ -145,6 +145,7 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
+import { FILE_REQUEST_ID_CAPABILITY } from "@openbot/contracts/team-protocol/webrtc-framing";
 import { WORKFLOW_SPOT_CONTROL } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -918,7 +919,10 @@ export class TeamWebRtcHostPeer {
               mimeType: contentType || "application/octet-stream",
               body: response.body ?? [],
               expectedSize: declaredContentLength(response.headers.get("content-length")),
-              requestId,
+              requestId:
+                protocol >= TEAM_PROTOCOL_V10 && peerCapabilities.has(FILE_REQUEST_ID_CAPABILITY)
+                  ? requestId
+                  : undefined,
             });
             return {
               status: response.status,

@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Zaktualizuj dołączony serwer do wersji 0.86.0, aby korzystać z nowych funkcji serwera."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "W Ustawieniach dodaj konto Codex, Claude lub Gemini za pomocą klucza API.",
+          "Przypnij agenta lub kanał u góry jego folderu w panelu bocznym.",
+          "Zaplanowana rutyna może uruchomić skrypt sprawdzający i pominąć wywołanie modelu, jeśli nie ma nic do zrobienia."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Jeśli rutyna miała się uruchomić podczas restartu OpenBot na potrzeby aktualizacji, teraz uruchomi się po restarcie.",
+          "Przeniesienie serwera zachowuje teraz zagnieżdżone foldery i znajdujące się w nich kanały."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

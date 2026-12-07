@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.86.0 sürümüne güncelleyin."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Ayarlar’da API anahtarıyla bir Codex, Claude veya Gemini hesabı ekleyin.",
+          "Bir ajanı veya kanalı kenar çubuğundaki klasörünün en üstüne sabitleyin.",
+          "Zamanlanmış bir rutin kontrol betiği çalıştırabilir ve yapılacak iş yoksa model çağrısını atlayabilir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot güncelleme için yeniden başlatılırken çalışması gereken bir rutin artık yeniden başlatma tamamlanınca çalışır.",
+          "Sunucu aktarımı artık iç içe klasörleri ve bu klasörlerdeki kanalları korur."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [

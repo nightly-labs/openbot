@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.86.0",
+    "date": "2026-12-07",
+    "notices": ["Aktualisiere deinen verbundenen Server auf 0.86.0, um die neuen Serverfunktionen zu nutzen."],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Füge in den Einstellungen ein Codex-, Claude- oder Gemini-Konto mit einem API-Schlüssel hinzu.",
+          "Hefte einen Agenten oder Kanal oben im jeweiligen Ordner der Seitenleiste an.",
+          "Eine geplante Routine kann ein Prüfskript ausführen und den Modellaufruf überspringen, wenn es nichts zu tun gibt."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Eine Routine, die während des Neustarts von OpenBot für ein Update fällig war, läuft jetzt nach dem Neustart.",
+          "Bei der Serverübertragung bleiben Unterordner und die darin enthaltenen Kanäle jetzt erhalten."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.85.0",
     "date": "2026-12-05",
     "notices": [
