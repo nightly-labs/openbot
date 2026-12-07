@@ -4,6 +4,7 @@ import { ATLASSIAN_PLUGIN_GUIDE } from "./atlassian";
 import { BRAVE_SEARCH_PLUGIN_GUIDE } from "./brave-search";
 import { BULKPUBLISH_PLUGIN_GUIDE } from "./bulkpublish";
 import { CANVA_PLUGIN_GUIDE } from "./canva";
+import { CHARTQUERY_PLUGIN_GUIDE } from "./chartquery";
 import { CLICKUP_PLUGIN_GUIDE } from "./clickup";
 import { COBRAIN_PLUGIN_GUIDE } from "./cobrain";
 import { COINBASE_PLUGIN_GUIDE } from "./coinbase";
@@ -56,6 +57,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   linear: LINEAR_PLUGIN_GUIDE,
   notion: NOTION_PLUGIN_GUIDE,
   paper: PAPER_PLUGIN_GUIDE,
+  chartquery: CHARTQUERY_PLUGIN_GUIDE,
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,
   sunra: SUNRA_PLUGIN_GUIDE,
   elevenlabs: ELEVENLABS_PLUGIN_GUIDE,
