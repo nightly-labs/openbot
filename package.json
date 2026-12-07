@@ -612,6 +612,7 @@
     "test:host-truth-shadow": "node apps/auth-api/scripts/host-truth-shadow-e2e.ts",
     "test:ticket-truth": "node apps/auth-api/scripts/ticket-truth-e2e.ts",
     "test:signal-route-cache": "node apps/auth-api/scripts/signal-route-cache-e2e.ts",
+    "test:d1-split-state-cache": "node apps/auth-api/scripts/d1-split-state-cache-e2e.ts",
     "test:wallet-token-reads": "node apps/auth-api/scripts/wallet-token-reads-e2e.ts",
     "test:catalog-site-reads": "node apps/auth-api/scripts/catalog-site-reads-e2e.ts",
     "test:hosted-server-d1-cuts": "node apps/auth-api/scripts/hosted-server-d1-cuts-e2e.ts",
