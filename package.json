@@ -856,6 +856,7 @@
     "shell-quote": "1.12.0",
     "proxy-addr": "2.0.8",
     "cross-spawn": "7.1.2",
+    "dompurify": "3.5.0",
     "@cloudflare/vite-plugin": {
       "ws": "8.23.0"
     },
