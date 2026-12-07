@@ -34,6 +34,7 @@ import {
 } from "./browser-card-fill";
 import {
   buttonMask,
+  dispatchKeyedText,
   dispatchMouseClick,
   dispatchPointerMove,
   dispatchShortcut,
@@ -687,6 +688,7 @@ export class BrowserCdpEngine {
                   `function(origin) {
                 if (!this.isConnected || this.ownerDocument !== document || location.origin !== origin || this.disabled || this.readOnly) throw new Error('Authentication target changed.');
                 this.select();
+                ${COUNT_TYPED_KEYS}
               }`,
                   [nodes.origin],
                   node.sessionId,
@@ -696,7 +698,45 @@ export class BrowserCdpEngine {
                   return yield* browserFailure(new Error("Authentication page changed."));
                 const text = values[index];
                 if (text === undefined) return yield* browserFailure(new Error("Authentication target changed."));
-                yield* send("Input.insertText", { text }, node.sessionId);
+                const chain = yield* this.#focusChain(send, node.backendNodeId, node.sessionId);
+                const holdsFocus = Effect.gen({ self: this }, function* () {
+                  if (generation !== this.#documentGeneration)
+                    return yield* browserFailure(new Error("Authentication page changed."));
+                  for (const link of chain) {
+                    const focused = yield* this.#callOnNode(
+                      send,
+                      link.backendNodeId,
+                      HOLDS_FOCUS_FUNCTION,
+                      [],
+                      link.sessionId,
+                      link.contextId,
+                    ).pipe(Effect.catch(() => Effect.succeed(false)));
+                    if (focused !== true) return yield* browserFailure(new Error("Authentication target changed."));
+                  }
+                });
+                yield* holdsFocus;
+                yield* dispatchKeyedText(send, text, node.sessionId, {
+                  keyArrived: this.#callOnNode(
+                    send,
+                    node.backendNodeId,
+                    TYPED_KEY_ARRIVED_FUNCTION,
+                    [1],
+                    node.sessionId,
+                    node.contextId,
+                  ).pipe(
+                    Effect.map((arrived) => arrived !== false),
+                    Effect.catch(() => Effect.succeed(true)),
+                  ),
+                  saveText: this.#callOnNode(
+                    send,
+                    node.backendNodeId,
+                    SAVE_TYPED_TEXT_FUNCTION,
+                    [],
+                    node.sessionId,
+                    node.contextId,
+                  ).pipe(Effect.asVoid),
+                  beforeNext: () => holdsFocus,
+                });
               }
               if (submission === "on_input" || generation !== this.#documentGeneration) return;
               const { button } = nodes;
