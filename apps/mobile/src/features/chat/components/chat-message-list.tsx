@@ -83,6 +83,7 @@ import {
   RoutineRunGroupRow,
   routineGroupKind,
 } from "@/features/chat/components/chat-routine-marker";
+import { useChatScrollToTopHeld } from "@/features/chat/components/chat-scroll-to-top-hold";
 import { ChatSubagents } from "@/features/chat/components/chat-subagents";
 import { ChatTurnStepsRow } from "@/features/chat/components/chat-turn-steps-row";
 import { useActivityPresence, useHeldActivitySpace } from "@/features/chat/components/use-activity-presence";
@@ -2318,6 +2319,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const activitySpace = useHeldActivitySpace(activityRows.length > 0, tailRow?.id ?? null);
 
+  const scrollToTopHeld = useChatScrollToTopHeld();
   const historyVisible = motion.historyVisible;
   const startReached = useLatest(() => {
     const loads = historyVisible && canLoadOlder && !olderError;
@@ -2427,6 +2429,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         onScrollBeginDrag={onFingerScrollBegin}
         onScrollEndDrag={onScrollSettle}
         onMomentumScrollBegin={onMomentumScrollBegin}
+        scrollsToTop={!scrollToTopHeld}
         onMomentumScrollEnd={onScrollSettle}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={LIST_HEADER}
@@ -2456,6 +2459,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       onFingerScrollBegin,
       onScrollSettle,
       onMomentumScrollBegin,
+      scrollToTopHeld,
     ],
   );
   const listHeader = (

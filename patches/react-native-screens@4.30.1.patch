@@ -1,19 +1,3 @@
-diff --git a/node_modules/react-native-screens/.bun-tag-6e21b8e078c09c41 b/.bun-tag-6e21b8e078c09c41
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-diff --git a/RNScreens.podspec b/RNScreens.podspec
-index 3f20bfee9bed3e96275be0d5ecb04596c66966ef..8083773755e352442017e784968752f6ac22201b 100644
---- a/RNScreens.podspec
-+++ b/RNScreens.podspec
-@@ -52,7 +52,7 @@ Pod::Spec.new do |s|
-   s.requires_arc = true
- 
-   if !gamma_project_enabled
--    s.exclude_files = "ios/gamma/**/*.#{source_files_exts}"
-+    s.exclude_files = Dir.glob("ios/gamma/**/*.#{source_files_exts}", base: __dir__).reject { |path| path.start_with?("ios/gamma/scroll-to-top-guard/") }
-   else
-     s.exclude_files = "ios/stubs/**/*.#{source_files_exts}"
-     Pod::UI.puts "[RNScreens] Gamma project enabled. Including source files."
 diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
 index 2f2133bf28c8e7e0fe0d63f71ba34c6b070ae06e..85f0778d3d661bb269c81be0184c47189d20cb28 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
@@ -333,25 +317,3 @@ index 882761cf37bb1f6ee451297e124831efe0efae55..db88ae11a641700dade1957af68f0f7f
        _barButtonItem.visibilityPriority =
            [RNSConvert UIBarButtonItemVisibilityPriorityFromCppEquivalent:_visibilityPriority];
      }
-diff --git a/ios/stubs/RNSGammaStubs.h b/ios/stubs/RNSGammaStubs.h
-index 816a4e64d978802c5a6e50c358ca224c3522622b..ce49c9ae035d9869e00a7fdafd45fd66888240c5 100644
---- a/ios/stubs/RNSGammaStubs.h
-+++ b/ios/stubs/RNSGammaStubs.h
-@@ -39,7 +39,4 @@ NS_ASSUME_NONNULL_BEGIN
- @interface RNSStackHeaderItemSpacerComponentView : NSObject
- @end
- 
--@interface RNSScrollToTopGuard : NSObject
--@end
--
- NS_ASSUME_NONNULL_END
-diff --git a/ios/stubs/RNSGammaStubs.mm b/ios/stubs/RNSGammaStubs.mm
-index c35697943e21e22237edc4908730e1640a89c0f3..cb35e72b33fb5cd413b43e759c925c9f70603bc2 100644
---- a/ios/stubs/RNSGammaStubs.mm
-+++ b/ios/stubs/RNSGammaStubs.mm
-@@ -30,5 +30,3 @@
- @implementation RNSStackHeaderItemSpacerComponentView
- @end
- 
--@implementation RNSScrollToTopGuard
--@end
