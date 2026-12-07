@@ -362,6 +362,11 @@ export const messages = defineMessages("routine", {
   "routine.settings.missedPolicy.runOnce": "Run once when OpenBot opens",
   "routine.settings.runInThread": "Run in a separate thread",
   "routine.settings.runInSaveFailed": "The routine is saved, but its separate thread setting is not. Try again.",
+  "routine.settings.checkScript.label": "Check script",
+  "routine.settings.checkScript.help":
+    "Before each scheduled run, OpenBot runs this script from the agent's scripts folder. When the script finds nothing new, the run ends without the model.",
+  "routine.settings.checkScript.remove": "Remove script",
+  "routine.settings.checkScript.removeFailed": "The check script was not removed. Try again.",
   "routine.settings.resultDestination": "Send answers to",
   "routine.settings.resultDestination.none": "Only this chat",
   "routine.settings.resultDestination.place": "{connection} · {place}",

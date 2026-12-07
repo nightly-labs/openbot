@@ -14,7 +14,7 @@ import type {
 } from "@/features/workspace/model/agent-activity";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
-import { agentThreadWaitReason, type MobileThreadWait } from "@/features/workspace/model/thread-waits";
+import { agentThreadWait, type MobileThreadWait } from "@/features/workspace/model/thread-waits";
 import type { TurnStepLine, TurnStepLines } from "@/features/workspace/model/turn-step-lines";
 import {
   selectLiveState,
@@ -36,13 +36,13 @@ export function useAgentActivity(agentId: string) {
   return useSyncExternalStore(subscribe, select);
 }
 
-function useAgentThreadWaitReason(agentId: string) {
+function useAgentThreadWait(agentId: string) {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
   const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
   const subscribe = useLiveAgentSubscription(liveState, "threadWaitsByServer", agentId);
   const select = useCallback(
-    () => (online ? agentThreadWaitReason(liveState.get().threadWaitsByServer[serverId] ?? [], agentId) : undefined),
+    () => (online ? agentThreadWait(liveState.get().threadWaitsByServer[serverId] ?? [], agentId) : undefined),
     [liveState, online, serverId, agentId],
   );
   return useSyncExternalStore(subscribe, select);
@@ -65,11 +65,18 @@ function useAgentThreadRunning(agentId: string) {
 
 export function useAgentListActivity(agentId: string): MobileAgentActivity | undefined {
   const own = useAgentActivity(agentId);
-  const threadWait = useAgentThreadWaitReason(agentId);
+  const threadWait = useAgentThreadWait(agentId);
   const threadRunning = useAgentThreadRunning(agentId);
   return useMemo((): MobileAgentActivity | undefined => {
     if (own?.phase === "waiting") return own;
-    if (threadWait) return { turnId: null, phase: "waiting", detail: null, reason: threadWait };
+    if (threadWait)
+      return {
+        turnId: null,
+        threadId: threadWait.threadId,
+        phase: "waiting",
+        detail: null,
+        reason: threadWait.reason,
+      };
     if (own) return own;
     return threadRunning ? { turnId: null, phase: "working", detail: null } : undefined;
   }, [own, threadWait, threadRunning]);
@@ -87,10 +94,11 @@ export function useAgentListUnreadCount(agentId: string): number {
   return own && !muted ? Math.max(1, ownCount) : 0;
 }
 
-export function useAgentListUnreadThreads(agentId: string): boolean {
+export function useAgentListUnreadThreadCount(agentId: string): number {
   const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
   const muted = useMutedAgentIds(serverId).has(agentId);
-  return useAgentThreadUnread(serverId, agentId) > 0 && !muted;
+  const unread = useAgentThreadUnread(serverId, agentId);
+  return muted ? 0 : unread;
 }
 
 const NO_AGENT_IDS: ReadonlySet<string> = new Set();

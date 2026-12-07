@@ -278,14 +278,30 @@ export function channelBrowserTakeover(
   return takeovers.findLast((request) => channelOwnsRequest(page, threads, request));
 }
 
+function ownMessagesAfter(page: ChannelPage, sequenceBefore: number, isOwnSender: (memberId: string) => boolean) {
+  return page.messages.filter(
+    (entry) => entry.sequence > sequenceBefore && entry.author.kind === "member" && isOwnSender(entry.author.id),
+  );
+}
+
 export function sentChannelMessageId(
   page: ChannelPage,
   sequenceBefore: number,
   text: string,
   isOwnSender: (memberId: string) => boolean,
 ): string | null {
-  const own = page.messages.filter(
-    (entry) => entry.sequence > sequenceBefore && entry.author.kind === "member" && isOwnSender(entry.author.id),
-  );
+  const own = ownMessagesAfter(page, sequenceBefore, isOwnSender);
   return (own.find((entry) => entry.message.text === text) ?? own[0])?.id ?? null;
+}
+
+export function laterSentChannelMessageId(
+  page: ChannelPage,
+  sequenceBefore: number | null,
+  text: string,
+  isOwnSender: (memberId: string) => boolean,
+): string | null {
+  const own = ownMessagesAfter(page, sequenceBefore ?? 0, isOwnSender);
+  const sameText = own.filter((entry) => entry.message.text === text);
+  const candidates = sameText.length || sequenceBefore === null ? sameText : own;
+  return candidates.length === 1 ? (candidates[0]?.id ?? null) : null;
 }

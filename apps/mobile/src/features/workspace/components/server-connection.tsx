@@ -17,17 +17,25 @@ import { errorReference } from "@openbot/user-errors/reference";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { type ConnectPhase, MobileConnectionAnalytics } from "@/features/analytics/connection";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
+import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { phoneVpn } from "@/features/support/model/phone-network-capture";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
 import { referencedError } from "@/features/workspace/model/referenced-error";
+import { nativeTransportFailed, useWebViewTeamTransport } from "@/features/workspace/model/team-transport-mode";
 import type { MobileServerSync } from "@/features/workspace/sync/server-sync";
 import { type NetworkChange, strongerChange } from "@/shared/lib/network-change";
 import { subscribeNetworkMoves } from "@/shared/lib/network-path";
-import { createNativeTeamTransport, type NativeTeamTransportHandlers } from "./native-team-transport";
+import {
+  createNativeTeamTransport,
+  type NativeTeamTransport,
+  type NativeTeamTransportHandlers,
+  nativeTeamTransportAvailable,
+} from "./native-team-transport";
 import { RemoteTeamTransport, type RemoteTeamTransportRef } from "./remote-team-transport";
 
 const QUIET_RESUME_MS = 5_000;
 const HANDOVER_RESUME_MS = 10_000;
+const GATHERING_STALLS_BEFORE_WEB_VIEW = 2;
 
 function endsQuietResume(status: RemoteRecoveryStatus): boolean {
   return (
@@ -92,6 +100,12 @@ export const ServerConnection = memo(function ServerConnection({
   onMembershipChanged,
   onUnavailable,
 }: Props) {
+  const { refreshProfile } = useMobileSession();
+  const refreshProfileRef = useRef(refreshProfile);
+  refreshProfileRef.current = refreshProfile;
+  const webViewTransport = useWebViewTeamTransport(hostId);
+  const nativeForeground = nativeTeamTransportAvailable && !webViewTransport;
+  const wantsNative = nativeForeground || handover;
   const onUnavailableRef = useRef(onUnavailable);
   onUnavailableRef.current = onUnavailable;
   const [client, setClient] = useState<RemoteTeamTransportRef | null>(null);
@@ -193,6 +207,17 @@ export const ServerConnection = memo(function ServerConnection({
 
   const nativeActive = useRef(false);
   nativeActive.current = nativeClient !== null;
+  const nativeForegroundRef = useRef(nativeForeground);
+  nativeForegroundRef.current = nativeForeground;
+  const gatheringStalls = useRef(0);
+  const switchToWebView = useCallback(
+    (reason: string) => {
+      if (!nativeForegroundRef.current) return;
+      supportLog.add("warn", "connection", `${hostId} native transport ${reason}, web view from now on`);
+      nativeTransportFailed(hostId);
+    },
+    [hostId],
+  );
   const handlers: NativeTeamTransportHandlers = {
     onTeamEvent: (id, event) => {
       if (nativeActive.current) onTeamEvent(id, event);
@@ -203,9 +228,17 @@ export const ServerConnection = memo(function ServerConnection({
     onConnectionUpdate: (update) => {
       if (nativeActive.current) handleConnectionUpdate(update);
     },
-    onDiagnostic: handleDiagnostic,
+    onDiagnostic: (step, detail) => {
+      handleDiagnostic(step, detail);
+      if (step === "authenticated") gatheringStalls.current = 0;
+      if (step === "ice-gathering-stalled" && ++gatheringStalls.current >= GATHERING_STALLS_BEFORE_WEB_VIEW)
+        switchToWebView("stalled in ICE gathering");
+    },
     onPhase: handlePhase,
     onMembershipChanged: async () => onMembershipChangedRef.current?.(),
+    onAccountProfileChanged: () => refreshProfileRef.current(),
+    onNetworkRestored: handleNetworkRestored,
+    onNewPage: handleNewPage,
   };
   const nativeHandlers = useRef(handlers);
   nativeHandlers.current = handlers;
@@ -227,22 +260,39 @@ export const ServerConnection = memo(function ServerConnection({
     },
     [handleConnectionUpdate],
   );
+  const nativeTransport = useRef<NativeTeamTransport | null>(null);
   useEffect(() => {
-    if (!handover) return;
-    const transport = createNativeTeamTransport(hostId, directory, nativeHandlers);
+    if (!wantsNative) return;
+    let transport: NativeTeamTransport | null;
+    try {
+      transport = createNativeTeamTransport(hostId, directory, nativeHandlers, { endsSession: nativeForeground });
+    } catch (error) {
+      supportLog.add("warn", "connection", `${hostId} native transport failed to start: ${supportLogValue(error)}`);
+      nativeTransportFailed(hostId);
+      return;
+    }
     if (!transport) return;
+    transport.setActive(activeRef.current);
+    nativeTransport.current = transport;
+    gatheringStalls.current = 0;
     setNativeClient(transport.client);
     return () => {
+      nativeTransport.current = null;
       setNativeClient(null);
       transport.close();
     };
-  }, [handover, hostId, directory]);
+  }, [wantsNative, nativeForeground, hostId, directory]);
+  useEffect(() => {
+    nativeTransport.current?.setActive(active);
+  }, [active]);
+  useEffect(() => analytics.usesTransport(nativeClient ? "native" : "web_view"), [analytics, nativeClient]);
 
   const shownClient = useRef(current);
   useEffect(() => {
+    if (!current) return;
     const previous = shownClient.current;
     shownClient.current = current;
-    if (!previous || !current || previous === current) return;
+    if (!previous || previous === current) return;
     supportLog.add("info", "connection", `${hostId} transport ${nativeClient ? "native" : "web view"}`);
     sync.transportReset(hostId);
     clearTimeout(resumeTimer.current);
@@ -390,6 +440,7 @@ export const ServerConnection = memo(function ServerConnection({
     if (opened) controller.current?.resetBackoff();
   }, [background]);
 
+  if (nativeForeground) return null;
   return (
     <RemoteTeamTransport
       ref={attach}

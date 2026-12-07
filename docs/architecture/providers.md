@@ -88,6 +88,25 @@ runs real Haiku turns and reports the prompt tokens, tools, and skills of each s
 session through the core tools, a subagent, a skill, a deferred tool, and a commit, and writes
 `.openbot-build/claude-agent-smoke/report-setup-<on|off>.json`.
 
+"Use my Claude Code setup" (`settingSources` in `claude-client.ts`) is off by default, also after an
+upgrade. The user's agents, skills and plugins make each request of each agent larger, and a user
+with many agents pays for that on each turn. Do not turn the default on again.
+`scripts/home-agent-skills-e2e.ts` tests the setup on.
+
+When the user sets `ENABLE_TOOL_SEARCH=auto` and Claude uses the first-party API, OpenBot sends
+`true`. Below its token threshold, `auto` turns tool search off, and each request then carries all
+tool schemas. Claude Code can also defer the tools of an SDK MCP server, the direct OpenBot tools
+included, behind its own `ToolSearch`. Then the model needs one more request to find a tool, or it
+does not find it. When a feature depends on an agent that calls an OpenBot tool, make the tool direct
+(`DIRECT_NAMES` in `agent/tool-catalog.ts`), set `alwaysLoad` on it for Claude, and give the exact
+argument names in the instructions, because the model guesses them. Agents seldom search for a tool
+that is only behind `tool_call`. To check, count the `ToolSearch` calls in the bench transcripts.
+
+A toolless Claude call (`generateTextWithoutTools`) sends a plain system prompt and no tools in place
+of the `claude_code` preset. It also works with a subscription sign-in. Background calls use the
+lowest effort of the model above `none` (`withBackgroundEffort`). `scripts/background-call-bench.ts` measures the toolless
+calls of Claude and Codex.
+
 Pi adds its own system prompt, tools, and skill listing to each request of the Pi-based providers
 (`pi`, `inception`, `deepseek`, `openrouter`). The MCP extension of `pi-mcp.ts` removes Pi's `<docs>`
 section, which gives the paths of Pi's own documentation, from the copy of the messages that each
@@ -119,6 +138,12 @@ stay, as agent capabilities. `bun run bench:codex-prompt-settings` runs real tur
 `.openbot-build/codex-prompt-settings-bench/report.json`. `bun run smoke:codex-agent` runs one thread
 through `update_plan`, the shell, `apply_patch`, a subagent, a skill, a deferred OpenBot tool, Codex's
 own web search, and a commit, and writes `.openbot-build/codex-agent-smoke/report.json`.
+
+Codex `thread/resume` ignores `developerInstructions`, and `thread/inject_items` only adds items. So
+the context that can change during a session, such as memories and section teammates, goes with each
+turn (`turnContext` in `app-server-client.ts`). A resume also sends `CODEX_FEATURES_CONFIG`: without
+it, the goal tools come back and the cached prompt prefix changes. `scripts/codex-turn-context-e2e.ts`
+tests this with a fake model.
 
 Codex keeps its own inline web search (`web__run`, about 2,450 tokens in each request). Agents on a
 provider with no web search of its own (the Pi-based providers and custom ACP agents) get the deferred
@@ -474,7 +499,12 @@ then run a `#!/usr/bin/env node` CLI. A CLI that exists but does not start repor
 managed copy or the user's copy failed.
 
 A native system Codex with no `codex-code-mode-host` beside it, or in `codex-resources`, is
-`incomplete`: GPT-6 and other code-mode models cannot run tools with it. It runs only when no
+`incomplete`: GPT-6 and other code-mode models cannot run tools with it. A launcher is followed to
+the program it starts, at most 4 steps, and the program found after them is checked too, by reading files only: the npm `@openai/codex/bin/codex.js`
+(also through its Windows `.cmd` and `.ps1` shims and Bun's global `.bunx` shim) to the platform
+package's `vendor/<target>/bin/codex`, a Scoop `.shim` to its `path`, and a shell script with one
+`exec` of an absolute Codex path to that path. The check applies to the program found. A launcher
+that cannot be followed this way, such as volta, mise or aqua, counts as complete. It runs only when no
 complete Codex starts, and Settings > Providers offers the managed copy. A desktop window waits for
 the user to click Download. A server (hosted, server mode, or a local server child) runs agents in
 the background, often for routines that nobody watches, so `createSystemCliTracker` in `src/main/system-cli-tracker.ts`
@@ -486,6 +516,25 @@ starts the download without a restart. An explicit
 does. `bun run test:server-incomplete-codex` (CI runs it in `test:provider-update-busy`) checks
 these decisions with the real runtime manager and resolver. It calls the tracker directly, so it
 does not cover the agent-list event or the server kinds.
+
+The start-up check verifies each installed copy, and a copy that fails is downloaded again. A file
+can also go away while OpenBot runs: a cleanup of AppData or an antivirus program can remove
+`codex-code-mode-host` and leave the `codex` program, which Windows keeps while it runs. Codex then
+fails each command, and the resolver does not check OpenBot's own copy for this file. When an
+agent starts a turn (`turn-started`), and at each provider status event,
+`repairDamagedCopies` checks the files that a descriptor lists in
+`requiredFiles` (Codex: the code-mode host and `rg`), for a ready copy that is in use and has no
+`OPENBOT_*_PATH`. When one is missing, it downloads the same release again, or the newer release
+that the release check knows. It runs the release lookup first when the known release is older,
+and it never installs an older release: without a release that is not older, it only logs. The
+commit puts back only the missing files in the existing folder, each one through a temporary name
+and a rename, so it does not rename a folder whose program runs, and the provider update path
+restarts Codex when it is idle. The turn that starts the repair can still fail its commands. Each
+copy gets one repair attempt per run, so a file that an antivirus program removes again does not
+start a download loop; Settings then shows the copy as ready, or the download error and Retry when
+the download failed, and the next start checks it again. `bun run test:provider-runtime-repair` (CI
+runs it in `test:provider-update-busy`) checks the repair, the folder that stays, the restart and
+the limit.
 
 Installed runtimes live in one store per computer, `appData/OpenBot/provider-runtimes`, which is the
 path the packaged app always used: its `userData` is `appData/OpenBot`. Development profiles differ
@@ -1141,11 +1190,12 @@ The ACP server reports no plan usage. The CLI's headless `/usage` command does, 
 terms (clause 6, rewritten about 2026-11-30) permit the unmodified CLI in headless mode. So for CLI
 1.5.16 and later (`antigravityReportsUsage`; T3 Code testers confirmed the command on 1.5.16, 1.5.18
 and 1.5.20, and an older CLI may run it as a billed prompt) the driver's `readRateLimits`
-(`src/backend/antigravity-usage.ts`) runs
-`agy -p /usage --output-format json --print-timeout 20s --log-file <null device>`. CLI 1.5.22 and later
-have the read-only `agy usage --json` subcommand, and the driver runs it instead
-(`antigravityHasUsageCommand`). Both commands ignore
-`GEMINI_HOME`, and `-p` refuses `--gemini-dir`: they read `$HOME/.gemini/antigravity-cli` (on Windows
+(`src/backend/antigravity-usage.ts`) runs the CLI's read-only `agy usage --json` on CLI 1.5.22 and
+later (`antigravityHasUsageCommand`). CLI 1.5.16 to 1.5.21 run
+`agy -p /usage --output-format json --print-timeout 20s --log-file <private home>/agy-usage.log`. The
+log file is not the null device: on Windows the CLI cannot make a folder for `\\.\nul`, so the read
+gave no usage. A signed-out `agy usage` exits with "Please sign in", which is a sign-in prompt too. The command ignores
+`GEMINI_HOME` and refuses `--gemini-dir`: it reads `$HOME/.gemini/antigravity-cli` (on Windows
 `USERPROFILE`). So each run gets a new private home, and its `antigravity-cli/antigravity-oauth-token`
 is a symbolic link (on Windows a hard link when a symbolic link is refused) to the account's own token
 file. OpenBot does not read or copy the token; the CLI reads its own file. The run gets
@@ -1171,12 +1221,15 @@ and `gemini-carbon-*` to their own groups, and `3p-*` to the Claude and GPT grou
 `usageQuotaForModel` finds the pool of an agent's model. The 5-hour bucket is the primary window and
 the weekly one the secondary. A disabled bucket is left out. A reset before 2000 (Google sends
 1970-01-01 for a full pool) and the rolling reset of an untouched bucket are not shown. A reading is
-kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
+kept for 60 s for each token file, its inode and its change time, so a new sign-in reads again, and
+a window that resets in that time reads again too. If an answer has `num_turns` above 0 or a `conversation_id`, the CLI
 ran `/usage` as a billed prompt: OpenBot stops reading usage with that executable until it restarts.
 `scripts/antigravity-usage-e2e.ts` checks these cases with a fake CLI.
 
-An idle account, and an idle default provider, start no process to read their usage
-(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. A Gemini account is never in an account pool
+An idle account, and an idle default provider, start no agent process to read their usage
+(`usageLeavesSession`): they keep the reading of their last process until a window of it resets. Then
+`readIdleUsage` runs only the usage command, with the usage gate's pacing, so the ring stays. When a read
+fails, the host does not show a kept reading with a window that reset after that reading was taken. A Gemini account is never in an account pool
 (`poolsProviderAccounts`): Google's forum answer says that it can suspend accounts that a tool
 switches automatically. `ProviderAccounts.pool` ignores a Gemini pool that an older version saved,
 and `setPool` refuses to turn one on (`error.provider.accountPoolUnsupported`) but turns one off.
@@ -1381,6 +1434,10 @@ that outlives OpenBot for about 10 minutes, and a later `session/load` keeps the
 session got first. It advertises `sessionCapabilities.close._meta["cognition.ai/force"]`, so the ACP
 client sends that `_meta` with each `session/close`, and a forced close before it loads a session that
 it does not hold. The session then gets the new token of the OpenBot bridge (#12082).
+
+Devin has no plan usage in the dock (`reportsUsage: false`). Over ACP the CLI sends only context
+tokens and turn statistics. Its plan quota comes from a private API with the token of
+`credentials.toml`, and OpenBot does not read that file or call that API.
 
 No frozen Team API protocol knows `devin`. The host hides Devin agents, models, status, and sign-in
 state from peers below protocol 8, and `providers-v8` carries it.
@@ -1842,6 +1899,18 @@ a refused `turn/start`, and a provider that fails to start do not fail over. A m
 most once for each model that failed it, so a move that cannot happen shows the error on the next
 failure; the check for a ready backup runs again when the turn ends.
 
+On Windows and Linux a Workspace only agent skips each backup on a `confined-process` provider,
+because the host cannot confine it (see `canConfineProcesses`). The Backup models page on desktop,
+the web client and mobile marks such a backup "Does not work with Workspace only · skipped" and
+does not offer it in "Add backup model". It reads the agent's access and the `workspaceOnlyUnavailable`
+flag that `withWorkspaceOnlyLimit` puts on each model, so a host without
+`workspace-only-process-limit-v1` shows no mark. A usage limit of Claude or Codex holds the queue, so
+the chat shows the usage limit card: when each saved backup is skipped for Workspace only or is at its
+limit, the card shows `chat.usageLimit.workspaceOnly`, also with no other model to offer. A limit that
+comes as a turn error uses `AgentService.#blockedBackups`: the error is
+`error.agent.backupModelsWorkspaceOnly` when a Workspace only skip is part of it, or
+`error.agent.backupModelsAtLimit` otherwise.
+
 ### Usage read pacing
 
 Each desktop window, web tab and phone polls the plan usage every five minutes, and each poll reaches
@@ -2049,7 +2118,9 @@ Pi uses its native `--mode rpc` interface. It does not use an ACP wrapper. Reque
 `agent_settled` completes a turn. A successful `prompt` response only accepts the prompt. Cancellation
 clears queued work before abort. Session paths and the active conversation branch are preserved.
 Models come from the running CLI. A small extension uses Pi's `registerMcpServer` interface to
-register configured MCP servers and OpenBot tools. Secrets are supplied through process state,
+register configured MCP servers and OpenBot tools. Pi hashes a tool name that is longer than 64
+characters, and `tool_search` cannot find a hashed name, so the server names are short
+(`piMcpServerName`, `openbot_` and 8 hex characters). Secrets are supplied through process state,
 not copied into the extension source. A Workspace only Pi runs in a sandbox that its MCP servers
 would inherit, so OpenBot starts each stdio server itself (`mcp-stdio-relay.ts`) and registers it
 in Pi as a Streamable HTTP server on 127.0.0.1, with a bearer token. Each Pi session of the server

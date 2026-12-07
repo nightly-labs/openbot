@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "ダッシュボード",
+  "dashboard.page.openWindow": "新しいウィンドウで開く",
+  "dashboard.page.empty": "エージェントに、グラフ、数値、メモをダッシュボードに追加するよう依頼してください。",
+  "dashboard.card.options": "{title} のオプション",
+  "dashboard.card.move": "{title} を移動",
+  "dashboard.card.resize": "{title} のサイズを変更",
+  "dashboard.card.askUpdate": "{agent} に更新を依頼",
+  "dashboard.card.remove": "削除",
+  "dashboard.card.chartUnavailable": "グラフを表示できません。",
+  "dashboard.card.autoUpdate": "自動で更新されます",
+  "dashboard.card.autoUpdateFailed": "前回の自動更新に失敗しました",
+  "dashboard.card.source": "{agent} · 「{request}」",
+  "dashboard.size.small": "小",
+  "dashboard.size.wide": "横長",
+  "dashboard.size.tall": "縦長",
+  "dashboard.size.large": "大",
+  "dashboard.size.largeTall": "大・縦長",
+  "dashboard.size.full": "全幅",
+  "dashboard.size.largeExtraTall": "大・特に縦長",
+  "dashboard.size.fullTall": "全幅・縦長",
+  "dashboard.size.fullExtraTall": "全幅・特に縦長",
+  "dashboard.error.change": "ダッシュボードの変更は保存されませんでした。",
+  "dashboard.error.askUpdate": "更新の依頼は送信されませんでした。",
+  "dashboard.error.tryAgain": "もう一度お試しください。",
+  "dashboard.askUpdate.prompt": "ダッシュボードのカード「{title}」(ID {id})を最新のデータで更新してください。",
+} as const satisfies PartialTranslation<typeof source>;

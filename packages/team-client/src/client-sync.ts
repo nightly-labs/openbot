@@ -148,7 +148,10 @@ function payloadKey(event: RemoteTeamEvent): [PayloadEventType, string] | null {
     case "hidden-agents-changed":
       return [event.type, contentKey(event.agents)];
     case "sidebar-pins-changed":
-      return [event.type, contentKey({ items: event.items, updatedAt: event.updatedAt })];
+      return [
+        event.type,
+        contentKey({ items: event.items, folderItems: event.folderItems, updatedAt: event.updatedAt }),
+      ];
     case "sidebar-layout-changed":
       return [event.type, contentKey(event.layout)];
     case "agent-notification-levels-changed":
@@ -369,6 +372,7 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     ? snapshotWatch(SIDEBAR_PINS_SYNC_COLLECTION, (value) => ({
         type: "sidebar-pins-changed",
         items: value.items,
+        ...(value.folderItems ? { folderItems: value.folderItems } : {}),
         updatedAt: value.updatedAt,
       }))
     : null;

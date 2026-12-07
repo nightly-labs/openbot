@@ -433,6 +433,21 @@
   visibility: hidden;
 }
 
+.conversation-panel.side-panel-overlay.browser-panel-active {
+  padding-inline-end: 0;
+}
+
+.side-panel-overlay > :is(.browser-panel, .settings-panel, .side-splits) {
+  box-shadow: var(--openbot-shadow-overlay);
+}
+
+.side-panel-scrim {
+  position: absolute;
+  z-index: 14;
+  inset: 0;
+  background: var(--openbot-dialog-overlay);
+}
+
 :is(.side-panel-launch, .side-panel-menu-item) svg {
   flex: none;
   width: var(--openbot-icon-sm);

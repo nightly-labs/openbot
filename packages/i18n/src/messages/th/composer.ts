@@ -116,6 +116,8 @@ export const messages = {
   "composer.send.voice": "ส่งข้อความเสียง",
   "composer.send.message": "ส่งข้อความ",
   "composer.send.answer": "ส่งคำตอบ",
+  "composer.send.nextQuestion": "คำถามถัดไป",
+  "composer.send.answers": "ส่งคำตอบทั้งหมด",
   "composer.send.stop": "หยุดเอเจนต์",
   "composer.send.hint.enter": "ส่ง (Enter) Shift+Enter เพื่อขึ้นบรรทัดใหม่",
   "composer.send.hint.modEnterMac": "ส่ง (⌘Enter) Enter เพื่อขึ้นบรรทัดใหม่",

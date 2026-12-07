@@ -60,6 +60,7 @@ export const messages = {
   "app.rail.providers": "プロバイダー",
   "app.rail.crm": "CRM",
   "app.rail.email": "メール",
+  "app.rail.dashboard": "ダッシュボード",
   "app.rail.marketplace": "マーケットプレイス",
   "app.rail.settings": "設定",
   "app.rail.hideItem": "{name} を非表示",

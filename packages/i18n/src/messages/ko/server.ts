@@ -419,9 +419,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "응답 없음",
   "server.settings.signalHomePlaceHelsinki1": "헬싱키 1",
   "server.settings.signalHomePlaceHelsinki2": "헬싱키 2",
-  "server.settings.signalHomePlaceSanJose": "산호세",
+  "server.settings.signalHomePlaceSanJose1": "산호세 1",
+  "server.settings.signalHomePlaceSanJose2": "산호세 2",
   "server.settings.signalHomePlaceSydney": "시드니",
   "server.settings.signalHomePlaceSingapore": "싱가포르",
+  "server.settings.signalHomePlaceTokyo": "도쿄",
   "server.settings.voiceModel.section": "음성 인식",
   "server.settings.voiceModel.description": "이 서버의 에이전트는 자막이 없는 동영상의 소리를 이 모델로 받아 적어요.",
   "server.settings.voiceModel.loadFailed": "서버의 음성 인식 모델을 불러오지 못했어요.",
@@ -719,6 +721,9 @@ export const messages = {
   "server.update.autoInstallTitle": "업데이트 자동 설치",
   "server.update.autoInstallDescription":
     "에이전트가 대기 상태일 때 {name}이(가) 다운로드한 업데이트로 다시 시작해요. 멤버는 잠시 연결이 끊어졌다가 자동으로 다시 연결돼요.",
+  "server.update.earlyAccessTitle": "앞서 체험",
+  "server.update.earlyAccessDescription": "{name}은(는) 각 릴리스가 배포되는 동안 대부분의 서버보다 먼저 받아요.",
+  "server.update.earlyAccessUnstable": "불안정할 수 있어요",
   "server.update.waitingFor": "{reasons}을(를) 기다리는 중이에요.",
   "server.update.disabledTitle": "원격 업데이트가 꺼져 있어요",
   "server.update.disabledDescription":

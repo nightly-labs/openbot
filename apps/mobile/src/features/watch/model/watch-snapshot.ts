@@ -3,7 +3,6 @@ import { coordinatorText } from "@openbot/contracts/coordinator-text";
 import type { ChannelSummary, ConversationMessage, SidebarLayoutSnapshot, SidebarPin } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import {
-  WATCH_AGENT_LIMIT,
   WATCH_APPROVAL_LIMIT,
   WATCH_CHANNEL_MEMBERS,
   WATCH_HIDDEN_LIMIT,
@@ -15,6 +14,7 @@ import {
   type WatchQuestion,
   type WatchSnapshot,
   type WatchWait,
+  watchAgentsWithinLimit,
   watchChannelsWithinLimit,
   watchText,
   watchTimestamp,
@@ -134,15 +134,25 @@ function watchTexts(t: MobileText["t"], waiting: number): Record<string, string>
   return text;
 }
 
+export const WATCH_SNAPSHOT_LIVE_KEYS = [
+  "activityByServer",
+  "approvalRequests",
+  "threadWaitsByServer",
+  "unreadAgentIds",
+  "unreadCounts",
+] as const satisfies readonly (keyof LiveWorkspaceState)[];
+type WatchSnapshotLiveKey = (typeof WATCH_SNAPSHOT_LIVE_KEYS)[number];
+
 export interface WatchSnapshotInput {
   servers: readonly MobileServer[];
   agents: readonly MobileAgent[];
   hidden: (serverId: string) => readonly string[];
   hiddenChannels: (serverId: string) => readonly string[];
   pins: (serverId: string) => readonly SidebarPin[];
+  folderPins: (serverId: string) => readonly SidebarPin[];
   layout: (serverId: string) => SidebarLayoutSnapshot | null;
   paused: boolean;
-  live: LiveWorkspaceState;
+  live: Pick<LiveWorkspaceState, WatchSnapshotLiveKey>;
   conversation: (agentId: string) => MobileConversation | undefined;
   avatar: (agent: MobileAgent) => string | undefined;
   faces: (agent: MobileAgent) => WatchFaces | undefined;
@@ -293,6 +303,7 @@ function appOrder(
     open.filter((channel) => !pinnedChannels.has(channel.id)),
     undefined,
     input.text.t,
+    { folderPins: input.folderPins(server.id) },
   )) {
     if (item.kind === "section") folder = item.name;
     if (item.kind === "agent") agents.push({ agent: item.agent, folder, position: position++ });
@@ -327,16 +338,6 @@ function watchChannel(input: WatchSnapshotInput, server: MobileServer, placed: P
         )
       : null,
   };
-}
-
-function withinLimit(agents: readonly WatchAgent[]): WatchAgent[] {
-  const room = Math.max(0, WATCH_AGENT_LIMIT - agents.filter((agent) => agent.state === "waiting").length);
-  let others = 0;
-  return agents.filter((agent) => {
-    if (agent.state === "waiting") return true;
-    others += 1;
-    return others <= room;
-  });
 }
 
 export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
@@ -379,7 +380,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
       });
     }
   }
-  const shown = withinLimit(listed).slice(0, WATCH_AGENT_LIMIT);
+  const shown = watchAgentsWithinLimit(listed);
   const waiting = shown.filter((agent) => agent.state === "waiting").length;
   return {
     version: WATCH_PROTOCOL_VERSION,
