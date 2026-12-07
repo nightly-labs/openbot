@@ -662,9 +662,9 @@ function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice 
 }
 
 function ompSessionNotFound(error: RequestError, sessionId: string): boolean | null {
-  return error.code === -32603
-    ? isRecord(error.data) && error.data.details === `Unsupported ACP session: ${sessionId}`
-    : null;
+  if (error.code !== -32603) return null;
+  const details = isRecord(error.data) ? error.data.details : undefined;
+  return details === `Unsupported ACP session: ${sessionId}` || details === `ACP session not found: ${sessionId}`;
 }
 
 function geminiCliSessionNotFound(error: RequestError, sessionId: string): true | null {
