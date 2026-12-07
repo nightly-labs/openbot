@@ -69,18 +69,20 @@ export function AcpRegistrySettings(props: {
       if (!id) return;
       let disposed = false;
       let reading = false;
+      let watched = false;
       const timer = setInterval(async () => {
         if (reading) return;
         reading = true;
         try {
           const operations = await props.api.status();
           const operation = operations.find((item) => item.registryId === id);
-          if (!disposed && operation?.state !== "installing") {
+          if (operation?.state === "installing") watched = true;
+          else if (!disposed) {
             setState((s) => {
               s.busy = null;
             });
-            if (operation?.state === "failed")
-              fail(id, operation.message ?? t("customProvider.registry.installFailed"));
+            if (watched && operation?.state === "failed")
+              fail(id, errorMessage(operation.message, t("customProvider.registry.installFailed")));
             await search();
           }
         } catch (error) {

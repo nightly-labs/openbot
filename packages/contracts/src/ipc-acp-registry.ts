@@ -34,7 +34,8 @@ export interface AcpRegistryOperation {
   message: string | null;
 }
 export function suggestedRegistryAgentId(entry: AcpRegistryEntry, taken: ReadonlySet<string>): string {
-  const base = isNewCustomAgentId(entry.id) ? entry.id : `registry-${entry.id}`.slice(0, 40);
+  const slug = entry.id.replace(/[^a-z0-9-]+/gu, "-");
+  const base = isNewCustomAgentId(slug) ? slug : `registry-${slug}`.slice(0, 40);
   if (!taken.has(base)) return base;
   for (let number = 2; number <= CUSTOM_AGENT_LIMITS.agents + 1; number += 1) {
     const suffix = `-${number}`;
