@@ -10228,6 +10228,50 @@ const UPWORK: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/upwork",
 };
 
+const VEILLE: MarketplacePluginDetail = {
+  id: "plugin-veille",
+  slug: "veille",
+  name: "Veille",
+  tagline: "Sign-up and payment fraud checks",
+  description:
+    "Veille lets agents validate the data that your own product or business receives, such as sign-up emails, customer phone numbers, IP addresses, EU VAT numbers and IBANs. Agents can spot disposable inboxes, undeliverable addresses, traffic from VPNs, proxies or datacenters, and VAT numbers or IBANs that are not valid, to stop fake sign-ups and payment fraud. Sign in to your Veille account through the browser. Each check uses credits from your Veille account.",
+  category: "coding",
+  creatorName: "Veille",
+  iconUrl: "https://www.veille.io/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-signups", text: "Check whether the emails of yesterday's sign-ups come from disposable inboxes." },
+    {
+      id: "prompt-vat",
+      text: "Check the EU VAT number on this customer invoice and give the registered company name.",
+    },
+    { id: "prompt-ip", text: "Does the IP address 203.0.113.7 come from a VPN, a proxy or a datacenter?" },
+    { id: "prompt-credits", text: "How many Veille credits do I have left?" },
+  ],
+  apps: [
+    {
+      id: "app-veille-mcp",
+      name: "Veille",
+      description: "Email, domain, IP, phone, VAT and IBAN checks, over Veille's MCP server with browser sign-in.",
+      iconUrl: "https://www.veille.io/icon.png",
+      server: {
+        name: "veille",
+        transport: "http",
+        url: "https://mcp.veille.io/",
+        auth: [{ id: "veille-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.veille.io",
+  privacyPolicyUrl: "https://www.veille.io/privacy",
+  termsUrl: "https://www.veille.io/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/veille",
+};
+
 const VIDEOGEN: MarketplacePluginDetail = {
   id: "plugin-videogen",
   slug: "videogen",
@@ -11128,6 +11172,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   TYPEFULLY,
   UBERSUGGEST,
   UPWORK,
+  VEILLE,
   VIDEOGEN,
   VIDIQ,
   WEBFLOW,

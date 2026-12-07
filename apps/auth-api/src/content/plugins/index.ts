@@ -39,6 +39,7 @@ import { TICKTICK_PLUGIN_GUIDE } from "./ticktick";
 import { TODOIST_PLUGIN_GUIDE } from "./todoist";
 import { TRELLO_PLUGIN_GUIDE } from "./trello";
 import { TRYPOST_PLUGIN_GUIDE } from "./trypost";
+import { VEILLE_PLUGIN_GUIDE } from "./veille";
 import { VERCEL_PLUGIN_GUIDE } from "./vercel";
 
 const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
@@ -55,6 +56,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   firecrawl: FIRECRAWL_PLUGIN_GUIDE,
   linear: LINEAR_PLUGIN_GUIDE,
   notion: NOTION_PLUGIN_GUIDE,
+  veille: VEILLE_PLUGIN_GUIDE,
   paper: PAPER_PLUGIN_GUIDE,
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,
   sunra: SUNRA_PLUGIN_GUIDE,
