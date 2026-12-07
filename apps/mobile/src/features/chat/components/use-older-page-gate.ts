@@ -29,9 +29,17 @@ export function useOlderPageGate<ScrollEvent>(
     },
     [onScrollEndDrag],
   );
-  const loadOlderPage = useCallback(
+  const unattended = useCallback(() => STATUS_BAR_SCROLLS_TO_TOP && !fingerScroll.current, []);
+  const continueOlderPages = useCallback(
     (load: () => boolean) => {
-      if (fingerScroll.current || !STATUS_BAR_SCROLLS_TO_TOP) {
+      if (unattended() && unattendedPageIn.current === conversationKey) heldLoad.current = load;
+      else load();
+    },
+    [conversationKey, unattended],
+  );
+  const loadOlderPage = useCallback(
+    (load: () => boolean, scrollable: boolean) => {
+      if (!unattended() || !scrollable) {
         load();
         return;
       }
@@ -41,10 +49,16 @@ export function useOlderPageGate<ScrollEvent>(
       }
       if (load()) unattendedPageIn.current = conversationKey;
     },
-    [conversationKey],
+    [conversationKey, unattended],
   );
   return useMemo(
-    () => ({ loadOlderPage, onFingerScrollBegin, onMomentumScrollBegin: scrollByFinger, onScrollSettle }),
-    [loadOlderPage, onFingerScrollBegin, scrollByFinger, onScrollSettle],
+    () => ({
+      continueOlderPages,
+      loadOlderPage,
+      onFingerScrollBegin,
+      onMomentumScrollBegin: scrollByFinger,
+      onScrollSettle,
+    }),
+    [continueOlderPages, loadOlderPage, onFingerScrollBegin, scrollByFinger, onScrollSettle],
   );
 }

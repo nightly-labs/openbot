@@ -2324,16 +2324,17 @@ export const ChatMessageList = memo(function ChatMessageList({
     if (loads) onLoadOlder();
     return loads;
   });
-  const { loadOlderPage, onFingerScrollBegin, onMomentumScrollBegin, onScrollSettle } = useOlderPageGate(
-    conversationKey,
-    motion.onScrollBeginDrag,
-    motion.onScrollEndDrag,
-  );
+  const { continueOlderPages, loadOlderPage, onFingerScrollBegin, onMomentumScrollBegin, onScrollSettle } =
+    useOlderPageGate(conversationKey, motion.onScrollBeginDrag, motion.onScrollEndDrag);
   const { listRef: startListRef } = motion;
-  const onStartReached = useCallback(
-    () => loadOlderPage(() => Boolean(startListRef.current?.getState().isNearStart) && startReached.current()),
-    [startListRef, startReached, loadOlderPage],
+  const loadNearStart = useCallback(
+    () => Boolean(startListRef.current?.getState().isNearStart) && startReached.current(),
+    [startListRef, startReached],
   );
+  const onStartReached = useCallback(() => {
+    const list = startListRef.current?.getState();
+    loadOlderPage(loadNearStart, list !== undefined && list.contentLength > list.scrollLength + 1);
+  }, [startListRef, loadNearStart, loadOlderPage]);
   useEffect(() => {
     if (historyVisible && online && startListRef.current?.getState().isNearStart) startReached.current();
   }, [historyVisible, online, startListRef, startReached]);
@@ -2347,10 +2348,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     if (from === null || from === olderCursor) return;
     const frame = requestAnimationFrame(() => {
       olderPageFrom.current = null;
-      onStartReached();
+      continueOlderPages(loadNearStart);
     });
     return () => cancelAnimationFrame(frame);
-  }, [olderLoading, olderCursor, onStartReached]);
+  }, [olderLoading, olderCursor, continueOlderPages, loadNearStart]);
   const sizedFontScale = useRef(screen.fontScale);
   useLayoutEffect(() => {
     if (sizedFontScale.current === screen.fontScale) return;
