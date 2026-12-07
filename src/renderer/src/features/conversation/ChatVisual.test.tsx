@@ -77,6 +77,12 @@ describe("ChatVisual page requests", () => {
     method: "ui/update-model-context",
     params: { content: [{ type: "text", text }] },
   });
+  const copy = (text: unknown) => ({
+    jsonrpc: "2.0",
+    id: 9,
+    method: "openbot/copy-text",
+    params: { text },
+  });
   const key = (init: { key: string; metaKey?: boolean; ctrlKey?: boolean }) => ({
     jsonrpc: "2.0",
     method: "openbot/notifications/keydown",
@@ -86,6 +92,7 @@ describe("ChatVisual page requests", () => {
   async function renderPage(props: { isAppShortcut?: (key: ChatVisualKey) => boolean } = {}) {
     const onMessage = vi.fn();
     const onContext = vi.fn();
+    const onCopyText = vi.fn(() => Promise.resolve());
     render(() => (
       <ChatVisual
         html="<p>Choice</p>"
@@ -94,6 +101,7 @@ describe("ChatVisual page requests", () => {
         onOpenLink={vi.fn()}
         onMessage={onMessage}
         onContext={onContext}
+        onCopyText={onCopyText}
         isAppShortcut={props.isAppShortcut}
       />
     ));
@@ -106,8 +114,9 @@ describe("ChatVisual page requests", () => {
     const ask = (source?: Window) => {
       post(message("Pick B"), source);
       post(context("Count 3"), source);
+      post(copy("  Code\n  42"), source);
     };
-    return { frame, onMessage, onContext, post, ask };
+    return { frame, onMessage, onContext, onCopyText, post, ask };
   }
 
   function userActs(active: boolean) {
@@ -118,8 +127,8 @@ describe("ChatVisual page requests", () => {
     Reflect.deleteProperty(navigator, "userActivation");
   });
 
-  it("puts a message or the context in the composer only after the user acts in the frame", async () => {
-    const { frame, onMessage, onContext, ask } = await renderPage();
+  it("puts a message or the context in the composer, or copies text, only after the user acts in the frame", async () => {
+    const { frame, onMessage, onContext, onCopyText, ask } = await renderPage();
 
     userActs(true);
     ask(window);
@@ -131,11 +140,13 @@ describe("ChatVisual page requests", () => {
     ask();
     expect(onMessage).not.toHaveBeenCalled();
     expect(onContext).not.toHaveBeenCalled();
+    expect(onCopyText).not.toHaveBeenCalled();
 
     frame.focus();
     ask();
     expect(onMessage).toHaveBeenCalledWith("Pick B");
     expect(onContext).toHaveBeenCalledWith("Count 3");
+    expect(onCopyText).toHaveBeenCalledWith("  Code\n  42");
   });
 
   it("gives the app only the shortcuts that it accepts", async () => {
@@ -184,6 +195,9 @@ describe("ChatVisual page requests", () => {
       type: "refused",
       id: 8,
     });
+    expect(parseChatVisualMessage(copy("x".repeat(INPUT_LIMITS.messageText + 1)))).toEqual({ type: "refused", id: 9 });
+    expect(parseChatVisualMessage(copy(""))).toEqual({ type: "refused", id: 9 });
+    expect(parseChatVisualMessage(copy(42))).toEqual({ type: "refused", id: 9 });
     expect(parseChatVisualMessage(key({ key: "a" }))).toBeNull();
   });
 });

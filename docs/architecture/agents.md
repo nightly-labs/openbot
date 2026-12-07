@@ -1454,11 +1454,13 @@ the page on `openbot-visual:` (`openbot-remote-visual:` for a remote host) with
 the same sandbox without `allow-same-origin`. The page runs its scripts and can load files from the
 network, but it has an opaque origin, gets no permission, and talks to the app only with the checked
 messages of `parseChatVisualMessage`: its height, its theme, its display mode, a link, a message, its
-context, the selected text, an image and an app shortcut. The frame script gives the page `window.openbotPage`
-(`sendMessage`, `setContext`, `requestFullscreen`, `exitFullscreen`, `displayMode`) over the MCP Apps
-methods `ui/message`, `ui/update-model-context` and `ui/request-display-mode`. A link, a message, the
-context, an image, full screen and a shortcut need the frame to have the focus and the user's
-activation, so a page acts only after a click or a key in it. A message goes at the end of the draft,
+context, text to copy, the selected text, an image and an app shortcut. The frame script gives the page `window.openbotPage`
+(`sendMessage`, `setContext`, `copyText`, `requestFullscreen`, `exitFullscreen`, `displayMode`) over the MCP Apps
+methods `ui/message`, `ui/update-model-context` and `ui/request-display-mode`, and `openbot/copy-text`. A link, a message, the
+context, a copy, an image, full screen and a shortcut need the frame to have the focus and the user's
+activation, so a page acts only after a click or a key in it. The frame gets no clipboard permission,
+so `navigator.clipboard` fails in it: for `copyText` the app writes the text with its own clipboard
+access and shows "Copied", and the page's promise resolves only after the write. A message goes at the end of the draft,
 and the user sends it. The context is a quote tag of the visual message (in the side panel, of the
 message that holds the page) at the start of the draft, so it shows as a quote chip and is saved and sent with the draft; the
 page's next context replaces it. The frame script reports the text that the user selects in the

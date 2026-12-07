@@ -104,9 +104,10 @@ const VISUAL_PAGE_RULES = [
 ].join(" ");
 
 const VISUAL_PAGE_ACTIONS = [
-  "For a choice, a form or a game, call openbotPage.sendMessage(text) from a click: OpenBot puts the text in the user's message box, and the user sends it.",
-  `openbotPage.setContext(text) from a click keeps the page state as a quote in the user's message box, so you read it with the next message; up to ${CHAT_VISUAL_CONTEXT_LIMIT} characters, and empty text removes it.`,
-  "OpenBot gives each page a full-screen button and opens a clicked image large, so do not build them. The mobile app runs page scripts but has no openbotPage, so check that window.openbotPage exists before you call it.",
+  "For a choice, a form or a game, openbotPage.sendMessage(text) from a click puts the text in the user's message box; the user sends it.",
+  `openbotPage.setContext(text) from a click keeps the page state as a quote in the user's message box, for you to read with the next message; up to ${CHAT_VISUAL_CONTEXT_LIMIT} characters; empty text removes it.`,
+  "A Copy button calls openbotPage.copyText(text) from a click; navigator.clipboard is blocked.",
+  "OpenBot gives each page a full-screen button and opens a clicked image large; do not build them. Mobile and older apps can lack openbotPage methods: build a control only if its method exists.",
 ].join(" ");
 
 export const htmlRenderToolSchema = z.object({
@@ -365,7 +366,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   },
   {
     name: "html_render",
-    description: `Show a finished HTML page (chart, table, diagram, collage, mockup) in this conversation, above your final text reply; call it before you write that reply. The user already sees the page, so the reply must not announce it or restate it: add only what the page does not say. In a channel, each member who reads the channel sees it. OpenBot fits the frame to the page height. A height lower than the page caps the frame, and the rest scrolls in it. ${VISUAL_PAGE_RULES} ${VISUAL_PAGE_ACTIONS}`,
+    description: `Show a finished HTML page (chart, table, diagram, collage, mockup) in this conversation, above your final text reply; call it before that reply. The user sees the page, so the reply must not announce or restate it: add only what the page does not say. In a channel, each member who reads the channel sees it. OpenBot fits the frame to the page height; a lower height caps it, and the rest scrolls. ${VISUAL_PAGE_RULES} ${VISUAL_PAGE_ACTIONS}`,
     shape: htmlRenderToolSchema.shape,
   },
   {
