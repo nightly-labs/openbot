@@ -363,6 +363,8 @@ export const messages = {
   "error.provider.cursorSignIn": "ลงชื่อเข้าใช้ด้วย Cursor หรือตั้งค่า CURSOR_API_KEY เพื่อใช้ Cursor",
   "error.provider.cursorSignInUnusable":
     "Cursor เชื่อมต่อเซิร์ฟเวอร์ด้วยการลงชื่อเข้าใช้ของคุณไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลงชื่อเข้าใช้ Cursor อีกครั้ง",
+  "error.provider.copilotAccountRefused":
+    "GitHub ไม่อนุญาตให้บัญชีนี้ใช้ Copilot CLI การลงชื่อเข้าใช้อีกครั้งไม่ช่วยแก้ปัญหา ขอให้ผู้ดูแลระบบองค์กร GitHub ของคุณเปิดนโยบาย Copilot CLI หรือตรวจสอบแผน Copilot ของคุณ",
   "error.provider.cursorNoModels":
     "Cursor ไม่ได้ส่งรายการโมเดลมา เลือก “เชื่อมต่อ” เพื่อลงชื่อเข้าใช้ Cursor อีกครั้ง หากข้อความนี้ยังอยู่ ให้ตรวจสอบว่าแพ็กเกจ Cursor ของคุณมีโมเดล",
   "error.provider.geminiNoModels":
