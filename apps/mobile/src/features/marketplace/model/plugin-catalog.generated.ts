@@ -3053,6 +3053,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "capturekit",
+    name: "CaptureKit",
+    tagline: "Website screenshots and content",
+    description:
+      "CaptureKit lets agents take screenshots of web pages as PNG, JPEG or WebP images, or save them as PDF, without running a browser on your computer. Agents can also extract the content of a page as HTML or Markdown with its metadata and links, or fetch the raw HTML of a page. Sign in to your CaptureKit account through the browser. Each call uses credits from your CaptureKit account.",
+    category: "research",
+    creatorName: "CaptureKit",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-screenshot", text: "Take a screenshot of https://openbot.run." },
+      { id: "prompt-pdf", text: "Save https://example.com as a PDF." },
+      { id: "prompt-content", text: "Extract the text and the links of https://example.com as Markdown." },
+      { id: "prompt-credits", text: "How many CaptureKit credits do I have left?" },
+    ],
+    websiteUrl: "https://www.capturekit.dev",
+    privacyPolicyUrl: "https://www.capturekit.dev/privacy",
+    termsUrl: "https://www.capturekit.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-capturekit-mcp",
+        name: "CaptureKit",
+        description: "Screenshots, PDFs and page content, over CaptureKit's MCP server with browser sign-in.",
+        server: {
+          name: "capturekit",
+          transport: "http",
+          url: "https://mcp.capturekit.dev/",
+          auth: [{ id: "capturekit-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "cartesia",
     name: "Cartesia",
     tagline: "Speech and voices",

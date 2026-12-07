@@ -3665,6 +3665,47 @@ const CALENDLY: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/calendly",
 };
 
+const CAPTUREKIT: MarketplacePluginDetail = {
+  id: "plugin-capturekit",
+  slug: "capturekit",
+  name: "CaptureKit",
+  tagline: "Website screenshots and content",
+  description:
+    "CaptureKit lets agents take screenshots of web pages as PNG, JPEG or WebP images, or save them as PDF, without running a browser on your computer. Agents can also extract the content of a page as HTML or Markdown with its metadata and links, or fetch the raw HTML of a page. Sign in to your CaptureKit account through the browser. Each call uses credits from your CaptureKit account.",
+  category: "research",
+  creatorName: "CaptureKit",
+  iconUrl: "https://www.capturekit.dev/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-screenshot", text: "Take a screenshot of https://openbot.run." },
+    { id: "prompt-pdf", text: "Save https://example.com as a PDF." },
+    { id: "prompt-content", text: "Extract the text and the links of https://example.com as Markdown." },
+    { id: "prompt-credits", text: "How many CaptureKit credits do I have left?" },
+  ],
+  apps: [
+    {
+      id: "app-capturekit-mcp",
+      name: "CaptureKit",
+      description: "Screenshots, PDFs and page content, over CaptureKit's MCP server with browser sign-in.",
+      iconUrl: "https://www.capturekit.dev/icon.png",
+      server: {
+        name: "capturekit",
+        transport: "http",
+        url: "https://mcp.capturekit.dev/",
+        auth: [{ id: "capturekit-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.capturekit.dev",
+  privacyPolicyUrl: "https://www.capturekit.dev/privacy",
+  termsUrl: "https://www.capturekit.dev/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/capturekit",
+};
+
 const CARTESIA: MarketplacePluginDetail = {
   id: "plugin-cartesia",
   slug: "cartesia",
@@ -10969,6 +11010,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BUFFER,
   BUILDKITE,
   CALENDLY,
+  CAPTUREKIT,
   CARTESIA,
   CIRCLEBACK,
   CLARIFY,

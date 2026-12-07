@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "1a84cffdee29eeeb85e4eaa72f7517b486f168a663969c08a5327b7f5b8c53a7",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -523,6 +523,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "87829eacbb6655cfa871417660e0e3a438ec707b46309dc97a785b0471622b08",
+    },
+    {
+      slug: "capturekit",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1658e3d0f8f338415f68be402f877380c8b832d159f71edf84ab453f09f60a6a",
     },
     {
       slug: "cartesia",
@@ -4772,6 +4778,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://calendly.com",
     privacyPolicyUrl: "https://calendly.com/legal/privacy-notice",
     termsUrl: "https://calendly.com/legal/customer-terms-conditions",
+    skills: [],
+  },
+  capturekit: {
+    slug: "capturekit",
+    name: "CaptureKit",
+    tagline: "Website screenshots and content",
+    description:
+      "CaptureKit lets agents take screenshots of web pages as PNG, JPEG or WebP images, or save them as PDF, without running a browser on your computer. Agents can also extract the content of a page as HTML or Markdown with its metadata and links, or fetch the raw HTML of a page. Sign in to your CaptureKit account through the browser. Each call uses credits from your CaptureKit account.",
+    category: "research",
+    creatorName: "CaptureKit",
+    iconUrl: "https://www.capturekit.dev/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-screenshot", text: "Take a screenshot of https://openbot.run." },
+      { id: "prompt-pdf", text: "Save https://example.com as a PDF." },
+      { id: "prompt-content", text: "Extract the text and the links of https://example.com as Markdown." },
+      { id: "prompt-credits", text: "How many CaptureKit credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-capturekit-mcp",
+        name: "CaptureKit",
+        description: "Screenshots, PDFs and page content, over CaptureKit's MCP server with browser sign-in.",
+        iconUrl: "https://www.capturekit.dev/icon.png",
+        server: {
+          name: "capturekit",
+          transport: "http",
+          url: "https://mcp.capturekit.dev/",
+          auth: [{ id: "capturekit-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.capturekit.dev",
+    privacyPolicyUrl: "https://www.capturekit.dev/privacy",
+    termsUrl: "https://www.capturekit.dev/terms",
     skills: [],
   },
   cartesia: {

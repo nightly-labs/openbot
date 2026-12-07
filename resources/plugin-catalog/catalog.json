@@ -507,6 +507,12 @@
       "detailSha256": "87829eacbb6655cfa871417660e0e3a438ec707b46309dc97a785b0471622b08"
     },
     {
+      "slug": "capturekit",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1658e3d0f8f338415f68be402f877380c8b832d159f71edf84ab453f09f60a6a"
+    },
+    {
       "slug": "cartesia",
       "version": "1.0.0",
       "featured": false,
