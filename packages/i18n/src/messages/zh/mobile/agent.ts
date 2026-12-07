@@ -571,7 +571,6 @@ export const messages = {
   "mobile.agent.list.waiting.state.takeover": "等待你在浏览器中操作",
   "mobile.agent.attention.unsupported": "此服务器无法列出需要你处理的事项。请将服务器更新到最新版本。",
   "mobile.agent.attention.label": "需要你：{total}",
-  "mobile.agent.attention.loading": "正在检查需要你处理的事项",
   "mobile.agent.attention.loadFailed": "无法加载需要你处理的事项。",
   "mobile.agent.attention.offline": "已保存的副本。连接服务器后才能操作。",
   "mobile.agent.attention.state.reply": "话题中有新回复",

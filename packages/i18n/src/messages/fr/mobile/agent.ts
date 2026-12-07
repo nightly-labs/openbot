@@ -615,7 +615,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Ce serveur ne peut pas lister ce qui a besoin de vous. Mettez le serveur à jour vers la dernière version.",
   "mobile.agent.attention.label": "Besoin de vous : {total}",
-  "mobile.agent.attention.loading": "Vérification de ce qui a besoin de vous",
   "mobile.agent.attention.loadFailed": "Impossible de charger ce qui a besoin de vous.",
   "mobile.agent.attention.offline": "Copie enregistrée. Connectez-vous au serveur pour agir.",
   "mobile.agent.attention.state.reply": "Nouvelle réponse dans un fil",

@@ -608,7 +608,6 @@ export const messages = {
   "mobile.agent.attention.unsupported":
     "Dieser Server kann nicht auflisten, was dich braucht. Aktualisiere den Server auf die neueste Version.",
   "mobile.agent.attention.label": "Braucht dich: {total}",
-  "mobile.agent.attention.loading": "Prüfe, was dich braucht",
   "mobile.agent.attention.loadFailed": "Konnte nicht laden, was dich braucht.",
   "mobile.agent.attention.offline": "Gespeicherte Kopie. Verbinde dich mit dem Server, um zu handeln.",
   "mobile.agent.attention.state.reply": "Neue Antwort in einem Thread",
