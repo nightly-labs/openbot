@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmodSync, constants, copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -14,6 +14,7 @@ const logger = createOpenBotLogger("kimi-code-carry-over");
 const KIMI_MIGRATE_TIMEOUT_MS = 5 * 60_000;
 const KIMI_CLI_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const KIMI_CODE_SESSION_PREFIX = "ses_";
+const KIMI_SIGN_IN_CARRIED_MARKER = ".openbot-sign-in-carried";
 
 class KimiCodeCarryOverFailed extends Schema.TaggedError<KimiCodeCarryOverFailed>()("KimiCodeCarryOverFailed", {
   step: Schema.Literals(["sign-in", "migrate"]),
@@ -25,18 +26,24 @@ function kimiCredentialsFile(home: string): string {
 }
 
 const copyKimiSignIn = Effect.fn("KimiCodeCarryOver.copySignIn")(function* (env: NodeJS.ProcessEnv) {
-  const target = kimiCredentialsFile(kimiCodeHomeDirectory(env));
+  const kimiCodeHome = kimiCodeHomeDirectory(env);
+  const carried = join(kimiCodeHome, KIMI_SIGN_IN_CARRIED_MARKER);
+  const target = kimiCredentialsFile(kimiCodeHome);
   const source = kimiCredentialsFile(kimiHomeDirectory(env));
-  if (existsSync(target) || !existsSync(source)) return false;
+  if (existsSync(carried)) return false;
+  const copy = !existsSync(target) && existsSync(source);
   yield* Effect.try({
     try: () => {
       mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      copyFileSync(source, target, constants.COPYFILE_EXCL);
-      if (process.platform !== "win32") chmodSync(target, 0o600);
+      if (copy) {
+        copyFileSync(source, target, constants.COPYFILE_EXCL);
+        if (process.platform !== "win32") chmodSync(target, 0o600);
+      }
+      writeFileSync(carried, "");
     },
     catch: (cause) => new KimiCodeCarryOverFailed({ step: "sign-in", cause }),
   });
-  return true;
+  return copy;
 });
 
 export function carryKimiSignIn(env: NodeJS.ProcessEnv): void {

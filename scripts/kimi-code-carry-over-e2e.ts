@@ -318,6 +318,12 @@ try {
   check("6. the next message completes in the same session", reopened.status === "completed", reopened);
   check("6. the same session is still active", activeSession(carried) === kept, { rows: sessionRows(carried) });
 
+  await rm(kimiCodeSignIn);
+  await restart("2.9.0");
+  const afterSignOut = await send(carried, "A message after a sign-out of Kimi Code.");
+  check("7. a message after a sign-out of Kimi Code ends", afterSignOut.status !== null, afterSignOut);
+  check("7. OpenBot does not put the Kimi sign-in back after a sign-out", readOrNull(kimiCodeSignIn) === null);
+
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
