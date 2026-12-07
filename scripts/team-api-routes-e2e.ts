@@ -549,7 +549,11 @@ import { PROVIDERS_ADMIN_CAPABILITY, PROVIDERS_ADMIN_ROUTES } from "@openbot/con
 import { PROVIDERS_V5_CAPABILITY, PROVIDERS_V5_ROUTES } from "@openbot/contracts/team-protocol/providers-v5";
 import { PROVIDERS_V8_CAPABILITY, PROVIDERS_V8_ROUTES } from "@openbot/contracts/team-protocol/providers-v8";
 import { QueueEditRejectedError, TEAM_QUEUE_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/queue-edit-v1";
-import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
+import {
+  QUEUE_HOLD_CAPABILITY,
+  QUEUE_HOLD_SIGN_IN_CAPABILITY,
+  QUEUE_HOLD_WORK_CAPABILITY,
+} from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
 import {
   REMOTE_CHAT_CONTENT_CAPABILITY,
@@ -10017,6 +10021,37 @@ try {
         field(signInOlder.body, "hold") === undefined,
       [summary(restartOnly), summary(signInOlder)],
     );
+    for (const workHold of [{ reason: "turn-limit" }, { reason: "agent-busy" }] as const) {
+      queueSnapshotHold = { agentId: "agent-ada", hold: workHold };
+      const work = await read(withHold);
+      const workDecoded =
+        work.status === 200 ? decodeTeamProtocolV8CurrentHttpResponse("GET", path, 200, work.body) : null;
+      const workless = await read(
+        teamCapabilityHeaders(
+          TEAM_PROTOCOL_V10,
+          TEAM_CURRENT_CAPABILITIES.filter((capability) => capability !== QUEUE_HOLD_WORK_CAPABILITY),
+        ),
+      );
+      const workOlder = await read(undefined, TEAM_PROTOCOL_V9);
+      check(
+        `a client with queue-hold-work-v1 reads why the main chat queue waits (${workHold.reason}), and its decoder keeps it`,
+        TEAM_CURRENT_CAPABILITIES.includes(QUEUE_HOLD_WORK_CAPABILITY) &&
+          work.status === 200 &&
+          isDeepStrictEqual(field(work.body, "hold"), workHold) &&
+          isQueueSnapshot(workDecoded) &&
+          isDeepStrictEqual(workDecoded.hold, workHold),
+        [summary(work), workDecoded],
+      );
+      check(
+        `a client without queue-hold-work-v1, and a protocol 9 client, do not get the ${workHold.reason} hold`,
+        workless.status === 200 &&
+          field(workless.body, "hold") === undefined &&
+          isDeepStrictEqual(field(workless.body, "deliveries"), field(work.body, "deliveries")) &&
+          workOlder.status === 200 &&
+          field(workOlder.body, "hold") === undefined,
+        [summary(workless), summary(workOlder)],
+      );
+    }
     queueSnapshotHold = null;
   }
 

@@ -10,6 +10,7 @@ export const messages = {
   "queue.hold.unnamed": "等待中 - 該助手正在 {channel} 中工作",
   "queue.hold.providerRestart": "等待中 - {provider} 將在執行中的任務結束後重新啟動",
   "queue.hold.signIn": "等待中 - {provider} 需要登入",
+  "queue.hold.turnLimit": "等待中。此伺服器正在執行其上限允許的最多討論串。",
   "queue.item.label": "排隊訊息 {position}：{preview}",
   "queue.item.labelEditing": "排隊訊息 {position}，編輯中：{preview}",
   "queue.item.editing": "編輯中",

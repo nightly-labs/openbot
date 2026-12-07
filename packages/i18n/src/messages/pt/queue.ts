@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "Aguardando - este agente está trabalhando em {channel}",
   "queue.hold.providerRestart": "Aguardando - {provider} reinicia quando as tarefas em execução terminarem",
   "queue.hold.signIn": "Aguardando – {provider} precisa de login",
+  "queue.hold.turnLimit": "Aguardando. Este servidor executa tantos tópicos quanto o limite permite.",
   "queue.item.label": "Mensagem na fila {position}: {preview}",
   "queue.item.labelEditing": "Mensagem na fila {position}, em edição: {preview}",
   "queue.item.editing": "Editando",
