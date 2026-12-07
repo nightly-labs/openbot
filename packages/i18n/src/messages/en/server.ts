@@ -375,6 +375,10 @@ export const messages = defineMessages("server", {
   "server.settings.experimentalEmail": "Email",
   "server.settings.experimentalEmailDescription":
     "Show the Email page to all members, and check the mailboxes for new mail. When you turn it off, the accounts stay.",
+  "server.settings.experimentalEmailDefault": "Default mailbox",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Agents and channels use this mailbox when they do not choose another.",
+  "server.settings.experimentalMailboxEmpty": "Connect a mailbox first.",
   "server.settings.agentDefaultsTitle": "Agent defaults",
   "server.settings.threadsCard": "Threads and timezone",
   "server.settings.creditsCard": "Credits",

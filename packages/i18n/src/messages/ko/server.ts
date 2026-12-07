@@ -363,6 +363,10 @@ export const messages = {
   "server.settings.experimentalEmail": "이메일",
   "server.settings.experimentalEmailDescription":
     "모든 멤버에게 이메일 페이지를 보여 주고, 메일함에서 새 메일을 확인합니다. 끄더라도 계정은 남습니다.",
+  "server.settings.experimentalEmailDefault": "기본 사서함",
+  "server.settings.experimentalEmailDefaultDescription":
+    "에이전트와 채널은 다른 사서함을 선택하지 않으면 이 사서함을 사용합니다.",
+  "server.settings.experimentalMailboxEmpty": "먼저 사서함을 연결하세요.",
   "server.settings.agentDefaultsTitle": "에이전트 기본값",
   "server.settings.threadsCard": "스레드 및 시간대",
   "server.settings.creditsCard": "크레딧",

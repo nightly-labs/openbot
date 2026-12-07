@@ -361,6 +361,10 @@ export const messages = {
   "server.settings.experimentalEmail": "Email",
   "server.settings.experimentalEmailDescription":
     "Mostra la pagina Email a tutti i membri e controlla le caselle per nuova posta. Se lo disattivi, gli account restano.",
+  "server.settings.experimentalEmailDefault": "Casella predefinita",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Gli agenti e i canali usano questa casella quando non ne scelgono un'altra.",
+  "server.settings.experimentalMailboxEmpty": "Collega prima una casella.",
   "server.settings.agentDefaultsTitle": "Predefiniti degli agenti",
   "server.settings.threadsCard": "Thread e fuso orario",
   "server.settings.creditsCard": "Crediti",

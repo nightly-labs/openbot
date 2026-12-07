@@ -361,6 +361,10 @@ export const messages = {
   "server.settings.experimentalEmail": "E-posta",
   "server.settings.experimentalEmailDescription":
     "E-posta sayfasını tüm üyelere gösterin ve posta kutularında yeni postaları denetleyin. Kapattığınızda hesaplar kalır.",
+  "server.settings.experimentalEmailDefault": "Varsayılan posta kutusu",
+  "server.settings.experimentalEmailDefaultDescription":
+    "Ajanlar ve kanallar başka bir tane seçmezse bu posta kutusunu kullanır.",
+  "server.settings.experimentalMailboxEmpty": "Önce bir posta kutusu bağla.",
   "server.settings.agentDefaultsTitle": "Ajan varsayılanları",
   "server.settings.threadsCard": "Mesaj dizileri ve saat dilimi",
   "server.settings.creditsCard": "Krediler",
