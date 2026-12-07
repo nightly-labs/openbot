@@ -606,13 +606,13 @@
   }
 }
 
-.server-settings-pending-control {
+.ui-skeleton.server-settings-pending-control {
   width: 168px;
   height: var(--openbot-control-md);
   border-radius: var(--openbot-radius-md);
 }
 
-.server-settings-pending-line {
+.ui-skeleton.server-settings-pending-line {
   width: 60%;
   min-height: var(--openbot-leading-sm);
   margin-top: var(--openbot-space-1);

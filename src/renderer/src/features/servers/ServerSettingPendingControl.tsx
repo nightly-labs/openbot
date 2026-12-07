@@ -10,7 +10,9 @@ export function ServerSettingPendingControl(props: { wide?: boolean }) {
           props.wide ? "server-settings-pending-control settings-modal-link-select" : "server-settings-pending-control"
         }
       />
-      <span class="sr-only">{t("common.loading")}</span>
+      <span class="sr-only" role="status">
+        {t("common.loading")}
+      </span>
     </ItemActions>
   );
 }
