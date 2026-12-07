@@ -15,6 +15,7 @@ export const CHAT_VISUAL_SIZE_CHANGED = "ui/notifications/size-changed";
 export const CHAT_VISUAL_HOST_CONTEXT_CHANGED = "ui/notifications/host-context-changed";
 export const CHAT_VISUAL_OPEN_LINK = "ui/open-link";
 export const CHAT_VISUAL_OPEN_FILE = "openbot/open-file";
+export const CHAT_VISUAL_COPY_TEXT = "openbot/copy-text";
 export const CHAT_VISUAL_REQUEST_DISPLAY_MODE = "ui/request-display-mode";
 export const CHAT_VISUAL_MESSAGE = "ui/message";
 export const CHAT_VISUAL_UPDATE_MODEL_CONTEXT = "ui/update-model-context";
@@ -203,6 +204,7 @@ export type ChatVisualMessage =
   | { type: "display-mode"; id: number | string; mode: ChatVisualDisplayMode }
   | { type: "message"; id: number | string; text: string }
   | { type: "context"; id: number | string; text: string }
+  | { type: "copy-text"; id: number | string; text: string }
   | { type: "refused"; id: number | string }
   | { type: "open-image"; src: string; name: string }
   | { type: "key"; key: ChatVisualKey }
@@ -284,6 +286,11 @@ export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null 
       const id = requestId(data.id);
       const text = contentText(params.content, CHAT_VISUAL_CONTEXT_LIMIT);
       return id !== null && text !== null ? { type: "context", id, text } : refused(id);
+    }
+    case CHAT_VISUAL_COPY_TEXT: {
+      const id = requestId(data.id);
+      const text = isBoundedString(params.text, INPUT_LIMITS.messageText) ? params.text : "";
+      return id !== null && text ? { type: "copy-text", id, text } : refused(id);
     }
     case CHAT_VISUAL_OPEN_IMAGE: {
       const src = isBoundedString(params.src, IMAGE_SOURCE_LIMIT) ? imageUrl(params.src) : null;
@@ -425,6 +432,7 @@ const text=(value)=>value===undefined||value===null||value===""?[]:[{type:"text"
 window.openbotPage=Object.freeze({
 sendMessage:(value)=>request("${CHAT_VISUAL_MESSAGE}",{role:"user",content:text(value)}),
 setContext:(value)=>request("${CHAT_VISUAL_UPDATE_MODEL_CONTEXT}",{content:text(value)}),
+copyText:(value)=>request("${CHAT_VISUAL_COPY_TEXT}",{text:value===undefined||value===null?"":String(value)}),
 requestFullscreen:()=>request("${CHAT_VISUAL_REQUEST_DISPLAY_MODE}",{mode:"fullscreen"}),
 exitFullscreen:()=>request("${CHAT_VISUAL_REQUEST_DISPLAY_MODE}",{mode:"inline"}),
 get displayMode(){return displayMode;}

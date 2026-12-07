@@ -4,6 +4,7 @@ import { type AttachmentSummary, LOCAL_SERVER_ID } from "@openbot/contracts/ipc"
 import type { AgentMessage } from "@openbot/ui/data";
 import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { createSignal, onCleanup, untrack } from "solid-js";
+import { writeClipboardText } from "../../clipboard";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { isChatVisualAppShortcut } from "./chat-visual-shortcuts";
@@ -68,6 +69,7 @@ export function ChatVisualReply(props: {
       onOpenLink={(url) => void openExternalMessageUrl(url)}
       onMessage={props.onMessage}
       onContext={props.onContext}
+      onCopyText={writeClipboardText}
       onUse={props.onUse}
       onQuote={(text) => props.onQuote(pageQuoteId(), text)}
       quoteShortcut={deviceQuoteShortcut(view.platform)}
