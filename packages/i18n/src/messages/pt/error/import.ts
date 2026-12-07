@@ -45,7 +45,7 @@ export const messages = {
   "error.import.foldersSkipped":
     "{number} arquivos nas pastas .git e node_modules ficam de fora. Uma ferramenta pode criá-los de novo.",
   "error.import.transferFoldersLeftOut":
-    "Pastas como node_modules, .venv e .git ficam de fora dos arquivos do espaço de trabalho. Uma ferramenta pode criá-las de novo.",
+    "Pastas como node_modules, .venv e .git ficam de fora dos arquivos do espaço de trabalho.",
   "error.import.empty": "A exportação está vazia.",
   "error.import.remoteZipTooLarge":
     "Para importar em um servidor ao qual você se conectou, a exportação deve ser um .zip com menos de 100 MB.",
