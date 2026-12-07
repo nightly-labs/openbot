@@ -58,6 +58,7 @@ const itemSchema = Schema.Struct({
 type Item = typeof itemSchema.Type;
 interface Session {
   executable: string;
+  host: boolean;
   env: Record<string, string>;
   folderId: string;
   abort: AbortController;
@@ -295,6 +296,7 @@ export class BitwardenConnectorService implements PasswordVault {
     const cli = yield* this.#find({ searchLoginShell: true });
     const session: Session = {
       executable: cli.executable,
+      host: false,
       env: { ...this.#cliEnvironment(cli), BW_SESSION: key },
       folderId: "",
       abort: new AbortController(),
@@ -495,7 +497,7 @@ export class BitwardenConnectorService implements PasswordVault {
     const abort = new AbortController();
     signal.addEventListener("abort", () => abort.abort(), { once: true });
     const env = { ...this.#cliEnvironment(cli), BITWARDENCLI_APPDATA_DIR: host.dataDirectory };
-    const session: Session = { executable: cli.executable, env, folderId: "", abort };
+    const session: Session = { executable: cli.executable, host: true, env, folderId: "", abort };
     this.#session = session;
     return yield* Effect.gen({ self: this }, function* () {
       const output = yield* this.#call(session, ["status"]);
@@ -618,7 +620,7 @@ export class BitwardenConnectorService implements PasswordVault {
           return pending.finally(() => this.#running.delete(pending));
         },
         catch: (error) =>
-          error instanceof BitwardenKeyIdBackfillError || error instanceof BitwardenCliOutdatedError
+          error instanceof BitwardenKeyIdBackfillError || (session.host && error instanceof BitwardenCliOutdatedError)
             ? new PasswordVaultError({ cause: error })
             : failure(),
       });
