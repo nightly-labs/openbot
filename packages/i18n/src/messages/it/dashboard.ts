@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Dashboard",
+  "dashboard.page.openWindow": "Apri in una nuova finestra",
+  "dashboard.page.empty": "Chiedi a un agente di aggiungere un grafico, un numero o una nota alla dashboard.",
+  "dashboard.card.options": "Opzioni per {title}",
+  "dashboard.card.move": "Sposta {title}",
+  "dashboard.card.resize": "Ridimensiona {title}",
+  "dashboard.card.askUpdate": "Chiedi a {agent} di aggiornare",
+  "dashboard.card.remove": "Rimuovi",
+  "dashboard.card.chartUnavailable": "Il grafico non può essere mostrato.",
+  "dashboard.card.autoUpdate": "Si aggiorna automaticamente",
+  "dashboard.card.autoUpdateFailed": "L'ultimo aggiornamento automatico non è riuscito",
+  "dashboard.card.source": "{agent} · «{request}»",
+  "dashboard.size.small": "Piccola",
+  "dashboard.size.wide": "Larga",
+  "dashboard.size.tall": "Alta",
+  "dashboard.size.large": "Grande",
+  "dashboard.size.largeTall": "Grande, alta",
+  "dashboard.size.full": "Larghezza piena",
+  "dashboard.size.largeExtraTall": "Grande, molto alta",
+  "dashboard.size.fullTall": "Larghezza piena, alta",
+  "dashboard.size.fullExtraTall": "Larghezza piena, molto alta",
+  "dashboard.error.change": "La modifica alla dashboard non è stata salvata.",
+  "dashboard.error.askUpdate": "La richiesta di aggiornamento non è stata inviata.",
+  "dashboard.error.tryAgain": "Riprova.",
+  "dashboard.askUpdate.prompt": "Aggiorna la scheda della dashboard «{title}» (ID {id}) con dati attuali.",
+} as const satisfies PartialTranslation<typeof source>;

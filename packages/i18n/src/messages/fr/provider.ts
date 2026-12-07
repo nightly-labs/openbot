@@ -193,6 +193,18 @@ export const messages = {
   "provider.claudeKey.description":
     "Enregistrez une clé API Anthropic sur l'hôte. Anthropic facture chaque requête au crédit API de la clé, pas à votre forfait Claude. Pour l'utiliser pour un agent, sélectionnez le compte « Clé API » dans le menu des modèles de l'agent. Si Claude n'est pas connecté, tous les agents utilisent la clé.",
   "provider.claudeKey.label": "Clé d’API Anthropic",
+  "provider.codexAccountKey.description":
+    "Codex enregistre la clé sur cet ordinateur pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Vos autres comptes ne changent pas.",
+  "provider.codexAccountKey.descriptionHost":
+    "Codex enregistre la clé sur l’hôte pour ce compte uniquement. OpenAI facture chaque requête à la clé, pas à un forfait ChatGPT. Vos autres comptes ne changent pas.",
+  "provider.claudeAccountKey.description":
+    "Claude enregistre la clé sur cet ordinateur pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Vos autres comptes ne changent pas.",
+  "provider.claudeAccountKey.descriptionHost":
+    "Claude enregistre la clé sur l’hôte pour ce compte uniquement. Anthropic facture chaque requête à la clé, pas à un forfait Claude. Vos autres comptes ne changent pas.",
+  "provider.geminiAccountKey.description":
+    "Gemini enregistre la clé sur cet ordinateur pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Vos autres comptes ne changent pas.",
+  "provider.geminiAccountKey.descriptionHost":
+    "Gemini enregistre la clé sur l’hôte pour ce compte uniquement. Google facture chaque requête à la clé, pas à un forfait Google AI. Vos autres comptes ne changent pas.",
   "provider.cursorKey.title": "Clé d’API Cursor",
   "provider.cursorKey.description":
     "Chaque compte Cursor après le premier utilise une clé d’API. Créez une clé dans le tableau de bord Cursor, sous Integrations, puis collez-la ici. La clé est enregistrée sur cet ordinateur.",
@@ -233,8 +245,10 @@ export const messages = {
   "provider.account.add": "Ajouter un compte",
   "provider.account.addLabel": "Ajouter un autre compte {name}",
   "provider.account.addWithCode": "Ajouter un compte par code",
+  "provider.account.addWithKey": "Ajouter un compte par clé d’API",
   "provider.account.count": { one: "{count} compte", other: "{count} comptes" },
   "provider.account.numbered": "Compte {number}",
+  "provider.account.apiKeyNumbered": "Clé API {number}",
   "provider.account.apiKey": "Clé API",
   "provider.account.listLabel": "Comptes {name}",
   "provider.account.usedBy": "Utilisé par {agents}",
@@ -303,7 +317,7 @@ export const messages = {
   "provider.settings.promptCacheLoadFailed": "Impossible de charger la durée du cache de prompt de ce serveur.",
   "provider.settings.cacheExpiryCompaction": "Compacter avant l’expiration du cache",
   "provider.settings.cacheExpiryCompactionDescription":
-    "Quand une discussion avec 200K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
+    "Quand une discussion avec 100K jetons de contexte ou plus est inactive avec un cache d’1 heure, l’agent compacte le contexte avant l’expiration du cache. Le message suivant ne relit alors pas tout le contexte sans cache.",
   "provider.settings.cacheExpiryCompactionLoadFailed": "Impossible de charger le réglage de compactage de ce serveur.",
   "provider.settings.claudeSetup": "Claude Code",
   "provider.settings.claudeUserSetup": "Utiliser ma configuration Claude Code",
@@ -316,7 +330,10 @@ export const messages = {
   "provider.settings.compactWindow": "Compacter les chats à",
   "provider.settings.compactWindowDescription":
     "Claude Code résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
+  "provider.settings.compactWindowOpenBotDescription":
+    "OpenBot résume les anciens tours d’un chat quand le chat atteint cette taille. Plus bas garde des tours rapides et économiques. Plus haut garde plus de détails. Un modèle avec une fenêtre plus petite compacte à sa propre limite.",
   "provider.settings.compactWindowDefault": "Défaut de Claude Code",
+  "provider.settings.compactWindowModelLimit": "Limite du modèle",
   "provider.settings.compactWindowTokens": "{size} jetons",
   "provider.settings.compactWindowLoadFailed": "Impossible de charger la taille de compactage de ce serveur.",
   "provider.settings.environment": "Environnement",

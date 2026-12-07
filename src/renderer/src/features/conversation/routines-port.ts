@@ -15,6 +15,8 @@ import {
   type TestRoutineInput,
 } from "@openbot/contracts/ipc";
 import type { EventRoutine, EventRoutineOwner, EventRoutineTriggerInput } from "@openbot/contracts/ipc-events";
+import { ROUTINES_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
+import { parseSyncName } from "@openbot/contracts/team-protocol/sync-v1";
 import type { EventRoutinesApi, RoutineWebhooksApi } from "./routine-webhooks-api";
 
 interface RoutineSaveInput {
@@ -30,7 +32,7 @@ interface RoutineSaveInput {
   trigger?: EventRoutineTriggerInput;
 }
 
-export type RoutineEditorRecord = RoutineFields | EventRoutine;
+export type RoutineEditorRecord = RoutineFields | (EventRoutine & Pick<RoutineFields, "checkScript">);
 
 interface RoutineSaveResult {
   routine: RoutineEditorRecord;
@@ -55,11 +57,13 @@ export interface RoutinesPort {
   missedPolicy: boolean;
   onceSchedule: boolean;
   runIn: boolean;
+  checkScripts: boolean;
   list: () => Promise<RoutineEditorRecord[]>;
   listRuns: (routineId: string, limit: number) => Promise<RoutineRunFields[]>;
   save: (input: RoutineSaveInput) => Promise<RoutineSaveResult>;
   remove: (routineId: string) => Promise<void>;
   test: (routineId: string) => Promise<void>;
+  removeCheckScript?: (routineId: string) => Promise<void>;
   runCommand?: (routineId: string) => Promise<string>;
   subscribe: (reload: () => void) => () => void;
   events?: { owner: EventRoutineOwner; api: RoutineWebhooksApi };
@@ -97,7 +101,8 @@ function agentRoutineResults(agentId: string, serverId?: string | RoutineResults
 export type AgentRoutinesApi = Pick<
   OpenBotDesktopApi["agent"],
   "listRoutines" | "listRoutineRuns" | "createRoutine" | "updateRoutine" | "deleteRoutine" | "testRoutine" | "onEvent"
->;
+> &
+  Partial<Pick<OpenBotDesktopApi["agent"], "onSyncChanged">>;
 
 export function agentRoutinesPort(
   agentId: string,
@@ -107,6 +112,7 @@ export function agentRoutinesPort(
   runPlace = localHost,
   resultsServerId?: string | RoutineResultsCalls,
   onceSchedule = localHost,
+  checkScripts = localHost,
 ): RoutinesPort {
   const results = localHost || resultsServerId ? agentRoutineResults(agentId, resultsServerId) : undefined;
   return {
@@ -116,6 +122,7 @@ export function agentRoutinesPort(
     missedPolicy: localHost,
     onceSchedule,
     runIn: runPlace,
+    checkScripts,
     list: () => api.listRoutines(agentId),
     listRuns: (routineId, limit) => api.listRoutineRuns({ agentId, routineId, limit }),
     save: ({ routineId, name, instruction, active, timezone, schedule, limitPolicy, missedPolicy, runIn }) => {
@@ -134,12 +141,28 @@ export function agentRoutinesPort(
     test: async (routineId) => {
       await api.testRoutine({ agentId, routineId });
     },
+    ...(checkScripts
+      ? {
+          removeCheckScript: async (routineId: string) => {
+            await api.updateRoutine({ agentId, routineId, checkScript: null });
+          },
+        }
+      : {}),
     ...(runCommand ? { runCommand: (routineId: string) => runCommand({ agentId, routineId }) } : {}),
     ...(results ? { results } : {}),
-    subscribe: (reload) =>
-      api.onEvent((event) => {
+    subscribe: (reload) => {
+      const stopEvents = api.onEvent((event) => {
         if (event.type === "routines-changed" && event.agentId === agentId) reload();
-      }),
+      });
+      const stopSync = api.onSyncChanged?.((change) => {
+        const synced = parseSyncName(change.name);
+        if (synced?.base === ROUTINES_SYNC_COLLECTION.name && synced.param === agentId) reload();
+      });
+      return () => {
+        stopEvents();
+        stopSync?.();
+      };
+    },
   };
 }
 
@@ -167,6 +190,7 @@ export function channelRoutinesPort(
     missedPolicy: localHost,
     onceSchedule,
     runIn: false,
+    checkScripts: false,
     list: () => api.listChannelRoutines(channelId),
     listRuns: (routineId, limit) => api.listChannelRoutineRuns({ channelId, routineId, limit }),
     save: ({ routineId, name, instruction, active, timezone, schedule, limitPolicy, missedPolicy }) => {
@@ -195,10 +219,21 @@ export function eventRoutinesPort(
   api: EventRoutinesApi,
   legacy: Pick<
     RoutinesPort,
-    "listRuns" | "subscribe" | "runCommand" | "missedPolicy" | "onceSchedule" | "runIn" | "results"
+    | "list"
+    | "listRuns"
+    | "subscribe"
+    | "runCommand"
+    | "missedPolicy"
+    | "onceSchedule"
+    | "runIn"
+    | "checkScripts"
+    | "removeCheckScript"
+    | "results"
   >,
 ): RoutinesPort {
   const { runCommand, results } = legacy;
+  const removeCheckScript = legacy.checkScripts && owner.kind === "agent" ? legacy.removeCheckScript : undefined;
+  const checkScripts = removeCheckScript !== undefined;
   const recoveryRuns = api.listRuns;
   const missedPolicyKept = legacy.missedPolicy || recoveryRuns !== undefined;
   return {
@@ -208,7 +243,13 @@ export function eventRoutinesPort(
     missedPolicy: missedPolicyKept,
     onceSchedule: legacy.onceSchedule,
     runIn: legacy.runIn,
-    list: () => api.listRoutines({ owner }),
+    checkScripts,
+    list: checkScripts
+      ? async () => {
+          const [routines, scripted] = await Promise.all([api.listRoutines({ owner }), legacy.list().catch(() => [])]);
+          return withCheckScripts(routines, scripted);
+        }
+      : () => api.listRoutines({ owner }),
     listRuns: recoveryRuns
       ? async (routineId, limit) => {
           const runs = await recoveryRuns({ owner, routineId, limit });
@@ -234,7 +275,18 @@ export function eventRoutinesPort(
     remove: (routineId) => api.deleteRoutine({ id: routineId, owner }),
     test: (routineId) => api.testRoutine({ id: routineId, owner }),
     ...(runCommand ? { runCommand } : {}),
+    ...(removeCheckScript ? { removeCheckScript } : {}),
     ...(results ? { results } : {}),
     subscribe: legacy.subscribe,
   };
+}
+
+function withCheckScripts(routines: EventRoutine[], scripted: RoutineEditorRecord[]): RoutineEditorRecord[] {
+  const scriptOf = new Map(
+    scripted.flatMap(({ id, checkScript }) => (checkScript ? [[id, checkScript] as const] : [])),
+  );
+  return routines.map((routine) => {
+    const checkScript = scriptOf.get(routine.id);
+    return checkScript ? { ...routine, checkScript } : routine;
+  });
 }

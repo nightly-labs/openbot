@@ -6,12 +6,12 @@ import type { AgentEvent, BrowserTab, ConversationSnapshot } from "@openbot/cont
 import { type UiBlockSpec, uiBlockAnswersFromResponse } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { AttentionRegistry } from "../src/backend/agent/attention-registry";
-import { vaultRequestFormSpec } from "../src/backend/agent/prompts";
+import { ownerCardWaitingResult, vaultRequestFormSpec } from "../src/backend/agent/prompts";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { browserFailure } from "../src/backend/browser-effects";
-import type { PreparedBrowserSecret } from "../src/backend/browser-host";
+import type { AgentScriptTab, PreparedBrowserSecret } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import type { RequestId } from "../src/backend/protocol";
+import { type AppServerRequest, PROVIDER_STOPPED_WAITING, type RequestId } from "../src/backend/protocol";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
 
@@ -28,6 +28,7 @@ interface AgentAnswer {
   status?: string;
   next?: string;
   secureInput?: string;
+  page?: string;
 }
 
 class RecordingClient extends CodexAppServerClient {
@@ -74,6 +75,8 @@ const tabs: BrowserTab[] = [
 ];
 const events: AgentEvent[] = [];
 const browserLog: string[] = [];
+const takenTabs = new Set<string>();
+let takeoverStart: Promise<boolean> | undefined;
 const submitted: string[] = [];
 let fillFailure: Error | undefined;
 
@@ -81,6 +84,7 @@ function preparedSecret(): PreparedBrowserSecret {
   return {
     request: { method: "password", origin: "https://example.test", digits: 6 },
     agentScriptedOrigin: false,
+    agentScriptTabs: [],
     vaultFillable: false,
     withCode: false,
     submit: (secret) =>
@@ -116,11 +120,15 @@ const registry = new AttentionRegistry({
       ),
     prepareSecret: () => Effect.sync(preparedSecret),
     beginTakeover: (tabId) =>
-      Effect.sync(() => {
+      Effect.promise(async () => {
         browserLog.push(`begin:${tabId}`);
+        const reloaded = takeoverStart ? await takeoverStart : false;
+        takenTabs.add(tabId);
+        return reloaded;
       }),
     endTakeover: (tabId) => {
       browserLog.push(`end:${tabId}`);
+      takenTabs.delete(tabId);
     },
   },
   hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -172,6 +180,65 @@ function answerOf(result: unknown): AgentAnswer & { success: boolean } {
     return { success, next: text };
   }
 }
+
+function ownerCardCall(
+  turnId: string,
+  agentIds: string[],
+  answerBeforeMs?: number,
+  callAgain = true,
+  command: string | null = null,
+) {
+  const id = nextRequest++;
+  const stop = new AbortController();
+  const request: AppServerRequest = {
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId: THREAD,
+      turnId,
+      callId: `call-${id}`,
+      namespace: "openbot",
+      tool: "delete_agent",
+      arguments: { agentIds },
+    },
+    signal: stop.signal,
+    ...(answerBeforeMs === undefined ? {} : { answerBeforeMs }),
+  };
+  stop.signal.addEventListener(
+    "abort",
+    () => registry.cancelRequest(client, id, stop.signal.reason === PROVIDER_STOPPED_WAITING),
+    { once: true },
+  );
+  const decision = runCauseEffect(
+    registry.awaitToolApproval(
+      client,
+      request,
+      {
+        requestId: id,
+        agentId: AGENT,
+        threadId: THREAD,
+        turnId,
+        kind: "permissions",
+        command,
+        cwd: null,
+        reason: `Delete ${agentIds.join(", ")}`,
+        grantRoot: null,
+        permissions: null,
+      },
+      { ownerOnly: true, callAgain },
+    ),
+  );
+  const finished = decision.then((value) => {
+    stop.abort();
+    return value;
+  });
+  return { id, stop, decision: finished, handedOver: () => registry.takeOwnerCardHandOver(id) };
+}
+
+const ownerCardOpen = (requestId: RequestId) => registry.pendingApproval(requestId) !== undefined;
+
+const answerOwnerCard = (requestId: RequestId, decision: "accept" | "decline") =>
+  runCauseEffect(registry.respondToApproval({ requestId, decision }));
 
 const count = (type: AgentEvent["type"]) => events.filter((event) => event.type === type).length;
 const openCards = () => registry.runtimeAttention().pendingBrowserTakeovers;
@@ -296,6 +363,41 @@ try {
     return other;
   });
 
+  await step("a turn that ends while the host reloads a stuck page leaves the tab free", async () => {
+    let finishReload: (reloaded: boolean) => void = () => {};
+    takeoverStart = new Promise((done) => {
+      finishReload = done;
+    });
+    const begun = browserLog.length;
+    const shown = count("browser-takeover-requested");
+    const waiting = call("request_takeover", "turn-reload-1");
+    while (!browserLog.slice(begun).includes(`begin:${TAB}`)) await new Promise((done) => setImmediate(done));
+    registry.clearForTurn(THREAD, "turn-reload-1", true);
+    finishReload(true);
+    const answer = answerOf(await waiting);
+    takeoverStart = undefined;
+    assert.equal(answer.status, "cancelled");
+    assert.equal(count("browser-takeover-requested"), shown, "a card was shown for an ended turn");
+    assert(!takenTabs.has(TAB), "the tab stayed under takeover after the turn ended");
+    return answer;
+  });
+
+  await step("the agent hears that the host reloaded a stuck page before the takeover", async () => {
+    takeoverStart = Promise.resolve(true);
+    const shown = count("browser-takeover-requested");
+    const waiting = call("request_takeover", "turn-reload-2");
+    await cardShown(shown);
+    takeoverStart = undefined;
+    const requestId = openCards()[0]?.requestId;
+    assert(requestId !== undefined);
+    await runCauseEffect(registry.respondToBrowserTakeover({ requestId, decision: "complete" }));
+    const answer = answerOf(await waiting);
+    assert.equal(answer.status, "completed");
+    assert.match(answer.page ?? "", /reloaded it before the user took over/u);
+    assert(!takenTabs.has(TAB));
+    return answer;
+  });
+
   await step("a question detaches before the deadline", async () => {
     const id = nextRequest++;
     registry.surfaceDynamicPrompt(client, {
@@ -348,7 +450,7 @@ try {
                 candidate.ownerAgentId === params.ownerAgentId &&
                 candidate.ownerThreadId === params.threadId,
             ),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -426,7 +528,7 @@ try {
       browser: {
         listTabs: () => tabs,
         toolCanUseTab: () => false,
-        beginTakeover: () => Effect.void,
+        beginTakeover: () => Effect.succeed(false),
         endTakeover: () => {},
       },
       hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -519,6 +621,7 @@ try {
         beginTakeover: (tabId) =>
           Effect.sync(() => {
             limitedLog.push(`begin:${tabId}`);
+            return false;
           }),
         endTakeover: (tabId) => {
           limitedLog.push(`end:${tabId}`);
@@ -877,7 +980,7 @@ try {
                   return "submitted" as const;
                 }),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -963,7 +1066,9 @@ try {
       const vaultFills: string[] = [];
       const vaultEvents: AgentEvent[] = [];
       const attention: string[] = [];
+      let scriptTabs: AgentScriptTab[] = [];
       const vaultRegistry = new AttentionRegistry({
+        agentName: (agentId) => (agentId === "agent-2" ? "Research" : undefined),
         conversation: {
           agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
           publicThreadId: (_agentId, threadId) => threadId,
@@ -985,6 +1090,7 @@ try {
             Effect.sync(() => ({
               ...preparedSecret(),
               agentScriptedOrigin: true,
+              agentScriptTabs: scriptTabs,
               vaultFillable: true,
               submit: (secret: string) =>
                 Effect.sync(() => {
@@ -992,7 +1098,7 @@ try {
                   return "submitted" as const;
                 }),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -1061,6 +1167,26 @@ try {
         "the secure input lock of the tab was not released",
       );
       assert(!attention.some((entry) => entry.startsWith("needs:")), "the routine was marked as waiting for the user");
+      assert.doesNotMatch(skipped.next ?? "", /another open tab/u, "a skip with no other marked tab blamed a tab");
+      scriptTabs = [
+        { tabId: null, ownerAgentId: "agent-2" },
+        { tabId: null, ownerAgentId: null },
+        { tabId: "tab-7", ownerAgentId: AGENT },
+      ];
+      const blocked = answerOf(await signIn("openbot:a"));
+      scriptTabs = [];
+      const blockedNext = blocked.next ?? "";
+      assert.equal(blocked.success, false, "the saved login blocked by another tab was reported as a success");
+      assert.match(blockedNext, /a tab of the agent "Research"/u, "the agent was not told which agent holds the tab");
+      assert.match(blockedNext, /a tab that the user opened/u, "the agent was not told about the user's tab");
+      assert.match(blockedNext, /Close tab tab-7 with close_tab/u, "the agent was not told which of its tabs to close");
+      assert.match(
+        blockedNext,
+        /Browser panel[\s\S]*Then reload this page with navigate direction=reload/u,
+        "the agent was not told to reload this page after the other tabs close",
+      );
+      assert.equal(cards(), 0, "a password card opened for a skip that the agent can fix");
+      assert.deepEqual(vaultFills, [], "a saved password was filled while another tab's agent script can run");
       const unnamed = signIn();
       let unnamedAnswered = false;
       void unnamed.finally(() => {
@@ -1069,6 +1195,11 @@ try {
       while (cards() === 0 && !unnamedAnswered) await new Promise((done) => setImmediate(done));
       const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
       assert(card?.secret, "no password card for a sign-in without loginId");
+      assert.equal(
+        card.vaultSkip,
+        "agent-script",
+        "the password card does not say that an agent script blocked the saved login",
+      );
       await runCauseEffect(
         vaultRegistry.respondToBrowserSecret({
           requestId: card.requestId,
@@ -1079,7 +1210,7 @@ try {
       );
       assert.equal(answerOf(await unnamed).status, "completed");
       assert.deepEqual(vaultFills, [SECRET], "the card did not fill what the user typed");
-      return { skipped, cards: cards() };
+      return { skipped, blocked, cards: cards() };
     },
   );
 
@@ -1118,7 +1249,7 @@ try {
                   ? Effect.fail(browserFailure("The secure field changed before OpenBot could enter the value."))
                   : Effect.succeed("submitted" as const),
             })),
-          beginTakeover: () => Effect.void,
+          beginTakeover: () => Effect.succeed(false),
           endTakeover: () => {},
         },
         hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
@@ -1220,6 +1351,129 @@ try {
       return { unknown, scripted, failed, cards: cards() };
     },
   );
+
+  let ownerCardId: RequestId | undefined;
+  await step("an owner card stays open after its call gets the deadline answer", async () => {
+    const shown = count("approval");
+    const first = ownerCardCall("turn-owner-1", ["agent-a", "agent-b"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    assert.equal(first.handedOver(), true, "the call was not answered with the waiting result");
+    assert.equal(first.handedOver(), false, "the waiting result was given twice");
+    assert.equal(count("approval"), shown + 1, "the card was not shown once");
+    assert.equal(ownerCardOpen(first.id), true, "the end of the first call closed the card");
+    ownerCardId = first.id;
+    return answerOf(ownerCardWaitingResult("delete_agent"));
+  });
+
+  await step("the next identical owner call waits on the same card and gets the answer", async () => {
+    assert(ownerCardId !== undefined);
+    const shown = count("approval");
+    const second = ownerCardCall("turn-owner-1", ["agent-a", "agent-b"], 60_000);
+    await answerOwnerCard(ownerCardId, "accept");
+    assert.equal(await second.decision, "accept");
+    assert.equal(second.handedOver(), false);
+    assert.equal(count("approval"), shown, "the second call showed a new card");
+    assert.equal(ownerCardOpen(ownerCardId), false);
+    return "accept";
+  });
+
+  await step("an owner answer between two calls goes to the next identical call", async () => {
+    const first = ownerCardCall("turn-owner-2", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    assert.equal(first.handedOver(), true);
+    await answerOwnerCard(first.id, "decline");
+    assert.equal(ownerCardOpen(first.id), false, "the answered card stayed open");
+    const shown = count("approval");
+    const next = ownerCardCall("turn-owner-2", ["agent-a"], DEADLINE_MS);
+    assert.equal(await next.decision, "decline", "the Deny was lost between the calls");
+    assert.equal(next.handedOver(), false);
+    assert.equal(count("approval"), shown, "the next call showed a new card");
+    return "decline";
+  });
+
+  await step("an owner call with other arguments replaces the waiting card", async () => {
+    const first = ownerCardCall("turn-owner-3", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const shown = count("approval");
+    const other = ownerCardCall("turn-owner-3", ["agent-b"], 60_000);
+    assert.equal(count("approval"), shown + 1, "a call with other agents joined the waiting card");
+    assert.equal(ownerCardOpen(first.id), false, "the replaced card stayed open");
+    await assert.rejects(answerOwnerCard(first.id, "accept"), "the replaced card took an answer");
+    await answerOwnerCard(other.id, "accept");
+    assert.equal(await other.decision, "accept");
+    const again = ownerCardCall("turn-owner-3", ["agent-a"], 60_000);
+    assert.equal(count("approval"), shown + 2, "the replaced card left an answer for its arguments");
+    registry.clearForTurn(THREAD, "turn-owner-3", true);
+    assert.equal(await again.decision, "cancel");
+    return "replaced";
+  });
+
+  await step("an owner call with other card text replaces the waiting card", async () => {
+    const first = ownerCardCall("turn-owner-9", ["agent-a"], DEADLINE_MS, true, "Report: error one");
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const shown = count("approval");
+    const changed = ownerCardCall("turn-owner-9", ["agent-a"], 60_000, true, "Report: error one, error two");
+    assert.equal(count("approval"), shown + 1, "a call with other card text joined the card the owner saw");
+    assert.equal(ownerCardOpen(first.id), false, "the card with the old text stayed open");
+    assert.equal(ownerCardOpen(changed.id), true);
+    await answerOwnerCard(changed.id, "decline");
+    assert.equal(await changed.decision, "decline");
+    registry.clearForTurn(THREAD, "turn-owner-9", true);
+    return "separate";
+  });
+
+  await step("the provider stopping the joined call closes the owner card", async () => {
+    const first = ownerCardCall("turn-owner-4", ["agent-a"], DEADLINE_MS);
+    assert.equal(await first.decision, "cancel");
+    first.handedOver();
+    const second = ownerCardCall("turn-owner-4", ["agent-a"], 60_000);
+    second.stop.abort(PROVIDER_STOPPED_WAITING);
+    assert.equal(await second.decision, "cancel");
+    assert.equal(second.handedOver(), false, "a stopped call got the waiting result");
+    assert.equal(ownerCardOpen(first.id), false, "the card stayed open after the provider stopped waiting");
+    return "closed";
+  });
+
+  await step("the end of the turn closes a waiting owner card and drops a held answer", async () => {
+    const waiting = ownerCardCall("turn-owner-5", ["agent-a"], DEADLINE_MS);
+    assert.equal(await waiting.decision, "cancel");
+    waiting.handedOver();
+    registry.clearForTurn(THREAD, "turn-owner-5", true);
+    assert.equal(ownerCardOpen(waiting.id), false, "the turn end left the card open");
+    const answered = ownerCardCall("turn-owner-6", ["agent-a"], DEADLINE_MS);
+    assert.equal(await answered.decision, "cancel");
+    answered.handedOver();
+    await answerOwnerCard(answered.id, "accept");
+    registry.clearForTurn(THREAD, "turn-owner-6", true);
+    const shown = count("approval");
+    const later = ownerCardCall("turn-owner-6", ["agent-a"], 60_000);
+    assert.equal(count("approval"), shown + 1, "a held answer outlived its turn");
+    registry.clearForTurn(THREAD, "turn-owner-6", true);
+    assert.equal(await later.decision, "cancel");
+    return "cleared";
+  });
+
+  await step("an owner card that does not ask for a new call waits past the deadline", async () => {
+    const payment = ownerCardCall("turn-owner-8", ["agent-a"], DEADLINE_MS, false);
+    await new Promise((done) => setTimeout(done, DEADLINE_MS * 4));
+    assert.equal(ownerCardOpen(payment.id), true, "the card closed at the deadline");
+    assert.equal(payment.handedOver(), false, "the call got the waiting result");
+    await answerOwnerCard(payment.id, "accept");
+    assert.equal(await payment.decision, "accept");
+    return "accept";
+  });
+
+  await step("an owner card with no provider deadline waits as before", async () => {
+    const plain = ownerCardCall("turn-owner-7", ["agent-a"]);
+    await new Promise((done) => setTimeout(done, DEADLINE_MS * 4));
+    assert.equal(ownerCardOpen(plain.id), true);
+    assert.equal(plain.handedOver(), false);
+    await answerOwnerCard(plain.id, "accept");
+    assert.equal(await plain.decision, "accept");
+    return "accept";
+  });
 
   await writeFile(
     resolve(OUT, "report.json"),

@@ -1,8 +1,9 @@
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
 const OLD_QUEUED = "Waiting: OpenBot is working on another request. The answer comes here.";
+const NAMED_POSTS = ["status.messaging.delegatedTo", "status.messaging.delegatedToBusy"] as const;
 const SELF_CHAT_SPAN_MS = 10_000;
 const SELF_CHAT_LIMITS = [
   { windowMs: 10 * 60_000, maxSpans: 30 },
@@ -23,6 +24,7 @@ function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] 
       sourceText("status.messaging.failed"),
       sourceText("status.messaging.noAnswer"),
       sourceText("status.messaging.delegated"),
+      sourceText("status.messaging.delegatedBehindOtherWork"),
       sourceText("status.messaging.whatsappNoAgent"),
       sourceText("status.messaging.whatsappWelcomeOwn"),
       sourceText("status.messaging.whatsappWelcomeDedicated"),
@@ -43,6 +45,7 @@ export function isOtherOpenBotPost(text: string): boolean {
   return (
     OLD_SPACER.test(text) ||
     posts.has(trimmed) ||
+    NAMED_POSTS.some((key) => sourceTextValues(trimmed, key) !== null) ||
     chatFailureReason(trimmed) !== null ||
     menus.some((menu) => trimmed.endsWith(menu))
   );

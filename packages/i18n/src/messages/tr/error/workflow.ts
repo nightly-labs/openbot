@@ -16,6 +16,7 @@ export const messages = {
   "error.workflow.newerSteps":
     "Bu iş akışında daha yeni bir OpenBot sürümünden adımlar var. Değiştirmek için OpenBot'u güncelleyin.",
   "error.workflow.nodeUnsupported": "OpenBot'un bu sürümü görsel, dosya ve mesaj adımlarını henüz çalıştıramaz.",
+  "error.workflow.approvalAlone": "Onay adımı tek başına çalışamaz. İş akışını çalıştırın veya bu adımdan başlatın.",
   "error.workflow.interrupted": "Bu adım çalışırken OpenBot durdu. Adımı yeniden çalıştırın.",
   "error.workflow.agentMissing": "Bu adım için bir ajan seçin.",
   "error.workflow.handoffFailed": "OpenBot bu adımı ajanına gönderemedi.",
@@ -62,6 +63,8 @@ export const messages = {
   "error.workflow.mediaNotMade": "Model görseli veya videoyu oluşturmadı. Modelin yanıtı: {answer}",
   "error.workflow.pictureMissing": "Görsel artık sunucuda değil. Yeniden gönderin.",
   "error.workflow.pictureType": "PNG, JPEG veya WebP görseli kullanın.",
+  "error.workflow.assetType":
+    "PNG, JPEG veya WebP görseli, MP4 veya MOV videosu ya da MP3, M4A, WAV, AAC, OGG veya FLAC ses dosyası kullanın.",
   "error.workflow.mediaInputMissing": "Önceki bir adımın görseli kullanılamıyor. O adımı yeniden çalıştırın.",
   "error.workflow.mediaEmptyRequest":
     "Bir açıklama yazın ya da bir metin veya görsel gelmesi için önceki adımları çalıştırın.",

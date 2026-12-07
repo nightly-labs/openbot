@@ -1,3 +1,4 @@
+import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { computeAgentAvatarMoods } from "@openbot/ui/features/agents/agent-avatar-mood";
 import { computeSidebarAgentStates } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
@@ -5,16 +6,19 @@ import { createMemo } from "solid-js";
 import { useTurns } from "../../turns";
 import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useConversation } from "../conversation/conversation-context";
+import { useServers } from "../servers/servers-context";
 import { attentionByAgent, keepEqualRecord } from "./agent-runtime-snapshot";
-import { agentThreadAttention } from "./agent-thread-attention";
+import { agentThreadAttention, threadWaitsOf, withSideThreadAttention } from "./agent-thread-attention";
 import { useAgents } from "./agents-context";
 
 export function createAgentActivity() {
-  const { agentList } = useAgents();
+  const { agentList, mutedAgentIds } = useAgents();
+  const { activeServerSupportsCapability } = useServers();
   const { activeTurns, subagentTurns, queues, failedTurns, usageLimits, pendingPrompts, pendingApprovals, approvals } =
     useTurns();
   const { unreadReplies, recentReplies } = useConversation();
   const agentTasks = useAgentTasks();
+  const waits = createMemo(() => threadWaitsOf(pendingPrompts(), approvals()));
 
   const workingTurns = createMemo((previous?: Record<string, string | null>) => {
     const turns = { ...activeTurns() };
@@ -38,9 +42,17 @@ export function createAgentActivity() {
         unreadReplies: unreadReplies(),
         unreadThreadReplies: agentTasks.unreadTotals(),
         recentReplies: recentReplies(),
-        ...agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+        ...withSideThreadAttention(
+          agentThreadAttention({ agents: agentList(), pendingPrompts: pendingPrompts(), approvals: approvals() }),
+          agentTasks,
+          agentList().map((agent) => agent.id),
+          waits(),
+        ),
         failedTurns: failedTurns(),
         usageLimits: usageLimits(),
+        mutedAgentIds: activeServerSupportsCapability(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
+          ? mutedAgentIds()
+          : undefined,
       }),
     ),
   );

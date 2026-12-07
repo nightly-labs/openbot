@@ -1,5 +1,5 @@
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
-import { Link } from "expo-router";
+import { type Href, Link } from "expo-router";
 import { Typography } from "heroui-native";
 import { memo, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -8,26 +8,41 @@ import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/compon
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, AgentWaitChip, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
+import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { AgentDragPreview, useChatDrag, useHoldMenu } from "@/features/agents/components/chat-drag";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
 import { CHAT_ROW_AVATAR_SIZE, ChatRowHeading, ChatRowTime } from "@/features/agents/components/chat-row";
+import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
+import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
+import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
 import { useChatPinToggle } from "@/features/agents/components/use-chat-pin-toggle";
-import { useWaitingChannel } from "@/features/channels/components/use-waiting-channel";
+import { agentOpenHref, useAgentOpenThread } from "@/features/agents/components/use-waiting-thread";
+import { useWaitingChannel, waitingChannelHref } from "@/features/channels/components/use-waiting-channel";
 import {
   agentListWaitReason,
   useAgentListActivity,
   useAgentListUnreadCount,
-  useAgentListUnreadThreads,
+  useAgentListUnreadThreadCount,
 } from "@/features/workspace/components/use-agent-activity";
 import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
-import { agentActivityMood } from "@/features/workspace/model/agent-activity";
+import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { canToggleChatPin } from "@/features/workspace/model/agent-pins";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { lineDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
+
+function agentRowHref(
+  agent: MobileAgent,
+  waitingChannelId: string | undefined,
+  waitingThreadTaskId: string | null,
+  activity: MobileAgentActivity | undefined,
+): Href {
+  if (waitingChannelId && activity) return waitingChannelHref(waitingChannelId, agent.serverId, agent.id, activity);
+  return agentOpenHref(agent, waitingThreadTaskId);
+}
 
 interface AgentListRowProps {
   agent: MobileAgent;
@@ -42,6 +57,8 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
     ({ pinnedAgentIds, pinnedChannelIds }) => !canToggleChatPin(pinnedAgentIds, pinnedChannelIds, agent.id),
   );
   const { toggleAgentPin } = useChatPinToggle();
+  const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
+  const dormant = useChatRowDormant(`agent:${agent.id}`);
   const [menuKey, setMenuKey] = useState(0);
   const drag = useChatDrag("row", () => ({
     chat: { kind: "agent", id: agent.id },
@@ -54,12 +71,20 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
   const activity = useAgentListActivity(agent.id);
   const waitingChannel = useWaitingChannel(activity, agent.serverId);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
+  const unreadCount = useAgentListUnreadCount(agent.id);
+  const unreadThreads = useAgentListUnreadThreadCount(agent.id);
+  const unreadTotal = unreadCount + unreadThreads;
+  const waitReason = agentListWaitReason(activity);
+  const mood = agentActivityMood(activity);
+  const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
   const previewLine = waitingChannel
     ? t("mobile.chat.channelWork.waiting", { channel: waitingChannel.name })
-    : lastMessage;
-  const unreadCount = useAgentListUnreadCount(agent.id);
-  const unreadThreads = useAgentListUnreadThreads(agent.id);
-  const waitReason = agentListWaitReason(activity);
+    : unreadInThreads
+      ? t("mobile.agent.list.unreadThreads", { count: unreadThreads })
+      : lastMessage;
+  const opensMainChat = !waitingChannel && !openThreadTaskId;
+  const openHref = agentRowHref(agent, waitingChannel?.id, openThreadTaskId, activity);
+  const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, opensMainChat);
   const bloub = (
     <BloubAvatar
       agentId={agent.id}
@@ -71,13 +96,16 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
       size={CHAT_ROW_AVATAR_SIZE}
       animateIdle={false}
       rings
-      activityMood={agentActivityMood(activity)}
+      thinkingDots={false}
+      activityMood={mood}
     />
   );
   const waitBadge = waitReason ? (
     <AgentWaitBadge reason={waitReason} />
-  ) : unreadCount > 0 || unreadThreads ? (
-    <AgentUnreadBadge count={unreadCount} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
+  ) : mood === "working" ? (
+    <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} still={dormant} />
+  ) : unreadTotal > 0 ? (
+    <AgentUnreadBadge count={unreadTotal} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;
   const avatar = (
     <View style={{ width: CHAT_ROW_AVATAR_SIZE, height: CHAT_ROW_AVATAR_SIZE }}>
@@ -91,15 +119,20 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
 
   const row = (
     <ChatLinkPressable
-      chatId={agent.id}
-      accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadCount, unreadThreads)}
+      chatId={waitingChannel?.id ?? openThreadTaskId ?? agent.id}
+      accessibilityLabel={
+        folderPinned
+          ? `${agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}, ${t("mobile.agent.pin.pinnedInFolder")}`
+          : agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)
+      }
       accessibilityRole="button"
       accessibilityActions={[{ name: "pin", label: t("mobile.agent.pin.pinNamed", { name: agent.name }) }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "pin") toggleAgentPin(agent.id);
       }}
       className="w-full"
-      onPressIn={agentChatPreview.onPressIn}
+      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
+      onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}
       onPressOut={holdMenu.onPressOut}
@@ -119,6 +152,7 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
             <ChatRowHeading
               name={agent.name}
               title={agent.title.trim()}
+              folderPinned={folderPinned}
               trailing={waitReason ? <AgentWaitChip reason={waitReason} /> : <ChatRowTime label={agent.updatedLabel} />}
             />
             <Typography.Paragraph
@@ -140,16 +174,22 @@ export const AgentListRow = memo(function AgentListRow({ agent, leftInset = 20, 
       pinBlocked={pinBlocked}
       onPin={(withHaptic) => toggleAgentPin(agent.id, { haptic: withHaptic })}
       drag={drag}
+      dormant={dormant}
     >
       {isAndroid ? (
         <View>
-          <Link href={{ pathname: "/chat/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } }} asChild>
+          <Link href={openHref} asChild>
             <Link.Trigger>{row}</Link.Trigger>
           </Link>
           {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={() => setMenuKey(0)} /> : null}
         </View>
       ) : (
-        <AgentContextMenuLink agent={agent} preview={agentChatPreview.preview}>
+        <AgentContextMenuLink
+          agent={agent}
+          href={openHref}
+          preview={opensMainChat ? agentChatPreview.preview : null}
+          dormant={dormant}
+        >
           {row}
         </AgentContextMenuLink>
       )}

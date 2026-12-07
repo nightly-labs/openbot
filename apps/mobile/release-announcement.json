@@ -1,10 +1,10 @@
 {
-  "version": "1.4.14",
+  "version": "1.4.16",
   "highlights": [
-    "Hide a server from your server list. It stays hidden on all your devices.",
-    "Make a one-time routine: in \"When to run\", select \"Once\".",
-    "New option: use the full-screen camera, with zoom and all lenses.",
-    "Home has larger avatars and shorter rows, so you see more chats.",
-    "Better connection: the app connects again by itself after a network change, and sent messages no longer disappear."
+    "Voice conversations keep going when you switch apps or lock your iPhone, with controls in the Dynamic Island and on the Lock Screen.",
+    "New Talk to Agent shortcut: start a voice conversation from the Action Button or Siri (iOS 26+).",
+    "Interrupt the agent by speaking, and turn on \"Only my voice\" so people or a TV nearby don't get in.",
+    "Tapping a reply notification now shows the message right away.",
+    "OpenBot now speaks Thai and Traditional Chinese, plus new speech recognition models and crash fixes."
   ]
 }

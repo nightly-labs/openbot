@@ -14,6 +14,7 @@ import { useMobileSession } from "@/features/auth/context/mobile-session-context
 import { ChannelHistoryRefreshError } from "@/features/channels/model/channel-store";
 import { donateShareTarget } from "@/features/share/model/share-extension";
 import { supportLog } from "@/features/support/model/support-log";
+import { useVoiceCall, voiceCallRunsInBackground } from "@/features/voice/model/voice-call";
 import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
@@ -65,6 +66,17 @@ function createAccountOutbox(scope: string | null): AccountOutbox {
       );
       reportMobileNotification({ code }, "turn", "banner");
     },
+    discardUploads: (message, ids) => {
+      const current = workspace.current?.();
+      if (!current) return;
+      const { target } = message;
+      for (const id of ids)
+        void (
+          target.kind === "agent"
+            ? current.discardAttachment(target.agentId, id, target.serverId)
+            : current.channelStore.discard(target.serverId, id)
+        ).catch(() => undefined);
+    },
     randomId: Crypto.randomUUID,
   });
   return { store, workspace };
@@ -95,10 +107,15 @@ export function OutboxProvider({ children }: PropsWithChildren) {
       .join("\n"),
   );
   const foreground = useAppForeground();
-  const online = useMemo(
-    () => (foreground && onlineKey ? new Set(onlineKey.split("\n")) : NO_SERVERS),
-    [foreground, onlineKey],
+  const callServerId = useVoiceCall((state) =>
+    voiceCallRunsInBackground && state.live?.open ? (state.request?.target.serverId ?? null) : null,
   );
+  const online = useMemo(() => {
+    if (!onlineKey) return NO_SERVERS;
+    const servers = onlineKey.split("\n");
+    if (foreground) return new Set(servers);
+    return callServerId && servers.includes(callServerId) ? new Set([callServerId]) : NO_SERVERS;
+  }, [foreground, onlineKey, callServerId]);
   useEffect(() => {
     void store.load();
   }, [store]);
@@ -122,7 +139,13 @@ async function deliverOutboxMessage(
   delivery: OutboxDelivery,
 ): Promise<OutboxDeliveryResult> {
   const { target } = message;
-  const control = { cancelled: delivery.cancelled, progress: delivery.progress, fileProgress: delivery.fileProgress };
+  const control = {
+    cancelled: delivery.cancelled,
+    progress: delivery.progress,
+    fileProgress: delivery.fileProgress,
+    uploaded: delivery.uploaded,
+    keepUploaded: delivery.keepUploaded,
+  };
   if (target.kind === "agent") {
     const repeatSafe = workspace.canRetryMessage(target.serverId);
     const messageId = await uploadChatAttachments(delivery.files, {

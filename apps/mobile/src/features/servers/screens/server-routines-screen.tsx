@@ -23,7 +23,10 @@ import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { DAY_STRIP_LENGTH, DayStrip } from "@/features/servers/components/day-strip";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { useMobileWorkspace } from "@/features/workspace/context/mobile-workspace-context";
+import {
+  useMobileWorkspaceActions,
+  useMobileWorkspaceSelector,
+} from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { LargeTitleScrollView } from "@/shared/components/large-title";
@@ -89,9 +92,10 @@ export function ServerRoutinesScreen() {
   const foreground = String(useCSSVariable("--openbot-text-primary"));
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const queryScope = useQueryScope();
-  const { servers, agents, loadRoutineCalendar } = useMobileWorkspace();
+  const server = useMobileWorkspaceSelector((workspace) => workspace.servers.find((item) => item.id === serverId));
+  const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
+  const { loadRoutineCalendar } = useMobileWorkspaceActions();
   const { channels } = useChannels(serverId);
-  const server = servers.find((item) => item.id === serverId);
   const online = server?.state === "online";
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [now, setNow] = useState(() => new Date());
@@ -167,7 +171,13 @@ export function ServerRoutinesScreen() {
   })();
 
   const entriesByDay = new Map<CalendarDay, Entry[]>();
+  const pausedDays = new Set<string>();
   for (const entry of entries) {
+    if (entry.status === "paused") {
+      const pausedDay = `${entry.routine.id}@${entry.day}`;
+      if (pausedDays.has(pausedDay)) continue;
+      pausedDays.add(pausedDay);
+    }
     const list = entriesByDay.get(entry.day);
     if (list) list.push(entry);
     else entriesByDay.set(entry.day, [entry]);
@@ -282,7 +292,7 @@ export function ServerRoutinesScreen() {
               <Typography.Paragraph>
                 {t(view === "week" ? "mobile.server.routines.viewWeek" : "mobile.server.routines.viewDay")}
               </Typography.Paragraph>
-              <ChevronDown color={foreground} size={18} strokeWidth={1.9} />
+              <ChevronDown color={foreground} size={18} />
             </View>
           </MenuView>
         ),
@@ -458,11 +468,11 @@ function StatusMark({ status }: { status: RunStatus }) {
   return (
     <View className="size-4 items-center justify-center">
       {status === "paused" ? (
-        <CirclePause color={muted} size={16} strokeWidth={1.8} />
+        <CirclePause color={muted} size={16} />
       ) : status === "failed" ? (
-        <X color={danger} size={16} strokeWidth={2} />
+        <X color={danger} size={16} />
       ) : status === "completed" ? (
-        <Check color={success} size={16} strokeWidth={2} />
+        <Check color={success} size={16} />
       ) : (
         <View className="size-2 rounded-full" style={{ backgroundColor: accent }} />
       )}

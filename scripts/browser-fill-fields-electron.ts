@@ -47,7 +47,7 @@ const outcomeSchema = z.object({
   failedIndex: z.number().nullable(),
   uncertainIndex: z.number().nullable(),
   reason: z.string().optional(),
-  snapshot: snapshotSchema.optional(),
+  snapshot: snapshotSchema.pick({ tabId: true, revision: true }).optional(),
 });
 interface FixtureForm {
   id: string;
@@ -178,7 +178,7 @@ async function main(): Promise<void> {
     };
     const close = (id: string) => runCauseEffect(host.close(id));
     const reverse = async (form: Awaited<ReturnType<typeof open>>) => {
-      const result = await call("snapshot", { tabId: form.tab.id, image: "never" });
+      const result = await call("snapshot", { tabId: form.tab.id, image: "never", full: true });
       const snapshot = snapshotSchema.parse(json(result));
       const ref = snapshot.elements.find((element) => element.name === "Field 8")?.ref;
       assert(ref, "Reverse input field missing.");
@@ -469,19 +469,19 @@ async function main(): Promise<void> {
           assert(result.success, "Warm batch failed.");
           bytes = Buffer.byteLength(JSON.stringify(result));
         } else {
-          let current = form.snapshot;
+          let revision = form.snapshot.revision;
           for (const [index, field] of form.fields.entries()) {
-            const ref = current.elements.find((element) => element.name === `Field ${index + 1}`)?.ref;
+            const ref = form.snapshot.elements.find((element) => element.name === `Field ${index + 1}`)?.ref;
             assert(ref, "Warm single ref missing.");
             const result = await call("type", {
               tabId: form.tab.id,
-              target: { kind: "ref", ref, revision: current.revision },
+              target: { kind: "ref", ref, revision },
               text: field.text,
               snapshot: true,
             });
             assert(result.success, "Warm single fill failed.");
             bytes += Buffer.byteLength(JSON.stringify(result));
-            current = snapshotSchema.parse(json(result));
+            revision = snapshotSchema.pick({ revision: true }).parse(json(result)).revision;
           }
           await drain(form.contents);
         }
@@ -701,7 +701,7 @@ async function interruptionCases(
         const result = await send(method, args, sessionId);
         if (mode === "close") phase("during-input-close-input-acknowledged");
         Deferred.doneUnsafe(dispatched, Effect.void);
-        if (mode === "takeover") lifecycle = Effect.runFork(host.beginTakeover(form.tab.id));
+        if (mode === "takeover") lifecycle = Effect.runFork(host.beginTakeover(form.tab.id).pipe(Effect.asVoid));
         if (mode === "close") {
           lifecycle = Effect.runFork(host.close(form.tab.id));
           phase("during-input-close-lifecycle-started");

@@ -209,7 +209,6 @@
   .web-mobile-navigation-button > svg {
     width: var(--openbot-icon-md);
     height: var(--openbot-icon-md);
-    stroke-width: var(--openbot-icon-stroke);
   }
 
   .web-mobile-navigation-button[data-active="true"] {
@@ -236,6 +235,10 @@
 
   .web-app-frame[data-web-mobile-pane="conversation"] .conversation-panel.browser-panel-active {
     padding-inline-end: 0;
+  }
+
+  .web-app-frame[data-web-mobile-pane="conversation"] .side-panel-scrim {
+    display: none;
   }
 
   .web-app-frame[data-web-mobile-pane="conversation"] .browser-panel {
@@ -436,7 +439,6 @@
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .web-connect-refresh.ui-button svg {

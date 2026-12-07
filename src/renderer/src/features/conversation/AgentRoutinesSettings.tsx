@@ -17,7 +17,7 @@ import {
   type RoutineRunPlace,
   type RoutineSchedule,
 } from "@openbot/contracts/ipc";
-import type { RoutineWebhookTriggerInput, WebhookTestResult } from "@openbot/contracts/ipc-events";
+import type { EventStatus, RoutineWebhookTriggerInput, WebhookTestResult } from "@openbot/contracts/ipc-events";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
@@ -77,6 +77,7 @@ import { HostedUpsellRoutinesNotice, hostedUpsellRoutineCreated } from "../serve
 import { trackRoutineAction } from "./routine-analytics";
 import { isEventRoutine, routineListSummary, routinePausedByRunLabel, routineScheduleOf } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
+import { createWebhookStatusRetry } from "./webhook-status-retry";
 
 export interface RoutineSelectionRequest {
   routineId: string | null;
@@ -114,6 +115,7 @@ interface RoutineDraft {
 interface WebhookEditorState {
   secret: string | null;
   connected: boolean | null;
+  removed: boolean;
 }
 
 const LIMIT_POLICY_LABELS = {
@@ -161,6 +163,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   const [webhook, setWebhook] = createStore<WebhookEditorState>({
     secret: null,
     connected: null,
+    removed: false,
   });
   const [loading, setLoading] = createSignal(true);
   const [routinesLoaded, setRoutinesLoaded] = createSignal(false);
@@ -171,7 +174,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   const [showErrors, setShowErrors] = createSignal(false);
   const [confirmDelete, setConfirmDelete] = createSignal(false);
   const [deleting, setDeleting] = createSignal(false);
-  const [togglingIds, setTogglingIds] = createSignal<ReadonlySet<string>>(new Set());
+  const [removingCheckScript, setRemovingCheckScript] = createSignal(false);
   const [pendingExit, setPendingExit] = createSignal<PendingRoutineExit | null>(null);
   const scrollFades = createScrollFades();
   let draftRevision = 0;
@@ -180,12 +183,31 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
   onCleanup(scrollFades.stop);
 
   let listRequest = 0;
+  const wantedActive = new Map<string, boolean>();
+  const savingActive = new Set<string>();
+  const savedDuringList = new Map<string, number>();
+  let togglesRunning = 0;
+  let togglesSaved = 0;
+  let heldReloads = 0;
+
+  function withLocalToggles(listed: RoutineEditorRecord[], request: number): RoutineEditorRecord[] {
+    if (wantedActive.size === 0 && savedDuringList.size === 0) return listed;
+    const shown = new Map(routines().map((routine) => [routine.id, routine]));
+    const next = listed.map((routine) => {
+      const kept = (savedDuringList.get(routine.id) ?? 0) >= request ? (shown.get(routine.id) ?? routine) : routine;
+      const wanted = wantedActive.get(routine.id);
+      return wanted === undefined || wanted === kept.active ? kept : { ...kept, active: wanted };
+    });
+    for (const [id, savedAt] of savedDuringList) if (savedAt < request) savedDuringList.delete(id);
+    return next;
+  }
 
   async function loadRoutines(): Promise<void> {
     const request = ++listRequest;
     try {
-      const next = await props.port.list();
+      const listed = await props.port.list();
       if (request !== listRequest) return;
+      const next = withLocalToggles(listed, request);
       setRoutines(next);
       setRoutinesLoaded(true);
       props.onCountChange(next.length);
@@ -241,17 +263,30 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     setDeliveries([]);
   }
 
+  function reloadRoutines(): void {
+    void loadRoutines();
+    const routineId = draft()?.id;
+    if (routineId) {
+      void loadRuns(routineId);
+      void loadResults(routineId);
+    }
+  }
+
+  function routinesChanged(): void {
+    if (togglesRunning > 0) heldReloads += 1;
+    else reloadRoutines();
+  }
+
+  function togglesSettled(): void {
+    const reload = heldReloads > togglesSaved;
+    heldReloads = 0;
+    togglesSaved = 0;
+    if (reload) reloadRoutines();
+  }
+
   createEffect(
     () => props.port,
-    (port) =>
-      port.subscribe(() => {
-        void loadRoutines();
-        const routineId = draft()?.id;
-        if (routineId) {
-          void loadRuns(routineId);
-          void loadResults(routineId);
-        }
-      }),
+    (port) => port.subscribe(routinesChanged),
   );
 
   const ownerId = createMemo(() => props.port.ownerId);
@@ -266,15 +301,11 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     () => (draft()?.triggerKind === "webhook" ? props.port.events?.api : undefined),
     (api) => {
       if (!api) return;
-      void api.getStatus().then(
-        (status) =>
-          setWebhook((state) => {
-            state.connected = status.connected;
-          }),
-        () =>
-          setWebhook((state) => {
-            state.connected = null;
-          }),
+      void api.getStatus().then(showWebhookStatus, () =>
+        setWebhook((state) => {
+          state.connected = null;
+          state.removed = false;
+        }),
       );
     },
   );
@@ -413,6 +444,23 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     void loadResultOptions();
   }
 
+  function showWebhookStatus(status: EventStatus): void {
+    setWebhook((state) => {
+      state.connected = status.connected;
+      state.removed = status.removed === true;
+    });
+  }
+
+  function connectAgain(): (() => Promise<void>) | undefined {
+    const api = props.port.events?.api;
+    const connect = api?.connectAgain;
+    if (!api || !connect) return undefined;
+    return async () => {
+      await connect();
+      showWebhookStatus(await api.getStatus());
+    };
+  }
+
   function resetWebhookState(): void {
     setWebhook((state) => {
       state.secret = null;
@@ -546,10 +594,11 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
           ? { runIn: current.runIn }
           : {}),
       });
-      const saved =
+      const placed =
         props.port.runIn && result.routine.runIn === undefined
           ? { ...result.routine, runIn: current.runIn }
           : result.routine;
+      const saved = withKeptCheckScript(placed, current.id ? draftBase : null);
       setRoutines((items) => {
         const next = items.some((routine) => routine.id === saved.id)
           ? items.map((routine) => (routine.id === saved.id ? saved : routine))
@@ -643,9 +692,16 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     }
   }
 
-  async function setRoutineActive(routine: RoutineEditorRecord, active: boolean): Promise<void> {
-    if (togglingIds().has(routine.id)) return;
-    setTogglingIds((current) => new Set(current).add(routine.id));
+  function showRoutine(routine: RoutineEditorRecord, active: boolean): void {
+    setRoutines((items) =>
+      items.map((item) =>
+        item.id === routine.id ? (routine.active === active ? routine : { ...routine, active }) : item,
+      ),
+    );
+    if (draft()?.id === routine.id) refreshDraft(routine);
+  }
+
+  async function saveRoutineActive(routine: RoutineEditorRecord, active: boolean): Promise<RoutineEditorRecord> {
     const schedule = routineScheduleOf(routine);
     const tracked = { triggerKind: routineTriggerKind(routine), schedule };
     const startedAt = performance.now();
@@ -662,18 +718,44 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
         ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
         ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
       });
-      setRoutines((items) => items.map((item) => (item.id === saved.id ? saved : item)));
       trackRoutineAction(analytics, "update", tracked, startedAt, "succeeded");
+      const placed =
+        saved.runIn === undefined && routine.runIn !== undefined ? { ...saved, runIn: routine.runIn } : saved;
+      return withKeptCheckScript(placed, routine);
     } catch (caught) {
       trackRoutineAction(analytics, "update", tracked, startedAt, "failed", caught);
-      const fallback = active ? t("routine.settings.resumeFailed") : t("routine.settings.pauseFailed");
+      throw caught;
+    }
+  }
+
+  async function setRoutineActive(routine: RoutineEditorRecord, active: boolean): Promise<void> {
+    const id = routine.id;
+    showRoutine(routine, active);
+    wantedActive.set(id, active);
+    if (savingActive.has(id)) return;
+    savingActive.add(id);
+    togglesRunning += 1;
+    let confirmed = routine;
+    let wanted = active;
+    try {
+      while (wanted !== confirmed.active) {
+        const saved = await saveRoutineActive(confirmed, wanted);
+        confirmed = saved;
+        savedDuringList.set(id, listRequest);
+        togglesSaved += 1;
+        if (saved.active !== wanted) wantedActive.delete(id);
+        wanted = wantedActive.get(id) ?? saved.active;
+        showRoutine(saved, wanted);
+      }
+    } catch (caught) {
+      showRoutine(confirmed, confirmed.active);
+      const fallback = wanted ? t("routine.settings.resumeFailed") : t("routine.settings.pauseFailed");
       actionToast.error(errorMessage(caught, fallback));
     } finally {
-      setTogglingIds((current) => {
-        const next = new Set(current);
-        next.delete(routine.id);
-        return next;
-      });
+      wantedActive.delete(id);
+      savingActive.delete(id);
+      togglesRunning -= 1;
+      if (togglesRunning === 0) togglesSettled();
     }
   }
 
@@ -788,6 +870,35 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     const id = draft()?.id;
     return events && id && savedWebhook() ? { api: events.api, routine: { id, owner: events.owner } } : undefined;
   };
+  createWebhookStatusRetry(
+    () =>
+      draft()?.triggerKind === "webhook" && savedWebhook()?.url && webhook.connected === false
+        ? props.port.events?.api
+        : undefined,
+    showWebhookStatus,
+  );
+
+  const savedCheckScript = () =>
+    props.port.checkScripts && props.port.removeCheckScript ? savedRoutine()?.checkScript : undefined;
+
+  async function removeCheckScript(): Promise<void> {
+    const routineId = draft()?.id;
+    const remove = props.port.removeCheckScript;
+    if (!routineId || !remove || removingCheckScript()) return;
+    setRemovingCheckScript(true);
+    setError(null);
+    try {
+      await remove(routineId);
+      setRoutines((items) =>
+        items.map((routine) => (routine.id === routineId ? withoutCheckScript(routine) : routine)),
+      );
+      if (draftBase?.id === routineId) draftBase = withoutCheckScript(draftBase);
+    } catch (caught) {
+      if (draft()?.id === routineId) setError(errorMessage(caught, t("routine.settings.checkScript.removeFailed")));
+    } finally {
+      setRemovingCheckScript(false);
+    }
+  }
 
   async function copyRunCommand(): Promise<void> {
     const routineId = draft()?.id;
@@ -896,7 +1007,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                             <Switch
                               aria-label={routine().name}
                               checked={routine().active}
-                              disabled={routineCompleted(routine()) || togglingIds().has(routine().id)}
+                              disabled={routineCompleted(routine())}
                               onChange={(active) => void setRoutineActive(routine(), active)}
                             />
                           </div>
@@ -1047,6 +1158,8 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                       url={savedWebhook()?.url ?? null}
                       saved={savedWebhook() !== null}
                       connected={webhook.connected}
+                      removed={webhook.removed}
+                      onConnectAgain={connectAgain()}
                       eventType={current().eventType}
                       filters={current().eventFilters}
                       onEventTypeChange={(eventType) => changeDraft((value) => ({ ...value, eventType }))}
@@ -1169,6 +1282,30 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                 </div>
               </Show>
 
+              <Show when={savedCheckScript()}>
+                {(script) => (
+                  <div class="settings-field agent-routine-check-script">
+                    <span>{t("routine.settings.checkScript.label")}</span>
+                    <div class="agent-routine-check-script-row">
+                      <code dir="ltr">{agentScriptPath(script())}</code>
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        size="sm"
+                        loading={removingCheckScript()}
+                        loadingLabel={t("common.removing")}
+                        onClick={() => void removeCheckScript()}
+                      >
+                        {t("routine.settings.checkScript.remove")}
+                      </Button>
+                    </div>
+                    <Text variant="caption" tone="muted">
+                      {t("routine.settings.checkScript.help")}
+                    </Text>
+                  </div>
+                )}
+              </Show>
+
               <Show when={props.port.results && (resultOptions().length > 0 || savedDestination())}>
                 <RoutineResultDestinationField
                   options={resultOptions()}
@@ -1222,6 +1359,20 @@ function routineCompleted(routine: RoutineEditorRecord): boolean {
     schedule: routineScheduleOf(routine),
     updatedAt: routine.updatedAt,
   });
+}
+
+function agentScriptPath(name: string): string {
+  return `scripts/${name}`;
+}
+
+function withKeptCheckScript(saved: RoutineEditorRecord, previous: RoutineEditorRecord | null): RoutineEditorRecord {
+  const checkScript = previous?.id === saved.id ? previous.checkScript : undefined;
+  return checkScript && saved.checkScript === undefined ? { ...saved, checkScript } : saved;
+}
+
+function withoutCheckScript(routine: RoutineEditorRecord): RoutineEditorRecord {
+  const { checkScript: _removed, ...rest } = routine;
+  return rest;
 }
 
 function withSchedule(value: RoutineDraft, scheduleDraft: RoutineScheduleDraft): RoutineDraft {

@@ -95,6 +95,7 @@ export interface TargetRecord {
   visibleText: string;
   drawnOnly?: true;
   ownFrame?: true;
+  unchangedSince?: number;
 }
 
 export interface SnapshotTarget {
@@ -601,9 +602,11 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
   target: Extract<BrowserTarget, { kind: "text" }>,
   deadline?: number,
   limit = MAX_TARGET_CANDIDATES,
+  plainText = false,
 ) {
   yield* browserSync(() => assertBeforeDeadline(deadline));
   const contextId = yield* automationContextId(send, capture.sessionId);
+  const collectLimit = plainText ? MAX_SNAPSHOT_CANDIDATES : limit;
   const collection = yield* send(
     "Runtime.evaluate",
     {
@@ -611,6 +614,7 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
         const roles = new Set(${JSON.stringify([...ACTIONABLE_ROLES])});
         const needle = ${JSON.stringify(target.text.trim().toLocaleLowerCase())};
         const exact = ${target.exact === true};
+        const plainText = ${plainText};
         const roots = [document];
         const seenRoots = new Set();
         const matches = [];
@@ -625,7 +629,33 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
           if (!semantic && !roles.has(explicitRole)) return false;
           return node.getClientRects().length > 0;
         };
-        while (roots.length && matches.length < ${limit}) {
+        const ownText = node => [...node.childNodes]
+          .filter(child => child.nodeType === 3)
+          .map(child => child.nodeValue)
+          .join('')
+          .replace(/\\s+/g, ' ')
+          .trim()
+          .toLocaleLowerCase();
+        const matchesNeedle = node => {
+          if (plainText) return node.nodeType === 1 && ownText(node) === needle && node.getClientRects().length > 0;
+          if (!isCandidate(node)) return false;
+          const value = String(node.innerText ?? node.textContent ?? '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
+          return exact ? value === needle : value.includes(needle);
+        };
+        const isOnTop = node => {
+          const rect = [...node.getClientRects()].find(box => box.width > 0 && box.height > 0);
+          if (!rect) return false;
+          const root = node.getRootNode();
+          const surface = typeof root.elementFromPoint === 'function' ? root : node.ownerDocument;
+          const hit = surface.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return !!hit && (hit === node || node.contains(hit));
+        };
+        const hasPointer = node => node.ownerDocument.defaultView?.getComputedStyle(node).cursor === 'pointer';
+        const prefer = (list, test) => {
+          const kept = list.filter(test);
+          return kept.length ? kept : list;
+        };
+        while (roots.length && matches.length < ${collectLimit}) {
           if (scanned >= ${MAX_SNAPSHOT_SCANNED_NODES}) {
             truncated = true;
             break;
@@ -634,7 +664,7 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
           if (!root || seenRoots.has(root)) continue;
           seenRoots.add(root);
           const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, ${SKIP_HIDDEN_SUBTREES});
-          while (matches.length < ${limit}) {
+          while (matches.length < ${collectLimit}) {
             const node = walker.nextNode();
             if (!node) break;
             if (scanned >= ${MAX_SNAPSHOT_SCANNED_NODES}) {
@@ -646,14 +676,14 @@ export const visibleTextObjectMatches = Effect.fn("Browser.visibleTextObjectMatc
             if (node.localName === 'iframe' || node.localName === 'frame') {
               try { if (node.contentDocument) roots.push(node.contentDocument); } catch {}
             }
-            if (!isCandidate(node)) continue;
-            const value = String(node.innerText ?? node.textContent ?? '').replace(/\\s+/g, ' ').trim().toLocaleLowerCase();
-            if (exact ? value === needle : value.includes(needle)) matches.push(node);
+            if (matchesNeedle(node)) matches.push(node);
           }
           if (truncated) break;
         }
         if (truncated && matches.length < 2) throw new Error('Semantic target uniqueness scan exceeded the safe node limit.');
-        return matches;
+        if (!plainText) return matches;
+        const ranked = matches.length < ${collectLimit} ? prefer(prefer(matches, hasPointer), isOnTop) : matches;
+        return ranked.slice(0, ${limit});
       })()`,
       contextId,
       returnByValue: false,

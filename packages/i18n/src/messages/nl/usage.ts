@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Kosten",
   "usage.column.share": "Aandeel",
   "usage.column.tokens": "Tokens",
+  "usage.column.cacheHitRate": "Cache-hitrate",
   "usage.column.date": "Datum",
   "usage.column.costUsd": "Kosten · USD",
   "usage.column.loads": "Laadbeurten",
@@ -29,6 +30,8 @@ export const messages = {
   "usage.sessions": { one: "{sessions} sessie", other: "{sessions} sessies" },
   "usage.costEstimate": "API-schatting · USD",
   "usage.knownTokens": "Bekende tokens zonder cache-reads",
+  "usage.cacheHitRate.summary": "{rate} cache-hitrate",
+  "usage.missingUsage": "Sommige beurten met {providers} hebben geen tokengegevens. Deze totalen tellen ze niet mee.",
   "usage.provider.shareOfCost": "{share} van bekende kosten",
   "usage.provider.shareOfTokens": "{share} van bekende tokens",
   "usage.dailyCost": "Dagelijkse kosten",
@@ -40,6 +43,7 @@ export const messages = {
   "usage.viewDailyData": "Dagelijkse gegevens bekijken",
   "usage.totals.title": "Totalen",
   "usage.totals.tokens": "Tokens zonder cache-reads",
+  "usage.totals.cacheHitRate": "Cache-hitrate",
   "usage.totals.processedTokens": "Verwerkte tokens met cache-reads",
   "usage.totals.cachedInput": "Gecachete input",
   "usage.totals.uncachedInput": "Niet-gecachete input",
@@ -66,6 +70,8 @@ export const messages = {
     "Tokenkosten in USD op basis van API-prijzen. Dit is een schatting, geen abonnementskosten. Aparte kosten voor tools en media worden niet berekend. Onbekende prijzen en onvolledig gebruik blijven niet beschikbaar. Aandelen gebruiken alleen bekende bedragen; gedeeltelijke gegevens kunnen totalen te laag weergeven.",
   "usage.about.tokens":
     "Tokenaantallen bevatten geen cache-reads. Elke modelaanvraag in een beurt leest het gecachete gesprek opnieuw, dus cache-reads kunnen vele malen groter zijn dan de andere tokens. Totalen tonen ze als Gecachete input.",
+  "usage.about.cacheHitRate":
+    "De cache-hitrate is de gecachete input gedeeld door alle input: gecachete input, niet-gecachete input en aangemaakte cache.",
   "usage.panel.label": "Agentgebruik",
   "usage.panel.title": "Gebruik",
   "usage.panel.allAgents": "Alle agents",

@@ -175,7 +175,7 @@ export function HeroRequest({
               className="h-10 w-10 items-center justify-center rounded-full"
               style={{ backgroundColor: "rgba(255, 255, 255, 0.14)" }}
             >
-              <ArrowRight color="#ffffff" size={20} strokeWidth={2.2} style={MIRROR_IN_RTL} />
+              <ArrowRight color="#ffffff" size={20} style={MIRROR_IN_RTL} />
             </View>
           </TryPressable>
         ) : null}

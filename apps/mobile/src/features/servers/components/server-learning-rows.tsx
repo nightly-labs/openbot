@@ -4,7 +4,6 @@ import {
   RESPONSE_STYLES,
   type ResponseStyle,
 } from "@openbot/contracts/ipc";
-import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Input, Typography } from "heroui-native";
 import BellRing from "lucide-react-native/icons/bell-ring";
 import BookOpen from "lucide-react-native/icons/book-open";
@@ -13,11 +12,13 @@ import Brain from "lucide-react-native/icons/brain";
 import BrainCog from "lucide-react-native/icons/brain-cog";
 import Coins from "lucide-react-native/icons/coins";
 import Smile from "lucide-react-native/icons/face-slightly-smiling";
+import Globe from "lucide-react-native/icons/globe";
 import MousePointerClick from "lucide-react-native/icons/mouse-pointer-click";
 import { useState } from "react";
 import { View } from "react-native";
 import { useUniwind } from "uniwind";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useHostSetting } from "@/features/servers/model/use-host-setting";
 import { RESPONSE_STYLE_LABEL_KEYS, useServerPersonality } from "@/features/servers/model/use-server-personality";
 import { SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
@@ -26,35 +27,6 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { haptics } from "@/shared/lib/haptics";
 import { type MobileText, useText } from "@/shared/lib/text";
-
-function useHostSetting<T>(key: QueryKey, load: () => Promise<T>, loadFailed: string, saveFailed: string) {
-  const { errorMessage } = useText();
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: key, retry: false, staleTime: 0, gcTime: 0, queryFn: load });
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  function save(operation: () => Promise<T>, failed = saveFailed) {
-    if (saving) return;
-    void haptics.selection();
-    setSaving(true);
-    setSaveError(null);
-    operation()
-      .then(async (saved) => {
-        await queryClient.cancelQueries({ queryKey: key, exact: true });
-        queryClient.setQueryData(key, saved);
-        void haptics.notification("success");
-      })
-      .catch((cause: unknown) => {
-        void haptics.notification("error");
-        setSaveError(errorMessage(cause, failed));
-      })
-      .finally(() => setSaving(false));
-  }
-
-  const error = saveError ?? (query.isError ? errorMessage(query.error, loadFailed) : null);
-  return { value: query.data, saving, error, save };
-}
 
 export function ServerPersonalityRow({ serverId }: { serverId: string }) {
   const { t, errorMessage } = useText();
@@ -260,6 +232,34 @@ export function ServerBrowsingMemoryRow({ serverId }: { serverId: string }) {
           dark={theme === "dark"}
           onValueChange={(enabled) => {
             if (current && enabled !== current.enabled) setting.save(() => setBrowsingMemory(enabled, serverId));
+          }}
+        />
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
+export function ServerRemoteChatContentRow({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const { loadRemoteChatContent, setRemoteChatContent } = useMobileWorkspaceActions();
+  const setting = useHostSetting(
+    queryKeys.remoteChatContent(useQueryScope(), serverId),
+    () => loadRemoteChatContent(serverId),
+    t("mobile.server.settings.remoteChatContentLoadFailed"),
+    t("mobile.server.settings.learningSaveFailed"),
+  );
+  const current = setting.value;
+  return (
+    <SettingsSection footer={setting.error ?? t("mobile.server.settings.remoteChatContentDescription")}>
+      <SettingsRow leading={<RowIcon icon={Globe} />}>
+        <SettingsSwitch
+          value={current?.enabled ?? false}
+          disabled={!current || setting.saving}
+          label={t("mobile.server.settings.remoteChatContent")}
+          dark={theme === "dark"}
+          onValueChange={(enabled) => {
+            if (current && enabled !== current.enabled) setting.save(() => setRemoteChatContent(enabled, serverId));
           }}
         />
       </SettingsRow>

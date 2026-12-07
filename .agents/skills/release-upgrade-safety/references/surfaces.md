@@ -106,12 +106,12 @@ up on `EXDEV` or a permission error while the message paths have already been re
 
 ## Migration constants
 
-All in `src/backend/openbot-database-schema.ts`:
+In `src/backend/openbot-database-schema.ts`, except where the table names another file:
 
 | Constant | Value or meaning |
 | --- | --- |
 | `BASELINE_SCHEMA_VERSION` | `8` — the frozen baseline (`migrations/0008-baseline.ts`), where a new database starts |
-| `MIGRATIONS` | one contiguous entry per version from 8 up; read the last one from the release tag, never from here — a number written down here is stale the next time a migration ships |
+| `MIGRATIONS` | in `src/backend/migrations/registry.ts`: one entry per frozen file `migrations/<version>-<name>.ts`, contiguous from 8; read the last one from the release tag, never from here — a number written down here is stale the next time a migration ships |
 | `LATEST_SCHEMA_VERSION` | derived from the last `MIGRATIONS` entry |
 | `validateMigrationRegistry` | throws on a non-contiguous version |
 
@@ -164,6 +164,7 @@ untouched — they already spell the agent `agent` on both sides.
 | `apps/auth-api/test/*-migration.test.ts` | `email-challenge-delivery-migration`, `marketplace-migration`, `mobile-auth-migration` |
 | `.github/workflows/ci.yml` | the CI deploy path: "Apply production D1 migrations" before the Worker deploy, one job |
 | `scripts/deploy-auth-api.ts` | the manual deploy path: remote D1 migrations, build, then `wrangler deploy` |
+| `scripts/auth-api-objects-worker.ts` | the objects Worker: its config, the `transferred_classes` migration tag, the bindings of the main Worker, and its deploy before the main Worker |
 | `apps/auth-api/package.json` | `deploy` and `deploy:test` — the entrypoints into that script |
 | `apps/auth-api/wrangler.jsonc` | the D1 binding and environments both paths deploy against |
 

@@ -150,12 +150,11 @@
 }
 
 .storage-message-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
   flex: 0 0 auto;
   margin-top: 1px;
   color: var(--openbot-text-muted);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .storage-message[role="alert"] .storage-message-icon {
@@ -298,7 +297,6 @@
   height: 16px;
   flex: 0 0 auto;
   color: var(--openbot-text-dim);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .storage-row-chevron:dir(rtl) {
@@ -366,7 +364,6 @@
   height: 14px;
   color: var(--openbot-text-muted);
   pointer-events: none;
-  stroke-width: var(--openbot-icon-stroke);
   transform: translateY(-50%);
 }
 
@@ -476,7 +473,6 @@
   width: 20px;
   height: 20px;
   color: var(--openbot-danger-text);
-  stroke-width: var(--openbot-icon-stroke-lg);
 }
 
 .file-list-message-title {
@@ -619,14 +615,12 @@
 .file-row-menu-trigger > svg {
   width: var(--openbot-icon-md);
   height: var(--openbot-icon-md);
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .files-button-icon {
   width: var(--openbot-icon-sm);
   height: var(--openbot-icon-sm);
   flex: 0 0 auto;
-  stroke-width: var(--openbot-icon-stroke);
 }
 
 .agent-files-view {
@@ -1157,7 +1151,6 @@
 .file-select-mark svg {
   width: var(--openbot-icon-xs);
   height: var(--openbot-icon-xs);
-  stroke-width: 2.5;
 }
 
 .file-row[data-selected] {
@@ -1361,6 +1354,17 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.library-side-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-1);
+}
+
+.library-side-skeleton {
+  height: 28px;
+  border-radius: var(--openbot-radius-md);
 }
 
 .library-row {

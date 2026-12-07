@@ -25,6 +25,7 @@ import {
   ChannelAboveComposer,
   ChannelEmptyState,
   ChannelHeaderTitle,
+  ChannelMessageWaits,
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
@@ -37,6 +38,7 @@ import {
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
+  laterSentChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
   waitingChannelPrompt,
@@ -182,8 +184,10 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     _target?: unknown,
     clientMessageId?: string,
   ): Promise<SendMessageResult> {
-    if (!env.connectionReady() || readOnly()) return { error: t("channel.error.action") };
-    const sequenceBefore = page()?.throughSequence ?? 0;
+    if (!env.connectionReady()) return { error: t("error.kind.network") };
+    if (readOnly()) return { error: t("error.backend.channelArchived") };
+    const baseline = page()?.throughSequence ?? null;
+    const sequenceBefore = baseline ?? 0;
     const mention = leadingAddress(body).mentions[0];
     try {
       const after = await channels.send({
@@ -195,10 +199,14 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
-      return messageId ? { messageId } : { error: t("channel.error.action") };
+      const messageId =
+        sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender) ??
+        (await channels.laterSentMessage(channelId, (page) =>
+          laterSentChannelMessageId(page, baseline, body, env.isOwnSender),
+        ));
+      return messageId ? { messageId } : { unconfirmed: true };
     } catch (error) {
-      const details = errorDetails(error, t("channel.error.action"));
+      const details = errorDetails(error, t("chat.errorStatus.send"));
       return { error: details.message, reference: details.reference };
     }
   }
@@ -235,6 +243,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
 
   const source: ConversationChannelSource = {
     id: channelId,
+    loading: () => channels.state.selectedId === channelId && channels.state.loading,
     name: () => page()?.channel.name ?? summary()?.name ?? "",
     readOnly,
     ownMessage: ownRow,
@@ -292,6 +301,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       />
     ),
     AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    MessageStatus: (props) => (
+      <ChannelMessageWaits channelId={channelId} messageId={props.messageId} readOnly={readOnly} />
+    ),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 

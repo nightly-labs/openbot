@@ -219,6 +219,12 @@
       "detailSha256": "0f046745727ede2b63de200dd5618a4b2dd0896111ade094d4136582be2aee1d"
     },
     {
+      "slug": "openpanel",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "3daf887014e6129b22f7a1a7405fd4dd2e7e0302e0b8944e7bde39072dd39e39"
+    },
+    {
       "slug": "airtable",
       "version": "1.0.1",
       "featured": false,
@@ -261,10 +267,16 @@
       "detailSha256": "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765"
     },
     {
-      "slug": "composio",
-      "version": "1.2.0",
+      "slug": "bulkpublish",
+      "version": "1.0.0",
       "featured": false,
-      "detailSha256": "26cdd485b5cf08c7ccc54d1bb110e27990cbb02544209c1816151a89c8f4c7b3"
+      "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
+    },
+    {
+      "slug": "composio",
+      "version": "1.2.1",
+      "featured": false,
+      "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
     },
     {
       "slug": "clickup",
@@ -330,7 +342,7 @@
       "slug": "ahrefs",
       "version": "1.0.0",
       "featured": false,
-      "detailSha256": "43fd99960486f0f7269d9e396f01b96fd2b2df725bb4d334fe630f74663a1da6"
+      "detailSha256": "92ce07aef9304d0b4eff0f9feeea1ea5bcb381891a81fb635bfd73a315a7c373"
     },
     {
       "slug": "airwallex",
@@ -552,7 +564,7 @@
       "slug": "coinmarketcap",
       "version": "1.0.0",
       "featured": false,
-      "detailSha256": "ada077098e78b447a73bd7c8433f25b83e55762dbdebc9417df06206cd55a382"
+      "detailSha256": "f9e6bef9e3ed9b0af5ccb248202d0e18e03ff99b7c358d665c0df817dbc904fd"
     },
     {
       "slug": "convex",
@@ -1458,7 +1470,7 @@
       "slug": "vidiq",
       "version": "1.0.0",
       "featured": false,
-      "detailSha256": "22a5ca2bea9c758cb3d2adb3d6d899952c5ebe3aac8828376e6455580d234070"
+      "detailSha256": "9af181bbc6d6fb14c04a1a9115ba950e5469ece0814d34f023c4327fe6a154d2"
     },
     {
       "slug": "webflow",

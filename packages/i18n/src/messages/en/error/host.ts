@@ -24,6 +24,7 @@ export const messages = defineMessages("error.host", {
   "error.host.timezoneInvalid": "This timezone is not known.",
   "error.host.signalHomeUnknown": "This Signal server is not available.",
   "error.host.turnLimitInvalid": "This thread limit is not valid.",
+  "error.host.agentLimitInvalid": "This agent limit is not valid.",
   "error.host.maintenanceInterrupted":
     "Interrupted host maintenance. Verify the application and reset host state before retrying.",
   "error.host.updateFailed":

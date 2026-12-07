@@ -7,6 +7,8 @@ export const messages = {
   "mobile.workspace.status.offline": "Hors ligne",
   "mobile.workspace.status.error": "Erreur de connexion",
   "mobile.workspace.status.reconnecting": "Reconnexion",
+  "mobile.workspace.status.unreachable": "Serveur injoignable",
+  "mobile.workspace.status.unreachableHint": "Vérifiez que le serveur est allumé et connecté.",
   "mobile.workspace.status.attempt": "Tentative {attempt}/{limit}",
   "mobile.workspace.status.attemptPrefix": "Tentative ",
   "mobile.workspace.status.retryIn": "Nouvel essai dans {seconds} secondes",
@@ -15,6 +17,7 @@ export const messages = {
   "mobile.workspace.error.sectionsLoadFailed": "Impossible de charger les dossiers. Réessayez.",
   "mobile.workspace.error.transportNotReady": "La connexion mobile n’est pas prête.",
   "mobile.workspace.error.sectionsUnsupported": "Cet hôte ne prend pas en charge la modification des dossiers.",
+  "mobile.workspace.error.sidebarOffline": "Connectez-vous à ce serveur pour modifier ses dossiers.",
   "mobile.workspace.error.leaveOwnServer":
     "Vous pouvez quitter uniquement les serveurs distants que vous avez rejoints.",
   "mobile.workspace.error.removeOwnedServerOnly": "Seul le propriétaire peut supprimer ce serveur.",

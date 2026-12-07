@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "Coût",
   "usage.column.share": "Part",
   "usage.column.tokens": "Jetons",
+  "usage.column.cacheHitRate": "Taux de succès du cache",
   "usage.column.date": "Date",
   "usage.column.costUsd": "Coût · USD",
   "usage.column.loads": "Chargements",
@@ -29,6 +30,9 @@ export const messages = {
   "usage.sessions": { one: "{sessions} session", other: "{sessions} sessions" },
   "usage.costEstimate": "Estimation API · USD",
   "usage.knownTokens": "Jetons connus hors lectures du cache",
+  "usage.cacheHitRate.summary": "{rate} de succès du cache",
+  "usage.missingUsage":
+    "Certains tours avec {providers} n’ont pas de données de jetons. Ces totaux ne les incluent pas.",
   "usage.provider.shareOfCost": "{share} du coût connu",
   "usage.provider.shareOfTokens": "{share} des jetons connus",
   "usage.dailyCost": "Coût quotidien",
@@ -40,6 +44,7 @@ export const messages = {
   "usage.viewDailyData": "Voir par jour",
   "usage.totals.title": "Totaux",
   "usage.totals.tokens": "Jetons hors lectures du cache",
+  "usage.totals.cacheHitRate": "Taux de succès du cache",
   "usage.totals.processedTokens": "Jetons traités avec lectures du cache",
   "usage.totals.cachedInput": "Entrée en cache",
   "usage.totals.uncachedInput": "Entrée hors cache",
@@ -66,6 +71,8 @@ export const messages = {
     "Coût des jetons en équivalent API, en USD. Il s’agit d’une estimation, pas d’un montant d’abonnement. Les frais distincts des outils et des médias ne sont pas calculés. Les prix inconnus et l’utilisation incomplète restent indisponibles. Les parts utilisent uniquement les montants connus ; des données partielles peuvent sous-estimer les totaux.",
   "usage.about.tokens":
     "Les nombres de jetons n’incluent pas les lectures du cache. Chaque requête au modèle dans un tour relit la conversation en cache : les lectures du cache peuvent donc dépasser largement les autres jetons. Les totaux les affichent comme « Entrée en cache ».",
+  "usage.about.cacheHitRate":
+    "Le taux de succès du cache est l’entrée en cache divisée par toute l’entrée : entrée en cache, entrée hors cache et création de cache.",
   "usage.panel.label": "Utilisation des agents",
   "usage.panel.title": "Utilisation",
   "usage.panel.allAgents": "Tous les agents",
