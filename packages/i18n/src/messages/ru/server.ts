@@ -429,9 +429,11 @@ export const messages = {
   "server.settings.signalHomeNoAnswer": "Нет ответа",
   "server.settings.signalHomePlaceHelsinki1": "Хельсинки 1",
   "server.settings.signalHomePlaceHelsinki2": "Хельсинки 2",
-  "server.settings.signalHomePlaceSanJose": "Сан-Хосе",
+  "server.settings.signalHomePlaceSanJose1": "Сан-Хосе 1",
+  "server.settings.signalHomePlaceSanJose2": "Сан-Хосе 2",
   "server.settings.signalHomePlaceSydney": "Сидней",
   "server.settings.signalHomePlaceSingapore": "Сингапур",
+  "server.settings.signalHomePlaceTokyo": "Токио",
   "server.settings.voiceModel.section": "Распознавание речи",
   "server.settings.voiceModel.description":
     "Агенты на этом сервере используют эту модель, чтобы расшифровывать звук видео без субтитров.",

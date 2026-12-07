@@ -1002,7 +1002,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#activeDownload = null;
       this.#cancellationToken?.cancel();
       this.#cancellationToken = null;
-      this.#setError("download_failed", sourceText("error.update.downloadStalled"));
+      this.#setError("download_failed", sourceText("error.update.downloadStopped"));
       return;
     }
     if (this.#status.phase === "installing") {

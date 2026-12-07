@@ -82,6 +82,10 @@ export const queryKeys = {
     ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
     "result-options",
   ],
+  agentRoutineCheckScripts: (scope: QueryScope, serverId: string, agentId: string) => [
+    ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
+    "check-scripts",
+  ],
   agentRoutineResultDestination: (scope: QueryScope, serverId: string, agentId: string, routineId: string) => [
     ...queryKeys.agentRecord(scope, serverId, agentId, "routines"),
     "result-destination",
@@ -134,6 +138,7 @@ export const queryKeys = {
   agentModels: (scope: QueryScope, serverId: string) => ["agent-models", ...scope, serverId],
 
   serverMembers: (scope: QueryScope, serverId: string) => ["server-members", ...scope, serverId],
+  agentVoices: (scope: QueryScope, serverId: string) => ["agent-voices", ...scope, serverId],
   serverInvites: (scope: QueryScope, serverId: string) => ["server-invites", ...scope, serverId],
   ownerTransfer: (scope: QueryScope, serverId: string) => ["owner-transfer", ...scope, serverId],
   serverTimezone: (scope: QueryScope, serverId: string) => ["server-timezone", ...scope, serverId],

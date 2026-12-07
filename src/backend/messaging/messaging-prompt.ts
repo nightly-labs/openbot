@@ -18,6 +18,7 @@ export interface MessagingPromptInput {
   authorName: string;
   authorId: string;
   mentioned: boolean;
+  everyMessage: boolean;
   text: string;
   context: readonly MessagingContextMessage[];
   replyTo: MessagingContextMessage | null;
@@ -84,6 +85,10 @@ export function messagingPromptText(input: MessagingPromptInput): string {
     lines.push(
       "--- the message this one replies to (context) ---",
       `[${input.replyTo.sentAt}] ${input.replyTo.authorName}: ${input.replyTo.text.slice(0, REPLY_CHARACTERS)}`,
+    );
+  if (input.everyMessage && !input.mentioned)
+    lines.push(
+      `Every message of this group reaches you, also when it does not mention you or reply to you. Answer only when the message asks you or the group for something that you can help with. When it is not for you, or needs no answer, such as people talking to each other, a greeting or thanks, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
   if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
   lines.push("--- message ---", input.text || "(The message has no text.)");

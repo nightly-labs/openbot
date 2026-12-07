@@ -105,6 +105,11 @@ export const messages = {
   "settings.quitGuard.working": "ขณะเอเจนต์ทำงาน",
   "settings.quitGuard.always": "ทุกครั้ง",
   "settings.quitGuard.never": "ไม่เลย",
+  "settings.useGpu.title": "ใช้การ์ดจอ",
+  "settings.useGpu.description": "ปิดไว้ถ้า Dynamic Island หรือแท่นเอเจนต์มีจุดสีดำ ถ้าปิด ภาพเคลื่อนไหวจะลื่นน้อยลง",
+  "settings.useGpu.restartTitle": "ต้องรีสตาร์ต",
+  "settings.useGpu.restartDescription": "OpenBot จะใช้ตัวเลือกนี้หลังรีสตาร์ต และจะรีสตาร์ตเมื่อเอเจนต์ว่าง",
+  "settings.useGpu.restart": "รีสตาร์ต OpenBot",
   "settings.externalLinks.title": "เปิดลิงก์ภายนอกใน",
   "settings.externalLinks.description":
     "ลิงก์ในแชท หน้าลงชื่อเข้าใช้ และหน้าการเรียกเก็บเงินจะเปิดที่นี่ หากเลือก OpenBot จะมีเพียงลิงก์ในแชทของหน้าต่างหลักกับเอเจนต์บนคอมพิวเตอร์นี้ที่เปิดใน OpenBot ลิงก์อื่นจะเปิดในเบราว์เซอร์เริ่มต้น",

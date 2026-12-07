@@ -15,7 +15,10 @@ import type { ReactElement } from "react";
 import type { WidgetAgent, WidgetProps, WidgetRoutine } from "./model/widget-props";
 import { WIDGET_NAMES, type WidgetKit } from "./widget-kit.types";
 
-function openBotWidget(props: WidgetProps, environment: WidgetEnvironment): ReactElement {
+function openBotWidget(
+  props: Exclude<WidgetProps, { kind: "agentActions" }>,
+  environment: WidgetEnvironment,
+): ReactElement {
   "widget";
   const dark = environment.colorScheme === "dark";
   const widthDp = environment.widgetSize?.width ?? 276;

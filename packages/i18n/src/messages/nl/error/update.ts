@@ -6,6 +6,8 @@ export const messages = {
   "error.update.notReady": "Er is geen update klaar om te installeren.",
   "error.update.restartFailed": "OpenBot kon niet herstarten om de update te installeren.",
   "error.update.downloadStalled": "De download van de update reageert niet meer. Probeer het opnieuw.",
+  "error.update.downloadStopped":
+    "De download van de update is gestopt. Controleer de internetverbinding en probeer het opnieuw.",
   "error.update.installFailed":
     "Kan de update niet installeren. Stop OpenBot, open het opnieuw en probeer het nog eens.",
   "error.update.notInstalled":

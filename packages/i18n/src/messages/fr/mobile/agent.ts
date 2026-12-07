@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "Les modifications s’appliquent au prochain tour.",
   "mobile.agent.pin.pin": "Épingler",
   "mobile.agent.pin.unpin": "Désépingler",
+  "mobile.agent.pin.pinInFolder": "Épingler dans le dossier",
+  "mobile.agent.pin.unpinFromFolder": "Désépingler du dossier",
+  "mobile.agent.pin.pinnedInFolder": "Épinglé dans le dossier",
   "mobile.agent.pin.pinNamed": "Épingler {name}",
   "mobile.agent.pin.unpinNamed": "Désépingler {name}",
   "mobile.agent.pin.limitReached": "Limite d’épingles atteinte. Désépinglez d’abord une discussion.",
@@ -293,6 +296,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Si le serveur était éteint à l’heure prévue",
   "mobile.agent.record.missedPolicy.skip": "Ignorer cette exécution",
   "mobile.agent.record.missedPolicy.runOnce": "Exécuter une fois au retour du serveur",
+  "mobile.agent.record.checkScript": "Script de vérification",
+  "mobile.agent.record.checkScript.help":
+    "Avant chaque exécution planifiée, OpenBot exécute ce script du dossier de scripts de l’agent. Si le script ne trouve rien de nouveau, l’exécution se termine sans le modèle.",
+  "mobile.agent.record.checkScript.remove": "Retirer le script",
+  "mobile.agent.record.checkScript.removeFailed": "Le script de vérification n’a pas été retiré. Réessayez.",
   "mobile.agent.record.resultDestination": "Envoyer les réponses à",
   "mobile.agent.record.resultDestination.none": "Seulement cette discussion",
   "mobile.agent.record.resultDestination.unavailable": "{place} (désactivé)",
@@ -324,6 +332,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Fournisseur",
   "mobile.agent.runtime.account": "Compte",
   "mobile.agent.runtime.accountNumbered": "Compte {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "Clé API {number}",
   "mobile.agent.runtime.accountApiKey": "Clé API",
   "mobile.agent.runtime.accountUnsupported":
     "Cet hôte ne permet pas de modifier le compte de l’agent depuis un appareil distant.",
@@ -385,7 +394,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Quand {model} atteint sa limite d’utilisation avant que {name} commence à écrire, {name} vous demande quel modèle utiliser.",
   "mobile.agent.backupModels.introAutomatic":
-    "Quand {model} atteint sa limite d’utilisation, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
+    "Quand {model} atteint sa limite d’utilisation ou de dépenses, {name} passe au premier modèle disponible dans l’ordre. {name} change aussi de modèle quand {model} échoue sur une erreur du fournisseur avant que {name} commence à écrire.",
   "mobile.agent.backupModels.ask": "Demander avant de changer",
   "mobile.agent.backupModels.order": "Ordre",
   "mobile.agent.backupModels.empty": "Aucun ordre défini. {name} propose chaque modèle disponible.",
@@ -397,6 +406,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "Descendre {model}",
   "mobile.agent.backupModels.remove": "Retirer {model}",
   "mobile.agent.backupModels.unavailable": "Indisponible pour le moment · ignoré",
+  "mobile.agent.backupModels.workspaceOnly": "Incompatible avec Espace de travail seul · ignoré",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
@@ -439,6 +449,16 @@ export const messages = {
   "mobile.agent.advanced.chat": "Discussion",
   "mobile.agent.notifications.failed": "Impossible de modifier les notifications",
   "mobile.agent.notifications.failedBody": "L’hôte n’a pas pu enregistrer cette modification.",
+  "mobile.agent.voice.title": "Conversation vocale",
+  "mobile.agent.voice.default": "Par défaut",
+  "mobile.agent.voice.footer":
+    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages.",
+  "mobile.agent.voice.footerReadOnly":
+    "Toute personne en conversation vocale avec {name} entend cette voix. Avec Par défaut, chaque personne entend la GPT Live Voice choisie dans ses propres réglages. Seule une personne qui peut gérer {name} peut la modifier.",
+  "mobile.agent.voice.loadFailed": "Impossible de charger la voix.",
+  "mobile.agent.voice.saveFailed": "Impossible de modifier la voix. Réessayez.",
+  "mobile.agent.voice.unsupported":
+    "Cet hôte ne prend pas en charge les voix des agents. Mettez à jour OpenBot sur l’hôte.",
   "mobile.agent.notificationLevel.title": "Me notifier pour",
   "mobile.agent.notificationLevel.server": "Réglage du serveur",
   "mobile.agent.notificationLevel.serverValue": "Réglage du serveur ({level})",
@@ -516,6 +536,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "L’hôte n’a pas pu terminer cette action.",
   "mobile.agent.publish.unsupported": "Cet hôte ne peut pas publier d’agents depuis un appareil distant.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Jetons hors lectures du cache",
+  "mobile.agent.usage.cacheHitRate": "{rate} de succès du cache",
   "mobile.agent.usage.estimatedCost": "Coût estimé",
   "mobile.agent.usage.noCostEstimate": "Aucune estimation de coût",
   "mobile.agent.usage.daily": "Utilisation quotidienne",
@@ -660,6 +681,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Largeur de la liste des discussions",
   "mobile.agent.home.waiting": "En attente de connexion",
   "mobile.agent.home.waitingBody": "La liste des agents se chargera une fois ce serveur connecté.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Vérifiez que l'ordinateur de {name} est allumé et qu'OpenBot y est ouvert. Si ce serveur tourne dans l'app de bureau OpenBot, vérifiez aussi que Publier ce serveur est activé dans Réglages du serveur → Membres.",
   "mobile.agent.home.noAgents": "Aucun agent sur ce serveur",
   "mobile.agent.home.noAgentsBody": "Ajoutez un agent pour travailler depuis votre téléphone.",
   "mobile.agent.home.chatOptions": "Options de la discussion",

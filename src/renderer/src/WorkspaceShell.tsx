@@ -37,7 +37,7 @@ import { renewServerPlan } from "./features/servers/server-actions";
 import { serverCanAdminister } from "./features/servers/server-capabilities";
 import { createServerConnectionToast } from "./features/servers/server-connection-toast";
 import { useServerScope } from "./features/servers/server-scope";
-import { followsServerUpdate, ServerUpdateDialogHost } from "./features/servers/server-update-flow";
+import { followsServerUpdate, ServerUpdateDialogHost, serverUpdateBadge } from "./features/servers/server-update-flow";
 import { useServers } from "./features/servers/servers-context";
 import { serversPort } from "./features/servers/servers-port";
 import { WorkspaceServerRail } from "./features/servers/WorkspaceServerRail";
@@ -217,6 +217,15 @@ export function WorkspaceShell(props: {
     errorMessage: (error) => errorMessage(error, t("server.paywall.checkoutFailed")),
   });
   const fullScreenServer = () => planScreenShown() || paywall.server() !== null;
+  const sidebarShown = () => !secondaryWindow && !fullScreenServer();
+  const topRowControls = () => {
+    const server = activeServer();
+    return {
+      history: sidebarShown(),
+      toggle: sidebarShown(),
+      update: sidebarShown() && server !== undefined && serverUpdateBadge(server.id) !== null,
+    };
+  };
   const blockedRemoteServer = createMemo(() => {
     const paywallServer = paywall.server();
     if (paywallServer) return paywallServer;
@@ -464,6 +473,7 @@ export function WorkspaceShell(props: {
           planDeletesAt={planDeletesAt}
           onRenewPlan={renewServerPlan}
           windowPage={windowPage.page()}
+          topRowControls={topRowControls()}
           left={
             <Show when={!secondaryWindow}>
               <WorkspaceServerRail />

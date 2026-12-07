@@ -26,6 +26,12 @@ export const messages = {
   "prompt.approval.allow": "อนุญาต",
   "prompt.approval.alwaysAllow": "อนุญาตเสมอ",
   "prompt.approval.deny": "ปฏิเสธ",
+  "prompt.inbox.label": "คำขอ",
+  "prompt.inbox.title": "{agent} ต้องการคุณ",
+  "prompt.inbox.needsYou": "ต้องการคุณ",
+  "prompt.inbox.hint.enter": "กด ↑ ในข้อความว่างเพื่อตอบด้วยปุ่ม",
+  "prompt.inbox.hint.keys": "1–9 เลือก · Space ทำเครื่องหมาย · Enter ส่ง · Esc กลับ",
+  "prompt.inbox.count": { other: "{count} คำขอ" },
   "prompt.approval.cut":
     "การ์ดนี้แสดงเฉพาะส่วนต้นของคำขอ จึงมีให้เลือกเพียง “ปฏิเสธ” หากปุ่ม “อนุญาต” ยังไม่แสดงในไม่ช้า ให้อัปเดต OpenBot บนเซิร์ฟเวอร์",
   "prompt.approval.report.bugHeadline": "พบข้อบกพร่องใช่ไหม มาแก้ไขกัน",

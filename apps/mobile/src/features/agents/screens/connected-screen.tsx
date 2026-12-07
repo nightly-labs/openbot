@@ -123,6 +123,7 @@ import {
   type MobileChatOrder,
   type MobileSidebarItem,
   mobileChatOrderSortsSections,
+  mobileChatsOutsideFolders,
   mobileSidebarItems,
   mobileUnreadItems,
   mobileWaitingItems,
@@ -406,6 +407,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const markAllRead = useMobileWorkspaceSelector((current) => current.markAllRead);
   const pinnedAgentIds = useMobileWorkspaceSelector((current) => current.pinnedAgentIds);
   const pinnedChannelIds = useMobileWorkspaceSelector((current) => current.pinnedChannelIds);
+  const folderPins = useMobileWorkspaceSelector((current) => current.folderPinsByServer[current.activeServer.id]);
   const hiddenChannelIds = useMobileWorkspaceSelector((current) => current.hiddenChannelIds);
   const serverDirectoryError = useMobileWorkspaceSelector((current) => current.serverDirectoryError);
   const serverDirectoryState = useMobileWorkspaceSelector((current) => current.serverDirectoryState);
@@ -471,6 +473,11 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const mutedAgentIds = useMutedAgentIds(activeServer.id);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const activeServerOnline = showsOnline(activeServer);
+  const showsPublishHint =
+    activeServer.role === "owner" &&
+    activeServer.hosted === false &&
+    !activeServer.initialConnectionPending &&
+    (activeServer.state === "offline" || activeServer.state === "connecting");
   const markAllChatsRead = () => {
     if (!canMarkAllRead) return;
     void haptics.impact("soft");
@@ -545,23 +552,24 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     const listedAgents = unpinnedAgents.filter((agent) => !agentIdsOutOfList.has(agent.id));
     const listedChannels = openChannels.filter((channel) => !pinnedChannelIds.includes(channel.id));
     const unread = unreadChatIds;
-    const grouped = chatOrder === "unread-group";
+    const aside = chatOrder === "unread-group" ? mobileChatsOutsideFolders(layout, unread) : null;
     return [
       ...mobileWaitingItems(
         layout,
         unpinnedAgents.filter((agent) => waitingAgentIds.has(agent.id)),
       ),
-      ...(grouped
+      ...(aside
         ? mobileUnreadItems(
             layout,
-            listedAgents.filter((agent) => unread.has(agent.id)),
-            listedChannels.filter((channel) => unread.has(channel.id)),
+            listedAgents.filter((agent) => aside.has(agent.id)),
+            listedChannels.filter((channel) => aside.has(channel.id)),
           )
         : []),
       ...mobileSidebarItems(layout, listedAgents, listedChannels, undefined, t, {
         recent: chatOrder === "recent",
         unreadFirst: chatOrder === "unread-first" ? unread : null,
-        aside: grouped ? unread : null,
+        aside,
+        folderPins,
       }),
     ];
   }, [
@@ -571,6 +579,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     agentIdsOutOfList,
     openChannels,
     pinnedChannelIds,
+    folderPins,
     chatOrder,
     unreadChatIds,
     t,
@@ -1122,7 +1131,9 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                         <View className="items-center gap-1.5">
                           <Typography.Heading type="h4">{t("mobile.agent.home.waiting")}</Typography.Heading>
                           <Typography.Paragraph align="center" className="text-text-secondary">
-                            {t("mobile.agent.home.waitingBody")}
+                            {showsPublishHint
+                              ? t("mobile.agent.home.waitingOwnerBody", { name: activeServer.name })
+                              : t("mobile.agent.home.waitingBody")}
                           </Typography.Paragraph>
                         </View>
                       </View>

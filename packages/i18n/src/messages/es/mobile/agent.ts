@@ -12,6 +12,9 @@ export const messages = {
   "mobile.agent.session.pending": "Los cambios se aplican en el siguiente turno.",
   "mobile.agent.pin.pin": "Fijar",
   "mobile.agent.pin.unpin": "Desfijar",
+  "mobile.agent.pin.pinInFolder": "Fijar en la carpeta",
+  "mobile.agent.pin.unpinFromFolder": "Desfijar de la carpeta",
+  "mobile.agent.pin.pinnedInFolder": "Fijado en la carpeta",
   "mobile.agent.pin.pinNamed": "Fijar {name}",
   "mobile.agent.pin.unpinNamed": "Desfijar {name}",
   "mobile.agent.pin.limitReached": "Se alcanzó el límite de fijados. Primero desfija un chat.",
@@ -284,6 +287,11 @@ export const messages = {
   "mobile.agent.record.missedPolicy": "Si el servidor estaba apagado a la hora programada",
   "mobile.agent.record.missedPolicy.skip": "Omitir ejecución",
   "mobile.agent.record.missedPolicy.runOnce": "Ejecutar una vez cuando vuelva el servidor",
+  "mobile.agent.record.checkScript": "Script de comprobación",
+  "mobile.agent.record.checkScript.help":
+    "Antes de cada ejecución programada, OpenBot ejecuta este script de la carpeta de scripts del agente. Si el script no encuentra nada nuevo, la ejecución termina sin el modelo.",
+  "mobile.agent.record.checkScript.remove": "Quitar script",
+  "mobile.agent.record.checkScript.removeFailed": "No se quitó el script de comprobación. Inténtalo de nuevo.",
   "mobile.agent.record.resultDestination": "Enviar respuestas a",
   "mobile.agent.record.resultDestination.none": "Solo este chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (desactivado)",
@@ -314,6 +322,7 @@ export const messages = {
   "mobile.agent.runtime.provider": "Proveedor",
   "mobile.agent.runtime.account": "Cuenta",
   "mobile.agent.runtime.accountNumbered": "Cuenta {number}",
+  "mobile.agent.runtime.accountApiKeyNumbered": "Clave de API {number}",
   "mobile.agent.runtime.accountApiKey": "Clave de API",
   "mobile.agent.runtime.accountUnsupported":
     "Este host no puede cambiar la cuenta del agente desde un dispositivo remoto.",
@@ -375,7 +384,7 @@ export const messages = {
   "mobile.agent.backupModels.intro":
     "Cuando {model} alcanza su límite de uso antes de que {name} empiece a escribir, {name} te pregunta qué modelo usar.",
   "mobile.agent.backupModels.introAutomatic":
-    "Cuando {model} alcanza su límite de uso, {name} cambia al primer modelo disponible del orden. {name} también cambia cuando {model} falla con un error del proveedor antes de que {name} empiece a escribir.",
+    "Cuando {model} alcanza su límite de uso o de gasto, {name} cambia al primer modelo disponible del orden. {name} también cambia cuando {model} falla con un error del proveedor antes de que {name} empiece a escribir.",
   "mobile.agent.backupModels.ask": "Preguntar antes de cambiar",
   "mobile.agent.backupModels.order": "Orden",
   "mobile.agent.backupModels.empty": "Sin orden definido. {name} ofrece cada modelo disponible.",
@@ -387,6 +396,7 @@ export const messages = {
   "mobile.agent.backupModels.moveDown": "Bajar {model}",
   "mobile.agent.backupModels.remove": "Quitar {model}",
   "mobile.agent.backupModels.unavailable": "No disponible ahora · omitido",
+  "mobile.agent.backupModels.workspaceOnly": "No funciona con Solo espacio de trabajo · omitido",
   "mobile.agent.backupModels.withAccount": "{model} · {account}",
   "mobile.agent.backupModels.withProvider": "{model} · {provider}",
   "mobile.agent.backupModels.note":
@@ -429,6 +439,15 @@ export const messages = {
   "mobile.agent.advanced.chat": "Chat",
   "mobile.agent.notifications.failed": "No se pudieron cambiar las notificaciones",
   "mobile.agent.notifications.failedBody": "El host no pudo guardar este cambio.",
+  "mobile.agent.voice.title": "Conversación de voz",
+  "mobile.agent.voice.default": "Predeterminada",
+  "mobile.agent.voice.footer":
+    "Todas las personas que tienen una conversación de voz con {name} oyen esta voz. Con Predeterminada, cada persona oye la GPT Live Voice que eligió en sus ajustes.",
+  "mobile.agent.voice.footerReadOnly":
+    "Todas las personas que tienen una conversación de voz con {name} oyen esta voz. Con Predeterminada, cada persona oye la GPT Live Voice que eligió en sus ajustes. Solo una persona que puede gestionar a {name} puede cambiarla.",
+  "mobile.agent.voice.loadFailed": "No se pudo cargar la voz.",
+  "mobile.agent.voice.saveFailed": "No se pudo cambiar la voz. Inténtalo de nuevo.",
+  "mobile.agent.voice.unsupported": "Este host no admite voces de agentes. Actualiza OpenBot en el host.",
   "mobile.agent.notificationLevel.title": "Notificarme sobre",
   "mobile.agent.notificationLevel.server": "Ajuste del servidor",
   "mobile.agent.notificationLevel.serverValue": "Ajuste del servidor ({level})",
@@ -503,6 +522,7 @@ export const messages = {
   "mobile.agent.publish.failedBody": "El host no pudo terminar esta acción.",
   "mobile.agent.publish.unsupported": "Este host no puede publicar agentes desde un dispositivo remoto.",
   "mobile.agent.usage.tokensWithoutCacheReads": "Tokens sin lecturas de caché",
+  "mobile.agent.usage.cacheHitRate": "{rate} de aciertos de caché",
   "mobile.agent.usage.estimatedCost": "Coste estimado",
   "mobile.agent.usage.noCostEstimate": "Sin estimación de coste",
   "mobile.agent.usage.daily": "Uso diario",
@@ -643,6 +663,8 @@ export const messages = {
   "mobile.agent.home.chatListWidth": "Ancho de la lista de chats",
   "mobile.agent.home.waiting": "Esperando la conexión",
   "mobile.agent.home.waitingBody": "La lista de agentes se cargará cuando este servidor esté conectado.",
+  "mobile.agent.home.waitingOwnerBody":
+    "Comprueba que el equipo de {name} está encendido y que OpenBot está abierto en él. Si este servidor se ejecuta en la app de escritorio de OpenBot, comprueba también que Publicar este servidor está activado en Ajustes del servidor → Miembros.",
   "mobile.agent.home.noAgents": "No hay agentes en este servidor",
   "mobile.agent.home.noAgentsBody": "Añade un agente para empezar a trabajar desde tu teléfono.",
   "mobile.agent.home.chatOptions": "Opciones del chat",

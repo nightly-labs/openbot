@@ -52,6 +52,18 @@ const RECENT_SUBTYPES = new Set(["file_share", "bot_message", "thread_broadcast"
 const CHANNEL_PAGE_LIMIT = 200;
 const PLACES_LIMIT = 500;
 
+function attachedFilesText(files: unknown): string {
+  if (!Array.isArray(files)) return "";
+  const names = files.filter(isDynamicRecord).flatMap(
+    (file) =>
+      [file.name, file.title, file.id]
+        .filter(isString)
+        .map((name) => name.replace(/[\r\n]+/g, " ").trim())
+        .find(Boolean) ?? [],
+  );
+  return names.length ? `(Attached files: ${names.join(", ")})` : "";
+}
+
 const REACTIONS: Record<StatusReaction, string> = {
   received: "eyes",
   done: "white_check_mark",
@@ -352,7 +364,12 @@ class SlackAdapter implements MessagingAdapter {
     for (const [index, message] of messages.entries()) {
       const ts = String(message.ts);
       const replies = withReplyCounts && typeof message.reply_count === "number" ? message.reply_count : 0;
-      const text = withMentionNames(plainText(raw[index] ?? "", this.#botUserId), names);
+      const text = [
+        withMentionNames(plainText(raw[index] ?? "", this.#botUserId), names),
+        attachedFilesText(message.files),
+      ]
+        .filter(Boolean)
+        .join("\n");
       entries.push({
         id: ts,
         authorName: yield* this.#author(message),
@@ -449,6 +466,33 @@ class SlackAdapter implements MessagingAdapter {
       cursor = isString(next) && next && places.length < PLACES_LIMIT ? next : undefined;
     } while (cursor);
     return { places: places.slice(0, PLACES_LIMIT) };
+  });
+
+  readonly place = Effect.fnUntraced(function* (
+    this: SlackAdapter,
+    placeId: string,
+  ): Effect.fn.Return<MessagingPlace | null, MessagingAdapterError> {
+    const response = yield* this.#api
+      .call("conversations.info", { channel: placeId })
+      .pipe(
+        Effect.catch((failure) =>
+          failure.cause instanceof SlackApiError && failure.cause.code === "channel_not_found"
+            ? Effect.succeed(null)
+            : Effect.fail(failure),
+        ),
+      );
+    const channel = response?.channel;
+    if (
+      !isDynamicRecord(channel) ||
+      !isString(channel.id) ||
+      !isString(channel.name) ||
+      channel.is_member !== true ||
+      channel.is_archived === true ||
+      channel.is_im === true ||
+      channel.is_mpim === true
+    )
+      return null;
+    return { id: channel.id, name: `#${channel.name}`, kind: channel.is_private ? "private" : "channel" };
   });
 
   readonly joinPublicPlaces = Effect.fnUntraced(function* (

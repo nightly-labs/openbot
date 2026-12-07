@@ -165,6 +165,7 @@ export const messages = {
   "error.backend.memoryOperationFailed": "Bellek işlemi başarısız oldu. Tekrar deneyin.",
   "error.backend.memoryGone": "Bu bellek artık mevcut değil.",
   "error.backend.routineGone": "Bu rutin artık mevcut değil.",
+  "error.backend.routineCheckScriptInvalid": "Kontrol betiği, ajanın betik klasöründeki bir dosyanın adı olmalıdır.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",
@@ -190,7 +191,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "En fazla {limit} taslak ek tutun.",
   "error.backend.recipientRequired": "En az bir alıcı gereklidir.",
   "error.backend.recipientLimit": "Bir mesaj en fazla {limit} alıcıya sahip olabilir.",
-  "error.backend.attachmentDraftGone": "Ek taslağı artık mevcut değil: {id}",
+  "error.backend.attachmentDraftGone": "Eklenen bir dosya artık kullanılamıyor. Dosyayı kaldırıp yeniden ekleyin.",
   "error.backend.attachmentInQueueEdit": "Bir ek bir kuyruk düzenlemesine ait.",
   "error.backend.messageEmpty": "Mesaj boş olamaz.",
   "error.backend.attachLimit": "En fazla {limit} dosya ekleyin.",
@@ -299,6 +300,8 @@ export const messages = {
     "Oturum açma sunucusu, oturum açma tamamlanırken OpenBot'u kabul etmedi. Yeniden oturum açın: OpenBot sunucuya yeniden kaydolur.",
   "error.backend.mcpSignInAppRefused":
     "Oturum açma sunucusu bu sunucunun oturum açma uygulamasını kabul etmedi. Oturum açma uygulamasının istemci kimliğini ve istemci gizli anahtarını kontrol edip yeniden oturum açın.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Oturum açma sunucusu bir istemci gizli anahtarı istiyor. Bu sunucunun oturum açma uygulamasına istemci gizli anahtarını girip yeniden oturum açın.",
   "error.backend.mcpCommandNotFound": "Komut bulunamadı: {command}",
   "error.backend.mcpProviderLimit":
     "Bu ajan yalnızca sınırlı sayıda MCP sunucusu kullanabilir. Bu sunucuyu kullanmak için ajanın ihtiyaç duymadığı bir MCP sunucusunu kapatın.",
@@ -336,6 +339,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Sunucu başlamadı: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot, {name} MCP sunucusunu başlatamadı, çünkü programı OpenBot'un çalıştığı bilgisayarda yüklü değil. {name} sağlayan uygulamayı o bilgisayara yükleyin veya Pazaryeri, Uygulamalar bölümünde {name} öğesini kapatın.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerStartAbandoned":
     "{provider}, sunucu başlamadan beklemeyi bıraktı. Bu yüzden ajanları bu sunucunun araçlarını almıyor.",
   "error.backend.mcpServerStoppedDuringCall": "MCP sunucusu bu çağrıya yanıt vermeden durdu.",

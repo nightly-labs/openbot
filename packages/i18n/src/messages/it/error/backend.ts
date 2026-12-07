@@ -173,6 +173,8 @@ export const messages = {
   "error.backend.memoryOperationFailed": "L'operazione sulla memoria non è riuscita. Riprova.",
   "error.backend.memoryGone": "Questa memoria non esiste più.",
   "error.backend.routineGone": "Questa routine non esiste più.",
+  "error.backend.routineCheckScriptInvalid":
+    "Lo script di controllo deve essere il nome di un file nella cartella degli script dell'agente.",
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineRunFailedNoReason":
     "L’esecuzione si è fermata con un errore, ma senza un motivo. Apri l’esecuzione per vedere cosa ha fatto l’agente.",
@@ -201,7 +203,7 @@ export const messages = {
   "error.backend.draftAttachmentLimit": "Tieni al massimo {limit} allegati della bozza.",
   "error.backend.recipientRequired": "Serve almeno un destinatario.",
   "error.backend.recipientLimit": "Un messaggio può avere al massimo {limit} destinatari.",
-  "error.backend.attachmentDraftGone": "La bozza dell'allegato non esiste più: {id}",
+  "error.backend.attachmentDraftGone": "Un file allegato non è più disponibile. Rimuovilo e allegalo di nuovo.",
   "error.backend.attachmentInQueueEdit": "Un allegato appartiene a una modifica in coda.",
   "error.backend.messageEmpty": "Il messaggio non può essere vuoto.",
   "error.backend.attachLimit": "Allega al massimo {limit} file.",
@@ -316,6 +318,8 @@ export const messages = {
     "Il server di accesso non ha accettato OpenBot al completamento dell'accesso. Accedi di nuovo: OpenBot si registra di nuovo sul server.",
   "error.backend.mcpSignInAppRefused":
     "Il server di accesso non ha accettato l'app di accesso di questo server. Controlla l'ID client e il secret del client dell'app di accesso, poi accedi di nuovo.",
+  "error.backend.mcpSignInAppSecretMissing":
+    "Il server di accesso richiede un secret del client. Inserisci il secret del client nell'app di accesso di questo server, poi accedi di nuovo.",
   "error.backend.mcpCommandNotFound": "Comando non trovato: {command}",
   "error.backend.mcpProviderLimit":
     "Questo agente può usare solo un numero limitato di server MCP. Per usare questo server, disattiva un server MCP che non serve all’agente.",
@@ -353,6 +357,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Il server non si è avviato: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot non è riuscito ad avviare il server MCP {name}, perché il suo programma non è installato sul computer che esegue OpenBot. Installa l’app che fornisce {name} su quel computer, oppure disattiva {name} in Marketplace, App.",
+  "error.backend.mcpServerToolSchemaUnsupported":
+    "{provider} non può usare il server MCP {name}, perché il suo strumento {tool} ha un formato di input che {provider} non supporta. Gli agenti {provider} funzionano senza {name}. Gli agenti con altri provider possono ancora usarlo.",
   "error.backend.mcpServerStartAbandoned":
     "{provider} ha smesso di attendere prima che il server si avviasse, quindi i suoi agenti non ricevono gli strumenti di questo server.",
   "error.backend.mcpServerStoppedDuringCall": "Il server MCP si è fermato prima di rispondere a questa chiamata.",

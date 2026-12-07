@@ -13,11 +13,13 @@ export const SIDEBAR_PIN_LIMIT = 1000;
 
 export interface SidebarPinsSnapshot {
   items: SidebarPin[];
+  folderItems?: SidebarPin[];
   updatedAt: string | null;
 }
 
 export interface SetSidebarPinsInput {
   items: SidebarPin[];
+  folderItems?: SidebarPin[];
 }
 
 export function isSidebarPinKind(value: unknown): value is SidebarPinKind {
@@ -53,11 +55,29 @@ function isUpdatedAt(value: unknown): value is string | null {
 }
 
 export function isSidebarPinsSnapshot(value: unknown): value is SidebarPinsSnapshot {
-  return isDynamicRecord(value) && isSidebarPinList(value.items) && isUpdatedAt(value.updatedAt);
+  return (
+    isDynamicRecord(value) &&
+    isSidebarPinList(value.items) &&
+    (value.folderItems === undefined || isSidebarPinList(value.folderItems)) &&
+    isUpdatedAt(value.updatedAt)
+  );
 }
 
 export function parseSetSidebarPinsInput(value: unknown): SetSidebarPinsInput {
-  if (!isDynamicRecord(value) || Object.keys(value).some((key) => key !== "items") || !isSidebarPinList(value.items))
+  if (
+    !isDynamicRecord(value) ||
+    Object.keys(value).some((key) => key !== "items" && key !== "folderItems") ||
+    !isSidebarPinList(value.items) ||
+    (value.folderItems !== undefined && !isSidebarPinList(value.folderItems))
+  )
     throw new Error("Invalid pinned chats request.");
-  return { items: value.items.map((pin) => ({ kind: pin.kind, id: pin.id })) };
+  const folderItems = value.folderItems;
+  return {
+    items: copiedPins(value.items),
+    ...(folderItems === undefined ? {} : { folderItems: copiedPins(folderItems) }),
+  };
+}
+
+function copiedPins(pins: readonly SidebarPin[]): SidebarPin[] {
+  return pins.map((pin) => ({ kind: pin.kind, id: pin.id }));
 }

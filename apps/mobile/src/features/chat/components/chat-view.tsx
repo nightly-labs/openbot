@@ -51,6 +51,7 @@ import { useChatBackgroundColor } from "@/features/settings/model/chat-backgroun
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { replyVoiceReady } from "@/features/voice/model/reply-voice";
+import { showReplyVoiceMissing } from "@/features/voice/model/reply-voice-missing";
 import { speechNative } from "@/features/voice/model/speech-native";
 import {
   beginVoiceCall,
@@ -88,6 +89,7 @@ import type { ChatTarget } from "../model/chat-target";
 import { getComposerDraft, useComposerDraftSetter } from "../model/composer-drafts";
 import {
   deleteComposerFiles,
+  takeComposerAction,
   takeComposerFocus,
   takeComposerRequest,
   useComposerRequest,
@@ -122,8 +124,13 @@ import { ChatSelectionBar } from "./chat-selection-bar";
 import { addPastedFiles, ChatDropTarget } from "./composer-paste-target";
 import { type ComposerVoice, liveVoice } from "./composer-voice";
 import type { ChatQueueController } from "./use-chat-queue";
-import { useComposerDictation, useComposerDictationWithSettings } from "./use-composer-dictation";
+import {
+  openDictationSettings,
+  useComposerDictation,
+  useComposerDictationWithSettings,
+} from "./use-composer-dictation";
 import type { LiveChannel, LiveConversation } from "./use-live-conversation";
+import { modelCaptureAvailable } from "./use-model-dictation";
 import { useVoiceDictationAvailable } from "./use-voice-dictation";
 
 export interface ChatViewProps {
@@ -175,6 +182,7 @@ export interface ChatViewProps {
   markRead: () => void;
   fetchHistory: () => void;
   hasOlder: boolean;
+  olderCursor: string | number | null;
   olderLoading: boolean;
   olderError: boolean;
   loadOlder: () => void;
@@ -302,6 +310,7 @@ export function ChatView({
   markRead,
   fetchHistory,
   hasOlder,
+  olderCursor,
   olderLoading,
   olderError,
   loadOlder,
@@ -494,11 +503,18 @@ export function ChatView({
     : (agentAnswerlessSummaries ?? channelTurnSummaries);
   const rowShown = useChatRowShown(turnSummaries);
   const thinkingAgentId = target.kind === "agent" ? target.id : null;
+  const thinkingChannelId = target.kind === "channel" ? target.id : null;
+  const opensTurns = thinkingAgentId !== null || thinkingChannelId !== null;
   const openTurn = useCallback(
     (turnId: string) => {
       if (thinkingAgentId) router.push({ pathname: "/turn-thinking", params: { agentId: thinkingAgentId, turnId } });
+      else if (thinkingChannelId)
+        router.push({
+          pathname: "/turn-thinking",
+          params: { channelId: thinkingChannelId, serverId: target.serverId, turnId },
+        });
     },
-    [thinkingAgentId],
+    [thinkingAgentId, thinkingChannelId, target.serverId],
   );
   const openMemoryChanges = useCallback(
     (messageId: string) => {
@@ -584,17 +600,20 @@ export function ChatView({
       queueSends.current.delete(id);
     }
     const received = outboxMessages.filter((message) => message.messageId !== null);
-    if (received.some((message) => message.messageId !== null && !messageAliases.has(message.messageId)))
-      setMessageAliases((current) => {
-        const next = new Map(current);
-        for (const message of received) if (message.messageId) next.set(message.messageId, outboxRowId(message));
-        return next;
-      });
+    const receivedAliases = new Map(
+      received.flatMap((message) => (message.messageId ? [[message.messageId, outboxRowId(message)] as const] : [])),
+    );
+    if ([...receivedAliases].some(([id, rowId]) => messageAliases.get(id) !== rowId))
+      setMessageAliases((current) => new Map([...current, ...receivedAliases]));
     if (!received.length) return;
-    const drawn = [...projectedMessages, ...queueReceiptMessages(queue?.deliveries ?? [])];
+    const settledReceipts = (queue?.deliveries ?? []).filter(
+      (delivery) => delivery.status !== "starting" && delivery.status !== "running",
+    );
+    const drawn = [...projectedMessages, ...queueReceiptMessages(settledReceipts)];
     const settled = received.filter(
       (message) =>
         message.messageId !== null &&
+        messageAliases.get(message.messageId) === outboxRowId(message) &&
         retainConfirmedAttachments(
           drawn,
           message.messageId,
@@ -721,6 +740,28 @@ export function ChatView({
   const writable = canSend && !readOnly && !notice;
   const voiceMissing = !speechNative;
   const composerDictation = useComposerDictationWithSettings(dictation);
+  const composerAction = useComposerRequest((state) => state.action);
+  const { openCamera, choosePhotos } = attachments;
+  useEffect(() => {
+    if (!isFocused || !writable || !rowsShown || !composerAction) return;
+    if (composerAction.action === "dictate" && !(serverOnline && composerDictation.available)) return;
+    const action = takeComposerAction({ kind: target.kind, serverId: target.serverId, id: target.id });
+    if (action === "camera") openCamera();
+    else if (action === "photos") void choosePhotos();
+    else if (action === "dictate") composerDictation.start();
+  }, [
+    isFocused,
+    writable,
+    rowsShown,
+    serverOnline,
+    composerAction,
+    composerDictation,
+    openCamera,
+    choosePhotos,
+    target.kind,
+    target.serverId,
+    target.id,
+  ]);
   const gptLiveChosen = useVoiceSettings((state) => state.gptLive);
   const serverLiveVoice = useMobileWorkspaceSelector((current) => current.canUseLiveVoice(target.serverId));
   const gptLiveMissing = useGptLiveMissing(target.serverId);
@@ -729,8 +770,9 @@ export function ChatView({
   }, [isFocused, target.serverId]);
   const gptLiveAvailable =
     target.kind === "agent" && gptLiveChosen && serverLiveVoice && liveVoiceWebRtc !== null && !gptLiveMissing;
+  const voiceDictationAvailable = useVoiceDictationAvailable();
   const phoneLiveAvailable =
-    useVoiceDictationAvailable() && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
+    voiceDictationAvailable && Boolean(speechNative) && (conversation !== null || liveChannel !== null);
   const call = useVoiceCallFor(outboxKey);
   const callMode = useVoiceCallModeFor(outboxKey);
   useEffect(() => (isFocused ? showVoiceCallChat(outboxKey) : undefined), [isFocused, outboxKey]);
@@ -776,9 +818,11 @@ export function ChatView({
     spoke: liveSpoke,
   } = live;
   const voiceName = voiceAgent?.name ?? target.name;
-  const liveVoiceMissing = voiceMissing && (conversation !== null || liveChannel !== null);
+  const liveVoiceSetup =
+    (voiceMissing || (!voiceDictationAvailable && modelCaptureAvailable())) &&
+    (conversation !== null || liveChannel !== null);
   const composerVoice = useMemo((): ComposerVoice | undefined => {
-    if (!liveAvailable && !liveOpen && !liveVoiceMissing) return undefined;
+    if (!liveAvailable && !liveOpen && !liveVoiceSetup) return undefined;
     const source = {
       available: liveAvailable,
       open: liveOpen,
@@ -797,12 +841,11 @@ export function ChatView({
       caption: liveCaption,
       spoke: liveSpoke,
     };
-    const openSettings = () => router.push("/settings/voice");
     if (!liveAvailable && !liveOpen)
-      return { ...liveVoice(source, voiceName, t), available: true, start: openSettings };
+      return { ...liveVoice(source, voiceName, t), available: true, start: openDictationSettings };
     return {
       ...liveVoice(source, voiceName, t),
-      start: () => (usesGptLive || replyVoiceReady() ? liveStart() : openSettings()),
+      start: () => (usesGptLive || replyVoiceReady() ? liveStart() : showReplyVoiceMissing()),
     };
   }, [
     liveAvailable,
@@ -823,7 +866,7 @@ export function ChatView({
     liveSpoke,
     voiceName,
     usesGptLive,
-    liveVoiceMissing,
+    liveVoiceSetup,
     t,
   ]);
   const voiceAgentId = voiceAgent?.id;
@@ -1290,7 +1333,7 @@ export function ChatView({
                 appActive={appActive}
                 activeTurnId={activeTurnId}
                 turnSummaries={turnSummaries}
-                onOpenTurn={thinkingAgentId ? openTurn : undefined}
+                onOpenTurn={opensTurns ? openTurn : undefined}
                 onOpenSubagents={thinkingAgentId ? openSubagents : undefined}
                 onOpenMemoryChanges={thinkingAgentId ? openMemoryChanges : undefined}
                 onKeepWorking={target.kind === "agent" && writable ? keepWorking : undefined}
@@ -1308,6 +1351,7 @@ export function ChatView({
                 messageAliases={messageAliases}
                 referenceMessages={referenceMessages}
                 hasOlder={hasOlder}
+                olderCursor={olderCursor}
                 olderLoading={olderLoading}
                 olderError={olderError}
                 onLoadOlder={loadOlder}

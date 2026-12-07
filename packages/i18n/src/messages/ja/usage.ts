@@ -20,6 +20,7 @@ export const messages = {
   "usage.column.cost": "コスト",
   "usage.column.share": "割合",
   "usage.column.tokens": "トークン",
+  "usage.column.cacheHitRate": "キャッシュヒット率",
   "usage.column.date": "日付",
   "usage.column.costUsd": "コスト · USD",
   "usage.column.loads": "読み込み",
@@ -29,6 +30,7 @@ export const messages = {
   "usage.sessions": { other: "{sessions} セッション" },
   "usage.costEstimate": "API 推定 · USD",
   "usage.knownTokens": "既知のトークン (キャッシュ読み取りを除く)",
+  "usage.cacheHitRate.summary": "キャッシュヒット率 {rate}",
   "usage.missingUsage": "{providers} の一部のターンにはトークンのデータがありません。この合計には含まれません。",
   "usage.provider.shareOfCost": "既知のコストの {share}",
   "usage.provider.shareOfTokens": "既知のトークンの {share}",
@@ -41,6 +43,7 @@ export const messages = {
   "usage.viewDailyData": "日別データを表示",
   "usage.totals.title": "合計",
   "usage.totals.tokens": "キャッシュ読み取りを除くトークン",
+  "usage.totals.cacheHitRate": "キャッシュヒット率",
   "usage.totals.processedTokens": "処理済みトークン (キャッシュ読み取りを含む)",
   "usage.totals.cachedInput": "キャッシュ済み入力",
   "usage.totals.uncachedInput": "キャッシュなし入力",
@@ -67,6 +70,8 @@ export const messages = {
     "API 相当のトークンコスト (USD) です。これは推定であり、サブスクリプションの請求額ではありません。ツールやメディアの個別の料金は計算されません。不明な価格や不完全な使用量は利用できないままです。割合は既知の金額のみを使います。一部のデータでは合計が実際より少なくなることがあります。",
   "usage.about.tokens":
     "トークン数にはキャッシュ読み取りを含みません。1 回のターンの各モデルリクエストはキャッシュされた会話を毎回読み直すため、キャッシュ読み取りは他のトークンの何倍にもなることがあります。合計では「キャッシュ済み入力」として表示します。",
+  "usage.about.cacheHitRate":
+    "キャッシュヒット率は、キャッシュ済み入力をすべての入力（キャッシュ済み入力、キャッシュなし入力、キャッシュ作成）で割った値です。",
   "usage.panel.label": "エージェントの使用量",
   "usage.panel.title": "使用量",
   "usage.panel.allAgents": "すべてのエージェント",

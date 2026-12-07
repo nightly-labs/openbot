@@ -18,6 +18,10 @@
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-md);
   line-height: var(--openbot-leading-md);
+  pointer-events: none !important;
+}
+
+[data-popper-positioner]:has(> .sidebar-wait-tooltip, > .sidebar-name-tooltip) {
   pointer-events: none;
 }
 

@@ -2624,7 +2624,6 @@
   "marketplace.agentUpdate.others": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.replace": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "marketplace.agentUpdate.title": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
-  "mobile.agent.runtime.accountApiKey": ["zh"],
   "mobile.app.route.remoteDesktop": ["ar", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "mobile.auth.email.error.inviteCode": [
     "ar",
@@ -4089,6 +4088,21 @@
     "tr",
     "zh"
   ],
+  "mobile.server.remoteDesktop.networkBlocked": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "tr",
+    "zh"
+  ],
   "mobile.server.remoteDesktop.notReady": [
     "ar",
     "de",
@@ -4547,21 +4561,6 @@
     "zh"
   ],
   "mobile.server.remoteDesktop.stats.waiting": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "tr",
-    "zh"
-  ],
-  "mobile.server.remoteDesktop.networkBlocked": [
     "ar",
     "de",
     "es",
@@ -6684,10 +6683,7 @@
   "mobile.watch.updated": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "notification.workflowApproval": ["ko"],
   "notification.workflowOutput": ["ko"],
-  "provider.account.apiKey": ["zh"],
   "provider.claudeKey.description": ["zh"],
-  "provider.claudeKey.label": ["zh"],
-  "provider.claudeKey.title": ["zh"],
   "provider.codexKey.description": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "provider.codexKey.descriptionHost": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "provider.codexKey.label": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],

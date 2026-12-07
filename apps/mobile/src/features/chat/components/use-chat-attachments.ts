@@ -10,6 +10,7 @@ import { TEAM_PROTOCOL_V2_MAX_FILE_BYTES } from "@openbot/contracts/team-protoco
 import { bytesToBase64 } from "@openbot/team-client/base64";
 import { MOBILE_ATTACHMENT_BYTES, type RemoteFileUpload } from "@openbot/team-client/remote-peer";
 import * as Crypto from "expo-crypto";
+import * as Device from "expo-device";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -18,7 +19,7 @@ import { attachmentSizeBucket } from "@/features/analytics/events";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { haptics } from "@/shared/lib/haptics";
-import { isAndroid } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { readFileBase64 } from "@/shared/lib/read-file-base64";
 import { useText } from "@/shared/lib/text";
 import { cropPage, liveDocumentScanAvailable, type ScannedPage, scanDocument } from "../model/document-scanner";
@@ -27,6 +28,7 @@ import { fileLimitText } from "../model/large-files";
 import { smallerPhoto } from "../model/smaller-photo";
 
 export interface ChatAttachmentAnchor {
+  camera?: boolean;
   left: number;
   bottom: number;
   size: number;
@@ -112,6 +114,7 @@ export function useChatAttachments(
     new Error(t("mobile.chat.attachment.tooLarge", { name, limit: fileLimitText(text, bytes) }));
   const limitMessage = () => t("mobile.chat.attachment.limit", { limit: INPUT_LIMITS.attachments });
   const [menuAnchor, setMenuAnchor] = useState<ChatAttachmentAnchor | null>(null);
+  const [cameraRequest, setCameraRequest] = useState(0);
   const [items, setItems] = useState<ChatAttachment[]>(initialItems);
   const itemsRef = useRef<ChatAttachment[]>(initialItems);
   const preparingCount = useRef(0);
@@ -271,6 +274,7 @@ export function useChatAttachments(
   async function requestCamera(): Promise<boolean> {
     try {
       if (itemsRef.current.length >= INPUT_LIMITS.attachments) throw new Error(limitMessage());
+      if (isIOS && !Device.isDevice) throw new Error(t("mobile.chat.attachment.cameraUnavailable"));
       if (!(await ImagePicker.requestCameraPermissionsAsync()).granted)
         throw new Error(t("mobile.chat.attachment.cameraPermission"));
     } catch (error) {
@@ -425,6 +429,7 @@ export function useChatAttachments(
   const actions = {
     openMenu: (anchor: ChatAttachmentAnchor) => setMenuAnchor(anchor),
     closeMenu: () => setMenuAnchor(null),
+    openCamera: () => setCameraRequest((request) => request + 1),
     addPhoto: (uri: string) =>
       report(async () => {
         await addPhotoFile(uri, "photo.jpg");
@@ -456,6 +461,7 @@ export function useChatAttachments(
   const [stableActions] = useState(() => ({
     openMenu: (anchor: ChatAttachmentAnchor) => latestActions.current.openMenu(anchor),
     closeMenu: () => latestActions.current.closeMenu(),
+    openCamera: () => latestActions.current.openCamera(),
     addPhoto: (uri: string) => latestActions.current.addPhoto(uri),
     choosePhotos: () => latestActions.current.choosePhotos(),
     requestCamera: () => latestActions.current.requestCamera(),
@@ -473,8 +479,8 @@ export function useChatAttachments(
     restore: (files: readonly ChatAttachment[]) => latestActions.current.restore(files),
   }));
   return useMemo(
-    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, ...stableActions }),
-    [items, preparing, menuAnchor, stableActions],
+    () => ({ items, preparing, menuAnchor, menuOpen: menuAnchor !== null, cameraRequest, ...stableActions }),
+    [items, preparing, menuAnchor, cameraRequest, stableActions],
   );
 }
 

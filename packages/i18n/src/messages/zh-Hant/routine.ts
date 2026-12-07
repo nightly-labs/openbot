@@ -349,6 +349,11 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "OpenBot 啟動後執行一次",
   "routine.settings.runInThread": "在單獨的討論串中執行",
   "routine.settings.runInSaveFailed": "自動化任務已儲存，但單獨討論串設定未儲存，請重試。",
+  "routine.settings.checkScript.label": "檢查指令碼",
+  "routine.settings.checkScript.help":
+    "每次計劃執行前，OpenBot 會執行智慧體 scripts 資料夾中的此指令碼。如果指令碼沒有發現新內容，本次執行將在不使用模型的情況下結束。",
+  "routine.settings.checkScript.remove": "移除指令碼",
+  "routine.settings.checkScript.removeFailed": "未能移除檢查指令碼，請重試。",
   "routine.settings.resultDestination": "回答傳送到",
   "routine.settings.resultDestination.none": "僅該對話",
   "routine.settings.resultDestination.place": "{connection} · {place}",

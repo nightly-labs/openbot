@@ -215,6 +215,7 @@ export const messages = {
   "mobile.chat.attachment.damaged": "El archivo adjunto está dañado. Vuelve a seleccionarlo.",
   "mobile.chat.attachment.tooLarge": "{name} ocupa más de {limit}.",
   "mobile.chat.attachment.cameraPermission": "Permite el acceso a la cámara en Ajustes para hacer una foto.",
+  "mobile.chat.attachment.cameraUnavailable": "Este dispositivo no tiene cámara.",
   "mobile.chat.attachment.photoNotLoaded":
     "La foto no se cargó. Ábrela en la app Fotos hasta que se vea completa y vuelve a intentarlo.",
   "mobile.chat.composer.send": "Enviar mensaje",
@@ -254,6 +255,9 @@ export const messages = {
   "mobile.chat.liveVoice.offline": "El servidor no está conectado. La conversación sigue cuando se vuelva a conectar.",
   "mobile.chat.liveVoice.speakFailed": "No se pudo leer la respuesta en voz alta.",
   "mobile.chat.liveVoice.voiceNotReady": "Elige una voz de respuesta en Ajustes > Voz.",
+  "mobile.chat.liveVoice.voiceMissingTitle": "La voz de respuesta no está lista",
+  "mobile.chat.liveVoice.voiceModelMissing":
+    "Para iniciar una conversación de voz, descarga el modelo de voz en Ajustes > Voz.",
   "mobile.chat.liveVoice.languageUnsupported":
     "Supertonic 3 no puede leer este idioma. Elige otra voz de respuesta en Ajustes > Voz.",
   "mobile.chat.liveVoice.elevenLabsKeyInvalid": "ElevenLabs no aceptó la clave de API.",
@@ -543,6 +547,8 @@ export const messages = {
   "mobile.chat.failure.fallback":
     "El agente se detuvo antes de poder responder. Vuelve a enviar el mensaje para intentarlo de nuevo.",
   "mobile.chat.failure.verifyAccount": "Verificar cuenta",
+  "mobile.chat.failure.retryOn": "Reintentar con…",
+  "mobile.chat.failure.retryFailed": "No se pudo iniciar el reintento.",
   "mobile.chat.reply.to": "Respuesta a: {text}",
   "mobile.chat.reply.attachment": "Archivo adjunto",
   "mobile.chat.reply.unavailable": "Mensaje no disponible",

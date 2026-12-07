@@ -27,6 +27,7 @@ export function createSidebarScope(props: SidebarProps) {
     });
   const {
     assignedSectionId,
+    chatIsFolderPinned,
     chatIsUnread,
     chatKind,
     chatName,
@@ -217,6 +218,7 @@ export function createSidebarScope(props: SidebarProps) {
     deleteTarget,
     channelDeleteTarget,
     deleting,
+    chatIsFolderPinned,
     chatIsUnread,
     chatPinnedItems,
     chatsDraggable,

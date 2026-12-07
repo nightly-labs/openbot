@@ -61,6 +61,7 @@ import {
   type PlanChangeDirection,
   type PlanEndReason,
 } from "./account-analytics";
+import type { BillingWalletCopy } from "./billing-copy";
 import { subscriptionPaysForOwnerSql } from "./billing-entitlement";
 import {
   BillingError,
@@ -108,6 +109,7 @@ import {
 } from "./license-service";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
+import type { ServerWalletCache } from "./server-wallet-cache";
 import type { StripeTransportError } from "./stripe-client";
 import {
   EARLY_START_METADATA,
@@ -212,6 +214,8 @@ export interface BillingServiceOptions {
   database: D1Database;
   billing: D1Database;
   billingReads?: D1Database | null;
+  walletCopy?: BillingWalletCopy | null;
+  serverWallets?: ServerWalletCache | null;
   secretKey: string;
   webhookSecret: string | null;
   licenseTrialEnd?: number | null;
@@ -365,6 +369,8 @@ export class BillingService {
       database,
       billing: options.billing,
       billingReads: options.billingReads ?? null,
+      walletCopy: options.walletCopy ?? null,
+      serverWallets: options.serverWallets ?? null,
       stripe,
       secretKey: options.secretKey,
       checkoutTax: (customerId) => this.#checkoutTax(customerId).pipe(Effect.provide(this.#layer)),

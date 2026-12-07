@@ -136,7 +136,7 @@ export function ImageNode(props: { id: string; image?: string | undefined; promp
     const [w = 1, h = 1] = specs().aspect.split(":").map(Number);
     return { css: aspectRatio(specs().aspect), value: w / h };
   };
-  const elapsed = useElapsed(step.busy);
+  const elapsed = useElapsed(step.busy, step.startedAt);
   const takeSeconds = useSince(() => makingTake(board, props.id)?.at);
   const seconds = () => takeSeconds() ?? elapsed();
   const urlOf = (value: string | undefined) => {

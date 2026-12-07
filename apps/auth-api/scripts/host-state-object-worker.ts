@@ -9,31 +9,9 @@ import {
   retryPendingHostStateInvalidations,
 } from "../src/server/remote-control-plane";
 import type { AuthUser } from "../src/server/types";
+import { measuredRowsWritten, measureRows } from "./measured-account-live";
 
 export { HostState };
-
-interface WrittenRows {
-  readonly rowsWritten: number;
-}
-
-const MINIFLARE_TABLE_PREFIX = "__miniflare_";
-const cursors = new WeakMap<DurableObjectState, WrittenRows[]>();
-
-function measureRows(ctx: DurableObjectState): void {
-  const opened: WrittenRows[] = [];
-  const sql = ctx.storage.sql;
-  const exec = sql.exec.bind(sql);
-  function measuredExec<T extends Record<string, SqlStorageValue>>(
-    query: string,
-    ...bindings: SqlStorageValue[]
-  ): SqlStorageCursor<T> {
-    const cursor = exec<T>(query, ...bindings);
-    if (!query.includes(MINIFLARE_TABLE_PREFIX)) opened.push(cursor);
-    return cursor;
-  }
-  sql.exec = measuredExec;
-  cursors.set(ctx, opened);
-}
 
 export class MeasuredHostState extends HostState {
   constructor(ctx: DurableObjectState, env: ConstructorParameters<typeof HostState>[1]) {
@@ -42,8 +20,7 @@ export class MeasuredHostState extends HostState {
   }
 
   rowsWritten(): number {
-    const opened = cursors.get(this.ctx);
-    return opened ? opened.reduce((rows, cursor) => rows + cursor.rowsWritten, 0) : -1;
+    return measuredRowsWritten(this.ctx);
   }
 }
 

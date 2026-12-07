@@ -650,6 +650,15 @@ export const ChatComposer = memo(function ChatComposer({
         ? restHeight
         : fieldHeight + (stacked ? TOOLBAR_HEIGHT : 0) + (attachmentsOpen ? ATTACHMENT_BLOCK_HEIGHT : 0)),
   };
+  const cameraRequest = attachments?.cameraRequest ?? 0;
+  const handledCameraRequest = useRef(cameraRequest);
+  const openAnchor = useRef(attachmentAnchor);
+  openAnchor.current = attachmentAnchor;
+  useEffect(() => {
+    if (cameraRequest === handledCameraRequest.current) return;
+    handledCameraRequest.current = cameraRequest;
+    attachments?.openMenu({ ...openAnchor.current, camera: true });
+  }, [attachments, cameraRequest]);
   const control = composerAction({
     disabled,
     hasDraft: hasDraft || dictationBusy,

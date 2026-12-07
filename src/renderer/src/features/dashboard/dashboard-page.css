@@ -5,7 +5,7 @@
 }
 
 .app-frame-dashboard-window.app-frame-platform-darwin .dashboard-page .page-header {
-  padding-inline-start: 76px;
+  padding-inline-start: calc(76px * var(--window-buttons-scale, 1));
 }
 
 .app-window > .app-frame-edge.app-frame-dashboard-window[data-window-page-kind="titled"] > .window-page .page-header {

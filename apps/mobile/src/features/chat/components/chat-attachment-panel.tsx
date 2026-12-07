@@ -361,6 +361,7 @@ export function ChatAttachmentPanel({
               if (openedRef.current || closingRef.current) return;
               openedRef.current = true;
               progress.set(withSpring(1, MORPH));
+              if (anchor.camera) void chooseCamera();
             }}
             style={[
               {

@@ -2,6 +2,7 @@ import type { ChatWindowTarget } from "@openbot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/SidebarChromeExtensionCard";
@@ -137,12 +138,16 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     sidebarTabIds,
     setSidebarTabIds,
     pinnedSidebarItems,
+    folderPinnedSidebarItems,
     sidebarPeopleOrder,
     pinSidebarItem,
     unpinSidebarItem,
+    pinSidebarItemInFolder,
+    unpinSidebarItemFromFolder,
     reorderPinnedSidebarItems,
     reorderSidebarPeople,
   } = useSidebar();
+  const folderPinsSupported = () => activeServerSupportsCapability(SIDEBAR_FOLDER_PINS_CAPABILITY);
   const [mobileAppDismissed, setMobileAppDismissed] = createSignal(
     window.localStorage.getItem(MOBILE_APP_DISMISSED_STORAGE_KEY) === "true",
   );
@@ -150,6 +155,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
       pinnedItems: pinnedSidebarItems(),
+      folderPinnedItems: folderPinnedSidebarItems(),
       hiddenAgentIds: userHiddenAgentIds(),
     }).filter((agent) => !userHiddenAgentIds().has(agent.id)),
   );
@@ -317,6 +323,9 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         peopleOrder={sidebarPeopleOrder()}
         onPin={pinSidebarItem}
         onUnpin={unpinSidebarItem}
+        folderPinnedItems={folderPinnedSidebarItems()}
+        onFolderPin={folderPinsSupported() ? pinSidebarItemInFolder : undefined}
+        onFolderUnpin={folderPinsSupported() ? unpinSidebarItemFromFolder : undefined}
         onReorderPinned={reorderPinnedSidebarItems}
         onReorderPeople={reorderSidebarPeople}
         onSelectAgent={(agentId) =>
