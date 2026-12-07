@@ -62,6 +62,7 @@ export interface BrowserHostTab {
   crashes?: number;
   endingSilentPage?: boolean;
   documents: number;
+  unreloadableDocument?: number;
   challengeWait?: { document: number; waitedMs: number };
   challengeClick?: { document: number; waited: boolean };
   checkOrigin?: string;

@@ -85,6 +85,7 @@ function preparedSecret(): PreparedBrowserSecret {
     request: { method: "password", origin: "https://example.test", digits: 6 },
     agentScriptedOrigin: false,
     agentScriptTabs: [],
+    pageCannotReload: false,
     vaultFillable: false,
     withCode: false,
     submit: (secret) =>
@@ -1067,6 +1068,7 @@ try {
       const vaultEvents: AgentEvent[] = [];
       const attention: string[] = [];
       let scriptTabs: AgentScriptTab[] = [];
+      let pageCannotReload = false;
       const vaultRegistry = new AttentionRegistry({
         agentName: (agentId) => (agentId === "agent-2" ? "Research" : undefined),
         conversation: {
@@ -1091,6 +1093,7 @@ try {
               ...preparedSecret(),
               agentScriptedOrigin: true,
               agentScriptTabs: scriptTabs,
+              pageCannotReload,
               vaultFillable: true,
               submit: (secret: string) =>
                 Effect.sync(() => {
@@ -1187,6 +1190,24 @@ try {
       );
       assert.equal(cards(), 0, "a password card opened for a skip that the agent can fix");
       assert.deepEqual(vaultFills, [], "a saved password was filled while another tab's agent script can run");
+      pageCannotReload = true;
+      const sentForm = answerOf(await signIn("openbot:a"));
+      pageCannotReload = false;
+      const sentFormNext = sentForm.next ?? "";
+      assert.equal(sentForm.success, false, "the saved login on a page from a sent form was reported as a success");
+      assert.match(sentFormNext, /came from a sent form/u, "the agent was not told that this page cannot reload");
+      assert.doesNotMatch(
+        sentFormNext,
+        /navigate direction=reload/u,
+        "the agent was told to reload a page that cannot reload",
+      );
+      assert.match(
+        sentFormNext,
+        /call submit_secret without loginId so that the user types the password, or use request_takeover/u,
+        "the agent did not get the password card fallback",
+      );
+      assert.equal(cards(), 0, "a password card opened for a skip that the agent can fix");
+      assert.deepEqual(vaultFills, [], "a saved password was filled on a page from a sent form after an agent script");
       const unnamed = signIn();
       let unnamedAnswered = false;
       void unnamed.finally(() => {
@@ -1221,6 +1242,7 @@ try {
       const attention: string[] = [];
       let routineFillFails = false;
       let routineScripted = false;
+      let routinePageCannotReload = false;
       const vaultRegistry = new AttentionRegistry({
         conversation: {
           agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
@@ -1243,6 +1265,7 @@ try {
             Effect.sync(() => ({
               ...preparedSecret(),
               agentScriptedOrigin: routineScripted,
+              pageCannotReload: routinePageCannotReload,
               vaultFillable: true,
               submit: () =>
                 routineFillFails
@@ -1321,6 +1344,22 @@ try {
         /so that the user types the password/u,
         "a routine was told to open a card that nobody answers",
       );
+      routinePageCannotReload = true;
+      const { call: sentFormCall } = await settled("routine-sent-form-login", "openbot:a");
+      assert.equal(cards(), 0, "a password card opened in a routine on a page from a sent form");
+      const sentForm = answerOf(await sentFormCall);
+      assert.match(
+        sentForm.next ?? "",
+        /came from a sent form/u,
+        "the routine was not told that this page cannot reload",
+      );
+      assert.doesNotMatch(
+        sentForm.next ?? "",
+        /navigate direction=reload/u,
+        "a routine was told to reload a page that cannot reload",
+      );
+      assert.match(sentForm.next ?? "", /stop the sign-in/u, "the routine was not told to stop the sign-in");
+      routinePageCannotReload = false;
       routineScripted = false;
       routineFillFails = true;
       const { call: failedCall } = await settled("routine-failed-fill", "openbot:a");
@@ -1331,7 +1370,7 @@ try {
       assert.equal(vaultRegistry.runtimeAttention().pendingBrowserTakeovers.length, 0, "the takeover stayed open");
       assert.equal(
         browserLog.filter((entry) => entry === "secret-cancelled").length,
-        cancelledBefore + 3,
+        cancelledBefore + 4,
         "the secure input lock of the tab was not released",
       );
       assert(!attention.some((entry) => entry.startsWith("needs:")), "the routine was marked as waiting for the user");
