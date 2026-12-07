@@ -43,6 +43,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "صندوق البريد",
   "channel.settings.emailAgentMode": "وكيل",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "صندوق بريد الوكيل",
+  "channel.settings.emailAgentMailboxNote": "صندوق البريد هذا يخص الوكيل ويُستخدم أيضًا في المحادثات المباشرة.",
+  "channel.settings.emailAgentMailboxAdmin": "يمكن لمسؤول فقط تغيير صندوق بريد الوكيل.",
   "channel.settings.emailDescription":
     "صندوق البريد الذي يمكن لوكلاء هذه القناة استخدامه. يجب أن يوافق شخص على كل بريد يُرسل.",
   "channel.settings.memoryCount": {

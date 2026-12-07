@@ -45,6 +45,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "Skrzynka pocztowa",
   "channel.settings.emailAgentMode": "Agent",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Skrzynka agenta",
+  "channel.settings.emailAgentMailboxNote": "Ta skrzynka należy do agenta i jest też używana w czatach bezpośrednich.",
+  "channel.settings.emailAgentMailboxAdmin": "Tylko administrator może zmienić skrzynkę agenta.",
   "channel.settings.emailDescription":
     "Z której skrzynki mogą korzystać agenci tego kanału. Osoba musi zatwierdzić każdą wysłaną wiadomość.",
   "channel.settings.memoryCount": {

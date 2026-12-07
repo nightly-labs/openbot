@@ -45,6 +45,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "사서함",
   "channel.settings.emailAgentMode": "에이전트",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "에이전트 사서함",
+  "channel.settings.emailAgentMailboxNote": "이 사서함은 에이전트의 것이며 직접 채팅에서도 사용됩니다.",
+  "channel.settings.emailAgentMailboxAdmin": "관리자만 에이전트 사서함을 변경할 수 있습니다.",
   "channel.settings.emailDescription":
     "이 채널의 에이전트가 사용할 수 있는 사서함입니다. 보내는 이메일마다 사람의 승인이 필요합니다.",
   "channel.settings.memoryCount": { other: "{count}개 저장됨" },

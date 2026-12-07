@@ -45,6 +45,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "Mailbox",
   "channel.settings.emailAgentMode": "Agent",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Mailbox van de agent",
+  "channel.settings.emailAgentMailboxNote": "Deze mailbox hoort bij de agent en wordt ook in directe chats gebruikt.",
+  "channel.settings.emailAgentMailboxAdmin": "Alleen een beheerder kan de mailbox van de agent wijzigen.",
   "channel.settings.emailDescription":
     "Welke mailbox de agenten van dit kanaal mogen gebruiken. Een persoon moet elke verzonden e-mail goedkeuren.",
   "channel.settings.memoryCount": { one: "{count} opgeslagen", other: "{count} opgeslagen" },

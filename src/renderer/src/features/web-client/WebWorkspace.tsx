@@ -48,7 +48,7 @@ import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
-import { AGENT_EMAIL_ROUTES } from "@openbot/contracts/team-protocol/agent-email-v1";
+import { AGENT_EMAIL_CAPABILITY, AGENT_EMAIL_ROUTES } from "@openbot/contracts/team-protocol/agent-email-v1";
 import { AGENT_FAST_MODE_ROUTES } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HOST_SETTINGS_ROUTES } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v1";
@@ -2348,6 +2348,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     emailSupported: () => workspace.state.capabilities.includes(CHANNEL_EMAIL_CAPABILITY),
+    agentMailboxSupported: () =>
+      workspace.state.capabilities.includes(AGENT_EMAIL_CAPABILITY) && canAdministerServer(workspace.state.host?.role),
     emailAccounts: () =>
       channelsPort.emailAccounts?.() ?? Promise.resolve({ accounts: [], defaultAccountId: null, enabled: false }),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),

@@ -45,6 +45,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "Buzón",
   "channel.settings.emailAgentMode": "Agente",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Buzón del agente",
+  "channel.settings.emailAgentMailboxNote": "Este buzón pertenece al agente y también se usa en los chats directos.",
+  "channel.settings.emailAgentMailboxAdmin": "Solo un administrador puede cambiar el buzón del agente.",
   "channel.settings.emailDescription":
     "Qué buzón pueden usar los agentes de este canal. Una persona debe aprobar cada correo enviado.",
   "channel.settings.memoryCount": {

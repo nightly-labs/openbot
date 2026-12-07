@@ -46,6 +46,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "Caixa de correio",
   "channel.settings.emailAgentMode": "Agente",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Caixa de correio do agente",
+  "channel.settings.emailAgentMailboxNote": "Esta caixa pertence ao agente e também é usada nos chats diretos.",
+  "channel.settings.emailAgentMailboxAdmin": "Só um administrador pode mudar a caixa do agente.",
   "channel.settings.emailDescription":
     "Qual caixa de correio os agentes deste canal podem usar. Uma pessoa tem de aprovar cada e-mail enviado.",
   "channel.settings.memoryCount": { one: "{count} salva", other: "{count} salvas" },

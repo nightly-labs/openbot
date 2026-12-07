@@ -44,6 +44,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "メールボックス",
   "channel.settings.emailAgentMode": "エージェント",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "エージェントのメールボックス",
+  "channel.settings.emailAgentMailboxNote": "このメールボックスはエージェントのもので、直接チャットでも使われます。",
+  "channel.settings.emailAgentMailboxAdmin": "エージェントのメールボックスを変更できるのは管理者だけです。",
   "channel.settings.emailDescription":
     "このチャンネルのエージェントが使用できるメールボックスです。送信するメールごとに人の承認が必要です。",
   "channel.settings.memoryCount": { other: "{count} 件保存済み" },

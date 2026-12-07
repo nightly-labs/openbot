@@ -41,7 +41,8 @@ export interface ChannelsPort {
         OpenBotDesktopApi["agent"],
         "clearChannelContext" | "compactChannelContext" | "channelCompactAvailability" | "deleteChannelHistory"
       >
-    >;
+    > &
+    Partial<Pick<OpenBotDesktopApi["agent"], "updateAgent">>;
   eventRoutines?: EventRoutinesApi | undefined;
   browser: Pick<OpenBotDesktopApi["browser"], "capturePreview">;
   emailAccounts?: () => Promise<ChannelEmailAccounts>;

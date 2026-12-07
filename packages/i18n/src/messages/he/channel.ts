@@ -43,6 +43,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "תיבת דואר",
   "channel.settings.emailAgentMode": "סוכן",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "תיבת הדואר של הסוכן",
+  "channel.settings.emailAgentMailboxNote": "תיבה זו שייכת לסוכן ומשמשת גם בצ'אטים ישירים.",
+  "channel.settings.emailAgentMailboxAdmin": "רק מנהל יכול לשנות את תיבת הדואר של הסוכן.",
   "channel.settings.emailDescription": "איזו תיבת דואר סוכני הערוץ הזה יכולים להשתמש. אדם חייב לאשר כל דואר שנשלח.",
   "channel.settings.memoryCount": {
     one: "זיכרון אחד שמור",

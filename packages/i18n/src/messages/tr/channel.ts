@@ -45,6 +45,9 @@ export const messages = {
   "channel.settings.emailMailboxMode": "Posta kutusu",
   "channel.settings.emailAgentMode": "Ajan",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Ajan posta kutusu",
+  "channel.settings.emailAgentMailboxNote": "Bu posta kutusu ajana aittir ve doğrudan sohbetlerde de kullanılır.",
+  "channel.settings.emailAgentMailboxAdmin": "Ajanın posta kutusunu yalnızca bir yönetici değiştirebilir.",
   "channel.settings.emailDescription":
     "Bu kanalın ajanlarının hangi posta kutusunu kullanabileceği. Her gönderilen e-postayı bir kişi onaylamalıdır.",
   "channel.settings.memoryCount": { one: "{count} kayıtlı", other: "{count} kayıtlı" },

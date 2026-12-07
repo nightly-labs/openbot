@@ -43,6 +43,22 @@
   margin-block-start: var(--openbot-space-2);
 }
 
+.channel-email-agent {
+  display: grid;
+  gap: var(--openbot-space-1-5);
+}
+
+.channel-email-agent-label {
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+}
+
+.channel-email-agent-note {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
 .channel-editor {
   display: block;
 }

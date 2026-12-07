@@ -44,6 +44,9 @@ export const messages = defineMessages("channel", {
   "channel.settings.emailMailboxMode": "Mailbox",
   "channel.settings.emailAgentMode": "Agent",
   "channel.settings.emailAgentChoice": "{agent} — {mailbox}",
+  "channel.settings.emailAgentMailboxTitle": "Agent mailbox",
+  "channel.settings.emailAgentMailboxNote": "This mailbox belongs to the agent and is also used in direct chats.",
+  "channel.settings.emailAgentMailboxAdmin": "Only an administrator can change the agent mailbox.",
   "channel.settings.emailDescription":
     "Which mailbox the agents of this channel can use. A person must approve each sent email.",
   "channel.settings.memoryCount": { one: "{count} saved", other: "{count} saved" },

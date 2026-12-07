@@ -55,6 +55,7 @@ export interface ChannelsEnvironment {
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
   emailSupported: () => boolean;
+  agentMailboxSupported: () => boolean;
   emailAccounts: () => Promise<ChannelEmailAccounts>;
   pictureSupported: () => boolean;
   contextActionsSupported: () => boolean;
@@ -704,6 +705,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
     isolationSupported: () => supported() && env.isolationSupported(),
     browserSupported: () => supported() && env.browserSupported(),
     emailSupported: () => supported() && env.emailSupported(),
+    agentMailboxSupported: () =>
+      supported() && env.agentMailboxSupported() && env.port().agent.updateAgent !== undefined,
     emailAccounts: () => env.emailAccounts(),
     messageDeletionSupported,
     deletesAnyMessage: env.deletesAnyMessage,
