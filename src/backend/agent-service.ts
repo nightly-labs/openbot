@@ -165,6 +165,7 @@ import {
   GITHUB_CONNECTOR_MCP_SERVER_NAME,
   isContextResetMarker,
   isCustomProviderHarness,
+  isQueueWorkHold,
   type MacPermissionId,
   type MediaApprovalCreditsSetting,
   type MediaApprovalOffer,
@@ -388,7 +389,7 @@ import {
   type ImportHistoryThreadInput,
 } from "./agent-history-transfer";
 import type { AgentStore } from "./agent-store";
-import { type AgentTaskBranchFailed, AgentTasks } from "./agent-tasks/agent-tasks";
+import { type AgentTaskBranchFailed, AgentTasks, publicHold } from "./agent-tasks/agent-tasks";
 import { type AgentThreadRecord, AgentThreadStore } from "./agent-threads/agent-thread-store";
 import { AgentWaitStore } from "./agent-waits/agent-wait-store";
 import { AgentWaits } from "./agent-waits/agent-waits";
@@ -599,6 +600,16 @@ export interface AgentServiceOptions {
 }
 
 const USER_SEND_RETRY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const OWN_CHAT_UNSHOWN_HOLDS: ReadonlySet<string> = new Set([
+  "active-turn",
+  "drain-running",
+  "deleting",
+  "providers-not-ready",
+  "provider-start",
+  "provider-cli-replaced",
+  "endpoint-reload",
+  "sign-in",
+]);
 const LIVE_VOICE_RELAYED_LIMIT = 50;
 const FROM_CHROME_LIMIT = 200;
 
@@ -1545,7 +1556,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         queueHold: (agentId) =>
           (this.#tasks.oneTurnAtATime(agentId) ? this.channels.queueHold(agentId) : null) ??
           this.#providerRestartHold(agentId) ??
-          this.#signInHold(agentId),
+          this.#signInHold(agentId) ??
+          this.#ownChatWorkHold(agentId),
         threadRequestsChanged: (agentId) => this.#tasks.changed(agentId),
       },
     });
@@ -7161,6 +7173,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return provider && (this.#providers.isReplacingCli(provider) || this.#drain.awaitsEndpointReload(agentId))
       ? { reason: "provider-restart", provider }
       : null;
+  }
+
+  #ownChatWorkHold(agentId: string): QueueHold | null {
+    const held = this.#drain.ownChatQueueHold(agentId);
+    if (held === null || OWN_CHAT_UNSHOWN_HOLDS.has(held)) return null;
+    const reason = publicHold(held);
+    if (reason === null || !isQueueWorkHold(reason)) return null;
+    const limited =
+      reason === "server-busy" && this.#memoryHold.mayDrain(agentId) && this.#memoryHold.turnLimitChosen();
+    return { reason: limited ? "turn-limit" : reason };
   }
 
   #signInHold(agentId: string): QueueHold | null {

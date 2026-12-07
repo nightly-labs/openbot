@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "กำลังรอ - เอเจนต์นี้กำลังทำงานใน {channel}",
   "queue.hold.providerRestart": "กำลังรอ - {provider} จะเริ่มใหม่เมื่องานที่กำลังทำเสร็จสิ้น",
   "queue.hold.signIn": "กำลังรอ - {provider} ต้องลงชื่อเข้าใช้",
+  "queue.hold.turnLimit": "กำลังรอ เซิร์ฟเวอร์นี้รันเธรดเต็มขีดจำกัดแล้ว",
   "queue.item.label": "ข้อความในคิว {position}: {preview}",
   "queue.item.labelEditing": "ข้อความในคิว {position} กำลังแก้ไข: {preview}",
   "queue.item.editing": "กำลังแก้ไข",

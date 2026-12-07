@@ -9,6 +9,7 @@ export const messages = {
   "queue.hold.unnamed": "In attesa - questo agente sta lavorando in {channel}",
   "queue.hold.providerRestart": "In attesa - {provider} si riavvia quando le attività in corso sono finite",
   "queue.hold.signIn": "In attesa: {provider} richiede l’accesso",
+  "queue.hold.turnLimit": "In attesa. Questo server esegue tanti thread quanti ne consente il suo limite.",
   "queue.item.label": "Messaggio in coda {position}: {preview}",
   "queue.item.labelEditing": "Messaggio in coda {position}, in modifica: {preview}",
   "queue.item.editing": "In modifica",

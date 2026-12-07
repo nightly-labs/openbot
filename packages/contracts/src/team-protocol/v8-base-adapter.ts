@@ -131,6 +131,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
     memoryChanges?: boolean;
     queueHold?: boolean;
     queueHoldSignIn?: boolean;
+    queueHoldWork?: boolean;
     queueWelcome?: boolean;
     errorLink?: boolean;
     turnRetry?: boolean;
@@ -202,7 +203,7 @@ export function encodeTeamProtocolV8BaseCurrentEvent(
   const withReadFailed = usageReadFailed ? withUsageEventReadFailed(withGroups, wireValue, true) : withGroups;
   const withPending = pendingRuntime ? withEventAgentPendingRuntimes(withReadFailed, wireValue, true) : withReadFailed;
   const held = queueHold
-    ? withQueueEventHold(withPending, wireValue, true, options.queueHoldSignIn === true)
+    ? withQueueEventHold(withPending, wireValue, true, options.queueHoldSignIn === true, options.queueHoldWork === true)
     : withPending;
   const output = queueWelcome ? withQueueEventWelcome(held, wireValue) : held;
   const withSecrets = options.preserveBrowserSecrets ? restoreBrowserSecretMetadata(output, wireValue) : output;

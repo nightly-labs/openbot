@@ -96,6 +96,7 @@ const OTHER_WORK_HOLDS: ReadonlySet<string> = new Set([
   "compaction",
   "routine",
 ]);
+const OWN_LANE_HOLDS: ReadonlySet<string> = new Set(["drain-running", "active-turn"]);
 const PROVIDER_SESSION_BUSY_RETRY_MS = 15_000;
 const PROVIDER_SESSION_BUSY_RETRY_MAX_MS = 2 * 60_000;
 const SESSION_RESUME_TIMEOUT_RETRIES = 3;
@@ -445,9 +446,14 @@ export class DrainScheduler {
 
   #reportHold(lane: Lane, reason: string): void {
     const key = laneKey(lane);
-    if (this.#reportedHolds.get(key) === reason || !this.#mailbox.nextQueued(lane.agentId, lane.taskId)) return;
-    this.#reportedHolds.set(key, reason);
-    if (reason === "endpoint-reload") this.#mailboxSync.emitQueue(lane.agentId);
+    const reported = reason === "machine" ? `machine:${this.#memory.mayDrain(lane.agentId)}` : reason;
+    const previous = this.#reportedHolds.get(key);
+    if (previous === reported || !this.#mailbox.nextQueued(lane.agentId, lane.taskId)) return;
+    this.#reportedHolds.set(key, reported);
+    const shownHoldMayChange =
+      !OWN_LANE_HOLDS.has(reported) || (previous !== undefined && !OWN_LANE_HOLDS.has(previous));
+    if (reason === "endpoint-reload" || (lane.taskId === null && shownHoldMayChange))
+      this.#mailboxSync.emitQueue(lane.agentId);
     const working =
       reason === "active-turn" && lane.taskId === null ? this.#conversation.workingSnapshot(lane.agentId) : undefined;
     const channelId = laneChannelId(lane.taskId);
@@ -500,8 +506,16 @@ export class DrainScheduler {
     return this.#heldBy({ agentId, taskId: null });
   }
 
+  ownChatQueueHold(agentId: string): string | null {
+    return this.#queuedHold(mainLane(agentId));
+  }
+
   taskHold(agentId: string, taskId: string): string | null {
-    const lane = { agentId, taskId };
+    return this.#queuedHold({ agentId, taskId });
+  }
+
+  #queuedHold(lane: Lane): string | null {
+    const { agentId, taskId } = lane;
     if (!this.#mailbox.nextQueued(agentId, taskId)) return null;
     const heldByMachine = !this.#memory.mayDrain(agentId) || this.#slotWaiters.has(laneKey(lane));
     return this.#heldBy(lane) ?? this.#providerHold(agentId) ?? (heldByMachine ? "machine" : null);
