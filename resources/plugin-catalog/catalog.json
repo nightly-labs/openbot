@@ -1545,6 +1545,12 @@
       "detailSha256": "3f06785f5be9cbda3b73ff9dc1855dfb9893a47920d2de3a72b326b116344dfc"
     },
     {
+      "slug": "zaltrack",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "8b6a2f062333456a3df75647cd1628a3b7e24cdc9ac1f2eec4fe4c99fc962b86"
+    },
+    {
       "slug": "zapier",
       "version": "1.0.0",
       "featured": false,

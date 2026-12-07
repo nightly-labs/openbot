@@ -10798,6 +10798,50 @@ const YOU: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/you",
 };
 
+const ZALTRACK: MarketplacePluginDetail = {
+  id: "plugin-zaltrack",
+  slug: "zaltrack",
+  name: "ZalTrack",
+  tagline: "Zalando price tracking",
+  description:
+    "ZalTrack lets agents follow fashion prices on Zalando in 5 countries. Agents can search Zalando, track an article by its link, and read every price and sold-out period that ZalTrack recorded, with one history for each color, to tell whether a sale price is really low or last month's usual price. ZalTrack emails you when an article drops in price, reaches your target or is back in stock. Sign in to your ZalTrack account through the browser. Checks and alerts use credits from your ZalTrack account.",
+  category: "data-analytics",
+  creatorName: "ZalTrack",
+  iconUrl: "https://www.zaltrack.dev/brands/zaltrack/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    {
+      id: "prompt-search",
+      text: "Find white leather sneakers under £80 on zalando.co.uk and track the cheapest pair.",
+    },
+    { id: "prompt-sale", text: "Is the sale price of the jacket at this Zalando link really lower than usual?" },
+    { id: "prompt-drops", text: "Which articles on my ZalTrack wishlist dropped in price this week?" },
+    { id: "prompt-credits", text: "How many ZalTrack credits do I have left?" },
+  ],
+  apps: [
+    {
+      id: "app-zaltrack-mcp",
+      name: "ZalTrack",
+      description: "Zalando wishlist, price history and alerts, over ZalTrack's MCP server with browser sign-in.",
+      iconUrl: "https://www.zaltrack.dev/brands/zaltrack/apple-touch-icon.png",
+      server: {
+        name: "zaltrack",
+        transport: "http",
+        url: "https://www.zaltrack.dev/api/mcp",
+        auth: [{ id: "zaltrack-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.zaltrack.dev",
+  privacyPolicyUrl: "https://www.zaltrack.dev/privacy-policy",
+  termsUrl: "https://www.zaltrack.dev/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/zaltrack",
+};
+
 const ZAPIER: MarketplacePluginDetail = {
   id: "plugin-zapier",
   slug: "zapier",
@@ -11142,6 +11186,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   WPVIBE,
   YNAB,
   YOU,
+  ZALTRACK,
   ZAPIER,
   ZOOMINFO,
 ];
