@@ -87,7 +87,6 @@ async function install(provider: ManagedProviderId, version: string, stampedAt: 
   const path = join(targetRoot(provider), version);
   await mkdir(join(path, "bin"), { recursive: true });
   await writeFile(join(path, "bin", basename(pinned)), "#!/bin/sh\n".padEnd(4096, "#"), { mode: 0o755 });
-  await writeFile(join(dirname(path), `.${version}.verified.json`), "{}\n");
   await utimes(path, stampedAt, stampedAt);
   return path;
 }
@@ -142,6 +141,8 @@ try {
   process.env[CONFIGURED_ENV] = join(root, "user-cli", CONFIGURED);
   const old = new Date(Date.now() - 30 * DAY_MS);
   const offVersions = [await install(OFF, "0.0.1", old), await install(OFF, "0.0.2", old)];
+  const offRecord = join(targetRoot(OFF), ".0.0.1.verified.json");
+  await writeFile(offRecord, "{}\n");
   const target = basename(targetRoot(OFF));
   const partials = [
     join(downloads, `${OFF}-${target}-0.0.3.partial`),
@@ -201,7 +202,7 @@ try {
     partials: (await Promise.all(partials.map(exists))).every((found) => !found)
       ? partials.map((p) => basename(p))
       : [],
-    records: (await exists(join(targetRoot(OFF), ".0.0.1.verified.json"))) ? [] : [".0.0.1.verified.json"],
+    records: (await exists(offRecord)) ? [] : [basename(offRecord)],
     phase: snapshot.providers[OFF].phase,
     version: snapshot.providers[OFF].version,
   };
