@@ -299,7 +299,7 @@ import {
 import {
   agentTakeoverTabIds,
   createSideThreadWaitLoading,
-  waitingSideThread,
+  sideThreadToOpen,
   withSideThreadAttention,
 } from "../agents/agent-thread-attention";
 import { withHostAccountUsage, withHostProfileAccount } from "../agents/host-provider-accounts";
@@ -3862,10 +3862,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         const tabId =
                           id === sidebarActiveAgentId() && !pageCovered()
                             ? MAIN_THREAD_ID
-                            : waitingSideThread(
+                            : sideThreadToOpen(
                                 threads?.tasks,
                                 workspace.state.agents.find((agent) => agent.id === id),
                                 threadWaits(),
+                                sidebarAgentStates()[id],
                               )?.id;
                         if (tabId) threads?.tabs.open(id, tabId);
                         setMobilePane("conversation");
