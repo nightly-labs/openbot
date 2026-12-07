@@ -13,6 +13,7 @@ import {
   type PlanLimitTone,
   planLimitWindowKind,
   reportedUsageWindows,
+  usageLimitAccounts,
   usageRemainingPercent,
   usageTone,
 } from "@openbot/team-client/plan-limits";
@@ -51,8 +52,12 @@ export function accountUsageProviderRows(
   providers?: ReadonlyArray<{ id: string; state: string; accounts?: readonly ProviderAccountStatus[] | undefined }>,
   text: UsageText = currentText(),
 ): AccountUsageProviderRow[] {
+  const limitAccounts = usageLimitAccounts(usage);
   const accountsOf = (provider: AgentProviderId) => {
-    const accounts = providers?.find((candidate) => candidate.id === provider)?.accounts ?? [];
+    const accounts =
+      providers?.find((candidate) => candidate.id === provider)?.accounts ??
+      limitAccounts.find((row) => row.provider === provider)?.accounts ??
+      [];
     return accounts.length > 1 ? accounts : [];
   };
   const rows = new Map<string, AccountUsageProviderRow>();

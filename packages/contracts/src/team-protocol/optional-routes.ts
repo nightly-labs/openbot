@@ -115,6 +115,7 @@ import { MCP_SIGN_IN_APP_CODECS } from "./mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CODECS } from "./mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_CODECS } from "./media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CODECS } from "./media-approval-credits-v1";
+import { MEMBER_ACCOUNT_USAGE_CODECS } from "./member-account-usage-v1";
 import { MEMORY_REVIEW_CODECS } from "./memory-review-v1";
 import { MESSAGE_DELETE_CODECS } from "./message-delete-v1";
 import { MESSAGE_PINS_CODECS } from "./message-pins-v1";
@@ -352,6 +353,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PROVIDER_ACCOUNT_RELAY_V2_CODECS,
   ...PROVIDER_USAGE_RESET_CODECS,
   ...USAGE_CREDITS_CODECS,
+  ...MEMBER_ACCOUNT_USAGE_CODECS,
   ...PROVIDER_SIGN_OUT_CODECS,
   ...PROVIDER_SIGN_IN_RELAY_V2_CODECS,
   ...ONEPASSWORD_CONNECTOR_CODECS,

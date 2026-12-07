@@ -1,4 +1,5 @@
 import { type AccountUsage, type AgentStatus, keepUsageCredits, withReadCredits } from "@openbot/contracts/ipc";
+import { type AgentAccountChoice, agentAccountsKey, withSignInUsage } from "@openbot/team-client/plan-limits";
 import type { TextValue } from "@openbot/ui/text";
 import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { WebWorkspace } from "./web-client-context";
@@ -6,6 +7,7 @@ import type { WebWorkspace } from "./web-client-context";
 export function createWebAccountUsage(options: {
   workspace: Pick<WebWorkspace, "state" | "runtime" | "onHostEvent">;
   status: Accessor<AgentStatus>;
+  agents: Accessor<readonly AgentAccountChoice[]>;
   t: TextValue["t"];
 }) {
   const { workspace, status } = options;
@@ -25,7 +27,7 @@ export function createWebAccountUsage(options: {
       .map((item) => item.id)
       .sort()
       .join(",");
-    return `${hostId}:${connected}`;
+    return `${hostId}:${connected}:${agentAccountsKey(options.agents())}`;
   });
   const usageReady = createMemo(() => {
     const current = status();
@@ -63,14 +65,16 @@ export function createWebAccountUsage(options: {
     workspace.onHostEvent((event) => {
       if (event.type === "usage-changed" && untrack(usageTargetKey)) {
         usageGeneration += 1;
-        setAccountUsage((current) => ({
-          limits: event.usage.limits.map((limit) =>
-            keepUsageCredits(
-              current?.limits.find((kept) => kept.id === limit.id && kept.accountId === limit.accountId),
-              limit,
+        setAccountUsage((current) =>
+          withSignInUsage(current, {
+            limits: event.usage.limits.map((limit) =>
+              keepUsageCredits(
+                current?.limits.find((kept) => kept.id === limit.id && kept.accountId === limit.accountId),
+                limit,
+              ),
             ),
-          ),
-        }));
+          }),
+        );
       }
       if (event.type === "usage-credits-changed" && untrack(usageTargetKey)) void refreshUsage().catch(() => undefined);
     }),

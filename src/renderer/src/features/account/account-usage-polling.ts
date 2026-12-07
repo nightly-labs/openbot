@@ -1,3 +1,4 @@
+import { agentAccountsKey } from "@openbot/team-client/plan-limits";
 import { createEffect, createMemo, untrack } from "solid-js";
 import { useAgents } from "../agents/agents-context";
 import { useServers } from "../servers/servers-context";
@@ -6,7 +7,7 @@ import { createUsageRefreshPoll } from "./usage-refresh-poll";
 
 export function useAccountUsagePolling() {
   const auth = useAuth();
-  const { agentStatus, refreshHostAccountUsage } = useAgents();
+  const { agentStatus, agentList, refreshHostAccountUsage } = useAgents();
   const { activeServerId } = useServers();
   const usageReady = createMemo(() => {
     const status = agentStatus();
@@ -23,7 +24,7 @@ export function useAccountUsagePolling() {
       .map((item) => item.id)
       .sort()
       .join(",");
-    return `${serverId}:${connected}`;
+    return `${serverId}:${connected}:${agentAccountsKey(agentList())}`;
   });
   const providersLoading = createMemo(() => {
     const status = agentStatus();
