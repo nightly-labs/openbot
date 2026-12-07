@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "9c227261df04ed2013326ccc266a1f20ee58798723aa6b553f35fc370fc41309",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1153,6 +1153,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "094fab7e0d2a07ed294f126694ca03f598ad5f0e8ae26cbfbc2431a5cc1fa564",
+    },
+    {
+      slug: "piloterr",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "bff2dd7748d9a79d0ff00eeb99f9aebfe0d031935b328bd60c3962ab4c86de6b",
     },
     {
       slug: "pipedrive",
@@ -8502,6 +8508,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://picsart.com",
     privacyPolicyUrl: "https://picsart.com/privacy-policy/",
     termsUrl: "https://picsart.com/terms-of-use/",
+    skills: [],
+  },
+  piloterr: {
+    slug: "piloterr",
+    name: "Piloterr",
+    tagline: "Web scraping API",
+    description:
+      "Piloterr lets agents get structured data from public websites through one API, such as Amazon products, LinkedIn companies and profiles, Google results, Zillow listings and Crunchbase companies. Agents search Piloterr's catalog of endpoints, read the parameters of one endpoint and call it. Piloterr runs the proxies, headless browsers and anti-bot handling. Sign in to your Piloterr account through the browser. Each call uses credits from your Piloterr account.",
+    category: "research",
+    creatorName: "Piloterr",
+    iconUrl: "https://www.piloterr.com/brand-assets/piloterr/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-endpoints", text: "Which Piloterr endpoints can get real estate listings?" },
+      { id: "prompt-company", text: "Get the company profile of stripe.com: industry, size and headquarters." },
+      {
+        id: "prompt-product",
+        text: "Find the price, rating and number of reviews of the Kindle Paperwhite on Amazon.",
+      },
+      { id: "prompt-credits", text: "How many Piloterr credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-piloterr-mcp",
+        name: "Piloterr",
+        description:
+          "Search, describe and call Piloterr's scraping endpoints, over Piloterr's MCP server with browser sign-in.",
+        iconUrl: "https://www.piloterr.com/brand-assets/piloterr/apple-touch-icon.png",
+        server: {
+          name: "piloterr",
+          transport: "http",
+          url: "https://mcp.piloterr.com/",
+          auth: [{ id: "piloterr-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.piloterr.com",
+    privacyPolicyUrl: "https://www.piloterr.com/privacy-policy",
+    termsUrl: "https://www.piloterr.com/terms",
     skills: [],
   },
   pipedrive: {
