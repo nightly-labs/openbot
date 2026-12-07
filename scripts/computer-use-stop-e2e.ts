@@ -19,6 +19,7 @@ const MANY_SESSIONS = 100;
 const CALLS_AFTER_OTHER_TURN_ENDS = 5;
 const MAIN_THREAD = "thread-main";
 const TASK_THREAD = "thread-task";
+const AGENT_A_SESSION = "read";
 
 interface CallRecord {
   tool: string;
@@ -34,6 +35,7 @@ interface DrivenAgent {
   pid: number;
   pointer: { x: number; y: number };
   window: { id: number; bounds: { x: number; y: number; width: number; height: number } };
+  session: string | null;
   client: Client;
   calls: CallRecord[];
   running: boolean;
@@ -73,6 +75,10 @@ async function startAgent(
   const transport = new StdioClientTransport({ command: config.command, args: config.args, env, stderr: "ignore" });
   const client = new Client({ name: `computer-use-stop-e2e-${spec.name}`, version: "1.0.0" });
   await client.connect(transport);
+  if (spec.session !== null) {
+    const started = await client.callTool({ name: "start_session", arguments: { session: spec.session } });
+    if (started.isError === true) throw new Error(`The driver did not start session ${spec.session}.`);
+  }
   const agent: DrivenAgent = { ...spec, client, calls: [], running: true, loop: Promise.resolve() };
   agent.loop = drive(agent);
   return agent;
@@ -82,7 +88,8 @@ async function drive(agent: DrivenAgent): Promise<void> {
   let step = 0;
   while (agent.running) {
     const tool = step % 2 === 0 ? PROBE_TOOL : "move_cursor";
-    const args = tool === PROBE_TOOL ? { pid: agent.pid } : agent.pointer;
+    const session = agent.session === null ? {} : { session: agent.session };
+    const args = tool === PROBE_TOOL ? { pid: agent.pid, ...session } : agent.pointer;
     const start = performance.now();
     try {
       const result = await agent.client.callTool({ name: tool, arguments: args });
@@ -191,6 +198,7 @@ async function main(): Promise<void> {
         pid: 41_001,
         pointer: { x: 200, y: 200 },
         window: { id: 11, bounds: { x: 0, y: 0, width: 800, height: 600 } },
+        session: AGENT_A_SESSION,
       }),
       await startAgent(runtime, {
         id: "agent-b",
@@ -198,6 +206,7 @@ async function main(): Promise<void> {
         pid: 42_002,
         pointer: { x: 1_200, y: 300 },
         window: { id: 22, bounds: { x: 900, y: 0, width: 800, height: 600 } },
+        session: null,
       }),
     );
     const [agentA, agentB] = agents;
@@ -217,7 +226,7 @@ async function main(): Promise<void> {
     const trayWhileBothWork = trayLabels();
 
     const idleStopAt = performance.now();
-    await Effect.runPromise(runtime.stopAgentComputerUse(agentB.id));
+    runtime.stopAgentComputerUse(agentB.id);
     await until(
       () => probes(agentB).filter((call) => call.start >= idleStopAt).length >= CALLS_AFTER_OTHER_TURN_ENDS,
       "Agent B calls after a stop with no running turn",
@@ -227,7 +236,7 @@ async function main(): Promise<void> {
     runtime.agentTurnStarted(agentA.id, MAIN_THREAD);
     runtime.agentTurnStarted(agentA.id, TASK_THREAD);
     const stopItem = computerUseTrayItems(traySessions(), TRAY_LABELS, (agentId) =>
-      Effect.runFork(runtime.stopAgentComputerUse(agentId)),
+      runtime.stopAgentComputerUse(agentId),
     ).find((item) => item.type !== "separator" && item.agentId === agentA.id && item.click !== undefined);
     if (!stopItem || stopItem.type === "separator" || !stopItem.click)
       throw new Error("The tray has no stop item for Agent A.");
@@ -237,11 +246,6 @@ async function main(): Promise<void> {
       () => probes(agentA).find((call) => call.start >= clickedAt && !call.ok),
       "Agent A gets a refusal",
     );
-    await until(
-      async () => activeDriverSessions(await Effect.runPromise(reads.sessions())) === 1,
-      "the driver ends Agent A's session",
-    );
-    const sessionEndedMs = performance.now() - clickedAt;
     const trayAfterStop = trayLabels();
     await pause(WATCH_AFTER_STOP_MS);
     const watched = performance.now();
@@ -282,7 +286,6 @@ async function main(): Promise<void> {
         stopsTheWholeTurn: false,
         keepsAgentAndThread: true,
         refusedMs: Number((refused.end - clickedAt).toFixed(1)),
-        driverSessionEndedMs: Number(sessionEndedMs.toFixed(1)),
         stoppedAgentCallsThatReachedTheDriver: afterStop(agentA).filter((call) => call.ok).length,
         stoppedAgentRefusedCalls: afterStop(agentA).filter((call) => !call.ok).length,
         refusalText: refused.text,
@@ -291,6 +294,7 @@ async function main(): Promise<void> {
         otherAgentOkCallsAfterStop: afterStop(agentB).filter((call) => call.ok).length,
         otherAgentFailedCallsAfterStop: afterStop(agentB).filter((call) => !call.ok).length,
         sessionChangeEvents: sessionChanges,
+        stoppedAgentSessionLabel: AGENT_A_SESSION,
         resumesWhenTheStoppedTurnEnds: Boolean(resumed),
       },
       concurrentTurn: {

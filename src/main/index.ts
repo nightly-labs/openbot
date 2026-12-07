@@ -1922,7 +1922,7 @@ if (!hasSingleInstanceLock) {
             logger.warn("Unable to stop remote control:", toLogValue(error)),
           );
         },
-        stopComputerUse: (agentId) => Effect.runFork(built.cuaDriver.stopAgentComputerUse(agentId)),
+        stopComputerUse: (agentId) => built.cuaDriver.stopAgentComputerUse(agentId),
       });
       const tray = backgroundTray;
       tray.sync(appBehavior.keepRunningInBackground);
