@@ -42,7 +42,8 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock, USER_LANGUAGE_LINE } from "./agent/developer-instructions";
+import { isTurnContextBlock } from "./agent/developer-instructions";
+import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
   PLAN_APPROVE,
   PLAN_MODE_OFF,
