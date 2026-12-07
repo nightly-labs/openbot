@@ -7,7 +7,6 @@ export const messages = {
     "התקנת סוכנים בשרת הזה. הסרת סביבת ההרצה משאירה את הגדרות הסוכן, פרטי הגישה והשיחות.",
   "customProvider.registry.search": "חיפוש ברישום",
   "customProvider.registry.empty": "אין סוכנים שתואמים לחיפוש הזה.",
-  "customProvider.registry.agentId": "מזהה סוכן מותאם אישית",
   "customProvider.registry.install": "התקנה",
   "customProvider.registry.update": "עדכון",
   "customProvider.registry.remove": "הסרת סביבת הרצה",

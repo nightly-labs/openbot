@@ -4,7 +4,7 @@ import type {
   AcpRegistryOperation,
   CustomAgentResult,
 } from "@openbot/contracts/ipc";
-import { isNewCustomAgentId } from "@openbot/contracts/ipc";
+import { suggestedRegistryAgentId } from "@openbot/contracts/ipc";
 import {
   Button,
   Field,
@@ -16,6 +16,7 @@ import {
   ItemGroup,
   ItemTitle,
   SettingsSection,
+  Spinner,
   Text,
 } from "@openbot/ui";
 import { createEffect, createStore, For, Show } from "solid-js";
@@ -29,7 +30,10 @@ export interface AcpRegistrySettingsApi {
   remove(registryId: string): Promise<void>;
 }
 
-export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
+export function AcpRegistrySettings(props: {
+  api: AcpRegistrySettingsApi;
+  takenAgentIds?: readonly string[] | undefined;
+}) {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<{
     query: string;
@@ -38,8 +42,7 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
     loading: boolean;
     busy: string | null;
     error: string | null;
-    selected: AcpRegistryEntry | null;
-    customAgentId: string;
+    failed: { registryId: string; message: string } | null;
   }>({
     query: "",
     entries: [],
@@ -47,9 +50,19 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
     loading: false,
     busy: null,
     error: null,
-    selected: null,
-    customAgentId: "",
+    failed: null,
   });
+  function fail(registryId: string, message: string) {
+    setState((s) => {
+      s.failed = { registryId, message };
+    });
+  }
+  function takenAgentIds() {
+    return new Set([
+      ...(props.takenAgentIds ?? []),
+      ...state.entries.flatMap((entry) => (entry.customAgentId ? [entry.customAgentId] : [])),
+    ]);
+  }
   createEffect(
     () => state.busy,
     (id) => {
@@ -61,10 +74,13 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
         reading = true;
         try {
           const operations = await props.api.status();
-          if (!disposed && !operations.some((item) => item.registryId === id && item.state === "installing")) {
+          const operation = operations.find((item) => item.registryId === id);
+          if (!disposed && operation?.state !== "installing") {
             setState((s) => {
               s.busy = null;
             });
+            if (operation?.state === "failed")
+              fail(id, operation.message ?? t("customProvider.registry.installFailed"));
             await search();
           }
         } catch (error) {
@@ -105,24 +121,23 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
       });
     }
   }
-  async function install(entry: AcpRegistryEntry, customAgentId: string) {
+  async function install(entry: AcpRegistryEntry) {
+    const customAgentId = entry.customAgentId ?? suggestedRegistryAgentId(entry, takenAgentIds());
     setState((s) => {
       s.busy = entry.id;
-      s.error = null;
+      s.failed = null;
     });
     try {
       await props.api.install({ registryId: entry.id, customAgentId });
-      setState((s) => {
-        s.selected = null;
-      });
       await search();
     } catch (error) {
-      setState((s) => {
-        s.error = errorMessage(
+      fail(
+        entry.id,
+        errorMessage(
           error,
           t(entry.installedVersion ? "customProvider.registry.updateFailed" : "customProvider.registry.installFailed"),
-        );
-      });
+        ),
+      );
     } finally {
       setState((s) => {
         s.busy = null;
@@ -132,15 +147,13 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
   async function remove(id: string) {
     setState((s) => {
       s.busy = id;
-      s.error = null;
+      s.failed = null;
     });
     try {
       await props.api.remove(id);
       await search();
     } catch (error) {
-      setState((s) => {
-        s.error = errorMessage(error, t("customProvider.registry.removeFailed"));
-      });
+      fail(id, errorMessage(error, t("customProvider.registry.removeFailed")));
     } finally {
       setState((s) => {
         s.busy = null;
@@ -152,9 +165,7 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
       await props.api.cancel(id);
       await search();
     } catch (error) {
-      setState((s) => {
-        s.error = errorMessage(error, t("customProvider.registry.cancelFailed"));
-      });
+      fail(id, errorMessage(error, t("customProvider.registry.cancelFailed")));
     }
   }
   return (
@@ -184,43 +195,6 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
       <Show when={state.opened && !state.loading && state.entries.length === 0}>
         <Text>{t("customProvider.registry.empty")}</Text>
       </Show>
-      <Show when={state.selected}>
-        {(entry) => (
-          <form
-            class="acp-registry-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void install(entry(), state.customAgentId);
-            }}
-          >
-            <Field label={t("customProvider.registry.agentId")}>
-              <Input
-                value={state.customAgentId}
-                onValueChange={(value) =>
-                  setState((s) => {
-                    s.customAgentId = value;
-                  })
-                }
-              />
-            </Field>
-            <Button type="submit" disabled={state.busy !== null || !isNewCustomAgentId(state.customAgentId)}>
-              {t("customProvider.registry.install")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={state.busy !== null}
-              onClick={() =>
-                setState((s) => {
-                  s.selected = null;
-                })
-              }
-            >
-              {t("common.cancel")}
-            </Button>
-          </form>
-        )}
-      </Show>
       <ItemGroup>
         <For each={state.entries}>
           {(entry) => (
@@ -229,6 +203,13 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
                 <ItemTitle>{entry.name}</ItemTitle>
                 <ItemDescription>{entry.description}</ItemDescription>
                 <Text tone="muted">{entry.version}</Text>
+                <Show when={state.failed?.registryId === entry.id && state.failed.message}>
+                  {(message) => (
+                    <Text tone="danger" role="alert">
+                      {message()}
+                    </Text>
+                  )}
+                </Show>
               </ItemContent>
               <ItemActions>
                 <Show
@@ -241,16 +222,7 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
                           entry.installedVersion === entry.version ||
                           entry.distributions.length === 0
                         }
-                        onClick={() => {
-                          if (entry.customAgentId) void install(entry, entry.customAgentId);
-                          else
-                            setState((s) => {
-                              s.selected = entry;
-                              s.customAgentId = isNewCustomAgentId(entry.id)
-                                ? entry.id
-                                : `registry-${entry.id}`.slice(0, 40);
-                            });
-                        }}
+                        onClick={() => void install(entry)}
                       >
                         {t(
                           entry.installedVersion ? "customProvider.registry.update" : "customProvider.registry.install",
@@ -268,6 +240,7 @@ export function AcpRegistrySettings(props: { api: AcpRegistrySettingsApi }) {
                     </>
                   }
                 >
+                  <Spinner size="sm" />
                   <Button variant="ghost" onClick={() => void cancel(entry.id)}>
                     {t("common.cancel")}
                   </Button>
