@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "a4afb78c679f4f965d604aa23298e063fc87062657799cf7765e9b7037d70ced",
+  catalogSha256: "9df18fe7fa54be77ad0ee0a451a8ac0648a2301cf5c73892534f4091a3ebfd53",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -871,6 +871,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "efb708a2f13a17c7dc7f7879b190f9e550949b7ac95737d04d589f21fbaefbb1",
+    },
+    {
+      slug: "huntapi",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d6738d140cb68380c116ceb575a887a592121b00b4a6065cfd65e20cb05acbee",
     },
     {
       slug: "ibkr",
@@ -6854,6 +6860,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.hubspot.com",
     privacyPolicyUrl: "https://legal.hubspot.com/privacy-policy",
     termsUrl: "https://legal.hubspot.com/terms-of-service",
+    skills: [],
+  },
+  huntapi: {
+    slug: "huntapi",
+    name: "HuntAPI",
+    tagline: "Media metadata and downloads",
+    description:
+      "HuntAPI lets agents read the metadata of a public media URL without downloading the file, and download the video or the audio of media that you own, that you are licensed to use, or that the platform allows you to download. A download runs as a job that the agent follows until the file is ready. Sign in to your HuntAPI account through the browser. Each download uses credits from your HuntAPI account.",
+    category: "research",
+    creatorName: "HuntAPI",
+    iconUrl: "https://www.huntapi.com/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-metadata", text: "Read the metadata of the video at this link, without downloading it." },
+      { id: "prompt-podcast", text: "Download the audio of our latest podcast episode as an MP3." },
+      { id: "prompt-webinar", text: "Download the recording of our last webinar from our own video page." },
+      { id: "prompt-credits", text: "How many HuntAPI credits do I have left?" },
+    ],
+    apps: [
+      {
+        id: "app-huntapi-mcp",
+        name: "HuntAPI",
+        description: "Media metadata and audio or video downloads, over HuntAPI's MCP server with browser sign-in.",
+        iconUrl: "https://www.huntapi.com/icon.png",
+        server: {
+          name: "huntapi",
+          transport: "http",
+          url: "https://mcp.huntapi.com/",
+          auth: [{ id: "huntapi-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.huntapi.com",
+    privacyPolicyUrl: "https://www.huntapi.com/privacy",
+    termsUrl: "https://www.huntapi.com/terms",
     skills: [],
   },
   ibkr: {

@@ -17,6 +17,7 @@ import { HIGGSFIELD_PLUGIN_GUIDE } from "./higgsfield";
 import { HINDSIGHT_PLUGIN_GUIDE } from "./hindsight";
 import { HONCHO_PLUGIN_GUIDE } from "./honcho";
 import { HUGGINGFACE_PLUGIN_GUIDE } from "./huggingface";
+import { HUNTAPI_PLUGIN_GUIDE } from "./huntapi";
 import { LINEAR_PLUGIN_GUIDE } from "./linear";
 import { NEON_PLUGIN_GUIDE } from "./neon";
 import { NETLIFY_PLUGIN_GUIDE } from "./netlify";
@@ -54,6 +55,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   figma: FIGMA_PLUGIN_GUIDE,
   firecrawl: FIRECRAWL_PLUGIN_GUIDE,
   linear: LINEAR_PLUGIN_GUIDE,
+  huntapi: HUNTAPI_PLUGIN_GUIDE,
   notion: NOTION_PLUGIN_GUIDE,
   paper: PAPER_PLUGIN_GUIDE,
   higgsfield: HIGGSFIELD_PLUGIN_GUIDE,

@@ -6079,6 +6079,47 @@ const HUBSPOT: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/hubspot",
 };
 
+const HUNTAPI: MarketplacePluginDetail = {
+  id: "plugin-huntapi",
+  slug: "huntapi",
+  name: "HuntAPI",
+  tagline: "Media metadata and downloads",
+  description:
+    "HuntAPI lets agents read the metadata of a public media URL without downloading the file, and download the video or the audio of media that you own, that you are licensed to use, or that the platform allows you to download. A download runs as a job that the agent follows until the file is ready. Sign in to your HuntAPI account through the browser. Each download uses credits from your HuntAPI account.",
+  category: "research",
+  creatorName: "HuntAPI",
+  iconUrl: "https://www.huntapi.com/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-metadata", text: "Read the metadata of the video at this link, without downloading it." },
+    { id: "prompt-podcast", text: "Download the audio of our latest podcast episode as an MP3." },
+    { id: "prompt-webinar", text: "Download the recording of our last webinar from our own video page." },
+    { id: "prompt-credits", text: "How many HuntAPI credits do I have left?" },
+  ],
+  apps: [
+    {
+      id: "app-huntapi-mcp",
+      name: "HuntAPI",
+      description: "Media metadata and audio or video downloads, over HuntAPI's MCP server with browser sign-in.",
+      iconUrl: "https://www.huntapi.com/icon.png",
+      server: {
+        name: "huntapi",
+        transport: "http",
+        url: "https://mcp.huntapi.com/",
+        auth: [{ id: "huntapi-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://www.huntapi.com",
+  privacyPolicyUrl: "https://www.huntapi.com/privacy",
+  termsUrl: "https://www.huntapi.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/huntapi",
+};
+
 const IBKR: MarketplacePluginDetail = {
   id: "plugin-ibkr",
   slug: "ibkr",
@@ -11027,6 +11068,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   HOSPITABLE,
   HOSTINGER,
   HUBSPOT,
+  HUNTAPI,
   IBKR,
   IFTTT,
   INCIDENTIO,
