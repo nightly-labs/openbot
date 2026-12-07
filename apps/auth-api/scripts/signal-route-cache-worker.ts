@@ -172,7 +172,6 @@ export default {
         REMOTE_TICKET_KEY_ID: env.REMOTE_TICKET_KEY_ID,
         REMOTE_SIGNAL_URL: env.REMOTE_SIGNAL_URL,
         REMOTE_SIGNAL_HOMES: env.REMOTE_SIGNAL_HOMES,
-        SIGNAL_INGRESS_HOME_MODE: "on",
         SIGNAL_ROUTE_CACHE: body.options.cache,
       },
       {

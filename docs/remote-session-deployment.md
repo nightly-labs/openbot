@@ -438,34 +438,25 @@ change; an old Signal ignores `home`.
 
 ## Ingress socket on the host home
 
-With `SIGNAL_INGRESS_HOME_MODE=on`, the desktop ingress socket connects to the host's own Signal
-home, not to the entry
+The desktop ingress socket connects to the host's own Signal home, not to the entry
 ([Ingress socket on the host home](architecture/signal-restart.md#ingress-socket-on-the-host-home)).
 Hosts with a Discord route, a GitHub route or the watch relay, and released desktops, stay on the
-entry. Do these steps in this order, each with approval:
+entry. The Worker variable `SIGNAL_INGRESS_HOME_MODE` turned this on in production on 2026-11-30.
+Since 2026-12-06 the code always takes that value, and the variable is gone.
 
-1. Signal: deploy the commit with this change on every home (`us`, `au`, `sg`, `b`), then the entry
-   `a` last, as in [Hooks name](#hooks-name). A Signal without it does not forward a Telegram link to
-   the host's home.
-2. Check that every home has the Telegram settings that the entry has. A host on a home sends its
-   Telegram calls and file requests to that home. Compare only the key names, never the values:
-   `ssh <home> "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"`. Each
-   home must list `TELEGRAM_BOT_TOKENS`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_ORIGIN`.
-   Not confirmed for the production homes: nobody read their files for this change.
-3. Account service: deploy the Worker with this change. Its D1 migration
-   `0087_ingress_signal_home.sql` adds one empty column and runs before the new code. The switch is
-   absent, so tickets and route-wake answers do not change.
-4. In a separate PR, add `"SIGNAL_INGRESS_HOME_MODE": "on"` to the production `vars` of
-   `apps/auth-api/wrangler.jsonc` and deploy the Worker. Do not set it in the dashboard: the next
-   deploy removes it. Hosts move to their home when they ask for new ingress tickets. A socket that
-   resumes with a token stays where it is until it asks again.
-5. Check the hosts on each home:
-   `SELECT ingress_signal_home, COUNT(*) FROM remote_hosts WHERE ingress_signal_home IS NOT NULL GROUP BY 1`.
-   On each home, check `openbot_remote_ingress_forwards_*` and that webhooks get 2xx.
+Each home must have the Telegram settings that the entry has. A host on a home sends its Telegram
+calls and file requests to that home. Compare only the key names, never the values:
+`ssh <home> "grep -vE '^#|^$' /opt/openbot/remote/.env.production | cut -d= -f1 | sort"`. Each home
+must list `TELEGRAM_BOT_TOKENS`, `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_WEBHOOK_ORIGIN`.
+
+Check the hosts on each home:
+`SELECT ingress_signal_home, COUNT(*) FROM remote_hosts WHERE ingress_signal_home IS NOT NULL GROUP BY 1`.
+On each home, check `openbot_remote_ingress_forwards_*` and that webhooks get 2xx.
 
 Rollback:
 
-1. Set `SIGNAL_INGRESS_HOME_MODE` to `drain` in `wrangler.jsonc` and deploy the Worker. New
+1. Revert the code change that removed `SIGNAL_INGRESS_HOME_MODE` (2026-12-06), set the variable
+   to `drain` in `wrangler.jsonc` and deploy the Worker. New
    tickets name the entry and clear the stored home. Route-wake still names the stored home, so
    events reach the hosts that are still on a home. A host moves when it asks for new tickets: after
    a desktop restart, a change of its routes, or a restart of its home without a handoff (a cold

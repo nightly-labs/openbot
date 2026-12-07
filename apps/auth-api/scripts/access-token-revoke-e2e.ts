@@ -142,7 +142,6 @@ async function startWorker(): Promise<Unstable_DevWorker> {
       })),
       triggers: { crons: [MINUTE_CRON] },
       vars: {
-        ACCOUNT_LIVE_MODE: "on",
         ACCOUNT_LIVE_TICKETS: "on",
         SESSION_TRUTH_MODE: "read",
         ACCESS_TOKEN_LIFETIME_MINUTES: String(LIFETIME_MINUTES),
