@@ -840,7 +840,10 @@ function withoutWholeMessageQuote(reply: string, referencedText: string): string
 }
 
 function comparableQuoteText(text: string): string {
-  return text.replace(/\s+/gu, " ").trim();
+  return text
+    .replace(/^[^\S\n]*(?:\d+[.)]|[-*+•])[^\S\n]+/gmu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 function referencedMessageText(
